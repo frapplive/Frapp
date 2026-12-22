@@ -2,9 +2,8 @@ import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
   chapterListingLine,
-  councilChapterRowMeta,
   councilChaptersEmpty,
-  councilChaptersMeta,
+  councilChapterStanding,
   councilChaptersView,
   councilMemberSteps,
   COUNCIL_MEMBER_STEP_WORDS,
@@ -60,8 +59,9 @@ import { toast } from "../ui/toast";
  * waiting, who is in and who was invited the same way.
  *
  * Each chapter shows by its public listing only: its own text mark on a
- * neutral tile (#6071; its logo is Paul's call, #8493), its name, kind and
- * school. Every council member reads the list; only
+ * neutral tile (#6071; its logo is Paul's call, #8493) and its name, with
+ * its kind and school in Invite a chapter, where they are searched; the
+ * council's school is said once, over the list (#8570). Every council member reads the list; only
  * `council:chapters_manage` invites, answers, suspends and removes.
  */
 export function ChaptersScreen() {
@@ -103,10 +103,7 @@ export function ChaptersScreen() {
     [chaptersQuery.data],
   );
   const name = council?.name ?? space?.name ?? "";
-  const meta = councilChaptersMeta(
-    name,
-    councilIdentity(council, space ?? undefined),
-  );
+  const { school } = councilIdentity(council, space ?? undefined);
 
   // Council settings stay on web: a council's settings aren't on the phone
   // (Paul, 2026-12-11, `settings-pages.ts`), so the "..." holds Invite
@@ -145,9 +142,9 @@ export function ChaptersScreen() {
   } else if (chaptersQuery.isPending) {
     body = (
       <Skeleton label={COPY.candidatesLoading}>
-        <SkeletonRow lead="thing" />
-        <SkeletonRow lead="thing" />
-        <SkeletonRow lead="thing" />
+        <SkeletonRow lead="thing" meta={false} />
+        <SkeletonRow lead="thing" meta={false} />
+        <SkeletonRow lead="thing" meta={false} />
       </Skeleton>
     );
   } else if (chaptersQuery.isError && !chaptersQuery.data) {
@@ -290,7 +287,9 @@ export function ChaptersScreen() {
         />
       }
     >
-      {meta ? <Text style={[styles.meta, styles.inset]}>{meta}</Text> : null}
+      {school ? (
+        <Text style={[styles.meta, styles.inset]}>{school}</Text>
+      ) : null}
       {body}
       <Dialog
         track="chapters-screen: title"
@@ -337,7 +336,10 @@ export function ChaptersScreen() {
   );
 }
 
-/** One chapter: its mark, its name, its public listing, and what can be done. */
+/**
+ * One chapter: its mark, its name, "Suspended" under it for a suspended
+ * member, and what can be done.
+ */
 function ChapterRow({
   row,
   trailing,
@@ -349,17 +351,21 @@ function ChapterRow({
   menu?: readonly MenuEntry[];
   emphasis?: "read";
 }) {
+  const standing = councilChapterStanding(row);
   return (
     <Row
       lead={
         <ChapterMark
           name={row.chapter.name}
+          size="wide"
           tone="neutral"
           text={row.chapter.mark_text}
         />
       }
       title={row.chapter.name}
-      meta={councilChapterRowMeta(row) || undefined}
+      meta={standing ?? undefined}
+      metaTone="warn"
+      metaSymbol="block"
       emphasis={emphasis}
       menu={menu}
       track="Council chapter"
@@ -413,6 +419,7 @@ function InviteChapterSheet({
               lead: (
                 <ChapterMark
                   name={item.chapter.name}
+                  size="wide"
                   tone="neutral"
                   text={item.chapter.mark_text}
                 />

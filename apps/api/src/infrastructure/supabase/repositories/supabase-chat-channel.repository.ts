@@ -155,7 +155,7 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
     if (!ids.length) return [];
     // Inside a bootstrap that is already reading the chapter's whole list (its
     // `channels` section), pick these rows out of it: a read saved for each
-    // section that resolves ids (unread counts, pins, bookmarks; #5755). That
+    // section that resolves ids (unread counts, pins; #5755). That
     // list can fail, and a channel created after it was read is missing from
     // it: any id it didn't answer is read here as before, so this answer
     // never depends on either.

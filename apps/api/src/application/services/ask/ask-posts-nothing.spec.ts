@@ -255,6 +255,7 @@ const CALLS = new Set([
   'act.chatHintOffer',
   'act.draftChatHint',
   'act.proposeChatHint',
+  'channelAccess.assertChannelAccess',
   'channelAccess.assertMessageAccess',
   'suggestions.findRequestKeyed',
   // Logging.

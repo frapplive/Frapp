@@ -14,7 +14,7 @@ import {
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { useChapterScope } from "./chapter-scope";
 import { useCurrentChapter } from "./use-chapters";
-import { taskDueLine } from "./task-card";
+import { localTaskStatus, taskDueLine } from "./task-card";
 import { createTickBatcher } from "./tick-batch";
 import { useMemberDisplayNames } from "./use-members";
 import { taskKeys, useTasks, type TaskStatus } from "./use-tasks";
@@ -148,9 +148,14 @@ export function taskMentionFacts(
   if (task.done) {
     facts.push({ text: "Done", overdue: false });
   } else {
+    const status = (task.status as TaskStatus | null | undefined) ?? "TODO";
     const due = taskDueLine(
       task.due_at ?? task.due_date,
-      (task.status as TaskStatus | null | undefined) ?? "TODO",
+      // By this device's day, as the words are.
+      localTaskStatus(
+        { status, due_date: task.due_date, due_at: task.due_at },
+        now,
+      ),
       now,
     );
     if (due) facts.push(due);

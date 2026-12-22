@@ -29,11 +29,13 @@ export function useMyLinkItem(canInvite: boolean) {
   const mine = useMyChapterLinkShare({ enabled: !canInvite });
   const token = canInvite ? null : (mine.data?.token ?? null);
   if (!token) return null;
+  const url = joinUrlFor(token);
   return {
     label: WORDS.copyLink,
     icon: <S.link />,
+    /** The address, for the header's own button when this is all it holds. */
+    url,
     onSelect: () => {
-      const url = joinUrlFor(token);
       if (!url) {
         toast({ line: WORDS.copyLinkFailed });
         return;

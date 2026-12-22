@@ -5,6 +5,7 @@ import {
   type useJoinLink,
 } from "./members-settings";
 import type { Say } from "./screen-model-deps";
+import type { CopyState } from "./use-copy-state";
 import { chapterLinkExpiryLabel } from "./use-invites";
 
 /*
@@ -39,15 +40,15 @@ export function joinLinkControls({
   refuseOffline,
   say,
   mint,
-  copy,
+  copying,
 }: {
   link: JoinLink;
   choices: readonly InviteRoleChoice[];
   refuseOffline: () => boolean;
   say: Say;
   mint: (token: string) => string;
-  /** Each app's `copyText`: words, the done line, its recorded name, the failed line. */
-  copy: (text: string, done: string, target: string, failed: string) => void;
+  /** Each app's `useCopying`: a link's own button says how its copy went. */
+  copying: CopyState;
 }) {
   return {
     turn: (next: boolean) => {
@@ -62,20 +63,12 @@ export function joinLinkControls({
     switchMeta: !link.on && !link.canMake ? WORDS.joinLinkNoRole : undefined,
     switchDisabled: link.pending || (!link.on && !link.canMake),
     rowTitle: (entry: JoinLink["links"][number]) =>
-      WORDS.joinLinkRow(
-        inviteRoleLabel(entry.role, choices),
-        chapterLinkExpiryLabel(entry),
-      ),
-    copyLink: (entry: JoinLink["links"][number]) => {
-      let url: string;
-      try {
-        url = mint(entry.token);
-      } catch {
-        say(WORDS.copyLinkFailed);
-        return;
-      }
-      copy(url, WORDS.linkCopied, "Copy join link", WORDS.copyLinkFailed);
-    },
+      WORDS.joinLinkRow(inviteRoleLabel(entry.role, choices)),
+    /** A line of its own, so the date is never cut beside the button. */
+    rowMeta: chapterLinkExpiryLabel,
+    copyLink: (entry: JoinLink["links"][number]) =>
+      void copying.copy(entry.id, () => mint(entry.token), "Copy join link"),
+    copyShown: (entry: JoinLink["links"][number]) => copying.shownFor(entry.id),
   };
 }
 

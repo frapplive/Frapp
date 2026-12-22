@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
+import { isDueOverdue } from "@repo/formatting";
 import {
   TASK_PHOTO_LINK_SECONDS,
   taskNeedsSignOff,
@@ -105,23 +106,6 @@ type TaskPatch = Partial<
 >;
 
 /**
- * Today in UTC, as `YYYY-MM-DD`.
- *
- * Deliberately UTC, and deliberately not the local date: this feeds
- * {@link deriveDisplayStatus}, which mirrors `toDisplayStatus` in
- * `apps/api/src/application/services/task.service.ts` — and that computes
- * `new Date().toISOString().slice(0, 10)`. A local-midnight comparison would
- * disagree with the server every evening west of Greenwich, which is exactly
- * when someone finishes a task due today.
- *
- * Human-readable date *copy* is a different problem with a different answer —
- * see the local-noon parsing in `apps/mobile/lib/more/service-hours.ts`.
- */
-function todayUtc(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
-/**
  * What the server will *render* a task's status as, given the status it will
  * *store*.
  *
@@ -133,33 +117,22 @@ function todayUtc(): string {
  * reading to the member as a failed tap. It type-checks, and it passes every
  * test that does not use a past due date.
  *
+ * A task due on a day is read by this device's day: the server ends the day
+ * where the assignee is (#8008), and the person moving a task is nearly always
+ * its assignee, on the device whose zone the server holds.
+ *
  * Exported for the unit table; callers below use it on every status write.
  */
 export function deriveDisplayStatus(
   storedStatus: TaskStatus,
-  dueDate: string | undefined,
-  today: string,
-  /**
-   * A task due at a time of day is overdue from that minute (#4003), as
-   * `toDisplayStatus` reads it; `now` is injected for the unit table.
-   */
-  dueAt?: string | null,
+  due: { due_date?: string | null; due_at?: string | null } | null | undefined,
   now: Date = new Date(),
 ): TaskStatus {
-  const derivable = storedStatus === "TODO" || storedStatus === "IN_PROGRESS";
-  const dueAtMs = dueAt ? Date.parse(dueAt) : Number.NaN;
-  if (!Number.isNaN(dueAtMs)) {
-    return derivable && dueAtMs <= now.getTime() ? "OVERDUE" : storedStatus;
+  if (storedStatus !== "TODO" && storedStatus !== "IN_PROGRESS") {
+    return storedStatus;
   }
-  if (
-    derivable &&
-    typeof dueDate === "string" &&
-    dueDate !== "" &&
-    dueDate < today
-  ) {
-    return "OVERDUE";
-  }
-  return storedStatus;
+  const value = due?.due_at || due?.due_date;
+  return value && isDueOverdue(value, now) ? "OVERDUE" : storedStatus;
 }
 
 function asCachedTask(value: unknown): CachedTask | null {
@@ -722,12 +695,7 @@ export function useUpdateTaskStatus() {
       // first leaves the button unchanged after a successful write — the member
       // taps again and collects a 400 for an action that already succeeded.
       const patch: TaskPatch = {
-        status: deriveDisplayStatus(
-          body.status,
-          row?.due_date ?? undefined,
-          todayUtc(),
-          row?.due_at,
-        ),
+        status: deriveDisplayStatus(body.status, row),
         stored_status: body.status,
       };
       // Mirrors the server stamping `completed_at` on COMPLETED and leaving it
@@ -1022,12 +990,7 @@ export function useRejectTask() {
         ...(row?.points_awarded
           ? { points_awarded: false, confirmed_at: null }
           : {}),
-        status: deriveDisplayStatus(
-          "IN_PROGRESS",
-          row?.due_date ?? undefined,
-          todayUtc(),
-          row?.due_at,
-        ),
+        status: deriveDisplayStatus("IN_PROGRESS", row),
         stored_status: "IN_PROGRESS",
         completed_at: null,
       });

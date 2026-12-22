@@ -28,6 +28,8 @@ import {
   taskPersonMenuKeys,
   taskScreenControls,
   type TaskScreenControls,
+  rowIsOverdue,
+  rowStatus,
   toTaskRow,
   type TaskRowModel,
 } from "./task-page";
@@ -55,28 +57,45 @@ describe("a task row off the wire (toTaskRow)", () => {
     };
   }
 
-  // Paul, 2026-12-15: the server calls a task with only a date overdue once
-  // that date ends in UTC, the evening west of Greenwich.
+  // The server ends a day's task where its assignee is (#8008); this device's
+  // day can end sooner or later.
   describe("toTaskRow — overdue by the member's own day (#5774)", () => {
     afterEach(() => {
       vi.useRealTimers();
     });
 
+    it("is overdue once its day is over here, though not yet for its assignee", () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(2026, 7, 19, 0, 30));
+      const row = toTaskRow(task({ status: "TODO" }))!;
+      expect(rowStatus(row).status).toBe("OVERDUE");
+      // The same row, read before midnight and drawn after.
+      expect(rowIsOverdue(row, new Date(2026, 7, 18, 23, 50))).toBe(false);
+      expect(rowIsOverdue(row)).toBe(true);
+      // What the server will still accept is read off its own answer.
+      expect(row.displayStatus).toBe("TODO");
+    });
+
     it("isn't overdue on its own day, whatever the server says", () => {
       vi.useFakeTimers();
       vi.setSystemTime(new Date(2026, 7, 18, 21, 30));
-      expect(toTaskRow(task({ status: "OVERDUE" }))!.isOverdue).toBe(false);
+      const today = toTaskRow(task({ status: "OVERDUE" }))!;
+      expect(rowIsOverdue(today)).toBe(false);
+      expect(rowStatus(today).status).toBe("TODO");
       expect(
-        toTaskRow(task({ status: "OVERDUE", due_date: "2026-08-17" }))!
-          .isOverdue,
+        rowIsOverdue(
+          toTaskRow(task({ status: "OVERDUE", due_date: "2026-08-17" }))!,
+        ),
       ).toBe(true);
       expect(
-        toTaskRow(
-          task({
-            status: "OVERDUE",
-            due_at: new Date(2026, 7, 18, 17).toISOString(),
-          }),
-        )!.isOverdue,
+        rowIsOverdue(
+          toTaskRow(
+            task({
+              status: "OVERDUE",
+              due_at: new Date(2026, 7, 18, 17).toISOString(),
+            }),
+          )!,
+        ),
       ).toBe(true);
     });
   });

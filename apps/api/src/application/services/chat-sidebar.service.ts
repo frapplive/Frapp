@@ -43,8 +43,7 @@ export interface ChatSidebarView {
  * unread counts, notification levels), and the unread and muted inputs to it
  * are still the server's own numbers.
  *
- * **A separate service from `ChatService`**, for the reason `ChatBookmarkService`
- * gives: it shares nothing with the chat hot path but the authorization seam,
+ * **A separate service from `ChatService`**, : it shares nothing with the chat hot path but the authorization seam,
  * `ChannelAccessService`, and #1380 is open to split `ChatService` rather than
  * grow it.
  *

@@ -27,7 +27,7 @@ import { emojiText } from "./emoji";
 import { LitWords } from "./lit";
 import { type MenuEntry, useThingMenu } from "./menu";
 import { pressTag } from "./press-name";
-import { Symbol } from "./symbol";
+import { Symbol, type SymbolName } from "./symbol";
 
 /** Which group a row sits in: a bare one rounds its own fills. */
 const GroupLook = createContext<"pane" | "bare">("pane");
@@ -130,15 +130,18 @@ type RowProps = {
   meta?: string;
   /**
    * `bad` when the meta line says what went wrong (a number a settings row
-   * couldn't save, #7573): it takes the destructive tone. `warn` when it
-   * says something is late ("Due yesterday", #8301).
+   * couldn't save, #7573): it takes the destructive tone. `warn` when it is
+   * one to notice in a long list: late ("Due yesterday", #8301), or the row's
+   * standing (a suspended chapter, #8570).
    */
-  metaTone?: "muted" | "bad" | "warn";
+  metaTone?: "muted" | "warn" | "bad";
   /**
    * What the meta line opens with, in the ok green, a dot apart from the
    * rest: "Until 8:30 PM" on an event that is on (#8304).
    */
   metaLive?: string;
+  /** The standing's symbol before the meta line, in its tone. */
+  metaSymbol?: SymbolName;
   /**
    * A role's own colour the meta line wears: a member's title in a
    * channel's members (Paul, 2026-12-17), as web's members pane paints it.
@@ -226,6 +229,12 @@ type RowProps = {
 /** A screen-reader action on a row (`spokenActions`). */
 export type SpokenAction = { label: string; onSelect: () => void };
 
+const META_TINT = {
+  muted: color.textMuted,
+  warn: color.warn,
+  bad: color.bad,
+} as const;
+
 /** Spoken actions are named apart from the menu's, which go by place. */
 const SPOKEN_PREFIX = "spoken-";
 
@@ -250,6 +259,7 @@ function RowView({
   meta,
   metaTone = "muted",
   metaLive,
+  metaSymbol,
   metaTint = null,
   detail,
   wrap = false,
@@ -274,6 +284,26 @@ function RowView({
   const named =
     label ?? [title, metaLive, meta, detail].filter(Boolean).join(", ");
   const recorded = track ?? setting;
+  const metaLine =
+    meta || metaLive ? (
+      <Text
+        numberOfLines={wrap ? 2 : 1}
+        style={[
+          styles.meta,
+          { color: metaTint ?? META_TINT[metaTone] },
+          metaSymbol && styles.standingWord,
+        ]}
+      >
+        {metaLive ? (
+          <>
+            <Text style={styles.metaLive}>{metaLive}</Text>
+            {meta ? ` · ${meta}` : null}
+          </>
+        ) : (
+          meta
+        )}
+      </Text>
+    ) : null;
   const words = (
     <>
       {lead ? <View style={styles.lead}>{lead}</View> : null}
@@ -296,26 +326,14 @@ function RowView({
             emojiText(title, "bodyLarge")
           )}
         </Text>
-        {meta || metaLive ? (
-          <Text
-            numberOfLines={wrap ? 2 : 1}
-            style={[
-              styles.meta,
-              metaTone === "bad" && styles.metaBad,
-              metaTone === "warn" && styles.metaWarn,
-              metaTint !== null && { color: metaTint },
-            ]}
-          >
-            {metaLive ? (
-              <>
-                <Text style={styles.metaLive}>{metaLive}</Text>
-                {meta ? ` · ${meta}` : null}
-              </>
-            ) : (
-              meta
-            )}
-          </Text>
-        ) : null}
+        {metaSymbol && metaLine ? (
+          <View style={styles.standing}>
+            <Symbol name={metaSymbol} size="small" tint={META_TINT[metaTone]} />
+            {metaLine}
+          </View>
+        ) : (
+          metaLine
+        )}
         {detail ? (
           <Text numberOfLines={1} style={styles.meta}>
             {detail}
@@ -609,9 +627,9 @@ const styles = StyleSheet.create({
   titleRead: { ...text("bodyLarge", "regular"), color: color.textMuted },
   titleDanger: { color: color.bad },
   meta: { ...text("meta"), color: color.textMuted },
-  metaBad: { color: color.bad },
-  metaWarn: { color: color.warn },
   metaLive: { color: color.ok },
+  standing: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
+  standingWord: { ...text("meta", "semibold"), flexShrink: 1 },
   // A control in a row is centred on the row, with the same gap on its
   // right as the row's words have on the left (#6706). The column centres
   // whatever it holds: a pill, a chip or a switch hugs with `alignSelf`,
