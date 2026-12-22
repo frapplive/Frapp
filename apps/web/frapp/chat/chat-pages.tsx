@@ -70,6 +70,7 @@ import { useChannelRowMenus } from "../shell/channel-menu";
 import { listsThread, ThreadRows } from "../shell/thread-rows";
 import { UnreadDot } from "../shell/count";
 import { useWindowForm } from "../shell/use-window-form";
+import { warmsAddress } from "../shell/warms-address";
 import { cn } from "../ui/cn";
 import { ContextMenu } from "../ui/menu";
 import { EmojiText } from "../ui/emoji";
@@ -316,6 +317,7 @@ export function MessagesPage() {
       <button
         type="button"
         aria-current={current ? "page" : undefined}
+        {...warmsAddress(chatAddress(channel.id, "direct"))}
         onClick={onOpen}
         className={cn(
           "fr:flex fr:h-row-large fr:w-full fr:cursor-pointer fr:items-center fr:gap-3 fr:rounded-control fr:border-0 fr:px-2.5 fr:text-left fr:text-text",

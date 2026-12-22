@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import {
   EMPTY_MEETING_CONTENT,
+  MEETING_LIST_LIMIT,
   MEETING_TEXT_MAX_LENGTH,
   MeetingTabledItemSchema,
   agendaMatterKey,
@@ -181,9 +182,6 @@ export type MinutesDeletedListener = (deleted: {
   chapterId: string;
   meetingId: string;
 }) => Promise<void>;
-
-/** The most minutes the list reads; a chapter meets about weekly. */
-const MEETING_LIST_LIMIT = 500;
 
 /**
  * Which drafts `MeetingService.draftsVisibleTo` reads: one event's, or the

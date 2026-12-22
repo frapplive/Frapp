@@ -132,6 +132,9 @@ const mocks = vi.hoisted(() => {
 });
 
 const gate = vi.hoisted(() => ({ open: true }));
+vi.mock("@/lib/auth-session", () => ({
+  useAuthSession: () => ({ userId: "member-a" }),
+}));
 vi.mock("@repo/hooks/kept-gate", () => ({ useGateOpen: () => gate.open }));
 vi.mock("@repo/chat-core/chat-client", () => ({
   sendMessage: mocks.sendMessage,
@@ -195,6 +198,7 @@ vi.mock("./use-chat-runtime", () => ({
   bootChatAdapters: mocks.bootChatAdapters,
 }));
 
+import { dropAllStagedPhotos } from "./staged-photos";
 import { useChatChannel } from "./use-chat-channel";
 
 type MockClient = { GET: ReturnType<typeof vi.fn> };
@@ -242,6 +246,7 @@ function rawRow(id: string, createdAt: string): RawChatMessage {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  dropAllStagedPhotos();
   mocks.runtime = {
     ctx: { userId: "user-1" },
     viewerId: "user-1",
@@ -2196,23 +2201,76 @@ describe("staged photos", () => {
     expect(started).toEqual([0, 1, 2]);
   });
 
-  it("empties the composer's photos on a channel switch", async () => {
-    const { result, rerender } = renderHook(
-      ({ channelId }: { channelId: string }) => useChatChannel(channelId),
-      {
-        initialProps: { channelId: CHANNEL },
-        wrapper: createWrapper(createClient(), newQueryClient()),
-      },
-    );
+  it("puts the photos back with the words when the send couldn't be queued", async () => {
+    mocks.sendMessage.mockRejectedValueOnce(new Error("storage full"));
+    const { result } = renderChannel();
     await waitFor(() => expect(result.current.canSend).toBe(true));
-    act(() => {
+    await act(async () => {
       result.current.addPhotos([
-        newPhoto("a.jpg", () => new Promise(() => undefined)),
+        newPhoto("a.jpg", async () => ({
+          status: "attached",
+          attachment: claim("a.jpg"),
+        })),
       ]);
     });
-    expect(result.current.photos).toHaveLength(1);
-    rerender({ channelId: "channel-2" });
-    expect(result.current.photos).toEqual([]);
+    await act(async () => {
+      await result.current.send("formal pics");
+    });
+    expect(result.current.draft).toBe("formal pics");
+    expect(result.current.photos).toMatchObject([
+      { status: "ready", attachment: claim("a.jpg") },
+    ]);
+  });
+
+  it("keeps photos and their progress when the member leaves for another conversation and comes back (#8182)", async () => {
+    let report!: (sent: number) => void;
+    const gate = deferred<unknown>();
+    const seen: { signal?: AbortSignal } = {};
+    const first = renderChannel();
+    await waitFor(() => expect(first.result.current.canSend).toBe(true));
+    await act(async () => {
+      first.result.current.addPhotos([
+        newPhoto("a.jpg", async () => ({
+          status: "attached",
+          attachment: claim("a.jpg"),
+        })),
+        newPhoto("b.jpg", ((
+          onProgress: (sent: number) => void,
+          signal: AbortSignal,
+        ) => {
+          report = onProgress;
+          seen.signal = signal;
+          return gate.promise;
+        }) as never),
+      ]);
+    });
+    act(() => report(0.4));
+    // Back: the channel screen unmounts, and another conversation opens.
+    first.unmount();
+    const other = renderHook(() => useChatChannel("channel-2"), {
+      wrapper: createWrapper(createClient(), newQueryClient()),
+    });
+    expect(other.result.current.photos).toEqual([]);
+    expect(seen.signal!.aborted).toBe(false);
+    act(() => report(0.7));
+    other.unmount();
+
+    const back = renderChannel();
+    expect(back.result.current.photos).toMatchObject([
+      { previewUri: "file:///a.jpg", status: "ready" },
+      { previewUri: "file:///b.jpg", status: "uploading", progress: 0.7 },
+    ]);
+    await act(async () => {
+      gate.resolve({ status: "attached", attachment: claim("b.jpg") });
+    });
+    await waitFor(() => expect(back.result.current.canSend).toBe(true));
+    await act(async () => {
+      await back.result.current.send("");
+    });
+    expect(mocks.sendMessage.mock.calls[0]![1]).toMatchObject({
+      attachments: [claim("a.jpg"), claim("b.jpg")],
+    });
+    expect(back.result.current.photos).toEqual([]);
   });
 });
 

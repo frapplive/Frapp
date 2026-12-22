@@ -717,6 +717,12 @@ export function useEventMinutes(
      * part's own page leaves it off.
      */
     summary?: boolean;
+    /**
+     * Start from the whole Minutes list's rows for the event while its own
+     * are read (`useMeetings`): the event's page. Off where a row missing
+     * from that list would be said to be gone.
+     */
+    fromList?: boolean;
   },
 ): EventMinutes {
   const withSummary = options?.summary ?? true;
@@ -726,7 +732,11 @@ export function useEventMinutes(
   // Nothing at all while the chapter has meetings switched off
   // (`useMeetingsOn`): the API still answers reads then.
   const on = useMeetingsOn();
-  const list = useMeetings({ eventId, enabled: on });
+  const list = useMeetings({
+    eventId,
+    enabled: on,
+    fromList: options?.fromList,
+  });
   const rows = on ? (list.data ?? []) : [];
   const postedRow = rows.find((row) => row.status === "posted");
   // The reader's own draft (3B7): someone else's is theirs until it posts.

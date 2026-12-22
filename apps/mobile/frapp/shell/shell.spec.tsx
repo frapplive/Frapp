@@ -29,6 +29,10 @@ const state = vi.hoisted(() => ({
 
 // Who has Frapp Intelligence is the Ask page's own answer (its spec): here
 // the role's grant and whether the chapter has AI at all.
+vi.mock("@repo/hooks/place-reads", () => ({
+  useWarmPlace: () => () => {},
+  useWarmRecord: () => () => {},
+}));
 vi.mock("@/frapp/ask/ask-access", () => ({
   useMayAsk: () =>
     state.aiOn && state.permissions.includes("ai:use") ? "yes" : "no",
@@ -162,12 +166,18 @@ vi.mock("@/frapp/chat/swipe-to-last", () => ({
 }));
 
 import {
+  COMPOSER_WORDS,
   NEW_ACTION_LABELS,
   NEW_ACTION_ORDER,
   PLUS_SHEET_WORDS,
   SHELL_PLACES,
   SWITCH_CHAPTER_FAILED,
 } from "@repo/validation";
+import {
+  dropAllStagedPhotos,
+  stagedPhotosEra,
+  stagePhotos,
+} from "@/lib/chat/staged-photos";
 import { ChapterPage, chapterPageHasRows } from "@/frapp/shell/chapter-page";
 import { ChatTab } from "@/frapp/shell/chat-tab";
 import {
@@ -319,6 +329,43 @@ describe("the phone's shell and the member's density", () => {
       "frapp_shape",
       "crisp",
     );
+  });
+});
+
+describe("the phone's shell and a chat photo that fails (#8182)", () => {
+  it("says so with no conversation open", async () => {
+    state.toast.mockClear();
+    let tree: ReactTestRenderer;
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <FrappShell>{null}</FrappShell>
+        </FrappUi>,
+      );
+    });
+    await act(async () => {
+      stagePhotos(
+        "member-a|general",
+        [
+          {
+            previewUri: "p",
+            width: 1,
+            height: 1,
+            upload: async () => ({
+              status: "refused",
+              reason: "No.",
+              retryable: true,
+            }),
+          },
+        ],
+        stagedPhotosEra(),
+      );
+    });
+    expect(JSON.stringify(state.toast.mock.calls)).toContain(
+      COMPOSER_WORDS.photosFailed(1),
+    );
+    act(() => tree!.unmount());
+    dropAllStagedPhotos();
   });
 });
 

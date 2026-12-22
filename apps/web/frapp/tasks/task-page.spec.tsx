@@ -53,11 +53,23 @@ const state = vi.hoisted(() => ({
 const pointWords = vi.hoisted(() => ({
   current: { point: "point", points: "points" },
 }));
+const held = vi.hoisted(() => ({
+  row: undefined as undefined | Record<string, unknown>,
+}));
 const said = vi.hoisted(() => ({ toast: vi.fn() }));
 vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
 }));
+// The task list's row the page started from, where a test has one.
+vi.mock("@repo/hooks/held-row", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@repo/hooks/held-row")>();
+  return {
+    ...real,
+    useOverHeldRow: (read: Parameters<typeof real.useOverHeldRow>[0]) =>
+      real.overHeldRow(read, () => held.row),
+  };
+});
 vi.mock("@repo/hooks/use-task-nudges", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-task-nudges")>()),
   useNudgeTask: () => ({ mutate: state.nudge, isPending: false }),
@@ -176,6 +188,7 @@ function taskRead(extra: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  held.row = undefined;
   state.task = taskRead();
   state.taskError = null;
   state.tasks = [];
@@ -393,6 +406,22 @@ describe("a member's task", () => {
       ).toBeNull();
     },
   );
+
+  it("keeps the task up when its read fails after it opened from the list", () => {
+    held.row = state.task as Record<string, unknown>;
+    state.task = undefined;
+    state.taskError = { status: 500 };
+    draw();
+    expect(
+      screen.getByRole("heading", { name: held.row!.title as string }),
+    ).toBeTruthy();
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: TASK_PAGE_WORDS.cantLoad,
+        retry: expect.any(Function),
+      }),
+    );
+  });
 
   it("asks for more time with a new due and why", async () => {
     draw();

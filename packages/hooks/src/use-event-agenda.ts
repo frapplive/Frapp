@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   readAgendaRevision,
   readEventAgenda,
+  readFrappLinks,
   withEventLinkTitles,
   hiddenEventAttachmentCount,
   withKeptAgendaFields,
@@ -45,7 +46,22 @@ export type EventListsRead = EventLists & {
    * stored is deleted (#5186).
    */
   stored?: { agenda?: unknown; attachments?: unknown } | null;
+  /**
+   * The lists are a Calendar row's, drawn while the event's own read is on
+   * its way (#7607). A change made on them shows at once and is replayed on
+   * the event as the server holds it before it is saved, since the row may
+   * be older than what another officer just saved.
+   */
+  held?: boolean;
 };
+
+/** The lists as `row` stores them, as an editor holds them. */
+function listsOf(row: { agenda?: unknown; attachments?: unknown }): EventLists {
+  return {
+    agenda: readEventAgenda(row.agenda),
+    attachments: readFrappLinks(row.attachments),
+  };
+}
 
 /**
  * The event as the server last sent it: its own read when the cache holds
@@ -102,6 +118,9 @@ export const EVENT_LISTS_SAVE_DELAY_MS = 700;
  * to `change`, which work by item id) on the agenda as it now stands, and
  * saves that, so neither officer's add, removal, check-off or Tabled mark is
  * lost. Only when that keeps being refused does it give up as above.
+ *
+ * A change made on a Calendar row (`held`) is replayed the same way, on
+ * either list, before its first save.
  */
 export function useEventListsEditor(
   eventId: string,
@@ -131,6 +150,13 @@ export function useEventListsEditor(
   const agendaUpdates = useRef<
     ((current: EventAgendaItem[]) => EventAgendaItem[])[]
   >([]);
+  // The same for attachments, which have no revision: replayed when they
+  // were first changed on a held row.
+  const attachmentUpdates = useRef<
+    ((current: EventAttachment[]) => EventAttachment[])[]
+  >([]);
+  // The lists whose unsaved changes were made on a held row.
+  const onHeld = useRef(new Set<EventListField>());
   const staleRetries = useRef(0);
   // The latest render's values, for the handlers and timers that read them
   // later. Written after the commit, not during render; nothing reads them
@@ -152,13 +178,6 @@ export function useEventListsEditor(
     if (inFlight.current || dirty.current.size === 0) return;
     const { chapterId: chapter, eventId: id } = keys.current;
     const detailKey = ["events", chapter, id];
-    // What this build's readers skipped is put back from the event as the
-    // server last sent it, so a save never deletes an attachment kind or an
-    // agenda field added by a later release (#5186).
-    const stored = storedLists(
-      queryClient.getQueryData(detailKey),
-      serverRef.current.stored,
-    );
     const body: {
       agenda?: EventAgendaItem[];
       attachments?: FrappTitledLink[];
@@ -166,39 +185,48 @@ export function useEventListsEditor(
       agenda_outline?: boolean;
       agenda_revision?: number;
     } = {};
-    const sentFields = new Set(dirty.current);
-    // The agenda updates this save carries: on success the server holds
-    // them, and only the ones made while it was out are left to replay.
-    const sentUpdates = agendaUpdates.current.length;
-    for (const field of dirty.current) {
-      const value = editedRef.current[field];
-      if (field === "agenda" && value) {
-        body.agenda = withKeptAgendaFields(
-          value as EventAgendaItem[],
-          stored?.agenda,
-        );
-        // This build sends each item's outline (#6478), so a sub-item
-        // brought back out or a Tabled mark taken off is saved as sent.
-        body.agenda_outline = true;
-        if (agendaBase.current !== undefined) {
-          body.agenda_revision = agendaBase.current;
-        }
-      }
-      if (field === "attachments" && value) {
-        // A kept entry is of a kind newer than this build's API types, which
-        // the API that stored it accepts back.
-        body.attachments = withKeptEventAttachments(
-          withEventLinkTitles(value as EventAttachment[]),
-          stored?.attachments,
-        ) as FrappTitledLink[];
-        // This build sends every kind, so the list replaces what's stored.
-        body.attachments_all_kinds = true;
-      }
-    }
-    dirty.current.clear();
+    let sentFields = new Set(dirty.current);
     inFlight.current = true;
     if (mounted.current) setSaving(true);
     try {
+      let stored = storedLists(
+        queryClient.getQueryData(detailKey),
+        serverRef.current.stored,
+      );
+      if (onHeld.current.size > 0) stored = await replayOnServer();
+      sentFields = new Set(dirty.current);
+      // The agenda updates this save carries: on success the server holds
+      // them, and only the ones made while it was out are left to replay.
+      const sentUpdates = agendaUpdates.current.length;
+      // What this build's readers skipped is put back from the event as the
+      // server last sent it, so a save never deletes an attachment kind or an
+      // agenda field added by a later release (#5186).
+      for (const field of dirty.current) {
+        const value = editedRef.current[field];
+        if (field === "agenda" && value) {
+          body.agenda = withKeptAgendaFields(
+            value as EventAgendaItem[],
+            stored?.agenda,
+          );
+          // This build sends each item's outline (#6478), so a sub-item
+          // brought back out or a Tabled mark taken off is saved as sent.
+          body.agenda_outline = true;
+          if (agendaBase.current !== undefined) {
+            body.agenda_revision = agendaBase.current;
+          }
+        }
+        if (field === "attachments" && value) {
+          // A kept entry is of a kind newer than this build's API types, which
+          // the API that stored it accepts back.
+          body.attachments = withKeptEventAttachments(
+            withEventLinkTitles(value as EventAttachment[]),
+            stored?.attachments,
+          ) as FrappTitledLink[];
+          // This build sends every kind, so the list replaces what's stored.
+          body.attachments_all_kinds = true;
+        }
+      }
+      dirty.current.clear();
       const { data, error } = await client.PATCH("/v1/events/{id}", {
         params: { path: { id } },
         body,
@@ -235,6 +263,8 @@ export function useEventListsEditor(
         editedRef.current = {};
         agendaBase.current = undefined;
         agendaUpdates.current = [];
+        attachmentUpdates.current = [];
+        onHeld.current.clear();
         staleRetries.current = 0;
         if (mounted.current) setEdited({});
         onFailed.current?.(failure, lost);
@@ -259,10 +289,43 @@ export function useEventListsEditor(
       editedRef.current = {};
       agendaBase.current = undefined;
       agendaUpdates.current = [];
+      attachmentUpdates.current = [];
       if (mounted.current) {
         setEdited({});
         setSaving(false);
       }
+    }
+
+    /**
+     * Changes made on a held row: read the event, and replay each list's
+     * changes on what it holds now. A failed read refuses the save, as a
+     * failed save does. Returns the event read.
+     */
+    async function replayOnServer() {
+      const { data, error } = await client.GET("/v1/events/{id}", {
+        params: { path: { id } },
+      });
+      if (error || !data) throw error ?? new Error("The event didn't load");
+      const row = data as { agenda?: unknown; attachments?: unknown };
+      const fresh = listsOf(row);
+      const next = { ...editedRef.current };
+      if (onHeld.current.has("agenda")) {
+        agendaBase.current = agendaRevisionOf(row);
+        next.agenda = agendaUpdates.current.reduce(
+          (list, update) => update(list),
+          fresh.agenda,
+        );
+      }
+      if (onHeld.current.has("attachments")) {
+        next.attachments = attachmentUpdates.current.reduce(
+          (list, update) => update(list),
+          fresh.attachments,
+        );
+      }
+      onHeld.current.clear();
+      editedRef.current = next;
+      if (mounted.current) setEdited(next);
+      return row;
     }
 
     /**
@@ -322,6 +385,18 @@ export function useEventListsEditor(
       const current = (editedRef.current[field] ??
         serverRef.current[field]) as EventLists[F];
       const next = update(current);
+      if (editedRef.current[field] === undefined) {
+        if (serverRef.current.held) onHeld.current.add(field);
+        if (field === "attachments") attachmentUpdates.current = [];
+      }
+      if (field === "attachments") {
+        attachmentUpdates.current = [
+          ...attachmentUpdates.current,
+          update as unknown as (
+            current: EventAttachment[],
+          ) => EventAttachment[],
+        ];
+      }
       if (field === "agenda") {
         // The first unsaved change: the revision it is built on.
         if (editedRef.current.agenda === undefined) {

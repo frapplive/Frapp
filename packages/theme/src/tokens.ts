@@ -1320,6 +1320,11 @@ export const timing = {
   hoverWordDetailShown: 4000,
   /** How long typing rests before a search goes out. */
   searchDebounce: 200,
+  /**
+   * The phone: how long a photo pick still holds its place in the message
+   * box, and Send with it, once its screen has gone (#8182).
+   */
+  pickHeldAfterLeaving: 60_000,
   /** How long a Copy button's check stands in for its symbol once copied. */
   copiedShown: 2000,
   /**

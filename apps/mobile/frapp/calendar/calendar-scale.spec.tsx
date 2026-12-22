@@ -30,6 +30,10 @@ const state = vi.hoisted(() => ({
   tasks: [] as Record<string, unknown>[],
 }));
 
+vi.mock("@repo/hooks/place-reads", () => ({
+  useWarmPlace: () => () => {},
+  useWarmRecord: () => () => {},
+}));
 vi.mock("@repo/hooks/shell-look", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useShellLook: () => ({ access: { permissions: [] } }),
