@@ -638,8 +638,10 @@ const styles = StyleSheet.create({
   sideMarked: { minWidth: size.touch + space[2] + size.touch },
   // The pair of buttons in one pill: on a narrow phone the title moves over
   // for it, rather than the pill covering the title's end.
-  sidePair: { minWidth: size.touch * 2 },
-  sidePairMarked: { minWidth: size.touch * 2 + space[2] + size.touch },
+  sidePair: { minWidth: size.touch + size.touch },
+  sidePairMarked: {
+    minWidth: size.touch + size.touch + space[2] + size.touch,
+  },
   circle: {
     width: size.touch,
     height: size.touch,
