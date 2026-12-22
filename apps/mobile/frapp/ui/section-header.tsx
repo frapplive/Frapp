@@ -177,8 +177,7 @@ type LinkButtonProps = {
 
 /**
  * The quiet worded action a section header, a sheet or an empty line
- * carries: a link in the chapter's colour, which is what the colour is for
- * (principle 25).
+ * carries: a link in the chapter's colour, which is what the colour is for.
  */
 export function LinkButton({
   label,

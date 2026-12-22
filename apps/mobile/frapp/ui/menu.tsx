@@ -67,7 +67,7 @@ export type MenuEntry =
        * built at runtime. Fixed wording needs none (`press-name.ts`).
        */
       track?: string;
-      /** Its symbol. Required: a symbol on every row (principle 15). */
+      /** Its symbol. Required: a symbol on every row. */
       icon: SymbolName;
       onSelect: () => void;
       /** A second, quieter line under the label. */
@@ -223,7 +223,7 @@ type MenuProps = {
  * The phone's menu: a short solid list, a symbol on every row, the common
  * actions first and the destructive ones last under a line (R9bPhones, "The
  * menu"). A More button opens it and so does a long press, with the same
- * rows; the phone never shows the system's action sheet (rulebook § 9). It
+ * rows; the phone never shows the system's action sheet. It
  * is web's right-click menu, solid as drawn (Paul, 2026-12-01).
  */
 /**
@@ -646,7 +646,7 @@ type LongPressProps = {
 
 /**
  * Anything with actions: a press opens it, and a long press opens its menu
- * with a tap you can feel (P7.4). The menu is a shortcut, never the only
+ * with a tap you can feel. The menu is a shortcut, never the only
  * way in, so the thing's own page or More button reaches the same rows.
  */
 export function LongPress({

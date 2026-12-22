@@ -83,7 +83,7 @@ import { usePlusCreateContext } from "./composer-attach";
  *
  * The draft is kept per conversation (`useCreateDraft`, which web's pane
  * shares): a swipe back or Android's back keeps it, and the plus's row then
- * says "Draft". The X asks before it throws work away (principle 21).
+ * says "Draft". The X asks before it throws work away.
  *
  * It is opened from its conversation, which stays under it and owns the
  * outbox's flush (`useChatActionContext`). A link straight to it (nothing to

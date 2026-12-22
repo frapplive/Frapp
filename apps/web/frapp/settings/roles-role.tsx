@@ -92,7 +92,7 @@ import { SavedField, savedOrSaid } from "./saved-field";
 /**
  * A role, opened (R15Settings "A role, opened"; `?view=role&item=<id>`):
  * its name, then Tier, Color, Members and Can be @mentioned, each saved the
- * moment it changes (rulebook § 9), then the channels it sees (#5764),
+ * moment it changes, then the channels it sees (#5764),
  * then its permissions. A role in a tier
  * lists each permission with what it ends up with, On or Off, and a menu of
  * three answers: the same as the tier, On, Off (Discord's per-role override:

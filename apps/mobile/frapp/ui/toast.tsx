@@ -33,8 +33,8 @@ import { Symbol } from "./symbol";
  * is where the keyboard, the composer and the bars are (Paul, 2026-12-15,
  * #8045: every phone toast drops from the top).
  *
- * It is never the only sign of a success the screen itself could show
- * (P4.7), and never a stack: a new one replaces the one showing.
+ * It is never the only sign of a success the screen itself could show, and
+ * never a stack: a new one replaces the one showing.
  *
  * Something the member did that failed is an error toast (`errorToast`,
  * Paul, 2026-12-21, #8544): the problem symbol in the bad colour, one line

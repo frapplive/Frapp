@@ -1,7 +1,7 @@
 /**
  * The words the new Frapp's shared components show, on web and on the phone
  * (UI cutover Stage 1, #6445 and #6446; epic #6440). One home, so the same
- * moment reads the same on both apps (P6.5): a component imports its words
+ * moment reads the same on both apps: a component imports its words
  * from here and never types them.
  *
  * A screen still owns the words about its own things ("No tasks yet.", "You
@@ -11,9 +11,8 @@
 
 /**
  * The statuses a status symbol draws. Late is the same yellow clock as
- * waiting, and the word tells them apart (principle 7 and its 2026-12-01
- * note; rulebook § 5). A duplicate is two overlapping circles: someone else
- * on the list may be this person (#5985).
+ * waiting, and the word tells them apart (2026-12-01). A duplicate is two
+ * overlapping circles: someone else on the list may be this person (#5985).
  */
 export const STATUS_SYMBOLS = [
   "done",
@@ -133,8 +132,8 @@ export function filterButtonLabel(count: number): string {
 }
 
 /**
- * The filters that are on, as removable chips under a page's header
- * (rulebook § 9, "Filtering a list"): each says its row and its value, and
+ * The filters that are on, as removable chips under a page's header:
+ * each says its row and its value, and
  * Clear all comes once two or more are on.
  */
 export const FILTER_CHIP_WORDS = {
@@ -195,7 +194,7 @@ export function toastSpokenLine(line: string, actionLabel?: string): string {
  * Ann Smith" is "MA", the rule both apps already drew a member by. A one-word
  * name is one letter. The same on both apps, so a person is the same letters
  * everywhere. An empty name gives an empty string: the caller draws the
- * loading shape, never a made-up identity (P2.4).
+ * loading shape, never a made-up identity.
  *
  * A chapter's mark is not this: it has its own precedence (logo, short name,
  * letters, initials) in `resolveChapterMark`.

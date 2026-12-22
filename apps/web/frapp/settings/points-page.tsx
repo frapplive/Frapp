@@ -62,7 +62,7 @@ import { SavedNumberRow } from "./saved-field";
  * rate and the proof switch. A tab's goal opens inside the window
  * (`?view=goal-points`), with everyone's goal and any role's own.
  *
- * Every number saves on its own when its field is left (rulebook § 9), and
+ * Every number saves on its own when its field is left, and
  * points are named in the chapter's own word (#6531). The model is
  * `@repo/hooks/points-hours-settings`; the phone's page is
  * `apps/mobile/frapp/settings/points-screen.tsx`.

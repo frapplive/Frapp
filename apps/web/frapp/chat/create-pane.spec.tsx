@@ -411,7 +411,7 @@ describe("Find a time, inside New event", () => {
   });
 });
 
-describe("a form's draft (principle 21)", () => {
+describe("a form's draft", () => {
   it("is kept while the form is away, and says so when it comes back", async () => {
     const user = userEvent.setup();
     const first = pane("task");
@@ -483,7 +483,7 @@ describe("a form's draft (principle 21)", () => {
   });
 });
 
-describe("a post on its way (principle 21)", () => {
+describe("a post on its way", () => {
   function later() {
     let answer: (value: { ok: boolean; error?: string }) => void = () =>
       undefined;

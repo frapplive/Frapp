@@ -222,8 +222,7 @@ export function ArrivalMark({ playing, holding }: Arrival) {
 /**
  * A light passing once over what it sits in (a `relative` box with its
  * overflow hidden), as the count lands. Nothing is left behind: at rest the
- * figures are neutral, and the chapter's colour stays for what is selected
- * (rulebook § 7, the accent).
+ * figures are neutral, and the chapter's colour stays for what is selected.
  */
 export function ArrivalSweep({ playing }: { playing: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);

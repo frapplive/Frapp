@@ -33,7 +33,7 @@ type JoinLink = ReturnType<typeof useJoinLink>;
 /**
  * The join link's switch and its live links. Turning it says which way it
  * failed; Copy link writes the whole join address (`mint`, each app's own,
- * from the token), never the token alone (rulebook § 4).
+ * from the token), never the token alone.
  */
 export function joinLinkControls({
   link,

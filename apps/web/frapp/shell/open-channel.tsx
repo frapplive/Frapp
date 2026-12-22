@@ -22,7 +22,7 @@ import { CHAT_PATH, PLACE_PATHS } from "./pages";
  *
  * The address says it (#6450): `/chat?channel=<id>`, or
  * `/messages?channel=<id>` for a direct conversation, so Back, a reload and
- * a shared link land on it (rulebook § 8). The chat page reads the address
+ * a shared link land on it. The chat page reads the address
  * and tells the shell here, so the sidebar lights the row without reading
  * the address itself (a layout that read it would need a Suspense boundary
  * of its own). With none named, the chat page opens the channel the app

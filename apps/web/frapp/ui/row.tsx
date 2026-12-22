@@ -18,7 +18,7 @@ import { S } from "./symbol";
 
 /**
  * A group: rows on one raised, edged surface, ruled apart by a line. A list
- * is rows in a group, never a card around every row (principle 16, P3.6). *
+ * is rows in a group, never a card around every row. *
  * It never shrinks. A pane's body is a flex column that scrolls, and the
  * group clips its rows to round its corners, so a group that could shrink
  * was squeezed to the pane's height and its rows cut off with nothing left
@@ -41,13 +41,13 @@ export function Group({ className, ...props }: ComponentPropsWithRef<"div">) {
  * The compact list row: a lead (a face, a symbol, a time), a title, one meta
  * line, and a trailing thing (a status symbol, a count, the one action done
  * most). A row only opens its thing; every other action lives on the thing's
- * own page (principle 1).
+ * own page.
  *
  * Give it `onOpen` (or `href`) and the whole row is the target, while a
  * trailing control stays its own. `emphasis` is for a list that marks what
- * is new: unread is white and bold, read is grey (principle 16). The title
+ * is new: unread is white and bold, read is grey. The title
  * and the meta line each stay on one line and truncate: a long name never
- * breaks the row (P5.1).
+ * breaks the row.
  */
 const ROW_SIZE_CLASSES = {
   base: "fr:min-h-row fr:py-2",
@@ -222,7 +222,7 @@ export function Row({
   /**
    * A planned second line under the meta, cut to one line: what a meeting's
    * minutes said (#5680). It is a line of its own, never a wrapped meta, so
-   * P5.1 holds. Most rows have none.
+   * a long name never breaks the row. Most rows have none.
    */
   detail?: ReactNode;
   trailing?: ReactNode;
@@ -241,7 +241,7 @@ export function Row({
    * row whose title is a sentence beside a number box at its end, in a
    * column of a two-up page (#7573), as the phone's `Row` has; or a row of
    * the sign-ups card in chat, whose referrer has to read whole (#5985).
-   * Every other row keeps one line (P5.1).
+   * Every other row keeps one line.
    */
   wrap?: boolean;
   /**
@@ -253,7 +253,7 @@ export function Row({
   /**
    * The thing's menu, opened by a right click anywhere on the row: the same
    * entries as the ⋯ the caller draws in `trailing` (`MoreMenu`), which
-   * stays the visible way in (P7.4). Empty, the row has none.
+   * stays the visible way in. Empty, the row has none.
    */
   menu?: MenuEntries;
   /** What the menu is for: `moreLabel(name)`. */

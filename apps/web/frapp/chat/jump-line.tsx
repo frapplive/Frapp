@@ -7,7 +7,7 @@ import { S } from "../ui/symbol";
 
 /**
  * What a jump that hasn't landed says, floating over the top of the
- * messages so nothing moves (P4.2): that it is looking, or why it couldn't
+ * messages so nothing moves: that it is looking, or why it couldn't
  * get there. The live region is always there and only its words change,
  * because a region added with its words already in it isn't announced.
  */

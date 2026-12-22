@@ -1,7 +1,7 @@
 import { matchesWordStarts, normalizeWords } from "./fuzzy-match";
 
 /**
- * One filter of a list, as both apps draw it (rulebook § 9): web's `FilterMenu`
+ * One filter of a list, as both apps draw it: web's `FilterMenu`
  * gives each a menu row that opens its options, and the phone's `FilterSheet`
  * gives each a sheet row that opens them in place. A screen on both apps
  * builds its rows in one shared function (the Directory's is

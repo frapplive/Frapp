@@ -466,7 +466,7 @@ describe("editMessage", () => {
     ],
     // A ValidationPipe 400 carries `message` as an array of field-named
     // lines, written for a developer: the member reads the shared map's
-    // words instead (principles.md P2.3).
+    // words instead.
     [
       "a validation refusal, without its field names",
       {

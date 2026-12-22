@@ -31,7 +31,7 @@ import type {
  * A prospect's page in the new look (R14Prospect, #6457 steps 3G3 and
  * 3G4): its words, and the pure rules that put its thread in order. Web's
  * prospect pane reads it now, and the phone's prospect screen when its step
- * builds it, so both say the same thing (P6.5).
+ * builds it, so both say the same thing.
  */
 
 /** The page's words. */

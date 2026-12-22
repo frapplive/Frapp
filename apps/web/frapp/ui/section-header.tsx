@@ -7,9 +7,9 @@ import { pressAttributes, wordsOf } from "./press-name";
 import { S } from "./symbol";
 
 /**
- * A section's title: small, muted, in sentence case, never bold capitals
- * (rulebook § 7). A count sits after it in the fainter grey, and one quiet
- * action may sit at the trailing edge ("Add people").
+ * A section's title: small, muted, in sentence case, never bold capitals. A
+ * count sits after it in the fainter grey, and one quiet action may sit at the
+ * trailing edge ("Add people").
  *
  * Pass `folded` and `onFoldedChange` and the title is a button that folds
  * the section, with the chevron after the name.

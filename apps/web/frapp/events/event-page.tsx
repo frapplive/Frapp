@@ -261,8 +261,7 @@ export function EventPage({
   const minutesRows: MenuEntry[] = minutesParts.rows;
   // The event's Edit, its whole form, is the ⋯'s first row: the name,
   // when, where and details change in place on the page itself (Paul,
-  // 2026-12-16), so the rest is a rare action, never a loud button
-  // (rulebook § 2, 11-30).
+  // 2026-12-16), so the rest is a rare action, never a loud button.
   const more =
     page.status === "ready"
       ? menu.entriesFor(page.event, {

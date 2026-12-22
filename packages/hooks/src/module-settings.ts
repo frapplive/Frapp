@@ -14,9 +14,9 @@ import {
 import type { TierRow, TieredRole } from "./role-tiers";
 
 /*
- * A module page of Chapter settings in the settings-rows shape (#6030,
- * rulebook § 9): the values its rows show and the pages those rows open. Pure,
- * with no React and no request, so web and the phone read the same words
+ * A module page of Chapter settings in the settings-rows shape (#6030): the
+ * values its rows show and the pages those rows open. Pure, with no React and
+ * no request, so web and the phone read the same words
  * (`@repo/hooks/module-settings`).
  */
 

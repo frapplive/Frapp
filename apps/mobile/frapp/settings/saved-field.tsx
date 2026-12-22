@@ -135,7 +135,7 @@ function SavedMark() {
 
 /**
  * The one field on the phone's Settings pages whose typed text saves on its
- * own (rulebook § 9; #6033): Chapter profile's fields, a role's or a tier's
+ * own (#6033): Chapter profile's fields, a role's or a tier's
  * name, a member field's name, a pledge class's name. A number is a
  * `SavedNumberRow` (below), which saves the same way (#7573).
  * Web's is `apps/web/frapp/settings/saved-field.tsx`.

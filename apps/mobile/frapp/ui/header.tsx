@@ -145,12 +145,12 @@ type HeaderProps = {
 /**
  * A phone screen's header: the way back, the title, the actions. Every
  * pushed screen draws one, so there is always a visible way back beside the
- * swipe (rulebook § 8).
+ * swipe.
  *
  * The title is the light display face, large on a tab's own screen and a
  * step down beside a back arrow or a close, as the boards draw them
  * (R10Phones, R9bPhones). Its slots are web's page header's, in web's
- * order, so a page reads the same on both apps (P6).
+ * order, so a page reads the same on both apps.
  */
 export function Header({
   title,

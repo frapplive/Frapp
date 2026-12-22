@@ -25,7 +25,7 @@ import { RESOURCE_TOASTS } from "./resource-dialogs";
  * another folder or the top. A searchable list of the places the member may
  * put them (Cursor's and Descript's folder pickers on Mobbin), each saying
  * what moving there does to who sees them (`moveAccessNote`) before it is
- * picked. Picking moves: there is no second button (rulebook § 4).
+ * picked. Picking moves: there is no second button.
  *
  * A copy from the connected Drive folder is never offered a Move; if the API
  * refuses one anyway, its words show in the error toast.

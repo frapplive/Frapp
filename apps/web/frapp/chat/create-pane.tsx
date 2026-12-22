@@ -66,19 +66,18 @@ export type CreatePosts = {
 /**
  * The plus's Poll, Event and Task (R6Composer, #6450 step 3c), each in the
  * pane beside the conversation, where a thread or the details open: a form
- * docks in place, never over the chat (rulebook § 2, "No overlay side
- * cards"), and a dialog is for a short question only (frapp-ui.md § Dialog).
- * No board draws the forms, so each follows the rulebook's create form: a
- * borderless title, then property rows, each opening its picker in place,
- * and one main button in the header that names the thing ("Create poll"),
- * greyed with its reason until the form is ready (rulebook § 9, principle
- * 13). They post what today's plus posts, through the same writes, so the
- * cards 3a draws read them: a poll through the outbox like a message, an
- * event and a task as `/event` and `/task` make them.
+ * docks in place, never over the chat, and a dialog is for a short question
+ * only (frapp-ui.md § Dialog). No board draws the forms, so each is the one
+ * create form: a borderless title, then property rows, each opening its picker
+ * in place, and one main button in the header that names the thing ("Create
+ * poll"), greyed with its reason until the form is ready. They post what
+ * today's plus posts, through the same writes, so the cards 3a draws read them:
+ * a poll through the outbox like a message, an event and a task as `/event` and
+ * `/task` make them.
  *
  * The draft is kept per conversation while the form is away (a thread takes
  * the pane, another conversation opens) and says "Draft restored" when it
- * comes back; the X asks before it throws work away (principle 21).
+ * comes back; the X asks before it throws work away.
  */
 export function CreatePane({
   kind,

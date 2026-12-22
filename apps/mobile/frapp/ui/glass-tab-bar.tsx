@@ -44,7 +44,7 @@ type GlassTabBarProps<Key extends string> = {
  * a glass circle beside it (R10Phones). The tab you are on sits on a grey
  * lens that fills its slot, an even `space[1]` inside the bar all round, and
  * its symbol and word wear the chapter's colour, which marks only what is
- * selected (principle 25). The lens is the held grey, never a coloured fill
+ * selected. The lens is the held grey, never a coloured fill
  * (Paul's pick, 2026-12-03, #6707; Slack, WhatsApp and Telegram on iOS 26
  * draw it so). It is solid on purpose: the chapter engine holds accent text
  * to AA on `--popover`, the held grey's twin, so the word stays readable

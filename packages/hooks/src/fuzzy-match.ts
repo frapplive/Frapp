@@ -77,7 +77,7 @@ export function matchesWordStarts(label: string, query: string): boolean {
  * over its label and its second, quieter line together, so "rec ch" finds
  * a member whose detail line is "Recruitment Chair". The new Frapp's
  * `Picker` on web and on the phone both ask this, so the same letters leave
- * the same rows in both apps (P6.3).
+ * the same rows in both apps.
  */
 export function optionMatchesSearch(
   option: { label: string; detail?: string },

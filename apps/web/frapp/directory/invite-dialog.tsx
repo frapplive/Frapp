@@ -40,7 +40,7 @@ import { errorToast, toast } from "../ui/toast";
  * at sits beside Send ("As New Member"), from the roles the viewer may
  * invite into. Under it, the other way in: the chapter's link for that
  * role, with when it stops working and Copy link, or Make a link when the
- * role has none. Nobody is ever handed a token (rulebook § 4).
+ * role has none. Nobody is ever handed a token.
  */
 export function InviteDialog({
   open,

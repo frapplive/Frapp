@@ -20,9 +20,9 @@ import { Popover } from "./popover";
 import { S } from "./symbol";
 
 /**
- * A date is picked, never typed and never a native input (P7.6, rulebook
- * § 4). The pill reads the day written out ("Saturday, December 12", with
- * the year only when it is not this one) and opens a month.
+ * A date is picked, never typed and never a native input. The pill reads the
+ * day written out ("Saturday, December 12", with the year only when it is not
+ * this one) and opens a month.
  *
  * The month is a grid a keyboard can walk: the arrows move by a day and by a
  * week, Home and End go to the week's ends, Page Up and Page Down change the

@@ -12,8 +12,8 @@ import { Picker } from "./picker";
 import { LinkButton } from "./section-header";
 
 /**
- * A list's filters, as both halves of rulebook § 9's "Filtering a list" draw
- * them in the new look. The rows themselves are `FilterRow`s from
+ * A list's filters, as the Filter button and the chips under it draw
+ * them. The rows themselves are `FilterRow`s from
  * `@repo/hooks/filter-rows`, built once per screen for web and the phone.
  *
  * `FilterRowsBody` is what the header's `FilterButton` opens: a row per
@@ -23,8 +23,7 @@ import { LinkButton } from "./section-header";
  * `ActiveFilterChips` is the line under the header while a filter is on: one
  * picked chip per filter, saying its row and its value, whose X puts it back
  * to any; and Clear all once two or more are on. With nothing on it draws
- * nothing, so nothing sits between the header and the first row at rest
- * (§ 2).
+ * nothing, so nothing sits between the header and the first row at rest.
  */
 export function FilterRowsBody({ filters }: { filters: readonly FilterRow[] }) {
   return (

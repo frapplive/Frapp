@@ -30,8 +30,8 @@ import { errorToast } from "../ui/toast";
  * minutes starts them (`useStartMinutes`) and opens the one-page editor; a
  * meeting whose minutes this member can already read opens them instead.
  *
- * A pane, not a dialog: the list grows with Show older (rulebook § 2, "Big
- * things are big"), as Upload is a pane over the same place. `new` is a
+ * A pane, not a dialog: the list grows with Show older,
+ * as Upload is a pane over the same place. `new` is a
  * one-shot mark, so leaving replaces the address and Back never opens it
  * again.
  */

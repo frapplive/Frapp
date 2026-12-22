@@ -34,7 +34,7 @@ const GroupLook = createContext<"pane" | "bare">("pane");
 
 /**
  * A group: rows on one edged surface, ruled apart by a line. A list is rows
- * in a group, never a card around every row (principle 16, P3.6). On the
+ * in a group, never a card around every row. On the
  * phone a group is the pane itself: it takes the pane's surface and corners
  * and sits inside the screen's inset (the boards' `.fone .grp`).
  *
@@ -150,7 +150,7 @@ type RowProps = {
   /**
    * A planned second line under the meta, cut to one line: what a meeting's
    * minutes said (#5680), as web's `detail`. A line of its own, never a
-   * wrapped meta, so P5.1 holds. Most rows have none.
+   * wrapped meta, so a long name never breaks the row. Most rows have none.
    */
   detail?: string;
   /**
@@ -158,8 +158,7 @@ type RowProps = {
    * whose title is a sentence ("Flag adjustments of this many points or
    * more") beside a number box at its end (#7573), on a phone too narrow
    * for both on one line; or a row of the sign-ups card in chat, whose
-   * referrer has to read whole (#5985). Every other row keeps one line
-   * (P5.1).
+   * referrer has to read whole (#5985). Every other row keeps one line.
    */
   wrap?: boolean;
   /**
@@ -190,7 +189,7 @@ type RowProps = {
   onHold?: () => void;
   /** This row's thing is the one that is open or picked. */
   current?: boolean;
-  /** The thing's menu: a long press opens it, the same rows as its More button (P7.4). */
+  /** The thing's menu: a long press opens it, the same rows as its More button. */
   menu?: readonly MenuEntry[];
   /**
    * `sheet` opens the menu as a sheet headed by this row, which stays in
@@ -248,8 +247,8 @@ const SPOKEN_PREFIX = "spoken-";
 /**
  * The compact list row: a lead, a title, one meta line and a trailing
  * thing. A row only opens its thing; every other action lives on the
- * thing's own page (principle 1). The title and the meta line each stay on
- * one line and truncate: a long name never breaks the row (P5.1).
+ * thing's own page. The title and the meta line each stay on
+ * one line and truncate: a long name never breaks the row.
  */
 export function Row(props: RowProps) {
   return <RowView {...props} />;

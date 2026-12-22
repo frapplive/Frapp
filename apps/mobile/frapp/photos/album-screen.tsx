@@ -144,7 +144,7 @@ function AlbumPage({
   const [confirming, setConfirming] = useState<ConfirmAsk | null>(null);
   const [pickingCover, setPickingCover] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
-  // The photo a write is running on, dimmed in place (P4.2).
+  // The photo a write is running on, dimmed in place.
   const [busyPhoto, setBusyPhoto] = useState<string | null>(null);
 
   // A new album arrives with `add=1` and opens into Add photos, once: the

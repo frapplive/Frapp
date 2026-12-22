@@ -40,7 +40,7 @@ import { CopyWordsButton } from "../ui/copy-button";
  * chapter's link for that role, with when it stops working and Copy link,
  * or Make a link when the role has none, which copies the link it makes. The
  * button itself says Copied or Couldn't copy (#8554). Nobody is ever handed a
- * token (rulebook § 4).
+ * token.
  */
 export function InviteSheet({
   open,
@@ -289,7 +289,7 @@ export function InviteSheet({
   );
 }
 
-/** The share button's name: an icon says Share (rulebook § 4). */
+/** The share button's name: an icon says Share. */
 
 const styles = StyleSheet.create({
   inset: { paddingHorizontal: size.screenInset, paddingBottom: space[2] },

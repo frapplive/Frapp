@@ -8,13 +8,13 @@ import { useAccent } from "./provider";
 
 /**
  * A switch: one setting that is on or off, and takes effect the moment it
- * is pressed (rulebook § 9, "Settings save on their own"). The boards' `.tg`,
+ * is pressed, with no Save. The boards' `.tg`,
  * first needed on the phone by a channel's details ("Pinned to the top of
  * your list", #7038), as on web.
  *
  * It is the phone's own switch, the one a thumb already knows from its
  * Settings, painted in the new look: on wears the chapter's colour, because
- * a switch that is on is a thing that is on (principle 25); off is a quiet
+ * a switch that is on is a thing that is on; off is a quiet
  * track. It has no words of its own: the row it sits in names it, and
  * `label` says the same to a screen reader.
  *

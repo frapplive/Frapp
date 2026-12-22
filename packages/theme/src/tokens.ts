@@ -156,7 +156,7 @@ export const color = {
   badPressed: "#f47c7c",
   onBad: "#0b0a0d",
 
-  /** Frapp's own gold, only where Frapp speaks as itself (principle 25). */
+  /** Frapp's own gold, only where Frapp speaks as itself. */
   houseGold: "#e7c86b",
   houseGoldWash: "rgba(231, 200, 107, 0.14)",
   /**
@@ -1474,7 +1474,7 @@ export const typingDots = {
  * light bars with arrow buttons). A thin neutral thumb on a clear track, shown
  * while the pointer is over the region that scrolls and hidden at rest, as
  * macOS, Slack and Linear draw it. Never the chapter's colour: a scroll bar is
- * chrome that should blend in, not something selected (principle 25).
+ * chrome that should blend in, not something selected.
  *
  * Web writes it once for every region, in `frapp.css`'s base layer
  * (`frapp-css.ts`); the phone sets `indicatorOnPhone` on the new tree's shared

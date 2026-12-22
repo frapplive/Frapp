@@ -8,7 +8,7 @@ import { DiscardDialog } from "./dialog";
 import { LinkButton } from "./section-header";
 
 /**
- * The unsaved-changes guard (Paul, 2026-11-30; principle 21): never lose
+ * The unsaved-changes guard (Paul, 2026-11-30): never lose
  * someone's work.
  *
  * - **Leaving keeps the draft.** Back, Escape, a click away or another page
