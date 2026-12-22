@@ -10,6 +10,7 @@ import {
   markChannelReadMutationKey,
   markNotificationReadOnOpenMutationKey,
 } from "@repo/hooks";
+import { isAccessRefusal } from "@repo/hooks/access-hold";
 import { SIGN_IN_REFRESH_UNREACHABLE_MESSAGE } from "@repo/hooks/auth-error-copy";
 import { createReportingCaches } from "@/lib/sentry/query-errors";
 import { forgetCachedChatPhotos } from "@/lib/chat/photo-cache";
@@ -107,7 +108,9 @@ export function retryQuery(failureCount: number, error: unknown): boolean {
  * (`spec/ui/resilience/api-retry.md` § Reads, § Writes).
  */
 function retryOnceIfRetryable(failureCount: number, error: unknown): boolean {
-  return failureCount < 1 && isRetryableFailure(error);
+  return (
+    failureCount < 1 && !isAccessRefusal(error) && isRetryableFailure(error)
+  );
 }
 
 /**
@@ -230,11 +233,19 @@ export function noteRefreshedSignInToken(): void {
  */
 export function clearProductQueryCache(): void {
   queryClient.clear();
-  // Chat photos cached on disk go with the cache too: they outlive the
-  // session entirely.
+  forgetKeptOnPhone();
+}
+
+/**
+ * Deletes everything this phone keeps of a member's chat and chapter: on
+ * sign-out, and for a member the access check says has lost the chapter
+ * (`useKeptCopy`, #8691).
+ */
+export function forgetKeptOnPhone(): void {
+  // Chat photos cached on disk outlive the session entirely.
   forgetCachedChatPhotos();
   // And the unread counts saved for the next launch's first paint (#4006).
   forgetUnreadMemory();
-  // And what launch paints from before the network answers (#5768).
+  // And what launch draws from before the network answers (#5768).
   forgetFirstPaint();
 }

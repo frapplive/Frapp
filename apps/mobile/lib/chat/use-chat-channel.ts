@@ -61,6 +61,7 @@ import {
   type MentionPick,
   type MentionRolePick,
 } from "@repo/validation";
+import { useGateOpen } from "@repo/hooks/kept-gate";
 import { errorCopy, MemberFacingError } from "@repo/hooks/error-copy";
 import {
   useCallback,
@@ -717,8 +718,11 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     the viewer actually changes — which *should* re-attach — so it does not
     churn the way an object identity does.
   */
+  // Not while the access check is out: a channel drawn from the kept copy
+  // takes no live message (#8691, as web's `LiveBindings` waits).
+  const checked = useGateOpen();
   useEffect(() => {
-    if (!channelId || !viewerId) return;
+    if (!channelId || !viewerId || !checked) return;
     let cancelled = false;
     let attached = false;
 
@@ -734,7 +738,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       // races the boot would decrement someone else's subscription.
       if (attached) chatRealtime.unsubscribe(channelId);
     };
-  }, [channelId, viewerId]);
+  }, [channelId, viewerId, checked]);
 
   // The outbox hydrate genuinely does depend on the scope — it replays this
   // member's unsent rows — so it keeps `ctx` and runs on its own, exactly as
@@ -1251,7 +1255,17 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       }
       return queued;
     },
-    [alreadySent, apiClient, forgetPhotoJobs, photos, cancelDraftTimer, channelId, ctx, drafts, setPhotos],
+    [
+      alreadySent,
+      apiClient,
+      forgetPhotoJobs,
+      photos,
+      cancelDraftTimer,
+      channelId,
+      ctx,
+      drafts,
+      setPhotos,
+    ],
   );
   const sendInFlight = useCallback(
     () => alreadySent(currentChannelIdRef.current),

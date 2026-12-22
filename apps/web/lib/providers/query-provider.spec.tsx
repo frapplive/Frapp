@@ -1,4 +1,9 @@
 import { render, screen, waitFor } from "@testing-library/react";
+import {
+  accessHold,
+  endAccessHold,
+  startAccessHold,
+} from "@repo/hooks/access-hold";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -181,6 +186,14 @@ describe("QueryProvider — offline mutations", () => {
  * and each repeat is a write the throttler counts. What may have reached the
  * origin, or may pass next time, still gets the two retries.
  */
+/** What a held request fails with when the access check refuses (#8691). */
+async function accessRefusal(): Promise<unknown> {
+  startAccessHold();
+  const waiting = accessHold()!;
+  endAccessHold(false);
+  return waiting.catch((error: unknown) => error);
+}
+
 describe("QueryProvider — which failed mutations retry", () => {
   async function attemptsFor(failWith: unknown): Promise<number> {
     const settled: string[] = [];
@@ -209,6 +222,10 @@ describe("QueryProvider — which failed mutations retry", () => {
       expect(await attemptsFor({ statusCode, message: "Refused" })).toBe(1);
     },
   );
+
+  it("sends nothing more once the access check has refused it", async () => {
+    expect(await attemptsFor(await accessRefusal())).toBe(1);
+  });
 
   it.each([
     ["a 500", { statusCode: 500 }],
@@ -279,6 +296,10 @@ describe("QueryProvider — which failed queries retry", () => {
       expect(await attemptsFor({ statusCode, message: "Refused" })).toBe(1);
     },
   );
+
+  it("asks nothing more once the access check has refused it", async () => {
+    expect(await attemptsFor(await accessRefusal())).toBe(1);
+  });
 
   it("reads the status from `status` as well as `statusCode`", async () => {
     expect(await attemptsFor({ status: 403 })).toBe(1);

@@ -1,4 +1,9 @@
 import { describe, expect, it } from "vitest";
+import {
+  accessHold,
+  endAccessHold,
+  startAccessHold,
+} from "@repo/hooks/access-hold";
 import { queryClient, retryQuery } from "./query-client";
 
 /**
@@ -47,10 +52,19 @@ describe("query retry", () => {
     expect(retryDelay(0, { statusCode: 500 })).toBe(1000);
   });
 
+  it("never retries a read the access check refused (#8691)", async () => {
+    startAccessHold();
+    const waiting = accessHold()!;
+    endAccessHold(false);
+    const refused: unknown = await waiting.catch((error: unknown) => error);
+    expect(retry(0, refused)).toBe(false);
+  });
+
   it("never retries a definitive refusal, the throttler's 429 included (#3550)", () => {
     const throttled = {
       statusCode: 429,
-      message: "Too many requests in a short time. Wait a minute, then try again.",
+      message:
+        "Too many requests in a short time. Wait a minute, then try again.",
       requestId: "r",
     };
     for (const statusCode of [400, 401, 403, 404, 409, 422]) {

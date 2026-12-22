@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useKeptShell } from "@repo/hooks/kept-shell";
 import { KEPT_ROW_MAX_AGE_MS, KEPT_ROW_MAX_CHARS } from "@repo/hooks/kept-rows";
 import {
   SHELL_CACHE_ROOT,
@@ -15,12 +16,7 @@ import {
   shellIdentityFrom,
   writeShellRow,
 } from "./shell-cache";
-import {
-  keepShellAnswers,
-  ShellCacheSync,
-  useShellCached,
-  useShellIdentity,
-} from "./shell-cache-sync";
+import { keepShellAnswers, ShellCacheSync } from "./shell-cache-sync";
 
 const A = { authUserId: "auth-a", chapterId: "chapter-1" };
 const ROSTER = [{ user_id: "u-1", display_name: "Winston", avatar_url: null }];
@@ -101,7 +97,7 @@ describe("shell cache rows", () => {
     expect(localStorage.getItem("frapp.nav.collapsed")).toBe("1");
   });
 
-  it("keeps only the name and photo of the member's own record", () => {
+  it("keeps only the id, name and photo of the member's own record", () => {
     expect(
       shellIdentityFrom({
         id: "u-me",
@@ -110,7 +106,11 @@ describe("shell cache rows", () => {
         email: "p@example.test",
         phone: "+15555550100",
       }),
-    ).toEqual({ display_name: "Paul Carlson", avatar_url: "https://x/a.png" });
+    ).toEqual({
+      id: "u-me",
+      display_name: "Paul Carlson",
+      avatar_url: "https://x/a.png",
+    });
     expect(shellIdentityFrom({ display_name: " ", avatar_url: null })).toBe(
       null,
     );
@@ -151,6 +151,7 @@ describe("keeping and offering (#5049)", () => {
     const rows = readShellRows(A);
     expect([...rows.keys()].sort()).toEqual(["chapter", "me", "roster"]);
     expect(rows.get("me")?.data).toEqual({
+      id: null,
       display_name: "Paul",
       avatar_url: null,
     });
@@ -158,8 +159,62 @@ describe("keeping and offering (#5049)", () => {
     expect(rows.get("chapter")?.data).toEqual({
       name: "Beta Theta Omega",
       logo_url: null,
-      branding: null,
-      enabled_modules: null,
+    });
+  });
+
+  it("keeps the member's own roles here, and nothing of their other chapters", async () => {
+    const client = new QueryClient();
+    const stop = keepShellAnswers(client, A);
+    await client.fetchQuery({
+      queryKey: ["chapters", "accessible"],
+      queryFn: () => [
+        { chapter_id: "chapter-1", role_ids: ["r-1"], chapter: { name: "A" } },
+        { chapter_id: "chapter-2", role_ids: ["r-2"], chapter: { name: "B" } },
+      ],
+    });
+    await client.fetchQuery({
+      queryKey: ["roles", "chapter-1"],
+      queryFn: () => [
+        { id: "r-1", name: "Member" },
+        { id: "r-9", name: "Alumni", system_key: "ALUMNI" },
+      ],
+    });
+    stop();
+    const rows = readShellRows(A);
+    expect(rows.get("roles")?.data).toEqual(["r-1"]);
+    expect(rows.has("alumni")).toBe(true);
+    expect(Object.values(localStorage).join("")).not.toContain("r-2");
+  });
+
+  it("keeps the channel list's headings and folds, and not who may see a category", async () => {
+    const client = new QueryClient();
+    const stop = keepShellAnswers(client, A);
+    await client.fetchQuery({
+      queryKey: ["channels", "categories"],
+      queryFn: () => [
+        { id: "k1", name: "Exec", display_order: 0, who_can_see: ["r-secret"] },
+      ],
+    });
+    await client.fetchQuery({
+      queryKey: ["chat-sidebar", "chapter-1"],
+      queryFn: () => ({
+        pinned_channel_ids: ["c1"],
+        collapsed_sections: ["needs-you"],
+        unread_only: false,
+        hide_muted: false,
+        sort: "recent",
+      }),
+    });
+    stop();
+    const rows = readShellRows(A);
+    expect(rows.get("categories")?.data).toEqual([
+      { id: "k1", name: "Exec", display_order: 0 },
+    ]);
+    expect(rows.get("arrangement")?.data).toEqual({
+      pinned_channel_ids: ["c1"],
+      collapsed_sections: ["needs-you"],
+      unread_only: false,
+      hide_muted: false,
     });
   });
 
@@ -193,85 +248,6 @@ describe("keeping and offering (#5049)", () => {
         required_role_ids: ["r-1"],
       },
     ]);
-  });
-
-  it("keeps Activity as the member's own lists: no chat text, nobody else's words (#6131)", async () => {
-    const client = new QueryClient();
-    const stop = keepShellAnswers(client, A);
-    const task = { id: "t-1", title: "Book the venue" };
-    await client.fetchQuery({
-      queryKey: ["activity", "chapter-1"],
-      queryFn: () => ({
-        needs_you: {
-          tasks: [task],
-          task_confirmations: [task],
-          task_extensions: [{ id: "x-1", reason: "My grandmother is ill" }],
-          hours_approvals: [{ id: "h-1", description: "Therapy volunteering" }],
-          polls: [{ question: "Q?", message: { body: "A DM's text" } }],
-          cards: [{ title: "Sign-up" }],
-          // A field the answer gains later isn't kept until someone says so.
-          something_new: ["kept by nobody"],
-        },
-        coming_up: [{ id: "e-1", name: "Chapter" }],
-        links: [{ url: "https://dm.example/private", title: "From a DM" }],
-        reminders: [{ id: "r-1", preview: "Remind me about this DM" }],
-        minutes: { to_write: [], drafts: [], taking_notes: [] },
-        made_by_you: {
-          polls: [{ question: "Mine?", message: { body: "text" } }],
-          tasks: [task],
-          task_items: [],
-          task_items_total: 0,
-          events: [],
-        },
-        needs_you_count: 3,
-        unavailable: ["links"],
-        week: { start: "s", end: "e" },
-        unread_since: null,
-        something_new: "kept by nobody",
-      }),
-    });
-    stop();
-    const kept = readShellRows(A).get("activity")?.data;
-    expect(kept).toEqual({
-      needs_you: {
-        tasks: [task],
-        task_confirmations: [task],
-        task_extensions: [],
-        hours_approvals: [],
-        polls: [],
-        cards: [],
-      },
-      coming_up: [{ id: "e-1", name: "Chapter" }],
-      links: [],
-      reminders: [],
-      minutes: { to_write: [], drafts: [], taking_notes: [] },
-      made_by_you: {
-        polls: [],
-        tasks: [task],
-        task_items: [],
-        task_items_total: 0,
-        events: [],
-      },
-      needs_you_count: 3,
-      unavailable: ["links"],
-      week: { start: "s", end: "e" },
-      unread_since: null,
-    });
-    const stored = Object.values(localStorage).join("");
-    for (const text of ["DM", "grandmother", "Therapy", "Sign-up", "nobody"]) {
-      expect(stored).not.toContain(text);
-    }
-  });
-
-  it("keeps no Activity row for an answer that isn't the read's shape", async () => {
-    const client = new QueryClient();
-    const stop = keepShellAnswers(client, A);
-    await client.fetchQuery({
-      queryKey: ["activity", "chapter-1"],
-      queryFn: () => ({ needs_you: null }),
-    });
-    stop();
-    expect(readShellRows(A).has("activity")).toBe(false);
   });
 
   it("doesn't write an unchanged answer again on a refetch", async () => {
@@ -335,11 +311,10 @@ describe("keeping and offering (#5049)", () => {
     writeShellRow(A, "events", [{ id: "e-1" }]);
     const client = new QueryClient();
     function Probe() {
-      const me = useShellIdentity();
-      const events = useShellCached<unknown[]>("events");
+      const kept = useKeptShell();
       return (
         <span data-testid="probe">
-          {me?.display_name ?? "none"}|{events?.length ?? 0}
+          {kept?.me?.display_name ?? "none"}|{kept?.events?.length ?? 0}
         </span>
       );
     }

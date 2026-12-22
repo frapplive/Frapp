@@ -42,6 +42,7 @@ vi.mock("@/lib/providers/network-provider", () => ({
   }),
 }));
 
+import { GateOpenProvider } from "@repo/hooks/kept-gate";
 import { ChapterPresenceProvider } from "./chapter-presence-provider";
 
 describe("ChapterPresenceProvider network gate", () => {
@@ -62,6 +63,24 @@ describe("ChapterPresenceProvider network gate", () => {
     );
 
     expect(useChapterPresence).toHaveBeenCalledWith(
+      expect.objectContaining({ enabled: true }),
+    );
+  });
+
+  it("stays off the chapter's presence until the access check passes (#8691)", () => {
+    const at = (checked: boolean) => (
+      <GateOpenProvider value={checked}>
+        <ChapterPresenceProvider>
+          <div />
+        </ChapterPresenceProvider>
+      </GateOpenProvider>
+    );
+    const view = render(at(false));
+    expect(useChapterPresence).toHaveBeenLastCalledWith(
+      expect.objectContaining({ enabled: false }),
+    );
+    view.rerender(at(true));
+    expect(useChapterPresence).toHaveBeenLastCalledWith(
       expect.objectContaining({ enabled: true }),
     );
   });

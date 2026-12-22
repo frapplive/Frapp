@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { useChapterAccent } from "@repo/hooks";
+import { useGateOpen } from "@repo/hooks/kept-gate";
 import { chapterAccentVars } from "@repo/chapter-theme/accent-vars";
 import { chatDeepLink } from "@/lib/chat/chat-links";
 import { useFollowReleaseRing } from "@/lib/follow-release-ring";
@@ -25,11 +26,12 @@ import {
   useGoToConversation,
   useOpenChannel,
 } from "./open-channel";
-import { CHAT_PATH, PAGE_PATHS, shellPageFor } from "./pages";
+import { CHAT_PATH, drawsBeforeCheck, PAGE_PATHS, shellPageFor } from "./pages";
 import { RememberAddress } from "./place-address";
 import { AwayHostProvider } from "./away-host";
 import { ShellLive } from "./shell-live";
 import { ShellNotices } from "./shell-notices";
+import { FrappLoading } from "./system-pages";
 import { ShellWideProvider, useShellWideState } from "./shell-wide";
 import { Sidebar } from "./sidebar";
 import { PanelBesideContext, useWindowForm } from "./use-window-form";
@@ -57,14 +59,20 @@ import { WhatsNewHost } from "./whats-new-host";
  * conversation above every page, so it outlives a visit to `/ask` (#7365),
  * and `AwayHostProvider` holds While you were away above the sidebar, which
  * a narrow window draws only while it is open (#8298).
+ *
+ * A returning member gets the shell before the access check answers, drawn
+ * from what this browser kept (`useGateOpen`, #8691). Until it does, only the
+ * pages with a kept copy draw themselves; any other shows its loading shape,
+ * and nothing that opens or records by itself runs.
  */
 export function FrappShell({ children }: { children: ReactNode }) {
   const palette = useChapterAccent();
   const accent = palette ? chapterAccentVars(palette) : null;
+  const checked = useGateOpen();
   useFollowReleaseRing();
   return (
     <Window accent={accent ? (accent as CSSProperties) : undefined}>
-      <KeepFrame accent={accent} />
+      {checked ? <KeepFrame accent={accent} /> : null}
       {/* Click to content (#7604): every move in the shell is timed. */}
       <MoveTiming />
       <OpenChannelProvider>
@@ -90,6 +98,7 @@ function ShellBody({ children }: { children: ReactNode }) {
   // A file given the window (R4FileWide) folds the sidebar to its rail.
   const wide = useShellWideState();
   const page = shellPageFor(pathname);
+  const checked = useGateOpen();
   const openChannel = useOpenChannel();
   const [finding, setFinding] = useState(false);
   const onChat = page?.path === CHAT_PATH;
@@ -138,12 +147,12 @@ function ShellBody({ children }: { children: ReactNode }) {
       {/* The shell's notices (Get the desktop app, Role preview, Get the
           app) sit over the page, beside the sidebar (3H, #7693). */}
       <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:gap-pane-gap">
-        <ShellNotices />
+        {checked ? <ShellNotices /> : null}
         <main className="fr:flex fr:min-h-0 fr:min-w-0 fr:flex-1 fr:gap-pane-gap">
           {/* Always this wrapper, so opening the panel never remounts the page. */}
           <div className={panelOver ? "fr:hidden" : "fr:contents"}>
             <PanelBesideContext.Provider value={panel && !panelOver}>
-              {children}
+              {checked || drawsBeforeCheck(page) ? children : <FrappLoading />}
             </PanelBesideContext.Provider>
           </div>
           {panelOver ? (
@@ -170,7 +179,7 @@ function ShellBody({ children }: { children: ReactNode }) {
           }
         />
       ) : null}
-      <WhatsNewHost />
+      {checked ? <WhatsNewHost /> : null}
     </>
   );
 }

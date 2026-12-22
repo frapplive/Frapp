@@ -30,7 +30,7 @@
 For a PR that changes `apps/web/frapp/**` or `apps/mobile/frapp/**`: how the change was run, and what was seen. Fill in the lines that apply; delete this section otherwise.
 
 - **Web:** the `web-app-walk` job link or its summary line, or "web walk not run" and why (a stacked PR runs no CI; a phone-only change skips it).
-- **Phone:** how it was run and what was seen, or "not run on a phone" and why. No walk runs on a phone PR: when this one changes sign-in, Chat home, opening a channel or sending, start **Mobile emulator proof** on this branch and link it, because a walk that fails stops the next phone update.
+- **Phone:** how it was run and what was seen, or "not run on a phone" and why. No walk runs on a phone PR: when this one changes sign-in, Chat home, opening a channel, or sending a message or a photo, start **Mobile emulator proof** on this branch and link it, because a walk that fails stops the next phone update.
 
 ## Checklist
 

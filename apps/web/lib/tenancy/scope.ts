@@ -8,8 +8,8 @@
  *
  *  - the chat first-chunk read cache and the outbound drafts/outbox database
  *    (`lib/chat/chat-scope.ts`, which re-exports this),
- *  - the shell cache (`lib/shell-cache/`), which holds the last roster,
- *    events and activity a member saw in a chapter.
+ *  - the shell cache (`lib/shell-cache/`), which holds what a member last
+ *    saw of a chapter's shell.
  *
  * `chat-scope.ts` used to own the definition and said why in its own header:
  * "two derivations of 'who is this' would be two things that can drift apart —
