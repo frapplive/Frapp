@@ -1166,8 +1166,8 @@ export function mentionLabelFor(displayName: string): string {
  *
  * The name as written resolves through the exact-name tier, since the
  * resolver builds the same name list from the same roster. Shared by both
- * composers' pickers (web's tiptap suggestion, mobile's `ChatComposer`), so a
- * member picked on either sends the same body.
+ * composers' pickers (web and phone), so a member picked on either sends the
+ * same body.
  */
 export function mentionPickLabel(displayName: string): string {
   return spacedMentionName(displayName) ?? mentionLabelFor(displayName);
@@ -1492,9 +1492,8 @@ const HANDLE_TAIL = /^[\p{L}\p{M}\p{N}_'’.-]*/u;
 /**
  * The mention being typed at `caret`, or `null` when the caret is not in one.
  *
- * A plain text input has no editor plugin to say this (web's tiptap
- * suggestion does), so mobile's composer asks here on every change of text or
- * selection. The query spans a space only while it still opens one of
+ * A plain text input has no editor plugin to say this, so the composers ask
+ * here on every change of text or selection. The query spans a space only while it still opens one of
  * `names` (`spacedMentionNames`), which also widen what a pick replaces,
  * and never past a label in `picked`, the draft's picks so far.
  */
