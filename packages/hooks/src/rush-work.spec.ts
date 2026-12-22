@@ -220,6 +220,7 @@ describe("a board card's symbol and line (R14Board, #7360)", () => {
     bid_acceptance_recorded_at: null,
     created_by_name: "Finn Gallagher",
     origin: "manual" as const,
+    possible_duplicate_id: null,
   };
 
   it("shows the most pressing of due, gone quiet and waiting to confirm", () => {
@@ -231,6 +232,7 @@ describe("a board card's symbol and line (R14Board, #7360)", () => {
     };
     expect(rushCardMark(waiting, 7, TODAY)).toEqual({
       kind: "waiting",
+      status: "waiting",
       word: "Waiting to confirm",
     });
     expect(
@@ -240,6 +242,7 @@ describe("a board card's symbol and line (R14Board, #7360)", () => {
     const quiet = { ...CARD, created_at: "2026-11-01T18:00:00.000Z" };
     expect(rushCardMark(quiet, 7, TODAY)).toEqual({
       kind: "stale",
+      status: "waiting",
       word: "Needs follow-up",
     });
     expect(
@@ -250,6 +253,30 @@ describe("a board card's symbol and line (R14Board, #7360)", () => {
     expect(
       rushCardMark({ ...CARD, follow_up_on: "2026-11-27" }, 7, TODAY),
     ).toBeNull();
+  });
+
+  it("says someone else may be them, after a follow-up due and before going quiet", () => {
+    const quiet = {
+      ...CARD,
+      created_at: "2026-11-01T18:00:00.000Z",
+      possible_duplicate_id: "other",
+    };
+    expect(rushCardMark(quiet, 7, TODAY)).toEqual({
+      kind: "duplicate",
+      status: "duplicate",
+      word: "Possible duplicate",
+    });
+    expect(
+      rushCardMark({ ...quiet, follow_up_on: TODAY }, 7, TODAY)?.kind,
+    ).toBe("due");
+  });
+
+  it("marks nothing once the work is over, or in a Closed stage", () => {
+    const pair = { ...CARD, possible_duplicate_id: "other" };
+    expect(
+      rushCardMark({ ...pair, closed_reason: "no_response" }, 7, TODAY),
+    ).toBeNull();
+    expect(rushCardMark(pair, 7, TODAY, true)).toBeNull();
   });
 
   it("says an open bid's last day, else the last contact, else who added them", () => {

@@ -481,6 +481,29 @@ export class SupabaseInterestFormRepository implements IInterestFormRepository {
     return count ? null : data;
   }
 
+  async findProspectPair(
+    chapterId: string,
+    candidateId: string,
+  ): Promise<{ id: string; user_id: string | null }[]> {
+    const { data: offers, error } = await this.supabase
+      .from('interest_form_submissions')
+      .select('link_candidate_id')
+      .eq('chapter_id', chapterId)
+      .eq('candidate_id', candidateId)
+      .not('link_candidate_id', 'is', null);
+    if (error) throw new SupabaseQueryError(error);
+    const { data, error: readError } = await this.supabase
+      .from('rush_candidates')
+      .select('id, user_id')
+      .eq('chapter_id', chapterId)
+      .in('id', [
+        candidateId,
+        ...(offers ?? []).flatMap((offer) => offer.link_candidate_id ?? []),
+      ]);
+    if (readError) throw new SupabaseQueryError(readError);
+    return data ?? [];
+  }
+
   async linkNamesake(
     chapterId: string,
     candidateId: string,

@@ -16,11 +16,13 @@ import {
   useComposerHold,
   useComposerSendLater,
   useMyPermissions,
+  useRosterCatchUp,
   useViewerUserId,
 } from "@repo/hooks";
 import { threadTitle } from "@repo/hooks/chat-row-facts";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
+import { useThreadMessages } from "@repo/hooks/thread-messages";
 import {
   can,
   COMPOSER_WORDS,
@@ -56,12 +58,8 @@ import {
   type ScreenChannel,
   WithConversationRoom,
 } from "./screen-channel";
-import {
-  Composer,
-  ComposerHeld,
-  ComposerRefusal,
-  type ComposerSend,
-} from "./composer";
+import { Composer, type ComposerSend } from "./composer";
+import { ComposerHeld, ComposerRefusal } from "./composer-box";
 import { ScheduledLine } from "./scheduled";
 import { useThreadAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
@@ -242,10 +240,10 @@ function Thread({
     [viewerId, react, unreact],
   );
   // Who reacted (#6627), on the first message and every reply.
-  const reactable = useMemo(
-    () => (root ? [root, ...thread.messages] : thread.messages),
-    [root, thread.messages],
-  );
+  const reactable = useThreadMessages(root, thread.messages);
+  // As the channel: a new member is named above their reply. The channel's
+  // own catch-up never sees replies, nor a first message it doesn't hold.
+  useRosterCatchUp([], reactable);
   // Edit (#7667): the message being changed waits above the composer, as
   // in the channel (#6990), and saves through the thread's writes, which
   // name the row's home: the first message edits as a channel post, a

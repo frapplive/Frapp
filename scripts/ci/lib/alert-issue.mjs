@@ -38,6 +38,15 @@ import { ALERT_ROUTING } from "./ops-docs.mjs";
 export const ALERT_LOOKUP_LABEL = "incident";
 export const ALERT_ASSIGNEE = "pdcarlson";
 
+// Results in the `needs` context that mean a job did not do its work.
+// `cancelled` and `timed_out` are included deliberately: a cancelled deploy is
+// not a deploy, a job stopped by its own timeout reads `cancelled`, and treating
+// it as benign is precisely the "green history" failure these alerts exist to
+// end. `abandoned` is a job GitHub never found a machine for ("The job was not
+// acquired by Runner"): seen in `toJSON(needs)` on 2026-12-22, run 50958719902,
+// where the Actions API calls the same job `cancelled` with no steps.
+export const FAILED_RESULTS = new Set(["failure", "cancelled", "timed_out", "abandoned"]);
+
 // Every identity `defineAlert` made. The functions below refuse anything else,
 // so an identity can't be assembled by hand with a label of its own or without
 // the lookup label, the half-copy #1731 was filed to prevent.

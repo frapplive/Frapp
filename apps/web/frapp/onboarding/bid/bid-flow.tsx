@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { statusOf } from "@repo/api-sdk";
 import {
-  bidArrivedInput,
-  bidHouseInput,
+  bidArrivedCounts,
+  bidHouseCounts,
   inviteSharerName,
   useAcceptBid,
   useAcceptedBidHouse,
@@ -83,7 +83,7 @@ export function takeRememberedBidToken(): string | null {
  *   and the ways in, under the rush email it was sent to, masked.
  * - Signed in: "You have a bid, Leo.", the one-yes rule, Hold to accept and
  *   Say no. The hold is the yes: signing in never accepts by itself.
- * - Joined: your room lights with your face and a ring, "Welcome home,
+ * - Joined: your window lights with a ring, "Welcome home,
  *   Leo." and the class's count, then Your room, the door once, and the
  *   class's channel (`BidWelcome`).
  * - Signed in as another address: Wrong account, before the hold when the
@@ -249,7 +249,7 @@ export function BidFlow({ token }: { token: string | null }) {
               line={BID_WORDS.goneLine}
             />
           }
-          house={(width) => <House state="outline" width={width} />}
+          house={(width) => <House state="empty" width={width} />}
           panel={null}
         />
       );
@@ -280,7 +280,7 @@ export function BidFlow({ token }: { token: string | null }) {
           heading={
             <JoinHeading gold eyebrow="Frapp" title={BID_WORDS.openBid} />
           }
-          house={(width) => <House state="outline" width={width} />}
+          house={(width) => <House state="empty" width={width} />}
           panel={
             <>
               <p className="fr:m-0 fr:text-center fr:text-meta fr:text-text-muted">
@@ -303,7 +303,7 @@ export function BidFlow({ token }: { token: string | null }) {
             line={BID_WORDS.noneLine(session.user?.email ?? null)}
           />
         }
-        house={(width) => <House state="outline" width={width} />}
+        house={(width) => <House state="empty" width={width} />}
         panel={
           <Button
             variant="main"
@@ -334,7 +334,7 @@ export function BidFlow({ token }: { token: string | null }) {
     | { id?: string; display_name?: string | null; avatar_url?: string | null }
     | undefined;
 
-  // ── Joined: your room lights, then the steps ──────────────────────────
+  // ── Joined: your window lights, then the steps ──────────────────────────
   if (joined) {
     if (welcome) {
       return (
@@ -360,17 +360,9 @@ export function BidFlow({ token }: { token: string | null }) {
         }
         house={(width) => (
           <House
-            input={bidArrivedInput(
-              bid,
-              {
-                name: user?.display_name ?? firstName,
-                photo: user?.avatar_url ?? null,
-                userId: user?.id ?? null,
-              },
-              joined,
-            )}
+            counts={bidArrivedCounts(bid, joined)}
             state="arriving"
-            chapter={{ name: chapter }}
+            chapter={{ name: chapter, accent: bid.chapter.accent_color }}
             width={width}
           />
         )}
@@ -389,16 +381,16 @@ export function BidFlow({ token }: { token: string | null }) {
   const status = saidNo ? "declined" : bid.status;
   const closed = status !== "open" && status !== "accepted";
   // An accepted bid's read carries no house: a member signed into the
-  // chapter sees their own, anyone else the outline.
+  // chapter sees their own, anyone else a dark house.
   const drawHouse = (width: number) => (
     <House
-      input={
-        status === "accepted" && acceptedHouse
+      counts={
+        status === "accepted"
           ? acceptedHouse
-          : bidHouseInput(bid, { mineOut: status === "open" })
+          : bidHouseCounts(bid, { mineOut: status === "open" })
       }
       state={closed ? "greyed" : "lit"}
-      chapter={{ name: chapter }}
+      chapter={{ name: chapter, accent: bid.chapter.accent_color }}
       width={width}
     />
   );
@@ -672,7 +664,7 @@ export function BidHolding() {
     <JoinFrame
       label={BID_WORDS.openBid}
       heading={null}
-      house={(width) => <House state="outline" width={width} />}
+      house={(width) => <House state="empty" width={width} />}
       panel={null}
     />
   );
@@ -691,7 +683,7 @@ function BidProblem({
     <JoinFrame
       label={BID_WORDS.openBid}
       heading={null}
-      house={(width) => <House state="outline" width={width} />}
+      house={(width) => <House state="empty" width={width} />}
       panel={<ErrorCard error={error} retrying={retrying} onRetry={onRetry} />}
     />
   );

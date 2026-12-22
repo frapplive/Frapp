@@ -99,6 +99,10 @@ In each Vercel project → Settings → Domains:
 default 307 to `www.frapp.live` and keeps the path (read from the project's domain list,
 2026-09-28).
 
+`www.frapp.live/help` is the help site. Mintlify builds it from the repo's `help/` folder, and the rewrites in
+`apps/landing/vercel.json` pass those requests on, so it needs no DNS record. Mintlify's own settings have to hold the same
+address (Site > Publishing, `www.frapp.live/help`), or every page answers 404.
+
 A merge to `main` never moves these hostnames. Only the `--prod` upload re-points them, and only a
 Deploy production run with scope `full` that isn't a dry run and gets past the migration apply,
 the API deploy and the health check reaches that upload. A dry run, a `migrations-only` run,

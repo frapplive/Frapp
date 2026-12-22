@@ -224,9 +224,9 @@ describe("the phone's bid screen", () => {
     expect(words).toContain(JOIN_WORDS.apple);
     expect(words).toContain(JOIN_WORDS.email);
     expect(words).not.toContain(BID_WORDS.holdToAccept);
-    // The house with your room kept, its lights coming on.
+    // The house with your window kept, its lights coming on.
     expect(
-      tree!.root.findAll((node) => node.props.testID === "house-building"),
+      tree!.root.findAll((node) => node.props.testID === "house-lit"),
     ).toHaveLength(1);
   });
 
@@ -329,13 +329,7 @@ describe("the phone's bid screen", () => {
     state.preview = read(
       bid({ status: "accepted", house: null, class_yes: 0, class_out: 0 }),
     );
-    state.acceptedHouse = {
-      classes: [{ id: "class-spring", name: "Spring 2027" }],
-      residents: [],
-      invitedPending: 0,
-      viewer: null,
-      seenAt: null,
-    };
+    state.acceptedHouse = { home: 9, total: 9, yours: "home" };
     const words = draw();
     expect(words).toContain(BID_WORDS.saidYesTo("Northfield"));
     expect(words).toContain(JOIN_WORDS.terms.lead);
@@ -442,7 +436,7 @@ describe("the phone's bid screen", () => {
     expect(text()).toContain(BID_WORDS.keepOpen);
     // The house stays behind the sheet.
     expect(
-      tree!.root.findAll((node) => node.props.testID === "house-building"),
+      tree!.root.findAll((node) => node.props.testID === "house-lit"),
     ).toHaveLength(1);
     const note = tree!.root.find(
       (node) =>

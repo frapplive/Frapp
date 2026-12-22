@@ -25,8 +25,8 @@ import {
  * above the file fails as a regression; one below it is printed, for a
  * recording run to bring the file down.
  *
- * **Signed in only, in the new look.** CI's `web-request-budget` job runs it
- * against the demo seed with the demo president in `new_frapp_preview`, after
+ * **Signed in only, in the new look.** CI runs it as an
+ * advisory step of `web-app-walk`, against the demo seed with the demo president in `new_frapp_preview`, after
  * a production build. Locally, the same setup as `settings-switch.spec.ts`:
  *
  *   PLAYWRIGHT_BASE_URL=http://localhost:3000 REQUEST_BUDGET=1 \

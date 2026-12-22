@@ -51,6 +51,10 @@ export const UI_PAIRS = [
     phone: {
       shells: [
         "apps/mobile/frapp/chat/composer.tsx",
+        "apps/mobile/frapp/chat/composer-box.tsx",
+        "apps/mobile/frapp/chat/composer-field.tsx",
+        "apps/mobile/frapp/chat/composer-strips.tsx",
+        "apps/mobile/frapp/chat/composer-tools.tsx",
         "apps/mobile/frapp/ui/send-button.tsx",
         "apps/mobile/frapp/chat/composer-uploads.tsx",
         "apps/mobile/frapp/chat/composer-gif.tsx",

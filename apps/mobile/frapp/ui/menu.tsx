@@ -496,6 +496,8 @@ type MoreMenuProps = {
   symbol?: Extract<SymbolName, "more" | "settings">;
   /** Its recorded name (#8313); "More" unless the page names it. */
   track?: string;
+  /** `above` stands the menu on the dots, for a "..." low on the screen. */
+  side?: MenuSide;
 };
 
 /**
@@ -510,6 +512,7 @@ export function MoreMenu({
   size: step = "large",
   symbol = "more",
   track = "More",
+  side,
 }: MoreMenuProps) {
   const menu = useMenu();
   const button = useRef<View>(null);
@@ -527,7 +530,7 @@ export function MoreMenu({
           onPress={(event) => menu.openAt(event, button.current)}
         />
       </View>
-      <Menu at={menu.at} entries={entries} onClose={menu.close} />
+      <Menu at={menu.at} entries={entries} onClose={menu.close} side={side} />
     </>
   );
 }

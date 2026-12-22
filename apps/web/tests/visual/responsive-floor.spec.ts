@@ -39,7 +39,7 @@ import { SIGNED_IN, openScreen, useDemoSession } from "./signed-in";
  * new Frapp, whose gate draws nothing until the account's reads answer, so
  * the sessionless harness this ran on until then measured a blank window.
  * The floor runs instead on the signed-in stack of `web-app-walk`, a
- * required job (`scripts/ci/web-walk-stack.sh app-walk`, `APP_WALK=1`),
+ * required job (`scripts/ci/web-walk.sh app-walk`, `APP_WALK=1`),
  * against the demo chapter's populated pages, which the old harness never
  * reached; in `web-responsive-floor` it skips. By hand, on the cloud
  * sandbox's stack with the demo seeded and the API and web app up, from

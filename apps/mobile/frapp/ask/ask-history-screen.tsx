@@ -32,7 +32,7 @@ import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { toast } from "../ui/toast";
-import { useAskAccess } from "./ask-access";
+import { useMayAsk } from "./ask-access";
 
 /** The symbol each kind of thing a chat made shows on its row (R11History). */
 const MADE_SYMBOL: Record<AskHistoryMade, SymbolName> = {
@@ -55,7 +55,7 @@ const MADE_SYMBOL: Record<AskHistoryMade, SymbolName> = {
  */
 export function AskHistoryScreen() {
   const router = useRouter();
-  const access = useAskAccess();
+  const access = useMayAsk();
   const { open, reset, conversationId } = useAsk();
   const list = useAskConversations({ enabled: access === "yes" });
   const rows = list.data;

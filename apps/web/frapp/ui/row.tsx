@@ -175,7 +175,8 @@ function RowFrame({
         ) : null}
       </div>
       {trailing ? (
-        <div className="fr:relative fr:ml-auto fr:flex fr:shrink-0 fr:items-center fr:gap-2">
+        // A mark alone is part of the row: a press on it opens the row.
+        <div className="fr:relative fr:ml-auto fr:flex fr:shrink-0 fr:items-center fr:gap-2 fr:has-[>svg:only-child]:pointer-events-none">
           {trailing}
         </div>
       ) : null}
@@ -202,6 +203,7 @@ export function Row({
   emphasis = "normal",
   onOpen,
   href,
+  newTab = false,
   current = false,
   wrap = false,
   trailingFolds = false,
@@ -230,6 +232,8 @@ export function Row({
   onOpen?: () => void;
   /** Or the address it opens. */
   href?: string;
+  /** With `href`: another site's address, which opens in its own tab. */
+  newTab?: boolean;
   /** This row's thing is the one open beside the list. */
   current?: boolean;
   /**
@@ -295,7 +299,18 @@ export function Row({
       member={member}
       className={className}
       target={
-        href ? (
+        href && newTab ? (
+          <a
+            {...recorded}
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={label}
+            className={targetClass}
+          >
+            {title}
+          </a>
+        ) : href ? (
           // A client navigation, as the sidebar's rows are: the window, the
           // cache and a showing toast all stay.
           <Link

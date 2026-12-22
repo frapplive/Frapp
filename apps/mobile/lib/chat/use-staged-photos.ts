@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import { nextUploadProgress } from "@repo/chat-core/attachments";
-import type {
-  AttachmentPickResult,
-  UploadProgress,
-} from "./attachment-upload";
+import type { AttachmentPickResult, UploadProgress } from "./attachment-upload";
 
 /** How many photo uploads run at once: enough to fill LTE, few enough to finish in order. */
 const PHOTO_UPLOAD_CONCURRENCY = 3;
@@ -24,6 +21,8 @@ export interface NewStagedPhoto {
     onProgress: UploadProgress,
     signal: AbortSignal,
   ) => Promise<AttachmentPickResult>;
+  /** Called once if the photo is removed or abandoned before it is sent. */
+  cancel?: () => void;
 }
 
 /**
@@ -46,6 +45,7 @@ export interface StagedPhoto {
 
 interface PhotoJob {
   upload: NewStagedPhoto["upload"];
+  cancel?: NewStagedPhoto["cancel"];
   /** Which attempt this is: a queued attempt whose job was replaced or removed is skipped. */
   token: object;
   /** Stops the running attempt: set once it starts. */
@@ -91,7 +91,9 @@ export function useStagedPhotos(
   // nothing removed keeps a place in the queue or asks for a link (#8530).
   const dropJobs = useCallback((keys: Iterable<string>) => {
     for (const key of [...keys]) {
-      photoJobsRef.current.get(key)?.controller?.abort();
+      const job = photoJobsRef.current.get(key);
+      job?.controller?.abort();
+      job?.cancel?.();
       photoJobsRef.current.delete(key);
     }
   }, []);
@@ -125,7 +127,11 @@ export function useStagedPhotos(
   }, []);
 
   const startPhotoJob = useCallback(
-    (key: string, upload: NewStagedPhoto["upload"]) => {
+    (
+      key: string,
+      upload: NewStagedPhoto["upload"],
+      cancel?: NewStagedPhoto["cancel"],
+    ) => {
       const token = {};
       photoQueueRef.current.push(() => {
         if (photoJobsRef.current.get(key)?.token !== token) {
@@ -166,7 +172,7 @@ export function useStagedPhotos(
             pumpPhotoQueue();
           });
       });
-      photoJobsRef.current.set(key, { upload, token });
+      photoJobsRef.current.set(key, { upload, cancel, token });
       pumpPhotoQueue();
     },
     [pumpPhotoQueue, updatePhoto],
@@ -187,7 +193,7 @@ export function useStagedPhotos(
       onMutateRef.current?.();
       setPhotos((current) => [...current, ...staged]);
       staged.forEach((photo, index) =>
-        startPhotoJob(photo.key, picked[index]!.upload),
+        startPhotoJob(photo.key, picked[index]!.upload, picked[index]!.cancel),
       );
     },
     [startPhotoJob],
@@ -208,7 +214,7 @@ export function useStagedPhotos(
       if (!job) return;
       onRetryRef.current?.();
       updatePhoto(key, { status: "uploading", progress: 0, reason: null });
-      startPhotoJob(key, job.upload);
+      startPhotoJob(key, job.upload, job.cancel);
     },
     [startPhotoJob, updatePhoto],
   );
@@ -226,7 +232,9 @@ export function useStagedPhotos(
     if (ready.length === 0) return [];
     const takenKeys = new Set(ready.map((photo) => photo.key));
     for (const key of takenKeys) photoJobsRef.current.delete(key);
-    setPhotos((current) => current.filter((photo) => !takenKeys.has(photo.key)));
+    setPhotos((current) =>
+      current.filter((photo) => !takenKeys.has(photo.key)),
+    );
     return ready.map((photo) => photo.attachment);
   }, [photos]);
 

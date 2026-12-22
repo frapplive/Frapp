@@ -28,7 +28,7 @@ const HASH_CHECK_DISABLE =
 const JOBS = {
   "web-responsive-floor": "npm run test:floor -w apps/web",
   "landing-fold": "npm run test:fold -w apps/landing",
-  "web-app-walk": "bash scripts/ci/web-walk-stack.sh app-walk",
+  "web-app-walk": "bash scripts/ci/web-walk.sh app-walk",
 };
 
 function at(text, needle, from = 0) {

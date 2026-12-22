@@ -109,12 +109,10 @@ const REQUIRED_ENV_VARS = [
 //     AI_ASSEMBLYAI_MONTHLY_CAP_USD
 //                        the spend caps in dollars; unset is the default in
 //                        config/ai-spend-config.ts (validateAiSpendEnv)
-//   - AI_STORED_TEXT_KEY  seals the AI text Frapp keeps (a reported exchange,
-//                        the Ask diagnostics window); unset, none is kept.
+//   - AI_STORED_TEXT_KEY  seals the AI text Frapp keeps (reports, Ask
+//                        History, the words in the suggestion change
+//                        record); unset, none is kept.
 //                        "<key id>:<base64 of 32 bytes>", checked at boot
-//   - AI_DIAGNOSTICS_CHAPTER_ID  the one chapter offered the 14-day Ask
-//                        diagnostics window; needs the key above
-//                        (config/ai-stored-text-config.ts)
 //
 // Optional, sealing calendar subscription links (config/calendar-feed-config.ts).
 // Unset, links already handed out keep working but none can be shown or made:

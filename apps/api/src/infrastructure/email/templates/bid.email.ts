@@ -1,5 +1,6 @@
 import type { SendBidEmailParams } from '#domain/adapters/email.interface';
 import { BID_WORDS, bidEmailFooter } from '@repo/validation';
+import type { HouseCounts } from '@repo/validation/house';
 import {
   clipName,
   emailFooter,
@@ -11,9 +12,8 @@ export const BID_HOUSE_CONTENT_ID = 'house';
 
 /**
  * The tallest the picture sits, in CSS pixels: about the board's frame
- * (`N-BidStates`), so a big chapter's house doesn't push "Open your bid"
- * off a phone's first screen. A taller house is drawn smaller, and past
- * that keeps its lower floors.
+ * (`N-BidStates`), so the house doesn't push "Open your bid"
+ * off a phone's first screen.
  */
 export const BID_PICTURE_MAX_HEIGHT = 360;
 
@@ -22,14 +22,14 @@ export type BidEmailPicture = {
   /** Its size in the email, in CSS pixels (the PNG is twice this). */
   width: number;
   height: number;
-  /** Every room it draws besides yours, for its words. */
-  rooms: number;
+  /** Who is home in it, for its words. */
+  counts: HouseCounts;
 };
 
 /**
  * A bid's link to the prospect (#6561; `N-BidStates`, "The bid email"):
- * "Northfield is offering you a bid", the picture of the house with a room
- * waiting on the ground floor (#6566), the line in Paul's words, one
+ * "Northfield is offering you a bid", the picture of the house with your
+ * window waiting beside the door (#6566), the line in Paul's words, one
  * button, when it's open until and who sent it, and Paul's footer. Nothing
  * asks for a reply, and it carries no reply-to: a prospect texts the
  * brother who gave the bid (Paul, 2026-12-14).
@@ -56,7 +56,7 @@ export function bidEmail(
               contentId: BID_HOUSE_CONTENT_ID,
               width: picture.width,
               height: picture.height,
-              alt: BID_WORDS.emailHouseAlt(chapter, picture.rooms, className),
+              alt: BID_WORDS.emailHouseAlt(chapter, picture.counts, className),
             },
           ]
         : []),

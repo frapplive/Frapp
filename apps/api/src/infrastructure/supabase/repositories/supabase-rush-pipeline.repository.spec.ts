@@ -83,6 +83,25 @@ const note = (id: string, candidate_id: string) => ({
   updated_at: AT,
 });
 
+const submission = (
+  id: string,
+  candidate_id: string,
+  link: string | null,
+  created_at = AT,
+) => ({ id, candidate_id, link_candidate_id: link, created_at });
+const LATER = '2026-01-02T00:00:00.000Z';
+const twin = (side: 'a' | 'b', n: number) =>
+  `0${side}000000-0000-4000-8000-00000000${n}`;
+/** Two sign-ups that offer one hand-added namesake, and two offers over. */
+const submissions = (side: 'a' | 'b', newest: string) => [
+  submission(`sub-${side}-older`, twin(side, 5930), twin(side, 5931)),
+  submission(`sub-${side}`, newest, twin(side, 5931), LATER),
+  submission(`sub-${side}-answered`, newest, null),
+  // A link left this namesake its own submission; the offer came late.
+  submission(`sub-${side}-stale`, newest, twin(side, 5932)),
+  submission(`sub-${side}-linked`, twin(side, 5932), null),
+];
+
 /**
  * Twins in every pipeline table. The child tables point at their own
  * chapter's candidate and tag, so those columns are exempt from collision;
@@ -109,6 +128,10 @@ const seed = () => ({
     inA(note(NOTE_A, CANDIDATE_A)),
     inB(note(NOTE_B, CANDIDATE_B)),
   ],
+  interest_form_submissions: [
+    ...submissions('a', CANDIDATE_A).map(inA),
+    ...submissions('b', CANDIDATE_B).map(inB),
+  ],
 });
 
 const collisionExempt = {
@@ -116,6 +139,7 @@ const collisionExempt = {
   rush_candidate_ratings: ['candidate_id'],
   rush_candidate_votes: ['candidate_id'],
   rush_candidate_notes: ['candidate_id'],
+  interest_form_submissions: ['candidate_id', 'link_candidate_id'],
 };
 
 describe('SupabaseRushPipelineRepository — tenant scope', () => {
@@ -164,6 +188,19 @@ describe('SupabaseRushPipelineRepository — tenant scope', () => {
         repo.listVotes(CHAPTER_B),
       );
       expect(rows.map((r) => r.candidate_id)).toEqual([CANDIDATE_B]);
+    });
+
+    it('listNamesakeOffers, the open ones, newest first', async () => {
+      const rows = await harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.listNamesakeOffers(CHAPTER_B),
+      );
+      expect(rows).toEqual([
+        { candidate_id: CANDIDATE_B, link_candidate_id: twin('b', 5931) },
+        {
+          candidate_id: twin('b', 5930),
+          link_candidate_id: twin('b', 5931),
+        },
+      ]);
     });
 
     it("listNotes, and none for another chapter's candidate", async () => {
