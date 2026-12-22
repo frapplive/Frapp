@@ -41,7 +41,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useRecordMentionOptions: () => ({ options: [], isLoading: false }),
   useRecordMentionLabelFor: () => taskLabelForStub,
   useRefreshTaskMentionsAfterSend: () => refreshTaskMentionsStub,
-  useRequestChatUploadUrl: () => ({ mutateAsync: vi.fn() }),
+  useRequestChatUploadUrls: () => ({ mutateAsync: vi.fn() }),
   useUploadSignedUrl: () => ({ mutateAsync: vi.fn() }),
 }));
 

@@ -176,7 +176,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     refetch: vi.fn(),
   }),
   useToggleGifFavorite: () => ({ mutate: vi.fn() }),
-  useRequestChatUploadUrl: () => ({ mutateAsync: uploads.mint }),
+  useRequestChatUploadUrls: () => ({ mutateAsync: uploads.mint }),
   useUploadSignedUrl: () => ({ mutateAsync: uploads.put }),
   useCurrentChapter: () => ({
     data: { enabled_modules: {} },
@@ -1014,10 +1014,14 @@ describe("files and photos in a thread's reply", () => {
     resetStagedFilesForTests();
     URL.createObjectURL = vi.fn(() => "blob:thread-picked");
     URL.revokeObjectURL = vi.fn();
-    uploads.mint.mockReset().mockResolvedValue({
-      storage_path: "chapters/c1/thread-photo.png",
-      upload_url: "https://storage.test/put",
-    });
+    uploads.mint
+      .mockReset()
+      .mockImplementation(async ({ body }: { body: { files: unknown[] } }) => ({
+        tickets: body.files.map(() => ({
+          storage_path: "chapters/c1/thread-photo.png",
+          upload_url: "https://storage.test/put",
+        })),
+      }));
     uploads.put.mockReset().mockResolvedValue(undefined);
   });
 
@@ -1036,13 +1040,16 @@ describe("files and photos in a thread's reply", () => {
     await waitFor(() =>
       expect(uploads.mint).toHaveBeenCalledWith({
         id: "c1",
-        body: expect.objectContaining({
-          filename: "shot.png",
-          content_type: "image/png",
-          for_thread: true,
-        }),
-        // Removing the file aborts a link still waiting out the limit (#8530).
         signal: expect.any(AbortSignal),
+        body: {
+          files: [
+            expect.objectContaining({
+              filename: "shot.png",
+              content_type: "image/png",
+            }),
+          ],
+          for_thread: true,
+        },
       }),
     );
 
@@ -1090,12 +1097,15 @@ describe("files and photos in a thread's reply", () => {
     await waitFor(() =>
       expect(uploads.mint).toHaveBeenCalledWith({
         id: "c1",
-        body: expect.objectContaining({
-          filename: "notes.pdf",
-          for_thread: true,
-        }),
-        // Removing the file aborts a link still waiting out the limit (#8530).
         signal: expect.any(AbortSignal),
+        body: {
+          files: [
+            expect.objectContaining({
+              filename: "notes.pdf",
+            }),
+          ],
+          for_thread: true,
+        },
       }),
     );
     expect(
@@ -1144,12 +1154,15 @@ describe("files and photos in a thread's reply", () => {
     await waitFor(() =>
       expect(uploads.mint).toHaveBeenCalledWith({
         id: "c1",
-        body: expect.objectContaining({
-          filename: "flyer.png",
-          for_thread: true,
-        }),
-        // Removing the file aborts a link still waiting out the limit (#8530).
         signal: expect.any(AbortSignal),
+        body: {
+          files: [
+            expect.objectContaining({
+              filename: "flyer.png",
+            }),
+          ],
+          for_thread: true,
+        },
       }),
     );
 
@@ -1339,12 +1352,15 @@ describe("files and photos in a thread's reply", () => {
     await waitFor(() =>
       expect(uploads.mint).toHaveBeenCalledWith({
         id: "c1",
-        body: expect.objectContaining({
-          filename: "thread-drop.png",
-          for_thread: true,
-        }),
-        // Removing the file aborts a link still waiting out the limit (#8530).
         signal: expect.any(AbortSignal),
+        body: {
+          files: [
+            expect.objectContaining({
+              filename: "thread-drop.png",
+            }),
+          ],
+          for_thread: true,
+        },
       }),
     );
     await waitFor(() =>
@@ -1366,8 +1382,8 @@ describe("files and photos in a thread's reply", () => {
     await waitFor(() =>
       expect(uploads.mint).toHaveBeenCalledWith({
         id: "c1",
-        body: expect.not.objectContaining({ for_thread: true }),
         signal: expect.any(AbortSignal),
+        body: expect.not.objectContaining({ for_thread: true }),
       }),
     );
     await waitFor(() =>

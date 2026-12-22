@@ -1,6 +1,12 @@
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import { definitiveRefusalMessage } from "@repo/chat-core/chat-client";
 import { errorCopy } from "@repo/hooks/error-copy";
+import {
+  chatUploadLink,
+  type PickUploadLinks,
+  type RequestChatUploadUrls,
+} from "@repo/hooks/pick-upload-links";
+import type { ChatUploadFileBody } from "@repo/hooks/use-chat";
 import { blobSource, uploadResumable } from "@repo/hooks/resumable-upload";
 import {
   readPreviewUpload,
@@ -15,19 +21,44 @@ import {
   type PutSignedFile,
 } from "../photo-upload";
 
-/** The upload-URL mint: `useRequestChatUploadUrl().mutateAsync`. */
+/** One file's upload link: its ask in a pick (`mintInPick`), or a list of one (`mintOne`). */
 export type MintChatUpload = (input: {
   id: string;
-  body: {
-    filename: string;
-    content_type: string;
-    with_preview?: boolean;
-    size_bytes?: number;
-    duration_seconds?: number;
-    for_thread?: boolean;
-  };
+  body: ChatUploadFileBody & { for_thread?: boolean };
   signal?: AbortSignal;
 }) => Promise<unknown>;
+
+/**
+ * File `index`'s mint within its pick (`chatPickLinks`). Removing the file
+ * (its `signal`) stops its wait, and the pick's request once every file in
+ * it is removed.
+ */
+export function mintInPick(
+  pick: PickUploadLinks<ChatUploadFileBody, unknown>,
+  index: number,
+): MintChatUpload {
+  // The pick's request carries the thread flag for all its files.
+  return ({ body, signal }) => pick.mint(index, splitThread(body)[0], signal);
+}
+
+/** One file's link on its own: a list of one (a video). */
+export function mintOne(requestUrls: RequestChatUploadUrls): MintChatUpload {
+  return ({ id, body, signal }) => {
+    const [file, forThread] = splitThread(body);
+    return chatUploadLink(requestUrls, id, file, { forThread, signal });
+  };
+}
+
+/** A file's body without the thread flag, which goes on the request. */
+function splitThread({
+  for_thread: forThread,
+  ...file
+}: ChatUploadFileBody & { for_thread?: boolean }): [
+  ChatUploadFileBody,
+  boolean,
+] {
+  return [file, forThread === true];
+}
 
 /**
  * One photo or file sent from chat, up to the bucket, on web (videos go

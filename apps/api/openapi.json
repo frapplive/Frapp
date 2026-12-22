@@ -4788,7 +4788,63 @@
             "bearer": []
           }
         ],
-        "summary": "Generate a signed upload URL for a chat file attachment",
+        "summary": "Generate a signed upload URL for one chat file attachment. Kept for app builds already in the stores; current clients use upload-urls",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
+    "/v1/channels/{id}/upload-urls": {
+      "post": {
+        "operationId": "ChatController_requestUploadUrls_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestChatUploadUrlsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatUploadTicketsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Signed upload URLs for every file of one pick, at most as many as a message carries, in the order asked",
         "tags": [
           "Chat"
         ]
@@ -35400,6 +35456,71 @@
           "upload_url",
           "storage_path",
           "message_id"
+        ]
+      },
+      "ChatUploadFileDto": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string",
+            "description": "Original filename"
+          },
+          "content_type": {
+            "type": "string",
+            "description": "MIME content type (e.g. image/png)"
+          },
+          "size_bytes": {
+            "type": "number",
+            "description": "File size in bytes, if known. Rejected server-side against the upload size ceiling when present."
+          },
+          "with_preview": {
+            "type": "boolean",
+            "description": "Also mint an upload URL for a smaller JPEG copy of this photo, which readers draw in the timeline, or for a video’s first frame. Ignored unless content_type is an image or a video."
+          },
+          "duration_seconds": {
+            "type": "number",
+            "description": "A video’s length in whole seconds, as the client measured it. Required for a video, with size_bytes, and refused under 1; ignored for any other file."
+          }
+        },
+        "required": [
+          "filename",
+          "content_type"
+        ]
+      },
+      "RequestChatUploadUrlsDto": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "minItems": 1,
+            "maxItems": 10,
+            "description": "Every file of one pick, at most as many as a message carries. The answer’s tickets are in the same order.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatUploadFileDto"
+            }
+          },
+          "for_thread": {
+            "type": "boolean",
+            "description": "The file is for a reply inside a message thread (#3785). Authorizes as a thread write, which a read-only channel allows, so mint and send agree for a thread reply under an announcement."
+          }
+        },
+        "required": [
+          "files"
+        ]
+      },
+      "ChatUploadTicketsDto": {
+        "type": "object",
+        "properties": {
+          "tickets": {
+            "description": "One per file asked for, in the same order.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatUploadUrlResponseDto"
+            }
+          }
+        },
+        "required": [
+          "tickets"
         ]
       },
       "ChannelReadStampDto": {
