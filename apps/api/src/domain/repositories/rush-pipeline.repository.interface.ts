@@ -8,6 +8,7 @@ import type {
   RushCandidateNote,
   RushCandidateRating,
   RushCandidateTag,
+  RushFormSubmission,
   RushSettingsPatch,
   RushSettingsRow,
   RushStage,
@@ -90,12 +91,10 @@ export interface IRushPipelineRepository {
   ): Promise<{ candidate_id: string; voter_id: string }[]>;
 
   /**
-   * The namesakes still offered (#5985), newest submission first: each
-   * sign-up form's prospect with the hand-added one its submission offered.
+   * Every interest-form submission that has a prospect, newest first: who
+   * signed up and when, and which namesakes are offered (#5985).
    */
-  listNamesakeOffers(
-    chapterId: string,
-  ): Promise<{ candidate_id: string; link_candidate_id: string }[]>;
+  listFormSubmissions(chapterId: string): Promise<RushFormSubmission[]>;
 
   listNotes(
     candidateId: string,
@@ -166,6 +165,23 @@ export interface IRushPipelineRepository {
   /** Writes the fields `patch` names, creating the row on the first save. */
   saveSettings(
     chapterId: string,
-    patch: RushSettingsPatch,
+    patch: RushSettingsPatch & { card_channel_warned_at?: null },
   ): Promise<RushSettingsRow>;
+  /**
+   * Marks the card channel's "no longer private enough" notice as sent, if
+   * the channel is still `channelId` and no notice went yet (#5985). True
+   * when this call is the one that marked it, so the notice goes once.
+   */
+  claimCardChannelWarning(
+    chapterId: string,
+    channelId: string,
+  ): Promise<boolean>;
+  /**
+   * Clears that mark while the channel is still `channelId`, so the notice
+   * is tried again: the claimer couldn't send it, or had no one to tell.
+   */
+  releaseCardChannelWarning(
+    chapterId: string,
+    channelId: string,
+  ): Promise<void>;
 }

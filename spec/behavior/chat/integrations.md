@@ -174,11 +174,12 @@ A lost answer, or a write whose card didn't post, closes the sheet and says so i
 ## Server-originated kinds (anti-forgery)
 
 A `points`, `task`, `event`, `hours`, `rush`, or `system_audit` card asserts that a server-side side effect happened (a committed ledger row, a created task, event, service entry, or rush candidate, an audit entry).
-A client therefore **cannot** post these kinds directly: `chat.service.sendMessage` rejects any send whose `kind` is in `SERVER_ONLY_KINDS` (`event`, `points`, `task`, `hours`, `rush`, `system_audit`, `imported`, `ask_answer`, `minutes`, `bid_accepted`) unless the trusted internal caller sets `system_originated: true` (never exposed on `SendMessageDto`).
+A client therefore **cannot** post these kinds directly: `chat.service.sendMessage` rejects any send whose `kind` is in `SERVER_ONLY_KINDS` (`event`, `points`, `task`, `hours`, `rush`, `system_audit`, `imported`, `ask_answer`, `minutes`, `bid_accepted`, `rush_signups`) unless the trusted internal caller sets `system_originated: true` (never exposed on `SendMessageDto`).
 `PointsService.adjustPoints` is the only writer of `points` cards; `TaskService.create` is the only writer of `task` cards;
 `EventService.create` is the only writer of `event` cards (it posts through `EventAnnouncementService.postEventCard`);
 `ServiceEntryService.create` is the only writer of `hours` cards; `RushService.create` is the only writer of `rush` cards;
 `ChatService.sendMinutesCard` is the only writer of `minutes` cards ([`../meetings.md` § Sending minutes to a channel](../meetings.md#sending-minutes-to-a-channel)); `BidWelcomeService.postAcceptedCard` is the only writer of `bid_accepted` cards, keyed `client_message_id = 'bid-accepted:<candidate id>'` and sent as one stable reader of the channel, so every call that might be first to see a bid accepted posts the one card (#6561);
+`RushSignupsCardService` is the only writer of `rush_signups` cards, as Frapp and on the service-role path, keyed `client_message_id = 'rush-signups:<day>'` so a day has one card in a channel; the payload holds the day and no names ([`../ifc-recruitment.md` § What a submission does](../ifc-recruitment.md#what-a-submission-does), #5985);
 `system_audit` has two server-side writers: `PollService` (expiry notices, into the poll's own channel) and `ChapterOnboardingService` (the one-time welcome message, whose channel [`onboarding.md` § First-Officer Onboarding Wizard](../onboarding.md#first-officer-onboarding-wizard) owns).
 The `#chapter-audit` bridge worker was a third until it was removed on 2026-11-21, and `InviteService`'s acceptance notice was one until #5625 made it a notification.
 **Neither goes through `sendMessage`**: each writes on the service-role path instead.

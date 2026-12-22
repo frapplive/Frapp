@@ -176,9 +176,10 @@ updates:
     # is a caret and does not express that, so npm would accept a newer React
     # silently, hoist it, and kill apps/mobile on first render with "Invalid
     # hook call". Only booting the app on a device catches it.
-    # The versions themselves live in AGENTS.md § Gotchas — deliberately not
-    # repeated here, because this comment carried a stale pair for months.
-    # See AGENTS.md § Gotchas and PR #842.
+    # The version lives in the root `overrides`, and `npm run check:react-pin`
+    # (scripts/check-react-pin.mjs) fails when any site or lockfile copy leaves
+    # it. It is deliberately not repeated here, because this comment carried a
+    # stale pair for months. See PR #842.
     #
     # These families therefore move only as a version-locked set, via a
     # planned Expo SDK upgrade (#2329) — never as an isolated Dependabot bump.

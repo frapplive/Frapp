@@ -191,6 +191,11 @@ const STAGES = [
 
 /** Built from today on this machine, so the day holds in any time zone. */
 const TODAY = localIsoDate(new Date());
+const signedUp = (at: Date) => ({
+  at: at.toISOString(),
+  class_year: null,
+  referrer_name: null,
+});
 function daysAgo(days: number): string {
   const day = new Date();
   day.setDate(day.getDate() - days);
@@ -549,11 +554,15 @@ describe("Recruitment's Summary and Sign-ups (3G6, #7499)", () => {
     yesterday.setDate(yesterday.getDate() - 1);
     const pipeline = bigPipeline();
     pipeline.candidates.push(
-      prospect("owen", { display_name: "Owen Tran", origin: "pnm" }),
+      prospect("owen", {
+        display_name: "Owen Tran",
+        origin: "pnm",
+        sign_up: signedUp(new Date()),
+      }),
       prospect("old", {
         display_name: "Old Signup",
         origin: "pnm",
-        created_at: yesterday.toISOString(),
+        sign_up: signedUp(yesterday),
       }),
     );
     state.pipeline = pipeline;
@@ -605,7 +614,11 @@ describe("Recruitment's Summary and Sign-ups (3G6, #7499)", () => {
     state.permissions = [...EXEC, "rush:manage"];
     const pipeline = bigPipeline();
     pipeline.candidates = [
-      prospect("owen", { display_name: "Owen Tran", origin: "pnm" }),
+      prospect("owen", {
+        display_name: "Owen Tran",
+        origin: "pnm",
+        sign_up: signedUp(new Date()),
+      }),
       prospect("taken", {
         display_name: "Taken One",
         owner_id: "u2",
