@@ -1,6 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import {
-  houseInputFrom,
+  houseCountsFrom,
   useChannels,
   type House as HouseRead,
 } from "@repo/hooks";
@@ -37,7 +37,7 @@ export function OpenStep({
   school: string;
   logoUrl: string | null;
   /**
-   * The gable's chapter, as `chapters.name` will name it
+   * The mark's chapter, as `chapters.name` will name it
    * (`foundingMarkChapter`); `name` is the headings' own.
    */
   mark: { name: string; branding: Record<string, unknown> };
@@ -48,7 +48,9 @@ export function OpenStep({
   onLater: () => void;
 }) {
   const channels = useChannels();
-  const { chips, more } = foundingChannelChips(foundingChannelNames(channels.data));
+  const { chips, more } = foundingChannelChips(
+    foundingChannelNames(channels.data),
+  );
   return (
     <JoinFrame
       dimmed={dimmed}
@@ -62,10 +64,11 @@ export function OpenStep({
       }
       house={(width, height) => (
         <House
-          // Until the house is read, its outline: never a guessed room.
-          input={house ? houseInputFrom(house) : null}
-          state={house ? "arriving" : "blueprint"}
-          width={width} height={height}
+          // Until the house is read, an empty one: never a guessed window.
+          counts={house ? houseCountsFrom(house) : null}
+          state={house ? "arriving" : "empty"}
+          width={width}
+          height={height}
           chapter={{ ...mark, logoUrl }}
         />
       )}

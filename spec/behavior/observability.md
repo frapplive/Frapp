@@ -82,6 +82,7 @@ The decision and its rejected alternatives are [ADR-22](../architecture/adr/adr-
 
 ## Health Check
 - `GET /health` always answers 2xx while the process is up, because an error there reads as a dead instance to anything that would replace it. Whether a dependency is down is `/health/ready`'s answer.
+- The probes behind both are untraced, so a slow one never counts as a member's slow database call (#8177).
 - `GET /health/ready` keeps `commit` in its body, because every deploy check reads it.
 - Its messages name a fixed kind of problem and nothing else, because the route is public.
 - The chat worker's Realtime connection is left out on purpose, because a Supabase Realtime outage would then fail every deploy *(untested)*.

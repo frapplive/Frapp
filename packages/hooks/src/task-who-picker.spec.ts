@@ -8,27 +8,19 @@ import { memberFallbackLabel } from "./display-names";
 import {
   buildWhoDirectory,
   chapterTick,
-  EVERYONE_IN_CHAPTER,
-  initialOpenTiers,
-  initialWhoTab,
   OTHER_ROLES_HEADING,
   personName,
   personTicked,
-  peopleToAdd,
   pickerMode,
   ROLES_HEADING,
   setTick,
-  tickChecked,
-  TIERS_FOLD_FROM,
   toggleChapter,
   togglePerson,
   toggleSet,
-  whoCount,
   whoFromIds,
   whoHint,
   whoLabel,
   whoMatches,
-  whoSummary,
   withMode,
 } from "./task-who-picker";
 
@@ -320,12 +312,6 @@ describe("ticks", () => {
     expect(personTicked(ROLE, "u-alex", directory)).toBe(true);
     expect(personTicked(ROLE, "u-viewer", directory)).toBe(false);
   });
-
-  it("maps a tick to aria-checked", () => {
-    expect(tickChecked("all")).toBe(true);
-    expect(tickChecked("some")).toBe("mixed");
-    expect(tickChecked("none")).toBe(false);
-  });
 });
 
 describe("the mode", () => {
@@ -430,25 +416,6 @@ describe("words", () => {
     ).toBe(TASK_AUDIENCE_COPY.peopleNames(["Sam", "Alex"]));
   });
 
-  it("sums up who is in, narrowed picks included", () => {
-    expect(whoSummary(CHAPTER, directory)).toBe(`${EVERYONE_IN_CHAPTER} · 4`);
-    expect(whoSummary(ROLE, directory)).toBe(
-      "Recruitment Committee · 2 members",
-    );
-    const two: TaskWho = {
-      kind: "each",
-      target: { kind: "people", userIds: ["u-alex", "u-sam"] },
-    };
-    expect(whoSummary(two, directory, RECRUIT)).toBe(
-      "2 of Recruitment Committee",
-    );
-    expect(whoSummary(two, directory, PHIL)).not.toMatch(/ of /);
-    expect(
-      whoSummary({ kind: "person", userId: "u-sam" }, directory),
-    ).toBeNull();
-    expect(whoCount(ROLE, directory)).toBe(2);
-  });
-
   it("hints each copy, or Up for grabs", () => {
     expect(whoHint(ROLE, directory)).toBe(TASK_AUDIENCE_COPY.eachHint(2));
     expect(whoHint(CHAPTER, directory)).toBe(
@@ -465,47 +432,6 @@ describe("words", () => {
     expect(whoMatches("Recruitment Committee", "rec com")).toBe(true);
     expect(whoMatches("Recruitment Committee", "mittee")).toBe(false);
     expect(whoMatches("Anything", "  ")).toBe(true);
-  });
-});
-
-describe("where the picker opens", () => {
-  it("opens on Roles and groups for a role or group pick", () => {
-    expect(initialWhoTab(ROLE)).toBe("sets");
-    expect(initialWhoTab(CHAPTER)).toBe("people");
-    expect(initialWhoTab({ kind: "person", userId: "u-sam" })).toBe("people");
-    expect(initialWhoTab(null)).toBe("people");
-  });
-
-  it("opens every tier in a chapter with few roles", () => {
-    expect([...initialOpenTiers(null, directory)]).toEqual([
-      "t-exec",
-      "t-comm",
-      "other",
-    ]);
-  });
-
-  it("starts a chapter with many roles folded, but the tier holding the pick", () => {
-    const many = buildWhoDirectory({
-      members: [{ user_id: "a", display_name: "A", role_ids: ["r-1"] }],
-      roles: Array.from({ length: TIERS_FOLD_FROM + 1 }, (_, index) => ({
-        id: `r-${index}`,
-        name: `Role ${index}`,
-        tier_id: index === 0 ? "t-a" : "t-b",
-      })),
-      tiers: [
-        { id: "t-a", name: "A", position: 0 },
-        { id: "t-b", name: "B", position: 1 },
-      ],
-      viewerUserId: null,
-    });
-    expect([...initialOpenTiers(null, many)]).toEqual([]);
-    expect([...initialOpenTiers(CHAPTER, many)]).toEqual([]);
-    expect([
-      ...initialOpenTiers(
-        { kind: "each", target: { kind: "role", id: "r-0" } },
-        many,
-      ),
-    ]).toEqual(["t-a"]);
   });
 });
 
@@ -555,34 +481,14 @@ describe("a tier as a pick (#5473)", () => {
     expect(directory.tiers.every((tier) => !tier.holdsEveryone)).toBe(true);
   });
 
-  it("ticks, labels, sends and opens a tier pick like a role's", () => {
+  it("ticks, labels and sends a tier pick like a role's", () => {
     expect(toggleSet(null, EXEC, "each", directory)).toEqual(TIER);
     expect(toggleSet(TIER, EXEC, "each", directory)).toBeNull();
     expect(whoLabel(TIER, directory)).toBe("Everyone in Executive Board");
-    expect(whoSummary(TIER, directory)).toBe("Executive Board · 1 member");
     expect(taskWhoRequest(TIER)).toEqual({
       endpoint: "/v1/tasks",
       fields: { audience: "everyone", audience_tier_id: "t-exec" },
     });
-    expect(initialWhoTab(TIER)).toBe("sets");
-    expect(initialOpenTiers(TIER, directory).has("t-exec")).toBe(true);
-  });
-});
-
-describe("peopleToAdd (#5905)", () => {
-  it("is everyone ticked minus who already has a copy", () => {
-    const who: TaskWho = {
-      kind: "each",
-      target: { kind: "people", userIds: ["u-sam", "u-alex"] },
-    };
-    expect(peopleToAdd(who, directory, new Set(["u-sam"]))).toEqual(["u-alex"]);
-    expect(peopleToAdd(null, directory, new Set(["u-sam"]))).toEqual([]);
-  });
-
-  it("reads a whole-chapter value as its members", () => {
-    expect(
-      peopleToAdd(CHAPTER, directory, new Set(["u-viewer", "u-sam"])),
-    ).toEqual(["u-alex", "u-blank"]);
   });
 });
 

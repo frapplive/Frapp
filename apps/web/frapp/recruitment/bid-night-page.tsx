@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import QRCode from "qrcode";
 import { statusOf } from "@repo/api-sdk";
 import {
-  bidNightInput,
+  bidNightCounts,
   useActiveChapterId,
   useBidNight,
   useChapterAccent,
@@ -15,8 +15,7 @@ import {
 import { recruitmentAccess } from "@repo/hooks/recruitment-settings";
 import { chapterAccentVars } from "@repo/chapter-theme/accent-vars";
 import { BID_WORDS } from "@repo/validation";
-import { layoutHouse } from "@repo/validation/house-layout";
-import { house, timing } from "@repo/theme/tokens";
+import { HOUSE_SIZE } from "@repo/validation/house";
 import { House } from "../onboarding/house";
 import { ChapterMark } from "../shell/chapter-mark";
 import { ErrorCard } from "../ui/states";
@@ -26,14 +25,13 @@ import { Window } from "../ui/window";
  * Bid night (Cutover 4.3, #6561; `N-BidStates`, "Bid night, on the
  * projector"): the 16:9 page a recruitment chair (`rush:manage`) puts on
  * the TV. The chapter's mark and "Northfield · Bid night", the class's name
- * big, how many have said yes, and the house whose newest floor fills as
- * each yes comes in, the newest light flickering on with a ring (still,
- * under Reduce Motion). A code opens `frapp.live/bid` on any phone: the
+ * big, how many have said yes, and the house whose windows light as
+ * each yes comes in, the yeses ringed (still, under Reduce Motion). A code opens `frapp.live/bid` on any phone: the
  * link with no token, which shows a signed-in prospect their own bids.
  *
  * Counts only, never names: the board draws names under the class's rooms,
  * and #6561's acceptance criterion overrules it, because the whole room
- * reads the screen. The house draws no faces either.
+ * reads the screen.
  *
  * Re-read every few seconds while shown (`useBidNight`). When the chair has
  * turned it off in Recruitment settings the API refuses (403), and the
@@ -137,23 +135,8 @@ function useSizeOf<T extends HTMLElement>() {
   return [ref, size] as const;
 }
 
-/**
- * Whether a yes just came in: the count went up since the last read. True
- * for a beat (`timing.arrivedBeat`), while the newest light comes on.
- */
-function useNewYes(yes: number): boolean {
-  const last = useRef<number | null>(null);
-  const [fresh, setFresh] = useState(false);
-  useEffect(() => {
-    const before = last.current;
-    last.current = yes;
-    if (before === null || yes <= before) return;
-    setFresh(true);
-    const timer = window.setTimeout(() => setFresh(false), timing.arrivedBeat);
-    return () => window.clearTimeout(timer);
-  }, [yes]);
-  return fresh;
-}
+/** How wide the house stands where the words beside it are at their own size. */
+const BOARD_HOUSE_WIDTH = 500;
 
 function Screen({
   night,
@@ -167,26 +150,24 @@ function Screen({
   logoUrl: string | null;
 }) {
   const [box, room] = useSizeOf<HTMLDivElement>();
+  const [lotBox, lot] = useSizeOf<HTMLDivElement>();
   const [wordsBox, words] = useSizeOf<HTMLDivElement>();
-  const fresh = useNewYes(night.yes);
   const size = night.yes + night.out;
   const className = night.class?.name ?? null;
-  const input = bidNightInput(night, fresh);
   // The house as big as its half of the screen holds it, and the words
   // beside it drawn at the house's own scale, so the room reads both from
   // the back: the board is drawn at 1000 wide and scaled as one piece.
-  const natural = layoutHouse(input, house);
-  const half = room.width / 2;
+  const half = lot.width;
   const houseWidth = Math.max(
     0,
-    Math.min(half, (room.height * natural.width) / natural.height),
+    Math.min(half, (room.height * HOUSE_SIZE.width) / HOUSE_SIZE.height),
   );
   // The words keep their own size and grow by the house's scale, as far as
   // their half of the screen holds them.
   const fit =
     words.width > 0 && words.height > 0
       ? Math.min(
-          houseWidth > 0 ? houseWidth / natural.width : 1,
+          houseWidth > 0 ? houseWidth / BOARD_HOUSE_WIDTH : 1,
           half / words.width,
           room.height / words.height,
         )
@@ -196,15 +177,13 @@ function Screen({
     <div
       ref={box}
       data-bid-night=""
-      className="fr:grid fr:h-full fr:w-full fr:grid-cols-2 fr:items-center fr:p-pane-pad"
+      className="fr:grid fr:h-full fr:w-full fr:grid-cols-2 fr:items-center fr:gap-12 fr:p-pane-pad"
     >
-      <div className="fr:flex fr:min-w-0 fr:justify-center">
+      <div ref={lotBox} className="fr:flex fr:min-w-0 fr:justify-center">
         {houseWidth > 0 ? (
           <House
-            input={input}
-            state={fresh ? "newFaces" : "lit"}
-            flicker
-            faceless
+            counts={bidNightCounts(night)}
+            state="newFaces"
             chapter={{ name: chapterName, branding, logoUrl }}
             width={houseWidth}
           />

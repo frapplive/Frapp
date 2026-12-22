@@ -47,6 +47,7 @@ import {
   otherMemberId,
   useMemberDisplayNames,
   useMyPermissions,
+  useRosterCatchUp,
   useViewerUserId,
   useComposerSendLater,
   useImportantMessages,
@@ -462,6 +463,8 @@ function Conversation({
   );
   const blockNotice = blockListNotice(blockList.status, thread.heldCount);
   const rows = useMemo(() => decorateThread(thread.rows), [thread.rows]);
+  // Someone who joined after the roster loaded is named above their message.
+  useRosterCatchUp([], chat.messages);
 
   // This phone's pick, the channel's own, or Cozy when it is Always formal.
   // The channel's own flag is read here too, so its first frame is already

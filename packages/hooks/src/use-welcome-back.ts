@@ -1,10 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
 import { announcementsChannelOf } from "./chapter-chat-model";
-import type { HouseInput } from "@repo/validation/house-layout";
+import type { HouseCounts } from "@repo/validation/house";
 import type { CameWithYou } from "@repo/validation";
-import { houseInputFrom, useHouse } from "./use-house";
+import { houseCountsFrom, useHouse } from "./use-house";
 import { useCurrentChapter } from "./use-chapters";
 import {
   useChannelLatestMessages,
@@ -23,14 +22,16 @@ import {
   catchUpRows,
   daysAway,
   isLongAway,
-  newFacesSince,
   whatCameWithYou,
   type CatchUpRow,
 } from "./welcome-back";
 
 /** The first line of a message, short enough for "Latest: …". */
 function headline(content: string | null | undefined): string | null {
-  const line = content?.split("\n").find((each) => each.trim())?.trim();
+  const line = content
+    ?.split("\n")
+    .find((each) => each.trim())
+    ?.trim();
   if (!line) return null;
   return line.length > 40 ? `${line.slice(0, 39).trimEnd()}…` : line;
 }
@@ -45,7 +46,8 @@ export type WelcomeBackData = {
     university: string | null;
     branding?: Record<string, unknown> | null;
   };
-  houseInput: HouseInput | null;
+  /** The chapter's house, the members new since you were last here counted. */
+  houseCounts: HouseCounts | null;
   /** What came with the member, said as one sentence. */
   cameWithYou: CameWithYou[];
   away: { days: number; newFaces: number } | null;
@@ -81,8 +83,7 @@ export function useWelcomeBackData(now: Date = new Date()): WelcomeBackData {
   const preferences = useNotificationPreferences(chapterId ?? "");
 
   const user = me.data as
-    | { display_name?: string | null; avatar_url?: string | null }
-    | undefined;
+    { display_name?: string | null; avatar_url?: string | null } | undefined;
   const userId = currentUserIdOf(me.data);
   const chapterRow = chapter.data as
     | {
@@ -95,22 +96,24 @@ export function useWelcomeBackData(now: Date = new Date()): WelcomeBackData {
   const since = awaySince(devices.data);
   const days = daysAway(since, now);
   const longAway = isLongAway(days);
+  const houseCounts = house.data
+    ? houseCountsFrom(house.data, { seenAt: longAway ? since : null })
+    : null;
   const away =
     longAway && days !== null
       ? {
           days,
-          newFaces: house.data
-            ? newFacesSince(
-                house.data.members,
-                since,
-                house.data.viewer_member_id,
-              )
-            : 0,
+          newFaces: houseCounts?.arrived ?? 0,
         }
       : null;
 
   const channelList = Array.isArray(channels.data)
-    ? (channels.data as { id: string; name: string; type: string; is_read_only?: boolean | null }[])
+    ? (channels.data as {
+        id: string;
+        name: string;
+        type: string;
+        is_read_only?: boolean | null;
+      }[])
     : [];
   const announcements = announcementsChannelOf(channelList) ?? null;
   const announcementsUnread = announcements
@@ -119,16 +122,11 @@ export function useWelcomeBackData(now: Date = new Date()): WelcomeBackData {
     : 0;
   const announcementsLatest = announcements
     ? headline(
-        (latest.data as { channel_id: string; content: string }[] | undefined)
-          ?.find((row) => row.channel_id === announcements.id)?.content,
+        (
+          latest.data as { channel_id: string; content: string }[] | undefined
+        )?.find((row) => row.channel_id === announcements.id)?.content,
       )
     : null;
-
-  const seenAt = away ? since : null;
-  const houseInput = useMemo(
-    () => (house.data ? houseInputFrom(house.data, { seenAt }) : null),
-    [house.data, seenAt],
-  );
 
   return {
     ready: me.data !== undefined && chapter.data !== undefined,
@@ -139,7 +137,7 @@ export function useWelcomeBackData(now: Date = new Date()): WelcomeBackData {
       university: chapterRow?.university ?? null,
       branding: chapterRow?.branding ?? null,
     },
-    houseInput,
+    houseCounts,
     cameWithYou: whatCameWithYou({
       name: user?.display_name,
       photo: user?.avatar_url,

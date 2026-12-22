@@ -97,11 +97,12 @@ export function taskStatusLabel(task: {
 }
 
 /**
- * A task's display status by the member's own day (#5774). The API calls a
- * task with only a date `OVERDUE` once that date ends in UTC, which is the
- * evening in the Americas, while every due line counts days on the device, so
- * a row read "Due today" under Overdue. This reads a date-only task's overdue
- * by the device's day instead, so the heading, the badge and the row agree. A
+ * A task's display status by the member's own day (#5774). The API ends a
+ * date-only task's day where its assignee is (#8008), while every due line
+ * counts days on the device. The two differ for an officer in another zone
+ * than the assignee, and for a list read before midnight and drawn after, so
+ * a row could read "Due today" under Overdue. This reads a date-only task's
+ * overdue by the device's day, so the heading, the badge and the row agree. A
  * task due at a time keeps the server's status: both sides read one instant.
  */
 export function localTaskStatus(
@@ -113,7 +114,9 @@ export function localTaskStatus(
   },
   now: Date = new Date(),
 ): TaskStatus {
-  if (task.due_at || !task.due_date) return task.status;
+  if (task.status === "COMPLETED" || task.due_at || !task.due_date) {
+    return task.status;
+  }
   const stored =
     task.stored_status ?? (task.status === "OVERDUE" ? "TODO" : task.status);
   if (stored !== "TODO" && stored !== "IN_PROGRESS") return task.status;
@@ -208,7 +211,7 @@ export function canReopenOwnTask(input: {
 /** The task as `GET /v1/tasks/{id}` returns it, as much as a card reads. */
 export interface LiveTask {
   id: string;
-  /** Display status: `OVERDUE` when derived. Drives the badge. */
+  /** Display status, by this device's day (`localTaskStatus`). Drives the badge. */
   status: TaskStatus;
   /**
    * The persisted status (#1051), which drives the actions. `undefined` from a
@@ -330,10 +333,20 @@ export function readLiveTask(data: unknown): LiveTask | null {
   if (!data || typeof data !== "object") return null;
   const r = data as Record<string, unknown>;
   if (typeof r.id !== "string" || !isTaskStatus(r.status)) return null;
+  const stored = isTaskStatus(r.stored_status) ? r.stored_status : undefined;
   return {
     id: r.id,
-    status: r.status,
-    stored_status: isTaskStatus(r.stored_status) ? r.stored_status : undefined,
+    // Left as served when the stored status is unknown: the actions read an
+    // `OVERDUE` with none as "offer nothing" (#1051).
+    status: stored
+      ? localTaskStatus({
+          status: r.status,
+          stored_status: stored,
+          due_date: typeof r.due_date === "string" ? r.due_date : null,
+          due_at: typeof r.due_at === "string" ? r.due_at : null,
+        })
+      : r.status,
+    stored_status: stored,
     points_awarded: r.points_awarded === true,
     assignee_id: typeof r.assignee_id === "string" ? r.assignee_id : undefined,
     subtasks: Array.isArray(r.subtasks)

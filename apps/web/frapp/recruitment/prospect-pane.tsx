@@ -60,7 +60,9 @@ import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
 import { failed } from "./failed";
 import { ProspectStrip, useProspectBid } from "./bid-strip";
+import { DuplicateStrip } from "./duplicate";
 import { ProspectSide } from "./prospect-side";
+import { WarnStrip } from "./warn-strip";
 
 /** Below this the side column stacks under the thread: two columns no longer fit. */
 const STACK_WIDTH = size.paneNarrow + size.sidePane;
@@ -97,8 +99,9 @@ const NOTE_ACTION_ICONS: Record<RushNoteAction["action"], ReactNode> = {
  * Extend again) or Reopen when they have one (`useProspectBid`), else the
  * next stage ("Move to Bid ready"). Every other move is behind "...", with
  * one Close prospect for the closed stages and Rescind red and last. Under
- * it, the thread: the bid's or closing's strip, a due follow-up's strip with
- * Done, then what has happened, oldest first by day (how they arrived, the
+ * it, the thread: the strip that says someone else may be them, with Compare
+ * (`duplicate.tsx`), the bid's or closing's, a due follow-up's with Done,
+ * then what has happened, oldest first by day (how they arrived, the
  * contacts members logged, the chapter's notes), then Log a contact and the
  * note composer. The side column holds the rows a recruiter works them by
  * (`ProspectSide`), and stacks under the thread when the pane is narrow.
@@ -246,27 +249,32 @@ function Thread({
           </p>
         </div>
       ) : null}
+      <DuplicateStrip
+        candidate={candidate}
+        stages={stages}
+        access={access}
+        today={today}
+        viewerId={viewerId}
+        hold={hold}
+      />
       <ProspectStrip candidate={candidate} stages={stages} today={today} />
       {strip ? (
-        <div className="fr:flex fr:items-center fr:gap-3 fr:rounded-group fr:border fr:border-warn-edge fr:bg-warn-wash fr:px-control-inset fr:py-2.5">
-          <S.problem
-            aria-hidden="true"
-            className="fr:size-icon fr:shrink-0 fr:text-warn"
-          />
-          <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-label fr:text-text">
-            <span className="fr:font-semibold">{strip.lead}</span>
-            {strip.note ? ` · ${strip.note}` : null}
-          </p>
-          {thread.canClear ? (
-            <Button
-              size="small"
-              pending={thread.clearing}
-              onClick={thread.clearFollowUp}
-            >
-              {WORDS.done}
-            </Button>
-          ) : null}
-        </div>
+        <WarnStrip
+          symbol={<S.problem />}
+          lead={strip.lead}
+          note={strip.note}
+          action={
+            thread.canClear ? (
+              <Button
+                size="small"
+                pending={thread.clearing}
+                onClick={thread.clearFollowUp}
+              >
+                {WORDS.done}
+              </Button>
+            ) : null
+          }
+        />
       ) : null}
 
       <div

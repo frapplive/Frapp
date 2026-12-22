@@ -1638,7 +1638,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the caller's own bookmarked messages in this chapter */
+        /**
+         * Deprecated: always empty (saved messages were taken out)
+         * @deprecated
+         */
         get: operations["ChatBookmarkController_listBookmarks_v1"];
         put?: never;
         post?: never;
@@ -1657,9 +1660,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Bookmark a message (idempotent) */
+        /**
+         * Gone: saved messages were taken out
+         * @deprecated
+         */
         post: operations["ChatBookmarkController_bookmarkMessage_v1"];
-        /** Remove the caller’s bookmark (idempotent) */
+        /**
+         * Deprecated: does nothing (saved messages were taken out)
+         * @deprecated
+         */
         delete: operations["ChatBookmarkController_unbookmarkMessage_v1"];
         options?: never;
         head?: never;
@@ -9282,7 +9291,7 @@ export interface paths {
         };
         /**
          * What a client's first screen reads, in one request
-         * @description The reads a client's first screen makes (the user, chapters, current chapter, permissions, settings, legal acceptance, What's new, channels and their unread counts, categories, notification levels, mention roles, sidebar, blocks, default background, GIF availability, bookmarks, roles, events, geofences, documents, whether any document exists, roster and the first inbox page), in one request (#4709). Each section is exactly the body of the route it names, `null` when that read failed, and absent when `include` left it out; read such a section from its own route.
+         * @description The reads a client's first screen makes (the user, chapters, current chapter, permissions, settings, legal acceptance, What's new, channels and their unread counts, categories, notification levels, mention roles, sidebar, blocks, default background, GIF availability, roles, events, geofences, documents, whether any document exists, roster and the first inbox page), in one request (#4709). Each section is exactly the body of the route it names, `null` when that read failed, and absent when `include` left it out; read such a section from its own route.
          */
         get: operations["BootstrapController_getBootstrap_v1"];
         put?: never;
@@ -15996,6 +16005,11 @@ export interface components {
             follow_up_user_id: string | null;
             follow_up_user_name: string | null;
             /**
+             * Format: uuid
+             * @description The other prospect of the same name, one added by hand and one from the sign-up form, until a member merges them or says they are different people (`/v1/rush/candidates/{id}/form/namesake`). Null for everyone else.
+             */
+            possible_duplicate_id: string | null;
+            /**
              * @description The bid’s full state; `bid_status` is its two-value form for shipped clients. A recorded acceptance stays `extended`, with `bid_acceptance_recorded_at` set, until it is confirmed.
              * @enum {string}
              */
@@ -20030,7 +20044,10 @@ export interface components {
             chat_background_default?: components["schemas"]["ChapterChatBackgroundResponseDto"] | null;
             /** @description As `GET /v1/gifs/availability`. */
             gif_availability?: components["schemas"]["GifAvailabilityDto"] | null;
-            /** @description As `GET /v1/bookmarks`. */
+            /**
+             * @deprecated
+             * @description Always empty: saved messages were taken out (#8308). Kept for phone builds already in stores.
+             */
             bookmarks?: components["schemas"]["BookmarkDto"][] | null;
             /** @description As `GET /v1/roles`. */
             roles?: {
@@ -23937,6 +23954,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BookmarkRefDto"];
                 };
+            };
+            /** @description Saved messages are no longer in Frapp. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

@@ -880,6 +880,8 @@ export const DIRECTORY_WORDS = {
   linkLine: (role: string, until: string) => `${role} · ${until}`,
   makeLink: "Make a link",
   makeLinkFailed: "Couldn't make the link",
+  linkLoadFailed: "Couldn't load the link",
+  tryAgain: "Try again",
   removeAddress: (email: string) => `Remove ${email}`,
   // Give a role to several (R8Bulk).
   giveRoleToSeveral: "Give a role to several",

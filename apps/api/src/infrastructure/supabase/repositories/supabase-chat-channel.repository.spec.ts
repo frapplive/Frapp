@@ -172,7 +172,7 @@ describe('SupabaseChatChannelRepository — tenant scope', () => {
     });
 
     it('does not filter archived_at', async () => {
-      // Bookmarks pass `{ includeArchived: true }` and decide in memory.
+      // A photo's or link's read passes `{ includeArchived: true }` and decides in memory.
       // Pushing the archive filter into SQL would redact rows that path can
       // still read (#348 / #736).
       const ARCHIVED_A = '0a000000-0000-4000-8000-000000000081';

@@ -27,6 +27,7 @@ import {
   type FoundingChoice,
 } from "@repo/hooks/founding";
 import { FOUND_WORDS } from "@repo/validation";
+import { seatCounts } from "@repo/validation/house";
 import { announcementsChannelOf } from "@repo/hooks/chapter-chat-model";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { downscaleImage } from "@/lib/downscale-image";
@@ -36,8 +37,10 @@ import { CHAT_PATH } from "../../shell/pages";
 import { toast } from "../../ui/toast";
 import { ColourStep } from "./colour-step";
 import { FindStep } from "./find-step";
-import { foundingMark, pickedAccentStyle } from "./found-look";
-import { FoundHouse, MovingScreen, OpenScreen } from "./house-steps";
+import { pickedAccentStyle } from "../picked-accent";
+import { foundingMark } from "./found-look";
+import { House } from "../house";
+import { MovingScreen, OpenScreen } from "./house-steps";
 import { ShareSheet, useFoundingLink } from "./share-sheet";
 
 type Channel = {
@@ -240,12 +243,12 @@ export function FoundPage() {
         link={link}
         preview={(width) => (
           // The sheet draws in a portal, outside the page's accent scope, so
-          // the gable takes the chapter's colour from here.
+          // the house takes the chapter's colour from here.
           <div style={accent}>
-            <FoundHouse
-              house={house.data}
-              state="lit"
-              mark={mark}
+            <House
+              counts={house.data ? seatCounts(house.data) : null}
+              state={house.data ? "lit" : "empty"}
+              chapter={mark}
               width={width}
             />
           </div>

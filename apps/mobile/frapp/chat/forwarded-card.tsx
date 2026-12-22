@@ -6,7 +6,7 @@ import {
   forwardedAttachmentLabel,
 } from "@repo/chat-core/forwarded";
 import type { ForwardedFrom } from "@repo/chat-core/types";
-import { formatRelativeDayTime } from "@repo/formatting";
+import { formatMessageTime } from "@repo/formatting";
 import type { ForwardedFacts } from "@repo/hooks/chat-row-facts";
 import { color, radius, size, space, text } from "../theme";
 import { MessageBody, parseMessageBody } from "./message-body";
@@ -36,7 +36,7 @@ export function ForwardedCard({
   const placeholder = forwarded.deleted
     ? FORWARDED_ORIGINAL_DELETED
     : facts.hidden;
-  const when = formatRelativeDayTime(forwarded.created_at);
+  const when = formatMessageTime(forwarded.created_at);
   const files = forwardedAttachmentLabel(forwarded.attachment_count);
   const content = forwarded.content;
   const words = useMemo(

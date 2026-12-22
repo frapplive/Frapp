@@ -60,7 +60,7 @@ Its line is worded like this:
   Both apps use one term for one state.
 - Each stored status's word lives once, in `STATUS_LABELS` ([`packages/validation/src/status-labels.ts`](../../../packages/validation/src/status-labels.ts)).
   A screen that needs its own phrasing builds it from there.
-- `STATUS_WORDS` in `component-words.ts` names the five status symbols. It isn't a second map of stored statuses.
+- `STATUS_WORDS` in `component-words.ts` names the status symbols. It isn't a second map of stored statuses.
 - Status color is never decorative.
 
 ## 5a. Dates and times
@@ -68,6 +68,8 @@ Its line is worded like this:
 Dates are written out on every screen, as the rulebook says (owner, 2026-11-07 and 2026-11-19).
 Where the weekday matters it leads: `Friday, November 6 · 5:00 PM`.
 Format through `@repo/formatting`, never a screen's own `toLocaleDateString` options, so one change reaches every row.
+
+A chat message's time always shows its minutes. Before today the day comes first (`Yesterday at 2:00 PM`, then the weekday, then the date), except in Compact, where the day line above names it (Paul, 2026-12-21).
 
 Three short forms stay:
 

@@ -150,6 +150,13 @@ A section that folds shows a chevron after its name.
 - **Pending** dims the button where it is. No spinner, and nothing moves (P4.2).
 - **A main action that can't be done yet is greyed, not hidden** (principle 13): it stays focusable, a press does nothing, and it gives its reason ("Add a title first") under the pointer, on keyboard focus and on a click or tap on web, on a tap on the phone, and to a screen reader as its description whether or not the reason is showing (#6678).
 
+### CopyWordsButton
+
+A copy button with words ("Copy the link"), where the button is still on screen after the press: the invite's link, a join link in Settings, the founder's share sheet on the phone.
+The button itself says how the copy went, with no toast (P4.7): **Copied** with a check for two seconds, or **Couldn't copy** in red until it is pressed again (#8554). A press that makes a link copies it too, on the same button (`useInviteLink`). Making a link turns off the role's link before it, so the button waits until the links are read, and offers **Try again** when they can't be.
+On web the copy starts inside the press and the clipboard waits for the link, since Safari refuses one that starts after a request answers.
+A copy from a menu keeps its toast, since the menu closes on the press. `CopyButton` is the icon alone, beside a value that shows or as a header's one button; it turns into the check, and a refusal is a toast, since an icon has no room for the words.
+
 ### IconButton
 
 A button that is only a symbol, for the symbols people already know (principle 18).
@@ -220,8 +227,8 @@ No board draws another member's away face, so the fade is ours. Your own row at 
 ### StatusSymbol
 
 Status is a symbol, and its word shows under the pointer, on focus or on a tap (principle 7).
-There are five statuses on four symbols: late and waiting share the yellow clock and are told apart by the word.
-The four differ by shape as well as colour, because with red-green colour blindness the green, the yellow and the red can look alike.
+Late and waiting share the yellow clock and are told apart by the word; two yellow overlapping circles say someone else on the list may be this person (#5985).
+The symbols differ by shape as well as colour, because with red-green colour blindness the green, the yellow and the red can look alike.
 Never a text pill for a status, and the same status is the same symbol on both apps (P6.2).
 
 ### StatusMark
@@ -500,18 +507,13 @@ Without a screen reader the phone shows no Dismiss; on Android a toast with an a
 
 ### House
 
-The house of rooms (#6559; boards `L-House2`, `M-Found`, `N-InviteStates`, `N-PhoneStates`, `N-WebDesktop`, `O-Paths`): the chapter as a house, carried on every onboarding screen and the officer checklist.
-One floor per class with the oldest at the top and the newest on the ground floor by the door; a lit room with a face (initials without a photo) for each member, a dark room for each personal invite still waiting, your room by the door in the chapter's colour, the chapter's mark in the gable.
-Alumni are never drawn, a class with no one active has no floor, and a member with no class (and, until an invite carries a class, everyone invited) sits on an unlabelled floor above the ground floor.
-Who lives where is `layoutHouse` in `@repo/validation/house-layout`, so web (`apps/web/frapp/onboarding/house.tsx`), the phone (`apps/mobile/frapp/onboarding/house.tsx`) and the bid email's picture (`apps/api/src/infrastructure/email/house/house-picture.ts`, #6566) draw one house; the apps read `GET /v1/house` through `useHouse` and `houseInputFrom`.
+The chapter house (#8609; [the drawing Paul picked, 2026-12-22](https://claude.ai/artifact/H1zMtPPGetfSiXHMkeLoq4)): the front of a house at dusk, on sign-in and every onboarding screen, in the bid email and in a shared link's picture. It replaced the house of rooms (#6559), which grew a room per member and overlapped.
+It never changes shape: fifteen windows, two attic windows among them, a door in the chapter's colour and the chapter's mark over it. Up to fifteen people, each one home lights a window. Past that, the share of windows lit is the share of the chapter that is home. Yours is always the one beside the door.
+One drawing, `drawHouse` in `@repo/validation/house`, is painted by web (`apps/web/frapp/onboarding/house.tsx`), the phone (`apps/mobile/frapp/onboarding/house.tsx`), the bid email (`apps/api/src/infrastructure/email/house/house-picture.ts`, #6566) and the link picture (`apps/web/app/join-card/`). It needs only counts (`houseCountsFrom`, `seatCounts`, `bidHouseCounts`), so no member's face or name is in it.
 
-Its seven states are one value: `blueprint` (the founder's empty outline), `building` (the lights come on, one by one), `lit`, `arriving` (your room, with a ring and one ripple through the house), `greyed` (an expired invite: the lights go grey and your room loses its colour), `outline` (the gold outline, Frapp speaking before it knows you) and `newFaces` (back after time away, the members who joined since ringed).
+Its states are `HOUSE_STATES`: what each lights is documented there.
 It is decoration that tells a count: a screen reader hears "30 of 47 are home", nothing waits on its motion, and Reduce Motion shows the still house.
-Its motion is opacity and transform only, from one clock: the Web Animations API on web, one Reanimated clock on the UI thread on the phone.
-
-**Frame budget:** 60 frames a second while 47 rooms light (Northfield's house, the gallery's last House sample), with no frame over 16.7ms once the lights start; the one frame that mounts the house comes before the first light.
-Web was measured on a production build at 4× CPU throttle (#6559): the light-up held 16.7ms at the median and the 95th percentile, with at most one 33ms frame in three runs, and the mount took one frame of 50 to 100ms.
-The phone's is timed by hand on the slowest phone in the chapter, from the gallery's House view.
+Its motion is opacity only: the Web Animations API on web, Reanimated on the UI thread on the phone. A house already lit turns on only what is new.
 
 ## On the phone
 

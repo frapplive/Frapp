@@ -84,6 +84,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 ### Onboarding
 
 - The direction is "A seat saved for you", drawn as the house of rooms on every screen, officer checklist included (2026-11-30).
+- The house itself was redrawn as one house front at dusk that never changes shape, with no faces (Paul, 2026-12-22). It stands wherever these boards draw the house of rooms ([`frapp-ui.md` § House](../design-system/frapp-ui.md#house)).
 - A yes to a bid goes straight to the seat, with no second invite email (2026-11-30).
 - The front door opens by itself, and Go inside skips the wait. It shows once per member, never on a new phone or in a second chapter (2026-12-01).
 - The sign-in screen was redrawn, and welcome back is one sentence with no chips. M-Phone 1, M-Phone 3 and N-PhoneStates 1 are replaced where they differ (2026-12-18).

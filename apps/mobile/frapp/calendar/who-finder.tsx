@@ -7,8 +7,10 @@ import {
   whoChoiceSymbol,
   whoChoicesMatching,
   type WhoChoice,
+  type WhoSubmit,
 } from "@repo/hooks/event-who-choices";
 import { color, opacity, radius, size, space, text } from "../theme";
+import { Button } from "../ui/button";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
 import { EmptyLine } from "../ui/states";
@@ -41,11 +43,13 @@ export function WhoFinder({
   choices,
   loading,
   picked,
+  held,
   onToggle,
   peopleOnly = false,
   words,
   everyone,
   disabled = false,
+  submit,
 }: {
   /** What the list is: "People", "Who". */
   label: string;
@@ -53,6 +57,8 @@ export function WhoFinder({
   loading: boolean;
   /** Whether a line is on the form now. */
   picked: (choice: WhoChoice) => boolean;
+  /** Lines that can't change: someone already on the task (#8303). */
+  held?: (choice: WhoChoice) => boolean;
   onToggle: (choice: WhoChoice, on: boolean) => void;
   peopleOnly?: boolean;
   /**
@@ -64,6 +70,11 @@ export function WhoFinder({
   everyone?: { label: string; on: boolean; onToggle: (on: boolean) => void };
   /** Hold ticks while a save is in flight (draws lines as waiting). */
   disabled?: boolean;
+  /**
+   * Sends the picks together, at the foot ("Add 2"). Whoever opened the
+   * bubble closes it once `onPress` has gone through.
+   */
+  submit?: WhoSubmit;
 }) {
   const [query, setQuery] = useState("");
   const found = whoChoicesMatching(choices, query);
@@ -125,12 +136,31 @@ export function WhoFinder({
                 choice={choice}
                 on={picked(choice)}
                 disabled={disabled}
+                held={held?.(choice)}
                 onPress={(on) => onToggle(choice, on)}
               />
             </View>
           ))}
         </ScrollView>
       )}
+      {submit ? (
+        <View style={styles.foot}>
+          {submit.problem ? (
+            <Text accessibilityRole="alert" style={styles.problem}>
+              {submit.problem}
+            </Text>
+          ) : null}
+          <Button
+            variant="main"
+            size="base"
+            label={submit.label}
+            track={submit.track}
+            unmet={submit.unmet}
+            pending={submit.pending}
+            onPress={() => void submit.onPress()}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -143,34 +173,38 @@ function WhoLine({
   choice,
   on,
   disabled = false,
+  held = false,
   onPress,
 }: {
   choice: WhoChoice;
   on: boolean;
   disabled?: boolean;
+  /** Ticked for good: greyed, and a press does nothing. */
+  held?: boolean;
   onPress: (on: boolean) => void;
 }) {
   const look = choice.kind === "person" ? choice.look : undefined;
   const detail = whoChoiceDetail(choice);
+  const fixed = disabled || held;
   return (
     <Pressable
-      disabled={disabled}
+      disabled={fixed}
       accessibilityRole="checkbox"
       accessibilityLabel={choice.name}
       accessibilityHint={detail ?? undefined}
       accessibilityState={
-        disabled ? { checked: on, disabled: true } : { checked: on }
+        fixed ? { checked: on, disabled: true } : { checked: on }
       }
       onPress={() => {
-        if (disabled) return;
+        if (fixed) return;
         selectionHaptic();
         onPress(!on);
       }}
       style={({ pressed }) => [
         styles.line,
-        on && styles.lineOn,
-        disabled && styles.disabled,
-        !disabled && pressed && styles.pressed,
+        on && !held && styles.lineOn,
+        fixed && styles.disabled,
+        !fixed && pressed && styles.pressed,
       ]}
     >
       {choice.kind === "person" ? (
@@ -231,8 +265,16 @@ const styles = StyleSheet.create({
   heading: {
     ...text("meta"),
     color: color.textMuted,
+    paddingHorizontal: space[2],
     paddingBottom: space[1],
   },
   headingAfter: { paddingTop: space[2] },
   detail: { ...text("meta"), color: color.textMuted },
+  foot: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: space[3],
+  },
+  problem: { ...text("meta"), color: color.bad, flex: 1 },
 });

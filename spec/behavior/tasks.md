@@ -4,7 +4,7 @@ What someone changing tasks has to know and can't get from the code or its tests
 
 ## Task Lifecycle
 - Overdue is worked out on each read and never stored. Reads carry two states: `status` for what to show and `stored_status` for which actions are allowed, because Overdue hides whether the task was started. An optimistic update has to change both.
-- `due_date` is the day on the creator's calendar, and `due_at` is the exact moment when there is a time. A task with only a day goes overdue the day after, in UTC.
+- `due_date` is the day on the creator's calendar, and `due_at` is the exact moment when there is a time. A task with only a day goes overdue the day after, where its assignee is (New York for someone with no zone), so it never reads overdue in one place and not in the push. The answer is the same for every reader (#8008).
 - A task with no due date is never overdue, gets no reminders and can't repeat.
 - An officer can edit a task until it is confirmed. After that it is the record its points were paid on, so nothing on it changes, its checklist included, except who a task for everyone is from.
 - Take-backs and send-backs write only if the task is still as they read it, and edits only while it is unconfirmed, so a confirm that lands first always wins.
@@ -34,7 +34,7 @@ What someone changing tasks has to know and can't get from the code or its tests
 
 ## Tasks for everyone
 - It is one ordinary task per member (Paul, 2026-11-17). Who gets a copy is settled when it is made: members who join later get none, unless an officer adds them.
-- Adding members copies an open copy when there is one, because a confirmed copy missed the edits made after it was paid. When all are confirmed, it copies the one confirmed last.
+- Someone added later gets the version most open copies hold, because one person's copy can change alone. A confirmed copy is used only when all are confirmed, because it missed the edits made after it was paid.
 - Taking out every copy is refused, because that is deleting the task and should say so.
 - An edit to everyone's copy skips the confirmed ones. Who the task is from is the exception: it changes on every copy, because the group follows it as one task. If one copy fails, the rest still change, and saving again reaches it.
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import {
-  houseInputFrom,
+  houseCountsFrom,
   useCurrentChapter,
   useHouse,
   useUpdateOnboarding,
@@ -133,7 +133,7 @@ export function NotificationsStep({
       {house.data ? (
         <View style={styles.house}>
           <House
-            input={houseInputFrom(house.data)}
+            counts={houseCountsFrom(house.data)}
             state="lit"
             chapter={{ name }}
             width={(width - size.screenInset * 2) * 0.6}

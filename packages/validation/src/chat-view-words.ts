@@ -96,8 +96,11 @@ export const MESSAGE_WORDS = {
   earlierMessage: "Earlier message",
   /** The reply count under a message that started a thread (R6Chat). */
   replies: (count: number) => (count === 1 ? "1 reply" : `${count} replies`),
-  /** "Last reply at 7:31 PM", beside the count. */
-  lastReplyAt: (time: string) => `Last reply at ${time}`,
+  /**
+   * "Last reply at 7:31 PM", "Last reply yesterday", "Last reply Friday",
+   * beside the count: `when` is `formatLastReplyWhen`'s words.
+   */
+  lastReplyAt: (when: string) => `Last reply ${when}`,
   /** A reaction's chip, for a screen reader: "2 reacted with" and the emoji. */
   reactedWith: (count: number, emoji: string) =>
     `${count} reacted with ${emoji}`,

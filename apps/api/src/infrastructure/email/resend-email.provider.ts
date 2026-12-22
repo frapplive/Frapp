@@ -180,14 +180,15 @@ export class ResendEmailProvider implements IEmailProvider {
   ): Promise<{ png: Buffer; shown: BidEmailPicture } | null> {
     if (!params.house) return null;
     try {
-      const { png, width, height, rooms } = await drawHousePicture({
-        house: params.house.input,
+      const { counts } = params.house;
+      const { png, width, height } = await drawHousePicture({
+        counts,
         marks: params.house.marks,
         accent: params.house.accent,
         maxWidth: EMAIL_CONTENT_WIDTH,
         maxHeight: BID_PICTURE_MAX_HEIGHT,
       });
-      return { png, shown: { width, height, rooms } };
+      return { png, shown: { width, height, counts } };
     } catch (error) {
       logThrowable(
         this.logger,
