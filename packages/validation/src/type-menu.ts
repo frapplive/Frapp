@@ -4,9 +4,8 @@ import { DEFAULT_POINT_WORDS, raised, type PointWords } from "./point-words";
  * The words and rules of the one Type menu (web) and Type sheet (phone) that
  * pick, make, rename and delete a chapter's own types: event types and
  * document types alike (Paul 2026-11-22, "yo what is this?" at the old
- * "Edit types" popover; `spec/ui/design-system/components.md` § Type menu).
- * Comparable: Notion's select options and Linear's labels, which find, create
- * and edit an option from the menu that applies it.
+ * "Edit types" popover). Comparable: Notion's select options and Linear's
+ * labels, which find, create and edit an option from the menu that applies it.
  */
 
 /** The row that holds no type, first while the search is empty. */

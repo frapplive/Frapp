@@ -49,9 +49,9 @@ describe("notificationLook", () => {
   });
 
   it("takes the mention from the server alone, never the body re-read", () => {
-    // components.md § A row that mentions you: "The list is the server's".
-    // A row written before #4346 doesn't say, so it is a plain message even
-    // when its body names the viewer.
+    // The list of who a message mentions is the server's. A row written before
+    // #4346 doesn't say, so it is a plain message even when its body names the
+    // viewer.
     const old = chat({}, "@Marcus Ellison @Devin Okafor can you cover?");
     expect(notificationLook(old)).toEqual({
       kind: "chat",

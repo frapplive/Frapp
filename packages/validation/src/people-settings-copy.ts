@@ -1,9 +1,9 @@
 /**
  * Words both apps' People settings pages say (Roles, a tier's page, a
  * role's page), so web and the phone can't drift
- * (#6029, the settings-shape epic #5964; `spec/ui/design-system/components.md`
- * § Settings rows). A footnote is the one muted line under a group: what its
- * rows share, never a second copy of a row's own words.
+ * (#6029, the settings-shape epic #5964; rulebook § 9). A footnote is the one
+ * muted line under a group: what its rows share, never a second copy of a row's
+ * own words.
  *
  * `tier` and `tiers` are the chapter's own words for a tier (its vocabulary),
  * already in the case the sentence needs.

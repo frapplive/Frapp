@@ -85,7 +85,7 @@ export function typeRole(role: SignetTypeRole): TextStyle {
  * 2026-11-06: "text is not centered in the box"). Without it the field's
  * symmetric padding centers the text on both platforms. A multiline field
  * keeps `typeRole` (its lines need the leading) with `textAlignVertical:
- * "top"`. Rule: `spec/ui/design-system/components.md` § Text input.
+ * "top"`.
  */
 export function fieldTypeRole(
   role: SignetTypeRole,

@@ -10,8 +10,7 @@ import type { ChatReport, ChatReportReason } from "./use-chat-safety";
 
 /**
  * Words for the officer report queue (`chat-reports-card.tsx`), in one module
- * so the card and its spec read the same strings. The approved state copy is
- * `spec/ui/design-system/writing.md` §7 "Chat Admin — reported messages".
+ * so the card and its spec read the same strings.
  *
  * **This is copy, not a status vocabulary.** It exports no `*Kind` mapper and
  * does not join `components/shared/status-kind.spec.ts`'s `MAPPERS`: the card

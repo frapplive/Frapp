@@ -33,14 +33,13 @@ import { useRaisedSurfaces } from "@/lib/surfaces";
 /**
  * The skeleton / empty / error family, in one place.
  *
- * `spec/ui/design-system/components.md` §10 specs these as one family that is
- * "clearly distinct at a glance", and `spec/ui/mobile/README.md` requires every
- * screen to ship all three — but until now no screen had a shared
- * implementation to reach for, so five of them grew their own byte-identical
- * `stateBlock` / `stateTitle` / `stateBody` / `retryButton` style blocks. That
- * duplication is why the drawn anatomy was never built (no icon tile, no
- * semantic error border) and why the retry button drifted below the 44pt
- * minimum in the newest copies.
+ * These are one family whose members are told apart at a glance, and
+ * `spec/ui/design-system/README.md` §4 requires every screen to ship all three
+ * — but until now no screen had a shared implementation to reach for, so five
+ * of them grew their own byte-identical `stateBlock` / `stateTitle` /
+ * `stateBody` / `retryButton` style blocks. That duplication is why the drawn
+ * anatomy was never built (no icon tile, no semantic error border) and why the
+ * retry button drifted below the 44pt minimum in the newest copies.
  *
  * Which screens use these is found by searching for the exports, not listed
  * here, because the list changes with every migration. Some screens still
@@ -219,9 +218,9 @@ function useScreenInView(): boolean {
 }
 
 /**
- * Error — the one surface allowed a semantic border (§10). Never takes the
- * chapter accent: a chapter's colour saying "something failed" is exactly the
- * confusion the semantic palette exists to prevent.
+ * Error — the one surface allowed a semantic border. Never takes the chapter
+ * accent: a chapter's colour saying "something failed" is exactly the confusion
+ * the semantic palette exists to prevent.
  */
 export function ErrorState({
   title,
@@ -274,7 +273,7 @@ export function ErrorState({
 
 /**
  * The one button a state offers: the error card's retry and an empty
- * screen's first action (`place-empty-state.tsx`). §10 gives the family one
+ * screen's first action (`place-empty-state.tsx`). The family has one
  * anatomy, so the geometry lives here once: sized to its label (rulebook § 7),
  * the 44pt minimum, a neutral input-step edge.
  */
@@ -318,10 +317,10 @@ export function StateActionButton({
 function createStyles(tokens: SignetTokens) {
   return StyleSheet.create({
     // The fill is the card step for where the state is drawn
-    // (`useRaisedSurfaces`): §10 specs a state that replaces a screen as a
-    // card, and on the phone a card is one step above the page (#4682). In a
-    // sheet the state drops its fill and keeps the hairline (§10 "Nested
-    // inside a card", #4690): `card` one step under the sheet reads as a hole.
+    // (`useRaisedSurfaces`): a state that replaces a screen is a card, and on
+    // the phone a card is one step above the page (#4682). In a sheet the state
+    // drops its fill and keeps the hairline (#4690): `card` one step under the
+    // sheet reads as a hole.
     card: {
       borderRadius: tokens.radius.cardLarge,
       borderWidth: 1,
@@ -345,7 +344,7 @@ function createStyles(tokens: SignetTokens) {
       borderRadius: tokens.radius.card,
       alignItems: "center",
       justifyContent: "center",
-      // `tint`'s default alpha is 0.13, which is the danger fill §10 specifies.
+      // `tint`'s default alpha is 0.13, which is the danger fill.
       backgroundColor: tint(tokens.color.semantic.destructive),
     },
     errorGlyph: {
@@ -361,14 +360,13 @@ function createStyles(tokens: SignetTokens) {
       ...typeRole(tokens.typography.role.body),
       color: tokens.color.text.mutedForeground,
       textAlign: "center",
-      // §10 caps the body at ~220px so it never runs the full card width.
+      // Capped at ~220px so it never runs the full card width.
       maxWidth: 220,
     },
-    // The empty card's CTA and the error card's retry: §10 gives the two cards
-    // the same anatomy, so they share this geometry and differ only in colour
-    // (`retry` here). §10
-    // sets the button 14px below the body; the card's 8pt gap plus `xs` makes
-    // 12, the nearest the spacing scale reaches.
+    // The empty card's CTA and the error card's retry: the two cards have the
+    // same anatomy, so they share this geometry and differ only in colour
+    // (`retry` here). The design sets the button 14px below the body; the
+    // card's 8pt gap plus `xs` makes 12, the nearest the spacing scale reaches.
     stateButton: {
       marginTop: tokens.spacing.xs,
       minHeight: tokens.touch.minimum,
@@ -393,7 +391,7 @@ function createStyles(tokens: SignetTokens) {
       gap: tokens.spacing.sm,
     },
     skeletonBlock: {
-      // TODO-DESIGN: §10 specifies radius 6 for skeleton text lines. `chip` (8)
+      // TODO-DESIGN: the design is radius 6 for skeleton text lines. `chip` (8)
       // is the nearest token; a raw 6 would be a hard-coded value, which
       // foundations.md bans.
       // Its fill is the step above a card where it is drawn

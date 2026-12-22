@@ -5,7 +5,7 @@
      lives in ../promotion.md and ../../db-rollback-playbook.md; link to it,
      don't copy it. -->
 
-Adds `notice_seen_at` to `new_frapp_preview`, so the new Frapp's first-time notice shows once per account rather than once per device ([#6484](https://github.com/frapplive/Frapp/issues/6484), epic [#6440](https://github.com/frapplive/Frapp/issues/6440)). What the notice says: [`spec/ui/cutover.md` § The preview switch](../../../../spec/ui/cutover.md#the-preview-switch).
+Adds `notice_seen_at` to `new_frapp_preview`, so the new Frapp's first-time notice shows once per account rather than once per device ([#6484](https://github.com/frapplive/Frapp/issues/6484), epic [#6440](https://github.com/frapplive/Frapp/issues/6440)).
 
 ## Promotion
 

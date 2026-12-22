@@ -114,7 +114,7 @@ export { IPV6_BUCKET_PREFIX };
  * framework class name, and clients show a refusal's `message`: `errorCopy`
  * (`@repo/hooks`) puts it in a toast. Every bucket resets within a minute
  * (`app.module.ts`), so "a minute" is the longest a member waits; the exact
- * seconds are in `Retry-After`. Copy: `writing.md` § Rate limited (global).
+ * seconds are in `Retry-After`.
  */
 export const THROTTLED_MESSAGE =
   'Too many requests in a short time. Wait a minute, then try again.';

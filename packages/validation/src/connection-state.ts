@@ -27,7 +27,7 @@
  *
  * ## What this does not model
  *
- * DEGRADED's "slow (>5s)" half in Detection Logic is unbuilt on both surfaces. Consecutive
+ * A slow request. Nothing times one on either surface. Consecutive
  * probe failures are the only DEGRADED input. Do not "fix" that here by
  * inventing a duration signal the apps do not collect.
  */

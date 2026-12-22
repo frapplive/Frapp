@@ -9,8 +9,8 @@ import { cn } from "@/lib/utils"
 import { FOCUS_RING } from "@/components/ui/focus"
 
 /*
- * Toasts, composed from the §2 undrawn-primitive tokens: elevated fill,
- * hairline, radius 12.
+ * Toasts, composed from the popover's tokens: elevated fill, hairline, radius
+ * 12.
  *
  * The destructive variant was the one real defect here. It shipped the stock
  * light-surface treatment — a solid `--destructive` panel with

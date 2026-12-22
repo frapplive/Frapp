@@ -63,13 +63,11 @@ import { useNetwork } from "@/lib/providers/network-provider";
  *
  * ## Retry is Secondary, and it is the only action
  *
- * Board `1k`'s note says "a Retry primary", and `components.md` §10's Error row
- * says "Retry | Secondary button, 44px, radius 12" under the rule "Error
- * surfaces MUST NOT use the chapter accent". They are reconcilable: the board
- * means Retry is *the* action, not that it takes the Primary variant, and the
- * board cannot see the distinction anyway because its demo tenant makes the
- * chapter accent and the house gold the same hex. §10 can, so §10 decides the
- * paint and `tone="error"` holds the eyebrow at house gold.
+ * Board `1k`'s note says "a Retry primary". It means Retry is *the* action,
+ * not that it takes the Primary variant, whose fill is the chapter accent: an
+ * error surface never takes that. The board cannot show the distinction,
+ * because its demo tenant makes the chapter accent and the house gold the same
+ * hex. `tone="error"` holds the eyebrow at house gold for the same reason.
  *
  * It is also alone deliberately. A second "Back to chat" is a dead end for
  * exactly the people most likely to land here: this boundary sits at the root
@@ -115,7 +113,7 @@ export default function RouteError({
   }, [error, isChunkError]);
 
   // Offline, nothing broke on our side, so the title says what did happen
-  // (`writing.md` §7's offline rows state the connection, not a failure).
+  // (the connection, not a failure).
   const offlineChunk = isChunkError && !linkOnline;
 
   return (

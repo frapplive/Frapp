@@ -6,14 +6,14 @@
  * cannot disagree about when a member is ONLINE / DEGRADED / OFFLINE.
  * `monitor.ts` owns the effects that feed it.
  *
- * ## The spec is written against a browser
+ * ## `navigator.onLine` is web's alone
  *
- * Detection Logic spells its rules with `navigator.onLine`, which React Native
+ * Web reads its link from `navigator.onLine`, which React Native
  * does not define — reading it returns `undefined`, and `undefined === false`
  * is `false`, so a naive port reports permanently online. `lib/chat/network-state.ts`
  * documents that failure at length, having already been bitten by it. The link
  * half of the input therefore comes from `isConnected === false` (see
- * `monitor.ts`), which is the mobile equivalent of that clause. Do not fold
+ * `monitor.ts`), which is the mobile equivalent. Do not fold
  * `isInternetReachable` into OFFLINE here — that is suspicion, and `/health`
  * settles it.
  */
@@ -36,13 +36,13 @@ export type { ConnectionState } from "@repo/validation";
 /**
  * Why a write control is disabled, or `null` when it is not.
  *
- * The UI Indicators table says write actions are "Disabled with tooltip: 'Reconnect to make
- * changes'" when OFFLINE. That rule holds only where a failed write is *lost*.
+ * A write is refused when OFFLINE only where a failed write is *lost*.
  * It must not be applied to the chat composer: `sendMessage` enqueues to the
  * outbox and returns before touching the network, so gating it would defeat the
  * queue built to make composing-while-offline work (see the comment above the
  * composer in `app/(app)/chat-thread.tsx`). Surfaces with a queue label; the
- * rest disable. `spec/ui/resilience/connection-state.md` records the split.
+ * rest disable. `spec/ui/resilience/connection-state.md` § UI Indicators records
+ * the split.
  */
 export function writeBlockedReason(state: ConnectionState): string | null {
   return state === "OFFLINE" ? "Reconnect to make changes." : null;

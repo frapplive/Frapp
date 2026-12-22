@@ -259,7 +259,7 @@ export type LegacyPaletteRoles = Pick<
  * That hazard is gone. #1143 moved `--ring` and the old sidebar family to
  * complete colour values read as bare `var(--token)`, and the #920 groundwork
  * moved the rest, so the stylesheet has exactly one format: every token is a
- * complete colour (`spec/ui/design-system/accent-engine.md` §6). That sidebar
+ * complete colour. That sidebar
  * family has since been deleted outright; only `--ring` survives, and it is
  * written from `--signet-accent-ring` by the mapping below.
  *

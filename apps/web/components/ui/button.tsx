@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { FOCUS_RING } from "@/components/ui/focus";
 
 /*
- * The Signet button, `spec/ui/design-system/components.md` §3.
+ * The Signet button.
  *
  * Two things about this file are deliberate and easy to "fix" back into the
  * shadcn scaffold it replaced:
@@ -19,20 +19,20 @@ import { FOCUS_RING } from "@/components/ui/focus";
  *    two live spellings of one recipe, which the cutover rule forbids, so the
  *    call sites moved to `secondary` with this slice.
  * 2. **Every variant carries a transparent border in the base.** Primary,
- *    Ghost and Destructive draw no border, but all five take one when disabled
- *    (§3's states table), and a border that appears only in the disabled state
- *    shifts the label by a pixel as it lands. Reserving the box is cheaper than
- *    explaining the jitter.
+ *    Ghost and Destructive draw no border, but all five take one when disabled,
+ *    and a border that appears only in the disabled state shifts the label by a
+ *    pixel as it lands. Reserving the box is cheaper than explaining the
+ *    jitter.
  *
- * Every size is pointer-aware (§3, corrected 2026-11-05): the mouse gets the
- * dense heights the sidebar already used, and `pointer-coarse` gives every
- * size the 44 touch height, so nothing a finger hits drops under the floor
- * (§2). The steps are foundations.md §9's control size scale.
+ * Every size is pointer-aware (since 2026-11-05): the mouse gets the dense
+ * heights the sidebar already used, and `pointer-coarse` gives every size the
+ * 44 touch height, so nothing a finger hits drops under the floor. The steps
+ * are foundations.md §9's control size scale.
  *
- * Label size is the `label` role — 14 — not the 15/14.5/14 ladder §3's size
- * table quotes. foundations.md §7 locks the type scale and calls an off-scale
- * size a defect, exactly as §1 there locks the radius map over the same board's
- * drawings; the sizes below differentiate by height and padding instead.
+ * Label size is the `label` role — 14 — not the 15/14.5/14 the board draws.
+ * foundations.md §7 locks the type scale and calls an off-scale size a defect,
+ * exactly as §1 there locks the radius map over the same board's drawings; the
+ * sizes below differentiate by height and padding instead.
  */
 /*
  * The Small step (foundations.md §9): 28 to a mouse (36 until #6115), 44 to a
@@ -50,7 +50,7 @@ const buttonVariants = cva(
     "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md border border-transparent transition-colors",
     "[&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
     FOCUS_RING,
-    // §3: one disabled recipe for every variant — card fill, neutral hairline,
+    // One disabled recipe for every variant — card fill, neutral hairline,
     // disabled text. Never `opacity-50`, which dims the label and the fill by
     // the same amount and lands wherever the underlying colour happened to be.
     "disabled:pointer-events-none disabled:border-border disabled:bg-card disabled:text-disabled",
@@ -91,35 +91,34 @@ const buttonVariants = cva(
         // New event's look first (#5560).
         action:
           "border-primary/35 font-semibold text-primary hover:bg-primary/10",
-        // Tint, never a solid red fill (§3): `--destructive-tint` (13%) at
-        // rest, `--destructive-tint-hover` (20%) on hover. The label is the
-        // AA-lifted tone: `--destructive` on its own tint measures 3.79:1 over
+        // Tint, never a solid red fill: `--destructive-tint` (13%) at rest,
+        // `--destructive-tint-hover` (20%) on hover. The label is the AA-lifted
+        // tone: `--destructive` on its own tint measures 3.79:1 over
         // `--popover`, which is what a destructive button in a sheet or dialog
         // actually sits on.
         destructive:
           "bg-destructive-tint font-bold text-destructive-text hover:bg-destructive-tint-hover",
-        // Not one of §3's five: an inline text link that happens to be a
+        // Not one of the five buttons: an inline text link that happens to be a
         // button. It opts out of the shared disabled fill, which would draw a
         // card-coloured slab around a run of text.
         link: "font-semibold text-accent-text underline-offset-4 hover:underline disabled:border-transparent disabled:bg-transparent",
       },
       size: {
-        // §3's ladder. `sm` is the Inline size (Small: 28 to a mouse, 44 to a
-        // finger: action rows inside cards) and `default` the standalone one
-        // (Field: 32, 44; 36 and 40 until #6115);
-        // the names are the scaffold's and are kept so 68 call sites do not
-        // churn for a rename.
+        // `sm` is the Inline size (Small: 28 to a mouse, 44 to a finger: action
+        // rows inside cards) and `default` the standalone one (Field: 32, 44;
+        // 36 and 40 until #6115); the names are the scaffold's and are kept so
+        // 68 call sites do not churn for a rename.
         default: "h-control-field px-4 text-sm pointer-coarse:h-11",
         sm: SMALL,
         // Square: the Small step to a mouse, and 44 to a finger so an icon-only control
-        // clears the touch-target floor (§2) on the 375px layout.
+        // clears the touch-target floor on the 375px layout.
         icon: "h-control-small w-control-small pointer-coarse:h-11 pointer-coarse:w-11",
         // A toolbar row's controls (the PageActions row, filters, search):
-        // §3's Compact on a mouse, the 44 touch floor on a finger, which is
-        // the README's row rule. At 48 the primary action stood taller than
-        // the page's title row and every list row under it.
-        // Since 2026-11-05 the same step as `sm`; both names stay so the call
-        // sites read as what they are.
+        // the Small step on a mouse, the 44 touch floor on a finger, which is
+        // the README's row rule. At 48 the primary action stood taller than the
+        // page's title row and every list row under it. Since 2026-11-05 the
+        // same step as `sm`; both names stay so the call sites read as what
+        // they are.
         toolbar: SMALL,
       },
     },

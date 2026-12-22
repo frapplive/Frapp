@@ -38,9 +38,9 @@
  * 2. **Dexie must not reach the shell path.** `lib/chat/first-chunk-wipe.ts`
  *    exists as a separate module for exactly this: Dexie lives in the chat
  *    chunk, and a static import from a shell-path module would move it onto the
- *    floor `spec/ui/resilience/performance-budgets.md` measures for `/settings`,
- *    `/points` and every other route. The accent applies shell-wide, so a
- *    Dexie-backed accent cache would be that regression.
+ *    JavaScript that `/settings`, `/points` and every other route loads
+ *    (`spec/ui/resilience/performance-budgets.md` § Bundle size). The accent
+ *    applies shell-wide, so a Dexie-backed accent cache would be that regression.
  *
  * So this is a cookie, carrying seven hex strings and the scope they belong to.
  * Measured on the wire, with two UUID ids: **187 bytes of JSON, 295
@@ -54,8 +54,8 @@
  *
  * ## Keying is the boundary, not the clearing
  *
- * `spec/ui/resilience/caching.md` settles the argument the first-chunk cache
- * had to make, and this row is built to the same rule: it carries the
+ * This row is built to the first-chunk cache's rule
+ * (`spec/ui/resilience/caching.md` § Cache Layers): it carries the
  * **Supabase auth uid + chapter id it was written under**, and the server reads
  * it as a lookup at the scope the request's own access token names
  * (`lib/theme/server-accent.ts`). A row written for another member or another

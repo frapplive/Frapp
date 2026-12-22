@@ -174,7 +174,7 @@ export function sameUnreadJumpState(
 }
 
 // ── Copy ─────────────────────────────────────────────────────────────────────
-// One wording for both clients (`spec/ui/design-system/writing.md`).
+// One wording for both clients.
 
 /** Its accessible name. */
 export function unreadJumpLabel(direction: "above" | "below"): string {

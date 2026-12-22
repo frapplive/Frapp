@@ -150,6 +150,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Your channel list sums up what you missed, and each line opens its message.",
       "Events now take files, photos and links, added right on the event's page.",
       "Minutes you start without a meeting can be linked to one later, then posted.",
+      "When a message, a photo or any other change doesn't go through, one notice says what failed and why.",
     ],
     web: [
       "Closing an event, task or file you opened from a chat takes you back to that chat.",

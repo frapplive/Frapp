@@ -7,8 +7,8 @@ import { TaskPill } from "./task-pill";
 
 /**
  * On the viewer's own bubble and over a chat background, a fill in the words
- * is opaque (`useOpaqueFill`, §11 § Bubbles): never a see-through tint over
- * the accent or a paint.
+ * is opaque (`useOpaqueFill`): never a see-through tint over the accent or a
+ * paint.
  */
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),

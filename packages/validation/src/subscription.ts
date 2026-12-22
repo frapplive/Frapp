@@ -78,7 +78,7 @@ export type SubscriptionWriteState =
   | {
       allowed: false;
       code: SubscriptionBlockCode;
-      /** The blocker, in the API's own words — §5 rule 2 names it source copy. */
+      /** The blocker, in the API's own words. The phone never shows it, §5 rule 2. */
       reason: string;
       /**
        * Whether the user can clear this themselves by paying. `canceled` is the

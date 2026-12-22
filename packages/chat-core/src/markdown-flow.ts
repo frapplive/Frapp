@@ -41,9 +41,8 @@ const BLOCKS = new Set(["p", "pre", "h1", "h2", "h3"]);
 
 /**
  * The blocks the trailing markers go under rather than after, and a lead goes
- * above (`components.md` §11). A title (#6415) is one: web draws it as a
- * full-width block, as a code block, so nothing shares its line on either
- * client.
+ * above. A title (#6415) is one: web draws it as a full-width block, as a code
+ * block, so nothing shares its line on either client.
  */
 const OWN_LINE_AFTER = new Set([
   "pre",
@@ -201,9 +200,8 @@ function layOutMessageFlow(nodes: HastNode[], source: string): HastNode[] {
 /**
  * Whether the body ends in a block that keeps lines of its own (a code block,
  * a list, a quote, a title), so the trailing markers take a line of their own under it
- * rather than breaking it (`components.md` §11 § What rides the row). A
- * deeper heading (`####`) or raw HTML reads as a line of text, and the
- * markers trail it.
+ * rather than breaking it. A deeper heading (`####`) or raw HTML reads as a
+ * line of text, and the markers trail it.
  *
  * Asked of the top level before the allowlist unwraps the blocks it is about.
  * The last block that draws anything decides, so a divider after a list
@@ -218,8 +216,8 @@ function endsInOwnLineBlock(nodes: HastNode[]): boolean {
 
 /**
  * Whether the body opens with one of those blocks, so compact density's lead
- * (the time and name, `components.md` §11 § Density) takes a line of its own
- * above it rather than running into the block's first line.
+ * (the time and name) takes a line of its own above it rather than running into
+ * the block's first line.
  */
 function startsWithOwnLineBlock(nodes: HastNode[]): boolean {
   const first = nodes.find((node) => !isSeparator(node) && !drawsNothing(node));

@@ -12,9 +12,7 @@ vi.mock("@/lib/chapter-branding", () => ({
   useChapterBranding: () => ({ accent: "#CB9FFF" }),
 }));
 
-import {
-  BackRow,
-} from "./back-row";
+import { BackRow } from "./back-row";
 
 /**
  * #3022. The row the board draws above the title on s07 and s10–s16. On a
@@ -42,7 +40,6 @@ const arrowColor = (tree: ReactTestRenderer) =>
   tree.root.findByType("Path" as unknown as React.ElementType).props.stroke;
 
 describe("BackRow (#3022)", () => {
-
   it("keeps a step-back row on its own step, whatever is under the screen", () => {
     const onPress = vi.fn();
     const { element, navigation } = stackScreen(
@@ -51,11 +48,12 @@ describe("BackRow (#3022)", () => {
     );
     const tree = render(element);
     expect(labelText(tree).props.children).toBe("Back");
-    act(() => tree.root.findByProps({ accessibilityRole: "button" }).props.onPress());
+    act(() =>
+      tree.root.findByProps({ accessibilityRole: "button" }).props.onPress(),
+    );
     expect(onPress).toHaveBeenCalledTimes(1);
     expect(navigation.goBack).not.toHaveBeenCalled();
   });
-
 });
 
 /**
@@ -104,9 +102,8 @@ describe("BackRow in (auth)", () => {
     expect(row.props.disabled).toBe(true);
     expect(row.props.accessibilityState).toEqual({ disabled: true });
     const capsule = tree.root.findByType(GlassSurface);
-    expect(
-      Object.assign({}, ...[capsule.props.style].flat(Infinity)),
-    ).toEqual(expect.objectContaining({ opacity: 0.5 }));
+    expect(Object.assign({}, ...[capsule.props.style].flat(Infinity))).toEqual(
+      expect.objectContaining({ opacity: 0.5 }),
+    );
   });
-
 });

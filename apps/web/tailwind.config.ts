@@ -34,7 +34,7 @@ import sharedConfig, { colorVar } from "@repo/theme/tailwind";
  * `pointer-coarse` used to be registered here as a **custom variant**, because
  * v3.4 shipped none and every `pointer-coarse:` class in the tree therefore
  * compiled to nothing at all — the chat slice's `CHIP_HIT_AREA`
- * (`components/chat/chip.ts`) grew reaction chips to the §2 44px touch floor
+ * (`components/chat/chip.ts`) grew reaction chips to the 44px touch floor
  * only in the source, and the shipped stylesheet contained zero occurrences of
  * `pointer: coarse`. Unknown variants are dropped silently rather than
  * erroring, which is why it read as working for two slices; it was caught by

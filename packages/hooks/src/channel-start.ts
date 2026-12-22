@@ -5,8 +5,7 @@
  * yet" card. It now draws what a channel looks like at the top of its
  * history: its name, what it is for, and who it is with. The same block sits
  * above the oldest message once people have posted, so scrolling to the
- * start of a channel always ends on it. Rostered in
- * `spec/ui/design-system/writing.md` § Chat (dashboard), Channel start.
+ * start of a channel always ends on it.
  *
  * `description` is the channel's own line (`chat_channels.description`),
  * written by officers in Chat admin; the four default channels start with one

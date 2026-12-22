@@ -4,8 +4,7 @@ import { firstNameOf, POSSIBLE_EXISTING_MEMBER_CODE } from "@repo/validation";
 /**
  * The invite card's words, shared by web `/join` and the phone's join screen
  * (#5625) so the two read the same, dead or alive. The card itself is each
- * app's own; `spec/ui/design-system/writing.md` § Join chapter specifies the
- * strings.
+ * app's own.
  */
 
 /** `POST /v1/invites/details`: the card's facts and whether the link works. */

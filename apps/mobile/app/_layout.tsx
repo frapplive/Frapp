@@ -43,7 +43,7 @@ import { startWhatsNewFresh } from "@/lib/whats-new-fresh";
  * `instrumentation-client.ts` and the API's `main.ts`. That is what keeps
  * `expo start`, Expo Go, CI and vitest reporting nowhere, and it is why no
  * placeholder DSN exists anywhere in the repo: a missing deployment setting is
- * reported, never papered over (`spec/ui/mobile/patterns.md`).
+ * reported, never papered over.
  *
  * `EXPO_PUBLIC_SENTRY_DSN` is set per build profile in the EAS dashboard —
  * there is no Infisical→EAS sync, so it does not arrive by itself.

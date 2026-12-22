@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const client = vi.hoisted(() => ({ GET: vi.fn() }));
 vi.mock("./use-frapp-client", () => ({
@@ -59,6 +59,7 @@ function setup() {
 }
 
 beforeEach(() => client.GET.mockReset());
+afterEach(() => vi.restoreAllMocks());
 
 describe("useAskCards", () => {
   it("reads the asker's own waiting requests and keeps the ones the answer named", async () => {
@@ -168,6 +169,57 @@ describe("useAskCards", () => {
     act(() => result.current.retry());
     await waitFor(() => expect(result.current.byId.has("s1")).toBe(true));
     expect(result.current.failed).toBe(false);
+  });
+
+  it("calls it unread even when the list and the states answer in the same millisecond", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
+    serve([listOf()], [statesOf({ s1: "pending" })]);
+    const ids = ["s1"];
+    const { result } = renderHook(() => useAskCards(ids), setup());
+    await waitFor(() => expect(result.current.failed).toBe(true));
+    expect(calls("/v1/ai/suggestions")).toHaveLength(3);
+  });
+
+  it("asks about a card that still waits once, not again after every read of the list", async () => {
+    // Over a real network every read is drawn as under way, and then as done.
+    serve([listOf()], [statesOf({ s1: "pending" })]);
+    const answer = client.GET.getMockImplementation()!;
+    client.GET.mockImplementation(async (path: string) => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return answer(path);
+    });
+    const ids = ["s1"];
+    const { result } = renderHook(() => useAskCards(ids), setup());
+    await waitFor(() => expect(result.current.failed).toBe(true));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    expect(result.current.failed).toBe(true);
+    expect(calls("/v1/ai/suggestions")).toHaveLength(3);
+    expect(calls("/v1/ai/suggestions/states")).toHaveLength(1);
+  });
+
+  it("reads the list again when the read for a card that still waits is cut short", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
+    const never = new Promise<Reply>(() => {});
+    serve(
+      [listOf(), listOf(), never, listOf("s1")],
+      [statesOf({ s1: "pending" })],
+    );
+    const view = setup();
+    const ids = ["s1"];
+    const failed: boolean[] = [];
+    const { result } = renderHook(() => {
+      const cards = useAskCards(ids);
+      failed.push(cards.failed);
+      return cards;
+    }, view);
+    await waitFor(() => expect(calls("/v1/ai/suggestions")).toHaveLength(3));
+    await act(async () => {
+      await view.queryClient.cancelQueries({
+        queryKey: ["ai", "suggestions", "chapter-1"],
+      });
+    });
+    await waitFor(() => expect(result.current.byId.has("s1")).toBe(true));
+    expect(failed).not.toContain(true);
   });
 
   it("asks for nothing when no card is waiting", () => {

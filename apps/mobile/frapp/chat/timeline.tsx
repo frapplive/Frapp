@@ -220,8 +220,7 @@ export function Timeline({
     layout: dayLayout,
     resetKey: channelId,
   });
-  // The day floats at the top; a New pill pointing up stacks under it
-  // (components.md § Floating day).
+  // The day floats at the top; a New pill pointing up stacks under it.
   const dayShown = Boolean(floatingDay.label) && !dayHidden;
   // Drawn, never stored: no message row is written for a move-in. Placed by
   // the oldest-first index, as web's timeline places them.
@@ -491,6 +490,9 @@ export function Timeline({
       const held = item.row.message.id === heldId;
       const arrivals = movedInBefore(items.length - 1 - index);
       return (
+        // The lines above a row share one view with it: an inverted list lays
+        // a cell's own children out from the bottom, so as siblings the day
+        // line drew under its row.
         <View
           ref={held ? heldRow : undefined}
           collapsable={false}

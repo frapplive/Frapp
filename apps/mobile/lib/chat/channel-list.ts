@@ -281,7 +281,7 @@ export function selectPostCapability(data: unknown): ChannelPostCapability {
 
 /**
  * The composer's hint when the caller may not post here, or `null` when they
- * may. Copy: `spec/ui/design-system/writing.md` § Chat.
+ * may.
  *
  * Archived comes first, as it does in `canAccessChannel`: it refuses every
  * post, so the read-only sentence doesn't explain it (#2199). Every other

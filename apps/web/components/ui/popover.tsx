@@ -6,9 +6,8 @@ import * as PopoverPrimitive from "@radix-ui/react-popover"
 import { cn } from "@/lib/utils"
 
 /*
- * One of the undrawn primitives `spec/ui/design-system/components.md` §2 names
- * explicitly: elevated `#26221C` fill, hairline border, radius 12. No shadow —
- * the lighter fill is the elevation (foundations.md §10).
+ * Elevated fill, hairline border, radius 12. No shadow — the lighter fill is
+ * the elevation (foundations.md §10).
  */
 const Popover = PopoverPrimitive.Root
 
