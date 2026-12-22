@@ -231,7 +231,7 @@ export function useChannelRowMenus({
           line:
             channel.type === "GROUP_DM"
               ? failureLine(error, CONVERSATION_MENU_WORDS.leaveFailed)
-              : HIDE_CONVERSATION_FAILED_TITLE,
+              : failureLine(error, HIDE_CONVERSATION_FAILED_TITLE),
         }),
     });
 

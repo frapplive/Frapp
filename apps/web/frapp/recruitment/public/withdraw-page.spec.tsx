@@ -28,12 +28,16 @@ const state = vi.hoisted(() => ({
   },
   mutate: vi.fn(),
   toast: vi.fn(),
+  down: vi.fn(),
   tokens: [] as (string | null)[],
 }));
 
 vi.mock("../../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(
+    state.toast,
+    state.down,
+  ),
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
@@ -151,6 +155,22 @@ describe("the withdraw link's page in the new look", () => {
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(state.mutate).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Continue" })).toBeTruthy();
+  });
+
+  it("takes a failed withdrawal's Try again away on Back", () => {
+    state.mutate.mockImplementation((_body, options) =>
+      options.onError(new TypeError("Failed to fetch")),
+    );
+    render(<WithdrawPage />);
+    fireEvent.click(screen.getByLabelText(/Delete my information everywhere/));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(state.toast.mock.calls[0]![0].line).toBe(
+      "Couldn't do that. No connection.",
+    );
+    expect(state.down).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(state.down).toHaveBeenCalledOnce();
   });
 
   it("says the link doesn't work when it has no token, or a used one", () => {

@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BID_WORDS } from "@repo/validation";
@@ -21,6 +21,7 @@ const {
   invites,
   signOut,
   toast,
+  resetConfirm,
 } = vi.hoisted(() => ({
   toast: vi.fn(),
   invites: {
@@ -34,6 +35,7 @@ const {
   signOut: vi.fn(async () => undefined),
   disown: {
     mutate: vi.fn(),
+    reset: vi.fn(),
     isPending: false,
     isError: false,
     isSuccess: false,
@@ -47,6 +49,7 @@ const {
     token: null as string | null,
   },
   confirm: vi.fn(),
+  resetConfirm: vi.fn(),
 }));
 
 vi.mock("../../ui/toast", async (importOriginal) => ({
@@ -62,6 +65,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   },
   useConfirmRushBidByToken: () => ({
     mutate: confirm,
+    reset: resetConfirm,
     isPending: false,
     ...confirmState,
   }),
@@ -120,6 +124,8 @@ beforeEach(() => {
   toast.mockReset();
   confirm.mockReset();
   disown.mutate.mockReset();
+  disown.reset.mockReset();
+  resetConfirm.mockReset();
   disown.isSuccess = false;
   disown.isError = false;
   disown.data = undefined;
@@ -305,6 +311,16 @@ describe("the bid confirmation in the new look", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     said.retry();
     expect(confirm).toHaveBeenCalledOnce();
+  });
+
+  it("lets go of one answer's failure as the other goes", () => {
+    render(<BidConfirmPage />);
+    fireEvent.click(screen.getByRole("button", { name: BID_WORDS.confirmYes }));
+    expect(disown.reset).toHaveBeenCalledOnce();
+    expect(resetConfirm).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: BID_WORDS.disown }));
+    expect(resetConfirm).toHaveBeenCalledOnce();
+    expect(disown.mutate).toHaveBeenCalledOnce();
   });
 
   it("says a disown that failed in the error toast", () => {

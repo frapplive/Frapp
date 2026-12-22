@@ -27,7 +27,7 @@ import {
   type GoalSet,
 } from "./chapter-goals";
 import { toRoleOptions, type RoleOption } from "./chapter-roles";
-import { errorCopy } from "./error-copy";
+import { failureLine } from "./error-copy";
 import { goalToStored, goalToTyped, goalTypedMax } from "./module-settings";
 import type { SettingsPageView, SettingsTabId } from "./settings-search";
 import {
@@ -298,7 +298,7 @@ export function usePointsHoursRules() {
       await patch.mutateAsync(diff);
       return true;
     } catch (error) {
-      return errorCopy(error, failed);
+      return failureLine(error, failed);
     }
   };
   return {
@@ -459,7 +459,7 @@ export function useGoalSettings(metric: GoalMetric) {
     return settled.then(
       () => true as const,
       (error: unknown) =>
-        errorCopy(error, POINTS_HOURS_WORDS.goalFailed(label)),
+        failureLine(error, POINTS_HOURS_WORDS.goalFailed(label)),
     );
   }
 

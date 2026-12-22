@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
 import { CHAPTER_PROFILE_WORDS } from "@repo/hooks/settings-chapter-profile";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { LOCKED_WORDS } from "@repo/validation";
 import { color, space } from "../theme";
 import { useFailureToast } from "../ui/failure-toast";
@@ -334,7 +334,7 @@ const SAVED = CHAPTER_PROFILE_WORDS.saved;
 
 /**
  * What a save on its own resolves to: `true` once it lands, or the failure
- * in plain words, its own reason when it has one, else `failed`.
+ * in plain words: `failed`, then why (`failureLine`).
  */
 export async function savedOrSaid(
   send: () => Promise<unknown>,
@@ -344,7 +344,7 @@ export async function savedOrSaid(
     await send();
     return true;
   } catch (error) {
-    return errorCopy(error, failed);
+    return failureLine(error, failed);
   }
 }
 

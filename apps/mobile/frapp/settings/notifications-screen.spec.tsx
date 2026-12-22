@@ -30,7 +30,7 @@ const state = vi.hoisted(() => ({
   push: { granted: true } as object | null,
   hydrated: true,
   levelPending: false,
-  failedSave: null as object | null,
+  says: {} as { onNotSaved?: (failed: object) => void },
   quietHoursSync: "idle",
   toast: vi.fn(),
 }));
@@ -96,24 +96,30 @@ vi.mock("@repo/hooks", async () => {
 });
 vi.mock("@/lib/use-notification-preferences-sync", () => ({
   deviceTimeZone: () => "America/New_York",
-  useNotificationPreferencesSync: () => ({
-    quietHoursEnabled: state.quietOn,
-    setQuietHoursEnabled: state.setQuietOn,
-    quietHoursWindow: { start: "23:00", end: "08:00", tz: "America/New_York" },
-    setQuietHoursWindow: state.setWindow,
-    categories: state.categories,
-    setCategory: state.setCategory,
-    categoriesEditable: true,
-    isHydrated: state.hydrated,
-    hydrationRecovered: false,
-    isAuthenticated: true,
-    chapterId: state.chapterId,
-    quietHoursSync: state.quietHoursSync,
-    failedSave: state.failedSave,
-    categorySync: "idle",
-    persistenceFailed: false,
-    storedZoneMissing: false,
-  }),
+  useNotificationPreferencesSync: (says: typeof state.says) => {
+    state.says = says;
+    return {
+      quietHoursEnabled: state.quietOn,
+      setQuietHoursEnabled: state.setQuietOn,
+      quietHoursWindow: {
+        start: "23:00",
+        end: "08:00",
+        tz: "America/New_York",
+      },
+      setQuietHoursWindow: state.setWindow,
+      categories: state.categories,
+      setCategory: state.setCategory,
+      categoriesEditable: true,
+      isHydrated: state.hydrated,
+      hydrationRecovered: false,
+      isAuthenticated: true,
+      chapterId: state.chapterId,
+      quietHoursSync: state.quietHoursSync,
+      categorySync: "idle",
+      persistenceFailed: false,
+      storedZoneMissing: false,
+    };
+  },
 }));
 vi.mock("@/lib/tenant-kind", () => ({
   COUNCIL_NOTIFICATION_CATEGORIES: new Set(["members"]),
@@ -156,7 +162,7 @@ describe("the phone's Notifications", () => {
     state.council = false;
     state.chapterId = "ch-1";
     state.quietOn = true;
-    state.failedSave = null;
+    state.says = {};
     state.quietHoursSync = "idle";
     state.channelPrefs = [
       { channel_id: "a", level: "off", set_on_channel: true },
@@ -245,12 +251,12 @@ describe("the phone's Notifications", () => {
 
   it("says a switch that didn't save in the error toast, with Try again", async () => {
     const again = vi.fn();
-    state.failedSave = {
+    await draw(<NotificationsScreen />);
+    state.says.onNotSaved?.({
       category: { key: "points", on: true },
       error: new TypeError("Network request failed"),
       again,
-    };
-    await draw(<NotificationsScreen />);
+    });
     expect(state.toast).toHaveBeenCalledOnce();
     const said = state.toast.mock.calls[0]![0];
     expect(said).toMatchObject({
@@ -264,8 +270,8 @@ describe("the phone's Notifications", () => {
   });
 
   it("says quiet hours that didn't save the same way", async () => {
-    state.failedSave = { error: { statusCode: 403 }, again: vi.fn() };
     await draw(<NotificationsScreen />);
+    state.says.onNotSaved?.({ error: { statusCode: 403 }, again: vi.fn() });
     expect(state.toast).toHaveBeenCalledWith(
       expect.objectContaining({
         line: "Couldn't save quiet hours. Your role can't do this.",

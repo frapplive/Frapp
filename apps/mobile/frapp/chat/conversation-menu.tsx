@@ -64,7 +64,7 @@ export function useConversationActions({
         errorToast({
           line: leftGroup
             ? failureLine(error, CONVERSATION_MENU_WORDS.leaveFailed)
-            : HIDE_CONVERSATION_FAILED_TITLE,
+            : failureLine(error, HIDE_CONVERSATION_FAILED_TITLE),
         }),
     });
   };

@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { statusOf } from "@repo/api-sdk";
@@ -26,7 +27,11 @@ import { HOME_PATH } from "../../routes";
 import { useConfirmDropUploads } from "../../shell/confirm-drop-uploads";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
-import { useFailureToast } from "../../ui/failure-toast";
+import {
+  actionFailure,
+  type ActionFailure,
+  useFailureToast,
+} from "../../ui/failure-toast";
 import { ErrorCard } from "../../ui/states";
 import { House } from "../house";
 import { JoinFrame, JoinHeading } from "../join/join-frame";
@@ -121,10 +126,9 @@ export function BidFlow({ token }: { token: string | null }) {
     false,
   );
   const [sayNoOpen, setSayNoOpen] = useState(false);
-  const [declineFailed, setDeclineFailed] = useState<{
-    line: string;
-    note: string | null;
-  } | null>(null);
+  const [declineFailed, setDeclineFailed] = useState<
+    (ActionFailure & { note: string | null }) | null
+  >(null);
   const [saidNo, setSaidNo] = useState(false);
   // A yes is a hold, never a tap, so its toast offers no Try again.
   const [acceptFailed, setAcceptFailed] = useState<string | null>(null);
@@ -190,7 +194,7 @@ export function BidFlow({ token }: { token: string | null }) {
       void preview.refetch();
       void mine.refetch();
     } catch (error) {
-      setAcceptFailed(isOffline ? BID_WORDS.offline : BID_WORDS.acceptFailed);
+      setAcceptFailed(failureLine(error, BID_WORDS.acceptFailed));
       if (statusOf(error) === 404) void preview.refetch();
     } finally {
       accepting.current = false;
@@ -211,15 +215,15 @@ export function BidFlow({ token }: { token: string | null }) {
       }
       setSayNoOpen(false);
       setSaidNo(result.status === "declined");
-    } catch {
+    } catch (error) {
       setDeclineFailed({
-        line: isOffline ? BID_WORDS.offline : BID_WORDS.declineFailed,
+        ...actionFailure(error, failureLine(error, BID_WORDS.declineFailed)),
         note,
       });
     }
   };
   useFailureToast(acceptFailed, { track: "bid-flow: accept failed" });
-  useFailureToast(declineFailed ? { ...declineFailed, retry: true } : null, {
+  useFailureToast(declineFailed, {
     track: "bid-flow: say no failed",
     retry: () => {
       if (declineFailed) void sayNo(declineFailed.note);

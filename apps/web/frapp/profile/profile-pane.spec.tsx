@@ -290,10 +290,10 @@ describe("your page", () => {
     open();
     await user.click(screen.getByRole("button", { name: "Status: Online" }));
     await user.click(screen.getByRole("menuitemcheckbox", { name: /Idle/ }));
-    expect(state.settings).toHaveBeenCalledWith(
-      { status: "idle", status_expires_at: null },
-      expect.anything(),
-    );
+    expect(state.settings).toHaveBeenCalledWith({
+      status: "idle",
+      status_expires_at: null,
+    });
   });
 
   it("Do Not Disturb asks how long, and sends when it ends (R15Profile)", async () => {
@@ -356,7 +356,7 @@ describe("your page", () => {
     });
   });
 
-  it("a status that didn't save stays open, and Try again sends it again", async () => {
+  it("a status that didn't save stays open, and Try again sends what is typed by then", async () => {
     const user = userEvent.setup();
     state.settings.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     open();
@@ -371,9 +371,12 @@ describe("your page", () => {
       await screen.findByText("Your status didn't change. No connection."),
     ).toBeInTheDocument();
     expect(screen.getByLabelText("Status")).toHaveValue("At practice till 6");
+    await user.type(screen.getByLabelText("Status"), ":30");
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(state.settings).toHaveBeenCalledTimes(2);
-    expect(state.settings.mock.calls[1]).toEqual(state.settings.mock.calls[0]);
+    expect(state.settings.mock.calls[1]![0]).toMatchObject({
+      custom_status: "At practice till 6:30",
+    });
     await waitFor(() =>
       expect(screen.queryByText(/Your status didn't change/)).toBeNull(),
     );

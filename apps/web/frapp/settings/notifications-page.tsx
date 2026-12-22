@@ -43,8 +43,13 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
 import { TimeField } from "../ui/time-field";
-import { errorToast } from "../ui/toast";
+import { clearFailure, errorToast } from "../ui/toast";
 import { canTryAgain, failureLine } from "@repo/hooks/error-copy";
+
+/** The names their error toasts go by: a new try takes the last one down. */
+const QUIET_FAILED = "notifications-page: quiet hours failed";
+const LEVEL_FAILED = "notifications-page: chat level failed";
+const CATEGORY_FAILED = "notifications-page: category failed";
 
 /**
  * Settings › Notifications in the new Frapp (3F2, #7444; R12You): every
@@ -134,10 +139,11 @@ function QuietHours() {
 
   const save = (patch: Partial<UserSettings>) => {
     if (refuseOffline()) return;
+    clearFailure(QUIET_FAILED);
     update.mutateAsync(patch).catch((error: unknown) =>
       errorToast({
         line: failureLine(error, NOTIFICATION_PAGE_WORDS.quietHoursFailed),
-        track: "notifications-page: quiet hours failed",
+        track: QUIET_FAILED,
         retry: canTryAgain(error) ? () => save(patch) : undefined,
       }),
     );
@@ -311,10 +317,11 @@ function ChapterGroup({
 
   const pickLevel = (next: ChatChapterLevel) => {
     if (next === shownLevel || refuseOffline()) return;
+    clearFailure(LEVEL_FAILED);
     setLevel.mutateAsync(next).catch((error: unknown) =>
       errorToast({
         line: failureLine(error, NOTIFICATION_PAGE_WORDS.chatLevelFailed),
-        track: "notifications-page: chat level failed",
+        track: LEVEL_FAILED,
         retry: canTryAgain(error) ? () => pickLevel(next) : undefined,
       }),
     );
@@ -322,6 +329,7 @@ function ChapterGroup({
 
   const turn = (key: NotificationCategoryKey, label: string, on: boolean) => {
     if (refuseOffline()) return;
+    clearFailure(CATEGORY_FAILED);
     // The cache moves at once and puts this one switch back on a failure
     // (`useUpdateNotificationPreference`); `mutateAsync` so a later flip
     // can't swallow an earlier one's failure.
@@ -333,7 +341,7 @@ function ChapterGroup({
             error,
             NOTIFICATION_PAGE_WORDS.categoryFailed(label, on),
           ),
-          track: "notifications-page: category failed",
+          track: CATEGORY_FAILED,
           retry: canTryAgain(error) ? () => turn(key, label, on) : undefined,
         }),
       );

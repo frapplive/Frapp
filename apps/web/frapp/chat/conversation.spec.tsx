@@ -1541,7 +1541,7 @@ describe("a direct conversation's three dots (R15Messages)", () => {
     expect(page.toast).toHaveBeenLastCalledWith(
       expect.objectContaining({
         tone: "error",
-        line: HIDE_CONVERSATION_FAILED_TITLE,
+        line: `${HIDE_CONVERSATION_FAILED_TITLE}.`,
       }),
     );
   });

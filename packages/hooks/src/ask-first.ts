@@ -56,7 +56,7 @@ export function useAskFirst({
   done: string;
   /** The toast's title when it didn't. */
   failed: string;
-  /** Why it didn't, where the words don't come from the error. */
+  /** Why it didn't, when the error gives no reason. */
   failedBody?: string;
   onClose: () => void;
   tell: Tell;
@@ -79,9 +79,9 @@ export function useAskFirst({
         (error: unknown) => {
           setPending(false);
           onClose();
-          const why =
-            failedBody ??
-            errorCopy(error, failed, { serverWritesForMembers: true });
+          const why = errorCopy(error, failedBody ?? failed, {
+            serverWritesForMembers: true,
+          });
           tell(toastLine(failed, why), "failed");
         },
       );

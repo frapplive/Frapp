@@ -1,3 +1,4 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import { useCallback, useRef, useState } from "react";
 import { useGlobalSearchParams, useRouter } from "expo-router";
 import { statusOf } from "@repo/api-sdk";
@@ -382,7 +383,10 @@ function BidFlow({
       } catch (caught) {
         answering.current = false;
         setDeclineFailure({
-          ...actionFailure(caught, joinErrorCopy(caught)),
+          ...actionFailure(
+            caught,
+            failureLine(caught, BID_WORDS.declineFailed),
+          ),
           note,
         });
       }

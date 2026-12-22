@@ -14,7 +14,8 @@ import { Header } from "../ui/header";
 import { RadioGroup, RadioRow, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
+import { failureLine } from "@repo/hooks/error-copy";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
 /**
@@ -76,10 +77,16 @@ export function AppearanceScreen() {
     if (choosing.current) return;
     choosing.current = true;
     void chooseShape(next, (shape) => mutateAsync({ shape }))
-      .then((outcome) => {
-        if (outcome === "notSaved") toast({ line: SHAPE_WORDS.notSaved });
-        if (outcome === "saved") toast({ line: SHAPE_WORDS.restartYourself });
-      })
+      .then(
+        (outcome) => {
+          if (outcome === "saved") toast({ line: SHAPE_WORDS.restartYourself });
+        },
+        (error: unknown) =>
+          errorToast({
+            line: failureLine(error, SHAPE_WORDS.notSaved),
+            track: "appearance-screen: not saved",
+          }),
+      )
       .finally(() => {
         choosing.current = false;
       });

@@ -13,9 +13,10 @@ import {
   RUSH_TAGS_MAX,
   normalizeInterestFormLabel,
   rushContactsSkippedLine,
+  toastLine,
 } from "@repo/validation";
 import { CHAPTER_CHANNELS_WORDS } from "./chapter-channels";
-import { errorCopy, failureLine } from "./error-copy";
+import { failureLine } from "./error-copy";
 import {
   interestQuestionProblem,
   interestQuestionTypeLabel,
@@ -454,10 +455,8 @@ export function useInterestFormEditor({ tell }: { tell: Tell }) {
         await update.mutateAsync({ blurb: blurb.trim() || null });
         return true;
       } catch (error) {
-        return interestFormErrorCopy(
-          error,
-          INTEREST_FORM_SETTINGS_COPY.saveFailed,
-        );
+        const what = INTEREST_FORM_SETTINGS_COPY.saveFailed;
+        return toastLine(what, interestFormErrorCopy(error, what));
       }
     },
     /** One question's draft, saved into the list once the list is ready. */
@@ -535,7 +534,7 @@ export function useRecruitmentSettings({ tell }: { tell: Tell }) {
         });
         return true;
       } catch (error) {
-        return errorCopy(error, RECRUITMENT_DAYS[kind].failed);
+        return failureLine(error, RECRUITMENT_DAYS[kind].failed);
       }
     },
     pick: async (

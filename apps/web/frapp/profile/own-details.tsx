@@ -38,7 +38,10 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { AboutMark } from "../ui/about-mark";
 import { Picker } from "../ui/picker";
 import { Switch } from "../ui/switch";
-import { errorToast, toast } from "../ui/toast";
+import { clearFailure, errorToast, toast } from "../ui/toast";
+
+/** The name its error toast goes by: a new save takes the last one down. */
+const SAVE_FAILED = "own-details: save failed";
 
 /** A pick can't hold an empty value, so "Not set" is this one. */
 const NOT_SET = "__not_set__";
@@ -76,17 +79,18 @@ export function useOwnDetailRows(): {
     if (problem) {
       errorToast({
         line: `${COPY.saveFailed}. ${problem}`,
-        track: "own-details: save failed",
+        track: SAVE_FAILED,
       });
       return;
     }
     if (values.length === 0) return;
+    clearFailure(SAVE_FAILED);
     update.mutateAsync(values).then(
       () => toast({ line: COPY.saved }),
       (error: unknown) =>
         errorToast({
           line: failureLine(error, COPY.saveFailed),
-          track: "own-details: save failed",
+          track: SAVE_FAILED,
           retry: canTryAgain(error) ? () => saveOne(field, value) : undefined,
         }),
     );

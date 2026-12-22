@@ -323,7 +323,11 @@ function VerifyStep({
             spellCheck={false}
             value={email}
             placeholder={domain ? `you@${domain}` : "you@example.com"}
-            onChange={(event) => setEmail(event.target.value)}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              // Try again would send to the address before this one.
+              clear();
+            }}
           />
         </Field>
         <p className="fr:m-0 fr:text-meta fr:text-text-muted">
@@ -353,7 +357,10 @@ function VerifyStep({
       </p>
       <CodeBoxes
         value={code}
-        onChange={setCode}
+        onChange={(typed) => {
+          setCode(typed);
+          clear();
+        }}
         length={INTEREST_FORM_CODE_LENGTH}
         label={COPY.codeLabel}
         invalid={Boolean(error)}

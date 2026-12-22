@@ -3569,7 +3569,7 @@ describe("a channel on the phone", () => {
       await openMore("Jordan Ellis");
       await press(HIDE_CONVERSATION_LABEL);
       await press(HIDE_CONVERSATION_CONFIRM_ACTION);
-      expect(state.toasts).toEqual([HIDE_CONVERSATION_FAILED_TITLE]);
+      expect(state.toasts).toEqual([`${HIDE_CONVERSATION_FAILED_TITLE}.`]);
       act(() => tree?.unmount());
 
       state.toasts = [];

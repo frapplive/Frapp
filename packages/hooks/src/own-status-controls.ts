@@ -8,7 +8,10 @@ import {
 } from "./member-status";
 import { OWN_PROFILE_WORDS } from "./own-profile";
 import { awayWordFor } from "./presence-status";
-import type { useUpdateUserSettings, useUserSettings } from "./use-notifications";
+import type {
+  useUpdateUserSettings,
+  useUserSettings,
+} from "./use-notifications";
 import type { useOwnStatusAt } from "./use-own-status-at";
 import type { Tell } from "./use-failure-line";
 
@@ -35,26 +38,31 @@ export function ownStatusControls({
   own,
   update,
   say,
+  clear,
 }: {
   own: OwnStatus | null;
   update: ReturnType<typeof useUpdateUserSettings>;
   /** Shows a line in the app's toast. */
   say: Tell;
+  /** Takes down what `say` said failed: a newer pick replaces it. */
+  clear: () => void;
 }) {
   const status = own?.status ?? null;
   const away = awayWordFor(status);
-  const setStatus = (next: MemberStatus, endsAt: string | null = null) =>
-    update.mutate(
-      { status: next, status_expires_at: endsAt },
-      {
-        onError: (error) =>
-          say(
-            failureLine(error, OWN_PROFILE_WORDS.statusFailed),
-            "failed",
-            canTryAgain(error) ? () => setStatus(next, endsAt) : undefined,
-          ),
-      },
-    );
+  // The promise, not `mutate`'s own `onError`: that one is dropped once the
+  // phone's sheet closes, and the failure would never be said.
+  const setStatus = (next: MemberStatus, endsAt: string | null = null) => {
+    clear();
+    update
+      .mutateAsync({ status: next, status_expires_at: endsAt })
+      .catch((error: unknown) =>
+        say(
+          failureLine(error, OWN_PROFILE_WORDS.statusFailed),
+          "failed",
+          canTryAgain(error) ? () => setStatus(next, endsAt) : undefined,
+        ),
+      );
+  };
   return {
     own,
     status,
@@ -94,11 +102,13 @@ export function useOwnStatusControls(
     useUpdateUserSettings: typeof useUpdateUserSettings;
   },
   say: Tell,
+  clear: () => void,
 ) {
   const settings = reads.useUserSettings();
   return ownStatusControls({
     own: reads.useOwnStatusAt(settings.data ?? null),
     update: reads.useUpdateUserSettings(),
     say,
+    clear,
   });
 }

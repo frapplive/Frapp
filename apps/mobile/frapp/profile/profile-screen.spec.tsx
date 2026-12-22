@@ -127,6 +127,7 @@ vi.mock("@repo/hooks/own-custom-fields", async (importOriginal) => ({
   useOwnCustomFields: () => ({ data: state.fields }),
   useUpdateOwnCustomFields: () => ({
     mutate: state.saveFields,
+    mutateAsync: async (values: unknown) => state.saveFields(values),
     isPending: false,
   }),
 }));
@@ -461,10 +462,9 @@ describe("your Profile tab", () => {
       )
       .at(0)!;
     await act(async () => large.props.onPress());
-    expect(state.saveFields).toHaveBeenLastCalledWith(
-      [{ field_id: "f-size", value: "L" }],
-      expect.anything(),
-    );
+    expect(state.saveFields).toHaveBeenLastCalledWith([
+      { field_id: "f-size", value: "L" },
+    ]);
     // Nothing set reads Add; typed opens a short dialog, saved on Save.
     await press("Allergies, Add");
     await type("Allergies", "Peanuts");
@@ -481,10 +481,9 @@ describe("your Profile tab", () => {
         typeof node.props.onValueChange === "function",
     );
     await act(async () => drive.props.onValueChange(true));
-    expect(state.saveFields).toHaveBeenLastCalledWith(
-      [{ field_id: "f-drive", value: "true" }],
-      expect.anything(),
-    );
+    expect(state.saveFields).toHaveBeenLastCalledWith([
+      { field_id: "f-drive", value: "true" },
+    ]);
   });
 
   it("opens Settings, Appearance and signs out, as the shell's tab did", async () => {
@@ -528,10 +527,10 @@ describe("your Profile tab", () => {
     await press("Status: Online");
     expect(text()).toContain("Do Not Disturb");
     await press("Idle");
-    expect(state.settings).toHaveBeenCalledWith(
-      { status: "idle", status_expires_at: null },
-      expect.anything(),
-    );
+    expect(state.settings).toHaveBeenCalledWith({
+      status: "idle",
+      status_expires_at: null,
+    });
   });
 });
 

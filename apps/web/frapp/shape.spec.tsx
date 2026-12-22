@@ -220,9 +220,12 @@ describe("the member's set on web", () => {
     );
     act(() => choose("crisp"));
     await waitFor(() =>
-      expect(toast).toHaveBeenCalledWith({
-        line: "That didn't save.",
-      }),
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tone: "error",
+          line: "That didn't save.",
+        }),
+      ),
     );
     await waitFor(() =>
       expect(style(container)).toContain("--fr-spacing-pane-pad: 24px;"),

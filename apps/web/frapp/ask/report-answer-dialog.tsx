@@ -1,5 +1,6 @@
 "use client";
 
+import { aiReportProblem } from "@repo/hooks/use-ai-report";
 import { useState } from "react";
 import { codeOf } from "@repo/api-sdk";
 import { useAiReportPolicy, useReportAi } from "@repo/hooks";
@@ -98,9 +99,7 @@ export function ReportAnswerDialog({
       onReported();
       onClose();
     } catch (error) {
-      setFailure(
-        actionFailure(error, aiReportFailureLine(codeOf(error), "ask_answer")),
-      );
+      setFailure(actionFailure(error, aiReportProblem(error, "ask_answer")));
     }
   }
   useFailureToast(failure, {
@@ -150,9 +149,7 @@ export function ReportAnswerDialog({
         </Field>
         {/* What goes with it, said before Send. */}
         <p className="fr:m-0 fr:min-h-10 fr:text-meta fr:text-text-muted">
-          {keepsText === null
-            ? null
-            : aiReportAttachedLine(subject, keepsText)}
+          {keepsText === null ? null : aiReportAttachedLine(subject, keepsText)}
         </p>
       </div>
     </Dialog>

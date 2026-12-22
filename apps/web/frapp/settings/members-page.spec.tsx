@@ -332,7 +332,7 @@ describe("Members and invites", () => {
     await vi.waitFor(() =>
       expect(toast).toHaveBeenCalledWith(
         expect.objectContaining({
-          line: "Couldn't turn the join link on",
+          line: "Couldn't turn the join link on.",
         }),
       ),
     );
@@ -412,7 +412,7 @@ describe("Members and invites", () => {
         expect(toast).toHaveBeenCalledWith(
           expect.objectContaining({
             tone: "error",
-            line: "Couldn't rename Hometown",
+            line: "Couldn't rename Hometown.",
           }),
         ),
       );

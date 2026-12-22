@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   useActiveChapterId,
   useNotificationPreferences,
@@ -298,8 +298,6 @@ export type NotificationPreferencesSync = {
   chapterId: string | null;
   quietHoursSync: SyncIndicator;
   categorySync: SyncIndicator;
-  /** The change that didn't save, until the next one goes. */
-  failedSave: FailedPreferenceSave | null;
   /**
    * The server holds a window but no zone, so it evaluates the window in UTC
    * (spec/behavior/notifications.md § Quiet Hours). `quietHoursWindow.tz`
@@ -309,13 +307,43 @@ export type NotificationPreferencesSync = {
   storedZoneMissing: boolean;
 };
 
-export function useNotificationPreferencesSync(): NotificationPreferencesSync {
+/** What the screen says about each change, as it goes and if it fails. */
+export type PreferenceSaveSays = {
+  /** A change is going: what failed before it is over. */
+  onSaving?: () => void;
+  onNotSaved?: (failed: FailedPreferenceSave) => void;
+};
+
+export function useNotificationPreferencesSync({
+  onSaving,
+  onNotSaved,
+}: PreferenceSaveSays = {}): NotificationPreferencesSync {
   const isAuthenticated = useIsApiAuthenticated();
   const chapterId = useActiveChapterId();
   const settingsQuery = useUserSettings();
   const notifPrefsQuery = useNotificationPreferences(chapterId ?? "");
   const updateSettings = useUpdateUserSettings();
   const updatePreference = useUpdateNotificationPreference();
+  // Each change says its own failure, by its promise: a later change, or
+  // leaving the screen, can't swallow it. Read as the screen stands then.
+  const says = useRef<PreferenceSaveSays>({});
+  useEffect(() => {
+    says.current = { onSaving, onNotSaved };
+  });
+  const { mutateAsync: saveSettings } = updateSettings;
+  const { mutateAsync: saveCategory } = updatePreference;
+  const saveQuietHours = useCallback(
+    (window: ServerSettings) => {
+      const send = () => {
+        says.current.onSaving?.();
+        saveSettings(window).catch((error: unknown) =>
+          says.current.onNotSaved?.({ error, again: send }),
+        );
+      };
+      send();
+    },
+    [saveSettings],
+  );
 
   // The offline/pre-auth view. Never the answer when a query has one.
   const [cached, setCached] = useState<CachedPreferences>(DEFAULT_CACHED);
@@ -400,8 +428,7 @@ export function useNotificationPreferencesSync(): NotificationPreferencesSync {
   const serverQuietHoursEnabled = settingsQuery.isSuccess
     ? settingsToQuietHoursEnabled(settingsQuery.data)
     : null;
-  const quietHoursEnabled =
-    serverQuietHoursEnabled ?? cached.quietHoursEnabled;
+  const quietHoursEnabled = serverQuietHoursEnabled ?? cached.quietHoursEnabled;
 
   const categories = useMemo<CategoryState>(() => {
     // Success means the server has spoken for *every* category, including the
@@ -474,7 +501,7 @@ export function useNotificationPreferencesSync(): NotificationPreferencesSync {
         setRememberedWindow((current) =>
           sameQuietHoursWindow(current, window) ? current : window,
         );
-        updateSettings.mutate({
+        saveQuietHours({
           quiet_hours_start: window.start,
           quiet_hours_end: window.end,
           quiet_hours_tz: window.tz,
@@ -484,13 +511,13 @@ export function useNotificationPreferencesSync(): NotificationPreferencesSync {
 
       // Clear the window server-side but keep remembering it, so turning quiet
       // hours back on restores the member's times instead of the defaults.
-      updateSettings.mutate({
+      saveQuietHours({
         quiet_hours_start: null,
         quiet_hours_end: null,
         quiet_hours_tz: null,
       });
     },
-    [isAuthenticated, resolveWindowForEnable, updateSettings],
+    [isAuthenticated, resolveWindowForEnable, saveQuietHours],
   );
 
   const setCategory = useCallback(
@@ -505,19 +532,29 @@ export function useNotificationPreferencesSync(): NotificationPreferencesSync {
       // the flip would vanish (#5104). The screen disables the switches for
       // this state (`categoriesEditable`); this guard is the backstop.
       if (isAuthenticated && !chapterId) return;
-      setCached((current) => ({
-        ...current,
-        categories: { ...current.categories, [key]: value },
-      }));
-      if (!isAuthenticated || !chapterId) return;
+      const flip = () => {
+        setCached((current) => ({
+          ...current,
+          categories: { ...current.categories, [key]: value },
+        }));
+        if (!isAuthenticated || !chapterId) return;
 
-      updatePreference.mutate({
-        chapter_id: chapterId,
-        category: key,
-        is_enabled: value,
-      });
+        says.current.onSaving?.();
+        saveCategory({
+          chapter_id: chapterId,
+          category: key,
+          is_enabled: value,
+        }).catch((error: unknown) =>
+          says.current.onNotSaved?.({
+            category: { key, on: value },
+            error,
+            again: flip,
+          }),
+        );
+      };
+      flip();
     },
-    [chapterId, isAuthenticated, updatePreference],
+    [chapterId, isAuthenticated, saveCategory],
   );
 
   const setQuietHoursWindow = useCallback(
@@ -534,17 +571,15 @@ export function useNotificationPreferencesSync(): NotificationPreferencesSync {
       // and apply on re-enable.
       if (!quietHoursEnabled) return;
 
-      updateSettings.mutate({
+      saveQuietHours({
         quiet_hours_start: window.start,
         quiet_hours_end: window.end,
         quiet_hours_tz: window.tz,
       });
     },
-    [isAuthenticated, quietHoursEnabled, updateSettings],
+    [isAuthenticated, quietHoursEnabled, saveQuietHours],
   );
 
-  // The mutations own a failed change (`failedSave`): `isError` clears on the
-  // next `mutate`, so what it says goes as soon as the member tries again.
   const quietHoursSync = useMemo<SyncIndicator>(() => {
     if (!isAuthenticated) return "cached";
     if (updateSettings.isPending) return "pending";
@@ -572,23 +607,6 @@ export function useNotificationPreferencesSync(): NotificationPreferencesSync {
     updatePreference.isPending,
   ]);
 
-  const failedSave = useMemo<FailedPreferenceSave | null>(() => {
-    if (updateSettings.isError) {
-      const { error, variables, mutate } = updateSettings;
-      return { error, again: () => mutate(variables) };
-    }
-    if (updatePreference.isError) {
-      const { category, is_enabled: on } = updatePreference.variables;
-      const key = category as NotificationCategoryKey;
-      return {
-        category: { key, on },
-        error: updatePreference.error,
-        again: () => setCategory(key, on),
-      };
-    }
-    return null;
-  }, [setCategory, updatePreference, updateSettings]);
-
   return {
     quietHoursEnabled,
     setQuietHoursEnabled,
@@ -604,7 +622,6 @@ export function useNotificationPreferencesSync(): NotificationPreferencesSync {
     chapterId,
     quietHoursSync,
     categorySync,
-    failedSave,
     storedZoneMissing:
       quietHoursEnabled &&
       settingsQuery.isSuccess &&

@@ -1,3 +1,4 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useGlobalSearchParams, useRouter } from "expo-router";
 import { statusOf } from "@repo/api-sdk";
@@ -147,7 +148,7 @@ export function BidConfirm({ token }: { token: string }) {
     } catch (caught) {
       answering.current = false;
       setFailure({
-        ...actionFailure(caught, joinErrorCopy(caught)),
+        ...actionFailure(caught, failureLine(caught, BID_WORDS.disownFailed)),
         of: "notMe",
       });
     }

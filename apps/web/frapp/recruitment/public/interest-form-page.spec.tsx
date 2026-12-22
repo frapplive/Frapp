@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   verifyMutate: vi.fn(),
   submitMutate: vi.fn(),
   toast: vi.fn(),
+  down: vi.fn(),
   refetch: vi.fn(),
   form: {
     isPending: false,
@@ -61,7 +62,10 @@ const FORM = {
 
 vi.mock("../../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(
+    state.toast,
+    state.down,
+  ),
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
@@ -182,7 +186,9 @@ describe("the public interest form in the new look", () => {
       data: undefined,
       refetch: state.refetch,
     };
-    const { rerender } = render(<InterestFormPage slug="k3mz8qpt2a" src={null} />);
+    const { rerender } = render(
+      <InterestFormPage slug="k3mz8qpt2a" src={null} />,
+    );
     expect(screen.getByText("Couldn't open the form")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(state.refetch).toHaveBeenCalledTimes(1);
@@ -223,6 +229,20 @@ describe("the public interest form in the new look", () => {
     render(<InterestFormPage slug="k3mz8qpt2a" src={null} />);
     expect(screen.getByText("This form isn't here")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("takes a send that failed down once the address is changed", () => {
+    state.startMutate.mockImplementation((_email, options) =>
+      options.onError(new TypeError("Failed to fetch")),
+    );
+    render(<InterestFormPage slug="k3mz8qpt2a" src="tabling-quad" />);
+    const email = screen.getByLabelText("School email");
+    fireEvent.change(email, { target: { value: "pta@rpi.edu" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
+    expect(state.toast).toHaveBeenCalledOnce();
+    expect(state.down).not.toHaveBeenCalled();
+    fireEvent.change(email, { target: { value: "pat@rpi.edu" } });
+    expect(state.down).toHaveBeenCalledOnce();
   });
 
   it("fixes one digit without losing the rest", () => {
@@ -413,9 +433,9 @@ describe("the public interest form in the new look", () => {
       clipboardData: { getData: () => "654321" },
     });
 
-    expect((screen.getByLabelText("First name") as HTMLInputElement).value).toBe(
-      "Pat",
-    );
+    expect(
+      (screen.getByLabelText("First name") as HTMLInputElement).value,
+    ).toBe("Pat");
     expect((screen.getByLabelText("Last name") as HTMLInputElement).value).toBe(
       "Smith",
     );
@@ -492,9 +512,9 @@ describe("the public interest form in the new look", () => {
       clipboardData: { getData: () => "654321" },
     });
 
-    expect((screen.getByLabelText("First name") as HTMLInputElement).value).toBe(
-      "",
-    );
+    expect(
+      (screen.getByLabelText("First name") as HTMLInputElement).value,
+    ).toBe("");
     expect((screen.getByLabelText("Last name") as HTMLInputElement).value).toBe(
       "",
     );

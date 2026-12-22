@@ -9,7 +9,8 @@ import {
   type ShapeSetName,
 } from "@repo/theme/tokens";
 import { SHAPE_WORDS } from "@repo/validation";
-import { toast } from "./ui/toast";
+import { errorToast } from "./ui/toast";
+import { failureLine } from "@repo/hooks/error-copy";
 
 /**
  * A member's density on web and the desktop app (#7947; corners and spacing
@@ -99,7 +100,7 @@ export function useShape({
   account?: boolean;
 } = {}): [ShapeSetName, (next: ShapeSetName) => void] {
   const saved = useUserSettings({ enabled: account }).data?.shape;
-  const { mutate } = useUpdateUserSettings();
+  const { mutateAsync } = useUpdateUserSettings();
   // The server has no copy and draws Soft.
   const copy = useSyncExternalStore(subscribe, readCopy, () => null);
   const set = parseShape(saved ?? copy);
@@ -114,12 +115,14 @@ export function useShape({
 
   const choose = useCallback(
     (next: ShapeSetName) => {
-      mutate(
-        { shape: next },
-        { onError: () => toast({ line: SHAPE_WORDS.notSaved }) },
+      mutateAsync({ shape: next }).catch((error: unknown) =>
+        errorToast({
+          line: failureLine(error, SHAPE_WORDS.notSaved),
+          track: "shape: not saved",
+        }),
       );
     },
-    [mutate],
+    [mutateAsync],
   );
   return [set, choose];
 }

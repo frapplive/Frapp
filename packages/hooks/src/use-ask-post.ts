@@ -10,7 +10,7 @@ import {
   type AskPostOutcome,
   type AskPostRestricted,
 } from "@repo/validation";
-import { errorCopy, failureLine } from "./error-copy";
+import { failureLine } from "./error-copy";
 import { actionFailure, type ActionFailure } from "./use-failure-line";
 import type { AskExchange } from "./use-ask";
 import { useFrappClient } from "./use-frapp-client";
@@ -205,7 +205,7 @@ export function useAskPostFlow(input: {
             restricted: confirm ? acknowledged : [],
             changed: false,
             failure: confirm
-              ? { line: errorCopy(error, ASK_POST_COPY.failed), retry: false }
+              ? { line: failureLine(error, ASK_POST_COPY.failed), retry: false }
               : actionFailure(error, failureLine(error, ASK_POST_COPY.failed)),
           });
         },

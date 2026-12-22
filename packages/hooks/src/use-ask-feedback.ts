@@ -8,6 +8,7 @@ import {
   type AskSignal,
 } from "@repo/validation";
 import { throwUnlessOk } from "@repo/api-sdk";
+import { failureLine } from "./error-copy";
 import { actionFailure, type ActionFailure } from "./use-failure-line";
 import { useFrappClient } from "./use-frapp-client";
 
@@ -88,7 +89,12 @@ export function useAskThumbs(askId: string | null | undefined): {
             refused.current = next;
             shown.current = taken.current;
             setState(taken.current);
-            setFailure(actionFailure(error, ASK_FEEDBACK_COPY.failed));
+            setFailure(
+              actionFailure(
+                error,
+                failureLine(error, ASK_FEEDBACK_COPY.failed),
+              ),
+            );
           },
         );
     },

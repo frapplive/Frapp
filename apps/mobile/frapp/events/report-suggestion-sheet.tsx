@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { codeOf } from "@repo/api-sdk";
-import { useAiReportPolicy, useReportAi } from "@repo/hooks/use-ai-report";
+import {
+  aiReportProblem,
+  useAiReportPolicy,
+  useReportAi,
+} from "@repo/hooks/use-ai-report";
 import {
   AI_REPORT_COPY,
   AI_REPORT_NOTE_MAX_LENGTH,
@@ -70,10 +74,8 @@ export function ReportSuggestionSheet({
         },
         onError: (error) =>
           errorToast({
-            line:
-              codeOf(error) === "ai.report.not_found"
-                ? AI_REPORT_COPY.gone
-                : AI_REPORT_COPY.failed,
+            line: aiReportProblem(error, "ai_suggestion"),
+            track: "report-suggestion-sheet: failed",
           }),
       },
     );

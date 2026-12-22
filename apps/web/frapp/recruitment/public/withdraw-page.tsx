@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import { useRef, useState } from "react";
 import {
   useInterestFormWithdrawalPreview,
@@ -124,7 +125,7 @@ function Withdraw({ token }: { token: string }) {
             return;
           }
           again.current = run;
-          setFailure(actionFailure(error, COPY.failed));
+          setFailure(actionFailure(error, failureLine(error, COPY.failed)));
         },
       },
     );
@@ -158,7 +159,11 @@ function Withdraw({ token }: { token: string }) {
             <Button
               type="button"
               disabled={withdraw.isPending}
-              onClick={() => setConfirming(false)}
+              onClick={() => {
+                // Its Try again would withdraw from the choice gone back on.
+                setFailure(null);
+                setConfirming(false);
+              }}
             >
               {COPY.back}
             </Button>

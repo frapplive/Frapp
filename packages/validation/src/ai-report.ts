@@ -167,11 +167,14 @@ export function aiReportKeepsText(
   return serverKeeps && (!aiReportSealed(subject) || !!receipt);
 }
 
-/** What a failed report says, by the server's code (`codeOf` the error). */
+/**
+ * What a refused report says, by the server's code (`codeOf` the error), or
+ * `null` for a failure with no words of its own.
+ */
 export function aiReportFailureLine(
   code: string | null | undefined,
   subject: AiReportSubject,
-): string {
+): string | null {
   const summary = subject === "chat_summary";
   switch (code) {
     case "ai.report.too_old":
@@ -183,6 +186,6 @@ export function aiReportFailureLine(
     case "ai.report.not_found":
       return AI_REPORT_COPY.gone;
     default:
-      return AI_REPORT_COPY.failed;
+      return null;
   }
 }

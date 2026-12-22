@@ -46,8 +46,11 @@ import { Picker } from "../ui/picker";
 import { Screen } from "../ui/screen";
 import { Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { errorToast, toast } from "../ui/toast";
+import { clearFailure, errorToast, toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
+
+/** The name its error toast goes by: a new save takes the last one down. */
+const SAVE_FAILED = "edit-profile-screen: not saved";
 
 /** The kept draft's form name: web's `edit-profile.tsx` keeps it under the same. */
 const FORM = "own-profile";
@@ -145,6 +148,7 @@ function EditProfileForm({
     }
     const { patch } = result;
     const send = () => {
+      clearFailure(SAVE_FAILED);
       kept.hold();
       save.mutateAsync(patch).then(
         () => {
@@ -155,7 +159,7 @@ function EditProfileForm({
           kept.release();
           errorToast({
             line: failureLine(error, WORDS.saveFailed),
-            track: "edit-profile-screen: not saved",
+            track: SAVE_FAILED,
             retry: canTryAgain(error) ? send : undefined,
           });
         },

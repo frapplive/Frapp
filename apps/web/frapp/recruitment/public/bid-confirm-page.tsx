@@ -149,6 +149,7 @@ function ConfirmBid({ token }: { token: string }) {
       pending={confirm.isPending}
       failure={confirm.isError ? confirm.error : undefined}
       onConfirm={() => confirm.mutate(token)}
+      onDisown={confirm.reset}
     />
   );
 }
@@ -175,6 +176,7 @@ function BidCard({
   pending,
   failure,
   onConfirm,
+  onDisown,
 }: {
   bid: RushBidConfirmationPreview;
   token: string;
@@ -182,19 +184,34 @@ function BidCard({
   /** Why the last tap failed, read through the shared words. */
   failure: unknown;
   onConfirm: () => void;
+  /** The other answer is on its way, so a Yes that failed is over. */
+  onDisown: () => void;
 }) {
   const disown = useDisownBidConfirmation();
+  const sayYes = () => {
+    disown.reset();
+    onConfirm();
+  };
+  const sayNotMe = () => {
+    onDisown();
+    disown.mutate(token);
+  };
   useFailureToast(
     failure === undefined
       ? null
       : actionFailure(failure, failureLine(failure, WORDS.confirmFailed)),
-    { track: "bid-confirm-page: confirm failed", retry: onConfirm },
+    { track: "bid-confirm-page: confirm failed", retry: sayYes },
   );
   useFailureToast(
-    disown.isError ? actionFailure(disown.error, BID_WORDS.disownFailed) : null,
+    disown.isError
+      ? actionFailure(
+          disown.error,
+          failureLine(disown.error, BID_WORDS.disownFailed),
+        )
+      : null,
     {
       track: "bid-confirm-page: disown failed",
-      retry: () => disown.mutate(token),
+      retry: sayNotMe,
     },
   );
   const title = WORDS.title(bid.chapter_name);
@@ -269,7 +286,7 @@ function BidCard({
           className="fr:w-full"
           pending={pending}
           disabled={disown.isPending}
-          onClick={onConfirm}
+          onClick={sayYes}
         >
           {BID_WORDS.confirmYes}
         </Button>
@@ -279,7 +296,7 @@ function BidCard({
           className="fr:w-full fr:border-transparent fr:bg-transparent"
           pending={disown.isPending}
           disabled={pending}
-          onClick={() => disown.mutate(token)}
+          onClick={sayNotMe}
         >
           {BID_WORDS.disown}
         </Button>

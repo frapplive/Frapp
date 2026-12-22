@@ -56,9 +56,12 @@ export function joinLinkControls({
       if (refuseOffline()) return;
       link
         .turn(next)
-        .catch(() =>
+        .catch((error: unknown) =>
           say(
-            next ? WORDS.joinLinkOnFailed : WORDS.joinLinkOffFailed,
+            failureLine(
+              error,
+              next ? WORDS.joinLinkOnFailed : WORDS.joinLinkOffFailed,
+            ),
             "failed",
           ),
         );

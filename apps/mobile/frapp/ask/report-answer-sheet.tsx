@@ -1,3 +1,4 @@
+import { aiReportProblem } from "@repo/hooks/use-ai-report";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { codeOf } from "@repo/api-sdk";
@@ -85,9 +86,7 @@ export function ReportAnswerSheet({
       onReported();
       onClose();
     } catch (error) {
-      setFailure(
-        actionFailure(error, aiReportFailureLine(codeOf(error), "ask_answer")),
-      );
+      setFailure(actionFailure(error, aiReportProblem(error, "ask_answer")));
     }
   }
   useFailureToast(failure, {

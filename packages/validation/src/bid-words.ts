@@ -252,7 +252,6 @@ export const BID_WORDS = {
   signInRush: "Sign in with your rush email",
   acceptFailed: "Couldn't accept.",
   declineFailed: "Couldn't send your answer.",
-  offline: "You're offline. Reconnect, then try again.",
 
   /** Signed in as someone other than the bid's rush email. */
   wrongAccountTitle: "Wrong account",

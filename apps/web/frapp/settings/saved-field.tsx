@@ -10,7 +10,7 @@ import {
 } from "react";
 import { CHAPTER_PROFILE_WORDS as WORDS } from "@repo/hooks";
 import { LOCKED_WORDS } from "@repo/validation";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { cn } from "../ui/cn";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
@@ -372,8 +372,7 @@ export function SavedNumberRow({
 
 /**
  * What a save on its own resolves to: `true` once it lands, or the failure
- * in plain words: its own reason when it has one (no connection, a refusal
- * the API names), else `failed`.
+ * in plain words: `failed`, then why (`failureLine`).
  */
 export async function savedOrSaid(
   send: () => Promise<unknown>,
@@ -383,6 +382,6 @@ export async function savedOrSaid(
     await send();
     return true;
   } catch (error) {
-    return errorCopy(error, failed);
+    return failureLine(error, failed);
   }
 }

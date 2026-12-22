@@ -556,8 +556,11 @@ function CodeStep({
       if (left !== undefined) wait.restart(Math.max(1, left));
       else
         setFailure({
-          line: describeEmailSendError(caught),
-          retry: true,
+          line: toastLine(
+            EMAIL_CODE_COPY.sendFailed,
+            describeEmailSendError(caught),
+          ),
+          retry: canTryAgain(caught),
           of: "send",
         });
     } finally {

@@ -58,4 +58,3 @@ export const HIDE_CONVERSATION_CONFIRM_ACTION = "Hide";
 export const HIDE_CONVERSATION_FAILED_TITLE = "Couldn't hide the conversation";
 
 /** The same words the block failure uses: the write either landed or it didn't. */
-export const HIDE_CONVERSATION_FAILED_BODY = "Nothing changed.";

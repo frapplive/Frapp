@@ -18,10 +18,16 @@ import {
   runningTimeoutLine,
 } from "@repo/chat-core/chat-timeout";
 import {
+  REPORT_FAILED_TITLE,
+  reportFailureBody,
+} from "@repo/chat-core/report-copy";
+import {
   CHAT_TIMEOUT_DURATIONS,
+  toastLine,
   type ChatTimeoutDurationKey,
 } from "@repo/validation";
 import { formWrite } from "./ask-first";
+import { errorCopy, failureLine } from "./error-copy";
 import type { ActionFailure } from "./use-failure-line";
 import type {
   useLiftChatTimeout,
@@ -64,6 +70,17 @@ export type ModerationToasts = {
   say: (line: string) => void;
   sayFailed: (title: string, reason: string) => void;
 };
+
+/**
+ * A message report that didn't go, for the error toast: a refusal that trying
+ * again can't change in its own words, else why it didn't go.
+ */
+export function messageReportProblem(error: unknown): string {
+  const refused = reportFailureBody(error);
+  return refused
+    ? toastLine(REPORT_FAILED_TITLE, refused)
+    : failureLine(error, REPORT_FAILED_TITLE);
+}
 
 export const TIMEOUT_DEFAULT_DURATION: ChatTimeoutDurationKey = "1h";
 
@@ -360,7 +377,9 @@ export function useBlockForm({
           if (gone) onNotAMember?.(target.userId);
           toasts.sayFailed(
             blockFailedTitle(name),
-            gone ? BLOCK_NOT_A_MEMBER_BODY : BLOCK_FAILURE_BODY,
+            gone
+              ? BLOCK_NOT_A_MEMBER_BODY
+              : errorCopy(error, BLOCK_FAILURE_BODY),
           );
         },
       });

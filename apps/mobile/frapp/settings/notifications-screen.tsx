@@ -57,8 +57,7 @@ import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
-import { actionFailure, useFailureToast } from "../ui/failure-toast";
-import { errorToast } from "../ui/toast";
+import { clearFailure, errorToast } from "../ui/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 import { appAlert } from "@/lib/ask";
 
@@ -74,6 +73,10 @@ import { appAlert } from "@/lib/ask";
  * the switches read right offline, as today's page does.
  */
 
+/** The names their error toasts go by: a new try takes the last one down. */
+const SAVE_FAILED = "notifications-screen: save failed";
+const LEVEL_FAILED = "notifications-screen: chat level failed";
+
 const opens = <Symbol name="open" size="small" tint={color.textFaint} />;
 
 export function NotificationsScreen() {
@@ -82,7 +85,6 @@ export function NotificationsScreen() {
   const permissions = usePermissionList();
   const words = usePointWords();
   const chapterName = useCurrentChapter().data?.name ?? "";
-  const sync = useNotificationPreferencesSync();
   const level = useChapterChatLevel();
   const setLevel = useSetChapterChatLevel();
   const [levelSheet, setLevelSheet] = useState(false);
@@ -93,6 +95,25 @@ export function NotificationsScreen() {
       ? (COUNCIL_NOTIFICATION_CATEGORIES as ReadonlySet<NotificationCategoryKey>)
       : undefined,
     words,
+  });
+  // A change that didn't save says so in the error toast, as web's does.
+  const sync = useNotificationPreferencesSync({
+    onSaving: () => clearFailure(SAVE_FAILED),
+    onNotSaved: ({ category, error, again }) =>
+      errorToast({
+        line: failureLine(
+          error,
+          category
+            ? NOTIFICATION_PAGE_WORDS.categoryFailed(
+                rows.find((row) => row.key === category.key)?.label ??
+                  category.key,
+                category.on,
+              )
+            : NOTIFICATION_PAGE_WORDS.quietHoursFailed,
+        ),
+        track: SAVE_FAILED,
+        retry: canTryAgain(error) ? again : undefined,
+      }),
   });
   // While a pick is in flight it shows as picked; a failure drops back.
   const shownLevel = setLevel.isPending ? setLevel.variables : level.data;
@@ -106,15 +127,17 @@ export function NotificationsScreen() {
       disabled: setLevel.isPending,
       onSelect: () => {
         if (option.level === shownLevel || setLevel.isPending) return;
-        const save = () =>
+        const save = () => {
+          clearFailure(LEVEL_FAILED);
           setLevel.mutateAsync(option.level).catch((error: unknown) => {
             errorToast({
               line: failureLine(error, NOTIFICATION_PAGE_WORDS.chatLevelFailed),
-              track: "notifications-screen: chat level failed",
-              retry: canTryAgain(error) ? () => void save() : undefined,
+              track: LEVEL_FAILED,
+              retry: canTryAgain(error) ? save : undefined,
             });
           });
-        void save();
+        };
+        save();
       },
     }),
   );
@@ -146,29 +169,6 @@ export function NotificationsScreen() {
     sync.persistenceFailed ||
     sync.categorySync === "unread" ||
     sync.quietHoursSync === "unread";
-  // A change that didn't save says so in the error toast, as web's does.
-  const failed = sync.failedSave;
-  const failedRow = rows.find((row) => row.key === failed?.category?.key);
-  useFailureToast(
-    failed &&
-      actionFailure(
-        failed.error,
-        failureLine(
-          failed.error,
-          failed.category
-            ? NOTIFICATION_PAGE_WORDS.categoryFailed(
-                failedRow?.label ?? failed.category.key,
-                failed.category.on,
-              )
-            : NOTIFICATION_PAGE_WORDS.quietHoursFailed,
-        ),
-      ),
-    {
-      track: "notifications-screen: save failed",
-      retry: () => failed?.again(),
-    },
-  );
-
   return (
     <Screen
       header={

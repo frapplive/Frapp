@@ -402,7 +402,7 @@ describe("Roles and permissions", () => {
       expect(toast).toHaveBeenCalledWith(
         expect.objectContaining({
           tone: "error",
-          line: "Couldn't rename Chairs",
+          line: "Couldn't rename Chairs.",
         }),
       );
     });

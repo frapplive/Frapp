@@ -4,19 +4,21 @@ import {
   useUserSettings,
 } from "@repo/hooks";
 import { useOwnStatusControls } from "@repo/hooks/own-status-controls";
-import { tellAs } from "../ui/toast";
+import { clearFailure, tellAs } from "../ui/toast";
+
+const TRACK = "own-status: line";
 
 export { OWN_STATUSES } from "@repo/hooks/own-status-controls";
 
 /**
  * Your status on the phone, for Profile's sheet (R9bPhones, "Setting your
  * status"): the same writes and line as web's (`ownStatusControls`). A
- * failed line is said here and still rejects, so the sheet stays open on
- * what was typed.
+ * failed line is said by the sheet, which stays open on what was typed.
  */
 export function useOwnStatus() {
   return useOwnStatusControls(
     { useOwnStatusAt, useUpdateUserSettings, useUserSettings },
-    tellAs("own-status: line"),
+    tellAs(TRACK),
+    () => clearFailure(TRACK),
   );
 }

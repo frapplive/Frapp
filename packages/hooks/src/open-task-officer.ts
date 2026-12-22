@@ -2,7 +2,7 @@
 
 import { useCallback } from "react";
 import { TASK_AUDIENCE_COPY, type OpenTaskWhoEdit } from "@repo/validation";
-import { errorCopy } from "./error-copy";
+import { failureLine } from "./error-copy";
 import { claimedTaskId, claimLost } from "./open-task-lines";
 import {
   useAssignOpenTask,
@@ -20,7 +20,7 @@ const POSTING_FAILED = "That didn't go through.";
 export function postingProblem(error: unknown): string {
   return claimLost(error)
     ? TASK_AUDIENCE_COPY.alreadyClaimed
-    : errorCopy(error, POSTING_FAILED, { serverWritesForMembers: true });
+    : failureLine(error, POSTING_FAILED, { serverWritesForMembers: true });
 }
 
 /** What an officer's move on a posting said, for its surface to show. */

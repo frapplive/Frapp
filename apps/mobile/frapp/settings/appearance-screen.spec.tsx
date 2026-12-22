@@ -45,7 +45,8 @@ vi.mock("@/frapp/shape", () => ({
   chooseShape: async (set: string, save: (set: string) => Promise<unknown>) => {
     state.choose(set);
     if (state.hold) await state.hold;
-    if (state.outcome !== "notSaved") await save(set);
+    if (state.outcome === "notSaved") throw new TypeError("Failed to fetch");
+    await save(set);
     return state.outcome;
   },
 }));
@@ -292,7 +293,12 @@ describe("the phone's Appearance screen", () => {
     await draw();
     await press(row("Compact"));
     expect(state.save).not.toHaveBeenCalled();
-    expect(state.toast).toHaveBeenCalledWith({ line: SHAPE_WORDS.notSaved });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: `${SHAPE_WORDS.notSaved} No connection.`,
+      }),
+    );
     expect(picked()).toEqual([NAMES.soft]);
   });
 });

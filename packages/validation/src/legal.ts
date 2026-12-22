@@ -88,8 +88,7 @@ export const TERMS_PROMPT_COPY = {
   deleted: "This account has been deleted. Sign out to continue.",
   failed: "Couldn't save your agreement.",
   signOut: "Sign out",
-  signOutFailed:
-    "Couldn't sign out. Retry in a moment, or close this tab to end the session.",
+  signOutFailed: "Couldn't sign out.",
 } as const;
 
 /**

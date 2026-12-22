@@ -56,13 +56,17 @@ function StatusForm({ onClose }: { onClose: () => void }) {
   const [touchedClearAfter, setTouchedClearAfter] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<
-    (ActionFailure & { again: () => void }) | null
+    (ActionFailure & { of: "done" | "clear" }) | null
   >(null);
   const problem = lineProblem(text, CUSTOM_STATUS_MAX);
   const trimmed = text.trim();
   const changed = trimmed !== (current ?? "").trim() || touchedClearAfter;
 
-  const write = (line: string | null, endsAt: string | null) => {
+  const write = (
+    of: "done" | "clear",
+    line: string | null,
+    endsAt: string | null,
+  ) => {
     setSaving(true);
     setFailure(null);
     // A failure stays open on what was typed, so nothing is lost.
@@ -70,16 +74,10 @@ function StatusForm({ onClose }: { onClose: () => void }) {
       setSaving(false);
       setFailure({
         ...actionFailure(error, failureLine(error, WORDS.statusFailed)),
-        again: () => write(line, endsAt),
+        of,
       });
     });
   };
-  // Try again repeats the write that failed: Done's, or Clear status's.
-  useFailureToast(failure, {
-    track: "status-dialog: not saved",
-    retry: () => failure?.again(),
-  });
-
   const submit = () => {
     if (problem || saving) return;
     const next = lineWrite({
@@ -93,8 +91,15 @@ function StatusForm({ onClose }: { onClose: () => void }) {
       onClose();
       return;
     }
-    write(next.line, next.endsAt);
+    write("done", next.line, next.endsAt);
   };
+  // Try again presses what failed again: Done with what is typed by now, or
+  // Clear status.
+  useFailureToast(failure, {
+    track: "status-dialog: not saved",
+    retry: () =>
+      failure?.of === "clear" ? write("clear", null, null) : submit(),
+  });
 
   const endsAt = own.own?.lineEndsAt ?? null;
 
@@ -116,7 +121,7 @@ function StatusForm({ onClose }: { onClose: () => void }) {
             <Button
               size="small"
               pending={saving}
-              onClick={() => write(null, null)}
+              onClick={() => write("clear", null, null)}
             >
               {WORDS.clearStatus}
             </Button>

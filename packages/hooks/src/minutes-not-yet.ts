@@ -18,7 +18,7 @@ import {
   readMeetingContent,
 } from "@repo/validation";
 import { useMeetingsOn } from "./chapter-gates";
-import { canTryAgain } from "./error-copy";
+import { canTryAgain, failureLine } from "./error-copy";
 import { actionFailure, type ActionFailure } from "./use-failure-line";
 import { meetingDraftRefusal } from "./meeting-transcript";
 import { useActiveChapterId } from "./use-frapp-client";
@@ -425,7 +425,10 @@ export function useMinutesStartCard({
       setFailed({
         of: "note-taker",
         userId,
-        ...actionFailure(error, MINUTES_NOT_YET_COPY.addNoteTakerFailed),
+        ...actionFailure(
+          error,
+          failureLine(error, MINUTES_NOT_YET_COPY.addNoteTakerFailed),
+        ),
       });
       return false;
     }
