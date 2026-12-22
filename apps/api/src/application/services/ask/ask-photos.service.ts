@@ -17,6 +17,7 @@ import {
   type IAskHistoryRepository,
 } from '#domain/repositories/ask-history.repository.interface';
 import { InvalidInputError } from '#domain/errors/domain-error';
+import { stripImageMetadata } from '#domain/utils/image-metadata';
 import { sniffImageType } from '#domain/utils/image-type';
 import { reportCaughtFailure } from '../../../infrastructure/observability/report-caught-failure';
 
@@ -103,7 +104,14 @@ export class AskPhotosService {
         if (!bytes || !mediaType || bytes.length > ASK_PHOTO_MAX_BYTES) {
           throw photoFailed();
         }
-        return { mediaType, data: Buffer.from(bytes).toString('base64') };
+        // Where a photo was taken never reaches a model (`spec/behavior/ai.md`),
+        // and the web app sends some photos up as picked (#8652). So one whose
+        // metadata can't be taken out is refused. A GIF goes as it is: no
+        // camera writes one, and it has no EXIF block to hold a location.
+        const clean =
+          mediaType === 'image/gif' ? bytes : stripImageMetadata(bytes)?.bytes;
+        if (!clean) throw photoFailed();
+        return { mediaType, data: Buffer.from(clean).toString('base64') };
       }),
     );
   }
