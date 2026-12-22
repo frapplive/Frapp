@@ -6,9 +6,8 @@ import {
   RUSH_RATING_MAX,
   RUSH_RATING_MIN,
   shiftRushDayKey,
-  toastLine,
 } from "@repo/validation";
-import { errorCopy, failureLine } from "./error-copy";
+import { failureLine } from "./error-copy";
 import { matchesWordStarts } from "./fuzzy-match";
 import {
   rushAppliedTags,
@@ -16,7 +15,7 @@ import {
   type RushPipelineAccess,
 } from "./rush-pipeline";
 import {
-  RUSH_LIST_WORDS,
+  rushGiveFailedLine,
   rushGiveToChoices,
   type RushGiveToChoice,
 } from "./rush-list";
@@ -25,7 +24,7 @@ import {
   rushStageChoices,
 } from "./rush-prospect";
 import { rushDayInSentence } from "./rush-bids";
-import { rushFollowUpFor, rushOwnerProblem, rushRowMark } from "./rush-work";
+import { rushFollowUpFor, rushRowMark } from "./rush-work";
 import { actionFailure, type ActionFailure } from "./use-failure-line";
 import { useMemberDisplayNames } from "./use-members";
 import { useVoteRushCandidate } from "./use-rush";
