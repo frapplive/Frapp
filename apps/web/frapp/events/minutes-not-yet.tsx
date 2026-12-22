@@ -2,6 +2,7 @@
 
 import { failureLine } from "@repo/hooks/error-copy";
 import { HoldContent } from "../ui/content-ready";
+import { SkeletonLine } from "../ui/states";
 import {
   useEffect,
   useLayoutEffect,
@@ -104,12 +105,30 @@ export function MinutesNotYet({
     case "hidden":
       return null;
     case "loading":
+      // Their own draft is a row or a card, so its place is a row's height.
+      if (shown.own) {
+        return (
+          <div
+            role="status"
+            aria-busy="true"
+            aria-label={COPY.loading}
+            className="fr:flex fr:min-h-row fr:items-center fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset"
+          >
+            <SkeletonLine width="short" />
+            <HoldContent />
+          </div>
+        );
+      }
       return (
+        // As tall as the line most events get here (`TakeNotesLine`), so
+        // nothing under it moves when it lands.
         <div
+          role="status"
           aria-busy="true"
           aria-label={COPY.loading}
-          className="fr:min-h-row fr:rounded-group fr:border fr:border-line fr:bg-raised"
+          className="fr:flex fr:h-lh fr:box-content fr:items-center fr:py-1 fr:text-label"
         >
+          <SkeletonLine width="short" />
           {/* The event's page isn't all there yet (#7604). */}
           <HoldContent />
         </div>
@@ -275,6 +294,9 @@ function DraftingCard() {
   );
 }
 
+const selectionOf = (field: HTMLTextAreaElement) =>
+  [field.selectionStart, field.selectionEnd] as const;
+
 /**
  * The start card (R15Meetings, "The same meeting, for whoever takes the
  * minutes"): the notes box, saved as typing rests; Draft the minutes, grey
@@ -318,7 +340,19 @@ function StartCard({
   const recordingRead = useMeetingRecording(card.meetingId, { enabled: author });
   const recordingLine = recordingStatusLine(recordingRead.data ?? null);
   const box = useRef<HTMLTextAreaElement | null>(null);
-  useLayoutEffect(() => growField(box.current), [card.notes]);
+  // Notes written elsewhere can arrive under the words being typed (#8475).
+  // The browser puts the caret at the end of a value it is handed, so it goes
+  // back to where the typing was.
+  const caret = useRef<readonly [number, number]>([0, 0]);
+  useLayoutEffect(() => {
+    const field = box.current;
+    growField(field);
+    if (!field || field !== document.activeElement) return;
+    const [from, to] = caret.current;
+    if (field.selectionStart !== from || field.selectionEnd !== to) {
+      field.setSelectionRange(from, to);
+    }
+  }, [card.notes]);
 
   // The card made the minutes: the slot keeps this card for them.
   const started = card.meetingId;
@@ -353,7 +387,13 @@ function StartCard({
           placeholder={COPY.notesPlaceholder}
           value={card.notes}
           aria-busy={card.loadingNotes ? true : undefined}
+          // Words typed before the saved notes arrive would be saved over them.
+          disabled={card.loadingNotes}
+          onSelect={(event) => {
+            caret.current = selectionOf(event.currentTarget);
+          }}
           onChange={(change) => {
+            caret.current = selectionOf(change.target);
             card.clearProblem();
             card.change(change.target.value);
           }}

@@ -4,6 +4,7 @@ import {
   useMyChatTimeout,
   useOwnAvatarTint,
 } from "@repo/hooks";
+import { useWarmPlace } from "@repo/hooks/place-reads";
 import { useShellLook } from "@repo/hooks/shell-look";
 import { useChatTabCounts, useDueTaskCount } from "@repo/hooks/tab-counts";
 import { TAB_COUNT_WORDS } from "@repo/validation";
@@ -37,6 +38,7 @@ export function ShellTabBar({
   onTab: (key: TabKey) => void;
 }) {
   const open = useShellNav();
+  const warmPlace = useWarmPlace();
   // As this phone last saw them until the live answers land (#8691).
   const { places } = useShellLook();
   const [plus, setPlus] = useState(false);
@@ -85,6 +87,11 @@ export function ShellTabBar({
         tabs={tabs}
         current={shown}
         onTab={onTab}
+        // The place starts loading as the finger lands (#7607).
+        onTabPressIn={(key) => {
+          const place = TABS[key].place;
+          if (place && key !== current) warmPlace(place);
+        }}
         onPlus={() => setPlus(true)}
       />
       <PlusSheet open={plus} onClose={() => setPlus(false)} onOpen={open} />

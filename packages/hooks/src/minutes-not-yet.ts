@@ -64,7 +64,11 @@ import { usePermissionList, useViewerUserId } from "./use-user";
  */
 export type MinutesNotYet =
   | { status: "hidden" }
-  | { status: "loading" }
+  | {
+      status: "loading";
+      /** The viewer's own draft: its row or its card is what is coming. */
+      own: boolean;
+    }
   | {
       status: "drafting";
       meetingId: string;
@@ -92,7 +96,7 @@ export type MinutesNotYet =
 export function useMinutesNotYet(eventId: string): MinutesNotYet {
   const on = useMeetingsOn();
   const enabled = on && !!eventId;
-  const list = useMeetings({ enabled, eventId });
+  const list = useMeetings({ enabled, eventId, fromList: true });
   const own = list.data?.[0] ?? null;
   const ownDraft = own && own.status === "draft" ? own : null;
   const viewerId = useViewerUserId();
@@ -110,7 +114,11 @@ export function useMinutesNotYet(eventId: string): MinutesNotYet {
   const asking = useRequestMinutes();
 
   if (!enabled) return { status: "hidden" };
-  if (list.isPending) return canRecord ? { status: "loading" } : { status: "hidden" };
+  if (list.isPending) {
+    return canRecord
+      ? { status: "loading", own: false }
+      : { status: "hidden" };
+  }
   // Unknown is not "nobody wrote them": offering a start on a failed read
   // would only meet a 409.
   if (list.isError) return { status: "hidden" };
@@ -142,7 +150,9 @@ export function useMinutesNotYet(eventId: string): MinutesNotYet {
     // row, rather than a loading one that never ends (#7604: it also held
     // the event page's click-to-content timer open).
     if (!ownRead.data) {
-      return ownRead.isError ? { status: "hidden" } : { status: "loading" };
+      return ownRead.isError 
+        ? { status: "hidden" }
+        : { status: "loading", own: true };
     }
     const empty = isMeetingContentEmpty(readMeetingContent(ownRead.data.content));
     return empty
@@ -151,7 +161,9 @@ export function useMinutesNotYet(eventId: string): MinutesNotYet {
   }
 
   if (taking.isPending || live.isPending) {
-    return canRecord ? { status: "loading" } : { status: "hidden" };
+    return canRecord
+      ? { status: "loading", own: false }
+      : { status: "hidden" };
   }
   const notes = taking.data?.[0];
   if (notes) {
@@ -274,8 +286,13 @@ export function useMinutesStartCard({
   const recordingReady =
     recordingRead.data?.status === "ready" && !!recordingRead.data.transcript;
   const initial = notesRead.data?.mine.notes ?? draftRead.data?.notes ?? "";
-  const autosave = useNotesAutosave(meetingId, initial);
   const [seeded, setSeeded] = useState(!givenId);
+  const autosave = useNotesAutosave(
+    meetingId,
+    initial,
+    // From the first text on, notes written elsewhere reach the box (#8475).
+    seeded ? notesRead.data?.mine.notes : undefined,
+  );
   // The box starts empty while started minutes' notes are read, then takes
   // them once, before anything is typed. Either read carries the member's
   // own notes; a read that failed doesn't count, so an error never seeds an

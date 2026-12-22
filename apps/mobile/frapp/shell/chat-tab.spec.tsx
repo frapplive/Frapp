@@ -11,6 +11,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * the other forever (#8052).
  */
 
+vi.mock("@repo/hooks/place-reads", () => ({
+  useWarmPlace: () => () => {},
+  useWarmRecord: () => () => {},
+}));
 // A council's notice has its own reads (`../council/chapters-screen.spec.tsx`).
 vi.mock("../council/council-notice", () => ({ CouncilNotice: () => null }));
 vi.mock("@/frapp/face-paint", () => ({

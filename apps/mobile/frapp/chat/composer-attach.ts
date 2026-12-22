@@ -35,6 +35,7 @@ import {
 } from "@/lib/chat/use-staged-photos";
 import type { UseChatChannelResult } from "@/lib/chat/use-chat-channel";
 import { useConnection } from "@/lib/connection/use-connection";
+import { timing } from "../theme";
 import { errorToast } from "../ui/toast";
 import { useChapterModules } from "./chapter-modules";
 
@@ -84,6 +85,16 @@ export type ComposerAttach = {
   photoOff: string | null;
   removePhoto: (key: string) => void;
   retryPhoto: (key: string) => void;
+  /**
+   * For a Send later, which takes its photos as the request goes and puts
+   * them back if it fails, as web's does: left in the box they would still
+   * be there, with Send live, for a member who left and came back.
+   */
+  tray: {
+    take: () => StagedPhoto[];
+    putBack: (taken: readonly StagedPhoto[]) => void;
+    waitingNow: () => number;
+  };
   /**
    * Opens the camera for one photo, which waits in the box like a picked
    * one and goes with the next send (#6503, Paul's picks: never sent on
@@ -148,10 +159,21 @@ function usePhotoAttach({
 }) {
   const requestUploadUrls = useRequestChatUploadUrls();
   const room = CHAT_PHOTO_LIMIT - photos.length;
+  const { picking, beginPick, pickingNow, waitingNow, takeReady, putBack } =
+    useStagedPhotos(cameraScope);
   const requestUrls = requestUploadUrls.mutateAsync;
 
   const stage = useCallback(
-    (picked: readonly PickedChatPhoto[]) => {
+    (all: readonly PickedChatPhoto[]) => {
+      // Counted as they land: others may have come in since the picker opened.
+      const picked = all.slice(0, Math.max(0, CHAT_PHOTO_LIMIT - waitingNow()));
+      if (picked.length < all.length) {
+        errorToast({
+          line: COMPOSER_WORDS.tooMany(CHAT_PHOTO_LIMIT),
+          track: "composer-attach: too many",
+        });
+      }
+      if (picked.length === 0) return;
       // The pick's links come in one request (#8530); removing a photo
       // before its turn takes it out of that request.
       const removed = picked.map(() => new AbortController());
@@ -169,18 +191,36 @@ function usePhotoAttach({
         })),
       );
     },
-    [addPhotos, channelId, requestUrls, forThread],
+    [addPhotos, channelId, requestUrls, forThread, waitingNow],
   );
   // The library and the camera share one pick: one is open at a time.
   const pick = usePhotoPick(forThread ? "thread" : "chat");
   const runPick = pick.run;
+  // A pick outlives this screen, and its place in the box with it. Once the
+  // screen has gone it is held a minute longer at most, so a copy out of the
+  // library that never ends can't keep Send waiting on every way back.
+  const endPick = useRef(() => {});
+  useEffect(
+    () => () => {
+      setTimeout(endPick.current, timing.pickHeldAfterLeaving);
+    },
+    [],
+  );
   const open = useCallback(
     (
       source: PhotoPickSource,
       choose: () => Promise<ChatPhotoPickResult | ChatPhotoTakeResult>,
     ) => {
-      if (room < 1 || isOffline) return;
-      void runPick(source, choose, stage).then((refused) => {
+      if (room < 1 || isOffline || pickingNow()) return;
+      const done = beginPick();
+      endPick.current = done;
+      const land = (photos: PickedChatPhoto[]) => {
+        stage(photos);
+        // At once, so their tiles take over from the one that held the place.
+        done();
+      };
+      void runPick(source, choose, land).then((refused) => {
+        done();
         if (refused) {
           errorToast({
             line: refused,
@@ -189,7 +229,7 @@ function usePhotoAttach({
         }
       });
     },
-    [runPick, stage, room, isOffline],
+    [runPick, stage, room, isOffline, beginPick, pickingNow],
   );
   const pickPhotos = useCallback(
     () => open("library", () => pickChatPhotos(room)),
@@ -233,13 +273,13 @@ function usePhotoAttach({
   // While photos are still coming, Photo and the camera wait for them.
   const photoOff = isOffline
     ? PLUS_MENU_RECONNECT
-    : pick.pending
+    : picking
       ? COMPOSER_WORDS.photosComing
       : photoFull;
   return {
     photos,
     pickPhotos,
-    picking: pick.pending,
+    picking,
     landed: pick.landed,
     photoOff,
     takePhoto,
@@ -247,6 +287,7 @@ function usePhotoAttach({
     recoverShot,
     removePhoto,
     retryPhoto,
+    tray: { take: takeReady, putBack, waitingNow },
   };
 }
 
@@ -399,6 +440,11 @@ export function useThreadAttach({
     isOffline,
   });
   const { provider } = gifs;
+  const { takeReady: takePhotos } = staged;
+  const takeReady = useCallback(
+    () => takePhotos().map(({ attachment }) => attachment),
+    [takePhotos],
+  );
   const send = useCallback(
     (gif: GifResult) => {
       onSent();
@@ -420,6 +466,6 @@ export function useThreadAttach({
         : null,
       create: null,
     },
-    takeReady: staged.takeReady,
+    takeReady,
   };
 }

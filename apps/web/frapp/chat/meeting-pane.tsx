@@ -52,7 +52,7 @@ export function MeetingPane({
   back?: { to: string; onBack: () => void };
 }) {
   const router = useRouter();
-  const page = useEventPage(eventId);
+  const page = useEventPage(eventId, { fromList: true });
   return (
     <Pane
       width={back ? "fill" : "side"}

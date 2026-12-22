@@ -91,7 +91,7 @@ import {
 } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import type { SymbolName } from "../ui/symbol";
-import { useFailureToast } from "../ui/failure-toast";
+import { actionFailure, useFailureToast } from "../ui/failure-toast";
 import { errorToast, toast, clearFailure } from "../ui/toast";
 import {
   AskMoreTimeSheet,
@@ -139,7 +139,14 @@ const EMPTY_PROOF: ProofDraft = { link: "", note: "", photos: [] };
  */
 export function TaskScreen({ taskId }: { taskId: string }) {
   const router = useRouter();
-  const page = useTaskPage(taskId);
+  const page = useTaskPage(taskId, { fromList: true });
+  // Drawn from the list's row and its own read failed: the page stays, and
+  // the toast says it isn't up to date.
+  const unread = page.status === "ready" ? page.unread : null;
+  useFailureToast(
+    unread ? actionFailure(unread.error, TASK_PAGE_WORDS.cantLoad) : null,
+    { track: "task-screen: read failed", retry: unread?.retry },
+  );
   const nowMs = useNow();
   const [open, setOpen] = useState<Open>(null);
   const [draft, setDraft] = useState<ProofDraft>(EMPTY_PROOF);

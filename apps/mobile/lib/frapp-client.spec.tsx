@@ -102,6 +102,11 @@ import {
 import { useMemberAvatarPaint } from "@repo/hooks/member-avatar-paint";
 import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
 import { readAuthToken } from "./auth-token";
+import {
+  stagedPhotosEra,
+  stagedPhotosIn,
+  stagePhotos,
+} from "./chat/staged-photos";
 import { rolePreviewStore } from "./role-preview-store";
 import { FrappProvider } from "./frapp-client";
 import { queryClient } from "./query-client";
@@ -304,6 +309,42 @@ describe("FrappProvider — chapter-switch cache drop", () => {
     );
 
     expect(cachedRows()).toBeUndefined();
+  });
+});
+
+describe("FrappProvider — chat photos waiting to send (#8182)", () => {
+  const upload = vi.fn(() => new Promise<never>(() => {}));
+  const app = () => (
+    <FrappProvider>
+      <div />
+    </FrappProvider>
+  );
+  const signedIn = () => {
+    mockState.chapterId = "chapter-a";
+    mockState.userId = "member-a";
+    const view = render(app());
+    stagePhotos(
+      "member-a|chan-1",
+      [{ previewUri: "p", width: 1, height: 1, upload }],
+      stagedPhotosEra(),
+    );
+    return view;
+  };
+
+  it.each([
+    ["signing out", { chapterId: null, userId: null }],
+    [
+      "another account in the same chapter",
+      { chapterId: "chapter-a", userId: "member-b" },
+    ],
+    ["a chapter switch", { chapterId: "chapter-b", userId: "member-a" }],
+  ])("drops them on %s", (_when, next) => {
+    const { rerender } = signedIn();
+    rerender(app());
+    expect(stagedPhotosIn("member-a|chan-1")).toHaveLength(1);
+    Object.assign(mockState, next);
+    rerender(app());
+    expect(stagedPhotosIn("member-a|chan-1")).toEqual([]);
   });
 });
 

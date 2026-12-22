@@ -32,6 +32,8 @@ type GlassTabBarProps<Key extends string> = {
   /** The tab the screen belongs to, or `null` on a screen under none. */
   current: Key | null;
   onTab: (key: Key) => void;
+  /** A finger has landed on a tab (`Row`'s `onPressIn`). */
+  onTabPressIn?: (key: Key) => void;
   /**
    * Opens the plus sheet: the things a member starts most. With none, no
    * plus is drawn: a control that does nothing is never shown.
@@ -55,6 +57,7 @@ export function GlassTabBar<Key extends string>({
   tabs,
   current,
   onTab,
+  onTabPressIn,
   onPlus,
 }: GlassTabBarProps<Key>) {
   const bottom = useFloatingBarBottom();
@@ -77,6 +80,7 @@ export function GlassTabBar<Key extends string>({
                 accessibilityState={{ selected: on }}
                 {...pressTag(`${tab.key} tab`)}
                 onPress={() => onTab(tab.key)}
+                onPressIn={() => onTabPressIn?.(tab.key)}
                 style={({ pressed }) => [
                   styles.tab,
                   on && styles.tabOn,

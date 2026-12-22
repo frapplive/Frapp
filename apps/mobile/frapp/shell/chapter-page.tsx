@@ -5,6 +5,7 @@ import {
   useListChapters,
   useSettingsPages,
 } from "@repo/hooks";
+import { useWarmPlace } from "@repo/hooks/place-reads";
 import {
   COUNCIL_CHAPTERS_COPY,
   SHELL_PLACE_NAMES,
@@ -92,6 +93,7 @@ export function useHasChapterSettings(): boolean {
  */
 export function ChapterPage() {
   const open = useShellNav();
+  const warmPlace = useWarmPlace();
   const { chapter, places, access } = useShellAccess();
   const { chapterId } = useAuthSession();
   const chapters = useListChapters();
@@ -128,6 +130,8 @@ export function ChapterPage() {
       title={SHELL_PLACE_NAMES[place]}
       trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
       onOpen={() => open(PLACE_PATHS[place])}
+      // The place starts loading as the finger lands (#7607).
+      onPressIn={() => warmPlace(place)}
     />
   );
 
