@@ -141,7 +141,7 @@ describe("Link a meeting on the phone", () => {
     await press("Add and link");
     expect(state.link).not.toHaveBeenCalled();
     await act(async () => nameField().props.onChangeText("Budget huddle"));
-    await press("Back to the list");
+    await press("Back");
     expect(screenText(tree!)).toContain("Meeting 1");
     await press("Add it to the calendar");
     expect(nameField().props.value).toBe("Budget huddle");
