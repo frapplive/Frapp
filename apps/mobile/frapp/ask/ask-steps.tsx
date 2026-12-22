@@ -32,6 +32,7 @@ const KIND_SYMBOLS: Record<AskStepKind, SymbolName> = {
   dues: "billing",
   hours: "hours",
   backwork: "study",
+  help: "help",
   other: "more",
 };
 

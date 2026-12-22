@@ -30,6 +30,7 @@ const KIND_ICONS: Record<AskStepKind, SymbolIcon> = {
   dues: S.dues,
   hours: S.hours,
   backwork: S.study,
+  help: S.help,
   other: S.dot,
 };
 

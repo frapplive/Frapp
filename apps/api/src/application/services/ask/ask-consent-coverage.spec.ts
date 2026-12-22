@@ -2,8 +2,7 @@ import {
   AI_CONSENT_SHEET,
   type AiConsentSheetDataKind,
 } from '#domain/constants/ai-consent-sheet';
-import { CHAPTER_AGENT_TOOLS } from './agent/tools-chapter';
-import { CONVERSATION_AGENT_TOOLS } from './agent/tools-conversations';
+import { ASK_READ_TOOLS } from './agent/ask-read-tools';
 
 type Row = AiConsentSheetDataKind['key'];
 
@@ -49,9 +48,11 @@ const TOOL_ROWS: Record<string, readonly Row[]> = {
   // A file's name, format, folder and upload date, never its contents.
   FindDocumentsTool: ['chapter_records'],
   ListMeetingsTool: ['meetings'],
+  // Frapp's public help pages: nothing of the chapter's or a member's.
+  SearchHelpTool: [],
 };
 
-const ALL_TOOLS = [...CHAPTER_AGENT_TOOLS, ...CONVERSATION_AGENT_TOOLS];
+const ALL_TOOLS = ASK_READ_TOOLS;
 
 describe('Every Ask tool is covered by the AI sheet', () => {
   const rows = new Set<string>(AI_CONSENT_SHEET.data.map((d) => d.key));
