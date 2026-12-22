@@ -16,6 +16,7 @@ import {
 } from "@repo/hooks";
 import {
   askAnswerNotes,
+  askTurnOffersThinkHarder,
   useAskAnswerActions,
   useAskAnswerNames,
 } from "@repo/hooks/use-ask-answer-actions";
@@ -28,7 +29,6 @@ import {
   ASK_FEEDBACK_COPY,
   ASK_FEEDBACK_REASONS,
   ASK_HISTORY_COPY,
-  askOffersThinkHarder,
   askQuestionShown,
   askUnavailableLine,
   askUnavailableOffersRetry,
@@ -289,9 +289,7 @@ export function AskTurn({
             onRetry={onRetry}
             onAnswerConsent={onAnswerConsent}
             onThinkHarder={
-              // A kept answer is the one that was shown; its Think harder
-              // belonged to the live turn.
-              !exchange.kept && askOffersThinkHarder(answer, exchange.effort)
+              askTurnOffersThinkHarder(exchange, answer)
                 ? onThinkHarder
                 : undefined
             }

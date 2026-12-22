@@ -6,10 +6,12 @@ import {
   askAnswerEntities,
   askFeedbackReportReason,
   askLeftOutLines,
+  askOffersThinkHarder,
   type AiReportReason,
   type AskAnswer,
 } from "@repo/validation";
 import { useAskThumbs } from "./use-ask-feedback";
+import type { AskExchange } from "./use-ask";
 import { useChannels } from "./use-chat";
 
 /**
@@ -24,6 +26,17 @@ export function askAnswerNotes(answer: AskAnswer): string[] {
     ...(answer.truncated ? [ASK_COPY.truncated] : []),
     ...askLeftOutLines(answer.left_out_messages, answer.unlinked_messages),
   ];
+}
+
+/**
+ * Whether a turn's answer offers Think harder. A kept answer is the one that
+ * was shown; its Think harder belonged to the live turn.
+ */
+export function askTurnOffersThinkHarder(
+  turn: Pick<AskExchange, "kept" | "effort">,
+  answer: AskAnswer,
+): boolean {
+  return !turn.kept && askOffersThinkHarder(answer, turn.effort);
 }
 
 /**

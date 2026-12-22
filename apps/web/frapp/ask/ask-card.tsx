@@ -27,6 +27,7 @@ import {
 } from "@repo/hooks";
 import { followerName } from "@repo/hooks/task-who-picker";
 import {
+  askCardRetry,
   useAskAgendaCard,
   useAskAnswerCards,
   useAskCardFold,
@@ -536,7 +537,7 @@ function CardFoot({
 }) {
   useFailureToast(failure, {
     track: "Ask card: failed",
-    retry: failure?.of === "dismiss" ? onDismiss : onConfirm,
+    retry: askCardRetry(failure, onDismiss, onConfirm),
   });
   return (
     <>
@@ -1116,7 +1117,7 @@ function EventCard({ suggestion, card, notes }: AskCardState) {
         failure={card.failure}
         onDismiss={() => void card.dismiss()}
         action={ACT_COPY.create_event}
-        unmet={noTime ? ACT_COPY.time_first : null}
+        unmet={view.unmet}
         accepting={card.accepting}
         busy={card.busy}
         onConfirm={() => void view.confirm()}

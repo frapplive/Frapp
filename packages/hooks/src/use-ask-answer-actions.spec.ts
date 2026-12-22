@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ASK_COPY, type AskAnswer } from "@repo/validation";
 import {
   askAnswerNotes,
+  askTurnOffersThinkHarder,
   useAskAnswerActions,
   useAskAnswerNames,
 } from "./use-ask-answer-actions";
@@ -63,6 +64,16 @@ describe("what to know before relying on an answer", () => {
       askAnswerNotes(answer({ unverified_citations: 1, truncated: true })),
     ).toEqual([ASK_COPY.unverified, ASK_COPY.truncated]);
     expect(askAnswerNotes(answer({ left_out_messages: 2 }))).toHaveLength(1);
+  });
+});
+
+describe("Think harder", () => {
+  it("is offered on a live answer, not on a kept one or the harder one", () => {
+    const offers = (turn: Parameters<typeof askTurnOffersThinkHarder>[0]) =>
+      askTurnOffersThinkHarder(turn, answer());
+    expect(offers({})).toBe(true);
+    expect(offers({ kept: true })).toBe(false);
+    expect(offers({ effort: "more" })).toBe(false);
   });
 });
 

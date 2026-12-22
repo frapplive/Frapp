@@ -35,6 +35,7 @@ import {
   useAskEventPick,
   useAskProposalCard,
   type AskCardEnds,
+  type AskCardFailure,
   type AskCardFieldProblem,
   type AskCardRoutes,
 } from "./use-ask-proposal-card";
@@ -261,6 +262,13 @@ export function useAskWaitingCard({ suggestion, notes, ends }: AskWaitingCard) {
 export type AskCardState = ReturnType<typeof useAskWaitingCard>;
 type CardInput = Pick<AskCardState, "suggestion" | "card">;
 
+/** What Try again repeats after a card's failure: the press that failed. */
+export const askCardRetry = (
+  failure: AskCardFailure | null,
+  dismiss: () => void,
+  confirm: () => void,
+) => (failure?.of === "dismiss" ? dismiss : confirm);
+
 /** Report this on a waiting card: who may, and whether they have. */
 export function useAskCardReport() {
   const [open, setOpen] = useState(false);
@@ -389,6 +397,8 @@ export function useAskEventCard({ suggestion, card }: CardInput) {
     colour: type?.color_key ?? null,
     when: when ? (noTime ? when.date : `${when.date} · ${when.times}`) : null,
     noTime,
+    /** Why it can't be made yet, on its greyed action. */
+    unmet: noTime ? ACT_COPY.time_first : null,
     repeat: actRepeatParts(event.recurrence_rule, event.start_time),
     /** Who is invited by name; `null` says `invitedLine` instead. */
     invitees,
@@ -413,6 +423,7 @@ export function useAskEventCard({ suggestion, card }: CardInput) {
       draft: eventFormDraftOfProposal(event, points),
     }),
     confirm: async () => {
+      if (noTime) return;
       const read = askEventPointsEdit(event, points, words);
       if (!read.ok) {
         if ("error" in read) setProblem(read.error);

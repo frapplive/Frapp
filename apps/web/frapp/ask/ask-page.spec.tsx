@@ -126,9 +126,6 @@ vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/use-chat", () => ({ useChannels: () => ({ data: [] }) }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
-  // The card fold's words and links are the real ones.
-  askCardResolutionLine: (await importOriginal<typeof import("@repo/hooks")>())
-    .askCardResolutionLine,
   // The field's chips are the real ones; only the lists the plus offers are set here.
   useAskAttachments: (await importOriginal<typeof import("@repo/hooks")>())
     .useAskAttachments,
@@ -181,7 +178,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
   errorCopy: () => "Something went wrong.",
   useAiReportPolicy: () => ({ data: { keeps_text: true }, isError: false }),
-  askCardResultLink: () => null,
   useReportAi: () => ({ mutateAsync: state.report, isPending: false }),
 }));
 

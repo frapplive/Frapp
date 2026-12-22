@@ -4,6 +4,7 @@ import { ACT_COPY } from "@repo/validation";
 import type { ActResponse } from "./use-act";
 import type { AiSuggestion } from "./use-ai-suggestions";
 import {
+  askCardRetry,
   useAskAgendaCard,
   useAskAnswerCards,
   useAskCardFold,
@@ -281,6 +282,13 @@ describe("a waiting card", () => {
     expect(nameOf("x")).toBe(ACT_COPY.former_member);
   });
 
+  it("repeats the press that failed", () => {
+    const [dismiss, again] = [vi.fn(), vi.fn()];
+    const failed = (of: "dismiss" | "confirm") => ({ of }) as never;
+    expect(askCardRetry(failed("dismiss"), dismiss, again)).toBe(dismiss);
+    expect(askCardRetry(failed("confirm"), dismiss, again)).toBe(again);
+  });
+
   it("offers Report this only with Frapp Intelligence, and once", () => {
     expect(renderHook(useAskCardReport).result.current.offered).toBe(false);
     state.permissions = ["ai:use"];
@@ -379,6 +387,14 @@ describe("an event card", () => {
       noTime: true,
     });
     expect(untimed.current.when).not.toContain(" · ");
+  });
+
+  it("is not made while its time is still to be decided", async () => {
+    const { result } = open({ timing: "time_tbd" });
+    expect(result.current.unmet).toBe(ACT_COPY.time_first);
+    await act(() => result.current.confirm());
+    expect(confirm).not.toHaveBeenCalled();
+    expect(open().result.current.unmet).toBeNull();
   });
 
   it("reads the members only for a card with an invite list, and counts them", () => {
