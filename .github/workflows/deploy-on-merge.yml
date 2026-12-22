@@ -1,0 +1,64 @@
+name: Deploy on merge
+
+# Dispatches Deploy production for the newest green `main` commit after a merge
+# (#7341). What it picks, when it waits and what it won't do:
+# scripts/ci/deploy-on-merge.mjs.
+#
+# The switch is the repository variable PRODUCTION_AUTO_DEPLOY (Settings, Secrets
+# and variables, Actions, Variables). `on` deploys; anything else, or no variable,
+# pauses. Pausing doesn't stop a deploy that has started.
+
+on:
+  workflow_run:
+    # CI and Migration drift gate hold the required checks: a commit may have turned
+    # green. Deploy production: the next may go.
+    workflows: ["CI", "Migration drift gate", "Deploy production"]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A run reads what is true when it starts, so the newest waiting one is enough.
+  group: deploy-on-merge
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    if: vars.PRODUCTION_AUTO_DEPLOY == 'on' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # Which commits passed their required checks.
+      checks: read
+      # Whether a store build's record is still an open pull request.
+      pull-requests: read
+      # Reads Deploy production's runs and dispatches one.
+      actions: write
+      # The alert, when no commit can be picked.
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: ./.github/actions/node-setup
+        with:
+          install: none
+
+      - name: Deploy the newest green commit, if production is behind it
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin '+refs/tags/v*:refs/tags/v*' main:refs/remotes/origin/main
+          node scripts/ci/deploy-on-merge.mjs

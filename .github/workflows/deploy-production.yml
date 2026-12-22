@@ -32,7 +32,8 @@ run-name: "${{ inputs.dry_run_only == true && 'DRY RUN · ' || '' }}${{ inputs.s
 
 # The ONLY path to production. A human opens Actions, names a commit (or leaves
 # `sha` empty for `validate` to name one, below), types a confirmation, and
-# approves the `production` environment. Nothing here fires on its own.
+# approves the `production` environment. After a merge, `deploy-on-merge.yml`
+# dispatches the same run with the commit named, while its switch is on.
 #
 # ── What this replaced ──────────────────────────────────────────────────────
 # Until #1340, production was a git branch. Merging `main` -> `production`
@@ -196,11 +197,11 @@ on:
         # phones unless the dispatcher picks `none`, which does nothing for
         # the app. Pick `none` after a rollback (`mobile-rollback.yml`), or
         # the publish replaces it.
-        description: "After a live 'full' ship and its tag: 'auto' publishes an OTA update where the native code still matches the store build, and builds for the stores where it doesn't. A platform builds this SHA on EAS and uploads it to TestFlight / Play internal (not released). 'none' does nothing for the app; pick it after rolling an update back."
+        description: "After a live 'full' ship and its tag: 'auto' publishes an OTA update where the native code still matches the store build, and builds for the stores where it doesn't. A platform builds this SHA on EAS and uploads it to TestFlight / Play internal (not released). 'update' is 'auto' without the store build. 'none' does nothing for the app; pick it after rolling an update back."
         required: false
         default: auto
         type: choice
-        options: [none, ios, android, all, auto]
+        options: [none, ios, android, all, auto, update]
 
 permissions:
   contents: read
@@ -416,7 +417,8 @@ jobs:
   # of it and no update; `auto` reads the shipped commit and picks, per
   # platform, an OTA update (`ota`) when its native inputs match the store
   # build of the same `expo.version` recorded in `shipped-builds.json`, or a
-  # store build (`mobile`) when they don't or none is recorded. The rule and
+  # store build (`mobile`) when they don't or none is recorded; `update` picks
+  # the same updates and builds nothing (Deploy on merge's). The rule and
   # its edge cases are `scripts/ci/plan-mobile-release.mjs`'s header.
   #
   # After `release`, so a binary or an update is only ever made from a commit
@@ -440,7 +442,7 @@ jobs:
   mobile-plan:
     name: Decide the app release (OTA update or store build)
     needs: [validate, deploy, release]
-    if: ${{ needs.deploy.result == 'success' && needs.release.result == 'success' && !inputs.dry_run_only && inputs.scope != 'migrations-only' && (inputs.mobile_build == 'ios' || inputs.mobile_build == 'android' || inputs.mobile_build == 'all' || inputs.mobile_build == 'auto') }}
+    if: ${{ needs.deploy.result == 'success' && needs.release.result == 'success' && !inputs.dry_run_only && inputs.scope != 'migrations-only' && (inputs.mobile_build == 'ios' || inputs.mobile_build == 'android' || inputs.mobile_build == 'all' || inputs.mobile_build == 'auto' || inputs.mobile_build == 'update') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -448,13 +450,15 @@ jobs:
     outputs:
       build: ${{ steps.plan.outputs.build }}
       update: ${{ steps.plan.outputs.update }}
+      # Under `update`: the platforms that need a store build this run won't make.
+      held: ${{ steps.plan.outputs.held }}
     steps:
       # `auto` reads the shipped tree, so it is the workspace, checked out
       # first (a later checkout at the root would delete what sits there).
       # Full history and tags: the plan compares it with each recorded
       # build's commit, and checks the SHA is still the latest tag.
       - name: Check out the shipped commit (read, never run)
-        if: ${{ inputs.mobile_build == 'auto' }}
+        if: ${{ inputs.mobile_build == 'auto' || inputs.mobile_build == 'update' }}
         uses: actions/checkout@v7
         with:
           ref: ${{ needs.validate.outputs.sha }}
@@ -480,7 +484,7 @@ jobs:
       # Which installed packages carry native code is what the OTA guard
       # reads too. No install script runs, and this job holds no secret.
       - name: Install the shipped commit's dependencies (no install scripts)
-        if: ${{ inputs.mobile_build == 'auto' }}
+        if: ${{ inputs.mobile_build == 'auto' || inputs.mobile_build == 'update' }}
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Plan the store build and the update
@@ -518,14 +522,14 @@ jobs:
       sha: ${{ needs.validate.outputs.sha }}
       platform: ${{ needs.mobile-plan.outputs.build }}
 
-  # The OTA update, `auto` only: publish the SHA that just went live to the
+  # The OTA update, `auto` and `update` only: publish the SHA that just went live to the
   # `production` channel through the guard (`npm run eas -- update`), for the
   # platforms `mobile-plan` names. `_mobile-update.yml`'s header has the rules.
   # Beside `mobile`: on a run that does both, each covers its own platform.
   ota:
     name: Publish the live SHA as an OTA update (does not roll back a live ship)
     needs: [validate, deploy, release, mobile-plan]
-    if: ${{ needs.deploy.result == 'success' && needs.release.result == 'success' && needs.mobile-plan.result == 'success' && !inputs.dry_run_only && inputs.scope != 'migrations-only' && inputs.mobile_build == 'auto' && (needs.mobile-plan.outputs.update == 'ios' || needs.mobile-plan.outputs.update == 'android' || needs.mobile-plan.outputs.update == 'all') }}
+    if: ${{ needs.deploy.result == 'success' && needs.release.result == 'success' && needs.mobile-plan.result == 'success' && !inputs.dry_run_only && inputs.scope != 'migrations-only' && (inputs.mobile_build == 'auto' || inputs.mobile_build == 'update') && (needs.mobile-plan.outputs.update == 'ios' || needs.mobile-plan.outputs.update == 'android' || needs.mobile-plan.outputs.update == 'all') }}
     uses: ./.github/workflows/_mobile-update.yml
     permissions:
       contents: read
@@ -539,7 +543,8 @@ jobs:
   # 2026-11-18). `deploy-outcome` reads only `deploy` and `release`, so a
   # failed store build or OTA update after a good ship raised nothing. One
   # `incident` alert, commented only when what fails changes, closed by the
-  # next `mobile_build: auto` run whose app release jobs all succeed
+  # next `mobile_build: auto` run whose app release jobs all succeed, or an
+  # `update` run that also left no platform waiting for a store build
   # (scripts/ci/mobile-release-alert.mjs). Skipped when `mobile-plan` was:
   # nothing shipped, or `mobile_build` was `none`.
   mobile-outcome:
@@ -566,6 +571,7 @@ jobs:
           ALERT_CONFIG: production-mobile
           NEEDS: ${{ toJSON(needs) }}
           BUILD: ${{ inputs.mobile_build }}
+          HELD: ${{ needs.mobile-plan.outputs.held }}
           SHA: ${{ needs.validate.outputs.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           RUN_ID: ${{ github.run_id }}
@@ -662,7 +668,7 @@ jobs:
   app-review-seed:
     name: Seed the App Review chapter if this run builds for the App Store
     needs: validate
-    if: ${{ !inputs.dry_run_only && inputs.scope != 'migrations-only' && inputs.mobile_build != 'none' && inputs.mobile_build != 'android' }}
+    if: ${{ !inputs.dry_run_only && inputs.scope != 'migrations-only' && inputs.mobile_build != 'none' && inputs.mobile_build != 'android' && inputs.mobile_build != 'update' }}
     runs-on: ubuntu-latest
     # `deployment: false`: the approval and the secrets, but no deployment
     # record, which Console Health would read as the commit production runs.
@@ -917,7 +923,7 @@ jobs:
           if [ "$DRY_RUN" != "true" ] && [ "$SCOPE" != "migrations-only" ] && [ "$RELEASE_RESULT" != "success" ]; then
             echo "::error::Deploy succeeded but the release tag did not ($RELEASE_RESULT). Production IS updated. Re-run the 'Release' workflow manually with sha=$SHA to record it."
             case "$MOBILE_BUILD" in
-              ios|android|all|auto)
+              ios|android|all|auto|update)
                 echo "::error::This run also asked for a store build or update ($MOBILE_BUILD), which starts only after the tag. To keep it, fix the tag's cause, then use Re-run failed jobs on this run instead: that retries the tag without redeploying, then builds or publishes. The Release workflow on its own tags and builds nothing. Either retry is safe if the release job already created the tag and a later step failed: it reuses that tag rather than minting another while it is still the newest release (#3126)."
                 ;;
             esac

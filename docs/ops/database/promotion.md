@@ -95,6 +95,12 @@ the approval, so read it before you approve. What that means for you:
   backup, and nothing after it ships. Nothing has served the commit's web and
   landing before production does.
 
+**Deploy on merge** ([`deploy-on-merge.yml`](../../../.github/workflows/deploy-on-merge.yml),
+[#7341](https://github.com/frapplive/Frapp/issues/7341)) makes the same pick and dispatches this
+workflow with that SHA, while the repository variable `PRODUCTION_AUTO_DEPLOY` is `on`. Any other
+value pauses it. How it picks, waits and retries is the header of
+[`deploy-on-merge.mjs`](../../../scripts/ci/deploy-on-merge.mjs).
+
 `main` can move between a dry run and the real one, and an empty `sha` picks
 again. To ship exactly what you rehearsed, paste the SHA the dry run's summary
 names.

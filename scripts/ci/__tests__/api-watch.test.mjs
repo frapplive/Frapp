@@ -294,21 +294,33 @@ describe("findWatchTarget", () => {
 
 describe("readNewIssues", () => {
   const answer = (status, body) => async () => new Response(JSON.stringify(body), { status });
-  it("reads newGroups from the API project's release", async () => {
+  // The web app reports under the same commit, so the release's own total counts its issues too.
+  const release = (newGroups) => [
+    { version: SHA, newGroups: 9, projects: [{ slug: "frapp-web", newGroups: 7 }, { slug: "frapp-api", newGroups }] },
+  ];
+  it("reads the API project's count, for the environment being watched", async () => {
     assert.equal(
-      sentryReleaseUrl({ release: SHA }),
-      `https://sentry.io/api/0/projects/frapp-live/frapp-api/releases/${SHA}/`,
+      sentryReleaseUrl({ release: SHA, environment: "production" }),
+      `https://sentry.io/api/0/organizations/frapp-live/releases/?projectSlug=frapp-api&environment=production&query=${SHA}`,
     );
-    assert.deepEqual(await readNewIssues({ token: "t", sha: SHA, fetchImpl: answer(200, { newGroups: 2 }) }), { count: 2 });
+    const asked = [];
+    const fetchImpl = async (url) => (asked.push(String(url)), Response.json(release(2)));
+    assert.deepEqual(await readNewIssues({ token: "t", sha: SHA, environment: "production", fetchImpl }), { count: 2 });
+    assert.match(asked[0], /environment=production/);
+  });
+  it("is unverifiable, not zero, when nobody says which environment", async () => {
+    const got = await readNewIssues({ token: "t", sha: SHA, fetchImpl: answer(200, []) });
+    assert.equal(got.count, null);
+    assert.match(got.note, /no environment/);
   });
 
   it("counts a release Sentry has no event for yet as zero", async () => {
-    assert.equal((await readNewIssues({ token: "t", sha: SHA, fetchImpl: answer(404, {}) })).count, 0);
+    assert.equal((await readNewIssues({ token: "t", sha: SHA, environment: "staging", fetchImpl: answer(200, []) })).count, 0);
   });
 
   it("is unverifiable, never a number, on anything else", async () => {
-    for (const fetchImpl of [answer(403, {}), answer(200, { version: SHA }), async () => Promise.reject(new Error("down"))]) {
-      const read = await readNewIssues({ token: "t", sha: SHA, fetchImpl });
+    for (const fetchImpl of [answer(403, {}), answer(404, {}), answer(200, { version: SHA }), answer(200, release(undefined)), async () => Promise.reject(new Error("down"))]) {
+      const read = await readNewIssues({ token: "t", sha: SHA, environment: "staging", fetchImpl });
       assert.equal(read.count, null);
       assert.match(read.note, /^unverifiable/);
     }

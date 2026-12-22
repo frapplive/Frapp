@@ -15,6 +15,7 @@ import * as apiWatchAlert from "../api-watch-alert.mjs";
 import * as checkMigrationDrift from "../check-migration-drift.mjs";
 import * as clockAheadTests from "../clock-ahead-tests.mjs";
 import * as deployAlert from "../deploy-alert.mjs";
+import * as deployOnMerge from "../deploy-on-merge.mjs";
 import * as mobileReleaseAlert from "../mobile-release-alert.mjs";
 import * as npmAuditWatch from "../npm-audit-watch.mjs";
 import * as prBaseSync from "../pr-base-sync.mjs";
@@ -63,6 +64,7 @@ const FLAT = {
   "api-watch-alert": apiWatchAlert,
   "check-migration-drift": checkMigrationDrift,
   "clock-ahead-tests": clockAheadTests,
+  "deploy-on-merge": deployOnMerge,
   "pr-base-sync": prBaseSync,
   "production-auth-conformance": productionAuthConformance,
   "production-backup-env": productionBackupEnv,
