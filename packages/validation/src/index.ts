@@ -38,6 +38,8 @@ export * from "./ask-feedback";
 export * from "./ask-greeting";
 // Ask History (#7363): kept chats, their shapes and their words.
 export * from "./ask-history";
+// Links in an answer: which addresses stand, and what each reads as (#8555).
+export * from "./ask-links";
 // A Frapp Intelligence answer posted to a channel (#4713).
 export * from "./ask-post";
 export * from "./ask-source-chip";
@@ -115,6 +117,8 @@ export * from "./document-folders";
 export * from "./document-links";
 // The `@` and `+` picks a chat draft keeps with its words (#6844).
 export * from "./draft-picks";
+// The Google Drive file a link names (#5434).
+export * from "./drive-file-link";
 // Typo distance shared by web search and the minutes owner check (#5490).
 export * from "./edit-distance";
 // The new look as an email carries it (Cutover 4.8, #6566).
@@ -231,6 +235,8 @@ export * from "./mentions";
 export * from "./menu-order";
 export * from "./message-link";
 export * from "./message-text";
+// Web addresses in written text (#2775).
+export * from "./message-urls";
 // Posted minutes sent to a channel as a card (#7285).
 export * from "./minutes-card";
 // A draft's action items in the new app: who each is for, and its Tasks tab (#7289).

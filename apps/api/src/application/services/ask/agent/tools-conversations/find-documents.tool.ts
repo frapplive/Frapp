@@ -3,6 +3,7 @@ import { documentFileKind } from '@repo/validation';
 import { z } from 'zod';
 import { SystemPermissions } from '#domain/constants/permissions';
 import type { ChapterDocument } from '#domain/entities/chapter-document.entity';
+import { wordStems } from '#domain/utils/word-stems';
 import { ChapterDocumentService } from '../../../chapter-document.service';
 import { CorpusRetrievalService } from '../../../corpus/corpus-retrieval.service';
 import type {
@@ -72,22 +73,11 @@ const KIND_WORDS: Record<Exclude<Kind, 'any'> | 'other', string> = {
   other: 'a file',
 };
 
-/**
- * The words of a name, lowercase, each cut to its stem: two or more letters
- * or digits, a plural's last s dropped ("rosters" finds "Fall Roster").
- * A name with no such word ("W-9", "5") is looked up whole.
- */
+/** The words of a name (`wordStems`); one with none ("W-9", "5") is looked up whole. */
 export function nameWords(text: string): string[] {
-  const words = (text.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? []).map(
-    (word) =>
-      word.length > 4 && word.endsWith('s') && !word.endsWith('ss')
-        ? word.slice(0, -1)
-        : word,
-  );
+  const words = wordStems(text);
   const whole = text.trim().toLowerCase();
-  return (words.length ? words : whole ? [whole] : []).filter(
-    (word, index, all) => all.indexOf(word) === index,
-  );
+  return words.length > 0 ? words : whole ? [whole] : [];
 }
 
 /**

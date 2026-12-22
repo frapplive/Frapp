@@ -47,6 +47,11 @@ What someone changing Documents has to know and cannot get from the code or the 
 - Documents store their folder's name, so renaming or deleting a folder re-files its documents in the same transaction.
 - Deleting a folder deletes no file. A restricted folder hands its list to its files as they move to the top, so deleting it never opens them.
 
+## Adding a Drive link from an answer
+
+- The folder suggested first never shows the file to someone who couldn't see the link where it was posted (#8555). A link from minutes or a task has nothing to compare with, so none is suggested.
+- A copy already filed where the member can't see it isn't mentioned.
+
 ## Rename and move
 
 - Moving a file takes seeing both folders. An uploader can't take a file out of a folder whose list they have left, because that would open it to more people.

@@ -93,7 +93,17 @@ A No isn't a promise that nothing about the member reaches a model, and the priv
 - Who is asking, and what they had open or attached, is context and never a source. What was open or attached is looked up as the asker and dropped if they can't open it.
 - A short reply with no source is shown as Frapp's own words, unless the model tried a quote and it failed the check (Paul, 2026-11-16). This looks like a hole in the citation rule and isn't. An answer about the member's own photos may stand the same way at any length, because the photos are theirs.
 - A progress line names a read by its channel, never by an author, a message or what was searched for.
-- A link in an answer is drawn as plain words, because text planted in a source could otherwise put a link in Frapp's voice.
+- A link the model writes is drawn as plain words, because text planted in a source could otherwise put a link in Frapp's voice. Only the server makes a link ([Links in an answer](#links-in-an-answer)).
+
+### Links in an answer
+
+- An address is a link only when a source the answer cites holds it character for character (#8555). Any other address stays plain text, and so does every address in an answer posted to a channel.
+- The card names the site from the address, never from the page, because any page can call itself Google Drive.
+- The card's picture is the one the message that posted the link already has. Nothing is fetched from the site to draw it, so a member's device never reaches the site until they press.
+- Add to Documents is offered for a Google Drive file and nothing else (Paul, 2026-12-21).
+- The folder already chosen is never one that more people can see than saw the link. Picking a wider one says so first.
+- Attach to task is offered only when the answer cites exactly one of the asker's own open tasks. Citing two offers neither, because a guess would put the link on the wrong one.
+- On the phone the dots open a menu beside them, not a sheet (Paul, 2026-12-21).
 
 ### What Ask opens with
 

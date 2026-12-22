@@ -183,6 +183,13 @@ export class MyTasksAgentTool implements AgentReadTool<Args> {
         title: 'Your tasks',
         page: 'tasks',
         lines: [...summary, ...shown, ...(cutLine ? [cutLine] : [])],
+        // The rows are the open tasks first, in this order.
+        tasks: open.slice(0, shown.length).map((task, index) => ({
+          id: task.id,
+          title: task.title,
+          named: quoted(task.title),
+          line: shown[index],
+        })),
       }),
       people,
       notes.length > 0 ? notes.join(' ') : null,

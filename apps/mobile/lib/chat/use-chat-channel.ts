@@ -448,6 +448,11 @@ export interface UseChatChannelResult {
   retryPhoto: (key: string) => void;
   draft: string;
   /**
+   * This channel's saved draft has been read, so words put after it (Send in
+   * chat on a link, `staged-words`) aren't replaced by it.
+   */
+  draftReady: boolean;
+  /**
    * Sets the draft's words. Emptying it spends the picks in it too, whatever
    * emptied it (a schedule, a question for Frapp, the member erasing it), so
    * a pick never outlives its words into the next message. `picks` puts a
@@ -795,6 +800,11 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
 
   // Draft: load once per channel, debounce writes.
   const [draftState, setDraftState] = useState("");
+  /** Which saved draft was read last: whose, and which channel's. */
+  const [draftRead, setDraftRead] = useState<{
+    channelId: string;
+    drafts: typeof drafts;
+  } | null>(null);
   /**
    * The composer's text as of the last keystroke, readable from inside a send
    * that is still awaiting its POST. A send settling reads this to tell the
@@ -846,6 +856,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       setDraftState(body);
       latestDraftPicksRef.current = picks;
       setDraftPicksState(picks);
+      setDraftRead({ channelId, drafts });
     });
     return () => {
       cancelled = true;
@@ -853,6 +864,10 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   }, [channelId, drafts, composerChanged]);
   const draft = channelId ? draftState : "";
   const draftPicks = channelId ? draftPicksState : NO_DRAFT_PICKS;
+  const draftReady =
+    channelId !== null &&
+    draftRead?.channelId === channelId &&
+    draftRead.drafts === drafts;
 
   /** Last react/unreact failure, surfaced the same way (#999). */
   const [reactionError, setReactionError] = useState<string | null>(null);
@@ -1622,6 +1637,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     removePhoto,
     retryPhoto,
     draft,
+    draftReady,
     setDraft,
     draftPicks,
     setDraftPicks,
