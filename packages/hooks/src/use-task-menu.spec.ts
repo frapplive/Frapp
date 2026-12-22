@@ -88,6 +88,19 @@ describe("a task's menu rows", () => {
     ]);
   });
 
+  it("reads Nudged, and waits, for a day after a nudge", () => {
+    const { rowFor } = open().hook.result.current;
+    const nudge = (at: string | null) => {
+      const { label, disabled } = rowFor("nudge", task({ last_nudged_at: at }));
+      return [label, disabled];
+    };
+    expect(nudge(null)).toEqual(["Nudge", false]);
+    expect(nudge(new Date(2026, 11, 3, 9).toISOString())).toEqual([
+      "Nudged",
+      true,
+    ]);
+  });
+
   it("opens a task that asks for proof instead of marking it done", () => {
     const { hook, go } = open();
     const own = { markDone: vi.fn() };

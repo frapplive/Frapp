@@ -3,14 +3,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toTaskRow } from "./task-page";
 import { useAskMoreTime, useReasonForm } from "./use-task-asks";
 
-const request = vi.hoisted(() => ({ mutateAsync: vi.fn() }));
+const request = vi.hoisted(() => ({ mutateAsync: vi.fn(), isPending: false }));
 vi.mock("./use-task-extensions", () => ({
-  useRequestTaskExtension: () => ({ ...request, isPending: false }),
+  useRequestTaskExtension: () => ({ ...request }),
   useDeclineTaskExtension: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
 beforeEach(() => {
   request.mutateAsync.mockReset();
+  request.isPending = false;
 });
 
 describe("one reason before it sends", () => {
@@ -92,5 +93,15 @@ describe("asking for more time", () => {
     expect(request.mutateAsync).toHaveBeenCalledOnce();
     expect(onClose).not.toHaveBeenCalled();
     expect(hook.result.current.failure).not.toBeNull();
+  });
+
+  it("sends once, and stays open, while the ask is on its way", async () => {
+    request.isPending = true;
+    const { hook, onClose } = open();
+    act(() => hook.result.current.typeReason("Two exams"));
+    await act(() => hook.result.current.submit());
+    expect(request.mutateAsync).not.toHaveBeenCalled();
+    act(() => hook.result.current.close());
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

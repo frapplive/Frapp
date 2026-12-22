@@ -7,6 +7,8 @@ import { forgetCreateDrafts } from "./create-drafts";
 import {
   useEditTaskForm,
   useNewTaskForm,
+  useSuggestionTaskForm,
+  useTaskDuplicate,
   withTypedStep,
   type TaskFormKit,
 } from "./use-task-form";
@@ -28,6 +30,16 @@ vi.mock("./use-tasks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./use-tasks")>()),
   useCreateTask: () => ({ mutateAsync: api.create }),
   useUpdateTask: () => ({ mutateAsync: api.update }),
+}));
+
+const reads = vi.hoisted(() => ({ page: vi.fn(), who: vi.fn() }));
+vi.mock("./use-task-page", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./use-task-page")>()),
+  useTaskPage: () => reads.page(),
+}));
+vi.mock("./use-who-directory", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./use-who-directory")>()),
+  useWhoDirectory: () => reads.who(),
 }));
 
 const kit = (hold: string | null = null): TaskFormKit => ({
@@ -93,6 +105,108 @@ describe("New task", () => {
     expect(post).not.toHaveBeenCalled();
     expect(api.create).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("takes the waiting card out once its task is given to several at once", async () => {
+    const stage = vi.fn();
+    const { hook } = open({
+      chat: { channelId: "c-1", post: vi.fn(), stage, editing: filled },
+    });
+    act(() =>
+      hook.result.current.update({ ...filled, assigneeIds: ["sam", "alex"] }),
+    );
+    await act(async () => hook.result.current.onAction());
+    expect(api.create).toHaveBeenCalledOnce();
+    expect(stage.mock.calls).toEqual([[null]]);
+  });
+
+  it("drops an Edit task's changes when it is closed", () => {
+    const chat = { channelId: "c-1", post: vi.fn(), editing: filled };
+    const { hook, onClose } = open({ chat });
+    act(() => hook.result.current.update({ ...filled, title: "Changed" }));
+    act(() => hook.result.current.onClose());
+    expect(onClose).toHaveBeenCalledOnce();
+    hook.unmount();
+    expect(open({ chat }).hook.result.current.draft.title).toBe(filled.title);
+  });
+
+  it("says why the conversation refuses a card before why writes are paused", () => {
+    const refused = { refused: "You can't post here", loading: false };
+    const hook = renderHook(() =>
+      useNewTaskForm(kit("Paused"), {
+        chat: { channelId: "c-1", post: vi.fn(), hold: refused },
+        onClose: vi.fn(),
+      }),
+    );
+    expect(hook.result.current.hold).toBe("You can't post here");
+  });
+});
+
+describe("Duplicate", () => {
+  const row = toTaskRow({
+    id: "t-1",
+    title: "Wash the rags",
+    status: "TODO",
+    stored_status: "TODO",
+    group_id: "g-1",
+    assignee_id: "sam",
+  })!;
+  const page = (peopleReading: boolean) => ({
+    status: "ready",
+    task: row,
+    peopleReading,
+    people: peopleReading
+      ? null
+      : { rows: [{ userId: "sam" }, { userId: "alex" }] },
+  });
+
+  it("waits for the group's people and the From choices, then opens on them all", () => {
+    reads.page.mockReturnValue(page(true));
+    reads.who.mockReturnValue({ sets: "ready", followers: [] });
+    const hook = renderHook(() => useTaskDuplicate("t-1"));
+    expect(hook.result.current.duplicate).toBeNull();
+
+    reads.page.mockReturnValue(page(false));
+    reads.who.mockReturnValue({ sets: "loading", followers: [] });
+    hook.rerender();
+    expect(hook.result.current.duplicate).toBeNull();
+
+    reads.who.mockReturnValue({ sets: "ready", followers: [] });
+    hook.rerender();
+    expect(hook.result.current.duplicate?.seed.assigneeIds).toEqual([
+      "sam",
+      "alex",
+    ]);
+  });
+});
+
+describe("a suggestion's form", () => {
+  it("stays open with the reason when the accept is refused", async () => {
+    const accept = vi.fn().mockRejectedValueOnce(new Error("offline"));
+    const onCreated = vi.fn();
+    const seed = {
+      title: "Wash the rags",
+      assigneeIds: ["sam"],
+      due: null,
+      dueAt: null,
+    } as Parameters<typeof useSuggestionTaskForm>[1]["seed"];
+    const hook = renderHook(() =>
+      useSuggestionTaskForm(kit(), {
+        seed,
+        accept,
+        onClose: vi.fn(),
+        onCreated,
+      }),
+    );
+    await act(async () => hook.result.current.onAction());
+    expect(accept).toHaveBeenCalledOnce();
+    expect(onCreated).not.toHaveBeenCalled();
+    expect(hook.result.current.failure).not.toBeNull();
+    expect(hook.result.current.pending).toBe(false);
+
+    accept.mockResolvedValue({});
+    await act(async () => hook.result.current.onAction());
+    expect(onCreated).toHaveBeenCalledOnce();
   });
 });
 
