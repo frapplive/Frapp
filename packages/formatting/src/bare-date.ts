@@ -16,9 +16,8 @@
  *   service hours, invoices, task due dates, and {@link formatBareDateMedium} /
  *   {@link formatBareDateShort}.
  * - {@link parseBareDateLocalMidnight} — `T00:00:00` (no Z). Local midnight,
- *   for when the *instant* matters, not only the day: the Discord import sends
- *   it as "from this date" (`import-wizard.tsx`), where noon would drop the
- *   morning's messages. Web only (that, and the chat task card).
+ *   for when the *instant* matters, not only the day: a search "from this
+ *   date", where noon would drop the morning's messages.
  *
  * Both now read the same local day, so neither can stand in for the other by
  * that test alone: noon is the one for display, midnight the one for a cutoff.
@@ -69,9 +68,7 @@ export function parseInstantOrBareLocalNoon(value: string): Date | null {
  * chat hours card's "logged 2h on November 4, 2026", where web's and mobile's
  * cards must read the same.
  */
-export function formatBareDateMedium(
-  value: string | null | undefined,
-): string {
+export function formatBareDateMedium(value: string | null | undefined): string {
   return formatParsed(value, {
     month: "long",
     day: "numeric",
@@ -88,9 +85,7 @@ export function formatBareDateMedium(
  * Documents' and chat search's custom range (`dateFilterLabel`), where the
  * stored `YYYY-MM-DD` would read as a database value.
  */
-export function formatBareDateShort(
-  value: string | null | undefined,
-): string {
+export function formatBareDateShort(value: string | null | undefined): string {
   return formatParsed(value, {
     month: "short",
     day: "numeric",

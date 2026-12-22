@@ -7,16 +7,17 @@ import {
   Logger,
 } from '@nestjs/common';
 import {
-  DISCORD_CONNECTION_REPOSITORY,
-  type IDiscordConnectionRepository,
-} from '#domain/repositories/discord-connection.repository.interface';
+  DISCORD_OAUTH_STATE_REPOSITORY,
+  type IDiscordOAuthStateRepository,
+} from '#domain/repositories/discord-oauth-state.repository.interface';
 import {
   DISCORD_AUTHOR_LINK_REPOSITORY,
   DiscordAuthorLinkConflictError,
   DiscordAuthorLinkNotMemberError,
   type IDiscordAuthorLinkRepository,
 } from '#domain/repositories/discord-author-link.repository.interface';
-import { DiscordOAuthService, isUuid } from './discord-oauth.service';
+import { isUuid } from '#domain/utils/is-uuid';
+import { DiscordOAuthService } from './discord-oauth.service';
 
 export interface DiscordAuthorLinkView {
   available: boolean;
@@ -43,7 +44,7 @@ export interface DiscordAuthorLinkView {
  *    is scoped to; nothing is looked up across chapters.
  *
  * The handshake itself (state, callback, park) lives in `DiscordOAuthService`,
- * which owns the one registered callback URL both Discord flows share.
+ * which owns the one registered callback URL.
  */
 @Injectable()
 export class DiscordAuthorLinkService {
@@ -51,8 +52,8 @@ export class DiscordAuthorLinkService {
 
   constructor(
     private readonly oauthService: DiscordOAuthService,
-    @Inject(DISCORD_CONNECTION_REPOSITORY)
-    private readonly connectionRepo: IDiscordConnectionRepository,
+    @Inject(DISCORD_OAUTH_STATE_REPOSITORY)
+    private readonly states: IDiscordOAuthStateRepository,
     @Inject(DISCORD_AUTHOR_LINK_REPOSITORY)
     private readonly linkRepo: IDiscordAuthorLinkRepository,
   ) {}
@@ -61,12 +62,9 @@ export class DiscordAuthorLinkService {
     chapterId: string,
     userId: string,
   ): Promise<DiscordAuthorLinkView> {
-    const [available, link] = await Promise.all([
-      this.oauthService.isAvailable(),
-      this.linkRepo.findByChapterAndUser(chapterId, userId),
-    ]);
+    const link = await this.linkRepo.findByChapterAndUser(chapterId, userId);
     return {
-      available,
+      available: this.oauthService.isAvailable(),
       linked: link !== null,
       discord_user_id: link?.discord_user_id ?? null,
       discord_username: link?.discord_username ?? null,
@@ -103,7 +101,7 @@ export class DiscordAuthorLinkService {
       );
     }
 
-    const pending = await this.connectionRepo.consumeAuthorLinkConfirmToken(
+    const pending = await this.states.consumeAuthorLinkConfirmToken(
       handshake,
       chapterId,
       userId,

@@ -46,24 +46,6 @@ export function useRoles(options?: { enabled?: boolean }) {
   });
 }
 
-export function usePermissionsCatalog() {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  return useQuery({
-    queryKey: ["roles", chapterId, "permissions-catalog"],
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET(
-        "/v1/roles/permissions-catalog",
-        { signal },
-      );
-      if (error) throw error;
-      return data;
-    },
-    staleTime: 300_000,
-    enabled: !!chapterId,
-  });
-}
-
 export function useCreateRole() {
   const client = useFrappClient();
   const queryClient = useQueryClient();

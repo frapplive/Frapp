@@ -67,7 +67,7 @@ describe('ScheduledWorkProbe (#6061 step 5)', () => {
   it('says everything is due when the read fails, so no job is skipped on a failed probe', async () => {
     const { probe } = build(new Error('connection reset'));
 
-    await expect(probe.isDue('discord_imports', NOW)).resolves.toBe(true);
+    await expect(probe.isDue('google_calendar', NOW)).resolves.toBe(true);
     await expect(probe.isDue('corpus_index', NOW)).resolves.toBe(true);
   });
 });

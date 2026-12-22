@@ -221,12 +221,10 @@ export const DELETED_MESSAGE_CONTENT = '[message deleted]';
 /**
  * What a soft-deleted message keeps of its `metadata`.
  *
- * Nothing, except an imported row's `discord_import_id`: it is the only key the
- * import purge selects on (`SupabaseDiscordImportRepository.deleteImportedMessages`),
- * so wiping it would leave the tombstone behind when its import is deleted,
- * still carrying the Discord author and an avatar path into purged storage. A
- * linked member can delete their own imported messages (#2878), so this is
- * reachable by any member, not only a moderator.
+ * Nothing, except an imported row's `discord_import_id`: it is the only thing
+ * that says which import a row came from, so wiping it would strand the
+ * tombstone, which still carries the Discord author and an avatar path, if an
+ * import's rows are ever deleted together.
  */
 export function tombstoneMetadata(
   message: Pick<ChatMessage, 'kind' | 'metadata'>,
@@ -242,9 +240,7 @@ export function tombstoneMetadata(
  * Nothing, for every card kind: the payload is the card's data (an event's
  * name and place, a poll's question and options). An imported row's payload is
  * not a card but the Discord archive sidecar, and keeps `source` and
- * `author_username`: the Discord handle the operator backfills read back to
- * name a member (`backfill-discord-mention-tokens.ts`,
- * `backfill-discord-import-people.ts`), which the row's own `author_name`
+ * `author_username`, the Discord handle beside the `author_name` the row
  * already shows. Its reactions, stickers and the rest go. The cleanup
  * migration `20261112060000_clear_deleted_message_payloads.sql` writes the
  * same shape, so the two must stay in step.

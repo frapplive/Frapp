@@ -1,15 +1,15 @@
 /**
  * Discord reaction totals stored on an imported message's `payload`.
  *
- * The importer writes `{ emoji, name, count }` and drops per-reactor
+ * The Discord import (gone since #8711) wrote `{ emoji, name, count }` and
+ * dropped per-reactor
  * attribution — there is nobody in `users` to attach a click to. This module
  * only *reads* that summary; it must not invent identities or mint live
- * `chat_message_actions` rows. Cap matches `MAX_SUMMARISED_REACTIONS` in
- * `apps/api/src/domain/utils/discord-export.ts` so a client cannot draw more
- * chips than the writer stored.
+ * `chat_message_actions` rows. It stored at most 20
+ * per message.
  */
 
-/** Matches `MAX_SUMMARISED_REACTIONS` on the importer. */
+/** The most the import stored on one message. */
 export const MAX_IMPORTED_REACTION_CHIPS = 20;
 
 export interface ImportedReaction {

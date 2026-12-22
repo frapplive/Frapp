@@ -13,18 +13,16 @@
  * The keys below are the values `apps/api` actually emits, found by grepping
  * `target: {` across its services: `chat`, `events`, `tasks`, `billing`,
  * `points`, `service`, `members`, `ai_suggestions`, `activity`, `rush`,
- * `chat_reports`, `discord_import`.
+ * `chat_reports`.
  * `lib/more/notifications.ts` maps a
  * deliberately *wider* set to display labels, because a label that is merely
  * absent costs a member nothing. A route does: navigating somewhere on a guess
  * is worse than landing on the notification list, so anything unrecognized
  * falls through to `/notifications`, which can always render the row.
  *
- * Two emitted screens have no screen of today's app: `chat_reports`, the
- * officer report queue (`ChatReportService`'s new-report notification), and
- * `discord_import`, the notice that a Discord import ended. Both are web
- * surfaces (`/chat-admin`, `/discord-import`), so they take the fallback
- * above rather than a guess. A new report's carries its screen there
+ * One emitted screen has no screen of today's app: `chat_reports`, the
+ * officer report queue (`ChatReportService`'s new-report notification). It
+ * takes the fallback above rather than a guess, and carries its screen there
  * (`?screen=chat_reports`), so the tap opens Settings' report queue
  * (3F10, #7452; the flip map's `/notifications`, `frapp/flip-map.ts`).
  *

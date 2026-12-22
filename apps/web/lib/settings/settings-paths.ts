@@ -3,7 +3,7 @@ import { ONE_SHOT_ADDRESS_PARAMS, WEB_ADDRESS_PARAMS } from "@repo/validation";
  * Where the officer tools live on web: inside Chapter settings, on the page
  * of the module each belongs to (#3837).
  *
- * Chat admin, Discord import, Study zones and Reports each had a full-width
+ * Chat admin, Study zones and Reports each had a full-width
  * route of their own, and opening one from Chapter settings dropped the rail
  * and brought chat back beside it (Paul, 2026-11-12: "I DO NOT WANT" that,
  * "phase those out"). Their old routes only redirect here now, so anything
@@ -101,30 +101,6 @@ export const CHAT_REPORTS_ANCHOR = "reported-messages";
 /** The report queue, where a new-report notification lands. */
 export const CHAT_REPORTS_SETTINGS_PATH = chatSettingsPagePath("reports");
 
-/** `?tool=` value that opens Discord import in place of the Chat page. */
-const DISCORD_IMPORT_TOOL = "discord-import";
-
-/** Discord import, opened in place of the Chat page. */
-export const DISCORD_IMPORT_SETTINGS_PATH = `${CHAT_MODULE_SETTINGS_PATH}&tool=${DISCORD_IMPORT_TOOL}`;
-
-/**
- * The pages Discord import's rows open (#6031): what didn't come over, from
- * a finished import's "Didn't come over" row.
- */
-export const DISCORD_IMPORT_PAGES = ["issues"] as const;
-export type DiscordImportPage = (typeof DISCORD_IMPORT_PAGES)[number];
-
-function isDiscordImportPage(
-  value: string | null | undefined,
-): value is DiscordImportPage {
-  return (DISCORD_IMPORT_PAGES as readonly string[]).includes(value ?? "");
-}
-
-/** One of Discord import's own pages, with its way back to the import. */
-export function discordImportPagePath(page: DiscordImportPage): string {
-  return `${DISCORD_IMPORT_SETTINGS_PATH}&page=${page}`;
-}
-
 /** The export form, opened from the Reports page's row. */
 export const REPORTS_SETTINGS_PATH = moduleSettingsHref("reports", "reports");
 
@@ -155,8 +131,8 @@ export const STUDY_ZONES_SETTINGS_PATH = moduleSettingsHref(
 );
 
 /**
- * Search params that open a page inside a module page (a channel's settings,
- * Discord import). Switching rail rows drops them, so coming back to Chat
+ * Search params that open a page inside a module page (a channel's
+ * settings). Switching rail rows drops them, so coming back to Chat
  * shows the Chat page rather than the sub-page last left open.
  */
 export const SETTINGS_SUBPAGE_PARAMS = [
@@ -243,15 +219,10 @@ export type SettingsSubpage =
       /** One of the channel's own pages, or null for its settings. */
       page: ChannelSettingsPage | null;
     }
-  | {
-      kind: "discord-import";
-      /** One of the import's own pages, or null for the import. */
-      page: DiscordImportPage | null;
-    }
   | { kind: "chat-page"; page: ChatSettingsPage };
 
 /**
- * Which page, if any, `?channel=`, `?tool=` or `?page=` opens in place of
+ * Which page, if any, `?channel=` or `?page=` opens in place of
  * module page `moduleKey`. Only for a viewer who holds the tool behind it
  * (`holdsTool` takes a `SETTINGS_TOOLS` id): anyone else gets the module
  * page, as a link to a tool they lack never opened it either.
@@ -260,7 +231,6 @@ export function settingsSubpageFor(
   moduleKey: string,
   params: {
     channel: string | null;
-    tool: string | null;
     page?: string | null;
   },
   holdsTool: (toolId: string) => boolean,
@@ -271,12 +241,6 @@ export function settingsSubpageFor(
       kind: "channel",
       channelId: params.channel,
       page: isChannelSettingsPage(params.page) ? params.page : null,
-    };
-  }
-  if (params.tool === DISCORD_IMPORT_TOOL && holdsTool("discord-import")) {
-    return {
-      kind: "discord-import",
-      page: isDiscordImportPage(params.page) ? params.page : null,
     };
   }
   // Each page gates itself as its section in Chat admin did: the

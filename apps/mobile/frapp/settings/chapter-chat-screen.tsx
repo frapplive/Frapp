@@ -78,9 +78,7 @@ import { appAlert } from "@/lib/ask";
  * tabs, sections, words and order as web's
  * `apps/web/frapp/settings/chapter-chat-page.tsx`. The phone gets the
  * chapter's report queue here (#6104), and the chapter's channels, each
- * opening its details (#7899 row 8). Discord import runs on the web: its
- * row is a fact, a screen symbol whose word, On the web, shows on a tap
- * (#7899 row 16), never a row that looks like it opens.
+ * opening its details (#7899 row 8).
  */
 export function ChapterChatScreen({
   tab,
@@ -165,14 +163,6 @@ function ChatTools() {
           onOpen={() =>
             open(settingsPageRoute({ id: "chapter-chat" }, { view: "reports" }))
           }
-        />
-      ) : null}
-      {manages ? (
-        <Row
-          size="base"
-          setting="discord-import"
-          title={CHAPTER_CHAT_WORDS.discordImport}
-          trailing={<AboutMark word={CHAPTER_CHAT_WORDS.onWeb} mark="web" />}
         />
       ) : null}
     </Group>

@@ -6,7 +6,6 @@ import { ChatReminderSweepService } from './chat-reminder-sweep.service';
 import { ChatScheduledMessageSweepService } from './chat-scheduled-message-sweep.service';
 import { ChatTimeoutSweepService } from './chat-timeout-sweep.service';
 import { CorpusIndexSweepService } from './corpus-index-sweep.service';
-import { DiscordImportWorkerService } from './discord-import-worker.service';
 import { GoogleCalendarSyncSweepService } from './google-calendar-sync-sweep.service';
 import { GoogleDriveSyncSweepService } from './google-drive-sync-sweep.service';
 import { LinkTitleSweepService } from './link-title-sweep.service';
@@ -75,7 +74,6 @@ const GATES: Array<[Service, string, ScheduledWorkKey]> = [
     'handleGoogleDriveLinkSync',
     'google_drive_links',
   ],
-  [DiscordImportWorkerService, 'handleImportSweep', 'discord_imports'],
   [CorpusIndexSweepService, 'handleCorpusIndexSweep', 'corpus_index'],
 ];
 

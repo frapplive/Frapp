@@ -29,11 +29,11 @@ function build(result: { data?: unknown; error?: unknown }) {
 describe('SupabaseScheduledWorkRepository (#6061)', () => {
   it('sends each input to scheduled_work_due, reads no table, and answers the jobs it names', async () => {
     const { harness, repo } = build({
-      data: ['chat_reminders', 'discord_imports'],
+      data: ['chat_reminders', 'google_calendar'],
     });
 
     await expect(repo.findDue(QUERY)).resolves.toEqual(
-      new Set(['chat_reminders', 'discord_imports']),
+      new Set(['chat_reminders', 'google_calendar']),
     );
     expect(harness.ops).toEqual([]);
     expect(harness.rpcCalls).toEqual([

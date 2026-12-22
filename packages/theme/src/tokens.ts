@@ -1378,13 +1378,6 @@ export const timing = {
    */
   warmRest: 120,
   /**
-   * A finished Discord import's landing (#3493): how long after the import
-   * finished it may still play (a week: the finish notification brings the
-   * admin back), and how long it waits for what it lands before resting.
-   */
-  importLandingWindow: 7 * 24 * 60 * 60 * 1000,
-  importLandingWait: 1000,
-  /**
    * How long the pointer rests on a web photo viewer before its bar, side
    * arrows and thumbnails fade, leaving the photo (#8280). Any movement or
    * key brings them back.

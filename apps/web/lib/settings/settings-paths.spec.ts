@@ -9,16 +9,12 @@ import {
 
 /**
  * Which page Chapter settings draws in place of the Chat page (#6031): a
- * channel's settings or one of its pages, Discord import, or one of the Chat
- * page's own pages, each only for a viewer holding the tool behind it.
+ * channel's settings or one of its pages, or one of the Chat page's own pages, each only for a viewer holding the tool behind it.
  */
 const holdsAll = () => true;
 const holdsNone = () => false;
-const params = (
-  over: Partial<Record<"channel" | "tool" | "page", string>>,
-) => ({
+const params = (over: Partial<Record<"channel" | "page", string>>) => ({
   channel: over.channel ?? null,
-  tool: over.tool ?? null,
   page: over.page ?? null,
 });
 
@@ -62,28 +58,12 @@ describe("settingsSubpageFor", () => {
     ).toBeNull();
   });
 
-  it("opens Discord import", () => {
-    expect(
-      settingsSubpageFor("chat", params({ tool: "discord-import" }), holdsAll),
-    ).toEqual({ kind: "discord-import", page: null });
-    expect(
-      settingsSubpageFor(
-        "chat",
-        params({ tool: "discord-import", page: "issues" }),
-        holdsAll,
-      ),
-    ).toEqual({ kind: "discord-import", page: "issues" });
-  });
-
   it("opens nothing for a viewer without the tool, or on another module's page", () => {
     expect(
       settingsSubpageFor("chat", params({ channel: "c1" }), holdsNone),
     ).toBeNull();
     expect(
       settingsSubpageFor("chat", params({ page: "reports" }), holdsNone),
-    ).toBeNull();
-    expect(
-      settingsSubpageFor("chat", params({ tool: "discord-import" }), holdsNone),
     ).toBeNull();
     expect(
       settingsSubpageFor("events", params({ channel: "c1" }), holdsAll),

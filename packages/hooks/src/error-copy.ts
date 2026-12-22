@@ -137,12 +137,11 @@ export class MemberFacingError extends Error {
 
 export interface ErrorCopyOptions {
   /**
-   * The screen's routes write their refusals for the officer reading them
-   * (the Discord import's "Name the new role for Rush Chair."), so a 400, 403,
+   * The screen's routes write their refusals for the person reading them
+   * (linking a Discord account, in Linked apps), so a 400, 403,
    * 409 or 503 sentence the map doesn't know is shown when it reads as one: it
-   * opens like a sentence and names no permission key or route. Underscores and
-   * `--flags` stay, because Discord names (`#study_hall`) and the exporter's
-   * flags (`--partition 8mb`) are what the officer acts on.
+   * opens like a sentence and names no permission key or route. Underscores
+   * stay, because a Discord name carries them.
    * Off by default; a screen opts in only when it has read its routes' throws.
    */
   serverWritesForMembers?: boolean;

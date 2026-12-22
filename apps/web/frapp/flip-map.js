@@ -64,17 +64,6 @@ export const PREFERENCES_RETURNS = Object.freeze({
  */
 const CHANNEL_SETTINGS = "/chat?channel=:channel&pane=details";
 
-/**
- * Discord import, Chat's view in the new Settings (3H step 5, #7697). The
- * API's default Discord return is `/discord-import`
- * (`DEFAULT_RETURN_PATH`), with the outcome's code (`discord`) and, for a
- * server awaiting confirmation, the one-time token (`handshake`, always
- * with `pending`), which only the connect step spends: its rule reopens it
- * (`wizard=bot`), as the connect step's own return does.
- */
-const DISCORD_IMPORT_VIEW =
-  "/settings/chapter/chat?tab=chat&view=discord-import";
-
 /** Study zones in the new Settings, as `studyZonesAddress()` spells it. */
 const STUDY_ZONES = "/settings/chapter/points?tab=study&view=study-zones";
 
@@ -153,13 +142,8 @@ export const WEB_FLIP_MAP = Object.freeze({
   // Member check-in is cut (Paul, 2026-11-30): the QR opens the event's
   // page (#7412).
   "/check-in": redirect("/events", { by: { event: "/events?event=:event" } }),
-  "/discord-import": redirect(DISCORD_IMPORT_VIEW, {
-    by: {
-      handshake: `${DISCORD_IMPORT_VIEW}&discord=pending&handshake=:handshake&wizard=bot`,
-      discord: `${DISCORD_IMPORT_VIEW}&discord=:discord`,
-      "page=issues": `${DISCORD_IMPORT_VIEW}&page=issues`,
-    },
-  }),
+  // The import is gone (#8711); a bookmark or an old notice opens Chat's page.
+  "/discord-import": redirect("/settings/chapter/chat?tab=chat"),
   "/documents": HOME,
   // The old hour grid opens Month with its day beside it, and Google Calendar's
   // sign-in return goes to Linked apps, which spends it (#7713).
@@ -294,10 +278,7 @@ const PREVIEW_PREFIX_REDIRECTS = [
  * addresses. `/` stays the proxy's.
  */
 export function flipRedirects() {
-  return [
-    ...flipMapRedirects(),
-    ...PREVIEW_PREFIX_REDIRECTS,
-  ];
+  return [...flipMapRedirects(), ...PREVIEW_PREFIX_REDIRECTS];
 }
 
 function flipMapRedirects() {

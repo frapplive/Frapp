@@ -28,7 +28,8 @@ import {
 import { googleCalendarTokenKeyRing } from '../../../config/google-calendar-config';
 import { resolveAppOrigin } from '../../../infrastructure/email/invite-link.util';
 import { toReportableError } from '../../../infrastructure/observability/reportable-error';
-import { apiBaseUrl, isUuid } from '../discord-oauth.service';
+import { apiBaseUrl } from '#domain/utils/api-base-url';
+import { isUuid } from '#domain/utils/is-uuid';
 import { sealRefreshToken } from './google-calendar-token';
 import { GoogleCalendarSyncService } from './google-calendar-sync.service';
 

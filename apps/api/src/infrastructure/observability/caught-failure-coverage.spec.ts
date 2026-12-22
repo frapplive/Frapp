@@ -22,11 +22,7 @@ const SRC = join(__dirname, '..', '..');
 const OWN_FOLDER = join('infrastructure', 'observability');
 
 /** Entry points that run outside the Nest app, where Sentry is never initialized. */
-const STANDALONE_SCRIPTS = new Set([
-  'export-openapi.ts',
-  'backfill-discord-mention-tokens.ts',
-  'backfill-discord-import-people.ts',
-]);
+const STANDALONE_SCRIPTS = new Set(['export-openapi.ts']);
 
 const ERROR_LOG = /\.error\(|\blogThrowable\(\s*[\w.]+\s*,\s*'error'/g;
 const EXEMPT = /\/\/\s*caught-failure-exempt:\s*\S/;

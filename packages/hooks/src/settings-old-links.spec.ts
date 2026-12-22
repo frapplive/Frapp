@@ -120,23 +120,13 @@ describe("old Chapter settings links on web (/settings?tab=)", () => {
     expect(web(search)).toBe(path);
   });
 
-  // Discord import (3H step 5, #7697) opens Chat's view, carrying its page
-  // and Discord's return for the view to read.
+  // The Discord import is gone (#8711): every address it had opens Chat.
   it.each([
-    [
-      "tab=chat&tool=discord-import",
-      "/settings/chapter/chat?tab=chat&view=discord-import",
-    ],
-    [
-      "tab=chat&tool=discord-import&page=issues",
-      "/settings/chapter/chat?tab=chat&view=discord-import&page=issues",
-    ],
-    [
-      "tab=chat&tool=discord-import&discord=pending&handshake=h1&wizard=bot",
-      "/settings/chapter/chat?tab=chat&view=discord-import&discord=pending&handshake=h1&wizard=bot",
-    ],
-  ])("/settings?%s opens %s", (search, path) => {
-    expect(web(search)).toBe(path);
+    "tab=chat&tool=discord-import",
+    "tab=chat&tool=discord-import&page=issues",
+    "tab=chat&tool=discord-import&discord=pending&handshake=h1&wizard=bot",
+  ])("/settings?%s opens Chat", (search) => {
+    expect(web(search)).toBe("/settings/chapter/chat?tab=chat");
   });
 
   // Stripe's return (#7713) opens Plan and billing, carrying `checkout`
@@ -168,8 +158,6 @@ describe("old Chapter settings links on web (/settings?tab=)", () => {
     // Only today's page opens one channel's settings, and the ledger on one
     // member (which the switch sends to the Directory first, #7713).
     "tab=chat&page=chat-admin&channel=c1",
-    // A tool address carrying anything the view doesn't read.
-    "tab=chat&tool=discord-import&channel=c1",
     // A zone on a page other than Study zones.
     "tab=chat&page=chat-admin&zone=z1",
     "tab=points&page=points-ledger&member=m1",

@@ -8,7 +8,6 @@ import { parseInstant } from '@repo/formatting';
 import { SUPABASE_CLIENT } from '../supabase/supabase.provider';
 import type {
   IStorageProvider,
-  SignedUploadOptions,
   StorageObject,
 } from '#domain/adapters/storage.interface';
 import { assertSafeStoragePath } from '#domain/utils/storage-path';
@@ -79,8 +78,8 @@ export class SupabaseStorageService implements IStorageProvider {
   async getSignedUploadUrl(
     bucket: string,
     path: string,
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- declared intent, see below
     contentType: string,
-    options?: SignedUploadOptions,
   ): Promise<string> {
     // `contentType` is deliberately unused here: `createSignedUploadUrl` cannot
     // pin a type, because the uploader sets its own header on the PUT. It stays
@@ -94,23 +93,10 @@ export class SupabaseStorageService implements IStorageProvider {
     // would pin nothing and would restore exactly the false impression of a
     // second enforcement point that #1230 exists to remove;
     // `supabase-storage.service.spec.ts` fails if you try.
-    //
-    // Why no `void contentType;` and no lint error: for `src/**`,
-    // `@typescript-eslint/no-unused-vars` is an *error* (the `off` in
-    // `eslint.config.mjs` is scoped to `**/*.spec.ts` and `test/**`). It stays
-    // quiet only because its default `args: 'after-used'` reports a parameter
-    // solely when nothing after it is used, and `options` below is read. That
-    // exemption is positional: if `options` ever stops being read, lint will
-    // flag `contentType`. The fix then is a rename or an inline disable —
-    // never deleting the parameter (it is `IStorageProvider`'s contract, with
-    // seven call sites) and never forwarding it.
     assertSafeObjectPath(path);
     const { data, error } = await this.supabase.storage
       .from(bucket)
-      .createSignedUploadUrl(
-        path,
-        options?.upsert ? { upsert: true } : undefined,
-      );
+      .createSignedUploadUrl(path);
 
     if (error) {
       const detail = toReportableError(error).message;

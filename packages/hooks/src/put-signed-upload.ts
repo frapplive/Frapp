@@ -1,10 +1,9 @@
 /**
  * The one PUT to a Supabase Storage signed upload URL, shared by every web
- * upload surface (chat attachments, documents, backwork, service proof, the
- * Discord archive import).
+ * upload surface (chat attachments, documents, backwork, service proof).
  *
- * Deliberately a plain async function, not a hook: the Discord import runs it
- * inside a bounded worker pool and counts failures per file, which a single
+ * Deliberately a plain async function, not a hook: the Documents folder
+ * import runs it inside a bounded worker pool and counts failures per file, which a single
  * `useMutation` pending state can't model. `useUploadSignedUrl` wraps it for
  * the chat composer, which does want the mutation state.
  *
@@ -60,7 +59,7 @@ export function storageRefusalStatus(status: number, body: unknown): number {
  *
  * `sharedBy` is how many uploads the caller runs side by side: they split the
  * link, so each one's allowance for its bytes grows by that much (the
- * Documents folder import runs 6 at once, the Discord import 4). An idle
+ * Documents folder import runs 6 at once). An idle
  * timeout read from upload progress would need neither guess (#7140).
  *
  * Without a bound a PUT the network never answered left its surface on

@@ -1,13 +1,12 @@
 import {
   AI_SUGGESTIONS_NOTIFICATION_SCREEN,
   CHAT_REPORTS_NOTIFICATION_SCREEN,
-  DISCORD_IMPORT_NOTIFICATION_SCREEN,
 } from "@repo/hooks";
 import { notificationMessagePlace } from "@repo/hooks/notification-rows";
 import { chatDeepLink } from "@/lib/chat/chat-links";
 import {
   CHAT_REPORTS_SETTINGS_PATH,
-  DISCORD_IMPORT_SETTINGS_PATH,
+  CHAT_SETTINGS_PATH,
 } from "@/lib/settings/settings-paths";
 import { standingHref } from "@/lib/standing/standing-doors";
 import { everyonesTasksLink, tasksTaskLink } from "@/lib/tasks/task-links";
@@ -143,12 +142,11 @@ export function deepLinkFor(notification: NotificationRow): string {
     // settings' Chat page (#3837, #6031).
     case CHAT_REPORTS_NOTIFICATION_SCREEN:
       return CHAT_REPORTS_SETTINGS_PATH;
-    // A Discord import that finished or stopped on an error, sent to the
-    // admin who set it up.
-    case DISCORD_IMPORT_NOTIFICATION_SCREEN:
-      return DISCORD_IMPORT_SETTINGS_PATH;
+    // A notice from the Discord import, gone since #8711: the row stays in
+    // the list of the admin who ran it.
+    case "discord_import":
+      return CHAT_SETTINGS_PATH;
     default:
       return "/chat";
   }
 }
-
