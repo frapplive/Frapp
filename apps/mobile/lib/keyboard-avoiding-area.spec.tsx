@@ -39,7 +39,7 @@ const device = vi.hoisted(() => ({
 /** The library reports the keyboard's top, as it would on one frame. */
 function keyboardAt(
   height: number,
-  kind: "onMove" | "onInteractive" | "onEnd" = "onMove",
+  kind: "onStart" | "onMove" | "onInteractive" | "onEnd" = "onMove",
 ) {
   for (const handler of device.handlers) {
     handler[kind]?.({ height, progress: height > 0 ? 1 : 0 });
@@ -86,6 +86,20 @@ const FAKE_MODULE = {
 
 let originalOS: string;
 
+/** The timeline's drag, as `useKeyboardDrag` hands it to a list. */
+let drag: { onScrollBeginDrag: () => void; onScrollEndDrag: () => void };
+function Drag({
+  use,
+}: {
+  use: () => {
+    onScrollBeginDrag: () => void;
+    onScrollEndDrag: () => void;
+  };
+}) {
+  drag = use();
+  return null;
+}
+
 beforeEach(async () => {
   vi.resetModules();
   const { Platform } = await import("react-native");
@@ -93,6 +107,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   const { Platform } = await import("react-native");
   (Platform as { OS: string }).OS = originalOS;
 });
@@ -113,7 +128,7 @@ async function renderArea(
 
   let tree!: ReactTestRenderer;
   act(() => {
-    tree = create(
+    const area = (
       <keyboard.KeyboardAvoidingArea
         style={{ flex: 1 }}
         collapsable={false}
@@ -121,7 +136,19 @@ async function renderArea(
         atScreenBottom={atScreenBottom}
       >
         <React.Fragment />
-      </keyboard.KeyboardAvoidingArea>,
+      </keyboard.KeyboardAvoidingArea>
+    );
+    // A conversation sits inside the app's keyboard provider; the plain
+    // cases are checked for whether they load the library at all.
+    tree = create(
+      atScreenBottom ? (
+        <keyboard.KeyboardProviderGuarded>
+          <Drag use={keyboard.useKeyboardDrag} />
+          {area}
+        </keyboard.KeyboardProviderGuarded>
+      ) : (
+        area
+      ),
     );
   });
   return { tree, loader };
@@ -253,6 +280,7 @@ describe("KeyboardAvoidingArea atScreenBottom (#4010, #8028)", () => {
     // gave a screen in a bottom-padded SafeAreaView.
     expect(paddingBottom(view)).toBe(302);
 
+    act(() => drag.onScrollBeginDrag());
     keyboardAt(200, "onInteractive");
     expect(paddingBottom(view)).toBe(166);
     keyboardAt(20, "onInteractive");
@@ -295,14 +323,19 @@ describe("ScreenBottomEdge", () => {
     let tree!: ReactTestRenderer;
     act(() => {
       tree = create(
-        <keyboard.ScreenBottomEdge gap={8} style={{ paddingTop: 4 }}>
-          <React.Fragment />
-        </keyboard.ScreenBottomEdge>,
+        <keyboard.KeyboardProviderGuarded>
+          <Drag use={keyboard.useKeyboardDrag} />
+          <keyboard.ScreenBottomEdge gap={8} style={{ paddingTop: 4 }}>
+            <React.Fragment />
+          </keyboard.ScreenBottomEdge>
+        </keyboard.KeyboardProviderGuarded>,
       );
     });
     return { tree };
   }
 
+  const paddingBottomOf = (node: ReturnType<typeof only>[number]) =>
+    (node.props.style as [unknown, { paddingBottom: number }])[1].paddingBottom;
   const padOf = (node: ReturnType<typeof only>[number]) =>
     (node.props.style as [unknown, { paddingBottom: number }])[1].paddingBottom;
 
@@ -314,12 +347,184 @@ describe("ScreenBottomEdge", () => {
     // Up: the inset the area's lift leaves out, plus the gap.
     expect(padOf(edge)).toBe(42);
 
+    act(() => drag.onScrollBeginDrag());
     keyboardAt(20, "onInteractive");
     expect(padOf(edge)).toBe(34);
     keyboardAt(30, "onInteractive");
     expect(padOf(edge)).toBe(38);
     keyboardAt(0, "onEnd");
     expect(padOf(edge)).toBe(34);
+  });
+
+  /** UIKit's own events, as React Native passes them on. */
+  async function uikit() {
+    const { Keyboard } = await import("react-native");
+    const heard: Record<string, (event: unknown) => void> = {};
+    vi.spyOn(Keyboard, "addListener").mockImplementation((name, listener) => {
+      heard[name] = listener as (event: unknown) => void;
+      return { remove: () => {} } as ReturnType<typeof Keyboard.addListener>;
+    });
+    return {
+      didShow: (height: number) =>
+        act(() => heard.keyboardDidShow!({ endCoordinates: { height } })),
+      didHide: () => act(() => heard.keyboardDidHide!({})),
+    };
+  }
+
+  /** The iPhone's foot with the keyboard up, 336 tall: its pad reads 42. */
+  async function footOnKeyboard() {
+    device.bottomInset = 34;
+    device.keyboardHeight = 336;
+    const { tree } = await renderEdge("ios", "native");
+    const [edge] = only(tree, "Animated.View");
+    // Up again, start to end, as any open keyboard got there.
+    keyboardAt(336, "onStart");
+    keyboardAt(336, "onEnd");
+    expect(padOf(edge)).toBe(42);
+    return { tree, pad: () => padOf(edge) };
+  }
+
+  /**
+   * #8533 (Paul's iPhone, 2026-12-21): the box sat behind an open keyboard
+   * after a photo send. On iOS 26 the library can read its hidden view, hung
+   * on another screen, as a keyboard under the screen; with no drag that is
+   * not followed.
+   */
+  it("follows the keyboard's interactive moves only while the messages are dragged", async () => {
+    const { pad } = await footOnKeyboard();
+    keyboardAt(-540, "onInteractive");
+    expect(pad()).toBe(42);
+
+    act(() => drag.onScrollBeginDrag());
+    keyboardAt(20, "onInteractive");
+    expect(pad()).toBe(34);
+  });
+
+  describe("once a drag is let go", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+    const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+
+    it("goes with the keyboard until it rests, back up with no word that it did", async () => {
+      const { pad } = await footOnKeyboard();
+      act(() => drag.onScrollBeginDrag());
+      keyboardAt(20, "onInteractive");
+      act(() => drag.onScrollEndDrag());
+      keyboardAt(30, "onInteractive");
+      expect(pad()).toBe(38);
+      wait(500);
+      expect(pad()).toBe(42);
+      // The drag is over: a stray move is nobody's again.
+      keyboardAt(20, "onInteractive");
+      expect(pad()).toBe(42);
+    });
+
+    it("leaves a keyboard on its way down to finish, and stays down after", async () => {
+      const { pad } = await footOnKeyboard();
+      act(() => drag.onScrollBeginDrag());
+      act(() => drag.onScrollEndDrag());
+      keyboardAt(0, "onStart");
+      keyboardAt(30);
+      wait(500);
+      expect(pad()).toBe(38);
+      keyboardAt(0, "onEnd");
+      // UIKit hasn't said it is down yet; the box doesn't go back up.
+      act(() => drag.onScrollBeginDrag());
+      act(() => drag.onScrollEndDrag());
+      wait(500);
+      expect(pad()).toBe(34);
+    });
+
+    it("doesn't take the box from a second drag", async () => {
+      const { pad } = await footOnKeyboard();
+      act(() => drag.onScrollBeginDrag());
+      act(() => drag.onScrollEndDrag());
+      wait(300);
+      act(() => drag.onScrollBeginDrag());
+      keyboardAt(20, "onInteractive");
+      wait(500);
+      expect(pad()).toBe(34);
+      keyboardAt(30, "onInteractive");
+      expect(pad()).toBe(38);
+    });
+  });
+
+  it("follows no stray move once the messages closed in the middle of a drag", async () => {
+    const keyboard = await import("./keyboard");
+    keyboard.setKeyboardControllerLoaderForTests(() => FAKE_MODULE);
+    env.executionEnvironment = "bare";
+    const { Platform } = await import("react-native");
+    (Platform as { OS: string }).OS = "ios";
+    device.bottomInset = 34;
+    device.keyboardHeight = 336;
+    const app = (messages: boolean) => (
+      <keyboard.KeyboardProviderGuarded>
+        {messages ? <Drag use={keyboard.useKeyboardDrag} /> : null}
+        <keyboard.ScreenBottomEdge key="foot" gap={8}>
+          <React.Fragment />
+        </keyboard.ScreenBottomEdge>
+      </keyboard.KeyboardProviderGuarded>
+    );
+    let tree!: ReactTestRenderer;
+    act(() => void (tree = create(app(true))));
+    act(() => drag.onScrollBeginDrag());
+    act(() => tree.update(app(false)));
+    keyboardAt(20, "onInteractive");
+    expect(padOf(only(tree, "Animated.View")[0])).toBe(42);
+  });
+
+  it("takes UIKit's word for where the keyboard rests, though the move there never ended", async () => {
+    const said = await uikit();
+    const { pad } = await footOnKeyboard();
+    keyboardAt(0, "onEnd");
+    expect(pad()).toBe(34);
+    // The library heard nothing of the keyboard coming back.
+    said.didShow(336);
+    expect(pad()).toBe(42);
+    // It heard the start of its going, and no more.
+    keyboardAt(0, "onStart");
+    said.didHide();
+    expect(pad()).toBe(34);
+    // Neither left it thinking the keyboard still moves.
+    said.didShow(336);
+    expect(pad()).toBe(42);
+  });
+
+  it("passes over UIKit's late word about the move before the one under way", async () => {
+    const said = await uikit();
+    const { pad } = await footOnKeyboard();
+    keyboardAt(0, "onEnd");
+    keyboardAt(336, "onStart");
+    keyboardAt(200);
+    said.didHide();
+    expect(pad()).toBe(42);
+  });
+
+  it("gives the lift and the foot one keyboard, so they can't disagree", async () => {
+    const { Platform } = await import("react-native");
+    (Platform as { OS: string }).OS = "ios";
+    env.executionEnvironment = "bare";
+    device.bottomInset = 34;
+    const keyboard = await import("./keyboard");
+    keyboard.setKeyboardControllerLoaderForTests(() => FAKE_MODULE);
+    let tree!: ReactTestRenderer;
+    act(() => {
+      tree = create(
+        <keyboard.KeyboardProviderGuarded>
+          <keyboard.KeyboardAvoidingArea atScreenBottom>
+            <keyboard.ScreenBottomEdge gap={8}>
+              <React.Fragment />
+            </keyboard.ScreenBottomEdge>
+          </keyboard.KeyboardAvoidingArea>
+        </keyboard.KeyboardProviderGuarded>,
+      );
+    });
+    // One handler for the app, not one per view.
+    expect(device.handlers).toHaveLength(1);
+    keyboardAt(336, "onEnd");
+    const [area, edge] = only(tree, "Animated.View");
+    expect(paddingBottomOf(area)).toBe(302);
+    expect(padOf(edge)).toBe(42);
   });
 
   it("keeps the event-driven pad on the fallback path", async () => {

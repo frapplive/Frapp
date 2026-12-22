@@ -11,7 +11,13 @@ vi.mock("react-native", () => ({
   useWindowDimensions: () => ({ fontScale: platform.fontScale }),
 }));
 
-import { entryPad, entryText, text, useEntryPad } from "./theme";
+import {
+  entryPad,
+  entryText,
+  text,
+  useEntryPad,
+  useOneEntryLine,
+} from "./theme";
 
 /**
  * Typed words sit in the middle of their box (Paul, 2026-12-19: "Text is NOT
@@ -141,6 +147,17 @@ describe("a field of several lines", () => {
     try {
       // No hook state: the stand-in for `useWindowDimensions` is a plain read.
       expect(useEntryPad("body", 12)).toEqual(entryPad("body", 12, 1.353));
+    } finally {
+      platform.fontScale = 1;
+    }
+  });
+
+  it("says how tall one line of it stands, at the phone's text size", () => {
+    // `bodyLarge` is 16 on 22.
+    expect(useOneEntryLine("bodyLarge", 7)).toBe(36);
+    platform.fontScale = 2;
+    try {
+      expect(useOneEntryLine("bodyLarge", 7)).toBe(58);
     } finally {
       platform.fontScale = 1;
     }
