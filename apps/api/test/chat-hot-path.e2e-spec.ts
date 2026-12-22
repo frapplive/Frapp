@@ -18,7 +18,6 @@ import {
   CHAT_MESSAGE_REPOSITORY,
   CHAT_MESSAGE_ACTION_REPOSITORY,
   CHAT_MESSAGE_ATTACHMENT_REPOSITORY,
-  MESSAGE_REACTION_REPOSITORY,
   CHANNEL_READ_RECEIPT_REPOSITORY,
   ChatMessageDuplicateError,
 } from '../src/domain/repositories/chat.repository.interface';
@@ -28,7 +27,6 @@ import type {
   IChatMessageActionRepository,
   IChatMessageAttachmentRepository,
   IChatMessageRepository,
-  IMessageReactionRepository,
   IChannelReadReceiptRepository,
 } from '../src/domain/repositories/chat.repository.interface';
 import { STORAGE_PROVIDER } from '../src/domain/adapters/storage.interface';
@@ -186,7 +184,6 @@ describe('Chat hot path (e2e)', () => {
     findImportantInChannel: jest.fn(),
     findLatestPerChannel: jest.fn(),
     countPinnedByChannel: jest.fn(),
-    findPollsByChapter: jest.fn(),
     readActivityCards: jest.fn(),
     findByClientMessageId: jest.fn(),
     findAuthorAvatarPaths: jest.fn(),
@@ -210,12 +207,6 @@ describe('Chat hot path (e2e)', () => {
     findByMessage: jest.fn(),
     findByMessages: jest.fn().mockResolvedValue([]),
     findSharedObjects: jest.fn(),
-  };
-  const reactionRepoMock: jest.Mocked<IMessageReactionRepository> = {
-    findByMessage: jest.fn(),
-    findOne: jest.fn(),
-    create: jest.fn(),
-    delete: jest.fn(),
   };
   const readReceiptRepoMock: jest.Mocked<IChannelReadReceiptRepository> = {
     upsert: jest.fn(),
@@ -287,8 +278,6 @@ describe('Chat hot path (e2e)', () => {
       .useValue(actionRepoMock)
       .overrideProvider(CHAT_MESSAGE_ATTACHMENT_REPOSITORY)
       .useValue(attachmentRepoMock)
-      .overrideProvider(MESSAGE_REACTION_REPOSITORY)
-      .useValue(reactionRepoMock)
       .overrideProvider(CHANNEL_READ_RECEIPT_REPOSITORY)
       .useValue(readReceiptRepoMock)
       .overrideProvider(STORAGE_PROVIDER)
@@ -496,37 +485,6 @@ describe('Chat hot path (e2e)', () => {
       otherChannelMessage.id,
     );
     expect(messageRepoMock.create).not.toHaveBeenCalled();
-  });
-
-  it('toggles a reaction on a message in an accessible channel', async () => {
-    const targetMessage = makeMessage({
-      id: '4fad7a5c-6b8e-4d9f-8a0b-1c2d3e4f5a6b',
-      sender_id: 'user-2',
-      content: 'React to me',
-    });
-    messageRepoMock.findById.mockResolvedValue(targetMessage);
-    reactionRepoMock.findOne.mockResolvedValue(null);
-    reactionRepoMock.create.mockResolvedValue({
-      id: 'reaction-1',
-      message_id: targetMessage.id,
-      user_id: 'user-1',
-      emoji: '🎉',
-      created_at: '2026-01-01T12:00:01.000Z',
-    });
-
-    const response = await request(app.getHttpServer())
-      .post(`${V1}/channels/messages/${targetMessage.id}/reactions`)
-      .set('authorization', 'Bearer token')
-      .set('x-chapter-id', 'chapter-1')
-      .send({ emoji: '🎉' })
-      .expect(201);
-
-    expect(response.body.action).toBe('added');
-    expect(reactionRepoMock.create).toHaveBeenCalledWith({
-      message_id: targetMessage.id,
-      user_id: 'user-1',
-      emoji: '🎉',
-    });
   });
 
   // #2303, through the real controller, guards and pipes: the route a client

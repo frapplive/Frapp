@@ -1231,7 +1231,6 @@ describe('CustomThrottlerGuard', () => {
       route('POST /reports/points', ReportController, RP.points, 5),
       route('POST /reports/roster', ReportController, RP.roster, 5),
       route('POST /reports/service', ReportController, RP.service, 5),
-      route('POST /invites/batch', InviteController, IN.createBatch, 5),
       route(
         'POST /members/give-role',
         MemberController,

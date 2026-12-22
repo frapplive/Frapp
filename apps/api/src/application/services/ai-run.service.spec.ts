@@ -304,26 +304,10 @@ describe('AiRunService', () => {
       ).rejects.toMatchObject({
         response: { code: 'ai.not_available' },
       });
-      await expect(
-        service.listForMember(CHAPTER, OFFICER, { limit: 20 }),
-      ).rejects.toMatchObject({ response: { code: 'ai.not_available' } });
     });
   });
 
-  it('lists the member’s own runs, newest first', async () => {
-    const first = await draft();
-    const second = await draft({ dedupeKey: 'meeting:2' });
-    await draft({
-      dedupeKey: 'meeting:3',
-      requestedBy: MEMBER,
-      actingUserId: MEMBER,
-    });
-
-    const listed = await service.listForMember(CHAPTER, OFFICER, { limit: 20 });
-    expect(listed.map((run) => run.id)).toEqual([second.id, first.id]);
-  });
-
-  it('neither lists nor reads the chapter’s upkeep as the member it only acts for (#4504)', async () => {
+  it('refuses the chapter’s upkeep to the member it only acts for (#4504)', async () => {
     registry.register({
       kind: 'corpus_index',
       label: 'Indexing for search',
@@ -340,9 +324,6 @@ describe('AiRunService', () => {
       input: { corpus_source_id: MEETING },
     });
 
-    await expect(
-      service.listForMember(CHAPTER, MEMBER, { limit: 20 }),
-    ).resolves.toEqual([]);
     await expect(
       service.getForMember(CHAPTER, MEMBER, indexing.id),
     ).rejects.toBeInstanceOf(NotFoundException);
