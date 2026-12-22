@@ -4,7 +4,8 @@ import { RLS_EXEMPT_TABLES, RLS_SMOKE } from "../rls-smoke.mjs";
 
 await runAssertions("Schema landmarks", LANDMARKS);
 
-// Default-deny invariant (#360): every base table in `public` must enable RLS.
+// Default-deny invariant (#360): every base table in `public` must enable RLS,
+// a partitioned one and each of its parts included.
 // Catalog-driven, so it covers CREATE TABLE IF NOT EXISTS / quoted / schema-
 // qualified forms for free — it inspects the applied schema, not the SQL text.
 console.log("\n=== RLS smoke ===");
@@ -12,7 +13,7 @@ console.log("\n=== RLS smoke ===");
   const res = await db.query(
     `select c.relname from pg_class c
        join pg_namespace n on n.oid = c.relnamespace
-      where n.nspname = 'public' and c.relkind = 'r' and c.relrowsecurity = false
+      where n.nspname = 'public' and c.relkind in ('r', 'p') and c.relrowsecurity = false
       order by c.relname`,
   );
   const offenders = res.rows
