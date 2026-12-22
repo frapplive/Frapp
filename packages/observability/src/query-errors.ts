@@ -18,9 +18,10 @@ import { httpStatusClass } from "./sentry-http";
  * and TanStack's `isCancelledError`. Query and mutation are read structurally,
  * so this package takes no `@tanstack` dependency either.
  *
- * **What is reported.** Every final failure (after retries), at `warning`
- * level, except a 4xx whose `code` is a client-contract code
- * (`api-error-codes.ts`), which is a bug and goes at `error` (#4096). Not
+ * **What is reported.** Every final failure (after retries). Our own bugs go
+ * at `error`, the level the alert rules email on: an exception our code threw
+ * (#8706), and a 4xx whose `code` is a client-contract code
+ * (`api-error-codes.ts`, #4096). Everything else goes at `warning`. Not
  * reported at all:
  * - a 401 or 403, which is the auth flow answering, not a bug;
  * - a 4xx whose `code` is a member-caused code (`api-error-codes.ts`): the
@@ -36,8 +37,8 @@ import { httpStatusClass } from "./sentry-http";
  *
  * A failure with no status while online is still reported. A fetch that dies
  * before any answer (`network`) is a timeout, an outage or a CORS fault, and
- * an exception thrown inside a `queryFn` (`exception`) is usually a client bug
- * or contract drift. The issue listed both as invisible.
+ * an exception thrown inside a `queryFn` or `mutationFn` (`exception`) is a
+ * client bug or contract drift.
  *
  * **What the event carries.** Only identifiers:
  * - the query key's first element, when it is identifier-shaped. Later
@@ -173,7 +174,7 @@ type QueryErrorKind = "query" | "mutation";
 /** What each app's Sentry binding passes to `captureException`. */
 export interface QueryErrorReport {
   readonly error: Error;
-  /** `error` only for a client-contract 4xx; every other failure is `warning`. */
+  /** `error` for our own bugs (an exception, a client-contract 4xx), else `warning`. */
   readonly level: "warning" | "error";
   readonly fingerprint: string[];
   readonly tags: Record<string, string>;
@@ -393,7 +394,7 @@ function buildReport(
   return {
     report: {
       error: thrown,
-      level: "warning",
+      level: "error",
       fingerprint: ["{{ default }}", "react-query", kind, root],
       tags,
     },

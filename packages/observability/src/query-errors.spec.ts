@@ -429,6 +429,18 @@ describe("createQueryErrorReporter", () => {
       expect(h.reports[0]!.tags.query_failure).toBe("exception");
     });
 
+    it("reports at error, the level the alert rules email on (#8706)", () => {
+      // What every chat photo threw on phones on 2026-12-22, unannounced.
+      const thrown = new TypeError("undefined is not a function");
+      const h = harness();
+      h.query(thrown, ["polls", CHAPTER_ID]);
+      h.mutation(thrown, ["channels", "request-chat-upload-urls"]);
+      expect(h.reports.map((r) => [r.tags.query_kind, r.level])).toEqual([
+        ["query", "error"],
+        ["mutation", "error"],
+      ]);
+    });
+
     it("replaces a thrown non-Error with an Error that names only the root", () => {
       const h = harness();
       h.query("member text thrown as a string");
