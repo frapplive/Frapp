@@ -88,7 +88,7 @@ export interface LinkMinutes {
 }
 
 /** The body Add and link sends, or null while a time doesn't read. */
-export function newMeetingBodyOf(
+function newMeetingBodyOf(
   draft: Pick<
     EventFormDraft,
     "name" | "date" | "endDate" | "startTime" | "endTime"
@@ -116,7 +116,7 @@ const HALF_HOUR_MS = 30 * 60_000;
  * meeting is put on the half hour before; posted minutes whose event was
  * deleted keep its name and start.
  */
-export function newMeetingDraftOf(
+function newMeetingDraftOf(
   meeting: Pick<MeetingMinutes, "status" | "event_name" | "event_start_time">,
 ): EventFormDraft {
   const posted = meeting.status === "posted";
