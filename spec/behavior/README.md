@@ -73,7 +73,7 @@ the targets resolve — so add the row in the same change that adds the topic fi
 - Marking attendance is above the default, because an organizer taps once per person down a list.
 - `POST /v1/points/adjust` has no entry on purpose. Its limit is the adjustments per hour in the points service.
 - Sending a chat message keeps the default although it sends pushes, because a lower one would get in the way of normal use. So does opening a DM, because that is also how a member reopens one.
-- A route that mints signed upload links gets the stricter limit by hand, since nothing passes it on. The Discord import's route doesn't have it yet (#1709).
+- A route that mints signed upload links gets the stricter limit by hand, since nothing passes it on.
 
 ### Daily limits
 - The emailed invite limit is set so a new president can invite a chapter of 150 on the first day and send again to the addresses that bounced.

@@ -7,13 +7,11 @@
  * this is the wiring between the reads and the rows.
  */
 import { renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createElement, type ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { localIsoDate } from "@repo/formatting";
-import {
-  calendarDay,
-  useCalendarData,
-  useCalendarDay,
-} from "./calendar-view";
+import { calendarDay, useCalendarData, useCalendarDay } from "./calendar-view";
+import { KeptShellContextProvider, keptShellFrom } from "./kept-shell";
 
 const ME = "user-me";
 // Built from local parts, so the days hold in any time zone.
@@ -23,8 +21,10 @@ const MEETING_DAY = localIsoDate(new Date(2026, 11, 1, 12, 0));
 const reads = vi.hoisted(() => ({
   meetingsOn: true,
   meetings: [] as unknown[],
-  tasks: [] as unknown[],
-  events: [] as unknown[],
+  tasks: [] as unknown[] | undefined,
+  tasksFetchStatus: "fetching",
+  events: [] as unknown[] | undefined,
+  eventsFailed: false,
 }));
 
 const answered = (data: unknown) => ({
@@ -45,7 +45,10 @@ vi.mock("@repo/hooks/use-point-words", () => ({
 
 vi.mock("./use-events", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./use-events")>()),
-  useEvents: () => answered(reads.events),
+  useEvents: () => ({
+    ...answered(reads.events),
+    isError: reads.eventsFailed,
+  }),
 }));
 vi.mock("./use-event-types", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./use-event-types")>()),
@@ -53,7 +56,11 @@ vi.mock("./use-event-types", async (importOriginal) => ({
 }));
 vi.mock("./use-tasks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./use-tasks")>()),
-  useTasks: () => answered(reads.tasks),
+  useTasks: () => ({
+    ...answered(reads.tasks),
+    isPending: reads.tasks === undefined,
+    fetchStatus: reads.tasksFetchStatus,
+  }),
 }));
 vi.mock("./use-meetings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./use-meetings")>()),
@@ -119,6 +126,57 @@ function render() {
   };
 }
 
+/** The Calendar drawn while its events are still being read (#8691). */
+describe("the events this device kept", () => {
+  const KEPT = keptShellFrom(
+    (part) =>
+      part === "events"
+        ? [
+            {
+              id: "ev-kept",
+              name: "Kept meeting",
+              start_time: new Date(2026, 11, 1, 18, 0).toISOString(),
+              end_time: new Date(2026, 11, 1, 19, 0).toISOString(),
+            },
+          ]
+        : undefined,
+    null,
+  );
+  const names = () => {
+    const { result } = renderHook(() => useCalendarData(NOW), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(KeptShellContextProvider, { value: KEPT }, children),
+    });
+    const { events, loading, failed } = result.current;
+    return { names: events.map((event) => event.name), loading, failed };
+  };
+  beforeEach(() => {
+    reads.events = undefined;
+    reads.eventsFailed = false;
+  });
+  afterEach(() => {
+    reads.eventsFailed = false;
+  });
+
+  it("are drawn while the read is out, with no loading shape", () => {
+    expect(names()).toEqual({
+      names: ["Kept meeting"],
+      loading: false,
+      failed: false,
+    });
+  });
+
+  it("give way to the answer, an empty one too", () => {
+    reads.events = [];
+    expect(names().names).toEqual([]);
+  });
+
+  it("never cover a read that failed", () => {
+    reads.eventsFailed = true;
+    expect(names()).toMatchObject({ names: [], failed: true });
+  });
+});
+
 describe("posted minutes on Schedule, through the hooks (3B12, #7290)", () => {
   beforeEach(() => {
     reads.meetingsOn = true;
@@ -178,5 +236,30 @@ describe("posted minutes on Schedule, through the hooks (3B12, #7290)", () => {
         MEETING_DAY,
       ),
     );
+  });
+});
+
+describe("tasks that aren't read yet", () => {
+  const loading = () =>
+    renderHook(() => useCalendarData(NOW)).result.current.tasksLoading;
+
+  afterEach(() => {
+    reads.tasks = [];
+    reads.tasksFetchStatus = "fetching";
+  });
+
+  it("says so while they are out, or wait for a connection, and not once they are in", () => {
+    reads.tasks = undefined;
+    expect(loading()).toBe(true);
+    reads.tasksFetchStatus = "paused";
+    expect(loading()).toBe(true);
+    reads.tasks = [];
+    expect(loading()).toBe(false);
+  });
+
+  it("never waits on a read nobody sent, as in a council", () => {
+    reads.tasks = undefined;
+    reads.tasksFetchStatus = "idle";
+    expect(loading()).toBe(false);
   });
 });

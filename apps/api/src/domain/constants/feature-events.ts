@@ -292,8 +292,6 @@ export const FEATURE_EVENTS = {
     properties: ['section'],
   },
   'checkout-started': { feature: 'billing', properties: [] },
-  'discord-import-created': { feature: 'chat', properties: ['source'] },
-  'discord-import-started': { feature: 'chat', properties: ['has_cutoff'] },
 } as const satisfies Record<string, FeatureEventDefinition>;
 
 export interface FeatureEventDefinition {

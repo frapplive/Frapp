@@ -25,8 +25,9 @@ import { useChapterStore } from "@/lib/stores/chapter-store";
  * `FIRST_SCREEN_BATCH_WINDOW_MS` wave instead of serializing across
  * sequential round trips.
  *
- * Renders `null` (zero DOM): `AppGate` stays fail-closed and draws only the
- * empty frame, never a page, until `resolveAppGate` returns `"open"`.
+ * Renders `null` (zero DOM). Until `resolveAppGate` returns `"open"`,
+ * `AppGate` draws only the empty frame, or what this browser kept for a member
+ * it let in last time (#8691).
  *
  * Conversation `/open` prefetching deliberately runs after both gates resolve
  * (inside `useNamedConversation` in `chat-pages.tsx`), so we never spend an

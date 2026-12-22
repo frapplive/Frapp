@@ -42,6 +42,15 @@ const state = vi.hoisted(() => ({
 const pointWords = vi.hoisted(() => ({
   current: { point: "point", points: "points" },
 }));
+vi.mock("@repo/hooks/shell-look", async (original) => {
+  const { shellLook } =
+    await original<typeof import("@repo/hooks/shell-look")>();
+  return {
+    shellLook,
+    useShellLook: () =>
+      shellLook({ name: "", enabled_modules: {} }, state.permissions),
+  };
+});
 vi.mock("@repo/hooks/use-point-words", () => ({
   usePointWords: () => pointWords.current,
   pointWordsOf: () => pointWords.current,

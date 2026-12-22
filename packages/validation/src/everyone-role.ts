@@ -185,8 +185,8 @@ export function reservedRoleName(
 }
 
 /**
- * Why a role or tier can't take `name`, as one sentence the API and the
- * Discord import show before asking for another name, or `null` when the
+ * Why a role or tier can't take `name`, as one sentence the API answers
+ * before asking for another name, or `null` when the
  * name is free ({@link reservedRoleName}).
  */
 export function reservedRoleNameReason(name: string): string | null {

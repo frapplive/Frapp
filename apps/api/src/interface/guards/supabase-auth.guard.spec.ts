@@ -1,5 +1,6 @@
 import {
   ExecutionContext,
+  Logger,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -22,7 +23,10 @@ import type { TimeZoneSyncService } from '../../application/services/time-zone-s
 import type { AppSeenService } from '../../application/services/app-seen.service';
 import type { MemberDeviceService } from '../../application/services/member-device.service';
 import { of } from 'rxjs';
+import { READS_EARLY_KEY } from '../decorators/reads-early.decorator';
 import {
+  readOnceShared,
+  runWithEarlyReads,
   runWithRequestReads,
   sealRequestReadsForWrites,
 } from '../../infrastructure/supabase/request-reads';
@@ -58,6 +62,7 @@ describe('SupabaseAuthGuard', () => {
   ): ExecutionContext => {
     const request = {
       headers,
+      params: { id: 'route-param' },
       supabaseUser: undefined as unknown,
       jwtClaims: undefined as unknown,
     };
@@ -416,6 +421,78 @@ describe('SupabaseAuthGuard', () => {
       });
       expect(mockFrom).not.toHaveBeenCalled();
       expect(mockRpc).not.toHaveBeenCalled();
+    });
+
+    describe('a route marked @ReadsEarly (#7465)', () => {
+      const read = jest.fn(() => Promise.resolve(new Map([['k', 'early']])));
+      const handler = () => undefined;
+      Reflect.defineMetadata(READS_EARLY_KEY, read, handler);
+
+      const marked = (verified: object | undefined) => {
+        const ctx = contextWith(verified, ChapterController);
+        ctx.getHandler = () => handler;
+        return ctx;
+      };
+      const handlerRead = () =>
+        runWithEarlyReads(() =>
+          readOnceShared('k', () => Promise.resolve('its own')),
+        );
+
+      beforeEach(() => read.mockClear());
+
+      it('starts its read before getUser answers, for the handler to take up', async () => {
+        const answer = pendingSession();
+        await runWithRequestReads('GET', async () => {
+          const verdict = guard.canActivate(marked(claims));
+          await settle();
+          expect(read).toHaveBeenCalledWith(expect.anything(), {
+            authUserId: claims.sub,
+            chapterId: CHAPTER,
+            params: { id: 'route-param' },
+          });
+          answer({ id: claims.sub });
+          await verdict;
+          await expect(handlerRead()).resolves.toBe('early');
+        });
+      });
+
+      it('leaves the handler to read for itself when that read fails', async () => {
+        jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+        read.mockRejectedValueOnce(new Error('function missing'));
+        mockGetUser.mockResolvedValue({
+          data: { user: { id: claims.sub } },
+          error: null,
+        });
+        await runWithRequestReads('GET', async () => {
+          await expect(guard.canActivate(marked(claims))).resolves.toBe(true);
+          await expect(handlerRead()).resolves.toBe('its own');
+        });
+      });
+
+      it('starts none when the request names no chapter, or no one is verified', async () => {
+        mockGetUser.mockResolvedValue({
+          data: { user: { id: claims.sub } },
+          error: null,
+        });
+        await runWithRequestReads('GET', () =>
+          guard.canActivate(marked({ sub: claims.sub })),
+        );
+        await runWithRequestReads('GET', () =>
+          guard.canActivate(marked(undefined)),
+        );
+        expect(read).not.toHaveBeenCalled();
+      });
+
+      it('starts none for a write', async () => {
+        mockGetUser.mockResolvedValue({
+          data: { user: { id: claims.sub } },
+          error: null,
+        });
+        await runWithRequestReads('POST', () =>
+          guard.canActivate(marked(claims)),
+        );
+        expect(read).not.toHaveBeenCalled();
+      });
     });
 
     it('still refuses a revoked session whose lookups already started', async () => {

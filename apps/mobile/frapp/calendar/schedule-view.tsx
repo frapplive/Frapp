@@ -11,6 +11,7 @@ import { recordMentionToken } from "@repo/validation";
 import { openBodyLink } from "../chat/open-link";
 import { color, size, space, text } from "../theme";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
+import { useWarmRecord } from "@repo/hooks/place-reads";
 import { useEventMenu } from "../events/event-menu";
 import { FactSymbol } from "../ui/fact-symbol";
 import { DaySection, TaskCircle, TimeRow } from "../ui/day-list";
@@ -44,6 +45,7 @@ export function ScheduleRowView({
   /** The event menu's rows (#7897): a long press opens them. */
   menu?: ReturnType<typeof useEventMenu>;
 }) {
+  const warm = useWarmRecord();
   if (row.kind === "event") {
     return (
       <TimeRow
@@ -53,6 +55,7 @@ export function ScheduleRowView({
         title={row.event.name}
         meta={row.meta}
         onOpen={() => openEvent(row.event.id)}
+        onPressIn={() => warm({ kind: "event", id: row.event.id })}
         outline={row.now}
         outlineWord={row.now ? CALENDAR_WORDS.rowNow[row.now] : undefined}
         trailing={
@@ -86,6 +89,7 @@ function ScheduleTaskRow({
   // A row of one group's copies acts on every copy; one that merged copies
   // of different tasks by title has no menu (`calendarTaskMenuTarget`).
   const target = calendarTaskMenuTarget(row.task);
+  const warm = useWarmRecord();
   const menu = useTaskRowMenu(target?.taskId, target?.group ?? false);
   return (
     <TimeRow
@@ -97,6 +101,7 @@ function ScheduleTaskRow({
       meta={row.meta}
       label={calendarTaskAccessibleLabel(row.task)}
       onOpen={taskId ? () => openTask(taskId) : undefined}
+      onPressIn={taskId ? () => warm({ kind: "task", id: taskId }) : undefined}
     />
   );
 }
@@ -110,12 +115,15 @@ export function ScheduleDayView({
   overdue,
   onOverdue,
   empty,
+  waiting = false,
 }: {
   entry: ScheduleDay;
   overdue?: { count: number; line: string } | null;
   onOverdue?: () => void;
   /** What an empty day says, or nothing to leave it out. */
   empty?: string;
+  /** The day's tasks aren't read yet, so an empty day doesn't say it is. */
+  waiting?: boolean;
 }) {
   const names = useMemberDisplayNames();
   // An event row's long press is the event's own ⋯ (#7897), as web's right
@@ -161,7 +169,7 @@ export function ScheduleDayView({
         </Group>
       ) : birthdays.length === 0 && empty ? (
         <Group>
-          <EmptyLine line={empty} />
+          <EmptyLine line={empty} waiting={waiting} />
         </Group>
       ) : null}
     </DaySection>
@@ -178,12 +186,15 @@ export function ScheduleView({
   earlier,
   overdue,
   required,
+  waiting,
   onOverdue,
 }: {
   days: readonly ScheduleDay[];
   earlier: readonly ScheduleDay[];
   overdue: { count: number; line: string } | null;
   required: boolean;
+  /** The tasks aren't read yet (`tasksLoading`). */
+  waiting: boolean;
   onOverdue: () => void;
 }) {
   if (required && days.length === 0 && earlier.length === 0) {
@@ -198,6 +209,7 @@ export function ScheduleView({
           overdue={index === 0 ? overdue : null}
           onOverdue={onOverdue}
           empty={index === 0 ? CALENDAR_WORDS.nothingToday : undefined}
+          waiting={waiting}
         />
       ))}
       {earlier.length > 0 ? (

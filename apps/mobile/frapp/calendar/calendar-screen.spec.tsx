@@ -38,6 +38,14 @@ const state = vi.hoisted(() => ({
   scrolledTo: [] as unknown[],
 }));
 
+vi.mock("@repo/hooks/place-reads", () => ({
+  useWarmPlace: () => () => {},
+  useWarmRecord: () => () => {},
+}));
+vi.mock("@repo/hooks/shell-look", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useShellLook: () => ({ access: { permissions: state.permissions } }),
+}));
 vi.mock("@repo/hooks/use-task-nudges", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-task-nudges")>()),
   useNudgeTask: () => ({ mutate: state.nudge, isPending: false }),
@@ -341,6 +349,17 @@ describe("the phone's Calendar", () => {
     await press("Power Point Night");
     expect(state.opened).toHaveLength(1);
     expect(state.opened[0]).toContain("power");
+  });
+
+  it("says today is empty only once the tasks are read", async () => {
+    const none = { events: [], tasks: [], birthdays: [] };
+    state.data = calendar({}, { ...none, tasksLoading: true });
+    await draw();
+    expect(screenText(tree!)).not.toContain("Nothing on today.");
+    act(() => tree?.unmount());
+    state.data = calendar({}, none);
+    await draw();
+    expect(screenText(tree!)).toContain("Nothing on today.");
   });
 
   it("offers New event to who may make one, and New task on Tasks (#7008)", async () => {
@@ -771,7 +790,9 @@ describe("the phone's Calendar", () => {
     expect(screenText(tree!)).toContain("December");
     expect(named("Today")).toBeUndefined();
     // A link's day wins over the month it was left on.
-    await reopen(<CalendarScreen initialView="month" initialDay="2027-03-09" />);
+    await reopen(
+      <CalendarScreen initialView="month" initialDay="2027-03-09" />,
+    );
     expect(screenText(tree!)).toContain("March");
   });
 

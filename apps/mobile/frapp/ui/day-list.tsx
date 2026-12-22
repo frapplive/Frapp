@@ -61,6 +61,7 @@ export function TimeRow({
   meta,
   trailing,
   onOpen,
+  onPressIn,
   label,
   menu,
   outline = null,
@@ -74,6 +75,8 @@ export function TimeRow({
   meta?: string;
   trailing?: ReactNode;
   onOpen?: () => void;
+  /** A finger has landed on the row (`Row`'s `onPressIn`). */
+  onPressIn?: () => void;
   label?: string;
   /** The thing's menu: a long press opens it (an event's ⋯, #7897). */
   menu?: readonly MenuEntry[];
@@ -135,6 +138,7 @@ export function TimeRow({
           accessibilityLabel={named}
           {...thing.actions}
           onPress={onOpen}
+          onPressIn={onPressIn}
           onLongPress={thing.onLongPress}
           style={({ pressed }) => [
             styles.press,

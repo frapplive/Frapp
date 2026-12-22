@@ -8,9 +8,9 @@
  * keys here are those screens' routes, and the spec walks every screen through
  * both. Chat is absent on purpose: a
  * chat row is read by reading its channel, which the API does on
- * `POST /v1/channels/{id}/read`. `chat_reports` and `discord_import` have no
- * screen here (their pages are web-only), so those rows are read by tapping
- * them, or by opening the page on web.
+ * `POST /v1/channels/{id}/read`. `chat_reports` has no
+ * screen here, so its row is read by tapping it, or by opening the queue on
+ * web.
  */
 import { PLACE_PATHS, SHELL_PATHS, TABS } from "@/frapp/shell/places";
 

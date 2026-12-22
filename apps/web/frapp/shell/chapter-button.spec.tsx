@@ -16,12 +16,25 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/auth/select-chapter", () => ({
   useSelectChapter: () => vi.fn(),
 }));
+vi.mock("@repo/hooks/shell-look", async (original) => {
+  const { shellLook } =
+    await original<typeof import("@repo/hooks/shell-look")>();
+  return {
+    shellLook,
+    useShellLook: () =>
+      shellLook(
+        { name: "Northfield", kind: state.council ? "council" : "chapter" },
+        state.permissions,
+      ),
+  };
+});
 vi.mock("@repo/hooks", async () => {
   const pages = await vi.importActual<
     typeof import("@repo/hooks/settings-pages")
   >("@repo/hooks/settings-pages");
   return {
     chapterSettingsPages: pages.chapterSettingsPages,
+    settingsPagesFor: pages.settingsPagesFor,
     useAccessibleChapters: () => ({ data: [] }),
     useCurrentChapter: () => ({
       data: {

@@ -630,6 +630,8 @@ type LongPressProps = {
   entries: readonly MenuEntry[];
   /** A plain press: open the thing. */
   onPress?: () => void;
+  /** A finger has landed on it (`Row`'s `onPressIn`). */
+  onPressIn?: () => void;
   /** What the thing is, for a screen reader. */
   label: string;
   /** Its recorded name (#8313): its label is the thing's own words, so never that. */
@@ -652,6 +654,7 @@ type LongPressProps = {
 export function LongPress({
   entries,
   onPress,
+  onPressIn,
   label,
   track,
   head,
@@ -669,6 +672,7 @@ export function LongPress({
         accessibilityLabel={label}
         {...menu.actions}
         onPress={onPress}
+        onPressIn={onPressIn}
         onLongPress={menu.onLongPress}
         style={({ pressed }) => [
           style,

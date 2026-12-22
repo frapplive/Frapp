@@ -125,7 +125,11 @@ export function MonthView({
           onSelect={onSelect}
         />
       </View>
-      <ScheduleDayView entry={chosen} empty={CALENDAR_WORDS.nothingThisDay} />
+      <ScheduleDayView
+        entry={chosen}
+        empty={CALENDAR_WORDS.nothingThisDay}
+        waiting={data.tasksLoading}
+      />
     </View>
   );
 }

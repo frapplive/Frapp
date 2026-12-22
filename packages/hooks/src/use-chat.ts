@@ -344,10 +344,15 @@ export function useChannelMembers(
   });
 }
 
+/** The categories read's key, which carries no chapter. */
+export function categoriesQueryKey() {
+  return ["channels", "categories"] as const;
+}
+
 /** The read useCategories makes, for a screen that loads it ahead (#7605). */
 export function categoriesQuery(client: FrappClient) {
   return queryOptions({
-    queryKey: ["channels", "categories"],
+    queryKey: categoriesQueryKey(),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/channels/categories/list", {
         signal,

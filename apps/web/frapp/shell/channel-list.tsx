@@ -44,7 +44,9 @@ import {
   type ChannelListFilterKind,
   type ChapterCategoryRow,
   useSidebarThreads,
+  filtersWait,
 } from "@repo/hooks";
+import { useKeptShell, useWhileOut } from "@repo/hooks/kept-shell";
 import {
   CHANNEL_LIST_WORDS,
   can,
@@ -70,7 +72,8 @@ import {
 } from "./channel-list-skeleton";
 import { HomeSections } from "./home-sections";
 import { ListHeading } from "./list-heading";
-import { useOpenChannel } from "./open-channel";
+import { chatAddress, useOpenChannel } from "./open-channel";
+import { warmsAddress } from "./warms-address";
 import { listsThread, ThreadRows } from "./thread-rows";
 import { Count, UnreadDot } from "./count";
 import {
@@ -164,11 +167,19 @@ export function ChannelList({
 }) {
   const channelsQuery = useChannels();
   const categoriesQuery = useCategories();
+  // The kept headings while the live ones are out (#8691), so the sections
+  // stand in place from the first draw.
+  const keptCategories = useWhileOut(
+    categoriesQuery,
+    useKeptShell()?.categories,
+  );
+  const sectionHeads = categoriesQuery.data ?? keptCategories;
   // The chapter's chat background, read with the list (in the app's first
   // batch where the list opens first), so a channel that follows it opens
   // on it rather than plain while its messages load (#8028).
   useChapterChatBackgroundWhile(true);
-  const unread = sidebarUnreadCounts(useChannelUnreadCounts());
+  const unreadCounts = useChannelUnreadCounts();
+  const unread = sidebarUnreadCounts(unreadCounts);
   const threadsByChannel = useSidebarThreads();
   const levels = useChannelNotificationPreferences();
   // Hide muted reads `muted` (nothing hidden on missing levels); unread
@@ -198,11 +209,11 @@ export function ChannelList({
       sidebarSections(
         groupChannelsByCategory(
           listed,
-          (categoriesQuery.data ?? []) as { id: string; name: string }[],
+          (sectionHeads ?? []) as readonly { id: string; name: string }[],
         ),
         { channels: CHANNEL_LIST_WORDS.channels, direct: "" },
       ).filter((section) => section.key !== "direct"),
-    [listed, categoriesQuery.data],
+    [listed, sectionHeads],
   );
 
   const arranged = useMemo(() => {
@@ -315,7 +326,10 @@ export function ChannelList({
     </div>
   );
 
-  if (channelsQuery.data === undefined) {
+  if (
+    channelsQuery.data === undefined ||
+    filtersWait(preferences.filters, { counts: unreadCounts, levels })
+  ) {
     const body = channelsQuery.isError ? (
       <ErrorCard
         title={CHANNEL_LIST_WORDS.failed}
@@ -418,6 +432,7 @@ export function ChannelList({
               type="button"
               aria-current={current ? "page" : undefined}
               data-unread={looksUnread && !current ? "true" : undefined}
+              {...warmsAddress(chatAddress(channel.id))}
               onClick={() => onOpen(channel.id)}
               className={cn(
                 CHANNEL_ROW_BASE_CLASS,

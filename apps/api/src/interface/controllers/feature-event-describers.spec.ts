@@ -499,25 +499,6 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       ],
     ],
   },
-  'DiscordImportController.create': {
-    'discord-import-created': [
-      ['an import', { result: { source: 'export' } }, { source: 'export' }],
-    ],
-  },
-  'DiscordImportController.start': {
-    'discord-import-started': [
-      [
-        'with a cutoff',
-        { result: { messages_after: '2026-01-01T00:00:00Z' } },
-        { has_cutoff: true },
-      ],
-      [
-        'without one',
-        { result: { messages_after: null } },
-        { has_cutoff: false },
-      ],
-    ],
-  },
   'EventController.addAgendaItem': {
     'event-agenda-item-added': [
       [

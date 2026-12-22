@@ -7,6 +7,7 @@ import {
   PermissionPreviewProvider,
   memberAvatarPaintByHue,
 } from "@repo/hooks";
+import { accessHoldFor } from "@repo/hooks/access-hold";
 import {
   activePreview,
   refuseWritesWhilePreviewing,
@@ -22,7 +23,9 @@ import { readClientDevice } from "./client-device";
 import { useAuthSession } from "./auth-session";
 import { queryClient } from "./query-client";
 import { createRejectedSessionHandler } from "./rejected-session";
+import { dropAllStagedPhotos } from "./chat/staged-photos";
 import { createFreshAuthTokenReader } from "./fresh-auth-token";
+import { reportAuthFailure } from "./sentry/auth-failures";
 import { rolePreviewStore, useRolePreview } from "./role-preview-store";
 import { getSupabaseClient } from "./supabase";
 import { recordFailedRequest } from "@repo/observability/identified-posthog";
@@ -94,6 +97,9 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
     rolePreviewStore.stop();
     // And every form draft kept for a screen to come back to (#4593).
     dropAllKeptDrafts();
+    // And the chat photos waiting to send: the rest of their uploads would
+    // be asked for under the new chapter, and refused (#8182).
+    dropAllStagedPhotos();
   }, [chapterId]);
 
   // A form draft kept for a screen to come back to (#4593) is the signed-in
@@ -105,6 +111,8 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
     previousUserId.current = userId;
     if (previous === undefined || previous === userId) return;
     dropAllKeptDrafts();
+    // The same for the chat photos they had waiting to send (#8182).
+    dropAllStagedPhotos();
     // So does a role preview: it was the other account's officer's.
     rolePreviewStore.stop();
   }, [userId]);
@@ -114,6 +122,13 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
     const readFreshToken = createFreshAuthTokenReader({
       readToken: readAuthToken,
       getSupabase: getSupabaseClient,
+      onSessionUnreadable: () =>
+        reportAuthFailure({
+          flow: "token_refresh",
+          screen: "unknown",
+          error: undefined,
+          code: "session_unreadable",
+        }),
     });
     const checkRejectedSession = createRejectedSessionHandler({
       getSupabase: getSupabaseClient,
@@ -148,6 +163,9 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
       // Every failed call is recorded beside the presses that led to it
       // (#8313): its route pattern, status and error code, never its data.
       onFailedRequest: recordFailedRequest,
+      // While a saved copy is drawn and the access check is out, only the
+      // check's own reads go (#8691).
+      holdFor: accessHoldFor,
     });
     // "View as a role" (#4072, #7552) is for looking: while it runs, a write
     // the officer starts is answered here with a refusal the error map words

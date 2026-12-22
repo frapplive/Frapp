@@ -14,6 +14,8 @@ import {
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 import { ChatMessageAction } from '#domain/entities/chat.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { readMessageRowsShared } from '../request-reads';
+import { sharedReadKeys } from '../shared-read-keys';
 
 @Injectable()
 export class SupabaseChatMessageActionRepository implements IChatMessageActionRepository {
@@ -115,7 +117,11 @@ export class SupabaseChatMessageActionRepository implements IChatMessageActionRe
   findEveryActionOnMessages(
     messageIds: string[],
   ): Promise<ChatMessageAction[]> {
-    return this.readActionsOn(messageIds);
+    return readMessageRowsShared(
+      sharedReadKeys.messageActions,
+      messageIds,
+      () => this.readActionsOn(messageIds),
+    );
   }
 
   async findAllActionsOnMessages(

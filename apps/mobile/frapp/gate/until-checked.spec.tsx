@@ -1,0 +1,83 @@
+import { Text } from "react-native";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { CONTROL_WORDS } from "@repo/validation";
+import { GateOpenProvider } from "@repo/hooks/kept-gate";
+
+vi.mock("@/frapp/face-paint", () => ({
+  FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
+
+import {
+  frappStackScreenLayout,
+  frappTabScreenLayout,
+} from "@/frapp/root/frapp-error";
+import { FrappUi } from "@/frapp/ui/provider";
+import { screenText } from "@/test/screen-text";
+
+/** Which screens a launch draws from the kept copy (#8691). */
+describe("a screen while the access check is out", () => {
+  let tree: ReactTestRenderer | undefined;
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  const draw = (
+    layout: typeof frappStackScreenLayout,
+    name: string,
+    open: boolean,
+  ) => {
+    const ui = (
+      <GateOpenProvider value={open}>
+        <FrappUi>
+          {layout({
+            route: { name },
+            navigation: { addListener: () => () => {} },
+            children: <Text>the screen</Text>,
+          })}
+        </FrappUi>
+      </GateOpenProvider>
+    );
+    act(() => {
+      if (tree) tree.update(ui);
+      else tree = create(ui);
+    });
+    return screenText(tree!);
+  };
+
+  it.each([
+    ["the tabs", frappStackScreenLayout, "(tabs)"],
+    ["Chat", frappTabScreenLayout, "chat"],
+    ["the Calendar", frappTabScreenLayout, "calendar"],
+    ["a channel", frappStackScreenLayout, "channel"],
+  ])("draws %s", (_, layout, name) => {
+    expect(draw(layout, name, false)).toContain("the screen");
+  });
+
+  it.each([
+    ["Messages", frappTabScreenLayout, "messages"],
+    ["Profile", frappTabScreenLayout, "profile"],
+    ["an event", frappStackScreenLayout, "event"],
+    ["Settings", frappStackScreenLayout, "settings"],
+  ])("holds %s to its still shape, then draws it", (_, layout, name) => {
+    expect(draw(layout, name, false)).not.toContain("the screen");
+    expect(draw(layout, name, true)).toContain("the screen");
+  });
+
+  it("keeps the way back on a pushed screen, and none on a tab", () => {
+    const backs = () =>
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel === CONTROL_WORDS.back &&
+          typeof node.props.onPress === "function",
+      ).length;
+    draw(frappStackScreenLayout, "event", false);
+    expect(backs()).toBeGreaterThan(0);
+    act(() => tree?.unmount());
+    tree = undefined;
+    draw(frappTabScreenLayout, "profile", false);
+    expect(backs()).toBe(0);
+  });
+});

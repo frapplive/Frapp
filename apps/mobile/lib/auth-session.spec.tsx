@@ -450,11 +450,13 @@ describe("AuthSessionProvider — cold start offline (#5935)", () => {
   };
   const offline = () => new AuthRetryableFetchError("Failed to fetch", 0);
 
-  async function storeSession(session: unknown = STORED) {
-    await sessionStorageAdapter.setItem(
-      "sb-test-auth-token",
-      JSON.stringify(session),
-    );
+  /**
+   * Left by an earlier launch: written to the keychain itself, because the
+   * adapter answers from memory for a session this process saved.
+   */
+  function storeSession(session: unknown = STORED) {
+    mockState.secureStore.set("sb-test-auth-token", "1");
+    mockState.secureStore.set("sb-test-auth-token.0", JSON.stringify(session));
   }
 
   function emit(event: string, session: typeof STORED | null) {
@@ -464,7 +466,7 @@ describe("AuthSessionProvider — cold start offline (#5935)", () => {
   }
 
   it("keeps the stored session when the refresh fails for want of a network", async () => {
-    await storeSession();
+    storeSession();
     mockState.initialError = offline();
 
     const { result } = renderHook(() => useAuthSession(), { wrapper });
@@ -483,7 +485,7 @@ describe("AuthSessionProvider — cold start offline (#5935)", () => {
   });
 
   it("still signs out when Auth refuses the refresh token, whatever is stored", async () => {
-    await storeSession();
+    storeSession();
     mockState.secureStore.set(AUTH_TOKEN_STORAGE_KEY, TOKEN_1);
     mockState.initialError = new AuthApiError(
       "Invalid Refresh Token: Refresh Token Not Found",
@@ -498,7 +500,7 @@ describe("AuthSessionProvider — cold start offline (#5935)", () => {
 
   it("signs out when the network failed and nothing usable is stored", async () => {
     // No refresh token: a session that could never be refreshed.
-    await storeSession({ ...STORED, refresh_token: "" });
+    storeSession({ ...STORED, refresh_token: "" });
     mockState.initialError = offline();
 
     const { result } = renderHook(() => useAuthSession(), { wrapper });
@@ -506,7 +508,7 @@ describe("AuthSessionProvider — cold start offline (#5935)", () => {
   });
 
   it("lets an auth event that lands during the stored read win", async () => {
-    await storeSession();
+    storeSession();
     mockState.initialError = offline();
     // The read is held until the event below has landed.
     let release!: () => void;
@@ -534,7 +536,7 @@ describe("AuthSessionProvider — cold start offline (#5935)", () => {
   });
 
   it("doesn't hold the launch on a slow refresh: the stored session stands in, then the answer wins", async () => {
-    await storeSession();
+    storeSession();
     let answer!: (value: unknown) => void;
     const client = vi.mocked(getSupabaseClient)();
     vi.mocked(client!.auth.getSession).mockImplementationOnce(
@@ -559,7 +561,7 @@ describe("AuthSessionProvider — cold start offline (#5935)", () => {
   });
 
   it("brings back a read held for the lapsed token once the refreshed one arrives", async () => {
-    await storeSession();
+    storeSession();
     mockState.initialError = offline();
     const { result } = renderHook(() => useAuthSession(), { wrapper });
     await waitFor(() => expect(result.current.status).toBe("authenticated"));
@@ -603,6 +605,8 @@ describe("readPersistedSession", () => {
       JSON.stringify({
         access_token: TOKEN_1,
         refresh_token: "refresh-1",
+        token_type: "bearer",
+        expires_at: Math.floor(Date.now() / 1000) + 3600,
         user: { id: "user-1" },
       }),
     );
@@ -1814,6 +1818,17 @@ describe("useIsApiAuthenticated", () => {
 });
 
 describe("sessionStorageAdapter", () => {
+  /**
+   * What the next launch reads: a new copy of the module, which has only what
+   * is in storage. The running app answers from the session it last wrote.
+   */
+  async function readOnNextLaunch(key: string): Promise<string | null> {
+    vi.resetModules();
+    const nextLaunch =
+      await vi.importActual<typeof import("./supabase")>("./supabase");
+    return nextLaunch.sessionStorageAdapter.getItem(key);
+  }
+
   it("round-trips a session larger than the SecureStore 2048-byte limit", async () => {
     const value = JSON.stringify({ access_token: "a".repeat(4000) });
 
@@ -1824,16 +1839,14 @@ describe("sessionStorageAdapter", () => {
     for (const stored of mockState.secureStore.values()) {
       expect(stored.length).toBeLessThanOrEqual(600);
     }
-    await expect(sessionStorageAdapter.getItem("sb-auth")).resolves.toBe(value);
+    await expect(readOnNextLaunch("sb-auth")).resolves.toBe(value);
   });
 
   it("drops leftover chunks when a shorter value replaces a longer one", async () => {
     await sessionStorageAdapter.setItem("sb-auth", "x".repeat(2400));
     await sessionStorageAdapter.setItem("sb-auth", "short");
 
-    await expect(sessionStorageAdapter.getItem("sb-auth")).resolves.toBe(
-      "short",
-    );
+    await expect(readOnNextLaunch("sb-auth")).resolves.toBe("short");
     expect(mockState.secureStore.has("sb-auth.1")).toBe(false);
   });
 
@@ -1841,7 +1854,7 @@ describe("sessionStorageAdapter", () => {
     await sessionStorageAdapter.setItem("sb-auth", "y".repeat(2400));
     mockState.secureStore.delete("sb-auth.2");
 
-    await expect(sessionStorageAdapter.getItem("sb-auth")).resolves.toBeNull();
+    await expect(readOnNextLaunch("sb-auth")).resolves.toBeNull();
   });
 
   it("removes every chunk", async () => {

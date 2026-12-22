@@ -53,6 +53,11 @@ import {
   UNREAD_ONLY_LABEL,
 } from "@repo/hooks";
 import { CHANNEL_LIST_WORDS, showAllLabel } from "@repo/validation";
+import {
+  KeptShellContextProvider,
+  keptShellFrom,
+  type KeptShell,
+} from "@repo/hooks/kept-shell";
 import { useRouter } from "expo-router";
 import { ChannelList } from "@/frapp/chat/channel-list";
 import { channelPath, threadPath } from "@/frapp/shell/places";
@@ -96,17 +101,20 @@ describe("the phone's channel list", () => {
     holding = false,
     returnTo: { label: string; onSelect: () => void } | null = null,
     onArrange?: () => void,
+    kept: KeptShell | null = null,
   ) => {
     await act(async () => {
       tree = create(
-        <FrappUi>
-          <ChannelList
-            onOpen={onOpen}
-            onArrange={onArrange}
-            holding={holding}
-            returnTo={returnTo}
-          />
-        </FrappUi>,
+        <KeptShellContextProvider value={kept}>
+          <FrappUi>
+            <ChannelList
+              onOpen={onOpen}
+              onArrange={onArrange}
+              holding={holding}
+              returnTo={returnTo}
+            />
+          </FrappUi>
+        </KeptShellContextProvider>,
       );
     });
     return tree!;
@@ -137,6 +145,25 @@ describe("the phone's channel list", () => {
     ]);
     await press("rides");
     expect(onOpen).toHaveBeenCalledWith("b");
+  });
+
+  it("heads its sections from the kept copy while the categories are out (#8691)", async () => {
+    chatList.channels = [channel("a", "announcements", "k1")];
+    chatList.categories = undefined;
+    await draw(
+      false,
+      null,
+      undefined,
+      keptShellFrom(
+        (part) =>
+          part === "categories"
+            ? [{ id: "k1", name: "Committees", display_order: 0 }]
+            : undefined,
+        null,
+      ),
+    );
+    expect(labels()).toContain("Committees");
+    expect(labels()).not.toContain(CHANNEL_LIST_WORDS.channels);
   });
 
   it("offers the swipe back to the last conversation on every row, to a screen reader (#7155)", async () => {

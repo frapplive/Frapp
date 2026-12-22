@@ -1328,6 +1328,11 @@ export const timing = {
   hoverWordDetailShown: 4000,
   /** How long typing rests before a search goes out. */
   searchDebounce: 200,
+  /**
+   * The phone: how long a photo pick still holds its place in the message
+   * box, and Send with it, once its screen has gone (#8182).
+   */
+  pickHeldAfterLeaving: 60_000,
   /** How long a Copy button's check stands in for its symbol once copied. */
   copiedShown: 2000,
   /**
@@ -1386,13 +1391,6 @@ export const timing = {
    * nothing, short enough that the reads are on their way before a click.
    */
   warmRest: 120,
-  /**
-   * A finished Discord import's landing (#3493): how long after the import
-   * finished it may still play (a week: the finish notification brings the
-   * admin back), and how long it waits for what it lands before resting.
-   */
-  importLandingWindow: 7 * 24 * 60 * 60 * 1000,
-  importLandingWait: 1000,
   /**
    * How long the pointer rests on a web photo viewer before its bar, side
    * arrows and thumbnails fade, leaving the photo (#8280). Any movement or

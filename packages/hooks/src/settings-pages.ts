@@ -266,7 +266,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     title: "Chapter chat",
     cluster: 2,
     symbol: "chat",
-    keywords: ["channels", "announcements", "polls", "discord"],
+    keywords: ["channels", "announcements", "polls"],
     tabs: [
       { id: "chat", title: "Chat" },
       { id: "announcements", title: "Announcements" },

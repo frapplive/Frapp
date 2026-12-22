@@ -1,4 +1,4 @@
-import type { DiscordAuthorLink } from '../entities/discord-connection.entity';
+import type { DiscordAuthorLink } from '../entities/discord-author-link.entity';
 
 export const DISCORD_AUTHOR_LINK_REPOSITORY = 'DISCORD_AUTHOR_LINK_REPOSITORY';
 

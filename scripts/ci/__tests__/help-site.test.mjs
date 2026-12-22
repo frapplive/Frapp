@@ -69,7 +69,6 @@ describe("Frapp Intelligence's search of the help pages", () => {
       "how do I turn off notifications": "start/notifications",
       "ask to be excused from a required event": "members/calendar",
       "invite new members to the chapter": "officers/invite",
-      "import our Discord server": "officers/discord",
       "does the AI read my direct messages": "trust/what-frapp-intelligence-reads",
       "how do I check in to an event": "members/check-in",
       "make a poll": "members/plus-menu",

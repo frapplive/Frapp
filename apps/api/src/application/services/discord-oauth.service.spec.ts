@@ -9,38 +9,24 @@ jest.mock('@sentry/nestjs', () => ({
   captureMessage: jest.fn(),
 }));
 const captureException = Sentry.captureException as jest.Mock;
-const captureMessage = Sentry.captureMessage as jest.Mock;
 import {
   AUTHOR_LINK_RETURN_PATH,
-  DEFAULT_RETURN_PATH,
   DiscordOAuthService,
-  apiBaseUrl,
-  safeReturnPath,
 } from './discord-oauth.service';
 import {
-  DISCORD_BOT_GATEWAY,
   DISCORD_OAUTH_CLIENT,
   DiscordApiError,
 } from '#domain/adapters/discord.interface';
-import { DISCORD_CONNECTION_REPOSITORY } from '#domain/repositories/discord-connection.repository.interface';
-import type { DiscordOAuthState } from '#domain/entities/discord-connection.entity';
+import { DISCORD_OAUTH_STATE_REPOSITORY } from '#domain/repositories/discord-oauth-state.repository.interface';
+import type { DiscordOAuthState } from '#domain/entities/discord-author-link.entity';
 import { SupabaseQueryError } from '../../infrastructure/supabase/supabase-query-error';
 
 const CHAPTER = 'chapter-1';
-const OTHER_CHAPTER = 'chapter-2';
 const USER = 'user-1';
-const GUILD = '800000000000000001';
+const DISCORD_ID = '3000000000000000003';
 const STATE = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-const CLIENT_ID = '1541430523090698250';
 const REDIRECT_URI = 'https://api.example.test/v1/discord/connect/callback';
 const NOW = new Date('2026-08-24T12:00:00Z');
-
-/** Manage Server (1 << 5). */
-const MANAGE_GUILD = String(1n << 5n);
-/** Administrator (1 << 3). */
-const ADMINISTRATOR = String(1n << 3n);
-/** Send Messages (1 << 11) — a real permission that is not enough. */
-const SEND_MESSAGES = String(1n << 11n);
 
 /**
  * What the repository actually throws when the table is not there: the exact
@@ -65,18 +51,14 @@ function stateRow(
   return {
     id: STATE,
     chapter_id: CHAPTER,
-    purpose: 'connect',
+    purpose: 'author_link',
     created_by: USER,
-    return_path: DEFAULT_RETURN_PATH,
+    return_path: AUTHOR_LINK_RETURN_PATH,
     expires_at: new Date(NOW.getTime() + 60_000).toISOString(),
     consumed_at: null,
     created_at: NOW.toISOString(),
-    pending_guild_id: null,
-    pending_guild_name: null,
-    pending_guild_icon: null,
     pending_discord_user_id: null,
     pending_discord_username: null,
-    pending_permissions: null,
     pending_scopes: null,
     confirm_token: null,
     confirm_expires_at: null,
@@ -87,70 +69,31 @@ function stateRow(
 
 let repo: Record<string, jest.Mock>;
 let oauth: Record<string, jest.Mock>;
-let bot: Record<string, jest.Mock>;
 
 async function build(config: Record<string, string | undefined> = {}) {
   repo = {
-    findByChapter: jest.fn(async () => null),
-    upsert: jest.fn(async (input: Record<string, unknown>) => ({
-      id: 'conn-1',
-      created_at: NOW.toISOString(),
-      updated_at: NOW.toISOString(),
-      ...input,
-    })),
-    deleteByChapter: jest.fn(async () => true),
     createState: jest.fn(async () => stateRow()),
     consumeState: jest.fn(async () => stateRow()),
-    attachPendingConnection: jest.fn(async () => stateRow()),
-    consumeConfirmToken: jest.fn(async () =>
-      stateRow({
-        pending_guild_id: GUILD,
-        pending_guild_name: 'Tau Nu',
-        pending_discord_user_id: '2000000000000000002',
-        pending_discord_username: 'Paul',
-        pending_permissions: MANAGE_GUILD,
-        pending_scopes: 'bot identify guilds',
-      }),
-    ),
-    attachPendingAuthorLink: jest.fn(async () =>
-      stateRow({
-        purpose: 'author_link',
-        return_path: AUTHOR_LINK_RETURN_PATH,
-      }),
-    ),
+    attachPendingAuthorLink: jest.fn(async () => stateRow()),
     consumeAuthorLinkConfirmToken: jest.fn(async () => null),
     findStateReturnPath: jest.fn(async () => null),
     deleteExpiredStates: jest.fn(async () => 0),
   };
   oauth = {
     isConfigured: jest.fn(() => true),
-    clientId: jest.fn(() => CLIENT_ID),
     buildAuthorizeUrl: jest.fn(
       ({ state, redirectUri }: { state: string; redirectUri: string }) =>
         `https://discord.com/oauth2/authorize?state=${state}&redirect_uri=${encodeURIComponent(redirectUri)}`,
     ),
     exchangeCode: jest.fn(async () => ({
-      accessToken: 'user-token',
-      scope: 'bot identify guilds',
-      guild: { id: GUILD, name: 'Tau Nu', icon: null },
+      accessToken: 'member-token',
+      scope: 'identify',
     })),
     fetchAuthorizingUser: jest.fn(async () => ({
-      id: '2000000000000000002',
-      username: 'Paul',
+      id: DISCORD_ID,
+      username: 'jkslayer',
     })),
-    fetchUserGuilds: jest.fn(async () => [
-      { id: GUILD, name: 'Tau Nu', permissions: MANAGE_GUILD, owner: false },
-    ]),
     revokeToken: jest.fn(async () => undefined),
-  };
-  bot = {
-    isConfigured: jest.fn(() => true),
-    hasRejectedToken: jest.fn(() => false),
-    fetchApplication: jest.fn(async () => ({
-      id: CLIENT_ID,
-      redirectUris: [REDIRECT_URI],
-      messageContentIntent: 'enabled',
-    })),
   };
 
   const settings: Record<string, string | undefined> = {
@@ -162,9 +105,8 @@ async function build(config: Record<string, string | undefined> = {}) {
   const moduleRef = await Test.createTestingModule({
     providers: [
       DiscordOAuthService,
-      { provide: DISCORD_CONNECTION_REPOSITORY, useValue: repo },
+      { provide: DISCORD_OAUTH_STATE_REPOSITORY, useValue: repo },
       { provide: DISCORD_OAUTH_CLIENT, useValue: oauth },
-      { provide: DISCORD_BOT_GATEWAY, useValue: bot },
       {
         provide: ConfigService,
         useValue: { get: (key: string) => settings[key] },
@@ -175,62 +117,13 @@ async function build(config: Record<string, string | undefined> = {}) {
 }
 
 describe('DiscordOAuthService — availability', () => {
-  it('is unavailable when any one of the four settings is missing', async () => {
-    // Three of four is not a degraded mode, it is a flow that strands the admin
-    // on a Discord page with nowhere to come back to.
-    for (const missing of ['API_URL', 'APP_URL'] as const) {
-      const service = await build({ [missing]: undefined });
-      await expect(service.isAvailable()).resolves.toBe(false);
-    }
-
-    const noClient = await build();
+  it('needs the Discord application and both of its own addresses', async () => {
+    expect((await build()).isAvailable()).toBe(true);
+    expect((await build({ API_URL: undefined })).isAvailable()).toBe(false);
+    expect((await build({ APP_URL: undefined })).isAvailable()).toBe(false);
+    const service = await build();
     oauth.isConfigured.mockReturnValue(false);
-    await expect(noClient.isAvailable()).resolves.toBe(false);
-
-    const noBot = await build();
-    bot.isConfigured.mockReturnValue(false);
-    await expect(noBot.isAvailable()).resolves.toBe(false);
-    // Unconfigured never asks Discord anything.
-    expect(bot.fetchApplication).not.toHaveBeenCalled();
-  });
-
-  it('refuses to begin a connect it cannot finish', async () => {
-    const service = await build({ APP_URL: undefined });
-    await expect(
-      service.beginConnect(CHAPTER, USER, null),
-    ).rejects.toMatchObject({ status: 503 });
-    expect(repo.createState).not.toHaveBeenCalled();
-  });
-});
-
-describe('DiscordOAuthService — beginConnect', () => {
-  it('mints the state before handing out the URL', async () => {
-    const service = await build();
-    const result = await service.beginConnect(CHAPTER, USER, null);
-
-    expect(repo.createState).toHaveBeenCalledWith(
-      expect.objectContaining({
-        chapter_id: CHAPTER,
-        created_by: USER,
-        purpose: 'connect',
-      }),
-    );
-    expect(result.authorize_url).toContain(`state=${STATE}`);
-    // The redirect URI is derived from API_URL plus the fixed path, because
-    // Discord matches it against the Developer Portal entry exactly.
-    expect(result.authorize_url).toContain(
-      encodeURIComponent(
-        'https://api.example.test/v1/discord/connect/callback',
-      ),
-    );
-  });
-
-  it('stores a sanitised return path, not whatever the caller sent', async () => {
-    const service = await build();
-    await service.beginConnect(CHAPTER, USER, '//evil.example.com/phish');
-    expect(repo.createState).toHaveBeenCalledWith(
-      expect.objectContaining({ return_path: DEFAULT_RETURN_PATH }),
-    );
+    expect(service.isAvailable()).toBe(false);
   });
 });
 
@@ -238,7 +131,7 @@ describe('DiscordOAuthService — the redirect URI it sends Discord', () => {
   it('builds one /v1 when API_URL carries its own (staging, 2026-09-28)', async () => {
     // Infisical `staging` held `https://api-staging.frapp.live/v1`. Appended
     // verbatim that made `/v1/v1/discord/connect/callback`, which no portal
-    // row matched, and every "Add to Server" landed on Discord's
+    // row matched, and every handshake landed on Discord's
     // "Invalid OAuth2 redirect_uri" page.
     for (const apiUrl of [
       'https://api.example.test/v1',
@@ -247,7 +140,7 @@ describe('DiscordOAuthService — the redirect URI it sends Discord', () => {
       ' https://api.example.test ',
     ]) {
       const service = await build({ API_URL: apiUrl });
-      const result = await service.beginConnect(CHAPTER, USER, null);
+      const result = await service.beginAuthorLink(CHAPTER, USER);
       expect(oauth.buildAuthorizeUrl).toHaveBeenCalledWith(
         expect.objectContaining({ redirectUri: REDIRECT_URI }),
       );
@@ -281,438 +174,7 @@ describe('DiscordOAuthService — the redirect URI it sends Discord', () => {
   });
 });
 
-describe('apiBaseUrl', () => {
-  it.each([
-    ['https://api.example.test', 'https://api.example.test'],
-    ['https://api.example.test/v1', 'https://api.example.test'],
-    ['https://api.example.test/v1//', 'https://api.example.test'],
-    // A genuine mount prefix survives, as it does in the SDK's rule.
-    ['https://host.example.test/api/v1', 'https://host.example.test/api'],
-    // Only a whole trailing segment: `/v10` is not `/v1`.
-    ['https://api.example.test/v10', 'https://api.example.test/v10'],
-  ])('%s → %s', (input, expected) => {
-    expect(apiBaseUrl(input)).toBe(expected);
-  });
-
-  it.each([undefined, '', '   ', '/v1'])('%p → null', (input) => {
-    expect(apiBaseUrl(input)).toBeNull();
-  });
-});
-
-describe('DiscordOAuthService — checking the setup against Discord', () => {
-  let errorLog: jest.SpyInstance;
-  let warnLog: jest.SpyInstance;
-
-  beforeEach(() => {
-    captureMessage.mockClear();
-    errorLog = jest
-      .spyOn(Logger.prototype, 'error')
-      .mockImplementation(() => undefined);
-    warnLog = jest
-      .spyOn(Logger.prototype, 'warn')
-      .mockImplementation(() => undefined);
-  });
-
-  afterEach(() => {
-    errorLog.mockRestore();
-    warnLog.mockRestore();
-  });
-
-  it('withdraws the flow when the redirect URI is not registered, before any state is minted', async () => {
-    // The #2318 shape: everything configured, the portal row missing. Before
-    // this, `POST /connect` succeeded and the admin met Discord's error page.
-    const service = await build();
-    bot.fetchApplication.mockResolvedValue({
-      id: CLIENT_ID,
-      redirectUris: ['https://api.example.test/v1/v1/discord/connect/callback'],
-    });
-
-    await expect(service.isAvailable()).resolves.toBe(false);
-    await expect(
-      service.beginConnect(CHAPTER, USER, null),
-    ).rejects.toMatchObject({ status: 503 });
-    expect(repo.createState).not.toHaveBeenCalled();
-    expect(oauth.buildAuthorizeUrl).not.toHaveBeenCalled();
-  });
-
-  it('reports a misconfiguration to Sentry once, not on every check', async () => {
-    const service = await build();
-    bot.fetchApplication.mockResolvedValue({ id: CLIENT_ID, redirectUris: [] });
-
-    await service.isAvailable();
-    await expect(service.beginConnect(CHAPTER, USER, null)).rejects.toThrow();
-    await expect(service.beginConnect(CHAPTER, USER, null)).rejects.toThrow();
-
-    expect(bot.fetchApplication).toHaveBeenCalledTimes(3);
-    expect(captureMessage).toHaveBeenCalledTimes(1);
-    expect(captureMessage).toHaveBeenCalledWith(
-      'Discord setup: redirect_unregistered',
-      expect.objectContaining({
-        level: 'error',
-        fingerprint: ['discord-application-check', 'redirect_unregistered'],
-      }),
-    );
-    // The operator line names the exact string to paste into the portal.
-    expect(errorLog).toHaveBeenCalledTimes(1);
-    expect(errorLog.mock.calls[0][0]).toContain(REDIRECT_URI);
-  });
-
-  it('comes back on the next connect once the portal row is added', async () => {
-    const service = await build();
-    bot.fetchApplication.mockResolvedValueOnce({
-      id: CLIENT_ID,
-      redirectUris: [],
-    });
-    await expect(service.isAvailable()).resolves.toBe(false);
-
-    // Row added. The connect re-reads Discord rather than trusting the
-    // cached "broken", so no redeploy is needed.
-    const result = await service.beginConnect(CHAPTER, USER, null);
-    expect(result.authorize_url).toContain(encodeURIComponent(REDIRECT_URI));
-    await expect(service.isAvailable()).resolves.toBe(true);
-  });
-
-  it('withdraws the flow when the bot token belongs to a different application', async () => {
-    const service = await build();
-    bot.fetchApplication.mockResolvedValue({
-      id: '999999999999999999',
-      redirectUris: [REDIRECT_URI],
-    });
-    await expect(service.isAvailable()).resolves.toBe(false);
-    expect(captureMessage).toHaveBeenCalledWith(
-      'Discord setup: client_id_mismatch',
-      expect.anything(),
-    );
-  });
-
-  it('withdraws the flow when Discord rejects the bot token', async () => {
-    // Reset Token in the portal. While staging and production share one
-    // application (#2321), a reset for either kills both, silently.
-    const service = await build();
-    bot.fetchApplication.mockRejectedValue(
-      new DiscordApiError('Discord refused GET /applications/@me', 401),
-    );
-    await expect(service.isAvailable()).resolves.toBe(false);
-    expect(captureMessage).toHaveBeenCalledWith(
-      'Discord setup: bot_token_rejected',
-      expect.anything(),
-    );
-  });
-
-  it.each([
-    ['a timeout', new DiscordApiError('The operation was aborted', null)],
-    ['a Discord 5xx', new DiscordApiError('Internal Server Error', 502)],
-    ['a rate limit', new DiscordApiError('Too Many Requests', 429)],
-    ['a thrown non-Discord error', new Error('socket hang up')],
-  ])(
-    'keeps the flow offered through %s — the guard failing is not the setup failing',
-    async (_label, error) => {
-      const service = await build();
-      bot.fetchApplication.mockRejectedValue(error);
-      await expect(service.isAvailable()).resolves.toBe(true);
-      await expect(
-        service.beginConnect(CHAPTER, USER, null),
-      ).resolves.toBeDefined();
-      expect(captureMessage).not.toHaveBeenCalled();
-      expect(warnLog).toHaveBeenCalledTimes(1);
-    },
-  );
-
-  it('keeps the flow offered when Discord does not report the Redirects list', async () => {
-    // `redirect_uris` is optional on the application object. Absent is not
-    // empty, and reading it as empty would withdraw a working flow.
-    const service = await build();
-    bot.fetchApplication.mockResolvedValue({
-      id: CLIENT_ID,
-      redirectUris: null,
-    });
-    await expect(service.isAvailable()).resolves.toBe(true);
-    expect(captureMessage).not.toHaveBeenCalled();
-    expect(warnLog.mock.calls[0][0]).toContain('could not be checked');
-  });
-
-  it('answers availability from cache and refreshes in the background once stale', async () => {
-    const now = jest.spyOn(Date, 'now').mockReturnValue(NOW.getTime());
-    try {
-      const service = await build();
-
-      await expect(service.isAvailable()).resolves.toBe(true);
-      await expect(service.isAvailable()).resolves.toBe(true);
-      expect(bot.fetchApplication).toHaveBeenCalledTimes(1);
-
-      // Eleven minutes on, the row has been deleted. The stale "verified" is
-      // still served this once; the refresh it starts is what flips it.
-      now.mockReturnValue(NOW.getTime() + 11 * 60_000);
-      bot.fetchApplication.mockResolvedValue({
-        id: CLIENT_ID,
-        redirectUris: [],
-      });
-      await expect(service.isAvailable()).resolves.toBe(true);
-      await new Promise((resolve) => setImmediate(resolve));
-      await expect(service.isAvailable()).resolves.toBe(false);
-      expect(bot.fetchApplication).toHaveBeenCalledTimes(2);
-    } finally {
-      now.mockRestore();
-    }
-  });
-
-  it('shares one Discord request between concurrent callers', async () => {
-    const service = await build();
-    await Promise.all([
-      service.isAvailable(),
-      service.isAvailable(),
-      service.beginConnect(CHAPTER, USER, null),
-    ]);
-    expect(bot.fetchApplication).toHaveBeenCalledTimes(1);
-  });
-
-  it('checks at boot when configured, and asks Discord nothing when not', async () => {
-    const configured = await build();
-    configured.onApplicationBootstrap();
-    await new Promise((resolve) => setImmediate(resolve));
-    expect(bot.fetchApplication).toHaveBeenCalledTimes(1);
-
-    const unconfigured = await build({ APP_URL: undefined });
-    unconfigured.onApplicationBootstrap();
-    await new Promise((resolve) => setImmediate(resolve));
-    expect(bot.fetchApplication).not.toHaveBeenCalled();
-  });
-
-  it('refuses the confirm step on a known misconfiguration without asking Discord again', async () => {
-    const service = await build();
-    bot.fetchApplication.mockResolvedValue({ id: CLIENT_ID, redirectUris: [] });
-    await service.isAvailable();
-
-    await expect(
-      service.confirmConnection(CHAPTER, USER, STATE),
-    ).rejects.toMatchObject({ status: 503 });
-    expect(bot.fetchApplication).toHaveBeenCalledTimes(1);
-    expect(repo.consumeConfirmToken).not.toHaveBeenCalled();
-  });
-});
-
-describe('DiscordOAuthService — how long a verdict is trusted', () => {
-  let now: jest.SpyInstance;
-
-  beforeEach(() => {
-    captureMessage.mockClear();
-    now = jest.spyOn(Date, 'now').mockReturnValue(NOW.getTime());
-    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
-    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-  });
-
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
-  it('holds a bad verdict for a minute, then re-reads Discord before answering', async () => {
-    const service = await build();
-    bot.fetchApplication.mockResolvedValue({ id: CLIENT_ID, redirectUris: [] });
-    await expect(service.isAvailable()).resolves.toBe(false);
-
-    // Row added in the portal half a minute later: still the cached answer,
-    // so a wizard mount does not cost a Discord call every time.
-    bot.fetchApplication.mockResolvedValue({
-      id: CLIENT_ID,
-      redirectUris: [REDIRECT_URI],
-    });
-    now.mockReturnValue(NOW.getTime() + 30_000);
-    await expect(service.isAvailable()).resolves.toBe(false);
-    expect(bot.fetchApplication).toHaveBeenCalledTimes(1);
-
-    // Past the minute, the FIRST reload already sees the fix. Serving the
-    // stale "broken" once more is what made an operator think the fix failed.
-    now.mockReturnValue(NOW.getTime() + 61_000);
-    await expect(service.isAvailable()).resolves.toBe(true);
-    expect(bot.fetchApplication).toHaveBeenCalledTimes(2);
-  });
-
-  it('serves a stale "Discord unreachable" at once and refreshes behind it', async () => {
-    // It already leaves the flow offered, so re-reading before answering
-    // would make every wizard mount during an outage wait out the deadline.
-    const service = await build();
-    bot.fetchApplication.mockRejectedValue(
-      new DiscordApiError(
-        'GET /applications/@me did not answer within 5000 ms',
-      ),
-    );
-    await expect(service.isAvailable()).resolves.toBe(true);
-
-    let release: (value: unknown) => void = () => undefined;
-    bot.fetchApplication.mockReturnValue(
-      new Promise((resolve) => {
-        release = resolve;
-      }),
-    );
-    now.mockReturnValue(NOW.getTime() + 61_000);
-    // Answers without waiting for the refresh that is still in flight.
-    await expect(service.isAvailable()).resolves.toBe(true);
-    expect(bot.fetchApplication).toHaveBeenCalledTimes(2);
-    release({ id: CLIENT_ID, redirectUris: [REDIRECT_URI] });
-  });
-
-  it('treats "Discord did not list its redirects" as settled for ten minutes', async () => {
-    // No re-read changes that answer, so it is not worth one a minute.
-    const service = await build();
-    bot.fetchApplication.mockResolvedValue({
-      id: CLIENT_ID,
-      redirectUris: null,
-    });
-    await service.isAvailable();
-    now.mockReturnValue(NOW.getTime() + 9 * 60_000);
-    await service.isAvailable();
-    expect(bot.fetchApplication).toHaveBeenCalledTimes(1);
-
-    // Settled is not forever: Discord may start listing them, or a bad row
-    // may appear, and that has to be seen without a restart.
-    now.mockReturnValue(NOW.getTime() + 11 * 60_000);
-    await service.isAvailable();
-    expect(bot.fetchApplication).toHaveBeenCalledTimes(2);
-  });
-
-  it('withdraws at once when an import met a 401 after the setup was verified', async () => {
-    const service = await build();
-    await expect(service.isAvailable()).resolves.toBe(true);
-
-    // An import slice's 401 flips the gateway; the cached "verified" is
-    // two seconds old and would otherwise stand for ten minutes.
-    bot.hasRejectedToken.mockReturnValue(true);
-    bot.fetchApplication.mockRejectedValue(
-      new DiscordApiError('Discord refused DISCORD_BOT_TOKEN (401)', 401),
-    );
-    now.mockReturnValue(NOW.getTime() + 2_000);
-    await expect(service.isAvailable()).resolves.toBe(false);
-    expect(captureMessage).toHaveBeenCalledWith(
-      'Discord setup: bot_token_rejected',
-      expect.anything(),
-    );
-  });
-
-  it('holds a good verdict for ten minutes', async () => {
-    const service = await build();
-    await service.isAvailable();
-    now.mockReturnValue(NOW.getTime() + 9 * 60_000);
-    await service.isAvailable();
-    expect(bot.fetchApplication).toHaveBeenCalledTimes(1);
-  });
-
-  it('reports a misconfiguration again when its reason changes', async () => {
-    // The Redirects list edited from one wrong state to another: the operator
-    // needs the new list, not silence because the kind is the same.
-    const service = await build();
-    bot.fetchApplication.mockResolvedValueOnce({
-      id: CLIENT_ID,
-      redirectUris: ['https://api.example.test/v1/v1/discord/connect/callback'],
-    });
-    await service.isAvailable();
-    bot.fetchApplication.mockResolvedValueOnce({
-      id: CLIENT_ID,
-      redirectUris: ['https://api.example.test/v1/discord/connect/callback/'],
-    });
-    await expect(service.beginConnect(CHAPTER, USER, null)).rejects.toThrow();
-    expect(captureMessage).toHaveBeenCalledTimes(2);
-  });
-
-  it('warns once for an unsettled check whose error wording varies', async () => {
-    const warn = jest
-      .spyOn(Logger.prototype, 'warn')
-      .mockImplementation(() => undefined);
-    const service = await build();
-    bot.fetchApplication.mockRejectedValueOnce(
-      new DiscordApiError(
-        'GET /applications/@me did not answer within 5000 ms',
-      ),
-    );
-    await service.isAvailable();
-    bot.fetchApplication.mockRejectedValueOnce(
-      new DiscordApiError(
-        'Discord refused GET /applications/@me: 502 Bad Gateway',
-        502,
-      ),
-    );
-    await service.beginConnect(CHAPTER, USER, null);
-    expect(warn).toHaveBeenCalledTimes(1);
-  });
-
-  it('still answers false and 503 when Sentry itself throws', async () => {
-    // Reporting is a side effect of the verdict, never a condition of it.
-    captureMessage.mockImplementationOnce(() => {
-      throw new Error('Sentry transport down');
-    });
-    const service = await build();
-    bot.fetchApplication.mockResolvedValue({ id: CLIENT_ID, redirectUris: [] });
-    await expect(
-      service.beginConnect(CHAPTER, USER, null),
-    ).rejects.toMatchObject({ status: 503 });
-    await expect(service.isAvailable()).resolves.toBe(false);
-  });
-});
-
 describe('DiscordOAuthService — the callback’s trust boundary', () => {
-  it('takes the guild from the token exchange, never from the query string', async () => {
-    const service = await build();
-    // The browser claims a different guild. It must be ignored entirely: the
-    // callback reads `guild` off the server-to-server token response.
-    const outcome = await service.handleCallback({
-      code: 'one-time-code',
-      state: STATE,
-      // A forged `guild_id` is not even a parameter this method accepts —
-      // that is the point. Assert the parked value came from the exchange.
-    });
-
-    expect(outcome.code).toBe('pending');
-    expect(repo.attachPendingConnection).toHaveBeenCalledWith(
-      STATE,
-      expect.objectContaining({ guild_id: GUILD }),
-    );
-  });
-
-  it('BINDS NOTHING — it parks, and hands the browser a confirm token', async () => {
-    // The whole confused-deputy fix. Discord proves a Manage Server human
-    // installed the bot somewhere; it does not prove they meant THIS chapter to
-    // read it, and minting a state is an ordinary action for any officer in any
-    // tenant. So the callback must not write a connection.
-    const service = await build();
-
-    const outcome = await service.handleCallback({ code: 'c', state: STATE });
-
-    expect(repo.upsert).not.toHaveBeenCalled();
-    expect(outcome.code).toBe('pending');
-    const token = new URL(outcome.returnUrl).searchParams.get('handshake');
-    expect(token).toMatch(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
-    );
-    // The token is NOT the state — re-using the state would leave the hole
-    // exactly where it was, because the attacker minted the state.
-    expect(token).not.toBe(STATE);
-  });
-
-  it('parks against the state row, which the callback cannot supply', async () => {
-    const service = await build();
-    repo.consumeState.mockResolvedValue(
-      stateRow({ id: STATE, chapter_id: OTHER_CHAPTER }),
-    );
-
-    await service.handleCallback({ code: 'c', state: STATE });
-
-    // No header, no session, no body — the chapter can only come from here.
-    expect(repo.attachPendingConnection).toHaveBeenCalledWith(
-      STATE,
-      expect.anything(),
-    );
-  });
-
-  it('refuses a state the repository would not spend', async () => {
-    const service = await build();
-    repo.consumeState.mockResolvedValue(null);
-
-    const outcome = await service.handleCallback({ code: 'c', state: STATE });
-
-    expect(outcome.ok).toBe(false);
-    expect(outcome.code).toBe('expired');
-    expect(repo.attachPendingConnection).not.toHaveBeenCalled();
-  });
-
   it('REDIRECTS rather than throwing when the handshake store fails', async () => {
     // Found on deployed staging, not here: the callback answered a raw 500 to a
     // browser that had just completed an OAuth handshake, because
@@ -736,7 +198,6 @@ describe('DiscordOAuthService — the callback’s trust boundary', () => {
 
     const outcome = await service.handleCallback({ code: 'c', state: STATE });
 
-    expect(outcome.ok).toBe(false);
     expect(outcome.code).toBe('failed');
     // The code on the query string is the one the dashboard actually reads —
     // the controller returns only `returnUrl` — so assert it there too, not
@@ -744,8 +205,7 @@ describe('DiscordOAuthService — the callback’s trust boundary', () => {
     const url = new URL(outcome.returnUrl);
     expect(url.origin).toBe('https://app.example.test');
     expect(url.searchParams.get('discord')).toBe('failed');
-    expect(repo.attachPendingConnection).not.toHaveBeenCalled();
-    expect(repo.upsert).not.toHaveBeenCalled();
+    expect(repo.attachPendingAuthorLink).not.toHaveBeenCalled();
   });
 
   it('LOGS the cause, by its code and hint, without the handshake id', async () => {
@@ -789,47 +249,16 @@ describe('DiscordOAuthService — the callback’s trust boundary', () => {
     logged.mockRestore();
   });
 
-  it('keeps the handshake id out of the log when parking fails', async () => {
-    // The third route into the log stream that #1260 found, and the only one
-    // of the three that no test pinned: reinstating the id in
-    // `parkConnection`'s throw message leaves the rest of this suite green.
-    //
-    // The catch interpolates `error.message` into a `logger.log` line. That
-    // is the whole of the exposure: `reason` is operator-facing, documented
-    // "never placed on the redirect URL", and the controller returns
-    // `outcome.returnUrl` alone — so this does NOT reach the browser. The
-    // `reason`/`returnUrl` assertions below are defence in depth against that
-    // changing, not a live sink. Unlike the `consumeState` branch the state
-    // here IS spent, which lowers the severity but not the rule: the handshake
-    // id is a credential and the chapter id is what identifies the event.
-    const service = await build();
-    repo.attachPendingConnection.mockResolvedValue(null);
-    const logged = jest
-      .spyOn(Logger.prototype, 'log')
-      .mockImplementation(() => undefined);
-
-    const outcome = await service.handleCallback({ code: 'c', state: STATE });
-
-    const messages = logged.mock.calls.map((call) => String(call[0]));
-    // Prove the branch was actually taken — otherwise the assertions below
-    // pass vacuously on a path that never ran.
-    expect(messages.some((m) => m.includes('could not be parked'))).toBe(true);
-    for (const message of messages) expect(message).not.toContain(STATE);
-    expect(outcome.reason).not.toContain(STATE);
-    expect(outcome.returnUrl).not.toContain(STATE);
-    logged.mockRestore();
-  });
-
   it('does NOT tell a store failure that its link expired', async () => {
     // These two must not collapse together, which is the opposite of what this
     // test asserted when it was written.
     //
     // `expired` renders as "that link had expired or was already used — start
-    // the connection again". Under a store failure both halves are false: the
+    // again". Under a store failure both halves are false: the
     // conditional UPDATE never committed, so the state is neither spent nor out
     // of time. And the prescribed recovery is the one thing that cannot work,
     // because starting again writes a NEW state row to the same table that just
-    // refused one — so the admin loops, re-authorizing on Discord each time.
+    // refused one — so the member loops, re-authorizing on Discord each time.
     const service = await build();
 
     repo.consumeState.mockResolvedValue(null);
@@ -858,11 +287,11 @@ describe('DiscordOAuthService — the callback’s trust boundary', () => {
   });
 
   it('REPORTS the failure it swallows, or nobody ever learns of it', async () => {
-    // The redirect is the fix for the admin and, by itself, a regression for
+    // The redirect is the fix for the member and, by itself, a regression for
     // the operator. `AllExceptionsFilter` is the only `captureException` in the
     // API and it fires on `status >= 500`, so alerting was coupled to the user
     // seeing an error page — and this change removes the error page. Without
-    // the explicit capture, every Discord connect could fail while the 5xx rate
+    // the explicit capture, every Discord link could fail while the 5xx rate
     // stayed flat and Sentry stayed empty.
     const service = await build();
     captureException.mockClear();
@@ -887,7 +316,7 @@ describe('DiscordOAuthService — the callback’s trust boundary', () => {
 
   it('still redirects when Sentry itself throws while reporting it (#1739)', async () => {
     // This report used to be the one unguarded copy, so a Sentry fault escaped
-    // the very path whose purpose is to swallow: the admin got an unhandled
+    // the very path whose purpose is to swallow: the member got an unhandled
     // error in place of the redirect.
     const service = await build();
     const warn = jest
@@ -997,14 +426,14 @@ describe('DiscordOAuthService — the callback’s trust boundary', () => {
 
     expect(repo.consumeState).toHaveBeenCalledWith(STATE, expect.any(Date));
     expect(outcome.code).toBe('declined');
-    expect(repo.attachPendingConnection).not.toHaveBeenCalled();
+    expect(repo.attachPendingAuthorLink).not.toHaveBeenCalled();
   });
 
   it('still logs a reason when Discord repeats the error parameter', async () => {
     // Express's query parser yields an ARRAY for a repeated key, so
     // `?error=a&error=b` reaches this call site as `['a','b']` despite the
     // `string` annotation. `logSafe` returned '' for any non-string, which
-    // blanked the line to `Discord connect declined for chapter <uuid>:` —
+    // blanked the line to `Discord link declined in chapter <uuid>:` —
     // dropping the cause on exactly the branch whose only job is to record it.
     // Sanitizing must not become erasing.
     const service = await build();
@@ -1032,10 +461,8 @@ describe('DiscordOAuthService — the callback’s trust boundary', () => {
     // template and is emitted for `failed` too, so that test alone proves
     // nothing about the outcome. The same array also reaches
     // `query.error === 'access_denied'`, where array-vs-string is silently
-    // false: the admin cancelled, but the wizard showed the `failed` sentence
-    // ("could not complete the Discord connection") rather than the cancel
-    // one. `discord-import-page.tsx` branches on this code, so it is
-    // user-visible, not cosmetic bookkeeping.
+    // false: the member cancelled, but Settings showed the `failed` sentence
+    // rather than the cancel one.
     const service = await build();
 
     const outcome = await service.handleCallback({
@@ -1047,218 +474,27 @@ describe('DiscordOAuthService — the callback’s trust boundary', () => {
     expect(outcome.returnUrl).toContain('discord=declined');
   });
 
-  it('rejects an authorization that installed the bot nowhere', async () => {
+  it('answers failed, and still revokes the token, when Discord refuses a read', async () => {
     const service = await build();
-    oauth.exchangeCode.mockResolvedValue({
-      accessToken: 't',
-      scope: 'identify guilds',
-      guild: null,
-    });
-
-    const outcome = await service.handleCallback({ code: 'c', state: STATE });
-
-    expect(outcome.code).toBe('no_guild');
-    expect(repo.attachPendingConnection).not.toHaveBeenCalled();
-  });
-});
-
-describe('DiscordOAuthService — proving the human runs the server', () => {
-  it('accepts Manage Server', async () => {
-    const service = await build();
-    const outcome = await service.handleCallback({ code: 'c', state: STATE });
-    expect(outcome.code).toBe('pending');
-  });
-
-  it('accepts Administrator', async () => {
-    const service = await build();
-    oauth.fetchUserGuilds.mockResolvedValue([
-      { id: GUILD, name: 'Tau Nu', permissions: ADMINISTRATOR, owner: false },
-    ]);
-    const outcome = await service.handleCallback({ code: 'c', state: STATE });
-    expect(outcome.code).toBe('pending');
-  });
-
-  it('accepts the guild owner, whose bitfield can omit the flags', async () => {
-    const service = await build();
-    oauth.fetchUserGuilds.mockResolvedValue([
-      { id: GUILD, name: 'Tau Nu', permissions: '0', owner: true },
-    ]);
-    const outcome = await service.handleCallback({ code: 'c', state: STATE });
-    expect(outcome.code).toBe('pending');
-  });
-
-  it('REFUSES an ordinary member of the server', async () => {
-    // The core of the whole flow: being in a server is not administering it.
-    // Without this, anyone who could reach a chapter's authorize URL could
-    // attach a Discord community that never agreed to be read.
-    const service = await build();
-    oauth.fetchUserGuilds.mockResolvedValue([
-      { id: GUILD, name: 'Tau Nu', permissions: SEND_MESSAGES, owner: false },
-    ]);
-
-    const outcome = await service.handleCallback({ code: 'c', state: STATE });
-
-    expect(outcome.ok).toBe(false);
-    expect(outcome.code).toBe('no_permission');
-    expect(repo.attachPendingConnection).not.toHaveBeenCalled();
-  });
-
-  it('REFUSES when the authorizer administers a DIFFERENT server', async () => {
-    // Manage Server somewhere else is not Manage Server here. The membership
-    // has to be matched by guild id, not merely be present in the list.
-    const service = await build();
-    oauth.fetchUserGuilds.mockResolvedValue([
-      {
-        id: '999999999',
-        name: 'Other',
-        permissions: ADMINISTRATOR,
-        owner: true,
-      },
-    ]);
-
-    const outcome = await service.handleCallback({ code: 'c', state: STATE });
-
-    expect(outcome.code).toBe('not_member');
-    expect(repo.attachPendingConnection).not.toHaveBeenCalled();
-  });
-
-  it('reads the bitfield as BigInt, so a past-2^53 flag is not rounded away', async () => {
-    const service = await build();
-    // Manage Server set alongside a very high bit. Number() would lose the
-    // low bits entirely and decide this user has no permissions.
-    const huge = String((1n << 5n) | (1n << 60n));
-    oauth.fetchUserGuilds.mockResolvedValue([
-      { id: GUILD, name: 'Tau Nu', permissions: huge, owner: false },
-    ]);
-
-    const outcome = await service.handleCallback({ code: 'c', state: STATE });
-    expect(outcome.code).toBe('pending');
-  });
-
-  it('treats an unparseable bitfield as no permission', async () => {
-    const service = await build();
-    oauth.fetchUserGuilds.mockResolvedValue([
-      { id: GUILD, name: 'Tau Nu', permissions: 'not-a-number', owner: false },
-    ]);
-
-    const outcome = await service.handleCallback({ code: 'c', state: STATE });
-    expect(outcome.code).toBe('no_permission');
-  });
-
-  it('revokes the user token once the two reads are done', async () => {
-    const service = await build();
-    await service.handleCallback({ code: 'c', state: STATE });
-    expect(oauth.revokeToken).toHaveBeenCalledWith('user-token');
-  });
-
-  it('revokes the token even when the permission check refuses', async () => {
-    const service = await build();
-    oauth.fetchUserGuilds.mockResolvedValue([
-      { id: GUILD, name: 'Tau Nu', permissions: SEND_MESSAGES, owner: false },
-    ]);
-    await service.handleCallback({ code: 'c', state: STATE });
-    expect(oauth.revokeToken).toHaveBeenCalledWith('user-token');
-  });
-});
-
-describe('DiscordOAuthService — the confirm step (the confused-deputy fix)', () => {
-  /**
-   * The attack this closes, replayed end to end.
-   *
-   * An attacker self-serve signs up chapter A, mints a state, and sends the
-   * authorize URL to an admin of somebody else's Discord server. Discord's own
-   * checks all pass — that person really does hold Manage Server there — so
-   * before this step the callback bound (chapter A, victim's guild) and the
-   * attacker could read the whole server.
-   */
-  it('REFUSES a token presented by a session scoped to another chapter', async () => {
-    const service = await build();
-    // The repository's chapter predicate is what decides. A pending row naming
-    // chapter A does not match a confirm scoped to chapter B, so it updates
-    // zero rows and returns null.
-    repo.consumeConfirmToken.mockResolvedValue(null);
-
-    await expect(
-      service.confirmConnection(OTHER_CHAPTER, USER, STATE),
-    ).rejects.toMatchObject({ status: 400 });
-
-    expect(repo.consumeConfirmToken).toHaveBeenCalledWith(
-      STATE,
-      OTHER_CHAPTER,
-      expect.any(Date),
+    captureException.mockClear();
+    oauth.fetchAuthorizingUser.mockRejectedValue(
+      new DiscordApiError('Discord refused the token', 401),
     );
-    expect(repo.upsert).not.toHaveBeenCalled();
+
+    const outcome = await service.handleCallback({ code: 'c', state: STATE });
+
+    expect(outcome.code).toBe('failed');
+    expect(repo.attachPendingAuthorLink).not.toHaveBeenCalled();
+    expect(oauth.revokeToken).toHaveBeenCalledWith('member-token');
+    // Discord's answer, not a fault of ours: logged, never paged.
+    expect(captureException).not.toHaveBeenCalled();
   });
 
-  it('binds the parked guild ONLY to the chapter this request is scoped to', async () => {
+  it('answers invalid when Discord sends no code', async () => {
     const service = await build();
-
-    const view = await service.confirmConnection(CHAPTER, USER, STATE);
-
-    expect(repo.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ chapter_id: CHAPTER, guild_id: GUILD }),
-    );
-    expect(view.connected).toBe(true);
-  });
-
-  it('scopes the spend by chapter in the same statement, not after reading', async () => {
-    // A read-then-check would leave the window where two confirms both see the
-    // token unspent. The chapter has to be part of the UPDATE, which is what
-    // the repository asserts — here we pin that the service passes it at all.
-    const service = await build();
-    await service.confirmConnection(CHAPTER, USER, STATE);
-    expect(repo.consumeConfirmToken).toHaveBeenCalledWith(
-      STATE,
-      CHAPTER,
-      expect.any(Date),
-    );
-  });
-
-  it('attributes the connection to whoever CONFIRMED, not whoever started it', async () => {
-    // `created_by` on the state is whoever minted it. This step exists because
-    // those need not be the same person, so recording the initiator would name
-    // the attacker in the audit trail of a connection they did not complete.
-    const service = await build();
-    await service.confirmConnection(CHAPTER, 'confirming-user', STATE);
-    expect(repo.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ connected_by: 'confirming-user' }),
-    );
-  });
-
-  it('refuses a malformed token without asking the database', async () => {
-    const service = await build();
-    await expect(
-      service.confirmConnection(CHAPTER, USER, "' or 1=1--"),
-    ).rejects.toMatchObject({ status: 400 });
-    expect(repo.consumeConfirmToken).not.toHaveBeenCalled();
-  });
-
-  it('refuses a row that carries no parked guild', async () => {
-    const service = await build();
-    repo.consumeConfirmToken.mockResolvedValue(stateRow());
-    await expect(
-      service.confirmConnection(CHAPTER, USER, STATE),
-    ).rejects.toMatchObject({ status: 400 });
-    expect(repo.upsert).not.toHaveBeenCalled();
-  });
-
-  it('gives one message for every refusal, so it cannot be probed', async () => {
-    // Wrong chapter, expired, already spent, never parked — all the same
-    // sentence. "Wrong chapter" is precisely what an attacker holding a stolen
-    // token would want confirmed.
-    const service = await build();
-
-    repo.consumeConfirmToken.mockResolvedValue(null);
-    const wrongChapter = await service
-      .confirmConnection(OTHER_CHAPTER, USER, STATE)
-      .catch((error: Error) => error.message);
-
-    repo.consumeConfirmToken.mockResolvedValue(stateRow());
-    const notParked = await service
-      .confirmConnection(CHAPTER, USER, STATE)
-      .catch((error: Error) => error.message);
-
-    expect(wrongChapter).toBe(notParked);
+    const outcome = await service.handleCallback({ state: STATE });
+    expect(outcome.code).toBe('invalid');
+    expect(oauth.exchangeCode).not.toHaveBeenCalled();
   });
 });
 
@@ -1292,70 +528,8 @@ describe('DiscordOAuthService — the redirect back', () => {
   });
 });
 
-describe('DiscordOAuthService — requireGuildId is the only way in', () => {
-  it('resolves the guild through the chapter, and refuses without a connection', async () => {
-    const service = await build();
-    await expect(service.requireGuildId(CHAPTER)).rejects.toMatchObject({
-      status: 400,
-    });
-
-    repo.findByChapter.mockResolvedValue({ guild_id: GUILD });
-    await expect(service.requireGuildId(CHAPTER)).resolves.toBe(GUILD);
-    expect(repo.findByChapter).toHaveBeenCalledWith(CHAPTER);
-  });
-});
-
-describe('safeReturnPath', () => {
-  it('keeps an ordinary site-relative path', () => {
-    expect(safeReturnPath('/discord-import?tab=bot')).toBe(
-      '/discord-import?tab=bot',
-    );
-  });
-
-  it('rejects every shape that leaves the origin', () => {
-    for (const hostile of [
-      'https://evil.example.com',
-      '//evil.example.com',
-      // Browsers read a backslash as a separator on special-scheme URLs.
-      '/\\evil.example.com',
-      'javascript:alert(1)',
-      'discord-import',
-      '',
-    ]) {
-      expect(safeReturnPath(hostile)).toBe(DEFAULT_RETURN_PATH);
-    }
-  });
-
-  it('rejects control characters the URL parser would delete mid-parse', () => {
-    // `/\t/evil.com` is not the string that was checked by the time the
-    // browser resolves it — the parser strips tab, LF and CR first.
-    for (const hostile of [
-      '/\t/evil.example.com',
-      '/\n//evil.example.com',
-      '/\r\n/x',
-    ]) {
-      expect(safeReturnPath(hostile)).toBe(DEFAULT_RETURN_PATH);
-    }
-  });
-
-  it('falls back for null and undefined', () => {
-    expect(safeReturnPath(null)).toBe(DEFAULT_RETURN_PATH);
-    expect(safeReturnPath(undefined)).toBe(DEFAULT_RETURN_PATH);
-  });
-});
-
 describe('DiscordOAuthService — a member linking their Discord account (#2878)', () => {
-  const MEMBER_DISCORD_ID = '3000000000000000003';
-
-  function linkState(overrides: Partial<DiscordOAuthState> = {}) {
-    return stateRow({
-      purpose: 'author_link',
-      return_path: AUTHOR_LINK_RETURN_PATH,
-      ...overrides,
-    });
-  }
-
-  it('mints an author_link handshake returning to Settings and asks for identify only', async () => {
+  it('mints an author_link handshake returning to Settings', async () => {
     const service = await build();
     await service.beginAuthorLink(CHAPTER, USER);
 
@@ -1368,7 +542,7 @@ describe('DiscordOAuthService — a member linking their Discord account (#2878)
       }),
     );
     expect(oauth.buildAuthorizeUrl).toHaveBeenCalledWith(
-      expect.objectContaining({ grant: 'identify', state: STATE }),
+      expect.objectContaining({ state: STATE, redirectUri: REDIRECT_URI }),
     );
   });
 
@@ -1378,7 +552,6 @@ describe('DiscordOAuthService — a member linking their Discord account (#2878)
       .beginAuthorLink(CHAPTER, USER)
       .catch((caught: unknown) => caught);
     expect(error).toMatchObject({ status: 503 });
-    // Not the officer's bot-import sentence about the upload flow.
     expect((error as Error).message).toBe(
       "Linking a Discord account isn't available right now. Try again later.",
     );
@@ -1399,14 +572,14 @@ describe('DiscordOAuthService — a member linking their Discord account (#2878)
     expect(url.searchParams.get('discord')).toBe('expired');
   });
 
-  it('falls back to the default page when the expired state cannot be read', async () => {
+  it('falls back to Settings when the expired state cannot be read', async () => {
     const service = await build();
     repo.consumeState.mockResolvedValue(null);
     repo.findStateReturnPath.mockRejectedValue(new Error('down'));
 
     const outcome = await service.handleCallback({ code: 'c', state: STATE });
 
-    expect(new URL(outcome.returnUrl).pathname).toBe(DEFAULT_RETURN_PATH);
+    expect(new URL(outcome.returnUrl).pathname).toBe('/preferences');
   });
 
   it('sends a link attempt the store failed to consume back to Settings', async () => {
@@ -1425,16 +598,6 @@ describe('DiscordOAuthService — a member linking their Discord account (#2878)
 
   it('parks the approving account and binds nothing on the callback', async () => {
     const service = await build();
-    repo.consumeState.mockResolvedValue(linkState());
-    oauth.exchangeCode.mockResolvedValue({
-      accessToken: 'member-token',
-      scope: 'identify',
-      guild: null,
-    });
-    oauth.fetchAuthorizingUser.mockResolvedValue({
-      id: MEMBER_DISCORD_ID,
-      username: 'jkslayer',
-    });
 
     const outcome = await service.handleCallback({ code: 'c', state: STATE });
 
@@ -1450,27 +613,17 @@ describe('DiscordOAuthService — a member linking their Discord account (#2878)
     expect(repo.attachPendingAuthorLink).toHaveBeenCalledWith(
       STATE,
       expect.objectContaining({
-        discord_user_id: MEMBER_DISCORD_ID,
+        discord_user_id: DISCORD_ID,
         discord_username: 'jkslayer',
         scopes: 'identify',
         confirm_token: url.searchParams.get('handshake'),
       }),
     );
-    // A link needs no guild and no guild list, and never parks a guild.
-    expect(oauth.fetchUserGuilds).not.toHaveBeenCalled();
-    expect(repo.attachPendingConnection).not.toHaveBeenCalled();
-    expect(repo.upsert).not.toHaveBeenCalled();
     expect(oauth.revokeToken).toHaveBeenCalledWith('member-token');
   });
 
   it('answers expired when the handshake already carries a parked account', async () => {
     const service = await build();
-    repo.consumeState.mockResolvedValue(linkState());
-    oauth.exchangeCode.mockResolvedValue({
-      accessToken: 'member-token',
-      scope: 'identify',
-      guild: null,
-    });
     repo.attachPendingAuthorLink.mockResolvedValue(null);
 
     const outcome = await service.handleCallback({ code: 'c', state: STATE });
@@ -1480,9 +633,8 @@ describe('DiscordOAuthService — a member linking their Discord account (#2878)
     expect(oauth.revokeToken).toHaveBeenCalledWith('member-token');
   });
 
-  it('sends a declined link back to Settings, not the import wizard', async () => {
+  it('sends a declined link back to Settings', async () => {
     const service = await build();
-    repo.consumeState.mockResolvedValue(linkState());
 
     const outcome = await service.handleCallback({
       state: STATE,
@@ -1492,13 +644,6 @@ describe('DiscordOAuthService — a member linking their Discord account (#2878)
     expect(outcome.code).toBe('declined');
     expect(new URL(outcome.returnUrl).pathname).toBe('/preferences');
     expect(oauth.exchangeCode).not.toHaveBeenCalled();
-  });
-
-  it('never parks an account on a connect handshake', async () => {
-    const service = await build();
-    await service.handleCallback({ code: 'c', state: STATE });
-    expect(repo.attachPendingAuthorLink).not.toHaveBeenCalled();
-    expect(repo.attachPendingConnection).toHaveBeenCalled();
   });
 });
 
@@ -1589,11 +734,6 @@ describe('DiscordOAuthService — a member linking from the phone (#5414)', () =
   it('hands the parked account back to the app with the confirm token', async () => {
     const service = await build();
     repo.consumeState.mockResolvedValue(phoneLinkState());
-    oauth.exchangeCode.mockResolvedValue({
-      accessToken: 'member-token',
-      scope: 'identify',
-      guild: null,
-    });
 
     const outcome = await service.handleCallback({ code: 'c', state: STATE });
 
@@ -1630,14 +770,6 @@ describe('DiscordOAuthService — a member linking from the phone (#5414)', () =
     });
     expect(outcome.returnUrl.startsWith('https://app.example.test/')).toBe(
       true,
-    );
-  });
-
-  it('keeps an officer connect on the web, whatever its return path says', async () => {
-    const service = await build();
-    await service.beginConnect(CHAPTER, USER, APP_RETURN);
-    expect(repo.createState).toHaveBeenCalledWith(
-      expect.objectContaining({ return_path: DEFAULT_RETURN_PATH }),
     );
   });
 });

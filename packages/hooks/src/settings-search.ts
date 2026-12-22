@@ -140,8 +140,6 @@ export const SETTINGS_PAGE_VIEWS = [
   "interest-form",
   "stages",
   "tags",
-  // 3H step 5 (#7697): Chat's Discord import.
-  "discord-import",
   // #7900: Resources' document types.
   "document-types",
 ] as const;
@@ -222,7 +220,7 @@ export type SettingEntry = {
     page: string;
     /** The DOM id to scroll to and light; without one, the tab opens at its top. */
     anchor?: string;
-    /** More params the row needs, such as `tool=discord-import`. */
+    /** More params the row needs, such as `module=points`. */
     params?: Readonly<Record<string, string>>;
   };
   /**
@@ -1138,16 +1136,6 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     requires: ["channels:create", "channels:manage"],
     web: { page: "chat", params: { page: "chat-admin" } },
     phone: { screen: "/chapter-settings", anchor: "new-channel" },
-  },
-  {
-    id: "discord-import",
-    label: "Discord import",
-    area: "chapter",
-    section: "Chat",
-    home: { page: "chapter-chat", tab: "chat", view: "discord-import" },
-    keywords: ["discord", "import", "migrate", "history", "archive"],
-    requires: ["channels:manage"],
-    web: { page: "chat", params: { tool: "discord-import" } },
   },
   {
     id: "service-rules",

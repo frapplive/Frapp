@@ -71,7 +71,7 @@ import { ChapterDirectoryModule } from './modules/chapter-directory/chapter-dire
 import { ChatPushWorkerModule } from './modules/chat-push-worker/chat-push-worker.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { ScheduledJobsModule } from './modules/scheduled-jobs/scheduled-jobs.module';
-import { DiscordImportModule } from './modules/discord-import/discord-import.module';
+import { DiscordLinkModule } from './modules/discord-link/discord-link.module';
 import { ClientPolicyModule } from './modules/client-policy/client-policy.module';
 import { DevLogModule } from './modules/dev-log/dev-log.module';
 import { AiModule } from './modules/ai/ai.module';
@@ -174,7 +174,7 @@ import { validateEnv } from './config/env.validation';
     ChatPushWorkerModule,
     AnalyticsModule,
     ScheduledJobsModule,
-    DiscordImportModule,
+    DiscordLinkModule,
     ClientPolicyModule,
     DevLogModule,
     AiModule,

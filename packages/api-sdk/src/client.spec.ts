@@ -769,3 +769,68 @@ describe("createFrappClient onFailedRequest (#8313)", () => {
     expect(onFailedRequest).not.toHaveBeenCalled();
   });
 });
+
+describe("createFrappClient holdFor (#8691)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  function setup(holdFor: (route: string) => Promise<void> | null) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json([])),
+    );
+    return createFrappClient({
+      baseUrl: "https://api.example.test",
+      getAuthToken: async () => "t",
+      getChapterId: () => "c1",
+      holdFor,
+    });
+  }
+
+  it("sends nothing until the hold ends, and lets what isn't held go", async () => {
+    let end = () => undefined as void;
+    let hold: Promise<void> | null = new Promise((resolve) => (end = resolve));
+    const client = setup((route) => (route === "/v1/chapters" ? null : hold));
+    await client.GET("/v1/chapters");
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    const held = client.GET("/v1/channels");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    hold = null;
+    end();
+    await held;
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps back an answer that lands once a hold has started", async () => {
+    let end = () => undefined as void;
+    let hold: Promise<void> | null = null;
+    const client = setup(() => hold);
+    let answered = false;
+    const read = client.GET("/v1/channels").then(() => (answered = true));
+    hold = new Promise((resolve) => (end = resolve));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(answered).toBe(false);
+    end();
+    await read;
+    expect(answered).toBe(true);
+  });
+
+  it("fails a call the hold refuses, unsent", async () => {
+    const client = setup(() => Promise.reject(new Error("refused")));
+    await expect(client.GET("/v1/channels")).rejects.toThrow("refused");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("ends a wait that outlasts the call's own limit as a timeout", async () => {
+    vi.useFakeTimers();
+    const client = setup(() => new Promise(() => undefined));
+    const read = client.GET("/v1/channels").catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS.read);
+    expect(isRequestTimeout(await read)).toBe(true);
+  });
+});

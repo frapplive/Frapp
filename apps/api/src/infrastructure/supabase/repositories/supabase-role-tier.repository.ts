@@ -5,6 +5,7 @@ import { IRoleTierRepository } from '#domain/repositories/role-tier.repository.i
 import { RoleTier } from '#domain/entities/role.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { readOnceShared } from '../request-reads';
+import { sharedReadKeys } from '../shared-read-keys';
 import {
   PG_CHECK_VIOLATION,
   PG_FOREIGN_KEY_VIOLATION,
@@ -21,7 +22,7 @@ export class SupabaseRoleTierRepository implements IRoleTierRepository {
 
   /** Shared inside a bootstrap's sections (`readOnceShared`, #5755). */
   findByChapter(chapterId: string): Promise<RoleTier[]> {
-    return readOnceShared(`role_tiers:chapter:${chapterId}`, () =>
+    return readOnceShared(sharedReadKeys.chapterTiers(chapterId), () =>
       this.findByChapterQuery(chapterId),
     );
   }

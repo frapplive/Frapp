@@ -11,7 +11,7 @@
  *   above Everyone and never a presidency claim-walk candidate, and no tier
  *   edit or reorder hands it a permission or lifts it;
  * - **no permission beyond seeing its channels**: none at all, or only
- *   `channels:read:<slug>` keys (what a Discord import gives its roles). What
+ *   `channels:read:<slug>` keys (what the Discord import gave its roles). What
  *   it opens is the channels whose who-can-see and who-can-post lists name it.
  *
  * The database holds a second copy (`role_self_assignable_safe`, migration

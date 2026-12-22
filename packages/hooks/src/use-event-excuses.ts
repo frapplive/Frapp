@@ -12,6 +12,7 @@ import {
   type EventAttendanceFields,
 } from "@repo/validation";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import { useWhileOut, type KeptShell } from "./kept-shell";
 import { useListChapters } from "./use-chapters";
 import { useRoles } from "./use-roles";
 import { useViewerUserId } from "./use-user";
@@ -208,8 +209,11 @@ export function useRequiredOfViewer(): (
  * `invited` is whether the event asks them at all, required or optional,
  * which the Calendar's Mine shows (#7002). An alumnus the default alone
  * invites is not invited, as the server holds them to nothing then.
+ *
+ * `kept` is what this device kept of the viewer (`useKeptShell`), for a list
+ * drawn from its saved copy: each part stands in while its own read is out.
  */
-export function useAttendanceOfViewer(): {
+export function useAttendanceOfViewer(kept?: KeptShell | null): {
   required: (event: EventAttendanceFields) => boolean;
   invited: (event: EventAttendanceFields) => boolean;
 } {
@@ -217,17 +221,19 @@ export function useAttendanceOfViewer(): {
   const chapters = useListChapters();
   const roles = useRoles();
   // Named one by one, the viewer's own pick beats their roles' (#6304).
-  const viewerId = useViewerUserId();
+  const viewerId = useViewerUserId() ?? kept?.me?.id ?? null;
+  const keptRoleIds = useWhileOut(chapters, kept?.roleIds);
   const roleIds = useMemo(
     () =>
       chapters.data?.find((membership) => membership.chapter_id === chapterId)
-        ?.role_ids ?? [],
-    [chapters.data, chapterId],
+        ?.role_ids ?? [...(keptRoleIds ?? [])],
+    [chapters.data, chapterId, keptRoleIds],
   );
+  const keptAlumniId = useWhileOut(roles, kept?.alumniRoleId);
   const alumni = useMemo(() => {
-    const alumniId = alumniRoleIdOf(roles.data);
+    const alumniId = alumniRoleIdOf(roles.data) ?? keptAlumniId;
     return alumniId !== undefined && roleIds.includes(alumniId);
-  }, [roles.data, roleIds]);
+  }, [roles.data, keptAlumniId, roleIds]);
   // Stable while the roles hold, so a list filter that depends on it
   // (the web Events page's) doesn't recompute on every render.
   return useMemo(() => {

@@ -1,5 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import { useNowOrNext } from "@repo/hooks";
+import { useWarmRecord } from "@repo/hooks/place-reads";
 import { CHANNELS_HOME_WORDS } from "@repo/validation";
 import { color, radius, size, space } from "../theme";
 import { Group, Row } from "../ui/row";
@@ -20,6 +21,7 @@ export function NowOrNext({
 }: {
   onOpenPath: (path: string) => void;
 }) {
+  const warm = useWarmRecord();
   const shown = useNowOrNext({ enabled: useHomeReads().events });
   if (!shown) return null;
   if (shown.kind === "next") {
@@ -34,6 +36,7 @@ export function NowOrNext({
             title={shown.title}
             meta={shown.meta}
             onOpen={() => onOpenPath(eventPath(shown.eventId))}
+            onPressIn={() => warm({ kind: "event", id: shown.eventId })}
           />
         </Group>
       </View>
@@ -58,6 +61,7 @@ export function NowOrNext({
             metaLive={row.until}
             meta={row.rest ?? undefined}
             onOpen={() => onOpenPath(eventPath(row.eventId))}
+            onPressIn={() => warm({ kind: "event", id: row.eventId })}
           />
         ))}
       </Group>

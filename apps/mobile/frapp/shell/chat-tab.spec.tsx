@@ -11,6 +11,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * the other forever (#8052).
  */
 
+vi.mock("@repo/hooks/place-reads", () => ({
+  useWarmPlace: () => () => {},
+  useWarmRecord: () => () => {},
+}));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -52,6 +56,13 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     }),
     useNowDate: () => now,
   };
+});
+vi.mock("@repo/hooks/shell-look", async (original) => {
+  const { shellLook } =
+    await original<typeof import("@repo/hooks/shell-look")>();
+  const { chatList } = await import("@/test/chat-list-fakes");
+  const chapter = { name: "Northfield", enabled_modules: {}, kind: "chapter" };
+  return { useShellLook: () => shellLook(chapter, chatList.permissions) };
 });
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({ chapterId: "c1", signOut: vi.fn() }),

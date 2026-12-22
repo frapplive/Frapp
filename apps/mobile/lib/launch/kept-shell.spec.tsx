@@ -20,6 +20,7 @@ import {
   rosterQueryKey,
   useMemberDisplayNames,
 } from "@repo/hooks";
+import { useKeptShell } from "@repo/hooks/kept-shell";
 import { KEPT_ROW_MAX_AGE_MS } from "@repo/hooks/kept-rows";
 
 const session = vi.hoisted(() => ({
@@ -56,7 +57,7 @@ import {
 } from "./kept-shell";
 import {
   KeptShellProvider,
-  useKeptEvents,
+  useKeptCopy,
   useKeptShellRuntime,
 } from "./kept-shell-provider";
 
@@ -161,21 +162,15 @@ describe("readKeptShell", () => {
     expect(await readKeptShell(SCOPE, now)).toEqual({});
   });
 
-  it("deletes every other scope's shell rows, and its own that can't be drawn, after the read", async () => {
+  it("deletes its own rows that can't be drawn, after the read", async () => {
     put("roster", [SAM]);
     put("events", [{ id: "e1" }], {}, "ios/0.9.0+7|embedded");
-    put("roster", [SAM], { chapter: "chapter-2" });
-    put("events", [{ id: "e2" }], { user: "auth-2" });
-    // Chat's first-paint rows aren't the shell's to sweep.
-    const channels = firstPaintKey("auth-1", "chapter-2", "channels");
-    store.set(channels, "{}");
-
     expect(await readKeptShell(SCOPE)).toEqual({ roster: [SAM] });
     await settled();
 
-    expect([...store.keys()].sort()).toEqual(
-      [channels, firstPaintKey("auth-1", "chapter-1", "roster")].sort(),
-    );
+    expect([...store.keys()]).toEqual([
+      firstPaintKey("auth-1", "chapter-1", "roster"),
+    ]);
   });
 
   it("reads as nothing when the store throws", async () => {
@@ -316,7 +311,7 @@ function Names() {
 }
 
 function Events() {
-  const events = useKeptEvents();
+  const events = useKeptShell()?.events;
   return <p>{events ? `${events.length} kept` : "none kept"}</p>;
 }
 
@@ -439,5 +434,37 @@ describe("useKeptShellRuntime", () => {
     unsubscribe();
 
     expect(stored("roster")?.data).toEqual([SAM]);
+  });
+});
+
+/** The gate's two hands on what this phone keeps (#8691), as web's. */
+describe("useKeptCopy", () => {
+  const hook = (client: QueryClient) =>
+    renderHook(() => useKeptCopy(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    }).result.current;
+
+  it("records whether the gate opened, for this member and chapter", async () => {
+    hook(new QueryClient()).keepOpen(true);
+    await settled();
+    expect((await readKeptShell(SCOPE)).open).toBe(true);
+    expect(
+      (await readKeptShell({ ...SCOPE, chapterId: "chapter-2" })).open,
+    ).toBeUndefined();
+  });
+
+  it("deletes everything kept and drops a write still pending", async () => {
+    const client = new QueryClient();
+    client.setQueryData(eventsQueryKey("chapter-1"), []);
+    put("roster", [SAM]);
+    const copy = hook(client);
+    copy.keepOpen(true);
+    copy.forget();
+    await settled();
+    expect(stored("roster")).toBeNull();
+    expect((await readKeptShell(SCOPE)).open).toBeUndefined();
+    expect(client.getQueryData(eventsQueryKey("chapter-1"))).toBeUndefined();
   });
 });

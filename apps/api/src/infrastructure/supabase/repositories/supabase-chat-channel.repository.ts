@@ -14,10 +14,7 @@ import type {
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { hasSharedRead, readOnceShared } from '../request-reads';
-
-/** `findByChapter`'s shared-read key (#5755). */
-const channelsByChapterKey = (chapterId: string) =>
-  `chat_channels:chapter:${chapterId}`;
+import { sharedReadKeys } from '../shared-read-keys';
 
 /**
  * A DM's member ids as Postgres returns a `uuid[]`: lowercase, sorted. The
@@ -43,7 +40,7 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
    * each would read its row again. Outside a scope it reads every time.
    */
   findById(id: string, chapterId: string): Promise<ChatChannel | null> {
-    return readOnceShared(`chat_channels:id:${chapterId}:${id}`, () =>
+    return readOnceShared(sharedReadKeys.channel(chapterId, id), () =>
       this.findByIdQuery(id, chapterId),
     );
   }
@@ -64,7 +61,7 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
 
   /** Shared inside a bootstrap's sections (`readOnceShared`, #5755). */
   findByChapter(chapterId: string): Promise<ChatChannel[]> {
-    return readOnceShared(channelsByChapterKey(chapterId), () =>
+    return readOnceShared(sharedReadKeys.chapterChannels(chapterId), () =>
       this.findByChapterQuery(chapterId),
     );
   }
@@ -99,34 +96,8 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
     return rows;
   }
 
-  async findRoleGates(
-    chapterId: string,
-  ): Promise<{ id: string; required_permissions: string[] }[]> {
-    // Paged over the primary key: PostgREST caps a response at 1000 rows with
-    // no error, and a gate missed here is a permission string reissued to a
-    // role that then reads a channel nobody chose for it.
-    const rows = await fetchAllPages(
-      (from, to, withCount) =>
-        this.supabase
-          .from('chat_channels')
-          .select(
-            'id, required_permissions',
-            withCount ? { count: 'exact' } : undefined,
-          )
-          .eq('chapter_id', chapterId)
-          .eq('type', 'ROLE_GATED')
-          .order('id', { ascending: true })
-          .range(from, to),
-      { pageSize: 1000 },
-    );
-    return rows.map((row) => ({
-      id: row.id,
-      required_permissions: row.required_permissions ?? [],
-    }));
-  }
-
   /**
-   * Paged over a total order, like `findRoleGates`: PostgREST caps a
+   * Paged over a total order: PostgREST caps a
    * response at 1000 rows with no error, and a channel dropped here would be
    * left out of what the category editor says a save moves.
    */
@@ -159,7 +130,7 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
     // list can fail, and a channel created after it was read is missing from
     // it: any id it didn't answer is read here as before, so this answer
     // never depends on either.
-    if (hasSharedRead(channelsByChapterKey(chapterId))) {
+    if (hasSharedRead(sharedReadKeys.chapterChannels(chapterId))) {
       const listed = await this.findByChapter(chapterId).catch(() => null);
       if (listed) {
         const wanted = new Set(ids);
