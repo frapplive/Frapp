@@ -23,6 +23,7 @@ import { readClientDevice } from "./client-device";
 import { useAuthSession } from "./auth-session";
 import { queryClient } from "./query-client";
 import { createRejectedSessionHandler } from "./rejected-session";
+import { dropAllStagedPhotos } from "./chat/staged-photos";
 import { createFreshAuthTokenReader } from "./fresh-auth-token";
 import { reportAuthFailure } from "./sentry/auth-failures";
 import { rolePreviewStore, useRolePreview } from "./role-preview-store";
@@ -96,6 +97,9 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
     rolePreviewStore.stop();
     // And every form draft kept for a screen to come back to (#4593).
     dropAllKeptDrafts();
+    // And the chat photos waiting to send: the rest of their uploads would
+    // be asked for under the new chapter, and refused (#8182).
+    dropAllStagedPhotos();
   }, [chapterId]);
 
   // A form draft kept for a screen to come back to (#4593) is the signed-in
@@ -107,6 +111,8 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
     previousUserId.current = userId;
     if (previous === undefined || previous === userId) return;
     dropAllKeptDrafts();
+    // The same for the chat photos they had waiting to send (#8182).
+    dropAllStagedPhotos();
     // So does a role preview: it was the other account's officer's.
     rolePreviewStore.stop();
   }, [userId]);
