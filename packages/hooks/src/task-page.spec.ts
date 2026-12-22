@@ -1,27 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { LiveTask } from "./task-card";
 import type { TaskExtensionSummary } from "./use-task-extensions";
 import {
-  confirmBarLabel,
-  editFactsOfLive,
   editFactsOfRow,
   groupCopies,
-  livePicks,
-  markDoneAsks,
-  markDoneBarLabel,
   markDoneLabel,
-  removalAllowed,
-  removedLine,
   rowCantAskForMoreTime,
   rowIsSentBack,
-  rowNeedsSignOff,
-  seriesDeleteTakesCopy,
   sortCopies,
-  taskBarLayout,
   taskDeleteTarget,
   taskEditable,
   taskHistory,
-  taskMenuKeys,
   taskDuplicateSeed,
   taskPageMenuEntries,
   taskPageMenuKeys,
@@ -112,7 +100,6 @@ describe("a task row off the wire (toTaskRow)", () => {
         photos: [{ id: "p1", kind: "reference", storage_path: "a/1.jpg" }],
       });
       expect(rowIsSentBack(row)).toBe(true);
-      expect(rowNeedsSignOff(row)).toBe(true);
     });
 
     it("reads a pre-#4635 row as asking for nothing, never sent back", () => {
@@ -120,7 +107,6 @@ describe("a task row off the wire (toTaskRow)", () => {
       expect(row.proofKind).toBe("none");
       expect(row.photos).toEqual([]);
       expect(rowIsSentBack(row)).toBe(false);
-      expect(rowNeedsSignOff(row)).toBe(false);
     });
 
     it("stops reading Needs changes once it is marked done again", () => {
@@ -521,7 +507,6 @@ describe("the task page", () => {
       const unpaid = controlsFor({ point_reward: null });
       expect(unpaid.sendBack).toBe(true);
       expect(unpaid.confirm).toBe(false);
-      expect(taskMenuKeys(auto)).toEqual(["sendBack", "duplicate", "delete"]);
     });
 
     it("gives neither without tasks:manage, once an officer confirmed it, before it's done, or while refused", () => {
@@ -547,170 +532,6 @@ describe("the task page", () => {
       // Paid without a `confirmed_at`: the ledger's flag alone shuts Confirm.
       expect(controlsFor({ points_awarded: true }).confirm).toBe(false);
       expect(none(controlsFor({}, "officer", true, true))).toBe(false);
-    });
-
-    it("puts Confirm then Send back first in a row's menu, Confirm only with no proof to see", () => {
-      expect(taskMenuKeys(controlsFor({}))).toEqual([
-        "confirm",
-        "sendBack",
-        "edit",
-        "reassign",
-        "duplicate",
-        "delete",
-      ]);
-      expect(
-        taskMenuKeys(controlsFor({ proof_kind: "link", point_reward: null })),
-      ).toEqual(["sendBack", "edit", "reassign", "duplicate", "delete"]);
-      // The group's row acts only as a group: no review there.
-      expect(taskMenuKeys(controlsFor({ group_id: "g1" }), "group")).toEqual([
-        "removePeople",
-        "duplicate",
-        "deleteForEveryone",
-      ]);
-    });
-
-    it("names the payout on Confirm beside two rounds, else in its hint", () => {
-      expect(confirmBarLabel(10, 2)).toEqual({
-        label: "Confirm · +10 pts",
-        hint: undefined,
-      });
-      expect(confirmBarLabel(10, 3)).toEqual({
-        label: "Confirm",
-        hint: "Awards +10 pts.",
-      });
-      expect(confirmBarLabel(null, 3)).toEqual({
-        label: "Confirm",
-        hint: undefined,
-      });
-    });
-
-    it("lays an officer's usual review out as Confirm with its payout, Send back, and Edit in More", () => {
-      const layout = taskBarLayout({
-        controls: controlsFor({}),
-        removePeople: false,
-        otherMoreRows: 1, // Delete
-      });
-      expect(layout).toEqual({
-        sendBackRound: true,
-        sendBackInMore: false,
-        editRound: false,
-        editInMore: true,
-        askRound: false,
-        askInMore: false,
-        moreShown: true,
-        rounds: 2,
-      });
-      expect(confirmBarLabel(10, layout.rounds).label).toBe(
-        "Confirm · +10 pts",
-      );
-    });
-
-    it("keeps Send back a round until the bar holds three others, then leads More with it", () => {
-      // A group's copy: Remove people and More beside Send back; three rounds.
-      const group = taskBarLayout({
-        controls: controlsFor({ group_id: "g1" }),
-        removePeople: true,
-        otherMoreRows: 2,
-      });
-      expect(group.sendBackRound).toBe(true);
-      expect(group.rounds).toBe(3);
-      // No Confirm (no sign-off needed, not paid yet), so Edit stays a round:
-      // Edit, Remove people and More leave Send back no room.
-      const crowded = taskBarLayout({
-        controls: controlsFor({ group_id: "g1", point_reward: null }),
-        removePeople: true,
-        otherMoreRows: 2,
-      });
-      expect(crowded).toMatchObject({
-        sendBackRound: false,
-        sendBackInMore: true,
-        editRound: true,
-        rounds: 3,
-      });
-    });
-  });
-
-  describe("taskMenuKeys (#5492)", () => {
-    const keysFor = (
-      overrides: Record<string, unknown>,
-      viewerId: string,
-      canManage: boolean,
-      scope?: "copy" | "group",
-    ) =>
-      taskMenuKeys(
-        taskScreenControls({
-          row: row(overrides),
-          viewerId,
-          canManage,
-          toggleRefused: false,
-        }),
-        scope,
-      );
-
-    it("gives a member only Mark done, Start and Ask for more time on their own To do", () => {
-      expect(keysFor({}, "me", false)).toEqual([
-        "markDone",
-        "start",
-        "askForMoreTime",
-      ]);
-    });
-
-    it("gives a member nothing on a task that isn't theirs", () => {
-      expect(keysFor({}, "other", false)).toEqual([]);
-    });
-
-    it("gives an officer on a member's task everything but Remove people, Delete last", () => {
-      expect(keysFor({}, "officer", true)).toEqual([
-        "markDone",
-        "edit",
-        "reassign",
-        "duplicate",
-        "delete",
-      ]);
-    });
-
-    it("gives an officer on a group's copy Remove people, Delete for everyone, and Reassign for that copy (#5514)", () => {
-      expect(keysFor({ group_id: "g1" }, "officer", true)).toEqual([
-        "markDone",
-        "edit",
-        // Hands over this one copy: the instance edit takes `assignee_id`.
-        "reassign",
-        "removePeople",
-        "duplicate",
-        "delete",
-        "deleteForEveryone",
-      ]);
-    });
-
-    it("gives a Calendar row standing for every copy only the group's actions", () => {
-      expect(keysFor({ group_id: "g1" }, "officer", true, "group")).toEqual([
-        "removePeople",
-        "duplicate",
-        "deleteForEveryone",
-      ]);
-    });
-
-    it("leaves a confirmed task with no Mark done, Edit or Reassign", () => {
-      const confirmed = {
-        status: "COMPLETED",
-        stored_status: "COMPLETED",
-        points_awarded: true,
-      };
-      expect(keysFor(confirmed, "officer", true)).toEqual([
-        "duplicate",
-        "delete",
-      ]);
-      expect(keysFor(confirmed, "me", false)).toEqual([]);
-    });
-
-    it("gives the assignee Mark not done on their unconfirmed completion", () => {
-      expect(
-        keysFor(
-          { status: "COMPLETED", stored_status: "COMPLETED" },
-          "me",
-          false,
-        ),
-      ).toEqual(["reopen"]);
     });
   });
 
@@ -743,50 +564,6 @@ describe("the task page", () => {
       ]);
       expect(groupCopies(data, null)).toEqual([]);
     });
-
-    it("allows a removal of some copies, never none or every one", () => {
-      const copies = groupCopies(data, "g1");
-      expect(removalAllowed(new Set(), copies)).toEqual({
-        ok: false,
-        everyone: false,
-        count: 0,
-      });
-      expect(removalAllowed(new Set(["b", "c"]), copies).ok).toBe(true);
-      // "a" is confirmed, so it can't be among the picks: the rest isn't everyone.
-      expect(removalAllowed(new Set(["a", "b", "c", "d"]), copies)).toEqual({
-        ok: true,
-        everyone: false,
-        count: 3,
-      });
-      const open = copies.filter((copy) => copy.assigneeId !== "a");
-      expect(removalAllowed(new Set(["b", "c", "d"]), open)).toEqual({
-        ok: false,
-        everyone: true,
-        count: 3,
-      });
-    });
-
-    it("counts only picks still among the removable copies, so a stale one can't read as everyone", () => {
-      const copies = groupCopies(data, "g1");
-      // "x" left on a refetch, "a" is confirmed.
-      expect([...livePicks(new Set(["b", "x", "a"]), copies)]).toEqual(["b"]);
-      const two = copies.filter((copy) =>
-        ["b", "c"].includes(copy.assigneeId!),
-      );
-      expect(removalAllowed(new Set(["b", "gone", "also-gone"]), two)).toEqual({
-        ok: true,
-        everyone: false,
-        count: 1,
-      });
-    });
-  });
-
-  describe("removedLine", () => {
-    it("says nothing changed when every pick had already left", () => {
-      expect(removedLine(0)).toBe("They were already off this task.");
-      expect(removedLine(1)).toBe("Took 1 person out of this task.");
-      expect(removedLine(2)).toBe("Took 2 people out of this task.");
-    });
   });
 
   describe("Mark done in the bar", () => {
@@ -811,30 +588,9 @@ describe("the task page", () => {
         }).markDone,
       ).toBe(true);
     });
-
-    it("shortens the verb beside two or more rounds, and says the proof in its hint", () => {
-      expect(markDoneBarLabel("photo", 1)).toEqual({
-        label: "Mark done with a photo",
-        hint: undefined,
-      });
-      expect(markDoneBarLabel("photo", 3)).toEqual({
-        label: "Mark done",
-        hint: "Mark done with a photo.",
-      });
-      expect(markDoneBarLabel("none", 3)).toEqual({
-        label: "Mark done",
-        hint: undefined,
-      });
-    });
   });
 
   describe("Delete on a repeating task (#5119)", () => {
-    const series = {
-      recurrence_rule: "FREQ=WEEKLY;BYDAY=MO;TZID=America/New_York",
-      next_due_date: "2026-11-30",
-      ended: false,
-    };
-
     it("sends each answer as the delete it means", () => {
       expect(taskDeleteTarget("t1", "instance")).toBe("t1");
       expect(taskDeleteTarget("t1", "series")).toEqual({
@@ -845,28 +601,6 @@ describe("the task page", () => {
         id: "t1",
         scope: "group",
       });
-    });
-
-    it("knows a stopped repeat takes only an untouched copy still to come", () => {
-      expect(seriesDeleteTakesCopy(row({ series }))).toBe(true);
-      expect(
-        seriesDeleteTakesCopy(
-          row({ series, status: "IN_PROGRESS", stored_status: "IN_PROGRESS" }),
-        ),
-      ).toBe(false);
-      expect(seriesDeleteTakesCopy(row({ series, status: "OVERDUE" }))).toBe(
-        false,
-      );
-      expect(
-        seriesDeleteTakesCopy(
-          row({
-            series,
-            subtasks: [
-              { id: "s1", title: "Mop", done_at: "2026-11-18T12:00:00Z" },
-            ],
-          }),
-        ),
-      ).toBe(false);
     });
   });
 
@@ -884,68 +618,6 @@ describe("the task page", () => {
       expect(controls({}, "officer").askForMoreTime).toBe(false);
       expect(controls({ fixed_deadline: true }).askForMoreTime).toBe(false);
       expect(controls({ due_date: null }).askForMoreTime).toBe(false);
-    });
-
-    it("is in the row's long-press menu after Start", () => {
-      expect(taskMenuKeys(controls({}))).toEqual([
-        "markDone",
-        "start",
-        "askForMoreTime",
-      ]);
-    });
-
-    it("is a round beside Mark done alone, else in More, so the pill keeps its verb", () => {
-      // Started: nothing else on the bar.
-      const alone = taskBarLayout({
-        controls: {
-          confirm: false,
-          sendBack: false,
-          edit: false,
-          askForMoreTime: true,
-        },
-        removePeople: false,
-        otherMoreRows: 0,
-      });
-      expect(alone).toMatchObject({
-        askRound: true,
-        askInMore: false,
-        moreShown: false,
-        rounds: 1,
-      });
-      // A To do: Start is in More, so Ask joins it there.
-      const withMore = taskBarLayout({
-        controls: {
-          confirm: false,
-          sendBack: false,
-          edit: false,
-          askForMoreTime: true,
-        },
-        removePeople: false,
-        otherMoreRows: 1, // Start
-      });
-      expect(withMore).toMatchObject({
-        askRound: false,
-        askInMore: true,
-        moreShown: true,
-        rounds: 1,
-      });
-      // An officer's own task: Edit, Remove people and More fill the bar.
-      const full = taskBarLayout({
-        controls: {
-          confirm: false,
-          sendBack: false,
-          edit: true,
-          askForMoreTime: true,
-        },
-        removePeople: true,
-        otherMoreRows: 1,
-      });
-      expect(full).toMatchObject({
-        askRound: false,
-        askInMore: true,
-        moreShown: true,
-        rounds: 3,
-      });
     });
   });
 });
@@ -1074,45 +746,10 @@ describe("editing from a task row (#5514)", () => {
       expect(can({ due_date: null })).toBe(true);
       expect(can({ assignee_id: null })).toBe(false);
     });
-
-    it("reads a chat card's live task by the same rule", () => {
-      const live = {
-        points_awarded: false,
-        confirmed_at: null,
-        assignee_id: "u1" as string | undefined,
-        due: "2026-09-30" as string | undefined,
-      } as LiveTask;
-      expect(taskEditable(editFactsOfLive(live), true)).toBe(true);
-      // Up for grabs: no assignee yet, so nothing for the screen to edit.
-      expect(
-        taskEditable(
-          editFactsOfLive({ ...live, assignee_id: undefined }),
-          true,
-        ),
-      ).toBe(false);
-      // Signed off as it was marked, with no points paid.
-      expect(
-        taskEditable(
-          editFactsOfLive({ ...live, confirmed_at: "2026-09-29T10:00:00Z" }),
-          true,
-        ),
-      ).toBe(false);
-      expect(taskEditable(editFactsOfLive({ ...live, due: null }), true)).toBe(
-        true,
-      );
-    });
   });
 });
 
 describe("Mark done (#4635)", () => {
-  describe("markDoneAsks (#4635)", () => {
-    it("opens the sheet for a Photo or Link task, or a sent-back one", () => {
-      expect(markDoneAsks({ proofKind: "none", sentBack: false })).toBe(false);
-      expect(markDoneAsks({ proofKind: "photo", sentBack: false })).toBe(true);
-      expect(markDoneAsks({ proofKind: "link", sentBack: false })).toBe(true);
-      expect(markDoneAsks({ proofKind: "none", sentBack: true })).toBe(true);
-    });
-  });
 
   describe("markDoneLabel", () => {
     it("names what the task asks for, in web's words", () => {

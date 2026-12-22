@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Image,
   Linking,
@@ -54,17 +54,23 @@ import {
   type PendingTaskPhoto,
 } from "@/lib/tasks/task-photos";
 import {
+  TASK_ADD_PEOPLE_WORDS,
+  useTaskAddPeople,
+} from "@repo/hooks/task-add-people";
+import {
   taskPageMenuEntries,
   taskPageMenuKeys,
   taskPersonMenuKeys,
   type TaskPersonMenuKey,
 } from "@repo/hooks/task-page";
 import { asRoute } from "@/lib/href";
+import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CALENDAR_TASKS_PATH, taskEditPath, taskPath } from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
 import { ActionBar } from "../ui/action-bar";
 import { TaskHeadView } from "./task-head";
+import { Beside, openBeside, type Box } from "../ui/beside";
 import { Button, IconButton } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Face } from "../ui/face";
@@ -876,7 +882,8 @@ function TaskBar({
 /**
  * People (R3Phones' "A task shared by four"): everyone the task went to,
  * where each part stands. A row opens that person's part, where their
- * choice is; Take off this task is in its menu, last and in red.
+ * choice is; Take off this task is in its menu, last and in red. On a group
+ * task Add people opens the finder beside the heading (#8303).
  */
 function People({
   page,
@@ -901,9 +908,55 @@ function People({
   );
   const onNudge = (them: TaskPagePerson) =>
     nudge({ id: them.taskId, assigneeId: them.userId });
+  const add = useTaskAddPeople(page, {
+    hold: hold.hold,
+    onAdded: (line) => toast({ line, track: "task-screen: people added" }),
+  });
+  const header = useRef<View>(null);
+  const [addAt, setAddAt] = useState<Box | null>(null);
   return (
     <View>
-      <SectionHeader title={TASK_PAGE_WORDS.people} count={people.count} />
+      <View ref={header} collapsable={false}>
+        <SectionHeader
+          title={TASK_PAGE_WORDS.people}
+          count={people.count}
+          action={
+            add.offered ? (
+              <LinkButton
+                label={TASK_ADD_PEOPLE_WORDS.open}
+                onPress={() => openBeside(header.current, setAddAt)}
+              />
+            ) : undefined
+          }
+        />
+      </View>
+      <Beside
+        wide
+        at={addAt}
+        label={TASK_ADD_PEOPLE_WORDS.open}
+        onClose={() => {
+          setAddAt(null);
+          add.dismiss();
+        }}
+      >
+        <WhoFinder
+          peopleOnly
+          label={TASK_ADD_PEOPLE_WORDS.open}
+          choices={add.choices}
+          loading={add.loading}
+          picked={add.picked}
+          held={add.held}
+          onToggle={add.toggle}
+          submit={{
+            ...add.submit,
+            onPress: async () => {
+              const added = await add.submit.onPress();
+              if (added) setAddAt(null);
+              return added;
+            },
+          }}
+        />
+      </Beside>
       <Group>
         {people.rows.map((person) => (
           <Row
