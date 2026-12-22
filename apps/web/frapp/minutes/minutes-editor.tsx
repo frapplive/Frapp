@@ -8,9 +8,10 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { formatClockShort, formatDayTimeRange } from "@repo/formatting";
+import { formatClockShort } from "@repo/formatting";
 import { useMemberDisplayNames, useViewerUserId } from "@repo/hooks";
 import {
+  minutesEditorHead,
   minutesSaveLine,
   useMinutesEditor,
   type MinutesEditor,
@@ -25,7 +26,6 @@ import {
   clampMeetingVote,
   eventWebHref,
   meetingMinutesWebHref,
-  meetingTypeLabel,
   minutesVoteOutcome,
   type MeetingActionItem,
   type MeetingDecision,
@@ -64,6 +64,7 @@ import { errorToast, toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { minutesMenuAlone } from "@repo/hooks/minutes-menu";
 import { S } from "../ui/symbol";
+import { LinkMeeting } from "./link-meeting";
 import { useMinutesMenu } from "./minutes-menu";
 import { MinutesReadersChip, MinutesReadersRows } from "./minutes-readers";
 
@@ -337,7 +338,10 @@ function EditorBody({
   return (
     <>
       <EditorHead editor={editor} />
-      <MinutesReadersRows editor={editor} leave={leave} />
+      {/* Who reads them and their folder follow from the meeting. */}
+      {editor.meeting.event_id ? (
+        <MinutesReadersRows editor={editor} leave={leave} />
+      ) : null}
       <MinutesStaleBanner editor={editor} />
       <section className="fr:flex fr:flex-col fr:gap-2">
         <SectionHeader title={COPY.inShort} />
@@ -395,7 +399,8 @@ function EditorBody({
 
 /**
  * The type and the draft's chip (posted minutes: who can read them), the
- * meeting's name, when, and who wrote or posted them (R15Meetings). The
+ * meeting's name, when (Link a meeting while there is none), and who wrote or
+ * posted them (R15Meetings). The
  * name is the header's `h1` too. Readers and Filed in follow it (#7891).
  */
 function EditorHead({ editor }: { editor: MinutesEditor }) {
@@ -404,10 +409,7 @@ function EditorHead({ editor }: { editor: MinutesEditor }) {
   const { nameFor } = useMemberDisplayNames();
   const who = (userId: string | null) =>
     userId === null ? null : userId === viewerId ? COPY.you : nameFor(userId);
-  const when = formatDayTimeRange(
-    meeting.event_start_time,
-    meeting.event_end_time,
-  );
+  const { type, when } = minutesEditorHead(meeting);
   let line: string | null;
   if (meeting.status === "posted") {
     line = MINUTES_PAGE_COPY.postedBy(
@@ -428,11 +430,7 @@ function EditorHead({ editor }: { editor: MinutesEditor }) {
   return (
     <div className="fr:flex fr:flex-col fr:gap-1">
       <div className="fr:flex fr:items-center fr:gap-2 fr:text-label fr:text-text-muted">
-        <span>
-          {meeting.meeting_type === "other"
-            ? meetingTypeLabel(meeting.meeting_type, meeting.other_label)
-            : COPY.typeLine(meetingTypeLabel(meeting.meeting_type))}
-        </span>
+        <span>{type}</span>
         {editor.isDraft ? (
           <Chip>{COPY.draftBadge}</Chip>
         ) : (
@@ -447,6 +445,9 @@ function EditorHead({ editor }: { editor: MinutesEditor }) {
           {when}
         </p>
       ) : null}
+      {meeting.event_id ? null : (
+        <LinkMeeting meeting={meeting} editor={editor} />
+      )}
       {line ? (
         <p className="fr:m-0 fr:text-label fr:text-text-muted">{line}</p>
       ) : null}

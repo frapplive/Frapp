@@ -133,6 +133,11 @@ vi.mock("@/frapp/events/event-recorder", async () => {
     },
   };
 });
+// Its sheet is `link-meeting.spec.tsx`'s.
+vi.mock("@/frapp/minutes/link-meeting", async () => {
+  const { Text } = await import("react-native");
+  return { LinkMeeting: () => <Text>Link pill</Text> };
+});
 vi.mock("@/frapp/resources/resource-move", () => ({
   MoveResourceSheet: ({ files }: { files: readonly unknown[] }) => {
     state.moving = files;
@@ -260,6 +265,8 @@ function ready(
     clearFailure: vi.fn(),
     saveType: vi.fn(async () => true),
     saveReaders: vi.fn(async () => true),
+    linkEvent: vi.fn(),
+    unlinkEvent: vi.fn(),
     ...overrides,
   };
 }
@@ -456,10 +463,12 @@ describe("the minutes editor on the phone", () => {
     state.read = read;
     await draw();
     const text = screenText(tree!);
-    expect(text).toContain(MINUTES_PAGE_EDITOR_COPY.linkFirst);
     expect(text).toContain(MINUTES_PAGE_EDITOR_COPY.noMeeting);
-    expect(text).not.toContain(MINUTES_PAGE_EDITOR_COPY.post);
-    await press(MINUTES_PAGE_EDITOR_COPY.linkFirst);
+    // The pill is where the date goes; readers and folder wait for a meeting.
+    expect(text).toContain("Link pill");
+    expect(text).not.toContain("November 29");
+    expect(text).not.toContain(MINUTES_READERS_COPY.filedIn);
+    await press(MINUTES_PAGE_EDITOR_COPY.post);
     expect(read.post).not.toHaveBeenCalled();
   });
 

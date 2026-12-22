@@ -346,6 +346,23 @@ export class MeetingController {
     return dtoOf(await this.meetings.linkEvent(chapterId, id, userId, dto));
   }
 
+  // Like linking it, the service decides: the author, or a `meetings:edit`
+  // holder.
+  @Delete(':id/event')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Undo linking these minutes to an event, just after linking them: they go back to no event, and an event the link made is deleted. 409 `meeting.link_settled` once it is too late',
+  })
+  @ApiOkResponse({ type: MeetingDto })
+  async unlinkEvent(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<MeetingDto> {
+    return dtoOf(await this.meetings.unlinkEvent(chapterId, id, userId));
+  }
+
   @Put(':id/live-recording')
   @HttpCode(HttpStatus.NO_CONTENT)
   // Whoever may record the minutes, as the recording routes ask.

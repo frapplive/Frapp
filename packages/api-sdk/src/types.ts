@@ -3397,7 +3397,8 @@ export interface paths {
         put?: never;
         /** Link minutes that have no event (started with no meeting, or whose event was deleted) to one, or make one after the fact (new_event). 409 `meeting.event_linked` when they have one, `meeting.already_started` when that event has minutes */
         post: operations["MeetingController_linkEvent_v1"];
-        delete?: never;
+        /** Undo linking these minutes to an event, just after linking them: they go back to no event, and an event the link made is deleted. 409 `meeting.link_settled` once it is too late */
+        delete: operations["MeetingController_unlinkEvent_v1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -27871,6 +27872,36 @@ export interface operations {
                 "application/json": components["schemas"]["LinkMeetingEventDto"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingController_unlinkEvent_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {

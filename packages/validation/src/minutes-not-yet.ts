@@ -74,7 +74,8 @@ export const MINUTES_PAGE_EDITOR_COPY = {
   draftBadge: DRAFT_NOT_POSTED,
   /** Minutes this member may read but not change, opened by their address. */
   cantEdit: "You can't edit these minutes",
-  cantEditBody: "Only whoever wrote them, or an officer who edits minutes, can change them.",
+  cantEditBody:
+    "Only whoever wrote them, or an officer who edits minutes, can change them.",
   /** The head's type line, "Chapter meeting"; an Other type's own name stands alone. */
   typeLine: (type: string) => `${type} meeting`,
   /** The phone's bar, under Draft. */
@@ -130,6 +131,34 @@ export const MINUTES_PAGE_EDITOR_COPY = {
 } as const;
 
 /**
+ * Linking minutes to the meeting they are of, after the fact (#8302): the
+ * pill where the date goes, its list, and its Add it to the calendar step.
+ */
+export const MINUTES_LINK_COPY = {
+  link: "Link a meeting",
+  none: "No recent meetings without minutes",
+  add: "Add it to the calendar",
+  back: "Back to the list",
+  name: "Name",
+  namePlaceholder: "Chapter meeting",
+  nameNeeded: "Name the meeting first",
+  day: "Day",
+  time: "Time",
+  starts: "Starts",
+  to: "to",
+  ends: "Ends",
+  invited: "Invited",
+  addAndLink: "Add and link",
+  linked: (meeting: string) => `Linked to ${meeting}`,
+  /** Someone started minutes on it since the list was read. */
+  taken: (meeting: string) => `${meeting} already has minutes`,
+  failed: "Couldn't link the meeting",
+  /** The roles picked leave out whoever is writing the minutes. */
+  leavesYouOut: "Invite one of your own roles too",
+  undoFailed: "Couldn't undo the link",
+} as const;
+
+/**
  * Who reads a set of minutes, on its page (#7891, step B of #7889): the
  * Readers pill and its list, Filed in, and the lock chip on posted minutes.
  */
@@ -159,7 +188,8 @@ export const MINUTES_READERS_COPY = {
   /** The list's heading under the pill. */
   heading: "Who can read these minutes",
   /** Under it: the meeting's invite caps every row. */
-  headingLine: "Only people the meeting invites. Tick a group to add it to these minutes alone.",
+  headingLine:
+    "Only people the meeting invites. Tick a group to add it to these minutes alone.",
   /** Read-only for someone who can't change the list. */
   headingLineReadOnly: "Only people the meeting invites.",
   loading: "Loading who can read them",

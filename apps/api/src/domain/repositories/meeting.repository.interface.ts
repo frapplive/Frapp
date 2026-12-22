@@ -55,6 +55,8 @@ export type MeetingWrite = Partial<
     | 'posted_by'
     | 'posted_at'
     | 'readers_added'
+    | 'event_linked_at'
+    | 'event_link_undo'
   >
 >;
 
@@ -79,6 +81,11 @@ export interface IMeetingRepository {
    * (#6434), without reading posted minutes to find them.
    */
   findDrafts(chapterId: string, limit: number): Promise<Meeting[]>;
+  /**
+   * Every chapter's drafts linked to a meeting after `after` and at or before
+   * `before`: whose recording may still owe its people a notice (#8302).
+   */
+  findLinkedBetween(after: string, before: string): Promise<Meeting[]>;
   /**
    * Activity's Minutes reads in one round trip (`activity_minutes_reads`,
    * #6061): which ended events have minutes or are marked "No minutes", the
