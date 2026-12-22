@@ -124,4 +124,33 @@ describe("the start card beside the head's Start minutes", () => {
     expect(notesServer.notes).toContain("Dues talk");
     expect(notesServer.notes).toContain("Tess: Call to order");
   });
+
+  it("leaves the caret where the officer was typing when notes arrive under it", async () => {
+    notesServer.reset("Dues talk");
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <Page phase="upcoming" />
+      </QueryClientProvider>,
+    );
+    const box = await screen.findByLabelText<HTMLTextAreaElement>(
+      MINUTES_NOT_YET_COPY.notesLabel,
+    );
+    await waitFor(() => expect(box.value).toBe("Dues talk"));
+    await userEvent.type(box, " and", {
+      initialSelectionStart: 4,
+      initialSelectionEnd: 4,
+    });
+    expect(box.value).toBe("Dues and talk");
+    notesServer.notes = "Dues talk\n\nTess: Call to order";
+    await client.invalidateQueries();
+    await waitFor(() =>
+      expect(box.value).toBe("Dues and talk\n\nTess: Call to order"),
+    );
+    expect(box.selectionStart).toBe(8);
+    await userEvent.keyboard(" crews");
+    expect(box.value).toBe("Dues and crews talk\n\nTess: Call to order");
+  });
 });

@@ -2,6 +2,7 @@ import { createElement, type ReactNode } from "react";
 import { act, renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MEETING_NOTES_MAX_LENGTH } from "@repo/validation";
 import { notesServer as server } from "./meeting-notes-fixtures";
 
 vi.mock("./use-frapp-client", async () => {
@@ -47,7 +48,10 @@ describe("the start card, when its notes are written somewhere else", () => {
     });
     server.reset("Dues talk");
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
 
   const settle = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
 
@@ -96,6 +100,18 @@ describe("the start card, when its notes are written somewhere else", () => {
     expect(server.notes).toContain("Tess: Call to order");
   });
 
+  it("takes a transcript sent again after the member deleted it from the box", async () => {
+    const page = await mount();
+    await upload(page);
+    type(page, "Dues talk");
+    await settle(NOTES_SAVE_AFTER_MS + 10);
+    expect(server.notes).toBe("Dues talk");
+    await upload(page);
+    expect(page.result.current.card.notes).toBe(
+      "Dues talk\n\nTess: Call to order",
+    );
+  });
+
   it("shows the transcript in a box nobody is typing in, and saves nothing for it", async () => {
     const page = await mount();
     await upload(page);
@@ -118,17 +134,64 @@ describe("the start card, when its notes are written somewhere else", () => {
     expect(page.result.current.card.unsaved).toBe(false);
   });
 
-  it("keeps both when the card's save lands between the menu's read and its save", async () => {
-    server.notes = "";
+  /** The server takes `ms` to answer: reads as they were asked, saves as they land. */
+  const slowly = (ms: number) => {
+    const { GET, PUT } = server;
+    const wait = () => new Promise((resolve) => setTimeout(resolve, ms));
+    vi.spyOn(server, "GET").mockImplementation(async (path) => {
+      const answer = await GET(path);
+      await wait();
+      return answer;
+    });
+    vi.spyOn(server, "PUT").mockImplementation(async (path, init) => {
+      await wait();
+      return PUT(path, init);
+    });
+  };
+
+  it.each([0, 60, 120, 180, 240, 300])(
+    "keeps both when the card's save meets the menu's upload %i ms in",
+    async (into) => {
+      server.reset("");
+      const page = await mount();
+      slowly(100);
+      type(page, "Dues talk");
+      await settle(NOTES_SAVE_AFTER_MS - into);
+      let sent: Promise<unknown>;
+      act(() => {
+        sent = page.result.current.menu.send({
+          meetingId: "m1",
+          eventStart: "2026-12-15T23:00:00Z",
+          transcript: "Tess: Call to order",
+        });
+      });
+      await settle(4000);
+      await sent!;
+      expect(server.notes).toBe("Dues talk\n\nTess: Call to order");
+      expect(page.result.current.card.notes).toBe(server.notes);
+      expect(page.result.current.card.unsaved).toBe(false);
+    },
+  );
+
+  it("saves one at a time, so a slow save never lands over a newer one", async () => {
     const page = await mount();
-    type(page, "Dues talk");
-    await settle(NOTES_SAVE_AFTER_MS + 10);
-    // The menu read the notes before that save, so its text lacks the words.
-    server.notes = "Tess: Call to order";
-    await act(() => queryClient.invalidateQueries());
-    await settle(10);
-    await settle(NOTES_SAVE_AFTER_MS + 10);
-    expect(server.notes).toBe("Dues talk\n\nTess: Call to order");
+    const { PUT } = server;
+    let first = true;
+    vi.spyOn(server, "PUT").mockImplementation(async (path, init) => {
+      const ms = first ? 12_000 : 10;
+      first = false;
+      await new Promise((resolve) => setTimeout(resolve, ms));
+      return PUT(path, init);
+    });
+    let text = "Dues talk";
+    for (let n = 0; n < 10; n++) {
+      text += ` w${n}`;
+      type(page, text);
+      await settle(NOTES_SAVE_AFTER_MS + 10);
+    }
+    await settle(15_000);
+    expect(server.notes).toBe(text);
+    expect(page.result.current.card.notes).toBe(text);
   });
 
   it("leaves the box alone when its own saves come back while typing goes on", async () => {
@@ -143,12 +206,58 @@ describe("the start card, when its notes are written somewhere else", () => {
     expect(server.puts).toEqual(["Dues talk, th", "Dues talk, then crews"]);
   });
 
-  it("takes notes rewritten on the member's other device, once they are read", async () => {
-    const page = await mount();
-    server.notes = "Dues vote passed";
+  /** The member's other device saved, and this one reads the notes again. */
+  const elsewhere = async (notes: string) => {
+    server.notes = notes;
     await act(() => queryClient.invalidateQueries());
     await settle(10);
-    expect(page.result.current.card.notes).toBe("Dues vote passed");
+  };
+
+  it.each([
+    ["a correction", ["Dues talk"], "Dues vote"],
+    [
+      "a correction to the last line",
+      ["Dues", "Dues\nCrews at 5"],
+      "Dues\nCrews at 6",
+    ],
+    ["a deletion, back to an earlier text", ["Dues", "Dues\nCrews"], "Dues"],
+    ["everything cleared", ["Dues"], ""],
+  ])(
+    "takes %s made on the member's other device, and saves nothing for it",
+    async (_what, typed, theirs) => {
+      server.reset("");
+      const page = await mount();
+      for (const text of typed) {
+        type(page, text);
+        await settle(NOTES_SAVE_AFTER_MS + 10);
+      }
+      await elsewhere(theirs);
+      expect(page.result.current.card.notes).toBe(theirs);
+      await settle(NOTES_SAVE_AFTER_MS + 10);
+      expect(server.puts).toEqual(typed);
+      expect(server.notes).toBe(theirs);
+    },
+  );
+
+  it("knows its own notes with the blank start the draft leaves off", async () => {
+    server.reset("");
+    const page = await mount();
+    type(page, "  Dues talk");
+    await settle(NOTES_SAVE_AFTER_MS + 10);
+    await elsewhere("Dues talk");
+    expect(page.result.current.card.notes).toBe("Dues talk");
+  });
+
+  it("says so when the two are too long together to be saved", async () => {
+    const page = await mount();
+    type(page, "Dues talk, then crews");
+    await elsewhere("a".repeat(MEETING_NOTES_MAX_LENGTH));
+    expect(page.result.current.card.notes).toContain("Dues talk, then crews");
+    expect(page.result.current.card.saveStatus).toBe("failed");
+    expect(page.result.current.card.unsaved).toBe(true);
+    // Leaving sends nothing over what was written elsewhere.
+    page.unmount();
+    await settle(10);
     expect(server.puts).toEqual([]);
   });
 

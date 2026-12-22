@@ -5,6 +5,7 @@ import {
   useQuery,
   useQueryClient,
   queryOptions,
+  type QueryClient,
 } from "@tanstack/react-query";
 import { throwUnlessOk, type components } from "@repo/api-sdk";
 import { can, isModuleEnabled } from "@repo/validation";
@@ -618,13 +619,55 @@ export function useMeetingNotes(
   });
 }
 
-/** Save the caller's own notes; empty clears them. */
+const notesSaveKey = ["meetings", "notes", "save"] as const;
+
+/**
+ * Reads notes to build on, with no save of them from this device under way or
+ * landing meanwhile (#8475): a save that did is not in what was read, so it
+ * is read again. A save begun after this answers waits its turn behind the
+ * caller's own (`useSaveMeetingNotes`' scope).
+ */
+export async function readBetweenNoteSaves<T>(
+  queryClient: QueryClient,
+  read: () => Promise<T>,
+): Promise<T> {
+  const saves = queryClient.getMutationCache();
+  const saving = () => queryClient.isMutating({ mutationKey: notesSaveKey }) > 0;
+  for (;;) {
+    if (saving()) {
+      await new Promise<void>((resolve) => {
+        const stop = saves.subscribe(() => {
+          if (saving()) return;
+          stop();
+          resolve();
+        });
+      });
+    }
+    let saved = false;
+    const stop = saves.subscribe(() => {
+      saved ||= saving();
+    });
+    try {
+      const answer = await read();
+      if (!saved) return answer;
+    } finally {
+      stop();
+    }
+  }
+}
+
+/**
+ * Save the caller's own notes; empty clears them. Each save sends the whole
+ * text, so they go one at a time, in order: two at once could land the older
+ * one last.
+ */
 export function useSaveMeetingNotes() {
   const client = useFrappClient();
   const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
   return useMutation({
-    mutationKey: ["meetings", "notes", "save"],
+    mutationKey: notesSaveKey,
+    scope: { id: notesSaveKey.join("-") },
     mutationFn: async ({ id, notes }: { id: string; notes: string }) => {
       const { data, error } = await client.PUT("/v1/meetings/{id}/notes", {
         params: { path: { id } },
@@ -633,7 +676,11 @@ export function useSaveMeetingNotes() {
       if (error) throw error;
       return data;
     },
-    onSuccess: (data, { id, notes }) => {
+    onSuccess: async (data, { id, notes }) => {
+      // A read that began before this save would answer with the older text.
+      await queryClient.cancelQueries({
+        queryKey: meetingNotesKey(chapterId, id),
+      });
       queryClient.setQueryData(meetingNotesKey(chapterId, id), data);
       // The draft read's `notes` are the caller's own notes, the same store:
       // keep it in step, so the officer's notes box reopens on what was saved
@@ -641,7 +688,7 @@ export function useSaveMeetingNotes() {
       queryClient.setQueryData<MeetingDraftState>(
         meetingDraftKey(chapterId, id),
         (draft) =>
-          draft ? { ...draft, notes: notes.replace(/\s+$/u, "") } : draft,
+          draft ? { ...draft, notes: notes.trimEnd() } : draft,
       );
       void queryClient.invalidateQueries({
         queryKey: noteTakingKey(chapterId),

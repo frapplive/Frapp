@@ -5,11 +5,10 @@ import { notesServer } from "@repo/hooks/meeting-notes-fixtures";
 import { MINUTES_NOT_YET_COPY } from "@repo/validation";
 
 /**
- * The start card on the phone while the same officer's notes are written
- * somewhere else (#8475): a transcript sent through Start minutes, here or
- * from the web. The phone hides the card while its own Start minutes shows,
- * so the send runs beside it. The real hooks run; only the API client is
- * faked.
+ * The start card on the phone while a transcript is saved to the same notes
+ * by this app (#8475). The phone hides the card while its own Start minutes
+ * shows, so the send runs beside it here. The real hooks run; only the API
+ * client is faked.
  */
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,

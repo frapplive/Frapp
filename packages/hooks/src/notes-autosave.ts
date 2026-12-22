@@ -3,18 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import {
   MEETING_NOTES_MAX_LENGTH,
+  notesWithTranscript,
   type NotesSaveStatus,
 } from "@repo/validation";
 import { useSaveMeetingNotes } from "./use-meetings";
 
 /** How long typing rests before a note-taker's notes are saved. */
 export const NOTES_SAVE_AFTER_MS = 800;
-
-/** The notes as the server keeps them: no blank space at the end. */
-const kept = (text: string) => text.replace(/\s+$/u, "");
-
-/** How many of this box's own texts are remembered, to know one coming back. */
-const OWN_TEXTS = 8;
 
 /**
  * The box and notes written somewhere else, in one text (#8475). The box
@@ -31,10 +26,9 @@ export function mergeNotes(
 ): string {
   // Whole lines only: "Dues" didn't grow into "Dues vote" by an addition.
   const base = from.find((text) => text && theirs.startsWith(`${text}\n`));
-  const added = base === undefined ? theirs : theirs.slice(base.length);
-  if (!box.trim()) return added.replace(/^\n+/, "");
-  if (!added) return box;
-  return base === undefined ? `${kept(box)}\n\n${added}` : `${kept(box)}${added}`;
+  if (base === undefined) return notesWithTranscript(box, theirs);
+  const added = theirs.slice(base.length);
+  return box.trim() ? `${box.trimEnd()}${added}` : added.replace(/^\n+/, "");
 }
 
 /**
@@ -44,8 +38,7 @@ export function mergeNotes(
  * `unsaved` is true while typing waits to be stored: each app guards
  * leaving with it (web's `beforeunload`, the kits' unsaved guards).
  *
- * Shared by the legacy web notes box and the new tree's start card on web
- * and phone (#7281), so both save the same way.
+ * The start card's box on web and phone (`useMinutesStartCard`, #7281).
  *
  * `meetingId` may be null while the minutes aren't started: the text is held
  * and nothing saves until an id arrives, and the first save goes as soon as
@@ -56,7 +49,8 @@ export function mergeNotes(
  * transcript, the recorder's notes, the member's other device), so the box
  * follows it: with nothing unsaved it takes the server's text, and otherwise
  * the two are put together (`mergeNotes`) and saved. A box that didn't would
- * save its older text over them at the next keystroke (#8475).
+ * save its older text over them at the next keystroke (#8475). Something
+ * written on another device reaches it only when the notes are read again.
  */
 export function useNotesAutosave(
   meetingId: string | null,
@@ -79,23 +73,16 @@ export function useNotesAutosave(
   /** What a pending save will send, so leaving the page can send it now. */
   const pending = useRef<string | null>(null);
   /**
-   * The texts this box took from the server or sent to it, oldest first. The
-   * read answers with them again (each save, or a read that began before
-   * one), and that is not someone else writing. Minutes already started have
-   * none until the box takes their notes (`reset`): the empty box before that
-   * is not a text the server held.
+   * The texts sent and not yet known to have landed, oldest first. A read may
+   * answer with any of them, and that is not someone else writing.
    */
-  const own = useRef<string[]>(meetingId ? [] : [kept(initial)]);
+  const sent = useRef<string[]>([]);
   const mutate = useRef(save.mutateAsync);
   const idRef = useRef(meetingId);
   useEffect(() => {
     mutate.current = save.mutateAsync;
     idRef.current = meetingId;
   });
-
-  function remember(value: string) {
-    own.current = [...own.current, kept(value)].slice(-OWN_TEXTS);
-  }
 
   async function persist(
     value: string,
@@ -111,9 +98,12 @@ export function useNotesAutosave(
     pending.current = null;
     if (value === savedText.current) return true;
     setStatus("saving");
-    remember(value);
+    const kept = value.trimEnd();
+    sent.current = [...sent.current, kept];
     try {
       await mutate.current({ id, notes: value });
+      // Saves land in the order they were sent, so the ones before it are over.
+      sent.current = sent.current.slice(sent.current.indexOf(kept) + 1);
       savedText.current = value;
       setSaved(value);
       setStatus("saved");
@@ -142,7 +132,6 @@ export function useNotesAutosave(
     pending.current = null;
     savedText.current = value;
     latest.current = value;
-    remember(value);
     setSaved(value);
     setText(value);
     setStatus("idle");
@@ -150,34 +139,28 @@ export function useNotesAutosave(
 
   /** The notes read brought a text: this box's own, or someone else's. */
   function follow(theirs: string) {
-    if (own.current.includes(theirs)) return;
-    // Another writer built on the last text here, or, when a save crossed
-    // theirs on the way, on the one before it.
-    const from = own.current.slice(-2).reverse();
-    const settled = kept(latest.current) === kept(savedText.current);
-    const crossed =
-      settled &&
-      !theirs.startsWith(kept(latest.current)) &&
-      from.some((text) => text === "" || theirs.startsWith(`${text}\n`));
-    if (settled && !crossed) {
+    const box = latest.current;
+    const saved = savedText.current.trimEnd();
+    if (theirs === saved || sent.current.includes(theirs)) return;
+    if (box.trimEnd() === saved || box.trim() === theirs.trim()) {
       reset(theirs);
       return;
     }
-    const both = mergeNotes(latest.current, theirs, from);
-    remember(theirs);
-    // Too long together, `change` keeps the last text a leave would send:
-    // that is the one without theirs.
+    const both = mergeNotes(box, theirs, [...sent.current].reverse().concat(saved));
+    // The text a leave would send is the one without theirs.
     pending.current = null;
     savedText.current = theirs;
     setSaved(theirs);
     change(both);
+    // Too long together to be saved, and "Saved" would be untrue.
+    if (both.length > MEETING_NOTES_MAX_LENGTH) setStatus("failed");
   }
   const followed = useRef(follow);
   useEffect(() => {
     followed.current = follow;
   });
   useEffect(() => {
-    if (server !== undefined) followed.current(kept(server));
+    if (server !== undefined) followed.current(server.trimEnd());
   }, [server]);
 
   // Leaving within the pause before a save (a link, closing the page) sends
