@@ -72,6 +72,8 @@ export * from "./join-invite";
 export * from "./join-steps";
 export * from "./landing-channel";
 export * from "./legal-acceptance";
+// Add to Documents on a link in an Ask answer (#8555).
+export * from "./link-filing";
 export * from "./linked-apps";
 export * from "./meeting-capture";
 export * from "./meeting-sections-settings";
@@ -163,8 +165,7 @@ export * from "./use-ask-dictation";
 export * from "./use-ask-feedback";
 // Ask History (#7363): the member's kept chats.
 export * from "./use-ask-history";
-// The links in an answer, and Add to Documents on them (#8555).
-export * from "./link-filing";
+// The links in an answer (#8555).
 export * from "./use-ask-links";
 export * from "./use-ask-post";
 export * from "./use-ask-proposal-card";
