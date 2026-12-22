@@ -801,9 +801,11 @@ Run **Roll back the app update** in GitHub Actions
   that version are affected.
 - **`to`**: `store_build` sends those phones back to the JavaScript inside their store build.
   `update_group` republishes an earlier update group instead; copy its ID from the Expo dashboard
-  (Updates, the `production` branch) into **`group`**. The job refuses a group that isn't on the
-  `production` branch or wasn't built for `runtime_version`, because a republish lands on the
-  group's own branch and version, whatever the form says.
+  (Updates, the `production` or `beta` branch) into **`group`**. The job refuses a group from any
+  other branch, or one that wasn't built for `runtime_version`, because a copy keeps the group's
+  own version, whatever the form says.
+- **`ring`**: `everyone` (the default), or only `beta`'s or only `stable`'s phones. A deploy gives
+  both rings the same update, so a bad one is on both.
 - **`platform`**: `all`, `ios` or `android`.
 
 It publishes no new bundle, so it skips the guard, and it needs no laptop. It runs eas-cli from
@@ -813,18 +815,21 @@ before shipping again, or ship with `mobile_build: none`. `auto` is the default,
 on purpose. While `PRODUCTION_AUTO_DEPLOY` is `on` the next merge would replace it too, so the
 rollback refuses to run until you set that variable to `off`; set it back once the fix has merged.
 
-From a laptop, the same two commands are `npm run eas -- update:roll-back-to-embedded --channel
-production --runtime-version <version>` and `npm run eas -- update:republish --group <id>` (eas-cli
-24.8.0's flags, read from `--help` on 2026-11-12).
+From a laptop, the same two commands, once per channel, are `npm run eas --
+update:roll-back-to-embedded --channel <channel> --runtime-version <version>` and `npm run eas --
+update:republish --group <id> --destination-channel <channel>` (eas-cli 24.8.0's flags).
 
 The `preview` and `development` channels go through the same argument and env handling. There
 are no store-build records for those channels, so the native check is skipped there.
 
-A ring channel ([`apps/mobile/store/ring-channels.json`](../../../apps/mobile/store/ring-channels.json),
-#7638) is a second channel one profile's installed binaries can be switched to at runtime. The
-guard publishes to it exactly as to that profile's own channel (same environment, env and checks)
-and adds `EXPO_PUBLIC_FRAPP_RING=<ring>`. Today the only one is `staging-beta`, the staging
-profile's, for the ring proof; production has none until #7339 adds it.
+The `beta` channel is the beta release ring's
+([`release-rings.md` § On the phone](../../../spec/behavior/release-rings.md#on-the-phone)). The
+store app asks for it when its member is on beta, so the guard publishes to it exactly as to
+`production` (same environment, env and checks). Deploy production publishes to `production` and
+then copies that update to `beta`
+([`scripts/ci/copy-app-update.mjs`](../../../scripts/ci/copy-app-update.mjs)); after a publish by
+hand, make the same copy: `FROM=production TO=beta EXPECT=<sha> node scripts/ci/copy-app-update.mjs`,
+where `EXPECT` is any text in the update's message.
 
 ### 6.8 Frapp Staging
 

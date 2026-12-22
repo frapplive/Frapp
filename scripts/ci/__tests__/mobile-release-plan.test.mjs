@@ -380,7 +380,7 @@ describe("_mobile-update.yml", () => {
     assert.match(checkout.body, /ref: \$\{\{ inputs\.sha \}\}/);
     assert.match(checkout.body, /persist-credentials: false/);
     const withToken = all.map((s, i) => [s, i]).filter(([s]) => /EXPO_TOKEN: \$\{\{ secrets\.EXPO_TOKEN \}\}/.test(s.body));
-    assert.deepEqual(withToken.map(([s]) => s.name), ["Publish through the guard"]);
+    assert.deepEqual(withToken.map(([s]) => s.name), ["Publish through the guard", "Give the beta ring this update"]);
     const installs = all.map((s, i) => [s, i]).filter(([s]) => s.body.split("\n").some(runsInstall) || /scripts\/eas\.mjs --version/.test(s.body));
     assert.equal(installs.length, 2);
     for (const [, i] of installs) assert.ok(i < withToken[0][1], "every install runs before the token appears");

@@ -11,7 +11,7 @@ export type ReleaseRing = components["schemas"]["ReleaseRingDto"]["ring"];
  * (`spec/behavior/release-rings.md`). Under the `["user", "me"]` key, so it
  * goes with the account when another one signs in.
  */
-export function useMyReleaseRing() {
+export function useMyReleaseRing(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   return useQuery({
     queryKey: ["user", "me", "release-ring"] as const,
@@ -23,5 +23,6 @@ export function useMyReleaseRing() {
       return data.ring;
     },
     staleTime: 300_000,
+    enabled: options?.enabled ?? true,
   });
 }

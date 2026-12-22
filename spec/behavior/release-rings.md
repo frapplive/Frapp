@@ -22,6 +22,15 @@ The first line that fits decides:
 - Sign-in and the public pages come from whichever build the browser was last given.
 - Errors in Sentry carry the tag `ring`, and usage events in PostHog the property `release_ring`: which ring's build sent them.
 
+## On the phone
+
+- A ring is an update channel. The store app is built on `production`, which is stable's; a beta member's app asks for the `beta` channel's updates instead, and remembers it across launches. It is the one app from the store on either ring.
+- The app reads the ring at launch and whenever it changes. If it is on the other ring's channel, it downloads that channel's newest update, which then runs like any other: on the next launch, on a return after ten minutes away, or when the member presses Restart to update. A change of ring never restarts the app.
+- If beta has no update for the installed version, the app stays on stable and tries again the next time it is opened. Going back to stable always works: with no update there, the app runs the build from the store, as every stable phone does.
+- The move back works from any build on either ring, because every deploy gives both channels an update and the code that follows the ring is in both.
+- Frapp Staging, development builds and Expo Go have no ring.
+- Errors in Sentry carry the running channel as `expo.updates.channel`, and usage events in PostHog as `app_update_channel`.
+
 ## Setting a ring
 
 A chapter's ring is set by hand, on its row in `chapter_release_rings`. No client can write a ring: the tables have no policy, and only the API reaches them. A person's own ring goes with their account when it is deleted.
