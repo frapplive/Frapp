@@ -30,8 +30,7 @@ describe("NOTIFICATION_CATEGORIES", () => {
   // See the module docblock: `announcements` carries only URGENT traffic, and
   // URGENT bypasses the preference gate since #1041, so a switch would suppress
   // nothing until routine announcements are separated from emergencies
-  // (#1323); `admin` is chat reports and the Discord import notice, which no
-  // switch may silence; `default` is
+  // (#1323); `admin` is chat reports, which no switch may silence; `default` is
   // the service's fallback for a payload that omits a category. None is a
   // member preference.
   it("omits the categories that are not a member's to switch", () => {

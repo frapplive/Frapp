@@ -749,7 +749,7 @@ Each rule here builds on ADR-27's guard order: `ChapterGuard` resolves the tenan
    A contract test fails when a route requires a `council:` key without declaring the council kind ([§ 4.3](#43-tests-that-must-exist)).
 2. **Explicit-grant keys (D9).** `council:grades_import`, `council:eligibility_manage` and `council:matching_operate` are explicit-grant keys.
    - **`*` doesn't satisfy them.** `PermissionsGuard` today returns `true` on `*` before any key check (`permissions.guard.ts`), and `RbacService` does the same. Both check an `EXPLICIT_GRANT_PERMISSIONS` list first: a route requiring one of these passes only if one of the member's roles lists the key itself.
-   - **Role edits can't grant them.** Role create and update, tier edits, overrides, custom-role capabilities and the Discord import all refuse to add or remove these keys (`400 roles.permission.explicit_grant`). They move only through the council's explicit-grant page, `PUT /v1/council/explicit-grants/:permission`, one assignment per key, so naming someone a match operator never also grants GPA access. It:
+   - **Role edits can't grant them.** Role create and update, tier edits, overrides and custom-role capabilities all refuse to add or remove these keys (`400 roles.permission.explicit_grant`). They move only through the council's explicit-grant page, `PUT /v1/council/explicit-grants/:permission`, one assignment per key, so naming someone a match operator never also grants GPA access. It:
      - takes the council admin (the `PRESIDENT`-key role);
      - needs a verified council;
      - logs `grant` or `ungrant` in the access log;

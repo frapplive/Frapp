@@ -671,8 +671,7 @@ export function vocab(key: VocabKey, chapterConfig?: VocabConfig): string {
  * than inline sentence-case prose. `vocab()`'s own multi-word defaults are
  * sentence case — only the first word capitalized ("New member", "Pledge
  * class") — but the seeded role these terms describe is always displayed
- * fully capitalized elsewhere (e.g. the Discord-import role mapping step's
- * "New Member"), so a caller quoting the term as a proper noun should apply
+ * fully capitalized elsewhere ("New Member"), so a caller quoting the term as a proper noun should apply
  * this rather than assume `vocab()`'s casing.
  */
 export function titleCase(term: string): string {

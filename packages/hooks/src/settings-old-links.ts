@@ -31,8 +31,8 @@ import {
  * sign-in's return): the new page would land without it. One channel's
  * settings is no page of Settings: web's flip map sends it to the channel
  * with its details (`apps/web/frapp/flip-map.js`) before the window reads
- * it, and the phone's to the channel's details (#6450). Discord import (`tool=discord-import`) opens Chat's view, carrying
- * its page and Discord's return with it (3H step 5, #7697). A study zone's
+ * it, and the phone's to the channel's details (#6450). The old Discord
+ * import (`tool=discord-import`, gone in #8715) opens Chat. A study zone's
  * map editor (`page=study-zones&zone=<id|new>`, and `/geofences?zone=`,
  * which redirects there) opens the new one (#7713).
  */
@@ -152,42 +152,6 @@ function withCheckout(
     return { to: "today" };
   }
   return { ...link, carry: { ...link.carry, checkout } };
-}
-
-/**
- * Discord import (3H step 5, #7697): today's `tool=discord-import` opens
- * Chat's Discord import view. It reads its own page (`page=issues`, what
- * didn't come over) and Discord's return: `discord`, the outcome's code,
- * and `handshake`, the one-time token the view spends and strips. `wizard`
- * rode on an older return and still marks one.
- */
-const DISCORD_IMPORT_TOOL = "discord-import";
-const DISCORD_IMPORT_HOME: SettingHome = {
-  page: "chapter-chat",
-  tab: "chat",
-  view: "discord-import",
-};
-const DISCORD_IMPORT_CARRIES = ["page", "discord", "handshake", "wizard"];
-const READ_ON_DISCORD_IMPORT = [
-  "tab",
-  "tool",
-  "from",
-  "setting",
-  ...DISCORD_IMPORT_CARRIES,
-];
-
-function discordImportLink(query: Query): OldSettingsLink {
-  if (!readsAll(query, READ_ON_DISCORD_IMPORT)) return { to: "today" };
-  const carry = Object.fromEntries(
-    DISCORD_IMPORT_CARRIES.flatMap((key) => {
-      const value = query[key];
-      return value === undefined ? [] : [[key, value]];
-    }),
-  );
-  const link = onPage(DISCORD_IMPORT_HOME);
-  return link.to === "page" && Object.keys(carry).length > 0
-    ? { ...link, carry }
-    : link;
 }
 
 /** Your own settings' parameters the new Settings reads. */
@@ -350,7 +314,9 @@ export function oldSettingsWebLink(query: Query): OldSettingsLink | null {
       : { to: "today" };
   }
   if (!keys.some((key) => key !== "from")) return null;
-  if (query.tool === DISCORD_IMPORT_TOOL) return discordImportLink(query);
+  if (query.tool === "discord-import") {
+    return onPage({ page: "chapter-chat", tab: "chat" });
+  }
   return readsAll(query, READ_ON_SETTINGS)
     ? withCheckout(chapterLink(query), query.checkout)
     : { to: "today" };

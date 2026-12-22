@@ -5,7 +5,6 @@
  * API's {@link ActorReach} and keeps the rules only the API enforces.
  */
 import {
-  assignsAtRank,
   assignsRoleOnMemberAtRank,
   type RankCaller,
   ranksAtOrAbove,
@@ -56,21 +55,13 @@ function rankCaller(actor: ActorReach): RankCaller {
 }
 
 /**
- * `assignsAtRank` (`@repo/validation`) for an {@link ActorReach}: on a member
- * at or below the caller (above them, it is {@link canAssignRoleOnMemberAt}'s),
- * below their rank, or at it with `roles:assign_own_level` (#5725).
- */
-export function canAssignAt(actor: ActorReach, targetRank: number): boolean {
-  return assignsAtRank(rankCaller(actor), targetRank);
-}
-
-/**
  * Whether the actor may give or take away a role at `roleRank` on another
  * member at `memberRank`. Each edit on a member keeps its own rule, so
  * widening one never widens another:
  *
  * - roles (this one): on a member below the caller or at their own rank,
- *   {@link canAssignAt} (a peer since #5843). On a member ranked above them,
+ *   `assignsAtRank` (`@repo/validation`): below their rank, or at it with
+ *   `roles:assign_own_level` (#5725; a peer since #5843). On a member ranked above them,
  *   the President included, only roles ranked strictly below the caller
  *   ({@link canReach}), never their own rank even with
  *   `roles:assign_own_level` (Paul's option 3, relayed by Shawn, 2026-11-23,

@@ -36,36 +36,19 @@ const REQUIRED_ENV_VARS = [
 // unaffected, so no test or local flow depends on it being present.
 //   - EVENT_CHECK_IN_TOKEN_SECRET  per-environment HMAC key for check-in codes
 //
-// Also optional, same reasoning (#1243): the Discord bot import path. Unset,
-// `GET /v1/discord/availability` answers `available: false` and the wizard
-// greys the "Connect Discord" card out, leaving the DiscordChatExporter upload
-// flow as the only selectable source. Only the two routes that begin or confirm
-// a handshake 503 — `POST /v1/discord/connect` and `/connect/confirm`, the two
-// that call `assertAvailable()`; `GET`/`DELETE /v1/discord/connection` answer
-// 200 and the callback answers a redirect by contract. The upload flow is a
-// SEPARATE path, not a fallback that switches on — it works identically whether
-// or not any of these are set.
-//
-// All five are needed together; four of the five are not enough to run the
-// flow, which is why `DiscordOAuthService.isConfigured()` checks all of them
-// rather than degrading (`isAvailable()` then also asks Discord whether the
-// application behind them is set up right):
-//   - DISCORD_BOT_TOKEN      ONE global Frapp bot token (not per-tenant — the
-//                            per-chapter value is a guild id, in the database).
+// Also optional, same reasoning (#2878): a member linking their own Discord
+// account to the history their chapter imported. Unset, the link status answers
+// `available: false` and starting one answers 503. All four are needed
+// together (`DiscordOAuthService.isAvailable()`):
 //   - DISCORD_CLIENT_ID      the Discord application's client id, for the
 //                            authorize URL.
 //   - DISCORD_CLIENT_SECRET  for the server-to-server code exchange, which is
-//                            what proves the authorizing human runs the server.
+//                            what proves the account.
 //   - API_URL / APP_URL      the redirect URI must be registered in the Discord
 //                            Developer Portal EXACTLY as
 //                            `${API_URL}/v1/discord/connect/callback` (a stray
 //                            trailing `/v1` on API_URL is dropped first), and
 //                            the callback sends the browser back to `APP_URL`.
-//                            Whether it is registered is checked against
-//                            Discord at runtime (at boot, on a TTL, and before
-//                            each connect), and only where Discord's answer
-//                            lists the redirects; not here. See
-//                            `discord-application-check.ts`.
 //
 // Also optional, same reasoning (#238): email-based bulk invites. Unset,
 // `selectEmailProvider()` uses a no-op provider that logs instead of sending,

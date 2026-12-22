@@ -3,9 +3,9 @@ import { DiscordOAuthClientService } from './discord-oauth-client.service';
 
 /**
  * The authorize URL is the consent a human sees on Discord's screen, so what
- * it asks for is a product promise, not an implementation detail: the bot
- * install asks for the bot and the server list, and a member proving which
- * account is theirs (#2878) asks for their identity and nothing else.
+ * it asks for is a product promise, not an implementation detail: a member
+ * proving which account is theirs (#2878) is asked for their identity and
+ * nothing else.
  */
 function client(): DiscordOAuthClientService {
   const settings: Record<string, string> = {
@@ -25,7 +25,6 @@ describe('DiscordOAuthClientService.buildAuthorizeUrl', () => {
       client().buildAuthorizeUrl({
         state: 'state-1',
         redirectUri: REDIRECT,
-        grant: 'identify',
       }),
     );
 
@@ -38,14 +37,5 @@ describe('DiscordOAuthClientService.buildAuthorizeUrl', () => {
     // The account is shown every time, so a member signed in to the wrong
     // one sees it before approving.
     expect(url.searchParams.get('prompt')).toBe('consent');
-  });
-
-  it('keeps the bot install unchanged when no grant is named', () => {
-    const url = new URL(
-      client().buildAuthorizeUrl({ state: 'state-1', redirectUri: REDIRECT }),
-    );
-
-    expect(url.searchParams.get('scope')).toBe('bot identify guilds');
-    expect(url.searchParams.get('permissions')).toBe('66560');
   });
 });

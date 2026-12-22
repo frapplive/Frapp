@@ -11,7 +11,7 @@ import {
 } from '#domain/repositories/api-wake.repository.interface';
 import { movedToProduction } from '#domain/utils/deployment-environment';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
-import { apiBaseUrl } from '../services/discord-oauth.service';
+import { apiBaseUrl } from '#domain/utils/api-base-url';
 
 /**
  * The base `wake_api()` pokes (it appends `/health`), from `API_URL`: the

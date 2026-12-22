@@ -1,5 +1,7 @@
 ### ADR-26: Discord bot imports copy attachments inside Supabase, through an Edge Function (2026-09-29)
 
+> **2026-12-22:** the Discord import was removed ([#8715](https://github.com/frapplive/Frapp/issues/8715), Paul), so nothing calls the function any more. It goes in a follow-up. The decision and its reasons are kept below as they were.
+
 **Decision:** The owner chose this on 2026-09-29 as option 1 on [#2848](https://github.com/pdcarlson/Frapp/issues/2848).
 
 - A bot import's attachments are copied from Discord's CDN into the `chat-archive` bucket by a Supabase Edge Function, `discord-attachment-copy` (`supabase/functions/discord-attachment-copy/`). The file bytes never pass through the API.
