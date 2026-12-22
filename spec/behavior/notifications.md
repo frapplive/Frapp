@@ -88,7 +88,8 @@ What someone changing a push, the notification list or a notification setting ha
 
 ### Write paths
 - Each kind of preference row needs its own plain unique index, because PostgREST can't target the shared index, which is on an expression. Without it every save fails at runtime while the build stays green.
-- A setting for `imported`, `loading` or `ask_answer` messages is refused, because it would either do nothing or push placeholder text. Clearing one is still allowed, so an old row can always be removed.
+- The day's sign-ups card (`rush_signups`) never pushes, because each sign-up already sent its own push.
+- A setting for `imported`, `loading`, `ask_answer` or `rush_signups` messages is refused, because it would either do nothing or push placeholder text. Clearing one is still allowed, so an old row can always be removed.
 - The settings read for kinds reports only what the member set, because a kind has no single default to show and saving a shown default would create an override.
 
 ### Chapter-wide chat level

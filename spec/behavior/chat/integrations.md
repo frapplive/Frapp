@@ -27,6 +27,7 @@ What someone changing a slash command, a chat card or the plus menu has to know 
 ## Server-originated kinds (anti-forgery)
 - A card that says something happened, such as points given or a task made, is written only by the server after it happened. The send route refuses those kinds from a client.
 - Add a new kind like that to `SERVER_ONLY_KINDS`. `system_originated` never goes on the request body, because it is what lets the server past that check.
+- The recruitment sign-ups card is one a day per channel and stores the day and no names. Each reader's app fills it from their own recruitment read, so a reader without `rush:view` sees nobody and a deleted prospect leaves nothing in chat (#5985).
 - The writers of system notices, imported messages and posted Ask answers don't use the send route, so a check added only there doesn't cover them.
 
 ## Announcement gating
