@@ -97,7 +97,6 @@ function needsUnsetFeatureRead(
 /**
  * Only active zones count: a member can study only in those, and a zone with
  * sessions can't be deleted, so a chapter done with zones deactivates them.
- * The setup checklist reads this (`setup-checklist.ts`).
  */
 export function activeZoneCount(data: unknown): number | undefined {
   return Array.isArray(data)

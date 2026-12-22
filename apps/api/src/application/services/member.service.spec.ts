@@ -3662,6 +3662,31 @@ describe('MemberService', () => {
       expect(result.dismissed_ops_nudges).toEqual(['dues']);
     });
 
+    it('brings one back and keeps the others (the Undo, #6563)', async () => {
+      mockRepo.findById.mockResolvedValue({
+        ...member,
+        dismissed_ops_nudges: ['dues', 'setup-checklist'],
+      });
+      mockRepo.update.mockResolvedValue({} as Member);
+
+      await service.dismissOpsNudge('member-1', 'setup-checklist', false);
+
+      expect(mockRepo.update).toHaveBeenCalledWith('member-1', {
+        dismissed_ops_nudges: ['dues'],
+      });
+    });
+
+    it('does not write when there is nothing to bring back', async () => {
+      mockRepo.findById.mockResolvedValue({
+        ...member,
+        dismissed_ops_nudges: ['dues'],
+      });
+
+      await service.dismissOpsNudge('member-1', 'setup-checklist', false);
+
+      expect(mockRepo.update).not.toHaveBeenCalled();
+    });
+
     // The column was added after these rows existed, so a row read back from a
     // fixture or an older cache has no array at all. Spreading `undefined`
     // would throw before the write ever happened.

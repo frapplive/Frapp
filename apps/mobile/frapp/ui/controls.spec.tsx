@@ -357,6 +357,36 @@ describe("the menu", () => {
     expect(flat(drawn.props.style)).toMatchObject({ left: 120, top: 362 });
   });
 
+  // The dots' menu covered the dots and the page's title (#6563).
+  it('opens under its "..." button, never over it', async () => {
+    await act(async () => {
+      tree = create(
+        <MoreMenu
+          label="More for Setup"
+          entries={[{ label: "Hide setup", icon: "hide", onSelect: vi.fn() }]}
+        />,
+        {
+          createNodeMock: () => ({
+            measureInWindow: (
+              done: (x: number, y: number, w: number, h: number) => void,
+            ) => done(344, 60, 44, 44),
+          }),
+        },
+      );
+    });
+    act(() =>
+      pressable("More for Setup").props.onPress({
+        nativeEvent: { pageX: 366, pageY: 82 },
+      }),
+    );
+    const drawn = tree!.root.find(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityRole === "menu",
+    );
+    expect(flat(drawn.props.style)).toMatchObject({ top: 112 });
+  });
+
   it("stands on the point when it opens above, still inside the window", () => {
     const menu = { width: 236, height: 200 };
     const frame = { width: 402, height: 874 };

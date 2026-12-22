@@ -6,6 +6,7 @@ import { composerAnatomy } from "@repo/theme/tokens";
 import { cn } from "../ui/cn";
 import { COMPOSER_GLYPH } from "../ui/composer-glyphs";
 import { FOCUS_CLASS, REACH_CLASS } from "../ui/focus";
+import { ProgressRing } from "../ui/progress";
 import { S } from "../ui/symbol";
 import type { StagedFile } from "./staged-files";
 
@@ -145,15 +146,7 @@ function UploadTile({
   );
 }
 
-const RING = composerAnatomy.uploadRing;
-const LINE = composerAnatomy.uploadRingLine;
-const R = (RING - LINE) / 2;
-const AROUND = 2 * Math.PI * R;
-
-/**
- * The ring over a file going up: a faint track and the share sent drawn
- * round it from the top, clockwise. The phone's `UploadRing` draws the same.
- */
+/** The ring over a file going up, never quite empty so it reads as started. */
 function UploadRing({
   progress,
   percent,
@@ -161,42 +154,19 @@ function UploadRing({
   progress: number;
   percent: number;
 }) {
-  const shown = Math.min(
-    1,
-    Math.max(composerAnatomy.uploadRingLeast, progress),
-  );
   return (
-    <svg
+    <ProgressRing
       role="progressbar"
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={percent}
       aria-label={COMPOSER_WORDS.uploadProgress}
-      width={RING}
-      height={RING}
-      viewBox={`0 0 ${RING} ${RING}`}
       data-part="upload-ring"
-    >
-      <circle
-        cx={RING / 2}
-        cy={RING / 2}
-        r={R}
-        fill="none"
-        strokeWidth={LINE}
-        className="fr:stroke-text-off"
-      />
-      <circle
-        cx={RING / 2}
-        cy={RING / 2}
-        r={R}
-        fill="none"
-        strokeWidth={LINE}
-        strokeLinecap="round"
-        strokeDasharray={`${AROUND} ${AROUND}`}
-        strokeDashoffset={AROUND * (1 - shown)}
-        transform={`rotate(-90 ${RING / 2} ${RING / 2})`}
-        className="fr:stroke-text fr:transition-all fr:duration-micro fr:motion-reduce:transition-none"
-      />
-    </svg>
+      share={Math.max(composerAnatomy.uploadRingLeast, progress)}
+      size={composerAnatomy.uploadRing}
+      line={composerAnatomy.uploadRingLine}
+      trackClass="fr:stroke-text-off"
+      fillClass="fr:stroke-text"
+    />
   );
 }

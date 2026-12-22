@@ -295,6 +295,8 @@ export * from "./onboarding-you";
 // `selectOpsNudge` carries the spec's priority order, which is behavior rather
 // than presentation, so it is shared too rather than re-derived per surface.
 export * from "./ops-nudges";
+// The officer setup checklist, web, the phone and the API (#6563).
+export * from "./setup-checklist";
 // s02's "Already in a chapter?" line, shared by web `/join` and the phone.
 // The People settings pages' words, web and the phone (#6029).
 export * from "./people-settings-copy";

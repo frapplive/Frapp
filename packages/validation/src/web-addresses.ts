@@ -680,6 +680,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   // Intelligence (`/ask`) gets one when its conversations get ids (#4704).
   { path: "/ask", params: [], phone: [{ pathname: "/ask" }] },
   { path: "/whats-new", params: [], phone: [{ pathname: "/whats-new" }] },
+  { path: "/setup", params: [], phone: [{ pathname: "/setup" }] },
   { path: "/meetings/[id]", params: [], phone: null },
   { path: "/meetings/[id]/notes", params: [], phone: null },
   { path: "/meetings/[id]/transcript", params: [], phone: null },
