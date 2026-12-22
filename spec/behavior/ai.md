@@ -19,7 +19,7 @@ A line marked *(untested)* is built but no test pins it.
 - The roster, events, dues, points and attendance are never indexed. Tools read them at answer time (dues have no tool yet), because an index is stale after its last run and can't be counted or summed.
 - Each Ask tool mirrors a route, needs that route's permission and module, and can only read or prepare a card.
 - A member's phone, email and address never reach a model. Asked for them, the server fills a card under the answer that the model never sees (Paul, 2026-12-03, picked over changing the privacy policy).
-- That contact card is never kept by diagnostics or a report, and never posted to a channel *(untested)*.
+- That contact card is never kept by a report, and never posted to a channel *(untested)*.
 - Ask reads the backwork library's catalog and never a file. No file is read, indexed or quoted, and no link or storage key reaches the model (Paul, 2026-11-16).
 
 ## Chat as a source
@@ -119,7 +119,6 @@ A No isn't a promise that nothing about the member reaches a model, and the priv
 - `@Frapp` anywhere in a message makes the whole message a question, and until the app knows whether the member has Ask the message is held. Both are because a question posted by mistake can't be taken back.
 - In a thread, a reply naming `@Frapp` is refused rather than posted, because the member expects a private answer.
 - Only the typed words are sent, plus the channel's name. The messages around the question and a staged reply are not, so channel text is never an instruction *(staged reply untested)*.
-- The diagnostics window keeps nothing asked from a channel, because the "answers are being saved" line isn't shown there.
 
 ### Posting an answer to the channel
 
@@ -166,7 +165,7 @@ The server still answers this, but no screen in the new app calls it. These rule
 - Every point quotes the message it rests on. That proves where the line came from, not that its sentence is right.
 - There is no overall paragraph, because nobody can check one.
 - It proposes nothing, because a suggestion made from a private read would outlive it.
-- The server keeps no summary, prompt or point, and the diagnostics window never covers it *(untested)*. A report is the only way any of it is kept.
+- The server keeps no summary, prompt or point *(untested)*. A report is the only way any of it is kept.
 - The model is told not to repeat contact details *(untested)*.
 - It has no switch and no sheet version of its own, because the sheet names kinds of data, not features.
 
@@ -243,12 +242,11 @@ The server still answers this, but no screen in the new app calls it. These rule
 
 ## Stored AI text
 
-Frapp keeps the text of prompts and answers in these six places. The sixth, Ask chats, is pending Paul's review of #7430. Besides them, a waiting suggestion or card holds its text and quote, and the question behind it encrypted, until it is decided or expires, and a minutes draft is held until the minutes are posted.
+Frapp keeps the text of prompts and answers in these five places. The last, Ask chats, is pending Paul's review of #7430. Besides them, a waiting suggestion or card holds its text and quote, and the question behind it encrypted, until it is decided or expires, and a minutes draft is held until the minutes are posted.
 
 | What | Who reads it | How long |
 | --- | --- | --- |
 | An answer, draft, suggestion or summary a member reports | The Frapp team | 30 days, encrypted |
-| Beta diagnostics: Ask questions and answers in one chapter | The Frapp team | 14 days, encrypted |
 | Suggested agenda items, added or dismissed | The event's editors, then the prompt for meetings with the same audience | Until the event, or the minutes they came from, are deleted |
 | What people change in a suggestion | The Frapp team, and later suggestions in the same chapter | 90 days, words encrypted |
 | AI's note on a request for more time | The officers who decide it | With the request, or the member's account *(untested)* |
@@ -259,14 +257,14 @@ Frapp keeps the text of prompts and answers in these six places. The sixth, Ask 
 - Traces and thumbs go after 90 days, and sooner when the member leaves, deletes their account or says No. Nobody in the chapter reads them.
 - A provider may hold a request for a short time to check for abuse. Frapp can't delete that copy, so the privacy page says so.
 - The privacy page has to name what is stored. A new kind of stored text means changing it. It is behind now: it names neither suggested agenda items nor AI's note on a request for more time, and still describes the Activity notes that were removed. Changing it is Paul's call.
-- Neither reports nor diagnostics hold meeting audio or Standards material *(untested)*.
+- Reports hold no meeting audio or Standards material *(untested)*.
 - A posted answer is a chat message from then on, kept and deleted as one, because the asker chose to publish it.
 - A suggestion sent to the next agenda keeps a copy of its words for a day, so Undo can put it back.
 
 Ask chats:
 
 - Without the encryption key nothing is kept. There is no plaintext fallback.
-- They keep answers that drew on chat, unlike diagnostics, because only the member who was shown the answer reads it again. Such an answer is taken out when one of those authors stops sharing with AI: at once on a No, within the hour otherwise.
+- They keep answers that drew on chat, because only the member who was shown the answer reads it again. Such an answer is taken out when one of those authors stops sharing with AI: at once on a No, within the hour otherwise.
 - The team has no way to read them, on purpose. Don't build one.
 - Keeping them did not make a new consent version, because storing text in Frapp sends nothing new to a provider (Paul, 2026-11-16).
 
@@ -278,13 +276,6 @@ What people change in a suggestion:
 - A record goes when the member who decided, or the one it was made for, leaves, says No or deletes their account *(the account half untested)*.
 - Ask reads it live, per chapter (Paul, 2026-12-01): counts from everyone's cards, words only from the asking member's own. No model is trained on it.
 - No scheduled routine reads it. Paul retired that on 2026-12-14 with every agent read of the app's databases (#7943).
-
-Beta diagnostics:
-
-- The president turns it on, and the yes is in the audit log. Nothing extends the end date, and everything kept goes with the window.
-- The president can turn it off even with AI off.
-- An exchange is kept only when the member's screen showed the "answers are being saved" line first, and never when the answer drew on chat.
-- A member's exchanges go when they leave, delete their account or say No.
 
 Reports:
 
