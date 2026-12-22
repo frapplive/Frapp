@@ -26,6 +26,7 @@ import {
   useFrappClient,
   type FrappClient,
 } from "./use-frapp-client";
+import { accessibleChaptersQuery } from "./use-chapters";
 import { invalidatePointReads } from "./use-points";
 import { forgetGoneQueries, memberOwnQuery } from "./gone-record";
 import {
@@ -756,28 +757,63 @@ export function useUpdateOnboarding() {
  * than a queued write — but the "forever" case is gone, so it is not claimed
  * here.
  *
- * One consequence of that same change is worth knowing at this call site: an
- * offline dismissal now **fails** instead of resuming on reconnect. `onError`
- * below is a deliberate no-op, so the card stays gone for the session and the
- * next `GET /v1/chapters` re-offers it. That is the documented behaviour for a
- * failed dismissal either way — the member closes it again — and #1754 accepts
- * the same trade repo-wide rather than keeping an accidental queue with no UI.
+ * So an offline dismissal **fails** instead of resuming on reconnect, and
+ * `onError` puts the card back. It undoes this one key rather than restoring a
+ * snapshot, because a second dismissal may already be marked behind it.
  */
 export function useDismissOpsNudge() {
   const client = useFrappClient();
+  const chapterId = useActiveChapterId();
   const queryClient = useQueryClient();
+  const mark = (moduleKey: MemberDismissalKey, dismissed: boolean) =>
+    queryClient.setQueryData(accessibleChaptersQuery(client).queryKey, (list) =>
+      list?.map((row) => {
+        if (row.chapter_id !== chapterId) return row;
+        const others = (row.dismissed_ops_nudges ?? []).filter(
+          (key) => key !== moduleKey,
+        );
+        return {
+          ...row,
+          dismissed_ops_nudges: dismissed ? [...others, moduleKey] : others,
+        };
+      }),
+    );
   return useMutation({
     mutationKey: ["members", "dismiss-ops-nudge"],
     scope: { id: "ops-nudge-dismiss" },
-    mutationFn: async (body: { module_key: MemberDismissalKey }) => {
+    mutationFn: async ({
+      module_key,
+      dismissed = true,
+    }: {
+      module_key: MemberDismissalKey;
+      /** `false` brings the card back (the setup checklist's Undo, #6563). */
+      dismissed?: boolean;
+    }) => {
       const { data, error } = await client.PATCH(
         "/v1/members/me/ops-nudges/dismiss",
-        { body },
+        { body: { module_key, dismissed } },
       );
       if (error) throw error;
       return data;
     },
-    onSuccess: () => {
+    // Gone (or back) on the press; the list read after it settles is the truth.
+    onMutate: async ({ module_key, dismissed = true }) => {
+      const { queryKey } = accessibleChaptersQuery(client);
+      const list = queryClient.getQueryData(queryKey);
+      if (!list) return undefined;
+      const was =
+        list
+          .find((row) => row.chapter_id === chapterId)
+          ?.dismissed_ops_nudges?.includes(module_key) ?? false;
+      // A list read already on its way would answer from before the save.
+      await queryClient.cancelQueries({ queryKey });
+      mark(module_key, dismissed);
+      return { was };
+    },
+    onError: (_error, { module_key }, context) => {
+      if (context) mark(module_key, context.was);
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["chapters"] });
     },
   });

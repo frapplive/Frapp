@@ -812,7 +812,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
     render(<AskPage />);
     expect(
       screen.getByText(
-        "I couldn't find that in your chapter's documents, minutes or records.",
+        "I couldn't find that in your chapter's documents, minutes or records, or in Frapp's help pages.",
       ),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Think harder" }));

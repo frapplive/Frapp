@@ -27,6 +27,8 @@ const data = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: data.push, replace: vi.fn() }),
 }));
+// A new chapter's setup, over these, has its own spec.
+vi.mock("./setup-row", () => ({ SetupRow: () => null }));
 vi.mock("./use-shell-access", () => ({
   useShellAccess: () => ({ access: { kind: data.kind } }),
 }));

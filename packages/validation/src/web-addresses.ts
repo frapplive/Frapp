@@ -681,6 +681,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   { path: "/ask", params: [], phone: [{ pathname: "/ask" }] },
   { path: "/new", params: [], phone: null },
   { path: "/whats-new", params: [], phone: [{ pathname: "/whats-new" }] },
+  { path: "/setup", params: [], phone: [{ pathname: "/setup" }] },
   { path: "/meetings/[id]", params: [], phone: null },
   { path: "/meetings/[id]/notes", params: [], phone: null },
   { path: "/meetings/[id]/transcript", params: [], phone: null },

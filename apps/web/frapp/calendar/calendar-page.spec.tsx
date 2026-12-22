@@ -76,6 +76,7 @@ vi.mock("@repo/hooks/use-task-nudges", async (importOriginal) => ({
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push, replace: state.replace }),
+  usePathname: () => "/events",
   useSearchParams: () => state.params,
 }));
 vi.mock("../chat/chapter-modules", () => ({

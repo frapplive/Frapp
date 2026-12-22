@@ -116,6 +116,30 @@ export function viewerImages(
     }));
 }
 
+/**
+ * The photo a message's Copy Image copies (#8634). The clipboard holds one
+ * picture, so it is the photo the menu was opened on. `pressedId` is
+ * whichever of the message's files was pressed: a video or a document has no
+ * picture to copy, even beside a photo. Opened on no file (the message's
+ * words, its "..."), it is the message's only photo, and with several there
+ * is no one photo to mean, so the row isn't offered.
+ */
+export function photoToCopy(
+  photos: readonly ViewerImage[],
+  pressedId: string | null,
+): ViewerImage | null {
+  if (pressedId === null) return photos.length === 1 ? photos[0]! : null;
+  return photos.find((photo) => photo.id === pressedId) ?? null;
+}
+
+/** The types that may be see-through, which a JPEG would fill in black. */
+const SEE_THROUGH_TYPES = new Set(["image/png", "image/webp", "image/gif"]);
+
+/** Whether a picture of this type may be see-through, so it stays a PNG. */
+export function maybeSeeThrough(contentType: string | null): boolean {
+  return SEE_THROUGH_TYPES.has(baseType(contentType) ?? "");
+}
+
 /** How many photos and files one message carries: `@repo/validation`'s. */
 export { CHAT_FILE_LIMIT } from "@repo/validation";
 

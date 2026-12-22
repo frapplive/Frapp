@@ -2762,7 +2762,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Dismiss an ops-module setup nudge */
+        /** Dismiss an ops-module setup nudge, or bring it back */
         patch: operations["MemberController_dismissOpsNudge_v1"];
         trace?: never;
     };
@@ -9660,6 +9660,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/chapters/current/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The setup checklist's lines the caller can do, and which are done */
+        get: operations["ChapterSetupController_read_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -12250,6 +12267,11 @@ export interface components {
              * @enum {string}
              */
             module_key: "dues" | "events" | "tasks" | "points" | "setup-checklist";
+            /**
+             * @description `false` brings the card back: the Undo beside "Setup hidden" (#6563).
+             * @default true
+             */
+            dismissed: boolean;
         };
         CreateInviteDto: {
             /** @description Role name to assign: one of the chapter's roles (400 otherwise), ranked below the caller and never one carrying `*` (403 otherwise; #1830). Omit to use the chapter's configured default invite role. */
@@ -20493,6 +20515,26 @@ export interface components {
             source: "interest_form" | "council_registration" | "council_import";
             /** @description Only when the PNM chose to share it. */
             phone: string | null;
+        };
+        /** @enum {string} */
+        SetupLineKey: "members" | "roles" | "event" | "document" | "study-zone";
+        ChapterSetupLineDto: {
+            key: components["schemas"]["SetupLineKey"];
+            done: boolean;
+            /** @description `members`: how many are in the chapter. `roles`: how many hold an office. Null on the other lines. */
+            count: number | null;
+            /** @description `members`: personal invites still waiting. Null on the other lines. */
+            waiting: number | null;
+            /** @description `roles`: the caller is the only one who holds an office. */
+            only_you: boolean;
+            /** @description The name of the event, document or study zone that finished the line. */
+            name: string | null;
+            /** @description `event`: when the named event starts, as an instant, or as a plain `YYYY-MM-DD` for one with no time. */
+            starts_at: string | null;
+        };
+        ChapterSetupDto: {
+            /** @description Only the lines the caller can do, while their module is on; empty for a member who can do none. */
+            lines: components["schemas"]["ChapterSetupLineDto"][];
         };
     };
     responses: never;
@@ -41595,6 +41637,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChapterPnmDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChapterSetupController_read_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterSetupDto"];
                 };
             };
             /** @description Error */

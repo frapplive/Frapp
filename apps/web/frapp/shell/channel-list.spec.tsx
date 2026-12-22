@@ -44,6 +44,8 @@ const state = vi.hoisted(() => ({
 const toast = vi.hoisted(() => vi.fn());
 
 vi.mock("../ui/toast", () => ({ toast }));
+// A new chapter's setup over the list has its own spec.
+vi.mock("./setup-row", () => ({ SetupRow: () => null }));
 vi.mock("./open-channel", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./open-channel")>()),
   useOpenChannel: () => ({

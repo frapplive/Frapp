@@ -8843,7 +8843,7 @@
             "bearer": []
           }
         ],
-        "summary": "Dismiss an ops-module setup nudge",
+        "summary": "Dismiss an ops-module setup nudge, or bring it back",
         "tags": [
           "Members"
         ]
@@ -31219,6 +31219,43 @@
           "Rush"
         ]
       }
+    },
+    "/v1/chapters/current/setup": {
+      "get": {
+        "operationId": "ChapterSetupController_read_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterSetupDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The setup checklist's lines the caller can do, and which are done",
+        "tags": [
+          "Chapters"
+        ]
+      }
     }
   },
   "info": {
@@ -38288,6 +38325,11 @@
               "setup-checklist"
             ],
             "description": "Module whose ops-setup nudge to dismiss for the caller in the active chapter, or `setup-checklist` for the officer setup checklist on chat home. Validated against the shared catalog rather than accepted as free text: `members.dismissed_ops_nudges` is an unconstrained `text[]`, so an unchecked value would persist forever and suppress nothing."
+          },
+          "dismissed": {
+            "type": "boolean",
+            "default": true,
+            "description": "`false` brings the card back: the Undo beside \"Setup hidden\" (#6563)."
           }
         },
         "required": [
@@ -60774,6 +60816,79 @@
           "email_verified",
           "source",
           "phone"
+        ]
+      },
+      "SetupLineKey": {
+        "type": "string",
+        "enum": [
+          "members",
+          "roles",
+          "event",
+          "document",
+          "study-zone"
+        ]
+      },
+      "ChapterSetupLineDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SetupLineKey"
+              }
+            ]
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "count": {
+            "type": "number",
+            "nullable": true,
+            "description": "`members`: how many are in the chapter. `roles`: how many hold an office. Null on the other lines."
+          },
+          "waiting": {
+            "type": "number",
+            "nullable": true,
+            "description": "`members`: personal invites still waiting. Null on the other lines."
+          },
+          "only_you": {
+            "type": "boolean",
+            "description": "`roles`: the caller is the only one who holds an office."
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "description": "The name of the event, document or study zone that finished the line."
+          },
+          "starts_at": {
+            "type": "string",
+            "nullable": true,
+            "description": "`event`: when the named event starts, as an instant, or as a plain `YYYY-MM-DD` for one with no time."
+          }
+        },
+        "required": [
+          "key",
+          "done",
+          "count",
+          "waiting",
+          "only_you",
+          "name",
+          "starts_at"
+        ]
+      },
+      "ChapterSetupDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "description": "Only the lines the caller can do, while their module is on; empty for a member who can do none.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChapterSetupLineDto"
+            }
+          }
+        },
+        "required": [
+          "lines"
         ]
       }
     }

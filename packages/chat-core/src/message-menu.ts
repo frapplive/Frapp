@@ -1,4 +1,4 @@
-import { MESSAGE_MENU_WORDS } from "@repo/validation";
+import { MESSAGE_MENU_WORDS, PHOTOS_COPY } from "@repo/validation";
 import { blockActionLabel } from "./block-copy";
 import { withForwardedMasked, type BlockState } from "./blocks";
 import { CLOSE_CARD_FAILED_TITLE, canCloseCard } from "./card-closing";
@@ -50,6 +50,7 @@ export type MessageMenuRowId =
   | "reply"
   | "replyInThread"
   | "copyText"
+  | "copyImage"
   | "savePhotos"
   | "closePoll"
   | "closeSignup"
@@ -83,6 +84,11 @@ export type MessageMenuRowsInput = {
   >;
   /** It has words Copy text would copy (`copyableText`). */
   canCopyText: boolean;
+  /**
+   * Copy Image has one photo to copy (`photoToCopy`), on an app that can put
+   * a picture on the clipboard (#8634). Absent: no such row.
+   */
+  canCopyImage?: boolean;
   /**
    * A message that is still there and holds at least one photo
    * (`viewerImages`), which the member can save or download from here
@@ -235,9 +241,10 @@ export function messageMenuInputFor(
  * in thread (`forwardIn`, #7028). Either way it is offered on the viewer's
  * own messages too (`spec/behavior/chat/README.md` § Forward).
  *
- * A message with photos offers them to the computer or the camera roll right
- * after Copy text (`savePhotos`, #7567), so a member needn't open the viewer
- * first; {@link savePhotosLabel} words it for each app.
+ * A message with photos offers Copy Image right after Copy text, where the
+ * press says which photo (`copyImage`, #8634), then all of them to the
+ * computer or the camera roll (`savePhotos`, #7567), so a member needn't open
+ * the viewer first; {@link savePhotosLabel} words that one for each app.
  *
  * In a channel with a next meeting, Add to agenda follows Remind me
  * (#7689): the two rows that carry a message forward to a later moment.
@@ -260,6 +267,7 @@ export function messageMenuRows(input: MessageMenuRowsInput): {
   if (input.canThread) main.push("replyInThread");
   if (input.canForward && input.forwardIn === "main") main.push("forward");
   if (input.canCopyText) main.push("copyText");
+  if (input.canCopyImage) main.push("copyImage");
   // Where WhatsApp, Messenger and Slack put Save or Download on a photo:
   // straight after copying (#7567).
   if (input.canSavePhotos) main.push("savePhotos");
@@ -295,6 +303,7 @@ export const MESSAGE_MENU_ROW_LABELS: Record<MessageMenuRowId, string> = {
   reply: MESSAGE_MENU_WORDS.reply,
   replyInThread: MESSAGE_MENU_WORDS.replyInThread,
   copyText: MESSAGE_MENU_WORDS.copyText,
+  copyImage: PHOTOS_COPY.copyImage,
   savePhotos: MESSAGE_MENU_WORDS.downloadPhotos(1),
   closePoll: CLOSE_POLL_LABEL,
   closeSignup: CLOSE_SIGNUP_LABEL,

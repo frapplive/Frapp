@@ -307,6 +307,10 @@ describe("the chair's board", () => {
     expect(text()).toContain("Miles Cortez");
     expect(text()).toContain(RUSH_CLOSED_REASON_LABELS.not_interested);
     expect(text()).not.toContain("Owen Bradley");
+    // Left and come back to, the board is on the stage it was left on (#8644).
+    act(() => tree!.unmount());
+    await draw();
+    expect(text()).toContain("Miles Cortez");
   });
 
   it("moves a prospect from a long press, asking why before closing", async () => {

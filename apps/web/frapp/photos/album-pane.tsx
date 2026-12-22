@@ -19,10 +19,12 @@ import {
   photosFailure,
   removeAlbumPhotoConfirm,
 } from "@repo/validation";
+import { downloadPhotos } from "../chat/message-menu";
 import { toastLine } from "../root/toast-bridge";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
+import { canCopyImages, copyImage } from "../ui/copy-image";
 import type { MenuEntry } from "../ui/menu";
 import { PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
@@ -57,9 +59,11 @@ const failed = (what: string, error: unknown) =>
  * grid with a back crumb to Photos, at `?album=<id>` as today. Its name and
  * "84 photos" are the content's first lines; the photos follow in the order
  * they were added, each opening the viewer. **Add photos** is the one main
- * action, for every member. For the album's maker or whoever manages albums
- * (`can_edit`), "..." holds Rename, Change cover and Delete album (red,
- * last), and each photo's own menu holds Make cover and Remove from album.
+ * action, for every member, and each photo's own menu holds Copy Image and
+ * Download for everyone (#8634), as the phone's press and hold does. For the
+ * album's maker or whoever manages albums (`can_edit`), "..." holds Rename,
+ * Change cover and Delete album (red, last), and a photo's menu adds Make
+ * cover and Remove from album.
  *
  * Change cover is a pick, as Google Photos' "Set album cover" is: the count
  * line becomes "Pick a photo for the cover." with Cancel, and the next photo
@@ -152,6 +156,41 @@ export function AlbumPane({
       ]
     : [];
 
+  const photoEntries = (photo: AlbumPhoto): MenuEntry[] => [
+    ...(canCopyImages()
+      ? [
+          {
+            label: PHOTOS_COPY.copyImage,
+            icon: <S.copy aria-hidden="true" />,
+            onSelect: () => void copyImage(photo.url),
+          },
+        ]
+      : []),
+    {
+      label: PHOTOS_COPY.download,
+      icon: <S.download aria-hidden="true" />,
+      // The link's own `Content-Disposition` names the file.
+      onSelect: () => downloadPhotos([{ url: photo.url, filename: "" }], null),
+    },
+    ...(album?.can_edit
+      ? [
+          {
+            label: PHOTOS_COPY.makeCover,
+            icon: <S.addPhoto aria-hidden="true" />,
+            disabled: photo.id === album.cover_photo_id,
+            onSelect: () => void setCover(photo),
+          },
+          "separator" as const,
+          {
+            label: PHOTOS_COPY.removeFromAlbum,
+            icon: <S.delete aria-hidden="true" />,
+            danger: true,
+            onSelect: () => setRemoving(photo),
+          },
+        ]
+      : []),
+  ];
+
   let body;
   if (albumQuery.isPending) {
     body = (
@@ -209,31 +248,12 @@ export function AlbumPane({
           <ul role="list" className={PHOTO_GRID_CLASS}>
             {album.photos.map((photo, index) => {
               const name = MESSAGE_WORDS.showPhoto(index + 1, total);
-              const isCover = photo.id === album.cover_photo_id;
               return (
                 <TileMenu
                   key={photo.id}
                   name={name}
                   busy={busyPhoto === photo.id}
-                  entries={
-                    album.can_edit && !pickingCover
-                      ? [
-                          {
-                            label: PHOTOS_COPY.makeCover,
-                            icon: <S.addPhoto aria-hidden="true" />,
-                            disabled: isCover,
-                            onSelect: () => void setCover(photo),
-                          },
-                          "separator",
-                          {
-                            label: PHOTOS_COPY.removeFromAlbum,
-                            icon: <S.delete aria-hidden="true" />,
-                            danger: true,
-                            onSelect: () => setRemoving(photo),
-                          },
-                        ]
-                      : []
-                  }
+                  entries={pickingCover ? [] : photoEntries(photo)}
                 >
                   <button
                     type="button"
@@ -281,7 +301,7 @@ export function AlbumPane({
         more={more}
         onClose={onClose}
       />
-      <PaneBody>{body}</PaneBody>
+      <PaneBody keep={`photos:${albumId}`}>{body}</PaneBody>
       <ConfirmDialog
         words={
           removing ? removeAlbumPhotoConfirm(removing.source === "chat") : null
