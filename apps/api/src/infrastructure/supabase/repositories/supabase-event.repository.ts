@@ -15,6 +15,8 @@ import { Event } from '#domain/entities/event.entity';
 import type { EventExcuse } from '#domain/entities/event-excuse.entity';
 import { createKeyCollision } from '../create-key-collision';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { readOnceShared } from '../request-reads';
+import { sharedReadKeys } from '../shared-read-keys';
 import { fetchCountedPages } from '../supabase.utils';
 
 @Injectable()
@@ -35,7 +37,17 @@ export class SupabaseEventRepository implements IEventRepository {
     return data;
   }
 
-  async findByChapter(
+  findByChapter(
+    chapterId: string,
+    window?: { endsAfter: string; startsBefore: string },
+  ): Promise<Event[]> {
+    if (window) return this.findByChapterQuery(chapterId, window);
+    return readOnceShared(sharedReadKeys.chapterEvents(chapterId), () =>
+      this.findByChapterQuery(chapterId),
+    );
+  }
+
+  private async findByChapterQuery(
     chapterId: string,
     window?: { endsAfter: string; startsBefore: string },
   ): Promise<Event[]> {
