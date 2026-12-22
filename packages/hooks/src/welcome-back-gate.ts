@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useGateOpen } from "./kept-gate";
 import { useSignedInDevices, useSignOutDevice } from "./signed-in-devices";
 import { currentUserIdOf, useCurrentUser } from "./use-user";
 import {
@@ -86,7 +87,9 @@ export function useSignedInCard(
   viewerId: string | null,
   onSignedOut: (label: string) => void,
 ) {
-  const owed = viewerId === cardFor;
+  // Not while the app is a saved copy: the card says everything is here.
+  const gateOpen = useGateOpen();
+  const owed = gateOpen && viewerId === cardFor;
   const devices = useSignedInDevices({ enabled: owed });
   const signOut = useSignOutDevice();
   const [failed, setFailed] = useState(false);
@@ -94,7 +97,7 @@ export function useSignedInCard(
   const here = thisDevice(list);
   const other = otherSignedInPhone(list);
   return {
-    /** False until the viewer is known to be owed the card and the list is in. */
+    /** False until the gate opened, the viewer is known to be owed the card and the list is in. */
     ready: list !== undefined,
     here,
     other,

@@ -952,8 +952,15 @@ export function useCalendarData(
     requiredEvents: requiredQuery.data,
     minutesLines,
     words,
-    /** Tasks are their own read, and a member without Tasks still has events. */
-    tasksLoading: tasksQuery.data === undefined && !tasksQuery.isError,
+    /**
+     * The tasks these picks show aren't read yet. They are their own read, so
+     * the events don't wait for them, but no day may say it has nothing on it.
+     */
+    tasksLoading:
+      current.showTasks &&
+      !current.required &&
+      tasksQuery.isPending &&
+      tasksQuery.fetchStatus !== "idle",
     loading,
     failed,
     retrying: eventsQuery.isFetching || requiredQuery.isFetching,
