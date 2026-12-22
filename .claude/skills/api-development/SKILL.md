@@ -12,8 +12,7 @@ description: >
 The rules and gotchas for `apps/api` that the code alone won't show you. The one way each concern
 is done (repositories, errors, access, DTOs, jobs, logging) is stated in
 [`spec/engineering.md` § How Frapp is built](../../../spec/engineering.md#how-frapp-is-built-one-way-per-concern);
-this skill is the how-to. For depth (error handling, observability, performance patterns, DTO
-validation rules), see [`docs/guides/api-architecture.md`](../../../docs/guides/api-architecture.md).
+this skill is the how-to. For depth (error handling, observability, rate limits), see [`docs/guides/api-architecture.md`](../../../docs/guides/api-architecture.md).
 
 ## Architecture
 
@@ -256,8 +255,9 @@ Constraints to know before you fight the compiler:
 
 ## Rate limiting
 
-`app.module.ts` registers two buckets: `read` (GET, HEAD, OPTIONS) at 100 requests per 60s and
-`write` (everything else) at 30 per 60s. Both count per endpoint per caller, not app-wide.
+`app.module.ts` registers `read` (GET, HEAD, OPTIONS) at 100 requests per 60s and `write` (everything
+else) at 30 per 60s, both counted per endpoint per caller, not app-wide. A third bucket counts only
+requests whose token did not verify.
 `CustomThrottlerGuard` runs before the auth chain and reads the bearer token itself.
 
 - For stricter limits, use the profiles in `interface/decorators/throttle-profiles.decorator.ts`

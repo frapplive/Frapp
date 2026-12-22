@@ -10,7 +10,7 @@ Run it on every screen the PR touches, and on every sibling the sweep finds.
 ## 1. Compare against the board
 
 1. Find the screen's family in `spec/ui/reference/MANIFEST.md`
-   and open the PNG and the HTML of every **picked** board for it, plus the notes under its row and the
+   and open the PNG and the HTML of every **picked** board for it, plus the
    manifest's § Rulings after the boards, which win over a board.
 2. Run the screen (the phone per [`demo-data.md` § Mobile setup](../../../docs/guides/demo-data.md#mobile-setup))
    and look at it beside its board, at the board's width. Check the layout, the order, the words, the
