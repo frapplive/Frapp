@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { WhoChoice, WhoSubmit } from "./event-who-choices";
 import { useTaskWhoChoices } from "./task-who-finder";
 import type { TaskPage } from "./use-task-page";
@@ -67,12 +67,15 @@ export function useTaskAddPeople(
   page: Extract<TaskPage, { status: "ready" }>,
   {
     hold,
-    onAdded,
+    say,
   }: {
     /** Why a paid write can't be made right now, or null (`paidWriteHold`). */
     hold: string | null;
-    /** Says what was added, once the page's People has them. */
-    onAdded: (line: string) => void;
+    /**
+     * Says what was added, once the page's People has them; or that it
+     * failed, when the finder was closed before the answer.
+     */
+    say: (line: string) => void;
   },
 ): TaskAddPeople {
   const { id, groupId } = page.task;
@@ -96,8 +99,14 @@ export function useTaskAddPeople(
   const { mutateAsync, isPending } = add;
   const [picks, setPicks] = useState<ReadonlySet<string>>(new Set());
   const [failed, setFailed] = useState(false);
-  // A pick given the task meanwhile neither counts nor goes.
-  const adding = [...picks].filter((userId) => !onTask.has(userId));
+  // Which opening of the finder is on screen, so an Add knows if its own went.
+  const opening = useRef(0);
+  // A pick given the task meanwhile, or no longer active, neither counts nor
+  // goes: the API turns away the whole list for one person who left.
+  const active = new Set(who.directory.activeIds);
+  const adding = [...picks].filter(
+    (userId) => !onTask.has(userId) && active.has(userId),
+  );
 
   const toggle = useCallback(
     (choice: WhoChoice, on: boolean) => {
@@ -113,6 +122,7 @@ export function useTaskAddPeople(
     [isPending, onTask],
   );
   const dismiss = () => {
+    opening.current += 1;
     setPicks(new Set());
     setFailed(false);
   };
@@ -134,13 +144,15 @@ export function useTaskAddPeople(
       problem: failed ? TASK_ADD_PEOPLE_WORDS.failed : null,
       onPress: async () => {
         setFailed(false);
+        const mine = opening.current;
         try {
           const { added } = await mutateAsync({ id, assigneeIds: adding });
-          setPicks(new Set());
-          onAdded(TASK_ADD_PEOPLE_WORDS.added(added.length));
+          if (mine === opening.current) setPicks(new Set());
+          say(TASK_ADD_PEOPLE_WORDS.added(added.length));
           return true;
         } catch {
-          setFailed(true);
+          if (mine === opening.current) setFailed(true);
+          else say(TASK_ADD_PEOPLE_WORDS.failed);
           return false;
         }
       },

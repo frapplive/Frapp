@@ -770,7 +770,7 @@ function People({
   );
   const add = useTaskAddPeople(page, {
     hold: hold.hold,
-    onAdded: (line) => toast({ line, track: "task-page: people added" }),
+    say: (line) => toast({ line, track: "task-page: add people" }),
   });
 
   return (

@@ -265,6 +265,7 @@ const styles = StyleSheet.create({
   heading: {
     ...text("meta"),
     color: color.textMuted,
+    paddingHorizontal: space[2],
     paddingBottom: space[1],
   },
   headingAfter: { paddingTop: space[2] },

@@ -2353,6 +2353,42 @@ describe('TaskService', () => {
       );
     });
 
+    it.each([
+      [
+        'one of two was given more time',
+        ['2026-12-20', '2026-12-18'],
+        'copy-user-2',
+      ],
+      [
+        'one was moved earlier than the rest',
+        ['2026-12-16', '2026-12-18', '2026-12-18'],
+        'copy-user-2',
+      ],
+      [
+        'the one asked on is as the rest',
+        ['2026-12-18', '2026-12-18', '2026-12-20'],
+        'copy-user-1',
+      ],
+    ])(
+      'gives a new member the due most have, asked on user-1: %s (#8303)',
+      async (_case, dues, from) => {
+        const copies = dues.map((due_date, index) =>
+          copyOf(`user-${index + 1}`, { due_date }),
+        );
+        mockTaskRepo.findById.mockResolvedValue(copies[0]);
+        mockTaskRepo.findGroupCopies.mockResolvedValue(copies);
+
+        await service.addToGroup('copy-user-1', 'ch-1', 'admin-1', ['admin-1']);
+
+        expect(mockTaskRepo.addGroupCopies).toHaveBeenCalledWith(
+          'ch-1',
+          'group-1',
+          from,
+          ['admin-1'],
+        );
+      },
+    );
+
     it('makes them from the copy confirmed last when every copy is confirmed', async () => {
       const paid = (id: string, at: string) =>
         copyOf(id, { points_awarded: true, confirmed_at: at });

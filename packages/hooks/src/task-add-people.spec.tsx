@@ -52,12 +52,11 @@ function page(
 }
 
 function open(ready: Ready, hold: string | null = null) {
-  const onAdded = vi.fn();
-  const view = renderHook(
-    ({ now }) => useTaskAddPeople(now, { hold, onAdded }),
-    { initialProps: { now: ready } },
-  );
-  return { ...view, onAdded };
+  const say = vi.fn();
+  const view = renderHook(({ now }) => useTaskAddPeople(now, { hold, say }), {
+    initialProps: { now: ready },
+  });
+  return { ...view, say };
 }
 
 beforeEach(() => {
@@ -98,7 +97,7 @@ describe("Add people on a group task (#8303)", () => {
 
   it("counts the new picks, sends them together and says how many", async () => {
     state.add.mockResolvedValue({ added: ["drew", "kai"] });
-    const { result, onAdded } = open(page(["alex", "sam"]));
+    const { result, say } = open(page(["alex", "sam"]));
     expect(result.current.submit.label).toBe("Add");
     expect(result.current.submit.unmet).toBe(TASK_ADD_PEOPLE_WORDS.unmet);
     // Someone on it already is ticked and can't be changed.
@@ -118,20 +117,20 @@ describe("Add people on a group task (#8303)", () => {
       id: "t-1",
       assigneeIds: ["drew", "kai"],
     });
-    expect(onAdded).toHaveBeenCalledWith("Added 2 people to this task");
+    expect(say).toHaveBeenCalledWith("Added 2 people to this task");
     expect(result.current.submit.label).toBe("Add");
   });
 
   it("keeps the picks when it didn't save, and drops the problem on the next pick", async () => {
     state.add.mockRejectedValue(new Error("offline"));
-    const { result, onAdded } = open(page(["alex"]));
+    const { result, say } = open(page(["alex"]));
     act(() => result.current.toggle(person("drew"), true));
     let went: boolean | undefined;
     await act(async () => {
       went = await result.current.submit.onPress();
     });
     expect(went).toBe(false);
-    expect(onAdded).not.toHaveBeenCalled();
+    expect(say).not.toHaveBeenCalled();
     expect(result.current.submit.problem).toBe(TASK_ADD_PEOPLE_WORDS.failed);
     expect(result.current.submit.label).toBe("Add 1");
     act(() => result.current.toggle(person("kai"), true));
@@ -164,5 +163,43 @@ describe("Add people on a group task (#8303)", () => {
     expect(TASK_ADD_PEOPLE_WORDS.added(0)).toBe(
       "They were already on this task",
     );
+  });
+
+  it("leaves out a pick who is no longer active, so the rest still go", async () => {
+    state.add.mockResolvedValue({ added: ["kai"] });
+    const ready = page(["alex"]);
+    const { result, rerender } = open(ready);
+    act(() => result.current.toggle(person("drew"), true));
+    act(() => result.current.toggle(person("kai"), true));
+    state.active = ["alex", "kai", "sam"];
+    rerender({ now: ready });
+    expect(result.current.submit.label).toBe("Add 1");
+    await act(async () => {
+      await result.current.submit.onPress();
+    });
+    expect(state.add).toHaveBeenCalledWith({ id: "t-1", assigneeIds: ["kai"] });
+  });
+
+  it("says it failed when the finder closed first, and opens clean after", async () => {
+    let fail = () => {};
+    state.add.mockReturnValue(
+      new Promise((_, reject) => {
+        fail = () => reject(new Error("offline"));
+      }),
+    );
+    const { result, say } = open(page(["alex"]));
+    act(() => result.current.toggle(person("drew"), true));
+    let sent: Promise<boolean> | undefined;
+    act(() => {
+      sent = result.current.submit.onPress();
+    });
+    act(() => result.current.dismiss());
+    await act(async () => {
+      fail();
+      await sent;
+    });
+    expect(say).toHaveBeenCalledWith(TASK_ADD_PEOPLE_WORDS.failed);
+    expect(result.current.submit.problem).toBeNull();
+    expect(result.current.submit.label).toBe("Add");
   });
 });

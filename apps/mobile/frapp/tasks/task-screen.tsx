@@ -910,7 +910,7 @@ function People({
     nudge({ id: them.taskId, assigneeId: them.userId });
   const add = useTaskAddPeople(page, {
     hold: hold.hold,
-    onAdded: (line) => toast({ line, track: "task-screen: people added" }),
+    say: (line) => toast({ line, track: "task-screen: add people" }),
   });
   const header = useRef<View>(null);
   const [addAt, setAddAt] = useState<Box | null>(null);
