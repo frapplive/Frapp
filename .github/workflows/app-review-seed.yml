@@ -1,8 +1,8 @@
 name: App Review seed
 
 # Seeds the App Review chapter on production again (#8243): the fictional
-# chapter Apple's reviewer signs in to. Dispatch only, from `main`, in the
-# `production` environment, so every run waits for the owner's approval.
+# chapter Apple's reviewer signs in to. Dispatch only, from `main`, and every run
+# waits for the owner's approval (the `promote` environment).
 #
 # Deploy production runs the same script by itself on a run that makes an
 # iPhone store build (its `app-review-seed` job). This dispatch is for the
@@ -15,8 +15,7 @@ name: App Review seed
 # touches no other chapter: the removal refuses if anything outside the demo
 # chapter still points at a demo account.
 #
-# `deployment: false` keeps the owner's approval and the environment's secrets
-# and writes no deployment record, which the console's Health page would read
+# `deployment: false` keeps the environment's secrets and writes no deployment record, which the console's Health page would read
 # as the commit production runs.
 #
 # The login: APP_REVIEW_EMAIL and APP_REVIEW_PASSWORD, set in Infisical `prod`
@@ -25,19 +24,30 @@ name: App Review seed
 on:
   workflow_dispatch:
 
-concurrency:
-  # Two of these never overlap. Deploy production's seed job takes no group
-  # (it would ask for a second approval), so don't dispatch this while a
-  # store-build deploy is running.
-  group: app-review-seed
-  cancel-in-progress: false
-
 permissions:
   contents: read
 
 jobs:
+  approve:
+    name: Wait for the owner
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: promote
+      deployment: false
+    permissions: {}
+    steps:
+      - run: echo "Cleared to seed."
+
   seed:
     name: Seed the App Review chapter on production
+    needs: approve
+    concurrency:
+      # Two of these never overlap, Deploy production's seed job included. On the
+      # job, so a run waiting for its approval doesn't hold that one up.
+      group: app-review-seed
+      cancel-in-progress: false
     # A dispatch can name any branch, and the branch's copy of this file is
     # what would run with production's secrets.
     if: github.ref == 'refs/heads/main'

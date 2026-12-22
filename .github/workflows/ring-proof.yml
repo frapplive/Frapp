@@ -161,8 +161,21 @@ jobs:
           fi
           printf '\n### Staging untouched\nThe `staging` branch newest group for this runtime was `%s` before the proof and still is.\n' "$AFTER" | tee -a "$GITHUB_STEP_SUMMARY"
 
+  approve:
+    name: Wait for the owner
+    if: inputs.proof == 'web'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: promote
+      deployment: false
+    permissions: {}
+    steps:
+      - run: echo "Cleared to run."
+
   web:
     name: Stage, alias and promote a production deployment
+    needs: approve
     if: inputs.proof == 'web'
     runs-on: ubuntu-latest
     timeout-minutes: 45

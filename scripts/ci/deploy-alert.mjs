@@ -265,8 +265,8 @@ export const DEPLOY_PRODUCTION_CONFIG = {
     "expected: `deploy-outcome` runs only when `deploy` was attempted, so reaching this state " +
     "means the workflow's conditions have drifted.",
   whyLines: [
-    "`Deploy production` is dispatched by hand, and a failed dispatch reds one row in the Actions",
-    "list and emails only the person who ran it. Nothing durable recorded that production was left",
+    "`Deploy production` is dispatched, by a person or after a merge, and a failure reds one row in the Actions",
+    "list and emails at most the person who ran it. Nothing durable recorded that production was left",
     "half-shipped: a migrated database under the previous API, or a new API under the previous",
     "frontends. The run log names the step that failed, and what each step leaves behind is in",
     `\`${ALERT_ROUTING}\`. Recovery: \`${ROLLBACK_PLAYBOOK}\`.`,

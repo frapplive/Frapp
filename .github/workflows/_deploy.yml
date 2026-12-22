@@ -129,6 +129,12 @@ jobs:
                 echo "::error::scope must be full or migrations-only; got '$SCOPE'."
                 exit 1
               fi
+              # "Re-run failed jobs" skips the caller's approval, which already passed,
+              # and could ship an old commit over a newer one.
+              if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
+                echo "::error::A production deploy can't be re-run. Dispatch Deploy production again, with this commit pasted to ship the same one."
+                exit 1
+              fi
               ;;
             *)
               echo "::error::This job deploys staging or production; got environment '$TARGET_ENVIRONMENT'."

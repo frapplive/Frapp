@@ -19,7 +19,7 @@ The chapter lives on staging, so the app its members install is **Frapp Staging*
 | Update address | `https://api-staging.frapp.live/v1/desktop/updates` | `https://api.frapp.live/v1/desktop/updates` |
 | Download address (always the newest version on `latest`; what the web app's Get the desktop app bar and any shared link use, #6423) | `https://api-staging.frapp.live/v1/desktop/downloads/windows`, `.../mac` | `https://api.frapp.live/v1/desktop/downloads/windows`, `.../mac` |
 | Package name (Windows install folder, update download folder) | `frapp-staging` | `frapp` |
-| GitHub environment for `publish` and `point` | `staging` | `production` (Paul approves) |
+| GitHub environment for `publish` and `point` | `staging` | `production` (Paul approves first, in `promote`) |
 
 Both install on one computer without touching each other: each has its own settings folder, session, sign-in link and update feed. Both are signed with the same certificates. Releases are automatic ([below](#automatic-releases)); a run of **Desktop release** by hand picks the app with its `environment` input, which defaults to `staging`.
 
@@ -40,7 +40,7 @@ Desktop release (after each Deploy staging, or by hand on main)
   alert     ubuntu                 emails the owner when a job failed
 
 Deploy production
-  desktop   ubuntu                 `production` environment, approved with the deploy: after the
+  desktop   ubuntu                 `production` environment: after the
                                    deploy succeeds, publish the kept signed Frapp to beta and latest
 
 gs://<the app's bucket>/desktop/          private bucket, the environment's project
@@ -74,7 +74,7 @@ Since [#6409](https://github.com/frapplive/Frapp/issues/6409) (Paul, 2026-11-30:
 
 **Frapp Staging.** After every successful **Deploy staging**, **Desktop release** runs for the commit it shipped. `plan` reads, per OS, which wrapper staging's `latest` channel gives everyone (the `wrapper.json` kept beside the version it offers). Where that isn't this commit's wrapper, it builds, signs and publishes Frapp Staging to **beta and latest**, so every install takes it. A revert to an earlier wrapper therefore ships too, under a new and higher version, since installs never move to a lower one. Beside each of those it builds and signs **Frapp** at the same version, and it also signs Frapp for any OS with no kept signed build of this wrapper; it publishes nothing for Frapp. The signed Frapp files are an Actions artifact, `desktop-production-signed-<os>-<fingerprint>`, kept 90 days; only one uploaded by this repository's own run on `main` counts, and the newest wins.
 
-**Frapp.** **Deploy production**'s `desktop` job names the `production` environment and needs only `validate`, as the deploy does, so both wait at the reviewer gate together and the one review approves both (GitHub approves an environment for every job of the run waiting on it; read from GitHub's docs, not yet seen on a run). It then waits for the deploy job, and only if that succeeded compares the fingerprint of the shipped commit with the record kept beside the version production's `latest` channel offers (`feeds/<v>/wrapper.json`). If they differ it publishes the newest kept signed build of that fingerprint to beta and latest (`scripts/ci/desktop-production.mjs`). A rollback publishes nothing: when the shipped commit is older than the one `latest`'s version was built from, the job leaves that OS alone with a notice, because installs never move to an older version. If a second approval prompt ever appears on a Deploy production run, approve it, and correct this paragraph.
+**Frapp.** **Deploy production**'s `desktop` job runs after the deploy job, and only if that succeeded. It compares the fingerprint of the shipped commit with the record kept beside the version production's `latest` channel offers (`feeds/<v>/wrapper.json`). If they differ it publishes the newest kept signed build of that fingerprint to beta and latest (`scripts/ci/desktop-production.mjs`). A rollback publishes nothing: when the shipped commit is older than the one `latest`'s version was built from, the job leaves that OS alone with a notice, because installs never move to an older version.
 
 **Retries.** One OS failing never holds back the other: `publish` puts out whichever signed, and the next run builds the one still missing, because staging's `latest` still offers another wrapper there. To retry a failed run without waiting for the next merge, use **Re-run failed jobs** or **Re-run all jobs**: a re-run keeps the commit, so it keeps the version. A version's files are written over freely until a channel names it, and never after; a retry of the same wrapper then uploads nothing and gives the channels it hadn't moved the version's kept feed, so their checksums always match the files in the bucket.
 
@@ -134,7 +134,7 @@ Rarely needed now ([Automatic releases](#automatic-releases)); this is the path 
 
 1. Actions, **Desktop release**, Run workflow on `main`, `environment` the app to release (`staging` unless it is Frapp itself), action `release`. It builds `main`'s tip, or the commit of `main` named in `commit` (a full commit id; anything not on `main` is refused), every time, under that commit's assigned version (the run summary names it). A version a channel already offers from another wrapper is refused: run it from a newer commit.
 2. `build` and `sign` need no click. The macOS job fails if Gatekeeper would reject the app (`spctl`, `stapler validate`); the Windows job fails unless the installer's signature is valid and its signer is exactly `AZURE_SIGNING_PUBLISHER_NAME`, the name installed copies will check. Both fail if the packaged app doesn't carry its environment's update address, and the macOS job fails if the app's id is its twin's.
-3. For `production`, approve the gate on `publish`; a `staging` run needs no click. It uploads the files, keeps the version's feeds and record, and points **beta** at it. No ordinary install moves.
+3. For `production`, approve the `approve` job; a `staging` run needs no click. It uploads the files, keeps the version's feeds and record, and points **beta** at it. No ordinary install moves.
 4. Try it: install the previous version, tick **Get Updates Early (Beta)** in the app's menu, and wait for "Frapp Staging X is ready" (or "Frapp X is ready" for production).
 
 ### One OS at a time

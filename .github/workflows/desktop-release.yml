@@ -566,6 +566,20 @@ jobs:
           retention-days: ${{ matrix.variant == 'production' && 90 || 30 }}
           overwrite: true
 
+  # The owner's click for a run by hand that writes Frapp's own channels: the `promote`
+  # environment's Required reviewers (deploy-production.yml, The human gate).
+  approve:
+    name: wait for the owner
+    if: github.event_name == 'workflow_dispatch' && inputs.environment == 'production' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: promote
+      deployment: false
+    permissions: {}
+    steps:
+      - run: echo "Cleared to publish."
+
   # Puts out what signed. An automatic run gives Frapp Staging to everyone
   # (beta and latest) on each OS whose build signed, and records it; a run by
   # hand puts its app on beta. A version's files are never replaced once a
@@ -574,15 +588,16 @@ jobs:
   # retry.
   publish:
     name: publish ${{ needs.plan.outputs.publish }}
-    needs: [plan, sign]
+    needs: [plan, sign, approve]
     # A run by hand publishes only when every OS it asked for signed, as
-    # before. An automatic one publishes whichever OSes signed, so one failing
-    # never holds the other back; the failed one is built again next time,
-    # because staging's latest still offers another wrapper there.
-    if: ${{ !cancelled() && needs.plan.outputs.publish != '' && (needs.sign.result == 'success' || (github.event_name == 'workflow_run' && needs.sign.result == 'failure')) }}
+    # before. An automatic one publishes whichever OSes signed, so one failing,
+    # or never getting a machine (`abandoned`, #8646), never holds the others back;
+    # it is built again next time, because staging's latest still offers another
+    # wrapper there. Production also needs the owner's click.
+    if: ${{ !cancelled() && needs.plan.outputs.publish != '' && (needs.plan.outputs.publish != 'production' || needs.approve.result == 'success') && (needs.sign.result == 'success' || (github.event_name == 'workflow_run' && needs.sign.result != 'skipped')) }}
     runs-on: ubuntu-latest
     # The only place the environment's Google project takes this repository's
-    # sign-in. For production (by hand only) it is also Paul's approval.
+    # sign-in.
     environment: ${{ needs.plan.outputs.publish }}
     timeout-minutes: 30
     permissions:
@@ -635,7 +650,8 @@ jobs:
 
   point:
     name: point ${{ inputs.channel }} at ${{ inputs.version }}
-    if: inputs.action == 'point' && github.ref == 'refs/heads/main'
+    needs: approve
+    if: ${{ !cancelled() && inputs.action == 'point' && github.ref == 'refs/heads/main' && (inputs.environment != 'production' || needs.approve.result == 'success') }}
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
     timeout-minutes: 10

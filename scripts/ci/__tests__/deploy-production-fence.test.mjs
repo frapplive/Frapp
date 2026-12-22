@@ -1097,50 +1097,73 @@ describe("SHA validation runs before the production environment (run 34234768094
     assert.equal(sharedSteps().some((s) => s.name === "Verify confirmation phrase"), false);
   });
 
-  // A release is one Approve click. The shared job, called once, is the
-  // deploy; a job that calls a workflow can't name an environment. The
-  // other jobs that name production are `desktop` (#6409), which must write
-  // production's bucket, and `app-review-seed` (#8243), which writes the App
-  // Review chapter. Each needs exactly what `deploy` needs, so all reach the
-  // reviewer gate together and one review of the environment approves them;
-  // any other `needs` would make one ask again later.
-  it("deploy needs validate and calls the shared job; desktop and app-review-seed, the only other production jobs, wait beside it", () => {
+  // The owner's click is `approve`'s, in the `promote` environment, and only when a person
+  // started the run (#7341). `production` has no reviewer, so its jobs must come after it.
+  it("nothing ships before approve, which asks for every run but one a merge started", () => {
+    const approve = callerJob("approve");
+    assert.equal(approve.keys.get("needs"), "validate");
+    assert.equal(approve.keys.has("if"), false, "a skipped approve would skip the deploy, or let it through");
+    assert.equal(
+      approve.keys.get("environment").get("name"),
+      "${{ github.triggering_actor == 'github-actions[bot]' && 'production' || 'promote' }}",
+    );
     const deploy = callerJob("deploy");
-    assert.equal(deploy.keys.get("needs"), "validate");
+    assert.equal(deploy.keys.get("needs"), "[validate, approve]");
     assert.equal(deploy.keys.get("uses"), "./.github/workflows/_deploy.yml");
     // Without it the called job reads production's secrets empty (#2804,
     // run 36479856561 on staging); workflow-secrets-scope rule E pins it too.
     assert.equal(deploy.keys.get("secrets"), "inherit", "the call passes secrets: inherit");
-    for (const job of workflowJobs(CALLER).filter((j) => j.jobId !== "desktop" && j.jobId !== "app-review-seed")) {
-      assert.equal(job.keys.has("environment"), false, `job "${job.jobId}" names an environment: a second Approve click`);
-    }
-    const desktop = callerJob("desktop");
-    assert.equal(desktop.keys.get("environment"), "production");
-    assert.equal(desktop.keys.get("needs"), deploy.keys.get("needs"), "desktop must reach the gate when deploy does");
-    // It waits for the deploy by this name (scripts/ci/desktop-production.mjs).
-    const step = workflowSteps(CALLER).find((s) => s.jobId === "desktop" && s.env.has("DEPLOY_JOB"));
-    assert.equal(step.env.get("DEPLOY_JOB"), deploy.keys.get("name"));
-    const seed = callerJob("app-review-seed");
-    // Block form with `deployment: false`: the environment's approval and
-    // secrets without a deployment record, which Console Health would read as
-    // the commit production runs. No `concurrency`: a job held back by its
-    // group reaches the gate after deploy and asks again.
-    assert.equal(seed.keys.get("environment").get("name"), "production");
-    assert.equal(seed.keys.get("environment").get("deployment"), "false");
-    assert.equal(seed.keys.has("concurrency"), false, "app-review-seed must not wait on a concurrency group before the gate");
-    assert.equal(seed.keys.get("needs"), deploy.keys.get("needs"), "app-review-seed must reach the gate when deploy does");
-    // It reads the plan and the store build by these names (scripts/ci/app-review-seed-gate.mjs).
-    const gate = workflowSteps(CALLER).find((s) => s.jobId === "app-review-seed" && s.env.has("PLAN_JOB"));
-    assert.equal(gate.env.get("PLAN_JOB"), callerJob("mobile-plan").keys.get("name"));
-    assert.equal(gate.env.get("MOBILE_JOB"), callerJob("mobile").keys.get("name"));
-    const iosName = workflowJobs(join(REPO_ROOT, ".github", "workflows", "_mobile-build.yml")).find((j) => j.jobId === "ios").keys.get("name");
-    assert.equal(gate.env.get("IOS_JOB"), `${callerJob("mobile").keys.get("name")} / ${iosName}`);
+    assert.equal(callerJob("desktop").keys.get("needs"), "[validate, deploy]");
+    assert.equal(callerJob("app-review-seed").keys.get("needs"), "[validate, deploy, release, mobile-plan]");
+    // The environment's secrets without a deployment record, which Console
+    // Health would read as the commit production runs.
+    for (const job of ["approve", "app-review-seed"]) assert.equal(callerJob(job).keys.get("environment").get("deployment"), "false", job);
     const shared = workflowJobs(SHARED);
-    // One job, so it reaches the gate when desktop does: a job before it (the
-    // backup, #7639, tried and moved inside) would delay it and ask again.
     assert.deepEqual(shared.map((j) => j.jobId), ["deploy"]);
     assert.equal(shared[0].keys.get("environment"), "${{ inputs.environment }}");
     assert.equal(shared[0].keys.get("concurrency").get("group"), "db-migrate-${{ inputs.environment }}");
+  });
+
+  it("no workflow a person can start reaches a production job without the owner's click", () => {
+    const dir = join(REPO_ROOT, ".github", "workflows");
+    const gated = [];
+    for (const file of workflowFiles()) {
+      if (!/^ {2}workflow_dispatch:/m.test(readFileSync(join(dir, file), "utf8"))) continue;
+      const jobs = new Map(workflowJobs(join(dir, file)).map((job) => [job.jobId, job]));
+      const nameOf = (job) => {
+        const environment = job.keys.get("environment");
+        return String((environment instanceof Map ? environment.get("name") : environment) ?? "");
+      };
+      const needsOf = (job) => String(job.keys.get("needs") ?? "").match(/[\w-]+/g) ?? [];
+      const asks = (job) => needsOf(job).some((id) => nameOf(jobs.get(id)).includes("promote") || asks(jobs.get(id)));
+      for (const job of jobs.values()) {
+        // `production` by name, or picked by an expression.
+        if (nameOf(job).includes("promote") || !/^production$|^\$\{\{/.test(nameOf(job))) continue;
+        assert.ok(asks(job), `${file} job "${job.jobId}" can run in production with nobody asked: put a \`promote\` job before it`);
+        gated.push(`${file} ${job.jobId}`);
+      }
+    }
+    assert.deepEqual(gated.sort(), [
+      "app-review-seed.yml seed",
+      "deploy-production.yml app-review-seed",
+      "deploy-production.yml desktop",
+      "desktop-release.yml point",
+      "desktop-release.yml publish",
+      "ring-proof.yml web",
+    ]);
+  });
+
+  it("refuses a production re-run, which would skip the click, and lets staging re-run", () => {
+    const guard = extractStepScript(SHARED, "Check the inputs, and that the environment's secrets reached this job");
+    const attempt = (TARGET_ENVIRONMENT, GITHUB_RUN_ATTEMPT) =>
+      spawnSync("bash", ["-c", guard], {
+        encoding: "utf8",
+        env: {
+          PATH: process.env.PATH, TARGET_ENVIRONMENT, GITHUB_RUN_ATTEMPT, DEPLOY_SHA: "a".repeat(40), DRY_RUN: "false", SCOPE: "full",
+          HAS_INFISICAL_MACHINE_IDENTITY_ID: "true", HAS_INFISICAL_CLIENT_SECRET: "true", HAS_VERCEL_API_KEY: "true",
+        },
+      }).status;
+    assert.deepEqual([attempt("production", "1"), attempt("production", "2"), attempt("staging", "2")], [0, 1, 0]);
   });
 });
 

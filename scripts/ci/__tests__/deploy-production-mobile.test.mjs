@@ -237,9 +237,9 @@ describe("the app jobs run only after a live, tagged full ship, for a value name
     const text = readFileSync(CALLER, "utf8");
     assert.match(text, /^ {6}held: \$\{\{ steps\.plan\.outputs\.held \}\}$/m);
     assert.match(text, /^ {10}HELD: \$\{\{ needs\.mobile-plan\.outputs\.held \}\}$/m);
-    const seeds = (mobile_build) =>
-      evaluate(jobOf(CALLER, "app-review-seed").if, { inputs: { mobile_build, dry_run_only: false, scope: "full" } });
-    assert.deepEqual(["none", "android", "update", "ios", "all", "auto"].map(seeds), [false, false, false, true, true, true]);
+    const seeds = (build) =>
+      evaluate(jobOf(CALLER, "app-review-seed").if, { needs: { "mobile-plan": { result: "success", outputs: { build } } } });
+    assert.deepEqual(["none", "android", "", "ios", "all"].map(seeds), [false, false, false, true, true]);
   });
 
   it("waits for the deploy, the tag and the plan, and acts on the validated SHA", () => {
@@ -327,18 +327,7 @@ describe("unticked, a run is what it was", () => {
     });
   });
 
-  // The approval count. Every job that names `production` costs an Approve
-  // click (deploy-production.yml's header). The dispatch names none itself,
-  // `_deploy.yml`'s one job is the click, and the mobile jobs name
-  // `automation`, which has no reviewers (agent-infra.md § GitHub
-  // environments and bootstrap secrets).
-  it("adds no Approve click: the mobile jobs name automation, never production", () => {
-    // `desktop` (#6409) and `app-review-seed` (#8243) are the jobs here that
-    // name production; the fence test holds each to needing only `validate`,
-    // so they share deploy's click.
-    for (const j of workflowJobs(CALLER).filter((job) => !["desktop", "app-review-seed"].includes(job.jobId))) {
-      assert.equal(j.keys.has("environment"), false, `deploy-production.yml job "${j.jobId}" names an environment`);
-    }
+  it("adds no Approve click: the mobile jobs name automation, never promote", () => {
     const jobs = workflowJobs(CALLED);
     for (const j of jobs) {
       const env = j.keys.get("environment");

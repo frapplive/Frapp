@@ -208,7 +208,7 @@ Production had no members on 2026-11-16, so Paul chose to bring it up the way st
 2. Run `bash scripts/gcp/load-balancer.sh production cs-project-nyit2x59` in Cloud Shell, from `main`, and add the `_acme-challenge` CNAME and the `candidateRecord` it prints at Squarespace. Rerun the script until both certificates read `ACTIVE`.
 3. Move `api.frapp.live` to the balancer's address. Its rollback value is the CNAME Render gave it, which the Squarespace record shows before the change.
 4. Suspend `frapp-api-prod` on Render (**Settings → Suspend Web Service**). It stays as the rollback, resumable, but stops running beside Cloud Run, and stops being a second way into production's data.
-5. Re-run the failed deploy job. It checks its candidate on `candidate.api.frapp.live`, moves traffic, and goes green, then ships web and the tag as usual. The success closes the alert from step 1.
+5. Re-run the failed deploy job (since #7341 a production deploy can't be re-run: dispatch it again with the same commit). It checks its candidate on `candidate.api.frapp.live`, moves traffic, and goes green, then ships web and the tag as usual. The success closes the alert from step 1.
 6. Set `GOOGLE_VERTEX_PROJECT` in Infisical `prod` to `cs-project-nyit2x59` ([§ Identities](#identities), the Vertex AI note), then deploy again so the new revision reads it. Not before step 4: with no key file, boot refuses that value anywhere but Cloud Run, and Infisical's Render sync would hand it to Render production too.
 7. Measure the chain with the probe below against `api.frapp.live`. Production's count is already 2, as staging's is.
 

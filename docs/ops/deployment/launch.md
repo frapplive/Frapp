@@ -24,8 +24,8 @@
 - [x] Production deploys by dispatching **Deploy production** with a green `main` SHA
       ([`ci-cd.md`](ci-cd.md)). Each `full` ship mints a `v*` tag, so the newest
       [release](https://github.com/frapplive/Frapp/releases) names the last ship.
-- [x] **Required reviewers** on the `production` GitHub Environment, the only human gate. Last read
-      on 2026-09-02; re-check it with the
+- [ ] **Required reviewers** on the `promote` GitHub Environment, the owner's click on a deploy
+      started by hand; check it with the
       [runbook's Environments steps](../github-branch-protection-runbook.md#verification-checklist).
 - [x] In-repo uptime: `.github/workflows/production-uptime.yml` (see
       [`agent-infra.md`](../../ci-cd/agent-infra.md) § Scheduled conformance). A Sentry 60 s monitor
