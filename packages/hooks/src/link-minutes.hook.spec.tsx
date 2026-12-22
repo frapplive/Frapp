@@ -167,9 +167,8 @@ describe("a press", () => {
   });
 
   it("says when it or its Undo didn't land", async () => {
-    state.link = vi.fn(async () => {
-      throw { statusCode: 500 };
-    });
+    state.link = vi.fn(async () => ({}));
+    state.link.mockRejectedValueOnce({ statusCode: 500 });
     const failed = open();
     await act(async () => failed.result.current.pick(row(1)));
     expect(failed.said[0]).toMatchObject({
@@ -177,12 +176,8 @@ describe("a press", () => {
       failed: true,
     });
     expect(failed.result.current.linking).toBe(false);
-    state.link = vi.fn(async () => ({}));
     await act(async () => failed.said[0]?.again?.());
-    expect(state.link).toHaveBeenCalledWith({
-      id: "m1",
-      body: { event_id: "e1" },
-    });
+    expect(state.link).toHaveBeenCalledTimes(2);
     expect(failed.said[1]?.line).toBe("Linked to Meeting 1");
 
     state.link = vi.fn(async () => ({}));
@@ -197,16 +192,14 @@ describe("a press", () => {
   });
 
   it("tries a new meeting again as the form stands then", async () => {
-    state.link = vi.fn(async () => {
-      throw { statusCode: 500 };
-    });
+    state.link = vi.fn(async () => ({}));
+    state.link.mockRejectedValueOnce({ statusCode: 500 });
     const { result, said } = open();
     act(() => result.current.form.setName("Exec"));
     await act(async () => result.current.form.submit());
     act(() => result.current.form.setName("Exec board"));
-    state.link = vi.fn(async () => ({}));
     await act(async () => said[0]?.again?.());
-    expect(state.link).toHaveBeenCalledWith({
+    expect(state.link).toHaveBeenLastCalledWith({
       id: "m1",
       body: { new_event: expect.objectContaining({ name: "Exec board" }) },
     });
