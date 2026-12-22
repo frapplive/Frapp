@@ -22,6 +22,15 @@ What someone changing founding, invites, joining or signed-in devices has to kno
 - A member here for a second chapter gets no search, because founding is for an account with no chapter.
 - What the page shows and when is decided once, in `@repo/hooks/find-chapter`, and both apps draw it.
 
+## While the chapter is made
+- Between Open <chapter> and the open house the founder watches the chapter being set up: its mark, name and school, then one row for each thing it now has (Paul, 2026-12-19: "We could show frapp in use or a chapter being set up as something waits", #8311). It replaced a spinner on the colour step's button.
+- Every row is read from the chapter, never scripted: the founder as President once the chapter exists and is the session's, its channels once they are read, the founder's invite link once it is made. A row that is still being made shows a turning ring for as long as that takes.
+- The rows arrive one at a time and the finished list is held a moment, so the screen lasts about two seconds after the chapter is made even when every answer comes at once. That wait is on purpose: without it the screen flashes by unread. The pace is one constant (`FOUNDING_SETUP_PACE`); shorten it there, never by skipping rows.
+- The screen never waits more than eight seconds on a read once the chapter exists, because it has no way back and nothing to press. The house, the channels and Bring them in all work without the read it gave up on.
+- The invite link is asked for here, as soon as the chapter exists, and handed to Bring them in. Asking for it a second time from the sheet could make a second link while the first was still being made.
+- The mark keeps the colour picked on the step before, not the active chapter's, because the chapter becomes the active one partway through the screen.
+- A chapter that couldn't be made goes back to the colour step with its colour and logo kept.
+
 ## First-Officer Onboarding Wizard
 - "This account has no chapter" is the only safe reason to offer founding by itself. No client can tell a chapter that was never set up from one that kept the defaults.
 - The founder is always the signed-in account, never an id from the request.

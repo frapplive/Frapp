@@ -20,12 +20,13 @@ import { TermsLine } from "../join/sign-in-ways";
  * tapped (named and branded as the chapter will be, `foundingMarkChapter`), the organization's own colours first, then the rest. Add a logo
  * picks one now and sends it once the chapter exists (the logo routes act
  * on the active chapter). Open <chapter> makes it, with today's Terms line
- * under it: the press is the founder's acceptance (`foundChapterBody`).
+ * under it: the press is the founder's acceptance (`foundChapterBody`). The
+ * screen is gone the moment it is pressed, for the chapter being set up
+ * (`setup-step.tsx`), so nothing here has a waiting look.
  */
 export function ColourStep({
   choice,
   logoUri,
-  opening,
   onPick,
   onLogo,
   onRemoveLogo,
@@ -35,7 +36,6 @@ export function ColourStep({
   choice: FoundingChoice;
   /** The logo picked on the device, not yet sent. */
   logoUri: string | null;
-  opening: boolean;
   onPick: (hex: string) => void;
   onLogo: () => void;
   onRemoveLogo: () => void;
@@ -86,7 +86,6 @@ export function ColourStep({
                 key={`${swatch.name}-${swatch.hex}`}
                 swatch={swatch}
                 picked={picked(swatch)}
-                disabled={opening}
                 onPick={() => onPick(swatch.hex)}
               />
             ))}
@@ -95,14 +94,12 @@ export function ColourStep({
             <Button
               label={logoUri ? FOUND_WORDS.changeLogo : FOUND_WORDS.addLogo}
               symbol="photo"
-              pending={opening}
               onPress={onLogo}
             />
             {logoUri ? (
               <Button
                 variant="quietDanger"
                 label={FOUND_WORDS.removeLogo}
-                pending={opening}
                 onPress={onRemoveLogo}
               />
             ) : null}
@@ -115,8 +112,7 @@ export function ColourStep({
             track="colour-step: opening"
             wide
             variant="main"
-            label={opening ? FOUND_WORDS.opening(name) : FOUND_WORDS.open(name)}
-            pending={opening}
+            label={FOUND_WORDS.open(name)}
             onPress={onOpen}
           />
           {/* Today's Terms line; the founder's own words for it are Paul's,
@@ -125,7 +121,6 @@ export function ColourStep({
           <Button
             wide
             label={FOUND_WORDS.back}
-            pending={opening}
             onPress={onBack}
           />
         </>
@@ -137,20 +132,17 @@ export function ColourStep({
 function Swatch({
   swatch,
   picked,
-  disabled,
   onPick,
 }: {
   swatch: AccentSwatch;
   picked: boolean;
-  disabled: boolean;
   onPick: () => void;
 }) {
   return (
     <Pressable
       accessibilityRole="radio"
       accessibilityLabel={swatch.name}
-      accessibilityState={{ checked: picked, disabled }}
-      disabled={disabled}
+      accessibilityState={{ checked: picked }}
       onPress={onPick}
       style={[styles.swatchFrame, picked && styles.swatchPicked]}
     >

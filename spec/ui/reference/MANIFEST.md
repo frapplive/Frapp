@@ -252,7 +252,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 | [O-Paths](onboarding/O-Paths.html) · [PNG](onboarding/O-Paths.png) | Every path, step by step | picked |
 | [L-House2](onboarding/L-House2.html) · [PNG](onboarding/L-House2.png) | The invite, in the house | picked |
 | [M-Join](onboarding/M-Join.html) · [PNG](onboarding/M-Join.png) | Joining from an invite | picked |
-| [M-Found](onboarding/M-Found.html) · [PNG](onboarding/M-Found.png) | Founding a chapter | picked |
+| [M-Found](onboarding/M-Found.html) · [PNG](onboarding/M-Found.png) | Founding a chapter | picked; since #8736 its find step is Find your chapter, and the chapter is shown being set up between `mf1` and `mf2` ([`onboarding.md` § While the chapter is made](../../behavior/onboarding.md#while-the-chapter-is-made)) |
 | [M-Bid](onboarding/M-Bid.html) · [PNG](onboarding/M-Bid.png) | A yes to a bid | picked |
 | [M-Phone](onboarding/M-Phone.html) · [PNG](onboarding/M-Phone.png) | Back on a new phone | picked; Use your old phone is **planned** (#6565) |
 | [M-Setup](onboarding/M-Setup.html) · [PNG](onboarding/M-Setup.png) | The officer's first-day checklist | **planned** (#6563) |

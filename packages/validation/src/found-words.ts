@@ -1,7 +1,7 @@
 /**
  * The founder's words (Cutover 4.4, #6562), the same on web and the phone:
- * the chapter's colour, the house opening, bringing the members in, and
- * their rooms lighting as they join. Finding the chapter comes first and
+ * the chapter's colour, the chapter being set up, the house opening,
+ * bringing the members in, and their rooms lighting as they join. Finding the chapter comes first and
  * has its own words (`find-chapter-words.ts`). Boards: `M-Found` and the
  * "Marcus founding" lane of `O-Paths` (`spec/ui/reference/onboarding/`);
  * `G-Found`'s flow and picks bind (no chat display step, #6459).
@@ -24,7 +24,6 @@ export const FOUND_WORDS = {
   changeLogo: "Change the logo",
   removeLogo: "Remove the logo",
   open: (chapter: string) => `Open ${chapter}`,
-  opening: (chapter: string) => `Opening ${chapter}`,
   openFailed: "Couldn't open the chapter.",
   back: "Back",
   /** The 409: someone founded this row while the founder was on the colour step. */
@@ -33,7 +32,26 @@ export const FOUND_WORDS = {
   logoFailed:
     "The chapter is open, but the logo didn't upload. Add it from Settings.",
 
-  // 2. The chapter is open.
+  // 2. The chapter being set up, while it is made (#8311). The rows are
+  // what the chapter now has, so the screen has no sentence of its own.
+  /** What the screen is, for a screen reader. */
+  settingUp: (chapter: string) => `Setting up ${chapter}`,
+  /**
+   * The founder's title under their name: whoever opens a chapter is its
+   * President (the API seeds the role and gives it to them).
+   */
+  founderTitle: "President",
+  /** The founder's row before their name is read. */
+  you: "You",
+  inviteLink: "Invite link",
+  /** A row's state, said after its words to a screen reader. */
+  setupState: {
+    doing: "Setting up",
+    done: "Done",
+    missed: "Not ready yet",
+  },
+
+  // 3. The chapter is open.
   openTitle: (chapter: string) => `${chapter} is open.`,
   /** "One room lit: yours. Spring 2025 class." A founder without a class: the ground floor. */
   openLine: (className: string | null) =>
@@ -45,7 +63,7 @@ export const FOUND_WORDS = {
   bringThemIn: "Bring them in",
   later: "Later",
 
-  // 3. Bring them in.
+  // 4. Bring them in.
   shareTitle: "Bring them in",
   /** The link's preview line, as the share sheet shows it. */
   previewTitle: (founder: string | null, chapter: string) =>
@@ -65,7 +83,7 @@ export const FOUND_WORDS = {
   noLinkWord: "Link not ready",
   linkFailed: "Your link couldn't be made.",
 
-  // 4. They are moving in.
+  // 5. They are moving in.
   movingTitle: "They are moving in.",
   /** "4 home · your link is out". */
   movingLine: (home: number) => `${home} home · your link is out`,

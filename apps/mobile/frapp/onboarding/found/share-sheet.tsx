@@ -18,29 +18,26 @@ import { CopyWordsButton } from "../../ui/copy-button";
 const PREVIEW_HOUSE_SHARE = 0.6;
 
 /**
- * The founder's link as an address, or null: `useFounderChapterLink` gives
- * the founder's own copy of the chapter link (making it, once, when the new
- * chapter has none), and `webJoinUrl` writes it on the web app's origin. A
- * build whose origin can't carry a link (a public `http:` one) is a link
- * that failed, said in an error toast, never a screen that throws.
+ * The founder's own copy of the chapter link as an address
+ * (`useFounderChapterLink`, shared with web), as web's `useFoundingLink`.
+ * The flow asks for it once, as soon as the chapter exists, and hands it to
+ * the screens that use it: the chapter being set up ticks its row with it,
+ * and Bring them in opens with it ready. An address that can't be built (a
+ * public `http:` origin) reads as failed, never a crash.
  */
-function useFounderLinkUrl(enabled: boolean): {
+export function useFoundingLink(enabled: boolean): {
   url: string | null;
-  failed: boolean;
+  state: "ready" | "waiting" | "failed";
 } {
   const link = useFounderChapterLink(enabled);
-  const url = useMemo(() => {
-    if (!link.token) return null;
+  return useMemo(() => {
+    if (!link.token) return { url: null, state: link.state };
     try {
-      return webJoinUrl(link.token);
+      return { url: webJoinUrl(link.token), state: "ready" as const };
     } catch {
-      return null;
+      return { url: null, state: "failed" as const };
     }
-  }, [link.token]);
-  return {
-    url,
-    failed: link.state === "failed" || (link.token !== null && url === null),
-  };
+  }, [link.token, link.state]);
 }
 
 /**
@@ -60,6 +57,7 @@ export function ShareSheet({
   house,
   mark,
   logoUrl,
+  link,
   onClose,
   onShared,
   onCopied,
@@ -72,6 +70,7 @@ export function ShareSheet({
   /** The mark's chapter (`foundingMarkChapter`); `name` is the words'. */
   mark: { name: string; branding: Record<string, unknown> };
   logoUrl: string | null;
+  link: ReturnType<typeof useFoundingLink>;
   onClose: () => void;
   onShared: () => void;
   /** The link went to the clipboard: it's out, so closing leads on. */
@@ -80,11 +79,10 @@ export function ShareSheet({
   const [message, setMessage] = useState<string>(FOUND_WORDS.message);
   const [sharing, setSharing] = useState(false);
   const [cardWidth, setCardWidth] = useState(0);
-  const link = useFounderLinkUrl(open);
   const copying = useCopying(open);
   // The buttons stay grey, with the same words, once it is closed.
   useFailureToast(
-    open && link.failed && !link.url ? FOUND_WORDS.linkFailed : null,
+    open && link.state === "failed" ? FOUND_WORDS.linkFailed : null,
     { track: "share-sheet: link failed" },
   );
 

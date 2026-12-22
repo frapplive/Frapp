@@ -92,7 +92,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useCurrentUser: () => ({ data: { display_name: "Marcus Hale" } }),
   useOnboardChapter: () => ({ mutateAsync: state.onboard }),
   useUploadChapterLogo: () => ({ mutateAsync: state.upload }),
-  useChannels: () => ({ data: state.channels }),
+  useChannels: (options?: { enabled?: boolean }) =>
+    options?.enabled === false
+      ? { data: undefined, isSuccess: false, isError: false }
+      : { data: state.channels, isSuccess: true, isError: false },
   useChapterAccent: () => null,
   useFrappClient: () => ({}),
   useFounderChapterLink: (enabled: boolean) => {
@@ -102,6 +105,24 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
       : { token: null, state: "waiting" };
   },
 }));
+// The chapter being set up, at a pace a page's spec can pass through: its
+// own clock is `founding-setup.spec.tsx`'s.
+vi.mock("@repo/hooks/founding-setup", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@repo/hooks/founding-setup")>();
+  return {
+    ...actual,
+    useFoundingSetup: (
+      facts: Parameters<typeof actual.useFoundingSetup>[0],
+      onDone: () => void,
+    ) =>
+      actual.useFoundingSetup(facts, onDone, {
+        between: 1,
+        hold: 1,
+        longest: actual.FOUNDING_SETUP_PACE.longest,
+      }),
+  };
+});
 vi.mock("@/lib/auth/select-chapter", () => ({
   useSelectChapter: () => state.select,
 }));
@@ -237,7 +258,10 @@ describe("Where it starts", () => {
     history.mockRestore();
   });
 
-  it("holds the way back while the chapter is being made", async () => {
+});
+
+describe("While the chapter is made", () => {
+  it("shows the chapter being set up, with nothing to press, then the open house", async () => {
     let made: (value: { id: string }) => void = () => undefined;
     state.onboard.mockImplementationOnce(
       () => new Promise((resolve) => (made = resolve)),
@@ -246,14 +270,91 @@ describe("Where it starts", () => {
     await userEvent.click(
       screen.getByRole("button", { name: FOUND_WORDS.open("Northfield") }),
     );
+    const page = screen.getByRole("main", {
+      name: FOUND_WORDS.settingUp("Northfield"),
+    });
     expect(
-      screen.getByRole("button", { name: FOUND_WORDS.back }),
-    ).toBeDisabled();
+      within(page).getByRole("heading", { name: "Northfield" }),
+    ).toBeInTheDocument();
+    expect(within(page).getByText("State University")).toBeInTheDocument();
+    // The colour step is gone at the press, so there is no way back to hold.
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    // The founder alone, still being made President.
+    // Each row's words and state, without its face's letters.
+    const rows = () =>
+      within(page)
+        .getAllByRole("listitem")
+        .map((item) => {
+          const face = item.querySelector('[role="img"]')?.textContent ?? "";
+          return (item.textContent ?? "").slice(face.length);
+        });
+    expect(rows()).toEqual([
+      `Marcus Hale${FOUND_WORDS.founderTitle}${FOUND_WORDS.setupState.doing}`,
+    ]);
+    expect(state.linkEnabled).not.toContain(true);
     state.house = founderHouse();
     made({ id: "c1" });
+    await waitFor(() =>
+      expect(rows()).toEqual([
+        `Marcus Hale${FOUND_WORDS.founderTitle}${FOUND_WORDS.setupState.done}`,
+        `announcements${FOUND_WORDS.setupState.done}`,
+        `brothers${FOUND_WORDS.setupState.done}`,
+        `in-house${FOUND_WORDS.setupState.done}`,
+        `${FOUND_WORDS.moreChannels(1)}${FOUND_WORDS.setupState.done}`,
+        `${FOUND_WORDS.inviteLink}${FOUND_WORDS.setupState.done}`,
+      ]),
+    );
     await screen.findByRole("heading", {
       name: FOUND_WORDS.openTitle("Northfield"),
     });
+  });
+
+  it("keeps the picked colour on the mark while the chapter becomes the active one", async () => {
+    let made: (value: { id: string }) => void = () => undefined;
+    state.onboard.mockImplementationOnce(
+      () => new Promise((resolve) => (made = resolve)),
+    );
+    await toColour();
+    const swatches = within(
+      screen.getByRole("group", { name: FOUND_WORDS.colourLabel }),
+    ).getAllByRole("button");
+    await userEvent.click(swatches[swatches.length - 1]!);
+    const groups = accentSwatchGroups("Phi Gamma Delta");
+    const picked = [...groups.organization, ...groups.more].at(-1)!.hex;
+    await userEvent.click(
+      screen.getByRole("button", { name: FOUND_WORDS.open("Northfield") }),
+    );
+    const painted = () =>
+      document
+        .querySelector<HTMLElement>('[style*="--accent-primary"]')
+        ?.style.getPropertyValue("--accent-primary");
+    expect(painted()).toBe(picked);
+    made({ id: "c1" });
+    await waitFor(() =>
+      expect(screen.getAllByRole("listitem").length).toBeGreaterThan(1),
+    );
+    expect(painted()).toBe(picked);
+  });
+
+  it("waits on a slow link with its row turning, never moving on without it", async () => {
+    state.link = null;
+    await toColour();
+    state.house = founderHouse();
+    await userEvent.click(
+      screen.getByRole("button", { name: FOUND_WORDS.open("Northfield") }),
+    );
+    await waitFor(() =>
+      expect(screen.getAllByRole("listitem").at(-1)).toHaveTextContent(
+        `${FOUND_WORDS.inviteLink}${FOUND_WORDS.setupState.doing}`,
+      ),
+    );
+    // Well past the hold: the page stays until the link answers.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(
+      screen.queryByRole("heading", {
+        name: FOUND_WORDS.openTitle("Northfield"),
+      }),
+    ).toBeNull();
   });
 });
 

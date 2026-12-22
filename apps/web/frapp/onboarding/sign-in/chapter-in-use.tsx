@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
-import { curve, faceTint, motion } from "@repo/theme/tokens";
+import { faceTint } from "@repo/theme/tokens";
 import {
   FIRST_SCREEN_SCENE,
   firstScreenArrival,
@@ -19,13 +18,10 @@ import {
   CardTitle,
   CardType,
 } from "../../ui/message-card";
-import { usePrefersReducedMotion } from "../../ui/reduced-motion";
+import { Arriving } from "../arriving";
 
 const tintOf = (who: FirstScreenPerson) =>
   faceTint[FIRST_SCREEN_SCENE.tint[who]];
-
-/** How far under its place a part starts before it fades up into it. */
-const RISE = "translateY(0.5rem)";
 
 /**
  * The first screen's picture on web (#8311): a made-up chapter using Frapp,
@@ -67,11 +63,20 @@ export function ChapterInUse({ className }: { className?: string }) {
         <span className="fr:text-meta fr:text-text-muted"># {channel}</span>
       </div>
       {posts.map((post, index) => (
-        <Arriving key={post.from} index={index}>
+        <Arriving
+          key={post.from}
+          aria-hidden="true"
+          className="fr:w-full"
+          delay={firstScreenArrival(index)}
+        >
           <Post post={post} />
         </Arriving>
       ))}
-      <Arriving index={posts.length}>
+      <Arriving
+        aria-hidden="true"
+        className="fr:w-full"
+        delay={firstScreenArrival(posts.length)}
+      >
         <div className="fr:flex fr:min-h-face-medium fr:items-center fr:gap-2.5">
           <span className="fr:flex fr:w-face fr:justify-center">
             <Face name={typing} tint={tintOf(typing)} size="small" />
@@ -79,35 +84,6 @@ export function ChapterInUse({ className }: { className?: string }) {
           <TypingDots />
         </div>
       </Arriving>
-    </div>
-  );
-}
-
-/** One part of the picture, fading up into its place when its turn comes. */
-function Arriving({ index, children }: { index: number; children: ReactNode }) {
-  const reduce = usePrefersReducedMotion();
-  const part = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const node = part.current;
-    if (reduce || !node || typeof node.animate !== "function") return;
-    // Filled backwards, so the part is clear until its turn comes.
-    const arriving = node.animate(
-      [
-        { opacity: 0, transform: RISE },
-        { opacity: 1, transform: "translateY(0)" },
-      ],
-      {
-        duration: motion.context.duration,
-        delay: firstScreenArrival(index),
-        easing: `cubic-bezier(${curve.settle.join(", ")})`,
-        fill: "backwards",
-      },
-    );
-    return () => arriving.cancel();
-  }, [reduce, index]);
-  return (
-    <div ref={part} aria-hidden="true" className="fr:w-full">
-      {children}
     </div>
   );
 }

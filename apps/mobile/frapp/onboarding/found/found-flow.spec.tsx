@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
     state: "ready" as "ready" | "waiting" | "failed",
   },
   linkThrows: false,
+  linkAsked: vi.fn(),
   houseLive: vi.fn(),
   pickLogo: vi.fn(async (): Promise<unknown> => ({ status: "cancelled" })),
   setLogo: vi.fn(async (): Promise<unknown> => ({ status: "updated" })),
@@ -43,10 +44,16 @@ vi.mock("@repo/hooks", async () => {
     useHouse: (options?: { enabled?: boolean }) => ({
       data: options?.enabled === false ? undefined : state.house,
     }),
-    useChannels: () => ({ data: state.channels }),
+    useChannels: (options?: { enabled?: boolean }) =>
+      options?.enabled === false
+        ? { data: undefined, isSuccess: false, isError: false }
+        : { data: state.channels, isSuccess: true, isError: false },
     useRequestChapterLogoUploadUrl: () => ({ mutateAsync: vi.fn() }),
     useConfirmChapterLogo: () => ({ mutateAsync: vi.fn() }),
-    useFounderChapterLink: () => state.link,
+    useFounderChapterLink: (enabled: boolean) => {
+      state.linkAsked(enabled);
+      return enabled ? state.link : { token: null, state: "waiting" };
+    },
   };
 });
 vi.mock("./use-house-live", () => ({
@@ -89,6 +96,7 @@ import {
   heldFoundingChoice,
   holdFoundingChoice,
 } from "@repo/hooks/founding";
+import { FOUNDING_SETUP_PACE } from "@repo/hooks/founding-setup";
 import * as Clipboard from "expo-clipboard";
 import { CONTROL_WORDS, FOUND_WORDS, JOIN_WORDS } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
@@ -153,6 +161,8 @@ describe("the phone's founder's path", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    // The chapter being set up draws its rows, and leaves, on a clock.
+    vi.useFakeTimers();
     state.active = null;
     state.house = undefined;
     state.channels = [];
@@ -165,6 +175,7 @@ describe("the phone's founder's path", () => {
   afterEach(() => {
     act(() => tree?.unmount());
     tree = undefined;
+    vi.useRealTimers();
     // The choice is the session's (`holdFoundingChoice`): none for the next.
     holdFoundingChoice(null);
   });
@@ -230,6 +241,34 @@ describe("the phone's founder's path", () => {
     holdFoundingChoice(choiceFromDirectoryRow(NORTHFIELD as never, null));
     draw();
   }
+  const wait = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  /** One more row of the chapter being set up. */
+  const nextRow = () => wait(FOUNDING_SETUP_PACE.between);
+  /** The setup screen's rows, as a screen reader hears them. */
+  const setupRows = () =>
+    tree!.root
+      .findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.accessibilityRole !== "header" &&
+          typeof node.props.accessibilityLabel === "string" &&
+          Object.values(FOUND_WORDS.setupState).some((state) =>
+            String(node.props.accessibilityLabel).endsWith(`, ${state}`),
+          ),
+      )
+      .map((node) => String(node.props.accessibilityLabel));
+  /**
+   * Open <chapter>, then through the chapter being set up to the open
+   * house: every row drawn, then the list held.
+   */
+  async function open(name = "Northfield") {
+    await press.press(FOUND_WORDS.open(name));
+    for (let row = 0; row < 6; row += 1) await nextRow();
+    await wait(FOUNDING_SETUP_PACE.hold);
+  }
   /** What `toast` was last asked to say. */
   const toasted = () => said.toast.mock.calls.map(([message]) => message);
 
@@ -267,7 +306,7 @@ describe("the phone's founder's path", () => {
     draw();
     expect(words()).toContain(FOUND_WORDS.colourTitle(name));
     state.house = newHouse();
-    await press.press(FOUND_WORDS.open(name));
+    await open(name);
     const body = state.onboard.mock.calls[0]![0] as Record<string, unknown>;
     expect(body).toMatchObject({
       name: "Ridge Club",
@@ -339,7 +378,7 @@ describe("the phone's founder's path", () => {
       { id: "c-4", name: "Rush", type: "PUBLIC" },
       { id: "c-dm", name: "dm", type: "DM" },
     ];
-    await press.press(FOUND_WORDS.open("Northfield"));
+    await open();
     const body = state.onboard.mock.calls[0]![0] as Record<string, unknown>;
     expect(body).toMatchObject({
       name: "Phi Gamma Delta",
@@ -372,7 +411,7 @@ describe("the phone's founder's path", () => {
     await press.press(FOUND_WORDS.addLogo);
     expect(words()).not.toContain(FOUND_WORDS.addLogo);
     expect(state.setLogo).not.toHaveBeenCalled();
-    await press.press(FOUND_WORDS.open("Northfield"));
+    await open();
     expect(state.setLogo).toHaveBeenCalledTimes(1);
   });
 
@@ -380,7 +419,7 @@ describe("the phone's founder's path", () => {
     await toColour();
     expect(heldFoundingChoice()).not.toBeNull();
     state.house = newHouse();
-    await press.press(FOUND_WORDS.open("Northfield"));
+    await open();
     expect(words()).toContain(FOUND_WORDS.openTitle("Northfield"));
     expect(heldFoundingChoice()).toBeNull();
   });
@@ -392,7 +431,7 @@ describe("the phone's founder's path", () => {
       message: "Already on Frapp",
     });
     await toColour();
-    await press.press(FOUND_WORDS.open("Northfield"));
+    await open();
     expect(heldFoundingChoice()).toBeNull();
     expect(toasted()).toEqual([
       expect.objectContaining({
@@ -411,7 +450,7 @@ describe("the phone's founder's path", () => {
   it("lets go of the choice once the chapter is made, even when it can't be made the active one", async () => {
     state.select.mockImplementation(async () => false);
     await toColour();
-    await press.press(FOUND_WORDS.open("Northfield"));
+    await open();
     expect(state.onboard).toHaveBeenCalledTimes(1);
     expect(heldFoundingChoice()).toBeNull();
   });
@@ -424,7 +463,7 @@ describe("the phone's founder's path", () => {
       message: "Already on Frapp",
     });
     await toColour();
-    await press.press(FOUND_WORDS.open("Northfield"));
+    await open();
     expect(router.back).toHaveBeenCalledTimes(1);
     expect(router.replace).not.toHaveBeenCalled();
   });
@@ -432,7 +471,7 @@ describe("the phone's founder's path", () => {
   it("says another failure on the colour step, and keeps the choice to try again", async () => {
     state.onboard.mockRejectedValueOnce(new Error("offline"));
     await toColour();
-    await press.press(FOUND_WORDS.open("Northfield"));
+    await open();
     expect(words()).toContain(FOUND_WORDS.colourTitle("Northfield"));
     expect(heldFoundingChoice()?.directoryId).toBe("dir-north");
     expect(toasted()).toEqual([
@@ -442,7 +481,7 @@ describe("the phone's founder's path", () => {
     expect(router.back).not.toHaveBeenCalled();
     // The second press opens it.
     state.house = newHouse();
-    await press.press(FOUND_WORDS.open("Northfield"));
+    await open();
     expect(words()).toContain(FOUND_WORDS.openTitle("Northfield"));
   });
 
@@ -457,7 +496,7 @@ describe("the phone's founder's path", () => {
         is_read_only: true,
       },
     ];
-    await press.press(FOUND_WORDS.open("Northfield"));
+    await open();
     await press.press(FOUND_WORDS.later);
     expect(router.replace).toHaveBeenCalledWith(
       expect.stringContaining(encodeURIComponent("channel=c-ann")),
@@ -471,7 +510,7 @@ describe("the phone's founder's path", () => {
     expect(words()).toContain(FOUND_WORDS.colourTitle("Northfield"));
     expect(markNames()).toEqual(["Phi Gamma Delta"]);
     state.house = newHouse();
-    await press.press(FOUND_WORDS.open("Northfield"));
+    await open();
     expect(markNames()).toEqual(["Phi Gamma Delta"]);
     await press.press(FOUND_WORDS.bringThemIn);
     expect(new Set(markNames())).toEqual(new Set(["Phi Gamma Delta"]));
@@ -482,7 +521,7 @@ describe("the phone's founder's path", () => {
   it("previews the link's own house, a window waiting for whoever opens it", async () => {
     await toColour();
     state.house = newHouse();
-    await press.press(FOUND_WORDS.open("Northfield"));
+    await open();
     await press.press(FOUND_WORDS.bringThemIn);
     expect(
       tree!.root.findAll(
@@ -496,7 +535,7 @@ describe("the phone's founder's path", () => {
   it("watches the house on the share sheet and while they move in, not before", async () => {
     await toColour();
     state.house = newHouse();
-    await press.press(FOUND_WORDS.open("Northfield"));
+    await open();
     expect(houseLiveNow()).toEqual(["ch-north", { enabled: false }]);
     await press.press(FOUND_WORDS.bringThemIn);
     expect(houseLiveNow()).toEqual(["ch-north", { enabled: true }]);
@@ -508,7 +547,7 @@ describe("the phone's founder's path", () => {
   it("counts a copied link as shared: closing the sheet then watches them move in", async () => {
     await toColour();
     state.house = newHouse();
-    await press.press(FOUND_WORDS.open("Northfield"));
+    await open();
     await press.press(FOUND_WORDS.bringThemIn);
     await press.press(FOUND_WORDS.copy);
     expect(Clipboard.setStringAsync).toHaveBeenCalledWith(
@@ -524,7 +563,7 @@ describe("the phone's founder's path", () => {
     vi.mocked(Clipboard.setStringAsync).mockResolvedValueOnce(false);
     await toColour();
     state.house = newHouse();
-    await press.press(FOUND_WORDS.open("Northfield"));
+    await open();
     await press.press(FOUND_WORDS.bringThemIn);
     await press.press(FOUND_WORDS.copy);
     expect(words()).toContain("Couldn't copy");
@@ -535,7 +574,7 @@ describe("the phone's founder's path", () => {
   it("closes an unshared sheet back to the open house", async () => {
     await toColour();
     state.house = newHouse();
-    await press.press(FOUND_WORDS.open("Northfield"));
+    await open();
     await press.press(FOUND_WORDS.bringThemIn);
     await press.press(CONTROL_WORDS.close);
     expect(words()).toContain(FOUND_WORDS.bringThemIn);
@@ -546,7 +585,7 @@ describe("the phone's founder's path", () => {
     state.linkThrows = true;
     await toColour();
     state.house = newHouse();
-    await press.press(FOUND_WORDS.open("Northfield"));
+    await open();
     await press.press(FOUND_WORDS.bringThemIn);
     expect(said.toast).toHaveBeenCalledWith(
       expect.objectContaining({ tone: "error", line: FOUND_WORDS.linkFailed }),
@@ -579,7 +618,108 @@ describe("the phone's founder's path", () => {
     await expect(pressBack()).rejects.toThrow("Nothing answers back");
   });
 
-  it("holds every way back while the chapter is being made", async () => {
+  it("shows the chapter being set up while it is made: its name, its school, and the founder", async () => {
+    let made: (value: unknown) => void = () => undefined;
+    state.onboard.mockImplementationOnce(
+      () => new Promise((resolve) => (made = resolve)),
+    );
+    await toColour();
+    state.house = newHouse();
+    await press.press(FOUND_WORDS.open("Northfield"));
+    // The colour step is gone at the press: nothing here waits on a button.
+    expect(words()).not.toContain(FOUND_WORDS.colourTitle("Northfield"));
+    expect(words()).toContain("Northfield");
+    expect(words()).toContain("State University");
+    expect(setupRows()).toEqual([
+      `Marcus Hale, ${FOUND_WORDS.founderTitle}, ${FOUND_WORDS.setupState.doing}`,
+    ]);
+    // Nothing to press, and no row arrives before the chapter exists.
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          typeof node.props.onPress === "function",
+      ),
+    ).toHaveLength(0);
+    await wait(FOUNDING_SETUP_PACE.longest * 2);
+    expect(setupRows()).toHaveLength(1);
+    expect(state.linkAsked).not.toHaveBeenCalledWith(true);
+    await act(async () => made({ id: "ch-north" }));
+    expect(setupRows()[0]).toContain(FOUND_WORDS.setupState.done);
+  });
+
+  it("draws what the chapter now has one row at a time, then opens the house", async () => {
+    await toColour();
+    state.house = newHouse();
+    state.channels = [
+      { id: "c-gen", name: "general", type: "PUBLIC" },
+      {
+        id: "c-ann",
+        name: "announcements",
+        type: "PUBLIC",
+        is_read_only: true,
+      },
+      { id: "c-dm", name: "dm", type: "DM" },
+    ];
+    await press.press(FOUND_WORDS.open("Northfield"));
+    const done = FOUND_WORDS.setupState.done;
+    expect(setupRows()).toEqual([
+      `Marcus Hale, ${FOUND_WORDS.founderTitle}, ${done}`,
+    ]);
+    await nextRow();
+    expect(setupRows().at(-1)).toBe(`general, ${done}`);
+    await nextRow();
+    expect(setupRows().at(-1)).toBe(`announcements, ${done}`);
+    await nextRow();
+    expect(setupRows()).toEqual([
+      `Marcus Hale, ${FOUND_WORDS.founderTitle}, ${done}`,
+      `general, ${done}`,
+      `announcements, ${done}`,
+      `${FOUND_WORDS.inviteLink}, ${done}`,
+    ]);
+    // The finished list is held before the house takes over.
+    await wait(FOUNDING_SETUP_PACE.hold - 1);
+    expect(words()).not.toContain(FOUND_WORDS.openTitle("Northfield"));
+    await wait(1);
+    expect(words()).toContain(FOUND_WORDS.openTitle("Northfield"));
+    expect(setupRows()).toHaveLength(0);
+  });
+
+  it("asks for the founder's link as soon as the chapter exists, so Bring them in opens with it", async () => {
+    await toColour();
+    state.house = newHouse();
+    expect(state.linkAsked).not.toHaveBeenCalledWith(true);
+    await press.press(FOUND_WORDS.open("Northfield"));
+    expect(state.linkAsked).toHaveBeenLastCalledWith(true);
+  });
+
+  it("keeps a slow link's row turning, and stops waiting on it in the end", async () => {
+    state.link = { token: null, state: "waiting" };
+    await toColour();
+    state.house = newHouse();
+    await open();
+    expect(setupRows().at(-1)).toBe(
+      `${FOUND_WORDS.inviteLink}, ${FOUND_WORDS.setupState.doing}`,
+    );
+    expect(words()).not.toContain(FOUND_WORDS.openTitle("Northfield"));
+    await wait(FOUNDING_SETUP_PACE.longest);
+    expect(words()).toContain(FOUND_WORDS.openTitle("Northfield"));
+  });
+
+  it("marks a link that couldn't be made and goes on to the house", async () => {
+    state.link = { token: null, state: "failed" };
+    await toColour();
+    state.house = newHouse();
+    await press.press(FOUND_WORDS.open("Northfield"));
+    await nextRow();
+    expect(setupRows().at(-1)).toBe(
+      `${FOUND_WORDS.inviteLink}, ${FOUND_WORDS.setupState.missed}`,
+    );
+    await wait(FOUNDING_SETUP_PACE.hold);
+    expect(words()).toContain(FOUND_WORDS.openTitle("Northfield"));
+  });
+
+  it("holds every way back while the chapter is made and shown set up", async () => {
     let made: (value: unknown) => void = () => undefined;
     state.onboard.mockImplementationOnce(
       () => new Promise((resolve) => (made = resolve)),
@@ -588,14 +728,18 @@ describe("the phone's founder's path", () => {
     await toColour();
     state.house = newHouse();
     await press.press(FOUND_WORDS.open("Northfield"));
-    expect(words()).toContain(FOUND_WORDS.opening("Northfield"));
     expect(swipeHeld()).toBe(true);
     await pressBack();
-    await press.press(FOUND_WORDS.back);
     expect(router.back).not.toHaveBeenCalled();
     expect(router.replace).not.toHaveBeenCalled();
-    // It exists a moment later: the flow goes on from where it was.
+    // It exists a moment later: still held while its rows are drawn.
     await act(async () => made({ id: "ch-north" }));
+    expect(swipeHeld()).toBe(true);
+    await pressBack();
+    expect(router.back).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
+    await nextRow();
+    await wait(FOUNDING_SETUP_PACE.hold);
     expect(words()).toContain(FOUND_WORDS.openTitle("Northfield"));
   });
 
@@ -610,7 +754,7 @@ describe("the phone's founder's path", () => {
         is_read_only: true,
       },
     ];
-    await press.press(FOUND_WORDS.open("Northfield"));
+    await open();
     expect(swipeHeld()).toBe(true);
     await pressBack();
     expect(router.replace).not.toHaveBeenCalledWith("/join");
@@ -624,7 +768,7 @@ describe("the phone's founder's path", () => {
   it("with Bring them in up, back closes the sheet rather than leaving", async () => {
     await toColour();
     state.house = newHouse();
-    await press.press(FOUND_WORDS.open("Northfield"));
+    await open();
     await press.press(FOUND_WORDS.bringThemIn);
     await pressBack();
     expect(router.replace).not.toHaveBeenCalled();
@@ -642,7 +786,7 @@ describe("the phone's founder's path", () => {
         is_read_only: true,
       },
     ];
-    await press.press(FOUND_WORDS.open("Northfield"));
+    await open();
     await press.press(FOUND_WORDS.bringThemIn);
     expect(words()).toContain(
       FOUND_WORDS.previewTitle("Marcus Hale", "Northfield"),
@@ -669,7 +813,7 @@ describe("the phone's founder's path", () => {
         is_read_only: true,
       },
     ];
-    await press.press(FOUND_WORDS.open("Northfield"));
+    await open();
     await press.press(FOUND_WORDS.bringThemIn);
     state.house = newHouse(true);
     await press.press(FOUND_WORDS.share);
@@ -687,7 +831,8 @@ describe("the phone's founder's path", () => {
     state.link = { token: null, state: "waiting" };
     await toColour();
     state.house = newHouse();
-    await press.press(FOUND_WORDS.open("Northfield"));
+    await open();
+    await wait(FOUNDING_SETUP_PACE.longest);
     await press.press(FOUND_WORDS.bringThemIn);
     expect(words()).not.toContain(FOUND_WORDS.linkFailed);
     await press.press(FOUND_WORDS.share);

@@ -34,6 +34,7 @@ import {
   type FoundStep,
   type FoundingChoice,
 } from "@repo/hooks/founding";
+import { useFoundingSetup } from "@repo/hooks/founding-setup";
 import { FOUND_WORDS } from "@repo/validation";
 import { seatCounts } from "@repo/validation/house";
 import { announcementsChannelOf } from "@repo/hooks/chapter-chat-model";
@@ -54,6 +55,7 @@ import { pickedAccentStyle } from "../picked-accent";
 import { foundingMark } from "./found-look";
 import { House } from "../house";
 import { MovingScreen, OpenScreen } from "./house-steps";
+import { SetupScreen } from "./setup-screen";
 import { ShareSheet, useFoundingLink } from "./share-sheet";
 
 type Channel = {
@@ -65,8 +67,9 @@ type Channel = {
 
 /**
  * Founding a chapter on the web (Cutover 4.4, #6562; `M-Found` and the
- * "Marcus founding" lane of `O-Paths`): the chapter's colour, the house
- * opening, Bring them in, and their rooms lighting as they join. The
+ * "Marcus founding" lane of `O-Paths`): the chapter's colour, the chapter
+ * being set up while it is made (#8311), the house opening, Bring them in,
+ * and their rooms lighting as they join. The
  * phone's `found-flow.tsx`, on the same steps (`FOUND_STEPS`). Served at
  * `/found`. It starts from the chapter picked on Find your chapter
  * (`heldFoundingChoice`, #8311), the page before it; opened with nothing
@@ -77,7 +80,8 @@ type Channel = {
  * flow ends at the chapter, in its Announcements.
  *
  * Back from the colour step leaves for Find your chapter. While the chapter
- * is being made the way back is held, since it may exist a moment later.
+ * is being made and shown set up there is nothing to press: it may exist a
+ * moment later, and the page moves on by itself (`useFoundingSetup`).
  *
  * The officer checklist that follows founding is #6563's, not built yet.
  */
@@ -95,7 +99,6 @@ export function FoundPage() {
   );
   const [logo, setLogo] = useState<ChapterLogoUpload | null>(null);
   const logoUrl = useObjectUrl(logo?.body ?? null);
-  const [opening, setOpening] = useState(false);
   // Why the chapter didn't open: the founder stays on the colour step to
   // try again, or goes back to finding it when someone else opened it first.
   const [failure, setFailure] = useState<ActionFailure | null>(null);
@@ -123,6 +126,22 @@ export function FoundPage() {
   });
   const channels = useChannels({ enabled: opened });
   const link = useFoundingLink(opened);
+  const founder = me.data as
+    | { display_name?: string | null; avatar_url?: string | null }
+    | undefined;
+  const setupRows = useFoundingSetup(
+    {
+      founder: founder?.display_name ?? null,
+      made: opened,
+      channels: channels.isSuccess
+        ? foundingChannelNames(channels.data)
+        : channels.isError
+          ? []
+          : null,
+      link: link.state,
+    },
+    () => setStep((now) => (now === "setup" ? "open" : now)),
+  );
 
   const chapterAccent = useChapterAccent();
   const accent: CSSProperties | undefined = useMemo(() => {
@@ -153,14 +172,16 @@ export function FoundPage() {
   };
 
   const open = async () => {
-    if (!choice || !foundingChoiceIsComplete(choice) || opening) return;
-    setOpening(true);
+    if (!choice || !foundingChoiceIsComplete(choice) || step !== "colour")
+      return;
+    setStep("setup");
     setFailure(null);
     let id: string;
     try {
       id = (await onboard.mutateAsync(foundChapterBody(choice))).id;
     } catch (error) {
-      setOpening(false);
+      // Back to the colour step, which keeps the colour and the logo.
+      setStep("colour");
       if (isAlreadyOnFrapp(error)) {
         // Someone founded this row while the founder picked a colour: back
         // to Find, where its row now leads to joining once the search is
@@ -185,10 +206,13 @@ export function FoundPage() {
     // would act on whichever chapter still is, so go into the app instead,
     // as the phone does; the chapter switcher has the new one.
     if (!(await selectChapter(id))) {
-      setOpening(false);
       router.replace(CHAT_PATH);
       return;
     }
+    // Still on the setup page: it ticks what the chapter now has, then hands
+    // over to the open house.
+    setChapterId(id);
+    setOpenedAt(new Date().toISOString());
     // After the switch, so the logo routes resolve the new chapter. A failed
     // upload doesn't undo an opened chapter: Settings has the same control.
     if (logo) {
@@ -204,10 +228,6 @@ export function FoundPage() {
         });
       }
     }
-    setChapterId(id);
-    setOpenedAt(new Date().toISOString());
-    setOpening(false);
-    setStep("open");
   };
 
   useFailureToast(failure, {
@@ -227,7 +247,6 @@ export function FoundPage() {
         logo={logo}
         logoUrl={logoUrl}
         accent={accent}
-        opening={opening}
         onAccent={(hex) =>
           setChoice({
             ...choice,
@@ -248,9 +267,19 @@ export function FoundPage() {
     accent,
     house: house.data,
   };
-  const founderName =
-    (me.data as { display_name?: string | null } | undefined)?.display_name ??
-    null;
+  if (step === "setup") {
+    return (
+      <SetupScreen
+        chapterName={chapterName}
+        school={screen.school}
+        mark={mark}
+        accent={pickedAccentStyle(choice.identity.colorAccent)}
+        founderPhoto={founder?.avatar_url ?? null}
+        rows={setupRows}
+      />
+    );
+  }
+  const founderName = founder?.display_name ?? null;
   const under =
     step === "moving" || (step === "share" && shared) ? (
       <MovingScreen

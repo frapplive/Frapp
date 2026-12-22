@@ -35,6 +35,8 @@ import type { ChapterDirectoryResult } from "./use-chapter-directory";
  */
 export const FOUND_STEPS = [
   "colour",
+  // While the chapter is made: `founding-setup.ts`.
+  "setup",
   "open",
   "share",
   "moving",
