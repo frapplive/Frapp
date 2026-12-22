@@ -16,6 +16,7 @@ export const EVENT_ATTACHMENT_WORDS = {
   tryAgain: "Try again",
   rename: "Rename",
   renameTitle: "Rename link",
+  save: "Save",
   remove: "Remove",
   removed: (name: string) => `Removed ${name}`,
   /** One whose name this member can't read. */

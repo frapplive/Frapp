@@ -8,6 +8,7 @@ import { buildResourceIndex } from "./resources-browse";
  * and who can see it by role and name, never a guess.
  */
 
+type Folder = ReturnType<typeof folderRow>;
 const NOW = new Date(2026, 11, 8, 12);
 const NAMES: Record<string, string> = {
   "tier:exec": "Exec",
@@ -36,7 +37,7 @@ const event = {
 };
 const readers = (
   doc: ReturnType<typeof documentRow>,
-  folders: Parameters<typeof buildResourceIndex>[0] = [],
+  folders: ReturnType<typeof folderRow>[] = [],
   invite: Parameters<typeof fileReaders>[2] = null,
 ) =>
   fileReaders(doc, buildResourceIndex(folders, [doc]), invite, names).map(
@@ -50,11 +51,15 @@ describe("fileFacts", () => {
       folder: "Event files",
       created_at: new Date(2026, 11, 8, 9).toISOString(),
     });
-    const facts = fileFacts(doc, buildResourceIndex([], [doc]), {
-      now: NOW,
-      event,
-      person: names.person,
-    });
+    const facts = fileFacts(
+      doc,
+      buildResourceIndex<Folder, typeof doc>([], [doc]),
+      {
+        now: NOW,
+        event,
+        person: names.person,
+      },
+    );
     expect(facts).toEqual([
       { label: "Event", value: "Chapter meeting", eventId: "e1" },
       { label: "Added by", value: "Morgan Ellis" },

@@ -27,11 +27,12 @@ import {
   type FrappTitledLink,
 } from "@repo/validation";
 import { useDocumentsOn, useMeetingsOn } from "./chapter-gates";
-import { fileKind } from "./document-library";
+import { fileKind, type FileKind } from "./document-library";
 import type { EventAgenda } from "./event-agenda";
 import { EVENT_ATTACHMENT_WORDS } from "./event-attachment-words";
 import type { EventPage } from "./event-page";
 import { FILE_KIND_WORD } from "./resources-browse";
+import { RESOURCE_MENU_LABELS } from "./resource-menu";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import {
   useFrappLinkCandidates,
@@ -53,11 +54,34 @@ type Ready = Extract<EventPage, { status: "ready" }>;
 export type AttachmentAction =
   "download" | "send-in-chat" | "copy-link" | "details" | "rename" | "remove";
 
+/** Each one's words; the phone says Save or share for Download. */
+export const ATTACHMENT_ACTION_LABELS: Record<AttachmentAction, string> = {
+  download: RESOURCE_MENU_LABELS.download,
+  "send-in-chat": RESOURCE_MENU_LABELS["send-in-chat"],
+  "copy-link": RESOURCE_MENU_LABELS["copy-link"],
+  details: RESOURCE_MENU_LABELS.details,
+  rename: EVENT_ATTACHMENT_WORDS.rename,
+  remove: EVENT_ATTACHMENT_WORDS.remove,
+};
+
+/** A menu's rows, Remove ruled off when it isn't alone. */
+export function attachmentMenu<Entry>(
+  actions: readonly AttachmentAction[],
+  entry: (action: AttachmentAction, label: string) => Entry,
+): (Entry | "separator")[] {
+  return actions.flatMap((action, at) => {
+    const row = entry(action, ATTACHMENT_ACTION_LABELS[action]);
+    return action === "remove" && at > 0 ? ["separator" as const, row] : [row];
+  });
+}
+
 export interface AttachmentRow {
   key: string;
   link: FrappLink;
   name: string;
   detail: string | null;
+  /** What a file is, for its symbol; null for the rest, or unread. */
+  file: FileKind | null;
   /** False while its name is on its way, or when it can't be opened. */
   opens: boolean;
   /** Its name isn't this member's to read, or not here yet. */
@@ -73,6 +97,7 @@ export interface AttachmentRow {
 export interface AttachmentUpload {
   key: string;
   name: string;
+  file: FileKind;
   state: "sending" | "failed";
 }
 
@@ -126,7 +151,7 @@ export function useEventAttachments<F>(
     new Map(),
   );
   const [uploads, setUploads] = useState<
-    (AttachmentUpload & { file: F; name: string })[]
+    (AttachmentUpload & { sending: F; contentType: string })[]
   >([]);
   const attachAfterLeaving = useAttachAfterLeaving();
   // What a finished upload reads: the page as it is then, not as it was when
@@ -146,16 +171,21 @@ export function useEventAttachments<F>(
 
   const count = links.length + lists.attachmentsHidden + uploads.length;
 
+  const kindOf = (contentType: string | null | undefined) =>
+    fileKind({ content_type: contentType ?? null });
+
   const rows = links.map((link): AttachmentRow => {
     const key = isFrappRecordLink(link) ? frappLinkKey(link) : null;
     const answer = key ? (resolved.get(key) ?? known.get(key)) : undefined;
+    const file =
+      answer?.state === "ok" && link.kind === "document"
+        ? kindOf(answer.content_type)
+        : null;
     const row = frappLinkRow(
       link,
       answer,
       now,
-      answer?.state === "ok" && link.kind === "document"
-        ? FILE_KIND_WORD[fileKind({ content_type: answer.content_type })]
-        : null,
+      file ? FILE_KIND_WORD[file] : null,
     );
     const actions = actionsFor(link, answer?.state === "ok");
     if (canEdit && link.kind === "link") actions.push("rename");
@@ -165,6 +195,7 @@ export function useEventAttachments<F>(
       link,
       name: row.name,
       detail: row.detail,
+      file,
       // One the answer never came for opens, and its own page decides.
       opens: row.opens && !(row.pending && isLoading),
       muted: row.pending || !row.opens,
@@ -208,7 +239,12 @@ export function useEventAttachments<F>(
     void lists.flush();
   };
 
-  const run = async (key: string, file: F, name: string) => {
+  const run = async (
+    key: string,
+    file: F,
+    name: string,
+    contentType: string,
+  ) => {
     const sent = await latest.current.send(file, eventId).catch(() => ({
       again: file,
       reason: null,
@@ -231,7 +267,7 @@ export function useEventAttachments<F>(
         return;
       }
       setUploads((all) => all.filter((one) => one.key !== key));
-      know(target, { title: name });
+      know(target, { title: name, content_type: contentType });
       now.lists.changeAttachments((current) =>
         withFrappLink(current, target, randomClientId),
       );
@@ -240,7 +276,7 @@ export function useEventAttachments<F>(
     }
     setUploads((all) =>
       all.map((one) =>
-        one.key === key ? { ...one, state: "failed", file: sent.again } : one,
+        one.key === key ? { ...one, state: "failed", sending: sent.again } : one,
       ),
     );
     // The row says it didn't upload; the server's own reason, or a page left
@@ -255,10 +291,20 @@ export function useEventAttachments<F>(
   };
 
   /** Sends a picked file up; its row is there at once. */
-  const upload = (file: F, name: string) => {
+  const upload = (sending: F, name: string, contentType: string) => {
     const key = randomClientId();
-    setUploads((all) => [...all, { key, name, file, state: "sending" }]);
-    void run(key, file, name);
+    setUploads((all) => [
+      ...all,
+      {
+        key,
+        name,
+        file: kindOf(contentType),
+        sending,
+        contentType,
+        state: "sending",
+      },
+    ]);
+    void run(key, sending, name, contentType);
   };
 
   const uploadMenu = {
@@ -270,7 +316,7 @@ export function useEventAttachments<F>(
           each.key === key ? { ...each, state: "sending" } : each,
         ),
       );
-      void run(key, one.file, one.name);
+      void run(key, one.sending, one.name, one.contentType);
     },
     remove: (key: string) => {
       dropped.current.add(key);
@@ -434,6 +480,10 @@ export function useAttachPicker(
     now,
   });
 
+  if (target?.kind === "event" && target.event_id === eventId) {
+    // Its own page is never attached to it, as the search never offers it.
+    return { kind: "problem", line: FRAPP_LINK_COPY.noMatches };
+  }
   if (target) {
     const answer = resolved.get(frappLinkKey(target));
     if (!answer) {

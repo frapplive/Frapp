@@ -125,6 +125,7 @@ export const RESOURCES_WORDS = {
   deleted: "Deleted",
   cantDelete: "Couldn't delete it",
   details: "Details",
+  loadingDetails: "Loading the details",
   detailsEvent: "Event",
   detailsWhere: "Folder",
   detailsAddedBy: "Added by",

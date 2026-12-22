@@ -64,6 +64,14 @@ vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
 }));
 
+// What the facts say is `@repo/hooks/file-facts`' own spec.
+vi.mock("@repo/hooks/file-facts", () => ({
+  useFileFacts: () => ({
+    facts: [{ label: "Folder", value: "House", eventId: null }],
+    readers: [{ key: "everyone", name: "Everyone", look: null }],
+  }),
+}));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push, replace: state.replace }),
   useSearchParams: () => state.params,
@@ -222,39 +230,56 @@ afterEach(() => {
 });
 
 describe("opening a file by its address", () => {
-  it("draws the 56 row: Back to its folder, the name, the Drive mark and the kind (R4File)", async () => {
+  it("draws the 56 row: Back to its folder, the name and the Drive mark (R4File)", async () => {
     open("d-letters");
     draw();
+    const title = screen.getByRole("heading", { level: 1 });
+    expect(title).toHaveTextContent("How to Order Letters");
     expect(
-      screen.getByRole("heading", { level: 1, name: "How to Order Letters" }),
+      within(title).getByRole("img", { name: "From Google Drive" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "From Google Drive" })).toBeInTheDocument();
-    expect(screen.getByText("PDF")).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "Open in Google Drive" }),
-    ).toHaveAttribute("href", "https://drive.google.com/file/d/letters/view");
-    expect(screen.getByRole("button", { name: "Download" })).toBeInTheDocument();
     await screen.findByText(`Page 1 of ${PAGES}`);
 
     await userEvent.click(screen.getByRole("button", { name: "Back to House" }));
     expect(state.push).toHaveBeenCalledWith("/documents?folder=House");
   });
 
-  it("shows Open in Google Drive only on a Drive copy", async () => {
+  const menuOf = async (name: string) => {
+    await userEvent.click(
+      screen.getByRole("button", { name: `More for ${name}` }),
+    );
+    return screen
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent ?? "");
+  };
+
+  it("holds Download and Open in Google Drive in More, that one only on a Drive copy", async () => {
+    open("d-letters");
+    draw();
+    expect(await menuOf("How to Order Letters")).toEqual(
+      expect.arrayContaining(["Download", "Open in Google Drive"]),
+    );
+    cleanup();
     open("d-bylaws");
     draw();
-    await screen.findByText(`Page 1 of ${PAGES}`);
-    expect(screen.queryByRole("link", { name: "Open in Google Drive" })).toBeNull();
     expect(screen.queryByRole("img", { name: "From Google Drive" })).toBeNull();
+    const items = await menuOf("Bylaws");
+    expect(items).toContain("Download");
+    expect(items).not.toContain("Open in Google Drive");
   });
 
-  it("keeps Details in More, and leaves Open out", async () => {
+  it("says where it is and who can see it from its name, so More has neither Open nor Details (#7974)", async () => {
     open("d-bylaws");
     draw();
-    await userEvent.click(screen.getByRole("button", { name: "More for Bylaws" }));
-    const menu = screen.getByRole("menu");
-    expect(within(menu).queryByRole("menuitem", { name: "Open" })).toBeNull();
-    expect(within(menu).getByRole("menuitem", { name: "Details" })).toBeInTheDocument();
+    const items = await menuOf("Bylaws");
+    expect(items).not.toContain("Open");
+    expect(items).not.toContain("Details");
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(
+      within(screen.getByRole("heading", { level: 1 })).getByRole("button"),
+    );
+    const facts = screen.getByRole("dialog", { name: "Details" });
+    expect(within(facts).getByText("Who can see")).toBeInTheDocument();
   });
 
   it("says so for a file that isn't there or isn't the member's", () => {
@@ -384,18 +409,16 @@ describe("other files", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("offers a Sheet in Google Drive first, with Download beside it, and asks for no link", () => {
+  it("offers a Sheet in Google Drive, with Download beside it, and asks for no link", () => {
     open("d-sheet");
     draw();
     expect(
       screen.getByText("Excel spreadsheets can't be previewed yet"),
     ).toBeInTheDocument();
-    const drives = screen.getAllByRole("link", { name: "Open in Google Drive" });
-    // The row's, and the notice's main button.
-    expect(drives).toHaveLength(2);
     expect(
-      screen.getAllByRole("button", { name: "Download" }).length,
-    ).toBeGreaterThanOrEqual(2);
+      screen.getByRole("link", { name: "Open in Google Drive" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download" })).toBeInTheDocument();
     expect(state.queried.every((query) => !query.enabled)).toBe(true);
   });
 

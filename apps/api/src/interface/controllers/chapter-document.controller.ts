@@ -202,6 +202,7 @@ export class ChapterDocumentController {
 
   @Post()
   @ApiOperation({ summary: 'Confirm upload with metadata' })
+  @ApiCreatedResponse({ type: ChapterDocumentDto })
   @FeatureEvent(
     'document-uploaded',
     ({ body }: FeatureEventInput<ConfirmDocumentUploadDto>) => ({

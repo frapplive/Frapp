@@ -549,7 +549,7 @@ function ReadyBody({
       {minutes.status === "draft" ? (
         <NotPostedFlag saved={minutes.savedLine} meeting={minutes.meeting} />
       ) : null}
-      <EventAttachments links={page.attachments} />
+      <EventAttachments page={page} agenda={agenda} />
       {minutes.status === "draft" ? (
         <MinutesStaleBanner editor={minutes.editor} />
       ) : null}

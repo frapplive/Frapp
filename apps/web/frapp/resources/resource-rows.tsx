@@ -10,7 +10,8 @@ import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
 import { Row } from "../ui/row";
 import { S } from "../ui/symbol";
 
-const KIND_ICONS: Record<FileKind, ReactNode> = {
+/** Each kind of file's symbol. */
+export const FILE_KIND_ICONS: Record<FileKind, ReactNode> = {
   minutes: <S.document aria-hidden="true" />,
   pdf: <S.document aria-hidden="true" />,
   word: <S.document aria-hidden="true" />,
@@ -30,7 +31,7 @@ export function FileLead({
 }) {
   return (
     <Face name={doc.title} shape="thing" size="medium">
-      {KIND_ICONS[kind ?? fileKind(doc)]}
+      {FILE_KIND_ICONS[kind ?? fileKind(doc)]}
     </Face>
   );
 }

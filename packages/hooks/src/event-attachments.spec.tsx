@@ -168,7 +168,7 @@ describe("useEventAttachments: a file on its way up", () => {
       () => new Promise<{ documentId: string }>((done) => (land = done)),
     );
     const { result, held, rerender } = setup({ send });
-    act(() => result.current.upload("bytes", "Room layout"));
+    act(() => result.current.upload("bytes", "Room layout", "application/pdf"));
     expect(result.current.uploads).toMatchObject([
       { name: "Room layout", state: "sending" },
     ]);
@@ -188,7 +188,7 @@ describe("useEventAttachments: a file on its way up", () => {
       .mockResolvedValueOnce({ again: "sent", reason: "The event is over" })
       .mockResolvedValueOnce({ documentId: "d9" });
     const { result, held, say } = setup({ send });
-    act(() => result.current.upload("bytes", "Room layout"));
+    act(() => result.current.upload("bytes", "Room layout", "application/pdf"));
     await waitFor(() =>
       expect(result.current.uploads[0]?.state).toBe("failed"),
     );
@@ -208,7 +208,7 @@ describe("useEventAttachments: a file on its way up", () => {
       () => new Promise<{ documentId: string }>((done) => (land = done)),
     );
     const { result, held } = setup({ send });
-    act(() => result.current.upload("bytes", "Room layout"));
+    act(() => result.current.upload("bytes", "Room layout", "application/pdf"));
     act(() => result.current.removeUpload(result.current.uploads[0]!.key));
     await act(async () => land({ documentId: "d9" }));
     expect(held.links).toEqual([]);
@@ -224,7 +224,7 @@ describe("useEventAttachments: a file on its way up", () => {
       .mockResolvedValue({ data: { attachments: [WEB] }, error: undefined });
     const PATCH = vi.fn().mockResolvedValue({ data: {}, error: undefined });
     const { result, held, unmount } = setup({ send, client: { GET, PATCH } });
-    act(() => result.current.upload("bytes", "Room layout"));
+    act(() => result.current.upload("bytes", "Room layout", "application/pdf"));
     unmount();
     await act(async () => land({ documentId: "d9" }));
     await waitFor(() => expect(PATCH).toHaveBeenCalledTimes(1));
