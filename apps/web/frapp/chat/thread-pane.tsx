@@ -521,18 +521,30 @@ export function ThreadPane({
     ],
   );
 
-  // A new reply, or someone starting to type one, keeps the list at its end
-  // while the member is there; the first replies to load put it there.
+  // A new reply keeps the list at its end while the member is there; the
+  // first replies to load put it there.
   const atEnd = useRef(true);
   const replyCount = thread.messages.length;
   // The list mounts once the first message is here, which may be after the
   // replies, so its arrival scrolls too.
   const hasRoot = root !== null;
-  const someoneTypes = thread.typingUsers.length > 0;
   useLayoutEffect(() => {
     const node = list.current;
     if (node && atEnd.current) node.scrollTop = node.scrollHeight;
-  }, [replyCount, hasRoot, someoneTypes]);
+  }, [replyCount, hasRoot]);
+  // So do the rows' own height changes (the typing row opening, a photo
+  // loading) and the pane's (the composer growing), as in the conversation.
+  useEffect(() => {
+    const node = list.current;
+    const content = node?.firstElementChild;
+    if (!node || !content || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (atEnd.current) node.scrollTop = node.scrollHeight;
+    });
+    observer.observe(content);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasRoot]);
 
   // A link to a reply (#7194), by the conversation's own jump rules
   // (`useMessageJump`): once its row is drawn, scroll to it and light it
@@ -657,73 +669,75 @@ export function ThreadPane({
         }}
         data-scroll-gutter
         className={cn(
-          "fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:overflow-y-auto fr:pt-1.5 fr:pb-2",
+          "fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:pt-1.5 fr:pb-2",
           edgeClass,
         )}
       >
-        <MessageRow
-          message={root}
-          startsRun
-          endsRun
-          tombstone={false}
-          kit={kit}
-        />
-        <ReplyLine count={shown} />
-        {thread.hasOlder ? (
-          <div className="fr:flex fr:flex-col fr:items-center fr:gap-1 fr:py-1">
-            <Button
-              size="small"
-              variant="quiet"
-              disabled={thread.isLoadingOlder}
-              onClick={() =>
-                void thread
-                  .loadOlder()
-                  .then(({ error }) => setOlderFailed(Boolean(error)))
-              }
-            >
-              {SIDE_PANE_WORDS.earlierReplies}
-            </Button>
-            {olderFailed ? (
-              <p className="fr:m-0 fr:text-meta fr:text-bad">
-                {SIDE_PANE_WORDS.earlierFailed}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-        {thread.repliesError && rows.length === 0 ? (
-          <ErrorCard
-            title={SIDE_PANE_WORDS.threadFailed}
-            error={thread.repliesError}
-            onRetry={thread.retryLoad}
-          />
-        ) : thread.isLoading && rows.length === 0 ? (
-          <Skeleton label={SIDE_PANE_WORDS.threadLoading}>
-            <SkeletonRow lead="person" />
-          </Skeleton>
-        ) : rows.length === 0 && blocked.heldCount === 0 ? (
-          <EmptyLine>{SIDE_PANE_WORDS.noReplies}</EmptyLine>
-        ) : null}
-        {blocked.heldCount > 0 ? (
-          <p className="fr:m-0 fr:py-2 fr:text-center fr:text-meta fr:text-text-faint">
-            {MESSAGE_WORDS.hiddenCount(blocked.heldCount)}
-          </p>
-        ) : null}
-        {rows.map(({ row, startsRun, endsRun }) => (
+        <div className="fr:flex fr:flex-col">
           <MessageRow
-            key={row.message.client_message_id}
-            message={row.message}
-            startsRun={startsRun}
-            endsRun={endsRun}
-            tombstone={row.visibility === "tombstone"}
-            lit={row.message.id === litId}
+            message={root}
+            startsRun
+            endsRun
+            tombstone={false}
             kit={kit}
           />
-        ))}
-        <TypingRow
-          typingUsers={thread.typingUsers}
-          blockState={blockState}
-          viewerId={viewerId}
-        />
+          <ReplyLine count={shown} />
+          {thread.hasOlder ? (
+            <div className="fr:flex fr:flex-col fr:items-center fr:gap-1 fr:py-1">
+              <Button
+                size="small"
+                variant="quiet"
+                disabled={thread.isLoadingOlder}
+                onClick={() =>
+                  void thread
+                    .loadOlder()
+                    .then(({ error }) => setOlderFailed(Boolean(error)))
+                }
+              >
+                {SIDE_PANE_WORDS.earlierReplies}
+              </Button>
+              {olderFailed ? (
+                <p className="fr:m-0 fr:text-meta fr:text-bad">
+                  {SIDE_PANE_WORDS.earlierFailed}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+          {thread.repliesError && rows.length === 0 ? (
+            <ErrorCard
+              title={SIDE_PANE_WORDS.threadFailed}
+              error={thread.repliesError}
+              onRetry={thread.retryLoad}
+            />
+          ) : thread.isLoading && rows.length === 0 ? (
+            <Skeleton label={SIDE_PANE_WORDS.threadLoading}>
+              <SkeletonRow lead="person" />
+            </Skeleton>
+          ) : rows.length === 0 && blocked.heldCount === 0 ? (
+            <EmptyLine>{SIDE_PANE_WORDS.noReplies}</EmptyLine>
+          ) : null}
+          {blocked.heldCount > 0 ? (
+            <p className="fr:m-0 fr:py-2 fr:text-center fr:text-meta fr:text-text-faint">
+              {MESSAGE_WORDS.hiddenCount(blocked.heldCount)}
+            </p>
+          ) : null}
+          {rows.map(({ row, startsRun, endsRun }) => (
+            <MessageRow
+              key={row.message.client_message_id}
+              message={row.message}
+              startsRun={startsRun}
+              endsRun={endsRun}
+              tombstone={row.visibility === "tombstone"}
+              lit={row.message.id === litId}
+              kit={kit}
+            />
+          ))}
+          <TypingRow
+            typingUsers={thread.typingUsers}
+            blockState={blockState}
+            viewerId={viewerId}
+          />
+        </div>
       </div>
     );
   }

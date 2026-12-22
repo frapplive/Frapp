@@ -291,10 +291,10 @@ describe("EdgeBlur", () => {
     reduceTransparency.mockResolvedValue(true);
     await draw();
     expect(layers()).toHaveLength(0);
-    expect(
-      stops()
-        .slice(0, 2)
-        .map((stop) => stop.much),
-    ).toEqual([1, 1]);
+    // The whole header, which ends about seven eighths of the way down.
+    const solid = stops().filter((stop) => stop.much === 1);
+    expect(solid[0]!.at).toBe(0);
+    expect(solid.at(-1)!.at).toBeGreaterThan(0.85);
+    expect(stops().at(-1)).toEqual({ at: 1, much: 0 });
   });
 });

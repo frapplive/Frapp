@@ -1412,6 +1412,57 @@ it("draws who is typing in the thread in Noto, keeping the characters", () => {
   expect(emojiSources(name)).toEqual([notoPath("🏈")]);
 });
 
+describe("the newest reply, as the rows change height", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** The pane drawn with a list 1000 tall, and the resize it would hear. */
+  function sized() {
+    const heard: { on: Element[]; tell: () => void }[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        on: Element[] = [];
+        constructor(tell: () => void) {
+          heard.push({ on: this.on, tell });
+        }
+        observe(node: Element) {
+          this.on.push(node);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const { container } = pane();
+    const list = screen.getByRole("list", { name: SIDE_PANE_WORDS.thread });
+    let height = 1000;
+    Object.defineProperty(list, "scrollHeight", { get: () => height });
+    Object.defineProperty(list, "clientHeight", { get: () => 400 });
+    const row = container.querySelector('[data-slot="typing-row"]')!;
+    const grow = (to: number) => {
+      height = to;
+      for (const { on, tell } of heard)
+        if (on.some((node) => node !== list && node.contains(row))) tell();
+    };
+    return { list, grow };
+  }
+
+  it("stays in sight at the end, as when the typing row opens (Paul, 2026-12-22)", () => {
+    const { list, grow } = sized();
+    list.scrollTop = 600;
+    fireEvent.scroll(list);
+    grow(1040);
+    expect(list.scrollTop).toBe(1040);
+  });
+
+  it("leaves a member who is reading back where they are", () => {
+    const { list, grow } = sized();
+    list.scrollTop = 200;
+    fireEvent.scroll(list);
+    grow(1040);
+    expect(list.scrollTop).toBe(200);
+  });
+});
+
 describe("emoji in people's names (#6796)", () => {
   it("draws the person a direct thread is with, under its title, in Noto", () => {
     pane({ name: "Sam 🏈", direct: true });
