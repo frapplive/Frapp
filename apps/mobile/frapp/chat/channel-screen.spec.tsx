@@ -74,11 +74,14 @@ const state = vi.hoisted(() => ({
     >(),
   markUnread: vi.fn(),
   copied: [] as string[],
+  copiedPhotos: [] as unknown[],
   /** The channel's members `useChannelMembers` read, and whether it ran. */
   members: undefined as unknown[] | undefined,
   membersEnabled: [] as boolean[],
   /** The kit each card was drawn with (`MessageCard` is stood in for). */
   cardKits: [] as Array<Record<string, unknown>>,
+  /** What a card asks when it opens (`useShowFromTop`). */
+  showFromTop: undefined as ((messageId: string) => void) | undefined,
   /** What `useChatBackground` resolved for the channel, by channel id. */
   background: {} as Record<string, { paint: string; photo_url: null }>,
   /** The chapter default's read, while a guess asks for it. */
@@ -564,6 +567,12 @@ vi.mock("@/lib/save-photos", () => ({
     return { kind: "saved", saved: photos.length };
   },
 }));
+vi.mock("@/frapp/ui/copy-image", () => ({
+  copyImage: async (photo: { id: string }) => {
+    state.copiedPhotos.push(photo.id);
+  },
+  useCopyImageAction: () => null,
+}));
 vi.mock("@/frapp/ui/toast", async () => ({
   ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
     "@/frapp/ui/toast",
@@ -639,12 +648,16 @@ vi.mock("@/lib/chat/use-jump-to-message", async () => {
     },
   };
 });
-vi.mock("./message-card", () => ({
-  MessageCard: ({ kit }: { kit: Record<string, unknown> }) => {
-    state.cardKits.push(kit);
-    return null;
-  },
-}));
+vi.mock("./message-card", async () => {
+  const { useShowFromTop } = await import("./show-from-top");
+  return {
+    MessageCard: ({ kit }: { kit: Record<string, unknown> }) => {
+      state.cardKits.push(kit);
+      state.showFromTop = useShowFromTop();
+      return null;
+    },
+  };
+});
 vi.mock("@/lib/chat/use-chat-channel", async () => {
   const { useReducer } = await import("react");
   return {
@@ -694,6 +707,7 @@ import {
   FIRST_MESSAGE_WORDS,
   MESSAGES_PAGE_WORDS,
   moreLabel,
+  PHOTOS_COPY,
   REACTORS_WORDS,
   REMINDER_WORDS,
   SIDE_PANE_WORDS,
@@ -911,6 +925,7 @@ describe("a channel on the phone", () => {
     state.cardKits = [];
     state.attachments = {};
     state.savedPhotos = [];
+    state.copiedPhotos = [];
     state.chat = {
       messages: [
         message("u1", "Who's driving Friday?", "2026-12-04T18:00:00Z"),
@@ -1231,6 +1246,34 @@ describe("a channel on the phone", () => {
         } as Partial<ChatMessage>),
       );
     const lastKit = () => state.cardKits[state.cardKits.length - 1]!;
+
+    it("shows a card its reader opened from its top, once it has drawn taller", async () => {
+      withPoll();
+      await draw();
+      const card = (state.chat.messages as ChatMessage[]).at(-1)!;
+      const rows = tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.collapsable === false &&
+          typeof node.props.onLayout === "function",
+      );
+      const grow = (row: (typeof rows)[number], height: number) =>
+        act(() => row.props.onLayout({ nativeEvent: { layout: { height } } }));
+      for (const row of rows) grow(row, 60);
+      state.scrolledTo = [];
+      state.placements = [];
+
+      act(() => state.showFromTop!(card.id));
+      expect(state.scrolledTo).toEqual([]);
+      for (const row of rows) grow(row, 900);
+      expect(state.scrolledTo).toEqual([card.id]);
+      expect(state.placements).toEqual([
+        expect.objectContaining({ viewPosition: 1, animated: false }),
+      ]);
+      // Only the once: a later change of height is not the member's press.
+      for (const row of rows) grow(row, 960);
+      expect(state.scrolledTo).toEqual([card.id]);
+    });
 
     it("sends a vote through the channel's own act, and counts its readers", async () => {
       state.members = [{}, {}, {}];
@@ -2013,10 +2056,19 @@ describe("a channel on the phone", () => {
       await draw();
       await holdOn("From Saturday");
       const listed = rows();
-      // After Copy text, before Save; the PDF isn't a photo.
+      // After Copy text and Copy Image, before Save; the PDF isn't a photo.
       expect(listed.indexOf("Save to Photos")).toBe(
-        listed.indexOf(MESSAGE_MENU_WORDS.copyText) + 1,
+        listed.indexOf(MESSAGE_MENU_WORDS.copyText) + 2,
       );
+      // Held on the PDF, there is no picture to copy (#8634).
+      const pdf = tree!.root.findAll(
+        (node) =>
+          node.props.testID === "message-file" &&
+          typeof node.props.onLongPress === "function",
+      )[0]!;
+      await act(async () => pdf.props.onLongPress());
+      expect(rows()).toContain("Save to Photos");
+      expect(rows()).not.toContain(PHOTOS_COPY.copyImage);
       await press("Save to Photos");
       expect(state.savedPhotos).toEqual([
         {
@@ -2030,10 +2082,54 @@ describe("a channel on the phone", () => {
       expect(state.toasts).toContain("Saved to Photos");
     });
 
-    it("offers no Save to Photos on a message without photos", async () => {
+    it("offers no Save to Photos or Copy Image on a message without photos", async () => {
       await draw();
       await holdOn("Who's driving Friday?");
       expect(rows().join()).not.toContain("Photos");
+      expect(rows()).not.toContain(PHOTOS_COPY.copyImage);
+    });
+
+    it("copies a message's only photo, or the one of several that was held (#8634)", async () => {
+      const sent = (id: string, count: number) => ({
+        [id]: Array.from({ length: count }, (_, i) => ({
+          id: `${id}-${i + 1}`,
+          message_id: id,
+          filename: `IMG_${i + 1}.jpg`,
+          content_type: "image/jpeg",
+          download_url: `https://storage.example.test/${id}-${i + 1}`,
+        })),
+      });
+      const one = message("u1", "The one photo", "2026-12-04T18:00:00Z", {
+        attachment_count: 1,
+      });
+      const two = message("u1", "From Saturday", "2026-12-04T18:01:00Z", {
+        attachment_count: 2,
+      });
+      state.chat = { ...state.chat, messages: [one, two] };
+      state.attachments = { ...sent(one.id, 1), ...sent(two.id, 2) };
+      await draw();
+
+      await holdOn("The one photo");
+      expect(rows().indexOf(PHOTOS_COPY.copyImage)).toBe(
+        rows().indexOf(MESSAGE_MENU_WORDS.copyText) + 1,
+      );
+      await press(PHOTOS_COPY.copyImage);
+      expect(state.copiedPhotos).toEqual([`${one.id}-1`]);
+
+      // Held on its words, a message with two photos has no one to copy.
+      await holdOn("From Saturday");
+      expect(rows()).not.toContain(PHOTOS_COPY.copyImage);
+      const held = tree!.root.findAll(
+        (node) =>
+          node.props.testID === "message-photo" &&
+          typeof node.props.onLongPress === "function" &&
+          typeof node.type === "string",
+      );
+      expect(held).toHaveLength(3);
+      // The list draws the newest message first, so this is its second photo.
+      await act(async () => held[1]!.props.onLongPress());
+      await press(PHOTOS_COPY.copyImage);
+      expect(state.copiedPhotos).toEqual([`${one.id}-1`, `${two.id}-2`]);
     });
 
     it("copies the message's link and says so", async () => {

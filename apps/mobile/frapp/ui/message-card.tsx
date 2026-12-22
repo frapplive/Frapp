@@ -20,6 +20,7 @@ import { LinkButton } from "./section-header";
  */
 export function CardShell({
   stripe,
+  flush = false,
   children,
 }: {
   /**
@@ -27,12 +28,17 @@ export function CardShell({
    * where it has none. Polls and tasks have no stripe.
    */
   stripe?: EventTypeColorKey | "plain";
+  /** No padding of its own, for a card that is a list of `Row`s. */
+  flush?: boolean;
   children: ReactNode;
 }) {
   return (
     <View
       testID="message-card"
-      style={[styles.card, stripe ? styles.striped : styles.plain]}
+      style={[
+        styles.card,
+        flush ? styles.flush : stripe ? styles.striped : styles.plain,
+      ]}
     >
       {stripe ? (
         <View
@@ -105,11 +111,16 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: color.line,
     backgroundColor: color.raised,
-    paddingVertical: space[3],
   },
-  plain: { paddingHorizontal: space[3.5] },
+  plain: { paddingVertical: space[3], paddingHorizontal: space[3.5] },
   // Room on the left for an event's stripe.
-  striped: { paddingLeft: space[6], paddingRight: space[3.5] },
+  striped: {
+    paddingVertical: space[3],
+    paddingLeft: space[6],
+    paddingRight: space[3.5],
+  },
+  // Rows run edge to edge, clipped to the corners as a `Group`'s are.
+  flush: { overflow: "hidden" },
   stripe: {
     position: "absolute",
     top: space[3],

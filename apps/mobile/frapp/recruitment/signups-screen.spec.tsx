@@ -75,16 +75,16 @@ const FORM = {
   ],
 };
 
-const prospect = (
-  id: string,
-  name: string,
-  createdAt: string,
-  origin = "pnm",
-) => ({
+/** One who signed up on the form then, or who a member added. */
+const prospect = (id: string, name: string, when: string, origin = "pnm") => ({
   id,
   display_name: name,
-  created_at: createdAt,
+  created_at: when,
   origin,
+  sign_up:
+    origin === "pnm"
+      ? { at: when, class_year: null, referrer_name: null }
+      : null,
   possible_duplicate_id: null as string | null,
 });
 

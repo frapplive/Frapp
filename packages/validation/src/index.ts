@@ -300,7 +300,6 @@ export * from "./onboarding-you";
 // than presentation, so it is shared too rather than re-derived per surface.
 export * from "./ops-nudges";
 // The officer setup checklist, web, the phone and the API (#6563).
-export * from "./setup-checklist";
 // s02's "Already in a chapter?" line, shared by web `/join` and the phone.
 // The People settings pages' words, web and the phone (#6029).
 export * from "./people-settings-copy";
@@ -391,6 +390,7 @@ export * from "./role-rank";
 export * from "./role-summary";
 // The recruitment pipeline's stage categories, closed reasons and limits (#5924).
 export * from "./rush-pipeline";
+export * from "./rush-signups-card";
 // School-email verification (#5929): limits, refusal codes and the step's words.
 export * from "./school-verification";
 export * from "./screen-copy";
@@ -403,6 +403,7 @@ export * from "./semester-settings";
 export * from "./service-points";
 export * from "./service-receipt";
 // The places the new shell leads to, and who sees each (#6447).
+export * from "./setup-checklist";
 export * from "./shell-places";
 // The sign-up hosts Activity gathers, shared by its kind label and the API's title read (#4215).
 export * from "./sign-up-links";

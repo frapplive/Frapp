@@ -46,6 +46,7 @@ import type {
 } from '#domain/entities/rush-candidate.entity';
 import type {
   RushContactView,
+  RushFormSubmission,
   RushNoteView,
   RushPipeline,
   RushPipelineCandidate,
@@ -196,7 +197,7 @@ export class RushPipelineService {
       staleDays,
       emailed,
       manager,
-      offers,
+      submissions,
     ] = await Promise.all([
       this.listStages(chapterId),
       this.pipelineRepo.listTags(chapterId),
@@ -208,25 +209,27 @@ export class RushPipelineService {
       this.staleDays(chapterId),
       this.bidRepo.candidatesWithConfirmationEmail(chapterId),
       viewer.canManage ?? Promise.resolve(false),
-      this.pipelineRepo.listNamesakeOffers(chapterId),
+      this.pipelineRepo.listFormSubmissions(chapterId),
     ]);
 
-    const names = await this.userNames(
-      candidates.flatMap((candidate) => [
+    const signUps = signUpsByCandidate(submissions);
+    const names = await this.userNames([
+      ...candidates.flatMap((candidate) => [
         candidate.created_by,
         candidate.owner_id,
         candidate.last_contact_by,
         candidate.follow_up_user_id,
         ...rushBidPeople(candidate),
       ]),
-    );
+      ...[...signUps.values()].map(({ newest }) => newest.referrer_user_id),
+    ]);
     const nameOf = (id: string | null) =>
       id === null ? null : memberLabel(names.get(id), id);
 
     const tagIds = groupBy(candidateTags, (row) => row.candidate_id);
     const ratingsBy = groupBy(ratings, (row) => row.candidate_id);
     const votesBy = groupBy(votes, (row) => row.candidate_id);
-    const duplicates = possibleDuplicates(candidates, offers);
+    const duplicates = possibleDuplicates(candidates, submissions);
 
     return {
       stages,
@@ -235,6 +238,7 @@ export class RushPipelineService {
       candidates: candidates.map((candidate): RushPipelineCandidate => {
         const own = ratingsBy.get(candidate.id) ?? [];
         const ballots = votesBy.get(candidate.id) ?? [];
+        const signUp = signUps.get(candidate.id);
         const average =
           own.length === 0
             ? null
@@ -275,6 +279,15 @@ export class RushPipelineService {
           follow_up_user_id: candidate.follow_up_user_id,
           follow_up_user_name: nameOf(candidate.follow_up_user_id),
           possible_duplicate_id: duplicates.get(candidate.id) ?? null,
+          sign_up: signUp
+            ? {
+                at: signUp.at,
+                class_year: signUp.newest.class_year,
+                referrer_name:
+                  nameOf(signUp.newest.referrer_user_id) ??
+                  signUp.newest.referrer_text,
+              }
+            : null,
         };
       }),
     };
@@ -623,6 +636,9 @@ export class RushPipelineService {
    * unowned candidate or lets go of their own; anything else, assigning
    * someone else or taking one over, needs `rush:manage`. The owner must be
    * a member who can work prospects (`rush:add`).
+   *
+   * `onlyIfUnowned` is what a caller who saw nobody there sends: someone who
+   * claimed them since keeps them, from a `rush:manage` holder too.
    */
   async setOwner(
     candidateId: string,
@@ -630,6 +646,7 @@ export class RushPipelineService {
     actorId: string,
     ownerId: string | null,
     canManage: boolean,
+    onlyIfUnowned = false,
   ): Promise<{
     id: string;
     owner_id: string | null;
@@ -641,11 +658,13 @@ export class RushPipelineService {
     }
     if (ownerId !== null) await this.requireWorker(chapterId, ownerId);
 
+    const claims = onlyIfUnowned && ownerId !== null;
     let saved: RushCandidateRow | null;
-    if (canManage) {
+    if (canManage && !claims) {
       saved = await this.pipelineRepo.setOwner(candidateId, chapterId, ownerId);
-    } else if (ownerId === actorId) {
-      if (candidate.owner_id === actorId) saved = candidate;
+    } else if (ownerId !== null && (canManage || ownerId === actorId)) {
+      if (candidate.owner_id === ownerId) saved = candidate;
+      else if (candidate.owner_id !== null && claims) saved = null;
       else if (candidate.owner_id !== null) {
         throw new ForbiddenException(
           'Someone already owns this prospect. Someone who manages recruitment can reassign them.',
@@ -654,7 +673,7 @@ export class RushPipelineService {
         saved = await this.pipelineRepo.setOwner(
           candidateId,
           chapterId,
-          actorId,
+          ownerId,
           null,
         );
       }
@@ -974,19 +993,37 @@ function groupBy<T>(
 }
 
 /**
- * Each offered pair (#5985), by either one's id. An offer counts while its
- * hand-added prospect has no PNM and no submission of its own (which
- * `listNamesakeOffers` leaves out), as `findNamesakeOffer` has it. A
- * hand-added one that several forms name is paired with the newest: answer
- * that and the next takes its place.
+ * Each prospect's sign-up (#5985): the newest submission, whose answers
+ * stand, and when the first came in. `submissions` is newest first.
+ */
+function signUpsByCandidate(
+  submissions: readonly RushFormSubmission[],
+): Map<string, { newest: RushFormSubmission; at: string }> {
+  const out = new Map<string, { newest: RushFormSubmission; at: string }>();
+  for (const row of submissions) {
+    const newest = out.get(row.candidate_id)?.newest ?? row;
+    out.set(row.candidate_id, { newest, at: row.created_at });
+  }
+  return out;
+}
+
+/**
+ * Each offered pair (#5985), by either one's id, from the submissions newest
+ * first. An offer counts while its hand-added prospect has no PNM and no
+ * submission of its own, as `findNamesakeOffer` has it: at a chapter with no
+ * school, a submission is a link's only mark. A hand-added one that several
+ * forms name is paired with the newest: answer that and the next takes its
+ * place.
  */
 function possibleDuplicates(
   candidates: readonly RushCandidateTableRow[],
-  offers: readonly { candidate_id: string; link_candidate_id: string }[],
+  submissions: readonly RushFormSubmission[],
 ): Map<string, string> {
   const byId = new Map(candidates.map((row) => [row.id, row]));
+  const linked = new Set(submissions.map((row) => row.candidate_id));
   const out = new Map<string, string>();
-  for (const { candidate_id: form, link_candidate_id: added } of offers) {
+  for (const { candidate_id: form, link_candidate_id: added } of submissions) {
+    if (added === null || linked.has(added)) continue;
     const row = byId.get(added);
     if (!byId.has(form) || !row) continue;
     if (row.origin !== 'manual' || row.pnm_id !== null) continue;

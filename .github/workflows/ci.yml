@@ -1013,6 +1013,13 @@ jobs:
       - name: Expo packages on the installed SDK line
         run: npm run check:expo-sdk-line
 
+      # React Native's bundled renderer needs exactly its own React at runtime, and
+      # nothing else in CI renders the phone app (#8511). `ci-scripts-tests` holds the
+      # manifests and lockfile on every change; this adds the comparison with the
+      # installed SDK's own React, which needs node_modules.
+      - name: React pinned to the installed SDK's version
+        run: npm run check:react-pin -- --require-expo-map
+
       # Hands the module graph to Metro as EAS does, before "Build shared packages"
       # (#2388; why: docs/mobile/testing.md; mobile-bundle-gate.test.mjs locks the
       # order). Never add `--dev`. No EAS profile
