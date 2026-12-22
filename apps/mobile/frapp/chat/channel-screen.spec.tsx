@@ -73,6 +73,7 @@ const state = vi.hoisted(() => ({
     >(),
   markUnread: vi.fn(),
   copied: [] as string[],
+  copiedPhotos: [] as unknown[],
   /** The channel's members `useChannelMembers` read, and whether it ran. */
   members: undefined as unknown[] | undefined,
   membersEnabled: [] as boolean[],
@@ -104,7 +105,6 @@ const state = vi.hoisted(() => ({
   /** Save to Photos (#7567): each message's files, and what was saved. */
   attachments: {} as Record<string, unknown[]>,
   savedPhotos: [] as unknown[],
-  copiedPhotos: [] as unknown[],
   setReminder:
     vi.fn<
       (
