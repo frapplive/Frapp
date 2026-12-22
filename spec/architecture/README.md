@@ -51,7 +51,7 @@ There is no queue and no separate worker service. Jobs run inside the API proces
 
 - **Scheduled.** A handler marked `@ReportedCron`, in `apps/api/src/application/workers/`. A bare `@Cron` fails a test, because its failures would reach nobody.
 - **Triggered by a row.** The push worker listens to `chat_messages` through Realtime.
-- **Long AI work.** A row in `ai_runs`, claimed with a lease by `AiRunWorkerService`. The client polls `GET /v1/ai/runs/{id}`. A new kind of run is added by registering its handler in `AiRunRegistry`.
+- **Long AI work.** A row in `ai_runs`, claimed with a lease by `AiRunWorkerService`. The client reads the run through the page it belongs to, such as a meeting's recording or draft. A new kind of run is added by registering its handler in `AiRunRegistry`.
 
 What to know before adding one:
 

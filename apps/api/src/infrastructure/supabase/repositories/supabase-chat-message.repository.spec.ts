@@ -199,46 +199,6 @@ describe('SupabaseChatMessageRepository — tenant scope', () => {
     await expect(repo.findLiveEventCards(CHAPTER_B, [])).resolves.toEqual([]);
   });
 
-  it('findPollsByChapter filters through the channel join', async () => {
-    const polls = await repo.findPollsByChapter(CHAPTER_B);
-
-    expect(polls.map((p) => p.id)).toEqual([POLL_B]);
-    expect(
-      harness.ops[0].filters.map((f) => [f.column, f.value]),
-    ).toContainEqual(['chat_channels.chapter_id', CHAPTER_B]);
-  });
-
-  it('findPollsByChapter active=true excludes a manually closed poll even with a future expires_at (#379)', async () => {
-    const polls = await repo.findPollsByChapter(CHAPTER_A, {
-      channelId: CHANNEL_A2,
-      active: true,
-    });
-
-    expect(polls.map((p) => p.id)).toEqual([POLL_A_OPEN]);
-  });
-
-  it('findPollsByChapter active=false includes a manually closed poll even with a future expires_at, alongside an expired one (#379)', async () => {
-    const polls = await repo.findPollsByChapter(CHAPTER_A, {
-      channelId: CHANNEL_A2,
-      active: false,
-    });
-
-    expect(polls.map((p) => p.id).sort()).toEqual(
-      [POLL_A_CLOSED_EARLY, POLL_A_EXPIRED].sort(),
-    );
-  });
-
-  it('findPollsByChapter keeps the chapter filter when narrowed to a channel', async () => {
-    const polls = await repo.findPollsByChapter(CHAPTER_B, {
-      channelId: CHANNEL_B,
-    });
-
-    expect(polls.map((p) => p.id)).toEqual([POLL_B]);
-    expect(
-      harness.ops[0].filters.map((f) => [f.column, f.value]),
-    ).toContainEqual(['chat_channels.chapter_id', CHAPTER_B]);
-  });
-
   it('findByChannel narrows to the channel, which is what carries the chapter', async () => {
     // Both messages are identical apart from `channel_id`; that predicate is
     // the only thing separating them, and `assertChannelAccess` is what makes

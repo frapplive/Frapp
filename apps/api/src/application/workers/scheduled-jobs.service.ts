@@ -774,10 +774,9 @@ export class ScheduledJobsService {
     // stability requirement applies: every tick that sees this poll before
     // it's claimed must compute the same key.
     //
-    // `expires_at` is caller-supplied. `CreatePollDto` refuses one `Date`
-    // can't parse since #3498, but a row stored before then was validated
-    // only as a string, so a malformed value reaching this far is possible.
-    // Guard explicitly
+    // `expires_at` is caller-supplied, and a row stored before #3498 was
+    // validated only as a string, so a malformed value reaching this far is
+    // possible. Guard explicitly
     // rather than letting `toDateKey`'s `.toISOString()` throw a generic
     // `RangeError` the sweep's outer catch would log without naming the
     // cause — an unparseable date can never become parseable on a later

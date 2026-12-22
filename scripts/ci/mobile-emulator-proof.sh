@@ -28,6 +28,11 @@ console.log(LOCAL_DEMO_EMAIL); console.log(LOCAL_DEMO_PASSWORD);')"
 email="$(printf '%s\n' "$login" | sed -n 1p)"
 password="$(printf '%s\n' "$login" | sed -n 2p)"
 
+# The emulator this run booted, which the runner action names here and adb reads by
+# itself. Maestro doesn't: on a second try it could take the first emulator, still closing.
+maestro=(maestro)
+if [ -n "${ANDROID_SERIAL:-}" ]; then maestro+=(--device "$ANDROID_SERIAL"); fi
+
 adb wait-for-device
 # The app reaches the API and Supabase on the emulator's own localhost,
 # forwarded to the runner's: no emulator host address, no app change.
@@ -56,7 +61,7 @@ for i in $(seq 1 "$REPEATS"); do
   set +e
   # Flattened, so Maestro's log (which holds the flow's console lines) and
   # every screenshot land in this run's folder, not a hidden `.maestro/`.
-  (cd "$run" && timeout 900 maestro test "$flow" \
+  (cd "$run" && timeout 900 "${maestro[@]}" test "$flow" \
     --debug-output "$run/debug" --flatten-debug-output \
     --test-output-dir "$run/screens" \
     -e "PROOF_EMAIL=$email" \
@@ -72,7 +77,7 @@ for i in $(seq 1 "$REPEATS"); do
     adb exec-out screencap -p >"$run/after-failure.png" || true
     # What the screen said when it failed, as text, so the job log alone
     # shows where the flow was (the screenshots need the artifact).
-    timeout 120 maestro hierarchy --compact >"$run/hierarchy.csv" 2>/dev/null || true
+    timeout 120 "${maestro[@]}" hierarchy --compact >"$run/hierarchy.csv" 2>/dev/null || true
     echo "::group::${run##*/}: text on screen at the failure"
     grep -oE '(text|accessibilityText|resource-id)=[^;,]+' "$run/hierarchy.csv" | grep -vE '=$' | head -n 80 || true
     echo "::endgroup::"
@@ -96,7 +101,7 @@ for i in $(seq 1 "$REPEATS"); do
   # Chat home's channel filter is on screen after the second snapshot.
   # Anything else is "unknown", and an unknown sample never counts as a pass.
   set +e
-  (cd "$run" && timeout 120 maestro test "$root/apps/mobile/.maestro/proof/settle-home.yaml" >"$run/settle.out" 2>&1)
+  (cd "$run" && timeout 120 "${maestro[@]}" test "$root/apps/mobile/.maestro/proof/settle-home.yaml" >"$run/settle.out" 2>&1)
   settled=$?
   set -e
   # `|| true`: pidof exits 1 when the app is gone (a crash), which under
@@ -116,7 +121,7 @@ for i in $(seq 1 "$REPEATS"); do
     # focus line can be stale.
     focus="$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 -E 'topResumedActivity|mResumedActivity' || true)"
     echo "$focus" >"$run/idle-focus.txt"
-    timeout 120 maestro hierarchy --compact >"$run/idle-hierarchy.csv" 2>/dev/null || true
+    timeout 120 "${maestro[@]}" hierarchy --compact >"$run/idle-hierarchy.csv" 2>/dev/null || true
     if printf '%s' "$focus" | grep -q 'live.frapp.mobile' && grep -q 'Filter channels' "$run/idle-hierarchy.csv"; then
       on=home
     fi

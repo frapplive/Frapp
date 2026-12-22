@@ -254,9 +254,6 @@ const HTTP_LEDGER: Record<string, Entry> = {
   // A mute for a while on the caller's own channel row (#7833).
   ChatController_muteChannel_v1: OWN_PREFERENCES,
   ChatController_unmuteChannel_v1: OWN_PREFERENCES,
-  ChatController_getKindNotificationPreferences_v1: OWN_PREFERENCES,
-  ChatController_setKindNotificationLevel_v1: OWN_PREFERENCES,
-  ChatController_clearKindNotificationLevel_v1: OWN_PREFERENCES,
   ChatController_getChapterChatLevel_v1: OWN_PREFERENCES,
   ChatController_setChapterChatLevel_v1: OWN_PREFERENCES,
 
@@ -409,23 +406,12 @@ const HTTP_LEDGER: Record<string, Entry> = {
 
   // ── Reactions ──────────────────────────────────────────────────────
   //
-  // These are the API's reaction routes. The reaction chips both clients
+  // The API's reaction route. The reaction chips both clients
   // render come from `chat_message_actions`, read directly. That surface is in
   // DIRECT_READ_LEDGER below, masked at its policy.
   ChatController_recordMessageAction_v1: {
     status: 'no-foreign-content',
     why: "Returns the caller's own action row.",
-  },
-  ChatController_toggleReaction_v1: {
-    status: 'no-foreign-content',
-    why: "Returns the caller's own reaction. Legacy `message_reactions`, retired by #879.",
-  },
-  ChatController_getReactions_v1: {
-    status: 'masked',
-    proof: {
-      spec: CHAT_REACTION_SERVICE_SPEC,
-      test: 'drops the reactions of a member the caller has blocked',
-    },
   },
 
   // ── Saved messages (retired) ──────────────────────────────────────────────────────
@@ -473,28 +459,13 @@ const HTTP_LEDGER: Record<string, Entry> = {
   },
 
   // ── Polls ──────────────────────────────────────────────────────────
-  PollController_createPoll_v1: {
-    status: 'no-foreign-content',
-    why: "Returns the caller's own poll.",
-  },
   PollController_vote_v1: {
-    status: 'no-foreign-content',
-    why: 'Returns nothing.',
-  },
-  PollController_removeVote_v1: {
     status: 'no-foreign-content',
     why: 'Returns nothing.',
   },
   // Its creator's own poll, or (#4046) a `channels:manage` holder closing
   // anyone's, which is moderation as pinning is.
   PollController_close_v1: OFFICER_MODERATION,
-  PollController_listPolls_v1: {
-    status: 'masked',
-    proof: {
-      spec: POLL_SERVICE_SPEC,
-      test: 'masks a poll from a member the caller has blocked in place, keeping its tallies',
-    },
-  },
   PollController_getPoll_v1: {
     status: 'masked',
     proof: {

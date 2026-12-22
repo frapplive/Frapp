@@ -127,7 +127,6 @@ describe('PollService', () => {
       findImportantInChannel: jest.fn(),
       findLatestPerChannel: jest.fn(),
       countPinnedByChannel: jest.fn(),
-      findPollsByChapter: jest.fn(),
       readActivityCards: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
@@ -163,7 +162,6 @@ describe('PollService', () => {
 
     mockVoteRepo = {
       aggregateOptionTotalsByMessages: jest.fn(),
-      findUserVotesByMessagesForUser: jest.fn(),
       findByMessageAndUser: jest.fn(),
       create: jest.fn(),
       createMany: jest.fn(),
@@ -199,7 +197,7 @@ describe('PollService', () => {
     mockChatBlocks = { listBlockedUserIds: jest.fn().mockResolvedValue([]) };
 
     // Default: caller is a chapter member holding nothing a list names, and the
-    // chapter's channels are PUBLIC (channel-1 hosts the listPolls fixtures).
+    // chapter's channels are PUBLIC (channel-1 hosts the poll fixtures).
     // Individual tests override these to exercise PRIVATE / ROLE_GATED / 404.
     mockMemberRepo.findByUserAndChapter.mockResolvedValue({
       id: 'm-1',
@@ -250,120 +248,6 @@ describe('PollService', () => {
   afterEach(() => {
     loggerErrorSpy.mockRestore();
     loggerWarnSpy.mockRestore();
-  });
-
-  describe('createPoll', () => {
-    it('should create a poll message', async () => {
-      mockChannelRepo.findById.mockResolvedValue(baseChannel);
-      mockMessageRepo.create.mockResolvedValue(basePollMessage);
-
-      const result = await service.createPoll({
-        channelId: 'ch-1',
-        chapterId: 'ch-1',
-        senderId: 'user-1',
-        question: 'Best meeting time?',
-        options: ['Monday', 'Tuesday', 'Wednesday'],
-      });
-
-      expect(result.type).toBe('POLL');
-      expect(result.metadata).toMatchObject({
-        question: 'Best meeting time?',
-        options: ['Monday', 'Tuesday', 'Wednesday'],
-        choice_mode: 'single',
-      });
-    });
-
-    it('should reject when channel not found', async () => {
-      mockChannelRepo.findById.mockResolvedValue(null);
-
-      await expect(
-        service.createPoll({
-          channelId: 'ch-x',
-          chapterId: 'ch-1',
-          senderId: 'user-1',
-          question: 'Q?',
-          options: ['A', 'B'],
-        }),
-      ).rejects.toThrow(NotFoundException);
-    });
-
-    it('should reject when options count is less than 2', async () => {
-      mockChannelRepo.findById.mockResolvedValue(baseChannel);
-
-      await expect(
-        service.createPoll({
-          channelId: 'ch-1',
-          chapterId: 'ch-1',
-          senderId: 'user-1',
-          question: 'Q?',
-          options: ['A'],
-        }),
-      ).rejects.toThrow(BadRequestException);
-    });
-
-    it('should reject when options count exceeds 10', async () => {
-      mockChannelRepo.findById.mockResolvedValue(baseChannel);
-
-      await expect(
-        service.createPoll({
-          channelId: 'ch-1',
-          chapterId: 'ch-1',
-          senderId: 'user-1',
-          question: 'Q?',
-          options: Array(11).fill('Option'),
-        }),
-      ).rejects.toThrow(BadRequestException);
-    });
-
-    it('should create poll with expiration and multi-choice', async () => {
-      mockChannelRepo.findById.mockResolvedValue(baseChannel);
-      mockMessageRepo.create.mockResolvedValue({
-        ...basePollMessage,
-        metadata: {
-          question: 'Q?',
-          options: ['A', 'B'],
-          expires_at: '2026-12-31T23:59:59Z',
-          choice_mode: 'multi',
-        },
-      });
-
-      const result = await service.createPoll({
-        channelId: 'ch-1',
-        chapterId: 'ch-1',
-        senderId: 'user-1',
-        question: 'Q?',
-        options: ['A', 'B'],
-        expiresAt: '2026-12-31T23:59:59Z',
-        choiceMode: 'multi',
-      });
-
-      expect(result.metadata).toMatchObject({
-        expires_at: '2026-12-31T23:59:59Z',
-        choice_mode: 'multi',
-      });
-    });
-
-    it('stores the deadline in UTC, the form the expiry sweep compares (#3498)', async () => {
-      mockChannelRepo.findById.mockResolvedValue(baseChannel);
-      mockMessageRepo.create.mockResolvedValue(basePollMessage);
-
-      await service.createPoll({
-        channelId: 'ch-1',
-        chapterId: 'ch-1',
-        senderId: 'user-1',
-        question: 'Q?',
-        options: ['A', 'B'],
-        expiresAt: '2026-12-31T23:59:59+05:00',
-      });
-
-      expect(mockMessageRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          metadata: expect.objectContaining({
-            expires_at: '2026-12-31T18:59:59.000Z',
-          }),
-        }),
-      );
-    });
   });
 
   describe('vote', () => {
@@ -467,37 +351,6 @@ describe('PollService', () => {
         },
       ]);
       expect(mockVoteRepo.createMany).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('removeVote', () => {
-    it('should remove user vote', async () => {
-      mockMessageRepo.findById.mockResolvedValue(basePollMessage);
-      mockChannelRepo.findById.mockResolvedValue(baseChannel);
-      mockVoteRepo.deleteByMessageAndUser.mockResolvedValue();
-
-      await service.removeVote('msg-1', 'user-2', 'ch-1');
-
-      expect(mockVoteRepo.deleteByMessageAndUser).toHaveBeenCalledWith(
-        'msg-1',
-        'user-2',
-      );
-    });
-
-    it('should reject remove vote on expired poll', async () => {
-      const expiredPoll = {
-        ...basePollMessage,
-        metadata: {
-          ...basePollMessage.metadata,
-          expires_at: '2020-01-01T00:00:00Z',
-        },
-      };
-      mockMessageRepo.findById.mockResolvedValue(expiredPoll);
-      mockChannelRepo.findById.mockResolvedValue(baseChannel);
-
-      await expect(
-        service.removeVote('msg-1', 'user-2', 'ch-1'),
-      ).rejects.toThrow(BadRequestException);
     });
   });
 
@@ -981,9 +834,8 @@ describe('PollService', () => {
       // two reads were ever resequenced.
       mockVoteRepo.findByMessageAndUser.mockResolvedValue([]);
 
-      // Deliberately unlike `listPolls`, which degrades to zero tallies to keep
-      // the list rendering. On a detail view that is indistinguishable from a
-      // real result, so the error surfaces as it did when this read rows.
+      // Zero tallies would be indistinguishable from a real result, so the
+      // error surfaces.
       await expect(service.getPoll('msg-1', 'ch-1', 'user-2')).rejects.toThrow(
         'boom',
       );
@@ -997,7 +849,7 @@ describe('PollService', () => {
       ]);
       mockVoteRepo.findByMessageAndUser.mockRejectedValue(new Error('boom'));
 
-      // The other half of the divergence from `listPolls`: an empty `userVotes`
+      // The same for the caller's own vote: an empty `userVotes`
       // is indistinguishable from "this member has not voted yet", which is
       // what the vote button renders off.
       await expect(service.getPoll('msg-1', 'ch-1', 'user-2')).rejects.toThrow(
@@ -1050,255 +902,6 @@ describe('PollService', () => {
       await expect(service.getPoll('msg-x', 'ch-1', 'user-2')).rejects.toThrow(
         NotFoundException,
       );
-    });
-  });
-
-  describe('listPolls', () => {
-    const futureIso = new Date(Date.now() + 60 * 60 * 1000).toISOString();
-    const pastIso = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-
-    const activePoll: ChatMessage = {
-      id: 'poll-active',
-      channel_id: 'channel-1',
-      sender_id: 'user-1',
-      content: 'Meeting night?',
-      type: 'POLL',
-      reply_to_id: null,
-      metadata: {
-        question: 'Meeting night?',
-        options: ['Monday', 'Tuesday'],
-        choice_mode: 'single',
-        expires_at: futureIso,
-      },
-      is_pinned: false,
-      pinned_at: null,
-      edited_at: null,
-      is_deleted: false,
-      created_at: '2026-01-02T00:00:00.000Z',
-    };
-
-    const expiredPoll: ChatMessage = {
-      ...activePoll,
-      id: 'poll-expired',
-      created_at: '2026-01-01T00:00:00.000Z',
-      metadata: {
-        question: 'T-shirt colour?',
-        options: ['Blue', 'Red'],
-        choice_mode: 'single',
-        expires_at: pastIso,
-      },
-    };
-
-    it('returns every poll for the chapter with aggregate vote counts', async () => {
-      mockMessageRepo.findPollsByChapter.mockResolvedValue([
-        activePoll,
-        expiredPoll,
-      ]);
-      mockVoteRepo.aggregateOptionTotalsByMessages.mockResolvedValue([
-        { message_id: 'poll-active', option_index: 0, vote_count: 2 },
-        { message_id: 'poll-active', option_index: 1, vote_count: 1 },
-      ]);
-
-      const result = await service.listPolls('ch-1');
-
-      expect(mockVoteRepo.aggregateOptionTotalsByMessages).toHaveBeenCalledWith(
-        ['poll-active', 'poll-expired'],
-      );
-      expect(
-        mockVoteRepo.findUserVotesByMessagesForUser,
-      ).not.toHaveBeenCalled();
-      expect(result).toHaveLength(2);
-      expect(result[0].id).toBe('poll-active');
-      expect(result[0].results).toEqual([
-        { optionIndex: 0, optionText: 'Monday', voteCount: 2 },
-        { optionIndex: 1, optionText: 'Tuesday', voteCount: 1 },
-      ]);
-      expect(result[0].isExpired).toBe(false);
-      expect(result[1].isExpired).toBe(true);
-    });
-
-    it('loads vote aggregates in one RPC for many polls (no per-poll vote queries)', async () => {
-      const manyPolls = Array.from({ length: 50 }, (_, i) => ({
-        ...activePoll,
-        id: `poll-${i}`,
-      }));
-      mockMessageRepo.findPollsByChapter.mockResolvedValue(manyPolls);
-      mockVoteRepo.aggregateOptionTotalsByMessages.mockResolvedValue([]);
-
-      await service.listPolls('ch-1');
-
-      expect(
-        mockVoteRepo.aggregateOptionTotalsByMessages,
-      ).toHaveBeenCalledTimes(1);
-      expect(mockVoteRepo.aggregateOptionTotalsByMessages).toHaveBeenCalledWith(
-        manyPolls.map((p) => p.id),
-      );
-      // The row-loading `findByMessage`/`findByMessages` this used to also
-      // assert against are gone from the port entirely (#568), so that half of
-      // the regression is now a compile error rather than a test failure.
-      expect(mockVoteRepo.findByMessageAndUser).not.toHaveBeenCalled();
-    });
-
-    it('filters to active=true (expired polls excluded)', async () => {
-      // Repository applies active/expired before limit; service does not re-filter.
-      mockMessageRepo.findPollsByChapter.mockResolvedValue([activePoll]);
-      mockVoteRepo.aggregateOptionTotalsByMessages.mockResolvedValue([]);
-
-      const result = await service.listPolls('ch-1', { active: true });
-
-      expect(result.map((p) => p.id)).toEqual(['poll-active']);
-      expect(mockMessageRepo.findPollsByChapter).toHaveBeenCalledWith(
-        'ch-1',
-        expect.objectContaining({ active: true }),
-      );
-    });
-
-    it('filters to active=false (only expired polls)', async () => {
-      mockMessageRepo.findPollsByChapter.mockResolvedValue([expiredPoll]);
-      mockVoteRepo.aggregateOptionTotalsByMessages.mockResolvedValue([]);
-
-      const result = await service.listPolls('ch-1', { active: false });
-
-      expect(result.map((p) => p.id)).toEqual(['poll-expired']);
-      expect(mockMessageRepo.findPollsByChapter).toHaveBeenCalledWith(
-        'ch-1',
-        expect.objectContaining({ active: false }),
-      );
-    });
-
-    it('includes userVotes when a userId is supplied', async () => {
-      mockMessageRepo.findPollsByChapter.mockResolvedValue([activePoll]);
-      mockVoteRepo.aggregateOptionTotalsByMessages.mockResolvedValue([]);
-      mockVoteRepo.findUserVotesByMessagesForUser.mockResolvedValue([
-        { message_id: 'poll-active', option_index: 1 },
-      ]);
-
-      const result = await service.listPolls('ch-1', { userId: 'user-2' });
-
-      expect(result[0].userVotes).toEqual([1]);
-      expect(mockVoteRepo.findUserVotesByMessagesForUser).toHaveBeenCalledWith(
-        ['poll-active'],
-        'user-2',
-      );
-      expect(mockVoteRepo.findByMessageAndUser).not.toHaveBeenCalled();
-    });
-
-    it('clamps limit to the 1–200 range before calling the repository', async () => {
-      mockMessageRepo.findPollsByChapter.mockResolvedValue([]);
-      mockVoteRepo.aggregateOptionTotalsByMessages.mockResolvedValue([]);
-
-      await service.listPolls('ch-1', { limit: 0 });
-      expect(mockMessageRepo.findPollsByChapter).toHaveBeenCalledWith(
-        'ch-1',
-        expect.objectContaining({ limit: 1 }),
-      );
-
-      await service.listPolls('ch-1', { limit: 9999 });
-      expect(mockMessageRepo.findPollsByChapter).toHaveBeenLastCalledWith(
-        'ch-1',
-        expect.objectContaining({ limit: 200 }),
-      );
-    });
-
-    it('degrades a failed user-vote read to empty userVotes rather than failing the list', async () => {
-      mockMessageRepo.findPollsByChapter.mockResolvedValue([activePoll]);
-      mockVoteRepo.aggregateOptionTotalsByMessages.mockResolvedValue([]);
-      mockVoteRepo.findUserVotesByMessagesForUser.mockRejectedValue(
-        new Error('user votes down'),
-      );
-
-      const result = await service.listPolls('ch-1', { userId: 'user-2' });
-
-      // `[]`, not absent: a row with no `userVotes` field reads as a caller
-      // who was never asked about, where `[]` is the honest "unknown, none
-      // shown" this degrade has always served.
-      expect(result).toHaveLength(1);
-      expect(result[0].userVotes).toEqual([]);
-      expect(loggerWarnSpy).toHaveBeenCalledWith(
-        expect.stringMatching(/userVotes omitted: user votes down$/),
-      );
-      expect(loggerErrorSpy).not.toHaveBeenCalled();
-    });
-
-    // #2495 moved the block-list read into the same round as the tally and
-    // user-vote reads. Pinned so a sequential rewrite, which would pass every
-    // other test, cannot quietly bring back the extra round trips.
-    it('starts the block-list, tally and user-vote reads together', async () => {
-      mockMessageRepo.findPollsByChapter.mockResolvedValue([activePoll]);
-      let releaseBlocks: (ids: string[]) => void = () => undefined;
-      mockChatBlocks.listBlockedUserIds.mockReturnValue(
-        new Promise<string[]>((resolve) => {
-          releaseBlocks = resolve;
-        }),
-      );
-      mockVoteRepo.aggregateOptionTotalsByMessages.mockResolvedValue([]);
-      mockVoteRepo.findUserVotesByMessagesForUser.mockResolvedValue([]);
-
-      const pending = service.listPolls('ch-1', { userId: 'user-2' });
-      // Let the channel-access filter settle; the block list stays pending.
-      await new Promise((resolve) => setImmediate(resolve));
-
-      expect(mockChatBlocks.listBlockedUserIds).toHaveBeenCalled();
-      expect(mockVoteRepo.aggregateOptionTotalsByMessages).toHaveBeenCalled();
-      expect(mockVoteRepo.findUserVotesByMessagesForUser).toHaveBeenCalled();
-
-      releaseBlocks([]);
-      await expect(pending).resolves.toHaveLength(1);
-    });
-
-    it('logs when the batched vote aggregation fails and returns zero tallies', async () => {
-      mockMessageRepo.findPollsByChapter.mockResolvedValue([activePoll]);
-      const batchError = new Error('postgrest timeout');
-      mockVoteRepo.aggregateOptionTotalsByMessages.mockRejectedValue(
-        batchError,
-      );
-
-      const result = await service.listPolls('chapter-xyz');
-
-      expect(result).toHaveLength(1);
-      expect(result[0].results.every((r) => r.voteCount === 0)).toBe(true);
-      expect(loggerErrorSpy).toHaveBeenCalledWith(
-        expect.stringContaining('chapter-xyz'),
-        expect.stringContaining('postgrest timeout'),
-      );
-      expect(captureException).toHaveBeenCalledTimes(1);
-      expect(captureException).toHaveBeenCalledWith(
-        expect.objectContaining({ message: 'postgrest timeout' }),
-        expect.objectContaining({
-          level: 'error',
-          tags: { caught_at: 'poll-list-vote-totals' },
-          fingerprint: ['caught-failure', 'poll-list-vote-totals', 'Error'],
-        }),
-      );
-      expect(JSON.stringify(captureException.mock.calls)).not.toContain(
-        'chapter-xyz',
-      );
-    });
-
-    // #2460. A raw PostgREST record, which every repository threw before #1264
-    // and which any unwrapped path still could, is not an Error, so a
-    // hand-rolled `String(error)` logged it as `[object Object]`. This pins the
-    // backstop; the repositories now throw `SupabaseQueryError`, whose message
-    // is the same `code: message: hint` text.
-    it('names a PostgREST failure by its message, not [object Object]', async () => {
-      mockMessageRepo.findPollsByChapter.mockResolvedValue([activePoll]);
-      mockVoteRepo.aggregateOptionTotalsByMessages.mockRejectedValue({
-        code: '23505',
-        message:
-          'duplicate key value violates unique constraint "poll_votes_pkey"',
-        details: 'Key (message_id)=(msg-1) already exists.',
-        hint: null,
-      });
-
-      await service.listPolls('chapter-xyz');
-
-      const logged = loggerErrorSpy.mock.calls
-        .map((args: unknown[]) => args.map(String).join(' '))
-        .find((line: string) => line.includes('vote tallies omitted'));
-      expect(logged).toContain('duplicate key');
-      expect(logged).not.toContain('[object Object]');
-      // `details` carries row values; the owner drops it on every path.
-      expect(logged).not.toContain('already exists');
     });
   });
 
@@ -1436,78 +1039,6 @@ describe('PollService', () => {
         ).rejects.toThrow('block list down');
       });
     });
-
-    describe('listPolls', () => {
-      it('masks a poll from a member the caller has blocked in place, keeping its tallies', async () => {
-        mockMessageRepo.findPollsByChapter.mockResolvedValue([
-          blockedPoll,
-          clearPoll,
-        ]);
-        mockVoteRepo.aggregateOptionTotalsByMessages.mockResolvedValue(TOTALS);
-        mockVoteRepo.findUserVotesByMessagesForUser.mockResolvedValue([]);
-
-        const result = await service.listPolls('ch-1', { userId: 'user-2' });
-
-        expect(mockChatBlocks.listBlockedUserIds).toHaveBeenCalledWith(
-          'ch-1',
-          'user-2',
-        );
-        // Masked in place, not left out: the page's counts and paging hold.
-        expect(result.map((p) => p.id)).toEqual(['poll-blocked', 'poll-clear']);
-        const [masked, clear] = result;
-        expectNoAuthorText(masked);
-        expect(masked.sender_blocked).toBe(true);
-        expect(masked.content).toBe(BLOCKED_MESSAGE_CONTENT);
-        expect(masked.metadata).toEqual({
-          choice_mode: 'multi',
-          expires_at: futureIso,
-          closed_at: undefined,
-        });
-        expect(masked.results).toEqual([
-          { optionIndex: 0, optionText: null, voteCount: 3 },
-          { optionIndex: 1, optionText: null, voteCount: 1 },
-        ]);
-        expect(clear.sender_blocked).toBe(false);
-        expect(clear.metadata).toEqual(clearPoll.metadata);
-      });
-
-      it('never masks an imported poll', async () => {
-        mockMessageRepo.findPollsByChapter.mockResolvedValue([importedPoll]);
-        mockVoteRepo.aggregateOptionTotalsByMessages.mockResolvedValue([]);
-        mockVoteRepo.findUserVotesByMessagesForUser.mockResolvedValue([]);
-
-        const [row] = await service.listPolls('ch-1', { userId: 'user-2' });
-
-        expect(row.sender_blocked).toBe(false);
-        expect(row.content).toBe('Best meeting time?');
-      });
-
-      it('fails rather than serving the list unmasked when the block list cannot be read', async () => {
-        mockMessageRepo.findPollsByChapter.mockResolvedValue([blockedPoll]);
-        mockVoteRepo.aggregateOptionTotalsByMessages.mockResolvedValue(TOTALS);
-        mockVoteRepo.findUserVotesByMessagesForUser.mockResolvedValue([]);
-        mockChatBlocks.listBlockedUserIds.mockRejectedValue(
-          new Error('block list down'),
-        );
-
-        // Unlike a failed tally, which degrades to zeros: a list that served
-        // this row in the clear would fail open on a safety feature.
-        await expect(
-          service.listPolls('ch-1', { userId: 'user-2' }),
-        ).rejects.toThrow('block list down');
-      });
-
-      it('does not read the block list when there is nothing to show', async () => {
-        mockMessageRepo.findPollsByChapter.mockResolvedValue([]);
-        mockVoteRepo.aggregateOptionTotalsByMessages.mockResolvedValue([]);
-        mockVoteRepo.findUserVotesByMessagesForUser.mockResolvedValue([]);
-
-        await expect(
-          service.listPolls('ch-1', { userId: 'user-2' }),
-        ).resolves.toEqual([]);
-        expect(mockChatBlocks.listBlockedUserIds).not.toHaveBeenCalled();
-      });
-    });
   });
 
   describe('channel-access enforcement', () => {
@@ -1536,21 +1067,6 @@ describe('PollService', () => {
       channel_id: 'ch-role',
     };
 
-    it('createPoll → 403 when the caller cannot post to the channel', async () => {
-      mockChannelRepo.findById.mockResolvedValue(privateChannel);
-
-      await expect(
-        service.createPoll({
-          channelId: 'ch-private',
-          chapterId: 'ch-1',
-          senderId: 'user-1',
-          question: 'Q?',
-          options: ['A', 'B'],
-        }),
-      ).rejects.toThrow(ForbiddenException);
-      expect(mockMessageRepo.create).not.toHaveBeenCalled();
-    });
-
     it('vote → 403 when the caller cannot access the channel', async () => {
       mockMessageRepo.findById.mockResolvedValue(privatePoll);
       mockChannelRepo.findById.mockResolvedValue(privateChannel);
@@ -1568,16 +1084,6 @@ describe('PollService', () => {
       await expect(
         service.vote('msg-1', 'user-1', 'ch-1', [0]),
       ).rejects.toThrow(NotFoundException);
-    });
-
-    it('removeVote → 403 when the caller cannot access the channel', async () => {
-      mockMessageRepo.findById.mockResolvedValue(privatePoll);
-      mockChannelRepo.findById.mockResolvedValue(privateChannel);
-
-      await expect(
-        service.removeVote('msg-1', 'user-1', 'ch-1'),
-      ).rejects.toThrow(ForbiddenException);
-      expect(mockVoteRepo.deleteByMessageAndUser).not.toHaveBeenCalled();
     });
 
     it('getPoll → 403 when the caller cannot read the channel', async () => {
@@ -1614,53 +1120,6 @@ describe('PollService', () => {
         ForbiddenException,
       );
     });
-
-    it('listPolls excludes polls in channels the caller cannot read', async () => {
-      const visiblePoll: ChatMessage = {
-        ...basePollMessage,
-        id: 'poll-visible',
-        channel_id: 'channel-1',
-      };
-      const hiddenPoll: ChatMessage = {
-        ...basePollMessage,
-        id: 'poll-hidden',
-        channel_id: 'channel-2',
-      };
-      mockMessageRepo.findPollsByChapter.mockResolvedValue([
-        visiblePoll,
-        hiddenPoll,
-      ]);
-      mockChannelRepo.findByIds.mockResolvedValue([
-        { ...baseChannel, id: 'channel-1', type: 'PUBLIC', member_ids: null },
-        {
-          ...baseChannel,
-          id: 'channel-2',
-          type: 'PRIVATE',
-          member_ids: ['other-user'],
-        },
-      ]);
-      mockVoteRepo.aggregateOptionTotalsByMessages.mockResolvedValue([]);
-
-      const result = await service.listPolls('ch-1', { userId: 'user-1' });
-
-      expect(result.map((p) => p.id)).toEqual(['poll-visible']);
-      // The hidden poll's votes are never even aggregated.
-      expect(mockVoteRepo.aggregateOptionTotalsByMessages).toHaveBeenCalledWith(
-        ['poll-visible'],
-      );
-    });
-
-    it('listPolls returns nothing when the caller is not a chapter member', async () => {
-      mockMemberRepo.findByUserAndChapter.mockResolvedValue(null);
-      mockMessageRepo.findPollsByChapter.mockResolvedValue([
-        { ...basePollMessage, id: 'poll-1', channel_id: 'channel-1' },
-      ]);
-      mockVoteRepo.aggregateOptionTotalsByMessages.mockResolvedValue([]);
-
-      const result = await service.listPolls('ch-1', { userId: 'ghost' });
-
-      expect(result).toEqual([]);
-    });
   });
 
   // Alumni have no chat rule of their own since 2026-11-30: a channel's lists
@@ -1676,21 +1135,6 @@ describe('PollService', () => {
       mockRbac.getChannelAccessHolder.mockResolvedValue(ALUMNUS);
     });
 
-    it('lets an alumni member create a poll in a PUBLIC channel', async () => {
-      mockChannelRepo.findById.mockResolvedValue(baseChannel);
-      mockMessageRepo.create.mockResolvedValue(basePollMessage);
-
-      await service.createPoll({
-        channelId: 'channel-1',
-        chapterId: 'ch-1',
-        senderId: 'user-2',
-        question: 'Pick one',
-        options: ['a', 'b'],
-      });
-
-      expect(mockMessageRepo.create).toHaveBeenCalled();
-    });
-
     it('still lets an alumni member vote in a poll they can read', async () => {
       mockMessageRepo.findById.mockResolvedValue(basePollMessage);
       mockChannelRepo.findById.mockResolvedValue(baseChannel);
@@ -1700,19 +1144,6 @@ describe('PollService', () => {
       await service.vote('msg-1', 'user-2', 'ch-1', [1]);
 
       expect(mockVoteRepo.create).toHaveBeenCalled();
-    });
-
-    it('still lets an alumni member retract a vote', async () => {
-      mockMessageRepo.findById.mockResolvedValue(basePollMessage);
-      mockChannelRepo.findById.mockResolvedValue(baseChannel);
-      mockVoteRepo.deleteByMessageAndUser.mockResolvedValue();
-
-      await service.removeVote('msg-1', 'user-2', 'ch-1');
-
-      expect(mockVoteRepo.deleteByMessageAndUser).toHaveBeenCalledWith(
-        'msg-1',
-        'user-2',
-      );
     });
 
     it('still lets an alumni member close their own open-ended poll', async () => {

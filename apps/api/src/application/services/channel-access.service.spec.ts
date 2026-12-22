@@ -138,7 +138,6 @@ describe('ChannelAccessService', () => {
       findImportantInChannel: jest.fn(),
       findLatestPerChannel: jest.fn(),
       countPinnedByChannel: jest.fn(),
-      findPollsByChapter: jest.fn(),
       readActivityCards: jest.fn(),
       findByClientMessageId: jest.fn(),
       findAuthorAvatarPaths: jest.fn(),

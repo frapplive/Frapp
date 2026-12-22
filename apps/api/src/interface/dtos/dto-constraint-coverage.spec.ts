@@ -126,7 +126,6 @@ describe('DTO constraint coverage (#849)', () => {
       'display metadata; the service drops one outside 1–MAX_PHOTO_EDGE rather than fail the send',
     'ListChapterAuditLogQueryDto.limit': 'a page size, clamped to 1–200',
     'ListPointTransactionsQueryDto.limit': 'a page size, clamped to 1–200',
-    'ListPollsQueryDto.limit': 'a page size, clamped to 1–200',
     'CustomFieldOptionsDto.max_length':
       'a jsonb key; only the web form reads it',
   };
@@ -185,7 +184,6 @@ describe('DTO constraint coverage (#849)', () => {
     ['CreateEventDto', 'point_value', 'ledger write above the ceiling', 2e9],
     ['UpdateEventDto', 'point_value', 'ledger write above the ceiling', 2e9],
     ['CreateTaskDto', 'point_reward', 'ledger write above the ceiling', 2e9],
-    ['ListPollsQueryDto', 'channel_id', 'non-uuid channel', 'not-a-uuid'],
     [
       'ListChapterAuditLogQueryDto',
       'actor_user_id',

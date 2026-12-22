@@ -9,12 +9,6 @@ export interface PollVoteOptionTotalRow {
   vote_count: number;
 }
 
-/** A user's vote selections across a batch of poll messages. */
-export interface PollUserVoteRow {
-  message_id: string;
-  option_index: number;
-}
-
 export interface IPollVoteRepository {
   /**
    * `GROUP BY message_id, option_index` totals for the given poll message ids.
@@ -23,14 +17,6 @@ export interface IPollVoteRepository {
   aggregateOptionTotalsByMessages(
     messageIds: string[],
   ): Promise<PollVoteOptionTotalRow[]>;
-  /**
-   * All option indices the user voted for, across the given poll message ids.
-   * Empty when `messageIds` is empty.
-   */
-  findUserVotesByMessagesForUser(
-    messageIds: string[],
-    userId: string,
-  ): Promise<PollUserVoteRow[]>;
   findByMessageAndUser(messageId: string, userId: string): Promise<PollVote[]>;
   create(data: Partial<PollVote>): Promise<PollVote>;
   createMany(data: Partial<PollVote>[]): Promise<PollVote[]>;

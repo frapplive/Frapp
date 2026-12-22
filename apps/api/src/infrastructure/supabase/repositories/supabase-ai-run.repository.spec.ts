@@ -107,36 +107,6 @@ describe('SupabaseAiRunRepository — tenant scope', () => {
       await expect(repo.findById(CHAPTER_A, 'run-b')).resolves.toBeNull();
     });
 
-    it('listForMember returns the member’s runs in the chapter, and no one else’s', async () => {
-      const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
-        repo.listForMember(CHAPTER_A, USER_SHARED, { limit: 20 }),
-      );
-      expect(rows.map((row) => row.id).sort()).toEqual([
-        'run-a',
-        'run-a-upkeep',
-      ]);
-    });
-
-    it('listForMember leaves out upkeep runs that only act for the member (#4504)', async () => {
-      const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
-        repo.listForMember(CHAPTER_A, USER_SHARED, {
-          limit: 20,
-          upkeepKinds: ['corpus_index'],
-        }),
-      );
-      expect(rows.map((row) => row.id)).toEqual(['run-a']);
-    });
-
-    it('listForMember filters by kind when asked', async () => {
-      const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
-        repo.listForMember(CHAPTER_A, USER_SHARED, {
-          kind: 'document_index',
-          limit: 20,
-        }),
-      );
-      expect(rows).toEqual([]);
-    });
-
     it('cancel reaches only the chapter’s run', async () => {
       const cancelled = await harness.expectTenantScoped(CHAPTER_A, () =>
         repo.cancel(CHAPTER_A, 'run-a', NOW),

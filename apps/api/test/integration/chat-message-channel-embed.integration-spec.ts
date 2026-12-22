@@ -161,12 +161,6 @@ describeIntegration(
         .in('id', [chapterId, otherChapterId]);
     });
 
-    it('findPollsByChapter returns only the chapter’s own polls', async () => {
-      const repo = new SupabaseChatMessageRepository(supabase);
-      const rows = await repo.findPollsByChapter(chapterId);
-      expect(rows.map((row) => row.id)).toEqual([pollId]);
-    });
-
     it('findExpiredPollsPendingNotice reads each poll’s chapter through channel_id', async () => {
       const repo = new SupabaseScheduledJobsRepository(supabase);
       const rows = await repo.findExpiredPollsPendingNotice(

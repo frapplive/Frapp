@@ -1,6 +1,6 @@
 import type { ChatMessageFlag } from '@repo/validation';
 import { Inject, Injectable } from '@nestjs/common';
-import { escapeFilterValue, fetchCountedPages } from '../supabase.utils';
+import { fetchCountedPages } from '../supabase.utils';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type {
   FrappSupabaseClient,
@@ -18,11 +18,6 @@ import {
   ChannelLatestMessage,
   ChatMessage,
 } from '#domain/entities/chat.entity';
-import {
-  LIST_QUERY_LIMIT_DEFAULT,
-  LIST_QUERY_LIMIT_MAX,
-  LIST_QUERY_LIMIT_MIN,
-} from '#domain/constants/list-query-limits';
 import { SupabaseQueryError } from '../supabase-query-error';
 
 const DEFAULT_MESSAGE_LIMIT = 50;
@@ -60,17 +55,6 @@ function isDedupeHit(
     data.sender_id !== undefined &&
     !!data.client_message_id
   );
-}
-
-function effectivePollListLimit(requested?: number): number {
-  if (requested === undefined || !Number.isFinite(requested)) {
-    return LIST_QUERY_LIMIT_DEFAULT;
-  }
-  const n = Math.trunc(requested);
-  if (n <= 0) {
-    return LIST_QUERY_LIMIT_MIN;
-  }
-  return Math.max(LIST_QUERY_LIMIT_MIN, Math.min(n, LIST_QUERY_LIMIT_MAX));
 }
 
 /**
@@ -287,63 +271,6 @@ export class SupabaseChatMessageRepository implements IChatMessageRepository {
       .eq('is_deleted', false);
     if (error) throw new SupabaseQueryError(error);
     return count ?? 0;
-  }
-
-  async findPollsByChapter(
-    chapterId: string,
-    options?: { channelId?: string; limit?: number; active?: boolean },
-  ): Promise<ChatMessage[]> {
-    // chat_messages doesn't carry chapter_id directly — filter via the
-    // chat_channels foreign key relationship. Supabase projects the
-    // inner-joined chat_channels row back but we only care about the
-    // message columns. The FK is named because `chat_channels` also points
-    // at `chat_messages` (`background_message_id`), and PostgREST refuses a
-    // bare embed between two tables with two relationships (PGRST201, #4087).
-    let query = this.supabase
-      .from('chat_messages')
-      .select(
-        `${CHAT_MESSAGE_COLUMNS}, chat_channels!chat_messages_channel_id_fkey!inner(chapter_id)`,
-      )
-      .eq('type', 'POLL')
-      .eq('chat_channels.chapter_id', chapterId)
-      .order('created_at', { ascending: false });
-
-    if (options?.channelId) {
-      query = query.eq('channel_id', options.channelId);
-    }
-
-    if (options?.active === true || options?.active === false) {
-      const nowIso = new Date().toISOString();
-      // PostgREST `.or()` strings need explicit quoting; `.filter()` encodes values.
-      const safeNowForOr = escapeFilterValue(nowIso);
-      if (options.active === true) {
-        // "Active" means neither expired nor manually closed (#379). The two
-        // are independent columns in `metadata`, so this is an AND of two
-        // conditions — `.is()` and `.or()` each add their own top-level filter,
-        // which PostgREST (and this query builder) already ANDs together; no
-        // nested `and()` inside the `.or()` string is needed.
-        query = query
-          .is('metadata->>closed_at', null)
-          .or(
-            `metadata->>expires_at.is.null,metadata->>expires_at.gt.${safeNowForOr}`,
-          );
-      } else {
-        // "Inactive" means closed OR expired — a single flat OR. `expires_at
-        // <= now` already excludes a null `expires_at` under normal SQL NULL
-        // semantics (`NULL <= x` is not true), so no separate "is not null"
-        // guard is needed on that leg, and this query builder's `.or()` cannot
-        // express a nested `and(...)` group anyway.
-        query = query.or(
-          `metadata->>closed_at.not.is.null,metadata->>expires_at.lte.${safeNowForOr}`,
-        );
-      }
-    }
-
-    query = query.limit(effectivePollListLimit(options?.limit));
-
-    const { data, error } = await query;
-    if (error) throw new SupabaseQueryError(error);
-    return data || [];
   }
 
   async readActivityCards(
