@@ -1411,7 +1411,13 @@ describe("a channel on the phone", () => {
 
   it("is kept as the channel the next launch opens (#7153)", async () => {
     await draw();
-    expect(lastChannel.keep).toHaveBeenCalledWith("u2", "ch1");
+    expect(lastChannel.keep).toHaveBeenLastCalledWith("u2", "ch1", true);
+  });
+
+  it("is kept out of Search's Recently opened when it is a direct conversation", async () => {
+    state.channels = [{ id: "ch1", name: "Sam Rivera", type: "DM" }];
+    await draw();
+    expect(lastChannel.keep).toHaveBeenLastCalledWith("u2", "ch1", false);
   });
 
   it("is the viewed channel, and reports its connection, only while in front", async () => {
