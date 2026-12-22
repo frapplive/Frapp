@@ -220,7 +220,7 @@ describe('Chat hot path (e2e)', () => {
   const readReceiptRepoMock: jest.Mocked<IChannelReadReceiptRepository> = {
     upsert: jest.fn(),
     getUnreadCounts: jest.fn(),
-    getUnreadCount: jest.fn(),
+    markRead: jest.fn(),
     hideDirectMessage: jest.fn(),
     unhideChannel: jest.fn(),
     findHiddenChannelIds: jest.fn(),

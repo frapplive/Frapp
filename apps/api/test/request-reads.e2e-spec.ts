@@ -12,11 +12,12 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { configureApp } from '../src/bootstrap';
 import { readOncePerRequest } from '../src/infrastructure/supabase/request-reads';
+import { KeepsGuardReads } from '../src/interface/decorators/keeps-guard-reads.decorator';
 
 /**
  * `configureApp` binds the per-request read store (#3728): a request's guards
- * and a GET's handler share one read; a write's handler reads afresh; and no
- * request ever sees another's read. The unit specs cover the store; this one
+ * and a GET's handler share one read; a write's handler reads afresh unless it
+ * is marked `@KeepsGuardReads()`; and no request ever sees another's read. The unit specs cover the store; this one
  * proves the middleware and the sealing interceptor are wired where it counts.
  */
 let reads = 0;
@@ -46,6 +47,13 @@ class ReadsProbeController {
 
   @Post()
   async post() {
+    await readMembership();
+    return { reads };
+  }
+
+  @Post('marked')
+  @KeepsGuardReads()
+  async marked() {
     await readMembership();
     return { reads };
   }
@@ -86,6 +94,15 @@ describe('Per-request reads (e2e, #3728)', () => {
       .post('/v1/reads-probe')
       .expect(201);
     expect(response.body).toEqual({ reads: 2 });
+  });
+
+  it('a marked POST’s handler reuses its own guard’s read, never another request’s', async () => {
+    for (const reads of [1, 2]) {
+      const response = await request(app.getHttpServer())
+        .post('/v1/reads-probe/marked')
+        .expect(201);
+      expect(response.body).toEqual({ reads });
+    }
   });
 
   it('never carries a read from one request to the next', async () => {

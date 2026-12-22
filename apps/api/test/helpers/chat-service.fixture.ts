@@ -186,7 +186,7 @@ export async function createChatServiceFixture() {
   const mockReadReceiptRepo: jest.Mocked<IChannelReadReceiptRepository> = {
     upsert: jest.fn(),
     getUnreadCounts: jest.fn().mockResolvedValue([]),
-    getUnreadCount: jest.fn().mockResolvedValue(null),
+    markRead: jest.fn(),
     hideDirectMessage: jest.fn(),
     unhideChannel: jest.fn().mockResolvedValue(undefined),
     findHiddenChannelIds: jest.fn().mockResolvedValue(new Set()),
