@@ -483,6 +483,8 @@ function build(
     [
       new TaskSuggestionKind(
         tasks as never,
+        tasks as never,
+        tasks as never,
         {} as never,
         {} as never,
         {} as never,
@@ -1663,6 +1665,8 @@ describe("a member's own request as a source (#718)", () => {
       [
         new TaskSuggestionKind(
           tasks as never,
+          tasks as never,
+          tasks as never,
           {} as never,
           {} as never,
           {} as never,
@@ -1765,6 +1769,8 @@ describe('askCardStates (#7740)', () => {
       repo,
       [
         new TaskSuggestionKind(
+          {} as never,
+          {} as never,
           {} as never,
           {} as never,
           {} as never,

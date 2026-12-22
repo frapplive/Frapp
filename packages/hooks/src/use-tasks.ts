@@ -181,7 +181,7 @@ type TaskPatch = Partial<
  * What the server will *render* a task's status as, given the status it will
  * *store*.
  *
- * `OVERDUE` is never stored. `toDisplayStatus` (`task.service.ts`) synthesizes
+ * `OVERDUE` is never stored. `toDisplayStatus` (`task-view.service.ts`) synthesizes
  * it at read time for any `TODO` or `IN_PROGRESS` task past its due date, and
  * every read path applies it. So an optimistic write of the raw next status is
  * wrong for an overdue task: the cache would hold `IN_PROGRESS`, the next
@@ -474,7 +474,7 @@ export function invalidateTask(
  * The list is read in pages ({@link readAllTaskPages}) but cached whole.
  *
  * Assignee scoping is the server's, and no client argument can reproduce or
- * override it: `TaskService.list` returns the chapter's whole task set to a
+ * override it: `TaskReadService.list` returns the chapter's whole task set to a
  * `tasks:manage` holder and only the caller's own rows to everyone else. A
  * surface drawn as a personal board therefore has to filter by assignee itself,
  * or read {@link useOwnOpenTasks} when it only needs the caller's own open rows.

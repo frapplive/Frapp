@@ -33,7 +33,9 @@ import type {
   AiSuggestionGuess,
   AiSuggestionKindHandler,
 } from './ai-suggestion-kinds';
-import { TaskService } from './task.service';
+import { TaskReadService } from './task-read.service';
+import { TaskCreateService } from './task-create.service';
+import { TaskAudienceService } from './task-audience.service';
 import { OpenTaskService } from './open-task.service';
 import { MeetingService } from './meeting.service';
 import { EventService } from './event.service';
@@ -497,7 +499,7 @@ function existingEventIdOf(payload: AiSuggestionPayload): string | null {
 
 /**
  * Suggested tasks (#4313 is the first producer: tasks from minutes). Accepting
- * one creates the task through {@link TaskService.create} as the officer who
+ * one creates the task through {@link TaskCreateService.create} as the officer who
  * accepted, so it is their task exactly as if they had typed it: the assignee
  * gets the usual assignment push, and no chat card is posted.
  *
@@ -540,7 +542,7 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
       }
       const existingId = existingTaskIdOf(payload);
       if (!existingId) return null;
-      const task = await this.tasks.findById(existingId, chapterId);
+      const task = await this.taskReads.findById(existingId, chapterId);
       return {
         title: task.title,
         description: task.description,
@@ -554,7 +556,9 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
   };
 
   constructor(
-    private readonly tasks: TaskService,
+    private readonly taskReads: TaskReadService,
+    private readonly taskCreates: TaskCreateService,
+    private readonly taskAudiences: TaskAudienceService,
     private readonly openTasks: OpenTaskService,
     private readonly meetings: MeetingService,
     private readonly events: EventService,
@@ -819,7 +823,10 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
     const existingId = existingTaskIdOf(input.payload);
     if (existingId) {
       // Missing or another chapter's answers 404, as the task route does.
-      const existing = await this.tasks.findById(existingId, input.chapterId);
+      const existing = await this.taskReads.findById(
+        existingId,
+        input.chapterId,
+      );
       return { resultId: existing.id };
     }
     const task = readTaskPayload(input.payload);
@@ -867,7 +874,7 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
       : meetingId && task.assignee_ids?.length
         ? await this.stillMembers(input.chapterId, task.assignee_ids)
         : task.assignee_ids;
-    const created = await this.tasks.create({
+    const created = await this.taskCreates.create({
       chapter_id: input.chapterId,
       title: task.title,
       description: task.description,
@@ -920,7 +927,7 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
     meetingId: string | null,
   ): Promise<string[]> {
     const invited = meetingId
-      ? await this.tasks.activeAmong(
+      ? await this.taskAudiences.activeAmong(
           chapterId,
           await this.meetings.invitedMemberIdsOf(chapterId, meetingId),
         )
@@ -946,7 +953,7 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
     chapterId: string,
     named: string[],
   ): Promise<string[]> {
-    const people = await this.tasks.activeAmong(chapterId, named);
+    const people = await this.taskAudiences.activeAmong(chapterId, named);
     if (people.length === 0) {
       throw new BadRequestException({
         code: 'ai.suggestion.incomplete',

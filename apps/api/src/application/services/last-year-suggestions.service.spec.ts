@@ -324,6 +324,8 @@ function build(
     [
       new TaskSuggestionKind(
         tasks as never,
+        tasks as never,
+        tasks as never,
         {} as never,
         {} as never,
         {} as never,

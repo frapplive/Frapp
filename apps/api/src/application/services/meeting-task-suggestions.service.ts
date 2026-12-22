@@ -49,10 +49,13 @@ import { EventService } from './event.service';
 import { assertModuleEnabled, type EnabledModules } from './module-gate';
 import { RbacService } from './rbac.service';
 import {
-  TaskService,
+  TaskReadService,
   type PostingFollow,
   type TaskDoneMark,
-} from './task.service';
+} from './task-read.service';
+import { TaskEditService } from './task-edit.service';
+import { TaskCreateService } from './task-create.service';
+import { TaskAudienceService } from './task-audience.service';
 import { isRefusal } from '#domain/errors/domain-error';
 
 /**
@@ -198,7 +201,10 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     private readonly meetings: MeetingService,
     private readonly suggestions: AiSuggestionService,
     private readonly consent: AiConsentService,
-    private readonly tasks: TaskService,
+    private readonly taskReads: TaskReadService,
+    private readonly taskEdits: TaskEditService,
+    private readonly taskCreates: TaskCreateService,
+    private readonly taskAudiences: TaskAudienceService,
     @Inject(AI_SUGGESTION_REPOSITORY)
     private readonly suggestionRepo: IAiSuggestionRepository,
     @Inject(MEETING_ACTION_ITEM_TASK_REPOSITORY)
@@ -436,7 +442,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
         message: 'Someone just made this a task.',
       });
     }
-    const mark = (await this.tasks.doneMarks(chapterId, [task.id])).get(
+    const mark = (await this.taskReads.doneMarks(chapterId, [task.id])).get(
       task.id,
     );
     return mark
@@ -476,7 +482,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     if (!claimed) return null;
     let made: { id: string; group_id: string | null };
     try {
-      made = await this.tasks.create({
+      made = await this.taskCreates.create({
         chapter_id: chapterId,
         title: task.title,
         description: task.description,
@@ -503,7 +509,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     } catch (error) {
       // Unlinked, the task would sit beside an item that reads as free. Take
       // it back so a retry makes it once.
-      await this.tasks
+      await this.taskEdits
         .delete(made.id, chapterId)
         .catch(() => undefined)
         .then(() => this.releaseQuietly(chapterId, meetingId, key));
@@ -566,7 +572,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
       try {
         const people =
           who.kind === 'invited'
-            ? (invited ??= await this.tasks.activeAmong(
+            ? (invited ??= await this.taskAudiences.activeAmong(
                 meeting.chapter_id,
                 await this.meetings.invitedMemberIds(
                   meeting.chapter_id,
@@ -652,9 +658,9 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     // An item that became an event is not free to be a task (#8159). Its
     // event isn't named here: only that it has one.
     if ('eventId' in target) return this.eventMark(null);
-    const mark = (await this.tasks.doneMarks(chapterId, [target.taskId])).get(
-      target.taskId,
-    );
+    const mark = (
+      await this.taskReads.doneMarks(chapterId, [target.taskId])
+    ).get(target.taskId);
     return mark ? this.toMark(target.taskId, mark) : null;
   }
 
@@ -748,12 +754,12 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
       !link.task_id && link.task_group_id ? [link.task_group_id] : [],
     );
     const [postings, copyOf] = await Promise.all([
-      this.tasks.followPostings(
+      this.taskReads.followPostings(
         chapterId,
         accepted.map((row) => row.id),
       ),
       orphaned.length > 0
-        ? this.tasks.copyOfGroups(chapterId, orphaned)
+        ? this.taskReads.copyOfGroups(chapterId, orphaned)
         : new Map<string, string>(),
     ]);
     for (const { key, id } of accepted) {
@@ -803,7 +809,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     );
     const [marks, events] = await Promise.all([
       taskIds.length > 0
-        ? this.tasks.doneMarks(chapterId, taskIds)
+        ? this.taskReads.doneMarks(chapterId, taskIds)
         : new Map<string, TaskDoneMark>(),
       // Only events the viewer may see are named. One hidden from them still
       // marks its item done, naming nothing (`eventIdsAmong` already left

@@ -22,7 +22,7 @@ import { join } from 'node:path';
  *    notification.
  * 2. Every call they make on a service or a store they hold is on the list
  *    below. The first check alone is not enough: the lanes hold services
- *    (`TaskService`, `PointsService`, `AiSuggestionService`) that can post
+ *    (`TaskCreateService`, `PointsService`, `AiSuggestionService`) that can post
  *    or notify from their own methods, so a new call into one of those
  *    would add no import. A new call fails here until someone reads what it
  *    does and lists it.
@@ -89,8 +89,8 @@ const CALLS = new Set([
   'rbac.findByChapter',
   'rbac.getEffectivePermissions',
   'retrieval.retrieve',
-  'tasks.findById',
-  'tasks.list',
+  'taskReads.findById',
+  'taskReads.list',
   'users.findDisplayIdentitiesByIds',
   // Consent, permission and the lanes' own plumbing.
   'act.availableActions',
@@ -231,9 +231,9 @@ const CALLS = new Set([
   'corpus.readableAmong',
   'events.findVisibleByIds',
   'meetings.readableAmong',
-  'tasks.findById',
-  'tasks.followEntriesOf',
-  'tasks.mayRead',
+  'taskReads.findById',
+  'taskAudiences.followEntriesOf',
+  'taskAudiences.mayRead',
   'messages.locateMessages',
   // An answer's links (#8555, `ask-links.service.ts`): reads only, the
   // addresses in what the answer read and the preview cards the messages

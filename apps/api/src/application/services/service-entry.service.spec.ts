@@ -1484,7 +1484,7 @@ describe('ServiceEntryService', () => {
     });
 
     it('should refuse a self-approval before the status guard, not after', async () => {
-      // Ordering proof, matching `TaskService.confirmCompletion` (#1056): which
+      // Ordering proof, matching `TaskCompletionService.confirmCompletion` (#1056): which
       // refusal a caller sees must not depend on what state their own entry
       // happens to be in. An already-APPROVED self-owned entry still reports the
       // authorization failure, not 'Only PENDING entries can be approved'.
@@ -2054,7 +2054,7 @@ describe('ServiceEntryService', () => {
     });
 
     // #578: the review comment used to be persisted but dropped from the
-    // push body, unlike TaskService's rejection copy which already includes it.
+    // push body, unlike a task's rejection copy which already includes it.
     it('includes the admin review comment in the rejection notification body', async () => {
       const rejected = {
         ...baseEntry,

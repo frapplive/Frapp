@@ -1,4 +1,9 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 import {
   TASK_AUDIENCE_COPY,
   TASK_FOLLOWER_COPY,
@@ -24,7 +29,9 @@ import {
   type ChapterGroup,
 } from '#domain/entities/chapter-group.entity';
 import type { Role, RoleTier } from '#domain/entities/role.entity';
-
+import type { Task } from '#domain/entities/task.entity';
+import { mayReadTask } from '#domain/utils/task-read';
+import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { RbacService } from './rbac.service';
 
 /**
@@ -269,6 +276,18 @@ export class TaskAudienceReader {
 }
 
 /**
+ * The live name of the tier, role or group a task follows (#5473), from
+ * names read by id, or null when none follows or it was deleted.
+ */
+export function followerNameIn(
+  entry: string | null | undefined,
+  names: ReadonlyMap<string, string>,
+): string | null {
+  const parsed = parseTaskFollower(entry);
+  return parsed ? (names.get(parsed.id) ?? null) : null;
+}
+
+/**
  * Reads who a task's audience reaches (Paul, 2026-11-18): the members a
  * group task copies to, and who may claim a task up for grabs. Alumni are
  * always left out (`spec/behavior/alumni.md`), as they were from Everyone.
@@ -277,6 +296,8 @@ export class TaskAudienceReader {
  */
 @Injectable()
 export class TaskAudienceService {
+  private readonly logger = new Logger(TaskAudienceService.name);
+
   constructor(
     @Inject(MEMBER_REPOSITORY) private readonly memberRepo: IMemberRepository,
     @Inject(ROLE_REPOSITORY) private readonly roleRepo: IRoleRepository,
@@ -486,5 +507,108 @@ export class TaskAudienceService {
     ]);
     const wanted = new Set(userIds);
     return new Set(managers.filter((id) => wanted.has(id)));
+  }
+
+  /**
+   * Whether a member may read a task (#5473): its assignee, a `tasks:manage`
+   * holder, or someone in the tier, role or group that follows it, read now.
+   */
+  async mayRead(
+    task: Pick<Task, 'assignee_id' | 'followed_by'>,
+    chapterId: string,
+    userId: string,
+    isAdmin: boolean,
+  ): Promise<boolean> {
+    return mayReadTask(task, userId, isAdmin, () =>
+      this.followEntriesOf(chapterId, userId),
+    );
+  }
+
+  /**
+   * Of `userIds`, the members who can be given a task now (active members,
+   * alumni left out), in the order given: the rule `create` holds a list of
+   * people to, for a caller that builds the list itself and would rather
+   * leave someone out than have the whole list refused.
+   */
+  async activeAmong(chapterId: string, userIds: string[]): Promise<string[]> {
+    if (userIds.length === 0) return [];
+    const { activeIds } = await this.reader(chapterId);
+    return userIds.filter((userId) => activeIds.has(userId));
+  }
+
+  /**
+   * The live name of each task's following tier, role or group, by entry
+   * (#5473); one since deleted is absent. No read when none follows.
+   */
+  private async followerNames(
+    chapterId: string,
+    tasks: Task[],
+  ): Promise<Map<string, string>> {
+    const ids = {
+      roleIds: [] as string[],
+      groupIds: [] as string[],
+      tierIds: [] as string[],
+    };
+    const entries = new Set<string>();
+    for (const task of tasks) {
+      const parsed = parseTaskFollower(task.followed_by);
+      if (!parsed || entries.has(task.followed_by ?? '')) continue;
+      entries.add(task.followed_by ?? '');
+      ids[`${parsed.kind}Ids`].push(parsed.id);
+    }
+    const byEntry = new Map<string, string>();
+    if (entries.size === 0) return byEntry;
+    const names = await this.liveNames(chapterId, ids);
+    for (const entry of entries) {
+      const name = followerNameIn(entry, names);
+      if (name) byEntry.set(entry, name);
+    }
+    return byEntry;
+  }
+
+  /**
+   * The name of the tier, role or group one task is from, as reads carry it,
+   * or null. A failed read is reported under `site` and costs only the name,
+   * never the write it goes with: the create response (#5654), so a client
+   * drawing from it doesn't show a live group as deleted, and the followers'
+   * "finished" push.
+   */
+  async followerNameOf(
+    chapterId: string,
+    task: Task,
+    site: string,
+  ): Promise<string | null> {
+    if (!task.followed_by) return null;
+    try {
+      const names = await this.followerNames(chapterId, [task]);
+      return names.get(task.followed_by) ?? null;
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site,
+        message: `could not read who task ${task.id} is from`,
+        error,
+      });
+      return null;
+    }
+  }
+
+  /**
+   * A follower an edit sends (#5473): null clears it, the task's own stays
+   * as it is whoever edits, and a new one must name a tier, role or group
+   * the editor is in.
+   */
+  async checkedFollowerEdit(
+    task: Task,
+    chapterId: string,
+    actorId: string,
+    followedBy: string | null,
+  ): Promise<string | null> {
+    if (!followedBy) return null;
+    if (followedBy.toLowerCase() === task.followed_by) return task.followed_by;
+    if (task.series_id) {
+      throw new BadRequestException(TASK_FOLLOWER_COPY.noRepeat);
+    }
+    return this.checkedFollower(chapterId, actorId, followedBy);
   }
 }

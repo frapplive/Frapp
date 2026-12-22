@@ -7,7 +7,7 @@ import type {
   ActivityTaskLists,
   AssignedTaskItem,
   TaskListOptions,
-} from './task.service';
+} from './task-read.service';
 import { TaskStatus } from '#domain/entities/task.entity';
 import type { TaskView } from '#domain/entities/task.entity';
 import type { ChatMessage } from '#domain/entities/chat.entity';
@@ -484,7 +484,7 @@ interface TaskFixtures {
 }
 
 /**
- * `TaskService.activityLists` over fixtures, each list narrowed, ordered and
+ * `TaskReadService.activityLists` over fixtures, each list narrowed, ordered and
  * capped as `activity_task_reads` does it in SQL (#6061), and every list but
  * the caller's own empty without `tasks:manage`. A row keeps a fixture's
  * group, or none.
@@ -562,7 +562,7 @@ function serveFixtures(
 
 /**
  * The caller's own tasks and the chapter's, for Activity
- * (`TaskService.activityLists`) and for the Archive (`TaskService.listRows`),
+ * (`TaskReadService.activityLists`) and for the Archive (`TaskReadService.listRows`),
  * each narrowed as the repository narrows it in SQL (#4037).
  */
 function serveTasks(
@@ -1595,7 +1595,7 @@ describe('ActivityService', () => {
         kind: 'group',
         group: { ...summary, total: copies.length },
         copies,
-        // As `TaskService.activityLists` picks it: a copy not confirmed.
+        // As `TaskReadService.activityLists` picks it: a copy not confirmed.
         shared: copies.find((one) => !one.points_awarded) ?? copies[0],
         created_at: iso(-HOUR),
       });

@@ -429,6 +429,7 @@ function accessWorld() {
     meetings as never,
     events as never,
     tasks as never,
+    tasks as never,
     backwork as never,
     rbac as never,
     [

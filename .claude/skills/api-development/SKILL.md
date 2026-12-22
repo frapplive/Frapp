@@ -43,7 +43,8 @@ empty list). That file only shrinks, so any new violation fails.
 Use the `task` feature as the reference, since it follows every convention below:
 `domain/entities/task.entity.ts`, `domain/repositories/task.repository.interface.ts`,
 `infrastructure/supabase/repositories/supabase-task.repository.ts`,
-`application/services/task.service.ts`, `interface/dtos/task.dto.ts`,
+`application/services/task-create.service.ts` (one service per job: `task-read`, `task-edit`,
+`task-completion` and the rest sit beside it), `interface/dtos/task.dto.ts`,
 `interface/controllers/task.controller.ts`, `modules/task/task.module.ts`, and the spec beside each.
 
 0. Before writing a helper, guard, constant or validation rule, search for an existing one and
