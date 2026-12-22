@@ -353,6 +353,8 @@ function StartCard({
           placeholder={COPY.notesPlaceholder}
           value={card.notes}
           aria-busy={card.loadingNotes ? true : undefined}
+          // Words typed before the saved notes arrive would be saved over them.
+          readOnly={card.loadingNotes}
           onChange={(change) => {
             card.clearProblem();
             card.change(change.target.value);

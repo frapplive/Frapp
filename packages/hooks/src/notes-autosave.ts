@@ -10,6 +10,33 @@ import { useSaveMeetingNotes } from "./use-meetings";
 /** How long typing rests before a note-taker's notes are saved. */
 export const NOTES_SAVE_AFTER_MS = 800;
 
+/** The notes as the server keeps them: no blank space at the end. */
+const kept = (text: string) => text.replace(/\s+$/u, "");
+
+/** How many of this box's own texts are remembered, to know one coming back. */
+const OWN_TEXTS = 8;
+
+/**
+ * The box and notes written somewhere else, in one text (#8475). The box
+ * holds words the server doesn't, so it stays whole and first; what was added
+ * elsewhere goes under it. `from` are the texts the other writer may have
+ * built on, newest first. When it built on none of them, both texts are kept
+ * whole, because a repeated line can be deleted and a lost one can't be
+ * brought back.
+ */
+export function mergeNotes(
+  box: string,
+  theirs: string,
+  from: readonly string[],
+): string {
+  // Whole lines only: "Dues" didn't grow into "Dues vote" by an addition.
+  const base = from.find((text) => text && theirs.startsWith(`${text}\n`));
+  const added = base === undefined ? theirs : theirs.slice(base.length);
+  if (!box.trim()) return added.replace(/^\n+/, "");
+  if (!added) return box;
+  return base === undefined ? `${kept(box)}\n\n${added}` : `${kept(box)}${added}`;
+}
+
 /**
  * The caller's notes on one meeting, saved as they type
  * (`spec/behavior/meetings.md` § Several note-takers). `flush` saves now and
@@ -23,8 +50,19 @@ export const NOTES_SAVE_AFTER_MS = 800;
  * `meetingId` may be null while the minutes aren't started: the text is held
  * and nothing saves until an id arrives, and the first save goes as soon as
  * it does.
+ *
+ * `server` is the notes read as it stands, once the box holds its first text.
+ * The same notes are written from elsewhere (the head's Upload a meeting
+ * transcript, the recorder's notes, the member's other device), so the box
+ * follows it: with nothing unsaved it takes the server's text, and otherwise
+ * the two are put together (`mergeNotes`) and saved. A box that didn't would
+ * save its older text over them at the next keystroke (#8475).
  */
-export function useNotesAutosave(meetingId: string | null, initial: string) {
+export function useNotesAutosave(
+  meetingId: string | null,
+  initial: string,
+  server?: string,
+) {
   const save = useSaveMeetingNotes();
   const [text, setText] = useState(initial);
   /**
@@ -40,12 +78,24 @@ export function useNotesAutosave(meetingId: string | null, initial: string) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** What a pending save will send, so leaving the page can send it now. */
   const pending = useRef<string | null>(null);
+  /**
+   * The texts this box took from the server or sent to it, oldest first. The
+   * read answers with them again (each save, or a read that began before
+   * one), and that is not someone else writing. Minutes already started have
+   * none until the box takes their notes (`reset`): the empty box before that
+   * is not a text the server held.
+   */
+  const own = useRef<string[]>(meetingId ? [] : [kept(initial)]);
   const mutate = useRef(save.mutateAsync);
   const idRef = useRef(meetingId);
   useEffect(() => {
     mutate.current = save.mutateAsync;
     idRef.current = meetingId;
   });
+
+  function remember(value: string) {
+    own.current = [...own.current, kept(value)].slice(-OWN_TEXTS);
+  }
 
   async function persist(
     value: string,
@@ -61,6 +111,7 @@ export function useNotesAutosave(meetingId: string | null, initial: string) {
     pending.current = null;
     if (value === savedText.current) return true;
     setStatus("saving");
+    remember(value);
     try {
       await mutate.current({ id, notes: value });
       savedText.current = value;
@@ -91,10 +142,43 @@ export function useNotesAutosave(meetingId: string | null, initial: string) {
     pending.current = null;
     savedText.current = value;
     latest.current = value;
+    remember(value);
     setSaved(value);
     setText(value);
     setStatus("idle");
   }
+
+  /** The notes read brought a text: this box's own, or someone else's. */
+  function follow(theirs: string) {
+    if (own.current.includes(theirs)) return;
+    // Another writer built on the last text here, or, when a save crossed
+    // theirs on the way, on the one before it.
+    const from = own.current.slice(-2).reverse();
+    const settled = kept(latest.current) === kept(savedText.current);
+    const crossed =
+      settled &&
+      !theirs.startsWith(kept(latest.current)) &&
+      from.some((text) => text === "" || theirs.startsWith(`${text}\n`));
+    if (settled && !crossed) {
+      reset(theirs);
+      return;
+    }
+    const both = mergeNotes(latest.current, theirs, from);
+    remember(theirs);
+    // Too long together, `change` keeps the last text a leave would send:
+    // that is the one without theirs.
+    pending.current = null;
+    savedText.current = theirs;
+    setSaved(theirs);
+    change(both);
+  }
+  const followed = useRef(follow);
+  useEffect(() => {
+    followed.current = follow;
+  });
+  useEffect(() => {
+    if (server !== undefined) followed.current(kept(server));
+  }, [server]);
 
   // Leaving within the pause before a save (a link, closing the page) sends
   // what was typed rather than dropping it. The mutation runs on after this
