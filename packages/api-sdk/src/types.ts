@@ -8361,6 +8361,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/users/me/release-ring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the caller’s release ring
+         * @description The caller's own ring when an officer set one, else beta for an active member of a beta chapter, else stable. The apps read it with their first screen, as `GET /v1/bootstrap`'s `release_ring`.
+         */
+        get: operations["ReleaseRingController_get_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ai/ask": {
         parameters: {
             query?: never;
@@ -19073,6 +19093,13 @@ export interface components {
              */
             announcement_seen?: true;
         };
+        ReleaseRingDto: {
+            /**
+             * @description Which build of the apps the caller gets: `beta` is the newest one, `stable` the last one released to everyone.
+             * @enum {string}
+             */
+            ring: "beta" | "stable";
+        };
         AskStatusDto: {
             /**
              * Format: date-time
@@ -20271,6 +20298,8 @@ export interface components {
             whats_new?: components["schemas"]["WhatsNewSeenDto"] | null;
             /** @description As `GET /v1/users/me/new-frapp`. */
             new_frapp_preview?: components["schemas"]["NewFrappPreviewDto"] | null;
+            /** @description As `GET /v1/users/me/release-ring`. */
+            release_ring?: components["schemas"]["ReleaseRingDto"] | null;
             /** @description As `GET /v1/chapters`. */
             chapters?: {
                 [key: string]: unknown;
@@ -38784,6 +38813,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NewFrappPreviewDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ReleaseRingController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseRingDto"];
                 };
             };
             /** @description Error */

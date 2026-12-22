@@ -52,6 +52,7 @@ import type {
   ChapterInterestForm,
   ChapterInterestFormLabel,
   ChapterPointsConfig,
+  ChapterReleaseRing,
   ChapterServiceConfig,
   ChapterWorkflow,
   ChatChannel,
@@ -151,6 +152,7 @@ import type {
   PredictionStake,
   PushReceiptTicket,
   PushToken,
+  ReleaseRingParts,
   Role,
   RoleTier,
   RushCandidateVote,
@@ -181,6 +183,7 @@ import type {
   TenantSlug,
   User,
   UserAiConsent,
+  UserReleaseRing,
   UserSettings,
   VisibleAlbumPhoto,
   WaitlistSignup,
@@ -287,6 +290,7 @@ export interface Database {
       chapter_interest_forms: TableDefinition<ChapterInterestForm>;
       chapter_pledge_classes: TableDefinition<PledgeClassRow>;
       chapter_points_config: TableDefinition<ChapterPointsConfig>;
+      chapter_release_rings: TableDefinition<ChapterReleaseRing>;
       chapter_service_config: TableDefinition<ChapterServiceConfig>;
       chapter_workflows: TableDefinition<ChapterWorkflow>;
       chapters: TableDefinition<Chapter>;
@@ -415,6 +419,7 @@ export interface Database {
       tasks: TableDefinition<Task>;
       tenant_slugs: TableDefinition<TenantSlug>;
       user_ai_consents: TableDefinition<UserAiConsent>;
+      user_release_rings: TableDefinition<UserReleaseRing>;
       user_settings: TableDefinition<UserSettings>;
       users: TableDefinition<User>;
       waitlist_signups: TableDefinition<WaitlistSignup>;
@@ -1760,6 +1765,11 @@ export interface Database {
           p_user_id: string;
         };
         Returns: OpenTask[];
+      };
+      /** `20261222115904` (#7336), always one row; service role only. */
+      release_ring_of: {
+        Args: { p_user_id: string };
+        Returns: ReleaseRingParts[];
       };
       remove_private_channel_member: {
         Args: {

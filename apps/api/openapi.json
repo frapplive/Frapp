@@ -27107,6 +27107,44 @@
         ]
       }
     },
+    "/v1/users/me/release-ring": {
+      "get": {
+        "description": "The caller's own ring when an officer set one, else beta for an active member of a beta chapter, else stable. The apps read it with their first screen, as `GET /v1/bootstrap`'s `release_ring`.",
+        "operationId": "ReleaseRingController_get_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseRingDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the caller’s release ring",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
     "/v1/ai/ask": {
       "get": {
         "description": "Phones already in the stores ask this when Ask opens and show a line when `saved_until` is set. Nothing keeps a question or an answer that way any more, so it is always null.",
@@ -56919,6 +56957,22 @@
           }
         }
       },
+      "ReleaseRingDto": {
+        "type": "object",
+        "properties": {
+          "ring": {
+            "type": "string",
+            "enum": [
+              "beta",
+              "stable"
+            ],
+            "description": "Which build of the apps the caller gets: `beta` is the newest one, `stable` the last one released to everyone."
+          }
+        },
+        "required": [
+          "ring"
+        ]
+      },
       "AskStatusDto": {
         "type": "object",
         "properties": {
@@ -60038,6 +60092,16 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/NewFrappPreviewDto"
+              }
+            ]
+          },
+          "release_ring": {
+            "nullable": true,
+            "description": "As `GET /v1/users/me/release-ring`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReleaseRingDto"
               }
             ]
           },

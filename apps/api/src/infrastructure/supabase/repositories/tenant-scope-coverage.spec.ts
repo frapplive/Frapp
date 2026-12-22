@@ -61,6 +61,8 @@ const TENANT_SCOPE_BACKLOG: Record<string, string> = {
     "member_app_seen is per-member and chapter-independent (#6611): it has no chapter column, and is written only through record_member_app_seen for the caller's own id.",
   'supabase-member-device.repository.ts':
     "member_devices is per-member and chapter-independent (#6564): it has no chapter column, and every function takes the caller's own users.id and touches only that member's Auth sessions.",
+  'supabase-release-ring.repository.ts':
+    'a release ring is per person and chapter-independent (#7336): the one read, release_ring_of, takes a users.id and spans every chapter that person is in.',
   'supabase-staging-app-build.repository.ts':
     'staging_app_builds lists Frapp Staging binaries (#6487), app-wide release data with no chapter column.',
   'supabase-chat-thread.repository.ts':
