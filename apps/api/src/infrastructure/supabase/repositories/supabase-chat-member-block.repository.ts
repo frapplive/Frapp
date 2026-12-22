@@ -6,6 +6,7 @@ import type { ChatMemberBlockRef } from '#domain/entities/chat-moderation.entity
 import { chunkIds } from '#domain/utils/chunk-ids';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { readOnceShared } from '../request-reads';
+import { sharedReadKeys } from '../shared-read-keys';
 import { omitColumns } from '../supabase.utils';
 
 /**
@@ -47,7 +48,7 @@ export class SupabaseChatMemberBlockRepository implements IChatMemberBlockReposi
     blockerUserId: string,
   ): Promise<string[]> {
     return readOnceShared(
-      `chat_member_blocks:${chapterId}:${blockerUserId}`,
+      sharedReadKeys.blockedUserIds(chapterId, blockerUserId),
       () => this.findBlockedUserIdsQuery(chapterId, blockerUserId),
     );
   }

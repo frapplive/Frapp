@@ -7,6 +7,8 @@ import type {
 } from '#domain/repositories/chat.repository.interface';
 import { ChatMessageAttachment } from '#domain/entities/chat.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { readMessageRowsShared } from '../request-reads';
+import { sharedReadKeys } from '../shared-read-keys';
 import { omitColumns } from '../supabase.utils';
 
 /**
@@ -95,6 +97,18 @@ export class SupabaseChatMessageAttachmentRepository implements IChatMessageAtta
     chapterId: string,
   ): Promise<(ChatMessageAttachment & { sender_id: string | null })[]> {
     if (messageIds.length === 0) return [];
+    return readMessageRowsShared(
+      sharedReadKeys.messageAttachments(channelId),
+      messageIds,
+      () => this.findByMessagesQuery(channelId, messageIds, chapterId),
+    );
+  }
+
+  private async findByMessagesQuery(
+    channelId: string,
+    messageIds: readonly string[],
+    chapterId: string,
+  ): Promise<(ChatMessageAttachment & { sender_id: string | null })[]> {
     // Both embeds are `!inner` so their filters exclude rows instead of nulling
     // the embed. The message embed names its foreign key: the table reaches
     // `chat_messages` only through `message_id`, but naming it keeps a future

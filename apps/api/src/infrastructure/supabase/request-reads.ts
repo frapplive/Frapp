@@ -69,6 +69,8 @@ interface RequestReads {
    */
   readonly writes: boolean;
   sealed: boolean;
+  /** What {@link readEarly} started for this request's handler. */
+  early?: Promise<ReadonlyMap<string, unknown>>;
 }
 
 const storage = new AsyncLocalStorage<RequestReads>();
@@ -180,6 +182,67 @@ const sharedScope = new AsyncLocalStorage<Map<string, Promise<unknown>>>();
  */
 export function runWithSharedReads<T>(fn: () => T): T {
   return sharedScope.run(new Map(), fn);
+}
+
+/**
+ * Starts one call that answers many of the handler's reads, while the guards
+ * are still checking the session. `load` answers the rows by shared-read key.
+ *
+ * Nothing it reads is used unless the guards let the request through: the
+ * rows wait here until the handler opens {@link runWithEarlyReads}, and the
+ * handler's own access rules then judge them as they judge rows they read
+ * themselves. `load` must not reject; one that finds nothing answers an empty
+ * map, and the handler makes each read itself.
+ *
+ * Only for a request that can't write. Does nothing outside a request.
+ */
+export function readEarly(
+  load: () => Promise<ReadonlyMap<string, unknown>>,
+): void {
+  const store = storage.getStore();
+  if (!store || store.writes || store.early) return;
+  store.early = load();
+}
+
+/**
+ * {@link runWithSharedReads}, starting from the rows {@link readEarly} fetched
+ * for this request, if it did.
+ */
+export async function runWithEarlyReads<T>(fn: () => Promise<T>): Promise<T> {
+  const early = await storage.getStore()?.early;
+  const reads = new Map<string, Promise<unknown>>();
+  for (const [key, value] of early ?? []) {
+    reads.set(key, Promise.resolve(value));
+  }
+  return sharedScope.run(reads, fn);
+}
+
+/** Every row of one kind on a set of messages, as an early read keeps them. */
+export interface MessageRows {
+  messageIds: readonly string[];
+  rows: readonly { message_id: string }[];
+}
+
+/**
+ * The rows on `messageIds`: picked out of the {@link MessageRows} an early
+ * read kept under `key` when it covers every one of them, or `read`'s own.
+ */
+export async function readMessageRowsShared<T extends { message_id: string }>(
+  key: string,
+  messageIds: readonly string[],
+  read: () => Promise<T[]>,
+): Promise<T[]> {
+  const kept = sharedScope.getStore()?.get(key) as
+    Promise<MessageRows> | undefined;
+  if (kept) {
+    const page = structuredClone(await kept);
+    const covered = new Set(page.messageIds);
+    if (messageIds.every((id) => covered.has(id))) {
+      const wanted = new Set(messageIds);
+      return (page.rows as T[]).filter((row) => wanted.has(row.message_id));
+    }
+  }
+  return read();
 }
 
 /**

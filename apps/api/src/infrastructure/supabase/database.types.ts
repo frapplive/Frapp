@@ -183,6 +183,7 @@ import type {
   TenantSlug,
   User,
   UserAiConsent,
+  UserDisplayIdentity,
   UserReleaseRing,
   UserSettings,
   VisibleAlbumPhoto,
@@ -1662,6 +1663,57 @@ export interface Database {
         /** `p_owe_email` since `20261221085559` (#5985). */
         Args: { p_chapter_id: string; p_owe_email?: boolean };
         Returns: Json;
+      };
+      /**
+       * `20261222165646`. What `read_chapter_people` answers, plus the channel,
+       * its newest `p_limit` messages, the reactions, files and link images on
+       * them, and the messages its photo background rests on. Null for a caller who is no member of the chapter; only
+       * `user_id` and a null `channel` for a channel that isn't the chapter's.
+       * Rows only: the service decides who may see the channel.
+       */
+      read_channel_open: {
+        Args: {
+          p_auth_id: string;
+          p_chapter_id: string;
+          p_channel_id: string;
+          p_limit: number;
+        };
+        Returns:
+          | ({
+              user_id: string;
+              channel: ChatChannel;
+              messages: ChatMessage[];
+              background_lines: ChatMessage[];
+              blocked_user_ids: string[];
+              actions: ChatMessageAction[];
+              attachments: (ChatMessageAttachment & {
+                sender_id: string | null;
+              })[];
+              link_images: {
+                message_id: string;
+                image_path: string;
+                sender_id: string | null;
+              }[];
+            } & Database['public']['Functions']['read_chapter_people']['Returns'])
+          | { user_id: string; channel: null }
+          | null;
+      };
+      /**
+       * `20261222165646`. The chapter, its members with the names and pictures
+       * they show, and the roles, tiers and groups that decide what each may
+       * see.
+       */
+      read_chapter_people: {
+        Args: { p_chapter_id: string };
+        Returns: {
+          chapter: Chapter;
+          members: Member[];
+          identities: UserDisplayIdentity[];
+          roles: Role[];
+          tiers: RoleTier[];
+          groups: ChapterGroup[];
+          memberships: ChapterGroupMembership[];
+        };
       };
       /**
        * `20261112170000` (#4314), `kind` since `20261116171551` — a chat window's readable messages, oldest

@@ -27,6 +27,11 @@ import { isAuthOutage, lookupUnavailable } from './guard-lookup';
 import { InFlightLookups } from '../../infrastructure/supabase/in-flight-lookups';
 import { sessionIsAlive } from '../../infrastructure/supabase/session-alive';
 import {
+  startEarlyRead,
+  type EarlyRead,
+} from '../../infrastructure/supabase/early-reads';
+import { READS_EARLY_KEY } from '../decorators/reads-early.decorator';
+import {
   requestReadsActive,
   sharesBurstLookups,
 } from '../../infrastructure/supabase/request-reads';
@@ -38,6 +43,7 @@ import {
 } from './auth-rejected.exception';
 import {
   ChapterGuard,
+  explicitChapterId,
   prefetchAppUser,
   prefetchChapterContext,
   readAppUserId,
@@ -169,12 +175,7 @@ export class SupabaseAuthGuard implements CanActivate {
       // refuses a token whose `sub` differs, and `ChapterGuard` uses what
       // they read only under the `sub` it accepted.
       const verified = request.throttlerVerifiedClaims as JwtPayload;
-      prefetchChapterContext(
-        this.supabase,
-        verified.sub,
-        verified,
-        request.headers,
-      );
+      this.prefetchForChapterRoute(context, request, verified);
       return this.verifyLocally(token, request);
     }
 
@@ -202,12 +203,7 @@ export class SupabaseAuthGuard implements CanActivate {
       !chapterGuardFollows && this.authSyncFollows(context);
     if (typeof verified?.sub === 'string') {
       if (chapterGuardFollows) {
-        prefetchChapterContext(
-          this.supabase,
-          verified.sub,
-          verified,
-          request.headers,
-        );
+        this.prefetchForChapterRoute(context, request, verified);
       } else if (authSyncFollows && hasSyncedSession(verified.sub)) {
         prefetchedAppUser = prefetchAppUser(this.supabase, verified.sub);
       }
@@ -240,6 +236,36 @@ export class SupabaseAuthGuard implements CanActivate {
         : () => readAppUserId(this.supabase, authId);
     }
     return true;
+  }
+
+  /**
+   * Starts what a `ChapterGuard` route reads next, on the throttler's verified
+   * `sub`: that guard's own lookups, and the handler's rows where it is marked
+   * `@ReadsEarly` and the request names its chapter.
+   */
+  private prefetchForChapterRoute(
+    context: ExecutionContext,
+    request: RequestContext,
+    verified: JwtPayload,
+  ): void {
+    prefetchChapterContext(
+      this.supabase,
+      verified.sub,
+      verified,
+      request.headers,
+    );
+    const read = this.reflector.get<EarlyRead | undefined>(
+      READS_EARLY_KEY,
+      context.getHandler(),
+    );
+    if (typeof read !== 'function') return;
+    const chapterId = explicitChapterId(verified, request.headers);
+    if (!chapterId) return;
+    startEarlyRead(read, this.supabase, {
+      authUserId: verified.sub,
+      chapterId,
+      params: request.params ?? {},
+    });
   }
 
   /**
