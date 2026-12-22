@@ -53,13 +53,4 @@ update public.users set whats_new_seen_version = '9999-12-31#9999'
 SQL
 
 npm run build -w apps/api
-(cd apps/api && node dist/main >/tmp/web-walk-api.log 2>&1 &)
-for _ in $(seq 1 60); do
-  curl -fsS http://127.0.0.1:3001/health >/dev/null 2>&1 && break
-  sleep 2
-done
-curl -fsS http://127.0.0.1:3001/health >/dev/null || {
-  echo "::error::the API never answered /health"
-  tail -n 50 /tmp/web-walk-api.log
-  exit 1
-}
+bash scripts/ci/demo-api.sh

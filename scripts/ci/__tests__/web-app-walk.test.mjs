@@ -78,6 +78,13 @@ describe("web-walk.sh", () => {
     assert.match(spec("request-budget"), /process\.env\.REQUEST_BUDGET/);
   });
 
+  it("gives the budget walk an API whose rate limit the app walk has not used up", () => {
+    const restart = text.indexOf('if [ "$walk" = request-budget ]; then bash scripts/ci/demo-api.sh; fi');
+    assert.ok(restart > 0 && restart < text.indexOf("npx playwright test"));
+    const stack = readFileSync(WALK.replace("web-walk.sh", "demo-stack.sh"), "utf8");
+    assert.match(stack, /^bash scripts\/ci\/demo-api\.sh$/m, "the API it stops is the one demo-api.sh started");
+  });
+
   it("has a stack script that refuses a walk's name, rather than walk nothing and pass", () => {
     const res = spawnSync("bash", [WALK.replace("web-walk.sh", "web-walk-stack.sh"), "app-walk"], { encoding: "utf8" });
     assert.equal(res.status, 2, res.stdout + res.stderr);

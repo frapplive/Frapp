@@ -27,6 +27,11 @@ esac
 specs=("$walk")
 if [ "$walk" = app-walk ]; then specs+=(responsive-floor document-fit nav-fit); fi
 
+# The API answers 100 reads a minute on each route (apps/api/src/app.module.ts),
+# and the app walk before this one uses that up: refused reads are asked again,
+# and each counts against the move that asked. A restart starts the count over.
+if [ "$walk" = request-budget ]; then bash scripts/ci/demo-api.sh; fi
+
 cd apps/web
 # localhost, not 127.0.0.1: the API allows the dashboard origin
 # http://localhost:3000 in development (apps/api/src/interface/http/cors.options.ts).
