@@ -624,7 +624,7 @@ export const STORAGE_DELETE_BATCH = 1000;
  * reviewer's uploads that nothing can restore.
  *
  * The walk is storage-backup.mjs's (listBuckets, listBucketObjects), started at the chapter's
- * folder, with every request sent through fetchWithRetry as the rest of this script's are.
+ * folder, and retries each page itself; the deletes go through fetchWithRetry (`request`).
  * Every bucket is listed and checked (assertUnderPrefix) before the first delete, so a stray
  * path in any of them stops the run with nothing removed. `listObjects` is there for tests.
  */
@@ -651,10 +651,7 @@ export async function removePlaceholders({
         "and this one cannot be undone.",
     );
   }
-  // A listing or bulk delete repeats harmlessly, so each may be retried like a GET.
-  const retryMethods = new Set([...IDEMPOTENT_METHODS, "POST", "DELETE"]);
-  const retrying = (url, init) => fetchWithRetry(url, init, { fetchImpl, retryMethods, sleep });
-  const names = [...(await listBuckets({ supabaseUrl, serviceKey, fetchImpl: retrying }))].filter(Boolean).sort();
+  const names = [...(await listBuckets({ supabaseUrl, serviceKey, fetchImpl, sleep }))].filter(Boolean).sort();
   // An empty answer is a key without Storage rights, not a project with nothing to remove.
   if (names.length === 0) throw new Error("the project listed no Storage buckets; check SUPABASE_SERVICE_ROLE_KEY");
   const listed = [];
@@ -664,7 +661,8 @@ export async function removePlaceholders({
       serviceKey,
       bucket,
       prefix: prefix.slice(0, -1),
-      fetchImpl: retrying,
+      fetchImpl,
+      sleep,
     });
     const paths = objects.map((o) => o.path);
     assertUnderPrefix(bucket, paths, prefix);
