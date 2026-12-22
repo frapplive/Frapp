@@ -12,15 +12,14 @@ import { constantTimeEquals } from './constant-time';
  *
  * ## "Single-use" means single-use *per member*
  *
- * `patterns.md` says the token is "single-use on redemption". Read literally that
- * would let exactly one member check in per window, because one host code is by
- * construction scanned by everyone in the room at once. It means one redemption
- * per member, which the unique `(event_id, user_id)` index already enforces
- * inside the `check_in_event` RPC via `on conflict do nothing` — a concurrent
- * double check-in inserts nothing and returns 409 without a double points award
- * (`spec/behavior/events.md`). So there is deliberately **no redemption ledger
- * here**: adding one would be a second, weaker copy of a guarantee the database
- * already makes atomically.
+ * A code that worked once in all would let exactly one member check in per
+ * window, because one host code is by construction scanned by everyone in the
+ * room at once. It is one redemption per member, which the unique `(event_id,
+ * user_id)` index already enforces inside the `check_in_event` RPC via `on
+ * conflict do nothing` — a concurrent double check-in inserts nothing and
+ * returns 409 without a double points award (`spec/behavior/events.md`). So
+ * there is deliberately **no redemption ledger here**: adding one would be a
+ * second, weaker copy of a guarantee the database already makes atomically.
  *
  * ## Why the token carries no window index
  *

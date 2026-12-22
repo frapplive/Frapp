@@ -464,8 +464,8 @@ export const size = {
   paneNarrow: 576,
   /**
    * The widest a chat bubble grows on web, in the Bubbles density
-   * (`components.md` §11 § Bubbles: 36rem), so a long message on a wide
-   * window still reads as a bubble, not a slab.
+   * (36rem), so a long message on a wide window still reads as a bubble, not a
+   * slab.
    */
   bubble: 576,
   /**
@@ -716,8 +716,8 @@ export const radius = {
   /** The top of a phone sheet. */
   sheet: 30,
   /**
-   * A chat bubble, in the Bubbles density (`components.md` §11 § Bubbles).
-   * Not in a member's corners-and-spacing set: Bubbles is a pick of its own.
+   * A chat bubble, in the Bubbles density. Not in a member's
+   * corners-and-spacing set: Bubbles is a pick of its own.
    */
   bubble: 18,
   /** A bubble's corner on the speaker's side, toward its neighbour in a stack. */
@@ -784,8 +784,7 @@ export const container = {
   twoUp: 760,
   /**
    * A chat bubble takes at most 75% of its row from this wide, and 85% in a
-   * narrower one (`components.md` §11 § Bubbles), so a narrow pane's bubble
-   * doesn't wrap after a few words.
+   * narrower one, so a narrow pane's bubble doesn't wrap after a few words.
    */
   bubbleWide: 640,
 } as const;
@@ -1229,10 +1228,9 @@ export const opacity = {
    */
   pressed: 0.6,
   /**
-   * A chat bubble whose message is still on its way, in the Bubbles density
-   * (`components.md` §11 § Bubbles): the bubble dims, not its words' colour.
-   * Also search results kept on screen while the next answer is on its way
-   * (Find your chapter, #3436).
+   * A chat bubble whose message is still on its way, in the Bubbles density:
+   * the bubble dims, not its words' colour. Also search results kept on screen
+   * while the next answer is on its way (Find your chapter, #3436).
    */
   inFlight: 0.6,
 } as const;

@@ -101,9 +101,8 @@ device run, check:
 - [ ] The app opens on **Chat** — chat is home, and there is no Home tab.
 - [ ] The tab bar shows exactly **four** tabs: Chat, Activity, Messages, You
       ([`navigation.md` § Tab bar](../../spec/ui/mobile/navigation.md#tab-bar--4-tabs-locked)).
-- [ ] Tab glyphs are **duotone at 24px** and the active one **recolors** rather
-      than switching to a solid shape. You's glyph is your own avatar, ringed
-      in the accent when active. The active label is heavier than the inactive ones.
+- [ ] Tab glyphs are plain lines and the active one **recolors** rather than
+      switching to a solid shape. You's glyph is your own avatar. The active label is heavier than the inactive ones.
 - [ ] Every **You** row does what the smoke checklist's
       [You row](interaction-smoke-checklist.md#2-primary-tab-routes) says.
 - [ ] **Profile** is the top of the You tab, with no screen of its own, and

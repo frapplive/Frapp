@@ -39,7 +39,7 @@
  * ## The viewer id is a paint input, and only that
  *
  * The cached `users.id` this returns decides whose a row reads as (the "You"
- * author line of `components.md` §11), and nothing else. It is deliberately **not** fed to
+ * author line), and nothing else. It is deliberately **not** fed to
  * `chatRealtime.configure` or to `flushOutbox`'s `ctx.userId`, which are the
  * write paths — a queued message's `senderId`, a reaction's `user_id`, a
  * presence `track()`. Those keep waiting on the live value.

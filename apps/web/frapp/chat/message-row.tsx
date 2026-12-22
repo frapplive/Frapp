@@ -87,9 +87,9 @@ import type { RowKit } from "./row-kit";
  * reply count, and on hover a short toolbar whose
  * "..." opens the same menu a right click does.
  *
- * It draws in the member's density (`components.md` §11 § Density, the
- * rules in `@repo/chat-core/density` and `grouping`), as the phone's row
- * does (`apps/mobile/frapp/chat/message-row.tsx`):
+ * It draws in the member's density (the rules in `@repo/chat-core/density` and
+ * `grouping`), as the phone's row does
+ * (`apps/mobile/frapp/chat/message-row.tsx`):
  *
  * - **Cozy**: the face, then the name and time where a run starts, then
  *   the words.
@@ -109,7 +109,7 @@ const ROW_CLASS =
 const ROW_INSET_CLASS = "fr:pl-2.5";
 /**
  * The space between the lead (a face, or Compact's time) and the words:
- * 14 in Cozy, 8 in Compact's (`components.md` §11 § Density).
+ * 14 in Cozy, 8 in Compact's.
  */
 const LEAD_GAP_CLASS = {
   cozy: "fr:gap-3.5",
@@ -132,7 +132,7 @@ const REPLY_ANCHOR = {
 /** Compact's lead: the time, in a 56 gutter, set to the words' edge. */
 const COMPACT_GUTTER_CLASS =
   "fr:flex fr:w-14 fr:shrink-0 fr:justify-end fr:whitespace-nowrap fr:text-caption fr:text-text-faint";
-/** A Compact run starts closer to the row above than a Cozy one (§ Density). */
+/** A Compact run starts closer to the row above than a Cozy one. */
 const COMPACT_RUN_START_ROW_CLASS = "fr:mt-1 fr:py-0.5";
 /** Compact's name: one step above the words, at 700 (#6642). */
 const COMPACT_NAME_CLASS = "fr:text-title fr:font-bold";
@@ -144,20 +144,23 @@ const COMPACT_NAME_CLASS = "fr:text-title fr:font-bold";
 export const RUN_START_ROW_CLASS = "fr:mt-2 fr:gap-3.5 fr:py-1.5";
 export const RUN_START_FACE_CLASS = "fr:mt-0.5";
 /**
- * Bubbles' spacing (§ Bubbles): a run starts 16 below the row above, a
- * stacked bubble 2, and the bubble is its own padding.
+ * Bubbles' spacing: a run starts 16 below the row above, a stacked bubble 2,
+ * and the bubble is its own padding.
  */
 const BUBBLES_RUN_START_ROW_CLASS = "fr:mt-4 fr:py-0";
 const BUBBLES_STACKED_ROW_CLASS = "fr:mt-0.5 fr:py-0";
 /**
  * The most of the row a bubble takes: 85%, 75% from 640 wide, and never
- * past 36rem (§ Bubbles). The stack measures itself (`fr:@container`).
+ * past 36rem. The stack measures itself (`fr:@container`).
  */
 const BUBBLE_MEASURE_CLASS =
   "fr:flex fr:min-w-0 fr:max-w-17/20 fr:@bubble-wide:max-w-3/4";
 const BUBBLE_CLASS =
   "fr:min-w-0 fr:max-w-bubble fr:rounded-bubble fr:px-3 fr:py-1.5 fr:text-body fr:break-words fr:whitespace-pre-wrap";
-/** Theirs: raised, with its edge (load-bearing, §11 § Surfaces). */
+/**
+ * Theirs: raised, with its edge, which is load-bearing: raised on the pane is
+ * about 1.1:1, too faint to be an edge alone.
+ */
 const BUBBLE_THEIRS_CLASS =
   "fr:border fr:border-line fr:bg-raised fr:text-text";
 /** Yours: the chapter's colour under its own text (`OnAccentContext`). */
@@ -386,7 +389,7 @@ function SentMessageBody({
           : null;
   // The member's density here (`useChatDensity`): Compact leads with the
   // time and puts the name before the words, Bubbles sides the words in a
-  // bubble (`components.md` §11).
+  // bubble.
   const lead = leadOf(kit);
   const compact = lead === "compact";
   const bubbles = lead === "bubbles";
@@ -453,9 +456,10 @@ function SentMessageBody({
   );
   // Cozy's name line, and Bubbles' over a run's first bubble: the name, then
   // the time. The viewer's own bubble is told by its side, so it shows the
-  // time alone (§ Bubbles); a screen reader still hears whose it is, as the
-  // phone's row says. In Bubbles a flag rides this line, never the bubble's
-  // fill (§ A flagged row; a flagged row always starts a run).
+  // time alone; a screen reader still hears whose it is, as the phone's row
+  // says. In Bubbles a flag rides this line, never the bubble's fill, where red
+  // words on the chapter's colour can't be read (a flagged row always starts a
+  // run).
   const byline = (
     <div
       data-slot="byline"
@@ -527,8 +531,8 @@ function SentMessageBody({
       <span className="fr:sr-only">{MESSAGE_WORDS.sending}</span>
     ) : null;
   // Bubbles' chips ride the bubble's lower corner, overlapping it by 8
-  // (§11 § Bubbles, #8029), when they come straight under its words; under
-  // a card, files or a line they sit below, as in Cozy.
+  // (#8029), when they come straight under its words; under a card, files or a
+  // line they sit below, as in Cozy.
   const drawn = drawnReactions(message, kit);
   const chipsOnBubble =
     bubbles &&
@@ -644,7 +648,7 @@ function SentMessageBody({
   let content: ReactNode;
   if (bubbles) {
     // A bubble holds words: a card, files, a GIF and a forwarded copy draw
-    // bare beside it (§ Bubbles, No bubble). Minutes' note is words.
+    // bare beside it. Minutes' note is words.
     const bubbleWords = card || bidCard ? note : hasBubbleWords(message);
     const bubble = bubbleWords ? (
       <div className={BUBBLE_MEASURE_CLASS}>
@@ -654,7 +658,7 @@ function SentMessageBody({
             BUBBLE_CLASS,
             own ? BUBBLE_OWN_CLASS : BUBBLE_THEIRS_CLASS,
             tuckedClass(own, startsRun, endsRun),
-            // A send in flight dims the bubble, not its words' colour (§11).
+            // A send in flight dims the bubble, not its words' colour.
             !confirmed && !failed && "fr:opacity-in-flight",
             // Room under the words for the chips riding its corner.
             chipsOnBubble && "fr:pb-3.5",
@@ -765,7 +769,7 @@ function SentMessageBody({
         <div className="fr:min-w-0 fr:flex-1">
           {startsRun && compact && !nameLeadsWords ? (
             // A card, or a message of only files or a GIF: the name takes a
-            // line of its own above it (§ Density).
+            // line of its own above it.
             <div
               data-slot="author-line"
               className="fr:flex fr:items-baseline fr:gap-2"
@@ -810,7 +814,7 @@ function SentMessageBody({
             >
               {nameLeadsWords ? (
                 // Compact's name leads the words' first line, floated so the
-                // text flows beside it and wraps back under it (§ Density).
+                // text flows beside it and wraps back under it.
                 <span
                   data-slot="author-line"
                   className="fr:float-left fr:mr-2 fr:flex fr:items-baseline fr:gap-1.5"
@@ -1076,9 +1080,8 @@ function ProfileOpener({
 type Lead = "cozy" | "compact" | "bubbles";
 
 /**
- * How a row leads (`components.md` §11 § Density): Cozy's face, Compact's
- * time in its gutter, or Bubbles' face beside a stack's last bubble. A row
- * with no density set draws Cozy.
+ * How a row leads: Cozy's face, Compact's time in its gutter, or Bubbles' face
+ * beside a stack's last bubble. A row with no density set draws Cozy.
  */
 function leadOf(kit: RowKit): Lead {
   return kit.density ?? "cozy";
@@ -1087,7 +1090,7 @@ function leadOf(kit: RowKit): Lead {
 /**
  * Whether a message has words for a bubble: its own text, a card's one line,
  * or the "Deleted" line. One of only files, a GIF or a forwarded copy draws
- * them bare, with no empty bubble above (§ Bubbles, No bubble).
+ * them bare, with no empty bubble above.
  */
 function hasBubbleWords(message: ChatMessage): boolean {
   return hasLeadableWords(message) || isDrawnCard(message);
@@ -1260,8 +1263,8 @@ function Reactions({
   onPickingChange: (open: boolean) => void;
   /**
    * Bubbles, straight under the bubble: on its lower corner, the speaker's
-   * side, overlapping it by 8 (§11 § Bubbles), each chip on an opaque base
-   * so the bubble doesn't show through its tint.
+   * side, overlapping it by 8, each chip on an opaque base so the bubble
+   * doesn't show through its tint.
    */
   overlap?: boolean;
 }) {

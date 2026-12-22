@@ -29,10 +29,10 @@ import { FrappThemeProvider, useFrappTheme } from "@/lib/theme";
  *   navigator, the tab bar, a provider, or a sign-in screen. The app around
  *   the screen is gone, so they use the app row.
  *
- * Both rows are `components.md` §10's Error card, which carries one button:
- * Retry. A pushed screen covers the tab bar, so its way out is a back row
- * above the card, not a second action on it; on a tab the tab bar is the way
- * out (`spec/ui/mobile/navigation.md` § Back rows).
+ * Both rows are the Error card, which carries one button: Retry. A pushed
+ * screen covers the tab bar, so its way out is a back row above the card, not a
+ * second action on it; on a tab the tab bar is the way out
+ * (`spec/ui/mobile/navigation.md` § Back rows).
  *
  * ## Why the root's surface can't use the theme it was given
  *

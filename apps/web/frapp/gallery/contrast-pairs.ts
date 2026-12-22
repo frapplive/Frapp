@@ -123,8 +123,8 @@ for (const [name, stack] of Object.entries({ pane: SOLID.pane, raised: SOLID.rai
 // The chapter's colour.
 add("A chip or a filter that is on", "accent-text", accent.text, "the chapter's tint", [accent.subtleBg]);
 add("Today, in the date picker", "accent-on-primary", accent.onPrimary, "the chapter's colour", [accent.primary]);
-// Bubbles (`components.md` §11 § Bubbles): the viewer's own bubble, and the
-// opaque pairs a mention and code paint on it (`chat/on-accent.ts`).
+// Bubbles: the viewer's own bubble, and the opaque pairs a mention and code
+// paint on it (`chat/on-accent.ts`).
 add("Your own chat bubble's words", "accent-on-primary", accent.onPrimary, "the chapter's colour", [accent.primary]);
 add("A mention on your own chat bubble", "accent-text", accent.text, "raised, on the chapter's colour", SOLID.raised);
 add("Code on your own chat bubble", "text", color.text, "raised, on the chapter's colour", SOLID.raised);

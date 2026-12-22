@@ -5,8 +5,7 @@
  * the member was actually reading, so a cold load can paint real rows instead
  * of waiting on `GET /v1/channels` and `GET /v1/channels/:id/messages`.
  *
- * This is the board's `1s` "first chunk" clause
- * (`spec/ui/web-dashboard/reference/` §`1s`), which
+ * This is the "first chunk" clause of the old web board (`1s`, deleted), which
  * `spec/ui/resilience/performance-budgets.md` recorded as unbuilt: "cached
  * channel readable" measured a network round trip because there was nothing
  * cached to read.
@@ -34,9 +33,9 @@
  *
  * The third row type holds the viewer's **`users.id`** — the id
  * `chat_messages.sender_id` references, and the one that decides whether a
- * row's author line says "You" (`components.md` §11). `caching.md`'s argument
- * against `persistQueryClient` names `["user","me"]` specifically as a key that
- * must not outlive a sign-out, so storing anything derived from it has to be
+ * row's author line says "You". `caching.md`'s argument against
+ * `persistQueryClient` names `["user","me"]` specifically as a key that must
+ * not outlive a sign-out, so storing anything derived from it has to be
  * justified out loud instead of waved through on the header above.
  *
  * Three things make this row the blessed case rather than that one:

@@ -144,10 +144,10 @@ It never narrates what the screen is for ("Documents the chapter uploads show up
 A search line may name its query when the field showing it is out of sight; a line under the field offers **Clear search** instead.
 A no-chapter line says where to pick one.
 
-Errors and offline keep their cards ([components.md](components.md) §10), because there the screen really can't show anything.
+Errors and offline keep their cards ([`frapp-ui.md` § ErrorCard](frapp-ui.md#errorcard)), because there the screen really can't show anything.
 They are not empty states, and a failed read never says a list is empty.
 
-The component that draws the line, and where it sits, is [components.md](components.md) §10's; this document owns the words inside it.
+The component that draws the line is [`EmptyLine`](frapp-ui.md#emptyline); this document owns the words inside it.
 
 ## 5. Status labels
 
@@ -217,7 +217,7 @@ The tables below are the canonical strings for high-frequency state messages, so
   Mobile follows the same rule for screen-level loading states (2026-11-05): each screen's skeleton shows no text, and the row's string without the ellipsis is the skeleton's accessible name (`SkeletonRegion`'s `label`);
   a mobile state with no row here (event details, the chapter picker, the joined-channels card) names what loads in the same form, such as `Loading your chapters`.
   A loading line drawn in place beside content that is already up (`Loading earlier messages…` above a thread, a settings row's own loading line) stays visible, since nothing else on screen says what that spot is doing.
-  The rows below keep their visible-caption form only for the few web regions inside a loaded page still on the generic loading state ([`components.md`](components.md) §10).
+  The rows below keep their visible-caption form only for the few web regions inside a loaded page still on the generic loading state.
 - The chat catch-up pulse deliberately does **not** use these states: a section that fails to read is omitted, never rendered as a zero or a generic error row.
   See [catch-up.md](../../behavior/chat/catch-up.md).
 
@@ -599,11 +599,10 @@ Why the states are split this way:
 
 **This table had no Error row until the Resources & Reporting slice, and that is why the screen had no error state.**
 A failed run reported a toast and never touched `preview`, so the panel fell through to the Idle copy — a failure rendering as "nothing has happened yet", against [README.md](README.md) §4's requirement of an error state with a retry path on every async view.
-The Idle and Empty-filter titles were added in the same pass: [components.md](components.md) §10's state family needs a title and a description, and the approved sentences are kept verbatim as the descriptions rather than rewritten.
+The Idle and Empty-filter titles were added in the same pass: the card needs a title and a description, and the approved sentences are kept verbatim as the descriptions rather than rewritten.
 
 **The Truncated row is a state, not a toast.**
 [`../../behavior/reports.md`](../../behavior/reports.md) caps a report at 5,000 rows and requires that truncation is never silent; the toast fires once and then a partial table sits on screen claiming to be the whole report, and the export built from it carries that claim into a file.
-The badge is [components.md](components.md) §5's Semantic warning kind, which needs no §1 lift on its own tint.
 
 Changed in #3977 by shawnatomklein-eng, 2026-11-10: the Truncated description says "any export" where it said "the CSV", because the export is now a file-type menu (CSV, Excel, copy for Google Sheets; [`../../behavior/reports.md`](../../behavior/reports.md)).
 
@@ -928,7 +927,7 @@ The **No billing rights** row is board `4b`'s "Ask an officer", which replaced a
 
 ### Dues (mobile, s11)
 
-A member's dues screen, not the treasurer's billing overview — and **never the word "subscription"**, which is the chapter's own bill with a different payer ([`../mobile/patterns.md`](../mobile/patterns.md) § Dues payment).
+A member's dues screen, not the treasurer's billing overview — and **never the word "subscription"**, which is the chapter's own bill with a different payer.
 
 | State | Title | Description |
 |---|---|---|
@@ -1191,7 +1190,7 @@ The delete confirmation is one wording for both clients, so it lives in `package
 | Edit strip | `Editing message` | — · cancel `Cancel edit`; the send control reads `Save edit` to a screen reader | mobile `lib/chat/use-composer-staging.ts`, `components/chat/chat-composer.tsx` (`composerCancelLabel`) |
 | Edit left empty | — | `A message can't be empty. Delete it instead, or cancel the edit.` (the composer hint, error tone, shown while the text is empty, beside the greyed-out Save) | mobile `lib/chat/use-composer-staging.ts` (`EDIT_EMPTY_HINT`) |
 | Edit failed | — | The reason chat-core classified, in the composer hint; the edit stays open with the member's text | mobile `lib/chat/use-composer-staging.ts` |
-| Edited marker | — | `(edited)` after the message's last line, on every row, grouped or not, and not on a deleted message. On a card it goes on a line under the card. The behavior is [`../../behavior/chat/README.md`](../../behavior/chat/README.md) § Edit and delete; the placement is [`components.md`](components.md) §11 § What rides the row | `@repo/chat-core/message-actions` (`EDITED_MARKER`, `showsEditedMarker`) |
+| Edited marker | — | `(edited)` after the message's last line, on every row, grouped or not, and not on a deleted message. On a card it goes on a line under the card. The behavior is [`../../behavior/chat/README.md`](../../behavior/chat/README.md) § Edit and delete | `@repo/chat-core/message-actions` (`EDITED_MARKER`, `showsEditedMarker`) |
 | Link wouldn't open | `Couldn't open that link` | `Check the address in the message, or copy it into your browser.` (an alert) | mobile `lib/chat/open-link.ts` |
 | Link, to a screen reader | — | `Open <link text>` as a named action on the message; a quote's jump reads `Go to the original message` | mobile `components/chat/message-markdown.tsx`, `components/chat/message-item.tsx` |
 
@@ -1524,7 +1523,7 @@ Neither page uses an em dash, per [`../web-dashboard/README.md` § No em dashes 
 ### Degraded segment (`(dashboard)/error.tsx`)
 
 The fourth boundary, added by [#2175](https://github.com/pdcarlson/Frapp/issues/2175) once `#2145`'s `next/dynamic` splits gave the dashboard a way to fail one region at a time.
-It renders [components.md](components.md) §10's Error card, not `crest-page.tsx`: the shell above it is still working, so this is a region that failed rather than a page that is gone.
+It renders the [Error card](frapp-ui.md#errorcard), not `crest-page.tsx`: the shell above it is still working, so this is a region that failed rather than a page that is gone.
 All three rows are implemented by `apps/web/components/shared/segment-error.tsx`, which the route boundary and the chapter wizard gate's own boundary both render.
 
 | State | Title | Description | Action |
@@ -1556,7 +1555,7 @@ No row uses an em dash, for the reason the terminal pages above do not.
 ### Mobile render errors
 
 The mobile app's three boundaries ([#3378](https://github.com/pdcarlson/Frapp/issues/3378)), all in [`apps/mobile/components/route-error.tsx`](../../../apps/mobile/components/route-error.tsx).
-Both rows render [components.md](components.md) §10's Error card, with its one button, centered in what failed.
+Both rows render the [Error card](frapp-ui.md#errorcard), with its one button, centered in what failed.
 
 | State | Title | Description | Action |
 |---|---|---|---|

@@ -233,7 +233,7 @@ describe("useChapterBranding", () => {
   });
 });
 
-// `accent-engine.md` §1 and `spec/ui/mobile/README.md` both forbid painting the
+// `accent-engine.md` §1 forbids painting the
 // raw seed: only generated scale steps may reach a screen. The served palette
 // carries step 11 as `--signet-accent-text`, so that is what the hook reads (see
 // "the accent role this hook reads" below), and a palette without it paints the

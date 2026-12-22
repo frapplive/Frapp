@@ -33,8 +33,8 @@ export const ONBOARDING_COLUMN_WIDTH = 400;
  * waiting on a slow request doesn't take it for a frozen screen.
  *
  * A press shows through `OnboardingPressable`: on Android a ripple darkened
- * toward gold's own ink (components.md § Buttons: pressed is the fill plus a
- * dark overlay), and on iOS the fill dims while it is held.
+ * toward gold's own ink (pressed is the fill plus a dark overlay), and on iOS
+ * the fill dims while it is held.
  */
 export function OnboardingPrimaryButton({
   label,

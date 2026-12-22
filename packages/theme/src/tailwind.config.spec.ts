@@ -625,7 +625,7 @@ describe("the surface-specific keys stay out of the shared preset (#2371)", () =
   });
 
   it("carries none of the landing's three marketing type roles", () => {
-    // `foundations.md` §7 Amendment and `design-system/README.md` §3 rule 4:
+    // `foundations.md` §7 Amendment:
     // these sit ABOVE the locked scale and are `apps/landing`'s alone.
     for (const role of ["hero", "display-lg", "lead"]) {
       expect(
