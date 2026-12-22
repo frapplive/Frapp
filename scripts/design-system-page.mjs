@@ -327,6 +327,7 @@ const LAYOUT_SIZES = new Set([
   "askColumn",
   "menu",
   "popover",
+  "memberCard",
   "hoverWord",
   "dialog",
   "dialogWide",

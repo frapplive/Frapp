@@ -19,7 +19,7 @@ export function aiProviderMode(env: Env = process.env): AiProviderMode {
 
 /**
  * Where the Google adapter sends its calls, or `null` when Google is not
- * configured here. All three are names on Google Cloud's paid platform
+ * configured here. Both are names on Google Cloud's paid platform
  * (Vertex AI): there is no API-key path, because AI Studio keys and the
  * free tier fall under terms that allow training on what they receive
  * (ADR-28 decision 3).
@@ -30,12 +30,9 @@ export function aiProviderMode(env: Env = process.env): AiProviderMode {
  *   signs in as the service's own identity, which has no key to leak.
  *   Anywhere else it is needed together with the project, and boot refuses
  *   one without the other.
- * - `GOOGLE_VERTEX_LOCATION`: optional, `global` when unset. Embeddings go
- *   to a region instead of `global` (`embeddingLocation` in the adapter).
  */
 export interface GoogleVertexEnvSettings {
   project: string;
-  location: string;
   /**
    * A service account's key file, parsed, or `null` to sign in as the
    * runtime's own identity (Application Default Credentials). Never an API
@@ -43,8 +40,6 @@ export interface GoogleVertexEnvSettings {
    */
   credentials: Record<string, unknown> | null;
 }
-
-const GOOGLE_VERTEX_DEFAULT_LOCATION = 'global';
 
 /** A variable's trimmed value, or null when it is unset or blank. */
 export function envSetting(env: Env, name: string): string | null {
@@ -87,13 +82,7 @@ export function googleVertexSettings(
   } else if (!runsOnCloudRun(env)) {
     return null;
   }
-  return {
-    project,
-    location:
-      envSetting(env, 'GOOGLE_VERTEX_LOCATION') ??
-      GOOGLE_VERTEX_DEFAULT_LOCATION,
-    credentials,
-  };
+  return { project, credentials };
 }
 
 /**

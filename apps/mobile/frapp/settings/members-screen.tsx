@@ -30,8 +30,8 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { directoryPath, settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { Button } from "../ui/button";
-import { copyText } from "../ui/copy";
+import { useCopying } from "../ui/copy";
+import { CopyWordsButton } from "../ui/copy-button";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
 import { Group, Row, GroupNote } from "../ui/row";
@@ -205,7 +205,7 @@ function JoinLinkRow() {
     refuseOffline: useRefuseOffline(),
     say,
     mint: webJoinUrl,
-    copy: copyText,
+    copying: useCopying(open),
   });
   return (
     <>
@@ -249,12 +249,14 @@ function JoinLinkRow() {
                 <Row
                   key={entry.id}
                   size="compact"
+                  wrap
                   title={controls.rowTitle(entry)}
+                  meta={controls.rowMeta(entry)}
                   trailing={
-                    <Button
-                      size="base"
+                    <CopyWordsButton
                       label={WORDS.copyLink}
-                      onPress={() => controls.copyLink(entry)}
+                      shown={controls.copyShown(entry)}
+                      onCopy={() => controls.copyLink(entry)}
                     />
                   }
                 />

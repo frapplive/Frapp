@@ -59,7 +59,7 @@ const ROSTER = [
   'GET activity/needs-you',
   'GET activity/now',
   'GET ai/suggestions',
-  // Caller's own bookmarked chat message projections (inaccessible channels redacted, blocked senders masked); no credentials, signed URLs, account data, or admin records.
+  // Retired (#8308): always an empty list.
   'GET bookmarks',
   'GET channels',
   'GET channels/:id',

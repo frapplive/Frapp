@@ -131,7 +131,7 @@ describe('googleVertexSettings', () => {
     ).toBeNull();
   });
 
-  it('reads the project, the key file and a default location', () => {
+  it('reads the project and the key file', () => {
     expect(
       googleVertexSettings({
         GOOGLE_VERTEX_PROJECT: ' frapp-ai-staging ',
@@ -139,7 +139,6 @@ describe('googleVertexSettings', () => {
       }),
     ).toEqual({
       project: 'frapp-ai-staging',
-      location: 'global',
       credentials: JSON.parse(SERVICE_ACCOUNT),
     });
   });
@@ -152,7 +151,6 @@ describe('googleVertexSettings', () => {
       }),
     ).toEqual({
       project: 'cs-project-6vw9f5xp',
-      location: 'global',
       credentials: null,
     });
   });

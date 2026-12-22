@@ -33,7 +33,7 @@ import { ChatReminderRefDto, SetChatReminderDto } from '../dtos/activity.dto';
  * "Remind me about this" on a chat message (#4957). The list is a section of
  * `GET /v1/activity`; these routes set, move and clear the caller's own.
  *
- * Guard chain matches `ChatBookmarkController`, `@FreeTier()` included: a
+ * Guard chain matches `ChatController`, `@FreeTier()` included: a
  * reminder is part of chat, which a chapter in its billing grace window
  * keeps. No route takes a user id; the owner is always the caller.
  */

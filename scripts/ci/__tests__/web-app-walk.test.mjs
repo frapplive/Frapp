@@ -50,7 +50,7 @@ describe(`${JOB}: the app walked on a real stack`, () => {
     );
     assert.equal(budget.length, 1);
     assert.equal(command(budget[0]), "bash scripts/ci/web-walk-stack.sh request-budget");
-    assert.ok(!CI_CHECKS.includes("web-request-budget"), "its counts still differ by one between runs (#7901, #7971)");
+    assert.ok(!CI_CHECKS.includes("web-request-budget"), "its counts still differ by one between runs (#7901)");
   });
 });
 

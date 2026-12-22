@@ -48,8 +48,8 @@ import {
  * Member-filed reports against chat messages (#2257) — App Store Guideline 1.2.
  * Contract: `spec/behavior/chat/README.md` § Report and block.
  *
- * **A controller of its own rather than more routes on `ChatController`**, for
- * the reason `ChatBookmarkController` gives: `ChatController` is
+ * **A controller of its own rather than more routes on `ChatController`**:
+ * `ChatController` is
  * `@Controller('channels')`, so a root-level literal route there has to be
  * declared above `@Get(':id')` or be swallowed by it — the hazard
  * `test/route-declaration-order.e2e-spec.ts` exists to catch (#990). Mounting

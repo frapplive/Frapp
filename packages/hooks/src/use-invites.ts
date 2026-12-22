@@ -282,7 +282,20 @@ export function useCreateChapterLink() {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => {
+    onSuccess: (made) => {
+      // The new link takes its role's place at once, so the screen that made
+      // it can say it was copied without waiting for the read below (#8554).
+      queryClient.setQueryData(
+        chapterLinksQuery(client, chapterId).queryKey,
+        (view) =>
+          view && {
+            ...view,
+            links: [
+              made,
+              ...view.links.filter((link) => link.role !== made.role),
+            ],
+          },
+      );
       queryClient.invalidateQueries({ queryKey: ["invites", chapterId] });
     },
   });
@@ -444,8 +457,7 @@ export function useInviteDetails(token: string | null) {
 }
 
 /** The caller's own copy of the chapter link (#6560), or null when there is none to copy. */
-export type ChapterLinkShare =
-  components["schemas"]["ChapterLinkShareDto"];
+export type ChapterLinkShare = components["schemas"]["ChapterLinkShareDto"];
 
 /** Under the chapter's invites, so making or turning off a link reads it again. */
 export const myChapterLinkShareQueryKey = (chapterId: string | null) =>

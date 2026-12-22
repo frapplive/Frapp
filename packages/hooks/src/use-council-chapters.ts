@@ -418,33 +418,14 @@ export function councilChaptersView(input: {
 }
 
 /**
- * A chapter row's line under its name: its public listing, and
- * "Suspended" after it for a suspended member.
+ * What a chapter's row says beside its name: "Suspended" for a suspended
+ * member, else nothing. Its kind and its school are the council's own, so
+ * the page's header says the school once and no row repeats either (#8570).
  */
-export function councilChapterRowMeta(row: CouncilChapterRow): string {
-  const suspended = row.link.status === "suspended";
-  return [
-    chapterListingLine(row.chapter) || null,
-    suspended
-      ? councilLinkLabel(row.link.status, row.link.proposed_by_side)
-      : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
-
-/**
- * The Chapters header's line: the council's name, its type and its school,
- * each once ("RPI IFC · Interfraternity Council · Rensselaer Polytechnic
- * Institute").
- */
-export function councilChaptersMeta(
-  name: string,
-  identity: { typeName: string | null; school: string | null },
-): string {
-  return [name, identity.typeName, identity.school]
-    .filter((part, index, all) => !!part && all.indexOf(part) === index)
-    .join(" · ");
+export function councilChapterStanding(row: CouncilChapterRow): string | null {
+  return row.link.status === "suspended"
+    ? councilLinkLabel(row.link.status, row.link.proposed_by_side)
+    : null;
 }
 
 /**
