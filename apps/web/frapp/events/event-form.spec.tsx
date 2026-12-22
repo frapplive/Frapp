@@ -64,6 +64,17 @@ vi.mock("@repo/hooks/use-who-directory", () => ({
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   useViewerUserId: () => "u1",
+
+  useMyPermissions: () => ({
+    data: {
+      permissions: [
+        "events:create",
+        "events:update",
+        "members:view",
+        "tasks:manage",
+      ],
+    },
+  }),
 }));
 // `use-frapp-client` is a .tsx module the package's `./*` export doesn't map.
 vi.mock(
@@ -97,36 +108,25 @@ vi.mock("@repo/hooks/use-events", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-now", () => ({
   useNow: () => Date.now(),
 }));
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
+vi.mock("@repo/hooks/use-open-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-open-tasks")>()),
   useCreateOpenTask: () => ({ mutateAsync: vi.fn() }),
-  useViewerUserId: () => "u1",
-  useActiveChapterId: () => "ch1",
-  useMyPermissions: () => ({
-    data: {
-      permissions: [
-        "events:create",
-        "events:update",
-        "members:view",
-        "tasks:manage",
-      ],
-    },
+}));
+// A .tsx file, which the package path can't name.
+vi.mock(
+  "../../../../packages/hooks/src/use-frapp-client",
+  async (importOriginal) => ({
+    ...(await importOriginal<Record<string, unknown>>()),
+    useActiveChapterId: () => "ch1",
   }),
-  useEventTypes: () => ({
-    data: [
-      {
-        id: "type-social",
-        name: "Social",
-        point_value: 5,
-        is_mandatory: false,
-        color_key: "pink",
-      },
-    ],
-  }),
-  useCreateEvent: () => ({ mutateAsync: state.createEvent }),
-  useUpdateEvent: () => ({ mutateAsync: state.updateEvent }),
+);
+vi.mock("@repo/hooks/use-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-tasks")>()),
   useCreateTask: () => ({ mutateAsync: state.createTask }),
   useUpdateTask: () => ({ mutateAsync: vi.fn() }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useMemberDisplayNames: () => ({
     byId: {},
     avatarFor: () => null,

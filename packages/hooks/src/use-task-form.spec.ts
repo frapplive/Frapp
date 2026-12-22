@@ -1,0 +1,154 @@
+import { act, renderHook } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { taskFormDraftFrom } from "@repo/chat-core/task-form";
+import { TASK_SUBTASKS_MAX } from "@repo/validation";
+import { toTaskRow } from "./task-page";
+import { forgetCreateDrafts } from "./create-drafts";
+import {
+  useEditTaskForm,
+  useNewTaskForm,
+  withTypedStep,
+  type TaskFormKit,
+} from "./use-task-form";
+
+const api = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn() }));
+vi.mock("./use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./use-user")>()),
+  useViewerUserId: () => "me",
+}));
+vi.mock("./use-frapp-client", () => ({ useActiveChapterId: () => "ch-1" }));
+vi.mock("./use-members", () => ({
+  useMemberDisplayNames: () => ({ nameFor: () => "Sam Whitlock" }),
+}));
+vi.mock("./use-open-tasks", () => ({
+  useCreateOpenTask: () => ({ mutateAsync: vi.fn() }),
+  useUpdateOpenTask: () => ({ mutateAsync: vi.fn() }),
+}));
+vi.mock("./use-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./use-tasks")>()),
+  useCreateTask: () => ({ mutateAsync: api.create }),
+  useUpdateTask: () => ({ mutateAsync: api.update }),
+}));
+
+const kit = (hold: string | null = null): TaskFormKit => ({
+  toast: vi.fn(),
+  track: "task-form",
+  report: vi.fn(),
+  paid: { hold, loading: false },
+});
+
+beforeEach(() => {
+  api.create.mockReset().mockResolvedValue({ id: "t-9" });
+  api.update.mockReset().mockResolvedValue({ id: "t-1" });
+  forgetCreateDrafts();
+});
+
+describe("New task", () => {
+  const open = (
+    options: Partial<Parameters<typeof useNewTaskForm>[1]> = {},
+  ) => {
+    const onClose = vi.fn();
+    const hook = renderHook(() =>
+      useNewTaskForm(kit(), { onClose, ...options }),
+    );
+    return { hook, onClose };
+  };
+  const filled = {
+    ...taskFormDraftFrom(),
+    title: "Wash the rags",
+    assigneeIds: ["sam"],
+  };
+
+  it("refuses an unready draft under its row and sends nothing", async () => {
+    const { hook, onClose } = open();
+    await act(async () => hook.result.current.onAction());
+    expect(hook.result.current.problem).not.toBeNull();
+    expect(api.create).not.toHaveBeenCalled();
+    act(() => hook.result.current.update(filled));
+    expect(hook.result.current.problem).toBeNull();
+    await act(async () => hook.result.current.onAction());
+    expect(api.create).toHaveBeenCalledOnce();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("sends the draft handed to the press, over the one on screen", async () => {
+    const { hook } = open();
+    act(() => hook.result.current.update(filled));
+    await act(async () =>
+      hook.result.current.onAction({ ...filled, steps: ["Buy soap"] }),
+    );
+    expect(JSON.stringify(api.create.mock.calls[0])).toContain("Buy soap");
+  });
+
+  it("puts one person's task in the composer instead of giving it", async () => {
+    const stage = vi.fn();
+    const post = vi.fn();
+    const { hook, onClose } = open({
+      chat: { channelId: "c-1", post, stage },
+    });
+    act(() => hook.result.current.update(filled));
+    await act(async () => hook.result.current.onAction());
+    expect(stage).toHaveBeenCalledOnce();
+    expect(stage.mock.calls[0]![0].draft.title).toBe("Wash the rags");
+    expect(post).not.toHaveBeenCalled();
+    expect(api.create).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+});
+
+describe("Edit", () => {
+  const open = (extra: Record<string, unknown> = {}) => {
+    const task = toTaskRow({
+      id: "t-1",
+      title: "Wash the rags",
+      status: "TODO",
+      stored_status: "TODO",
+      due_date: "2099-12-06",
+      assignee_id: "sam",
+      ...extra,
+    })!;
+    const onClose = vi.fn();
+    const hook = renderHook(() => useEditTaskForm(kit(), { task, onClose }));
+    return { hook, onClose };
+  };
+  const rename = (hook: ReturnType<typeof open>["hook"]) =>
+    act(() => {
+      const { form } = hook.result.current;
+      form.update({ ...form.draft, title: "Wash the towels" });
+    });
+
+  it("closes without a write when nothing changed", async () => {
+    const { hook, onClose } = open();
+    await act(async () => hook.result.current.form.onAction());
+    expect(api.update).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("asks This task or All upcoming on a repeating task, and sends the answer", async () => {
+    const { hook } = open({
+      series: {
+        id: "s-1",
+        recurrence_rule: "FREQ=WEEKLY;INTERVAL=1;BYDAY=SU;TZID=UTC",
+        next_due_date: "2099-12-13",
+        ended: false,
+      },
+    });
+    rename(hook);
+    await act(async () => hook.result.current.form.onAction());
+    expect(hook.result.current.question.open).toBe(true);
+    expect(api.update).not.toHaveBeenCalled();
+    act(() => hook.result.current.question.onCancel());
+    expect(hook.result.current.question.open).toBe(false);
+
+    await act(async () => hook.result.current.form.onAction());
+    await act(async () => hook.result.current.question.onPick("series"));
+    expect(JSON.stringify(api.update.mock.calls[0])).toContain("series");
+  });
+});
+
+it("adds a typed step, never a blank one or one past the limit", () => {
+  expect(withTypedStep(["a"], " b ")).toEqual(["a", "b"]);
+  expect(withTypedStep(["a"], "  ")).toBeNull();
+  const full = Array.from({ length: TASK_SUBTASKS_MAX }, (_, i) => `${i}`);
+  expect(withTypedStep(full, "b")).toBeNull();
+});
