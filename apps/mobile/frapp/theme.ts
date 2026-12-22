@@ -51,7 +51,6 @@ export {
   eventTypeColor,
   faceTint,
   glass,
-  house,
   layer,
   lift,
   motion,

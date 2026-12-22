@@ -1,6 +1,6 @@
 import {
   rushCardLine,
-  rushRowMark,
+  rushCardMark,
   type RushPipelineCandidate,
 } from "@repo/hooks";
 import { RUSH_CLOSED_REASON_LABELS } from "@repo/validation";
@@ -12,8 +12,8 @@ import { StatusSymbol } from "../ui/status-symbol";
 /**
  * Prospect rows on the phone (R14Phones, phone 1): the prospect's face, the
  * name, and one quiet line (`rushCardLine`, the board card's line on web);
- * at the end the follow-up mark when one is due or the prospect has gone
- * quiet (`rushRowMark`), as a symbol with its word on a press. A closed
+ * at the end the board card's one symbol (`rushCardMark`): a follow-up due,
+ * someone else who may be them, or gone quiet, with its word on a press. A closed
  * prospect's line is why they were closed, as the Closed chip on the
  * chair's board lists them. A row opens the prospect.
  */
@@ -38,23 +38,26 @@ export function ProspectRows({
   return (
     <Group>
       {candidates.map((candidate) => {
-        const mark = rushRowMark(candidate, staleDays, today, closed);
+        const mark = rushCardMark(candidate, staleDays, today, closed);
         const line =
           candidate.closed_reason != null
             ? RUSH_CLOSED_REASON_LABELS[candidate.closed_reason]
             : rushCardLine(candidate, today);
-        const loud = mark && mark.tone !== "planned" ? mark : null;
+        // The line already says a bid's acceptance waits to be confirmed.
+        const shown = mark?.kind === "waiting" ? null : mark;
         return (
           <Row
             key={candidate.id}
             lead={<Face name={candidate.display_name} />}
             title={candidate.display_name}
             meta={line}
-            label={[candidate.display_name, line, loud?.label]
+            label={[candidate.display_name, line, shown?.word]
               .filter(Boolean)
               .join(", ")}
             trailing={
-              loud ? <StatusSymbol status="waiting" word={loud.label} /> : null
+              shown ? (
+                <StatusSymbol status={shown.status} word={shown.word} />
+              ) : null
             }
             menu={menuFor?.(candidate)}
             menuAs="sheet"

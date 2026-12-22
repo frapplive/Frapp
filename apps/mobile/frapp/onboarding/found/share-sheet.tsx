@@ -1,12 +1,9 @@
 import { useMemo, useState } from "react";
 import { Share, StyleSheet, Text, View } from "react-native";
-import {
-  houseInputFrom,
-  useFounderChapterLink,
-  type House as HouseRead,
-} from "@repo/hooks";
+import { useFounderChapterLink, type House as HouseRead } from "@repo/hooks";
 import { foundingShareText } from "@repo/hooks/founding";
 import { FOUND_WORDS } from "@repo/validation";
+import { seatCounts } from "@repo/validation/house";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { color, radius, size, space, text } from "../../theme";
 import { Field, TextField } from "../../ui/field";
@@ -72,7 +69,7 @@ export function ShareSheet({
   /** The founder's own name, for "Marcus saved you a seat". */
   founder: string | null;
   house: HouseRead | undefined;
-  /** The gable's chapter (`foundingMarkChapter`); `name` is the words'. */
+  /** The mark's chapter (`foundingMarkChapter`); `name` is the words'. */
   mark: { name: string; branding: Record<string, unknown> };
   logoUrl: string | null;
   onClose: () => void;
@@ -147,8 +144,8 @@ export function ShareSheet({
         >
           <View style={styles.cardHouse}>
             <House
-              input={house ? houseInputFrom(house) : null}
-              state={house ? "lit" : "blueprint"}
+              counts={house ? seatCounts(house) : null}
+              state={house ? "lit" : "empty"}
               width={cardWidth * PREVIEW_HOUSE_SHARE}
               chapter={{ ...mark, logoUrl }}
             />

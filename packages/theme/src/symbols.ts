@@ -166,6 +166,8 @@ export const SYMBOLS = {
   notSynced: "cloud-exclamation-point",
   cloudOff: "cloud-off",
   unavailable: "circle-minus",
+  // Someone else on the list may be this person (#5985).
+  possibleDuplicate: "blend",
   // Files and photos
   upload: "upload",
   download: "download",

@@ -4,11 +4,7 @@ import { ImageResponse } from "next/og";
 import type { NextRequest } from "next/server";
 import { extractInviteTokenFromQuery } from "@repo/validation";
 import { fetchInvitePreview } from "@/frapp/onboarding/join/invite-preview";
-import {
-  JOIN_CARD_SIZE,
-  JoinCard,
-  joinCardModel,
-} from "./join-card";
+import { JOIN_CARD_SIZE, JoinCard, joinCardModel } from "./join-card";
 
 export const runtime = "nodejs";
 
@@ -20,7 +16,7 @@ export const runtime = "nodejs";
  * it: a crawler with no session and no cookie gets the picture.
  *
  * Always a 200 with a picture: a link that doesn't work, or an API that
- * didn't answer, draws the plain gold house, so a preview never breaks. The
+ * didn't answer, draws an empty house, so a preview never breaks. The
  * token is the one already in the shared link, so this URL exposes nothing
  * new.
  *
@@ -36,8 +32,18 @@ async function figtree() {
       readFile(join(FONT_DIR, "Figtree-Bold.ttf")),
     ]);
     return [
-      { name: "Figtree", data: regular, weight: 400 as const, style: "normal" as const },
-      { name: "Figtree", data: bold, weight: 700 as const, style: "normal" as const },
+      {
+        name: "Figtree",
+        data: regular,
+        weight: 400 as const,
+        style: "normal" as const,
+      },
+      {
+        name: "Figtree",
+        data: bold,
+        weight: 700 as const,
+        style: "normal" as const,
+      },
     ];
   } catch {
     // `next/og`'s own font draws the card instead.
@@ -58,7 +64,7 @@ export async function GET(request: NextRequest) {
     ...JOIN_CARD_SIZE,
     fonts,
     headers: {
-      "Cache-Control": model.outline
+      "Cache-Control": model.plain
         ? "public, max-age=300, s-maxage=300"
         : // An hour at most: a link revoked, or its sharer gone, stops
           // showing the chapter's card within the hour (#6562 review).

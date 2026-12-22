@@ -560,8 +560,23 @@ vi.mock("react-native-reanimated", () => {
     // Which curve it moves on is the kit's; a spec reads only that it has one.
     easing: () => entering({ ...config, eased: true }),
   });
+  // Reads the updater afresh each time, as the UI thread would.
+  const live = <T extends object>(updater: () => T) =>
+    new Proxy({} as T, {
+      get: (_target, key) => updater()[key as keyof T],
+      ownKeys: () => Reflect.ownKeys(updater()),
+      getOwnPropertyDescriptor: (_target, key) => ({
+        configurable: true,
+        enumerable: true,
+        value: updater()[key as keyof T],
+      }),
+    });
   return {
-    default: { Image: "Animated.Image", View: "Animated.View" },
+    default: {
+      Image: "Animated.Image",
+      View: "Animated.View",
+      createAnimatedComponent: <C>(component: C) => component,
+    },
     useSharedValue: <T>(initial: T) =>
       React.useRef(
         (() => {
@@ -574,16 +589,8 @@ vi.mock("react-native-reanimated", () => {
           };
         })(),
       ).current,
-    useAnimatedStyle: <T extends object>(updater: () => T) =>
-      new Proxy({} as T, {
-        get: (_target, key) => updater()[key as keyof T],
-        ownKeys: () => Reflect.ownKeys(updater()),
-        getOwnPropertyDescriptor: (_target, key) => ({
-          configurable: true,
-          enumerable: true,
-          value: updater()[key as keyof T],
-        }),
-      }),
+    useAnimatedStyle: live,
+    useAnimatedProps: live,
     // A spec can read what an animation was asked for (the tab bar fold).
     withTiming: vi.fn(<T>(value: T) => value),
     withRepeat: vi.fn(<T>(value: T) => value),

@@ -64,7 +64,10 @@ const NAME = "Frapp";
  * whole or from one heading to the next of its level.
  */
 const SECTIONS = [
-  { file: "1-principles.md", source: ".claude/skills/ui-development/principles.md" },
+  {
+    file: "1-principles.md",
+    source: ".claude/skills/ui-development/principles.md",
+  },
   {
     file: "2-rulings.md",
     source: "spec/ui/reference/MANIFEST.md",
@@ -80,7 +83,8 @@ const GENERATED_SECTION = "4-motion-glass-wash.md";
 /* Arguments and the repo                                                      */
 /* -------------------------------------------------------------------------- */
 
-const USAGE = "Usage: npm run design-system:page -- [--captures <dir>] [--out <dir>] [--new-index] [--by <name>]";
+const USAGE =
+  "Usage: npm run design-system:page -- [--captures <dir>] [--out <dir>] [--new-index] [--by <name>]";
 const DEFAULT_OUT = join(ROOT, ".cache/design-system-page");
 const MARKER = ".design-system-page";
 
@@ -88,14 +92,20 @@ const MARKER = ".design-system-page";
 class UsageError extends Error {}
 
 function parseArgs(argv) {
-  const args = { out: DEFAULT_OUT, captures: null, newIndex: false, by: "Claude" };
+  const args = {
+    out: DEFAULT_OUT,
+    captures: null,
+    newIndex: false,
+    by: "Claude",
+  };
   // `npm run` moves to the repo root, and says where it was run from.
   const from = process.env.INIT_CWD || process.cwd();
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     const value = () => {
       const next = argv[(i += 1)];
-      if (next === undefined || next.startsWith("--")) throw new UsageError(`${arg} needs a value.`);
+      if (next === undefined || next.startsWith("--"))
+        throw new UsageError(`${arg} needs a value.`);
       return next;
     };
     if (arg === "--out") args.out = resolve(from, value());
@@ -123,7 +133,10 @@ function claimOut(out) {
   }
   rmSync(project, { recursive: true, force: true });
   mkdirSync(project, { recursive: true });
-  writeFileSync(join(out, MARKER), "Written by scripts/design-system-page.mjs, which replaces project/ beside this file on every run.\n");
+  writeFileSync(
+    join(out, MARKER),
+    "Written by scripts/design-system-page.mjs, which replaces project/ beside this file on every run.\n",
+  );
 }
 
 const read = (rel) => readFileSync(join(ROOT, rel), "utf8");
@@ -145,7 +158,12 @@ function kebab(key) {
 const cssKey = (key) => kebab(key).replace(/\./g, "_");
 
 const commentLines = (lines) =>
-  lines.map((line) => line.replace(/^\s*\/\*\*?/, "").replace(/\*\/\s*$/, "").replace(/^\s*\*\s?/, ""));
+  lines.map((line) =>
+    line
+      .replace(/^\s*\/\*\*?/, "")
+      .replace(/\*\/\s*$/, "")
+      .replace(/^\s*\*\s?/, ""),
+  );
 
 /** A comment as one line, for a usage note or a table cell. */
 function cleanComment(lines) {
@@ -165,7 +183,8 @@ function blockComment(lines) {
     if (line.trim() === "") {
       current = null;
     } else if (/^- /.test(line)) {
-      if (current?.kind !== "list") blocks.push((current = { kind: "list", items: [] }));
+      if (current?.kind !== "list")
+        blocks.push((current = { kind: "list", items: [] }));
       current.items.push(line.slice(2).trim());
     } else if (current?.kind === "list" && /^\s+\S/.test(line)) {
       current.items[current.items.length - 1] += ` ${line.trim()}`;
@@ -176,7 +195,11 @@ function blockComment(lines) {
     }
   }
   return blocks
-    .map((block) => (block.kind === "list" ? block.items.map((item) => `- ${item}`).join("\n") : block.text))
+    .map((block) =>
+      block.kind === "list"
+        ? block.items.map((item) => `- ${item}`).join("\n")
+        : block.text,
+    )
     .join("\n\n");
 }
 
@@ -207,7 +230,11 @@ function readComments(source) {
     // sits between the two (`motion`'s comment is above `Curve`).
     let lead = [];
     let end = i - 1;
-    while (end > 0 && (lines[end].trim() === "" || /^export type .*;$/.test(lines[end]))) end -= 1;
+    while (
+      end > 0 &&
+      (lines[end].trim() === "" || /^export type .*;$/.test(lines[end]))
+    )
+      end -= 1;
     if (lines[end]?.trim().endsWith("*/")) {
       let start = end;
       while (start > 0 && !lines[start].trim().startsWith("/**")) start -= 1;
@@ -234,15 +261,22 @@ function readComments(source) {
         pending = null;
         first = null;
       } else {
-        const match = /^ {2}(?:"([^"]+)"|([A-Za-z_$][\w$]*|[0-9.]+)):/.exec(line);
+        const match = /^ {2}(?:"([^"]+)"|([A-Za-z_$][\w$]*|[0-9.]+)):/.exec(
+          line,
+        );
         const key = match && (match[1] ?? match[2]);
         if (key && pending) {
-          keys[key] = first === null ? { own: pending } : { with: first, text: pending };
+          keys[key] =
+            first === null ? { own: pending } : { with: first, text: pending };
           if (first === null) first = key;
         }
       }
     }
-    blocks[open[1]] = { lead: cleanComment(lead), leadBlock: blockComment(lead), keys };
+    blocks[open[1]] = {
+      lead: cleanComment(lead),
+      leadBlock: blockComment(lead),
+      keys,
+    };
   }
   return blocks;
 }
@@ -255,9 +289,15 @@ function readComments(source) {
 function describe(comments, block, key) {
   const entry = comments[block]?.keys[String(key)];
   if (entry?.own) return { note: entry.own, own: true };
-  if (entry?.with) return { note: `With \`${entry.with}\`: ${entry.text}`, own: false };
+  if (entry?.with)
+    return { note: `With \`${entry.with}\`: ${entry.text}`, own: false };
   const lead = comments[block]?.lead ?? "";
-  return { note: lead ? `Under \`${block}\`: ${firstSentence(lead)}` : `Under \`${block}\`.`, own: false };
+  return {
+    note: lead
+      ? `Under \`${block}\`: ${firstSentence(lead)}`
+      : `Under \`${block}\`.`,
+    own: false,
+  };
 }
 
 /** A scale keyed by numbers reads in number order; JavaScript lists `0.5` after `16`. */
@@ -297,7 +337,6 @@ const KNOWN_GROUPS = [
   "timing",
   "float",
   "scrollbar",
-  "house",
   "typingDots",
 ];
 /**
@@ -344,7 +383,11 @@ const LAYOUT_SIZES = new Set([
 ]);
 
 /** The glass keys that are colours, and the name `frapp.css` gives each. */
-const GLASS_COLOURS = { fill: "chrome-glass", fillSolid: "chrome-glass-solid", edge: "chrome-glass-edge" };
+const GLASS_COLOURS = {
+  fill: "chrome-glass",
+  fillSolid: "chrome-glass-solid",
+  edge: "chrome-glass-edge",
+};
 /**
  * The rest are listed in the Glass table only. `fillSystem`, `sheenTint` and
  * `sheenOpacity` are the phone's (#6446): `frapp.css` gives them no variable,
@@ -360,7 +403,16 @@ const KNOWN_GLASS = [
   "sheenStop",
   "scrimBlur",
 ];
-const KNOWN_WASH = ["base", "baseMiddle", "angle", "blobs", "blobsPhone", "blobBlur", "height", "heightPhone"];
+const KNOWN_WASH = [
+  "base",
+  "baseMiddle",
+  "angle",
+  "blobs",
+  "blobsPhone",
+  "blobBlur",
+  "height",
+  "heightPhone",
+];
 
 function checkKnown(tokens) {
   const unknown = (what, keys, known) => {
@@ -379,7 +431,8 @@ function checkKnown(tokens) {
 /** Every `--name: value;` the generated stylesheet defines. */
 function readCssVars(css) {
   const vars = new Map();
-  for (const match of css.matchAll(/^\s*(--[\w-]+):\s*(.+);$/gm)) vars.set(match[1], match[2]);
+  for (const match of css.matchAll(/^\s*(--[\w-]+):\s*(.+);$/gm))
+    vars.set(match[1], match[2]);
   return vars;
 }
 
@@ -393,7 +446,9 @@ function buildTokens({ tokens, comments, cssVars, uncommented }) {
   /** Stops the run when the stylesheet has no such variable. */
   const cssVar = (name) => {
     if (!cssVars.has(name)) {
-      throw new Error(`${FRAPP_CSS} defines no ${name}. Did frapp-css.ts change how it names tokens?`);
+      throw new Error(
+        `${FRAPP_CSS} defines no ${name}. Did frapp-css.ts change how it names tokens?`,
+      );
     }
     return name;
   };
@@ -401,16 +456,27 @@ function buildTokens({ tokens, comments, cssVars, uncommented }) {
     const { note, own } = describe(comments, block, key);
     // A gap worth naming is a key left bare in a group that comments its
     // keys; a scale that only its group describes (`space`) is as written.
-    const groupComments = Object.values(comments[block]?.keys ?? {}).some((entry) => entry.own);
+    const groupComments = Object.values(comments[block]?.keys ?? {}).some(
+      (entry) => entry.own,
+    );
     if (!own && groupComments && phone) uncommented.add(phone);
-    const how = [web ? `Web: \`${cssVar(web)}\`.` : null, phone ? `Phone: \`${phone}\`.` : null, extra ?? null];
+    const how = [
+      web ? `Web: \`${cssVar(web)}\`.` : null,
+      phone ? `Phone: \`${phone}\`.` : null,
+      extra ?? null,
+    ];
     return [note, ...how].filter(Boolean).join(" ");
   };
-  const index = (key) => (/^[A-Za-z_$][\w$]*$/.test(String(key)) ? `.${key}` : `[${key}]`);
+  const index = (key) =>
+    /^[A-Za-z_$][\w$]*$/.test(String(key)) ? `.${key}` : `[${key}]`;
 
   const color = [];
   for (const [key, value] of Object.entries(tokens.color)) {
-    color.push({ name: kebab(key), value, usage: usage("color", key, `--color-${cssKey(key)}`, `color.${key}`) });
+    color.push({
+      name: kebab(key),
+      value,
+      usage: usage("color", key, `--color-${cssKey(key)}`, `color.${key}`),
+    });
   }
   for (const [key, value] of Object.entries(tokens.accent)) {
     color.push({
@@ -429,7 +495,12 @@ function buildTokens({ tokens, comments, cssVars, uncommented }) {
     color.push({
       name: `event-${kebab(key)}`,
       value,
-      usage: usage("eventTypeColor", key, `--color-event-${cssKey(key)}`, `eventTypeColor.${key}`),
+      usage: usage(
+        "eventTypeColor",
+        key,
+        `--color-event-${cssKey(key)}`,
+        `eventTypeColor.${key}`,
+      ),
     });
   }
   tokens.faceTint.forEach((tint, i) => {
@@ -437,12 +508,24 @@ function buildTokens({ tokens, comments, cssVars, uncommented }) {
     color.push({
       name: `face-${n}`,
       value: tint.fill,
-      usage: usage("faceTint", n, `--color-face-${n}`, `faceTint[${i}].fill`, "The fill."),
+      usage: usage(
+        "faceTint",
+        n,
+        `--color-face-${n}`,
+        `faceTint[${i}].fill`,
+        "The fill.",
+      ),
     });
     color.push({
       name: `on-face-${n}`,
       value: tint.text,
-      usage: usage("faceTint", n, `--color-on-face-${n}`, `faceTint[${i}].text`, "The letters on the fill."),
+      usage: usage(
+        "faceTint",
+        n,
+        `--color-on-face-${n}`,
+        `faceTint[${i}].text`,
+        "The letters on the fill.",
+      ),
     });
   });
   for (const [key, name] of Object.entries(GLASS_COLOURS)) {
@@ -469,18 +552,36 @@ function buildTokens({ tokens, comments, cssVars, uncommented }) {
     color.push({
       name: `wash-${i + 1}`,
       value: blob.color,
-      usage: usage("wash", "blobs", `--color-wash-${i + 1}`, `wash.blobs[${i}].color`, `Drawn at ${blob.opacity} opacity.`),
+      usage: usage(
+        "wash",
+        "blobs",
+        `--color-wash-${i + 1}`,
+        `wash.blobs[${i}].color`,
+        `Drawn at ${blob.opacity} opacity.`,
+      ),
     });
   });
 
-  const family = (block, prefix, cssPrefix, format, phoneName = block, keep = () => true) =>
+  const family = (
+    block,
+    prefix,
+    cssPrefix,
+    format,
+    phoneName = block,
+    keep = () => true,
+  ) =>
     inOrder(tokens[block])
       .filter(([key]) => keep(key))
       .map(([key, value]) => ({
-      name: `${prefix}-${kebab(key)}`,
-      value: format(value, key),
-      usage: usage(block, key, `${cssPrefix}-${cssKey(key)}`, `${phoneName}${index(key)}`),
-    }));
+        name: `${prefix}-${kebab(key)}`,
+        value: format(value, key),
+        usage: usage(
+          block,
+          key,
+          `${cssPrefix}-${cssKey(key)}`,
+          `${phoneName}${index(key)}`,
+        ),
+      }));
 
   const styles = Object.entries(tokens.type).map(([key, role]) => ({
     name: kebab(key),
@@ -510,16 +611,32 @@ function buildTokens({ tokens, comments, cssVars, uncommented }) {
         name: `shadow-${kebab(key)}`,
         // The stylesheet's own spelling, so the two can't disagree.
         value: cssVars.get(cssVar(`--shadow-${cssKey(key)}`)),
-        usage: usage("shadow", key, `--shadow-${cssKey(key)}`, `elevation("${key}")`),
+        usage: usage(
+          "shadow",
+          key,
+          `--shadow-${cssKey(key)}`,
+          `elevation("${key}")`,
+        ),
       })),
     },
     // Sizes outgrew one family (the type shows at most 60 tokens in one), so
     // the window's, panes' and floating layers' widths are their own.
-    size: { tokens: family("size", "size", "--spacing", px, "size", (key) => !LAYOUT_SIZES.has(key)) },
+    size: {
+      tokens: family(
+        "size",
+        "size",
+        "--spacing",
+        px,
+        "size",
+        (key) => !LAYOUT_SIZES.has(key),
+      ),
+    },
     // The widths a pane measures itself against (#7573) sit with the layout.
     layout: {
       tokens: [
-        ...family("size", "size", "--spacing", px, "size", (key) => LAYOUT_SIZES.has(key)),
+        ...family("size", "size", "--spacing", px, "size", (key) =>
+          LAYOUT_SIZES.has(key),
+        ),
         ...family("container", "container", "--container", px),
       ],
     },
@@ -539,10 +656,13 @@ function buildMotionGlassWash({ tokens, comments, cssVars, stamp }) {
     return name;
   };
   const row = (cells) => `| ${cells.join(" | ")} |`;
-  const table = (head, rows) => [row(head), row(head.map(() => "---")), ...rows.map(row)].join("\n");
+  const table = (head, rows) =>
+    [row(head), row(head.map(() => "---")), ...rows.map(row)].join("\n");
   // A table cell is one line, and a pipe would end it.
-  const note = (block, key) => describe(comments, block, key).note.replace(/\|/g, "\\|");
-  const { glass, wash, motion, curve, timing, float, scrollbar, house, typingDots } = tokens;
+  const note = (block, key) =>
+    describe(comments, block, key).note.replace(/\|/g, "\\|");
+  const { glass, wash, motion, curve, timing, float, scrollbar, typingDots } =
+    tokens;
   // A wash blob is a colour at an opacity; a phone blob names one of those by
   // its place, with where it sits.
   const item = (entry) =>
@@ -551,7 +671,8 @@ function buildMotionGlassWash({ tokens, comments, cssVars, stamp }) {
       : "blob" in entry
         ? `blob ${entry.blob} at ${entry.opacity}, centre ${entry.cx} ${entry.cy}, reach ${entry.r}`
         : `\`${entry.color}\` at ${entry.opacity}`;
-  const shown = (value) => (Array.isArray(value) ? value.map(item).join(", ") : `\`${value}\``);
+  const shown = (value) =>
+    Array.isArray(value) ? value.map(item).join(", ") : `\`${value}\``;
   return [
     "# Motion, glass and the wash",
     "",
@@ -590,7 +711,11 @@ function buildMotionGlassWash({ tokens, comments, cssVars, stamp }) {
     "",
     table(
       ["Token", "Value", "For"],
-      Object.entries(timing).map(([key, value]) => [`\`timing.${key}\``, `${value}ms`, note("timing", key)]),
+      Object.entries(timing).map(([key, value]) => [
+        `\`timing.${key}\``,
+        `${value}ms`,
+        note("timing", key),
+      ]),
     ),
     "",
     "## Who is typing",
@@ -599,7 +724,11 @@ function buildMotionGlassWash({ tokens, comments, cssVars, stamp }) {
     "",
     table(
       ["Token", "Value", "For"],
-      Object.entries(typingDots).map(([key, value]) => [`\`typingDots.${key}\``, shown(value), note("typingDots", key)]),
+      Object.entries(typingDots).map(([key, value]) => [
+        `\`typingDots.${key}\``,
+        shown(value),
+        note("typingDots", key),
+      ]),
     ),
     "",
     "## Floating layers",
@@ -608,7 +737,11 @@ function buildMotionGlassWash({ tokens, comments, cssVars, stamp }) {
     "",
     table(
       ["Token", "Value", "For"],
-      Object.entries(float).map(([key, value]) => [`\`float.${key}\``, `${value}px`, note("float", key)]),
+      Object.entries(float).map(([key, value]) => [
+        `\`float.${key}\``,
+        `${value}px`,
+        note("float", key),
+      ]),
     ),
     "",
     "## Glass",
@@ -617,7 +750,11 @@ function buildMotionGlassWash({ tokens, comments, cssVars, stamp }) {
     "",
     table(
       ["Token", "Value", "For"],
-      Object.entries(glass).map(([key, value]) => [`\`glass.${key}\``, `\`${value}\``, note("glass", key)]),
+      Object.entries(glass).map(([key, value]) => [
+        `\`glass.${key}\``,
+        `\`${value}\``,
+        note("glass", key),
+      ]),
     ),
     "",
     "## The wash",
@@ -626,7 +763,11 @@ function buildMotionGlassWash({ tokens, comments, cssVars, stamp }) {
     "",
     table(
       ["Token", "Value", "For"],
-      Object.entries(wash).map(([key, value]) => [`\`wash.${key}\``, shown(value), note("wash", key)]),
+      Object.entries(wash).map(([key, value]) => [
+        `\`wash.${key}\``,
+        shown(value),
+        note("wash", key),
+      ]),
     ),
     "",
     "## Scroll bars",
@@ -635,16 +776,11 @@ function buildMotionGlassWash({ tokens, comments, cssVars, stamp }) {
     "",
     table(
       ["Token", "Value", "For"],
-      Object.entries(scrollbar).map(([key, value]) => [`\`scrollbar.${key}\``, shown(value), note("scrollbar", key)]),
-    ),
-    "",
-    "## The house of rooms",
-    "",
-    comments.house.leadBlock,
-    "",
-    table(
-      ["Token", "Value", "For"],
-      Object.entries(house).map(([key, value]) => [`\`house.${key}\``, shown(value), note("house", key)]),
+      Object.entries(scrollbar).map(([key, value]) => [
+        `\`scrollbar.${key}\``,
+        shown(value),
+        note("scrollbar", key),
+      ]),
     ),
     "",
   ].join("\n");
@@ -683,7 +819,10 @@ function rewriteLinks(markdown, source, sha) {
     const [path, anchor] = target.split("#");
     const resolved = posix.normalize(posix.join(from, path));
     if (resolved.startsWith("..")) return whole;
-    const kind = existsSync(join(ROOT, resolved)) && !/\.[A-Za-z0-9]+$/.test(resolved) ? "tree" : "blob";
+    const kind =
+      existsSync(join(ROOT, resolved)) && !/\.[A-Za-z0-9]+$/.test(resolved)
+        ? "tree"
+        : "blob";
     return `](${REPO_URL}/${kind}/${sha}/${resolved}${anchor ? `#${anchor}` : ""})`;
   });
 }
@@ -702,13 +841,23 @@ function copySection({ source, heading }, { sha, shortSha }) {
 }
 
 function buildReadme({ sha, stamp }) {
-  const section = sliceSection(read(BRAND), "## 4. Direction map", BRAND).split("\n");
+  const section = sliceSection(read(BRAND), "## 4. Direction map", BRAND).split(
+    "\n",
+  );
   // The section's own body, from its direction paragraph on: the heading and
   // the dated "Rewritten" note above it are about the spec, not the system.
   const start = section.findIndex((line) => line.startsWith("Frapp is "));
-  if (start === -1) throw new Error(`${BRAND} § 4 no longer opens its direction with "Frapp is "`);
-  const end = section.findIndex((line, i) => i > start && line.trim() === "---");
-  const body = section.slice(start, end === -1 ? section.length : end).join("\n").trimEnd();
+  if (start === -1)
+    throw new Error(
+      `${BRAND} § 4 no longer opens its direction with "Frapp is "`,
+    );
+  const end = section.findIndex(
+    (line, i) => i > start && line.trim() === "---",
+  );
+  const body = section
+    .slice(start, end === -1 ? section.length : end)
+    .join("\n")
+    .trimEnd();
   return [
     `# ${TITLE}`,
     "",
@@ -738,12 +887,18 @@ function readComponents(markdown, warnings) {
       current = null;
     } else if (h3) {
       const name = h3[1].trim();
-      if (/^[A-Z][A-Za-z0-9]*$/.test(name) && name !== "Cover" && name !== "Gallery") {
+      if (
+        /^[A-Z][A-Za-z0-9]*$/.test(name) &&
+        name !== "Cover" &&
+        name !== "Gallery"
+      ) {
         current = { name, group, lines: [] };
         components.push(current);
       } else {
         current = null;
-        warnings.push(`${COMPONENTS_DOC}: "### ${name}" is not a component name (one PascalCase word), so it gets no card.`);
+        warnings.push(
+          `${COMPONENTS_DOC}: "### ${name}" is not a component name (one PascalCase word), so it gets no card.`,
+        );
       }
     } else if (current) {
       current.lines.push(line);
@@ -764,9 +919,22 @@ function readCode() {
   const byName = new Map();
   for (const dir of UI_DIRS) {
     if (!existsSync(join(ROOT, dir))) continue;
-    for (const entry of readdirSync(join(ROOT, dir), { withFileTypes: true, recursive: true })) {
-      if (!entry.isFile() || !/\.tsx$/.test(entry.name) || /\.(spec|test)\./.test(entry.name)) continue;
-      const path = posix.join(dir, relative(join(ROOT, dir), join(entry.parentPath, entry.name)).split("\\").join("/"));
+    for (const entry of readdirSync(join(ROOT, dir), {
+      withFileTypes: true,
+      recursive: true,
+    })) {
+      if (
+        !entry.isFile() ||
+        !/\.tsx$/.test(entry.name) ||
+        /\.(spec|test)\./.test(entry.name)
+      )
+        continue;
+      const path = posix.join(
+        dir,
+        relative(join(ROOT, dir), join(entry.parentPath, entry.name))
+          .split("\\")
+          .join("/"),
+      );
       const name = pascal(entry.name);
       byName.set(name, [...(byName.get(name) ?? []), path]);
     }
@@ -779,7 +947,8 @@ function pngSize(buffer) {
   return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) };
 }
 
-const escapeHtml = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+const escapeHtml = (text) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 
 const PREVIEW_STYLE = [
   "html, body { margin: 0; background: var(--ground); color: var(--text-muted); }",
@@ -793,7 +962,11 @@ function previewHtml({ group, images, fallback }) {
   const shown = images.map((image) => ({ ...image, ...pngSize(image.bytes) }));
   // The card lays a preview out about 960 wide and scales a wider picture down.
   const height = shown.length
-    ? shown.reduce((sum, image) => sum + Math.ceil(image.height * Math.min(1, 960 / image.width)), 0)
+    ? shown.reduce(
+        (sum, image) =>
+          sum + Math.ceil(image.height * Math.min(1, 960 / image.width)),
+        0,
+      )
     : 44;
   const marker = `<!-- @dsCard${group ? ` group="${escapeHtml(group)}"` : ""} height=${Math.min(4000, Math.max(40, height))} -->`;
   const body = shown.length
@@ -828,7 +1001,12 @@ function buildCover({ tokens, date }) {
   const topY = inset;
   const topH = 108;
   const rust = { x: slab.x + slab.w + gap, y: topY, w: 168, h: topH };
-  const teal = { x: rust.x + rust.w + gap, y: topY, w: 960 - (rust.x + rust.w + gap) + gap, h: topH };
+  const teal = {
+    x: rust.x + rust.w + gap,
+    y: topY,
+    w: 960 - (rust.x + rust.w + gap) + gap,
+    h: topH,
+  };
   const gridX = rust.x;
   const gridY = topY + topH + gap;
   // [column, row, columns wide, class]; a pill is the main button's shape.
@@ -847,9 +1025,18 @@ function buildCover({ tokens, date }) {
     [4, 2, 1, "gold"],
     [5, 2, 2, "violet"],
   ];
-  const rect = ({ x, y, w, h }, cls) => `  <rect class="${cls}" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
+  const rect = ({ x, y, w, h }, cls) =>
+    `  <rect class="${cls}" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
   const tiles = units.map(([column, row, wide, cls]) =>
-    rect({ x: gridX + column * pitch, y: gridY + row * pitch, w: wide * tile + (wide - 1) * gap, h: tile }, `tile ${cls}`),
+    rect(
+      {
+        x: gridX + column * pitch,
+        y: gridY + row * pitch,
+        w: wide * tile + (wide - 1) * gap,
+        h: tile,
+      },
+      `tile ${cls}`,
+    ),
   );
   return `<!-- @dsCard height=${height} -->
 <!doctype html>
@@ -903,7 +1090,9 @@ export async function generate(argv = [], overrides = {}) {
   const stamp = `Generated from the repo on ${date} (commit ${shortSha}) by \`npm run design-system:page\`. Change the repo and run it again; an edit made on this page is lost at the next run.`;
 
   // `overrides.tokens` stands in for the module in a test of the guards below.
-  const tokens = overrides.tokens ?? (await import(pathToFileURL(join(ROOT, TOKENS_TS)).href)).tokens;
+  const tokens =
+    overrides.tokens ??
+    (await import(pathToFileURL(join(ROOT, TOKENS_TS)).href)).tokens;
   checkKnown(tokens);
   const comments = readComments(read(TOKENS_TS));
   const cssVars = readCssVars(read(FRAPP_CSS));
@@ -921,36 +1110,71 @@ export async function generate(argv = [], overrides = {}) {
   }
   files.set("project/README.md", buildReadme({ sha, stamp }));
   for (const section of SECTIONS) {
-    files.set(`project/${section.file}`, copySection(section, { sha, shortSha }));
+    files.set(
+      `project/${section.file}`,
+      copySection(section, { sha, shortSha }),
+    );
   }
-  files.set(`project/${GENERATED_SECTION}`, buildMotionGlassWash({ tokens, comments, cssVars, stamp }));
+  files.set(
+    `project/${GENERATED_SECTION}`,
+    buildMotionGlassWash({ tokens, comments, cssVars, stamp }),
+  );
 
   const components = readComponents(read(COMPONENTS_DOC), warnings);
   const code = readCode();
-  const captures = args.captures && existsSync(args.captures) ? readdirSync(args.captures) : [];
-  if (args.captures && !existsSync(args.captures)) warnings.push(`--captures ${args.captures} does not exist.`);
+  const captures =
+    args.captures && existsSync(args.captures)
+      ? readdirSync(args.captures)
+      : [];
+  if (args.captures && !existsSync(args.captures))
+    warnings.push(`--captures ${args.captures} does not exist.`);
   for (const component of components) {
     const paths = code.get(component.name) ?? [];
     if (code.size && !paths.length) {
-      warnings.push(`${COMPONENTS_DOC} describes ${component.name}, and no file in ${UI_DIRS.join(" or ")} is named for it.`);
+      warnings.push(
+        `${COMPONENTS_DOC} describes ${component.name}, and no file in ${UI_DIRS.join(" or ")} is named for it.`,
+      );
     }
-    const text = rewriteLinks(component.lines.join("\n").trim(), COMPONENTS_DOC, sha);
-    files.set(`project/components/${component.name}/README.md`, `# ${component.name}\n\n${text}\n`);
+    const text = rewriteLinks(
+      component.lines.join("\n").trim(),
+      COMPONENTS_DOC,
+      sha,
+    );
+    files.set(
+      `project/components/${component.name}/README.md`,
+      `# ${component.name}\n\n${text}\n`,
+    );
     const capture = `${component.name}.png`;
     const images = captures.includes(capture)
-      ? [{ alt: `${component.name}, as the gallery draws it`, bytes: readFileSync(join(args.captures, capture)) }]
+      ? [
+          {
+            alt: `${component.name}, as the gallery draws it`,
+            bytes: readFileSync(join(args.captures, capture)),
+          },
+        ]
       : [];
-    const where = paths.length ? paths.map((path) => `<code>${path}</code>`).join(", ") : "not in the code yet";
+    const where = paths.length
+      ? paths.map((path) => `<code>${path}</code>`).join(", ")
+      : "not in the code yet";
     files.set(
       `project/components/${component.name}/preview.html`,
-      previewHtml({ group: component.group, images, fallback: `No capture yet. Code: ${where}.` }),
+      previewHtml({
+        group: component.group,
+        images,
+        fallback: `No capture yet. Code: ${where}.`,
+      }),
     );
   }
   const described = new Set(components.map((component) => component.name));
   for (const [name, paths] of code) {
-    if (!described.has(name)) warnings.push(`${paths.join(", ")} has no "### ${name}" in ${COMPONENTS_DOC}.`);
+    if (!described.has(name))
+      warnings.push(
+        `${paths.join(", ")} has no "### ${name}" in ${COMPONENTS_DOC}.`,
+      );
   }
-  const galleries = captures.filter((file) => /^gallery-.*\.png$/.test(file)).sort();
+  const galleries = captures
+    .filter((file) => /^gallery-.*\.png$/.test(file))
+    .sort();
   if (galleries.length) {
     files.set(
       "project/components/Gallery/README.md",
@@ -960,11 +1184,17 @@ export async function generate(argv = [], overrides = {}) {
       "project/components/Gallery/preview.html",
       previewHtml({
         group: "Gallery",
-        images: galleries.map((file) => ({ alt: file.replace(/\.png$/, ""), bytes: readFileSync(join(args.captures, file)) })),
+        images: galleries.map((file) => ({
+          alt: file.replace(/\.png$/, ""),
+          bytes: readFileSync(join(args.captures, file)),
+        })),
       }),
     );
   }
-  files.set("project/components/Cover/preview.html", buildCover({ tokens, date }));
+  files.set(
+    "project/components/Cover/preview.html",
+    buildCover({ tokens, date }),
+  );
 
   if (args.newIndex) {
     const at = now.toISOString();
@@ -980,9 +1210,17 @@ export async function generate(argv = [], overrides = {}) {
       assetGroups: {},
       blobs: {},
       docs: { sections: [] },
-      lastChange: { by: args.by, at, via: "Claude Code", note: `Generated from the repo at commit ${shortSha}.` },
+      lastChange: {
+        by: args.by,
+        at,
+        via: "Claude Code",
+        note: `Generated from the repo at commit ${shortSha}.`,
+      },
     };
-    files.set("project/design-system.json", `${JSON.stringify(index, null, 2)}\n`);
+    files.set(
+      "project/design-system.json",
+      `${JSON.stringify(index, null, 2)}\n`,
+    );
   }
 
   claimOut(args.out);
@@ -997,7 +1235,9 @@ if (isInvokedDirectly(import.meta.url)) {
   try {
     const { out, files, warnings } = await generate(process.argv.slice(2));
     for (const warning of warnings) console.warn(`warning: ${warning}`);
-    console.error(`Wrote ${files.length} files under ${relative(ROOT, out) || out}/`);
+    console.error(
+      `Wrote ${files.length} files under ${relative(ROOT, out) || out}/`,
+    );
     console.log(JSON.stringify(files));
   } catch (error) {
     console.error(`error: ${error.message}`);
