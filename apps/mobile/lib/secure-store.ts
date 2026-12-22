@@ -1,10 +1,10 @@
 import * as SecureStore from "expo-secure-store";
 
 /**
- * The one seam every SecureStore read and write in this app goes through.
+ * The seam the sign-in's SecureStore reads and writes go through.
  *
- * `auth-token.ts` and `lib/supabase.ts` are the only two callers, and both
- * import from here rather than from `expo-secure-store` directly, so that the
+ * `session-store.ts` and `auth-token.ts` import from here rather than from
+ * `expo-secure-store` directly, so that the
  * web build can substitute `secure-store.web.ts` by Metro's platform-extension
  * resolution. On native this file is a pass-through and adds no behaviour.
  *

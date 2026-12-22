@@ -119,36 +119,29 @@ describe("createFreshAuthTokenReader (#3907)", () => {
         mirror = after;
         return { data: { session: null }, error: null };
       });
-      const onSessionUnreadable = vi.fn();
-      const read = createFreshAuthTokenReader({
+      return createFreshAuthTokenReader({
         readToken: async () => mirror,
         getSupabase: () => supabase as never,
-        onSessionUnreadable,
         now: () => NOW,
       });
-      return { read, onSessionUnreadable };
     }
     const stale = tokenExpiringAt(NOW - 1_000);
 
     it("sends no token once the member is signed out", async () => {
-      const { read, onSessionUnreadable } = readAcross(stale, null);
-      await expect(read()).resolves.toBeNull();
-      expect(onSessionUnreadable).not.toHaveBeenCalled();
+      await expect(readAcross(stale, null)()).resolves.toBeNull();
     });
 
     it("never sends a signed-in member's request with no token (#8725)", async () => {
-      const { read, onSessionUnreadable } = readAcross(stale, stale);
-      await expect(read()).rejects.toThrow(SIGN_IN_REFRESH_UNREACHABLE_MESSAGE);
-      expect(onSessionUnreadable).toHaveBeenCalledTimes(1);
+      await expect(readAcross(stale, stale)()).rejects.toThrow(
+        SIGN_IN_REFRESH_UNREACHABLE_MESSAGE,
+      );
     });
 
     it("sends the held token while it is still valid, or once refreshed", async () => {
       const lapsing = tokenExpiringAt(NOW + 30_000);
-      await expect(readAcross(lapsing, lapsing).read()).resolves.toBe(lapsing);
+      await expect(readAcross(lapsing, lapsing)()).resolves.toBe(lapsing);
       const refreshed = tokenExpiringAt(NOW + 60 * 60_000);
-      await expect(readAcross(stale, refreshed).read()).resolves.toBe(
-        refreshed,
-      );
+      await expect(readAcross(stale, refreshed)()).resolves.toBe(refreshed);
     });
   });
 

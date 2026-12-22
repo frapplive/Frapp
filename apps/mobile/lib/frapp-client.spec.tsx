@@ -29,7 +29,6 @@ vi.mock("./launch/kept-shell-provider", () => ({
   KeptShellProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock("./auth-token", () => ({
-  AUTH_TOKEN_STORAGE_KEY: "frapp.auth.token",
   readAuthToken: vi.fn(async () => null),
 }));
 

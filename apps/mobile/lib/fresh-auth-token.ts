@@ -76,8 +76,7 @@ export type FreshAuthTokenReader = (() => Promise<string | null>) & {
  *
  * Web never had this: its reader asks `getSession()` on every request
  * (`apps/web/lib/providers/frapp-client-provider.tsx`). Mobile keeps the cheap
- * mirror on the hot path, because `getSession()` reads the chunked SecureStore
- * session every time, and asks Auth only when the mirror can't be used.
+ * mirror on the hot path, and asks Auth only when the mirror can't be used.
  * `getSession()` refreshes an expiring session, and supabase-js shares one
  * refresh between concurrent callers, so a burst waits on a single refresh.
  *
@@ -99,8 +98,6 @@ export type FreshAuthTokenReader = (() => Promise<string | null>) & {
 export function createFreshAuthTokenReader(deps: {
   readToken: () => Promise<string | null>;
   getSupabase: () => SupabaseClient | null;
-  /** The app holds a token but storage gave Auth no session (#8725). */
-  onSessionUnreadable?: () => void;
   now?: () => number;
 }): FreshAuthTokenReader {
   const now = deps.now ?? Date.now;
@@ -147,15 +144,14 @@ export function createFreshAuthTokenReader(deps: {
     if (!data.session) {
       // No error and no session is a signed-out client, which has cleared the
       // mirror too: send no token. With a token still in the mirror, the
-      // session couldn't be read (a locked phone refuses the keychain, and the
-      // adapter answers that as "none"). Sending no token then is how a whole
-      // screen was refused (FRAPP-API-E, #8725), so an expired one is held
-      // back like the unreachable refresh above.
+      // sign-out is on its way there, or the keychain never gave the session
+      // up (`lib/session-store.ts` reports that). Sending no token then is how
+      // a whole screen was refused (FRAPP-API-E, #8725), so an expired one is
+      // held back like the unreachable refresh above.
       const held = await deps.readToken();
       if (!held) return null;
       const heldTimes = accessTokenTimes(held);
       if (!heldTimes || heldTimes.expiresAt > now() + offsetMs) return held;
-      deps.onSessionUnreadable?.();
       throw new TypeError(SIGN_IN_REFRESH_UNREACHABLE_MESSAGE);
     }
     const fresh = data.session.access_token;
