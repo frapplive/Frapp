@@ -129,12 +129,8 @@ import { toast } from "../ui/toast";
 import { useConversationBackground } from "@repo/hooks/conversation-background";
 import { ChatBackground } from "./chat-background";
 import { useConnection } from "@/lib/connection/use-connection";
-import {
-  Composer,
-  ComposerHeld,
-  ComposerRefusal,
-  type ComposerSend,
-} from "./composer";
+import { Composer, type ComposerSend } from "./composer";
+import { ComposerHeld, ComposerRefusal } from "./composer-box";
 import { EventInviteSheet } from "./event-invite-sheet";
 import { useComposerAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
