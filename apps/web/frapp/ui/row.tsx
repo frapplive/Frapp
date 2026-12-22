@@ -97,6 +97,7 @@ function RowFrame({
   current,
   radio = false,
   wrap = false,
+  trailingFolds = false,
   menu,
   setting,
   member,
@@ -119,6 +120,8 @@ function RowFrame({
   radio?: boolean;
   /** The meta line may take two lines (`Row`'s `wrap`). */
   wrap?: boolean;
+  /** The trailing slot drops under the title (`Row`'s `trailingFolds`). */
+  trailingFolds?: boolean;
   /** A right click on the row opens this menu (`Row`'s `menu`). */
   menu?: { entries: MenuEntries; label: string };
   /** The Settings entry this row draws (`settingMark`, #7900). */
@@ -136,6 +139,7 @@ function RowFrame({
       className={cn(
         "fr:relative fr:flex fr:items-center fr:gap-3.5 fr:border-t fr:border-line fr:px-control-inset fr:transition-colors fr:first:border-t-0",
         ROW_SIZE_CLASSES[size],
+        trailingFolds && "fr:flex-wrap fr:gap-y-1",
         current
           ? "fr:bg-held"
           : pressable &&
@@ -146,7 +150,12 @@ function RowFrame({
       {lead ? (
         <div className="fr:flex fr:shrink-0 fr:items-center">{lead}</div>
       ) : null}
-      <div className="fr:min-w-0 fr:flex-1">
+      <div
+        className={cn(
+          "fr:flex-1",
+          trailingFolds ? "fr:min-w-pane-title-floor" : "fr:min-w-0",
+        )}
+      >
         {target}
         {meta ? (
           <div
@@ -166,7 +175,8 @@ function RowFrame({
         ) : null}
       </div>
       {trailing ? (
-        <div className="fr:relative fr:flex fr:shrink-0 fr:items-center fr:gap-2">
+        // A mark alone is part of the row: a press on it opens the row.
+        <div className="fr:relative fr:ml-auto fr:flex fr:shrink-0 fr:items-center fr:gap-2 fr:has-[>svg:only-child]:pointer-events-none">
           {trailing}
         </div>
       ) : null}
@@ -193,8 +203,10 @@ export function Row({
   emphasis = "normal",
   onOpen,
   href,
+  newTab = false,
   current = false,
   wrap = false,
+  trailingFolds = false,
   menu,
   menuLabel,
   setting,
@@ -220,6 +232,8 @@ export function Row({
   onOpen?: () => void;
   /** Or the address it opens. */
   href?: string;
+  /** With `href`: another site's address, which opens in its own tab. */
+  newTab?: boolean;
   /** This row's thing is the one open beside the list. */
   current?: boolean;
   /**
@@ -229,6 +243,12 @@ export function Row({
    * row keeps one line (P5.1).
    */
   wrap?: boolean;
+  /**
+   * In a phone's window the trailing slot drops to a line of its own rather
+   * than squeeze the title out: a row whose buttons answer for the thing it
+   * names (a council's Accept, #8570), which must never lose that name.
+   */
+  trailingFolds?: boolean;
   /**
    * The thing's menu, opened by a right click anywhere on the row: the same
    * entries as the ⋯ the caller draws in `trailing` (`MoreMenu`), which
@@ -274,11 +294,23 @@ export function Row({
       pressable={Boolean(onOpen ?? href)}
       current={current}
       wrap={wrap}
+      trailingFolds={trailingFolds}
       setting={setting}
       member={member}
       className={className}
       target={
-        href ? (
+        href && newTab ? (
+          <a
+            {...recorded}
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={label}
+            className={targetClass}
+          >
+            {title}
+          </a>
+        ) : href ? (
           // A client navigation, as the sidebar's rows are: the window, the
           // cache and a showing toast all stay.
           <Link

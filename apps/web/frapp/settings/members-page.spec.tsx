@@ -280,6 +280,43 @@ describe("Members and invites", () => {
     expect(state.turn).toHaveBeenCalledWith(false);
   });
 
+  it("copies one link, and that link's own button says how it went (#8554)", async () => {
+    state.joinLinks = [
+      {
+        id: "l1",
+        role: "Alumni",
+        token: "tok-alumni",
+        status: "pending",
+        expires_at: "2026-12-28T17:00:00Z",
+      },
+      {
+        id: "l2",
+        role: "New Member",
+        token: "tok-new",
+        status: "pending",
+        expires_at: "2026-12-28T17:00:00Z",
+      },
+    ];
+    const user = userEvent.setup();
+    const write = vi.spyOn(navigator.clipboard, "writeText");
+    render(<MembersPage context={context()} />);
+    await user.click(screen.getByRole("button", { name: "Join link" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const second = dialog.getAllByRole("button", { name: "Copy link" })[1]!;
+    await user.click(second);
+    expect(write).toHaveBeenCalledWith(
+      `${window.location.origin}/join?token=tok-new`,
+    );
+    await vi.waitFor(() => expect(second).toHaveTextContent("Copied"));
+    expect(dialog.getAllByRole("button", { name: "Copy link" })).toHaveLength(
+      1,
+    );
+
+    write.mockRejectedValueOnce(new Error("refused"));
+    await user.click(second);
+    await vi.waitFor(() => expect(second).toHaveTextContent("Couldn't copy"));
+  });
+
   it("says a join link that couldn't turn on", async () => {
     state.joinOn = false;
     state.turn.mockRejectedValueOnce(new Error("nope"));

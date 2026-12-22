@@ -17,6 +17,7 @@ import {
   rushSignupsToday,
   type RushSignupCode,
 } from "@repo/hooks/rush-signups";
+import { rushMayBeDuplicate } from "@repo/hooks/rush-work";
 import {
   CONTROL_WORDS,
   INTEREST_FORM_LABEL_MAX_LENGTH,
@@ -29,6 +30,7 @@ import { Field, TextField } from "../ui/field";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
@@ -214,6 +216,11 @@ export function RecruitmentSignups({
                 lead={<Face size="medium" name={candidate.display_name} />}
                 title={candidate.display_name}
                 meta={formatTimeOfDay(candidate.created_at)}
+                trailing={
+                  rushMayBeDuplicate(candidate) ? (
+                    <StatusSymbol status="duplicate" />
+                  ) : undefined
+                }
                 onOpen={() => onOpen(candidate)}
               />
             ))}

@@ -87,21 +87,7 @@ describe('ResendEmailProvider', () => {
       expiresAt: null,
       extenderFirstName: 'Dev',
       house: {
-        input: {
-          classes: [{ id: 'c1', name: 'Spring 2027' }],
-          residents: [
-            {
-              id: 'm1',
-              name: 'O H',
-              photo: null,
-              classId: 'c1',
-              joinedAt: '2026-01-01T00:00:00.000Z',
-            },
-          ],
-          invitedPending: 0,
-          viewer: { seatClassId: 'c1' },
-          seenAt: null,
-        },
+        counts: { home: 1, total: 3, yours: 'seat' as const },
         marks: ['N'],
         accent: null,
       },
@@ -131,7 +117,7 @@ describe('ResendEmailProvider', () => {
       ).toBe('PNG');
       expect(body.html).toContain('src="cid:house"');
       expect(body.text).toContain(
-        "Northfield's house: 1 room, and a room waiting for you in the Spring 2027 class.",
+        "Northfield's house: 1 of 3 are home, and a room waiting for you in the Spring 2027 class.",
       );
     });
 

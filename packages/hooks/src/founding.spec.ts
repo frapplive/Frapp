@@ -6,7 +6,6 @@ import {
   directoryRowName,
   foundingChannelNames,
   foundingMarkChapter,
-  foundingMarkInk,
   isAlreadyOnFrapp,
   foundChapterBody,
   founderClassName,
@@ -103,7 +102,12 @@ describe("the founder's choice", () => {
 
   it("sends no directory id for a chapter described by hand", () => {
     const body = foundChapterBody(
-      choiceByHand({ org: "Northfield", chapter: "", school: "RS", archetype: "ifc" }),
+      choiceByHand({
+        org: "Northfield",
+        chapter: "",
+        school: "RS",
+        archetype: "ifc",
+      }),
     );
     expect("directory_id" in body).toBe(false);
   });
@@ -111,9 +115,10 @@ describe("the founder's choice", () => {
 
 describe("foundingChannelChips", () => {
   it("shows three, then a count", () => {
-    expect(
-      foundingChannelChips(["a", "b", "c", "d", "e", "f"]),
-    ).toEqual({ chips: ["a", "b", "c"], more: 3 });
+    expect(foundingChannelChips(["a", "b", "c", "d", "e", "f"])).toEqual({
+      chips: ["a", "b", "c"],
+      more: 3,
+    });
     expect(foundingChannelChips(["a"])).toEqual({ chips: ["a"], more: 0 });
   });
 });
@@ -150,7 +155,11 @@ describe("foundingArrival", () => {
   it("counts everyone home and names the newest brother, never the founder", () => {
     expect(foundingArrival(HOUSE, "2026-12-13T20:01:00.000Z")).toEqual({
       home: 3,
-      newest: { memberId: "m-chris", name: "Chris Okafor", className: "Fall 2024" },
+      newest: {
+        memberId: "m-chris",
+        name: "Chris Okafor",
+        className: "Fall 2024",
+      },
       arrivedIds: ["m-dev", "m-chris"],
     });
   });
@@ -185,9 +194,9 @@ describe("founderClassName", () => {
 
 describe("foundingShareText", () => {
   it("puts the message before the link", () => {
-    expect(foundingShareText(" Grab your seat ", "https://x/join?token=t")).toBe(
-      "Grab your seat https://x/join?token=t",
-    );
+    expect(
+      foundingShareText(" Grab your seat ", "https://x/join?token=t"),
+    ).toBe("Grab your seat https://x/join?token=t");
     expect(foundingShareText("", "https://x")).toBe("https://x");
   });
 });
@@ -196,7 +205,12 @@ describe("the pieces both apps share (#6562 review)", () => {
   it("names a row the same on both apps", () => {
     expect(directoryRowName(ROW)).toBe("Phi Gamma Delta · Tau Nu");
     expect(
-      directoryRowName({ ...ROW, org_name: "", org_letters: "ΣΧ", chapter_designation: null }),
+      directoryRowName({
+        ...ROW,
+        org_name: "",
+        org_letters: "ΣΧ",
+        chapter_designation: null,
+      }),
     ).toBe("ΣΧ");
   });
 
@@ -206,7 +220,7 @@ describe("the pieces both apps share (#6562 review)", () => {
     expect(isAlreadyOnFrapp(new Error("x"))).toBe(false);
   });
 
-  it("draws the gable under the name the chapter will have", () => {
+  it("draws the mark under the name the chapter will have", () => {
     const choice = choiceByHand({
       org: "Northfield",
       chapter: "Alpha",
@@ -214,13 +228,6 @@ describe("the pieces both apps share (#6562 review)", () => {
       archetype: "ifc",
     });
     expect(foundingMarkChapter(choice).name).toBe("Northfield");
-  });
-
-  it("picks the ink that contrasts more, on both apps", () => {
-    const inks = { light: "#F5F5F5", dark: "#111111" };
-    expect(foundingMarkInk("#1D2F6F", inks)).toBe("#F5F5F5");
-    expect(foundingMarkInk("#F2C14E", inks)).toBe("#111111");
-    expect(foundingMarkInk("nope", inks)).toBeNull();
   });
 
   it("names the channels without direct messages or hidden ones", () => {

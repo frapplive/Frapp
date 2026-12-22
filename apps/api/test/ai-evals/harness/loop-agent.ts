@@ -46,6 +46,7 @@ import {
   SearchMessagesTool,
   SearchRecordsTool,
 } from '../../../src/application/services/ask/agent/tools-conversations';
+import { AskLinksService } from '../../../src/application/services/ask/ask-links.service';
 import { AskService } from '../../../src/application/services/ask/ask.service';
 import type { MaskedChatMessage } from '../../../src/application/services/chat-block-mask';
 import { ChatCatchUpService } from '../../../src/application/services/chat-catch-up/chat-catch-up.service';
@@ -563,7 +564,6 @@ export function createLoopAgent(
           world.rbac as never,
           world.members as never,
           world.users as never,
-          { keep: () => Promise.resolve(false) } as never,
           new AgentLoopService(gateway),
           world.readTools,
           // The trace is the product's record of a turn; a run reads the
@@ -571,6 +571,10 @@ export function createLoopAgent(
           { record: () => Promise.resolve(false) } as never,
           world.from,
           world.proposeTools,
+          // No message in a world has a link preview.
+          new AskLinksService({
+            findCards: () => Promise.resolve(new Map()),
+          } as never),
         );
         const from = invocation.from;
 
@@ -585,7 +589,6 @@ export function createLoopAgent(
             ...(invocation.history ? { history: invocation.history } : {}),
             enabledModules: null,
             timeZone: 'America/New_York',
-            savedNoticeShown: false,
             // A client that draws every card an answer comes with; passing this
             // on corpus cases too ensures AskService reaches the propose-tool
             // permission filter rather than withholding proposeTools upfront.

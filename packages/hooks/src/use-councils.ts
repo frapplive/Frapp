@@ -66,8 +66,8 @@ export function useCouncil(
 /**
  * What a council is, as its pages name it (#7695): its type's name and its
  * school, from the council's own read, else the space's row while that read
- * is out. The Chapters header and the council's profile say it from here,
- * on web and the phone.
+ * is out. The council's profile says both from here, and its Chapters the
+ * school alone (#8570), on web and the phone.
  */
 export function councilIdentity(
   council:

@@ -21,11 +21,12 @@
 export const CI_CHECKS = [
   // Shared packages compile.
   "packages-build",
-  // ESLint + TypeScript (all workspaces) + `npm run check:ui-rules`;
+  // `npm run check:ui-rules`. ESLint and TypeScript are not here, whatever the
+  // name says: `clean-checkout-typecheck` runs both, once (#8636);
   // `npm run build -w apps/api` (`nest build`, as the API image runs it);
   // `npm run build -w apps/desktop` and `npm run build:staging -w apps/desktop`
   // (Frapp and Frapp Staging shell builds); landing, `apps/desktop`,
-  // `frapp-console`, plus `@repo/validation`, `@repo/color`,
+  // `frapp-console` (when `changes.console` matches), plus `@repo/validation`, `@repo/color`,
   // `@repo/formatting`, `@repo/org-archetypes`, `@repo/observability`,
   // `@repo/chapter-theme`, `@repo/theme` and `@repo/api-sdk` unit tests;
   // plus `npm run check:brand-assets` and `npm run check:edge-functions`
@@ -45,7 +46,7 @@ export const CI_CHECKS = [
   // Migration filename + promotion/rollback doc validation.
   "migration-safety",
   // `check:expo-sdk-line` + mobile iOS production bundle (`expo export`, before
-  // any package build) + lint + typecheck + Vitest unit tests +
+  // any package build) + Vitest unit tests +
   // `check:mobile-native-version` + `check:mobile-native-declarations` +
   // `expo prebuild`. Skipped on a PR whose every file is outside what it reads
   // (`changes.mobile`).
@@ -56,14 +57,6 @@ export const CI_CHECKS = [
   // an open PR's CI, so a PR whose last run predates this job never reports it
   // and needs `main` merged in (Update branch) once after the roster is applied.
   "mobile-tests-tokyo",
-  // The phone picture check (#8381; Paul, 2026-12-19): the iPhone simulator on
-  // a macOS runner walks apps/mobile/pictures/flow.yaml against recorded
-  // answers and fails while a picture differs from the approved one. Gated
-  // on `changes.phone_pictures` (the app's own files, packages, the lockfile
-  // and the check's scripts). ROLLOUT: same caveats as mobile-tests-tokyo; an open
-  // phone PR also has to commit its pictures to `approved/` once the roster
-  // is applied.
-  "phone-pictures",
   // `node --test` over `scripts/ci/__tests__/` (`npm run test:ci-scripts`),
   // covering the gate and deploy scripts under both `scripts/` and
   // `scripts/ci/`, plus every `*.test.sh` shell suite (#802). On a pull
@@ -81,6 +74,7 @@ export const CI_CHECKS = [
   // § Prerequisites, which also covers the `--dry-run` separator trap). The notes below that say "same
   // caveat as secret-scan" inherit this one.
   "secret-scan",
+  // ESLint + TypeScript over every workspace, the one job that runs them:
   // `npm ci && check-types && lint` with no prebuilt packages, so a regression
   // in turbo.json's `^build` dependency fails here. ROLLOUT: same caveat as
   // secret-scan.
@@ -122,7 +116,8 @@ export const CI_CHECKS = [
   // nothing, the API answers no 5xx, and a sent message is there for a
   // second, fresh browser. Those screens and no others: the lists are in
   // apps/web/tests/visual/app-walk.spec.ts (#8054). It counts nothing, so it
-  // has no baseline; `web-request-budget` holds the counts and stays advisory.
+  // has no baseline; the counts are `request-budget.spec.ts`'s, an advisory step
+  // on the same stack.
   // Path-gated on `changes.web` or `changes.api`. ROLLOUT: same caveat as
   // secret-scan.
   "web-app-walk",
@@ -218,9 +213,8 @@ export const MERGE_QUEUE = {
   // A failing entry is dropped and the ones behind it rebuilt without it, so one
   // red PR never merges on the strength of a later entry's green.
   grouping_strategy: "ALLGREEN",
-  // Longer than the slowest required job's own timeout: `phone-pictures`
-  // (ci.yml, 90 minutes: a cold build of the phone app is about 50, and its
-  // walk may take two goes). A runner backlog longer than this still drops
-  // entries from the queue; they are re-queued by hand.
-  check_response_timeout_minutes: 100,
+  // Longer than the slowest required job's own timeout: `migration-replay`
+  // (migration-drift-gate.yml, 50 minutes). A runner backlog longer than this
+  // still drops entries from the queue; they are re-queued by hand.
+  check_response_timeout_minutes: 60,
 };

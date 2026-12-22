@@ -75,7 +75,7 @@ export function LinkMeeting({
         open={link.open}
         onClose={() => link.setOpen(false)}
         title={adding ? C.add : C.link}
-        back={adding ? { label: C.back, onBack: link.toPick } : undefined}
+        onStepBack={adding ? link.toPick : undefined}
         edge={adding ? "inset" : "flush"}
       >
         {adding ? (

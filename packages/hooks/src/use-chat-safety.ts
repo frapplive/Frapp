@@ -12,7 +12,6 @@ import { throwUnlessOk, type components } from "@repo/api-sdk";
 import type { BlockListStatus } from "@repo/validation";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import {
-  bookmarkKeys,
   CHANNEL_LIST_KEY,
   CHANNEL_LATEST_MESSAGES_KEY,
   CHANNEL_UNREAD_COUNTS_KEY,
@@ -30,9 +29,8 @@ import { notificationKeys } from "./use-notifications";
 // `POST /v1/chat/reports` and `GET|POST|DELETE /v1/chat/blocks`. Contract:
 // `spec/behavior/chat/README.md` § Report and block.
 //
-// These hooks deliberately stop at the block list and the server-masked
-// surfaces this package owns (bookmarks). Refreshing a chat thread's message
-// cache is the caller's job: that cache's key lives in `@repo/chat-core`, which
+// These hooks deliberately stop at the block list and the unread counts.
+// Refreshing a chat thread's message cache is the caller's job: that cache's key lives in `@repo/chat-core`, which
 // this leaf package must not depend on (see `use-points.ts`), so each app
 // composes it where it has both halves in scope.
 
@@ -313,15 +311,10 @@ async function applyConfirmedBlockChange(
   const lists = chatBlockKeys.lists(chapterId);
   await queryClient.cancelQueries({ queryKey: lists });
   void queryClient.invalidateQueries({ queryKey: lists });
-  // Bookmarks are served through the same server-side mask as the timeline,
-  // so a cached panel still shows whatever the old list let through.
-  void queryClient.invalidateQueries({
-    queryKey: bookmarkKeys.lists(chapterId),
-  });
-  // So are the unread and mention counts: `get_channel_unread_counts` skips a
-  // sender the caller blocked (#2521). Without this a block leaves the blocked
-  // member's messages on the badges, and an unblock leaves them off, until
-  // something next refetches the counts.
+  // The unread and mention counts follow the list too:
+  // `get_channel_unread_counts` skips a sender the caller blocked (#2521).
+  // Without this a block leaves the blocked member's messages on the badges,
+  // and an unblock leaves them off, until something next refetches the counts.
   void queryClient.invalidateQueries({
     queryKey: CHANNEL_UNREAD_COUNTS_KEY,
   });

@@ -47,7 +47,10 @@ describe('ChatController', () => {
     >
   >;
   let attachments: jest.Mocked<
-    Pick<ChatAttachmentService, 'requestChatUploadUrl'>
+    Pick<
+      ChatAttachmentService,
+      'requestChatUploadUrl' | 'requestChatUploadUrls'
+    >
   >;
   let categories: jest.Mocked<
     Pick<
@@ -67,7 +70,10 @@ describe('ChatController', () => {
     gifs = { messageGif: jest.fn(), recordShare: jest.fn() };
     findTimes = { schedule: jest.fn() };
     rbacService = { memberHasAnyPermission: jest.fn() };
-    attachments = { requestChatUploadUrl: jest.fn() };
+    attachments = {
+      requestChatUploadUrl: jest.fn(),
+      requestChatUploadUrls: jest.fn(),
+    };
     categories = {
       updateCategory: jest.fn(),
       deleteCategory: jest.fn(),
@@ -979,6 +985,103 @@ describe('ChatController', () => {
 
       await expect(
         controller.requestUploadUrl('chan-1', 'ch-1', 'user-1', dto),
+      ).rejects.toBeInstanceOf(InternalServerErrorException);
+    });
+  });
+  describe('requestUploadUrls (one request per pick, #8530)', () => {
+    it("maps the service's camelCase files and tickets, in order", async () => {
+      (attachments.requestChatUploadUrls as jest.Mock).mockResolvedValue([
+        {
+          signedUrl: 'https://storage.example/put-1',
+          storagePath: 'chapters/ch-1/chat/chan-1/msg-1/one.jpg',
+          messageId: 'msg-1',
+          previewSignedUrl: 'https://storage.example/put-1-preview',
+          previewStoragePath:
+            'chapters/ch-1/chat/chan-1/msg-1/preview/preview.jpg',
+        },
+        {
+          signedUrl: 'https://storage.example/put-2',
+          storagePath: 'chapters/ch-1/chat/chan-1/msg-2/two.pdf',
+          messageId: 'msg-2',
+        },
+      ]);
+
+      const result = await controller.requestUploadUrls(
+        'chan-1',
+        'ch-1',
+        'user-1',
+        {
+          files: [
+            {
+              filename: 'one.jpg',
+              content_type: 'image/jpeg',
+              size_bytes: 1200,
+              with_preview: true,
+            },
+            { filename: 'two.pdf', content_type: 'application/pdf' },
+          ],
+          for_thread: true,
+        },
+      );
+
+      expect(attachments.requestChatUploadUrls).toHaveBeenCalledWith(
+        'chan-1',
+        'ch-1',
+        'user-1',
+        [
+          {
+            filename: 'one.jpg',
+            contentType: 'image/jpeg',
+            sizeBytes: 1200,
+            withPreview: true,
+            durationSeconds: undefined,
+          },
+          {
+            filename: 'two.pdf',
+            contentType: 'application/pdf',
+            sizeBytes: undefined,
+            withPreview: false,
+            durationSeconds: undefined,
+          },
+        ],
+        true,
+      );
+      expect(result).toEqual({
+        tickets: [
+          {
+            upload_url: 'https://storage.example/put-1',
+            storage_path: 'chapters/ch-1/chat/chan-1/msg-1/one.jpg',
+            message_id: 'msg-1',
+            preview_upload_url: 'https://storage.example/put-1-preview',
+            preview_storage_path:
+              'chapters/ch-1/chat/chan-1/msg-1/preview/preview.jpg',
+          },
+          {
+            upload_url: 'https://storage.example/put-2',
+            storage_path: 'chapters/ch-1/chat/chan-1/msg-2/two.pdf',
+            message_id: 'msg-2',
+          },
+        ],
+      });
+    });
+
+    it('fails closed when any ticket lacks its signed URL', async () => {
+      (attachments.requestChatUploadUrls as jest.Mock).mockResolvedValue([
+        {
+          signedUrl: 'https://storage.example/put-1',
+          storagePath: 'chapters/ch-1/chat/chan-1/msg-1/one.jpg',
+          messageId: 'msg-1',
+        },
+        { signedUrl: '', storagePath: 'x', messageId: 'msg-2' },
+      ]);
+
+      await expect(
+        controller.requestUploadUrls('chan-1', 'ch-1', 'user-1', {
+          files: [
+            { filename: 'one.jpg', content_type: 'image/jpeg' },
+            { filename: 'two.jpg', content_type: 'image/jpeg' },
+          ],
+        }),
       ).rejects.toBeInstanceOf(InternalServerErrorException);
     });
   });

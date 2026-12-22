@@ -106,8 +106,16 @@ export function PickerPill({
  * A row in a picker's list: a menu's row, drawn for cmdk's attributes.
  * `./menu.tsx` holds the same look for Radix's.
  */
-export const OPTION_ROW_CLASS =
-  "fr:flex fr:min-h-menu-row fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-tile fr:px-2.5 fr:py-1.5 fr:text-label fr:font-medium fr:text-text fr:outline-none fr:select-none fr:data-[selected=true]:bg-fill-active fr:data-[disabled=true]:cursor-default fr:data-[disabled=true]:text-text-off";
+const OPTION_ROW_SHAPE_CLASS =
+  "fr:flex fr:min-h-menu-row fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-tile fr:px-2.5 fr:py-1.5 fr:text-label fr:font-medium fr:text-text fr:outline-none fr:select-none fr:data-[disabled=true]:cursor-default fr:data-[disabled=true]:text-text-off";
+export const OPTION_ROW_CLASS = `${OPTION_ROW_SHAPE_CLASS} fr:data-[selected=true]:bg-fill-active`;
+
+/**
+ * The picked row of a list whose pick isn't its commit (Add to Documents'
+ * folders, which wait for Add): in the chapter's colour, so it still shows
+ * once the pointer or the arrows have moved on.
+ */
+export const OPTION_ROW_PICKED_CLASS = `${OPTION_ROW_SHAPE_CLASS} fr:bg-accent-subtle-bg`;
 
 /** The list a picker scrolls: eight rows tall at most. */
 export const OPTION_LIST_CLASS =
@@ -336,7 +344,7 @@ export function PickerList<T extends string>({
 }
 
 /** A heading over a run of options, as a menu's quiet line. */
-const OPTION_GROUP_CLASS =
+export const OPTION_GROUP_CLASS =
   "fr:[&_[cmdk-group-heading]]:px-2.5 fr:[&_[cmdk-group-heading]]:pt-2 fr:[&_[cmdk-group-heading]]:pb-1 fr:[&_[cmdk-group-heading]]:text-meta fr:[&_[cmdk-group-heading]]:font-semibold fr:[&_[cmdk-group-heading]]:text-text-muted";
 
 /** The options in runs of one group each, in their order. */

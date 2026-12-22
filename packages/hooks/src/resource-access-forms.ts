@@ -13,7 +13,10 @@ import {
   type AccessState,
   type FolderLists,
 } from "./resource-access";
-import type { documentAccessChoices, useSetDocumentAccess } from "./use-documents";
+import type {
+  documentAccessChoices,
+  useSetDocumentAccess,
+} from "./use-documents";
 
 /**
  * What Resources' "Who can see and edit" screens do above their drawing
@@ -22,7 +25,9 @@ import type { documentAccessChoices, useSetDocumentAccess } from "./use-document
  */
 
 /** A picker's options for `levels`, each with what it lets someone do. */
-export function accessLevelOptions<T extends AccessLevel>(levels: readonly T[]) {
+export function accessLevelOptions<T extends AccessLevel>(
+  levels: readonly T[],
+) {
   return levels.map((level) => ({
     value: level,
     label: ACCESS_WORDS.levels[level],
@@ -50,10 +55,14 @@ export function folderAccessStart(
     outranking: readonly string[];
   },
 ): AccessState {
-  return folderAccessState(folder, selectChannelAccessOptions(options.options), {
-    keptTiers: options.kept_tiers,
-    outranking: options.outranking,
-  });
+  return folderAccessState(
+    folder,
+    selectChannelAccessOptions(options.options),
+    {
+      keptTiers: options.kept_tiers,
+      outranking: options.outranking,
+    },
+  );
 }
 
 /** What a file's own list may name: the tiers and roles a member is given. */
@@ -61,8 +70,36 @@ export function fileAccessOptions(
   choices: ReturnType<typeof documentAccessChoices>,
 ): ChannelAccessOption[] {
   return choices.options.filter(
-    (option) => (option.kind === "tier" || option.kind === "role") && !option.hidden,
+    (option) =>
+      (option.kind === "tier" || option.kind === "role") && !option.hidden,
   );
+}
+
+/**
+ * The tiers and roles ticked for one file, starting from `start` or from the
+ * ones the member can't leave off (`locked`), which stay ticked and fixed.
+ */
+export function useAccessPicks(
+  start: readonly string[] | null,
+  locked: readonly string[],
+) {
+  // Null until something is ticked: `locked` may still be on its way.
+  const [own, setOwn] = useState<readonly string[] | null>(start);
+  const picked = own ?? locked;
+  const fixed = new Set(locked.map((entry) => entry.toLowerCase()));
+  return {
+    picked,
+    /** An entry the member can't leave off: ticked and fixed. */
+    isFixed: (entry: string) => fixed.has(entry.toLowerCase()),
+    isPicked: (entry: string) =>
+      fixed.has(entry.toLowerCase()) || picked.includes(entry),
+    setPicked: (entry: string, on: boolean) =>
+      setOwn((held) =>
+        on
+          ? [...(held ?? locked), entry]
+          : (held ?? locked).filter((other) => other !== entry),
+      ),
+  };
 }
 
 /**
@@ -87,9 +124,8 @@ export function useFileAccessForm({
   const [mode, setMode] = useState<"folder" | "only">(
     doc.who_can_see === null ? "folder" : "only",
   );
-  const [picked, setPicked] = useState<string[]>(doc.who_can_see ?? [...locked]);
+  const { picked, ...picks } = useAccessPicks(doc.who_can_see, locked);
   const [failure, setFailure] = useState<string | null>(null);
-  const fixed = new Set(locked.map((entry) => entry.toLowerCase()));
 
   const submit = () => {
     setFailure(null);
@@ -101,7 +137,9 @@ export function useFileAccessForm({
       {
         onSuccess: () => onSaved(ACCESS_WORDS.saved),
         onError: (error) =>
-          setFailure(errorCopy(error, undefined, { serverWritesForMembers: true })),
+          setFailure(
+            errorCopy(error, undefined, { serverWritesForMembers: true }),
+          ),
       },
     );
   };
@@ -112,15 +150,9 @@ export function useFileAccessForm({
     failure,
     pending: save.isPending,
     /** Why Save waits: "Only these" with nothing picked. */
-    unmet: mode === "only" && picked.length === 0 ? ACCESS_WORDS.onlyThese : null,
-    /** An entry the member can't leave off: ticked and fixed. */
-    isFixed: (entry: string) => fixed.has(entry.toLowerCase()),
-    isPicked: (entry: string) =>
-      fixed.has(entry.toLowerCase()) || picked.includes(entry),
-    setPicked: (entry: string, on: boolean) =>
-      setPicked((current) =>
-        on ? [...current, entry] : current.filter((other) => other !== entry),
-      ),
+    unmet:
+      mode === "only" && picked.length === 0 ? ACCESS_WORDS.onlyThese : null,
+    ...picks,
     submit,
   };
 }

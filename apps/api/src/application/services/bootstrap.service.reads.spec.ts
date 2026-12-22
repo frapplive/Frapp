@@ -226,7 +226,6 @@ const READS = {
   chat_channel_categories: 1,
   chat_channels: 1,
   chat_member_blocks: 1,
-  chat_message_bookmarks: 1,
   chat_notification_preferences: 1,
   chat_sidebar_pins: 1,
   chat_sidebar_preferences: 1,

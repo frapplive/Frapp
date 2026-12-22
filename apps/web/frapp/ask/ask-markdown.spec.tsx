@@ -48,6 +48,35 @@ describe("AskMarkdown", () => {
     );
     expect(screen.queryByRole("link")).toBeNull();
   });
+
+  it("draws a listed address as a link by its name, and any other as words (#8555)", () => {
+    const listed = "https://drive.google.com/file/d/1a_B-c_D/view?usp=sharing";
+    render(
+      <AskMarkdown
+        text={`The form: ${listed} and [the dues page](https://example.test/pay) or https://example.test/x`}
+        citations={[]}
+        entities={[]}
+        links={[
+          {
+            url: listed,
+            title: "Officer form.pdf",
+            source: 0,
+            has_image: false,
+          },
+        ]}
+        marker={marker}
+      />,
+    );
+    const link = screen.getByRole("link");
+    expect(link).toHaveAccessibleName("Officer form.pdf");
+    expect(link).toHaveAttribute("href", listed);
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(screen.queryByText(/usp=sharing/)).toBeNull();
+    expect(link.closest("p")).toHaveTextContent(
+      "The form: Officer form.pdf and the dues page or https://example.test/x",
+    );
+  });
+
   it("draws a list as rows, each item's markers at its end, one per source (Paul, 2026-12-15)", () => {
     const first = "- **Roof:** leaks in two rooms. Quote due Friday.";
     const second = "- **Boiler:** needs a part.";

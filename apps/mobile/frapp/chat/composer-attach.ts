@@ -12,7 +12,7 @@ import {
   gifToSend,
   useGifAvailability,
   useMyPermissions,
-  useRequestChatUploadUrl,
+  useRequestChatUploadUrls,
   type GifResult,
 } from "@repo/hooks";
 import { type CreateKind, useKeptCreateKinds } from "@repo/hooks/create-drafts";
@@ -21,7 +21,7 @@ import {
   pickChatPhotos,
   recoverChatPhotos,
   takeChatPhotoFor,
-  uploadChatPhoto,
+  uploadChatPick,
   type ChatPhotoPickResult,
   type ChatPhotoTakeResult,
   type PickedChatPhoto,
@@ -146,28 +146,30 @@ function usePhotoAttach({
   retryPhoto: (key: string) => void;
   isOffline: boolean;
 }) {
-  const requestUploadUrl = useRequestChatUploadUrl();
+  const requestUploadUrls = useRequestChatUploadUrls();
   const room = CHAT_PHOTO_LIMIT - photos.length;
-  const requestUrl = requestUploadUrl.mutateAsync;
+  const requestUrls = requestUploadUrls.mutateAsync;
 
   const stage = useCallback(
-    (picked: readonly PickedChatPhoto[]) =>
+    (picked: readonly PickedChatPhoto[]) => {
+      // The pick's links come in one request (#8530); removing a photo
+      // before its turn takes it out of that request.
+      const removed = picked.map(() => new AbortController());
+      const uploads = uploadChatPick(channelId, picked, requestUrls, {
+        forThread,
+        removed: removed.map((controller) => controller.signal),
+      });
       addPhotos(
-        picked.map((photo) => ({
+        picked.map((photo, index) => ({
           previewUri: photo.previewUri,
           width: photo.width,
           height: photo.height,
-          upload: (onProgress) =>
-            uploadChatPhoto(
-              channelId,
-              photo,
-              requestUrl,
-              onProgress,
-              forThread ? { forThread: true } : undefined,
-            ),
+          upload: uploads[index]!,
+          cancel: () => removed[index]!.abort(),
         })),
-      ),
-    [addPhotos, channelId, requestUrl, forThread],
+      );
+    },
+    [addPhotos, channelId, requestUrls, forThread],
   );
   // The library and the camera share one pick: one is open at a time.
   const pick = usePhotoPick(forThread ? "thread" : "chat");

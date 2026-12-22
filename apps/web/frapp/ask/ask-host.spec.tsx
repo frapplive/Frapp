@@ -5,7 +5,6 @@ import type { AskAccess } from "@repo/validation";
 const state = vi.hoisted(() => ({
   askAccess: "yes" as AskAccess,
   previewing: false,
-  statusEnabled: [] as (boolean | undefined)[],
 }));
 
 vi.mock("@repo/hooks/use-ai-surfaces", () => ({
@@ -15,15 +14,10 @@ vi.mock("@repo/hooks", () => ({
   AskConversationProvider: ({ children }: { children: React.ReactNode }) =>
     children,
   useActiveChapterId: () => "chapter-1",
-  useAskStatus: (options?: { enabled?: boolean }) => {
-    state.statusEnabled.push(options?.enabled);
-    return {};
-  },
 }));
 // The channel's half of the conversation has its own spec.
 vi.mock("./ask-in-channel", () => ({
-  AskInChannelBridge: ({ children }: { children: React.ReactNode }) =>
-    children,
+  AskInChannelBridge: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock("../shell/use-shell-access", () => ({
   useShellAccess: () => ({ access: { kind: "chapter" } }),
@@ -44,17 +38,15 @@ describe("AskHost", () => {
   beforeEach(() => {
     state.askAccess = "yes";
     state.previewing = false;
-    state.statusEnabled = [];
   });
 
-  it("passes on the server's answer, and reads the saved line early once it is yes", () => {
+  it("passes on the server's answer", () => {
     render(
       <AskHost>
         <Probe />
       </AskHost>,
     );
     expect(screen.getByTestId("access")).toHaveTextContent("yes");
-    expect(state.statusEnabled).toContain(true);
   });
 
   it("says no to an officer viewing the chapter as a role, whose questions the preview refuses", () => {
@@ -65,7 +57,6 @@ describe("AskHost", () => {
       </AskHost>,
     );
     expect(screen.getByTestId("access")).toHaveTextContent("no");
-    expect(state.statusEnabled).not.toContain(true);
   });
 
   it("keeps what was typed for the next visit to the page", () => {

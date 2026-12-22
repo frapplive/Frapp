@@ -204,8 +204,8 @@ Why neither review setting is enabled: [`CONTRIBUTING.md` § PR review requireme
 | --- | --- |
 | `changes` | Required — computes path filters for path-gated jobs below |
 | `packages-build` | Required |
-| `lint-and-typecheck` | Required |
-| `clean-checkout-typecheck` | Required |
+| `lint-and-typecheck` | Required (the API and desktop builds, the UI rules and the packages' unit tests; lint and types moved to the row below in [#8636](https://github.com/frapplive/Frapp/issues/8636)) |
+| `clean-checkout-typecheck` | Required (`npm run check-types` and `npm run lint` over every workspace) |
 | `web-production-build` | Required |
 | `api-tests` | Required (path-gated) |
 | `web-tests` | Required (path-gated) |
@@ -216,15 +216,13 @@ Why neither review setting is enabled: [`CONTRIBUTING.md` § PR review requireme
 | `chapter-directory-seed` | Required (path-gated) |
 | `mobile-validate` | Required (path-gated) |
 | `mobile-tests-tokyo` | Required (path-gated) |
-| `phone-pictures` | Required (path-gated on `changes.phone_pictures`; macOS, iPhone simulator, #8381) |
 | `ci-scripts-tests` | Required (includes PR/queue `parked` hold guard) |
 | `dependency-audit` | Required (path-gated on `changes.deps`, #6571) |
 | `secret-scan` | Required |
 | `pglite-migrations` | Required (path-gated; added by [#2538](https://github.com/pdcarlson/Frapp/issues/2538)) |
 | `web-responsive-floor` | Required (path-gated; no-baseline Playwright floor) |
 | `landing-fold` | Required (path-gated; no-baseline Playwright fold) |
-| `web-app-walk` | Required (path-gated on web or API changes; the web app walked on a real stack, no baseline, [#8054](https://github.com/frapplive/Frapp/issues/8054)) |
-| `web-request-budget` | Not required (advisory; its counts still differ between runs) |
+| `web-app-walk` | Required (path-gated on web or API changes; the web app walked on a real stack, no baseline, [#8054](https://github.com/frapplive/Frapp/issues/8054); the request budgets are an advisory step in it) |
 | `migration-lock-safety` | Not required (advisory, PR/push only) |
 | `console-machine` | Not required (path-gated on `changes.console`, Ubuntu 24.04 machine script check) |
 | `main-caches` | Not required (cache-warming on queue-tested `main` pushes only) |
@@ -346,7 +344,7 @@ Paul chose the merge queue on 2026-11-14 ([#4795](https://github.com/pdcarlson/F
 | --- | --- | --- |
 | Merge method | Squash | Matches how PRs merge today; linear history forbids merge commits |
 | Only merge non-failing pull requests | On (`ALLGREEN`) | A red entry never merges on a later entry's green |
-| Status check timeout | 100 minutes | Outlasts `phone-pictures`, the slowest required job (90-minute timeout: a cold build of the phone app and its walk). It does not cover a runner backlog: on a day when jobs wait an hour for a runner, entries time out and drop, and need re-queueing |
+| Status check timeout | 60 minutes | Outlasts `migration-replay`, the slowest required job (50-minute timeout). It does not cover a runner backlog: on a day when jobs wait an hour for a runner, entries time out and drop, and need re-queueing |
 | Build concurrency, group sizes, wait time | GitHub's defaults | Tuning, not correctness; not checked by `--verify` |
 
 Then run `npm run configure:branch-protection:verify` and confirm the merge queue line reads `Live merge queue matches the roster.`

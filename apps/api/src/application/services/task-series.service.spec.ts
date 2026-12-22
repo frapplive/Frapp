@@ -12,6 +12,8 @@ import {
   type Task,
   type TaskSeries,
 } from '#domain/entities/task.entity';
+import { isTaskPastDue } from '#domain/utils/task-read';
+import { localDateIn } from '#domain/utils/zoned-time';
 
 const RULE = 'FREQ=WEEKLY;INTERVAL=1;BYDAY=MO;TZID=America/New_York';
 
@@ -83,7 +85,10 @@ describe('TaskSeriesService (#5119)', () => {
   >;
   let members: jest.Mocked<Pick<IMemberRepository, 'findByUserAndChapter'>>;
   let tasks: jest.Mocked<
-    Pick<TaskService, 'update' | 'findById' | 'delete' | 'checkedAttachments'>
+    Pick<
+      TaskService,
+      'update' | 'findById' | 'delete' | 'checkedAttachments' | 'isPastDue'
+    >
   >;
   let service: TaskSeriesService;
 
@@ -106,6 +111,16 @@ describe('TaskSeriesService (#5119)', () => {
       update: jest.fn().mockResolvedValue({ id: 'open' }),
       findById: jest.fn().mockResolvedValue({ id: 'old' }),
       delete: jest.fn().mockResolvedValue(undefined),
+      // The rule, on one zone; whose day it is belongs to TaskService's spec.
+      isPastDue: jest.fn((task: Task) =>
+        Promise.resolve(
+          isTaskPastDue(
+            task,
+            new Date(),
+            localDateIn(new Date(), 'America/New_York'),
+          ),
+        ),
+      ),
     };
     service = new TaskSeriesService(
       repo as unknown as ITaskRepository,
@@ -266,6 +281,16 @@ describe('TaskSeriesService (#5119)', () => {
         '2026-11-23',
         { ended_at: '2026-11-12T12:00:00.000Z' },
       );
+    });
+
+    it('still changes a copy due by day on the evening of that day (#8008)', async () => {
+      // 7:30 PM November 16 in New York, already the 17th in UTC.
+      jest.setSystemTime(new Date('2026-11-17T00:30:00.000Z'));
+      repo.findLatestSeriesCopy.mockResolvedValue(copy({ due_at: null }));
+
+      await service.update('open', 'ch-1', 'admin-1', { title: 'Kitchen' });
+
+      expect(tasks.update).toHaveBeenCalled();
     });
 
     it('never touches a latest copy that is already past due', async () => {

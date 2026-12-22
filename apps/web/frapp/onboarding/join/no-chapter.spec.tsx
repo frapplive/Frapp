@@ -69,14 +69,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("NoChapter", () => {
-  it("speaks in Frapp's gold with the outline, Paste a link, and a quiet Start a chapter", () => {
+  it("speaks in Frapp's gold with the empty house, Paste a link, and a quiet Start a chapter", () => {
     render(<NoChapter />);
     expect(
       screen.getByRole("heading", { name: "No room yet, Jordan." }),
     ).toBeInTheDocument();
-    expect(
-      document.querySelector('[data-house-state="outline"]'),
-    ).not.toBeNull();
+    expect(document.querySelector('[data-house-state="empty"]')).not.toBeNull();
     expect(
       screen.getByRole("button", { name: JOIN_WORDS.pasteLink }),
     ).toBeInTheDocument();
@@ -172,7 +170,7 @@ describe("NoChapter", () => {
         screen.getByRole("region", { name: SIGN_IN_WORDS.relayCardTitle }),
       ).toHaveTextContent(SIGN_IN_WORDS.relayCardLine);
       expect(
-        document.querySelector('[data-house-state="outline"]'),
+        document.querySelector('[data-house-state="empty"]'),
       ).not.toBeNull();
       const ways = screen
         .getAllByRole("button")

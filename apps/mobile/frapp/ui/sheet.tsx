@@ -77,12 +77,6 @@ type SheetProps = {
    * menu) passes none, and `label` instead.
    */
   title?: string;
-  /**
-   * Back to the sheet's step before this one, as an arrow ahead of the
-   * title (Link a meeting's Add it to the calendar, #8302): `label` is what
-   * a screen reader says. The way out after the title still closes it all.
-   */
-  back?: { label: string; onBack: () => void };
   /** One quiet line under the title: whose, or for what ("Due Friday"). */
   meta?: string;
   /** What the sheet is, for a screen reader, when it has no title: "New". */
@@ -138,6 +132,13 @@ type SheetProps = {
    */
   cancel?: boolean;
   /**
+   * Set while the sheet shows a step inside it (Who can see, over the
+   * folders of Add to Documents, #8555): the way back to what it was opened
+   * for, before the title. Android's back takes it too; every other way out
+   * still closes the sheet.
+   */
+  onStepBack?: () => void;
+  /**
    * The form's commit, at the sheet's foot: one main pill in the middle
    * with its options beside it, as the action bar draws a screen's
    * (principle 12; Paul, 2026-12-17). It stays outside the scroll and above
@@ -181,7 +182,6 @@ export function Sheet({
   open,
   onClose,
   title,
-  back,
   meta,
   label,
   track,
@@ -190,6 +190,7 @@ export function Sheet({
   edge = "inset",
   changed,
   cancel = true,
+  onStepBack,
   commit,
   options,
   band = null,
@@ -285,7 +286,7 @@ export function Sheet({
         closeHowRef={closeHowRef}
       />
       <Layer
-        onBack={close}
+        onBack={onStepBack ?? close}
         onOutside={() => closeBy("outside")}
         sharp={height === "short"}
       >
@@ -348,14 +349,15 @@ export function Sheet({
                 </View>
                 {title ? (
                   <View style={styles.head}>
-                    {back ? (
-                      <IconButton
-                        size="base"
-                        symbol="back"
-                        label={back.label}
-                        track="Sheet back"
-                        onPress={back.onBack}
-                      />
+                    {onStepBack ? (
+                      <View style={styles.stepBack}>
+                        <IconButton
+                          symbol="back"
+                          label={CONTROL_WORDS.back}
+                          track="Sheet step back"
+                          onPress={onStepBack}
+                        />
+                      </View>
                     ) : null}
                     <View style={styles.headWords}>
                       <Text
@@ -554,10 +556,15 @@ const styles = StyleSheet.create({
     paddingBottom: space[2],
   },
   headWords: { flex: 1 },
+  // The arrow stands at the sheet's edge; its reach goes past it.
+  stepBack: { marginLeft: -space[3], marginRight: -space[3] },
   title: { ...text("title"), color: color.text },
   meta: { ...text("meta"), color: color.textMuted },
+  // Wraps, so at a large text size the commit drops under its options rather
+  // than off the edge.
   foot: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "center",
     gap: space[1.5],

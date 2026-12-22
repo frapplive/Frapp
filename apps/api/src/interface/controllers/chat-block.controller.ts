@@ -40,7 +40,7 @@ import {
  * Per-chapter member blocking (#2257) — App Store Guideline 1.2. Contract:
  * `spec/behavior/chat/README.md` § Report and block.
  *
- * **A controller of its own** for the `ChatBookmarkController` reason: a
+ * **A controller of its own**: a
  * root-level literal route on `@Controller('channels')` has to be declared
  * above `@Get(':id')` or be swallowed by it (#990).
  *

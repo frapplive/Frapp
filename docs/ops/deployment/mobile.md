@@ -920,70 +920,45 @@ and a half to reach a phone (build, Expo's queue, the store's processing).
 
 ### 6.9 Production testers: Play closed test and TestFlight beta
 
-How the store app (`live.frapp.mobile`, App Store `ascAppId` 6812025642) takes testers before
-anyone can install it from a public listing, and how it gets there
+How the store app (`live.frapp.mobile`, App Store `ascAppId` 6812025642) takes testers
 ([#7335](https://github.com/frapplive/Frapp/issues/7335), part of the one-production epic
 [#7333](https://github.com/frapplive/Frapp/issues/7333)). Every step is done by Paul in Play Console
-or App Store Connect; this section is the order and the settings. The Play Console labels below are
-the ones Paul's screen showed when he set the closed test up on 2026-12-20, checked against Google's
-help pages (answers 9845334, 9859348, 9859654, 13392821 and 14151465) the same day; the App Store
-Connect labels were read from Apple's page on 2026-12-11. Where a label differs on screen, correct
-it here.
-
-**Why a closed test (Android).** `live.frapp.mobile` is on Play's internal track only: Deploy
-production uploads every Android build there (`submit.production.android.track` in
-[`eas.json`](../../../apps/mobile/eas.json), pinned by
-`scripts/ci/__tests__/eas-production-profile.test.mjs`). Internal testers don't count toward
-production access. A personal developer account made after 2023-11-13 must run a **closed** test
-with at least **12 testers opted in continuously for the 14 days** before it applies, and Google
-reviews the application, usually within 7 days, and can ask for more testing if engagement was thin.
-Google published the closed test on 2026-12-20, the day the chapter moved to production. Neither [#2720](https://github.com/frapplive/Frapp/issues/2720) (Play App content: only the
-manifest and screenshot checks are left) nor [#1826](https://github.com/frapplive/Frapp/issues/1826)
-(FCM: only one real push on Android is left) blocks creating the closed test; both are needed
-before the production application.
+or App Store Connect. The Play Console labels are the ones his screen showed on 2026-12-20, checked
+against Google's help pages (answers 9859348, 9859654, 13392821 and 14151465) the same day; the App
+Store Connect labels were read from Apple's page on 2026-12-11.
 
 #### Android: the closed test
 
-1. **The Google Group.** At [groups.google.com](https://groups.google.com), **Create group**, named
-   for example `frapp-beta` (address `frapp-beta@googlegroups.com`). Under who can join, pick the
-   option that lets anyone join without approval (*Anyone can join*; the wording is unverified).
-   Testers need a Google account, nothing else. Worked when: the group's page shows a **Join group**
-   button to a signed-in account that isn't a member.
-2. **The track.** Play Console → Frapp → **Test and release → Testing → Closed testing**. Use the
-   default **Closed testing – Alpha** track (**Manage track**), or **Create track** for a new one.
-   Leave `eas.json`'s track on `internal` (Paul, 2026-12-11, plan 304): each build is promoted by
-   hand (step 4), because native builds are rare now that betas ride OTA updates and a wrong track
-   name fails the upload.
-3. **Testers.** On the track, the **Testers** tab → **Google Groups**: add
-   `frapp-beta@googlegroups.com`. Fill in the feedback URL or email (it shows on the opt-in page).
-   **Countries / regions**: United States and Canada, the App Store's two. **Save**.
-4. **The release.** On the closed track, **Create new release** → **Add from library** → the newest
-   bundle. Add release notes, **Next**. **Preview and confirm** lists errors, and the release can't
-   be saved until each is answered. The first one was the foreground service declaration: the
-   build declares a microphone foreground service for the meeting recorder, so follow the error's **Go to
-   declaration** link, tick **Background audio input** and paste a link
-   to a short video of someone starting a recording in the app (answer 13392821; an emulator
-   recording was accepted). Then **Save**, open **Publishing overview**, check that managed
-   publishing is off, and press **Submit N changes for review**. Google counts each listing, form
-   and track setting as its own change. The 2026-12-20 submission was published within minutes.
-   Worked when: Publishing overview shows the changes as published.
-5. **The opt-in link** is fixed: `https://play.google.com/apps/testing/live.frapp.mobile`. A tester
-   joins [the group](https://groups.google.com/g/frapp-beta), opens that link and presses **Become
-   a tester**, then installs Frapp from
-   [the Play listing](https://play.google.com/store/apps/details?id=live.frapp.mobile), with the
-   same Google account for all three (on a phone, the one its Play Store uses). The opt-in page
-   says "App not available" to an account that isn't in the group. Opting in needs no Android
-   phone and no install.
-6. **The count.** What counts is testers *opted in*, continuously: one who leaves the group or opts
-   out drops off, and opting back in starts that tester's 14 days over. The 14 days are the 14
-   before the day Paul applies with 12 or more still in, so aim well above 12. Every brother opts
-   in, whatever phone they have (Paul, 2026-12-20); the application asks whether testers used the
-   app's features, so the ones on Android install it and use it. Play Console's **Dashboard**
-   shows the requirement and, once met, **Apply for production**.
-7. **Day 14.** Apply for production. The application asks about the closed test, the app, and
-   production readiness; Claude drafts those answers then (#7335), and Paul submits them.
-8. **After production access.** The production track and the public listing open: grads install
-   from Play. The closed track stays the beta ring's route for native betas.
+Google published the closed test on 2026-12-20: the **Closed testing – Alpha** track, open to the
+[`frapp-beta` Google Group](https://groups.google.com/g/frapp-beta) in the United States and Canada.
+It exists because a personal developer account made after 2023-11-13 can't publish to the public
+until at least **12 testers have been opted in continuously for 14 days**. Paul counted 12 on
+2026-12-21, so the earliest day to apply is **2027-01-04**, if none of them leaves.
+
+- **Joining.** A tester joins the group, opens
+  `https://play.google.com/apps/testing/live.frapp.mobile` and presses **Become a tester**, then
+  installs from [the Play listing](https://play.google.com/store/apps/details?id=live.frapp.mobile),
+  with the same Google account for all three (on a phone, the one its Play Store uses). The opt-in
+  page says "App not available" to an account that isn't in the group. Opting in needs no Android
+  phone and no install.
+- **The count.** A tester who leaves the group or opts out drops off, and opting back in starts
+  that tester's 14 days over. Play Console's **Dashboard** shows the requirement and, once met,
+  **Apply for production**. The application asks whether testers used the app's features, and
+  Google can ask for more testing when engagement was thin.
+- **A new build for the testers.** Deploy production uploads every Android build to the internal
+  track only (`submit.production.android.track` in [`eas.json`](../../../apps/mobile/eas.json),
+  pinned by `scripts/ci/__tests__/eas-production-profile.test.mjs`), and each is promoted by hand
+  (Paul, 2026-12-11, plan 304). Play Console → Frapp → **Test and release → Testing → Closed
+  testing** → **Manage track** → **Create new release** → **Add from library** → the newest bundle.
+  Add release notes, **Next**, clear any error **Preview and confirm** lists, **Save**, then open
+  **Publishing overview** and press **Submit N changes for review**. Worked when: Publishing
+  overview shows the changes as published.
+- **The error the first release hit** was the foreground service declaration, because the meeting
+  recorder declares a microphone foreground service. The error's **Go to declaration** link opens
+  it: tick **Background audio input** and paste a link to a short video of someone starting a
+  recording (an emulator recording was accepted).
+- **After production access.** The production track and the public listing open, and grads install
+  from Play. The closed track stays the beta ring's route for native betas.
 
 #### iPhone: the TestFlight beta group
 
@@ -1002,32 +977,18 @@ Testers come in through an **external** group with a public link, as Frapp Stagi
 4. The group → **Testers** → **Create Public Link** → **Open to Anyone** → **Confirm**. Optionally
    **Set Limit** (1 to 10,000). Copy the `https://testflight.apple.com/join/…` link.
 
-The App Store listing for grads is the App Review submission of the new-look build, which waits on
-the UI cutover ([#6440](https://github.com/frapplive/Frapp/issues/6440)) and the Sign in with Apple
-smoke test ([#2334](https://github.com/frapplive/Frapp/issues/2334)); the beta group can start on
-today's build.
-
 #### Install links
 
-Production's Get the app buttons (the web) and update screen (the API) fall back to the store
-listings in `packages/validation/src/native-app.ts`, which only work for someone who can install
-from them. Until a listing is public, override them in Infisical `prod`
-([`ENV_REFERENCE.md` § References](../../internal/environment/ENV_REFERENCE.md#references--framework-specific-names)):
-
-- **iPhone:** set `MOBILE_UPDATE_URL_IOS` to the TestFlight public link. Both the web
-  (`NEXT_PUBLIC_IOS_INSTALL_URL` references it) and the update screen then open TestFlight, which
-  is where a beta tester updates too.
-- **Android:** leave `MOBILE_UPDATE_URL_ANDROID` empty, so the update screen keeps the Play listing:
-  everyone who sees it is already an opted-in tester, and the listing is where their update is.
-  Only newcomers need the group, so set `NEXT_PUBLIC_ANDROID_INSTALL_URL` in `prod` to the Google
-  Group's join page in place of its `${MOBILE_UPDATE_URL_ANDROID}` reference. Not the opt-in link:
-  it refuses anyone not yet in the group. Until
-  [#7699](https://github.com/frapplive/Frapp/issues/7699) the web's hint under the button still
-  reads as if it opened a store.
-
-The web inlines its values at build, and the API reads its own at start, so a change reaches each
-on its next deploy (a `full` Deploy production redeploys both). Once a listing is public, undo its
-override: empty `MOBILE_UPDATE_URL_IOS`, or put `NEXT_PUBLIC_ANDROID_INSTALL_URL` back to
-`${MOBILE_UPDATE_URL_ANDROID}`, and deploy.
+Production's Get the app buttons (the web) and update screen (the API) use the store listings in
+`packages/validation/src/native-app.ts` unless Infisical `prod` overrides them
+([`ENV_REFERENCE.md` § References](../../internal/environment/ENV_REFERENCE.md#references--framework-specific-names)).
+The iPhone app is on the App Store, so it needs no override. The Play listing opens only for an
+opted-in tester until production access, so until then a newcomer on Android needs the Google
+Group's join page: set `NEXT_PUBLIC_ANDROID_INSTALL_URL` in `prod` to it (not the opt-in link, which
+refuses anyone not yet in the group), and leave `MOBILE_UPDATE_URL_ANDROID` empty, because everyone
+who sees the update screen is already a tester. Until
+[#7699](https://github.com/frapplive/Frapp/issues/7699) the web's hint under the button still reads
+as if it opened a store. After production access, put `NEXT_PUBLIC_ANDROID_INSTALL_URL` back to
+`${MOBILE_UPDATE_URL_ANDROID}` and run a `full` Deploy production.
 
 ---

@@ -141,6 +141,8 @@ describe('ChapterDocumentService', () => {
       delete: jest.fn(),
       findDriveCopies: jest.fn().mockResolvedValue([]),
       findLinkedDriveFileIds: jest.fn().mockResolvedValue(new Set()),
+      findByTitleWords: jest.fn(),
+      findLastFolderOf: jest.fn(),
       findByDriveFileId: jest.fn().mockResolvedValue(null),
       updateDriveCopy: jest.fn(),
       setPinnedAt: jest.fn(),
@@ -2633,6 +2635,27 @@ describe('ChapterDocumentService', () => {
         folder_ids: [],
         document_ids: [],
       });
+    });
+
+    it('says who among some people sees one file, by its folder and its own list', async () => {
+      mockFolderRepo.findByChapter.mockResolvedValue([
+        { ...baseFolder, name: 'Rush', who_can_see: ['tier:actives'] },
+      ]);
+      const file = { ...baseDocument, folder: 'Rush', who_can_see: null };
+      const people = [
+        { user_id: 'brother', channel_access: holder(['tier:actives']) },
+        { user_id: 'alum', channel_access: holder(['tier:alumni']) },
+      ];
+      await expect(service.viewersOf('ch-1', file, people)).resolves.toEqual(
+        new Set(['brother']),
+      );
+      await expect(
+        service.viewersOf(
+          'ch-1',
+          { ...file, who_can_see: ['tier:exec'] },
+          people,
+        ),
+      ).resolves.toEqual(new Set());
     });
 
     it('is never among the files every reader of a channel can open', async () => {

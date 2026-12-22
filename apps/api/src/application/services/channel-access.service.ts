@@ -452,28 +452,36 @@ export class ChannelAccessService {
   }
 
   /**
-   * Whether `userId` reads the channel in this chapter, by the same check as
-   * {@link assertChannelAccess}: `false` where that answers 403 or 404. For a
+   * The channel when `userId` reads it in this chapter, by the same check as
+   * {@link assertChannelAccess}: `null` where that answers 403 or 404. For a
    * caller that must not name a channel to someone who can't see it (chat
-   * mutes, #6334).
+   * mutes, #6334; where a link was posted, #8555).
    */
-  async canRead(
+  async readable(
     channelId: string,
     chapterId: string,
     userId: string,
-  ): Promise<boolean> {
+  ): Promise<ChatChannel | null> {
     try {
-      await this.assertChannelAccess(channelId, chapterId, userId, 'read');
-      return true;
+      return await this.assertChannelAccess(channelId, chapterId, userId);
     } catch (error) {
       if (
         error instanceof ForbiddenException ||
         error instanceof NotFoundException
       ) {
-        return false;
+        return null;
       }
       throw error;
     }
+  }
+
+  /** Whether `userId` reads the channel in this chapter ({@link readable}). */
+  async canRead(
+    channelId: string,
+    chapterId: string,
+    userId: string,
+  ): Promise<boolean> {
+    return (await this.readable(channelId, chapterId, userId)) !== null;
   }
 
   /**
@@ -602,7 +610,7 @@ export class ChannelAccessService {
    * channel the caller cannot see (or in another chapter) is rejected.
    *
    * `operation` defaults to `'read'`, which is right for actions that don't
-   * write into the channel (react, bookmark). A card response (a vote, a
+   * write into the channel (react, remind). A card response (a vote, a
    * sign-up claim, a form's answers) passes `'answer'`, so an archived channel
    * and the audit log refuse it (#4695). Pass `'post'` for anything that
    * writes member-authored content into the channel — otherwise the post-side
@@ -615,7 +623,7 @@ export class ChannelAccessService {
    * Lives here, beside `assertChannelAccess`, for the reason that method's own
    * docblock gives: more than one surface authorizes a message now (`ChatService`
    * for pin/delete, `ChatReactionService` for reactions and votes,
-   * `ChatBookmarkService` for bookmarks), and two copies of a message-level
+   * `ChatReminderService` for reminders), and two copies of a message-level
    * authorization helper is exactly the drift this service exists to prevent.
    * `ChatService` keeps a thin private delegate so its call sites read
    * unchanged.
@@ -741,9 +749,9 @@ export class ChannelAccessService {
     // "may I read this channel?" are different questions, and #348 answers them
     // differently: an archived Group DM leaves the active list but stays
     // *readable* by whoever remains in `member_ids` (`canAccessChannel` denies
-    // only the post). Every caller above wants the first question. Bookmarks
-    // (#462) want the second — a member who saved a message in a Group DM that
-    // later archived has not lost the right to read it, and treating the
+    // only the post). Every caller above wants the first question. A photo,
+    // a link or a suggestion from chat wants the second — a member of a Group
+    // DM that later archived has not lost the right to read it, and treating the
     // archive as a revocation would redact rows they can still open in the
     // timeline. Defaults to the active-list meaning so no existing caller
     // changes.
