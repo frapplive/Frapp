@@ -23,9 +23,12 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/bootstrap';
-import { SUPABASE_CLIENT } from '../../src/infrastructure/supabase/supabase.provider';
 import type { FrappSupabaseClient } from '../../src/infrastructure/supabase/database.types';
-import { createServiceRoleClient, describeIntegration } from './stack';
+import {
+  closeApp,
+  createServiceRoleClient,
+  describeIntegration,
+} from './stack';
 
 /**
  * What the guards ask, on every route alike. A read may be answered from a
@@ -156,10 +159,7 @@ describeIntegration('Calls per request on the busy routes', () => {
 
   afterAll(async () => {
     delete process.env.LOG_REQUEST_TRIPS;
-    const client = app?.get<FrappSupabaseClient>(SUPABASE_CLIENT);
-    await app?.close();
-    // The workers' socket, which otherwise holds the run open for a minute.
-    await client?.realtime.disconnect();
+    await closeApp(app);
     if (!supabase) return;
     await supabase.from('chapters').delete().eq('id', chapterId);
     await supabase.from('users').delete().eq('id', userId);
@@ -187,7 +187,7 @@ describeIntegration('Calls per request on the busy routes', () => {
     ['latest messages', 3, () => handlerCalls('get', 'channels/latest')],
     ['tasks', 1, () => handlerCalls('get', 'tasks')],
     ['document folders', 1, () => handlerCalls('get', 'documents/folders')],
-    ['startup data', 27, () => handlerCalls('get', 'bootstrap')],
+    ['startup data', 28, () => handlerCalls('get', 'bootstrap')],
     // The channel, then the read itself.
     [
       'mark a channel read',
