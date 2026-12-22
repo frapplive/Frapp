@@ -538,3 +538,86 @@ describe("useEventListsEditor keeps what this build can't read (#5186)", () => {
     ]);
   });
 });
+
+describe("a change made on Calendar's row for the event (#7607)", () => {
+  const mine = { id: "mine", kind: "link", url: "https://a.example/", title: "Mine" };
+  const theirs = { id: "theirs", kind: "link", url: "https://b.example/", title: "Theirs" };
+  const add = (list: EventLists["attachments"]) => [
+    ...list,
+    mine as EventLists["attachments"][number],
+  ];
+  const ids = (list: unknown) => (list as { id: string }[]).map(({ id }) => id);
+
+  function held(client: Record<string, unknown>, onFailed = vi.fn()) {
+    const Wrapper = createHookWrapper({
+      client,
+      queryClient: new QueryClient(),
+      chapterId: CHAPTER,
+    });
+    const view = renderHook(
+      (props: { held: boolean }) =>
+        useEventListsEditor(
+          "evt-1",
+          { ...SERVER, stored: SERVER, held: props.held },
+          { onFailed },
+        ),
+      { wrapper: Wrapper, initialProps: { held: true } },
+    );
+    return { ...view, onFailed };
+  }
+  // Another officer saved an attachment and an item the row doesn't have.
+  const now = {
+    id: "evt-1",
+    agenda: [...SERVER.agenda, { id: "c", text: "C", done: false }],
+    attachments: [theirs],
+    agenda_revision: 7,
+  };
+
+  it("keeps an attachment another officer added since the row was read", async () => {
+    const GET = vi.fn().mockResolvedValue({ data: now });
+    const PATCH = vi.fn().mockResolvedValue({ data: now });
+    const { result } = held({ GET, PATCH });
+    act(() => result.current.change("attachments", add));
+    expect(ids(result.current.attachments)).toEqual(["mine"]);
+    await act(() => result.current.flush());
+    expect(ids(PATCH.mock.calls[0]![1].body.attachments)).toEqual([
+      "theirs",
+      "mine",
+    ]);
+  });
+
+  it("does so when the event's own read landed between the change and its save", async () => {
+    const GET = vi.fn().mockResolvedValue({ data: now });
+    const PATCH = vi.fn().mockResolvedValue({ data: now });
+    const { result, rerender } = held({ GET, PATCH });
+    act(() => result.current.change("agenda", check("a")));
+    rerender({ held: false });
+    await act(() => result.current.flush());
+    const { body } = PATCH.mock.calls[0]![1];
+    expect(ids(body.agenda)).toEqual(["a", "b", "c"]);
+    expect(body.agenda[0].done).toBe(true);
+    expect(body.agenda_revision).toBe(7);
+  });
+
+  it("saves nothing, and says so, when the event can't be read", async () => {
+    const GET = vi.fn().mockResolvedValue({ error: { statusCode: 500 } });
+    const PATCH = vi.fn();
+    const { result, onFailed } = held({ GET, PATCH });
+    act(() => result.current.change("attachments", add));
+    await act(() => result.current.flush());
+    expect(PATCH).not.toHaveBeenCalled();
+    expect(onFailed.mock.calls[0]![1]).toEqual(new Set(["attachments"]));
+    expect(result.current.attachments).toEqual([]);
+  });
+
+  it("asks for nothing extra once the event was read", async () => {
+    const GET = vi.fn();
+    const PATCH = vi.fn().mockResolvedValue({ data: now });
+    const { result, rerender } = held({ GET, PATCH });
+    rerender({ held: false });
+    act(() => result.current.change("attachments", add));
+    await act(() => result.current.flush());
+    expect(GET).not.toHaveBeenCalled();
+    expect(PATCH).toHaveBeenCalledTimes(1);
+  });
+});

@@ -94,5 +94,7 @@ describe("WarmAhead", () => {
     fireEvent.pointerDown(screen.getByText("Elsewhere"));
     expect(place).not.toHaveBeenCalled();
     expect(warmTargetOf("/ask")).toBeNull();
+    // One no browser can read, as a message may hold.
+    expect(warmTargetOf("https://[bad")).toBeNull();
   });
 });

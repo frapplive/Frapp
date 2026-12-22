@@ -14,6 +14,7 @@ function warm(
     client: { GET } as unknown as FrappClient,
     chapterId: "chapter-1",
     permissions: [],
+    access: { permissions: [], enabledModules: { documents: true } },
     meetingsOn: true,
     ...context,
   };
@@ -47,6 +48,14 @@ describe("PLACE_READS", () => {
     await vi.waitFor(() => expect(resources.paths()).toHaveLength(2));
     resources.start();
     expect(resources.paths()).toHaveLength(2);
+  });
+
+  it("asks for no documents where Resources is only Backwork", () => {
+    const access = {
+      permissions: ["backwork:upload"],
+      enabledModules: { documents: false, meetings: false, backwork: true },
+    };
+    expect(warm("resources", { access }).paths()).toEqual([]);
   });
 });
 

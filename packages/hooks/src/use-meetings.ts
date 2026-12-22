@@ -107,8 +107,11 @@ export function useMeetings(options?: {
 
 /**
  * An event's minutes out of the whole list, or `undefined` when the list
- * can't say: it isn't held, or it is as long as the API makes it, so an
- * event missing from it may still have minutes.
+ * can't say: it isn't held, or it is as long as the API makes it. A guess
+ * for the first paint only: the API leaves out rows this member can't read
+ * after it counts them, so a list cut short can come back shorter than its
+ * limit. The event's own read replaces the guess, and starting minutes that
+ * exist is refused.
  */
 export function heldEventMinutes(
   list: readonly MeetingSummary[] | undefined,

@@ -57,7 +57,13 @@ import {
 } from "./use-event-excuses";
 import { useEventInvitees } from "./use-event-invitees";
 import { useEventTypes } from "./use-event-types";
-import { useEvent, useEvents, useUpdateEvent } from "./use-events";
+import {
+  eventsQueryKey,
+  useEvent,
+  useEvents,
+  useUpdateEvent,
+} from "./use-events";
+import { useOverHeldRow, type HeldRowFailure } from "./held-row";
 import { useMemberDisplayNames, useMembers } from "./use-members";
 import { useNow } from "./use-now";
 import { usePledgeClasses } from "./use-pledge-classes";
@@ -382,6 +388,13 @@ export type EventPage =
     }
   | {
       status: "ready";
+      /**
+       * The event's own read has landed. Until then the page is Calendar's
+       * row for it (`fromList`): a change waits on the server's copy.
+       */
+      answered: boolean;
+      /** That read failed and the row is still up: said as an error toast. */
+      unread: HeldRowFailure | null;
       event: EventDetail;
       phase: EventPagePhase;
       /** The event type's name and colour key, when it has one. */
@@ -441,6 +454,8 @@ export type EventPage =
         /** "Until 7:48 PM · 1 excused". */
         detail: string;
       } | null;
+      /** `live` is on its way: the page holds its place. */
+      liveReading: boolean;
       excuses: { rows: EventPageExcuse[]; toDecide: number } | null;
       myExcuse: EventPageMyExcuse;
       /**
@@ -601,8 +616,13 @@ export function useEventPage(
   const words = usePointWords();
   const now = new Date(useNow());
   const read = useEvent(eventId, options);
-  const answered = !read.isPlaceholderData;
-  const event = read.data as EventDetail | undefined;
+  const held = useOverHeldRow(read, {
+    listKey: eventsQueryKey,
+    id: eventId,
+    fromList: options.fromList,
+  });
+  const { answered, failed: unread } = held;
+  const event = held.data as EventDetail | undefined;
   const types = useEventTypes({ enabled: !!event?.event_type_id });
   const series = useEvents({
     enabled: !!event?.recurrence_rule || !!event?.parent_event_id,
@@ -753,10 +773,15 @@ export function useEventPage(
   // its `end_time` is the saver's midnight.
   const endShown = eventTiming(event) === "timed" ? event.end_time : null;
   let live: { title: string; detail: string } | null = null;
+  // Who is here, or the member's own mark, is still being read: its place is
+  // held, so nothing beside or under it moves when it lands.
+  const liveReading =
+    phase === "live" &&
+    (answered ? (takes ? roster.isLoading : own.isLoading) : read.isFetching);
   if (phase === "live" && answered) {
     if (takes) {
       live = rosterPeople ? eventLiveLines(rosterPeople, endShown) : null;
-    } else {
+    } else if (!own.isLoading && !own.isError) {
       const status = selectOwnAttendance(own.data)?.status;
       live = {
         title: status
@@ -863,6 +888,8 @@ export function useEventPage(
 
   return {
     status: "ready",
+    answered,
+    unread,
     event,
     phase,
     type: type ? { name: type.name, color: type.color_key ?? null } : null,
@@ -895,8 +922,10 @@ export function useEventPage(
     attendanceComplete:
       showsRoster && attendanceComplete(roster.data?.rows ?? null),
     cameLine: came,
-    startNow: eventStartNow(event, phase, canEdit, now),
+    // Its save counts back from the start time, so it waits for the server's.
+    startNow: answered ? eventStartNow(event, phase, canEdit, now) : null,
     live,
+    liveReading,
     excuses: excuseRows
       ? {
           rows: excuseRows,

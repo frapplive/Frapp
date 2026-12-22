@@ -61,10 +61,12 @@ import { extensionLines, type ExtensionLine } from "./task-more-time";
 import { taskHandedInLine } from "./task-review";
 import {
   subtaskProgress,
+  taskKeys,
   useTask,
   useTasks,
   useUpdateTaskStatus,
 } from "./use-tasks";
+import { useOverHeldRow, type HeldRowFailure } from "./held-row";
 import { useMyPermissions, useViewerUserId } from "./use-user";
 import { usePointWords } from "./use-point-words";
 
@@ -279,6 +281,8 @@ export type TaskPage =
     }
   | {
       status: "ready";
+      /** The task's own read failed and the list's row is still up: said as an error toast. */
+      unread: HeldRowFailure | null;
       task: TaskRowModel;
       viewerId: string | null;
       canManage: boolean;
@@ -589,6 +593,11 @@ export function useTaskPage(
   const words = usePointWords();
   const now = new Date(useNow());
   const read = useTask(taskId, options);
+  const { data: row, failed: unread } = useOverHeldRow(read, {
+    listKey: taskKeys.lists,
+    id: taskId,
+    fromList: options?.fromList,
+  });
   const viewerId = useViewerUserId();
   const permissions = useMyPermissions().data?.permissions as
     readonly string[] | undefined;
@@ -596,10 +605,10 @@ export function useTaskPage(
   const { nameFor } = useMemberDisplayNames();
   const task = useMemo(
     () =>
-      read.data && typeof read.data === "object"
-        ? toTaskRow(read.data as Record<string, unknown>)
+      row && typeof row === "object"
+        ? toTaskRow(row as Record<string, unknown>)
         : null,
-    [read.data],
+    [row],
   );
   // The chapter's tasks, for an officer's People: the copies of a group
   // task, or the one person a task went to.
@@ -680,6 +689,7 @@ export function useTaskPage(
 
   const ready: Ready = {
     status: "ready",
+    unread,
     task,
     viewerId,
     canManage,

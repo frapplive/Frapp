@@ -36,6 +36,8 @@ const PLACE_OF = new Map(
 
 /** Reads an address of one of the shell's places, or `null` for any other. */
 export function warmTargetOf(address: string): WarmTarget | null {
+  // A link in a message can be anything, one no browser can read included.
+  if (!URL.canParse(address, window.location.origin)) return null;
   const url = new URL(address, window.location.origin);
   if (url.origin !== window.location.origin) return null;
   const place = PLACE_OF.get(url.pathname) ?? null;

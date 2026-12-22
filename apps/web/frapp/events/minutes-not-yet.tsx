@@ -105,6 +105,20 @@ export function MinutesNotYet({
     case "hidden":
       return null;
     case "loading":
+      // Their own draft is a row or a card, so its place is a row's height.
+      if (shown.own) {
+        return (
+          <div
+            role="status"
+            aria-busy="true"
+            aria-label={COPY.loading}
+            className="fr:flex fr:min-h-row fr:items-center fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset"
+          >
+            <SkeletonLine width="short" />
+            <HoldContent />
+          </div>
+        );
+      }
       return (
         // As tall as the line most events get here (`TakeNotesLine`), so
         // nothing under it moves when it lands.
