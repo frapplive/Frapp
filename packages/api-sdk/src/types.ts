@@ -8562,8 +8562,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Summarize a channel's new messages, or one thread
-         * @description Runs only when a member asks, for that member, and is not stored. Reads only messages whose authors agreed to AI reading their messages while the chapter has channel messages turned on as a source; `left_out_messages` counts the rest. Every point names the message it rests on with a quote the server found in it. Never reads a direct message or a group DM.
+         * Deprecated: always unavailable (see `POST /v1/ai/away-summary`)
+         * @deprecated
          */
         post: operations["ChatCatchUpController_catchUp_v1"];
         delete?: never;
@@ -8630,6 +8630,26 @@ export interface paths {
          * @description The answer comes from the receipt the server sealed into it for the caller, so only an answer Frapp sent can be posted, and only by the member it was sent to. Before anything is written, everything the answer drew on is checked against everyone who can read the channel; `restricted` lists what not all of them could open. With `confirm` false nothing is written. With `confirm` true the answer is posted, by the Frapp sender, only when `acknowledged` names every entry of `restricted`; otherwise `posted` is false and the current list comes back. A posted answer notifies nobody. Posting the same answer to the same channel twice writes one row; the second call is refused.
          */
         post: operations["AskPostController_post_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai/away-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Summarize what the member missed while they were away
+         * @description Reads the member's unread channels since `since`, never a direct message or a group DM, and a muted channel only when it names them. Reads only messages whose authors agreed to AI reading their messages while the chapter has channel messages turned on as a source. Every line names the message it rests on. Not stored.
+         */
+        post: operations["AwaySummaryController_summarize_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -19461,6 +19481,57 @@ export interface components {
             posted: boolean;
             /** @description What the answer drew on that not everyone who can read the channel could open, as of this call. */
             restricted: components["schemas"]["AskPostRestrictedDto"][];
+        };
+        AwaySummaryRequestDto: {
+            /**
+             * Format: date-time
+             * @description When the member was last in Frapp. Nothing older is read, and nothing older than 30 days.
+             */
+            since: string;
+        };
+        AwaySummaryPointDto: {
+            /**
+             * @description What the line is. One of for_you, decision, date, topic today; a client shows a kind it does not know as a topic.
+             * @example decision
+             */
+            kind: string;
+            /** @description One sentence, plain text. */
+            text: string;
+            /**
+             * Format: uuid
+             * @description The channel it was said in.
+             */
+            channel_id: string;
+            /**
+             * Format: uuid
+             * @description The message the line rests on, which it opens. The server found the words it was drawn from in that message.
+             */
+            message_id: string;
+            /**
+             * Format: uuid
+             * @description Set when that message is a thread reply: the thread to open.
+             */
+            thread_root_id: string | null;
+            /** @description Who wrote the message. */
+            author_name: string | null;
+        };
+        AwaySummaryDto: {
+            /**
+             * @description How the request ended: summarized, too_little, not_found, refused, unavailable. `summarized` carries points; every other status carries none, and a client then shows each channel's last message.
+             * @example summarized
+             */
+            status: string;
+            /** @description Why nothing was attempted, when `status` is `unavailable`: consent_required, chapter_off, chat_off, chapter_limit, member_limit, not_available. */
+            reason: string | null;
+            /** @description The lines, the reader's own first. */
+            points: components["schemas"]["AwaySummaryPointDto"][];
+            /**
+             * Format: uuid
+             * @description This summary's id, for `POST /v1/ai/reports` (subject `chat_summary`). Set only when `status` is `summarized`. Nothing is stored under it unless the member reports the summary.
+             */
+            summary_id: string | null;
+            /** @description The exchange, sealed by the server and opaque to clients, to hand back unchanged with a report. Null when the server cannot keep reported text. */
+            report_receipt: string | null;
         };
         BackworkDraftFillResponseDto: {
             /**
@@ -39207,27 +39278,6 @@ export interface operations {
                     "application/json": components["schemas"]["ChatCatchUpDto"];
                 };
             };
-            /** @description Not exactly one of `thread_root_id`, `since` and `unread`, or the channel is a direct message (`ai.catch_up.not_a_channel`). */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The caller cannot open the channel, has not said yes on the AI sheet (`ai.consent.required`), or the president has summaries turned off (`ai.chapter_off`). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description AI is off on this server (`ai.not_available`), or the channel or thread does not exist in this chapter. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
             /** @description Error */
             default: {
                 headers: {
@@ -39397,6 +39447,52 @@ export interface operations {
                 content?: never;
             };
             /** @description AI is off on this server (`ai.not_available`), or the channel does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AwaySummaryController_summarize_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AwaySummaryRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AwaySummaryDto"];
+                };
+            };
+            /** @description The caller has not said yes on the AI sheet (`ai.consent.required`), or the president has summaries turned off (`ai.chapter_off`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description AI is off on this server (`ai.not_available`). */
             404: {
                 headers: {
                     [name: string]: unknown;

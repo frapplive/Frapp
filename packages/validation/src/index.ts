@@ -72,7 +72,7 @@ export * from "./chat-archive";
 export * from "./chat-audit-log";
 export * from "./chat-backgrounds";
 // Catch me up (#3946): a channel's new messages or a thread, summarized.
-export * from "./chat-catch-up";
+export * from "./away-summary";
 export * from "./chat-hints";
 export * from "./chat-message";
 export * from "./chat-message-flags";

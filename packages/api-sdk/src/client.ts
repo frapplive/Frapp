@@ -142,7 +142,7 @@ const TIMEOUT_BY_ROUTE: Readonly<Record<string, number>> = {
   // A model call answered in the request, not streamed (Ask streams).
   "POST /v1/ai/act": REQUEST_TIMEOUT_MS.model,
   "POST /v1/ai/act/event-audience": REQUEST_TIMEOUT_MS.model,
-  "POST /v1/ai/catch-up": REQUEST_TIMEOUT_MS.model,
+  "POST /v1/ai/away-summary": REQUEST_TIMEOUT_MS.model,
   // Walks the guild's channels and their threads through Discord's REST API
   // (rate-limited) before it answers.
   "POST /v1/discord-imports/{id}/discover": REQUEST_TIMEOUT_MS.model,

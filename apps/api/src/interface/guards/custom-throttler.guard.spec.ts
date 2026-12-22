@@ -39,7 +39,7 @@ import { ChatHintController } from '../controllers/chat-hint.controller';
 import { EventController } from '../controllers/event.controller';
 import { AskController } from '../controllers/ask.controller';
 import { AttendanceController } from '../controllers/attendance.controller';
-import { ChatCatchUpController } from '../controllers/chat-catch-up.controller';
+import { AwaySummaryController } from '../controllers/away-summary.controller';
 import { ChapterDocumentController } from '../controllers/chapter-document.controller';
 import { BackworkController } from '../controllers/backwork.controller';
 import { ChatController } from '../controllers/chat.controller';
@@ -1308,9 +1308,9 @@ describe('CustomThrottlerGuard', () => {
         10,
       ),
       route(
-        'POST /ai/catch-up',
-        ChatCatchUpController,
-        ChatCatchUpController.prototype.catchUp,
+        'POST /ai/away-summary',
+        AwaySummaryController,
+        AwaySummaryController.prototype.summarize,
         10,
       ),
       route(

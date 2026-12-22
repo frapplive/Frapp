@@ -225,20 +225,6 @@ function createCorpusWorld(
   });
   const stretches: IChatCatchUpRepository = {
     findRushRootIds: () => Promise.resolve(new Set<string>()),
-    unreadStart: () => Promise.resolve(null),
-    readChannelSince: (input) =>
-      Promise.resolve(
-        stretchOf(
-          messageRows.filter(
-            (row) =>
-              input.chapterId === chapterId &&
-              row.channel_id === input.channelId &&
-              row.created_at >= new Date(input.since).toISOString(),
-          ),
-          input.limit,
-          'newest',
-        ),
-      ),
     readThread: () => Promise.resolve(null),
     readChannelWindow: (input) =>
       Promise.resolve(
@@ -332,7 +318,6 @@ function createCorpusWorld(
   const catchUp = new ChatCatchUpService(
     channelReads as never,
     consent as never,
-    gateway,
     stretches,
     { findBlockedUserIds: () => Promise.resolve([]) },
     users,

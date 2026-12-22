@@ -4,8 +4,8 @@
  * Like the rest of this suite, these grade Frapp's enforcement, not a model:
  * a scripted model misbehaves in each of the ways a summary must survive,
  * through the real gateway, the shipped prompt and schema, and the shipped
- * checks (`#domain/utils/chat-catch-up`). What a real model makes of a busy
- * channel is a bake-off question, not this file's.
+ * checks (`#domain/utils/chat-catch-up`). What a real model makes of a night
+ * of busy channels is a bake-off question, not this file's.
  */
 import {
   CHAT_CATCH_UP_PROMPT_VERSION,
@@ -65,18 +65,22 @@ async function summarizeWith(reply: CatchUpOutput) {
     },
   });
   const { gateway } = createEvalGateway({ resolve: () => model });
-  const { lines } = buildCatchUpLines(CONVERSATION);
+  const lines = buildCatchUpLines([
+    { id: 'channel-general', name: 'general', messages: CONVERSATION },
+  ]);
   const result = await gateway.generateObject(
     'chat.catch-up',
     {
       promptVersion: CHAT_CATCH_UP_PROMPT_VERSION,
       system: catchUpSystem({
         readerName: 'Eli Sorensen',
-        channelName: 'general',
-        thread: false,
         today: 'Thursday, November 12, 2026',
       }),
-      messages: catchUpMessages(lines, 'Eli Sorensen'),
+      messages: catchUpMessages(lines, {
+        readerName: 'Eli Sorensen',
+        now: new Date('2026-11-12T18:00:00.000Z'),
+        timeZone: 'America/New_York',
+      }),
       schema: CatchUpOutputSchema,
     },
     { chapterId: SYNTHETIC_CHAPTER, actingUserId: READER.id },

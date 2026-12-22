@@ -27755,7 +27755,7 @@
     },
     "/v1/ai/catch-up": {
       "post": {
-        "description": "Runs only when a member asks, for that member, and is not stored. Reads only messages whose authors agreed to AI reading their messages while the chapter has channel messages turned on as a source; `left_out_messages` counts the rest. Every point names the message it rests on with a quote the server found in it. Never reads a direct message or a group DM.",
+        "deprecated": true,
         "operationId": "ChatCatchUpController_catchUp_v1",
         "parameters": [],
         "requestBody": {
@@ -27779,15 +27779,6 @@
               }
             }
           },
-          "400": {
-            "description": "Not exactly one of `thread_root_id`, `since` and `unread`, or the channel is a direct message (`ai.catch_up.not_a_channel`)."
-          },
-          "403": {
-            "description": "The caller cannot open the channel, has not said yes on the AI sheet (`ai.consent.required`), or the president has summaries turned off (`ai.chapter_off`)."
-          },
-          "404": {
-            "description": "AI is off on this server (`ai.not_available`), or the channel or thread does not exist in this chapter."
-          },
           "default": {
             "description": "Error",
             "content": {
@@ -27804,7 +27795,7 @@
             "bearer": []
           }
         ],
-        "summary": "Summarize a channel's new messages, or one thread",
+        "summary": "Deprecated: always unavailable (see `POST /v1/ai/away-summary`)",
         "tags": [
           "AI"
         ]
@@ -28019,6 +28010,60 @@
           }
         ],
         "summary": "Post a Frapp Intelligence answer to a channel, or ask what posting would warn about",
+        "tags": [
+          "AI"
+        ]
+      }
+    },
+    "/v1/ai/away-summary": {
+      "post": {
+        "description": "Reads the member's unread channels since `since`, never a direct message or a group DM, and a muted channel only when it names them. Reads only messages whose authors agreed to AI reading their messages while the chapter has channel messages turned on as a source. Every line names the message it rests on. Not stored.",
+        "operationId": "AwaySummaryController_summarize_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AwaySummaryRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwaySummaryDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller has not said yes on the AI sheet (`ai.consent.required`), or the president has summaries turned off (`ai.chapter_off`)."
+          },
+          "404": {
+            "description": "AI is off on this server (`ai.not_available`)."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Summarize what the member missed while they were away",
         "tags": [
           "AI"
         ]
@@ -57868,6 +57913,102 @@
         "required": [
           "posted",
           "restricted"
+        ]
+      },
+      "AwaySummaryRequestDto": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the member was last in Frapp. Nothing older is read, and nothing older than 30 days."
+          }
+        },
+        "required": [
+          "since"
+        ]
+      },
+      "AwaySummaryPointDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "What the line is. One of for_you, decision, date, topic today; a client shows a kind it does not know as a topic.",
+            "example": "decision"
+          },
+          "text": {
+            "type": "string",
+            "description": "One sentence, plain text."
+          },
+          "channel_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The channel it was said in."
+          },
+          "message_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The message the line rests on, which it opens. The server found the words it was drawn from in that message."
+          },
+          "thread_root_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Set when that message is a thread reply: the thread to open."
+          },
+          "author_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who wrote the message."
+          }
+        },
+        "required": [
+          "kind",
+          "text",
+          "channel_id",
+          "message_id",
+          "thread_root_id",
+          "author_name"
+        ]
+      },
+      "AwaySummaryDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "How the request ended: summarized, too_little, not_found, refused, unavailable. `summarized` carries points; every other status carries none, and a client then shows each channel's last message.",
+            "example": "summarized"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why nothing was attempted, when `status` is `unavailable`: consent_required, chapter_off, chat_off, chapter_limit, member_limit, not_available."
+          },
+          "points": {
+            "description": "The lines, the reader's own first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AwaySummaryPointDto"
+            }
+          },
+          "summary_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "This summary's id, for `POST /v1/ai/reports` (subject `chat_summary`). Set only when `status` is `summarized`. Nothing is stored under it unless the member reports the summary."
+          },
+          "report_receipt": {
+            "type": "string",
+            "nullable": true,
+            "description": "The exchange, sealed by the server and opaque to clients, to hand back unchanged with a report. Null when the server cannot keep reported text."
+          }
+        },
+        "required": [
+          "status",
+          "reason",
+          "points",
+          "summary_id",
+          "report_receipt"
         ]
       },
       "BackworkDraftFillResponseDto": {
