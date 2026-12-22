@@ -16,6 +16,7 @@ import { minutesEditorHead } from "@repo/hooks/minutes-editor";
 import { MINUTES_PAGE_COPY, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { pushAddress, replaceAddress } from "@/lib/address/address";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
+import { useOpenedFrom } from "../shell/place-address";
 import { useMinutesMenu } from "../minutes/minutes-menu";
 import { LinkMeeting } from "../minutes/link-meeting";
 import { MinutesReadersChip } from "../minutes/minutes-readers";
@@ -60,6 +61,7 @@ export function MeetingMinutesPage({ meetingId }: { meetingId: string }) {
   const params = useSearchParams();
   const minutes = useMeetingMinutes(meetingId);
   const calendar = shellPage(PLACE_PATHS.calendar);
+  const from = useOpenedFrom();
   const minutesMenu = useMinutesMenu({ view: "event" });
   const [changing, setChanging] = useState<SuggestionOpening | null>(null);
   const [making, setMaking] = useState<MinutesTaskRow | null>(null);
@@ -111,10 +113,10 @@ export function MeetingMinutesPage({ meetingId }: { meetingId: string }) {
       <PaneHeader
         title={title}
         back={{
-          // Calendar, where minutes live in the new look, as an event's
-          // page goes back to it wherever it was opened from.
-          to: MINUTES_PAGE_COPY.back,
-          onBack: () => router.push(PLACE_PATHS.calendar),
+          // Where it was opened from (Resources' Minutes, a chat), or
+          // Calendar, where minutes live, when a link opened it (#8644).
+          to: from?.title ?? MINUTES_PAGE_COPY.back,
+          onBack: () => router.push(from?.goBack() ?? PLACE_PATHS.calendar),
         }}
         more={more}
         onClose={calendar.closes ? () => router.push(CHAT_PATH) : undefined}

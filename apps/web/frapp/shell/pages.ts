@@ -101,6 +101,8 @@ export const PAGE_PATHS = {
    * itself (`hasCouncilChapters`), as the phone's council page does (#8307).
    */
   chapters: "/chapters",
+  /** The officer setup checklist (#6563), opened from its row in the sidebar. */
+  setup: "/setup",
 } as const;
 
 /**
@@ -219,6 +221,7 @@ export const SHELL_PAGES: readonly ShellPage[] = [
     row: null,
     closes: true,
   },
+  { path: PAGE_PATHS.setup, title: SHELL_WORDS.setup, row: null, closes: true },
 ];
 
 /**

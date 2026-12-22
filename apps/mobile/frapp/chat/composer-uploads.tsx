@@ -1,7 +1,6 @@
 import { Image } from "expo-image";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
-import Svg, { Circle } from "react-native-svg";
 import { COMPOSER_WORDS } from "@repo/validation";
 import type { StagedPhoto } from "@/lib/chat/use-chat-channel";
 import {
@@ -13,6 +12,7 @@ import {
   space,
 } from "../theme";
 import { pressTag } from "../ui/press-name";
+import { ProgressRing } from "../ui/progress";
 import { useUi } from "../ui/provider";
 import { Symbol } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
@@ -190,46 +190,17 @@ export function PictureRemove({
   );
 }
 
-const RING = anatomy.uploadRing;
-const LINE = anatomy.uploadRingLine;
-const R = (RING - LINE) / 2;
-const AROUND = 2 * Math.PI * R;
-
-/**
- * The ring over a photo going up: a faint track and the share sent drawn
- * round it from the top, clockwise. Web's `UploadRing` draws the same.
- */
+/** The ring over a photo going up, never quite empty so it reads as started. */
 function UploadRing({ progress }: { progress: number }) {
-  const shown = Math.min(1, Math.max(anatomy.uploadRingLeast, progress));
   return (
-    <Svg
-      width={RING}
-      height={RING}
-      viewBox={`0 0 ${RING} ${RING}`}
+    <ProgressRing
+      share={Math.max(anatomy.uploadRingLeast, progress)}
+      size={anatomy.uploadRing}
+      line={anatomy.uploadRingLine}
+      track={color.textOff}
+      fill={color.text}
       testID="composer-upload-ring"
-    >
-      <Circle
-        cx={RING / 2}
-        cy={RING / 2}
-        r={R}
-        stroke={color.textOff}
-        strokeWidth={LINE}
-        fill="none"
-      />
-      <Circle
-        cx={RING / 2}
-        cy={RING / 2}
-        r={R}
-        stroke={color.text}
-        strokeWidth={LINE}
-        strokeLinecap="round"
-        strokeDasharray={`${AROUND} ${AROUND}`}
-        strokeDashoffset={AROUND * (1 - shown)}
-        fill="none"
-        // From the top, clockwise.
-        transform={`rotate(-90 ${RING / 2} ${RING / 2})`}
-      />
-    </Svg>
+    />
   );
 }
 

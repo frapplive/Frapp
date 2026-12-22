@@ -10,6 +10,7 @@ import {
   useViewerUserId,
   type RushPipelineCandidate,
 } from "@repo/hooks";
+import { useKeptView } from "@repo/hooks/kept-view";
 import { useRushEntry } from "@repo/hooks/rush-entry";
 import {
   RUSH_NO_FILTERS,
@@ -90,7 +91,10 @@ export function RecruitmentListScreen() {
   const viewerId = useViewerUserId();
   const hold = usePaidWriteHold();
   const stored = VIEW_PREFERENCE.use();
-  const [picks, setPicks] = useState<RushFilterPicks>(RUSH_NO_FILTERS);
+  const [picks, setPicks] = useKeptView<RushFilterPicks>(
+    "recruitment:filters",
+    RUSH_NO_FILTERS,
+  );
   const [adding, setAdding] = useState(false);
   const mover = useRecruitmentMover();
   const today = localIsoDate(new Date());

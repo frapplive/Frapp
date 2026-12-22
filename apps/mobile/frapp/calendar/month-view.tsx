@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from "react-native";
 import {
   CALENDAR_WORDS,
+  isThisMonth,
   shiftMonth,
   useCalendarDay,
   useCalendarMonth,
@@ -9,11 +10,13 @@ import {
 } from "@repo/hooks";
 import {
   formatWeekdayDay,
+  localIsoDate,
   parseBareDateLocalNoon,
 } from "@repo/formatting";
 import { color, size, space, text } from "../theme";
 import { IconButton } from "../ui/button";
 import { MonthDots, type MonthDot, type MonthDotsDay } from "../ui/month-dots";
+import { LinkButton } from "../ui/section-header";
 import { ScheduleDayView } from "./schedule-view";
 
 /** Sunday first: one letter each, as R2Phones draws them. */
@@ -88,6 +91,21 @@ export function MonthView({
         <Text accessibilityRole="header" style={styles.title}>
           {grid.title}
         </Text>
+        {/* Beside the arrows, which stay where they are as it comes and
+            goes: the month stays where it was left (#8644), so this is the
+            way home. */}
+        {isThisMonth(month, now) ? null : (
+          <View style={styles.today}>
+            <LinkButton
+              label={CALENDAR_WORDS.today}
+              track="month-view: today"
+              onPress={() => {
+                onMonth(localIsoDate(now));
+                onSelect(localIsoDate(now));
+              }}
+            />
+          </View>
+        )}
         <IconButton
           symbol="back"
           label={CALENDAR_WORDS.previousMonth}
@@ -118,4 +136,5 @@ const styles = StyleSheet.create({
   inset: { paddingHorizontal: size.screenInset },
   head: { flexDirection: "row", alignItems: "center", gap: space[1] },
   title: { ...text("title"), color: color.text, flex: 1 },
+  today: { paddingHorizontal: space[2] },
 });
