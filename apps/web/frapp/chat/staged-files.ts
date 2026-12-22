@@ -30,6 +30,7 @@ import {
   type MintChatUpload,
 } from "@/lib/chat/chat-upload";
 import { canRetryUpload } from "@repo/hooks/error-copy";
+import { recordUploadFailure } from "@repo/hooks/upload-record";
 import {
   failedUploadsNotice,
   type FailedUpload,
@@ -208,6 +209,7 @@ async function runUpload(
     patchRow(scope, key, { progress: 1, attachment });
   } catch (error) {
     if (signal.aborted) return;
+    recordUploadFailure(error);
     controllers.delete(key);
     const why = refusalOf(error);
     if (why === null) {

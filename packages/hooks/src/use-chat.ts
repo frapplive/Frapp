@@ -1,6 +1,7 @@
 "use client";
 
 import { randomClientId, throwUnlessOk } from "@repo/api-sdk";
+import { abortReason } from "@repo/api-sdk/abort";
 import {
   can,
   isDirectChannel,
@@ -1508,7 +1509,7 @@ function createMessageBatcher<T>(
     ): Promise<T> {
       return new Promise((resolve, reject) => {
         if (signal?.aborted) {
-          reject(signal.reason);
+          reject(abortReason(signal));
           return;
         }
         let forChannel = pending.get(channelId);
@@ -1538,7 +1539,7 @@ function createMessageBatcher<T>(
           ) {
             channelWaiters.delete(messageId);
           }
-          reject(signal!.reason);
+          reject(abortReason(signal));
         }
         signal?.addEventListener("abort", onAbort, { once: true });
         waiters.push(waiter);

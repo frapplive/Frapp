@@ -3,6 +3,7 @@ import {
   ValidationPipe,
   VersioningType,
 } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { json } from 'express';
 import helmet from 'helmet';
@@ -250,7 +251,8 @@ export function configureApp(
 
   // Also before the guards, which make the first membership and role reads
   // the rest of the request shares (#3728). `RequestReadsInterceptor` below
-  // ends that sharing at a write's handler.
+  // ends that sharing at a write's handler, unless it is marked
+  // `@KeepsGuardReads()`.
   app.use(requestReadsMiddleware);
 
   // Here, not in `main.ts`, so the e2e suite parses bodies as production does.
@@ -276,7 +278,7 @@ export function configureApp(
     // First: it marks where the checks end for the speed recorder (#7512).
     new ChecksDoneInterceptor(),
     new LoggingInterceptor(),
-    new RequestReadsInterceptor(),
+    new RequestReadsInterceptor(app.get(Reflector)),
   );
 
   app.useGlobalFilters(new AllExceptionsFilter());

@@ -9,7 +9,9 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { INestApplication } from '@nestjs/common';
 import { createClient } from '@supabase/supabase-js';
+import { SUPABASE_CLIENT } from '../../src/infrastructure/supabase/supabase.provider';
 import {
   createSupabaseDispatcher,
   createSupabaseFetch,
@@ -150,6 +152,23 @@ export function createServiceRoleClient(): FrappSupabaseClient {
     // this suite is where a defect in it meets a real PostgREST.
     global: { fetch: createSupabaseFetch(createSupabaseDispatcher()) },
   });
+}
+
+/**
+ * Closes an app a spec booted, and its realtime socket with it.
+ *
+ * A worker still catching up when the app closes opens its next channel on
+ * the client afterwards, which would connect it again and hold the run open
+ * until CI's timeout, so the client is kept from reconnecting.
+ */
+export async function closeApp(
+  app: INestApplication | undefined,
+): Promise<void> {
+  if (!app) return;
+  const { realtime } = app.get<FrappSupabaseClient>(SUPABASE_CLIENT);
+  await app.close();
+  realtime.connect = () => undefined;
+  await realtime.disconnect();
 }
 
 export function isStackAvailable(): boolean {

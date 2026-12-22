@@ -25,6 +25,8 @@ export default [
       ],
     },
   },
+  // No phone runs the console: Node and the browser both have the whole of `AbortSignal`.
+  { rules: { "phone/abort-signal": "off" } },
   // The table of moved routes is also bundled into the server, so it stays as DOM-free as src/.
   { files: ["web/routes.ts"], rules: { "no-restricted-globals": noDom } },
 ];

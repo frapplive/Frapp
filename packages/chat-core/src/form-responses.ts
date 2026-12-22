@@ -112,7 +112,9 @@ export async function fetchFormResponses(
     { params: { path: { messageId } } },
   );
   if (error || !data) {
-    throw new Error(serverMessageOf(error) ?? "Couldn't load the responses");
+    throw new Error(serverMessageOf(error) ?? "Couldn't load the responses", {
+      cause: error,
+    });
   }
   return data;
 }

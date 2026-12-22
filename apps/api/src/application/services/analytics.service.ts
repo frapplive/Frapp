@@ -204,6 +204,20 @@ export class AnalyticsService {
     userId: string,
     options: TrackOptions = {},
   ): Promise<void> {
+    await this.captureIfEnabled(eventName, userId, options, () =>
+      options.chapterId
+        ? this.isChapterAnalyticsEnabled(options.chapterId)
+        : Promise.resolve(true),
+    );
+  }
+
+  /** {@link track}, with the chapter's opt-out answered by `isEnabled`. */
+  private async captureIfEnabled(
+    eventName: string,
+    userId: string,
+    options: TrackOptions,
+    isEnabled: () => Promise<boolean>,
+  ): Promise<void> {
     // Checked first, analytics configured or not, so a bad payload fails the
     // same way in local dev as on staging; and before the API's own `app`
     // stamp, which the check reserves.
@@ -223,12 +237,7 @@ export class AnalyticsService {
     };
 
     try {
-      if (
-        options.chapterId &&
-        !(await this.isChapterAnalyticsEnabled(options.chapterId))
-      ) {
-        return;
-      }
+      if (!(await isEnabled())) return;
       await this.provider.capture(event);
     } catch (error) {
       logThrowable(
@@ -290,6 +299,11 @@ export class AnalyticsService {
       // same posture as the opt-out lookup and the omit path below — rather than
       // 500-ing a fire-and-forget telemetry call. Either way an unverifiable
       // caller never emits.
+      //
+      // The opt-out is read beside the membership, not after it: every client
+      // event waits on both. It never rejects, and its answer is used only
+      // once the caller is known to be a member.
+      const enabled = this.isChapterAnalyticsEnabled(options.chapterId);
       let member: Member | null;
       try {
         member = await this.members.findByUserAndChapter(
@@ -308,7 +322,7 @@ export class AnalyticsService {
       if (!member) {
         throw new ForbiddenException('Not a member of this chapter');
       }
-      await this.track(eventName, userId, options);
+      await this.captureIfEnabled(eventName, userId, options, () => enabled);
       return;
     }
 

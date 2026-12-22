@@ -139,6 +139,18 @@ describe("pinnedSecrets", () => {
   });
 });
 
+describe("what the API never gets", () => {
+  it("leaves the offsite backup's bucket and token out of the API", async () => {
+    const { fetchImpl } = fakeGoogle({
+      secrets: ["API_URL", "BACKUP_S3_BUCKET", "BACKUP_S3_SECRET_ACCESS_KEY"],
+      versions: { API_URL: { n: 2 }, BACKUP_S3_BUCKET: { n: 1 }, BACKUP_S3_SECRET_ACCESS_KEY: { n: 1 } },
+    });
+    const { pinned, skipped } = await pinnedSecrets({ project: "p", token: "t", fetchImpl });
+    assert.deepEqual(pinned, [{ id: "API_URL", version: "2" }]);
+    assert.deepEqual(skipped.map((s) => s.id), ["BACKUP_S3_BUCKET", "BACKUP_S3_SECRET_ACCESS_KEY"]);
+  });
+});
+
 describe("what the deploy takes", () => {
   it("takes an image by digest only", () => {
     const digest = `us-east4-docker.pkg.dev/p/frapp/api@sha256:${"b".repeat(64)}`;

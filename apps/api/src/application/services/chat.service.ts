@@ -2729,6 +2729,10 @@ export class ChatService {
    * phone launched from a push, a web reload) can still draw its "New
    * messages" line. Only that stamp asks: the re-stamps as messages arrive
    * pay nothing. A failed read answers `null` and never stops the stamp.
+   *
+   * All of it is one database call (`mark_channel_read`), which also keeps the
+   * order: the counts, the stamp, then the clear. Only a failed stamp fails
+   * the request.
    */
   async markChannelRead(
     channelId: string,
@@ -2737,27 +2741,27 @@ export class ChatService {
     options: { previous?: boolean } = {},
   ): Promise<ChannelReadReceipt & { previous?: ChannelUnreadCount | null }> {
     await this.assertChannelAccess(channelId, chapterId, userId);
-    const previous = options.previous
-      ? await this.readReceiptRepo
-          .getUnreadCount(chapterId, userId, channelId)
-          .catch((error: unknown) => {
-            logThrowable(
-              this.logger,
-              'warn',
-              `Read before stamp failed for channel ${channelId}`,
-              error,
-            );
-            return null;
-          })
-      : undefined;
-    const readAt = new Date().toISOString();
-    const receipt = await this.readReceiptRepo.upsert(
+    const read = await this.readReceiptRepo.markRead({
       channelId,
+      chapterId,
       userId,
-      readAt,
-    );
-    await this.clearChannelNotifications(channelId, chapterId, userId, readAt);
-    return previous === undefined ? receipt : { ...receipt, previous };
+      readAt: new Date().toISOString(),
+      withPrevious: options.previous === true,
+    });
+    if (read.previousError) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'chat-read-previous-counts',
+        message: `Read before stamp failed for channel ${channelId}`,
+        error: new Error(read.previousError),
+      });
+    }
+    if (read.clearError) {
+      this.reportFailedClear(channelId, new Error(read.clearError));
+    }
+    return options.previous
+      ? { ...read.receipt, previous: read.previous }
+      : read.receipt;
   }
 
   /**
@@ -2816,13 +2820,17 @@ export class ChatService {
         readThrough,
       );
     } catch (error) {
-      reportCaughtFailure(this.logger, {
-        level: 'warning',
-        site: 'chat-read-clears-notifications',
-        message: `Could not clear chat notifications for channel ${channelId}`,
-        error,
-      });
+      this.reportFailedClear(channelId, error);
     }
+  }
+
+  private reportFailedClear(channelId: string, error: unknown): void {
+    reportCaughtFailure(this.logger, {
+      level: 'warning',
+      site: 'chat-read-clears-notifications',
+      message: `Could not clear chat notifications for channel ${channelId}`,
+      error,
+    });
   }
 
   /**

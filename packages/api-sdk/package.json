@@ -4,6 +4,7 @@
   "private": true,
   "exports": {
     ".": "./src/index.ts",
+    "./abort": "./src/abort.ts",
     "./types": "./src/types.ts"
   },
   "scripts": {

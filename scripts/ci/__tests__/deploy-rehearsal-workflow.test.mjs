@@ -6,7 +6,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,8 +24,6 @@ const at = (name) => deploySteps().findIndex((s) => s.name === name);
 
 const PENDING = "steps.pending.outputs.count != '0'";
 const LIST = "List the pending migrations";
-const READ_DESTINATION = "Read the offsite backup destination from Infisical staging (production)";
-const KEEP_DESTINATION = "Keep only the offsite backup destination (production)";
 const BOOT_NEW = "Boot the new API on the rehearsed database";
 const BOOT_PREVIOUS = "Boot the build serving today on the rehearsed database";
 const BACKUP = "Back up before the migration";
@@ -82,8 +80,6 @@ describe("where the deploy job rehearses, boots and backs up", () => {
       "Inject staging secrets from Infisical",
       "Inject production secrets from Infisical",
       LIST,
-      READ_DESTINATION,
-      KEEP_DESTINATION,
       "Check out the commit being deployed",
       "Start disposable Supabase stack",
       "Rehearse the migration against the environment's applied state",
@@ -131,16 +127,6 @@ describe("where the deploy job rehearses, boots and backs up", () => {
     const replay = step("Rehearse the migration against the environment's applied state");
     assert.equal(replay.env.get("TARGET_ENVIRONMENT"), "${{ inputs.environment }}");
     assert.match(replay.body, /check-migration-replay\.mjs --label "\$TARGET_ENVIRONMENT"/);
-  });
-
-  it("reads production's destination into a file, never the job env, only when something is pending", () => {
-    const read = step(READ_DESTINATION);
-    const cond = "inputs.environment == 'production' && steps.pending.outputs.count != '0'";
-    assert.equal(read.if, cond);
-    assert.equal(step(KEEP_DESTINATION).if, cond);
-    assert.match(read.body, /uses: \.\/\.github\/actions\/infisical-secrets/);
-    assert.match(read.body, /env-slug: "staging"/);
-    assert.match(read.body, /export-file: "\/\.offsite-backup-destination\.env"/);
   });
 
   it("backs up on every real run with a migration pending, never on a dry run", () => {
@@ -207,59 +193,16 @@ describe("the boot steps, run", () => {
   });
 });
 
-describe("production's offsite destination, run", () => {
-  it("keeps the four names, masks them, and deletes staging's file", () => {
-    const dir = mkdtempSync(join(tmpdir(), "destination-"));
-    try {
-      const source = join(dir, ".offsite-backup-destination.env");
-      writeFileSync(
-        source,
-        ["SUPABASE_URL='https://staging.example'", "BACKUP_S3_ENDPOINT='https://r2.example'", "BACKUP_S3_BUCKET='frapp-backups'", "BACKUP_S3_ACCESS_KEY_ID='key id'", "BACKUP_S3_SECRET_ACCESS_KEY='s3cr3t'"].join("\n"),
-      );
-      const destination = join(dir, "kept.env");
-      const result = spawnSync("bash", ["-c", scriptOf(KEEP_DESTINATION)], {
-        encoding: "utf8",
-        env: { PATH: process.env.PATH, GITHUB_WORKSPACE: dir, DESTINATION_FILE: destination },
-      });
-      assert.equal(result.status, 0, result.stderr);
-      assert.equal(existsSync(source), false, "staging's file is deleted");
-      assert.equal(statSync(destination).mode & 0o077, 0, "only the runner's user can read it");
-      const kept = spawnSync("bash", ["-c", `set -a; . "${destination}"; env`], { encoding: "utf8" }).stdout;
-      assert.match(kept, /^BACKUP_S3_ACCESS_KEY_ID=key id$/m);
-      assert.match(kept, /^BACKUP_S3_SECRET_ACCESS_KEY=s3cr3t$/m);
-      assert.doesNotMatch(readFileSync(destination, "utf8"), /SUPABASE_URL/);
-      assert.match(result.stdout, /^::add-mask::s3cr3t$/m);
-      assert.doesNotMatch(result.stdout.replace(/^::add-mask::.*$/gm, ""), /s3cr3t/);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-});
-
 describe("the backup before the apply, run", () => {
   const backupStub = 'echo "BUCKET=${BACKUP_S3_BUCKET:-} DB_BACKUP_SH=${DB_BACKUP_SH:-} ENVIRONMENTS_JSON=${ENVIRONMENTS_JSON:-}" >> "$RUNNER_TEMP/backup.env.log"';
 
-  it("staging dumps from its own environment, named by the time, and links the dump in the summary", () => {
+  it("dumps to the destination in the job's own environment, named by the time, and links the dump in the summary", () => {
     const run = runStep(BACKUP, { TARGET_ENVIRONMENT: "staging", TRUSTED_CI: "/trusted", BACKUP_S3_BUCKET: "b" }, { bash: backupStub });
     assert.equal(run.code, 0, run.out);
     const [call] = run.calls;
     assert.match(call, /^bash \/trusted\/db-offsite-backup\.sh dump staging \d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z /);
     assert.match(readFileSync(join(run.dir, "backup.env.log"), "utf8"), /BUCKET=b DB_BACKUP_SH=\/trusted\/db-backup\.sh ENVIRONMENTS_JSON=\/trusted\/environments\.json/);
     assert.match(run.summary, /`staging\/\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z\/` in the offsite bucket/);
-  });
-
-  it("production reads the kept destination, then deletes it", () => {
-    const dir = mkdtempSync(join(tmpdir(), "backup-prod-"));
-    try {
-      const destination = join(dir, "kept.env");
-      writeFileSync(destination, "BACKUP_S3_BUCKET=prod-bucket\n");
-      const run = runStep(BACKUP, { TARGET_ENVIRONMENT: "production", TRUSTED_CI: "/trusted", DESTINATION_FILE: destination }, { bash: backupStub });
-      assert.equal(run.code, 0, run.out);
-      assert.match(readFileSync(join(run.dir, "backup.env.log"), "utf8"), /BUCKET=prod-bucket/);
-      assert.equal(existsSync(destination), false);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
   });
 
   it("stops the run when the dump fails", () => {

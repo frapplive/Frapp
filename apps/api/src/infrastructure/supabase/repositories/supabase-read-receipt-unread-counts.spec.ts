@@ -59,44 +59,79 @@ describe('SupabaseReadReceiptRepository.getUnreadCounts', () => {
       },
     ]);
   });
+});
 
-  it('asks for one channel, and answers null when there is none', async () => {
-    const rpc = jest.fn(() =>
-      Promise.resolve({
-        data: [
-          {
-            channel_id: 'c1',
-            unread_count: 3,
-            mention_count: 1,
-            last_read_at: '2026-12-01T10:00:00+00:00',
-            first_unread_at: '2026-12-01T10:03:00+00:00',
-          },
-        ],
-        error: null,
-      }),
-    );
-    const repo = new SupabaseReadReceiptRepository({
+describe('SupabaseReadReceiptRepository.markRead', () => {
+  const receipt = {
+    id: 'r1',
+    channel_id: 'c1',
+    user_id: 'user',
+    last_read_at: '2026-12-01T11:00:00+00:00',
+    hidden_at: null,
+    updated_at: '2026-12-01T11:00:00+00:00',
+  };
+  const input = {
+    channelId: 'c1',
+    chapterId: 'chapter',
+    userId: 'user',
+    readAt: '2026-12-01T11:00:00.000Z',
+    withPrevious: true,
+  };
+  const answering = (answer: { data: unknown; error: unknown }) => {
+    const rpc = jest.fn(() => Promise.resolve(answer));
+    return {
       rpc,
-    } as unknown as FrappSupabaseClient);
+      repo: new SupabaseReadReceiptRepository({
+        rpc,
+      } as unknown as FrappSupabaseClient),
+    };
+  };
 
-    await expect(repo.getUnreadCount('chapter', 'user', 'c1')).resolves.toEqual(
-      {
+  it('makes one call and maps the receipt, the counts and what failed', async () => {
+    const { rpc, repo } = answering({
+      data: {
+        receipt,
+        previous: {
+          channel_id: 'c1',
+          unread_count: '3',
+          mention_count: 1,
+          last_read_at: '2026-12-01T10:00:00+00:00',
+          first_unread_at: '2026-12-01T10:03:00+00:00',
+        },
+        previous_error: null,
+        clear_error: 'lock timeout',
+      },
+      error: null,
+    });
+
+    await expect(repo.markRead(input)).resolves.toEqual({
+      receipt,
+      previous: {
         channel_id: 'c1',
         unread_count: 3,
         mention_count: 1,
         last_read_at: '2026-12-01T10:00:00+00:00',
         first_unread_at: '2026-12-01T10:03:00+00:00',
       },
-    );
-    expect(rpc).toHaveBeenCalledWith('get_channel_unread_counts', {
-      p_chapter_id: 'chapter',
-      p_user_id: 'user',
-      p_channel_id: 'c1',
+      previousError: null,
+      clearError: 'lock timeout',
     });
+    expect(rpc.mock.calls).toEqual([
+      [
+        'mark_channel_read',
+        {
+          p_chapter_id: 'chapter',
+          p_user_id: 'user',
+          p_channel_id: 'c1',
+          p_read_at: '2026-12-01T11:00:00.000Z',
+          p_with_previous: true,
+        },
+      ],
+    ]);
+  });
 
-    rpc.mockResolvedValueOnce({ data: [], error: null });
-    await expect(repo.getUnreadCount('chapter', 'user', 'c9')).resolves.toBe(
-      null,
-    );
+  it('rejects when the call fails', async () => {
+    const { repo } = answering({ data: null, error: { message: 'down' } });
+    await expect(repo.markRead(input)).rejects.toThrow('down');
   });
 });

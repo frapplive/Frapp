@@ -1,3 +1,5 @@
+import { recordPutFailure } from "./upload-record";
+
 /**
  * The one PUT to a Supabase Storage signed upload URL, shared by every web
  * upload surface (chat attachments, documents, backwork, service proof).
@@ -16,6 +18,8 @@
  * formats a Discord archive is full of (.heic, .mkv, .avif). An empty type
  * fails the bucket's allowlist.
  */
+
+import { abortReason, throwIfAborted } from "@repo/api-sdk/abort";
 
 /** What a refused upload says when its surface has nothing more specific. */
 export const UPLOAD_REJECTED_COPY =
@@ -125,7 +129,18 @@ export interface PutSignedUploadInput {
  * with no answer (the fetch is aborted). A network failure rejects with
  * `fetch`'s own error, and the caller's own abort with the signal's reason.
  */
-export async function putSignedUpload({
+export async function putSignedUpload(
+  input: PutSignedUploadInput,
+): Promise<void> {
+  try {
+    await putToSignedUrl(input);
+  } catch (error) {
+    recordPutFailure(error);
+    throw error;
+  }
+}
+
+async function putToSignedUrl({
   signedUrl,
   body,
   contentType,
@@ -137,7 +152,7 @@ export async function putSignedUpload({
 }: PutSignedUploadInput): Promise<void> {
   const headers: Record<string, string> = { "content-type": contentType };
   if (upsert) headers["x-upsert"] = "true";
-  signal?.throwIfAborted();
+  throwIfAborted(signal);
   if (onProgress && typeof XMLHttpRequest !== "undefined") {
     return putWithProgress({
       signedUrl,
@@ -153,7 +168,7 @@ export async function putSignedUpload({
   // the clock, whichever comes first. Built by hand rather than with
   // `AbortSignal.any` / `AbortSignal.timeout`, which older Safari lacks.
   const controller = new AbortController();
-  const stop = () => controller.abort(signal?.reason);
+  const stop = () => controller.abort(abortReason(signal));
   signal?.addEventListener("abort", stop, { once: true });
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -252,7 +267,7 @@ function putWithProgress({
     };
     request.onabort = () => {
       done();
-      reject(signal?.reason ?? new DOMException("Aborted", "AbortError"));
+      reject(abortReason(signal));
     };
     signal?.addEventListener("abort", stop, { once: true });
     request.send(body);

@@ -20,11 +20,17 @@ const mocks = vi.hoisted(() => ({
   prepareChatVideo: vi.fn(),
   toast: vi.fn(),
   dismissToast: vi.fn(() => true),
+  captureUiEvent: vi.fn(),
   captureMessage: vi.fn(),
 }));
 
 vi.mock("@sentry/nextjs", () => ({
   captureMessage: mocks.captureMessage,
+}));
+
+vi.mock("@repo/observability/identified-posthog", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  captureUiEvent: mocks.captureUiEvent,
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
@@ -301,6 +307,11 @@ describe("useStagedFiles video path", () => {
       { line: string; retry: () => void },
     ];
     expect(line).toBe(COMPOSER_WORDS.filesFailed(1));
+    expect(mocks.captureUiEvent).toHaveBeenCalledWith("upload-failed", {
+      kind: "network",
+      status: "none",
+      code: "network",
+    });
     act(() => retry());
     await waitFor(() => expect(result.current.ready).toHaveLength(1));
     expect(mocks.prepareChatVideo).toHaveBeenCalledOnce();

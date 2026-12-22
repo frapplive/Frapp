@@ -46,7 +46,6 @@
 // Unit tests: scripts/ci/__tests__/dump-fit.test.mjs.
 
 import { createReadStream, createWriteStream, readFileSync, writeFileSync } from "node:fs";
-import { createInterface } from "node:readline";
 import { finished } from "node:stream/promises";
 
 import { isInvokedDirectly } from "../ci/lib/invoked-directly.mjs";
@@ -232,7 +231,26 @@ function parseArgs(argv) {
   return opts.data && opts.target && opts.out && opts.truncate ? opts : null;
 }
 
-const fileLines = (path) => createInterface({ input: createReadStream(path), crlfDelay: Infinity });
+/**
+ * A dump's lines, split where COPY ends them: at a newline and nowhere else.
+ * Node's readline also breaks at U+2028 and U+2029, which COPY writes as they
+ * are, so a message pasted with one would be cut in two and stop the load.
+ *
+ * @param {import("node:stream").Readable} stream
+ * @returns {AsyncGenerator<string>}
+ */
+export async function* dumpLines(stream) {
+  stream.setEncoding("utf8");
+  let rest = "";
+  for await (const chunk of stream) {
+    const lines = (rest + chunk).split("\n");
+    rest = lines.pop();
+    yield* lines;
+  }
+  if (rest !== "") yield rest;
+}
+
+const fileLines = (path) => dumpLines(createReadStream(path));
 
 if (isInvokedDirectly(import.meta.url)) {
   const opts = parseArgs(process.argv.slice(2));

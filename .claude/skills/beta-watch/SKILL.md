@@ -121,9 +121,9 @@ File (or update) an issue for:
     as Supabase Storage on an upload: the chat file PUT reports as `mutation "storage"`, and the
     chapter logo upload, whose PUT is one step of `mutation "chapters"`, carries no `request_id`
     when Storage refused it. Check the event's breadcrumbs.
-  - Other client warnings (a 4xx `ApiError`, network drops, `query_failure:exception`) stay
-    unfiled. A client-contract 4xx is not a warning: it arrives at `error` as a
-    `ClientContractError` and is filed under the first bullet.
+  - Other client warnings (a 4xx `ApiError`, network drops) stay unfiled. Our own bugs are not
+    warnings: a client-contract 4xx (`ClientContractError`) and an exception our code threw
+    (`query_failure:exception`) arrive at `error` and are filed under the first bullet.
 
   Owner decision, 2026-11-08: under the error-only bar, the apps' warnings were never filed,
   including a 504 on the sign-in screen's client-policy query.

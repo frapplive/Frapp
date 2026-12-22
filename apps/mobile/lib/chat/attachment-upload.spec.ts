@@ -23,11 +23,17 @@ import {
   uploadFailureReason,
 } from "./attachment-upload";
 import { describeChatPhoto } from "./photo-preview";
+import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { uploadsInFlight } from "@/lib/uploads-in-flight";
 import { jpegExif } from "@repo/validation";
 
 // The size, placeholder and preview copy are `photo-preview.spec.ts`'s; here
 // only how the upload carries them. Nothing described unless a test says so.
+vi.mock("@repo/observability/identified-posthog", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  captureUiEvent: vi.fn(),
+}));
+
 vi.mock("./photo-preview", () => ({
   describeChatPhoto: vi.fn(),
 }));
@@ -1468,6 +1474,7 @@ describe("uploadChatPick (one request per pick, #8530)", () => {
       );
     const uploads = uploadChatPick("ch1", result.photos, requestUploadUrls);
     const signal = new AbortController().signal;
+    vi.mocked(captureUiEvent).mockClear();
 
     const failed = await Promise.all(
       uploads.map((upload) => upload(undefined, signal)),
@@ -1475,6 +1482,16 @@ describe("uploadChatPick (one request per pick, #8530)", () => {
     expect(failed).toEqual([
       expect.objectContaining({ status: "refused", retryable: true }),
       expect.objectContaining({ status: "refused", retryable: true }),
+    ]);
+    // One record a photo, though both failed on one request (#8706).
+    const record = {
+      kind: "network",
+      status: "none",
+      code: "TypeError",
+    };
+    expect(vi.mocked(captureUiEvent).mock.calls).toEqual([
+      ["upload-failed", record],
+      ["upload-failed", record],
     ]);
 
     const retried = await uploads[1]!(undefined, signal);

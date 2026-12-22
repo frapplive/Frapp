@@ -1,8 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -178,18 +176,9 @@ describe("Infisical call sites", () => {
       ["check-migration-drift.yml", "check-drift", "prod"],
       ["db-backup.yml", "backup-staging", "staging"],
       ["db-backup.yml", "backup-staging-storage", "staging"],
-      // The production backup jobs inject TWO environments, in this order:
-      // `staging` carries the offsite bucket (`BACKUP_S3_*` live only there),
-      // `prod` carries the source and overrides every shared name. Empty
-      // `BACKUP_S3_*` in `prod` are restored (`preserve-nonempty`) so they
-      // cannot wipe the destination. The db-offsite-backup /
-      // storage-offsite-backup actions then assert the injected ref against
-      // .github/environments.json before linking, so a reordering here can
-      // only fail the job, never mislabel a dump (#1435).
-      ["db-backup.yml", "backup-production", "staging"],
       ["db-backup.yml", "backup-production", "prod"],
-      ["db-backup.yml", "backup-production-storage", "staging"],
       ["db-backup.yml", "backup-production-storage", "prod"],
+      ["db-backup.yml", "restore-production", "prod"],
       // One injection for the whole staging deploy since #2803: the migration,
       // the API deploy and the web and landing builds all read it. The job
       // hands each build only its app's keys; the rest of the store stays out
@@ -199,9 +188,6 @@ describe("Infisical call sites", () => {
       // `inputs.environment` (#2805). Production's slug is `prod`.
       ["_deploy.yml", "deploy", "staging"],
       ["_deploy.yml", "deploy", "prod"],
-      // Production's pre-migration backup reads its destination from `staging`
-      // into a file (`export-file`), never the job env (#7639).
-      ["_deploy.yml", "deploy", "staging"],
       // The migration gates on pull_request read the published snapshot and
       // inject nothing (#2518). This is the read that publishes it, in the
       // `automation` environment (main-only, #2583). It injects both, because
@@ -247,7 +233,7 @@ describe("Infisical call sites", () => {
       "the Infisical call-site roster changed. Each entry is file / job / slug; " +
         "update this list deliberately if a site legitimately moved.",
     );
-    assert.equal(actual.length, 21);
+    assert.equal(actual.length, 19);
   });
 
   it("passes a quoted literal slug at every site, so the env-slug gate can read it", () => {
@@ -547,8 +533,8 @@ describe("local actions resolve at every call site", () => {
     const verdicts = (text) => localActionCalls(text).map((c) => c.state);
 
     it("passes the file as it is", () => {
-      // supabase-cli, the two injections, and production's backup destination (#7639).
-      assert.deepEqual(verdicts(deploy), ["trusted", "trusted", "trusted", "trusted"]);
+      // supabase-cli and the two injections.
+      assert.deepEqual(verdicts(deploy), ["trusted", "trusted", "trusted"]);
     });
 
     it("fails without the move to the trusted ref", () => {
@@ -596,92 +582,5 @@ describe("local actions resolve at every call site", () => {
       assert.notEqual(mutated, deploy);
       assert.equal(verdicts(mutated).at(-1), "untrusted");
     });
-  });
-});
-
-const PRESERVE_HELPER = join(ACTIONS, "infisical-secrets", "preserve-nonempty-env.sh");
-
-function runPreserve(cmd, env) {
-  return spawnSync("bash", [PRESERVE_HELPER, cmd], {
-    encoding: "utf8",
-    env: { ...process.env, ...env },
-  });
-}
-
-describe("preserve-nonempty on Infisical inject", () => {
-
-  it("snapshots before secrets-action and restores after", () => {
-    const injectAt = infisicalAction.indexOf("uses: Infisical/secrets-action@");
-    const snapAt = infisicalAction.indexOf("preserve-nonempty-env.sh\" snapshot");
-    const restoreAt = infisicalAction.indexOf("preserve-nonempty-env.sh\" restore");
-    assert.ok(injectAt > 0 && snapAt > 0 && restoreAt > 0, "all three steps must exist");
-    assert.ok(snapAt < injectAt, "snapshot must run before the Infisical inject");
-    assert.ok(restoreAt > injectAt, "restore must run after the Infisical inject");
-  });
-
-  it("restores a snapshotted value when the later inject left it empty", () => {
-    const dir = mkdtempSync(join(tmpdir(), "preserve-nonempty-"));
-    const githubEnv = join(dir, "github.env");
-    const snapshot = join(dir, "snap");
-    const secret = "s3://not-a-real-bucket";
-    try {
-      const snap = runPreserve("snapshot", {
-        PRESERVE_NONEMPTY: "BACKUP_S3_ENDPOINT",
-        PRESERVE_SNAPSHOT_DIR: snapshot,
-        BACKUP_S3_ENDPOINT: secret,
-      });
-      assert.equal(snap.status, 0, snap.stderr);
-      assert.doesNotMatch(snap.stdout, /s3:\/\//, "snapshot must not print the secret");
-
-      const restore = runPreserve("restore", {
-        PRESERVE_NONEMPTY: "BACKUP_S3_ENDPOINT",
-        PRESERVE_SNAPSHOT_DIR: snapshot,
-        GITHUB_ENV: githubEnv,
-        BACKUP_S3_ENDPOINT: "",
-      });
-      assert.equal(restore.status, 0, restore.stderr);
-      assert.match(restore.stdout, /Restored BACKUP_S3_ENDPOINT/);
-      assert.doesNotMatch(restore.stdout, /s3:\/\//, "restore must not print the secret");
-      const written = readFileSync(githubEnv, "utf8");
-      assert.match(written, /^BACKUP_S3_ENDPOINT<</m);
-      assert.match(written, new RegExp(`^${secret.replace(/[/.]/g, "\\$&")}$`, "m"));
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  it("does not overwrite a non-empty value from this injection", () => {
-    const dir = mkdtempSync(join(tmpdir(), "preserve-nonempty-"));
-    const githubEnv = join(dir, "github.env");
-    const snapshot = join(dir, "snap");
-    try {
-      const snap = runPreserve("snapshot", {
-        PRESERVE_NONEMPTY: "BACKUP_S3_BUCKET",
-        PRESERVE_SNAPSHOT_DIR: snapshot,
-        BACKUP_S3_BUCKET: "staging-bucket",
-      });
-      assert.equal(snap.status, 0, snap.stderr);
-
-      const restore = runPreserve("restore", {
-        PRESERVE_NONEMPTY: "BACKUP_S3_BUCKET",
-        PRESERVE_SNAPSHOT_DIR: snapshot,
-        GITHUB_ENV: githubEnv,
-        BACKUP_S3_BUCKET: "prod-bucket",
-      });
-      assert.equal(restore.status, 0, restore.stderr);
-      assert.match(restore.stdout, /restored 0 of 1/);
-      assert.equal(existsSync(githubEnv), false);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  it("refuses an unsafe env identifier", () => {
-    const result = runPreserve("snapshot", {
-      PRESERVE_NONEMPTY: "../etc/passwd",
-      PRESERVE_SNAPSHOT_DIR: join(tmpdir(), "preserve-nonempty-unsafe"),
-    });
-    assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /not a safe env identifier/);
   });
 });

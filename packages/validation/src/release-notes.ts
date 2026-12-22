@@ -151,6 +151,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Events now take files, photos and links, added right on the event's page.",
       "Minutes you start without a meeting can be linked to one later, then posted.",
       "When a message, a photo or any other change doesn't go through, one notice says what failed and why.",
+      "Settings shows which version of Frapp you have.",
     ],
     web: [
       "Closing an event, task or file you opened from a chat takes you back to that chat.",
@@ -161,6 +162,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "The chat message box stays above the keyboard and goes back to one line after you send.",
       "If notifications are off, Chat shows a card to turn them on.",
       "Tap an open file's name to see where it is and who can see it.",
+      "Search lists the channels you opened recently again.",
     ],
   },
   {
