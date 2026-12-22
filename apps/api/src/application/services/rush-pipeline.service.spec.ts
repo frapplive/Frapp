@@ -21,10 +21,12 @@ import type {
   RushCandidate,
   RushCandidateTableRow,
 } from '#domain/entities/rush-candidate.entity';
+import type { User } from '#domain/entities/user.entity';
 import { RbacService } from './rbac.service';
 import { RUSH_BID_REPOSITORY } from '#domain/repositories/rush-bid.repository.interface';
 import type {
   RushCandidateNote,
+  RushFormSubmission,
   RushStage,
   RushTag,
 } from '#domain/entities/rush-pipeline.entity';
