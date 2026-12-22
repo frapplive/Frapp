@@ -50,7 +50,7 @@ vi.mock("./chapter-channels", () => ({
 }));
 vi.mock("../shell/open-channel", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useOpenChannel: () => ({ askDetails: state.askDetails }),
+  useOpenChannelDesk: () => ({ askDetails: state.askDetails }),
   useGoToConversation: () => state.goTo,
 }));
 // `useReportQueueActions` reads its siblings at their own paths.

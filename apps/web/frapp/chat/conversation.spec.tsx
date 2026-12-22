@@ -97,7 +97,7 @@ import type { DispatchResult } from "@repo/chat-core/dispatch";
 import { getSlashCommand } from "@repo/chat-core/integrations";
 import { emptyPollDraft } from "@repo/chat-core/poll-draft";
 import { Conversation } from "./conversation";
-import { OpenChannelProvider, useOpenChannel } from "../shell/open-channel";
+import { OpenChannelProvider, useOpenChannelDesk } from "../shell/open-channel";
 import {
   hasNewMessageDraft,
   keepNewMessageDraft,
@@ -162,6 +162,8 @@ const page = vi.hoisted(() => ({
   permissions: [] as string[],
   messages: [] as unknown[],
   hasOlder: false,
+  loadError: null as Error | null,
+  isCatchingUp: false,
   loadOlder: (() => undefined) as (...args: unknown[]) => unknown,
   /** Whether the block list draws the loaded messages (deleted ones it doesn't). */
   drawn: true,
@@ -586,7 +588,8 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
   useChatChannel: () => ({
     messages: page.messages,
     isLoading: false,
-    loadError: null,
+    loadError: page.loadError,
+    isCatchingUp: page.isCatchingUp,
     hasOlder: page.hasOlder,
     isLoadingOlder: false,
     olderError: false,
@@ -950,6 +953,8 @@ beforeEach(() => {
   page.permissions = [];
   page.messages = [message("m1"), message("m2")];
   page.hasOlder = false;
+  page.loadError = null;
+  page.isCatchingUp = false;
   page.loadOlder = vi.fn(async () => "start");
   page.drawn = true;
   page.mark = null;
@@ -1239,7 +1244,7 @@ describe("a pane the sidebar asks for (#7833, #7899)", () => {
     channelId: string;
     pane: "details" | "pinned";
   }) {
-    const { askPane } = useOpenChannel();
+    const { askPane } = useOpenChannelDesk();
     return (
       <button type="button" onClick={() => askPane(channelId, kind)}>
         ask {kind}
@@ -1773,6 +1778,26 @@ describe("going to a message", () => {
     expect(page.timeline?.landing).toBeNull();
   });
 
+  it("waits for a kept conversation's newest page before going to a message, which that read may drop", () => {
+    page.params = new URLSearchParams("channel=c1&message=m2");
+    page.isCatchingUp = true;
+    const view = render(<Conversation channel={CHANNEL} />);
+    expect(page.timeline?.landing).toBeNull();
+    page.isCatchingUp = false;
+    view.rerender(<Conversation channel={{ ...CHANNEL }} />);
+    expect(page.timeline).toMatchObject({ landing: { id: "m2" } });
+  });
+
+  it("still looks for a message when only a later read of the conversation failed", async () => {
+    page.params = new URLSearchParams("channel=c1&message=missing");
+    page.loadError = new Error("busy");
+    render(<Conversation channel={CHANNEL} />);
+    await act(async () => void (await Promise.resolve()));
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "That message isn't in this channel anymore.",
+    );
+  });
+
   it("says why a message that isn't here can't be gone to, and lets it be given up", async () => {
     page.params = new URLSearchParams("channel=c1&message=missing");
     render(<Conversation channel={CHANNEL} />);
@@ -1782,6 +1807,17 @@ describe("going to a message", () => {
     );
     await press(CONTROL_WORDS.dismiss);
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+});
+
+describe("the rows' kit (#7607)", () => {
+  it("stays the same as the address changes, so no message draws again for it", () => {
+    const view = render(<Conversation channel={CHANNEL} />);
+    const { openForm, scheduleFindTime } = page.kit as RowKit;
+    page.params = new URLSearchParams("channel=c1&other=1");
+    view.rerender(<Conversation channel={{ ...CHANNEL }} />);
+    expect((page.kit as RowKit).openForm).toBe(openForm);
+    expect((page.kit as RowKit).scheduleFindTime).toBe(scheduleFindTime);
   });
 });
 

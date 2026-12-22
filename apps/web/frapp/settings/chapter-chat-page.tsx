@@ -54,7 +54,7 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import {
   chatAddress,
   useGoToConversation,
-  useOpenChannel,
+  useOpenChannelDesk,
 } from "../shell/open-channel";
 import { usePageVisible } from "../shell/use-page-visible";
 import { Button } from "../ui/button";
@@ -155,7 +155,7 @@ function OpenableChannels() {
 
 /** Opens a channel in Chat with its Details pane open. */
 function useOpenChannelDetails() {
-  const { askDetails } = useOpenChannel();
+  const { askDetails } = useOpenChannelDesk();
   const go = useGoToConversation();
   return (channelId: string) => {
     askDetails(channelId);

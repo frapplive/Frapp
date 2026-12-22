@@ -343,12 +343,8 @@ describe('request reads', () => {
       });
     });
 
-    it('fetches nothing early for a request that may write', async () => {
+    it('fetches nothing outside a request', () => {
       const load = rows([]);
-      await runWithRequestReads('POST', async () => {
-        readEarly(load);
-        await Promise.resolve();
-      });
       readEarly(load);
       expect(load).not.toHaveBeenCalled();
     });

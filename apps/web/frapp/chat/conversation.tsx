@@ -145,7 +145,7 @@ import {
   chatAddress,
   CONVERSATION_PATHS,
   useGoToConversation,
-  useOpenChannel,
+  useOpenChannelDesk,
 } from "../shell/open-channel";
 import { useChannelRowMenus } from "../shell/channel-menu";
 import { useWindowForm } from "../shell/use-window-form";
@@ -454,7 +454,7 @@ export function Conversation({
   // The sidebar asked for one of this conversation's panes (#7833, #7899):
   // its right click's Channel details or Pinned messages. Open it here, over
   // a thread as the header would.
-  const { paneAsked, paneOpened } = useOpenChannel();
+  const { paneAsked, paneOpened } = useOpenChannelDesk();
   const paneHere =
     paneAsked?.channelId === channel.id &&
     !(direct && paneAsked.pane === "details")
@@ -684,11 +684,13 @@ export function Conversation({
   const liveViewerId = useViewerUserId();
   const jumping = useMessageJump({
     named,
-    ready: liveViewerId !== null,
+    ready: liveViewerId !== null && !chat.isCatchingUp,
     messages: chat.messages,
     drawnIds,
     isLoading: chat.isLoading,
-    loadError: Boolean(chat.loadError),
+    // Only a conversation with nothing to show: rows are still gone to when
+    // a later read of them failed.
+    loadError: Boolean(chat.loadError) && chat.messages.length === 0,
     hasOlder: chat.hasOlder,
     isLoadingOlder: chat.isLoadingOlder,
     olderError: Boolean(chat.olderError),
@@ -1184,13 +1186,19 @@ export function Conversation({
       openPopout({ userId, anchor, side: "left" }),
     [openPopout],
   );
+  // Read when a card is pressed: the rows' kit must not change with the
+  // address, or every message is drawn again on each move.
+  const threadOpen = useRef(false);
+  useEffect(() => {
+    threadOpen.current = threadNamed !== null;
+  }, [threadNamed]);
   // A form card's Fill or Responses takes the pane.
   const openForm = useCallback(
     (message: ChatMessage, view: OpenForm["view"]) => {
-      if (params.get(CHAT_THREAD_PARAM)) closeAddress([CHAT_THREAD_PARAM]);
+      if (threadOpen.current) closeAddress([CHAT_THREAD_PARAM]);
       setAsking({ form: { message, view } });
     },
-    [params, setAsking],
+    [setAsking],
   );
   // Gives the pane back: one function, so a pane that leaves by itself (a
   // form deleted while it is open) calls it once.
@@ -1201,10 +1209,10 @@ export function Conversation({
     (message: ChatMessage, optionId: string) => {
       const schedule = findTimeSchedule(message, optionId);
       if (!schedule) return;
-      if (params.get(CHAT_THREAD_PARAM)) closeAddress([CHAT_THREAD_PARAM]);
+      if (threadOpen.current) closeAddress([CHAT_THREAD_PARAM]);
       setAsking({ schedule });
     },
-    [params, setAsking],
+    [setAsking],
   );
 
   // This browser's density here: its pick, the channel's own, or Cozy in

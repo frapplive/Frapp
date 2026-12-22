@@ -36,6 +36,14 @@ type OpenChannel = {
    * lights that thread's row under its channel, as Discord's does.
    */
   threadId: string | null;
+};
+
+/**
+ * What the chat page and the sidebar tell each other. Its own context, apart
+ * from which conversation is open: the conversation reads this one, and is
+ * not drawn a second time to be told that it is the one open (#7607).
+ */
+type OpenChannelDesk = {
   /**
    * The chat page says what it shows, and `null` as it leaves: the
    * conversation, and the thread its address names, if any.
@@ -60,6 +68,9 @@ export type PaneAsk = { channelId: string; pane: AskablePane };
 const OpenChannelContext = createContext<OpenChannel>({
   channelId: null,
   threadId: null,
+});
+
+const OpenChannelDeskContext = createContext<OpenChannelDesk>({
   show: () => undefined,
   paneAsked: null,
   askPane: () => undefined,
@@ -82,11 +93,8 @@ export function OpenChannelProvider({ children }: { children: ReactNode }) {
       ),
     [],
   );
-  const { channelId, threadId } = shown;
-  const value = useMemo(
+  const desk = useMemo(
     () => ({
-      channelId,
-      threadId,
       show,
       paneAsked,
       askPane: (id: string, pane: AskablePane) =>
@@ -95,13 +103,23 @@ export function OpenChannelProvider({ children }: { children: ReactNode }) {
         setPaneAsked({ channelId: id, pane: "details" }),
       paneOpened: () => setPaneAsked(null),
     }),
-    [channelId, threadId, show, paneAsked],
+    [show, paneAsked],
   );
-  return <OpenChannelContext value={value}>{children}</OpenChannelContext>;
+  return (
+    <OpenChannelDeskContext value={desk}>
+      <OpenChannelContext value={shown}>{children}</OpenChannelContext>
+    </OpenChannelDeskContext>
+  );
 }
 
+/** Which conversation, and which thread beside it, is open. */
 export function useOpenChannel(): OpenChannel {
   return useContext(OpenChannelContext);
+}
+
+/** Saying what is open, and asking an open conversation for a pane. */
+export function useOpenChannelDesk(): OpenChannelDesk {
+  return useContext(OpenChannelDeskContext);
 }
 
 /** The query parameter that names the conversation on both chat pages. */
