@@ -316,12 +316,12 @@ export function Timeline({
       const index = rows.findIndex(({ row }) => row.message.id === messageId);
       if (index < 0) return;
       userScrolled();
-      // The reader is where the jump put them, not at the newest: a photo
-      // loading or a new message must not pull them back down.
-      newest.leave();
       scrollToRow(index, "center");
       const node = scroller.current;
       if (node) {
+        // The reader is where the jump put them, not always at the newest: a
+        // photo loading or a new message must not pull them back down.
+        newest.placed(node);
         before.current.height = node.scrollHeight;
         before.current.top = node.scrollTop;
       }

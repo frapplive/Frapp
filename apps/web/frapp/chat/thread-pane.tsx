@@ -581,13 +581,14 @@ export function ThreadPane({
   const litId = landing?.id ?? null;
   useEffect(() => {
     if (!landing) return;
-    const node = list.current?.querySelector(
+    const box = list.current;
+    const node = box?.querySelector(
       `[data-message-id="${CSS.escape(landing.id)}"]`,
     );
-    if (!node) return;
-    // The reader is where the link put them, not at the newest.
-    newest.leave();
-    scrollWithin(node, { block: "center", container: list.current });
+    if (!box || !node) return;
+    scrollWithin(node, { block: "center", container: box });
+    // The reader is where the link put them, not always at the newest.
+    newest.placed(box);
   }, [landing, newest]);
 
   // The line under the first message: the thread's own count while older

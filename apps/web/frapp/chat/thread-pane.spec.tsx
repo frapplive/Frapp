@@ -309,6 +309,24 @@ function pane(
   );
 }
 
+/** The pane again, over whatever `thread.current` now holds. */
+const again = (
+  view: ReturnType<typeof render>,
+  props: Partial<Parameters<typeof ThreadPane>[0]>,
+) =>
+  view.rerender(
+    <ThreadPane
+      channelId="c1"
+      name="Brothers"
+      direct={false}
+      rootId="root"
+      heldRoot={null}
+      tools={tools()}
+      onClose={vi.fn()}
+      {...props}
+    />,
+  );
+
 const ROSTER = [{ user_id: "u2", display_name: "Maya Kim", avatar_url: null }];
 const JOINED = {
   user_id: "new-joiner",
@@ -1432,7 +1450,8 @@ describe("the newest reply, as the rows change height", () => {
         disconnect() {}
       },
     );
-    const { container } = pane();
+    const view = pane();
+    const { container } = view;
     const list = screen.getByRole("list", { name: SIDE_PANE_WORDS.thread });
     let height = 1000;
     Object.defineProperty(list, "scrollHeight", { get: () => height });
@@ -1452,7 +1471,7 @@ describe("the newest reply, as the rows change height", () => {
       for (const { on, tell } of heard)
         if (on.some((node) => node !== list && node.contains(row))) tell();
     };
-    return { list, grow };
+    return { view, list, grow };
   }
 
   it("stays in sight at the end, as when the typing row opens (Paul, 2026-12-22)", () => {
@@ -1475,6 +1494,16 @@ describe("the newest reply, as the rows change height", () => {
     expect(list.scrollTop).toBe(900);
     grow(1340);
     expect(list.scrollTop).toBe(940);
+  });
+
+  it("follows on from a link whose reply was already in view, which scrolls nothing", () => {
+    const { view, list, grow } = sized();
+    list.scrollTop = 600;
+    fireEvent.scroll(list);
+    again(view, { seek: "r1" });
+    expect(scrollWithin).toHaveBeenCalled();
+    grow(1040);
+    expect(list.scrollTop).toBe(640);
   });
 
   it("leaves a member who is reading back where they are", () => {
@@ -1514,24 +1543,6 @@ describe("a link to a reply (#7194)", () => {
   /** What the thread says over its replies about the link's reply. */
   const jumpLine = () =>
     document.querySelector('[data-slot="jump-line"]') as HTMLElement;
-
-  /** The pane again, over whatever `thread.current` now holds. */
-  const again = (
-    view: ReturnType<typeof render>,
-    props: Partial<Parameters<typeof ThreadPane>[0]>,
-  ) =>
-    view.rerender(
-      <ThreadPane
-        channelId="c1"
-        name="Brothers"
-        direct={false}
-        rootId="root"
-        heldRoot={null}
-        tools={tools()}
-        onClose={vi.fn()}
-        {...props}
-      />,
-    );
 
   it("pages back for a reply older than the loaded ones, then goes to it", async () => {
     const onSought = vi.fn();

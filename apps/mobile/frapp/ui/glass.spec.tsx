@@ -260,13 +260,54 @@ describe("EdgeBlur", () => {
       if (at <= 0.4) expect(much).toBeGreaterThanOrEqual(0.7);
   });
 
+  it("changes a little at each layer's end, never enough to slice a letter", async () => {
+    await draw();
+    // Blurs over one another add up as the root of their squares.
+    const together = layers().map((_, index, all) =>
+      Math.hypot(...all.slice(0, index + 1).map((layer) => layer.strength)),
+    );
+    for (const [index, much] of together.entries()) {
+      // Under this it is less than half a point of blur: nothing to see.
+      if (much < 3) continue;
+      expect(much / together[index - 1]!).toBeLessThan(1.75);
+    }
+  });
+
+  it("is as strong on Android, where only the top layer over a spot shows", async () => {
+    await draw();
+    const own = layers().map((layer) => layer.strength);
+    const os = Platform.OS;
+    const version = Platform.Version;
+    Platform.OS = "android";
+    (Platform as { Version: number | string }).Version = 34;
+    try {
+      act(() => tree!.unmount());
+      await draw({ current: null });
+      const drawn = layers().map((layer) => layer.strength);
+      expect(drawn).toHaveLength(own.length);
+      expect(drawn.at(-1)).toBeCloseTo(Math.hypot(...own));
+    } finally {
+      Platform.OS = os;
+      (Platform as { Version: number | string }).Version = version;
+    }
+  });
+
   it("thins over its last part only where it is told to, full until then", async () => {
     await draw(null, "bottom", 32);
-    const drawn = layers();
-    expect(drawn[0]!.height).toBe(134);
-    // Full to within 32 of its end, which is where the composer's top is.
-    for (const layer of drawn)
-      expect(layer.height).toBeGreaterThanOrEqual(134 - 32);
+    const drawn = layers() as {
+      bottom: number;
+      height: number;
+      strength: number;
+    }[];
+    expect(drawn[0]!.bottom + drawn[0]!.height).toBe(134);
+    // The strongest runs from the screen's edge to within 32 of the end,
+    // which is where the composer's top is; the rest only fill those 32.
+    const strongest = drawn.pop()!;
+    expect(strongest.bottom).toBe(0);
+    expect(strongest.height).toBeGreaterThanOrEqual(134 - 32);
+    // Around and under the box, as strong as the box's own glass (#8185).
+    expect(strongest.strength).toBe(glass.blur * 2);
+    for (const layer of drawn) expect(layer.bottom).toBe(134 - 32);
     expect(stops()[0]!.at).toBeGreaterThanOrEqual((134 - 32) / 134);
     expect(stops().at(-1)).toEqual({ at: 1, much: 0 });
   });

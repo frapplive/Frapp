@@ -178,21 +178,35 @@ function androidBlurProps(backdrop: RefObject<View | null> | null) {
 }
 
 /**
- * The edge's blur, as layers that all hang off the screen's edge: how far
- * each reaches, as a share of the whole, and how strong it is (expo-blur's
- * intensity). The longest is the faintest, so the blur starts from almost
- * nothing and gathers toward the edge, with no step big enough to see. On
- * iOS and in a browser each layer also blurs the ones under it; Android
- * blurs only the messages, so there the strongest layer over a spot is the
- * one that shows. Both read as one blur that thins out.
+ * The edge's blur, as layers: how far each reaches from the screen's edge,
+ * as a share of the part that thins, and how strong it is (expo-blur's
+ * intensity). Each ends at a straight line, so what matters is how much the
+ * blur changes across it: a jump of twice or more slices a letter or an
+ * emoji in two (seen 2026-12-22, with five layers), so they are many and
+ * each adds a little. The last is the full blur, which no message rests
+ * under: behind the clock, soft; around and under the composer, as strong
+ * as the composer's own glass (#8185).
  */
-const EDGE_LAYERS = [
-  { reach: 1, intensity: 1.5 },
-  { reach: 0.9, intensity: 3 },
-  { reach: 0.78, intensity: 6 },
-  { reach: 0.64, intensity: 12 },
-  { reach: 0.48, intensity: 26 },
-] as const;
+const EDGE_THINS = [
+  { reach: 1, intensity: 1 },
+  { reach: 0.9, intensity: 2 },
+  { reach: 0.8, intensity: 2.8 },
+  { reach: 0.7, intensity: 3.4 },
+  { reach: 0.6, intensity: 4.4 },
+  { reach: 0.5, intensity: 6.5 },
+  { reach: 0.4, intensity: 11 },
+];
+const HEADER_LAYERS = [...EDGE_THINS, { reach: 0.28, intensity: 20 }];
+const FOOT_LAYERS = [...EDGE_THINS, { reach: 0.28, intensity: glass.blur * 2 }];
+
+/**
+ * How strong a layer reads with the ones under it. On iOS and in a browser
+ * a layer also blurs those, and blurs add up as the root of their squares;
+ * Android blurs only the messages, so there the top layer over a spot is
+ * the one that shows, and has to be this strong by itself.
+ */
+const together = (layers: typeof EDGE_THINS, index: number) =>
+  Math.hypot(...layers.slice(0, index + 1).map((layer) => layer.intensity));
 
 /**
  * The ground's tint over the edge, as `[how far, how much]` over the part
@@ -242,7 +256,7 @@ const EDGE_TINT = {
  * out: that drew a band with a hard edge under the header (Paul,
  * 2026-12-22). expo-blur can't fade one blur out (that takes a mask view, a
  * native module the installed builds lack), so it is faint layers of
- * falling reach (`EDGE_LAYERS`) under a tint of the ground (`EDGE_TINT`).
+ * falling reach (`EDGE_THINS`) under a tint of the ground (`EDGE_TINT`).
  * Like glass on Android, it blurs the target it is given
  * (`GlassBackdrop`), from outside it.
  *
@@ -274,6 +288,7 @@ export function EdgeBlur({
       : blurs
         ? EDGE_TINT[side]
         : EDGE_TINT.plain;
+  const layers = side === "top" ? HEADER_LAYERS : FOOT_LAYERS;
   // A share of the part that thins, in points from the screen's edge.
   const over = Math.min(thins, height);
   const reaches = (share: number) => height - over * (1 - share);
@@ -292,16 +307,30 @@ export function EdgeBlur({
       testID={side === "top" ? "edge-blur" : "edge-blur-bottom"}
     >
       {blurs
-        ? EDGE_LAYERS.map(({ reach, intensity }) => (
-            <BlurView
-              key={reach}
-              pointerEvents="none"
-              tint="dark"
-              intensity={intensity}
-              {...androidBlurProps(backdrop)}
-              style={[styles.edgeLayer, { [from]: 0, height: reaches(reach) }]}
-            />
-          ))
+        ? layers.map(({ reach, intensity }, index) => {
+            // Past the part that thins only the full blur runs on to the
+            // screen's edge: the foot is tall over the keyboard, and each
+            // layer there costs a blur of all of it.
+            const last = index === layers.length - 1;
+            const start = last ? 0 : height - over;
+            return (
+              <BlurView
+                key={reach}
+                pointerEvents="none"
+                tint="dark"
+                intensity={
+                  Platform.OS === "android"
+                    ? together(layers, index)
+                    : intensity
+                }
+                {...androidBlurProps(backdrop)}
+                style={[
+                  styles.edgeLayer,
+                  { [from]: start, height: reaches(reach) - start },
+                ]}
+              />
+            );
+          })
         : null}
       <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
         <Defs>

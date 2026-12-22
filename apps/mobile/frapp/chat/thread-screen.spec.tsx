@@ -1040,6 +1040,34 @@ describe("a thread on the phone", () => {
       expect(scrolls).toHaveLength(1);
     });
 
+    it("still follows the newest reply when the landing had nowhere to scroll", async () => {
+      const list = () =>
+        tree!.root.find((node) => (node.type as unknown) === "ScrollView");
+      const keyboardOpens = () =>
+        act(async () =>
+          list().props.onLayout({
+            nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 300 } },
+          }),
+        );
+      // All of it is 980 tall, so its end shows with the reply in view, and
+      // the list, already there, sends no scroll.
+      await draw("m1", "m2");
+      await act(async () => list().props.onContentSizeChange(390, 980));
+      await measure("m2");
+      toEnd.mockClear();
+      await keyboardOpens();
+      expect(toEnd).toHaveBeenCalledWith({ animated: false });
+      act(() => tree!.unmount());
+
+      // With plenty below the reply, the member stays where the link led.
+      await draw("m1", "m2");
+      await act(async () => list().props.onContentSizeChange(390, 3000));
+      await measure("m2");
+      toEnd.mockClear();
+      await keyboardOpens();
+      expect(toEnd).not.toHaveBeenCalled();
+    });
+
     it("pages back for an older one, then goes to it", async () => {
       const older = reply("u1", "From last week");
       state.thread.hasOlder = true;

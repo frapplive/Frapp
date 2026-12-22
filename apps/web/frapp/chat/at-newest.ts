@@ -3,6 +3,10 @@ import { useCallback, useMemo, useRef } from "react";
 /** How near its end a list still counts as reading the newest. */
 const AT_NEWEST_WITHIN = 80;
 
+/** How much of a list is below what shows. */
+const below = (node: HTMLElement) =>
+  node.scrollHeight - node.scrollTop - node.clientHeight;
+
 /**
  * Keeps a list of messages at its newest while the member is there, for the
  * conversation and the thread beside it: as a message lands, as the rows
@@ -31,29 +35,30 @@ export function useAtNewest() {
   const come = useCallback(() => {
     there.current = true;
   }, []);
-  /** Something else placed the member: a jump, a link. */
-  const leave = useCallback(() => {
-    there.current = false;
+  /**
+   * Something else placed the member: a jump, a link. Asked once they are
+   * there, since a list already in that place sends no scroll to say so.
+   */
+  const placed = useCallback((node: HTMLElement) => {
     pinnedTop.current = null;
+    there.current = below(node) < AT_NEWEST_WITHIN;
   }, []);
   const isThere = useCallback(() => there.current, []);
 
   const onScroll = useCallback(
     (node: HTMLElement) => {
-      const left = node.scrollHeight - node.scrollTop - node.clientHeight;
       const own =
         there.current &&
         pinnedTop.current !== null &&
         Math.abs(node.scrollTop - pinnedTop.current) < 1;
       if (own) {
         // Still where this put it: what grew below since is followed.
-        if (left >= 1) pin(node);
+        if (below(node) >= 1) pin(node);
         return;
       }
-      pinnedTop.current = null;
-      there.current = left < AT_NEWEST_WITHIN;
+      placed(node);
     },
-    [pin],
+    [pin, placed],
   );
 
   /**
@@ -76,7 +81,7 @@ export function useAtNewest() {
   );
 
   return useMemo(
-    () => ({ pin, come, leave, isThere, onScroll, watch }),
-    [pin, come, leave, isThere, onScroll, watch],
+    () => ({ pin, come, placed, isThere, onScroll, watch }),
+    [pin, come, placed, isThere, onScroll, watch],
   );
 }
