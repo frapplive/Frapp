@@ -12,7 +12,7 @@ Run it on every screen the PR touches, and on every sibling the sweep finds.
 1. Find the screen's family in `spec/ui/reference/MANIFEST.md`
    and open the PNG and the HTML of every **picked** board for it, plus the notes under its row and the
    manifest's § Rulings after the boards, which win over a board.
-2. Run the screen (web with the preview switch on, `spec/ui/cutover.md`; the phone per the same page)
+2. Run the screen (the phone per [`demo-data.md` § Mobile setup](../../../docs/guides/demo-data.md#mobile-setup))
    and look at it beside its board, at the board's width. Check the layout, the order, the words, the
    symbols and every control the board draws. Anything that differs is either fixed or a deliberate
    departure named in the PR with its reason.
@@ -37,7 +37,7 @@ at an average chapter of about 50 and at the extremes in P5:
 The seeded demo chapter signs in as the exec
 ([`demo-data.md`](../../../docs/guides/demo-data.md)); read the member and chair layout from the screen's
 role gates where you can't sign in as them, and say so in the PR. If the phone can't run in the sandbox
-(Expo Go needs a device), use the phone's browser render where `spec/ui/cutover.md` says it works, or
+(Expo Go needs a device), use the phone's browser render, which shows the layout, order and words but not the feel, or
 read its layout code, and say which.
 
 ## 3. Sibling sweep

@@ -122,9 +122,9 @@ Link it, never restate it.
 | A component: what it is for and its rules | The code in `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/`; [`design-system/frapp-ui.md`](design-system/frapp-ui.md) |
 | A chapter's colour | [`design-system/accent-engine.md`](design-system/accent-engine.md) |
 | Icons | [`design-system/iconography.md`](design-system/iconography.md) |
-| Voice and every string | [`design-system/writing.md`](design-system/writing.md) |
+| Voice | [`design-system/writing.md`](design-system/writing.md) |
 | The mark's files and how they reach each app | [`assets.md`](assets.md) |
-| Where the new UI lives, the preview switch, the fence, the flip | [`cutover.md`](cutover.md) |
+| Where the new UI lives, the fence, the sweep | [`cutover.md`](cutover.md) |
 | The marketing site | [`landing/README.md`](landing/README.md) |
 
 ---
@@ -134,10 +134,10 @@ Link it, never restate it.
 Rewritten 2026-12-01 ([#6448](https://github.com/frapplive/Frapp/issues/6448)).
 Until then this section said nothing on `main` was legacy, which meant the bone and bronze look that came before Signet; "Legacy Frapp" in [§ 1](#1-identity) still means that look.
 
-**Until the flip, everything a member opens.**
-The web app, the phone app and the desktop frame draw the legacy UI, the design system that was named Signet internally.
-The new UI is on `main` beside it, behind a preview switch every account sees, tagged Beta ([`cutover.md`](cutover.md)).
-The flip PR moves everyone over at once, and the sweep after it ([#6461](https://github.com/frapplive/Frapp/issues/6461)) deletes what is listed here, in the order and with the one exception [`cutover.md` § The sweep PR](cutover.md#the-sweep-pr) states:
+**Since the flip on 2026-12-17, only a few pieces at the root of each app.**
+Every member's pages are the new UI.
+The legacy UI, the design system that was named Signet internally, is still in the repo until the sweep ([`cutover.md` § The new tree's own root](cutover.md#the-new-trees-own-root) lists what runs).
+The sweep ([#6461](https://github.com/frapplive/Frapp/issues/6461)) deletes what is listed here, in the order [`cutover.md` § The sweep PR](cutover.md#the-sweep-pr) gives:
 
 | Legacy | Where | What replaces it |
 | --- | --- | --- |

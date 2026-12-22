@@ -41,9 +41,9 @@ describe("deriveConnectionState", () => {
   });
 
   it("is OFFLINE at the threshold, as the spec states", () => {
-    // `spec/ui/resilience/connection-state.md`: "'OFFLINE': !navigator.onLine OR health
-    // check to /health fails 3 times". Web and mobile both call the shared
-    // `deriveConnectionState` — identity is asserted above.
+    // The link down, or `/health` failing three times
+    // (`spec/ui/resilience/connection-state.md`). Web and mobile both call the
+    // shared `deriveConnectionState` — identity is asserted above.
     expect(
       deriveConnectionState({
         linkOffline: false,

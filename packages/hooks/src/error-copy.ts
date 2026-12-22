@@ -203,7 +203,7 @@ function isDeadRequest(error: unknown): boolean {
   return isNetworkFailure(error);
 }
 
-/** writing.md § copy rules: the server failed, and nothing more is known. */
+/** The server failed, and nothing more is known. */
 export const LOAD_FAILURE_SERVER_COPY =
   "Something went wrong on our side. Retry in a moment.";
 
@@ -220,7 +220,7 @@ export const LOAD_FAILURE_SIGN_IN_COPY =
 
 /**
  * The second line of a screen's "Couldn't load …" state, by what actually
- * failed (`spec/ui/design-system/writing.md` § copy rules). It reads the same
+ * failed (`spec/ui/design-system/writing.md` §3). It reads the same
  * map as {@link errorCopy}, so a load and an action refused for the same
  * reason say the same thing: no response is {@link OFFLINE_COPY}, a refusal
  * the map knows (module off, subscription lapsed) says so, a status says what

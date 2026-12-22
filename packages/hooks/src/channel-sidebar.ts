@@ -586,8 +586,7 @@ export function foldAllWrites({
 
 // ── Copy ─────────────────────────────────────────────────────────────────────
 //
-// One wording for both clients, rostered in `spec/ui/design-system/writing.md`
-// § Arrange the channel list. "Pin to top" rather than a bare "Pin": the
+// One wording for both clients. "Pin to top" rather than a bare "Pin": the
 // channel menu already has a "Pinned" panel for pinned *messages*, which are
 // chapter-wide, and this pin is the member's own.
 

@@ -34,8 +34,7 @@ export interface StudyRefusalReaders {
 }
 
 /**
- * Member copy for the module gate (`writing.md` § Study session (mobile,
- * s10), the "Module off" rows).
+ * Member copy for the module gate.
  *
  * The guard's own message tells an officer to "Re-enable it in Settings →
  * Modules", which a member can't do, so neither function below may let it

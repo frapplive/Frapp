@@ -4,8 +4,8 @@ import { errorCopy, MemberFacingError } from "./error-copy";
 
 /**
  * What a member reads when Supabase Auth (GoTrue) refuses a sign-in, a
- * sign-up, an email send, or a Google or Apple return, on web and mobile alike
- * (`spec/ui/design-system/writing.md` § Sign in (pre-auth)).
+ * sign-up, an email send, or a Google or Apple return, on web and mobile
+ * alike.
  *
  * `errorCopy` maps the API's refusals. GoTrue's aren't the API's: it answers
  * with its own `error_code`, which that map has never heard of, and its

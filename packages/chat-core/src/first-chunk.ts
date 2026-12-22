@@ -73,8 +73,8 @@ export const FIRST_CHUNK_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
  * (see the header for a tab still on the old bundle).
  *
  * **What the marker does not close.** A REST row's cleared verdict is kept on
- * purpose, so a warm load paints other members' cached rows at once (the rank-1
- * "render real" clause, `spec/ui/resilience/performance-budgets.md`). That
+ * purpose, so a warm load paints other members' cached rows at once
+ * (`spec/ui/resilience/performance-budgets.md` § First paint). That
  * verdict is only as old as the REST read that produced it, not the tail write:
  * `toRawRow` carries it through every rewrite, and each Realtime merge
  * rewrites the tail, so it can outlive a block made after that read, and the

@@ -254,8 +254,7 @@ describe("every old web address lands on a page of the new tree", () => {
     }
   });
 
-  // Two pages can't answer one address (`spec/ui/cutover.md` § The flip
-  // PR, step 2): the old app's are gone.
+  // Two pages can't answer one address, so the old app's are gone.
   it("leaves no page of the old app's groups", () => {
     for (const group of ["(dashboard)", "(auth)", "(public)"]) {
       expect(existsSync(path.join(APP, group)), group).toBe(false);

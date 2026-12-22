@@ -113,7 +113,7 @@ export default function RouteError({
   }, [error, isChunkError]);
 
   // Offline, nothing broke on our side, so the title says what did happen
-  // (`writing.md` §7's offline rows state the connection, not a failure).
+  // (the connection, not a failure).
   const offlineChunk = isChunkError && !linkOnline;
 
   return (

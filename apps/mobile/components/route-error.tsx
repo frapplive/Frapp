@@ -21,15 +21,15 @@ import { FrappThemeProvider, useFrappTheme } from "@/lib/theme";
  *   navigator's `screenLayout`: the tab navigator's in
  *   `app/(app)/(tabs)/_layout.tsx` for the four tabs, the stack's in
  *   `app/(app)/_layout.tsx` for every screen pushed over them. The rest of the
- *   app keeps working, so this is `writing.md`'s screen row: what failed is
- *   this screen.
+ *   app keeps working, so the words are `SCREEN_ERROR_COPY`: what failed
+ *   is this screen.
  * - **The app group's and tab group's layouts** and **the root layout** export
  *   expo-router's `ErrorBoundary`, which expo-router renders in place of the
  *   layout. They catch what the screen boundaries can't: a failure in a
  *   navigator, the tab bar, a provider, or a sign-in screen. The app around
- *   the screen is gone, so they use the app row.
+ *   the screen is gone, so they use `APP_ERROR_COPY`.
  *
- * Both rows are the Error card, which carries one button: Retry. A pushed
+ * Both are the Error card, which carries one button: Retry. A pushed
  * screen covers the tab bar, so its way out is a back row above the card, not a
  * second action on it; on a tab the tab bar is the way out
  * (`spec/ui/mobile/navigation.md` § Back rows).
@@ -80,14 +80,14 @@ export const reportRouteError = createReportOnce<{
   });
 });
 
-/** `writing.md` § Mobile render errors, the screen row. */
+/** One screen failed; the app around it still works. */
 export const SCREEN_ERROR_COPY = {
   title: "Couldn't load this screen",
   body: "The error has been reported. Retrying usually clears it.",
   retry: "Retry",
 } as const;
 
-/** `writing.md` § Mobile render errors, the app row. */
+/** The app around the screen is gone. */
 export const APP_ERROR_COPY = {
   title: "Something broke on our side.",
   body: "The error has been reported. Retrying usually clears it.",

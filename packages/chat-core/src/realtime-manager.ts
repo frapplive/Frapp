@@ -118,12 +118,12 @@ const LAST_SEEN_PREFIX = "chat:lastSeen:";
 
 /**
  * How long a channel may sit non-live before we stop waiting on Realtime and
- * start pulling messages over REST. `spec/ui/resilience/message-delivery.md#receiving-messages-realtime`: "Disconnected
- * (>10s) → switch to polling mode".
+ * start pulling messages over REST. What polling must keep to:
+ * `spec/ui/resilience/message-delivery.md#receiving-messages-realtime`.
  */
 export const POLL_DEGRADE_AFTER_MS = 10_000;
 
-/** Poll cadence once degraded — Receiving messages: "Poll every 5s for new messages". */
+/** How often to poll for new messages once degraded. */
 export const POLL_INTERVAL_MS = 5_000;
 
 /**

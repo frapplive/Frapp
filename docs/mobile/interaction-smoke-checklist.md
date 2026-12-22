@@ -130,7 +130,7 @@ it keeps failing, so OFFLINE lands about 15s after the first failure).
 
 | Screen | Control | Expected outcome |
 |---|---|---|
-| Any tab | Enter airplane mode | A small pill fades in over ~200ms (an opacity transition, not a slide — see [`spec/ui/resilience/connection-state.md`](../../spec/ui/resilience/connection-state.md)) just below the status bar, with a red dot and "Offline". Nothing on screen moves. Tapping the label opens "You're offline. Showing cached data."; tapping again closes it. Cached content stays on screen |
+| Any tab | Enter airplane mode | A small pill fades in over ~200ms (an opacity transition, not a slide) just below the status bar, with a red dot and "Offline". Nothing on screen moves. Tapping the label opens "You're offline. Showing cached data."; tapping again closes it. Cached content stays on screen |
 | Any tab | Dismiss the pill | It fades out and returns after 30s if the connection has not recovered; a change of state clears the dismissal on its own |
 | Any tab | Leave airplane mode | The pill leaves without a tap, and stale queries refetch on their own — `onlineManager` is wired, so no force-quit is needed |
 | Chat thread | Compose and send while offline | The composer stays **enabled**, with no offline line of its own; the pill's sentence (tap "Offline") reads "You're offline. Messages you send go out when you reconnect. Photos and files need a connection." The message queues and sends on reconnect. A disabled composer here is a regression — the outbox is the point |

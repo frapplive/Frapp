@@ -22,8 +22,7 @@ import {
 export { POLL_VOTE_ACTION_TYPE, type PollOption, type PollPayload };
 
 /**
- * Member copy for the Polls module refusal: `spec/ui/design-system/writing.md`
- * § Module off, "Poll (chat card, web and mobile)".
+ * Member copy for the Polls module refusal, on web and mobile.
  */
 export const POLLS_OFF_COPY =
   "Polls are turned off for your chapter right now. An officer can turn them back on.";
@@ -60,9 +59,8 @@ export function pollsGateOf(read: PollsGateRead): PollsGate {
 }
 
 /**
- * The poll card's withdrawn-Vote reasons while the Polls check hasn't answered:
- * `spec/ui/design-system/writing.md` § Module off, the two rows under "Poll
- * (chat card, web and mobile)".
+ * The poll card's withdrawn-Vote reasons while the Polls check hasn't answered,
+ * on web and mobile.
  */
 export const POLLS_GATE_LOADING_COPY =
   "Checking whether polls are on for your chapter…";

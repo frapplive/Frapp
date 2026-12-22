@@ -169,7 +169,8 @@ Enforces five things the codebase already asserted in prose and nothing checked:
   never directly.
 - **The UI cutover's fence.** In `apps/web` and `apps/mobile` only, the new tree never imports legacy
   UI: `new-ui-no-legacy` for a direct import, `new-ui-no-legacy-reachable` for one reached through a
-  chain of the app's own modules or of a shared package's (#6515). What is fenced, what is open and what neither catches is in
+  chain of the app's own modules or of a shared package's (#6515). What is fenced and what is open is in
+  `scripts/ui-fence.cjs`, what neither catches is in
   [`spec/ui/cutover.md` § The fence](../../spec/ui/cutover.md#the-fence), and
   `check:dep-cruiser:rules` proves each line of it on both apps. The direct import is a
   dependency-cruiser rule. The chain is not: `check-dep-cruiser.mjs` walks the graph each app's

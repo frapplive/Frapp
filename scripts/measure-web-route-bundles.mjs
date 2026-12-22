@@ -26,7 +26,7 @@
  * numbers that five open lanes are still moving. (Corrected 2026-10-01: #2140
  * has since closed with every lane landed, so that reason has lapsed; the
  * decision about which routes to pin, at what, still stands in its way.
- * `spec/ui/resilience/performance-budgets.md` § Bundle size owns this.)
+ * `spec/ui/resilience/performance-budgets.md` § Bundle size says how to use it.)
  *
  * ## Where the numbers come from
  *
@@ -37,8 +37,7 @@
  * initial payload: layout chunks, shared vendor chunks and the page's own.
  *
  * Both sizes are reported. Uncompressed on-disk bytes are what the browser parses,
- * and parse is the part that blocks paint. Gzipped is what the network spends, and
- * it is the unit `spec/ui/resilience/performance-budgets.md` writes its budgets in.
+ * and parse is the part that blocks paint. Gzipped is what the network spends.
  * Gzip rather than Brotli because it is in Node's standard library, so the number
  * needs no toolchain and does not drift with a CDN's compression settings; Vercel
  * serves Brotli, which lands a further ~15% under this.
@@ -63,10 +62,8 @@ const NEXT_DIR = join(ROOT, "apps/web/.next");
  *
  * That constraint has lifted: the repo's `engines` now requires at least Node 24
  * and every CI job pins `node-version: 24`, so `globSync` would link fine. The
- * walk stays hand-rolled anyway, because the numbers this script prints are
- * quoted in `spec/ui/resilience/performance-budgets.md` on the argument that
- * they are reproducible — changing how the file set is collected would put
- * that provenance in question to save four lines.
+ * walk stays hand-rolled anyway: a change to how the file set is collected
+ * would make a run hard to compare with an older one, to save four lines.
  */
 function findManifests(dir) {
   const found = [];

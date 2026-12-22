@@ -24,7 +24,7 @@ import { OnboardingPrimaryButton } from "@/components/onboarding/onboarding-prim
 import { DisclosureGlyph } from "@/components/control-glyphs";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 
-/** `spec/ui/design-system/writing.md` § Update required (mobile, global). */
+/** The update prompt's words. */
 export const UPDATE_REQUIRED_COPY = {
   title: "This version of Frapp is out of date",
   body: "It's no longer supported. Update to the latest version to keep using Frapp.",

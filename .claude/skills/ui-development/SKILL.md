@@ -234,7 +234,7 @@ this section is the how-to.
   from `AppProviders` (`apps/web/app/providers.tsx`) through `CurrentAppRoot`, which stands aside
   for the `(frapp)` group, and the new tree mounts its own in `frapp/root/frapp-root.tsx`. A page
   under either inherits its app's set, so don't re-wrap; a provider both apps need is added to
-  both ([`spec/ui/cutover.md` § The new tree's root](../../../spec/ui/cutover.md)). There is no
+  both ([`spec/ui/cutover.md` § The new tree's own root](../../../spec/ui/cutover.md#the-new-trees-own-root)). There is no
   theme provider.
 - **Forms:** a form's rules live in a pure draft-and-check model in a shared package
   (`packages/chat-core/src/event-form.ts` is the one to copy), reading shared limits from

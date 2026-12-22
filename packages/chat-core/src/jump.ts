@@ -32,7 +32,7 @@ export type UnreachableReason =
   | "unloaded"
   | "deleted";
 
-/** `spec/ui/design-system/writing.md` § Chat (dashboard). */
+/** Why a jump to a message can't reach it. */
 export const UNREACHABLE_COPY: Record<UnreachableReason, string> = {
   far: "That message is further back than the history loaded here. Scrolling up loads more, and it opens once it loads.",
   missing: "That message isn't in this channel anymore.",

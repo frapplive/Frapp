@@ -5,15 +5,15 @@
  * the member was actually reading, so a cold load can paint real rows instead
  * of waiting on `GET /v1/channels` and `GET /v1/channels/:id/messages`.
  *
- * This is the "first chunk" clause of the old web board (`1s`, deleted), which
- * `spec/ui/resilience/performance-budgets.md` recorded as unbuilt: "cached
- * channel readable" measured a network round trip because there was nothing
- * cached to read.
+ * This is the "first chunk" clause of the old web board (`1s`, deleted).
+ * Before it, "cached channel readable"
+ * (`spec/ui/resilience/performance-budgets.md` § First paint) meant a network
+ * round trip, because there was nothing cached to read.
  *
  * ## What this is NOT
  *
- * It is not `persistQueryClient`. `spec/ui/resilience/caching.md`'s 2026-09-10
- * correction rules that out and the argument is a security one: a whole-cache
+ * It is not `persistQueryClient`. `spec/ui/resilience/caching.md`
+ * § Cache Layers rules that out and the argument is a security one: a whole-cache
  * snapshot restores `["user","me"]` and `["settings"]` after a sign-out or an
  * account swap, because those keys carry no identity to re-key on. That
  * argument is about *which* keys a persister picks up, and a persister picks up
@@ -191,9 +191,9 @@ interface CachedChannelTailRow extends FirstChunkScope {
  * read (`use-thread-block-list.ts`).
  *
  * Why it exists: a tail keeps each REST row's cleared verdict, so a warm load
- * paints other members' rows at once (the rank-1 "render real" clause,
- * `spec/ui/resilience/performance-budgets.md`). That verdict is only as old as
- * the read that produced it, and the classifier shows a cleared row in every
+ * paints other members' rows at once
+ * (`spec/ui/resilience/performance-budgets.md` § First paint). That verdict
+ * is only as old as the read that produced it, and the classifier shows a cleared row in every
  * list state unless its sender is on the list. Without a persisted floor,
  * every cold load starts with an empty list, so a member blocked since that
  * read painted until the list or a live read of the channel landed, and for

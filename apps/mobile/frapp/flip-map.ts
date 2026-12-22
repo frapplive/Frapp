@@ -49,9 +49,8 @@ import {
 } from "./shell/places";
 
 /**
- * Where an old phone address opens since the flip (#6460;
- * `spec/ui/cutover.md` § The flip PR): every route today's app answered
- * under `app/(app)` and `app/(auth)` before the new tree took its place, by
+ * Where an old phone address opens since the flip (#6460): every route
+ * the old app answered under `app/(app)` and `app/(auth)` before the new tree took its place, by
  * its name, with the parameters it read, as the new screen that does its
  * job. It began as the flip's inventory (#7698); since the flip it is what
  * an arrival reads, so an address the app no longer has still lands:

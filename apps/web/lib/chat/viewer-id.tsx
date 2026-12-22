@@ -11,9 +11,8 @@
  * `notifications-popover` and `chapter-presence-provider` — ordinary
  * dashboard surfaces, none of them on the chat chunk. Teaching it about the
  * cache would pull Dexie onto every route that renders one of those, which is
- * the regression `first-chunk-wipe.ts` exists to avoid and
- * `performance-budgets.md` § Bundle size measures. The library costs two orders
- * more than the cache it would be serving.
+ * the regression `first-chunk-wipe.ts` exists to avoid. The library costs two
+ * orders more than the cache it would be serving.
  *
  * So the fallback lives here, in the chat chunk, where Dexie already is.
  *

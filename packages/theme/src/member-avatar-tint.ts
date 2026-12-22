@@ -10,7 +10,7 @@ import { signetDarkTokens } from "./signet";
  * into anything that imported the hooks, the new UI tree included. Who gets
  * which hue stays there (`memberAvatarHue`); what a hue looks like is here,
  * with the legacy theme, and goes with it at the cutover's sweep
- * (`spec/ui/cutover.md` § How the flip moves routes). The new tree draws a
+ * (`spec/ui/cutover.md` § The sweep PR). The new tree draws a
  * face from `faceTint` in `./tokens` instead.
  */
 

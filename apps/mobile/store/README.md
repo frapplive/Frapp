@@ -295,11 +295,10 @@ the work; the detail lives there, not here.
 > subtitle once Ask genuinely ships** — the subtitle is editable on any new version.
 >
 > **The binary now agrees (2026-09-22).** The sign-in screen used to open on the brand
-> tagline, making in the app the claim this listing avoids. It now reads "Everything your
-> chapter needs is already in chat." ([#2298](https://github.com/pdcarlson/Frapp/issues/2298)),
+> tagline, making in the app the claim this listing avoids. It now reads "Your chapter,
+> on this phone." ([#2298](https://github.com/pdcarlson/Frapp/issues/2298)),
 > and the app draws no Ask entry for a member without Ask ([#2259](https://github.com/pdcarlson/Frapp/issues/2259)).
-> The copy lives in [`spec/ui/design-system/writing.md`](../../../spec/ui/design-system/writing.md)
-> § 7, Sign in. When Ask ships, move the listing subtitle and the sign-in line together.
+> The copy is `SIGN_IN_WORDS` in `packages/hooks/src/sign-in.ts`. When Ask ships, move the listing subtitle and the sign-in line together.
 
 **Paste this** (App Store Connect and Play Console; written 2026-12-18 for the new look,
 [#8191](https://github.com/frapplive/Frapp/issues/8191), not yet entered in either console):

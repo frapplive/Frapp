@@ -16,7 +16,7 @@ import { useLeaveAccount } from "./use-leave-account";
  * new look: it stands in place of the app, as the phone's gate draws it
  * (`apps/mobile/frapp/gate/app-gate.tsx`), in the same words. A fact, one
  * way to look again, since a role may have been given since, and Sign out
- * (Cutover 4, #6459; `spec/ui/cutover.md` § The gate). Check again reads
+ * (Cutover 4, #6459; `spec/ui/cutover.md` § The new tree's gate). Check again reads
  * the member's permissions again, and the gate opens the app as soon as
  * they grant something.
  */
