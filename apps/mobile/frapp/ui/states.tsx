@@ -116,11 +116,14 @@ export function SkeletonLine({
 export function SkeletonRow({
   lead = "person",
   size: step = "large",
+  meta = step === "large",
   width = "medium",
 }: {
   lead?: "person" | "thing" | "none";
   /** The size of the `Row` it becomes. */
   size?: "large" | "base" | "compact";
+  /** Whether that row has a line under its title. */
+  meta?: boolean;
   width?: SkeletonWidth;
 }) {
   return (
@@ -136,7 +139,7 @@ export function SkeletonRow({
       )}
       <View style={styles.rowWords}>
         <SkeletonLine width={width} />
-        {step === "large" ? <SkeletonLine width="short" size="meta" /> : null}
+        {meta ? <SkeletonLine width="short" size="meta" /> : null}
       </View>
     </View>
   );

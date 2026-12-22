@@ -179,8 +179,8 @@ INSERT INTO roster (n, name, grad, city, company, role_key, bio) VALUES
 
 -- Addresses are on example.com, never a plausible campus domain: this seed runs
 -- against production for App Review, and a real domain's `first.last@` could be
--- a real person (spec/engineering.md, "No real identifiers in fixtures or seed
--- data"). The directory's member sheet shows them, so they are visible, too.
+-- a real person (spec/engineering.md, "Privacy in fixtures and seeds").
+-- The directory's member sheet shows them, so they are visible, too.
 UPDATE roster SET
   uid   = ('c0ffee00-0000-4000-8000-1000' || lpad(n::text, 8, '0'))::uuid,
   email = lower(regexp_replace(split_part(name,' ',1),'[^a-z]','','gi')) || '.' ||

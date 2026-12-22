@@ -49,7 +49,7 @@ describe(`${JOB}: the app walked on a real stack`, () => {
     );
   });
 
-  // The counts still differ by one between runs (#7901, #7971), so they never
+  // The counts still differ by one between runs (#7901), so they never
   // decide this required job. After the walk, so a count is read only on an app
   // that works, and nothing the budget walk does can reach the walk that blocks.
   it("leaves the counts to an advisory step after the walk, on web changes, and bounds it", () => {

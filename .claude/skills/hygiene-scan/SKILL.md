@@ -183,8 +183,9 @@ rule.
 - **Gate output.** Every jscpd clone, every `apps/api` lint warning, every coverage-ledger entry, and
   any dep-cruiser entry that reappeared (find how it got there; don't grandfather it). These are
   findings the repo has already made.
-- **Named anti-patterns, by grep.** The canonical bad forms in `spec/engineering.md`'s rule sections,
-  plus: a `.single()` where the row may be absent, a bare `SupabaseClient` injection, a raw `fetch`
+- **Named anti-patterns, by grep.** The bad forms of `spec/engineering.md`'s rules: a literal user
+  id on a write, a "mine" filter that returns true, `ARCHETYPES[...]` read directly, a shallow-spread
+  seed (`[...SOME_SEED]`), `+e.target.value`, and a division with no zero guard. Also: a `.single()` where the row may be absent, a bare `SupabaseClient` injection, a raw `fetch`
   where `@repo/hooks` owns the data layer, and a cast or `@ts-expect-error` on an
   `.insert`/`.update`/`.upsert` payload. `as never` is one spelling (`as any`, `as unknown as …` and
   an expanded `Database[…]['Insert']` erase as much), and `no-as-never.spec.ts` covers only
