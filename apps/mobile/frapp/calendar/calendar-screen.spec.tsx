@@ -29,7 +29,10 @@ const state = vi.hoisted(() => ({
   markDone: vi.fn(() => Promise.resolve()),
   reopen: vi.fn(() => Promise.resolve()),
   updateTask: vi.fn(),
-  toasts: [] as { line: string; action?: { label: string; onAction: () => void } }[],
+  toasts: [] as {
+    line: string;
+    action?: { label: string; onAction: () => void };
+  }[],
   permissions: [] as string[],
   hold: null as string | null,
   scrolledTo: [] as unknown[],
@@ -47,8 +50,10 @@ vi.mock("@/frapp/chat/open-link", () => ({
   openBodyLink: (href: string) => state.opened.push(href),
 }));
 vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/frapp/ui/toast")>()),
-  toast: (message: (typeof state.toasts)[number]) => state.toasts.push(message),
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(
+    (message: (typeof state.toasts)[number]) => state.toasts.push(message),
+  ),
 }));
 vi.mock("expo-router", () => ({
   router: { push: (path: string) => state.pushed.push(path) },
@@ -112,14 +117,11 @@ vi.mock("@repo/hooks/use-task-page", async (importOriginal) => ({
 }));
 // A task row's long press (#8003): the menu over the same reads.
 vi.mock("@repo/hooks/use-task-row-menu", async (importOriginal) => {
-  const { readTaskRows, taskScreenControls } = await import(
-    "@repo/hooks/task-page"
-  );
+  const { readTaskRows, taskScreenControls } =
+    await import("@repo/hooks/task-page");
   const { taskRowMenuGroups } = await import("@repo/hooks/task-row-menu");
   return {
-    ...(await importOriginal<
-      typeof import("@repo/hooks/use-task-row-menu")
-    >()),
+    ...(await importOriginal<typeof import("@repo/hooks/use-task-row-menu")>()),
     useTaskRowMenuModel:
       () =>
       (taskId: string, { group = false }: { group?: boolean } = {}) => {
@@ -141,6 +143,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useConfirmTask: () => ({ mutate: vi.fn(), isPending: false }),
   useReleaseTask: () => ({ mutate: vi.fn(), isPending: false }),
   useDeleteTask: () => ({ mutate: vi.fn(), isPending: false }),
+  useTasks: () => ({ data: [] }),
   useUpdateTask: () => ({ mutate: state.updateTask, isPending: false }),
   useClaimOpenTask: () => ({ mutate: state.claim, isPending: false }),
   // This time last year's Create task accepts through it (#7811).
@@ -651,10 +654,7 @@ describe("the phone's Calendar", () => {
     await press("Chapter meeting");
     await press("Exec meeting");
     // Minutes with no event open on their own screen (#7809).
-    expect(state.pushed).toEqual([
-      "/event?id=e-1",
-      "/meeting?id=m-2",
-    ]);
+    expect(state.pushed).toEqual(["/event?id=e-1", "/meeting?id=m-2"]);
   });
 
   it("lists This time last year under Suggested, a tap opening its form (#7811)", async () => {
@@ -699,9 +699,8 @@ describe("the phone's Calendar", () => {
       "/event-new?suggestion=ly-event",
       "/task-new?suggestion=1",
     ]);
-    const { handedSuggestionChange } = await import(
-      "@/frapp/events/suggestion-change"
-    );
+    const { handedSuggestionChange } =
+      await import("@/frapp/events/suggestion-change");
     expect(handedSuggestionChange()?.seed).toMatchObject({
       title: "Book the formal venue",
       due: "2026-12-20",
@@ -752,6 +751,28 @@ describe("the phone's Calendar", () => {
     expect(screenText(tree!)).toContain("Power Point Night");
     await press("Next month");
     expect(screenText(tree!)).toContain("January");
+  });
+
+  it("comes back to the view, month and day it was left on, and Today goes home (#8644)", async () => {
+    const reopen = async (screen = <CalendarScreen />) => {
+      await act(async () => tree!.unmount());
+      await act(async () => {
+        tree = create(<FrappUi>{screen}</FrappUi>);
+      });
+    };
+    await draw();
+    await press("Month");
+    // Nowhere to go back to on this month.
+    expect(named("Today")).toBeUndefined();
+    await press("Next month");
+    await reopen();
+    expect(screenText(tree!)).toContain("January");
+    await press("Today");
+    expect(screenText(tree!)).toContain("December");
+    expect(named("Today")).toBeUndefined();
+    // A link's day wins over the month it was left on.
+    await reopen(<CalendarScreen initialView="month" initialDay="2027-03-09" />);
+    expect(screenText(tree!)).toContain("March");
   });
 
   it("lists under Month's dots only what Required shows", async () => {

@@ -7,8 +7,9 @@
  * starts it; `use-connection.ts` is how components read it.
  *
  * Mirrors `apps/web/lib/providers/network-provider.tsx` — same 30s poll, same
- * 5s probe timeout, same three-consecutive-failure threshold — with two
- * deliberate differences:
+ * 5s probe timeout, same three-consecutive-failure threshold — with three
+ * deliberate differences (the third, a 5s recheck while failing, is
+ * `FAILING_RECHECK_MS` below):
  *
  * 1. **The link signal is `expo-network`, not `navigator.onLine`.** React Native
  *    defines `navigator` but never sets `onLine`, so the browser probe reports
@@ -16,9 +17,9 @@
  *    trap at length. The chat outbox is a `NetworkState` adapter over this
  *    monitor (#1072): one `expo-network` subscription, one `/health` poll.
  *    `DEGRADED` still sends; only OFFLINE queues.
- * 2. **Three failed probes mean OFFLINE, not DEGRADED.** `spec/ui/resilience/connection-state.md`
- *    is explicit: "'OFFLINE': !navigator.onLine OR health check to /health
- *    fails 3 times", with DEGRADED reserved for slow or intermittent. Both
+ * 2. **Three failed probes mean OFFLINE, not DEGRADED.** DEGRADED is
+ *    the one or two before that (`spec/ui/resilience/connection-state.md`
+ *    § Detection Logic). Both
  *    surfaces call the same `deriveConnectionState` in `@repo/validation`; a
  *    429 is reachability, not a failure (`healthProbeIsReachable`).
  *
@@ -99,6 +100,23 @@ const HEALTH_TIMEOUT_MS = 5_000;
  * drop still reaches the banner and the chat outbox within a few seconds.
  */
 export const LINK_DOWN_GRACE_MS = 3_000;
+/**
+ * How soon a counted `/health` failure is asked again, instead of waiting out
+ * `HEALTH_POLL_INTERVAL_MS`.
+ *
+ * A phone back from the background can come up with its link reading fine and
+ * nothing getting through for a minute or more: on 2026-12-19
+ * (FRAPP-MOBILE-2C) every host an iPhone talked to, the API, Sentry and
+ * PostHog alike, hung for about 75 seconds after a two-minute background while
+ * the API answered everyone else in half a second. On the 30s poll the monitor
+ * took that long to call it OFFLINE and up to 30s more to see it end, so the
+ * open channel sat on its skeleton well after the network was back. Asked
+ * every 5s while failing, three strikes land within about half a minute (each
+ * probe can wait its own 5s), and an answer is seen within one recheck of the
+ * network returning. Only while the app is in the foreground and only while
+ * failing: a healthy app still polls every 30s.
+ */
+export const FAILING_RECHECK_MS = 5_000;
 /** Re-exported for the specs; the rule and its reasons live in `@repo/validation`. */
 export { CONFIRM_RETRY_MS };
 
@@ -223,6 +241,8 @@ export function createConnectionMonitor(
   let pendingLinkDown: TimerHandle | null = null;
   /** The retry of a failed first probe after the foreground. */
   let confirmRetry: TimerHandle | null = null;
+  /** The next probe while failing: see `FAILING_RECHECK_MS`. */
+  let failingRecheck: TimerHandle | null = null;
   let poll: ReturnType<typeof setInterval> | null = null;
   let unsubscribeLink: (() => void) | null = null;
   let unsubscribeAppState: (() => void) | null = null;
@@ -307,8 +327,8 @@ export function createConnectionMonitor(
     // response is what clears the count (`spec/ui/resilience/connection-state.md`).
     //
     // For the same reason a confirmed link drop stays OFFLINE when the link
-    // returns: the spec's way out of OFFLINE is "link back AND a /health probe
-    // succeeds", and only the probe clears `linkOffline`. Clearing it here
+    // returns: the spec's way out of OFFLINE is a /health probe that answers,
+    // never the link alone, and only the probe clears `linkOffline`. Clearing it here
     // would show ONLINE, or "Slow connection" from failures the down-link
     // polls left behind, before the API has said anything.
     // The link is back, whatever `/health` goes on to say.
@@ -345,6 +365,21 @@ export function createConnectionMonitor(
     if (confirmRetry === null) return;
     deps.clearTimeout(confirmRetry);
     confirmRetry = null;
+  }
+
+  function cancelFailingRecheck() {
+    if (failingRecheck === null) return;
+    deps.clearTimeout(failingRecheck);
+    failingRecheck = null;
+  }
+
+  /** Asks `/health` again in `FAILING_RECHECK_MS`, once per counted failure. */
+  function scheduleFailingRecheck() {
+    if (failingRecheck !== null) return;
+    failingRecheck = deps.setTimeout(() => {
+      failingRecheck = null;
+      void probeOnce();
+    }, FAILING_RECHECK_MS);
   }
 
   async function probeOnce({ afterWake = false, retried = false } = {}) {
@@ -389,8 +424,9 @@ export function createConnectionMonitor(
     inFlightGeneration = null;
 
     if (reachable) {
-      // A pending confirm has nothing left to confirm.
+      // A pending confirm or recheck has nothing left to confirm.
       cancelConfirmRetry();
+      cancelFailingRecheck();
       consecutiveFailures = 0;
       linkOffline = false;
       setLinkDown(false);
@@ -411,6 +447,9 @@ export function createConnectionMonitor(
       // With the link down this changes nothing on screen: only a reachable
       // probe clears `linkOffline`, and it resets the count too.
       consecutiveFailures += 1;
+      // Ask again soon rather than on the next poll, so the outage is called
+      // and its end is seen within seconds (`FAILING_RECHECK_MS`).
+      scheduleFailingRecheck();
     }
     publish();
     // After `publish`, so a resume listener reads the state the verdict set.
@@ -441,6 +480,7 @@ export function createConnectionMonitor(
     discardInFlightProbe();
     cancelPendingLinkDown();
     cancelConfirmRetry();
+    cancelFailingRecheck();
     stopPolling();
   }
 
@@ -541,6 +581,7 @@ export function createConnectionMonitor(
       discardInFlightProbe();
       cancelPendingLinkDown();
       cancelConfirmRetry();
+      cancelFailingRecheck();
       unsubscribeLink?.();
       unsubscribeLink = null;
       unsubscribeAppState?.();

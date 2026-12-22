@@ -102,6 +102,18 @@ export const MAX_UPLOAD_LABEL = "25 MB";
 export const AVATAR_MAX_EDGE = 512;
 
 /**
+ * The longest edge, in pixels, a photo is uploaded at: a chat photo and a
+ * photo for an Ask question on the phone, and an Ask photo on web too.
+ *
+ * A phone photo is 12 to 48 MP. Re-encoded at full size and quality 1.0, as
+ * the HEIC transcode used to, it came to 4 MB and more, every byte of it sent
+ * before the member saw anything happen. 2560 px is sharper than any screen
+ * Frapp draws it on and keeps a photographed page of minutes legible when
+ * zoomed, at a few hundred KB. Chat apps send smaller still.
+ */
+export const PHOTO_MAX_EDGE = 2560;
+
+/**
  * Backwork's own ceiling, the one member-upload surface above
  * `MAX_UPLOAD_BYTES`. Scanned exams run large, and the owner set 100 MB per
  * file, the hosted projects' global storage limit (#3487; 50 MB until
@@ -115,32 +127,31 @@ export const MAX_BACKWORK_UPLOAD_BYTES = 100 * 1024 * 1024;
 export const MAX_BACKWORK_UPLOAD_LABEL = "100 MB";
 
 /**
- * A chat video's ceilings (#3478; the owner's picks, 2026-12-07): 100 MB and
- * three minutes. The size is its own constant for the reason backwork's is:
- * photos and PDFs in chat stay at `MAX_UPLOAD_BYTES`. The `chat` bucket's
- * `file_size_limit` mirrors it (`supabase/migrations/20261208092804_chat_video.sql`),
- * and since a bucket has one limit, the API holds every other chat file to
- * 25 MB itself, by reading the stored object's size when a message claims it
+ * A chat video's ceiling (#3478; updated in #8430, 2026-12-20, Paul: one
+ * limit, 100 MB, with no cap on length). The size is its own constant for the
+ * reason backwork's is: photos and PDFs in chat stay at `MAX_UPLOAD_BYTES`.
+ * The `chat` bucket's `file_size_limit` mirrors it
+ * (`supabase/migrations/20261208092804_chat_video.sql`), and since a bucket has
+ * one limit, the API holds every other chat file to 25 MB itself, by reading
+ * the stored object's size when a message claims it
  * (`ChatAttachmentService.checkStoredFiles`).
- *
- * The length is the sender's word: the API never opens the file, so it can
- * only refuse the number a client declares.
  */
 export const MAX_VIDEO_UPLOAD_BYTES = 100 * 1024 * 1024;
 export const MAX_VIDEO_UPLOAD_LABEL = "100 MB";
-export const MAX_VIDEO_SECONDS = 180;
-export const MAX_VIDEO_LENGTH_LABEL = "3 minutes";
+
+/** Largest signed 32-bit integer, matching the Postgres `integer` column. */
+const MAX_PG_INTEGER = 2_147_483_647;
 
 /**
- * A video's declared length to keep: whole seconds from 1 to
- * `MAX_VIDEO_SECONDS`, else `null`. One rule for the API, which stores and
- * stamps it, and for chat-core, which reads the stamp back.
+ * A video's declared length to keep: any whole number of seconds from 1 up
+ * (within the Postgres `integer` range), else `null`. One rule for the API,
+ * which stores and stamps it, and for chat-core, which reads the stamp back.
  */
 export function keptVideoSeconds(value: unknown): number | null {
   return typeof value === "number" &&
     Number.isInteger(value) &&
     value >= 1 &&
-    value <= MAX_VIDEO_SECONDS
+    value <= MAX_PG_INTEGER
     ? value
     : null;
 }

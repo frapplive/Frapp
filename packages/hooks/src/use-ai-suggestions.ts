@@ -15,7 +15,7 @@ import { eventsQueryKey } from "./use-events";
  * mobile. Suggested tasks from posted minutes are the first kind.
  *
  * The server lists only what the caller could accept now, so a member with
- * no permission, or a server with `AI_ENABLED` off (404 `ai.not_available`),
+ * no permission, or a server with no AI (404 `ai.not_available`),
  * reads an empty list and a screen draws nothing.
  */
 

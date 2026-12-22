@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useNow, useNowDate } from "./use-now";
+import { useNow, useNowDate, useNowSelect } from "./use-now";
 
 const T0 = new Date("2026-09-25T18:00:00Z").getTime();
 
@@ -77,6 +77,41 @@ describe("useNowDate", () => {
     });
     expect(result.current).not.toBe(before);
     expect(result.current.getTime()).toBe(T0 + 30_000);
+    unmount();
+  });
+});
+
+describe("useNowSelect", () => {
+  it("re-renders only when the selected value changes", () => {
+    let renders = 0;
+    const { result, unmount } = renderHook(() => {
+      renders += 1;
+      return useNowSelect((nowMs) => Math.floor((nowMs - T0) / 60_000));
+    });
+
+    expect(result.current).toBe(0);
+    expect(renders).toBe(1);
+
+    // First 30s tick: selected value stays 0, so no re-render.
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(result.current).toBe(0);
+    expect(renders).toBe(1);
+
+    // Second 30s tick (60s elapsed): selected value moves to 1, triggering one re-render.
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(result.current).toBe(1);
+    expect(renders).toBe(2);
+
+    // Third 30s tick (90s elapsed): still 1, so no re-render.
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(result.current).toBe(1);
+    expect(renders).toBe(2);
     unmount();
   });
 });

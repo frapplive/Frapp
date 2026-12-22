@@ -39,7 +39,7 @@ import {
 import { StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
 import { LockedValue, ViewOnly } from "../ui/locked";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 import { CONTRAST_EXEMPT, CONTRAST_PAIRS, pairRatio } from "./contrast-pairs";
 import { LONG_META, LONG_NAME, PEOPLE, Sample, Samples } from "./gallery-kit";
@@ -213,7 +213,7 @@ function Chips() {
 
 /**
  * Members' own emoji, drawn as Noto (#6735). Built from code points: Frapp's
- * own words carry no emoji (rulebook § 7), and these stand for a member's.
+ * own words carry no emoji, and these stand for a member's.
  */
 const PARTY = String.fromCodePoint(0x1f389);
 const FLAG = String.fromCodePoint(0x1f1fa, 0x1f1f8);
@@ -274,7 +274,7 @@ function MessageCards() {
 function StatusSymbols() {
   return (
     <Samples>
-      <Sample label="the five statuses, with their own words">
+      <Sample label="every status, with its own word">
         {STATUS_SYMBOLS.map((status) => (
           <StatusSymbol key={status} status={status} />
         ))}
@@ -365,7 +365,7 @@ function Faces() {
 /**
  * A file's menu, as a screen writes one: the actions done most, then the
  * rare ones, then the destructive one, red, last and confirmed. Three groups
- * at most (rulebook § 9). The row's "..." and its right click take the same
+ * at most. The row's "..." and its right click take the same
  * entries.
  */
 function useFileMenu(): {
@@ -396,6 +396,7 @@ function useFileMenu(): {
   ];
   const dialog = (
     <Dialog
+      track="gallery-sections: Delete"
       open={deleting !== null}
       onOpenChange={(open) => {
         if (!open) setDeleting(null);
@@ -1227,6 +1228,31 @@ function Toasts() {
           Move
         </Button>
       </Sample>
+      <Sample label="an error that can be tried again">
+        <Button
+          size="small"
+          onClick={() =>
+            errorToast({
+              line: "Couldn't forward. You're offline.",
+              retry: () => toast({ line: "Forwarded" }),
+            })
+          }
+        >
+          Forward
+        </Button>
+      </Sample>
+      <Sample label="an error that can't">
+        <Button
+          size="small"
+          onClick={() =>
+            errorToast({
+              line: "Couldn't forward. That message was deleted.",
+            })
+          }
+        >
+          Forward a deleted message
+        </Button>
+      </Sample>
     </Samples>
   );
 }
@@ -1538,7 +1564,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Message card", body: <MessageCards /> },
   { name: "Status symbol", body: <StatusSymbols /> },
   { name: "Face", body: <Faces /> },
-  { name: "House of rooms", body: <HouseSection /> },
+  { name: "Chapter house", body: <HouseSection /> },
   { name: "Empty line, Error card and Skeleton", body: <States /> },
   { name: "Toast", body: <Toasts /> },
   { name: "Unsaved-changes guard", body: <UnsavedGuard /> },

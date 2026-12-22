@@ -23,8 +23,8 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { ActivityService } from '../../application/services/activity.service';
-import { ActivityGivenService } from '../../application/services/activity-given.service';
-import type { ActivityGiven } from '../../application/services/activity-given.service';
+import { ActivityNeedsYouService } from '../../application/services/activity-needs-you.service';
+import type { NeedsYou } from '../../application/services/activity-needs-you.service';
 import { ActivityLinkService } from '../../application/services/activity-link.service';
 import type { ChannelLink } from '../../application/services/activity-link.service';
 import type {
@@ -34,7 +34,6 @@ import type {
 import {
   ActivityStandingService,
   acceptableWeekStart,
-  defaultWeekStart,
 } from '../../application/services/activity-standing.service';
 import type { ActivityStanding } from '../../application/services/activity-standing.service';
 import type { RequiredEventOfMember } from '../../application/services/required-events';
@@ -53,7 +52,6 @@ import { SystemPermissions } from '#domain/constants/permissions';
 import {
   ActivityArchiveDto,
   ActivityDto,
-  ActivityGivenDto,
   ActivityItemRefDto,
   ActivityNowDto,
   ActivityRecapDto,
@@ -67,10 +65,13 @@ import {
   ChannelLinkDto,
   ChannelLinksQueryDto,
   MarkActivityReadDto,
+  NeedsYouDto,
   SetActivityLinkStateDto,
   SnoozeActivityItemDto,
 } from '../dtos/activity.dto';
 import { VerifySessionLocally } from '../decorators/session-check.decorator';
+import { TenantKinds } from '../decorators/tenant-kinds.decorator';
+import { FreeTier } from '../decorators/subscription.decorator';
 
 /**
  * The week a client named for the standing, refused when it names anything
@@ -103,7 +104,7 @@ export class ActivityController {
     private readonly linkService: ActivityLinkService,
     private readonly standingService: ActivityStandingService,
     private readonly recapService: ActivityRecapService,
-    private readonly givenService: ActivityGivenService,
+    private readonly needsYouService: ActivityNeedsYouService,
   ) {}
 
   @Get()
@@ -154,6 +155,31 @@ export class ActivityController {
     });
   }
 
+  // Both kinds of tenant, and the free tier, as chat's own reminder routes: a
+  // council's channels hold polls and reminders too.
+  @Get('needs-you')
+  @TenantKinds('chapter', 'council')
+  @FreeTier()
+  @VerifySessionLocally()
+  @ApiOperation({
+    summary: 'Get what waits on the caller in chat',
+    description:
+      'The chat half of Needs you on Channels (`spec/behavior/activity.md` § Needs you on Channels). `asks`: open polls, sign-up sheets, headcounts and forms from others, in channels the caller can read, that they haven’t answered; soonest to close first, those with no closing time last, at most 25. A card with no closing time is left out once it is 14 days old, and one the caller hid (`PUT /v1/activity/snoozes`) while that lasts. Polls are left out while the chapter has Polls off. `reminders`: the caller’s own message reminders, due ones newest first, then waiting ones soonest first. The caller’s tasks are not here; `GET /v1/tasks` serves them.',
+  })
+  @ApiOkResponse({ type: NeedsYouDto })
+  async getNeedsYou(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @CurrentEnabledModules() enabledModules: Record<string, boolean> | null,
+  ): Promise<NeedsYou> {
+    return this.needsYouService.getNeedsYou(
+      chapterId,
+      userId,
+      enabledModules,
+      new Date(),
+    );
+  }
+
   /**
    * Kept only for the mobile builds already in the stores. The Archive
    * (#5127) was the legacy Activity page's, and was taken out with it (Paul,
@@ -170,29 +196,6 @@ export class ActivityController {
   @ApiOkResponse({ type: ActivityArchiveDto })
   getArchive(): ActivityArchiveDto {
     return { events: [], tasks: [], polls: [], unavailable: [] };
-  }
-
-  @Get('given')
-  @ApiOperation({
-    summary: 'Get the tasks the caller gave out',
-    description:
-      'What the Calendar’s "Given by you" draws (`spec/behavior/activity.md` § Given by you): the tasks the caller gave to others that wait on a sign-off, the ones still open with how many are overdue, the caller’s own postings nobody has claimed, and how many were marked done since `week_start`. A task for everyone is one open row. Everything is empty unless the caller holds `tasks:manage`, and when the chapter has Tasks off.',
-  })
-  @ApiOkResponse({ type: ActivityGivenDto })
-  @ApiBadRequestResponse({
-    description: '`week_start` is more than eight days back or a day ahead.',
-  })
-  async getGiven(
-    @CurrentChapterId() chapterId: string,
-    @CurrentUser('id') userId: string,
-    @CurrentEnabledModules() enabledModules: Record<string, boolean> | null,
-    @Query() query: ActivityWeekQueryDto,
-  ): Promise<ActivityGiven> {
-    const now = new Date();
-    return this.givenService.getGiven(chapterId, userId, enabledModules, {
-      // The standing's week, and its default when the client names none.
-      weekStart: weekStartOf(query, now) ?? defaultWeekStart(now),
-    });
   }
 
   @Get('standing')
@@ -297,7 +300,10 @@ export class ActivityController {
     await this.activityService.markRead(chapterId, userId, dto.items);
   }
 
+  // Hide in Needs you, so open to everyone `needs-you` is.
   @Put('snoozes')
+  @TenantKinds('chapter', 'council')
+  @FreeTier()
   @HttpCode(204)
   @ApiOperation({
     summary: 'Snooze an item on the caller’s Activity until a time',
@@ -322,6 +328,8 @@ export class ActivityController {
   }
 
   @Delete('snoozes')
+  @TenantKinds('chapter', 'council')
+  @FreeTier()
   @HttpCode(204)
   @ApiOperation({
     summary: 'Bring a snoozed item back on the caller’s Activity now',

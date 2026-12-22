@@ -3,7 +3,10 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { UploadStep } from "./upload-step";
 
 const toast = vi.hoisted(() => vi.fn());
-vi.mock("../../ui/toast", () => ({ toast }));
+vi.mock("../../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 
 /**
  * The new look's upload step (#7697), ported from today's spec: the run is
@@ -361,6 +364,7 @@ describe("UploadStep — the folder and its progress", () => {
     await waitFor(() =>
       expect(toast).toHaveBeenCalledWith({
         line: "The upload could not be completed. Pick the folder again to resume.",
+        tone: "error",
       }),
     );
     expect(

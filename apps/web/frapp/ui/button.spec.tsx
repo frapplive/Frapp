@@ -22,9 +22,9 @@ function drawn(ui: ReactNode) {
 const REASON = "Add a title first";
 
 /**
- * A greyed main action gives its reason to everyone (frapp-ui.md § Button,
- * principle 13; #6678): on a press as well as on hover and focus, and to a
- * screen reader, once, whether or not the word is showing.
+ * A greyed main action gives its reason to everyone (frapp-ui.md § Button;
+ * #6678): on a press as well as on hover and focus, and to a screen reader,
+ * once, whether or not the word is showing.
  */
 describe("a greyed main action", () => {
   it("keeps its reason showing through a press, and does nothing else", async () => {

@@ -57,6 +57,23 @@ export function useNow(): number {
   return useSyncExternalStore(subscribe, getNow, getNow);
 }
 
+type Primitive = string | number | boolean | bigint | symbol | null | undefined;
+
+/**
+ * Read a primitive value derived from the 30s clock. `getSnapshot` runs
+ * `select` on every read and React compares the result with `Object.is`, so
+ * `select` must return a primitive (returning a fresh object or `Date` on each
+ * call would fail `Object.is` and re-render without end). Re-renders the
+ * caller only when the selected value changes, sharing the same single
+ * interval as {@link useNow}.
+ */
+export function useNowSelect<T extends Primitive>(
+  select: (nowMs: number) => T,
+): T {
+  const getSnapshot = () => select(getNow());
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}
+
 /**
  * The same clock as a `Date`, for callers whose selectors take one. The
  * instance changes only on a tick, so it is safe as a memo dependency.
@@ -70,4 +87,18 @@ export function useNow(): number {
 export function useNowDate(): Date {
   const now = useNow();
   return useMemo(() => new Date(now), [now]);
+}
+
+/**
+ * The device's calendar day, re-rendering its caller only when the day turns
+ * (on the next 30s tick past midnight). A chat row that says "Yesterday at
+ * 2:00 PM" reads it so its words move with the day line over it (#8536).
+ */
+export function useLocalDay(): string {
+  return useNowSelect(calendarDayOf);
+}
+
+function calendarDayOf(nowMs: number): string {
+  const at = new Date(nowMs);
+  return `${at.getFullYear()}-${at.getMonth()}-${at.getDate()}`;
 }

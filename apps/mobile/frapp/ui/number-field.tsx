@@ -1,5 +1,13 @@
 import { StyleSheet, Text, TextInput, View } from "react-native";
-import { color, opacity, radius, size, space, text } from "../theme";
+import {
+  color,
+  entryText,
+  opacity,
+  radius,
+  size,
+  space,
+  text,
+} from "../theme";
 import { entryPaint, useControl } from "./field";
 import { touchReach } from "./touch";
 
@@ -118,7 +126,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.fillControl,
     textAlign: "right",
     fontVariant: ["tabular-nums"],
-    ...text("label"),
+    ...entryText("label"),
     color: color.text,
   },
   invalid: { borderColor: color.badEdge },

@@ -18,7 +18,7 @@ import {
   SESSION_ENDED_VALUE,
 } from "@/lib/auth/rejected-session";
 import { clearShellCache } from "@/lib/shell-cache/shell-cache-clear";
-import { toast } from "../../ui/toast";
+import { errorToast, toast } from "../../ui/toast";
 import { House } from "../house";
 import { FrappMark, JoinFrame, JoinHeading } from "../join/join-frame";
 import { SignInWays, type SignInStage } from "../join/sign-in-ways";
@@ -75,7 +75,10 @@ function SignInFromAddress() {
   // once on arrival (`/auth/callback` reported it).
   useEffect(() => {
     if (!authError) return;
-    toast({ line: `${AUTH_ERROR_TITLE}. ${describeAuthError(authError)}` });
+    errorToast({
+      line: `${AUTH_ERROR_TITLE}. ${describeAuthError(authError)}`,
+      track: "sign-in-page: auth error title",
+    });
   }, [authError]);
 
   // The API stopped taking the session, usually an account deleted on
@@ -115,9 +118,7 @@ export function SignInFrame({
   return (
     <JoinFrame
       label={title}
-      heading={
-        <JoinHeading mark={<FrappMark />} title={title} line={line} />
-      }
+      heading={<JoinHeading mark={<FrappMark />} title={title} line={line} />}
       house={(width) => <House state="lightsOn" width={width} />}
       panel={
         <SignInWays

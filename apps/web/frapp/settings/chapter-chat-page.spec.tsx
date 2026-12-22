@@ -23,7 +23,10 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
 }));
@@ -130,7 +133,7 @@ describe("Chapter › Chat", () => {
     ]) {
       fn.mockReset();
     }
-    state.setModule.mockResolvedValue(true);
+    state.setModule.mockResolvedValue(null);
     state.resolve.mockResolvedValue({});
     state.patch.mockResolvedValue({});
   });
@@ -185,13 +188,15 @@ describe("Chapter › Chat", () => {
 
   it("turns Polls off at once, and says so only when it fails", async () => {
     state.tab = "polls";
-    state.setModule.mockResolvedValue(false);
+    state.setModule.mockResolvedValue(new TypeError("Failed to fetch"));
     render(<ChapterChatPage />);
     await userEvent.click(screen.getByRole("switch", { name: "Polls" }));
     expect(state.setModule).toHaveBeenCalledWith(false);
-    expect(toast).toHaveBeenCalledWith({
-      line: "Couldn't turn Polls off. Try again in a moment.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't turn Polls off. No connection.",
+      }),
+    );
   });
 
   it("shows the switch as a fact with a lock, its word why, for a role that can't turn it", () => {
@@ -411,7 +416,9 @@ describe("Chapter › Chat", () => {
         id: "r1",
         status: "reviewed",
       });
-      expect(toast).toHaveBeenCalledWith({ line: "Report marked reviewed." });
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({ line: "Report marked reviewed." }),
+      );
     });
 
     it("removes a message only after asking", async () => {
@@ -423,9 +430,11 @@ describe("Chapter › Chat", () => {
         screen.getByRole("button", { name: "Remove message" }),
       );
       expect(state.remove).toHaveBeenCalled();
-      expect(toast).toHaveBeenCalledWith({
-        line: "Message removed. The report is marked actioned.",
-      });
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Message removed. The report is marked actioned.",
+        }),
+      );
     });
 
     it("says an unknown outcome as one, never as a server's 500", async () => {
@@ -435,9 +444,11 @@ describe("Chapter › Chat", () => {
       await userEvent.click(
         screen.getByRole("button", { name: "Remove message" }),
       );
-      expect(toast).toHaveBeenCalledWith({
-        line: expect.stringMatching(/^Couldn't confirm the removal/),
-      });
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: expect.stringMatching(/^Couldn't confirm the removal/),
+        }),
+      );
     });
 
     it("offers Mark actioned, not Remove, once the message is gone", () => {

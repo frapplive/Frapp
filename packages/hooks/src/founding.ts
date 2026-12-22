@@ -10,7 +10,6 @@
  */
 
 import { codeOf } from "@repo/api-sdk";
-import { contrastRatio, parseHex } from "@repo/color";
 import {
   getArchetype,
   orgDefaultAccent,
@@ -206,7 +205,7 @@ export function foundChapterBody(choice: FoundingChoice): FoundChapterBody {
 }
 
 /**
- * The chapter as the house's gable draws it before it exists: the name and
+ * The chapter as the house's mark draws it before it exists: the name and
  * branding the onboarding body sends (`chapters.name`, so the mark reads the
  * same once the chapter opens), with an organization that hides its letters
  * keeping them out of the mark here too.
@@ -219,25 +218,6 @@ export function foundingMarkChapter(choice: FoundingChoice): {
     name: choice.identity.name.trim() || foundingChapterName(choice.identity),
     branding: foundChapterBody(choice).branding as Record<string, unknown>,
   };
-}
-
-/**
- * The letters' colour on the picked colour before the chapter's palette is
- * derived (the accent engine runs on the server): whichever of the app's two
- * inks contrasts more with it, the same rule on both apps. Null for a value
- * that isn't a colour.
- */
-export function foundingMarkInk(
-  seed: string,
-  inks: { light: string; dark: string },
-): string | null {
-  const rgb = parseHex(seed);
-  const light = parseHex(inks.light);
-  const dark = parseHex(inks.dark);
-  if (!rgb || !light || !dark) return null;
-  return contrastRatio(light, rgb) >= contrastRatio(dark, rgb)
-    ? inks.light
-    : inks.dark;
 }
 
 /** Whether the founder can go on from the colour step. */

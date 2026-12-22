@@ -35,7 +35,7 @@ import { VerifySessionLocally } from '../decorators/session-check.decorator';
  * the two filters and the sort. Rule: `spec/behavior/chat/README.md` § Sidebar
  * arrangement.
  *
- * **Its own root, like `/v1/bookmarks`,** rather than more routes on
+ * **Its own root** rather than more routes on
  * `@Controller('channels')`, where a single-segment `GET /channels/sidebar`
  * would have to be declared above `@Get(':id')` or be swallowed by it (#990).
  *

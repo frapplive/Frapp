@@ -3,12 +3,21 @@ import type { ScrollView } from "react-native";
 import type { UnreadJumpTarget } from "@repo/hooks/unread-jump";
 import { useUnreadJump } from "@/lib/chat/use-unread-jump";
 import { useListChapters, usePermissionList } from "@repo/hooks";
-import { SHELL_WORDS, can, chapterPageLabel } from "@repo/validation";
+import {
+  SHELL_WORDS,
+  can,
+  chapterPageLabel,
+  hasCouncilChapters,
+} from "@repo/validation";
+import { AwayCard } from "../chat/away-card";
 import { ChannelList } from "../chat/channel-list";
-import { AwayCard, UpNext } from "../chat/home-cards";
+import { NowOrNext } from "../chat/home-cards";
 import { useLaunchChannel } from "../chat/launch-channel";
+import { NeedsYou } from "../chat/needs-you";
+import { NotificationsCard } from "../chat/notifications-card";
 import { useSwipeToLast } from "../chat/swipe-to-last";
 import { UnreadPill } from "../chat/unread-pill";
+import { SetupRow } from "../setup/setup-row";
 import { space } from "../theme";
 import { IconButton } from "../ui/button";
 import { useFloatingBarRoom } from "../ui/glass-tab-bar";
@@ -44,7 +53,7 @@ import { useShellNav } from "./use-shell-nav";
  */
 export function ChatTab() {
   const open = useShellNav();
-  const { chapter, places } = useShellAccess();
+  const { chapter, places, access } = useShellAccess();
   const memberships = useListChapters().data;
   const name = chapter?.name?.trim() || SHELL_WORDS.chat;
   // A landing from outside the app's stack opens its page over the tab
@@ -98,9 +107,11 @@ export function ChatTab() {
     places,
     Array.isArray(memberships) ? memberships.length : 0,
     chapterSettings,
+    hasCouncilChapters(access),
   );
   return swipe.area(
     <Screen
+      refreshable
       scrollRef={scrollRef}
       onScroll={unread.onScroll}
       overlay={pills}
@@ -127,8 +138,11 @@ export function ChatTab() {
           list: the list holds back for it, so the cards do too. */}
       {holding ? null : (
         <>
-          <AwayCard onOpen={(channelId) => open(channelPath(channelId))} />
-          <UpNext onOpenPath={open} />
+          <SetupRow onOpenPath={open} />
+          <AwayCard onOpenPath={open} />
+          <NotificationsCard />
+          <NowOrNext onOpenPath={open} />
+          <NeedsYou onOpenPath={open} />
         </>
       )}
       <ChannelList

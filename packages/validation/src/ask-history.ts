@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AskAnswerSchema } from "./ask";
+import { AskAnswerSchema, AskAttachedShownSchema } from "./ask";
 
 /**
  * Ask History (#7363, #7364; Paul's picks on #4704, 2026-11-22;
@@ -136,6 +136,18 @@ export const AskConversationTurnSchema = z.object({
    * reason, so it never says which kind of thing went.
    */
   removed: z.boolean(),
+  /**
+   * The records attached to the question, named as the server read them
+   * when it was asked. Absent on turns from before attaching, and on a
+   * turn whose answer was taken out (`removed`): a name is content too.
+   */
+  attached: z.array(AskAttachedShownSchema).optional(),
+  /**
+   * Photos attached to the question (#8327), each a link that works for an
+   * hour. Absent on turns with none; a photo whose link could not be made
+   * is left out.
+   */
+  photos: z.array(z.object({ url: z.string() })).optional(),
   created_at: z.string(),
 });
 export type AskConversationTurn = z.infer<typeof AskConversationTurnSchema>;
@@ -189,8 +201,8 @@ export const ASK_HISTORY_COPY = {
   openFailed: "This conversation couldn't open.",
   gone: "This conversation is no longer here.",
   tryAgain: "Try again",
-  renameFailed: "Couldn't rename it. Try again.",
-  deleteFailed: "Couldn't delete it. Try again.",
+  renameFailed: "Couldn't rename it.",
+  deleteFailed: "Couldn't delete it.",
   /** A card a saved turn ended in that no longer waits or was never made. */
   cardGone: "No longer waiting",
 } as const;

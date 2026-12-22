@@ -32,7 +32,8 @@ run-name: "${{ inputs.dry_run_only == true && 'DRY RUN · ' || '' }}${{ inputs.s
 
 # The ONLY path to production. A human opens Actions, names a commit (or leaves
 # `sha` empty for `validate` to name one, below), types a confirmation, and
-# approves the `production` environment. Nothing here fires on its own.
+# approves the run. After a merge, `deploy-on-merge.yml` dispatches the same run with
+# the commit named, while its switch is on, and nobody is asked.
 #
 # ── What this replaced ──────────────────────────────────────────────────────
 # Until #1340, production was a git branch. Merging `main` -> `production`
@@ -73,10 +74,10 @@ run-name: "${{ inputs.dry_run_only == true && 'DRY RUN · ' || '' }}${{ inputs.s
 #     no required checks, so the same script asks the checks API directly,
 #     against the very list `configure-branch-protection.mjs` writes to GitHub.
 #
-# The human gate is the `production` environment's Required reviewers. It is now
-# the ONLY approval, and it happens at the moment of deploy on a run that names
-# the commit — rather than at a promotion PR opened before anyone knew whether
-# the migration applied.
+# The human gate is the `approve` job, in the `promote` environment, whose Required
+# reviewer is the owner. It asks only when a person started the run: the owner decides
+# what goes out by hand (an older commit, a rollback), and merging is the decision for
+# the rest (#7341). `production` itself has no reviewer.
 #
 # ── `scope`, and the workflow this absorbed ─────────────────────────────────
 # `migrate-production.yml` used to sit beside this file as a code-free escape
@@ -120,25 +121,17 @@ run-name: "${{ inputs.dry_run_only == true && 'DRY RUN · ' || '' }}${{ inputs.s
 # then hits "already exists". The deleted workflow's dry run was equally blind
 # to it, so this is not a regression, but nothing here catches it either.
 #
-# ── One shipping job, deliberately ──────────────────────────────────────────
-# Every environment-scoped job costs its own Approve click. Migrate + deploy +
-# verify live in ONE `environment: production` job so a production release is
-# one approval, not four. That job is `_deploy.yml`'s, the one staging runs
+# ── The shipping job ────────────────────────────────────────────────────────
+# Migrate + deploy + verify are one job, `_deploy.yml`'s, the one staging runs
 # too (epic #2802, #2805): ci-cd.md has the order and the trust split, and
 # production's layers are its steps named `inputs.environment ==
-# 'production'`. The `release`, `mobile-plan`, `mobile`, `ota` and
-# `deploy-outcome` jobs name no environment and add no clicks; the jobs
-# `release`, `mobile` and `ota` call name `automation`, which has no
-# reviewers. The one exception is `desktop` (#6409), which must write
-# production's bucket: it needs only `validate`, as `deploy` does, so the two
-# wait at the gate together and one review approves both.
+# 'production'`.
 #
 # SHA confirmation, trim, and `validate-deploy-sha.mjs` run in a *prior*
 # unscoped job. Run 34234768094 sat on the reviewer gate for 20 minutes, then
 # died at Validate because the paste had a trailing space — production was not
 # touched, but the approval was spent. A bad SHA or confirmation must fail
-# before GitHub asks anyone to Approve. Do not put `environment: production`
-# on `validate`.
+# before GitHub asks anyone to Approve.
 #
 # ── Names other things depend on ────────────────────────────────────────────
 # `migration-snapshot.yml` triggers on this workflow's NAME, "Deploy
@@ -151,7 +144,7 @@ on:
   workflow_dispatch:
     inputs:
       sha:
-        description: "Full 40-character commit SHA to deploy (must be on main and CI-green). Empty: the newest main commit with green CI whose staging deploy was verified"
+        description: "Full 40-character commit SHA to deploy (must be on main and CI-green). Empty: the newest main commit with green CI"
         required: false
         default: ""
         type: string
@@ -196,11 +189,16 @@ on:
         # phones unless the dispatcher picks `none`, which does nothing for
         # the app. Pick `none` after a rollback (`mobile-rollback.yml`), or
         # the publish replaces it.
-        description: "After a live 'full' ship and its tag: 'auto' publishes an OTA update where the native code still matches the store build, and builds for the stores where it doesn't. A platform builds this SHA on EAS and uploads it to TestFlight / Play internal (not released). 'none' does nothing for the app; pick it after rolling an update back."
+        description: "After a live 'full' ship and its tag: 'auto' publishes an OTA update where the native code still matches the store build, and builds for the stores where it doesn't. A platform builds this SHA on EAS and uploads it to TestFlight / Play internal (not released). 'update' is 'auto' without the store build. 'none' does nothing for the app; pick it after rolling an update back."
         required: false
         default: auto
         type: choice
-        options: [none, ios, android, all, auto]
+        options: [none, ios, android, all, auto, update]
+      merge_run:
+        description: "Leave empty. Deploy on merge puts its own run id here."
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -215,16 +213,23 @@ jobs:
     # review. Do not add `environment: production` here.
     #
     # Read-only, and named rather than inherited from the repository being
-    # public: `checks` for the required checks, `actions` for the Deploy
-    # staging runs an empty `sha` resolves against.
+    # public: `checks` for the required checks.
+    # `actions` for the run that started this one. `pull-requests` and `issues`
+    # for the release labels, as `release` below reads them.
     permissions:
       contents: read
       checks: read
       actions: read
+      pull-requests: read
+      issues: read
     outputs:
+      # `true` only when Deploy on merge started this run: nobody is asked.
+      automatic: ${{ steps.origin.outputs.automatic }}
       sha: ${{ steps.sha.outputs.sha }}
       # `true` when `sha` was empty and this job picked the commit.
       resolved: ${{ steps.resolve.outcome == 'success' }}
+      # What this ship will be tagged, or empty: the web build says it in Settings.
+      version: ${{ steps.version.outputs.version }}
     steps:
       # First step on purpose: a mistyped confirmation must cost nothing. No
       # checkout, no secrets injected, no CLI installed before this passes.
@@ -234,6 +239,11 @@ jobs:
         run: |
           if [ "$CONFIRM" != "DEPLOY TO PRODUCTION" ]; then
             echo "::error::Confirmation phrase did not match. Type exactly: DEPLOY TO PRODUCTION"
+            exit 1
+          fi
+          # Here, before anyone is asked: `_deploy.yml` refuses a re-run too.
+          if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
+            echo "::error::A production deploy can't be re-run. Dispatch Deploy production again, with this run's commit pasted to ship the same one."
             exit 1
           fi
 
@@ -281,6 +291,14 @@ jobs:
         uses: ./.github/actions/node-setup
         with:
           install: none
+
+      - name: Ask the owner, unless a merge started this
+        id: origin
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          MERGE_RUN: ${{ inputs.merge_run }}
+        run: node scripts/ci/owner-click.mjs origin
 
       # Only for an empty `sha`. Picks the commit (see the header) and writes
       # the pick and every newer commit it skipped to this job's summary. The
@@ -337,11 +355,55 @@ jobs:
           git fetch --no-tags origin '+refs/tags/v*:refs/tags/v*'
           node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-notes-freshness.mjs
 
+      # Never a gate: without it the build goes out with no version shown.
+      - name: Work out the version this ship will be
+        id: version
+        continue-on-error: true
+        env:
+          DEPLOY_SHA: ${{ steps.sha.outputs.sha }}
+          BUMP: ${{ inputs.bump }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin '+refs/tags/v*:refs/tags/v*'
+          node scripts/ci/next-release-version.mjs
+
+  # The owner's click, for a run a person starts (#7341): the `promote` environment's
+  # Required reviewers. Here, after `validate` and before anything ships, so one review
+  # covers the whole run. A run Deploy on merge started names `production` instead, which
+  # asks nobody. Who started it is `validate`'s answer (scripts/ci/owner-click.mjs origin);
+  # anything it can't confirm gets `promote`.
+  approve:
+    name: Wait for the owner if a person started this
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: ${{ needs.validate.outputs.automatic == 'true' && 'production' || 'promote' }}
+      deployment: false
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      attempt: ${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/node-setup
+        with:
+          install: none
+      - name: Check that somebody was asked
+        if: needs.validate.outputs.automatic != 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/ci/owner-click.mjs check
+
   # The shipping work is `_deploy.yml`'s one job, the job staging runs too,
   # with production's layers switched on by `environment: production`: the
   # provider preflight, the migration rehearsal and its fence, the dry-run
   # stop, the post-apply `config.toml` assert and `scope: migrations-only` (#2805). That
-  # job names the environment itself, so it gets production's reviewers and
+  # job names the environment itself, which Google Cloud's sign-in checks, and
   # holds `db-migrate-production`. It gets production's secrets only because
   # this call passes `secrets: inherit` (as staging's does; run 36479856561
   # read them empty without it, #2804). The call names no environment (a job
@@ -352,7 +414,7 @@ jobs:
   # `.github/environments.json` itself (#2806).
   deploy:
     name: Migrate, then ship Render + Vercel
-    needs: validate
+    needs: [validate, approve]
     uses: ./.github/workflows/_deploy.yml
     # `id-token: write` signs the job in to Google Cloud for the Cloud Run
     # deploy (#5228), and a called job may not ask for more than its caller
@@ -367,6 +429,7 @@ jobs:
       sha: ${{ needs.validate.outputs.sha }}
       dry_run: ${{ inputs.dry_run_only }}
       scope: ${{ inputs.scope }}
+      version: ${{ needs.validate.outputs.version }}
 
   # Tagging is a separate job only because `workflow_call` cannot be a step. It
   # carries no `environment:`, so it costs no second approval click.
@@ -418,7 +481,8 @@ jobs:
   # of it and no update; `auto` reads the shipped commit and picks, per
   # platform, an OTA update (`ota`) when its native inputs match the store
   # build of the same `expo.version` recorded in `shipped-builds.json`, or a
-  # store build (`mobile`) when they don't or none is recorded. The rule and
+  # store build (`mobile`) when they don't or none is recorded; `update` picks
+  # the same updates and builds nothing (Deploy on merge's). The rule and
   # its edge cases are `scripts/ci/plan-mobile-release.mjs`'s header.
   #
   # After `release`, so a binary or an update is only ever made from a commit
@@ -442,7 +506,7 @@ jobs:
   mobile-plan:
     name: Decide the app release (OTA update or store build)
     needs: [validate, deploy, release]
-    if: ${{ needs.deploy.result == 'success' && needs.release.result == 'success' && !inputs.dry_run_only && inputs.scope != 'migrations-only' && (inputs.mobile_build == 'ios' || inputs.mobile_build == 'android' || inputs.mobile_build == 'all' || inputs.mobile_build == 'auto') }}
+    if: ${{ needs.deploy.result == 'success' && needs.release.result == 'success' && !inputs.dry_run_only && inputs.scope != 'migrations-only' && (inputs.mobile_build == 'ios' || inputs.mobile_build == 'android' || inputs.mobile_build == 'all' || inputs.mobile_build == 'auto' || inputs.mobile_build == 'update') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -450,13 +514,15 @@ jobs:
     outputs:
       build: ${{ steps.plan.outputs.build }}
       update: ${{ steps.plan.outputs.update }}
+      # Under `update`: the platforms that need a store build this run won't make.
+      held: ${{ steps.plan.outputs.held }}
     steps:
       # `auto` reads the shipped tree, so it is the workspace, checked out
       # first (a later checkout at the root would delete what sits there).
       # Full history and tags: the plan compares it with each recorded
       # build's commit, and checks the SHA is still the latest tag.
       - name: Check out the shipped commit (read, never run)
-        if: ${{ inputs.mobile_build == 'auto' }}
+        if: ${{ inputs.mobile_build == 'auto' || inputs.mobile_build == 'update' }}
         uses: actions/checkout@v7
         with:
           ref: ${{ needs.validate.outputs.sha }}
@@ -482,7 +548,7 @@ jobs:
       # Which installed packages carry native code is what the OTA guard
       # reads too. No install script runs, and this job holds no secret.
       - name: Install the shipped commit's dependencies (no install scripts)
-        if: ${{ inputs.mobile_build == 'auto' }}
+        if: ${{ inputs.mobile_build == 'auto' || inputs.mobile_build == 'update' }}
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Plan the store build and the update
@@ -499,7 +565,7 @@ jobs:
   # `shipped-builds.json` PR, for the platforms `mobile-plan` names.
   # `_mobile-build.yml`'s header has the rules it enforces and how it fails.
   # Like `release`, it names no environment itself; the called jobs name
-  # `automation`, which has no reviewers, so a ship is still one Approve
+  # `automation`, which has no reviewers, so a ship is at most one Approve
   # click with or without it.
   mobile:
     name: Build the live SHA for the stores (does not roll back a live ship)
@@ -520,14 +586,33 @@ jobs:
       sha: ${{ needs.validate.outputs.sha }}
       platform: ${{ needs.mobile-plan.outputs.build }}
 
-  # The OTA update, `auto` only: publish the SHA that just went live to the
+  # Opens the app on an Android emulator before phones can get it (#8687, the
+  # owner's pick, 2026-12-22): signs in, opens channels, sends a message. `ota`
+  # publishes only if this passed, after a second try of its own. It runs beside
+  # `deploy`, which takes longer, so it seldom holds the update up, and exactly
+  # when an update can follow. The production ship itself never waits for it.
+  #
+  # It runs the shipped commit's code, so it gets no secret and names no
+  # environment. Red for a reason that isn't the app: "Re-run failed jobs" on
+  # this run walks and publishes again, and deploys nothing.
+  walk:
+    name: Open the app on an emulator before phones get it
+    needs: [validate, approve]
+    if: ${{ !inputs.dry_run_only && inputs.scope != 'migrations-only' && (inputs.mobile_build == 'auto' || inputs.mobile_build == 'update') }}
+    uses: ./.github/workflows/mobile-emulator-proof.yml
+    permissions:
+      contents: read
+    with:
+      sha: ${{ needs.validate.outputs.sha }}
+
+  # The OTA update, `auto` and `update` only: publish the SHA that just went live to the
   # `production` channel through the guard (`npm run eas -- update`), for the
   # platforms `mobile-plan` names. `_mobile-update.yml`'s header has the rules.
   # Beside `mobile`: on a run that does both, each covers its own platform.
   ota:
     name: Publish the live SHA as an OTA update (does not roll back a live ship)
-    needs: [validate, deploy, release, mobile-plan]
-    if: ${{ needs.deploy.result == 'success' && needs.release.result == 'success' && needs.mobile-plan.result == 'success' && !inputs.dry_run_only && inputs.scope != 'migrations-only' && inputs.mobile_build == 'auto' && (needs.mobile-plan.outputs.update == 'ios' || needs.mobile-plan.outputs.update == 'android' || needs.mobile-plan.outputs.update == 'all') }}
+    needs: [validate, deploy, release, mobile-plan, walk]
+    if: ${{ needs.deploy.result == 'success' && needs.release.result == 'success' && needs.mobile-plan.result == 'success' && needs.walk.result == 'success' && !inputs.dry_run_only && inputs.scope != 'migrations-only' && (inputs.mobile_build == 'auto' || inputs.mobile_build == 'update') && (needs.mobile-plan.outputs.update == 'ios' || needs.mobile-plan.outputs.update == 'android' || needs.mobile-plan.outputs.update == 'all') }}
     uses: ./.github/workflows/_mobile-update.yml
     permissions:
       contents: read
@@ -539,14 +624,16 @@ jobs:
 
   # Emails the owner when the app release after a ship fails (Paul,
   # 2026-11-18). `deploy-outcome` reads only `deploy` and `release`, so a
-  # failed store build or OTA update after a good ship raised nothing. One
+  # failed store build or OTA update after a good ship raised nothing; an update
+  # the walk stopped counts too. One
   # `incident` alert, commented only when what fails changes, closed by the
-  # next `mobile_build: auto` run whose app release jobs all succeed
+  # next `mobile_build: auto` run whose app release jobs all succeed, or an
+  # `update` run that also left no platform waiting for a store build
   # (scripts/ci/mobile-release-alert.mjs). Skipped when `mobile-plan` was:
   # nothing shipped, or `mobile_build` was `none`.
   mobile-outcome:
     name: Email the owner if the app release failed
-    needs: [validate, mobile-plan, mobile, ota]
+    needs: [validate, mobile-plan, walk, mobile, ota]
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.mobile-plan.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -568,6 +655,7 @@ jobs:
           ALERT_CONFIG: production-mobile
           NEEDS: ${{ toJSON(needs) }}
           BUILD: ${{ inputs.mobile_build }}
+          HELD: ${{ needs.mobile-plan.outputs.held }}
           SHA: ${{ needs.validate.outputs.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           RUN_ID: ${{ github.run_id }}
@@ -579,28 +667,33 @@ jobs:
   # automatic run kept for it (scripts/ci/desktop-production.mjs). Nothing
   # is built or signed here.
   #
-  # The one other job that names `production`, because only a job in that
-  # environment may write production's bucket. It costs no second click:
-  # like `deploy` it needs only `validate`, so both wait at the reviewer gate
-  # at the same moment, and GitHub's review approves an environment for every
-  # job of the run waiting on it. Give it no other `needs`: a job that
-  # reached the gate later would ask again. After approval it waits for the
-  # deploy job and publishes only if that succeeded.
+  # It names `production`, because only a job in that environment may write
+  # production's bucket.
   desktop:
     name: Release the desktop app if its wrapper changed
-    needs: validate
-    if: ${{ !inputs.dry_run_only && inputs.scope != 'migrations-only' }}
+    needs: [validate, approve, deploy]
+    if: ${{ needs.deploy.result == 'success' && !inputs.dry_run_only && inputs.scope != 'migrations-only' }}
     runs-on: ubuntu-latest
     environment: production
-    # The deploy job's own limit (160 minutes), its queue, then the upload.
-    timeout-minutes: 205
+    timeout-minutes: 20
     permissions:
       contents: read
-      # This run's jobs (to wait for the deploy), and the kept signed builds.
+      # The kept signed builds, and whether a run is still signing one.
       actions: read
       # Signs in to Google Cloud as production's deployer to write the bucket.
       id-token: write
+    outputs:
+      # `true` when a computer's build is still being signed: green, but
+      # `desktop-outcome` can't call an earlier failure fixed.
+      late: ${{ steps.publish.outputs.late }}
     steps:
+      # Re-running one job keeps the approval of the first attempt, so nobody would be asked.
+      - name: Refuse a re-run the owner didn't approve
+        if: needs.approve.outputs.attempt != github.run_attempt
+        run: |
+          echo "::error::This job can't be re-run: nobody would be asked. Dispatch Deploy production again, or run Desktop release by hand."
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -626,7 +719,8 @@ jobs:
           TARGET_ENVIRONMENT: production
         run: node scripts/ci/provider-ids.mjs
 
-      - name: Publish the wrapper once the deploy succeeds
+      - name: Publish the wrapper
+        id: publish
         env:
           SHA: ${{ needs.validate.outputs.sha }}
           TREE: shipped
@@ -634,9 +728,6 @@ jobs:
           CLOUD_RUN_PROVIDER: ${{ steps.ids.outputs.cloud_run_provider }}
           CLOUD_RUN_DEPLOYER: ${{ steps.ids.outputs.cloud_run_deployer }}
           GITHUB_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ github.run_id }}
-          RUN_ATTEMPT: ${{ github.run_attempt }}
-          DEPLOY_JOB: "Migrate, then ship Render + Vercel"
         run: node scripts/ci/desktop-production.mjs
 
   # The App Review chapter (#8243): seeds it on production again when this
@@ -645,36 +736,37 @@ jobs:
   # alone, so a review in progress keeps the chapter it signed in to (the
   # owner, 2026-12-17: "maybe this happens as part of prod deploy").
   #
-  # Like `desktop`, it names `production` (it writes production's database
-  # and Storage) and needs only `validate`, so it waits at the reviewer gate
-  # with `deploy` and the same approval covers it. Give it no other `needs`:
-  # a job that reached the gate later would ask again. It reads this run's
-  # jobs instead (scripts/ci/app-review-seed-gate.mjs): the plan, then
-  # whether the store build has an iPhone job. It runs beside the build, so
-  # the chapter is fresh by the time the build reaches TestFlight.
+  # It names `production` because it writes production's database and Storage.
+  # It runs beside the build, so the chapter is fresh by the time the build
+  # reaches TestFlight.
   #
   # Red here never touches the ship; it means the chapter wasn't seeded, and
   # the "App Review seed" workflow is the same script by hand.
   app-review-seed:
     name: Seed the App Review chapter if this run builds for the App Store
-    needs: validate
-    if: ${{ !inputs.dry_run_only && inputs.scope != 'migrations-only' && inputs.mobile_build != 'none' && inputs.mobile_build != 'android' }}
+    needs: [validate, approve, deploy, release, mobile-plan]
+    if: ${{ needs.mobile-plan.result == 'success' && (needs.mobile-plan.outputs.build == 'ios' || needs.mobile-plan.outputs.build == 'all') }}
     runs-on: ubuntu-latest
-    # `deployment: false`: the approval and the secrets, but no deployment
-    # record, which Console Health would read as the commit production runs.
-    # No `concurrency` group: a job held back by one would reach the gate
-    # after deploy and ask for a second approval. Don't dispatch App Review
-    # seed while this runs.
+    # `deployment: false`: the environment's secrets, but no deployment record,
+    # which Console Health would read as the commit production runs.
     environment:
       name: production
       deployment: false
-    # The deploy job's limit (160 minutes), its queue, the plan, then the seed.
-    timeout-minutes: 230
+    concurrency:
+      # App Review seed's group: the two never write the chapter at once.
+      group: app-review-seed
+      cancel-in-progress: false
+    timeout-minutes: 20
     permissions:
       contents: read
-      # This run's jobs: the plan, and whether the store build has an iPhone job.
-      actions: read
     steps:
+      # Re-running one job keeps the approval of the first attempt, so nobody would be asked.
+      - name: Refuse a re-run the owner didn't approve
+        if: needs.approve.outputs.attempt != github.run_attempt
+        run: |
+          echo "::error::This job can't be re-run: nobody would be asked. Run App Review seed by hand."
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -685,23 +777,10 @@ jobs:
         with:
           install: none
 
-      - name: Wait for the release plan
-        id: gate
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ github.run_id }}
-          RUN_ATTEMPT: ${{ github.run_attempt }}
-          PLAN_JOB: "Decide the app release (OTA update or store build)"
-          MOBILE_JOB: "Build the live SHA for the stores (does not roll back a live ship)"
-          IOS_JOB: "Build the live SHA for the stores (does not roll back a live ship) / Build iOS on GitHub's runner, then upload it to TestFlight"
-        run: node scripts/ci/app-review-seed-gate.mjs
-
       - name: Setup Supabase CLI
-        if: ${{ steps.gate.outputs.seed == 'true' }}
         uses: ./.github/actions/supabase-cli
 
       - name: Inject production secrets from Infisical
-        if: ${{ steps.gate.outputs.seed == 'true' }}
         uses: ./.github/actions/infisical-secrets
         with:
           env-slug: "prod"
@@ -709,7 +788,6 @@ jobs:
           client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
 
       - name: Seed the App Review chapter
-        if: ${{ steps.gate.outputs.seed == 'true' }}
         run: |
           # The login comes from Infisical `prod` with the rest.
           bash scripts/ci/app-review-seed.sh
@@ -738,7 +816,7 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           ALERT_CONFIG: production-desktop
           NEEDS: ${{ toJSON(needs) }}
-          BUILD: auto
+          BUILD: ${{ needs.desktop.outputs.late == 'true' && 'late' || 'auto' }}
           SHA: ${{ needs.validate.outputs.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           RUN_ID: ${{ github.run_id }}
@@ -770,8 +848,8 @@ jobs:
       # FAILED; never on a dry run (nothing was applied, and the dispatcher is
       # watching) and never on a cancelled run (a human stopped it). A green
       # migrations-only run doesn't run them either: the code didn't ship, so
-      # it can't close the alert. A `deploy` job that ran no step (a declined
-      # approval, say) fails with production unchanged; deploy-alert.mjs reads
+      # it can't close the alert. A `deploy` job that ran no step (one
+      # GitHub never started) fails with production unchanged; deploy-alert.mjs reads
       # this attempt's jobs (`actions: read`) and files nothing for it. The tag
       # is not the alert's: a failed `release` reds the summary below, and
       # `production-release-pin.yml`'s P1 alert catches hosts left untagged.
@@ -890,7 +968,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [ "$ALERT_OUTCOME" = "not-started" ]; then
-            echo "::error::Production deploy did not start ($DEPLOY_RESULT): the deploy job ran no step (a declined approval, say). Nothing ran; production is unchanged."
+            echo "::error::Production deploy did not start ($DEPLOY_RESULT): the deploy job ran no step. Nothing ran; production is unchanged."
             exit 1
           fi
           # A dry run applies nothing, so its failure never needs the rollback.
@@ -913,7 +991,7 @@ jobs:
           if [ "$DRY_RUN" != "true" ] && [ "$SCOPE" != "migrations-only" ] && [ "$RELEASE_RESULT" != "success" ]; then
             echo "::error::Deploy succeeded but the release tag did not ($RELEASE_RESULT). Production IS updated. Re-run the 'Release' workflow manually with sha=$SHA to record it."
             case "$MOBILE_BUILD" in
-              ios|android|all|auto)
+              ios|android|all|auto|update)
                 echo "::error::This run also asked for a store build or update ($MOBILE_BUILD), which starts only after the tag. To keep it, fix the tag's cause, then use Re-run failed jobs on this run instead: that retries the tag without redeploying, then builds or publishes. The Release workflow on its own tags and builds nothing. Either retry is safe if the release job already created the tag and a later step failed: it reuses that tag rather than minting another while it is still the newest release (#3126)."
                 ;;
             esac

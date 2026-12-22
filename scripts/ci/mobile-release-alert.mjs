@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Emails the owner when an app release run fails: the Staging app workflow
 // (`staging-app.yml`, after every staging deploy), Deploy production's app
-// release (its `mobile-plan`, `mobile` and `ota` jobs), and the desktop apps'
+// release (its `mobile-plan`, `walk`, `mobile` and `ota` jobs), and the desktop apps'
 // releases (`desktop-release.yml`, and Deploy production's `desktop` job,
 // #6409).
 //
@@ -30,7 +30,10 @@
 //                        `desktop-release` or `production-desktop`
 //   NEEDS              — required, `toJSON(needs)` from the workflow
 //   BUILD              — the run's build choice (`auto`, `ios`, ...). Staging:
-//                        `inputs.build || 'auto'`; production: `inputs.mobile_build`
+//                        `inputs.build || 'auto'`; production: `inputs.mobile_build`;
+//                        its desktop app: `late` while a build is being signed
+//   HELD               — production's phone app only: the platforms `mobile_build:
+//                        update` left without a store build they need
 //   RUNTIME            — staging only, the plan's runtime
 //   SHA                — the commit the run released
 //   RUN_URL, RUN_ID, RUN_ATTEMPT — this run, to link it and to name the
@@ -46,6 +49,7 @@
 import { appendFileSync } from "node:fs";
 
 import {
+  FAILED_RESULTS,
   defineAlert,
   findAlertIssuesDetailed,
   markerLine,
@@ -95,7 +99,7 @@ export const STAGING_APP_CONFIG = {
   closesOn: "the next automatic (or `build: auto`) Staging app run in which every job that ran succeeds",
 };
 
-/** Deploy production's app release: `deploy-production.yml`'s `mobile-plan`, `mobile` and `ota`. */
+/** Deploy production's app release: `deploy-production.yml`'s `mobile-plan`, `walk`, `mobile` and `ota`. */
 export const PRODUCTION_MOBILE_CONFIG = {
   name: "production-mobile",
   workflowLabel: "Deploy production",
@@ -105,22 +109,30 @@ export const PRODUCTION_MOBILE_CONFIG = {
   gateJob: "mobile-plan",
   jobs: {
     "mobile-plan": "decide the app release (OTA update or store build)",
+    walk: "open the shipped app on an Android emulator, sign in and send a message, so this run gives no phone an update",
     mobile: "build the shipped commit for the stores and upload it",
     ota: "publish the shipped commit as an OTA update to the `production` channel",
   },
+  // Not a job: `HELD` raises it. Every later merge would stop short of those phones in silence.
+  held: (platforms) =>
+    `\`${platforms}\` phones: could not get this ship's update, or any later one, until a store build is out. To make it, dispatch Deploy production with \`mobile_build: auto\``,
   alert: defineAlert({
     title: "Deploy production's app release failed — phones may not have what production serves",
     labels: ["area:ci", "P1"],
   }),
   impact:
-    "The web and the API shipped, but the store build or the OTA update did not, so installed apps " +
-    "are behind what production serves until a later Deploy production releases the app.",
+    "The web and the API shipped, but the app's release did not finish, so installed apps can be " +
+    "behind what production serves until a later Deploy production releases the app.",
   howToFix:
-    `Open the failed step's log from the run link. A store upload that failed can be retried with ` +
+    `Open the failed step's log from the run link. For a failed \`walk\`, the run's \`emulator-proof\` ` +
+    `artifact has the screen it stopped on. If the app is broken, fix it and the next deploy walks the fix. ` +
+    `If the machine failed, choose "Re-run failed jobs" on that run: it walks again, publishes the update ` +
+    `if one was due, and deploys nothing. If the walk's own scripts are what broke, dispatch Deploy ` +
+    `production once their fix has merged: that fix starts no deploy by itself. A store upload that failed can be retried with ` +
     `Retry a store upload; an iOS build that fails on a provisioning profile capability needs the ` +
     `owner's interactive \`npm run eas -- credentials --platform ios\` on the \`production\` profile ` +
     `(${MOBILE_DOC} § 6.6).`,
-  closesOn: "the next Deploy production with `mobile_build: auto` whose app release jobs all succeed",
+  closesOn: "the next Deploy production with `mobile_build: auto` or `update` whose app release jobs all succeed and that leaves no phone waiting for a store build",
 };
 
 const DESKTOP_DOC = "docs/ops/deployment/desktop-releases.md";
@@ -149,7 +161,8 @@ export const DESKTOP_RELEASE_CONFIG = {
     "leaves the chapter's computers behind; a failed Frapp (production) build leaves Deploy production " +
     "nothing to publish for this wrapper. The web app itself is unaffected.",
   howToFix:
-    `Open the failed step's log from the run link and re-run the run: a re-run of one commit keeps its ` +
+    `A job that never started needs nothing: the next staging deploy signs what is missing. Otherwise open ` +
+    `the failed step's log from the run link and re-run the run: a re-run of one commit keeps its ` +
     `version, and a channel is always given the version's kept feed, so its checksums match the bucket's files. A Windows sign-in error is ` +
     `usually an expired \`AZURE_CLIENT_SECRET\`; a Mac signing error, the Developer ID certificate (${DESKTOP_DOC} § 2).`,
   closesOn: "the next automatic Desktop release run in which every job that ran succeeds",
@@ -170,13 +183,13 @@ export const PRODUCTION_DESKTOP_CONFIG = {
     labels: ["area:ci", "P1"],
   }),
   impact:
-    "The web and the API shipped (or the deploy itself failed, which its own alert covers), but Frapp's " +
+    "The web and the API shipped, but Frapp's " +
     "desktop app did not get this commit's wrapper, so installed copies keep the one they have.",
   howToFix:
-    `Open the failed step's log. "No signed Frapp build of wrapper ..." means no staging run kept a signed ` +
-    `production build of it (expired after 90 days, or never built): run Desktop release by hand with ` +
-    `environment production and commit set to the commit the log names (blank would build main's tip, ` +
-    `which production may not have shipped), then point latest at the version it prints (${DESKTOP_DOC}).`,
+    `Open the failed step's log. "No signed Frapp build of wrapper ..." means no signed production build of ` +
+    `it is kept and nothing running will make one. The next staging deploy signs it, or sooner, re-run the failed ` +
+    `jobs of the last Desktop release that failed; the next Deploy production then publishes it. If it can't wait, release ` +
+    `it by hand (${DESKTOP_DOC}, When Deploy production has no signed build).`,
   closesOn: "the next Deploy production whose desktop job succeeds",
 };
 
@@ -191,17 +204,19 @@ const MARKER_PREFIX = "<!-- mobile-release-failing:";
 
 /**
  * What this run proves: `no-run` (the gate job didn't run, so nothing was
- * released), `failed` (a job failed), `recovered` (an `auto` run in which every
- * job that ran succeeded) or `unproven` (green, but a choice other than `auto`
- * may have skipped a platform that still can't build, or a job was cancelled).
+ * released), `failed` (a job did not do its work: `FAILED_RESULTS`, or phones are `held`), `recovered`
+ * (an `auto` or `update` run in which every job that ran succeeded) or `unproven` (green, but
+ * a choice other than `auto` may have skipped a platform that still can't build,
+ * or a desktop build was `late`: scripts/ci/desktop-production.mjs).
  */
-export function classify(config, needs, build) {
+export function classify(config, needs, build, held = "") {
   const results = Object.fromEntries(Object.keys(config.jobs).map((job) => [job, needs?.[job]?.result ?? "skipped"]));
-  const failed = Object.keys(config.jobs).filter((job) => results[job] === "failure");
+  const failed = Object.keys(config.jobs).filter((job) => FAILED_RESULTS.has(results[job]));
   if (results[config.gateJob] === "skipped") return { verdict: "no-run", results, failed };
+  if (config.held && held && held !== "none") failed.push(`held:${held}`);
   if (failed.length > 0) return { verdict: "failed", results, failed };
   const allDone = Object.values(results).every((result) => result === "success" || result === "skipped");
-  if (allDone && build === "auto") return { verdict: "recovered", results, failed };
+  if (allDone && (build === "auto" || build === "update")) return { verdict: "recovered", results, failed };
   return { verdict: "unproven", results, failed };
 }
 
@@ -212,7 +227,8 @@ export function marker({ failed }, runtime = "") {
 /**
  * The failed jobs of this attempt, each with its failed steps, read from the
  * Actions API. A called workflow's jobs appear here by their own names, which
- * `needs` can't show. Empty when the read fails: the alert still goes out.
+ * `needs` can't show. A job GitHub never found a machine for reads `cancelled`
+ * here, with no steps. Empty when the read fails: the alert still goes out.
  */
 export async function readFailedSteps({ token, repo, runId, attempt, fetchImpl = fetch }) {
   if (!runId) return [];
@@ -220,21 +236,25 @@ export async function readFailedSteps({ token, repo, runId, attempt, fetchImpl =
   const { ok, data } = await ghRequest({ token, fetchImpl, path, retry: true });
   if (!ok || !Array.isArray(data?.jobs)) return [];
   return data.jobs
-    .filter((job) => job.conclusion === "failure")
+    .filter((job) => FAILED_RESULTS.has(job.conclusion))
     .map((job) => ({
       name: job.name,
       url: job.html_url ?? "",
-      steps: (job.steps ?? []).filter((step) => step.conclusion === "failure").map((step) => step.name),
+      steps: (job.steps ?? []).filter((step) => FAILED_RESULTS.has(step.conclusion)).map((step) => step.name),
+      neverStarted: job.conclusion === "cancelled" && (job.steps ?? []).length === 0,
     }));
 }
 
 function describeFailure(config, classified, failedSteps) {
-  const lines = classified.failed.map((job) => `- \`${job}\`: could not ${config.jobs[job]}.`);
+  const lines = classified.failed.map((job) =>
+    job.startsWith("held:") ? `- ${config.held(job.slice("held:".length))}.` : `- \`${job}\`: could not ${config.jobs[job]}.`,
+  );
   if (failedSteps.length > 0) {
     lines.push("", "Failed steps:");
     for (const job of failedSteps) {
       const where = job.url ? `[${job.name}](${job.url})` : job.name;
-      lines.push(`- ${where}${job.steps.length > 0 ? `: ${job.steps.map((s) => `"${s}"`).join(", ")}` : ""}`);
+      const what = job.neverStarted ? "never started, because GitHub had no machine for it" : job.steps.map((s) => `"${s}"`).join(", ");
+      lines.push(`- ${where}${what ? `: ${what}` : ""}`);
     }
   }
   return lines;
@@ -292,6 +312,7 @@ export async function runAlert({
   config,
   needs,
   build = "",
+  held = "",
   runtime = "",
   sha = "",
   runUrl = "",
@@ -301,7 +322,7 @@ export async function runAlert({
   writeSummary = defaultWriteSummary,
   logger = console,
 }) {
-  const classified = classify(config, needs, build);
+  const classified = classify(config, needs, build, held);
   const { verdict } = classified;
   let alert = { action: "none", issueNumber: null };
 
@@ -371,6 +392,7 @@ export async function main({ env = process.env, alert = runAlert } = {}) {
       config,
       needs,
       build: env.BUILD ?? "",
+      held: env.HELD ?? "",
       runtime: env.RUNTIME ?? "",
       sha: env.SHA ?? "",
       runUrl: env.RUN_URL ?? "",

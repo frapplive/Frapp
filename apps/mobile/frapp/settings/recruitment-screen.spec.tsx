@@ -20,7 +20,10 @@ vi.mock("react-native-qrcode-svg", () => ({ default: () => null }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@/frapp/ui/toast", () => ({ toast }));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@/frapp/shell/use-shell-nav", () => ({
   useShellNav: () => state.nav,
 }));
@@ -308,9 +311,11 @@ describe("the phone's Chapter › Recruitment", () => {
       named("Add a tag", "onSubmitEditing").props.onSubmitEditing(),
     );
     expect(state.createTag).toHaveBeenCalledWith("athlete");
-    expect(toast).toHaveBeenCalledWith({
-      line: expect.stringContaining("Couldn't add athlete"),
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: expect.stringContaining("Couldn't add athlete"),
+      }),
+    );
   });
 
   it("reads the tags to a role that can't change them", async () => {

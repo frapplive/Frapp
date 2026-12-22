@@ -4,7 +4,7 @@
  * The entrance utilities the shadcn primitives in `components/ui` carry
  * (`animate-in`, `fade-in-0`, `zoom-in-95`, `slide-in-from-top-2`, …): dialogs,
  * sheets, popovers, menus, selects, tooltips and toasts fade and settle in,
- * inside the transition budgets of `spec/ui/design-system/README.md` §7.
+ * inside the old look's transition budgets (`packages/theme/src/motion.ts`).
  * Until #5436 no plugin provided them, so every one of those classes compiled
  * to nothing and nothing moved. They close instantly, with no exit classes:
  * many dialogs clear what they show in the same render that closes them, so an
@@ -29,11 +29,11 @@
 @config "../tailwind.config.ts";
 
 /*
- * The checkbox `components.md` § Checkbox draws, painted on a native
- * `<input type="checkbox">` so every call site keeps its real form control,
- * its keyboard behaviour and its accessible name for free. The size, radius
- * and focus ring stay Tailwind utilities in `dashboardTableCheckboxClassName`
- * (`components/shared/table-controls.ts`); this rule owns only the paint.
+ * The checkbox, painted on a native `<input type="checkbox">` so every call
+ * site keeps its real form control, its keyboard behaviour and its accessible
+ * name for free. The size, radius and focus ring stay Tailwind utilities in
+ * `dashboardTableCheckboxClassName` (`components/shared/table-controls.ts`);
+ * this rule owns only the paint.
  *
  * It is drawn by hand because `color-scheme: dark` (signet.css, foundations.md
  * §14) only swaps the browser's light control for its dark one. Chromium's
@@ -79,7 +79,7 @@
   .signet-checkbox:checked::before {
     visibility: visible;
   }
-  /* Text input's Disabled row (components.md § 4 Text input): a hairline and the disabled ink. */
+  /* As a disabled text input: a hairline and the disabled ink. */
   .signet-checkbox:disabled {
     border-color: var(--border);
     cursor: not-allowed;
@@ -107,7 +107,7 @@
    * The chat composer's placeholder ("Message #general"). Tiptap's Placeholder
    * extension only marks the empty paragraph with `is-editor-empty` and a
    * `data-placeholder` attribute; drawing it is the stylesheet's job, and
-   * without this rule the box sat blank (principles.md P6.5). Muted ink, the
+   * without this rule the box sat blank. Muted ink, the
    * same as a native input's `placeholder:` utility, and zero-height so the
    * caret sits where the text will start.
    */

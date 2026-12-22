@@ -44,7 +44,12 @@ import { goWithinPage } from "@/lib/address/address";
 import { downloadBlob } from "../download";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "../ui/button";
-import { Dialog } from "../ui/dialog";
+import {
+  Dialog,
+  DialogCancel,
+  useDialogBusy,
+  useDialogChanged,
+} from "../ui/dialog";
 import { Field, TextArea, TextField } from "../ui/field";
 import { Picker } from "../ui/picker";
 import { MoreMenu } from "../ui/menu";
@@ -56,7 +61,7 @@ import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 import { StudyZoneEditor } from "./zone-editor";
 
@@ -76,9 +81,7 @@ import { StudyZoneEditor } from "./zone-editor";
  * the model, words and checks are `@repo/hooks/points-tools`.
  */
 
-function tell(line: string) {
-  toast({ line });
-}
+const tell = tellAs("points-tools: line");
 
 function Opens() {
   return (
@@ -179,6 +182,7 @@ export function PointsLedgerView() {
         {ledger.canAdjust ? (
           <Button
             {...settingMark("adjust-points")}
+            track="Adjust points"
             unmet={hold}
             onClick={() => setAdjusting(true)}
           >
@@ -255,6 +259,7 @@ export function PointsLedgerView() {
         </div>
       ) : null}
       <Dialog
+        track="points-tools: adjust"
         open={adjusting}
         onOpenChange={setAdjusting}
         title={POINTS_LEDGER_WORDS.adjust(words)}
@@ -279,6 +284,8 @@ export function AdjustForm({
   const form = useAdjustPointsForm({ tell, member });
   const { hold } = usePaidWriteHold();
   const unmet = hold ?? form.unmet;
+  useDialogChanged(form.changed);
+  useDialogBusy(form.saving);
   const categories = [
     { value: "MANUAL", label: ADJUST_WORDS.adjustment },
     { value: "FINE", label: ADJUST_WORDS.fine },
@@ -333,9 +340,7 @@ export function AdjustForm({
         />
       </Field>
       <div className="fr:flex fr:items-center fr:justify-end fr:gap-2">
-        <Button variant="quiet" onClick={onClose}>
-          {ADJUST_WORDS.cancel}
-        </Button>
+        <DialogCancel>{ADJUST_WORDS.cancel}</DialogCancel>
         <Button
           type="submit"
           variant="main"
@@ -735,6 +740,7 @@ export function StudyZonesView({ item }: { item?: string }) {
               trailing={
                 zones.canManage ? (
                   <Switch
+                    track="points-tools: zone name"
                     label={`${zone.name}: ${STUDY_ZONES_WORDS.on}`}
                     checked={zone.active}
                     disabled={Boolean(hold)}

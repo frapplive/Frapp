@@ -24,7 +24,7 @@ import { duplicateEventPath } from "../tasks/task-paths";
 import { copyText } from "../ui/copy";
 import type { MenuEntry } from "../ui/menu";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 
 export type { EventMenuEvent } from "@repo/hooks/event-menu-model";
 
@@ -77,7 +77,7 @@ export function useEventMenu({
     ),
     held: usePaidWriteHold().hold !== null,
     remove: useDeleteEvent(),
-    tell: (line) => toast({ line }),
+    tell: tellAs("event-menu: line"),
     onDeleted,
     make: (key, row) => ({ ...row, icon: ICONS[key] }),
     moves: {
@@ -92,6 +92,7 @@ export function useEventMenu({
         copyText(
           `${window.location.origin}${eventWebHref(id)}`,
           EVENT_MENU_WORDS.linkCopied,
+          "Copy event link",
           EVENT_MENU_WORDS.copyFailed,
         ),
       sendInChat: setSending,

@@ -12,6 +12,7 @@ import { color, opacity, size, space, text } from "../theme";
 import { useOwnInset } from "./edge";
 import { emojiText } from "./emoji";
 import { SECTION_HEADER_INK } from "./on-wash";
+import { pressTag } from "./press-name";
 import { useAccent } from "./provider";
 import { Symbol } from "./symbol";
 import { SMALL_SYMBOL_REACH, touchReach } from "./touch";
@@ -50,6 +51,8 @@ type SectionHeaderProps = {
    * fold as a button named for the section, open or folded.
    */
   onFoldedChange?: (folded: boolean) => void;
+  /** The fold's recorded name (`press-name.ts`); a title can be a member's words. */
+  track?: string;
   /**
    * With `onFoldedChange`: the section's menu, from `useThingMenu` (a chat
    * category's New channel there, #7833). A long press on the heading
@@ -80,6 +83,7 @@ export function SectionHeader({
   action,
   folded = false,
   onFoldedChange,
+  track = "Section heading",
   menu,
 }: SectionHeaderProps) {
   // Inside a screen-wide swipe (the Chat list's), a slide that starts on
@@ -96,6 +100,7 @@ export function SectionHeader({
         // press for a finger, two things for a screen reader, so a section
         // that folds keeps its heading.
         <Pressable
+          {...pressTag(track)}
           accessible={false}
           hitSlop={FOLD_REACH}
           onPress={fold}
@@ -111,6 +116,7 @@ export function SectionHeader({
             {emojiText(title, "label")}
           </Text>
           <Pressable
+            {...pressTag(track)}
             accessibilityRole="button"
             accessibilityLabel={title}
             accessibilityState={{ expanded: !folded }}
@@ -155,6 +161,8 @@ export function SectionHeader({
 
 type LinkButtonProps = {
   label: string;
+  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  track?: string;
   onPress: () => void;
   /** The type role of the line it sits in. */
   size?: "label" | "meta";
@@ -169,11 +177,11 @@ type LinkButtonProps = {
 
 /**
  * The quiet worded action a section header, a sheet or an empty line
- * carries: a link in the chapter's colour, which is what the colour is for
- * (principle 25).
+ * carries: a link in the chapter's colour, which is what the colour is for.
  */
 export function LinkButton({
   label,
+  track,
   onPress,
   size: role = "label",
   disabled = false,
@@ -185,6 +193,7 @@ export function LinkButton({
   const press = useGuardedBySwipe(onPress) ?? undefined;
   return (
     <Pressable
+      {...pressTag(track ?? label, disabled ? "greyed" : undefined)}
       accessibilityRole="link"
       accessibilityLabel={label}
       accessibilityHint={hint}

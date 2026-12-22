@@ -976,6 +976,7 @@ export function useUserSettingSwitch(
     ready: settings.data !== undefined,
     setEnabled,
     pending: update.isPending,
-    failed: update.isError,
+    /** What refused the last change, or null. */
+    failed: update.isError ? update.error : null,
   };
 }

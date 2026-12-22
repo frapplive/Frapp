@@ -18,7 +18,7 @@ import {
   useUpdateTaskStatus,
   viewerIsCardAssignee,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   can,
   CHAT_CARD_WORDS,
@@ -35,7 +35,7 @@ import {
   CardTitle,
   CardType,
 } from "../ui/message-card";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { usePaidWriteHold } from "./chapter-modules";
 import type { RowKit } from "./row-kit";
 import { openBodyLink } from "./open-link";
@@ -124,7 +124,13 @@ export function TaskCard({
   const status = (next: "IN_PROGRESS" | "COMPLETED", failed: string) =>
     updateStatus.mutate(
       { id: payload.task_id, body: { status: next } },
-      { onError: (error) => toast({ line: errorCopy(error, failed) }) },
+      {
+        onError: (error) =>
+          errorToast({
+            line: failureLine(error, failed),
+            track: "task-card: error copy",
+          }),
+      },
     );
 
   return (
@@ -185,8 +191,8 @@ export function TaskCard({
             onPress={() =>
               confirmTask.mutate(payload.task_id, {
                 onError: (error) =>
-                  toast({
-                    line: errorCopy(error, CHAT_CARD_WORDS.confirmFailed),
+                  errorToast({
+                    line: failureLine(error, CHAT_CARD_WORDS.confirmFailed),
                   }),
               })
             }

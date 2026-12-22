@@ -31,6 +31,8 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({
+  // The Window's Toaster reads it.
+  usePathname: () => null,
   useSearchParams: () => state.params,
   useRouter: () => ({ replace: state.replace, push: vi.fn() }),
 }));
@@ -53,8 +55,8 @@ vi.mock("@/lib/shell-cache/shell-cache-clear", () => ({
   clearShellCache: state.clearShellCache,
 }));
 vi.mock("../../ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../ui/toast")>()),
-  toast: state.toast,
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));
 
 const { SignInPage } = await import("./sign-in-page");

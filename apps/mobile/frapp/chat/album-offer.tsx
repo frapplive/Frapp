@@ -16,6 +16,7 @@ import {
 import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
 import { PhotoImage } from "@/lib/photo-image";
 import { color, radius, space, text } from "../theme";
+import { useFailureToast } from "../ui/failure-toast";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Button, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -191,6 +192,10 @@ function MakeAlbumForm({
     tilesShown: TILES_SHOWN,
     onMade,
   });
+  useFailureToast(form.failure, {
+    track: "Album from chat photos: failed",
+    retry: () => void form.submit(),
+  });
   return (
     <Dialog
       open
@@ -204,6 +209,7 @@ function MakeAlbumForm({
             onPress={onClose}
           />
           <Button
+            track="album-offer: press words"
             variant="main"
             label={form.pressWords}
             unmet={form.unmet}
@@ -222,7 +228,7 @@ function MakeAlbumForm({
         {form.overLimit ? (
           <Text style={styles.muted}>{ALBUM_OFFER_WORDS.firstOnly}</Text>
         ) : null}
-        <Field label={PHOTOS_COPY.albumTitle} error={form.problem}>
+        <Field label={PHOTOS_COPY.albumTitle}>
           <TextField
             autoFocus={!form.made}
             value={form.title}

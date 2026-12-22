@@ -4,8 +4,7 @@ import type { BlockListStatus } from "@repo/validation";
 /**
  * The words every chat client says about a block, in one place so the mobile
  * thread and the web dashboard cannot explain one rule two ways
- * (`spec/behavior/chat/README.md` § Report and block,
- * `spec/ui/design-system/writing.md` § Report and block).
+ * (`spec/behavior/chat/README.md` § Report and block).
  *
  * Only what is true of every client lives here. Copy that names a control one
  * client has and another lacks (mobile's Block row, its directory sheet) stays
@@ -160,12 +159,10 @@ export function isMemberNotFound(error: unknown): boolean {
 }
 
 /** A failed block or unblock: the server confirmed nothing, so nothing changed. */
-export const BLOCK_FAILURE_BODY =
-  "Nothing changed. Check your connection and try again.";
+export const BLOCK_FAILURE_BODY = "Nothing changed.";
 
 /** A stale tombstone's Reload, when the re-read it re-runs fails again. */
 export const MASKED_RELOAD_FAILED_TITLE = "Couldn't reload these messages";
-export const MASKED_RELOAD_FAILED_BODY = "Check your connection and try again.";
 
 /**
  * The blocked-members list — the one place a block can always be undone

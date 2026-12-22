@@ -14,8 +14,7 @@ name: API watch (staging)
 # migration-snapshot, the PR re-checks). Here the watch holds no slot, so a
 # deploy finishes when it does today. It costs about 11 runner minutes per
 # deploy that moved the API. Production's watch is the last step of its deploy
-# job instead (`_deploy.yml`): a separate job there would need its own
-# `environment: production` and so a second approval.
+# job instead (`_deploy.yml`), so its failure is the deploy's.
 #
 # ── No concurrency group ────────────────────────────────────────────────────
 # Watches overlap freely. Each round reads the service first, and a watch
@@ -98,7 +97,7 @@ jobs:
           TARGET_ENVIRONMENT: staging
           SERVICE_LABEL: frapp-api-staging
           # The commit comes from the title (`staging <sha>`), read by
-          # resolve-deploy-sha.mjs's parser, never the event's head_sha.
+          # lib/staging-run-title.mjs's parser, never the event's head_sha.
           DEPLOY_TITLE: ${{ github.event.workflow_run.display_title }}
           TRUSTED_SHA: ${{ github.sha }}
           GCP_PROJECT_ID: ${{ steps.ids.outputs.gcp_project_id }}

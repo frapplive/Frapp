@@ -10,6 +10,8 @@ import {
   type AskDoor,
   type AskEffort,
   type AskEntity,
+  type AskAttached,
+  type AskAttachedShown,
   type AskFrom,
   type AskHistoryTurn,
   type AskSource,
@@ -20,12 +22,12 @@ import {
 } from '@repo/validation';
 import {
   LanguageModelError,
+  type LanguageModelImage,
   type LanguageModelSource,
 } from '#domain/adapters/language-model.interface';
 import {
   aiCatalogEntry,
   type AiAgentTaskName,
-  type AiCitedTaskName,
 } from '#domain/constants/ai-model-catalog';
 import { SystemPermissions, WILDCARD } from '#domain/constants/permissions';
 import {
@@ -37,22 +39,14 @@ import {
   type AskGivenRef,
 } from '#domain/utils/ai-report-receipt';
 import { placeCitations } from '#domain/utils/citation-placement';
-import { askAgentEnabled } from '../../../config/ai-config';
 import { aiStoredTextKeyRing } from '../../../config/ai-stored-text-config';
 import { reportCaughtFailure } from '../../../infrastructure/observability/report-caught-failure';
-import {
-  AiGatewayService,
-  type AiAgentRoundResult,
-  type AiCitedResult,
-  type AiUnavailable,
+import type {
+  AiAgentRoundResult,
+  AiUnavailable,
 } from '../ai/ai-gateway.service';
 import { aiConsentRefusal } from '../ai/ai-consent-refusal';
 import { AiConsentService } from '../ai/ai-consent.service';
-import { chatPassagesStillAllowed } from '../corpus/chat-message-corpus-source';
-import {
-  CorpusRetrievalService,
-  type CorpusPassage,
-} from '../corpus/corpus-retrieval.service';
 import { MemberService } from '../member.service';
 import { RbacService } from '../rbac.service';
 import {
@@ -78,7 +72,6 @@ import {
   ASK_FROM_SOURCE_TITLE,
   askAgentSystem,
 } from './agent/ask-agent-prompt';
-import { AskDiagnosticsService } from './ask-diagnostics.service';
 import { AiSuggestionChangeLogService } from '../ai-suggestion-change-log.service';
 import {
   ASK_EDITS_ROWS_MAX,
@@ -89,31 +82,18 @@ import {
   askEditsSource,
 } from './agent/ask-edits-lessons';
 import { AskFromService, type AskFromPart } from './agent/ask-from.service';
+import { AskLinksService, citedTask } from './ask-links.service';
 import { ownWords } from './agent/own-words';
 import { AskTraceService } from './observe/ask-trace.service';
 import {
-  ASK_ANSWER_PROMPT_VERSION,
   ASK_ASKER_SOURCE_TITLE,
-  ASK_PLAN_PROMPT_VERSION,
-  ASK_PLAN_SYSTEM,
-  AskPlanSchema,
   askAnswerMessages,
-  askAnswerSystem,
   askAskerSourceText,
-  askPlanMessage,
-  askSearchQuery,
-  earlierQuestions,
   looksLikeAskerSourceTitle,
   titleStartsLike,
 } from './ask-prompt';
-import {
-  ASK_MAX_TOOLS_PER_QUESTION,
-  ASK_TOOLS,
-  toolsMemberMayUse,
-  type AskTool,
-  type AskToolContext,
-} from './ask-tool';
-import { nameInLine, recordFactsLine } from './ask-lines';
+import { toolsMemberMayUse } from './ask-tool';
+import { nameInLine } from './ask-lines';
 import {
   UNKNOWN_READ,
   channelRead,
@@ -122,12 +102,6 @@ import {
   type AskHistoryRead,
   type AskSourcesRead,
 } from './ask-history-reads';
-import {
-  passageDetail,
-  passageIsChat,
-  passageKind,
-  passageTarget,
-} from './ask-passage';
 
 /** Ask's cards that change an event already on the calendar (#7997). */
 const EDIT_CARD_TOOLS: ReadonlySet<string> = new Set([
@@ -169,7 +143,7 @@ const AGENT_TEXT_HOLD_CHARS = 160;
 
 /** Which model call wrote an answer, and what it read with. */
 interface AskRun {
-  task: AiCitedTaskName | AiAgentTaskName;
+  task: AiAgentTaskName;
   promptVersion: string;
   /** The reads that ran, by name. */
   tools: readonly string[];
@@ -178,27 +152,9 @@ interface AskRun {
    * (#7425): what the member had open, and the channels the answer may name.
    */
   contextReads?: readonly AskHistoryRead[];
+  /** The records the member attached that were read, as History's chips name them. */
+  attached?: readonly AskAttachedShown[];
 }
-
-/**
- * What the model is handed: who is asking first, when that is known, then
- * what was read. Only the asker source may carry its title, so any other
- * source that would read as it is renamed here.
- */
-function sourcesForModel(
-  asker: LanguageModelSource | null,
-  entries: readonly AskSourceEntry[],
-): LanguageModelSource[] {
-  const read = entries.map(({ model }) =>
-    looksLikeAskerSourceTitle(model.title)
-      ? { ...model, title: `Chapter source: ${model.title}` }
-      : model,
-  );
-  return asker ? [asker, ...read] : read;
-}
-
-/** Passages asked of retrieval for one question. */
-const PASSAGE_LIMIT = 8;
 
 export interface AskInput {
   /** From `ChapterGuard`. Never from the request body or a model. */
@@ -215,10 +171,22 @@ export interface AskInput {
   /**
    * What the member had open when they asked. Ids from the client: each is
    * looked up as the asker before anything about it reaches a model
-   * (`AskFromService`). Read by the tool loop only.
+   * (`AskFromService`).
    */
   from?: AskFrom;
-  /** How hard to work on it (`AGENT_LIMITS`). Read by the tool loop only. */
+  /**
+   * Records the member attached to the question (the field's chips), read
+   * as `from` is.
+   */
+  attached?: readonly AskAttached[];
+  /**
+   * Photos attached to the question, read from storage for the model
+   * (`AskPhotosService.load`). Seen with this question only.
+   */
+  images?: readonly LanguageModelImage[];
+  /** {@link images}' upload paths, which a saved turn keeps with its chat. */
+  photoPaths?: readonly string[];
+  /** How hard to work on it (`AGENT_LIMITS`). */
   effort?: AskEffort;
   /** Where the member asked from. Counted in the turn's trace, never read. */
   door?: AskDoor;
@@ -226,13 +194,11 @@ export interface AskInput {
   enabledModules: Record<string, boolean> | null;
   /** The asker's IANA time zone. */
   timeZone: string;
-  /** The client showed the "answers are being saved" line before sending. */
-  savedNoticeShown: boolean;
   signal?: AbortSignal;
   /**
    * The client draws proposal cards, and how: `one` in place of an answer
    * (a `proposal` event, every build since the conversation), `many` on the
-   * answer (`AskAnswer.proposals`). Read by the tool loop only, which then
+   * answer (`AskAnswer.proposals`). It then
    * offers a member who may have Frapp act the cards it can propose. Left
    * out, the turn only ever answers.
    */
@@ -249,14 +215,6 @@ export interface AskInput {
    * Without it the tools that propose them are not offered.
    */
   cardEdits?: boolean;
-  /**
-   * Asked once the search and the planning call are back, and before
-   * anything else: no tool has run, nothing has been kept and no word has
-   * been written. False ends the turn there with nothing more sent, which is
-   * how a conversation whose turn became a card stops its answer
-   * (`AskConversationService`). Left out, the answer goes straight on.
-   */
-  mayGoOn?: () => Promise<boolean>;
   /**
    * Told, when an answer is settled and before `done` is sent, what the
    * model was given, cited or not: whose channel messages, and each record
@@ -290,6 +248,8 @@ interface AskSourceEntry {
    * for a live read, which History keeps by its tool's name instead.
    */
   read: AskHistoryRead | null;
+  /** The asker's open tasks its lines are, on a list of them. */
+  tasks?: AgentSource['tasks'];
 }
 
 type AskEventFields = AskStreamEvent extends infer E
@@ -356,60 +316,8 @@ function sourceDay(iso: string | null, timeZone: string): string {
   return Number.isNaN(at.getTime()) ? '' : longDate(at, timeZone);
 }
 
-function passageEntry(
-  passage: CorpusPassage,
-  timeZone: string,
-): AskSourceEntry {
-  const chat = passageIsChat(passage);
-  const detail = passageDetail(passage);
-  const target = passageTarget(passage);
-  return {
-    chat,
-    authorIds: chat ? passage.authorIds : [],
-    // A stretch of chat names its channel even when it has no anchor
-    // message; one with neither keeps a read no check passes.
-    read: chat
-      ? {
-          type: 'message',
-          channel_id: passage.channelId,
-          message_id: passage.messageId,
-        }
-      : readOfSource({ id: passage.id, target }),
-    ref: chat
-      ? { type: 'chat' }
-      : passage.sourceType === 'chapter_document'
-        ? { type: 'document', id: passage.sourceId }
-        : passage.sourceType === 'meeting_minutes'
-          ? { type: 'meeting', id: passage.sourceId }
-          : { type: 'other' },
-    model: {
-      id: passage.id,
-      // What the model reads as the source's name. Chat is labelled as chat,
-      // with its channel and day, so it can be told from an official source
-      // (`ai-prompt-injection.md` C8).
-      title: chat
-        ? `Chat message in ${passage.title}, ${sourceDay(passage.sourceAt, timeZone)}`
-        : [
-            passage.title,
-            recordFactsLine(passage.facts),
-            detail,
-            sourceDay(passage.sourceAt, timeZone),
-          ]
-            .filter(Boolean)
-            .join(', '),
-      text: passage.text,
-    },
-    view: {
-      id: passage.id,
-      kind: passageKind(passage),
-      title: passage.title,
-      // A chat passage's heading is its day, which `date` already says.
-      detail: chat ? null : detail,
-      date: passage.sourceAt,
-      target,
-    },
-  };
-}
+/** Before the title of one of Frapp's own help pages, and nothing else's. */
+const ASK_HELP_SOURCE_TITLE = 'Frapp help page';
 
 /** The kinds that come from the index. Every other kind is a live record. */
 const INDEXED_KINDS: ReadonlySet<string> = new Set([
@@ -421,25 +329,27 @@ const INDEXED_KINDS: ReadonlySet<string> = new Set([
 /**
  * What the model reads as the name of something a tool returned. Chat is
  * labelled as chat, with its channel and day, and live data as read just
- * now, as in the one-shot path (C8). Only the asker block may carry its
- * title.
+ * now (C8). Only the asker block may carry its title.
  */
 function agentSourceTitle(source: AgentSource, timeZone: string): string {
   const title = source.chat
     ? `Chat message in ${source.title}, ${sourceDay(source.date, timeZone)}`
-    : !INDEXED_KINDS.has(source.kind)
-      ? `${source.title} (live data, read just now)`
-      : [
-          source.title,
-          source.about,
-          source.detail,
-          sourceDay(source.date, timeZone),
-        ]
-          .filter(Boolean)
-          .join(', ');
+    : source.kind === 'help'
+      ? `${ASK_HELP_SOURCE_TITLE}: ${source.title}`
+      : !INDEXED_KINDS.has(source.kind)
+        ? `${source.title} (live data, read just now)`
+        : [
+            source.title,
+            source.about,
+            source.detail,
+            sourceDay(source.date, timeZone),
+          ]
+            .filter(Boolean)
+            .join(', ');
   // Only the server's own blocks say who is asking, where from, or how
-  // members changed recent cards.
+  // members changed recent cards, and only Frapp's own pages say they are.
   return looksLikeAskerSourceTitle(title) ||
+    (source.kind !== 'help' && titleStartsLike(title, ASK_HELP_SOURCE_TITLE)) ||
     titleStartsLike(title, ASK_FROM_SOURCE_TITLE) ||
     titleStartsLike(title, ASK_EDITS_SOURCE_TITLE)
     ? `Chapter source: ${title}`
@@ -483,6 +393,7 @@ function agentSourceEntry(source: AgentSource, title: string): AskSourceEntry {
       ? (readOfSource(source) ?? UNKNOWN_READ)
       : readOfSource(source),
     model: { id: source.id, title, text: source.text },
+    ...(source.tasks ? { tasks: source.tasks } : {}),
     view: {
       id: source.id,
       kind: source.kind,
@@ -569,63 +480,39 @@ function marksText(
  * answered from what that member could open, with every claim tied to a
  * source the server checked.
  *
- * One question runs these steps, and each rule is here, in the product, not
- * in a prompt (`docs/security/ai-prompt-injection.md` C1 to C8):
+ * A question runs the tool loop (`AgentLoopService`, epic #4898), and each
+ * rule is here, in the product, not in a prompt
+ * (`docs/security/ai-prompt-injection.md` C1 to C8):
  *
- * 1. **Search and plan, side by side.** `CorpusRetrievalService.retrieve`
- *    searches the chapter's index as the asker: one chapter, the one the
- *    request's guard resolved, and only sources the asker can open. A small
- *    planning call picks which live reads the question needs, from the
- *    tools the asker may use. The planner sees the question, the asker's
- *    own earlier questions when there is a conversation, and nothing else,
- *    so no retrieved text, no earlier answer and no tool result can cause a
- *    read (C3, C8: nothing is done because a document or a message asked).
- * 2. **Live reads, as the asker.** Only a tool that was offered can be
- *    picked, and a tool is offered only after the route's permission and its
- *    module were checked for the asker. Each picked tool is checked to be
- *    read-only and runs with the asker's chapter and id. A result from any other chapter is dropped (C2, C4, C5).
- *    Chat passages get their last consent check here (#4314).
- * 3. **Nothing found, no model call.** With no passage and no tool result,
- *    the answer is "couldn't find that", and no text is generated (C7).
- * 4. **The answer, streamed.** The gateway gets the question as the user
- *    turn, after the conversation's earlier turns when the client sent
- *    them, and the sources as sources: live data first, then official
- *    passages, then chat, labelled as chat (C1, C8). Ahead of them all goes
- *    one source that says who is asking (#4890), for a member who may read
- *    the roster. It is context, not proof: it is never shown as a source
- *    and a citation of it backs nothing. Words are forwarded as
- *    they are written. An earlier turn is context, never a source: the
- *    answer still stands only on quotes found in this question's sources.
- * 5. **No answer without a source.** When the model stops, the gateway has
- *    kept only the quotes that are word for word in the source they name. An
- *    answer left with none is replaced by "couldn't find that" (C6, C7).
- *    The clients replace what they streamed with this final answer.
- * 6. **Citations placed** at the end of the sentence each one backs, and
- *    only the sources actually cited are sent.
+ * 1. **Only reads the asker may make.** A tool is offered only after its
+ *    route's permission and module were checked for the asker, runs with the
+ *    asker's chapter and id, and a result from any other chapter is dropped
+ *    (C2, C4, C5). Chat is read only from members who said yes.
+ * 2. **Who is asking is context, not proof** (#4890): it goes beside the
+ *    question, is never shown as a source, and a citation of it backs
+ *    nothing. An earlier turn is context too, never a source.
+ * 3. **No answer without a source.** The gateway keeps only the quotes that
+ *    are word for word in a source a tool returned; an answer left with none
+ *    is replaced by "couldn't find that" (C6, C7). The clients replace what
+ *    they streamed with this final answer.
+ * 4. **A card, never a change.** A member who may have Frapp act, in a client
+ *    that draws cards, can be offered a card to confirm; nothing is changed
+ *    by the model.
  *
- * **What the stream says it is doing is what happened** (#4701): `searching`
- * at the start, `reading` after step 1 with the tools picked and how many
- * sources were found (and not at all when there is nothing to read), and
- * `writing` at the first word of step 4. A step carries tool names and a
- * count, never a title or a passage.
+ * **What the stream says it is doing is what happened** (#4701): a step
+ * carries tool names and a count, never a title or a passage.
  *
- * Nothing is stored, except by the beta diagnostics window when it is on
- * for the chapter and the client showed its notice (`AskDiagnosticsService`).
- * No question, answer or source text is logged here.
+ * Nothing is stored here, and no question, answer or source text is logged.
  */
 @Injectable()
 export class AskService {
   private readonly logger = new Logger(AskService.name);
 
   constructor(
-    private readonly retrieval: CorpusRetrievalService,
-    private readonly gateway: AiGatewayService,
     private readonly consent: AiConsentService,
     private readonly rbac: RbacService,
     private readonly members: MemberService,
     @Inject(USER_REPOSITORY) private readonly users: IUserRepository,
-    private readonly diagnostics: AskDiagnosticsService,
-    @Inject(ASK_TOOLS) private readonly tools: readonly AskTool[],
     private readonly loop: AgentLoopService,
     @Inject(AGENT_READ_TOOLS)
     private readonly agentTools: readonly AgentReadTool[],
@@ -633,15 +520,16 @@ export class AskService {
     private readonly from: AskFromService,
     @Inject(AGENT_PROPOSE_TOOLS)
     private readonly proposeTools: readonly AgentProposeTool[],
+    private readonly links: AskLinksService,
     @Optional()
     private readonly edits?: AiSuggestionChangeLogService,
   ) {}
 
-  /** The live reads by name, either path's: what History checks by tool. */
+  /** The live reads by name: what History checks by tool. */
   private readToolNamesCache: ReadonlySet<string> | null = null;
   private get readToolNames(): ReadonlySet<string> {
     this.readToolNamesCache ??= new Set(
-      [...this.tools, ...this.agentTools]
+      this.agentTools
         .filter((tool) => tool.effect === 'read')
         .map((tool) => tool.name),
     );
@@ -656,15 +544,15 @@ export class AskService {
    * can act on instead of a stream that opens and ends.
    */
   async assertMayAsk(chapterId: string, userId: string): Promise<void> {
-    const entry = aiCatalogEntry('ask.answer');
+    const entry = aiCatalogEntry('ask.agent');
     const decision = await this.consent.check({
       chapterId,
       actingUserId: userId,
-      task: 'ask.answer',
+      task: 'ask.agent',
       family: entry.family,
       provider: entry.provider,
       model: entry.model,
-      promptVersion: ASK_ANSWER_PROMPT_VERSION,
+      promptVersion: ASK_AGENT_PROMPT_VERSION,
     });
     if (!decision.allowed) throw aiConsentRefusal(decision.reason);
   }
@@ -677,164 +565,24 @@ export class AskService {
     yield event({ type: 'start', ask_id: askId });
     yield this.step('searching');
 
-    const context = { chapterId: input.chapterId, actingUserId: input.userId };
     const held = new Set(
       await this.rbac.getEffectivePermissions(input.chapterId, input.userId),
     );
-    if (askAgentEnabled()) {
-      yield* this.askWithTools(input, askId, held, now);
-      return;
-    }
-    const offered = this.offeredTools(input, held);
-    // Read beside the search and the plan, which do not wait for it. It
-    // never rejects.
-    const askerRead = this.asker(input, held);
-    const [retrieved, planned] = await Promise.all([
-      this.retrieval.retrieve(
-        {
-          chapterId: input.chapterId,
-          actingUserId: input.userId,
-          query: askSearchQuery(input.question, input.history),
-          limit: PASSAGE_LIMIT,
-          ...(input.signal === undefined ? {} : { signal: input.signal }),
-        },
-        // One clock for the whole question: how old a source is, what
-        // "today" is, and when the exchange was kept.
-        now,
-      ),
-      this.plan(input, offered, context),
-    ]);
-    // Nothing past the search is run, kept or shown for a turn that became
-    // a card.
-    if (input.mayGoOn && !(await input.mayGoOn())) return;
-    // A member who closed the panel while that was worked out is not read
-    // for, written for or kept: not every turn sends a step here for the
-    // route to stop at.
-    if (input.signal?.aborted) return;
-    if (retrieved.status !== 'ok') {
-      yield this.done(
-        emptyAnswer('unavailable', { reason: unavailableReason(retrieved) }),
-      );
-      return;
-    }
-
-    // Said only when there is something to read, and it names it: the live
-    // reads the planner picked, and how many sources the search found, each
-    // counted once however many of its passages matched (#4701).
-    const found = new Set(retrieved.passages.map((passage) => passage.sourceId))
-      .size;
-    if (planned.length > 0 || found > 0) {
-      yield event({
-        type: 'status',
-        step: 'reading',
-        reads: planned.map((tool) => tool.name),
-        found,
-      });
-    }
-    // The last of chat's three consent checks (#4314): a member who said No
-    // since the search ran has their words dropped here, before any text
-    // leaves Frapp. Their messages join the left-out count, never by name.
-    const [toolEntries, allowed, asker] = await Promise.all([
-      this.runTools(planned, input, now),
-      chatPassagesStillAllowed(
-        retrieved.passages,
-        input.chapterId,
-        this.consent,
-      ),
-      askerRead,
-    ]);
-    // Nor is anything written or kept for one who left while it read.
-    if (input.signal?.aborted) return;
-    const leftOut = retrieved.leftOutMessages + allowed.withheldMessages;
-    const passages = allowed.passages.map((passage) =>
-      passageEntry(passage, input.timeZone),
-    );
-    // Live data is read just now, so it goes first; then what was found, in
-    // the order retrieval ranked it. Chat is not held back behind the
-    // record (#5179): each source's title says what it is.
-    const entries = [...toolEntries, ...passages];
-    const run: AskRun = {
-      task: 'ask.answer',
-      promptVersion: ASK_ANSWER_PROMPT_VERSION,
-      tools: planned.map((tool) => tool.name),
-    };
-
-    if (entries.length === 0) {
-      const answer = emptyAnswer('not_found', { left_out_messages: leftOut });
-      answer.saved = await this.keep(input, answer, '', entries, run, now);
-      answer.report_receipt = this.receipt(
-        askId,
-        input,
-        answer,
-        '',
-        entries,
-        run,
-        now,
-      );
-      yield this.done(answer);
-      return;
-    }
-
-    // Who is asking goes first, and only beside something that was found:
-    // it says who "me" is, and is never a reason to write (C7). It is not
-    // among `entries`, so a citation of it backs nothing and it is never
-    // shown as a source.
-    const given = sourcesForModel(asker, entries);
-
-    // "Writing" is said at the first word, not before the model has been
-    // asked: until then it is still reading what it was handed.
-    let writing = false;
-    let result: AiCitedResult | null = null;
-    for await (const part of this.gateway.streamCited(
-      'ask.answer',
-      {
-        promptVersion: ASK_ANSWER_PROMPT_VERSION,
-        system: askAnswerSystem(longDate(now, input.timeZone), asker !== null),
-        messages: askAnswerMessages(input.question, input.history),
-        sources: given,
-        ...(input.signal === undefined ? {} : { signal: input.signal }),
-      },
-      context,
-    )) {
-      if (part.type === 'text') {
-        if (!writing) {
-          writing = true;
-          yield this.step('writing');
-        }
-        yield event({ type: 'text', delta: part.delta });
-      } else result = part.result;
-    }
-
-    const answer = this.answerFrom(result, entries, leftOut);
-    const written = result?.status === 'ok' ? result.text : '';
-    answer.saved = await this.keep(input, answer, written, entries, run, now);
-    answer.report_receipt = this.receipt(
-      askId,
-      input,
-      answer,
-      written,
-      entries,
-      run,
-      now,
-      given,
-    );
-    yield this.done(answer);
+    yield* this.askWithTools(input, askId, held, now);
   }
 
   /**
-   * The same question, answered by the tool loop (epic #4898). The model is
-   * offered the reads this member may use and decides what to read; what it
-   * reads may lead it to read more, as the asker, or, for a member who may
-   * have Frapp act in a client that draws cards (`cards`), to prepare a
-   * card that member confirms (`AgentLoopService` has the rules). Nothing is searched for it ahead of
-   * time, so there is no "nothing found, no model call" here: a miss is the
-   * model saying so, or an answer left with no checked source.
+   * The tool loop (epic #4898). The model is offered the reads this member
+   * may use and decides what to read; what it reads may lead it to read
+   * more, as the asker, or, for a member who may have Frapp act in a client
+   * that draws cards (`cards`), to prepare a card that member confirms
+   * (`AgentLoopService` has the rules). Nothing is searched for it ahead of
+   * time: a miss is the model saying so, or an answer left with no checked
+   * source.
    *
-   * What does not change from the one-shot path: who is asking goes beside
-   * the question and is never a source; an answer stands only with a
-   * citation the gateway found word for word in something a tool returned;
-   * and the answer, the kept exchange and the report receipt are made the
-   * same way.
+   * Who is asking goes beside the question and is never a source; an answer
+   * stands only with a citation the gateway found word for word in something
+   * a tool returned.
    */
   private async *askWithTools(
     input: AskInput,
@@ -868,9 +616,7 @@ export class AskService {
         )
       : [];
     const asker = await this.asker(input, held);
-    // No tool has run and no model has been asked for a turn that became a
-    // card, or whose member has left.
-    if (input.mayGoOn && !(await input.mayGoOn())) return;
+    // No tool has run and no model has been asked for a member who has left.
     if (input.signal?.aborted) return;
 
     // Set as each read comes back, before the next round can propose a card.
@@ -892,7 +638,7 @@ export class AskService {
     // and, when they may get cards, how members changed this chapter's
     // recent ones (2026-12-01, `ask-edits-lessons.ts`).
     const [openAt, edits] = await Promise.all([
-      this.from.read(input.from, toolContext),
+      this.from.read(input.from, toolContext, input.attached),
       proposable.length > 0 ? this.editsSource(input, now, proposable) : null,
     ]);
     if (input.signal?.aborted) return;
@@ -928,7 +674,6 @@ export class AskService {
         ),
       );
     };
-    const reads: string[] = [];
     let pending = '';
     let writing = false;
     let outcome: AgentLoopOutcome | null = null;
@@ -942,6 +687,7 @@ export class AskService {
           from: openAt.length > 0,
           cards: proposable.length > 0,
           edits: edits !== null,
+          photos: (input.images?.length ?? 0) > 0,
         },
         input.effort === 'more',
       ),
@@ -954,6 +700,7 @@ export class AskService {
         proposable.length > 0
           ? input.history?.filter((turn) => turn.suggested !== true)
           : input.history,
+        input.images,
       ),
       context,
       tools: [...offered, ...proposable],
@@ -1008,11 +755,9 @@ export class AskService {
           // Said from the loop's own progress: a card is being worked out.
           yield this.step('proposing');
         } else if (part.type === 'tool') {
-          if (!reads.includes(part.name)) reads.push(part.name);
           yield event({
             type: 'status',
             step: 'reading',
-            reads: [...reads],
             tool: part.name,
             label: part.reading,
             call: part.call,
@@ -1053,6 +798,9 @@ export class AskService {
       task: 'ask.agent',
       promptVersion: ASK_AGENT_PROMPT_VERSION,
       tools: [...ran],
+      attached: openAt.flatMap((part) =>
+        part.attached ? [part.attached] : [],
+      ),
       contextReads: [
         // What the member had open, read beside the question.
         ...openAt.flatMap((part) => (part.read ? [part.read] : [])),
@@ -1068,6 +816,7 @@ export class AskService {
       entries,
       outcome.leftOutMessages,
       outcome.unlinkedMessages,
+      input.images?.length ?? 0,
     );
     // A turn cut off at the length limit before it wrote anything that
     // stands did not look and find nothing. It is not an answer at all.
@@ -1184,9 +933,24 @@ export class AskService {
     }
     if (answer.status === 'answered') {
       answer.entities = namedIn(answer.text, outcome.entities);
+      // Which addresses in it are links (#8555): the ones a cited source
+      // holds word for word, never one only the model wrote.
+      const given = entries.map(({ model, tasks }) => ({
+        id: model.id,
+        text: model.text,
+        ...(tasks ? { tasks } : {}),
+      }));
+      const links = await this.links.linksOf(input.chapterId, answer, given);
+      if (links.length > 0) {
+        answer.links = links;
+        answer.link_task =
+          held.has(WILDCARD) || held.has(SystemPermissions.TASKS_MANAGE)
+            ? citedTask(answer, given)
+            : null;
+      }
     }
     const written = outcome.result.status === 'ok' ? outcome.result.text : '';
-    answer.saved = await this.keep(input, answer, written, entries, run, now);
+    this.tellSourcesRead(input, entries, run);
     answer.report_receipt = this.receipt(
       askId,
       input,
@@ -1214,10 +978,12 @@ export class AskService {
 
   /** Step 5 and 6: what the member is finally shown. */
   private answerFrom(
-    result: AiCitedResult | AiAgentRoundResult | null,
+    result: AiAgentRoundResult | null,
     entries: readonly AskSourceEntry[],
     leftOut: number,
     unlinked = 0,
+    /** Photos attached to the question (#8327). */
+    photos = 0,
   ): AskAnswer {
     if (result === null) return emptyAnswer('not_found');
     if (result.status === 'unavailable') {
@@ -1232,6 +998,24 @@ export class AskService {
       byId.has(citation.sourceId),
     );
     if (kept.length === 0) {
+      // What the member's own photos show needs no source, as their own
+      // words don't (#8327): an answer that cites nothing stands beside
+      // photos, under Frapp's own-words line, unless it tried to cite the
+      // chapter and every quote was dropped.
+      const text = result.text.trim();
+      if (
+        photos > 0 &&
+        text !== '' &&
+        result.droppedCitations === 0 &&
+        !('truncated' in result && result.truncated)
+      ) {
+        return emptyAnswer('answered', {
+          text,
+          own_words: true,
+          left_out_messages: leftOut,
+          unlinked_messages: unlinked,
+        });
+      }
       // No answer without a source: whatever the model wrote, nothing the
       // server could find in a source backs it.
       return emptyAnswer('not_found', {
@@ -1355,153 +1139,17 @@ export class AskService {
   }
 
   /**
-   * The tools this asker may use for this question: the route's permission
-   * held, its module on, and read-only. Ask never offers, and never runs, a
-   * tool that changes anything.
+   * Tells Ask History what a settled answer read
+   * (`AskInput.onSourcesRead`). Every answer that is shown passes here.
    */
-  private offeredTools(input: AskInput, held: ReadonlySet<string>): AskTool[] {
-    const readOnly = this.tools.filter((tool) => tool.effect === 'read');
-    return toolsMemberMayUse(readOnly, held, input.enabledModules);
-  }
-
-  /**
-   * Which of the offered tools the question needs. A planning call that
-   * fails, is refused or answers badly means no live reads, not no answer:
-   * the search still stands.
-   */
-  private async plan(
+  private tellSourcesRead(
     input: AskInput,
-    offered: readonly AskTool[],
-    context: { chapterId: string; actingUserId: string },
-  ): Promise<AskTool[]> {
-    if (offered.length === 0) return [];
-    try {
-      const result = await this.gateway.generateObject(
-        'ask.plan',
-        {
-          promptVersion: ASK_PLAN_PROMPT_VERSION,
-          system: ASK_PLAN_SYSTEM,
-          messages: [
-            {
-              role: 'user',
-              content: askPlanMessage(
-                input.question,
-                offered,
-                earlierQuestions(input.history),
-              ),
-            },
-          ],
-          schema: AskPlanSchema,
-          ...(input.signal === undefined ? {} : { signal: input.signal }),
-        },
-        context,
-      );
-      if (result.status !== 'ok') return [];
-      const named = new Set(result.value.tools);
-      // Only names that were offered, so a made-up or withheld tool is
-      // nothing; and a few at most, whatever the model asked for.
-      return offered
-        .filter((tool) => named.has(tool.name))
-        .slice(0, ASK_MAX_TOOLS_PER_QUESTION);
-    } catch (error) {
-      if (error instanceof LanguageModelError && error.kind === 'aborted') {
-        throw error;
-      }
-      this.logger.warn(
-        `Ask: the planning call failed (${
-          error instanceof LanguageModelError ? error.kind : 'unknown'
-        }); answering without live data`,
-      );
-      return [];
-    }
-  }
-
-  /** Step 2. A tool that fails is left out; the others still answer. */
-  private async runTools(
-    planned: readonly AskTool[],
-    input: AskInput,
-    now: Date,
-  ): Promise<AskSourceEntry[]> {
-    const context: AskToolContext = {
-      chapterId: input.chapterId,
-      userId: input.userId,
-      now,
-      timeZone: input.timeZone,
-    };
-    const results = await Promise.all(
-      planned.map(async (tool): Promise<AskSourceEntry | null> => {
-        // Checked where it runs, not only where it was offered.
-        if (tool.effect !== 'read') return null;
-        try {
-          const result = await tool.run(context);
-          if (!result || !result.text.trim()) return null;
-          if (result.chapterId !== input.chapterId) {
-            // A bug in the tool, never the model's doing. Dropped, and told
-            // to someone: it must not happen twice.
-            reportCaughtFailure(this.logger, {
-              level: 'error',
-              site: 'ask-tool-foreign-chapter',
-              message: `Ask: tool ${tool.name} returned another chapter's data; dropped`,
-              tags: { tool: tool.name },
-            });
-            return null;
-          }
-          return {
-            chat: false,
-            authorIds: [],
-            read: null,
-            ref: {
-              type: 'tool',
-              name: tool.name,
-              reach: tool.reach,
-              ...(result.limitedEventIds?.length
-                ? { events: result.limitedEventIds }
-                : {}),
-            },
-            model: {
-              id: `tool:${tool.name}`,
-              title: `${tool.title} (live data, read just now)`,
-              text: result.text,
-            },
-            view: {
-              id: `tool:${tool.name}`,
-              kind: tool.kind,
-              title: tool.title,
-              detail: null,
-              date: null,
-              target: { type: 'page', page: tool.page },
-            },
-          };
-        } catch (error) {
-          this.logger.warn(
-            `Ask: tool ${tool.name} failed (${
-              error instanceof Error ? error.name : 'unknown'
-            }); answering without it`,
-          );
-          return null;
-        }
-      }),
-    );
-    return results.filter((entry): entry is AskSourceEntry => entry !== null);
-  }
-
-  /**
-   * The beta diagnostics window: keeps this exchange when the window is on,
-   * the client showed its notice, and no chat was in front of the model
-   * (`ai.md` § Stored AI text). Returns whether it was kept.
-   */
-  private async keep(
-    input: AskInput,
-    answer: AskAnswer,
-    written: string,
     entries: readonly AskSourceEntry[],
     run: AskRun,
-    now: Date,
-  ): Promise<boolean> {
-    // Every answer that is shown passes here, so Ask History hears from here
-    // what it read (`AskInput.onSourcesRead`).
+  ): void {
     input.onSourcesRead?.({
       authorIds: [...new Set(entries.flatMap((entry) => entry.authorIds))],
+      ...(run.attached?.length ? { attached: run.attached } : {}),
       reads: uniqueReads([
         ...entries.flatMap((entry) => (entry.read ? [entry.read] : [])),
         ...(run.contextReads ?? []),
@@ -1510,29 +1158,6 @@ export class AskService {
           .map((name): AskHistoryRead => ({ type: 'tool', name })),
       ]),
     });
-    if (!input.savedNoticeShown) return false;
-    if (answer.status === 'unavailable') return false;
-    if (entries.some((entry) => entry.chat)) return false;
-    const entry = aiCatalogEntry(run.task);
-    return this.diagnostics.keep(
-      input.chapterId,
-      input.userId,
-      {
-        question: input.question,
-        status: answer.status,
-        answer: written,
-        sources: entries.map(({ view }) => ({
-          kind: view.kind,
-          title: view.title,
-          detail: view.detail,
-        })),
-        tools: [...run.tools],
-        model: entry.model,
-        prompt_version: run.promptVersion,
-        unverified_citations: answer.unverified_citations,
-      },
-      now,
-    );
   }
 
   /**

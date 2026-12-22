@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ASK_RENDER_ELEMENTS,
+  askLinkSource,
   askMarkers,
   askPlainWords,
   askPreviewMarkdown,
@@ -15,12 +16,16 @@ import {
 
 /** The Ask answer's markdown (#5429): markers, names, lists, previews, copy. */
 
+/** An address the parser would read emphasis in. */
+const FORM = "https://forms.example.com/d/a_1_b/view?x=*2*y";
+
 const cite = (source: number, at: number) => ({ source, at, quote: "" });
 
 interface Node {
   type: string;
   value?: string;
   position?: unknown;
+  url?: string;
   ordered?: boolean;
   start?: number;
   children?: Node[];
@@ -59,6 +64,7 @@ describe("remarkAskAnswer", () => {
     const paragraph: Node = { type: "paragraph", children: [at(source, 0)] };
     remarkAskAnswer({
       entities,
+      links: [],
       markers: [{ at: 18, source: 0, index: 0 }],
       source,
     })({ type: "root", children: [paragraph] } as never);
@@ -89,6 +95,7 @@ describe("remarkAskAnswer", () => {
     const paragraph: Node = { type: "paragraph", children: [node] };
     remarkAskAnswer({
       entities: [],
+      links: [],
       markers: [{ at: 9, source: 0, index: 0 }],
       source,
     })({ type: "root", children: [paragraph] } as never);
@@ -108,6 +115,7 @@ describe("remarkAskAnswer", () => {
     };
     remarkAskAnswer({
       entities: [],
+      links: [],
       markers: [{ at: 11, source: 0, index: 0 }],
       source,
     })({ type: "root", children: [paragraph] } as never);
@@ -125,11 +133,114 @@ describe("remarkAskAnswer", () => {
     };
     remarkAskAnswer({
       entities,
+      links: [],
       markers: [{ at: 25, source: 0, index: 0 }],
       source,
     })({ type: "root", children: [paragraph] } as never);
     expect(kinds(link.children!)).toEqual(["Bylaws"]);
     expect(kinds(paragraph.children!.slice(2))).toEqual(["sup", ". Next"]);
+  });
+});
+
+describe("listed links (#8555)", () => {
+  const links = [
+    { url: FORM, title: "Fall sign-up" },
+    { url: "https://example.com/a", title: null },
+  ];
+  /** What a reader is left with: words, a pill as [index name], a marker as ^. */
+  const shown = (nodes: Node[] | undefined): string =>
+    (nodes ?? [])
+      .map((node) => {
+        const link = node.data?.hProperties?.["data-ask-link"];
+        if (link !== undefined) return `[${link} ${shown(node.children)}]`;
+        if (node.type === "askMarker") return "^";
+        return node.value ?? shown(node.children);
+      })
+      .join("");
+  const run = (
+    children: (source: string) => Node[],
+    text: string,
+    markerAt?: number,
+  ) => {
+    const source = askLinkSource(text, links);
+    expect(source).toHaveLength(text.length);
+    const root: Node = { type: "root", children: children(source) };
+    remarkAskAnswer({
+      entities: [],
+      links,
+      markers:
+        markerAt === undefined ? [] : [{ at: markerAt, source: 0, index: 0 }],
+      source,
+    })(root as never);
+    return shown(root.children);
+  };
+  const words = (source: string) => [at(source, 0)];
+
+  it("draws a listed address as a pill named by the server, and no other", () => {
+    expect(
+      run(
+        words,
+        `Go to ${FORM}, or https://example.com/a or https://evil.co/a`,
+      ),
+    ).toBe("Go to [0 Fall sign-up], or [1 example.com] or https://evil.co/a");
+  });
+
+  it("takes only the exact address, not one that starts with it", () => {
+    expect(run(words, `${FORM}?next=x`)).toBe(`${FORM}?next=x`);
+    expect(run(words, "https://example.com/a/b")).toBe(
+      "https://example.com/a/b",
+    );
+  });
+
+  it("keeps a marker where it was, before, after or inside the address", () => {
+    const text = `Due. Go to ${FORM} now.`;
+    expect(run(words, text, 4)).toBe("Due.^ Go to [0 Fall sign-up] now.");
+    expect(run(words, text, 11 + FORM.length)).toBe(
+      "Due. Go to [0 Fall sign-up]^ now.",
+    );
+    expect(run(words, text, 15)).toBe("Due. Go to [0 Fall sign-up]^ now.");
+  });
+
+  it("puts the server's name over a markdown link's own words", () => {
+    const text = `See [the dues page](${FORM}) today`;
+    const link = (source: string): Node => ({
+      type: "link",
+      url: source.slice(20, 20 + FORM.length),
+      children: [at("the dues page", 5)],
+      position: {
+        start: { offset: 4 },
+        end: { offset: 21 + FORM.length },
+      },
+    });
+    expect(
+      run(
+        (source) => [
+          at("See ", 0),
+          link(source),
+          at(" today", 21 + FORM.length),
+        ],
+        text,
+        21 + FORM.length,
+      ),
+    ).toBe("See [0 Fall sign-up]^ today");
+  });
+
+  it("leaves an address in code as it was written", () => {
+    expect(
+      run(
+        (source) => [{ type: "inlineCode", value: source.slice(1, -1) }],
+        `\`${FORM}\``,
+      ),
+    ).toBe(FORM);
+  });
+
+  it("swaps the angle brackets around an address with it", () => {
+    expect(run(words, `At <${FORM}>.`)).toBe("At [0 Fall sign-up].");
+  });
+
+  it("makes no pill of a stand-in for a link that isn't listed", () => {
+    const planted = "\ue000\ue01f\ue001\ue002";
+    expect(run(words, planted)).toBe(planted);
   });
 });
 
@@ -192,20 +303,39 @@ describe("askPreviewMarkdown", () => {
 });
 
 describe("askPlainWords", () => {
+  const plain = (text: string, links: { url: string; title: null }[] = []) =>
+    askPlainWords({
+      text,
+      links: links.map((link) => ({ ...link, source: 0, has_image: false })),
+    });
+
   it("copies the words without the markdown", () => {
-    expect(
-      askPlainWords("**Photos.** Bring *one* camera:\n- `Canon`\n- Nikon"),
-    ).toBe("Photos. Bring one camera:\n• Canon\n• Nikon");
-    expect(askPlainWords("Bring _one_. See [the bylaws](https://x.y).")).toBe(
+    expect(plain("**Photos.** Bring *one* camera:\n- `Canon`\n- Nikon")).toBe(
+      "Photos. Bring one camera:\n• Canon\n• Nikon",
+    );
+    expect(plain("Bring _one_. See [the bylaws](https://x.y).")).toBe(
       "Bring one. See the bylaws.",
     );
   });
 
   it("leaves what is not emphasis as written", () => {
-    expect(askPlainWords("Form: https://x.org/a__b__c")).toBe(
+    expect(plain("Form: https://x.org/a__b__c")).toBe(
       "Form: https://x.org/a__b__c",
     );
-    expect(askPlainWords("Use \\*args.")).toBe("Use *args.");
+    expect(plain("Use \\*args.")).toBe("Use *args.");
+  });
+
+  it("copies a listed link as its whole address, whatever words were over it", () => {
+    const links = [{ url: FORM, title: null }];
+    expect(plain(`Fill out ${FORM}. **Now.**`, links)).toBe(
+      `Fill out ${FORM}. Now.`,
+    );
+    expect(plain(`Fill out [the _form_](${FORM} "It").`, links)).toBe(
+      `Fill out ${FORM}.`,
+    );
+    expect(plain(`See <${FORM}> and [this](https://x.y).`, links)).toBe(
+      `See ${FORM} and this.`,
+    );
   });
 });
 

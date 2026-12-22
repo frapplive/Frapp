@@ -211,7 +211,7 @@ Supabase):
 1. Have `apps/mobile/.env.local` per
    [`docs/guides/demo-data.md` § Mobile setup](../../guides/demo-data.md#mobile-setup) (a cloud
    sandbox's bring-up writes it; on a machine, write it), and leave
-   the API's `AI_ENABLED` off (the default). With AI on, a shot can carry an AI surface, and the run stops
+   the API with no AI provider configured (the default). With AI on, a shot can carry an AI surface, and the run stops
    rather than write a set containing it. (From #4702 until #5983 the Frapp Intelligence bar was also on every tab, so with AI on the run stopped at the first tab shot; since #5983 the entry lives in the + panel, which no shot opens.)
 2. After 13:00 UTC, re-seed, so every unread badge and the demo data are fresh (opening a channel
    marks it read): `bash scripts/demo/setup-demo.sh`, then shoot the same UTC day. Then, in the
@@ -302,7 +302,8 @@ Dispatch **Deploy production** as usual. **`mobile_build`** defaults to `auto` (
 it was `none` from 2026-10-01), so every ship reaches phones: an OTA update where it can, a store
 build where it can't. `ios`, `android` and `all` force a store build. `none` does nothing for the
 app, and the run is exactly what it was without the input; pick it for a ship that must not
-publish, such as the next one after a rollback. Anything for the app runs only on a `full`, non-dry-run ship, after the deploy **and**
+publish, such as the next one after a rollback. `update` publishes the updates `auto` would and never builds;
+a platform that needs a store build is named in the alert instead. Deploy on merge uses it. Anything for the app runs only on a `full`, non-dry-run ship, after the deploy **and**
 the version tag succeed. A dry run or a `migrations-only` run never builds or publishes, whatever
 the input says.
 
@@ -413,7 +414,7 @@ calls [`_mobile-build.yml`](../../../.github/workflows/_mobile-build.yml) (#3111
    production run completes, so the required PR migration gates would judge production against
    the pre-ship state until then (`download-migration-snapshot`'s header).
 
-Every job here names the `automation` environment, which has no reviewers, so a ship stays one Approve
+Every job here names the `automation` environment, which has no reviewers, so it adds no Approve
 click ([`agent-infra.md` § GitHub environments and bootstrap secrets](../../ci-cd/agent-infra.md#github-environments-and-bootstrap-secrets)).
 The build reads the same EAS `production` environment variables (§ 6.3) and credentials as a
 laptop build, so anything a hand build needs, this one needs too, plus what a local build can't
@@ -645,12 +646,21 @@ can reach the older builds until the new version's store builds ship (§ 6.6): a
 
 #### Published by Deploy production
 
-Set **`mobile_build`** to **`auto`**. When `mobile-plan` (§ 6.6) finds a platform's store build
+**The app is opened first.** Whenever a run can publish an update, its `walk` job signs in, opens
+channels and sends a message in the shipped commit's app on an Android emulator, beside the deploy
+([`testing.md`](../../mobile/testing.md#the-emulator-proof-on-githubs-runners-8066)). `ota` publishes
+only if it passed. A failed walk was tried twice; it leaves production live and phones on the update
+they have, and emails the owner. The run's `emulator-proof` artifact has the screen it stopped on.
+If the app is broken, fix it: the next deploy walks the fix. If the machine failed, choose **Re-run
+failed jobs** on that run: it walks and publishes again, and deploys nothing. If the walk's own scripts
+(`scripts/ci/`, `scripts/demo/`) broke, dispatch Deploy production once their fix has merged, because
+that fix starts no deploy by itself. It walks Android only, for an update to either platform. A rollback never waits for it, and neither does a publish by hand.
+
+Set **`mobile_build`** to **`auto`** or **`update`**. When `mobile-plan` (§ 6.6) finds a platform's store build
 can take the shipped commit, the `ota` job calls
 [`_mobile-update.yml`](../../../.github/workflows/_mobile-update.yml). Its one job, `publish`,
 checks out the shipped commit, runs `npm ci`, installs the pinned eas-cli (`node scripts/eas.mjs
---version`), checks the tree is exactly that commit, and only then, in the one step that holds
-`EXPO_TOKEN`, runs:
+--version`), checks the tree is exactly that commit, and only then runs:
 
 ```bash
 npm run eas -- update --channel production --platform <planned> --non-interactive \
@@ -676,7 +686,8 @@ publish from the new tag:
 git fetch --tags origin
 git checkout "$(git tag --list 'v*' --sort=-version:refname | head -n 1)"
 npm ci
-npm run eas -- update --channel production --message "<what changed, for the EAS dashboard>"
+npm run eas -- update --channel production --message "$(git rev-parse HEAD) <what changed>"
+FROM=production TO=beta EXPECT=$(git rev-parse HEAD) node scripts/ci/copy-app-update.mjs   # the beta ring's phones
 git switch main   # afterwards
 ```
 
@@ -800,29 +811,35 @@ Run **Roll back the app update** in GitHub Actions
   that version are affected.
 - **`to`**: `store_build` sends those phones back to the JavaScript inside their store build.
   `update_group` republishes an earlier update group instead; copy its ID from the Expo dashboard
-  (Updates, the `production` branch) into **`group`**. The job refuses a group that isn't on the
-  `production` branch or wasn't built for `runtime_version`, because a republish lands on the
-  group's own branch and version, whatever the form says.
+  (Updates, the `production` or `beta` branch) into **`group`**. The job refuses a group from any
+  other branch, or one that wasn't built for `runtime_version`, because a copy keeps the group's
+  own version, whatever the form says.
+- **`ring`**: `everyone` (the default), or only `beta`'s or only `stable`'s phones. A deploy gives
+  both rings the same update, so a bad one is on both.
 - **`platform`**: `all`, `ios` or `android`.
 
 It publishes no new bundle, so it skips the guard, and it needs no laptop. It runs eas-cli from
 the release production serves (the newest `vX.Y.Z` tag), and refuses a tag whose commit isn't on
 `main`. Phones pick it up the way they pick up an update (above). The next Deploy production publish replaces it, so fix forward
 before shipping again, or ship with `mobile_build: none`. `auto` is the default, so pick `none`
-on purpose.
+on purpose. While `PRODUCTION_AUTO_DEPLOY` is `on` the next merge would replace it too, so the
+rollback refuses to run until you set that variable to `off`; set it back once the fix has merged.
 
-From a laptop, the same two commands are `npm run eas -- update:roll-back-to-embedded --channel
-production --runtime-version <version>` and `npm run eas -- update:republish --group <id>` (eas-cli
-24.8.0's flags, read from `--help` on 2026-11-12).
+From a laptop, the same two commands, once per channel, are `npm run eas --
+update:roll-back-to-embedded --channel <channel> --runtime-version <version>` and `npm run eas --
+update:republish --group <id> --destination-channel <channel>` (eas-cli 24.8.0's flags).
 
 The `preview` and `development` channels go through the same argument and env handling. There
 are no store-build records for those channels, so the native check is skipped there.
 
-A ring channel ([`apps/mobile/store/ring-channels.json`](../../../apps/mobile/store/ring-channels.json),
-#7638) is a second channel one profile's installed binaries can be switched to at runtime. The
-guard publishes to it exactly as to that profile's own channel (same environment, env and checks)
-and adds `EXPO_PUBLIC_FRAPP_RING=<ring>`. Today the only one is `staging-beta`, the staging
-profile's, for the ring proof; production has none until #7339 adds it.
+The `beta` channel is the beta release ring's
+([`release-rings.md` § On the phone](../../../spec/behavior/release-rings.md#on-the-phone)). The
+store app asks for it when its member is on beta, so the guard publishes to it exactly as to
+`production` (same environment, env and checks). Deploy production publishes to `production` and
+then copies that update to `beta`
+([`scripts/ci/copy-app-update.mjs`](../../../scripts/ci/copy-app-update.mjs)); after a publish by
+hand, make the same copy: `FROM=production TO=beta EXPECT=<sha> node scripts/ci/copy-app-update.mjs`,
+where `EXPECT` is any text in the update's message.
 
 ### 6.8 Frapp Staging
 
@@ -920,63 +937,45 @@ and a half to reach a phone (build, Expo's queue, the store's processing).
 
 ### 6.9 Production testers: Play closed test and TestFlight beta
 
-How the store app (`live.frapp.mobile`, App Store `ascAppId` 6812025642) takes testers before
-anyone can install it from a public listing, and how it gets there
+How the store app (`live.frapp.mobile`, App Store `ascAppId` 6812025642) takes testers
 ([#7335](https://github.com/frapplive/Frapp/issues/7335), part of the one-production epic
 [#7333](https://github.com/frapplive/Frapp/issues/7333)). Every step is done by Paul in Play Console
-or App Store Connect; this section is the order and the settings. The Play Console labels below were
-read from search snippets of Google's help pages (answers 9845334 and 14151465) on 2026-12-11,
-because the sandbox can't open `support.google.com`; the App Store Connect labels were read from
-Apple's page on 2026-12-11. Where a label differs on screen, correct it here.
-
-**Why a closed test (Android).** `live.frapp.mobile` is on Play's internal track only: Deploy
-production uploads every Android build there (`submit.production.android.track` in
-[`eas.json`](../../../apps/mobile/eas.json), pinned by
-`scripts/ci/__tests__/eas-production-profile.test.mjs`). Internal testers don't count toward
-production access. A personal developer account made after 2023-11-13 must run a **closed** test
-with at least **12 testers opted in continuously for the 14 days** before it applies, and Google
-reviews the application, usually within 7 days, and can ask for more testing if engagement was thin.
-The 14 days is the longest wait in #7333, so the test starts before the chapter move, not on it.
-Neither [#2720](https://github.com/frapplive/Frapp/issues/2720) (Play App content: only the
-manifest and screenshot checks are left) nor [#1826](https://github.com/frapplive/Frapp/issues/1826)
-(FCM: only one real push on Android is left) blocks creating the closed test; both are needed
-before the production application.
+or App Store Connect. The Play Console labels are the ones his screen showed on 2026-12-20, checked
+against Google's help pages (answers 9859348, 9859654, 13392821 and 14151465) the same day; the App
+Store Connect labels were read from Apple's page on 2026-12-11.
 
 #### Android: the closed test
 
-1. **The Google Group.** At [groups.google.com](https://groups.google.com), **Create group**, named
-   for example `frapp-beta` (address `frapp-beta@googlegroups.com`). Under who can join, pick the
-   option that lets anyone join without approval (*Anyone can join*; the wording is unverified).
-   Testers need a Google account, nothing else. Worked when: the group's page shows a **Join group**
-   button to a signed-in account that isn't a member.
-2. **The track.** Play Console → Frapp → **Test and release → Testing → Closed testing**. Use the
-   default **Closed testing – Alpha** track (**Manage track**), or **Create track** for a new one.
-   Leave `eas.json`'s track on `internal` (Paul, 2026-12-11, plan 304): each build is promoted by
-   hand (step 4), because native builds are rare now that betas ride OTA updates and a wrong track
-   name fails the upload.
-3. **Testers.** On the track, the **Testers** tab → **Google Groups**: add
-   `frapp-beta@googlegroups.com`. Fill in the feedback URL or email (it shows on the opt-in page).
-   **Countries / regions**: United States. **Save**.
-4. **The release.** Test and release → Testing → **Internal testing** → the newest release →
-   **Promote release → Closed testing** (or, on the closed track, **Create new release** and
-   **Add from library**). Add release notes, **Next**, **Save**, then **Publishing overview → Send
-   for review**. Google reviews a closed release before testers can install it (third-party guides
-   say a few days). Worked when: Publishing overview shows the change as published.
-5. **The opt-in link.** Back on the track's **Testers** tab, **Copy link** (it appears only once the
-   release is published). Put it on the group itself, in the group's description (groups.google.com
-   → the group → **Group settings**), with the order a tester follows: join the group, open the
-   opt-in link and accept, then install Frapp from the Play listing it shows. Someone who reaches
-   the group from the web's Get the app button (below) finds the next step there; the opt-in page
-   refuses an account that isn't in the group yet.
-6. **The count.** On move day ([#7334](https://github.com/frapplive/Frapp/issues/7334)) Android
-   members and grads join. What counts is testers *opted in*, continuously: one who leaves the group
-   or opts out drops off, and the 14 days are the 14 before the day Paul applies with 12 or more
-   still in. Aim well above 12. Play Console's **Dashboard** shows the requirement and, once met,
-   **Apply for production**.
-7. **Day 14.** Apply for production. The application asks about the closed test, the app, and
-   production readiness; Claude drafts those answers then (#7335), and Paul submits them.
-8. **After production access.** The production track and the public listing open: grads install
-   from Play. The closed track stays the beta ring's route for native betas.
+Google published the closed test on 2026-12-20: the **Closed testing – Alpha** track, open to the
+[`frapp-beta` Google Group](https://groups.google.com/g/frapp-beta) in the United States and Canada.
+It exists because a personal developer account made after 2023-11-13 can't publish to the public
+until at least **12 testers have been opted in continuously for 14 days**. Paul counted 12 on
+2026-12-21, so the earliest day to apply is **2027-01-04**, if none of them leaves.
+
+- **Joining.** A tester joins the group, opens
+  `https://play.google.com/apps/testing/live.frapp.mobile` and presses **Become a tester**, then
+  installs from [the Play listing](https://play.google.com/store/apps/details?id=live.frapp.mobile),
+  with the same Google account for all three (on a phone, the one its Play Store uses). The opt-in
+  page says "App not available" to an account that isn't in the group. Opting in needs no Android
+  phone and no install.
+- **The count.** A tester who leaves the group or opts out drops off, and opting back in starts
+  that tester's 14 days over. Play Console's **Dashboard** shows the requirement and, once met,
+  **Apply for production**. The application asks whether testers used the app's features, and
+  Google can ask for more testing when engagement was thin.
+- **A new build for the testers.** Deploy production uploads every Android build to the internal
+  track only (`submit.production.android.track` in [`eas.json`](../../../apps/mobile/eas.json),
+  pinned by `scripts/ci/__tests__/eas-production-profile.test.mjs`), and each is promoted by hand
+  (Paul, 2026-12-11, plan 304). Play Console → Frapp → **Test and release → Testing → Closed
+  testing** → **Manage track** → **Create new release** → **Add from library** → the newest bundle.
+  Add release notes, **Next**, clear any error **Preview and confirm** lists, **Save**, then open
+  **Publishing overview** and press **Submit N changes for review**. Worked when: Publishing
+  overview shows the changes as published.
+- **The error the first release hit** was the foreground service declaration, because the meeting
+  recorder declares a microphone foreground service. The error's **Go to declaration** link opens
+  it: tick **Background audio input** and paste a link to a short video of someone starting a
+  recording (an emulator recording was accepted).
+- **After production access.** The production track and the public listing open, and grads install
+  from Play. The closed track stays the beta ring's route for native betas.
 
 #### iPhone: the TestFlight beta group
 
@@ -995,32 +994,18 @@ Testers come in through an **external** group with a public link, as Frapp Stagi
 4. The group → **Testers** → **Create Public Link** → **Open to Anyone** → **Confirm**. Optionally
    **Set Limit** (1 to 10,000). Copy the `https://testflight.apple.com/join/…` link.
 
-The App Store listing for grads is the App Review submission of the new-look build, which waits on
-the UI cutover ([#6440](https://github.com/frapplive/Frapp/issues/6440)) and the Sign in with Apple
-smoke test ([#2334](https://github.com/frapplive/Frapp/issues/2334)); the beta group can start on
-today's build.
-
 #### Install links
 
-Production's Get the app buttons (the web) and update screen (the API) fall back to the store
-listings in `packages/validation/src/native-app.ts`, which only work for someone who can install
-from them. Until a listing is public, override them in Infisical `prod`
-([`ENV_REFERENCE.md` § References](../../internal/environment/ENV_REFERENCE.md#references--framework-specific-names)):
-
-- **iPhone:** set `MOBILE_UPDATE_URL_IOS` to the TestFlight public link. Both the web
-  (`NEXT_PUBLIC_IOS_INSTALL_URL` references it) and the update screen then open TestFlight, which
-  is where a beta tester updates too.
-- **Android:** leave `MOBILE_UPDATE_URL_ANDROID` empty, so the update screen keeps the Play listing:
-  everyone who sees it is already an opted-in tester, and the listing is where their update is.
-  Only newcomers need the group, so set `NEXT_PUBLIC_ANDROID_INSTALL_URL` in `prod` to the Google
-  Group's join page in place of its `${MOBILE_UPDATE_URL_ANDROID}` reference. Not the opt-in link:
-  it refuses anyone not yet in the group. Until
-  [#7699](https://github.com/frapplive/Frapp/issues/7699) the web's hint under the button still
-  reads as if it opened a store.
-
-The web inlines its values at build, and the API reads its own at start, so a change reaches each
-on its next deploy (a `full` Deploy production redeploys both). Once a listing is public, undo its
-override: empty `MOBILE_UPDATE_URL_IOS`, or put `NEXT_PUBLIC_ANDROID_INSTALL_URL` back to
-`${MOBILE_UPDATE_URL_ANDROID}`, and deploy.
+Production's Get the app buttons (the web) and update screen (the API) use the store listings in
+`packages/validation/src/native-app.ts` unless Infisical `prod` overrides them
+([`ENV_REFERENCE.md` § References](../../internal/environment/ENV_REFERENCE.md#references--framework-specific-names)).
+The iPhone app is on the App Store, so it needs no override. The Play listing opens only for an
+opted-in tester until production access, so until then a newcomer on Android needs the Google
+Group's join page: set `NEXT_PUBLIC_ANDROID_INSTALL_URL` in `prod` to it (not the opt-in link, which
+refuses anyone not yet in the group), and leave `MOBILE_UPDATE_URL_ANDROID` empty, because everyone
+who sees the update screen is already a tester. Until
+[#7699](https://github.com/frapplive/Frapp/issues/7699) the web's hint under the button still reads
+as if it opened a store. After production access, put `NEXT_PUBLIC_ANDROID_INSTALL_URL` back to
+`${MOBILE_UPDATE_URL_ANDROID}` and run a `full` Deploy production.
 
 ---

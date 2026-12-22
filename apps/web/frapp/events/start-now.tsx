@@ -1,15 +1,15 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import { useState } from "react";
 import {
   EVENT_PAGE_WORDS,
   useStartNow,
   type EventPage,
 } from "@repo/hooks/event-page";
-import { errorCopy } from "@repo/hooks/error-copy";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
 
@@ -31,7 +31,7 @@ export function StartNow({ page }: { page: Ready }) {
       await save.start();
       setOpen(false);
     } catch (error) {
-      toast({ line: errorCopy(error) });
+      errorToast({ line: failureLine(error, EVENT_PAGE_WORDS.startNowFailed) });
     }
   }
 
@@ -41,6 +41,7 @@ export function StartNow({ page }: { page: Ready }) {
         {EVENT_PAGE_WORDS.startNow}
       </Button>
       <Dialog
+        track="start-now: question"
         open={open}
         onOpenChange={(next) => {
           if (!next && save.pending) return;

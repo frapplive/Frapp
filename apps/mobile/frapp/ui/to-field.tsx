@@ -6,7 +6,7 @@ import {
   TextInput,
   type TextInputProps,
 } from "react-native";
-import { color, radius, size, space, text } from "../theme";
+import { color, entryText, radius, size, space, text } from "../theme";
 import { entryPaint } from "./field";
 import { useAccent } from "./provider";
 
@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
     // The chips' height (a small control, #8315), so a line holds both.
     height: size.controlSmall,
     padding: 0,
-    ...text("body"),
+    ...entryText("body"),
     color: color.text,
   },
 });

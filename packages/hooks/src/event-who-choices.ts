@@ -75,6 +75,21 @@ export type WhoChoice =
       look?: WhoLook;
     };
 
+/**
+ * The button at the finder's foot where its picks are sent together rather
+ * than a tick at a time ("Add 2"), in place of Done. The finder closes once
+ * `onPress` answers true, and stays with its picks on false.
+ */
+export interface WhoSubmit {
+  label: string;
+  /** Its recorded name, since the label counts the picks. */
+  track: string;
+  /** Why it is greyed, or null once it can go. */
+  unmet?: string | null;
+  pending?: boolean;
+  onPress: () => Promise<boolean>;
+}
+
 /** A line's second line: a set's reach, or a person's title. */
 export function whoChoiceDetail(choice: WhoChoice): string | null {
   return choice.kind === "role"

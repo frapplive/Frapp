@@ -27,7 +27,10 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   }),
 }));
 
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 // The claim's own rules are `@repo/hooks/presidency-claim.spec.tsx`'s.
 vi.mock("@repo/hooks/presidency-claim", () => ({
   usePresidencyClaim: () => ({
@@ -187,9 +190,11 @@ describe("a role's Channels", () => {
       id: "c-exec",
       body: { who_can_see: ["tier:t-exec", "role:r-rec"] },
     });
-    expect(toast).toHaveBeenCalledWith({
-      line: "Recruitment Chair can see #exec",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Recruitment Chair can see #exec",
+      }),
+    );
   });
 
   it("takes the role off a channel's list from a fresh read", async () => {

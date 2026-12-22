@@ -29,11 +29,7 @@ import type {
   TaskView,
 } from '#domain/entities/task.entity';
 import { TaskStatus } from '#domain/entities/task.entity';
-import {
-  mayReadTask,
-  taskDisplayStatus,
-  taskDueInstant,
-} from '#domain/utils/task-read';
+import { mayReadTask } from '#domain/utils/task-read';
 import {
   normalizeProofLink,
   proofLinkOpens,
@@ -103,6 +99,7 @@ import {
   taskFollowedFinishedCopy,
   taskSubmittedCopy,
 } from './push-copy';
+import { readTaskClock, type TaskClock } from './task-clock';
 import { displayNameFor, notifyQuietly } from './task-push';
 import { instantOrThrow } from './instant-bound';
 import {
@@ -149,35 +146,14 @@ const VALID_ASSIGNEE_TRANSITIONS: Record<TaskStatus, TaskStatus[]> = {
  * value, so a client holding only `status` cannot tell which transition is
  * legal — and therefore cannot offer the assignee any action at all (#1051).
  */
-function toDisplayStatus(task: Task, now: Date = new Date()): TaskView {
+function toDisplayStatus<
+  T extends Pick<Task, 'assignee_id' | 'status' | 'due_date' | 'due_at'>,
+>(task: T, clock: TaskClock): T & { stored_status: TaskStatus } {
   return {
     ...task,
-    status: displayStatusOf(task, now),
+    status: clock.statusOf(task),
     stored_status: task.status,
   };
-}
-
-/** The status a client renders: `OVERDUE` for an open task past its due. */
-function displayStatusOf(
-  task: Pick<Task, 'status' | 'due_date' | 'due_at'>,
-  now: Date,
-): TaskStatus {
-  return taskDisplayStatus(task, now);
-}
-
-/**
- * A task with a time is past due from that minute; one without is past due
- * from the day after `due_date` (UTC), as it always was (#4003).
- */
-function isPastDue(
-  task: Pick<Task, 'due_date' | 'due_at'>,
-  now: Date,
-): boolean {
-  return taskDueInstant(task) <= now.getTime();
-}
-
-function toDisplayStatusList(tasks: Task[]): TaskView[] {
-  return tasks.map((task) => toDisplayStatus(task));
 }
 
 /** How a series repeats, as a task read carries it (#5119). */
@@ -381,7 +357,7 @@ function assignedItems(
   >,
   summaries: Map<string, TaskGroupSummary>,
   limit: number,
-  now: Date,
+  clock: TaskClock,
 ): AssignedTaskItem[] {
   type Entry = { kind: 'task'; row: Task } | { kind: 'group'; row: TaskGroup };
   // Newest first, then the higher id, the order each list was read in.
@@ -399,11 +375,7 @@ function assignedItems(
   for (const state of reads.copy_states) {
     if (!state.group_id) continue;
     const list = copiesOf.get(state.group_id) ?? [];
-    list.push({
-      ...state,
-      status: displayStatusOf(state, now),
-      stored_status: state.status,
-    });
+    list.push(toDisplayStatus(state, clock));
     copiesOf.set(state.group_id, list);
   }
   const sharedOf = new Map(
@@ -415,7 +387,7 @@ function assignedItems(
       return [
         {
           kind: 'task',
-          task: { ...toDisplayStatus(entry.row, now), group: null },
+          task: { ...toDisplayStatus(entry.row, clock), group: null },
         },
       ];
     }
@@ -809,7 +781,7 @@ export class TaskService {
     if (!task) {
       throw new NotFoundException('Task not found');
     }
-    const [view] = await this.withSubtasks(chapterId, [toDisplayStatus(task)]);
+    const [view] = await this.withSubtasks(chapterId, [task]);
     return view;
   }
 
@@ -890,7 +862,7 @@ export class TaskService {
       chapterId,
       tasks,
     );
-    const now = new Date();
+    const clock = await this.clockFor([...tasks, ...copies]);
     // Each group's people, and whether any open copy is past its due, read
     // once however many of its copies are asked.
     const assigneesOf = new Map<string, string[]>();
@@ -900,7 +872,7 @@ export class TaskService {
       const list = assigneesOf.get(copy.group_id) ?? [];
       list.push(copy.assignee_id);
       assigneesOf.set(copy.group_id, list);
-      if (copy.status !== TaskStatus.COMPLETED && isPastDue(copy, now)) {
+      if (copy.status !== TaskStatus.COMPLETED && clock.isPastDue(copy)) {
         lateGroups.add(copy.group_id);
       }
     }
@@ -917,7 +889,7 @@ export class TaskService {
         done,
         overdue:
           !done &&
-          (summary ? lateGroups.has(summary.id) : isPastDue(task, now)),
+          (summary ? lateGroups.has(summary.id) : clock.isPastDue(task)),
         group,
         who: summary
           ? {
@@ -950,24 +922,49 @@ export class TaskService {
     since: { dueFrom: string; createdFrom: string },
   ): Promise<TaskView[]> {
     const tasks = await this.taskRepo.findSince(chapterId, since);
-    return tasks.map((task) => toDisplayStatus(task));
+    return this.viewsOf(tasks);
   }
 
   /**
-   * Each task with its subtasks and photos, in order (#4003, #4635), its
+   * The days `tasks` are judged overdue by, each its assignee's own (#8008,
+   * `readTaskClock`).
+   */
+  private clockFor(
+    tasks: Parameters<typeof readTaskClock>[2],
+    now?: Date,
+  ): Promise<TaskClock> {
+    return readTaskClock(this.notificationService, this.logger, tasks, now);
+  }
+
+  /** Tasks as reads return them, with their display status. */
+  private async viewsOf(tasks: Task[]): Promise<TaskView[]> {
+    const clock = await this.clockFor(tasks);
+    return tasks.map((task) => toDisplayStatus(task, clock));
+  }
+
+  /** Whether an open task is past its due, by its assignee's day (#8008). */
+  async isPastDue(task: Task): Promise<boolean> {
+    return (await this.clockFor([task])).isPastDue(task);
+  }
+
+  /**
+   * Each task as reads return it, with its subtasks and photos, in order (#4003, #4635), its
    * series and group, the open task it was claimed from, who it is from, and
    * its assignee's request for more time: all of it from one request
    * (`task_read_details`, #5746), whatever the list's size.
    */
   private async withSubtasks(
     chapterId: string,
-    tasks: TaskView[],
+    tasks: Task[],
   ): Promise<TaskView[]> {
-    if (tasks.length === 0) return tasks;
-    const details = await this.taskRepo.readTaskDetails(
-      chapterId,
-      tasks.map((task) => task.id),
-    );
+    if (tasks.length === 0) return [];
+    const [details, views] = await Promise.all([
+      this.taskRepo.readTaskDetails(
+        chapterId,
+        tasks.map((task) => task.id),
+      ),
+      this.viewsOf(tasks),
+    ]);
     const names = new Map(details.names.map((row) => [row.id, row.name]));
     const byTask = new Map<string, TaskSubtask[]>();
     for (const subtask of details.subtasks) {
@@ -985,7 +982,7 @@ export class TaskService {
     const extensions = new Map(
       details.extensions.map((row) => [row.task_id, row]),
     );
-    return withPhotoRows(tasks, details.photos).map((task) => ({
+    return withPhotoRows(views, details.photos).map((task) => ({
       ...task,
       subtasks: byTask.get(task.id) ?? [],
       series: task.series_id ? (series.get(task.series_id) ?? null) : null,
@@ -1026,18 +1023,19 @@ export class TaskService {
       pending.map((row) => row.task_id),
     );
     const byId = new Map(tasks.map((task) => [task.id, task]));
+    const clock = await this.clockFor(tasks);
     return pending.flatMap((request) => {
       const task = byId.get(request.task_id);
       return task && extensionStillFits(task, request)
-        ? [{ request, task: toDisplayStatus(task) }]
+        ? [{ request, task: toDisplayStatus(task, clock) }]
         : [];
     });
   }
 
   /**
    * Marks the tasks the reader is assigned with whether they can't ask for
-   * more time (#6096): one read of their membership, only when the list
-   * holds one of their own.
+   * more time (#6096): reads their membership row (reusing the request store
+   * on a read request, #8402), only when the list holds one of their own.
    */
   async withViewerStanding<T extends TaskView>(
     chapterId: string,
@@ -1046,10 +1044,13 @@ export class TaskService {
   ): Promise<T[]> {
     if (!views.some((view) => view.assignee_id === userId)) return views;
     // Unknown counts as able to ask: the API still refuses a blocked ask.
-    const standing = await this.extensionRepo
-      .standing(chapterId, userId)
-      .catch(() => null);
-    const blocked = !!standing?.blocked_at;
+    let member: { extension_requests_blocked_at?: string | null } | null = null;
+    try {
+      member = await this.memberRepo.findByUserAndChapter(userId, chapterId);
+    } catch {
+      member = null;
+    }
+    const blocked = !!member?.extension_requests_blocked_at;
     return views.map((view) =>
       view.assignee_id === userId
         ? { ...view, extension_requests_blocked: blocked }
@@ -1140,15 +1141,12 @@ export class TaskService {
     copies: Map<string, TaskGroupCopyView[]>;
   }> {
     const { summaries, copies } = await this.readGroups(chapterId, tasks);
+    const clock = await this.clockFor(copies, now);
     const byGroup = new Map<string, TaskGroupCopyView[]>();
     for (const state of copies) {
       if (!state.group_id) continue;
       const list = byGroup.get(state.group_id) ?? [];
-      list.push({
-        ...state,
-        status: displayStatusOf(state, now),
-        stored_status: state.status,
-      });
+      list.push(toDisplayStatus(state, clock));
       byGroup.set(state.group_id, list);
     }
     return { summaries, copies: byGroup };
@@ -1240,14 +1238,17 @@ export class TaskService {
    */
   private async withPhotos(
     chapterId: string,
-    tasks: TaskView[],
+    tasks: Task[],
   ): Promise<TaskView[]> {
-    if (tasks.length === 0) return tasks;
-    const photos = await this.taskRepo.findPhotos(
-      chapterId,
-      tasks.map((task) => task.id),
-    );
-    return withPhotoRows(tasks, photos);
+    if (tasks.length === 0) return [];
+    const [photos, views] = await Promise.all([
+      this.taskRepo.findPhotos(
+        chapterId,
+        tasks.map((task) => task.id),
+      ),
+      this.viewsOf(tasks),
+    ]);
+    return withPhotoRows(views, photos);
   }
 
   /**
@@ -1327,7 +1328,7 @@ export class TaskService {
     chapterId: string,
     task: Task,
   ): Promise<TaskView> {
-    const [view] = await this.withPhotos(chapterId, [toDisplayStatus(task)]);
+    const [view] = await this.withPhotos(chapterId, [task]);
     return view;
   }
 
@@ -1451,7 +1452,7 @@ export class TaskService {
     const views = await this.withViewerStanding(
       chapterId,
       userId,
-      await this.withSubtasks(chapterId, toDisplayStatusList(tasks)),
+      await this.withSubtasks(chapterId, tasks),
     );
     return isAdmin
       ? views
@@ -1521,7 +1522,27 @@ export class TaskService {
       // Last, so no option widens a member's read past their own tasks.
       ...(isAdmin ? {} : { assigneeId: userId }),
     });
-    return toDisplayStatusList(tasks);
+    return this.viewsOf(tasks);
+  }
+
+  /**
+   * The caller's own open tasks as bare rows (`GET /v1/tasks?scope=mine_open`,
+   * #8448): every task assigned to `userId` whose stored status is not
+   * `COMPLETED`, for every caller whatever their permissions.
+   */
+  async listOwnOpen(
+    chapterId: string,
+    userId: string,
+    options: TaskListOptions = {},
+  ): Promise<TaskView[]> {
+    instantOrThrow('before', options.after?.created_at);
+    const tasks = await this.taskRepo.findByChapter(chapterId, {
+      ...options,
+      // Last, so no option can widen the read past the caller's own open rows.
+      assigneeId: userId,
+      open: true,
+    });
+    return this.viewsOf(tasks);
   }
 
   /** How many tasks {@link list} would return with no `limit`, counted in SQL. */
@@ -1571,13 +1592,21 @@ export class TaskService {
     for (const group of [...reads.row_groups, ...reads.made_groups]) {
       groups.set(group.id, group);
     }
-    const summaries = await this.summarize(
-      chapterId,
-      [...groups.values()],
-      reads.copy_states,
-    );
+    const [summaries, clock] = await Promise.all([
+      this.summarize(chapterId, [...groups.values()], reads.copy_states),
+      this.clockFor(
+        [
+          ...reads.own,
+          ...reads.waiting,
+          ...reads.made,
+          ...reads.singles,
+          ...reads.copy_states,
+        ],
+        now,
+      ),
+    ]);
     const withGroup = (task: Task): TaskView => ({
-      ...toDisplayStatus(task, now),
+      ...toDisplayStatus(task, clock),
       group: task.group_id ? (summaries.get(task.group_id) ?? null) : null,
     });
     return {
@@ -1585,7 +1614,7 @@ export class TaskService {
       waiting: reads.waiting.map(withGroup),
       waitingTotal: reads.waiting_total,
       made: reads.made.map(withGroup),
-      items: assignedItems(reads, summaries, limit, now),
+      items: assignedItems(reads, summaries, limit, clock),
       itemsTotal:
         typeof reads.items_total === 'number' ? reads.items_total : null,
       names: reads.names
@@ -2103,10 +2132,9 @@ export class TaskService {
    * attachments and follower. A cabinet member who sent a task to four brothers hands it
    * to a fifth (Winston, 2026-11-23).
    *
-   * The copy it's made from is {@link groupTemplate}'s: the one asked on
-   * unless it is confirmed, since a confirmed copy kept what it was paid on
-   * while later edits to everyone's copy passed it by ({@link updateGroup}). Everyone listed must be an active
-   * member, as when the task was made. A member who already has a copy is
+   * The copy it's made from is {@link groupTemplate}'s: the version most open
+   * copies hold, whichever one it was asked on. Everyone listed must be an
+   * active member, as when the task was made. A member who already has a copy is
    * skipped, so a retry finishes the job; the repository holds the group
    * locked while it writes, so two adds can't give one member two copies.
    * Each member added gets the usual assignment push. Returns them and the
@@ -2279,9 +2307,7 @@ export class TaskService {
       input,
       checkedLinks,
     );
-    const [view] = await this.withSubtasks(chapterId, [
-      toDisplayStatus(updated),
-    ]);
+    const [view] = await this.withSubtasks(chapterId, [updated]);
     return view;
   }
 
@@ -3338,17 +3364,52 @@ export class TaskService {
 
 /**
  * The copy a group's new copies are made from (#5905): the group as it
- * stands. The copy asked on while it is open; else any open copy, since
- * {@link TaskService.updateGroup} edits every one of those; else, with
- * every copy confirmed, the one confirmed last, which saw the most edits.
+ * stands. One copy can change on its own (more time for one person, an edit
+ * to theirs), so it is the version most open copies hold, whichever copy was
+ * asked on (#8303). Where as many hold each, it is the one due first, since
+ * more time only moves a copy later. With every copy confirmed, it is the one
+ * confirmed last, which saw the most edits.
  */
 export function groupTemplate(asked: Task, copies: readonly Task[]): Task {
-  if (!asked.points_awarded) return asked;
-  const open = copies.find((copy) => !copy.points_awarded);
-  if (open) return open;
-  return copies.reduce(
-    (latest, copy) =>
-      (copy.confirmed_at ?? '') > (latest.confirmed_at ?? '') ? copy : latest,
-    asked,
+  // The one asked on first, so it is the template whenever it agrees.
+  const open = [asked, ...copies.filter((copy) => copy.id !== asked.id)].filter(
+    (copy) => !copy.points_awarded,
   );
+  if (open.length === 0) {
+    return copies.reduce(
+      (latest, copy) =>
+        (copy.confirmed_at ?? '') > (latest.confirmed_at ?? '') ? copy : latest,
+      asked,
+    );
+  }
+  const versions = new Map<string, { copy: Task; held: number }>();
+  for (const copy of open) {
+    const version = versions.get(groupVersion(copy));
+    if (version) version.held += 1;
+    else versions.set(groupVersion(copy), { copy, held: 1 });
+  }
+  return [...versions.values()].reduce((best, version) =>
+    version.held > best.held ||
+    (version.held === best.held && dueMs(version.copy) < dueMs(best.copy))
+      ? version
+      : best,
+  ).copy;
+}
+
+/** What a copy asks for: copies that match are the same version of the task. */
+function groupVersion(copy: Task): string {
+  return JSON.stringify([
+    copy.title,
+    copy.description,
+    copy.due_date,
+    copy.due_at,
+    copy.point_reward,
+    copy.proof_kind,
+  ]);
+}
+
+/** When a copy is due, for telling which comes first; no due comes last. */
+function dueMs(copy: Task): number {
+  const due = copy.due_at ?? copy.due_date;
+  return due ? Date.parse(due) : Infinity;
 }

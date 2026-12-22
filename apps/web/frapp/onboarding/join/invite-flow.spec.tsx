@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   redeem: vi.fn(async () => ({ chapter_id: "ch1" })),
   ask: vi.fn(async () => undefined),
   record: vi.fn(),
+  toast: vi.fn(),
   select: vi.fn(async () => true),
   replace: vi.fn(),
   push: vi.fn(),
@@ -34,7 +35,13 @@ const state = vi.hoisted(() => ({
   ),
 }));
 
+vi.mock("../../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+}));
 vi.mock("next/navigation", () => ({
+  // The Window's Toaster reads it.
+  usePathname: () => null,
   useRouter: () => ({
     replace: state.replace,
     push: state.push,
@@ -215,6 +222,24 @@ describe("a live link someone shared", () => {
     expect(window.localStorage.getItem("frapp.join-then")).toContain("tok-1");
   });
 
+  it("says in an error toast that joining failed, whose Try again joins", async () => {
+    state.session = { state: "signed-in", user: { id: "u1" } };
+    state.me = { id: "u1", display_name: "Jordan Reyes", avatar_url: null };
+    state.redeem.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    render(<InviteFlow token="tok-1" />);
+    await userEvent.click(
+      screen.getByRole("button", { name: JOIN_WORDS.join("Northfield") }),
+    );
+    await waitFor(() =>
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ tone: "error" }),
+      ),
+    );
+    expect(state.select).not.toHaveBeenCalled();
+    await act(async () => state.toast.mock.calls[0]![0].retry());
+    await waitFor(() => expect(state.select).toHaveBeenCalledWith("ch1"));
+  });
+
   it("joins with one press when signed in, lights your room, then goes to Your room", async () => {
     state.session = { state: "signed-in", user: { id: "u1" } };
     state.me = { id: "u1", display_name: "Jordan Reyes", avatar_url: null };
@@ -237,6 +262,23 @@ describe("a live link someone shared", () => {
       vi.advanceTimersByTime(timing.arrivedBeat);
     });
     expect(state.replace).toHaveBeenCalledWith("/welcome");
+  });
+
+  it("counts you in when your membership is read before the join is done", async () => {
+    state.session = { state: "signed-in", user: { id: "u1" } };
+    state.me = { id: "u1", display_name: "Jordan Reyes", avatar_url: null };
+    state.select.mockImplementationOnce(async () => {
+      state.memberships = [{ chapter_id: "ch1", member_id: "m-new" }];
+      state.activeChapter = "ch1";
+      return true;
+    });
+    render(<InviteFlow token="tok-1" />);
+    await userEvent.click(
+      screen.getByRole("button", { name: JOIN_WORDS.join("Northfield") }),
+    );
+    await waitFor(() =>
+      expect(screen.getByText(JOIN_WORDS.homeCount(3, 4))).toBeInTheDocument(),
+    );
   });
 
   it("joins by itself when a sign-in this browser started comes back", async () => {

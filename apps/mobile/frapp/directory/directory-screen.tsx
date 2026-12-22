@@ -25,6 +25,7 @@ import {
   type DirectoryHeaderItem,
 } from "@repo/hooks/directory-page";
 import { filterValueLabel, filtersOn } from "@repo/hooks/filter-rows";
+import { useKeptView } from "@repo/hooks/kept-view";
 import {
   CONTROL_WORDS,
   FILTER_CHIP_WORDS,
@@ -37,6 +38,7 @@ import { useOpenMember } from "./member-sheet";
 import { firstParam } from "@/lib/route-params";
 import { color, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
+import { CopyButton } from "../ui/copy-button";
 import { Chip } from "../ui/chip";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
@@ -95,12 +97,13 @@ import { useDirectoryRowActions } from "./row-actions";
  * is `useDirectory` (`@repo/hooks`), which web's Directory reads too.
  */
 export function DirectoryScreen({
-  opensOn = "actives",
+  opensOn,
   inviteOnArrival = false,
 }: {
   /**
    * The list it opens on (`directoryPath`): Invited from Members and
    * invites. Someone who can't invite gets Actives, as the hook answers.
+   * With none, the list it was left on (#8644).
    */
   opensOn?: DirectoryList;
   /**
@@ -110,18 +113,29 @@ export function DirectoryScreen({
   inviteOnArrival?: boolean;
 } = {}) {
   const modules = useChapterModules();
-  const [asked, setAsked] = useState<DirectoryList>(opensOn);
   const params = useLocalSearchParams<{
     [DIRECTORY_SORT_PARAM]?: string;
     [MEMBER_PARAM]?: string | string[];
   }>();
-  const [sort, setSort] = useState<string | null>(
-    params[DIRECTORY_SORT_PARAM] === ORDER_SORT ? ORDER_SORT : null,
+  // The order is the Actives'; a link to a list opens it on its own sort.
+  const orderAsked = params[DIRECTORY_SORT_PARAM] === ORDER_SORT;
+  const listAsked = orderAsked ? "actives" : opensOn;
+  const [asked, setAsked] = useKeptView<DirectoryList>(
+    "directory:list",
+    "actives",
+    listAsked,
+  );
+  const [sort, setSort] = useKeptView<string | null>(
+    "directory:sort",
+    null,
+    orderAsked ? ORDER_SORT : listAsked ? null : undefined,
   );
   const dir = useDirectory({
     list: asked,
     sort,
     ...directoryModulesOn(modules),
+    keep: "directory",
+    whole: listAsked !== undefined,
   });
   // Invited only for someone who can invite: the hook answers Actives
   // otherwise, with Actives' sorts and filters.
@@ -214,6 +228,7 @@ export function DirectoryScreen({
       ? [
           {
             label: addPledgeClassLabel(dir.classWord),
+            track: "directory-screen: add pledge class label",
             icon: "plus" as const,
             onSelect: () => setAddingClass(true),
           },
@@ -227,6 +242,8 @@ export function DirectoryScreen({
 
   return (
     <Screen
+      refreshable
+      keep={`directory:${list}`}
       header={
         // In the give-a-role mode the way back leaves the mode, and in Edit
         // order it closes the mode, as Done does.
@@ -262,8 +279,19 @@ export function DirectoryScreen({
                     onPress={() => setInviting(true)}
                   />
                 ) : null}
-                {lone ? (
+                {header.lone === "myLink" && myLink ? (
+                  <CopyButton
+                    value={myLink.url}
+                    label={WORDS.copyLink}
+                    track="Copy my link"
+                    failed={WORDS.copyLinkFailed}
+                    symbol={myLink.icon}
+                    size="large"
+                    surface="glass"
+                  />
+                ) : lone ? (
                   <IconButton
+                    track="directory-screen: lone label"
                     surface="glass"
                     symbol={lone.icon}
                     label={lone.label}
@@ -545,6 +573,7 @@ function FilterSheetButton({
         onPress={() => setOpen(true)}
       />
       <Sheet
+        track="directory-screen: sort by"
         scrolls={false}
         edge="flush"
         open={open}

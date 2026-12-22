@@ -8,9 +8,10 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { formatClockShort, formatDayTimeRange } from "@repo/formatting";
+import { formatClockShort } from "@repo/formatting";
 import { useMemberDisplayNames, useViewerUserId } from "@repo/hooks";
 import {
+  minutesEditorHead,
   minutesSaveLine,
   useMinutesEditor,
   type MinutesEditor,
@@ -21,9 +22,10 @@ import {
   MINUTES_EDITOR_COPY,
   MINUTES_PAGE_COPY,
   MINUTES_PAGE_EDITOR_COPY,
+  WEB_ADDRESS_PARAMS,
   clampMeetingVote,
   eventWebHref,
-  meetingTypeLabel,
+  meetingMinutesWebHref,
   minutesVoteOutcome,
   type MeetingActionItem,
   type MeetingDecision,
@@ -36,6 +38,7 @@ import { closeToAddress } from "@/lib/address/address";
 import { ActionItemWhoChip } from "../events/action-item-who";
 import { loneEntry } from "../events/event-menu";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
+import { useOpenedFrom } from "../shell/place-address";
 import { BulletBox } from "../ui/bullet-box";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
@@ -57,10 +60,11 @@ import {
   SkeletonLine,
   SkeletonRow,
 } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { minutesMenuAlone } from "@repo/hooks/minutes-menu";
 import { S } from "../ui/symbol";
+import { LinkMeeting } from "./link-meeting";
 import { useMinutesMenu } from "./minutes-menu";
 import { MinutesReadersChip, MinutesReadersRows } from "./minutes-readers";
 
@@ -77,7 +81,8 @@ const COPY = MINUTES_PAGE_EDITOR_COPY;
  * Cancel and Save, since an edit changes what members already read; a save
  * someone else's save beat keeps every word typed and offers Load their
  * version. The back arrow goes to the meeting's event, or to Calendar for
- * minutes with no meeting, which can't be posted until one is linked.
+ * minutes with no meeting, which can't be posted until one is linked; opened
+ * from another page, it goes back there.
  */
 export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
   const router = useRouter();
@@ -85,8 +90,23 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
   const calendar = shellPage(PLACE_PATHS.calendar);
   const ready = editor.status === "ready" ? editor : null;
   const eventId = ready?.meeting.event_id ?? null;
-  const back = () =>
-    closeToAddress(eventId ? eventWebHref(eventId) : PLACE_PATHS.calendar);
+  // Opened from another page (Resources' Minutes, a chat), it goes back
+  // there (#8644), and so does a draft's file or minutes link, which only
+  // led here. From an event's or posted minutes' own page, it goes back to
+  // that.
+  const from = useOpenedFrom();
+  const ledHere =
+    from?.through === null ||
+    from?.through === WEB_ADDRESS_PARAMS.documents.document ||
+    (from?.through === WEB_ADDRESS_PARAMS.events.meeting && ready?.isDraft);
+  const elsewhere =
+    from && ledHere && from.path !== PLACE_PATHS.calendar ? from : null;
+  const parent = eventId
+    ? eventWebHref(eventId)
+    : ready && !ready.isDraft
+      ? meetingMinutesWebHref(meetingId)
+      : PLACE_PATHS.calendar;
+  const back = () => (elsewhere ? elsewhere.goBack() : closeToAddress(parent));
 
   // Posted minutes lose an edit on leaving; a draft saves itself as it goes
   // (`useMinutesEditor` sends what waits as the page closes), unless someone
@@ -119,14 +139,20 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
       <PaneHeader
         title={ready ? ready.meeting.event_name : calendar.title}
         back={{
-          to: eventId && ready ? ready.meeting.event_name : calendar.title,
+          to:
+            elsewhere?.title ??
+            (eventId && ready ? ready.meeting.event_name : calendar.title),
           onBack: () => guard.attempt(back),
         }}
         action={
           ready ? (
             <div className="fr:flex fr:items-center fr:gap-2">
               {lone ? (
-                <IconButton label={lone.label} onClick={lone.onSelect}>
+                <IconButton
+                  track="minutes-editor: lone label"
+                  label={lone.label}
+                  onClick={lone.onSelect}
+                >
                   {lone.icon}
                 </IconButton>
               ) : null}
@@ -228,7 +254,7 @@ export function useMinutesFailureToast(failure: MinutesEditorFailure | null) {
   useEffect(() => {
     if (!failure || failure === said.current) return;
     said.current = failure;
-    toast({
+    errorToast({
       line:
         failure.kind === "save"
           ? MINUTES_EDITOR_COPY.saveFailedTitle
@@ -311,7 +337,10 @@ function EditorBody({
   return (
     <>
       <EditorHead editor={editor} />
-      <MinutesReadersRows editor={editor} leave={leave} />
+      {/* Who reads them and their folder follow from the meeting. */}
+      {editor.meeting.event_id ? (
+        <MinutesReadersRows editor={editor} leave={leave} />
+      ) : null}
       <MinutesStaleBanner editor={editor} />
       <section className="fr:flex fr:flex-col fr:gap-2">
         <SectionHeader title={COPY.inShort} />
@@ -369,7 +398,8 @@ function EditorBody({
 
 /**
  * The type and the draft's chip (posted minutes: who can read them), the
- * meeting's name, when, and who wrote or posted them (R15Meetings). The
+ * meeting's name, when (Link a meeting while there is none), and who wrote or
+ * posted them (R15Meetings). The
  * name is the header's `h1` too. Readers and Filed in follow it (#7891).
  */
 function EditorHead({ editor }: { editor: MinutesEditor }) {
@@ -378,10 +408,7 @@ function EditorHead({ editor }: { editor: MinutesEditor }) {
   const { nameFor } = useMemberDisplayNames();
   const who = (userId: string | null) =>
     userId === null ? null : userId === viewerId ? COPY.you : nameFor(userId);
-  const when = formatDayTimeRange(
-    meeting.event_start_time,
-    meeting.event_end_time,
-  );
+  const { type, when } = minutesEditorHead(meeting);
   let line: string | null;
   if (meeting.status === "posted") {
     line = MINUTES_PAGE_COPY.postedBy(
@@ -402,11 +429,7 @@ function EditorHead({ editor }: { editor: MinutesEditor }) {
   return (
     <div className="fr:flex fr:flex-col fr:gap-1">
       <div className="fr:flex fr:items-center fr:gap-2 fr:text-label fr:text-text-muted">
-        <span>
-          {meeting.meeting_type === "other"
-            ? meetingTypeLabel(meeting.meeting_type, meeting.other_label)
-            : COPY.typeLine(meetingTypeLabel(meeting.meeting_type))}
-        </span>
+        <span>{type}</span>
         {editor.isDraft ? (
           <Chip>{COPY.draftBadge}</Chip>
         ) : (
@@ -421,6 +444,9 @@ function EditorHead({ editor }: { editor: MinutesEditor }) {
           {when}
         </p>
       ) : null}
+      {meeting.event_id ? null : (
+        <LinkMeeting meeting={meeting} editor={editor} />
+      )}
       {line ? (
         <p className="fr:m-0 fr:text-label fr:text-text-muted">{line}</p>
       ) : null}
@@ -538,6 +564,7 @@ function Decisions({
               }
             />
             <IconButton
+              track="minutes-editor: remove decision"
               size="small"
               label={COPY.removeDecision(index + 1)}
               onClick={() =>
@@ -662,6 +689,7 @@ function Tasks({
               }
             />
             <IconButton
+              track="minutes-editor: remove task"
               size="small"
               label={COPY.removeTask(index + 1)}
               onClick={() => onChange(items.filter((_, at) => at !== index))}
@@ -709,6 +737,7 @@ function Tabled({
             }
           />
           <IconButton
+            track="minutes-editor: remove tabled"
             size="small"
             label={COPY.removeTabled(index + 1)}
             onClick={() => onChange(items.filter((_, at) => at !== index))}

@@ -26,9 +26,9 @@ export const GOOGLE_CALENDAR_CONNECT_COPY = {
   connectedLinePhone:
     "Your chapter's events and your tasks show up there within a minute.",
   notConnectedTitle: "Google Calendar wasn't connected",
-  openFailed: "Couldn't open Google. Try again.",
+  openFailed: "Couldn't open Google.",
   disconnected: "Google Calendar disconnected.",
-  disconnectFailed: "Couldn't disconnect. Try again.",
+  disconnectFailed: "Couldn't disconnect.",
 } as const;
 
 /**
@@ -45,7 +45,7 @@ export const CALENDAR_LINK_COPY = {
     "Calendars using your current link will go empty at their next update. Subscribe again with the new link afterwards.",
   resetConfirm: "Reset link",
   resetDone: "Link reset. Subscribe again to keep your calendar.",
-  resetFailed: "Couldn't reset your link. Try again.",
+  resetFailed: "Couldn't reset your link.",
   loadFailed: "Couldn't get your link. Try again in a moment",
 } as const;
 
@@ -58,7 +58,7 @@ export const DISCORD_UNLINK_COPY = {
 
 /** What a failed Discord link or unlink says when the server says nothing better. */
 export const DISCORD_LINK_FAILURE_COPY = {
-  confirm: "Couldn't link your Discord account. Try again.",
+  confirm: "Couldn't link your Discord account.",
   start: "Couldn't start linking your Discord account.",
   unlink: "Couldn't unlink your Discord account.",
 } as const;
@@ -123,15 +123,16 @@ export const INTELLIGENCE_PAGE_WORDS = {
     count === 0
       ? "Your History was already empty"
       : `Deleted ${count} ${count === 1 ? "chat" : "chats"}`,
-  deleteFailed: "Couldn't delete your History. Try again.",
+  deleteFailed: "Couldn't delete your History.",
   /** The officer's door to the chapter's switches. */
   chapterRow: "What the chapter has on",
   chapterValue: (on: number, of: number) => `${on} of ${of}`,
 } as const;
 
 /**
- * The marks of the outside accounts the two pages list. Trademarks, drawn in
- * their owners' colours, never theme tokens (`iconography.md` §1); Apple's
+ * The marks of the outside accounts the two pages list, and of the one outside
+ * site an answer's links name. Trademarks, drawn in
+ * their owners' colours, never theme tokens (`iconography.md` §3); Apple's
  * takes the text's colour. Path data only, so web's SVG and the phone's
  * react-native-svg draw the same artwork.
  */
@@ -172,6 +173,36 @@ export const BRAND_MARKS = {
       {
         fill: "#5865F2",
         d: "M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.211.375-.445.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.74 19.74 0 0 0 3.677 4.37a.07.07 0 0 0-.032.028C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.042-.106 13.1 13.1 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.009c.12.099.246.198.373.292a.077.077 0 0 1-.007.128 12.3 12.3 0 0 1-1.873.891.077.077 0 0 0-.041.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.029 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.029ZM8.02 15.331c-1.182 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418Zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418Z",
+      },
+    ],
+  },
+  /** A Drive file's link in a Frapp Intelligence answer (#8555). */
+  googleDrive: {
+    viewBox: "0 -4.65 87.3 87.3",
+    paths: [
+      {
+        fill: "#0066DA",
+        d: "m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z",
+      },
+      {
+        fill: "#00AC47",
+        d: "m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0 -1.2 4.5h27.5z",
+      },
+      {
+        fill: "#EA4335",
+        d: "m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z",
+      },
+      {
+        fill: "#00832D",
+        d: "m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z",
+      },
+      {
+        fill: "#2684FC",
+        d: "m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z",
+      },
+      {
+        fill: "#FFBA00",
+        d: "m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z",
       },
     ],
   },

@@ -36,6 +36,7 @@ import {
   AddInterestFormLabelDto,
   CandidateFormDto,
   ConfirmInterestFormCodeDto,
+  LinkedCandidateDto,
   InterestFormCodeSentDto,
   InterestFormSettingsDto,
   InterestFormSubmittedDto,
@@ -154,6 +155,75 @@ export class InterestFormController {
     return {
       submission: await this.forms.candidateForm(chapterId, candidateId),
     };
+  }
+
+  @Post('candidates/:id/form/namesake')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(SystemPermissions.RUSH_ADD)
+  @ApiOperation({
+    summary:
+      'Same person: fold this form prospect into the hand-added one of the same name',
+    description:
+      "The hand-added prospect gains the PNM, the submissions, tags, notes, ratings, votes and contacts; this one is deleted. 409 `interest_form.namesake.gone` when no link is offered any more, `interest_form.namesake.has_bid` while this prospect's bid is open or accepted.",
+  })
+  @ApiOkResponse({ type: LinkedCandidateDto })
+  linkNamesake(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) candidateId: string,
+  ): Promise<LinkedCandidateDto> {
+    return this.forms.linkNamesake(chapterId, candidateId, userId);
+  }
+
+  @Delete('candidates/:id/form/namesake')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermissions(SystemPermissions.RUSH_ADD)
+  @ApiOperation({
+    summary: 'Not the same person: stop offering the hand-added namesake',
+    description:
+      '409 `interest_form.namesake.gone` when no link is offered any more.',
+  })
+  @ApiNoContentResponse()
+  dismissNamesake(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) candidateId: string,
+  ): Promise<void> {
+    return this.forms.dismissNamesake(chapterId, candidateId, userId);
+  }
+
+  @Post('candidates/:id/form/referrer')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermissions(SystemPermissions.RUSH_ADD)
+  @ApiOperation({
+    summary: 'Confirm the member the "Who referred you?" answer names',
+    description:
+      '409 `interest_form.referrer.gone` when the newest submission names no member.',
+  })
+  @ApiNoContentResponse()
+  confirmReferrer(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) candidateId: string,
+  ): Promise<void> {
+    return this.forms.decideReferrer(chapterId, candidateId, userId, 'confirm');
+  }
+
+  @Delete('candidates/:id/form/referrer')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermissions(SystemPermissions.RUSH_ADD)
+  @ApiOperation({
+    summary: 'Not that member: drop the referrer match and keep the text',
+    description:
+      '409 `interest_form.referrer.gone` when the newest submission names no member.',
+  })
+  @ApiNoContentResponse()
+  dismissReferrer(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) candidateId: string,
+  ): Promise<void> {
+    return this.forms.decideReferrer(chapterId, candidateId, userId, 'dismiss');
   }
 }
 

@@ -45,6 +45,7 @@ import {
   space,
   text,
 } from "@/frapp/theme";
+import { screenText } from "@/test/screen-text";
 import { Button, IconButton, NewButton } from "@/frapp/ui/button";
 import { Chip } from "@/frapp/ui/chip";
 import { Beside, besidePosition } from "@/frapp/ui/beside";
@@ -65,7 +66,7 @@ import { Sheet } from "@/frapp/ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "@/frapp/ui/states";
 import { StatusSymbol } from "@/frapp/ui/status-symbol";
 import { Switch } from "@/frapp/ui/switch";
-import { dismissToast, toast, Toaster } from "@/frapp/ui/toast";
+import { dismissToast, errorToast, toast, Toaster } from "@/frapp/ui/toast";
 import { DraftRestored } from "@/frapp/ui/unsaved-guard";
 import { drawnSymbol, drawnSymbols } from "@/test/symbols";
 
@@ -132,7 +133,7 @@ afterEach(() => {
 });
 
 describe("a status symbol", () => {
-  it("draws five statuses on four glyphs: late is waiting's yellow clock", async () => {
+  it("draws each status its own glyph, but late: that is waiting's yellow clock", async () => {
     await draw(
       <>
         {STATUS_SYMBOLS.map((status) => (
@@ -150,8 +151,9 @@ describe("a status symbol", () => {
       ["waiting", color.warn],
       ["excused", color.textFaint],
       ["absent", color.bad],
+      ["possibleDuplicate", color.warn],
     ]);
-    expect(new Set(glyphs.map(([name]) => name)).size).toBe(4);
+    expect(new Set(glyphs.map(([name]) => name)).size).toBe(5);
   });
 
   it("is named by its word, and a tap shows the word and reads it out", async () => {
@@ -1162,6 +1164,9 @@ describe("a date and a time", () => {
     // A pill at the left edge never pushes the bubble off the screen.
     const leftPill = { x: 16, y: 400, width: 80, height: 26 };
     expect(besidePosition(leftPill, bubble, frame, inset).left).toBe(16);
+    // A header's title has its panel centred under it.
+    const title = { x: 95, y: 60, width: 200, height: 44 };
+    expect(besidePosition(title, bubble, frame, inset, "middle").left).toBe(35);
   });
 
   it("on Android it is the system's own dialog", async () => {
@@ -1674,6 +1679,56 @@ describe("a toast", () => {
     });
   });
 
+  describe("an error toast (#8544)", () => {
+    afterEach(() => {
+      vi.mocked(usePathname).mockReturnValue("/");
+    });
+
+    it("stays with Try again and its Dismiss until one is pressed, and comes down when its caller says the failure cleared", async () => {
+      vi.useFakeTimers();
+      await draw(<Toaster />);
+      const retry = vi.fn();
+      let id = 0;
+      act(() => {
+        id = errorToast({ line: "2 photos didn't upload", retry });
+      });
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(texts()).toEqual([
+        "2 photos didn't upload",
+        ERROR_CARD_WORDS.retry,
+      ]);
+      expect(pressables(CONTROL_WORDS.dismiss)).toHaveLength(1);
+      act(() => pressable(ERROR_CARD_WORDS.retry).props.onPress());
+      expect(retry).toHaveBeenCalledTimes(1);
+      expect(texts()).toEqual([]);
+      act(() => {
+        id = errorToast({ line: "Couldn't forward" });
+      });
+      expect(pressables(ERROR_CARD_WORDS.retry)).toHaveLength(0);
+      expect(dismissToast(id + 1)).toBe(false);
+      act(() => {
+        expect(dismissToast(id)).toBe(true);
+      });
+      expect(texts()).toEqual([]);
+    });
+
+    it("comes down on the second move to another screen", async () => {
+      vi.mocked(usePathname).mockReturnValue("/chat/c1");
+      await draw(<Toaster />);
+      act(() => {
+        errorToast({ line: "Couldn't forward" });
+      });
+      vi.mocked(usePathname).mockReturnValue("/chat");
+      await draw(<Toaster />);
+      expect(texts()).toEqual(["Couldn't forward"]);
+      vi.mocked(usePathname).mockReturnValue("/calendar");
+      await draw(<Toaster />);
+      expect(texts()).toEqual([]);
+    });
+  });
+
   it("a screen reader switched on under a toast with an action keeps it, and says nothing twice", async () => {
     vi.useFakeTimers();
     await draw(<Toaster />);
@@ -2020,6 +2075,27 @@ describe("the header", () => {
     ]);
     act(() => pressable("Details of # general").props.onPress());
     expect(onTitle).toHaveBeenCalledTimes(1);
+  });
+
+  it("floating, opens a panel under the title in place of a screen (#7974)", async () => {
+    await draw(
+      <Header
+        floating
+        title="Room layout"
+        lead="back"
+        titleLabel="Details"
+        titlePanel={(close) => (
+          <Button label="Chapter meeting" onPress={close} />
+        )}
+      />,
+    );
+    expect(screenText(tree!)).not.toContain("Chapter meeting");
+    act(() => pressable("Details").props.onPress());
+    expect(pressable("Details").props.accessibilityState).toEqual({
+      expanded: true,
+    });
+    act(() => pressable("Chapter meeting").props.onPress({}));
+    expect(screenText(tree!)).not.toContain("Chapter meeting");
   });
 
   it("names its close and its More for the page, or for the thing when it draws no title", async () => {

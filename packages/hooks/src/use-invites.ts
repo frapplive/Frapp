@@ -173,7 +173,7 @@ export type ChapterLink = InviteListItem & { extraRoles: string[] };
 
 /** What `useChapterLinks` reads (#5633). */
 export type ChapterLinkView = {
-  /** Live and expired, at most one per role, newest first. */
+  /** Live and expired, at most one per set of roles (#8315), newest first. */
   links: ChapterLink[];
   /**
    * The role a link made with no role gets, as the API resolves it for the
@@ -210,7 +210,7 @@ export function chapterLinksQuery(
  * The chapter links (#3353, Paul 2026-11-19: "One chapter link, 7 days"):
  * links an officer posts where the chapter will see them, such as its
  * Discord. Anyone who opens one joins at the role the officer picked for it
- * (#5633: "Officer picks it per link"), one live link per role, until it
+ * (#5633: "Officer picks it per link"), one live link per set of roles (#8315), until it
  * expires or an officer turns it off (`useRevokeInvite`). Newest first; an
  * expired one comes back with `status: "expired"`. Under the
  * `["invites", chapterId]` prefix, so every invite write refreshes it.
@@ -300,6 +300,13 @@ export const CHAPTER_LINK_HINT =
  * with it grants beside `role` (#8315), by name; sent only when there are
  * some, so a body-less make still reads as before.
  */
+/** Whether two lists of role names hold the same names, in any order. */
+function sameNames(left: readonly string[], right: readonly string[]) {
+  return (
+    left.length === right.length && left.every((name) => right.includes(name))
+  );
+}
+
 export function useCreateChapterLink() {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
@@ -318,7 +325,26 @@ export function useCreateChapterLink() {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => {
+    onSuccess: (made) => {
+      // The new link takes the place of the one for the same roles at once,
+      // so the screen that made it can say it was copied without waiting for
+      // the read below (#8554). A link for any other set of roles stays live
+      // (#8315).
+      const fresh: ChapterLink = {
+        ...made,
+        extraRoles: made.extra_roles ?? [],
+      };
+      const sameRoles = (link: ChapterLink) =>
+        link.role === fresh.role &&
+        sameNames(link.extraRoles, fresh.extraRoles);
+      queryClient.setQueryData(
+        chapterLinksQuery(client, chapterId).queryKey,
+        (view) =>
+          view && {
+            ...view,
+            links: [fresh, ...view.links.filter((link) => !sameRoles(link))],
+          },
+      );
       queryClient.invalidateQueries({ queryKey: ["invites", chapterId] });
     },
   });

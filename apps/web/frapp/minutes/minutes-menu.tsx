@@ -30,7 +30,7 @@ import { ConfirmDialog } from "../tasks/task-dialogs";
 import { copyText } from "../ui/copy";
 import type { MenuEntry } from "../ui/menu";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { MinutesDetailsDialog } from "./minutes-details";
 
 const ICONS: Record<MinutesMenuKey, ReactNode> = {
@@ -44,7 +44,7 @@ const ICONS: Record<MinutesMenuKey, ReactNode> = {
   delete: <S.delete />,
 };
 
-const tell = (line: string) => toast({ line });
+const tell = tellAs("minutes-menu: line");
 
 /**
  * The minutes' ⋯ on web (#7897 row 11): the rows `minutesMenuKeys` lists
@@ -112,6 +112,7 @@ export function useMinutesMenu({
         copyText(
           `${window.location.origin}${minutesWebHref(meeting.id)}`,
           MINUTES_MENU_WORDS.linkCopied,
+          "Copy minutes link",
           MINUTES_MENU_WORDS.copyFailed,
         ),
       sendInChat: (meeting) => setSharing(meeting),

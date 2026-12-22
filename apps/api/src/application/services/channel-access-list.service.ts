@@ -7,8 +7,10 @@ import {
 import {
   CHANNEL_ACCESS_LIST_MAX,
   channelAccessEntry,
+  channelListEntry,
   normalizeChannelAccessList,
   parseChannelAccessEntry,
+  parseChannelListEntry,
 } from '@repo/validation';
 import { SystemRoleKeys } from '#domain/constants/permissions';
 import { ROLE_REPOSITORY } from '#domain/repositories/role.repository.interface';
@@ -145,7 +147,7 @@ export class ChannelAccessListService {
         is_read_only: false,
       };
     }
-    const lists = await this.normalize(chapterId, input);
+    const lists = await this.normalize(chapterId, input, { allowUsers: true });
     let whoCanSee = lists.who_can_see;
     let whoCanPost = lists.who_can_post;
     if ((whoCanSee === undefined || whoCanPost === undefined) && categoryId) {
@@ -226,7 +228,7 @@ export class ChannelAccessListService {
       );
     }
 
-    const lists = await this.normalize(chapterId, input);
+    const lists = await this.normalize(chapterId, input, { allowUsers: true });
     return channelAccessColumns(
       lists.who_can_see !== undefined
         ? lists.who_can_see
@@ -238,20 +240,43 @@ export class ChannelAccessListService {
   }
 
   /**
-   * The name and colour of each entry `entries` holds (#7833): what a
+   * The name and colour of each entry `entries` holds (#7833, #8451): what a
    * channel's lists read as for any member who can read the channel. An
-   * entry naming nothing that still exists is left out.
+   * entry naming nothing that still exists (or a member who left) is left out.
    */
   async namesFor(
     chapterId: string,
     entries: readonly string[],
-  ): Promise<Pick<ChannelAccessOption, 'entry' | 'kind' | 'name' | 'color'>[]> {
+  ): Promise<
+    {
+      entry: string;
+      kind: 'tier' | 'role' | 'group' | 'user';
+      name: string;
+      color: string | null;
+    }[]
+  > {
     if (entries.length === 0) return [];
-    const wanted = new Set(entries);
-    const options = await this.listOptions(chapterId);
-    return options
+    const wanted = new Set(entries.map((entry) => entry.toLowerCase()));
+    const hasSets = [...wanted].some((entry) => !entry.startsWith('user:'));
+    const hasUsers = [...wanted].some((entry) => entry.startsWith('user:'));
+    const [options, identities] = await Promise.all([
+      hasSets ? this.listOptions(chapterId) : Promise.resolve([]),
+      hasUsers
+        ? this.memberRepo.findChapterMemberIdentities(chapterId)
+        : Promise.resolve([]),
+    ]);
+    const setRows = options
       .filter((option) => wanted.has(option.entry))
       .map(({ entry, kind, name, color }) => ({ entry, kind, name, color }));
+    const userRows = identities
+      .map((member) => ({
+        entry: channelListEntry('user', member.user_id),
+        kind: 'user' as const,
+        name: member.display_name,
+        color: null,
+      }))
+      .filter((row) => wanted.has(row.entry));
+    return [...setRows, ...userRows];
   }
 
   async listOptions(chapterId: string): Promise<ChannelAccessOption[]> {
@@ -363,24 +388,31 @@ export class ChannelAccessListService {
   async normalize(
     chapterId: string,
     input: ChannelAccessListsInput,
+    { allowUsers = false }: { allowUsers?: boolean } = {},
   ): Promise<ChannelAccessListsInput> {
     const lists = {
       who_can_see: input.who_can_see,
       who_can_post: input.who_can_post,
     };
+    const kindsLabel = allowUsers
+      ? 'tier, role, pledge class or person'
+      : 'tier, role or pledge class';
+    const kindsPlural = allowUsers
+      ? 'tiers, roles, pledge classes and people'
+      : 'tiers, roles and pledge classes';
     const entries: string[] = [];
     for (const [field, list] of Object.entries(lists)) {
       if (list == null) continue;
       if (list.length === 0) {
         throw new BadRequestException(
           field === 'who_can_see'
-            ? 'Pick at least one tier, role or pledge class who can see it, or choose everyone'
-            : 'Pick at least one tier, role or pledge class who can post, or choose everyone who can see it',
+            ? `Pick at least one ${kindsLabel} who can see it, or choose everyone`
+            : `Pick at least one ${kindsLabel} who can post, or choose everyone who can see it`,
         );
       }
       if (list.length > CHANNEL_ACCESS_LIST_MAX) {
         throw new BadRequestException(
-          `A list can name at most ${CHANNEL_ACCESS_LIST_MAX} tiers, roles and pledge classes`,
+          `A list can name at most ${CHANNEL_ACCESS_LIST_MAX} ${kindsPlural}`,
         );
       }
       entries.push(...list);
@@ -388,15 +420,22 @@ export class ChannelAccessListService {
 
     if (entries.length > 0) {
       const parsed = entries.map((entry) => {
-        const value = parseChannelAccessEntry(entry.toLowerCase());
+        const value = allowUsers
+          ? parseChannelListEntry(entry.toLowerCase())
+          : parseChannelAccessEntry(entry.toLowerCase());
         if (!value) {
-          throw new BadRequestException(
-            `Not a tier, role or pledge class: ${entry}`,
-          );
+          throw new BadRequestException(`Not a ${kindsLabel}: ${entry}`);
         }
         return value;
       });
-      const [tiers, roles, groups] = await Promise.all([
+      const userIds = [
+        ...new Set(
+          parsed
+            .filter((entry) => entry.kind === 'user')
+            .map((entry) => entry.id),
+        ),
+      ];
+      const [tiers, roles, groups, members] = await Promise.all([
         parsed.some((entry) => entry.kind === 'tier')
           ? this.tierRepo.findByChapter(chapterId)
           : Promise.resolve([]),
@@ -405,6 +444,9 @@ export class ChannelAccessListService {
           : Promise.resolve([]),
         parsed.some((entry) => entry.kind === 'group')
           ? this.groupRepo.findByChapter(chapterId)
+          : Promise.resolve([]),
+        userIds.length > 0
+          ? this.memberRepo.findByChapter(chapterId, userIds)
           : Promise.resolve([]),
       ]);
       const known = new Set([
@@ -417,6 +459,9 @@ export class ChannelAccessListService {
         ...groups
           .filter((group) => group.chapter_id === chapterId)
           .map((group) => channelAccessEntry('group', group.id)),
+        ...members
+          .filter((member) => member.chapter_id === chapterId)
+          .map((member) => channelListEntry('user', member.user_id)),
       ]);
       // Class years and majors: members set their own (#4076, #5778).
       const selfSet = new Map(
@@ -432,12 +477,18 @@ export class ChannelAccessListService {
               ? ['A major', 'major']
               : ['A class year', 'graduation year'];
           throw new BadRequestException(
-            `${what} can't decide who sees a channel, because members set their own ${theirs}. Pick tiers, roles or pledge classes instead.`,
+            `${what} can't decide who sees a channel, because members set their own ${theirs}. Pick ${allowUsers ? 'tiers, roles, pledge classes or people' : 'tiers, roles or pledge classes'} instead.`,
           );
         }
-        if (!known.has(channelAccessEntry(kind, id))) {
+        if (!known.has(channelListEntry(kind, id))) {
+          const what =
+            kind === 'group'
+              ? 'pledge class'
+              : kind === 'user'
+                ? 'person'
+                : kind;
           throw new BadRequestException(
-            `That ${kind === 'group' ? 'pledge class' : kind} isn't in this chapter anymore. Reload and pick again.`,
+            `That ${what} isn't in this chapter anymore. Reload and pick again.`,
           );
         }
       }

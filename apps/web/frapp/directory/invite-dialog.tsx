@@ -7,23 +7,22 @@ import {
   type useInviteJoinsAs,
   type useInviteRoleChoices,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { mintJoinUrl, splitAddresses } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Radio } from "../ui/checkbox";
 import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
-import { copyText } from "../ui/copy";
+import { useCopying } from "../ui/copy";
+import { CopyWordsButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
 import {
   FILLED_FIELD_CLASS,
   FILLED_FOCUS_WITHIN_CLASS,
   FILLED_HOVER_WITHIN_CLASS,
 } from "../ui/filled-field";
-import { IconButton } from "../ui/icon-button";
 import { PickerPill } from "../ui/picker";
-import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { RoleToggleList } from "./member-roles";
 
 /** Ticking a role here saves nothing until Send, so no row waits. */
@@ -40,8 +39,9 @@ const NONE_PENDING: ReadonlySet<string> = new Set();
  *   dialog's place: one base role or none, and any other roles as ticks
  *   (Paul, 2026-12-19: "select multiple roles if desired").
  * - Or share a link: the chapter's link that grants those same roles, with
- *   when it stops working and Copy, or Make a link when no link grants
- *   them. Nobody is ever handed a token (rulebook § 4).
+ *   when it stops working and Copy link, or Make a link when no link grants
+ *   them, which copies the link it makes. The button itself says Copied or
+ *   Couldn't copy (#8554). Nobody is ever handed a token (rulebook § 4).
  *
  * Send is the dialog's one commit, saying how many go ("Send 3 invites").
  */
@@ -54,7 +54,13 @@ export function InviteDialog({
   onOpenChange: (open: boolean) => void;
   chapterName: string | null;
 }) {
-  const draft = useInviteDraft({ open });
+  const draft = useInviteDraft({
+    open,
+    copying: useCopying(open),
+    mint: (token) => mintJoinUrl(window.location.origin, token),
+    onMakeFailed: (error) =>
+      errorToast({ line: failureLine(error, WORDS.makeLinkFailed) }),
+  });
   const [pickingRoles, setPickingRoles] = useState(false);
   const { joinsAs, link } = draft;
   const toId = useId();
@@ -76,41 +82,35 @@ export function InviteDialog({
       draft.dropLast();
     }
   };
-  // Escape and a click away keep what was typed (principle 21,
-  // `ui/unsaved-guard.tsx`): the draft is only emptied once it is sent. From
-  // the roles view they step back to the invite rather than close it.
-  const dismiss = (next: boolean) => {
+  // From the roles view, Escape and a click away step back to the invite.
+  // Closing it asks "Discard your changes?" first when addresses are typed
+  // (the Dialog's own guard, `changed`), and empties it only then.
+  const close = (next: boolean) => {
     if (!next && pickingRoles) {
       setPickingRoles(false);
       return;
     }
+    if (!next) draft.reset();
     onOpenChange(next);
   };
   const submit = () =>
     draft.send(
       (line) => {
-        toast({ line });
+        toast({ line, track: "invite-dialog: sent" });
         setPickingRoles(false);
+        draft.reset();
         onOpenChange(false);
       },
-      (error) => toast({ line: `${WORDS.sendFailed}. ${errorCopy(error)}` }),
+      (error) => errorToast({ line: failureLine(error, WORDS.sendFailed) }),
     );
-  const copyLink = () => {
-    if (!link) return;
-    let url: string;
-    try {
-      url = mintJoinUrl(window.location.origin, link.token);
-    } catch {
-      toast({ line: WORDS.copyLinkFailed });
-      return;
-    }
-    copyText(url, WORDS.linkCopied, WORDS.copyLinkFailed);
-  };
 
   return (
     <Dialog
+      track="invite-dialog: invite to"
       open={open}
-      onOpenChange={dismiss}
+      onOpenChange={close}
+      changed={draft.changed}
+      busy={draft.sending}
       size="wide"
       title={pickingRoles ? WORDS.joinsAs : title}
       actions={
@@ -118,6 +118,7 @@ export function InviteDialog({
           <Button onClick={() => setPickingRoles(false)}>{WORDS.done}</Button>
         ) : (
           <Button
+            track="invite-dialog: send"
             variant="main"
             unmet={draft.unmet}
             pending={draft.sending}
@@ -206,31 +207,20 @@ export function InviteDialog({
                   <p className="fr:m-0 fr:text-meta fr:text-text-muted">
                     {draft.linkLine}
                   </p>
+                ) : draft.linkFailed ? (
+                  <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
+                    {WORDS.linkLoadFailed}
+                  </p>
                 ) : null}
               </div>
-              {link ? (
-                <IconButton
-                  surface="filled"
-                  label={WORDS.copyLink}
-                  onClick={copyLink}
-                >
-                  <S.copy aria-hidden="true" />
-                </IconButton>
-              ) : (
-                <Button
-                  unmet={draft.linkUnmet}
-                  pending={draft.makingLink}
-                  onClick={() =>
-                    draft.makeLink((error) =>
-                      toast({
-                        line: `${WORDS.makeLinkFailed}. ${errorCopy(error)}`,
-                      }),
-                    )
-                  }
-                >
-                  {WORDS.makeLink}
-                </Button>
-              )}
+              <CopyWordsButton
+                label={draft.linkButton.label}
+                track={draft.linkButton.label}
+                shown={draft.linkButton.shown}
+                pending={draft.linkButton.pending}
+                unmet={draft.linkButton.unmet}
+                onCopy={draft.linkButton.press}
+              />
             </div>
           </div>
         </div>

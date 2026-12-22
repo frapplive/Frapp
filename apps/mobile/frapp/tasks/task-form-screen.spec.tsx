@@ -14,7 +14,7 @@ const state = vi.hoisted(() => ({
   updateTask: vi.fn(),
   updateOpenTask: vi.fn(),
   postingPage: { status: "loading" } as unknown,
-  toasts: [] as { line: string; lasting?: boolean }[],
+  toasts: [] as { line: string; track?: string; lasting?: boolean }[],
   make: vi.fn(),
 }));
 // Make a task over the action-item route (#6062).
@@ -108,12 +108,12 @@ vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => {
     }),
   };
 });
-vi.mock("@/frapp/ui/toast", async () => ({
-  ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
-    "@/frapp/ui/toast",
-  )),
-  toast: (message: { line: string; lasting?: boolean }) =>
-    state.toasts.push(message),
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(
+    (message: { line: string; track?: string; lasting?: boolean }) =>
+      state.toasts.push(message),
+  ),
 }));
 
 import { TASK_FORM_LABELS, TASK_FORM_WORDS } from "@repo/chat-core/task-form";
@@ -413,9 +413,25 @@ describe("New task and Edit on the phone", () => {
       assignee_id: "u2",
     });
     expect(state.toasts).toEqual([
-      { line: TASK_FORM_LABELS.given("Take out the recycling") },
+      expect.objectContaining({
+        line: TASK_FORM_LABELS.given("Take out the recycling"),
+      }),
     ]);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the phone PostHog track prefix on task-form-screen toasts", async () => {
+    await draw(<NewTaskScreen onClose={onClose} />);
+    await type(TASK_FORM_LABELS.name, "Take out the recycling");
+    await pressRow(TASK_FORM_LABELS.people);
+    await press("Sam Ortiz");
+    await press(TASK_FORM_LABELS.give);
+    expect(state.toasts).toEqual([
+      {
+        line: TASK_FORM_LABELS.given("Take out the recycling"),
+        track: "task-form-screen: given no card",
+      },
+    ]);
   });
 
   it("says under Repeats that a task for several people can't repeat", async () => {
@@ -549,6 +565,33 @@ describe("New task and Edit on the phone", () => {
       );
       expect(titleField().props.autoFocus).toBe(false);
     });
+
+    it("says a server failure in an error toast, and a refused check beside its field", async () => {
+      const onCreate = vi.fn<(task: TaskSuggestionEdits) => Promise<void>>(
+        async () => {
+          throw new Error("boom");
+        },
+      );
+      await draw(
+        <SuggestionTaskScreen
+          seed={seed}
+          onClose={onClose}
+          onCreate={onCreate}
+        />,
+      );
+      await press(AI_SUGGESTION_COPY.accept);
+      expect(state.toasts).toContainEqual(
+        expect.objectContaining({
+          tone: "error",
+          line: AI_SUGGESTION_COPY.tryAgain,
+        }),
+      );
+      await type("Points", "lots");
+      await press(AI_SUGGESTION_COPY.accept);
+      const text = screenText(tree!);
+      expect(text).toMatch(/Points must be a whole number/);
+      expect(onCreate).toHaveBeenCalledTimes(1);
+    });
   });
   describe("Make a task on a minutes row (#6062)", () => {
     const row = {
@@ -586,7 +629,9 @@ describe("New task and Edit on the phone", () => {
           due_date: "2020-12-10",
         },
       });
-      expect(state.toasts).toContainEqual({ line: AI_SUGGESTION_COPY.created });
+      expect(state.toasts).toContainEqual(
+        expect.objectContaining({ line: AI_SUGGESTION_COPY.created }),
+      );
       expect(onClose).toHaveBeenCalledTimes(1);
     });
   });

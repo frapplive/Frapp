@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Linking, Platform, StyleSheet, Text, View } from "react-native";
+import { Linking, Platform, StyleSheet, View } from "react-native";
 import {
   NOTIFICATION_PAGE_WORDS,
   conversationsChangedSummary,
@@ -13,6 +13,7 @@ import {
   useSetChapterChatLevel,
   type ChangedConversation,
 } from "@repo/hooks";
+import { canTryAgain, failureLine } from "@repo/hooks/error-copy";
 import { settingTestId } from "@repo/hooks/settings-search";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import {
@@ -46,17 +47,17 @@ import {
 } from "@/lib/use-notification-preferences-sync";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, space, text, timing } from "../theme";
+import { color, space, timing } from "../theme";
 import { TimeField } from "../ui/date-field";
 import { Header } from "../ui/header";
 import { MenuSheet, type MenuEntry } from "../ui/menu";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { clearFailure, errorToast } from "../ui/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 import { appAlert } from "@/lib/ask";
 
@@ -72,6 +73,10 @@ import { appAlert } from "@/lib/ask";
  * the switches read right offline, as today's page does.
  */
 
+/** The names their error toasts go by: a new try takes the last one down. */
+const SAVE_FAILED = "notifications-screen: save failed";
+const LEVEL_FAILED = "notifications-screen: chat level failed";
+
 const opens = <Symbol name="open" size="small" tint={color.textFaint} />;
 
 export function NotificationsScreen() {
@@ -80,7 +85,6 @@ export function NotificationsScreen() {
   const permissions = usePermissionList();
   const words = usePointWords();
   const chapterName = useCurrentChapter().data?.name ?? "";
-  const sync = useNotificationPreferencesSync();
   const level = useChapterChatLevel();
   const setLevel = useSetChapterChatLevel();
   const [levelSheet, setLevelSheet] = useState(false);
@@ -92,22 +96,48 @@ export function NotificationsScreen() {
       : undefined,
     words,
   });
+  // A change that didn't save says so in the error toast, as web's does.
+  const sync = useNotificationPreferencesSync({
+    onSaving: () => clearFailure(SAVE_FAILED),
+    onNotSaved: ({ category, error, again }) =>
+      errorToast({
+        line: failureLine(
+          error,
+          category
+            ? NOTIFICATION_PAGE_WORDS.categoryFailed(
+                rows.find((row) => row.key === category.key)?.label ??
+                  category.key,
+                category.on,
+              )
+            : NOTIFICATION_PAGE_WORDS.quietHoursFailed,
+        ),
+        track: SAVE_FAILED,
+        retry: canTryAgain(error) ? again : undefined,
+      }),
+  });
   // While a pick is in flight it shows as picked; a failure drops back.
   const shownLevel = setLevel.isPending ? setLevel.variables : level.data;
   const levelEntries: MenuEntry[] = CHAT_CHAPTER_LEVEL_OPTIONS.map(
     (option) => ({
       label: option.label,
+      track: "notifications-screen: option label",
       detail: option.description,
       icon: "notifications" as const,
       checked: option.level === shownLevel,
       disabled: setLevel.isPending,
       onSelect: () => {
         if (option.level === shownLevel || setLevel.isPending) return;
-        setLevel
-          .mutateAsync(option.level)
-          .catch(() =>
-            toast({ line: NOTIFICATION_PAGE_WORDS.chatLevelFailed }),
-          );
+        const save = () => {
+          clearFailure(LEVEL_FAILED);
+          setLevel.mutateAsync(option.level).catch((error: unknown) => {
+            errorToast({
+              line: failureLine(error, NOTIFICATION_PAGE_WORDS.chatLevelFailed),
+              track: LEVEL_FAILED,
+              retry: canTryAgain(error) ? save : undefined,
+            });
+          });
+        };
+        save();
       },
     }),
   );
@@ -125,8 +155,8 @@ export function NotificationsScreen() {
       ? "Saved preferences were unreadable and have been reset to defaults."
       : !sync.isAuthenticated
         ? "Saved on this phone only. Sign in to change the settings on your account."
-        : sync.categorySync === "retry" || sync.quietHoursSync === "retry"
-          ? "Couldn't reach the server. Change a setting again to retry."
+        : sync.categorySync === "unread" || sync.quietHoursSync === "unread"
+          ? `${NOTIFICATION_PAGE_WORDS.loadFailed}.`
           : sync.categorySync === "pending" || sync.quietHoursSync === "pending"
             ? "Saving…"
             : loading
@@ -137,9 +167,8 @@ export function NotificationsScreen() {
   const noteIsBad =
     sync.hydrationRecovered ||
     sync.persistenceFailed ||
-    sync.categorySync === "retry" ||
-    sync.quietHoursSync === "retry";
-
+    sync.categorySync === "unread" ||
+    sync.quietHoursSync === "unread";
   return (
     <Screen
       header={
@@ -189,9 +218,7 @@ export function NotificationsScreen() {
               />
             ) : null}
           </Group>
-          <Text style={styles.footnote}>
-            {NOTIFICATION_PAGE_WORDS.quietHoursLine}
-          </Text>
+          <GroupNote>{NOTIFICATION_PAGE_WORDS.quietHoursLine}</GroupNote>
         </View>
 
         <View testID={settingTestId("chapter-alerts")}>
@@ -221,6 +248,7 @@ export function NotificationsScreen() {
                 }
               />
               <Row
+                setting="conversations-you-changed"
                 size="compact"
                 title={NOTIFICATION_PAGE_WORDS.conversations}
                 meta={
@@ -245,6 +273,7 @@ export function NotificationsScreen() {
                   title={row.label}
                   trailing={
                     <Switch
+                      track="notifications-screen: row label"
                       label={row.label}
                       checked={sync.categories[row.key]}
                       disabled={loading || !sync.categoriesEditable}
@@ -255,11 +284,9 @@ export function NotificationsScreen() {
               ))}
             </Group>
           )}
-          <Text style={styles.footnote}>{chapterAlertsFootnote()}</Text>
+          <GroupNote>{chapterAlertsFootnote()}</GroupNote>
           {note ? (
-            <Text style={noteIsBad ? styles.footnoteBad : styles.footnote}>
-              {note}
-            </Text>
+            <GroupNote tone={noteIsBad ? "bad" : "muted"}>{note}</GroupNote>
           ) : null}
         </View>
       </View>
@@ -496,8 +523,11 @@ export function ConversationsYouChangedScreen() {
 
 function ConversationLevelRow({ row }: { row: ChangedConversation }) {
   const [open, setOpen] = useState(false);
-  const notify = useNotificationLevel(row.channelId, () =>
-    toast({ line: NOTIFICATION_PAGE_WORDS.conversationFailed }),
+  const notify = useNotificationLevel(row.channelId, (error) =>
+    errorToast({
+      line: failureLine(error, NOTIFICATION_PAGE_WORDS.conversationFailed),
+      track: "notifications-screen: conversation failed",
+    }),
   );
   return (
     <>
@@ -510,12 +540,14 @@ function ConversationLevelRow({ row }: { row: ChangedConversation }) {
         onOpen={notify.known ? () => setOpen(true) : undefined}
       />
       <MenuSheet
+        track="notifications-screen: row title"
         open={open}
         onClose={() => setOpen(false)}
         title={row.title}
         label={row.title}
         entries={notify.levels.map((option) => ({
           label: option.label,
+          track: "notifications-screen: option label",
           detail: option.detail,
           icon: "notifications" as const,
           checked: option.value === notify.picked,
@@ -530,16 +562,4 @@ function ConversationLevelRow({ row }: { row: ChangedConversation }) {
 
 const styles = StyleSheet.create({
   groups: { gap: space[4] },
-  footnote: {
-    ...text("meta"),
-    color: color.textMuted,
-    paddingHorizontal: space[1],
-    marginTop: space[1],
-  },
-  footnoteBad: {
-    ...text("meta"),
-    color: color.bad,
-    paddingHorizontal: space[1],
-    marginTop: space[1],
-  },
 });

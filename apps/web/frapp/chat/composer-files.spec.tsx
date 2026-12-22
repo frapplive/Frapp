@@ -8,7 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useRef, useState } from "react";
+import { useRef, useState, type ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GifResult } from "@repo/hooks";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
@@ -21,8 +21,12 @@ import {
   type ComposerState,
 } from "@repo/chat-core/composer-states";
 import { composerAnatomy, size } from "@repo/theme/tokens";
-import { composerCardSendError } from "@repo/chat-core/composer-card";
 import {
+  composerCardSendError,
+  gifComposerCard,
+} from "@repo/chat-core/composer-card";
+import {
+  acceptAttribute,
   ASK_COPY,
   ASK_POST_COPY,
   COMPOSER_CARD_WORDS,
@@ -40,7 +44,7 @@ import { emojiSources, notoPath } from "@/tests/emoji";
  * The composer's plus, step 3b of #6450 (R6Composer): Photo and GIF, the
  * photos waiting inside the box with their own remove, a pasted or dropped
  * file, and Send waiting for an upload. The upload itself is today's
- * (`useRequestChatUploadUrl`, the signed PUT), stubbed here.
+ * (`useRequestChatUploadUrls`, the signed PUT), stubbed here.
  */
 const hooks = vi.hoisted(() => ({
   gifs: { available: true, provider: "KLIPY" },
@@ -57,6 +61,7 @@ vi.mock("../ask/ask-in-channel", () => ({
 }));
 
 const toast = vi.hoisted(() => vi.fn());
+const toastDown = vi.hoisted(() => vi.fn());
 
 const { taskLabelForStub, refreshTaskMentionsStub } = vi.hoisted(() => ({
   taskLabelForStub: () => "+Task",
@@ -75,7 +80,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useRecordMentionOptions: () => ({ options: [], isLoading: false }),
   useRecordMentionLabelFor: () => taskLabelForStub,
   useRefreshTaskMentionsAfterSend: () => refreshTaskMentionsStub,
-  useRequestChatUploadUrl: () => ({ mutateAsync: hooks.mint }),
+  useRequestChatUploadUrls: () => ({ mutateAsync: hooks.mint }),
   useUploadSignedUrl: () => ({ mutateAsync: hooks.put }),
   useAutoplayGifs: () => true,
   useGifSearch: () => ({
@@ -99,9 +104,24 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useToggleGifFavorite: () => ({ mutate: vi.fn() }),
 }));
 
+const mocks = vi.hoisted(() => ({
+  prepareChatVideo: vi.fn(),
+  uploadChatVideo: vi.fn(),
+}));
+
+vi.mock("./video-prepare", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./video-prepare")>()),
+  prepareChatVideo: mocks.prepareChatVideo,
+}));
+
+vi.mock("@/lib/chat/chat-upload", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/chat/chat-upload")>()),
+  uploadChatVideo: mocks.uploadChatVideo,
+}));
+
 vi.mock("../ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ui/toast")>()),
-  toast,
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast, toastDown),
 }));
 
 beforeEach(() => {
@@ -109,14 +129,20 @@ beforeEach(() => {
   hooks.gifs = { available: true, provider: "KLIPY" };
   hooks.results = [];
   let next = 0;
-  hooks.mint.mockImplementation(async () => {
-    next += 1;
-    return {
-      upload_url: `https://storage.test/put/${next}`,
-      storage_path: `chat/c1/${next}.png`,
-    };
-  });
+  hooks.mint.mockImplementation(
+    async ({ body }: { body: { files: unknown[] } }) => ({
+      tickets: body.files.map(() => {
+        next += 1;
+        return {
+          upload_url: `https://storage.test/put/${next}`,
+          storage_path: `chat/c1/${next}.png`,
+        };
+      }),
+    }),
+  );
   hooks.put.mockResolvedValue(undefined);
+  mocks.prepareChatVideo.mockReset();
+  mocks.uploadChatVideo.mockReset();
   toast.mockReset();
   URL.createObjectURL = vi.fn(() => "blob:picked");
   URL.revokeObjectURL = vi.fn();
@@ -252,10 +278,12 @@ describe("the composer's plus", () => {
     ).toEqual([COMPOSER_WORDS.photo, COMPOSER_WORDS.gif]);
   });
 
-  it("opens the file picker from Photo", async () => {
+  it("opens the file picker from Photo, accepting images and chat video types", async () => {
     const user = userEvent.setup();
     render(<Harness onSendGif={vi.fn()} />);
-    const click = vi.spyOn(fileInput(), "click").mockImplementation(() => {});
+    const input = fileInput();
+    expect(input.accept).toBe(`image/*,${acceptAttribute("video")}`);
+    const click = vi.spyOn(input, "click").mockImplementation(() => {});
     await user.click(screen.getByRole("button", { name: COMPOSER_WORDS.add }));
     await user.click(
       await screen.findByRole("menuitem", { name: COMPOSER_WORDS.photo }),
@@ -447,6 +475,35 @@ describe("photos waiting in the box", () => {
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
   });
 
+  it("asks for a whole pick's upload links in one request (#8530)", async () => {
+    hooks.mint.mockClear();
+    hooks.put.mockClear();
+    render(<Harness onSend={vi.fn()} />);
+    fireEvent.change(fileInput(), {
+      target: {
+        files: [
+          photo("one.png"),
+          photo("two.png"),
+          new File(["c"], "three.pdf", { type: "application/pdf" }),
+        ],
+      },
+    });
+
+    await waitFor(() => expect(hooks.put).toHaveBeenCalledTimes(3));
+    expect(hooks.mint).toHaveBeenCalledTimes(1);
+    expect(hooks.mint).toHaveBeenCalledWith({
+      id: expect.any(String),
+      signal: expect.any(AbortSignal),
+      body: {
+        files: [
+          expect.objectContaining({ filename: "one.png" }),
+          expect.objectContaining({ filename: "two.png" }),
+          expect.objectContaining({ filename: "three.pdf" }),
+        ],
+      },
+    });
+  });
+
   it("sends the photos with the words, then empties the row", async () => {
     const onSend = vi.fn();
     const user = userEvent.setup();
@@ -537,13 +594,17 @@ describe("photos waiting in the box", () => {
         ],
       },
     });
-    expect(toast).toHaveBeenCalledWith({ line: COMPOSER_WORDS.wrongType });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: COMPOSER_WORDS.wrongType }),
+    );
     fireEvent.change(fileInput(), {
       target: {
         files: Array.from({ length: 12 }, (_, i) => photo(`p${i}.png`)),
       },
     });
-    expect(toast).toHaveBeenCalledWith({ line: COMPOSER_WORDS.tooMany(10) });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: COMPOSER_WORDS.tooMany(10) }),
+    );
     expect(await screen.findAllByRole("listitem")).toHaveLength(10);
   });
 
@@ -557,9 +618,11 @@ describe("photos waiting in the box", () => {
         ],
       },
     });
-    expect(toast).toHaveBeenCalledWith({
-      line: `${COMPOSER_WORDS.wrongType}. ${COMPOSER_WORDS.tooMany(10)}`,
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: `${COMPOSER_WORDS.wrongType}. ${COMPOSER_WORDS.tooMany(10)}`,
+      }),
+    );
   });
 
   it("keeps the photos waiting when the conversation is opened again", async () => {
@@ -574,15 +637,97 @@ describe("photos waiting in the box", () => {
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
 
-  it("drops a photo whose upload failed, and says so", async () => {
-    hooks.mint.mockRejectedValue(new Error("Failed to fetch"));
+  it.each([
+    ["a dropped connection", new Error("Failed to fetch")],
+    [
+      "the upload limit outlasting the waits",
+      { statusCode: 429, message: "Too Many Requests" },
+    ],
+  ])(
+    "keeps a photo that failed on %s with its retry mark, says so once, and tries it again (#8544)",
+    async (_, error) => {
+      hooks.mint.mockRejectedValue(error);
+      render(<Harness />);
+      fireEvent.change(fileInput(), { target: { files: [photo()] } });
+      await waitFor(() => expect(toast).toHaveBeenCalled());
+      expect(toast.mock.calls[0]![0].line).toBe(COMPOSER_WORDS.photosFailed(1));
+      expect(toast.mock.calls[0]![0].retry).toEqual(expect.any(Function));
+      // Nothing over the box: Send's own reason is all that names it.
+      expect(document.querySelector('[data-part="status"]')).toBeNull();
+      expect(screen.getByRole("listitem")).toBeInTheDocument();
+      hooks.mint.mockClear();
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: COMPOSER_WORDS.uploadFailed("beach.png"),
+        }),
+      );
+      await waitFor(() => expect(hooks.mint).toHaveBeenCalledOnce());
+    },
+  );
+
+  it("drops a file the server refused, saying why with no Try again (#8544)", async () => {
+    hooks.mint.mockRejectedValue({ statusCode: 403, message: "Forbidden" });
     render(<Harness />);
     fireEvent.change(fileInput(), { target: { files: [photo()] } });
-    await waitFor(() => expect(toast).toHaveBeenCalled());
-    expect(toast.mock.calls[0]![0].line).toMatch(
-      COMPOSER_WORDS.uploadFailed("beach.png"),
-    );
+    await waitFor(() => expect(toast).toHaveBeenCalledOnce());
+    expect(toast.mock.calls[0]![0].retry).toBeUndefined();
     expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
+  });
+
+  it("stages a picked .mov with its poster, 0:42 length chip, progress ring, and Send waiting until uploaded", async () => {
+    let reportProgress: ((sent: number, total: number) => void) | undefined;
+    let land: ((att: unknown) => void) | undefined;
+    mocks.prepareChatVideo.mockResolvedValue({
+      blob: new Blob(["stripped"], { type: "video/quicktime" }),
+      seconds: 42,
+      width: 1280,
+      height: 720,
+      poster: new Blob(["jpg"], { type: "image/jpeg" }),
+      thumbhash: "abc",
+    });
+    mocks.uploadChatVideo.mockImplementation(
+      ({ onProgress }: { onProgress?: (s: number, t: number) => void }) => {
+        reportProgress = onProgress;
+        return new Promise((resolve) => {
+          land = resolve;
+        });
+      },
+    );
+
+    render(<Harness />);
+    const clip = new File([new Uint8Array(2048)], "rush.mov", {
+      type: "video/quicktime",
+    });
+    fireEvent.change(fileInput(), { target: { files: [clip] } });
+
+    const waiting = await screen.findByRole("img", {
+      name: COMPOSER_WORDS.uploading("rush.mov"),
+    });
+    expect(waiting).toBeInTheDocument();
+    expect(screen.getByText("0:42")).toBeInTheDocument();
+    expect(send()).toHaveAttribute("aria-disabled", "true");
+
+    act(() => reportProgress?.(500, 1000));
+    expect(
+      screen.getByRole("progressbar", { name: COMPOSER_WORDS.uploadProgress }),
+    ).toHaveAttribute("aria-valuenow", "50");
+
+    await act(async () => {
+      land?.({
+        storagePath: "chat/c1/rush.mov",
+        filename: "rush.mov",
+        contentType: "video/quicktime",
+        byteSize: 2048,
+        durationSeconds: 42,
+      });
+    });
+
+    expect(
+      await screen.findByRole("img", { name: "rush.mov" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("0:42")).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(send()).toHaveAttribute("aria-disabled", "false");
   });
 });
 
@@ -1217,6 +1362,90 @@ describe("asking Frapp from a channel's composer", () => {
   });
 });
 
+describe("a GIF waiting in the box", () => {
+  const waiting = (
+    name: string,
+    card: Partial<NonNullable<ComponentProps<typeof Composer>["card"]>> = {},
+  ) => (
+    <Composer
+      placeholder="Message # general"
+      draft=""
+      onDraftChange={() => undefined}
+      target={{
+        kind: "card",
+        card: gifComposerCard({
+          id: name,
+          url: `https://static.klipy.com/${name}.gif`,
+          width: 320,
+          height: 180,
+          title: name,
+        } as Parameters<typeof gifComposerCard>[0]),
+      }}
+      onCancelTarget={() => undefined}
+      onSaveEdit={() => Promise.resolve()}
+      onTyping={() => undefined}
+      onSend={vi.fn()}
+      onSendGif={vi.fn()}
+      card={{
+        editing: false,
+        onEdit: vi.fn(),
+        onRemove: vi.fn(),
+        onSend: async () => undefined,
+        onStageGif: vi.fn(),
+        ...card,
+      }}
+    />
+  );
+
+  it("is the picture with one remove; a press on it opens the picker again", async () => {
+    const onRemove = vi.fn();
+    render(waiting("wave", { onRemove }));
+    const user = userEvent.setup();
+    const change = screen.getByRole("button", {
+      name: COMPOSER_CARD_WORDS.changeGif,
+    });
+    await user.click(change);
+    expect(
+      await screen.findByRole("searchbox", {
+        name: GIF_PICKER_WORDS.field("KLIPY"),
+      }),
+    ).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await user.click(
+      screen.getByRole("button", { name: COMPOSER_CARD_WORDS.remove("GIF") }),
+    );
+    expect(onRemove).toHaveBeenCalledOnce();
+  });
+
+  it("starts clean when another takes its place: no old picture, no old refusal", async () => {
+    toast.mockClear();
+    toastDown.mockClear();
+    const onSend = () =>
+      Promise.reject(
+        composerCardSendError({ error: "", cause: { statusCode: 503 } }),
+      );
+    const { rerender } = render(waiting("wave", { onSend }));
+    const picture = () =>
+      screen
+        .getByRole("button", { name: COMPOSER_CARD_WORDS.changeGif })
+        .querySelector("img");
+    const first = picture();
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: COMPOSER_WORDS.send }));
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    expect(toastDown).not.toHaveBeenCalled();
+    rerender(waiting("clap", { onSend }));
+    expect(toastDown).toHaveBeenCalledOnce();
+    // A new element: a reused one shows the last GIF until this one loads.
+    expect(picture()).not.toBe(first);
+    expect(picture()).toHaveAttribute(
+      "src",
+      "https://static.klipy.com/clap.gif",
+    );
+  });
+});
+
 describe("a waiting card's foot and its failed Send (#8279)", () => {
   const drawCard = (
     onSend: () => Promise<void>,
@@ -1266,15 +1495,17 @@ describe("a waiting card's foot and its failed Send (#8279)", () => {
         }),
       ),
     );
+    toast.mockClear();
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: COMPOSER_WORDS.send }));
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("You can't post in this channel.");
-    expect(
-      within(alert).queryByRole("button", { name: COMPOSER_CARD_WORDS.retry }),
-    ).toBeNull();
-    await user.click(within(alert).getByRole("button", { name: /^Remove/ }));
-    expect(onRemove).toHaveBeenCalledOnce();
+    // Said once in an error toast (#8544), with no Try again: the card
+    // keeps its own remove.
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    expect(toast.mock.calls[0]![0].line).toBe(
+      `${COMPOSER_CARD_WORDS.couldntSend}. You can't post in this channel.`,
+    );
+    expect(toast.mock.calls[0]![0].retry).toBeUndefined();
+    expect(onRemove).not.toHaveBeenCalled();
   });
 
   it("keeps Retry when the send may go through next time", async () => {
@@ -1283,12 +1514,11 @@ describe("a waiting card's foot and its failed Send (#8279)", () => {
         composerCardSendError({ error: "", cause: { statusCode: 503 } }),
       ),
     );
+    toast.mockClear();
     await userEvent
       .setup()
       .click(screen.getByRole("button", { name: COMPOSER_WORDS.send }));
-    const alert = await screen.findByRole("alert");
-    expect(
-      within(alert).getByRole("button", { name: COMPOSER_CARD_WORDS.retry }),
-    ).toBeTruthy();
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    expect(toast.mock.calls[0]![0].retry).toEqual(expect.any(Function));
   });
 });

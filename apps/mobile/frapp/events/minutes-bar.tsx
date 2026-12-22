@@ -1,17 +1,17 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import { type ReactNode, useState } from "react";
 import type { GestureResponderEvent } from "react-native";
 import { useRouter } from "expo-router";
 import { MINUTES_BAR_WORDS, useMinutesBar } from "@repo/hooks/meeting-capture";
 import type { EventPage } from "@repo/hooks/event-page";
 import { MinutesStartError, useStartMinutes } from "@repo/hooks/start-minutes";
-import { errorCopy } from "@repo/hooks/error-copy";
 import { useSendMeetingTranscript } from "@repo/hooks/meeting-transcript";
-import { MEETING_TRANSCRIPT_COPY } from "@repo/validation";
+import { MEETING_TRANSCRIPT_COPY, MEETING_NOTES_COPY } from "@repo/validation";
 import { pickTranscriptText } from "../minutes/pick-transcript";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import { minutesPath } from "../shell/places";
 import { Menu, useMenu } from "../ui/menu";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
 
@@ -75,11 +75,12 @@ export function useMinutesStart(
       });
       return started.id;
     } catch (error) {
-      toast({
+      errorToast({
         line:
           error instanceof MinutesStartError
             ? error.message
-            : errorCopy(error),
+            : failureLine(error, MEETING_NOTES_COPY.startFailed),
+        track: "minutes-bar: message",
       });
       return null;
     }
@@ -109,7 +110,10 @@ export function useMinutesStart(
       : null;
     setGoing(false);
     // The page's minutes slot shows Drafting minutes once the draft is in.
-    if (sent) toast({ line: sent.ok ? MEETING_TRANSCRIPT_COPY.sent : sent.problem });
+    if (sent) {
+      if (sent.ok) toast({ line: MEETING_TRANSCRIPT_COPY.sent });
+      else errorToast({ line: sent.problem, track: "minutes-bar: not sent" });
+    }
   }
 
   return {

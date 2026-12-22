@@ -7,7 +7,7 @@ import { WEB_FLIP_MAP } from "@/frapp/flip-map.js";
 
 /**
  * Everything that draws its own back arrow or X has an address, and Back does
- * what that arrow does (rulebook § 8, Paul 2026-11-25, #6034). Walks every
+ * what that arrow does (Paul 2026-11-25, #6034). Walks every
  * page of the app (`app/(frapp)` since the flip, #6460) against the address
  * table in `@repo/validation` (`web-addresses.ts`, which the phone maps
  * links from), and that table against the spec's § Addresses, so a new page fails here

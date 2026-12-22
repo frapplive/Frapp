@@ -1,3 +1,4 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import { Fragment, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import {
@@ -51,19 +52,23 @@ import { Group, Row, type SpokenAction } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { channelPinnedPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { useChannelRowMenus } from "./channel-row-menu";
 import { ThreadRows } from "./thread-rows";
-import { UnreadCount, UnreadDot } from "./unread-marks";
+import { UnreadCount, UnreadDot } from "../ui/unread-marks";
 
 /**
  * A fold or a filter that didn't save: the hook re-reads what is saved,
  * and this says so, in web's words.
  */
 const SAVE_FAILED = {
-  onError: () => toast({ line: SIDEBAR_SAVE_FAILED_LINE }),
+  onError: (error: unknown) =>
+    errorToast({
+      line: failureLine(error, SIDEBAR_SAVE_FAILED_LINE),
+      track: "channel-list: sidebar save failed line",
+    }),
 };
 
 /** Each filter entry's glyph (the entries are `channelListFilterMenu`'s). */
@@ -98,7 +103,7 @@ export type ListedChannel = {
  *
  * A row shows a count only where something addresses the member (a
  * mention), a dot where there is something new, and nothing where the
- * counts could not be read: unknown is never drawn as read (P5.9). Direct
+ * counts could not be read: unknown is never drawn as read. Direct
  * messages are not here; they are the Messages tab.
  *
  * Unread only, Hide muted and Fold all are under the filter symbol at the
@@ -180,6 +185,7 @@ export function ChannelList({
   const setFilter = useSetSidebarFilter(SAVE_FAILED);
   const setCollapsed = useSetSidebarSectionCollapsed(SAVE_FAILED);
   const filterMenu = useMenu();
+  const filterButton = useRef<View>(null);
   const categoryRows = useMemo(
     () => (categoriesQuery.data ?? []) as ChapterCategoryRow[],
     [categoriesQuery.data],
@@ -301,6 +307,7 @@ export function ChannelList({
       ? entry
       : {
           label: entry.label,
+          track: `Channel filter: ${entry.kind}`,
           icon: FILTER_SYMBOL[entry.kind],
           checked: entry.checked,
           onSelect: entry.onSelect,
@@ -317,13 +324,15 @@ export function ChannelList({
           onPress={menus.newChannel}
         />
       ) : null}
-      <IconButton
-        symbol="filter"
-        label={filtersOn ? FILTER_CHANNELS_ON_LABEL : FILTER_CHANNELS_LABEL}
-        tone={filtersOn ? "on" : "plain"}
-        held={filterMenu.at !== null}
-        onPress={filterMenu.openAt}
-      />
+      <View ref={filterButton} collapsable={false}>
+        <IconButton
+          symbol="filter"
+          label={filtersOn ? FILTER_CHANNELS_ON_LABEL : FILTER_CHANNELS_LABEL}
+          tone={filtersOn ? "on" : "plain"}
+          held={filterMenu.at !== null}
+          onPress={(event) => filterMenu.openAt(event, filterButton.current)}
+        />
+      </View>
       <Menu at={filterMenu.at} entries={listMenu} onClose={filterMenu.close} />
       {menus.node}
     </View>
@@ -372,6 +381,7 @@ export function ChannelList({
         title={UNREAD_ONLY_LABEL}
         action={
           <LinkButton
+            track="channel-list: show all label"
             size="meta"
             label={showAllLabel(listed.length)}
             onPress={() => setFilter.mutate({ unread_only: false })}

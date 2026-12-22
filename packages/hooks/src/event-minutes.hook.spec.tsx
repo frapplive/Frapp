@@ -42,7 +42,9 @@ const query = (data: unknown, error: unknown = null) => ({
   refetch: vi.fn(),
 });
 
-vi.mock("./use-now", () => ({ useNow: () => Date.parse("2026-12-01T12:00:00Z") }));
+vi.mock("./use-now", () => ({
+  useNow: () => Date.parse("2026-12-01T12:00:00Z"),
+}));
 vi.mock("./use-user", () => ({ useViewerUserId: () => "me" }));
 vi.mock("./use-members", () => ({
   useMemberDisplayNames: () => ({
@@ -53,8 +55,7 @@ vi.mock("./use-members", () => ({
 }));
 vi.mock("./chapter-gates", () => ({ useMeetingsOn: () => state.on }));
 vi.mock("./use-chapters", () => ({
-  useCurrentChapter: () =>
-    query(state.chapterRead ? { id: "c1" } : undefined),
+  useCurrentChapter: () => query(state.chapterRead ? { id: "c1" } : undefined),
 }));
 vi.mock("./coming-up-tracking", () => ({
   useComingUpTracking: () => ({ tracking: state.tracking }),
@@ -74,6 +75,8 @@ vi.mock("./use-meetings", () => ({
     state.draftingPending ? query(undefined) : query(state.drafting),
   useUpdateMeeting: () => ({ mutateAsync: state.update }),
   usePostMeeting: () => ({ mutateAsync: vi.fn() }),
+  useLinkMeetingEvent: () => ({ mutateAsync: vi.fn() }),
+  useUnlinkMeetingEvent: () => ({ mutateAsync: vi.fn() }),
 }));
 
 function meeting(fields: Record<string, unknown> = {}) {
@@ -85,7 +88,17 @@ function meeting(fields: Record<string, unknown> = {}) {
     status: "posted",
     posted_by: "poster",
     posted_at: "2026-11-29T13:05:00Z",
-    sections: ["tldr", "summary", "dates", "decisions", "action_items", "tabled", "announcements", "discussion_log", "attendees"],
+    sections: [
+      "tldr",
+      "summary",
+      "dates",
+      "decisions",
+      "action_items",
+      "tabled",
+      "announcements",
+      "discussion_log",
+      "attendees",
+    ],
     transcript: null,
     can_edit: false,
     content: {
@@ -106,10 +119,19 @@ function meeting(fields: Record<string, unknown> = {}) {
       ],
       action_items: [
         { text: "Order chairs", owner_user_id: "tess", due_date: null },
-        { text: "Submit your housing form", owner_user_id: "me", due_date: "2026-12-03" },
+        {
+          text: "Submit your housing form",
+          owner_user_id: "me",
+          due_date: "2026-12-03",
+        },
       ],
       tabled: [
-        { text: "Parking spots", first_meeting_id: null, first_start_time: null, times: 1 },
+        {
+          text: "Parking spots",
+          first_meeting_id: null,
+          first_start_time: null,
+          times: 1,
+        },
       ],
       announcements: "Dues are open\nFormal is in February",
       discussion_log: "Kitchen crews\n- Three on a crew\nFormal\n- Moved",
@@ -125,7 +147,10 @@ beforeEach(() => {
   state.meeting = meeting();
   state.meetingError = null;
   state.marks = [];
-  state.tracking = [{ event: { id: "e2" }, tasks: [] }, { event: null, tasks: [] }];
+  state.tracking = [
+    { event: { id: "e2" }, tasks: [] },
+    { event: null, tasks: [] },
+  ];
   state.on = true;
   state.chapterRead = true;
   state.enabled = [];
@@ -183,9 +208,18 @@ describe("useEventMinutes", () => {
       content: {
         ...meeting().content,
         action_items: [
-          { text: "Order chairs", owner_user_id: TESS_ID, due_date: "2026-12-11" },
+          {
+            text: "Order chairs",
+            owner_user_id: TESS_ID,
+            due_date: "2026-12-11",
+          },
           { text: "Ask about a washer", owner_user_id: null, due_date: null },
-          { text: "Submit your housing form", owner_user_id: null, due_date: null, audience: "invited" },
+          {
+            text: "Submit your housing form",
+            owner_user_id: null,
+            due_date: null,
+            audience: "invited",
+          },
         ],
       },
     });
@@ -195,7 +229,10 @@ describe("useEventMinutes", () => {
     expect(minutes.tabs).toEqual(["summary", "notes", "tasks", "people"]);
     expect(minutes.summary.yours).toEqual([]);
     // Read only: a draft offers no event from Coming up.
-    expect(minutes.summary.comingUp.map((row) => row.eventId)).toEqual([null, null]);
+    expect(minutes.summary.comingUp.map((row) => row.eventId)).toEqual([
+      null,
+      null,
+    ]);
     expect(minutes.notes.decisions).toHaveLength(2);
     expect(minutes.tasks.named.map((row) => row.title)).toEqual([
       "Order chairs",
@@ -208,8 +245,9 @@ describe("useEventMinutes", () => {
 
     // A name set on the tab shows at once, through the editor's draft.
     act(() => {
-      const items = minutes.editor.draft.content.action_items.map((item, index) =>
-        index === 1 ? { ...item, owner_user_id: TESS_ID } : item,
+      const items = minutes.editor.draft.content.action_items.map(
+        (item, index) =>
+          index === 1 ? { ...item, owner_user_id: TESS_ID } : item,
       );
       minutes.editor.edit({ action_items: items });
     });
@@ -266,9 +304,9 @@ describe("useEventMinutes", () => {
     expect(answer.tabs).toEqual(["summary", "notes", "tasks", "people"]);
     // Tasks are built from the marks once they are read.
     if (answer.tasks.status !== "ready") throw new Error(answer.tasks.status);
-    expect(answer.tasks.open.map((row) => [row.index, row.status, row.taskId])).toEqual([
-      [1, "overdue", "t1"],
-    ]);
+    expect(
+      answer.tasks.open.map((row) => [row.index, row.status, row.taskId]),
+    ).toEqual([[1, "overdue", "t1"]]);
     expect(answer.postedLine).toMatch(/^Minutes posted by Elias Brandt at \d/);
     // Only the reader's own, with where its task stands.
     expect(answer.summary.yours).toEqual([
@@ -284,7 +322,9 @@ describe("useEventMinutes", () => {
       heading: "In short",
       lines: ["Housing forms are due Thursday", "Formal moves to February 20"],
     });
-    expect(answer.summary.comingUp.map((row) => [row.day, row.eventId])).toEqual([
+    expect(
+      answer.summary.comingUp.map((row) => [row.day, row.eventId]),
+    ).toEqual([
       ["Friday, December 4", "e2"],
       ["Wednesday, December 9", null],
     ]);
@@ -319,7 +359,10 @@ describe("useEventMinutes", () => {
   });
 
   it("adds the transcript row, with no length: posting deleted the recording", () => {
-    state.meeting = meeting({ transcript: "Speaker 1: Hello.", can_edit: true });
+    state.meeting = meeting({
+      transcript: "Speaker 1: Hello.",
+      can_edit: true,
+    });
     const answer = renderHook(() => useEventMinutes("e1")).result.current;
     if (answer.status !== "posted") throw new Error(answer.status);
     expect(answer.canEdit).toBe(true);
@@ -347,7 +390,9 @@ describe("useEventMinutes", () => {
     });
     const answer = renderHook(() => useEventMinutes("e1")).result.current;
     if (answer.status !== "posted") throw new Error(answer.status);
-    expect(answer.notes.parts.find((row) => row.part === "discussion_log")).toEqual({
+    expect(
+      answer.notes.parts.find((row) => row.part === "discussion_log"),
+    ).toEqual({
       part: "discussion_log",
       label: "Discussion",
       count: null,
@@ -386,7 +431,8 @@ describe("useMinutesPart", () => {
 
   it("opens the transcript with its voices and the members it names", () => {
     state.meeting = meeting({
-      transcript: "Elias Brandt: Next is kitchen crews.\nSpeaker 4: More nights?",
+      transcript:
+        "Elias Brandt: Next is kitchen crews.\nSpeaker 4: More nights?",
     });
     const page = renderHook(() => useMinutesPart("e1", "transcript")).result
       .current;
@@ -434,48 +480,46 @@ describe("useMeetingMinutes (#7809)", () => {
     const withEvent = renderHook(() => useMeetingMinutes("m1")).result.current;
     expect(withEvent.status).toBe("elsewhere");
     state.meeting = meeting({ event_id: null, status: "draft" });
-    expect(renderHook(() => useMeetingMinutes("m1")).result.current.status).toBe(
-      "elsewhere",
-    );
+    expect(
+      renderHook(() => useMeetingMinutes("m1")).result.current.status,
+    ).toBe("elsewhere");
   });
 
   it("says minutes that are gone are gone, and a failed read can be tried again", () => {
     state.meeting = undefined;
     state.meetingError = { status: 404 };
-    expect(renderHook(() => useMeetingMinutes("m1")).result.current.status).toBe(
-      "none",
-    );
+    expect(
+      renderHook(() => useMeetingMinutes("m1")).result.current.status,
+    ).toBe("none");
     state.meetingError = { status: 500 };
-    expect(renderHook(() => useMeetingMinutes("m1")).result.current.status).toBe(
-      "error",
-    );
+    expect(
+      renderHook(() => useMeetingMinutes("m1")).result.current.status,
+    ).toBe("error");
     state.meetingError = null;
-    expect(renderHook(() => useMeetingMinutes("m1")).result.current.status).toBe(
-      "loading",
-    );
+    expect(
+      renderHook(() => useMeetingMinutes("m1")).result.current.status,
+    ).toBe("loading");
     state.on = false;
-    expect(renderHook(() => useMeetingMinutes("m1")).result.current.status).toBe(
-      "none",
-    );
+    expect(
+      renderHook(() => useMeetingMinutes("m1")).result.current.status,
+    ).toBe("none");
     // The chapter not read yet is not meetings off: it waits, never "gone".
     state.chapterRead = false;
-    expect(renderHook(() => useMeetingMinutes("m1")).result.current.status).toBe(
-      "loading",
-    );
+    expect(
+      renderHook(() => useMeetingMinutes("m1")).result.current.status,
+    ).toBe("loading");
   });
 
   it("opens a part of them on its own page, and hands one of minutes with an event on", () => {
     state.meeting = meeting({ event_id: null });
-    const read = renderHook(() =>
-      useMeetingMinutesPart("m1", "announcements"),
-    ).result.current;
+    const read = renderHook(() => useMeetingMinutesPart("m1", "announcements"))
+      .result.current;
     expect(read.page.status).toBe("ready");
     expect(read.elsewhere).toBeNull();
     // Minutes with an event now: the page takes the part on to them.
     state.meeting = meeting();
-    const moved = renderHook(() =>
-      useMeetingMinutesPart("m1", "announcements"),
-    ).result.current;
+    const moved = renderHook(() => useMeetingMinutesPart("m1", "announcements"))
+      .result.current;
     expect(moved.page.status).toBe("loading");
     expect(moved.elsewhere?.event_id).toBe("e1");
   });

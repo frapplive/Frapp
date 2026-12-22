@@ -1,13 +1,8 @@
 #!/usr/bin/env node
 //
 // Whether a target has applied exactly the migrations a dump was taken under.
-// One judgement, two readers:
-//   - `db-restore.sh --data-only` refuses to load when it has not, because rows
-//     go only into the schema they were dumped from;
-//   - `chapter-move-run.mjs plan` says so first, read-only, which is how move
-//     day learns that production still has to be deployed to staging's commit.
-// `plan` saying the two match and the load then refusing is the failure this
-// file exists to rule out, so neither reader compares the lists itself.
+// `db-restore.sh --data-only` refuses to load when it has not, because rows go
+// only into the schema they were dumped from.
 //
 //   node scripts/lib/dump-ledger.mjs --dump <versions-file> --target <versions-file>
 //
@@ -15,8 +10,8 @@
 // scripts/lib/dump-ledger-versions.awk, the target's from
 // `select version from supabase_migrations.schema_migrations`. Exits 0 and
 // prints the count when they match; exits 1 and prints the difference on
-// stderr when they do not. The lines it prints are the ones
-// `safeLoadLines` (scripts/chapter-move.mjs) lets a public log show.
+// stderr when they do not. It prints migration versions and nothing from a
+// row, because this repository's logs are public.
 //
 // Unit tests: scripts/ci/__tests__/dump-ledger.test.mjs.
 

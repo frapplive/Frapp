@@ -177,7 +177,7 @@ export class ChatReportService {
    * the member could already render — a message in a private channel or a DM
    * they are not in is a 403, and one outside their chapter is normalized to a
    * 404 so the two cannot be told apart. `'read'` rather than `'post'` is
-   * deliberate for the same reason bookmarks use it: reporting is not authoring
+   * deliberate: reporting is not authoring
    * channel content, and a member must be able to report in a read-only channel
    * (`#announcements`) they can read but cannot write to.
    *
@@ -1025,9 +1025,8 @@ export class ChatReportService {
  *
  * Polls come in two shapes, and both are read: web's `/poll` and New poll
  * dialog and mobile's New poll sheet post `kind: 'poll'` with `payload.options: [{ id, label }]`
- * (both built by chat-core's `buildPollMessage`), and the older
- * `POST /v1/channels/:id/polls` writes
- * `type: 'POLL'` with `metadata.options: string[]` (`PollService.createPoll`).
+ * (both built by chat-core's `buildPollMessage`), and older
+ * polls are `type: 'POLL'` with `metadata.options: string[]`.
  * A malformed card falls back to `content`, the same as any other message:
  * this runs on the filing path and must not fail it.
  *

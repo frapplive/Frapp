@@ -19,7 +19,7 @@ import { RadioGroup, RadioRow } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /**
  * New minutes on the phone (#8191), where New's New minutes opens it: web's
@@ -38,7 +38,7 @@ export function NewMinutesScreen() {
   const actions = useNewMinutesActions(choices, {
     onStarted: (id) => router.replace(asRoute(minutesPath(id))),
     onOpen: (opening) => router.replace(asRoute(minutesOpeningRoute(opening))),
-    onFailed: (line) => toast({ line }),
+    onFailed: (line) => errorToast({ line, track: "new-minutes-screen: line" }),
   });
 
   let body;
@@ -68,11 +68,18 @@ export function NewMinutesScreen() {
           title={WORDS.pick}
           action={
             hidden > 0 ? (
-              <LinkButton label={WORDS.showOlder} onPress={() => setOlder(true)} />
+              <LinkButton
+                label={WORDS.showOlder}
+                onPress={() => setOlder(true)}
+              />
             ) : undefined
           }
         />
-        <RadioGroup label={WORDS.pick} value={choices.picked} onChange={actions.pick}>
+        <RadioGroup
+          label={WORDS.pick}
+          value={choices.picked}
+          onChange={actions.pick}
+        >
           {shown.map((row) => (
             <RadioRow
               key={row.eventId}

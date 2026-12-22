@@ -1,3 +1,4 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import { useCallback, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
@@ -13,13 +14,13 @@ import { IconButton } from "../ui/button";
 import { Header } from "../ui/header";
 import { ViewOnly } from "../ui/locked";
 import { MenuSheet } from "../ui/menu";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /**
  * Who can on a feature page, on the phone (3F7, #7449; R12Phones): the
@@ -30,8 +31,11 @@ import { toast } from "../ui/toast";
  */
 function useWhoCanHere() {
   const onError = useCallback(
-    (holder: { name: string }) =>
-      toast({ line: permissionToggleFailed(holder) }),
+    (holder: { name: string }, error: unknown) =>
+      errorToast({
+        line: failureLine(error, permissionToggleFailed(holder)),
+        track: "who-can: permission toggle failed",
+      }),
     [],
   );
   return useWhoCan(onError);
@@ -68,7 +72,7 @@ export function WhoCanGroup({
           ))}
         </Group>
       )}
-      <Text style={styles.footnote}>{WHO_CAN_FOOTNOTE}</Text>
+      <GroupNote>{WHO_CAN_FOOTNOTE}</GroupNote>
     </View>
   );
 }
@@ -124,6 +128,7 @@ export function PermissionScreen({
                 title={tier.name}
                 trailing={
                   <Switch
+                    track="who-can: tier name"
                     label={tier.name}
                     checked={held}
                     locked={view.canEdit ? reason : true}
@@ -134,7 +139,7 @@ export function PermissionScreen({
               />
             ))}
           </Group>
-          <Text style={styles.footnote}>{WHO_CAN_FOOTNOTE}</Text>
+          <GroupNote>{WHO_CAN_FOOTNOTE}</GroupNote>
         </View>
         {view.rolesApart.length > 0 ||
         (view.canEdit && view.addable.length > 0) ? (
@@ -150,6 +155,7 @@ export function PermissionScreen({
                   trailing={
                     removable && !pending ? (
                       <IconButton
+                        track="who-can: take away"
                         symbol="close"
                         size="small"
                         label={WHO_CAN_WORDS.takeAway(role.name)}
@@ -168,7 +174,7 @@ export function PermissionScreen({
                 />
               ) : null}
             </Group>
-            <Text style={styles.footnote}>{WHO_CAN_ROLES_FOOTNOTE}</Text>
+            <GroupNote>{WHO_CAN_ROLES_FOOTNOTE}</GroupNote>
           </View>
         ) : null}
       </View>
@@ -179,6 +185,7 @@ export function PermissionScreen({
         label={WHO_CAN_WORDS.addRole}
         entries={view.addable.map((role) => ({
           label: role.name,
+          track: "who-can: role name",
           icon: "people" as const,
           onSelect: () => view.add(role),
         }))}
@@ -190,10 +197,4 @@ export function PermissionScreen({
 const styles = StyleSheet.create({
   groups: { gap: space[4] },
   line: { ...text("label"), color: color.textMuted },
-  footnote: {
-    ...text("meta"),
-    color: color.textMuted,
-    paddingHorizontal: space[1],
-    marginTop: space[1],
-  },
 });

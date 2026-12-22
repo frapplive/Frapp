@@ -26,15 +26,18 @@ import {
   type BackworkViewer,
   type LibraryRow,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
+import { useKeptView } from "@repo/hooks/kept-view";
 import {
   ZipTooLargeError,
   buildBackworkZip,
   saveBlob,
   zipEntryNames,
 } from "@/lib/backwork-zip";
-import { toastLine } from "../../root/toast-bridge";
-import { ActiveFilterChips, FilterRowsBody } from "../../ui/active-filter-chips";
+import {
+  ActiveFilterChips,
+  FilterRowsBody,
+} from "../../ui/active-filter-chips";
 import { Face } from "../../ui/face";
 import { SearchField } from "../../ui/field";
 import type { MenuEntry } from "../../ui/menu";
@@ -43,7 +46,7 @@ import { Group } from "../../ui/row";
 import { LinkButton, SectionHeader } from "../../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../../ui/states";
 import { S } from "../../ui/symbol";
-import { toast } from "../../ui/toast";
+import { errorToast, toast } from "../../ui/toast";
 import { ResourceRow } from "../resource-rows";
 import { saveBackworkFile } from "./backwork-file";
 import {
@@ -93,7 +96,7 @@ export function BackworkView({
 }) {
   const library = useBackworkLibrary(true);
   const drafts = useBackworkDraftCount(viewer.uploads);
-  const [typed, setTyped] = useState("");
+  const [typed, setTyped] = useKeptView("backwork:search", "");
   // The field keeps up with the keys; the list follows a moment behind.
   const query = useDeferredValue(typed);
   const search = useBackworkSearch(library.rows, query);
@@ -175,7 +178,7 @@ function DraftsLine({ count }: { count: number }) {
   );
 }
 
-/** No backwork yet: one line, and Upload for whoever may add some (P1.3). */
+/** No backwork yet: one line, and Upload for whoever may add some. */
 function BackworkEmpty({ viewer }: { viewer: BackworkViewer }) {
   return (
     <div className="fr:flex fr:flex-col fr:items-center fr:gap-2 fr:pt-16 fr:text-center">
@@ -207,15 +210,6 @@ function BackworkList({
   onClear: () => void;
 }) {
   const menu = useBackworkMenu(library, viewer, hold);
-  const [all, setAll] = useState(false);
-  // A new search or filter starts at the top of its list again; a refetch
-  // (after a delete, a rename, a merge) keeps the list as long as it was.
-  const searchKey = `${query}\u0000${search.filterRows.map((row) => row.value).join("\u0000")}`;
-  const [allFor, setAllFor] = useState(searchKey);
-  if (allFor !== searchKey) {
-    setAllFor(searchKey);
-    setAll(false);
-  }
   const zip = useBackworkZip();
   const results = search.results;
   const lines = useMemo(() => results.map(backworkRowLines), [results]);
@@ -223,13 +217,17 @@ function BackworkList({
   if (results.length === 0) {
     return (
       <EmptyLine
-        action={<LinkButton onClick={onClear}>{BACKWORK_WORDS.clearAll}</LinkButton>}
+        action={
+          <LinkButton onClick={onClear}>{BACKWORK_WORDS.clearAll}</LinkButton>
+        }
       >
         {BACKWORK_WORDS.noMatch}
       </EmptyLine>
     );
   }
-  const shownCount = all ? results.length : Math.min(results.length, BACKWORK_SHOWN);
+  const shownCount = search.all
+    ? results.length
+    : Math.min(results.length, BACKWORK_SHOWN);
   const count = results.length;
   return (
     <section className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1">
@@ -282,7 +280,10 @@ function BackworkList({
           <EmptyLine
             className="fr:border-t fr:border-line"
             action={
-              <LinkButton onClick={() => setAll(true)}>
+              <LinkButton
+                track="backwork-view: show more"
+                onClick={search.showAll}
+              >
                 {BACKWORK_WORDS.showMore(count)}
               </LinkButton>
             }
@@ -312,7 +313,10 @@ function ZipButton({
 }) {
   if (zipping) {
     return (
-      <span className="fr:text-label fr:text-text-muted fr:tabular-nums" aria-live="polite">
+      <span
+        className="fr:text-label fr:text-text-muted fr:tabular-nums"
+        aria-live="polite"
+      >
         {BACKWORK_WORDS.zipping(zipping.done, zipping.total)}
       </span>
     );
@@ -325,7 +329,11 @@ function ZipButton({
     );
   }
   return (
-    <LinkButton onClick={onZip} className="fr:flex fr:items-center fr:gap-1">
+    <LinkButton
+      track="backwork-view: zip"
+      onClick={onZip}
+      className="fr:flex fr:items-center fr:gap-1"
+    >
       <S.archive aria-hidden="true" className="fr:size-icon-small" />
       {BACKWORK_WORDS.zip(count)}
     </LinkButton>
@@ -339,9 +347,10 @@ function ZipButton({
  */
 function useBackworkZip() {
   const fetchUrls = useFetchBackworkDownloadUrls();
-  const [zipping, setZipping] = useState<{ done: number; total: number } | null>(
-    null,
-  );
+  const [zipping, setZipping] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -358,7 +367,9 @@ function useBackworkZip() {
         })),
       );
       const signed = await fetchUrls(rows.map((row) => row.resource.id));
-      const urlById = new Map(signed.map((file) => [file.id, file.download_url]));
+      const urlById = new Map(
+        signed.map((file) => [file.id, file.download_url]),
+      );
       const result = await buildBackworkZip(
         rows.map((row, index) => ({
           name: names[index] ?? row.title,
@@ -369,17 +380,23 @@ function useBackworkZip() {
           onProgress: (done, total) => setZipping({ done, total }),
         },
       );
-      saveBlob(result.blob, `backwork-${new Date().toISOString().slice(0, 10)}.zip`);
+      saveBlob(
+        result.blob,
+        `backwork-${new Date().toISOString().slice(0, 10)}.zip`,
+      );
       if (result.missed > 0) {
-        toast({ line: BACKWORK_WORDS.zipPartial(result.added, rows.length) });
+        toast({
+          line: BACKWORK_WORDS.zipPartial(result.added, rows.length),
+          track: "backwork-view: zip partial",
+        });
       }
     } catch (error) {
       if (controller.signal.aborted) return;
-      toast({
+      errorToast({
         line:
           error instanceof ZipTooLargeError
             ? BACKWORK_WORDS.zipTooLarge
-            : toastLine(BACKWORK_WORDS.cantZip, errorCopy(error)),
+            : failureLine(error, BACKWORK_WORDS.cantZip),
       });
     } finally {
       if (abort.current === controller) {
@@ -420,7 +437,9 @@ function useBackworkMenu(
     saving.current.add(id);
     saveBackworkFile(fetchResource, id)
       .catch((error: unknown) =>
-        toast({ line: toastLine(BACKWORK_WORDS.cantDownload, errorCopy(error)) }),
+        errorToast({
+          line: failureLine(error, BACKWORK_WORDS.cantDownload),
+        }),
       )
       .finally(() => saving.current.delete(id));
   };
@@ -457,7 +476,11 @@ function useBackworkMenu(
         if (professor) {
           setDialog({
             kind: "merge",
-            target: { entity: "professor", id: professor.id, label: professor.name },
+            target: {
+              entity: "professor",
+              id: professor.id,
+              label: professor.name,
+            },
           });
         }
         return;
@@ -490,7 +513,9 @@ function useBackworkMenu(
   };
 
   const entries = (row: LibraryRow): MenuEntry[] => {
-    const rows = backworkMenu(row, viewer, { coursesReady: library.coursesReady });
+    const rows = backworkMenu(row, viewer, {
+      coursesReady: library.coursesReady,
+    });
     const list: MenuEntry[] = [];
     let group: number | null = null;
     for (const item of rows) {
@@ -498,6 +523,7 @@ function useBackworkMenu(
       group = item.group;
       list.push({
         label: item.label,
+        track: "backwork-view: item label",
         icon: ICONS[item.action],
         onSelect: () => act(row, item.action),
         danger: item.destructive,

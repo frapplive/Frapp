@@ -16,6 +16,12 @@ from what he said. As of 2026-11-11 nothing in this record is built: there is no
 > server sets `AI_ENABLED=true`, and no feature calls it yet. Consent, the caps and the ledger are
 > still to come; the gateway asks for each through an interface that allows everything today.
 >
+> **Changed 2026-12-21 (#8517, Paul's ask).** There is no `AI_ENABLED` switch any more: the server
+> has AI when a provider is configured (`ANTHROPIC_API_KEY`, Google Vertex, or `AI_PROVIDER=scripted`),
+> which `isAiEnabled` in `apps/api/src/config/ai-config.ts` reads on each call. A laptop or CI run
+> with no key still has none. Ask's `ASK_AGENT` switch and its one-shot path went with it: every Ask
+> turn runs the tool loop.
+>
 > **Updated 2026-11-12 ([#4311](https://github.com/pdcarlson/Frapp/issues/4311)).** The Google
 > adapter of decision 1 is built on `@google/genai`, in Vertex AI mode with a service account and no
 > API-key path. It is off until `GOOGLE_VERTEX_PROJECT` and `GOOGLE_VERTEX_CREDENTIALS_JSON` are set.
@@ -142,6 +148,9 @@ under the AI epic, [#427](https://github.com/pdcarlson/Frapp/issues/427).
    notes for drafted minutes, and what the draft is checked against, are kept beside the unposted
    minutes and deleted when they post, at most 30 days
    ([`meetings.md` § Drafting from notes](../../behavior/meetings.md#drafting-from-notes)).
+   Changed 2026-12-21, Paul's pick: the 14-day diagnostics window is deleted. It was built, and
+   the settings list never named a chapter for it. Every case stored now:
+   [`ai.md` § Stored AI text](../../behavior/ai.md#stored-ai-text).
 9. **Google Cloud holds model calls only** (Paul: "no set date" for anything more). The calls run
    from two new projects, `frapp-ai-staging` and `frapp-ai-prod`. Hosting stays where
    [ADR-24](adr-24.md) put it, on that ADR's triggers. This record adds a vendor and changes nothing
@@ -315,6 +324,14 @@ The catalog names the models. This table is a dated observation, not a pin.
     filtered by chapter afterwards, so it returns mostly other chapters' neighbours and loses recall
     as chapters are added. HNSW with pgvector's iterative scan is the later, additive step once one
     chapter passes about 20,000 passages. The word half has a GIN index.
+  - **Corrected 2026-12-21 (#8551):** a chapter has passed 20,000 passages. The exact scan takes
+    about 0.2 s at that size once its pages are in memory (measured locally on made-up passages),
+    so the step to HNSW waits on measured time, not on that count. The searches that were timing
+    out were slow for two other reasons: each parsed the question again for every passage, and one
+    whose pages were not in memory read every full vector from disk. The scan now compares half of
+    each vector and reads the full ones only for the nearest, and the same pass ranks the words, so
+    the word half's GIN index is gone
+    ([README § 13](../README.md#what-is-built-2026-11-12-720)).
 - **AI over vault content, rush data and backwork.** All three stay out.
   [`ai.md`](../../behavior/ai.md)'s list of sources is closed.
   - **Changed in #5209 by pdcarlson, 2026-11-16, Paul's decision.** Backwork's catalog is in, its

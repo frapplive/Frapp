@@ -8,7 +8,12 @@ import { SupabaseAuthGuard, failedClaimCheck } from './supabase-auth.guard';
 import { forgetAllSessions } from '../../infrastructure/supabase/session-alive';
 import { ChapterGuard } from './chapter.guard';
 import { AuthRejectedException } from './auth-rejected.exception';
-import { VERIFY_SESSION_LOCALLY_KEY } from '../decorators/session-check.decorator';
+import {
+  VERIFY_SESSION_LOCALLY_KEY,
+  VERIFY_SESSION_LOCALLY_WHEN_KEY,
+  type VerifySessionLocallyPredicate,
+} from '../decorators/session-check.decorator';
+import { isLocalSafeBootstrapRequest } from '../controllers/bootstrap.controller';
 import type { FrappSupabaseClient } from '../../infrastructure/supabase/database.types';
 import type { RequestContext } from '../types/request-context.types';
 import { runWithRequestReads } from '../../infrastructure/supabase/request-reads';
@@ -87,6 +92,12 @@ Reflect.defineMetadata(GUARDS_METADATA, [SupabaseAuthGuard], AuthOnlyRoute);
 function markedHandler() {
   const handler = () => undefined;
   Reflect.defineMetadata(VERIFY_SESSION_LOCALLY_KEY, true, handler);
+  return handler;
+}
+
+function conditionalHandler(predicate: VerifySessionLocallyPredicate) {
+  const handler = () => undefined;
+  Reflect.defineMetadata(VERIFY_SESSION_LOCALLY_WHEN_KEY, predicate, handler);
   return handler;
 }
 
@@ -183,16 +194,19 @@ describe('SupabaseAuthGuard: reads verified locally (#5043)', () => {
       handler = markedHandler(),
       route = ChapterRoute,
       throttled = true,
+      query,
     }: {
       method?: string;
       handler?: () => unknown;
       route?: new () => unknown;
       throttled?: boolean;
+      query?: Record<string, unknown>;
     } = {},
   ): { ctx: ExecutionContext; request: Partial<RequestContext> } {
     const request: Partial<RequestContext> = {
       method,
       headers: { authorization: `Bearer ${token}` },
+      query: query as RequestContext['query'],
       // The throttler (the global guard) verified this token first.
       throttlerVerifiedClaims: throttled
         ? {
@@ -516,6 +530,141 @@ describe('SupabaseAuthGuard: reads verified locally (#5043)', () => {
       expect(calls).toContain('getUser');
     });
   });
+
+  describe('@VerifySessionLocallyWhen on GET /v1/bootstrap', () => {
+    const bootstrapHandler = conditionalHandler(isLocalSafeBootstrapRequest);
+
+    const acceptingAuth = () => {
+      userAnswer = () =>
+        Promise.resolve(
+          Response.json({
+            id: SUB,
+            aud: 'authenticated',
+            role: 'authenticated',
+            email: 'member@example.test',
+            app_metadata: { provider: 'email' },
+            user_metadata: {},
+            created_at: '2026-01-01T00:00:00Z',
+          }),
+        );
+    };
+
+    it.each([
+      ['channels,channel_unread', 'channels,channel_unread'],
+      [
+        'chat page-layer batch',
+        'notifications,channels,channel_categories,channel_unread,channel_notification_preferences,chat_sidebar,chat_blocks',
+      ],
+      ['chat secondary batch', 'gif_availability,mention_roles,bookmarks'],
+      ['repeated include query param', ['channels', 'channel_unread']],
+      ['safe section plus dropped unknown name', 'channels,removed_section'],
+    ])(
+      'verifies locally without asking Auth for %s',
+      async (_label, include) => {
+        const { ctx, request } = context(await projectToken(), {
+          handler: bootstrapHandler,
+          query: { include },
+        });
+
+        await expect(guard.canActivate(ctx)).resolves.toBe(true);
+
+        expect(calls).toEqual(['jwks']);
+        expect(calls).not.toContain('getUser');
+        expect(request.locallyVerifiedAuthId).toBe(SUB);
+        expect(request.supabaseUser).toBeUndefined();
+      },
+    );
+
+    it.each([
+      ['omitted include', undefined],
+      ['empty string include', { include: '' }],
+      ['comma-only include', { include: ' , , ' }],
+      ['unknown-only include', { include: 'messages,inbox' }],
+      ['object include (non-string)', { include: { a: 'channels' } }],
+      [
+        'array with non-string object part',
+        { include: ['channels', { a: 'b' }] },
+      ],
+      ['array with non-string number part', { include: ['channels', 123] }],
+      ['mixed safe and unsafe (channels,user)', { include: 'channels,user' }],
+      [
+        'mixed shell+companion batch',
+        {
+          include:
+            'chapters,legal_acceptance,permissions,geofences,documents_any',
+        },
+      ],
+    ])('calls getUser for %s', async (_label, query) => {
+      acceptingAuth();
+      const { ctx, request } = context(await projectToken(), {
+        handler: bootstrapHandler,
+        query,
+      });
+
+      await expect(guard.canActivate(ctx)).resolves.toBe(true);
+
+      expect(calls).toContain('getUser');
+      expect(request.supabaseUser?.id).toBe(SUB);
+      expect(request.locallyVerifiedAuthId).toBeUndefined();
+    });
+
+    it('fails closed to getUser when the predicate throws', async () => {
+      acceptingAuth();
+      const throwingHandler = conditionalHandler(() => {
+        throw new Error('predicate exploded');
+      });
+      const { ctx } = context(await projectToken(), {
+        handler: throwingHandler,
+      });
+
+      await expect(guard.canActivate(ctx)).resolves.toBe(true);
+      expect(calls).toContain('getUser');
+    });
+
+    it('still calls getUser on non-GET, missing ChapterGuard, missing throttler claims, or HS256', async () => {
+      acceptingAuth();
+      const token = await projectToken();
+
+      await guard.canActivate(
+        context(token, {
+          method: 'POST',
+          handler: bootstrapHandler,
+          query: { include: 'channels' },
+        }).ctx,
+      );
+      expect(calls).toContain('getUser');
+
+      calls = [];
+      await guard.canActivate(
+        context(token, {
+          route: AuthOnlyRoute,
+          handler: bootstrapHandler,
+          query: { include: 'channels' },
+        }).ctx,
+      );
+      expect(calls).toContain('getUser');
+
+      calls = [];
+      await guard.canActivate(
+        context(token, {
+          throttled: false,
+          handler: bootstrapHandler,
+          query: { include: 'channels' },
+        }).ctx,
+      );
+      expect(calls).toContain('getUser');
+
+      calls = [];
+      const hs256 = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64(claims())}.c2ln`;
+      await guard.canActivate(
+        context(hs256, {
+          handler: bootstrapHandler,
+          query: { include: 'channels' },
+        }).ctx,
+      );
+      expect(calls).toContain('getUser');
+    });
+  });
 });
 
 describe('failedClaimCheck (#5043)', () => {
@@ -582,8 +731,6 @@ describe('failedClaimCheck (#5043)', () => {
     ['refuses exp now', es256, { ...base, exp: now }, 'expired'],
     ['refuses a missing exp', es256, { ...base, exp: undefined }, 'expired'],
   ])('%s', (_label, header, payload, expected) => {
-    expect(
-      failedClaimCheck(header, payload as Record<string, unknown>, ISSUER, now),
-    ).toBe(expected);
+    expect(failedClaimCheck(header, payload, ISSUER, now)).toBe(expected);
   });
 });

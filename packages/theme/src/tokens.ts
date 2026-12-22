@@ -184,7 +184,7 @@ export const color = {
   badPressed: "#f47c7c",
   onBad: "#0b0a0d",
 
-  /** Frapp's own gold, only where Frapp speaks as itself (principle 25). */
+  /** Frapp's own gold, only where Frapp speaks as itself. */
   houseGold: "#e7c86b",
   houseGoldWash: "rgba(231, 200, 107, 0.14)",
   /**
@@ -196,13 +196,12 @@ export const color = {
   houseGoldPrivate: "rgba(231, 200, 107, 0.05)",
 
   /**
-   * The house of rooms (onboarding, #6559; boards `L-House2`, `M-Found`,
-   * `N-InviteStates`, `N-PhoneStates`, `N-WebDesktop`). A lit room is warm
-   * light behind a window: its core, the glass round it, its edge and the
-   * glow it throws. A dark room is a member not on Frapp yet. The roof, the
-   * body and the door are the house itself; grey is a room whose light went
-   * out (an expired invite); the blueprint line is the founder's empty
-   * outline before anyone moves in.
+   * A room of the chapter's house, up close: your room, the moved-in tile,
+   * the bid's card and the front door. A lit room is warm light: its core,
+   * the glass round it, its edge and the glow it throws; a dark one is a
+   * member still to come. The house itself (`drawHouse` in
+   * `@repo/validation`, #8609) carries its own colours, since the server
+   * draws it too.
    */
   houseLitCore: "#5a4a36",
   houseLit: "#2a241d",
@@ -211,12 +210,9 @@ export const color = {
   houseDark: "#0c0b10",
   houseDarkEdge: "rgba(255, 255, 255, 0.05)",
   houseEdge: "rgba(255, 255, 255, 0.12)",
-  houseRoofEdge: "rgba(255, 255, 255, 0.14)",
   houseDoorTop: "#4a3d2c",
   houseDoorBottom: "#2c241b",
   houseDoorEdge: "rgba(255, 226, 180, 0.22)",
-  houseGrey: "#232227",
-  houseGreyEdge: "rgba(255, 255, 255, 0.1)",
   houseBlueprint: "rgba(255, 255, 255, 0.3)",
 
   /** The keyboard focus ring. */
@@ -433,8 +429,9 @@ export const size = {
   /**
    * The window widths the web shell folds at (R15Shell). Under the first a
    * third column goes, and what opened beside takes the middle; under the
-   * second the sidebar folds to its rail. Read by the shell's code, never
-   * as a class.
+   * second the sidebar folds to its rail. The running shell reads them in
+   * code; the frame drawn before it runs reads them as breakpoints
+   * (`fr:max-narrow:`, `fr:max-rail:`).
    */
   windowNarrow: 1040,
   windowRail: 720,
@@ -492,8 +489,8 @@ export const size = {
   paneNarrow: 576,
   /**
    * The widest a chat bubble grows on web, in the Bubbles density
-   * (`components.md` §11 § Bubbles: 36rem), so a long message on a wide
-   * window still reads as a bubble, not a slab.
+   * (36rem), so a long message on a wide window still reads as a bubble, not a
+   * slab.
    */
   bubble: 576,
   /**
@@ -621,6 +618,14 @@ export const size = {
   cardBand: 56,
   /** The chapter's mark in the sidebar. */
   mark: 30,
+  /**
+   * How wide another chapter's mark is in a list (a council's Chapters,
+   * #8570), at `mark`'s height: three Greek letters or a short name of four
+   * read in full, which the square cuts, and the names beside them start on
+   * one edge. The least it is: a longer short name (six letters at most)
+   * widens its own tile rather than being cut.
+   */
+  markWide: 44,
 
   /** A menu, a popover, and a hover word at its widest. */
   menu: 236,
@@ -638,7 +643,7 @@ export const size = {
   dialog: 420,
   dialogWide: 580,
   /** A toast. */
-  toast: 360,
+  toast: 440,
   /**
    * A text area before it grows, and the most a one-row field grows to
    * (about four lines) before it scrolls: Ask's, a pane's. The chat
@@ -744,8 +749,8 @@ export const radius = {
   /** The top of a phone sheet. */
   sheet: 30,
   /**
-   * A chat bubble, in the Bubbles density (`components.md` §11 § Bubbles).
-   * Not in a member's corners-and-spacing set: Bubbles is a pick of its own.
+   * A chat bubble, in the Bubbles density. Not in a member's
+   * corners-and-spacing set: Bubbles is a pick of its own.
    */
   bubble: 18,
   /** A bubble's corner on the speaker's side, toward its neighbour in a stack. */
@@ -812,8 +817,7 @@ export const container = {
   twoUp: 760,
   /**
    * A chat bubble takes at most 75% of its row from this wide, and 85% in a
-   * narrower one (`components.md` §11 § Bubbles), so a narrow pane's bubble
-   * doesn't wrap after a few words.
+   * narrower one, so a narrow pane's bubble doesn't wrap after a few words.
    */
   bubbleWide: 640,
 } as const;
@@ -923,6 +927,15 @@ export type FontWeightToken = keyof typeof fontWeight;
 
 /** The family, for CSS. The phone names one face per weight instead. */
 export const fontFamily = "Figtree";
+
+/**
+ * Figtree's own line as a share of its size: its ascender (0.95) and its
+ * descender (0.25), with no gap between lines. A role's line height is
+ * taller, and where a platform does not centre words in that taller line
+ * itself (an iPhone's text field), the difference is what puts them back
+ * (`entryText` and `useEntryPad` in the phone's theme).
+ */
+export const fontFaceLine = 1.2;
 
 /**
  * Code in a message: the system's own monospace, which every platform has,
@@ -1039,6 +1052,17 @@ export const composerAnatomy = {
   /** Between two waiting photos, and from the row to the words under it. */
   uploadGap: space[2],
   /**
+   * A GIF waiting in the box, whole and at its own shape: the tallest and the
+   * widest it stands, and the least either side is, so it can still be
+   * pressed (`waitingGifSize`).
+   */
+  gif: { height: 96, width: 240, least: space[12] },
+  /**
+   * How a card or a GIF lands in the box: up from `from` past `past` to rest,
+   * each step this share of the signature beat (`card-landing.tsx`).
+   */
+  landing: { from: 0.9, past: 1.03, step: 0.29 },
+  /**
    * The ring over a waiting photo that fills with what has gone up, across,
    * and its line: grey photo, filling ring, then the photo at full
    * brightness once it is in.
@@ -1145,8 +1169,8 @@ export function replyElbow(from: number, to: number) {
 /**
  * Shadows. A pane has none: it floats by the gap around it, its line and its
  * luminance. Only a layer above the page casts one, as the boards draw it: a
- * soft, dark, downward shadow, never a glow. The one exception is the house
- * of rooms' light (`roomGlow`, `doorGlow`, #6559), which sits on the page.
+ * soft, dark, downward shadow, never a glow. The one exception is a
+ * lit room's light (`roomGlow`, `doorGlow`, #6559), which sits on the page.
  */
 export type Shadow = {
   /** Downward offset and blur radius, then the shadow's colour. */
@@ -1248,10 +1272,9 @@ export const opacity = {
    */
   pressed: 0.6,
   /**
-   * A chat bubble whose message is still on its way, in the Bubbles density
-   * (`components.md` §11 § Bubbles): the bubble dims, not its words' colour.
-   * Also search results kept on screen while the next answer is on its way
-   * (Find your chapter, #3436).
+   * A chat bubble whose message is still on its way, in the Bubbles density:
+   * the bubble dims, not its words' colour. Also search results kept on screen
+   * while the next answer is on its way (Find your chapter, #3436).
    */
   inFlight: 0.6,
 } as const;
@@ -1265,8 +1288,8 @@ export type OpacityToken = keyof typeof opacity;
 /**
  * The four motion classes, and nothing outside them. Durations in ms; a
  * curve is a cubic bezier's four numbers, which CSS and Reanimated both take.
- * The house of rooms' own timings (`house`, #6559) are its signature moment
- * and its ambient breath, and nothing else reads them.
+ * The chapter house's lights (`HOUSE_TIMING` in `@repo/validation`, #8609)
+ * are its own signature moment, and nothing else reads them.
  *
  * - `micro`: a press, a hover, a tick.
  * - `standard`: something opening, closing or moving in place.
@@ -1350,6 +1373,8 @@ export const timing = {
    * never strands a joiner on a blank step (today's welcome waits as long).
    */
   pushAskWait: 4000,
+  /** One turn of the small ring on a row whose file is going up (#7974). */
+  spin: 900,
   /**
    * The phone: how long a sheet opening and the keyboard closing under it
    * take to come to rest, before what it stands over is measured (#5479,
@@ -1420,11 +1445,16 @@ export type FloatToken = keyof typeof float;
  * a press on a photo viewer steps to the next photo rather than being a tap
  * (iOS Photos and Google Photos step the same way). `drag`: any way, before
  * a mouse's press on a row that can be moved picks it up rather than being
- * a click (web's channel rail, #7833 follow-up).
+ * a click (web's channel rail, #7833 follow-up). `dismiss`: up or down,
+ * before letting go of a photo on the phone closes its viewer, with a tick
+ * at the point (#8280, as iOS Photos and WhatsApp close theirs); `fling` is
+ * the speed, in points a second, that closes it from short of that.
  */
 export const gesture = {
   swipe: 48,
   drag: 4,
+  dismiss: 100,
+  fling: 1000,
 } as const;
 
 /**
@@ -1463,55 +1493,6 @@ export const typingDots = {
   still: 0.7,
 } as const;
 
-/**
- * The house of rooms (#6559): its geometry, at the size `L-House2` draws it
- * (a 390 point phone), and its motion. In px on web, points on the phone.
- * The house is drawn at this size and scaled as one piece to fit where it
- * sits, so a chapter of nine classes and one of two keep the same
- * proportions. Its colours are the `house…` entries of `color`.
- */
-export const house = {
-  /** A room: one member's rounded square. */
-  room: 32,
-  /** Between two rooms, across a floor and between floors. */
-  roomGap: 5,
-  roomRadius: 9,
-  /** The body's inset round its rooms. */
-  bodyPad: 12,
-  bodyRadius: 16,
-  /** The fewest rooms a floor is drawn with, so a small class's house is still a house. */
-  floorWidthMin: 5,
-  /** The roof's height over the body, and how far it reaches past each side. */
-  roofHeight: 84,
-  roofOverhang: 14,
-  /** The chimney on the roof's right slope. */
-  chimneyWidth: 20,
-  chimneyHeight: 34,
-  /** The chapter's mark in the gable: the mark's large size. */
-  gable: size.faceLarge,
-  /** The door is a room and a half tall, two rooms wide, standing on the ground. */
-  doorRadius: 12,
-  /** The space between the body and the floor names beside it, and their column. */
-  labelGap: 10,
-  labelWidth: 80,
-  /** The dashed line of the blueprint and the gold outline: dash, gap. */
-  dash: 4,
-  /** The time between one room's light and the next, as the house fills. */
-  stagger: 28,
-  /** One room's light coming on: a flicker, then steady. */
-  flicker: 600,
-  /** The ring that leaves your room as it arrives. */
-  ring: 1300,
-  /** How far that ring grows, in rooms. */
-  ringReach: 5,
-  /** The one wave that runs through the lit rooms when you arrive. */
-  wave: 900,
-  /** Your empty room, breathing while it waits for you. */
-  breathe: 2400,
-} as const;
-
-export type HouseToken = keyof typeof house;
-
 /* -------------------------------------------------------------------------- */
 /* What the browser or the system draws                                       */
 /* -------------------------------------------------------------------------- */
@@ -1522,7 +1503,7 @@ export type HouseToken = keyof typeof house;
  * light bars with arrow buttons). A thin neutral thumb on a clear track, shown
  * while the pointer is over the region that scrolls and hidden at rest, as
  * macOS, Slack and Linear draw it. Never the chapter's colour: a scroll bar is
- * chrome that should blend in, not something selected (principle 25).
+ * chrome that should blend in, not something selected.
  *
  * Web writes it once for every region, in `frapp.css`'s base layer
  * (`frapp-css.ts`); the phone sets `indicatorOnPhone` on the new tree's shared
@@ -1575,7 +1556,6 @@ export const tokens = {
   timing,
   float,
   scrollbar,
-  house,
   typingDots,
 } as const;
 

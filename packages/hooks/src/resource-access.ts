@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "./error-copy";
 import { useState } from "react";
 import { statusOf } from "@repo/api-sdk";
 import {
@@ -8,9 +9,9 @@ import {
   peopleCount,
   type ChannelAccessOption,
 } from "./channel-access";
-import { errorCopy } from "./error-copy";
 import type { useSetFolderLevels } from "./use-documents";
 import type { FolderLevel } from "./resource-menu";
+import { actionFailure, type ActionFailure } from "./use-failure-line";
 
 /**
  * A folder's "Who can see and edit" (cutover 3C9, #7301; boards R4Access,
@@ -359,7 +360,7 @@ export function useFolderAccessForm({
 }) {
   const [state, setState] = useState(start);
   const [covers, setCovers] = useState(inside > 0);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
   const [read, setRead] = useState(() => folderListsKey(folder));
   // Set when the lists moved under the form: the next read replaces it.
   const [stale, setStale] = useState(false);
@@ -373,7 +374,8 @@ export function useFolderAccessForm({
   }
 
   const changedMeanwhile = () => {
-    setFailure(ACCESS_WORDS.changedMeanwhile);
+    // Never offered again as it stands: the form shows the new lists first.
+    setFailure({ line: ACCESS_WORDS.changedMeanwhile, retry: false });
     setStale(true);
   };
 
@@ -411,7 +413,15 @@ export function useFolderAccessForm({
           ),
         onError: (error) => {
           if (statusOf(error) === 409) changedMeanwhile();
-          else setFailure(errorCopy(error, undefined, { serverWritesForMembers: true }));
+          else
+            setFailure(
+              actionFailure(
+                error,
+                failureLine(error, ACCESS_WORDS.cantSave, {
+                  serverWritesForMembers: true,
+                }),
+              ),
+            );
         },
       },
     );

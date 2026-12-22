@@ -30,4 +30,5 @@ export function useChapterAccent(): ChapterAccentRoles | null {
   return useMemo(() => readChapterAccent(palette), [palette]);
 }
 
+export { readChapterAccent };
 export type { ChapterAccentRoles };

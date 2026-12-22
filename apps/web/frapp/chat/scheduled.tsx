@@ -26,20 +26,37 @@ import {
   useUpdateScheduledMessage,
   type ScheduledMessage,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
-import { mentionPicksIn, recordTokensAsLabels } from "@repo/validation";
+import { failureLine } from "@repo/hooks/error-copy";
+import {
+  editMentionPicks,
+  mentionPicksIn,
+  recordTokensAsLabels,
+  type MentionPick,
+  type MentionRolePick,
+} from "@repo/validation";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
-import { Dialog } from "../ui/dialog";
+import {
+  Dialog,
+  DialogCancel,
+  useDialogBusy,
+  useDialogChanged,
+} from "../ui/dialog";
+import {
+  actionFailure,
+  useFailureToast,
+  type ActionFailure,
+} from "../ui/failure-toast";
 import { Field, TextArea } from "../ui/field";
 import { FOCUS_CLASS } from "../ui/focus";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Popover } from "../ui/popover";
 import { S } from "../ui/symbol";
 import { TimeField } from "../ui/time-field";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { useComposerMentions } from "./composer-mentions";
+import { FieldChips, fieldChipsStyle } from "./field-chips";
 import { MentionList, mentionOptionId, useMentionList } from "./mention-list";
 import { ownOrigins } from "./own-link";
 
@@ -68,11 +85,33 @@ export function ScheduledLine({
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ScheduledMessage | null>(null);
   const [deleting, setDeleting] = useState<ScheduledMessage | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [failure, setFailure] = useState<
+    (ActionFailure & { id: string }) | null
+  >(null);
   const sendNow = useSendScheduledMessageNow();
   const remove = useDeleteScheduledMessage();
   const now = new Date();
   const line = scheduledLine(rows, now);
+  const sendAtOnce = (id: string) => {
+    setFailure(null);
+    sendNow.mutate(id, {
+      onSuccess: () => toast({ line: SCHEDULE_COPY.sent }),
+      onError: (error) =>
+        setFailure({
+          ...actionFailure(
+            error,
+            failureLine(error, SCHEDULE_COPY.couldntSend),
+          ),
+          id,
+        }),
+    });
+  };
+  useFailureToast(failure, {
+    track: "Scheduled messages: send now failed",
+    retry: () => {
+      if (failure) sendAtOnce(failure.id);
+    },
+  });
 
   const entriesFor = (row: ScheduledMessage): MenuEntry[] => [
     {
@@ -92,16 +131,7 @@ export function ScheduledLine({
             label: SCHEDULE_COPY.sendNow,
             icon: <S.messages />,
             disabled: sendNow.isPending,
-            onSelect: () => {
-              setProblem(null);
-              sendNow.mutate(row.id, {
-                onSuccess: () => toast({ line: SCHEDULE_COPY.sent }),
-                onError: (error) =>
-                  setProblem(
-                    `${SCHEDULE_COPY.couldntSend}. ${errorCopy(error)}`,
-                  ),
-              });
-            },
+            onSelect: () => sendAtOnce(row.id),
           },
         ]),
     "separator",
@@ -121,10 +151,7 @@ export function ScheduledLine({
       {line ? (
         <Popover
           open={open}
-          onOpenChange={(next) => {
-            setOpen(next);
-            if (!next) setProblem(null);
-          }}
+          onOpenChange={setOpen}
           side="top"
           align="start"
           label={SCHEDULE_COPY.list}
@@ -151,11 +178,6 @@ export function ScheduledLine({
           <p className="fr:m-0 fr:text-title fr:font-semibold">
             {SCHEDULE_COPY.list}
           </p>
-          {problem ? (
-            <p role="alert" className="fr:m-0 fr:mt-1 fr:text-meta fr:text-bad">
-              {problem}
-            </p>
-          ) : null}
           <ul className="fr:m-0 fr:mt-2 fr:flex fr:max-h-picker-list fr:list-none fr:flex-col fr:overflow-y-auto fr:p-0">
             {rows.map((row) => (
               <ScheduledRow
@@ -200,9 +222,8 @@ export function ScheduledLine({
                   onSuccess: () => setDeleting(null),
                   onError: (error) => {
                     setDeleting(null);
-                    toast({
-                      line: `${SCHEDULE_COPY.couldntDelete}. ${errorCopy(error)}`,
-                      lasting: true,
+                    errorToast({
+                      line: failureLine(error, SCHEDULE_COPY.couldntDelete),
                     });
                   },
                 });
@@ -295,31 +316,59 @@ function EditScheduled({
   const [text, setText] = useState(opened.text);
   const [date, setDate] = useState(opened.parts.date);
   const [time, setTime] = useState(opened.parts.time);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
   const field = useRef<HTMLTextAreaElement | null>(null);
   const listId = useMemo(() => `scheduled-${row.id}-mentions`, [row.id]);
   const mentions = useComposerMentions(row.channel_id);
+  // The people and roles it already reaches stay picks, drawn as chips and
+  // kept on save (#8371): read once the chapter's names are here.
+  const [seed, setSeed] = useState<
+    typeof opened.seed & {
+      people?: readonly MentionPick[];
+      roles?: readonly MentionRolePick[];
+    }
+  >(opened.seed);
+  if (
+    seed === opened.seed &&
+    mentions &&
+    (mentions.members.length > 0 || mentions.roles.length > 0)
+  ) {
+    setSeed({
+      ...opened.seed,
+      ...editMentionPicks(
+        opened.text,
+        { people: row.mention_picks },
+        { members: mentions.members, roles: mentions.roles },
+      ),
+    });
+  }
   const mention = useMentionList({
     field,
     text,
     write: (next) => {
-      setError(null);
+      setFailure(null);
       setText(next);
     },
     mentions,
     scope: scope(row.id),
-    seed: opened.seed,
+    seed,
   });
+  // Its picked @s drawn as the chips the message draws, as in the composer;
+  // while it saves, the field draws its own words, muted.
+  const chips = update.isPending ? [] : mention.chipsIn(text);
   // Only both empty: a failed message sends as soon as it is saved.
   const sendAtOnce = failed && !date && !time;
   const at = scheduleAtParts(date, time);
   const problem = sendAtOnce ? null : scheduleTimeProblem(at, new Date());
   const timeChanged = date !== opened.parts.date || time !== opened.parts.time;
+  useDialogChanged(text !== opened.text || timeChanged);
+  useDialogBusy(update.isPending);
   // Files go with or without words; the words are all a text message has.
   const empty = text.trim() === "" && row.attachments.length === 0;
 
   const save = () => {
     if (problem || empty || update.isPending) return;
+    setFailure(null);
     const changedText = text !== opened.text;
     update.mutate(
       {
@@ -341,11 +390,17 @@ function EditScheduled({
           mention.clearPicks();
           onClose();
         },
-        onError: (failure) =>
-          setError(`${SCHEDULE_COPY.couldntSave}. ${errorCopy(failure)}`),
+        onError: (error) =>
+          setFailure(
+            actionFailure(error, failureLine(error, SCHEDULE_COPY.couldntSave)),
+          ),
       },
     );
   };
+  useFailureToast(failure, {
+    track: "Scheduled messages: edit failed",
+    retry: save,
+  });
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (mention.onKeyDown(event)) return;
@@ -376,7 +431,7 @@ function EditScheduled({
             readOnly={update.isPending}
             onChange={(event: ChangeEvent<HTMLTextAreaElement>) => {
               mention.typed(event.target.value, event.target.selectionEnd);
-              setError(null);
+              setFailure(null);
               setText(event.target.value);
             }}
             {...mention.fieldProps}
@@ -388,6 +443,13 @@ function EditScheduled({
                 : undefined
             }
             onKeyDown={onKeyDown}
+            style={fieldChipsStyle(chips)}
+          />
+          <FieldChips
+            field={field}
+            words={text}
+            chips={chips}
+            roles={mentions?.roles ?? []}
           />
           {mention.open ? (
             <MentionList
@@ -427,15 +489,8 @@ function EditScheduled({
           {SCHEDULE_COPY.sendAtOnce}
         </p>
       ) : null}
-      {error ? (
-        <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-          {error}
-        </p>
-      ) : null}
       <div className="fr:flex fr:justify-end fr:gap-2">
-        <Button type="button" variant="quiet" onClick={onClose}>
-          {SCHEDULE_COPY.cancel}
-        </Button>
+        <DialogCancel>{SCHEDULE_COPY.cancel}</DialogCancel>
         <Button
           type="submit"
           variant="main"

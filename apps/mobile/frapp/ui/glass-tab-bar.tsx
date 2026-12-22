@@ -4,9 +4,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { color, radius, size, space, text } from "../theme";
 import { IconButton } from "./button";
 import { Glass } from "./glass";
+import { pressTag } from "./press-name";
 import { useAccent } from "./provider";
 import { Symbol, type SymbolName } from "./symbol";
+import { UnreadCount } from "./unread-marks";
 import { PHONE_WORDS } from "./words";
+
+/** How far the tab words grow with the phone's text size. */
+const TAB_WORD_MAX_SCALE = 1.3;
 
 export type Tab<Key extends string = string> = {
   key: Key;
@@ -14,6 +19,11 @@ export type Tab<Key extends string = string> = {
   symbol: SymbolName;
   /** Drawn in the symbol's place: Profile shows the member's own face. */
   glyph?: ReactNode;
+  /**
+   * The count it wears on its symbol's corner (#8300), drawn only above 0,
+   * and what a screen reader says for it after the tab's name ("3 pings").
+   */
+  count?: { value: number; spoken: string };
 };
 
 type GlassTabBarProps<Key extends string> = {
@@ -34,7 +44,7 @@ type GlassTabBarProps<Key extends string> = {
  * a glass circle beside it (R10Phones). The tab you are on sits on a grey
  * lens that fills its slot, an even `space[1]` inside the bar all round, and
  * its symbol and word wear the chapter's colour, which marks only what is
- * selected (principle 25). The lens is the held grey, never a coloured fill
+ * selected. The lens is the held grey, never a coloured fill
  * (Paul's pick, 2026-12-03, #6707; Slack, WhatsApp and Telegram on iOS 26
  * draw it so). It is solid on purpose: the chapter engine holds accent text
  * to AA on `--popover`, the held grey's twin, so the word stays readable
@@ -56,12 +66,16 @@ export function GlassTabBar<Key extends string>({
           {tabs.map((tab) => {
             const on = tab.key === current;
             const tint = on ? accent.text : color.textMuted;
+            const count = tab.count && tab.count.value > 0 ? tab.count : null;
             return (
               <Pressable
                 key={tab.key}
                 accessibilityRole="tab"
-                accessibilityLabel={tab.label}
+                accessibilityLabel={
+                  count ? `${tab.label}, ${count.spoken}` : tab.label
+                }
                 accessibilityState={{ selected: on }}
+                {...pressTag(`${tab.key} tab`)}
                 onPress={() => onTab(tab.key)}
                 style={({ pressed }) => [
                   styles.tab,
@@ -69,10 +83,25 @@ export function GlassTabBar<Key extends string>({
                   pressed && !on && styles.tabPressed,
                 ]}
               >
-                {tab.glyph ?? (
-                  <Symbol name={tab.symbol} size="large" tint={tint} />
-                )}
-                <Text style={[styles.label, { color: tint }]} numberOfLines={1}>
+                <View style={styles.glyph}>
+                  {tab.glyph ?? (
+                    <Symbol name={tab.symbol} size="large" tint={tint} />
+                  )}
+                  {count ? (
+                    <View style={styles.count}>
+                      <UnreadCount count={count.value} />
+                    </View>
+                  ) : null}
+                </View>
+                {/* The bar is a fixed 62pt pill, so its words stop growing at
+                    1.3x, as iOS's own tab bar keeps its words one size;
+                    past that they would push the symbol and its count out
+                    of the pill, which clips them. */}
+                <Text
+                  style={[styles.label, { color: tint }]}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={TAB_WORD_MAX_SCALE}
+                >
                   {tab.label}
                 </Text>
               </Pressable>
@@ -136,4 +165,24 @@ const styles = StyleSheet.create({
   tabOn: { backgroundColor: color.held },
   tabPressed: { backgroundColor: color.fillHover },
   label: { ...text("caption") },
+  // A fixed box the size of the symbol (and of the Profile face), so the
+  // count's place is measured from the symbol itself. A percentage here
+  // put Calendar's count past its own tab, under the Messages tab beside it
+  // (Paul's iPhone, 2026-12-19).
+  glyph: {
+    width: size.iconLarge,
+    height: size.iconLarge,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  // On the symbol's top corner, ringed in the bar's own grey so it reads as
+  // laid over the symbol rather than touching it (WhatsApp, Riot Mobile).
+  count: {
+    position: "absolute",
+    top: -space[1.5],
+    left: size.iconLarge - space[2.5],
+    borderRadius: radius.full,
+    borderWidth: 2,
+    borderColor: color.float,
+  },
 });

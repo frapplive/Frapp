@@ -160,9 +160,16 @@ export interface RushBidRow {
 export function rushBidMenuEntry<Icon>(
   row: RushBidRow,
   icons: Record<RushBidRowKind, Icon>,
-): { label: string; icon: Icon; onSelect: () => void; danger?: true } {
+): {
+  label: string;
+  track?: string;
+  icon: Icon;
+  onSelect: () => void;
+  danger?: true;
+} {
   return {
     label: row.label,
+    track: `Bid: ${row.kind}`,
     icon: icons[row.kind],
     onSelect: row.onSelect,
     ...(row.danger ? { danger: true as const } : {}),

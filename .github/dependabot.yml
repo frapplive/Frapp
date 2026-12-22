@@ -1,4 +1,4 @@
-# Dependabot configuration — automated npm and GitHub Actions updates.
+# Dependabot configuration — automated npm, GitHub Actions, and Docker updates.
 #
 # Scope:
 # - `npm` at the repo root: the npm workspaces (`apps/*`, `packages/*`) all
@@ -9,6 +9,9 @@
 #   (electron-builder for the Desktop release signing job, #6512).
 # - `github-actions` across `/` and `/.github/actions/*`: covers
 #   `.github/workflows/` and every composite action in `.github/actions/`.
+# - `docker` across `/apps/api` and `/scripts/ci/drill`: covers both Dockerfiles
+#   and refreshes their pinned `node:24-alpine@sha256:...` base image digest in
+#   one grouped weekly PR while holding Node majors for manual `.nvmrc` moves.
 #
 # Noise floor: every Dependabot PR costs agent babysitting (the normal PR
 # lifecycle in AGENTS.md), so minor+patch updates are collapsed into a single
@@ -173,9 +176,10 @@ updates:
     # is a caret and does not express that, so npm would accept a newer React
     # silently, hoist it, and kill apps/mobile on first render with "Invalid
     # hook call". Only booting the app on a device catches it.
-    # The versions themselves live in AGENTS.md § Gotchas — deliberately not
-    # repeated here, because this comment carried a stale pair for months.
-    # See AGENTS.md § Gotchas and PR #842.
+    # The version lives in the root `overrides`, and `npm run check:react-pin`
+    # (scripts/check-react-pin.mjs) fails when any site or lockfile copy leaves
+    # it. It is deliberately not repeated here, because this comment carried a
+    # stale pair for months. See PR #842.
     #
     # These families therefore move only as a version-locked set, via a
     # planned Expo SDK upgrade (#2329) — never as an isolated Dependabot bump.
@@ -559,3 +563,36 @@ updates:
           - "*"
         update-types:
           - major
+
+  # ── Docker: API image and watch-drill stand-in ───────────────────────────
+  # Refreshes the pinned `node:24-alpine@sha256:...` digest across both
+  # Dockerfiles in one weekly PR. No `update-types` on the group: a digest-only
+  # refresh is not a semver bump, so gating on `minor`/`patch` would split it
+  # into one PR per directory. Node majors are held (`semver-major` only, so
+  # digest refreshes stay unblocked) and move by hand alongside `.nvmrc`.
+  - package-ecosystem: docker
+    directories:
+      - "/apps/api"
+      - "/scripts/ci/drill"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Etc/UTC
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 2
+    labels:
+      - "area:deps"
+    commit-message:
+      prefix: "chore"
+      include: scope
+    groups:
+      docker-node:
+        group-by: dependency-name
+        patterns:
+          - "node"
+    ignore:
+      - dependency-name: "node"
+        update-types:
+          - "version-update:semver-major"

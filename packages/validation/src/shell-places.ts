@@ -13,8 +13,8 @@ import type { TenantKind } from "./tenant-slug";
  * Directory, Resources and Recruitment are on the chapter's page with
  * Chapter settings and Switch chapter). Photos joins More on web and the
  * chapter's page on the phone (Paul, 2026-12-11, the 3H sheet; #7694). Which of them a member has is one
- * rule, here, so neither app shows a door the other hides (P6) and neither
- * shows one that opens on a refusal (P1.4): a place a member can never use
+ * rule, here, so neither app shows a door the other hides and neither
+ * shows one that opens on a refusal: a place a member can never use
  * is not drawn.
  *
  * Each gate is the one the current app's navigation applies to the same
@@ -57,6 +57,8 @@ export const SHELL_WORDS = {
   /** Your own look: the page that holds corners and spacing (#6720). */
   appearance: "Appearance",
   whatsNew: "What's new",
+  /** The officer setup checklist (#6563); its page says the chapter's name. */
+  setup: "Setup",
   signOut: "Sign out",
   /** The phone's tab for channels; web has the channel list in its place. */
   chat: "Chat",
@@ -64,6 +66,16 @@ export const SHELL_WORDS = {
   ask: ASK_COPY.name,
   /** Backwork's bulk upload (3C13, #7305; board P3HBackworkUpload). */
   uploadBackwork: "Upload backwork",
+} as const;
+
+/**
+ * What a screen reader says after a tab or sidebar row that wears a count
+ * (#8300): "Chat, 3 pings". The number on screen is the count itself.
+ */
+export const TAB_COUNT_WORDS = {
+  pings: (count: number) => `${count} ${count === 1 ? "ping" : "pings"}`,
+  due: (count: number) => `${count} due`,
+  new: (count: number) => `${count} new`,
 } as const;
 
 /**
@@ -149,6 +161,20 @@ export function mayOpenChapterSettings(
   );
 }
 
+/**
+ * What the sections over the channel list may read (#8304, #8301): events
+ * for Now and Up next, and the member's tasks for Needs you. Each needs its
+ * own module on, and a council has neither.
+ */
+export function channelsHomeReads({ enabledModules, kind }: ShellAccess): {
+  events: boolean;
+  tasks: boolean;
+} {
+  const has = (key: string) =>
+    kind !== "council" && isModuleEnabled(enabledModules, key);
+  return { events: has("events"), tasks: has("tasks") };
+}
+
 /** Whether this member has this place, in this space. */
 export function hasShellPlace(place: ShellPlace, access: ShellAccess): boolean {
   const { permissions, enabledModules } = access;
@@ -189,11 +215,12 @@ export function hasShellPlace(place: ShellPlace, access: ShellAccess): boolean {
 }
 
 /**
- * Whether the web sidebar draws a council's Chapters row (3H step 3, #7695):
- * a council's space, for a member who reads its chapters (`members:view`,
- * which `GET /v1/council/chapters` checks). Not a `ShellPlace`: the phone
- * has no council home in the cutover (Paul, 2026-12-11), so only web's
- * sidebar asks.
+ * Whether a council's Chapters is drawn (3H step 3, #7695): web's sidebar
+ * row, and the council's page's first row on the phone (#8307; Paul,
+ * 2026-12-18, "yes" to bringing it to the phone). A council's space, for a
+ * member who reads its chapters (`members:view`, which
+ * `GET /v1/council/chapters` checks). Not a `ShellPlace`: a chapter has
+ * none.
  */
 export function hasCouncilChapters(access: ShellAccess): boolean {
   return access.kind === "council" && can("members:view", access.permissions);
@@ -224,6 +251,7 @@ export const NOTIFICATIONS_WORDS = {
   nothingYetLine: "Mentions, approvals and reminders show up here",
   failed: "Your notifications didn't load",
   loading: "Loading your notifications",
+  markAllReadFailed: "Couldn't mark all read.",
 } as const;
 
 /** "Notifications, 3 unread", for the bell's own name. */
@@ -302,8 +330,7 @@ export const NO_ACCESS_WORDS = {
 } as const;
 
 /** Said when Switch chapter couldn't open the chapter picked. */
-export const SWITCH_CHAPTER_FAILED =
-  "That chapter didn't open. Check your connection, then try again.";
+export const SWITCH_CHAPTER_FAILED = "That chapter didn't open.";
 
 /** "Ask Frapp Intelligence about "banquet"", the row a search always ends on. */
 export function askAboutLabel(query: string): string {
@@ -348,7 +375,7 @@ export const SHAPE_WORDS = {
   /** The phone saved the pick but couldn't start itself again. */
   restartYourself: "Saved. Close Frapp and open it again to see it.",
   /** The pick didn't reach the account. */
-  notSaved: "That didn't save. Try again.",
+  notSaved: "That didn't save.",
 } as const;
 
 /**

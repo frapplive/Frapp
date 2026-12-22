@@ -13,8 +13,12 @@ import {
   useRemoveStepWithUndo,
   useSetSubtaskDone,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { loneMenuRow } from "@repo/hooks/event-menu";
+import {
+  TASK_ADD_PEOPLE_WORDS,
+  useTaskAddPeople,
+} from "@repo/hooks/task-add-people";
 import { useUploadTaskPhotos } from "@repo/hooks/task-photo-upload";
 import {
   markDoneProblem,
@@ -45,8 +49,10 @@ import {
   TASK_NUDGE_WORDS,
   TASK_SUBTASK_TITLE_MAX_LENGTH,
 } from "@repo/validation";
+import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
+import { useCalendarHome } from "../shell/place-address";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Face } from "../ui/face";
@@ -56,7 +62,7 @@ import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody, usePaneWidth } from "../ui/pane";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { LinkButton, SectionHeader } from "../ui/section-header";
 import { AddLine, Sortable, type SortableRow } from "../ui/sortable";
 import {
   EmptyLine,
@@ -67,7 +73,8 @@ import {
 } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { useFailureToast } from "../ui/failure-toast";
+import { errorToast, toast } from "../ui/toast";
 import {
   AskMoreTimeDialog,
   ConfirmDialog,
@@ -89,7 +96,11 @@ import {
   taskFullPagePath,
   taskPagePath,
 } from "./task-paths";
-import { PANEL_MARK, useClosePanel } from "../calendar/calendar-panel";
+import {
+  PANEL_MARK,
+  usePanelBack,
+  usePanelDayBack,
+} from "../calendar/calendar-panel";
 
 type Ready = Extract<TaskPageData, { status: "ready" }>;
 
@@ -136,9 +147,14 @@ export function TaskPage({
   const remove = useRemoveFromTaskGroup();
   const docked = side && !narrow;
   // Beside the list, leaving closes the panel over the list as it was;
-  // the task's own page goes back to Calendar's Tasks.
-  const closePanel = useClosePanel();
-  const back = () => (side ? closePanel() : router.push(CALENDAR_TASKS_PATH));
+  // the task's own page goes back to Calendar as it was left, or its Tasks.
+  // Opened from another page, either goes back there.
+  const calendarHome = useCalendarHome();
+  const panelBack = usePanelBack(
+    side ? undefined : () => calendarHome(CALENDAR_TASKS_PATH),
+  );
+  const back = panelBack.onBack;
+  const dayBack = usePanelDayBack();
   const pathOf = side ? taskPagePath : taskFullPagePath;
   const editOf = side ? taskEditPath : taskFullEditPath;
   const hold = usePaidWriteHold();
@@ -176,7 +192,7 @@ export function TaskPage({
               ? TASK_PAGE_WORDS.eyebrow
               : calendar.title
         }
-        back={docked ? undefined : { to: TASK_PAGE_WORDS.back, onBack: back }}
+        back={docked ? dayBack : (dayBack ?? panelBack)}
         action={
           lone || ready?.controls.edit || docked ? (
             <>
@@ -190,6 +206,7 @@ export function TaskPage({
               ) : null}
               {lone ? (
                 <IconButton
+                  track="task-page: lone label"
                   label={lone.label}
                   disabled={lone.disabled}
                   onClick={lone.onSelect}
@@ -269,13 +286,16 @@ export function TaskPage({
                 {
                   onSuccess: () => {
                     setOpen(null);
-                    toast({ line: TASK_PAGE_WORDS.takenOff(name) });
+                    toast({
+                      line: TASK_PAGE_WORDS.takenOff(name),
+                      track: "task-page: taken off",
+                    });
                     // The copy on the page was theirs: nothing is left here.
                     if (copyId === taskId) back();
                   },
                   onError: (error) =>
-                    toast({
-                      line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`,
+                    errorToast({
+                      line: failureLine(error, TASK_PAGE_WORDS.failed),
                     }),
                 },
               );
@@ -401,7 +421,7 @@ function TaskSteps({
   const hold = usePaidWriteHold();
   const writable = !hold.hold;
   const failed = (error: unknown) =>
-    toast({ line: `${TASK_PAGE_WORDS.stepFailed} ${errorCopy(error)}` });
+    errorToast({ line: failureLine(error, TASK_PAGE_WORDS.stepFailed) });
   const rows: SortableRow[] = steps.rows.map((step) => ({
     key: step.id,
     label: step.title,
@@ -409,6 +429,7 @@ function TaskSteps({
     struck: step.done,
     title: (
       <Checkbox
+        track="task-page: step title"
         checked={step.done}
         disabled={!steps.canTick || !writable}
         onCheckedChange={(done) =>
@@ -623,10 +644,10 @@ function MyMoves({ page, onAskMore }: { page: Ready; onAskMore: () => void }) {
       });
       setDraft(EMPTY_PROOF);
     } catch (error) {
-      toast({
+      errorToast({
         line:
-          taskProofRefusal(error) ??
-          `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`,
+          taskProofRefusal(error) ?? failureLine(error, TASK_PAGE_WORDS.failed),
+        track: "task-page: task proof refusal",
       });
     } finally {
       setSending(false);
@@ -670,8 +691,8 @@ function MyMoves({ page, onAskMore }: { page: Ready; onAskMore: () => void }) {
             unmet={hold.hold}
             onClick={() =>
               void moves.reopen(task).catch((error: unknown) =>
-                toast({
-                  line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`,
+                errorToast({
+                  line: failureLine(error, TASK_PAGE_WORDS.failed),
                 }),
               )
             }
@@ -720,7 +741,8 @@ function NudgeMove({ task }: { task: TaskRowModel }) {
  * stands, and the one choice waiting on the viewer beside it: Send back and
  * Confirm, or Decline and Approve, both answers together. Take off this
  * task is last in a person's menu, in red (R15Calendar). A row opens that
- * person's part.
+ * person's part. On a group task Add people opens the finder beside the
+ * heading (#8303).
  */
 function People({
   page,
@@ -738,7 +760,7 @@ function People({
   const hold = usePaidWriteHold();
   const [acting, setActing] = useState<string | null>(null);
   const failed = (error: unknown) =>
-    toast({ line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}` });
+    errorToast({ line: failureLine(error, TASK_PAGE_WORDS.failed) });
   // Beside Calendar's list (#8003) a row keeps its name readable: the one
   // button waiting on the officer stands for the status, and the proof's
   // thumbnail is a tap away on that person's own part.
@@ -747,10 +769,37 @@ function People({
   const nudge = useNudgePress(useNudgeTask(), toast, (userId) =>
     memberLabel(nameFor(userId) ?? null, userId),
   );
+  const add = useTaskAddPeople(page, {
+    hold: hold.hold,
+    say: (line) => toast({ line, track: "task-page: add people" }),
+  });
+  useFailureToast(add.failure, {
+    track: "task-page: add people failed",
+    retry: add.tryAgain,
+  });
 
   return (
     <section className="fr:flex fr:flex-col fr:gap-2">
-      <SectionHeader title={TASK_PAGE_WORDS.people} count={people.count} />
+      <SectionHeader
+        title={TASK_PAGE_WORDS.people}
+        count={people.count}
+        action={
+          add.offered ? (
+            <WhoFinder
+              peopleOnly
+              label={TASK_ADD_PEOPLE_WORDS.open}
+              choices={add.choices}
+              loading={add.loading}
+              picked={add.picked}
+              held={add.held}
+              onToggle={add.toggle}
+              submit={add.submit}
+              onDismiss={add.dismiss}
+              trigger={<LinkButton>{TASK_ADD_PEOPLE_WORDS.open}</LinkButton>}
+            />
+          ) : undefined
+        }
+      />
       <Group>
         {people.rows.map((person) => (
           <Row

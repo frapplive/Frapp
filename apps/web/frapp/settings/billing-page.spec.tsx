@@ -1,10 +1,4 @@
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -49,7 +43,10 @@ vi.mock("@repo/validation/beta-off-modules", () => ({
   BETA_OFF_MODULES: [],
   isBetaOffModule: () => false,
 }));
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(state.search),
   usePathname: () => "/settings/chapter/billing",
@@ -200,9 +197,11 @@ describe("Plan and billing", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Complete checkout" }),
     );
-    expect(toast).toHaveBeenCalledWith({
-      line: expect.stringMatching(/^Couldn't start checkout\./),
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: expect.stringMatching(/^Couldn't start checkout\./),
+      }),
+    );
     expect(screen.getAllByText(/^Incomplete$/).length).toBeGreaterThan(0);
   });
 

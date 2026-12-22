@@ -96,6 +96,23 @@ describe('my_tasks', () => {
     });
   });
 
+  it('says which open task each line is, and not one waiting to be confirmed (#8555)', async () => {
+    const list = jest.fn(async () => [
+      task({ id: 'task-3', title: 'Done', stored_status: 'COMPLETED' }),
+      task({ title: 'The "big" hall' }),
+    ]);
+    const result = await tool(list).run({ status: 'unfinished' }, context);
+    const lines = linesOf(result);
+    expect(result.sources[0].tasks).toEqual([
+      {
+        id: 'task-1',
+        title: 'The "big" hall',
+        named: `"The 'big' hall"`,
+        line: lines.find((line) => line.startsWith(`"The 'big' hall":`)),
+      },
+    ]);
+  });
+
   it('puts a task with no due date after the dated ones (#5761)', async () => {
     const list = jest.fn(async () => [
       task({ id: 'task-4', title: 'Write the history', due_date: null }),

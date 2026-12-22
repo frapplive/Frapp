@@ -24,16 +24,14 @@ import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import {
   downloadLink,
   exportReportRows,
   type ReportExportFormat,
 } from "./reports-export";
 
-function tell(line: string) {
-  toast({ line });
-}
+const tell = tellAs("reports-report: line");
 
 /**
  * One report inside the window (3F10, #7452): its filters as rows, Generate,
@@ -121,7 +119,10 @@ function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
         else if (format === "sheets") tell(WORDS.copied(rows.length));
       })
       .catch(() =>
-        tell(format === "sheets" ? WORDS.copyFailed : WORDS.exportFailed),
+        tell(
+          format === "sheets" ? WORDS.copyFailed : WORDS.exportFailed,
+          "failed",
+        ),
       );
   };
   const pdf = () => {

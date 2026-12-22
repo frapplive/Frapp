@@ -13,7 +13,7 @@ const palette = vi.hoisted(() => ({
 }));
 
 import { CONTROL_WORDS, UNSAVED_CHANGES_WORDS } from "@repo/validation";
-import { accent, color, space } from "@/frapp/theme";
+import { accent, color, size, space } from "@/frapp/theme";
 import { ActionBar } from "@/frapp/ui/action-bar";
 import { Button } from "@/frapp/ui/button";
 import { GlassTabBar } from "@/frapp/ui/glass-tab-bar";
@@ -179,7 +179,7 @@ describe("a greyed main action", () => {
       "Add the link first",
     );
 
-    // The reason leaves by itself; nothing stays on screen to dismiss (P1.6).
+    // The reason leaves by itself; nothing stays on screen to dismiss.
     act(() => {
       vi.advanceTimersByTime(5000);
     });
@@ -311,6 +311,91 @@ describe("the menu", () => {
     });
   });
 
+  it("opens beside the thing held, never over it", async () => {
+    const menu = { width: 236, height: 200 };
+    const frame = { width: 402, height: 874 };
+    const inset = { top: 60, bottom: 40, side: 14 };
+    const row = (y: number) => ({
+      x: 100,
+      y: y + 20,
+      thing: { x: 14, y, width: 374, height: 54 },
+    });
+    // Under it, with a gap.
+    expect(menuPosition(row(300), menu, frame, inset)).toEqual({
+      left: 100,
+      top: 300 + 54 + 8,
+    });
+    // Near the foot there is no room under it, so over it.
+    expect(menuPosition(row(700), menu, frame, inset)).toEqual({
+      left: 100,
+      top: 700 - 8 - 200,
+    });
+    // Dots low on the screen ask for over it, and get it while it fits.
+    expect(menuPosition(row(400), menu, frame, inset, "above").top).toBe(
+      400 - 8 - 200,
+    );
+    expect(menuPosition(row(120), menu, frame, inset, "above").top).toBe(
+      120 + 54 + 8,
+    );
+
+    // A held row hands its own box over.
+    const measured = (
+      done: (x: number, y: number, width: number, height: number) => void,
+    ) => done(14, 300, 374, 54);
+    await act(async () => {
+      tree = create(
+        <LongPress
+          label="A message"
+          entries={[{ label: "Reply", icon: "reply", onSelect: vi.fn() }]}
+        >
+          <Text>A message</Text>
+        </LongPress>,
+        { createNodeMock: () => ({ measureInWindow: measured }) },
+      );
+    });
+    act(() =>
+      pressable("A message").props.onLongPress({
+        nativeEvent: { pageX: 120, pageY: 320 },
+      }),
+    );
+    const drawn = tree!.root.find(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityRole === "menu",
+    );
+    expect(flat(drawn.props.style)).toMatchObject({ left: 120, top: 362 });
+  });
+
+  // The dots' menu covered the dots and the page's title (#6563).
+  it('opens under its "..." button, never over it', async () => {
+    await act(async () => {
+      tree = create(
+        <MoreMenu
+          label="More for Setup"
+          entries={[{ label: "Hide setup", icon: "hide", onSelect: vi.fn() }]}
+        />,
+        {
+          createNodeMock: () => ({
+            measureInWindow: (
+              done: (x: number, y: number, w: number, h: number) => void,
+            ) => done(344, 60, 44, 44),
+          }),
+        },
+      );
+    });
+    act(() =>
+      pressable("More for Setup").props.onPress({
+        nativeEvent: { pageX: 366, pageY: 82 },
+      }),
+    );
+    const drawn = tree!.root.find(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityRole === "menu",
+    );
+    expect(flat(drawn.props.style)).toMatchObject({ top: 112 });
+  });
+
   it("stands on the point when it opens above, still inside the window", () => {
     const menu = { width: 236, height: 200 };
     const frame = { width: 402, height: 874 };
@@ -408,6 +493,60 @@ describe("the tab bar", () => {
       .findAllByType(Text)
       .find((t) => t.props.children === "Chat")!;
     expect(flat(word.props.style).color).toBe(accent.text);
+  });
+
+  it("wears a tab's count, says it, and draws nothing at zero", async () => {
+    await draw(
+      <GlassTabBar
+        tabs={[
+          { ...tabs[0], count: { value: 120, spoken: "120 pings" } },
+          { ...tabs[1], count: { value: 0, spoken: "0 due" } },
+        ]}
+        current="chat"
+        onTab={vi.fn()}
+      />,
+    );
+    const counts = tree!.root.findAll(
+      (node) => node.props.testID === "unread-count",
+    );
+    expect(counts).toHaveLength(1);
+    expect(texts()).toContain("99+");
+    expect(pressable("Chat, 120 pings")).toBeTruthy();
+    // Large text stops at 1.3x, so the count can't be pushed out of the pill.
+    const word = pressable("Chat, 120 pings")
+      .findAllByType(Text)
+      .find((t) => t.props.children === "Chat")!;
+    expect(word.props.maxFontSizeMultiplier).toBe(1.3);
+    expect(pressable("Calendar")).toBeTruthy();
+  });
+
+  it("keeps the count on its own symbol's corner, inside its tab", async () => {
+    // Paul's iPhone, 2026-12-19: a percentage put Calendar's count past its
+    // tab, under the Messages tab beside it, where it read as Messages'.
+    await draw(
+      <GlassTabBar
+        tabs={[tabs[0], { ...tabs[1], count: { value: 3, spoken: "3 due" } }]}
+        current="chat"
+        onTab={vi.fn()}
+      />,
+    );
+    let corner = tree!.root.find(
+      (node) => node.props.testID === "unread-count",
+    );
+    while (flat(corner.props.style)?.position !== "absolute") {
+      corner = corner.parent!;
+    }
+    let holder = corner.parent!;
+    while (!flat(holder.props.style)?.width) holder = holder.parent!;
+    const box = flat(holder.props.style);
+    const place = flat(corner.props.style);
+    expect(box).toMatchObject({
+      width: size.iconLarge,
+      height: size.iconLarge,
+    });
+    expect(typeof place.left).toBe("number");
+    expect(place.left).toBeGreaterThan(0);
+    expect(place.left).toBeLessThan(size.iconLarge);
   });
 
   it("draws the plus only when it opens something", async () => {

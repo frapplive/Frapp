@@ -6,10 +6,11 @@ import {
   useMemberDisplayNames,
   useNow,
   useReleaseTask,
+  useTasks,
   useUpdateTask,
 } from "@repo/hooks";
 import { sharedTaskCard } from "@repo/hooks/composer-form-cards";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   markDoneLabel,
   taskDeleteTarget,
@@ -46,8 +47,11 @@ import { duplicateTaskPath, taskEditPath, taskPath } from "../shell/places";
 import { copyText } from "../ui/copy";
 import { MenuSheet, type MenuEntry } from "../ui/menu";
 import type { SymbolName } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, tellNoticeAs, toast } from "../ui/toast";
 import { AskMoreTimeSheet, ConfirmStep } from "./task-sheets";
+
+const TELL_DONE = tellNoticeAs("task-menu: mark done");
+const TELL_MOVED = tellNoticeAs("task-menu: due moved");
 
 /** Each row's symbol, web's in `task-menu.tsx`. */
 const SYMBOLS: Record<TaskActionKey, SymbolName> = {
@@ -108,7 +112,7 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
 } {
   const router = useRouter();
   const moves = useTaskStatusMoves();
-  const markDone = useMarkDoneWithUndo(toast);
+  const markDone = useMarkDoneWithUndo(TELL_DONE);
   const confirm = useConfirmTask();
   const release = useReleaseTask();
   const del = useDeleteTask();
@@ -118,12 +122,12 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
   const close = () => setOpen(null);
   const held = hold.hold !== null;
   const failed = (error: unknown) =>
-    toast({ line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}` });
+    errorToast({ line: failureLine(error, TASK_PAGE_WORDS.failed) });
   const { nameFor } = useMemberDisplayNames();
   const nudge = useNudgePress(useNudgeTask(), toast, (userId) =>
     memberLabel(nameFor(userId) ?? null, userId),
   );
-  const quickDue = useQuickDueMove(toast, useUpdateTask());
+  const quickDue = useQuickDueMove(TELL_MOVED, useUpdateTask(), useTasks());
   // A repeating copy asks This task or All upcoming, which Edit does.
   const moveDue = (task: TaskRowModel, day: string) => {
     if (quickDue(task, day, new Date(nowMs)) === "ask") {
@@ -142,6 +146,7 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
       case "markDone":
         return {
           label: markDoneLabel(TASK_PAGE_WORDS.markDone, task.proofKind),
+          track: "task-menu: mark done label",
           icon,
           disabled: held,
           onSelect: () =>
@@ -244,6 +249,7 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
               // and the new look sends on to the task's page.
               recordMentionAddress("task", task.id, webAppOrigin()),
               TASK_PAGE_WORDS.linkCopied,
+              "Copy task link",
               TASK_PAGE_WORDS.copyFailed,
             ),
         };
@@ -301,6 +307,7 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
             ? [
                 ...taskQuickDues(new Date(nowMs)).map((choice): MenuEntry => ({
                   label: choice.label,
+                  track: `Due: ${choice.key}`,
                   detail: choice.detail,
                   icon: "calendar",
                   checked: open.task.dueDay === choice.day,

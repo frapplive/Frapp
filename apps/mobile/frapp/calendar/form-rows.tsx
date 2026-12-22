@@ -7,7 +7,14 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { color, size, space, text } from "../theme";
+import {
+  color,
+  entryText,
+  size,
+  space,
+  text,
+  useEntryPad,
+} from "../theme";
 import { Beside, type Box, openBeside } from "../ui/beside";
 import { PickerList, type PickerOption } from "../ui/picker";
 import { useAccent } from "../ui/provider";
@@ -59,6 +66,7 @@ export function FormTitle({
   autoFocus?: boolean;
 }) {
   const accent = useAccent();
+  const pad = useEntryPad(display ? "displaySmall" : "title");
   return (
     <TextInput
       value={value}
@@ -72,7 +80,17 @@ export function FormTitle({
       autoFocus={autoFocus}
       multiline={multiline}
       returnKeyType={multiline ? "default" : "done"}
-      style={[styles.title, display && styles.titleDisplay]}
+      style={[
+        styles.title,
+        multiline
+          ? display
+            ? styles.displayLines
+            : styles.titleLines
+          : display
+            ? styles.displayLine
+            : styles.titleLine,
+        multiline && pad,
+      ]}
     />
   );
 }
@@ -304,6 +322,7 @@ export function TypeRow({
 }) {
   const accent = useAccent();
   const field = useRef<TextInput>(null);
+  const pad = useEntryPad("label");
   return (
     <Pressable
       accessible={false}
@@ -328,7 +347,7 @@ export function TypeRow({
           returnKeyType={long ? "default" : "done"}
           multiline={long}
           autoFocus={autoFocus}
-          style={long ? styles.typedLong : styles.typed}
+          style={long ? [styles.typedLong, pad] : styles.typed}
         />
       </View>
     </Pressable>
@@ -350,7 +369,12 @@ export function SwitchRow({
       size="base"
       title={title}
       trailing={
-        <Switch label={title} checked={checked} onCheckedChange={onChange} />
+        <Switch
+          track="form-rows: title"
+          label={title}
+          checked={checked}
+          onCheckedChange={onChange}
+        />
       }
     />
   );
@@ -367,12 +391,13 @@ export function ProblemLine({ problem }: { problem: string | null }) {
 }
 
 const styles = StyleSheet.create({
-  title: {
-    ...text("title", "semibold"),
-    color: color.text,
-    padding: 0,
-  },
-  titleDisplay: { ...text("displaySmall") },
+  // A title is typed on one line or several, in the row's type or the
+  // page's: one line takes `entryText`, several `text` and `useEntryPad`.
+  title: { color: color.text, paddingHorizontal: 0 },
+  titleLine: { paddingVertical: 0, ...entryText("title", "semibold") },
+  titleLines: { paddingVertical: 0, ...text("title", "semibold") },
+  displayLine: { paddingVertical: 0, ...entryText("displaySmall") },
+  displayLines: { paddingVertical: 0, ...text("displaySmall") },
   row: {
     minHeight: size.row,
     justifyContent: "center",
@@ -402,7 +427,7 @@ const styles = StyleSheet.create({
   },
   typed: {
     flex: 1,
-    ...text("label"),
+    ...entryText("label"),
     color: color.text,
     textAlign: "right",
     padding: 0,

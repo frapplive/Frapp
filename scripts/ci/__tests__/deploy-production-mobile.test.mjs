@@ -8,7 +8,7 @@
 // statements about every combination of inputs ("a dry run or a
 // migrations-only run never builds, even with the box ticked"; "unticked, a
 // run behaves exactly as before"), and a regex over the expression can't tell
-// `!inputs.dry_run_only &&` from `!inputs.dry_run_only ||`. `evaluate` below
+// `!inputs.dry_run_only &&` from `!inputs.dry_run_only ||`. `evaluate`
 // reads the small subset of GitHub's expression language these conditions
 // use, and throws on anything else, so a condition it can't read fails here
 // instead of passing unread.
@@ -24,6 +24,7 @@ import { fileURLToPath } from "node:url";
 import {
   USES_ANY_LOCAL_ACTION,
   WORKSPACE_REWRITE_RE,
+  evaluate,
   runsInstall,
   workflowJobs,
   workflowSteps,
@@ -66,81 +67,6 @@ function scriptOf(step) {
   return block.map((l) => l.slice(depth)).join("\n");
 }
 
-// ── A reader for the expressions these `if:`s use ─────────────────────────
-// Literals ('x', true, false), context paths (`inputs.scope`,
-// `needs.deploy.result`, hyphens allowed), `!`, `==`, `!=`, `&&`, `||` and
-// parentheses. `==` on two strings ignores case, as GitHub's does. Anything
-// else throws.
-function evaluate(expression, context) {
-  const source = expression.trim().replace(/^\$\{\{([\s\S]*)\}\}$/, "$1");
-  const tokens = source.match(/'(?:[^']|'')*'|&&|\|\||==|!=|!|\(|\)|[A-Za-z_][\w.-]*|\S/g) ?? [];
-  let i = 0;
-  const peek = () => tokens[i];
-  const take = (want) => {
-    const token = tokens[i++];
-    if (want !== undefined && token !== want) throw new Error(`expected ${want}, got ${token} in ${expression}`);
-    return token;
-  };
-  const truthy = (v) => v !== false && v !== "" && v !== null && v !== undefined;
-  const equal = (a, b) => {
-    if (typeof a === "string" && typeof b === "string") return a.toLowerCase() === b.toLowerCase();
-    if (typeof a !== typeof b) throw new Error(`comparing ${typeof a} with ${typeof b} in ${expression}`);
-    return a === b;
-  };
-  function primary() {
-    const token = take();
-    if (token === "(") {
-      const value = or();
-      take(")");
-      return value;
-    }
-    if (token === "!") return !truthy(primary());
-    if (/^'/.test(token)) return token.slice(1, -1).replace(/''/g, "'");
-    if (token === "true") return true;
-    if (token === "false") return false;
-    if (/^[A-Za-z_]/.test(token)) {
-      if (peek() === "(") throw new Error(`function ${token}() is not supported in ${expression}`);
-      return token.split(".").reduce((value, key) => {
-        if (value === null || typeof value !== "object" || !(key in value)) {
-          throw new Error(`unknown context path ${token} in ${expression}`);
-        }
-        return value[key];
-      }, context);
-    }
-    throw new Error(`unexpected ${token} in ${expression}`);
-  }
-  function comparison() {
-    let left = primary();
-    while (peek() === "==" || peek() === "!=") {
-      const op = take();
-      const right = primary();
-      left = op === "==" ? equal(left, right) : !equal(left, right);
-    }
-    return left;
-  }
-  function and() {
-    let left = comparison();
-    while (peek() === "&&") {
-      take();
-      const right = comparison();
-      left = truthy(left) ? right : left;
-    }
-    return left;
-  }
-  function or() {
-    let left = and();
-    while (peek() === "||") {
-      take();
-      const right = and();
-      left = truthy(left) ? left : right;
-    }
-    return left;
-  }
-  const value = or();
-  if (i !== tokens.length) throw new Error(`trailing ${tokens.slice(i).join(" ")} in ${expression}`);
-  return truthy(value);
-}
-
 describe("the expression reader", () => {
   it("reads what it claims to, and refuses the rest", () => {
     const ctx = { inputs: { a: "ios", b: false }, needs: { "x-y": { result: "success" } } };
@@ -167,14 +93,14 @@ describe("the mobile_build input", () => {
     assert.equal(value("type"), "choice");
     assert.equal(value("default"), "auto");
     assert.equal(value("required"), "false");
-    assert.equal(value("options"), "[none, ios, android, all, auto]");
+    assert.equal(value("options"), "[none, ios, android, all, auto, update]");
   });
 });
 
 // Three jobs read the input: `mobile-plan` decides once, from the trusted
 // ref, and `mobile` (store build) and `ota` (update) act on its two outputs.
 describe("the app jobs run only after a live, tagged full ship, for a value named in full", () => {
-  const MODES = ["none", "ios", "android", "all", "auto", "", "bogus"];
+  const MODES = ["none", "ios", "android", "all", "auto", "update", "", "bogus"];
   const RESULTS = ["success", "failure", "skipped", "cancelled"];
   const PLAN_VALUES = ["none", "ios", "android", "all", "", "bogus"];
   const live = (dry_run_only, scope, deploy, release) =>
@@ -193,13 +119,13 @@ describe("the app jobs run only after a live, tagged full ship, for a value name
                 inputs: { mobile_build, dry_run_only, scope },
                 needs: { deploy: { result: deploy }, release: { result: release } },
               });
-              const expected = ["ios", "android", "all", "auto"].includes(mobile_build) && live(dry_run_only, scope, deploy, release);
+              const expected = ["ios", "android", "all", "auto", "update"].includes(mobile_build) && live(dry_run_only, scope, deploy, release);
               assert.equal(runs, expected, JSON.stringify({ mobile_build, dry_run_only, scope, deploy, release }));
               if (runs) planned += 1;
             }
-    // Four modes, two scopes that ship (`full`, and an empty scope that ships
+    // Five modes, two scopes that ship (`full`, and an empty scope that ships
     // like `full`): the table above was not vacuous.
-    assert.equal(planned, 8);
+    assert.equal(planned, 10);
   });
 
   it("builds and publishes only what a successful plan names, after a live ship", () => {
@@ -219,27 +145,80 @@ describe("the app jobs run only after a live, tagged full ship, for a value name
                     deploy: { result: deploy },
                     release: { result: "success" },
                     "mobile-plan": { result: plan, outputs: { build: out, update: out } },
+                    walk: { result: "success" },
                   },
                 };
                 const ok = live(dry_run_only, scope, deploy, "success") && plan === "success" && ["ios", "android", "all"].includes(out);
                 const key = JSON.stringify({ mobile_build, dry_run_only, scope, deploy, plan, out });
                 assert.equal(evaluate(build, ctx), ok, `mobile ${key}`);
-                // An update only ever comes from `auto`, whatever the plan says.
-                assert.equal(evaluate(ota, ctx), ok && mobile_build === "auto", `ota ${key}`);
+                // An update only ever comes from `auto` or `update`, whatever the plan says.
+                const updates = ["auto", "update"].includes(mobile_build);
+                assert.equal(evaluate(ota, ctx), ok && updates, `ota ${key}`);
                 if (ok) builds += 1;
-                if (ok && mobile_build === "auto") publishes += 1;
+                if (ok && updates) publishes += 1;
               }
     assert.ok(builds > 0 && publishes > 0, "the tables above were vacuous");
   });
 
+  // #8687: the walk runs beside the deploy, so it can't read the plan. It starts
+  // for every run that could publish, and no other: a walk skipped by a condition
+  // of its own would stop the update without a word.
+  it("walks the app exactly when an update could follow, and publishes only what the walk passed", () => {
+    const walk = jobOf(CALLER, "walk").if;
+    const ota = jobOf(CALLER, "ota").if;
+    let walks = 0;
+    for (const mobile_build of MODES)
+      for (const dry_run_only of [true, false])
+        for (const scope of ["full", "migrations-only"]) {
+          const inputs = { mobile_build, dry_run_only, scope };
+          const publishes = (result) =>
+            evaluate(ota, {
+              inputs,
+              needs: {
+                deploy: { result: "success" },
+                release: { result: "success" },
+                "mobile-plan": { result: "success", outputs: { update: "all" } },
+                walk: { result },
+              },
+            });
+          const walked = evaluate(walk, { inputs });
+          assert.equal(walked, publishes("success"), JSON.stringify(inputs));
+          for (const result of ["failure", "cancelled", "skipped"]) assert.equal(publishes(result), false, result);
+          if (walked) walks += 1;
+        }
+    assert.equal(walks, 2, "`auto` and `update`, on a full live run");
+  });
+
+  it("walks the validated commit with no secret, after the owner's click, and nothing but the update waits for it", () => {
+    const job = jobOf(CALLER, "walk");
+    assert.equal(job.keys.get("needs"), "[validate, approve]");
+    assert.equal(job.keys.get("uses"), "./.github/workflows/mobile-emulator-proof.yml");
+    assert.equal(job.keys.get("with").get("sha"), VALIDATED_SHA);
+    assert.equal(job.keys.has("secrets"), false);
+    assert.deepEqual([...job.keys.get("permissions")], [["contents", "read"]]);
+    const waits = workflowJobs(CALLER).filter((j) => /\bwalk\b/.test(String(j.keys.get("needs") ?? ""))).map((j) => j.jobId);
+    assert.deepEqual(waits, ["ota", "mobile-outcome"]);
+    const rollback = readFileSync(join(REPO_ROOT, ".github", "workflows", "mobile-rollback.yml"), "utf8");
+    assert.doesNotMatch(rollback, /mobile-emulator-proof/, "a rollback never waits for a walk");
+  });
+
+  it("tells the alert which phones `update` left waiting, and seeds App Review only for a run that can build for iOS", () => {
+    const text = readFileSync(CALLER, "utf8");
+    assert.match(text, /^ {6}held: \$\{\{ steps\.plan\.outputs\.held \}\}$/m);
+    assert.match(text, /^ {10}HELD: \$\{\{ needs\.mobile-plan\.outputs\.held \}\}$/m);
+    const seeds = (build) =>
+      evaluate(jobOf(CALLER, "app-review-seed").if, { needs: { "mobile-plan": { result: "success", outputs: { build } } } });
+    assert.deepEqual(["none", "android", "", "ios", "all"].map(seeds), [false, false, false, true, true]);
+  });
+
   it("waits for the deploy, the tag and the plan, and acts on the validated SHA", () => {
     assert.equal(jobOf(CALLER, "mobile-plan").keys.get("needs"), "[validate, deploy, release]");
-    for (const [id, uses, output] of [
+    for (const [id, uses, output, walked = ""] of [
       ["mobile", "./.github/workflows/_mobile-build.yml", "build"],
-      ["ota", "./.github/workflows/_mobile-update.yml", "update"],
+      ["ota", "./.github/workflows/_mobile-update.yml", "update", ", walk"],
     ]) {
       const job = jobOf(CALLER, id);
-      assert.equal(job.keys.get("needs"), "[validate, deploy, release, mobile-plan]", id);
+      assert.equal(job.keys.get("needs"), `[validate, deploy, release, mobile-plan${walked}]`, id);
       assert.equal(job.keys.get("uses"), uses, id);
       const call = job.keys.get("with");
       assert.equal(call.get("sha"), VALIDATED_SHA, id);
@@ -265,9 +244,10 @@ describe("the app jobs run only after a live, tagged full ship, for a value name
 describe("unticked, a run is what it was", () => {
   it("nothing else in the dispatch reads the input", () => {
     // `mobile-outcome` is the app release's alert: it runs only when `mobile-plan` did.
+    // `walk` opens the app before `ota` (#8687): unticked, its `if` skips it.
     // `app-review-seed` re-seeds the App Review chapter only after an iPhone
     // store build (#8243): unticked, its `if` skips it, so the run is what it was.
-    for (const j of workflowJobs(CALLER).filter((x) => !["mobile-plan", "mobile", "ota", "mobile-outcome", "app-review-seed"].includes(x.jobId))) {
+    for (const j of workflowJobs(CALLER).filter((x) => !["mobile-plan", "mobile", "walk", "ota", "mobile-outcome", "app-review-seed"].includes(x.jobId))) {
       assert.doesNotMatch(String(j.if ?? ""), /mobile/, `${j.jobId}'s if: reads the mobile input`);
     }
   });
@@ -317,18 +297,7 @@ describe("unticked, a run is what it was", () => {
     });
   });
 
-  // The approval count. Every job that names `production` costs an Approve
-  // click (deploy-production.yml's header). The dispatch names none itself,
-  // `_deploy.yml`'s one job is the click, and the mobile jobs name
-  // `automation`, which has no reviewers (agent-infra.md § GitHub
-  // environments and bootstrap secrets).
-  it("adds no Approve click: the mobile jobs name automation, never production", () => {
-    // `desktop` (#6409) and `app-review-seed` (#8243) are the jobs here that
-    // name production; the fence test holds each to needing only `validate`,
-    // so they share deploy's click.
-    for (const j of workflowJobs(CALLER).filter((job) => !["desktop", "app-review-seed"].includes(job.jobId))) {
-      assert.equal(j.keys.has("environment"), false, `deploy-production.yml job "${j.jobId}" names an environment`);
-    }
+  it("adds no Approve click: the mobile jobs name automation, never promote", () => {
     const jobs = workflowJobs(CALLED);
     for (const j of jobs) {
       const env = j.keys.get("environment");
@@ -511,6 +480,7 @@ describe("the build jobs, one per platform", () => {
         EAS_PLATFORM: eas,
         ARCHIVE: ARCHIVES[id],
         DEPLOY_SHA: "${{ inputs.sha }}",
+        EXPO_PUBLIC_RELEASE_VERSION: "${{ steps.tag-before-build.outputs.version }}",
       });
     }
   });
@@ -683,7 +653,7 @@ describe("the latest-tag check, before the build and again before the upload", (
       const result = run({ tags: { "v0.9.0": OLD, [newest]: SHA } });
       assert.equal(result.status, 0, `${newest}: ${result.stdout}${result.stderr}`);
       assert.match(result.stdout, new RegExp(`is the latest tag \\(${newest.replace(/\./g, "\\.")}\\)`));
-      assert.deepEqual(result.outputs, {});
+      assert.deepEqual(result.outputs, { version: newest.slice(1) });
     }
   });
 
@@ -1373,5 +1343,58 @@ describe("the Retry a store upload workflow", () => {
     const job = Number(jobOf(RETRY, "retry").keys.get("timeout-minutes"));
     assert.ok(Number(poll.stepEnv.get("DEADLINE_MINUTES")) < step);
     assert.ok(step + 5 <= job && job <= 360);
+  });
+});
+
+describe("Roll back the app update", () => {
+  const ROLLBACK = join(REPO_ROOT, ".github", "workflows", "mobile-rollback.yml");
+  const step = (name) => workflowSteps(ROLLBACK).find((s) => s.name === name);
+  const RUNTIME = "0.21.0";
+  const GROUP = "dca89d93-8403-4c9a-9a89-0b4edaf9cf94";
+
+  /** Runs `name` with an `npm` that logs its arguments and fails on the channel `refuse`. */
+  function run(name, env, refuse = "none") {
+    const stub = withStub("npm", `echo "$*" >> "$STUB_LOG"; case " $* " in *" ${refuse} "*) exit 1 ;; esac`);
+    const log = join(stub.dir, "log");
+    writeFileSync(log, "");
+    try {
+      const result = runStep(step(name), {
+        cwd: stub.dir,
+        env: { PATH: stub.path, STUB_LOG: log, GITHUB_OUTPUT: stub.output, RUNTIME, PLATFORM: "all", GROUP: "", ACTOR: "x", RUN_URL: "https://x", ...env },
+      });
+      return { ...result, outputs: readOutputs(stub.output), calls: readFileSync(log, "utf8").split("\n").filter(Boolean) };
+    } finally {
+      rmSync(stub.dir, { recursive: true, force: true });
+    }
+  }
+
+  it("turns the ring picked into its channels, everyone's by default", () => {
+    const inputs = { REF: "refs/heads/main", TO: "store_build", HAS_EXPO_TOKEN: "true", AUTO_DEPLOY: "off" };
+    for (const [ring, channels] of [["everyone", "production beta"], ["beta", "beta"], ["stable", "production"]]) {
+      const result = run("Check the inputs, and that EXPO_TOKEN reached this job", { ...inputs, RING: ring });
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      assert.equal(result.outputs.channels, channels);
+    }
+    assert.equal(run("Check the inputs, and that EXPO_TOKEN reached this job", { ...inputs, RING: "alpha" }).status, 1);
+    assert.match(readFileSync(ROLLBACK, "utf8"), /ring:\n(?: {8}.*\n)*? {8}default: everyone\n/);
+  });
+
+  it("rolls back each channel, to the store build or to an earlier update", () => {
+    const back = run("Roll back", { TO: "store_build", CHANNELS: "production beta" });
+    assert.equal(back.status, 0, back.stderr);
+    assert.equal(back.outputs.done, "production beta");
+    assert.deepEqual(
+      back.calls.map((c) => c.match(/^run eas -- update:roll-back-to-embedded --channel (\S+) --runtime-version 0\.21\.0 --platform all /)?.[1]),
+      ["production", "beta"],
+    );
+    const group = run("Roll back", { TO: "update_group", GROUP, CHANNELS: "beta" });
+    assert.match(group.calls[0], new RegExp(`^run eas -- update:republish --group ${GROUP} --destination-channel beta --platform all `));
+  });
+
+  it("still rolls back one ring when the other fails, and says which", () => {
+    const result = run("Roll back", { TO: "store_build", CHANNELS: "production beta" }, "production");
+    assert.equal(result.status, 1);
+    assert.equal(result.outputs.done, "beta");
+    assert.match(result.stdout, /::error::Not rolled back on: production\./);
   });
 });

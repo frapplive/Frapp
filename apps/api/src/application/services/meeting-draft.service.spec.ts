@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import {
   DEFAULT_MEETING_SECTIONS,
+  MEETING_DRAFT_FAILURE_COPY,
   MEETING_NOTES_MAX_LENGTH,
   type MeetingDraftOutput,
 } from '@repo/validation';
@@ -397,13 +398,13 @@ function setup(options: Setup = {}) {
 }
 
 describe('MeetingDraftService', () => {
-  const previous = process.env.AI_ENABLED;
+  const previous = process.env.AI_PROVIDER;
   beforeAll(() => {
-    process.env.AI_ENABLED = 'true';
+    process.env.AI_PROVIDER = 'scripted';
   });
   afterAll(() => {
-    if (previous === undefined) delete process.env.AI_ENABLED;
-    else process.env.AI_ENABLED = previous;
+    if (previous === undefined) delete process.env.AI_PROVIDER;
+    else process.env.AI_PROVIDER = previous;
   });
 
   it('registers the minutes_draft run kind, acting for the officer', () => {
@@ -1293,7 +1294,7 @@ describe('MeetingDraftService', () => {
       });
       const state = await service.state(CHAPTER, MEETING, SECRETARY);
       expect(state).toMatchObject({ status: 'failed', failure: 'failed' });
-      expect(state.failure_message).toContain('try again');
+      expect(state.failure_message).toBe(MEETING_DRAFT_FAILURE_COPY.failed);
       expect(drafts.row?.status).toBe('failed');
     });
   });

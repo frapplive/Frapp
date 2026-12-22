@@ -137,6 +137,5 @@ above.
 
 Routines file through this skill under their own limits: the
 [shared ownership boundary](../../../docs/ci-cd/routines.md#shared-ownership-boundary-all-routines)
-plus their own skill's rules ([`docs-upkeep`](../docs-upkeep/SKILL.md) files only human-only
-blockers; [`hygiene-scan`](../hygiene-scan/SKILL.md) adds a visible `fp=hygiene/…` marker and a
+plus their own skill's rules ([`hygiene-scan`](../hygiene-scan/SKILL.md) adds a visible `fp=hygiene/…` marker and a
 per-run cap). Those limits bind the routines, not feature work that uses this skill.

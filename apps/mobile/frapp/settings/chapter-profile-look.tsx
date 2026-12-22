@@ -23,7 +23,7 @@ import {
   holidaySeasonSwitch,
   useAccentPicker,
 } from "@repo/hooks/chapter-profile-model";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   CHAPTER_SHORT_NAME_MAX_LENGTH,
   CHAT_BACKGROUND_PHOTO_NOTE,
@@ -35,18 +35,13 @@ import { pickAndSetChapterLogo } from "@/lib/onboarding/chapter-wizard/chapter-l
 import { ChapterMark } from "../shell/chapter-mark";
 import { color, radius, size, space } from "../theme";
 import { Button, IconButton } from "../ui/button";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
-import {
-  Choices,
-  ConfigGate,
-  Footnote,
-  ReadOnlyLine,
-} from "./chapter-profile-field";
+import { errorToast, tellAs } from "../ui/toast";
+import { Choices, ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
 import { ConfirmDelete } from "./roles-parts";
 import { SavedField, savedOrSaid } from "./saved-field";
 
@@ -56,9 +51,7 @@ import { SavedField, savedOrSaid } from "./saved-field";
  * Accent color and Chat background, in the same order and words.
  */
 
-function say(line: string) {
-  toast({ line });
-}
+const say = tellAs("chapter-profile-look: line");
 
 /** Says a change can't be made offline, and is true when it can't. */
 function useRefuseOffline(): () => boolean {
@@ -139,7 +132,10 @@ function LogoRow({
     });
     setBusy(false);
     if (result.status === "refused") {
-      toast({ line: `${WORDS.logoFailed}. ${result.reason}` });
+      errorToast({
+        line: `${WORDS.logoFailed}. ${result.reason}`,
+        track: "chapter-profile-look: logo failed",
+      });
     }
   };
 
@@ -151,7 +147,7 @@ function LogoRow({
     remove
       .mutateAsync()
       .catch((error: unknown) =>
-        toast({ line: `${WORDS.logoRemoveFailed}. ${errorCopy(error)}` }),
+        errorToast({ line: failureLine(error, WORDS.logoRemoveFailed) }),
       )
       .finally(() => setBusy(false));
   };
@@ -338,7 +334,11 @@ export function BackgroundScreen({
         }),
     });
     setPicking(null);
-    if (result.status === "refused") toast({ line: result.reason });
+    if (result.status === "refused")
+      errorToast({
+        line: result.reason,
+        track: "chapter-profile-look: result reason",
+      });
   };
 
   return (
@@ -354,7 +354,7 @@ export function BackgroundScreen({
             onChange={(next) => void pick(next)}
           />
         </View>
-        <Footnote>{CHAT_BACKGROUND_PHOTO_NOTE}</Footnote>
+        <GroupNote>{CHAT_BACKGROUND_PHOTO_NOTE}</GroupNote>
         {editable && stored === "photo" ? (
           <View style={styles.actions}>
             <Button
@@ -371,6 +371,7 @@ export function BackgroundScreen({
           meta={season.meta}
           trailing={
             <Switch
+              track="chapter-profile-look: season label"
               label={season.label}
               checked={season.checked}
               disabled={season.disabled}

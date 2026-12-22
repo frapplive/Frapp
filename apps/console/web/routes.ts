@@ -70,9 +70,8 @@ export const workIssueHref = (issue: number): string => `${WORK_PATH}#issue-${is
  * (Paul, 2026-12-12, #7778: "I think need me … should probably live above the ones running").
  * Paul, 2026-12-11, #7646: "Running and Up Next should live at the top now, and Needs You should live below that".
  * Changed in #7778 by pdcarlson, 2026-12-12: Needs you held 107 rows then and about 10 now, so it fits at the top.
- * Stitch (#7758) holds the pull requests Google's Stitch opened, each with its lane and its review: only when there is one.
  */
-export const WORK_SECTIONS = ["needs_you", "running", "up_next", "stitch", "done"] as const;
+export const WORK_SECTIONS = ["needs_you", "running", "up_next", "done"] as const;
 export type WorkSection = (typeof WORK_SECTIONS)[number];
 
 /**
@@ -85,10 +84,8 @@ export type WorkSymbol = "plan" | "pr_open" | "pr_draft" | "pr_bad" | "pr_queue"
 export type StopState = "done" | "now" | "yours" | "broken" | "ahead";
 export const TRACK_STOPS = ["Plan", "Yes", "Build", "PR", "Checks", "Merged"] as const;
 export type TrackStop = (typeof TRACK_STOPS)[number];
-/** A Stitch pull request's track (#7758): Lane · Review · Stitch · Checks · Merged, or Lane · Issue · Closed for one held. */
-export type StitchStop = "Lane" | "Review" | "Stitch" | "Issue" | "Closed";
 export interface WorkStop {
-  name: TrackStop | StitchStop;
+  name: TrackStop;
   state: StopState;
 }
 
@@ -123,10 +120,6 @@ export type WorkButton =
   | { kind: "restart"; issue: number }
   | { kind: "give_back"; issue: number }
   | { kind: "open"; label: string; href: string }
-  /** A Stitch pull request in the Fast or Core lane (#7758): starts its review; `again` once Stitch pushed since the last one. */
-  | { kind: "stitch_review"; pull: number; again: boolean }
-  /** A Stitch pull request in the Hold lane: files an issue from it for the team's own agents. */
-  | { kind: "stitch_issue"; pull: number }
   | null;
 
 /** Something else a row waits on, drawn as a small chip: its number, its title on hover, and where it opens. */
@@ -209,14 +202,7 @@ export interface WorkRow {
    * whether this reader may Hold it (the go's giver or the owner, while it has no pull request). Null for any other row.
    */
   go: { words: string; card: number; hold: boolean } | null;
-  /** A Stitch pull request's lane (#7758), drawn as a chip: Fast, Core or Hold, with what it needs and the paths that decided it on hover. Absent elsewhere. */
-  lane?: { word: string; title: string } | null;
 }
-
-/** Review on a Stitch pull request's row (#7758): starts its review. Answers `{ notice }` or `{ problem }`. */
-export const stitchReviewPath = (pull: number): string => `/pulls/${pull}/stitch-review`;
-/** Turn into issue on a held Stitch pull request's row (#7758). Answers `{ notice }` or `{ problem }`. */
-export const stitchIssuePath = (pull: number): string => `/pulls/${pull}/stitch-issue`;
 
 export interface WorkSectionData {
   key: WorkSection;

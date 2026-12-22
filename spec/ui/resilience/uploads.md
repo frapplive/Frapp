@@ -1,51 +1,9 @@
-# Image and file upload resilience
+# Upload rules
 
-> Part of [Network resilience](README.md).
+Files on a slow or broken link. The code and its tests are the record of the rest.
+The old text is in Git history at `d12b766`.
 
-## Upload Flow
-
-```
-[User selects file]
-       │
-       ▼
-[Request signed URL from API]  ← web retries a transient failure 2x
-       │
-       ▼
-[Upload file to Supabase Storage via signed URL]
-       │ ← show progress bar (XHR progress event)
-       │ ← timeout: 60s plus 1s per 32 KB, on every web PUT to a signed URL
-       │
-       ▼
-[Confirm upload with API (send metadata)]  ← web retries a transient failure 2x
-       │
-       ▼
-[Success: show uploaded file/image]
-```
-
-## Progress Indicator
-
-For file uploads, show a progress bar with percentage:
-
-```typescript
-const xhr = new XMLHttpRequest();
-xhr.upload.onprogress = (e) => {
-  if (e.lengthComputable) {
-    setProgress(Math.round((e.loaded / e.total) * 100));
-  }
-};
-```
-
-## Upload Failure Recovery
-
-| Failure Point | Recovery |
-|---------------|----------|
-| Signed URL request fails | A definitive refusal (a 4xx other than the intermediary statuses 408, 499 and 460: no posting rights, a file the API rejects, the throttler's 429) is not retried, because a retry gets the same answer ([API retry § Writes](api-retry.md#writes), #2199, #3100). Any other failure: web retries 2x, mobile doesn't retry. In chat, the toast shows the server's reason for a refusal, or asks the member to retry in a moment for a 429; that copy lives with each client's chat upload flow (`uploadFailureDescription` in `apps/web/components/chat/composer.tsx`, `UPLOAD_FAILED` in `apps/mobile/lib/chat/attachment-upload.ts`). Web's other uploads (documents, backwork, service proof, avatar) toast the body's message as-is, which for a 429 is still the throttler's framework text (#3142). |
-| Upload to Storage fails (network) | Show "Upload interrupted. [Retry]". Do NOT re-request signed URL (reuse). |
-| Upload to Storage fails (timeout) | Every web PUT to a signed upload URL goes through `putSignedUpload` (`packages/hooks/src/put-signed-upload.ts`), which aborts it after 60s plus 1s per 32 KB (`signedUploadTimeoutMs`) and fails with "This upload stopped responding. Check your connection, then try again." (`SignedUploadTimeoutError`, worded by `errorCopy` and offered Try again by `canTryAgain`). Surfaces that run several uploads at once share the link, so each upload's allowance for its bytes is multiplied by how many run together: the Documents folder import (6) and the Discord archive import (4). That covers chat attachments and photo album uploads, Documents uploads and the folder import, an uploaded minutes file, backwork (single and bulk), service proof, task photos, profile photos, the chapter logo and chat background, and the Discord archive import (#5402). `fetch` reports no upload progress, so this caps the whole PUT and is sized for about 0.25 Mbps; an idle timeout read from progress is #7140. A meeting recording goes up resumably in pieces (`uploadResumable`, `packages/hooks/src/resumable-upload.ts`), not through a signed PUT, and has no timeout. Backwork bulk upload also bounds flattening a document, at a minute plus 20s a page, and gives each document an overall limit (`stallAfterMs` in `apps/web/lib/bulk-upload/queue.ts`), so a step with no limit of its own (a pdf.js render that never returns) fails the same way instead of reading "Uploading" until the tab closes. The sign-in check in front of every upload is bounded too ([API retry § Per-Endpoint Timeout Configuration](api-retry.md#per-endpoint-timeout-configuration)): a session read gives up after 15s, and the sign-in refresh after 15s, so a refresh the network never answered fails as a dropped connection instead of holding every later Retry until a reload. |
-| Confirm metadata fails | File is in storage but not tracked. Web retries a transient failure 2x; a refusal isn't retried. On persistent failure: "File uploaded but not saved. [Retry]" |
-
-## Chunked Upload (Future Enhancement)
-
-For files > 5MB, consider chunked upload for resumability. Not in v1 scope, but the signed URL flow supports it.
-
----
+- Every web upload to a signed link goes through `putSignedUpload`, because `fetch` has no limit of its own and an upload that stalls would spin until the tab closes.
+- A screen that sends several files at once multiplies each file's time by how many run together, because they share one link.
+- A meeting recording goes up in pieces that can resume (`uploadResumable`), never through one signed PUT, because it is too large to start again and can't be recorded twice.
+- A refused link request is final, except the throttler's 429 in chat, the Documents folder import and Backwork, which wait and ask again ([API retries § Writes](api-retry.md#writes)). Removing the file stops the wait.

@@ -1,9 +1,17 @@
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import { CLOSE_POLL_LABEL } from "@repo/chat-core/polls";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import type { SlashRunFailure } from "@repo/chat-core/slash-step";
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { useState, type ComponentProps } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MessageActions } from "@repo/chat-core/message-actions";
 import { FORWARD_UNAVAILABLE_BODY } from "@repo/hooks/forward-destinations";
 import {
@@ -14,10 +22,29 @@ import {
   CONTROL_WORDS,
   jpegWithExif,
   MESSAGE_MENU_WORDS,
+  PHOTOS_COPY,
   tooLongRefusal,
 } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
 import { dismissToast } from "../ui/toast";
+
+const errorToasts = vi.hoisted(() => ({
+  errorToast: vi.fn<(message: { line: string; retry?: () => void }) => number>(
+    () => 7,
+  ),
+  dismissToast: vi.fn(),
+}));
+vi.mock("../ui/toast", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../ui/toast")>();
+  return {
+    ...actual,
+    errorToast: errorToasts.errorToast,
+    dismissToast: (id?: number) => {
+      errorToasts.dismissToast(id);
+      return actual.dismissToast(id);
+    },
+  };
+});
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
 import {
@@ -57,7 +84,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useRecordMentionOptions: () => ({ options: [], isLoading: false }),
   useRecordMentionLabelFor: () => taskLabelForStub,
   useRefreshTaskMentionsAfterSend: () => refreshTaskMentionsStub,
-  useRequestChatUploadUrl: () => ({ mutateAsync: vi.fn() }),
+  useRequestChatUploadUrls: () => ({ mutateAsync: vi.fn() }),
   useUploadSignedUrl: () => ({ mutateAsync: vi.fn() }),
 }));
 
@@ -212,6 +239,61 @@ describe("Download photo (#7567)", () => {
       headers: { Range: "bytes=0-131071" },
     });
     click.mockRestore();
+  });
+});
+
+describe("Copy Image (#8634)", () => {
+  const photo = (n: number) => ({
+    id: `p${n}`,
+    filename: `IMG_${n}.jpg`,
+    contentType: "image/jpeg",
+    url: `https://storage.example.test/signed/p${n}`,
+    previewUrl: null,
+  });
+  const photoRows = (input: Partial<MessageMenuInput>) =>
+    rows(menu(input)).filter((row) => /Copy|Download/.test(row));
+
+  beforeEach(() => {
+    vi.stubGlobal("ClipboardItem", class {});
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      clipboard: { write: vi.fn() },
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("follows Copy text and leads Download on a message with one photo", () => {
+    expect(photoRows({ photos: [photo(1)] })).toEqual([
+      MESSAGE_MENU_WORDS.copyText,
+      PHOTOS_COPY.copyImage,
+      "Download photo",
+      `> ${MESSAGE_MENU_WORDS.copyLink}`,
+    ]);
+  });
+
+  it("needs one of several photos to have been pressed", () => {
+    const photos = [photo(1), photo(2)];
+    expect(photoRows({ photos })).not.toContain(PHOTOS_COPY.copyImage);
+    expect(photoRows({ photos, pressedFileId: null })).not.toContain(
+      PHOTOS_COPY.copyImage,
+    );
+    expect(photoRows({ photos, pressedFileId: "p2" })).toContain(
+      PHOTOS_COPY.copyImage,
+    );
+  });
+
+  it("isn't offered on a video or a document beside a lone photo", () => {
+    expect(
+      photoRows({ photos: [photo(1)], pressedFileId: "clip" }),
+    ).not.toContain(PHOTOS_COPY.copyImage);
+  });
+
+  it("isn't offered without photos, or where the browser can't copy one", () => {
+    expect(photoRows({})).not.toContain(PHOTOS_COPY.copyImage);
+    vi.stubGlobal("ClipboardItem", undefined);
+    expect(photoRows({ photos: [photo(1)] })).not.toContain(
+      PHOTOS_COPY.copyImage,
+    );
   });
 });
 
@@ -487,7 +569,7 @@ describe("a message waiting to be forwarded (#6524)", () => {
     expect(onForward).not.toHaveBeenCalled();
   });
 
-  it("stays waiting with its note when it couldn't be forwarded, and says why over the field", async () => {
+  it("stays waiting with its note when it couldn't be forwarded, and says why once in an error toast (#8544)", async () => {
     const user = userEvent.setup();
     const onForward = vi.fn(async () => {
       throw Object.assign(new Error("gone"), { status: 404 });
@@ -501,12 +583,68 @@ describe("a message waiting to be forwarded (#6524)", () => {
       />,
     );
     const box = screen.getByRole("textbox");
+    errorToasts.errorToast.mockClear();
     await user.type(box, "fyi{Enter}");
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      FORWARD_UNAVAILABLE_BODY,
+    await waitFor(() =>
+      expect(errorToasts.errorToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: FORWARD_UNAVAILABLE_BODY,
+          retry: undefined,
+        }),
+      ),
     );
+    expect(screen.queryByText(FORWARD_UNAVAILABLE_BODY)).toBeNull();
     expect(box).toHaveValue("fyi");
     expect(onCancelTarget).not.toHaveBeenCalled();
+  });
+
+  it("keeps an edit that didn't save open, and Try again saves it (#8544)", async () => {
+    const user = userEvent.setup();
+    const onSaveEdit = vi
+      .fn<(messageId: string, text: string) => Promise<void>>()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(undefined);
+    const onCancelTarget = vi.fn();
+    render(
+      <Harness
+        target={{ kind: "edit", messageId: "m2", text: "works for me" }}
+        onSaveEdit={onSaveEdit}
+        onCancelTarget={onCancelTarget}
+      />,
+    );
+    const box = screen.getByRole("textbox");
+    errorToasts.errorToast.mockClear();
+    await user.type(box, " too{Enter}");
+    await waitFor(() => expect(errorToasts.errorToast).toHaveBeenCalledOnce());
+    const said = errorToasts.errorToast.mock.calls[0]![0];
+    expect(said.line).toContain(COMPOSER_WORDS.editFailed);
+    expect(box).toHaveValue("works for me too");
+    expect(onCancelTarget).not.toHaveBeenCalled();
+
+    await act(async () => said.retry!());
+    await waitFor(() => expect(onCancelTarget).toHaveBeenCalledOnce());
+    expect(onSaveEdit).toHaveBeenCalledTimes(2);
+    expect(onSaveEdit.mock.calls[1]!.slice(0, 2)).toEqual([
+      "m2",
+      "works for me too",
+    ]);
+  });
+
+  it("offers no Try again on an edit the API refused for good", async () => {
+    const user = userEvent.setup();
+    const onSaveEdit = vi.fn(async () => {
+      throw Object.assign(new Error("Not yours"), { status: 403 });
+    });
+    render(
+      <Harness
+        target={{ kind: "edit", messageId: "m2", text: "works for me" }}
+        onSaveEdit={onSaveEdit}
+      />,
+    );
+    errorToasts.errorToast.mockClear();
+    await user.type(screen.getByRole("textbox"), " too{Enter}");
+    await waitFor(() => expect(errorToasts.errorToast).toHaveBeenCalledOnce());
+    expect(errorToasts.errorToast.mock.calls[0]![0].retry).toBeUndefined();
   });
 
   it("waits for its answer once sent: nothing can be written, and a remove pressed then removes nothing", async () => {
@@ -566,18 +704,21 @@ describe("a message waiting to be forwarded (#6524)", () => {
     expect(onCancelTarget).not.toHaveBeenCalled();
   });
 
-  it("takes its failure line with it when it is removed", async () => {
+  it("takes its failure toast down when it is removed", async () => {
     const user = userEvent.setup();
     const onForward = vi.fn(async () => {
       throw Object.assign(new Error("gone"), { status: 404 });
     });
-    render(<Harness target={WAITING} onForward={onForward} />);
-    await user.type(screen.getByRole("textbox"), "{Enter}");
-    await screen.findByRole("status");
-    await user.click(
-      screen.getByRole("button", { name: COMPOSER_WORDS.stopForwarding }),
+    const { rerender } = render(
+      <Harness target={WAITING} onForward={onForward} />,
     );
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    errorToasts.errorToast.mockClear();
+    errorToasts.dismissToast.mockClear();
+    await user.type(screen.getByRole("textbox"), "{Enter}");
+    await waitFor(() => expect(errorToasts.errorToast).toHaveBeenCalled());
+    expect(errorToasts.dismissToast).not.toHaveBeenCalledWith(7);
+    rerender(<Harness target={null} onForward={onForward} />);
+    expect(errorToasts.dismissToast).toHaveBeenCalledWith(7);
   });
 
   it("holds a note longer than a message may be, in the words a post is refused in", async () => {
@@ -751,10 +892,16 @@ describe("slash commands in a channel's own box (#7873)", () => {
     run,
     onOpen = vi.fn(),
     onSend = vi.fn(),
+    onSaveEdit = vi.fn(async () => undefined),
+    target = null,
+    slashGate = gate,
   }: {
     run: ComposerSlash["run"];
     onOpen?: ComposerCreate["onOpen"];
     onSend?: (text: string) => void;
+    onSaveEdit?: ComponentProps<typeof Composer>["onSaveEdit"];
+    target?: ComposerTarget | null;
+    slashGate?: typeof gate;
   }) {
     const [draft, setDraft] = useState("");
     return (
@@ -762,10 +909,10 @@ describe("slash commands in a channel's own box (#7873)", () => {
         placeholder="Message # general"
         draft={draft}
         onDraftChange={setDraft}
-        target={null}
+        target={target}
         onCancelTarget={() => undefined}
         onSend={onSend}
-        onSaveEdit={vi.fn(async () => undefined)}
+        onSaveEdit={onSaveEdit}
         onTyping={() => undefined}
         create={{
           context: {
@@ -787,7 +934,7 @@ describe("slash commands in a channel's own box (#7873)", () => {
           drafts: new Set(),
           onOpen,
         }}
-        slash={{ gate, resolveMember: () => null, run }}
+        slash={{ gate: slashGate, resolveMember: () => null, run }}
       />
     );
   }
@@ -812,9 +959,10 @@ describe("slash commands in a channel's own box (#7873)", () => {
 
   it("runs a typed command, clearing the box, and puts the words back with why when it didn't run", async () => {
     const user = userEvent.setup();
-    let answer: (failure: string | null) => void = () => undefined;
+    let answer: (failure: SlashRunFailure | null) => void = () => undefined;
     const run = vi.fn(
-      () => new Promise<string | null>((resolve) => (answer = resolve)),
+      () =>
+        new Promise<SlashRunFailure | null>((resolve) => (answer = resolve)),
     );
     const onSend = vi.fn();
     render(<SlashHarness run={run} onSend={onSend} />);
@@ -826,10 +974,189 @@ describe("slash commands in a channel's own box (#7873)", () => {
     );
     expect(onSend).not.toHaveBeenCalled();
     expect(box).toHaveValue("");
-    await act(async () => answer("No member matches @nobody"));
+    await act(async () => answer({ failure: "No member matches @nobody" }));
     expect(box).toHaveValue("/points grant @nobody 5");
+    expect(errorToasts.errorToast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: "No member matches @nobody" }),
+    );
+  });
+
+  it("offers the prospects a command named, and runs it again for the one picked (#5985)", async () => {
+    const user = userEvent.setup();
+    const choices = {
+      title: 'Several prospects match "Jake Smith"',
+      options: [
+        {
+          label: "Jake Smith",
+          detail: "Met · added November 20",
+          args: "grant c-1 5",
+        },
+        {
+          label: "Jake Smith",
+          detail: "Bid · added December 2",
+          args: "grant c-2 5",
+        },
+      ],
+    };
+    const run = vi
+      .fn<ComposerSlash["run"]>()
+      .mockResolvedValueOnce({ failure: "Pick one.", choices })
+      .mockResolvedValueOnce({ failure: "Pick one.", choices })
+      .mockResolvedValue(null);
+    render(<SlashHarness run={run} />);
+    const box = screen.getByRole("textbox");
+    await user.type(box, "/points grant Jake Smith 5{Enter}");
+    // The words and why come back, with the matches over the box.
+    expect(box).toHaveValue("/points grant Jake Smith 5");
+    expect(screen.getByRole("status")).toHaveTextContent("Pick one.");
+    const list = screen.getByRole("listbox", { name: choices.title });
+    const rows = within(list).getAllByRole("option");
+    expect(rows).toHaveLength(2);
+    expect(rows[1]).toHaveTextContent("Bid · added December 2");
+    // Escape closes it, with its "Pick one", and leaves the words.
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(box).toHaveValue("/points grant Jake Smith 5");
+    expect(run).toHaveBeenCalledOnce();
+    // Run again, the arrows and Enter pick the second, by its own args.
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("listbox", { name: choices.title })).toBeVisible();
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(run).toHaveBeenLastCalledWith(
+      expect.objectContaining({ name: "points" }),
+      "grant c-2 5",
+    );
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(box).toHaveValue("");
+  });
+
+  it("runs the prospect clicked", async () => {
+    const user = userEvent.setup();
+    const run = vi
+      .fn<ComposerSlash["run"]>()
+      .mockResolvedValueOnce({
+        failure: "Pick one.",
+        choices: {
+          title: "Pick",
+          options: [
+            { label: "Jake Smith", detail: "Met", args: "grant c-1 5" },
+            { label: "Jake Smith", detail: "Bid", args: "grant c-2 5" },
+          ],
+        },
+      })
+      .mockResolvedValue(null);
+    render(<SlashHarness run={run} />);
+    await user.type(screen.getByRole("textbox"), "/points grant Jake 5{Enter}");
+    await user.click(screen.getAllByRole("option")[0]!);
+    expect(run).toHaveBeenLastCalledWith(
+      expect.objectContaining({ name: "points" }),
+      "grant c-1 5",
+    );
+  });
+
+  const twoJakes = {
+    failure: "Pick one.",
+    choices: {
+      title: "Pick",
+      options: [
+        { label: "Jake Smith", detail: "Met", args: "grant c-1 5" },
+        { label: "Jake Smith", detail: "Bid", args: "grant c-2 5" },
+      ],
+    },
+  };
+
+  it("never picks on Tab: it closes the choices and moves on", async () => {
+    const user = userEvent.setup();
+    const run = vi.fn<ComposerSlash["run"]>().mockResolvedValue(twoJakes);
+    render(<SlashHarness run={run} />);
+    const box = screen.getByRole("textbox");
+    await user.type(box, "/points grant Jake 5{Enter}");
+    expect(screen.getByRole("listbox", { name: "Pick" })).toBeVisible();
+    await user.keyboard("{Tab}");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(box).not.toHaveFocus();
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  it("moves up through the choices, wrapping from the first to the last", async () => {
+    const user = userEvent.setup();
+    const run = vi
+      .fn<ComposerSlash["run"]>()
+      .mockResolvedValueOnce(twoJakes)
+      .mockResolvedValue(null);
+    render(<SlashHarness run={run} />);
+    await user.type(screen.getByRole("textbox"), "/points grant Jake 5{Enter}");
+    const rows = screen.getAllByRole("option");
+    expect(rows[0]).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{ArrowUp}");
+    expect(rows[1]).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{ArrowUp}");
+    expect(rows[0]).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{ArrowUp}{Enter}");
+    expect(run).toHaveBeenLastCalledWith(
+      expect.objectContaining({ name: "points" }),
+      "grant c-2 5",
+    );
+  });
+
+  it("closes the choices on a keystroke, so Enter runs the words typed", async () => {
+    const user = userEvent.setup();
+    const run = vi
+      .fn<ComposerSlash["run"]>()
+      .mockResolvedValueOnce(twoJakes)
+      .mockResolvedValue(null);
+    render(<SlashHarness run={run} />);
+    const box = screen.getByRole("textbox");
+    await user.type(box, "/points grant Jake 5{Enter}");
+    expect(screen.getByRole("listbox", { name: "Pick" })).toBeVisible();
+    await user.type(box, "0");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    await user.keyboard("{Enter}");
+    expect(run).toHaveBeenLastCalledWith(
+      expect.objectContaining({ name: "points" }),
+      "grant Jake 50",
+    );
+  });
+
+  it("closes the choices when the box turns to an edit, and Enter saves the edit", async () => {
+    const user = userEvent.setup();
+    const run = vi.fn<ComposerSlash["run"]>().mockResolvedValue(twoJakes);
+    const onSaveEdit = vi.fn(async () => undefined);
+    const { rerender } = render(
+      <SlashHarness run={run} onSaveEdit={onSaveEdit} />,
+    );
+    await user.type(screen.getByRole("textbox"), "/points grant Jake 5{Enter}");
+    expect(screen.getByRole("listbox", { name: "Pick" })).toBeVisible();
+    rerender(
+      <SlashHarness
+        run={run}
+        onSaveEdit={onSaveEdit}
+        target={{ kind: "edit", messageId: "m2", text: "works for me" }}
+      />,
+    );
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    await user.type(screen.getByRole("textbox"), "!{Enter}");
+    expect(onSaveEdit).toHaveBeenCalledWith(
+      "m2",
+      "works for me!",
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  it("holds a pick the gate refuses now, as a typed command is held", async () => {
+    const user = userEvent.setup();
+    const run = vi.fn<ComposerSlash["run"]>().mockResolvedValue(twoJakes);
+    const { rerender } = render(<SlashHarness run={run} />);
+    await user.type(screen.getByRole("textbox"), "/points grant Jake 5{Enter}");
+    rerender(<SlashHarness run={run} slashGate={{ ...gate, offline: true }} />);
+    await user.keyboard("{Enter}");
+    expect(run).toHaveBeenCalledOnce();
     expect(screen.getByRole("status")).toHaveTextContent(
-      "No member matches @nobody",
+      SLASH_WORDS.needsConnection("points"),
     );
   });
 

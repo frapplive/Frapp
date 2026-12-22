@@ -12,7 +12,10 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
-vi.mock("@/frapp/ui/toast", () => ({ toast }));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: false }),
 }));

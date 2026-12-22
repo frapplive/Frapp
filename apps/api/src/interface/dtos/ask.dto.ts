@@ -8,6 +8,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -16,13 +17,20 @@ import {
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ASK_ATTACHED_KINDS,
+  ASK_ATTACHED_MAX,
   ASK_DICTATION_MAX_LENGTH,
   ASK_DOORS,
   ASK_EFFORTS,
   ASK_HISTORY_ANSWER_MAX_LENGTH,
   ASK_HISTORY_MAX_TURNS,
+  ASK_PHOTO_MAX_BYTES,
+  ASK_PHOTOS_MAX,
+  ASK_PHOTO_PATH_PATTERN,
+  ASK_PHOTO_TYPES,
   ASK_PROPOSALS_MAX,
   ASK_QUESTION_MAX_LENGTH,
+  type AskAttachedKind,
   type AskDoor,
   type AskEffort,
 } from '@repo/validation';
@@ -96,6 +104,19 @@ export class AskFromDto {
   task_id?: string;
 }
 
+export class AskAttachedDto {
+  @ApiProperty({
+    enum: ASK_ATTACHED_KINDS,
+    description: 'What kind of record: a channel, an event or a task.',
+  })
+  @IsIn(ASK_ATTACHED_KINDS)
+  kind!: AskAttachedKind;
+
+  @ApiProperty({ format: 'uuid', description: 'The record’s id.' })
+  @IsUUID()
+  id!: string;
+}
+
 export class AskRequestDto {
   @ApiProperty({
     description: 'The question, in the member’s own words.',
@@ -107,14 +128,6 @@ export class AskRequestDto {
   @IsNotEmpty()
   @MaxLength(ASK_QUESTION_MAX_LENGTH)
   question: string;
-
-  @ApiPropertyOptional({
-    description:
-      'True when the client showed the "answers are being saved" line before sending. An exchange is kept by the beta diagnostics window only when this is true.',
-  })
-  @IsOptional()
-  @IsStrictBoolean()
-  saved_notice_shown?: boolean;
 
   @ApiPropertyOptional({
     type: [AskHistoryTurnDto],
@@ -167,7 +180,7 @@ export class AskRequestDto {
   @ApiPropertyOptional({
     enum: ASK_DOORS,
     description:
-      'Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer. A question from `chat_private` is never kept in the beta diagnostics window, whatever `saved_notice_shown` says, because a channel shows no notice. No door writes to a channel: this route never posts a message.',
+      'Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer. No door writes to a channel: this route never posts a message.',
   })
   @IsOptional()
   @IsIn(ASK_DOORS)
@@ -203,6 +216,19 @@ export class AskRequestDto {
   from?: AskFromDto | null;
 
   @ApiPropertyOptional({
+    type: [AskAttachedDto],
+    maxItems: ASK_ATTACHED_MAX,
+    description:
+      'Records attached to the question with the field’s +, the record a screen opened Ask with first. Each is looked up as the caller, as `from` is, and one they cannot open is dropped. A saved turn keeps them, named as the server read them (`attached` on a History turn). A build that sends these sends no `from`.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(ASK_ATTACHED_MAX)
+  @ValidateNested({ each: true })
+  @Type(() => AskAttachedDto)
+  attached?: AskAttachedDto[];
+
+  @ApiPropertyOptional({
     enum: ASK_EFFORTS,
     description:
       'How hard to work on the question: `default`, or `more` when the member asked Frapp to think harder. Accepted from any client; not read yet.',
@@ -210,29 +236,54 @@ export class AskRequestDto {
   @IsOptional()
   @IsIn(ASK_EFFORTS)
   effort?: AskEffort;
+
+  @ApiPropertyOptional({
+    type: [String],
+    maxItems: ASK_PHOTOS_MAX,
+    description:
+      'Photos attached to the question, each by the `storage_path` `POST /v1/ai/ask/photos` returned once its upload finished. Only the caller’s own photos are read; one that is not theirs, never arrived or is not an image refuses the question with 400 before the stream opens. The model sees them with this question only. A saved turn keeps them with its chat (`photos` on a History turn) until the chat is deleted.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(ASK_PHOTOS_MAX)
+  @IsString({ each: true })
+  @Matches(ASK_PHOTO_PATH_PATTERN, { each: true })
+  photos?: string[];
 }
 
-export class AskDiagnosticsDto {
+/** `POST /v1/ai/ask/photos`. */
+export class AskPhotoUploadRequestDto {
   @ApiProperty({
-    description:
-      'Whether this chapter is the one the beta diagnostics window may be turned on for.',
+    enum: ASK_PHOTO_TYPES,
+    description: 'The photo’s type. A HEIC is turned into a JPEG first.',
   })
-  offered: boolean;
+  @IsIn(ASK_PHOTO_TYPES)
+  content_type!: (typeof ASK_PHOTO_TYPES)[number];
+
+  @ApiProperty({ description: 'The photo’s size in bytes, at most 5 MB.' })
+  @IsInt()
+  @Min(1)
+  @Max(ASK_PHOTO_MAX_BYTES)
+  size_bytes!: number;
+
+  @ApiPropertyOptional({
+    description: 'The file’s name on the device. Not stored.',
+    maxLength: 255,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  filename?: string;
+}
+
+export class AskPhotoUploadResponseDto {
+  @ApiProperty({ description: 'PUT the photo here, with its Content-Type.' })
+  upload_url!: string;
 
   @ApiProperty({
-    description:
-      'Whether the caller may turn it on or off: the chapter’s president.',
+    description: 'Send this in `photos` with the question.',
   })
-  can_change: boolean;
-
-  @ApiProperty({
-    type: String,
-    format: 'date-time',
-    nullable: true,
-    description:
-      'When the open window ends, or null when nothing is being kept.',
-  })
-  ends_at: string | null;
+  storage_path!: string;
 }
 
 export class AskStatusDto {
@@ -241,12 +292,9 @@ export class AskStatusDto {
     format: 'date-time',
     nullable: true,
     description:
-      'While the beta diagnostics window is on for this chapter: questions and answers in Ask are kept until this time, and the client must say so before a question is sent. Null when nothing is kept.',
+      'Always null. Kept because phones already in the stores read it when Ask opens.',
   })
   saved_until: string | null;
-
-  @ApiProperty({ type: AskDiagnosticsDto })
-  diagnostics: AskDiagnosticsDto;
 }
 
 export class AskSuggestionDto {

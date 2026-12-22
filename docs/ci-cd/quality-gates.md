@@ -1,547 +1,139 @@
 # Quality gates
 
-The blocking and advisory quality gates, each with the posture it holds and why, plus the coverage tooling they sit alongside. Branch
-protection and the docs/spec gate are documented separately, in
-[`github-branch-protection-runbook.md`](../ops/github-branch-protection-runbook.md) and
-[`docs-ci.md`](docs-ci.md).
+What to know before you add, change or unblock a CI check: which ones block a merge, why the others don't, and the settings that quietly switch one off.
+The old text is in Git history at `89bcc2a`.
+
+The required checks are the arrays in [`required-checks.mjs`](../../scripts/ci/lib/required-checks.mjs); what each job runs is in [`ci.yml`](../../.github/workflows/ci.yml). Applying the roster: [`github-branch-protection-runbook.md`](../ops/github-branch-protection-runbook.md). The doc checks: [`docs-ci.md`](docs-ci.md).
 
 ## The gates, and why each has the posture it does
 
-**Posture is the load-bearing decision, not an afterthought.** A gate that is hard before its
-backlog is grandfathered turns a required check red on every PR, and the reflex — mark it advisory
-"for now" — is how a gate ends up enforcing nothing forever. Each gate below is as strict as its
-baseline story actually supports.
+A new check reports only until its backlog is zero or recorded in a baseline, then it blocks. Making it block first turns every pull request red.
 
-| Gate | Command | CI job | Posture | Why that posture |
-|---|---|---|---|---|
-| dependency-cruiser | `npm run check:dep-cruiser`, then `npm run check:dep-cruiser:rules` | `dependency-cruiser` | **Required** | Has a real baseline, and it is **empty** as of 2026-09-07 (7 grandfathered when the gate landed, 5 until then), so every violation now fails |
-| oasdiff against shipped mobile builds | `npm run check:api-breaking:shipped` | step in `api-contract-check` | **Required** | A store binary keeps the calls it was built with until its owner updates, so a break merged against it breaks every install. Passes, and says so, while no build is listed |
-| oasdiff against the PR base | `npm run check:api-breaking` | step in `api-contract-check` | **Advisory** | `apps/web` regenerates from this repo and deploys with the change |
-| `nestjs-typed` response schema | `npm run lint -w apps/api` | step in `lint-and-typecheck` | **`warn`** | A large undecorated-route backlog (count it, see below) and no ESLint baseline mechanism |
-| The app's own Android Kotlin compiles | `expo prebuild --platform android`, then `./gradlew :<module>:compileReleaseKotlin` per `apps/mobile/modules/*/android` | `android` in [`mobile-native-compile.yml`](../../.github/workflows/mobile-native-compile.yml), on PRs that change `apps/mobile/modules/`, `apps/mobile/package.json` or `package-lock.json` | **Advisory** | New with #6035, whose module extends expo-notifications' classes; nothing compiled that Kotlin before a merge, so a mistake surfaced as a red staging Android build. Compiles the modules only, not the app. Before it can be required it has to move into `ci.yml` behind the `changes` job: a required check from a `paths:`-filtered workflow waits forever on every PR that doesn't trigger it |
-| The phone app's walk | `.maestro/proof/channel-hang.yaml` on an Android emulator, judged by `scripts/ci/emulator-open-times.mjs` | `Emulator proof (healthy)` in [`mobile-emulator-proof.yml`](../../.github/workflows/mobile-emulator-proof.yml), on PRs that change `apps/mobile/**` | **Advisory** | Runs the change instead of reading it (#8124). A red verdict on a phone PR warns and leaves the job green. Becomes required by the rule in [§ The emulator walk](#the-emulator-walk) |
-| Stitch rules: lane, overlap and spec on a Stitch Loop pull request | `STITCH_RULES_DRY_RUN=1 PULL_NUMBER=<n> node scripts/ci/stitch-rules.mjs` (with `GITHUB_TOKEN` and `GITHUB_REPOSITORY`) | the `Stitch rules` check run, posted by [`stitch-rules.yml`](../../.github/workflows/stitch-rules.yml) on `stitch/…` pull requests only | **Advisory** | New with #7774 and not yet proven: whether Stitch fixes a red check that is not required is still to be seen on a live pull request, and a wrong required check would block every Stitch pull request. It runs after PR base guard, never in the merge queue, so making it required first needs a `merge_group` pass. Rules and how to change one: [`stitch-loop.md` § The Stitch rules check](stitch-loop.md#the-stitch-rules-check) |
-| Web and phone pairs: each registered pair's shells, contract specs and glyphs (#7629) | each pair's contract specs (the composer's: `npm run test -w apps/web -- frapp/chat/composer-files.spec.tsx` and `npm run test -w apps/mobile -- frapp/chat/composer.spec.tsx`); `npm run check:ui-rules` (lint probes plus [`ui-pairs.test.mjs`](../../scripts/ui-pairs.test.mjs)) | `web-tests`, `mobile-validate` and `mobile-tests-tokyo` run the contract specs; `lint-and-typecheck` runs `check:ui-rules` and the notice | **Required**; the one-side notice (`UI pairs (advisory)`) is advisory | Nothing to grandfather: the composer, the one registered pair, passed when it landed. A one-side change is only flagged (Paul, 2026-12-13) because a one-app fix is real and the contract catches drift itself. Register: [`ui-pairs.js`](../../packages/eslint-config/ui-pairs.js) |
-| knip dead code | `npm run check:knip` | none | **Advisory**, local only | Reports unused files, exports and dependencies; [`knip.jsonc`](../../knip.jsonc) says why each exception exists. Not in CI until its backlog is cleared or given reasoned exceptions (#4544). What remains is the Ask agent's unused exports and types, held while #4898's slices are open; an export kept on purpose carries a `@public` (or, for a deliberate second name, `@alias`) JSDoc tag with its reason |
-| Migration corpus + RLS posture, the role-delete vs member-roles-save overlap, and the change-ping contract | `npm run check:pglite-migrations`, then `npm run check:role-lock-race` (two real connections; CI runs it with `-- --apply-migrations` on a Postgres container that `scripts/ci/start-postgres.sh` starts, #4862), then `npx vitest run lib/realtime/change-topics.spec.ts` in `apps/web` | `pglite-migrations` | **Required** | Nothing to grandfather: it applies every migration from empty and asserts security invariants (RLS on every `public` table, `pg_temp` pinned last in `SECURITY DEFINER` functions, an append-only audit log), which either hold or do not. Advisory until #2538, with no recorded reason |
-| Applied migrations are never edited | `npm run check:migration-safety -- --base <base> --head <head>` | step in `migration-safety` | **Required** | `supabase db push` skips a version a hosted database already applied, so an edit to the SQL of a migration already on `main` reaches no hosted database while every replay in CI runs it (#2751). Nothing to grandfather: it judges only the migrations a PR changes, paired by version so a rename counts. Executable SQL is compared with comments and whitespace outside literals stripped, so a comment fix passes; a removed version fails. A reviewed exception is an `EDITED_MIGRATION_EXCEPTIONS` entry in the script carrying its reason, pinned to the edited content's hash or marked `removed` |
-| The owner's hold | `node scripts/ci/pr-hold-guard.mjs` (in CI only: it reads the run's pull request) | first step in `ci-scripts-tests`, on a PR and in the merge queue | **Required** | Nothing to grandfather: it is red only while the pull request, or an open issue its body names with `Fixes`, `Closes`, `Resolves` or `Part of`, carries `parked` (#7035, after #7029 was queued and merged past a hold that existed only in a chat). Only the owner releases it, by removing the label; then the job is re-run. `Refs #N` is not read. It reaches every parked issue, so a PR that fixes a parked suggestion or is `Part of` a parked epic is red too. Labels are read when the step runs and `ci.yml` does not run on a label change, so a PR held after its last run stays green until a push, a re-run or the queue; the queue's run is what refuses the merge. A queue entry whose run passed before the hold was set is not taken out. A read GitHub does not answer in three attempts fails the job |
-| 375px responsive floor | `npm run test:floor -w apps/web` (signed out: `/` and sign-in); the app's own pages signed in with the app walk, `FLOOR_SIGN_IN=1 npx playwright test responsive-floor document-fit nav-fit` against the walk's stack | `web-responsive-floor`; since the flip (#6460) the app's pages in `web-app-walk` | **Required** | No baseline at all — it reads one integer per route. Nothing to grandfather and nothing to drift |
-| The web app walked on a real stack | `PLAYWRIGHT_BASE_URL=http://localhost:3000 APP_WALK=1 npx playwright test app-walk` from `apps/web`, against a production build and the demo seed ([§ The app walk](#the-app-walk)) | `web-app-walk` (web or API changes) | **Required** (#8054), once Paul applies the roster | Nothing to grandfather and no baseline: a screen shows its content or it does not, and a sent message is there for a fresh browser or it is not |
-| Request budgets for the new look's moves | `PLAYWRIGHT_BASE_URL=http://localhost:3000 REQUEST_BUDGET=1 npx playwright test request-budget` from `apps/web`, against a production build and the demo seed ([§ Request budgets](#request-budgets)) | `web-request-budget` (`continue-on-error`, web changes only, not an API-only one) | **Advisory** until Paul makes it required (#7604) | Its baseline is the budget file itself, so it starts green; a move over the budget names its issue instead of failing |
-| Vercel-parity production build | `npm ci --omit=dev` + `turbo run build --filter=web --filter=landing` | `web-production-build` | **Required** | Nothing to grandfather: the build either succeeds on a pruned tree or it does not, and it was already succeeding when the job landed. Advisory was never on the table — the two failures it catches (#1331, #1372) both reached production precisely because nothing blocked on them |
+Advisory today, and what each waits for:
 
-**Every required gate also runs in the merge queue** (#4795), on the commit the queue builds from `main` plus the PRs ahead of it. The path filters that skip `api-tests`, `mobile-validate` and the other gated jobs on a PR apply there too (#5195, Paul 2026-11-16), and they and the diff-based gates measure against the queue's base commit, `merge_group.base_sha`: the entry ahead, or `main`. So each entry is filtered on its own PR's files, and a gated job it skips was run by whichever entry or `main` commit last touched that job's paths, on a tree this entry builds on. Since #7326 `api-docker-build` and `api-contract-check` gate on `changes.api` and `chapter-directory-seed` on `changes.pglite`, on a PR and in the queue alike, and the advisory `migration-lock-safety` doesn't run in the queue at all: the PR's own run reports it. On 2026-12-07 the repo had 21 jobs running and 40 waiting across its Actions runs (read from the Actions API's run and job lists), which fits a 20-job concurrency cap, and each queue job waited 5 to 15 minutes to start. So each job a queue run skips is a runner wait the required jobs no longer queue behind. A filter step that fails in the queue runs its jobs rather than skipping them. A docs-only change skips nearly everything, below. A gate added to the roster in a workflow without a `merge_group` trigger fails [`merge-queue-triggers.test.mjs`](../../scripts/ci/__tests__/merge-queue-triggers.test.mjs). Where the queue lives and how it is turned on: [`github-branch-protection-runbook.md` § Merge queue](../ops/github-branch-protection-runbook.md#merge-queue).
+| Check | Why it doesn't block |
+| --- | --- |
+| API against its database (`api-integration-tests`) and request budgets | Paul decides when each becomes required. |
+| The phone app's walk | It gates phone updates instead ([§ The emulator walk](#the-emulator-walk)). |
+| Android Kotlin compile ([`mobile-native-compile.yml`](../../.github/workflows/mobile-native-compile.yml)) | It has to move into `ci.yml` first (below). |
+| `migration-lock-safety` | Its findings need a baseline. |
+| oasdiff against the pull request's base | The web app ships with the API change. |
+| `nestjs-typed` | It has a backlog and is set to `warn`. |
+| knip (`npm run check:knip`) | Local only until its backlog is cleared ([#4544](https://github.com/frapplive/Frapp/issues/4544)). |
+| Web and phone pairs, one side changed | Flagged, not blocked: a fix to one app is real, and the pair's own specs catch drift (Paul, 2026-12-13). |
 
-**A push to `main` the queue already passed skips the gates** (#5084). The queue fast-forwards `main` to the commit it tested, so the push run that follows would repeat the queue run. `ci.yml`'s `changes` job asks the Actions API for a successful `merge_group` run of CI on that exact commit ([`queue-tested.mjs`](../../scripts/ci/queue-tested.mjs)); when there is one, every other job except `packages-build` (which keeps seeding `main`'s caches) skips. The run still concludes green, so Deploy staging fires on it, and Deploy production's [`validate-deploy-sha.mjs`](../../scripts/ci/validate-deploy-sha.mjs) judges the commit on the newest check runs that actually ran, which are the queue run's, rather than on the skips. A path-gated job that the queue entry's own files didn't reach skipped in the queue run too (#5195, above), and is accepted as `skipped`: its last real run is the one on the entry or `main` commit that touched what it reads. The queue run counts once it concluded green, or once every required CI job in it has, since the queue merges before its advisory jobs finish. A commit that reaches `main` any other way, a re-run of the push run, and a lookup that fails all get the full suite. The skipped jobs used to write `main`'s tool caches (oasdiff, gitleaks, Playwright's browser and OS packages), which every PR and queue ref restores, so `main-caches` writes any new key in their place.
+Before you add or change a required check:
 
-**A docs-only change skips the gates too, on its PR and in the merge queue** (#5141, Paul 2026-11-16). When every file a PR or queue entry changes is under `docs/` or `spec/` (the queue's diff is from `merge_group.base_sha`), `ci.yml`'s `changes` job sets `skip_suite` and every gate skips except three that read docs: `ci-scripts-tests` (its tests pin doc text), `secret-scan` (a secret can land in a doc) and `migration-safety` (it reads the migration ledgers). A doc that one of the skipping jobs reads (an API, landing or theme spec reading a `spec/` page) is listed in `changes`' `docs_reads`, and changing it runs the suite; [`docs-only-skip.test.mjs`](../../scripts/ci/__tests__/docs-only-skip.test.mjs) fails when an app or package source reads a doc that list leaves out. A PR past GitHub's 3000-file listing, and a queue filter that fails, run the suite. The docs checks in `docs.yml` are a separate workflow and run as before.
+- `CI_CHECKS` is also what Deploy production judges a commit by, so a check added there blocks production from that merge on.
+- A command runs in one job and not in two, because GitHub gives a free account 20 machines at once and each extra job waits for one. `ci-runs-once.test.mjs` holds it (#8636).
+- A job skipped by its own `if:` counts as passed. A workflow skipped by `paths:` never reports, so a required check inside one waits forever. Put it in `ci.yml` behind the `changes` job.
+- A job that a required job `needs:` must be required too, or its failure skips the required one, which then passes.
+- Its workflow has to run on `merge_group`, or the queue waits forever.
+- A file a gated job reads from outside its own folders goes in that job's list in the `changes` job (`web_reads`, `api_reads`, `mobile_reads`, `docs_reads`). Without it, a change to that file skips the job.
+- A change that touches only `docs/`, `spec/` or `help/` skips every suite except `ci-scripts-tests`, `secret-scan` and `migration-safety`.
+- A push to `main` that the queue already tested skips the suites too, so read the queue run's results, not the skips. Re-running that push run tests in full.
 
-**The dashboard visual snapshot gate used to sit in this table and is gone.** `web-visual-regression`
-shot each dashboard route at 1440×960 and compared it to one of sixteen committed PNGs. It was
-**advisory**, because baselines
-pinned to CI's Chromium build drift with it and are only regenerable on a matching machine. That
-posture was honest about the tooling and is also the argument for deletion: a gate that cannot block,
-and whose red X is normally answered by regenerating the fixture rather than fixing the page, taxes
-every UI change without measuring one. The job, the spec, the baselines, and the `test:visual` script
-were removed together. Pixel coverage, if it returns, belongs in a hosted service with per-PR
-baseline review (Percy, Chromatic, Argos), not in the repo.
+Traps in single checks:
 
-The floor gate is what survived, and its posture is the reason. Posture follows the **baseline
-story**, not the tooling: both suites ran Playwright against the same dev server, but one compared
-stored pixels and one compares a number. Until #1152 they shared a job, so the floor gate inherited
-the snapshot gate's exemption and could not block.
-
-Two things keep the required gate from passing vacuously, and both are load-bearing. `forbidOnly` is
-set under `CI`, so a committed `test.only` cannot narrow the gate to one route while still exiting 0.
-And Playwright exits **1** when a run collects no tests, so an emptied suite reddens the job rather
-than silently asserting nothing. That was verified by running it, not assumed: first against 1.62.1,
-then on 2026-09-30 against 1.63.0, and again on 2026-11-03 against 1.64.1, which the lockfile now
-resolves (`apps/web/package.json` asks for `^1.64.1`; an empty test directory printed
-`Error: No tests found` and exited 1). Re-check
-on any upgrade that moves the lockfile.
-
-**The second guard narrowed when the snapshot suite went away, and a second spec has since
-replaced it.** `test:floor` runs the whole `apps/web/tests/visual/` directory instead of
-`--grep @floor`. Directory selection is the safer default for *adding* a spec: a new one joins the
-required job rather than falling into no job at all, which is why a `--grep` filter must not come
-back without a second job catching what it excludes. But it keys on the collected-test count, and
-with more than one spec there, deleting or renaming the floor spec would pass on the survivors. So
-`pre-auth-floor.spec.ts` asserts that `responsive-floor.spec.ts` still exists, that its source
-still names `DASHBOARD_ROUTES`, and that the list still holds its exact entry count
-([`apps/web/tests/visual/README.md`](../../apps/web/tests/visual/README.md)). The middle check
-matches text, not an import, and nothing reads what the floor spec does with the list, so a floor
-spec that skips or slices it, or keeps the name only in a comment, passes. That guard runs one way
-only: it lives in the pre-auth spec, and nothing guards that spec. Deleting or renaming
-`pre-auth-floor.spec.ts` passes on the floor spec, silently dropping the pre-auth routes from the
-375px check and the `DASHBOARD_ROUTES` count guard with them.
-
-**Since the flip (#6460) the dashboard floors run in `web-app-walk`, not here.** Every page past
-sign-in is the new Frapp, whose gate draws nothing without a signed-in chapter, so
-`responsive-floor.spec.ts`, `document-fit.spec.ts` and `nav-fit.spec.ts` skip in
-`web-responsive-floor` and run signed in on the walk's stack (`apps/web/tests/visual/signed-in.ts`;
-`web-walk-stack.sh app-walk` passes them with the walk). There a skipped test fails the job, so a
-floor that stops running is caught by the walk's own guard, which
-[`web-app-walk.test.mjs`](../../scripts/ci/__tests__/web-app-walk.test.mjs) pins along with the specs
-the run passes.
-
----
+- `ci-scripts-tests` red with "On hold" is the owner's hold, not a test failure. Only the owner lifts it, by removing `parked`; then re-run the job. It doesn't run on a label change, so a green pull request can still be on hold ([`routines.md` § Label roster](routines.md#label-roster)).
+- Never edit a migration that is on `main`: hosted databases already ran it and will skip your edit. The reviewed exception is an `EDITED_MIGRATION_EXCEPTIONS` entry in `scripts/check-migration-safety.mjs`, with its reason.
+- `npm run test:floor -w apps/web` runs the whole `apps/web/tests/visual/` folder on purpose, so a new spec there joins the required job. Don't narrow it with `--grep`. `pre-auth-floor.spec.ts` checks that the floor spec still exists; nothing checks `pre-auth-floor.spec.ts`. Two things stop an empty pass: `forbidOnly` in CI, and Playwright exiting 1 when it finds no tests.
+- Don't bring back committed screenshots to compare against. They drift with every Chromium update and block nothing. Pixel checks belong in a hosted service.
 
 ## The app walk
 
-The one check that runs the app signed in, against a real server, before a change merges (#8054; Paul, 2026-12-15: "every change I made in the last 48 hours has just broken something"). The floor and fold gates run the web app and the landing site too, signed out and with no API behind them. [`apps/web/tests/visual/app-walk.spec.ts`](../../apps/web/tests/visual/app-walk.spec.ts) signs in as the demo president with the new look on, against a disposable Supabase, the API and a production build of the web app ([`scripts/ci/web-walk-stack.sh app-walk`](../../scripts/ci/web-walk-stack.sh)), and does two things:
+`web-app-walk` opens the web app's screens on a real local stack and fails on a screen that doesn't show its content, an API 5xx, or a sent message that a second browser can't see. It is required.
 
-1. Opens eighteen screens: the sidebar's three pages (Calendar, Resources, Messages), three channels, the three pages under More (Directory, Recruitment, Photos) and nine Settings pages. Each move is read from the app's own timer (`window.__frappMoves`), the one staging reports from. The lists in the spec are the coverage; nothing else is opened.
-2. Sends a message in a channel, then opens that channel in a second browser that has the first one's sign-in cookies and nothing else, and looks for the message. A reload of the sending page would not prove it: that page keeps the channel's last rows on the device and draws them again.
+To run it, start the API on the demo seed (CI uses `scripts/ci/demo-stack.sh`) and a production build of `apps/web`, then from `apps/web`:
 
-It is red when:
+```bash
+PLAYWRIGHT_BASE_URL=http://localhost:3000 APP_WALK=1 npx playwright test app-walk
+PLAYWRIGHT_BASE_URL=http://localhost:3000 FLOOR_SIGN_IN=1 npx playwright test responsive-floor document-fit nav-fit
+```
 
-- a press opens no screen within 15 s, or another screen than it should;
-- a screen shows an alert a member can see (an error card) where its content should be;
-- a screen stalls: its content comes 5 s or more after the press. That is the app's own stall line ([`observability.md` § Click to content](../../spec/behavior/observability.md#click-to-content)), held here from the press, so a press nothing answers counts too;
-- the page throws, or the API answers any `/v1/` request with a 5xx;
-- the sent message is not there for the second browser.
-
-What was checked, on 2026-12-16, against the app running locally on the same kind of stack: the walk passed three runs in a row, and then failed seven runs in which the browser was made to break one thing each: a read held 7 s, a page's answer to a press held 6.5 s, a read never answered, a read answered 500, a read answered 404, an error thrown on the page, and a message the API stored with other words than the sending page was told. Each failed at the line above that names its fault. Not checked that way: a press that opens the wrong screen, which is an equality on the screen's name.
-
-What it cannot see, so nobody reads a green run as more than it is:
-
-- **The phone app.** Both hangs of 2026-12-15 were in `apps/mobile`. No required job runs it. An advisory walk builds it and opens channels on an Android emulator on GitHub's runners, on every pull request that changes `apps/mobile/**` ([§ The emulator walk](#the-emulator-walk)); it becomes required by the rule there.
-- **A break that needs a sequence it doesn't walk.** It opens each screen once, from one place. The 2026-12-15 channel hang took several opens of a list.
-- **A screen that renders wrong content**, a look, or any screen not in its lists: the rest of Settings' pages, an event, a member, a document, the composer's menus.
-- **A break that only shows sometimes.** Playwright retries a failed test once in CI (`retries: 1`), so a fault that passes on its second try merges, reported as flaky in the job's log.
-- **Trouble with realtime.** The connection symbol's spoken alert is left out of the error check on purpose, so a runner slow to join does not fail a merge.
-
-Why it can block where `web-request-budget` cannot: it counts nothing. The budget walk's counts still differ by one between runs (#7901, #7971); nothing here is a number near its limit. On the budget walk's CI runs a move takes under half a second, against the 5 s line. The stack under both ran 134 times for `web-request-budget` between 2026-12-14 and 2026-12-16: 130 green in 3.3 to 5.0 minutes, one red on a count, and three red before any walk, when the runner refused the database's port on `supabase start`. [`supabase-start-disposable.sh`](../../scripts/ci/supabase-start-disposable.sh) now retries that after a clean stop; the retry is tested, and has not yet been seen to save a real run. This walk itself had not run in CI when this was written: its first runs are on the pull request that added it.
-
-Three guards keep it from passing having walked nothing. The spec runs only when `APP_WALK=1`, so `web-walk-stack.sh` reads Playwright's report and fails a run in which any test failed or was skipped, or none ran. [`web-app-walk.test.mjs`](../../scripts/ci/__tests__/web-app-walk.test.mjs) pins that verdict, that the job can fail, that it runs on a web or an API change, and that it is on the required roster. And the floor gate's two (`forbidOnly`, and Playwright's exit 1 on no tests) apply here too.
+A new screen is walked only once you add it to the lists in `tests/visual/app-walk.spec.ts`. A green walk says nothing about the phone app, wrong content on a screen that loads, a break that needs several steps, or a fault that a retry hides.
 
 ## The emulator walk
 
-`.github/workflows/mobile-emulator-proof.yml` builds the phone app, boots an Android emulator, and opens channels the way a member does ([`testing.md` § The emulator proof](../mobile/testing.md#the-emulator-proof-on-githubs-runners-8066)). Since #8124 its healthy leg, `Emulator proof (healthy)`, runs on every pull request that changes `apps/mobile/**`, except the store records and Markdown there. It is **advisory**: it is not in `CI_CHECKS`. On a phone pull request a red verdict, or a stack, build or emulator step that failed before the walk, is a warning annotation and an `ADVISORY RED` line in the run's summary (which names the step), and the job stays green. The console and the agents read any failed check on a pull request as a stop (`checksOf` in `apps/console/src/github-pulls.ts`), so a red job would block. While it runs (about 35 minutes) the console still shows the pull request's checks as running.
+[`mobile-emulator-proof.yml`](../../.github/workflows/mobile-emulator-proof.yml) signs in, opens channels and sends a message in the phone app on an Android emulator. Deploy production runs it for the commit it ships, and no phone update goes out unless it passed: [`mobile.md` § 6.7](../ops/deployment/mobile.md#67-ota-updates) says what to do when it didn't.
 
-It becomes required once this holds (Paul, 2026-12-16, #8124):
+It doesn't run on phone pull requests (Paul, 2026-12-22, #8687). There it was advisory, on its way to becoming a required check. From 2026-12-18 to 2026-12-22 it made 177 walks in 98 machine-hours; 18 were red, none for a bug that nothing else saw. Its one real catch, [#8168](https://github.com/frapplive/Frapp/issues/8168), merged anyway. So a phone change that moves what the walk taps is found only at the next update, unless its author walks the branch by hand ([`testing.md`](../mobile/testing.md#the-emulator-proof-on-githubs-runners-8066)).
 
-- **14 days clean.** For 14 consecutive days, at least one phone pull request ran the healthy leg each day and none of those runs was a false failure. A **false failure** is a red verdict when the app was fine: a flake, a slow runner, or a line drawn too tight, such as the idle-CPU line, which isn't yet measured on a proven Chat home sample. One false failure restarts the 14 days. A red verdict that caught a real fault in the change is a catch, and doesn't restart the clock. A job that died before its first repo step is Actions infra and counts neither way.
-
-Changed 2026-12-17 (#8103, Paul's pick: "Delete it, keep the walk advisory"): the second condition, that the fix-reverted calibration leg still caught the hang, was removed with that leg. The emulator never reproduced the hang it reverted, and since the flip (#8157) the code that fix lived in is gone. A dispatch with a reverted commit and `expect: fail` still calibrates the judge by hand on a future bug.
-
-The count is kept on [#8128](https://github.com/frapplive/Frapp/issues/8128): its start date, each false failure with its run link, and each catch.
-
-**Promoting it is more than a roster line.** A required check from a workflow filtered by `paths:` waits forever on every pull request that doesn't start it, and the merge queue runs every required gate ([§ The gates](#the-gates-and-why-each-has-the-posture-it-does)). The promoting pull request does three things:
-
-1. It moves the job into `ci.yml` behind an `apps/mobile` output of the `changes` job, so it runs in the queue as well.
-2. It drops the advisory pass, so a red verdict fails the job.
-3. It adds the job's name to `CI_CHECKS` in [`required-checks.mjs`](../../scripts/ci/lib/required-checks.mjs).
-
-The Android Kotlin compile row above has the same requirement.
+A pull request that changes the walk's own files still runs it, four times over. To check that it still catches a bug, dispatch the workflow with a commit in `revert` and `expect: fail`.
 
 ## Request budgets
 
-What each move in the new look asks of the network before its content shows ([`observability.md` § Click to content](../../spec/behavior/observability.md#click-to-content)), held in [`scripts/request-budgets.json`](../../scripts/request-budgets.json). The walk, [`apps/web/tests/visual/request-budget.spec.ts`](../../apps/web/tests/visual/request-budget.spec.ts), signs in as the demo president with the new look on, walks the sidebar and the Settings window twice (the second time inside the 30 s the read cache keeps an answer), and reads each move's counts from the app's own timer (`window.__frappMoves`), so CI and staging count the same thing. [`scripts/ci/request-budgets.mjs`](../../scripts/ci/request-budgets.mjs) checks them:
+[`scripts/request-budgets.json`](../../scripts/request-budgets.json) holds how many requests each move between screens may make. Going over the file fails the check. A move over the target needs an issue number in its entry.
 
-- A count above the file fails: a regression.
-- A count below the file passes and is printed. The file holds the higher of what was seen, because a read the app makes in the background can land inside one move's window and not the next. Two moves under one key (two channel switches) are checked at the most either asked.
-- Each walk starts only once the page load's own background read is done: the chat inbox's join check reads the unread counts again about 1.25 s after realtime joins, so the walk waits for that read (up to 10 s, for a page whose realtime never joins) and then for the API to sit idle for 1 s. Left to run, that read was counted into whichever move was open when it fired (#7931). Since then every first visit has read the same count over 10 runs. A channel's own background refresh still lands in a second visit about once in 15 walks, which is why `web chat/channel -> chat/channel (again)` and `web events -> documents (again)` still hold 1 (#7971).
-- A move missing from the file fails, and so does an entry over the budget that names no issue: 0 page requests and 3 reads on a first visit, 0 and 0 on a second visit inside the read cache's 30 s.
-- A second visit later than 28 s after its walk began fails as a slow runner, not as a regression. The walk's start counts, not the page's first visit, because the screen a walk starts on was read before its first move.
+Against the same stack as the app walk, from `apps/web`:
 
-To record, run the walk with `REQUEST_BUDGET_RECORD=1`: each entry keeps the higher of what the file held and what the run saw, its issue is kept, and a new move over the budget gets #7607 (page requests) or #7606 (reads). After a fix, `REQUEST_BUDGET_RECORD=lower` writes the run's counts to bring the file down. Use `localhost`, not `127.0.0.1`: the API allows the dashboard origin `http://localhost:3000` in development. CI's job runs [`scripts/ci/web-walk-stack.sh request-budget`](../../scripts/ci/web-walk-stack.sh), which brings up a disposable local Supabase, seeds the demo chapter, starts the API and a production build of the web app, then walks; [`web-app-walk`](#the-app-walk) runs its own walk on the same stack. The phone's moves send the same counts to Sentry; they are read there, not walked in CI.
+```bash
+PLAYWRIGHT_BASE_URL=http://localhost:3000 REQUEST_BUDGET=1 npx playwright test request-budget
+```
+
+- Use `localhost`, not `127.0.0.1`: the API's CORS list refuses the second.
+- `REQUEST_BUDGET_RECORD=1` keeps the higher of the file and the run. `REQUEST_BUDGET_RECORD=lower` writes the run's own numbers; use it after a change that removes requests.
+- Counts can differ by one between runs, because a background read lands in one move's window or the next ([#7901](https://github.com/frapplive/Frapp/issues/7901)). That is why it doesn't block.
 
 ## dependency-cruiser — architectural boundaries
 
-Enforces five things the codebase already asserted in prose and nothing checked:
+`npm run check:dep-cruiser` holds the import rules in [`dependency-cruiser.cjs`](../../scripts/dependency-cruiser.cjs). `npm run check:dep-cruiser:rules` proves that rules still fire. The fence around the new UI tree stays until legacy is swept ([`cutover.md` § The fence](../../spec/ui/cutover.md#the-fence)).
 
-- **The API's layer direction.** Interface → Application → Infrastructure → Domain; outer may import
-  inner, never the reverse ([`api-development` skill](../../.claude/skills/api-development/SKILL.md)).
-  One rule per illegal edge, so a failure names the boundary that broke. `api-domain-by-subpath`
-  also requires the domain to be imported as `#domain/*`, never by a relative path.
-- **The API's `modules/` holds Nest wiring only.** Any file under `apps/api/src/modules/` other than
-  a `*.module.ts` (or its spec) fails `api-modules-wiring-only`, in one of three forms, because the
-  gate judges edges rather than files: the base rule through the file's own imports, `-target` through an
-  import of it, `-orphan` when it has neither (#3219). Workers go in `application/workers/`.
-- **A model provider's SDK stays in its adapter.** `@anthropic-ai/sdk` and `@google/genai` may be
-  imported only under `apps/api/src/infrastructure/ai/`, type-only imports included
-  (`ai-provider-sdks-only-in-adapters`, ADR-28 decision 1). Everything else calls the AI gateway,
-  which is where consent, the spend caps, the citation check and the usage record happen. The rule
-  runs in every workspace's cruise, and `check:dep-cruiser:rules` proves it fires.
-- **Monorepo separation.** A package must not import an app; apps share code through `packages/`,
-  never directly.
-- **The UI cutover's fence.** In `apps/web` and `apps/mobile` only, the new tree never imports legacy
-  UI: `new-ui-no-legacy` for a direct import, `new-ui-no-legacy-reachable` for one reached through a
-  chain of the app's own modules or of a shared package's (#6515). What is fenced, what is open and what neither catches is in
-  [`spec/ui/cutover.md` § The fence](../../spec/ui/cutover.md#the-fence), and
-  `check:dep-cruiser:rules` proves each line of it on both apps. The direct import is a
-  dependency-cruiser rule. The chain is not: `check-dep-cruiser.mjs` walks the graph each app's
-  cruise already built, once, breadth-first from the new tree's files, and reports each import that
-  crosses the fence once, with the shortest chain to it (#6516). A chain is never grandfathered:
-  the baseline neither waives nor records one. Both read the fence from
-  [`scripts/ui-fence.cjs`](../../scripts/ui-fence.cjs). The chain was first dependency-cruiser's own
-  `reachable` rule, which searches from every new-tree file to every legacy file. Measured on
-  2026-12-02, one app's cruise with synthetic files added to the new tree:
-
-  | New-tree files added | Web, `reachable` rule → the walk | Phone, `reachable` rule → the walk |
-  | --- | --- | --- |
-  | 0 (94 web, 53 phone that day) | 4.4 to 4.7 s → 4.1 to 4.5 s | 4.0 to 4.5 s → 3.6 to 4.0 s |
-  | 200 | 15.2 to 15.4 s → 3.7 to 3.8 s | 10.8 to 11.2 s → 3.6 to 4.0 s |
-  | 600 | 87.6 s → 3.8 to 4.0 s | 58.8 s → 4.0 to 4.1 s |
-
-  Both checks go with legacy at the flip.
-
-Plus `no-circular`, `not-to-dev-dep`, `not-to-unresolvable`, and `no-deprecated-core`.
+- It runs once per workspace, because `@/*` means something different in each app. A single run from the root reports hundreds of false unresolved imports. Every path in the config is relative to the workspace.
+- `scripts/check-dep-cruiser.mjs` walks import chains itself. dependency-cruiser's own `reachable` rule took 87.6 s on web and 58.8 s on the phone app with 600 extra files, against about 4 s for the walk (2026-12-02).
 
 ### `exclude` vs `doNotFollow` — the setting that silently disarms this gate
 
-`node_modules` belongs in **`doNotFollow` only**, never in `exclude`. They are not interchangeable:
-`exclude` drops the module *and every edge pointing at it*, while `doNotFollow` keeps the edge and
-merely stops traversal. With `node_modules` excluded, the graph contained no `npm-dev` dependency
-type at all and **zero** cross-workspace modules — so `not-to-dev-dep`, `packages-not-to-apps` and
-`no-cross-app-imports` could never fire. Three of the rules were structurally inert while the gate
-reported a confident green.
+`node_modules` belongs in `doNotFollow`, never in `exclude`. An excluded module is dropped from the graph, so `not-to-dev-dep`, `packages-not-to-apps` and `no-cross-app-imports` never fire and the check stays green.
 
-Nothing about the output reveals this: the violation count is *lower*, which reads as good news. If
-you change either option, re-verify by introducing a deliberate violation per rule and watching it
-fail — that is how this was caught, and each of the five rule families has been confirmed to fire.
-Three of them have a standing proof instead, because the real tree gives them nothing to catch: the
-`modules/` rules (#3219), the provider-SDK rule and the cutover's fence. `npm run
-check:dep-cruiser:rules` (run in the `dependency-cruiser` job) cruises a fixture for each and fails if
-a rule stops firing: for `modules/`, an importing file, an imported constants file and an edge-less
-file under `src/modules/`; for the fence, a probe app laid out as the repo is, so `@repo/theme`
-resolves through the `node_modules` link and `@/` through the tsconfig, which is where a change to
-`exclude` or `doNotFollow` would show.
+After changing either setting, add one violation per rule by hand and watch it fail. `check:dep-cruiser:rules` covers only the module, provider SDK and fence rules.
 
 ### The baseline
 
-`scripts/dependency-cruiser-known-violations.json` holds the violations that existed when the gate landed —
-7 then, 5 since #1549 re-recorded it after #1539 had moved
-`apps/api/src/domain/constants/report-columns.ts` out of the interface layer without shrinking it
-(all `api-application-not-to-interface` — services importing
-DTOs from the interface layer), and **`[]` since 2026-09-07**, when the last five were fixed rather
-than grandfathered: each of those services now declares its own `…Input` type and the controller is
-where the DTO meets it, which is the shape the layer's other services already used —
-`CreateEventInput` in `event-input.ts` beside `CreateEventDto` in `event.dto.ts` is the pattern.
-(No count here on purpose: a hand-maintained total of "services that follow the convention" would go
-stale on the next service added. `grep -rlE "^(export )?(interface|type) [A-Za-z]+Input\b" apps/api/src/application/`
-is the closest mechanical proxy and over-counts — it matches result and row types too.)
-
-An empty baseline is the goal state, not a special case — the file stays, and the runner records
-into it exactly as before. What changes is that **there is nothing left to grandfather**: every
-violation now fails. **The baseline exists to shrink.** Re-record only after *fixing*
-violations:
-
-```sh
-npm run check:dep-cruiser -- --update-baseline
-```
-
-Entries that no longer match are reported on every run as a nudge to shrink the file. That report is
-never a failure — failing someone for having fixed a violation would be precisely backwards.
-
-An entry is keyed on `rule + from + to`, deliberately **not** on line numbers: a line-keyed baseline
-churns on every unrelated edit above an import, which is how a grandfather file rots into noise
-nobody re-records.
-
-### Why it runs once per workspace
-
-`apps/web` and `apps/mobile` each map `@/*` to their **own** root, so no single alias table can
-resolve both — and a tsconfig's `include` globs resolve against the **cwd**, not the tsconfig, so
-`depcruise --ts-config apps/web/tsconfig.json` from the repo root fails outright with `TS18003`. The
-only correct resolution is one run per workspace with that workspace as cwd, which is what
-[`scripts/check-dep-cruiser.mjs`](../../scripts/check-dep-cruiser.mjs) does.
-
-**This is worth knowing because getting it wrong is silent, not loud.** Cruising everything from the
-repo root "works" and reports **806 violations, 792 of them `not-to-unresolvable`** — purely `@/*`
-failing to resolve, reproducible with `DEPCRUISE_WORKSPACE=apps/web npx depcruise . --config
-scripts/dependency-cruiser.cjs`. Baselining that run would have grandfathered 792 phantoms and left every
-real rule asleep underneath them. Resolved per workspace, the true total is **7**.
-
-Two consequences follow, and both are easy to trip over when editing
-[`scripts/dependency-cruiser.cjs`](../../scripts/dependency-cruiser.cjs):
-
-- **Every path in the config is workspace-relative.** A root-anchored `^apps/api/src/…` silently
-  matches nothing. Rules that only apply to one workspace are selected with `DEPCRUISE_WORKSPACE`
-  rather than by path.
-- **Each workspace answers only for its own files.** depcruise follows imports into `packages/*`, so
-  cruising `apps/web` also evaluates rules against `packages/hooks`. The runner drops violations
-  whose `from` lies outside the current workspace — otherwise one violation is reported once per
-  consuming app. Nothing is lost: every workspace gets its own cruise.
+`scripts/dependency-cruiser-known-violations.json` is empty, so any violation is new. Fix it; don't record it to get past the check. `npm run check:dep-cruiser -- --update-baseline` is for removing entries you fixed.
 
 ### On 18.x — check `engines` before bumping
 
-Now on **18.x**, unblocked by the Node 20 → 24 move. The history is the point, because the trap it
-sprang is still live for the next major.
+npm installs a package whose `engines` refuses our Node version, and only warns. Before a major bump of any tool, compare its `engines.node` with the three places the Node version lives:
 
-dependency-cruiser 18.x raised its floor to `^22||^24||>=26`. CI ran Node 20 at the time, so the
-bump failed there with `ERROR: Your node version (20.20.2) is not supported` while installing and
-running perfectly on any modern dev machine — **it did not reproduce locally**. 17.4.3 had accepted
-`^20.12||^22||>=24`, which covered both, which is exactly why nothing caught the difference until
-the runner did.
+- `node-version` in `.github/actions/node-setup/action.yml`
+- `FROM node:` in `apps/api/Dockerfile`
+- `engines.node` in the root `package.json`
 
-So before bumping this major, compare its `engines` against `node-version:` in
-[`node-setup`](../../.github/actions/node-setup/action.yml) (the jobs that keep their own copy
-are named in [`.github/actions/README.md`](../../.github/actions/README.md), and held to the same
-version by a test), and against `FROM node:` in
-[`apps/api/Dockerfile`](../../apps/api/Dockerfile). Those pin only the Node major; the exact floor
-is the root `package.json` `engines.node`, and how the pins relate to it is in
-[`getting-started.md` § Prerequisites](../guides/getting-started.md#prerequisites).
-
-`expo-server-sdk` 7.x was the same class of engines mismatch with a different symptom, and the Node
-move cleared it too. 6.0.0 went ESM-only; 7.0.0 raised `engines.node` to `>=22.12.0` (stable
-`require(esm)`). npm does not fail `npm ci` on an engines mismatch unless `engine-strict` is set,
-which this repo never sets (the same holds for undici 8.x; see
-[`security-fixes.md`](../security/security-fixes.md)), so `api-docker-build` stayed green on
-`node:20-alpine` while Jest's CommonJS runtime could not parse the ESM entry — that is what turned
-`api-tests` red, the stub in [`docs/guides/testing.md`](../guides/testing.md) §6.
-
-The general lesson survives the specific fix: **a green Docker build is not proof a major is safe on
-the runtime under it.** An ESM-only dependency now loads because Node 24.9+ with `--experimental-vm-modules` lets Jest load
-it ([`testing.md` § 2a](../guides/testing.md#2a-esm-only-dependencies-break-the-unit-suite-and-only-the-unit-suite)), not because the packaging question went away. Lift Docker and CI Node
-together, and read `api-tests` as the check that actually exercises the module graph.
-
-### Why the baseline is ours rather than `--ignore-known`
-
-depcruise's native `--ignore-known` matches the paths a run reports, which here are
-workspace-relative — so `src/index.ts` is ambiguous across the workspaces and one shared file cannot
-express which it meant. Paths are normalised to repo-root-relative and matched in the runner instead,
-which keeps one greppable baseline and makes the matching unit-testable
-([`check-dep-cruiser.test.mjs`](../../scripts/ci/__tests__/check-dep-cruiser.test.mjs)). The
-rollout posture is exactly the one `--ignore-known` exists for.
-
----
+A green image build doesn't prove a major works, because it never loads the package. `api-tests` does.
 
 ## oasdiff — breaking API changes
 
-### This is not an SDK-drift check, because that already existed
+Install the pinned binary first: `bash scripts/install-oasdiff.sh`.
 
-Worth stating plainly, because it is the kind of thing a plan assumes and nobody re-checks: a
-"regenerate the SDK and `git diff --exit-code`" gate would have been **entirely redundant**.
-[`check-api-contract-drift.mjs`](../../scripts/check-api-contract-drift.mjs) already regenerates
-**both** `apps/api/openapi.json` and `packages/api-sdk/src/types.ts` and fails on any diff, and
-`api-contract-check` is **already a required check**. It replaced an older
-did-you-touch-both-files heuristic some time ago.
-
-What was missing is not drift but **compatibility**. Deleting an endpoint, removing a response field,
-or making an optional parameter required all regenerate perfectly cleanly, pass the freshness check,
-and break every existing client. That is the gap `oasdiff breaking` fills.
+`npm run check:api-contract` is a different check. It proves that the committed contract matches the code, not that old apps can still use it.
 
 ### Two comparisons, two postures
 
-**Against every shipped mobile build: blocking.** A store binary is an independently deployed
-consumer. Every install keeps the API calls it was built with until its owner updates from the store
-(ADR-24 decisions 6 (I5) and 8), so a PR that removes a route it calls, removes a required response
-field it reads, or makes a parameter required would merge green and break every install of that build. The
-only recovery then is forcing an upgrade through the minimum-version check. The check reads each SHA
-in [`apps/mobile/store/shipped-builds.json`](../../apps/mobile/store/shipped-builds.json) and runs
-`oasdiff breaking` from that commit's `apps/api/openapi.json` to the PR's, failing on any ERR-level
-change: a removed route, a removed required response field, a parameter made required. A removed
-*optional* response field is WARN-level. The generated SDK types it as possibly absent, so it doesn't
-block, but the run prints it as a `::warning::`. It compares against the contract **as shipped**, not the PR's base, because a route deleted in
-one PR and its replacement renamed in the next each look fine against their own base.
+- `npm run check:api-breaking:shipped` compares with every build in `apps/mobile/store/shipped-builds.json`, and blocks. An installed phone app keeps the calls it was built with. A waiver goes in `apps/mobile/store/api-breaking-ignore.txt`, by the rules in [the store README](../../apps/mobile/store/README.md#shipped-builds-and-the-api-contract).
+- `npm run check:api-breaking -- --base origin/main` compares with the pull request's base, and only reports.
 
-With no build listed it passes and says it compared against nothing. With one listed, nothing reads as
-a skipped green (ADR-24 I4): an invalid registry, a missing oasdiff, a SHA whose contract can't be read,
-or oasdiff failing to run each fail it. On a pull request it also fails when the registry lost or
-rewrote an entry the base branch has, because a bad conflict resolution otherwise passes as "fewer
-builds to compare against" (#3783). A base registry this branch's parse refuses (the PR tightens
-the parser) is compared as written, with a warning; only a base that isn't JSON at all skips it. A break to a route no shipped binary calls (a web-only route)
-is waived by a reviewed line in `apps/mobile/store/api-breaking-ignore.txt`, whose `#` comment lines
-the check strips before oasdiff reads it. When to record a SHA,
-when one may go, and the ignore format:
-[`apps/mobile/store/README.md` § Shipped builds and the API contract](../../apps/mobile/store/README.md#shipped-builds-and-the-api-contract).
-
-**Against the PR base: advisory.** `apps/web` lives in this repo and regenerates from the same commit,
-so a breaking change ships atomically with the web client that adapts to it. The project is also
-mid-rebuild (legacy Frapp → the Signet design system), where removing endpoints is the intended work
-rather than an accident, so a hard gate here would fire constantly on correct changes. It annotates the
-run (`::warning::`) so a finding is visible in the Checks UI rather than buried in a green log.
-
-### The gap this also closed
-
-`isApiRelated` decided whether the contract check regenerated at all, and only fired for
-`apps/api/src/`, `apps/api/openapi.json`, and `packages/api-sdk/`. Two categories could change the
-generated output with nothing under `apps/api/src/` touched:
-
-- **The generators themselves** — `openapi.json` comes from `@nestjs/swagger`, `types.ts` from
-  `openapi-typescript`. A Dependabot bump touches only the manifests, so the check skipped the regen
-  and a stale artifact merged.
-- **Shared packages the API imports** — a value from `@repo/validation` and friends can reach a DTO
-  decorator and therefore the emitted schema.
-
-Both now trigger a regen.
-
-### oasdiff is a pinned binary
-
-Not an npm package (the `oasdiff` name on npm is a security placeholder).
-[`scripts/install-oasdiff.sh`](../../scripts/install-oasdiff.sh) fetches a pinned release into
-`.cache/oasdiff/`, following the same reasoning as
-[gitleaks](secret-scanning.md): local and CI run the identical version, and no third-party GitHub
-Action enters the supply chain. It checks each archive against a SHA-256 digest pinned in the script
-beside the one pinned version (a fetched `checksums.txt` only for an `OASDIFF_VERSION` override;
-a version bump that misses the digests fails on the mismatch, and nothing installs unverified),
-because the shipped-contract check blocks merges on this binary's verdict. It retries transient
-failures and moves the binary into place only once complete.
-
-Two details that are easy to get wrong:
-
-- **macOS uses the `darwin_all` asset.** oasdiff publishes one universal Darwin binary, so deriving
-  the asset name from the architecture produces a 404 on every Mac while Linux CI stays green.
-- **`oasdiff breaking` exits 0 even when it reports breaking changes.** `--fail-on ERR` is what makes
-  the exit status mean anything; without it a caller keying off exit status detects nothing, and one
-  keying off "is stdout non-empty" cannot tell a WARN-level note from a real break.
-
-### CI availability
-
-All three steps live in the **required** `api-contract-check` job. The binary comes from the GitHub
-releases CDN, so it is cached by `actions/cache`, keyed on the installer that pins its version and
-digests, and a download happens only when that script changes or the cache is evicted.
-
-The install step keeps `continue-on-error: true`, so a rate limit or a 5xx on that download never
-blocks a PR over the advisory base comparison, which carries it too. That comparison says so when it
-can't run (a `::warning::` that it was skipped), and its `!cancelled()` condition keeps it running
-after the blocking step fails, since it alone reports breaks to routes no shipped build had. It can't turn the blocking check
-green: `--shipped` fails on a missing oasdiff whenever a build is listed, and needs none when no build
-is. The blocking step also runs on a push to `main` the merge queue didn't test (a queue-tested push
-skips it, since the queue ran it on the same commit), so a break that reaches `main` anyway turns
-`main` red. [`check-api-breaking-changes.test.mjs`](../../scripts/ci/__tests__/check-api-breaking-changes.test.mjs)
-fails if that step gains a `continue-on-error` or an `if:`.
-
----
+If you call `oasdiff breaking` yourself, pass `--fail-on ERR`. Without it, it exits 0 on a break.
 
 ## nestjs-typed — the response-schema rule
 
-`nestjs-typed/api-method-should-specify-api-response`, scoped to `src/**/*.controller.ts` in
-[`apps/api/eslint.config.mjs`](../../apps/api/eslint.config.mjs). A route with no declared
-response generates `content?: never` in the SDK, so callers get no types for the body and the
-contract silently claims the route returns nothing.
+`nestjs-typed/api-method-should-specify-api-response` warns for each controller method with no declared response. Count what is left:
 
-**Set to `warn`, and it must stay that way until the Wave 2 route-DTO backfill lands.** The rule
-fires once per undecorated controller method. **Measure the backlog, do not read it off this page** —
-a hand-copied total here is a future contradiction, and this paragraph carried a stale `142` for
-long enough to prove it:
-
-```sh
+```bash
 cd apps/api && npx eslint "src/**/*.controller.ts" --format json \
   | python3 -c "import json,sys; print(sum(1 for f in json.load(sys.stdin) for m in f['messages'] if m.get('ruleId')=='nestjs-typed/api-method-should-specify-api-response'))"
 ```
 
-That printed **164** on 2026-09-06, on the branch for #544 (which decorates one route, so it is one
-fewer than the same branch's base). Worth knowing whatever it prints today: the planning docs guessed
-~30, which is out by roughly 5x and is exactly the figure someone would use to conclude the backfill
-was finished. ESLint has no native baseline mechanism, and `lint` is a required
-check, so `error` now would mean red on every PR until the whole backlog is done. Warnings do not
-fail ESLint, so `npm run lint` stays green and the backlog stays visible.
-
-Only that one rule is enabled. The plugin's bundled `flatRecommended` preset turns on 20+ rules at
-once, which is a separate and much larger decision.
-
-**When the backfill clears:** flip to `error`, and delete the rollout paragraph in the config.
-
----
+At zero, set it to `error` in `apps/api/eslint.config.mjs`. Don't switch on the plugin's `flatRecommended` set: it brings in rules nobody has cleared.
 
 ## jscpd — duplicate detection
 
-**Removed as a CI check on 2026-12-16** (Paul's decision, #8123). There is no `duplicate-detection`
-job and no threshold. Why:
-
-- It was advisory: never in `CI_CHECKS`, skipped by the merge queue, so it never blocked a merge.
-- It scored one percentage over the whole repo (about 1.68M lines) against a 3.3% line set on
-  2026-12-11 with 0.23 points of headroom. `main` crossed at `204eacc` (#8083: 3.295% to 3.307%,
-  `npm run check:duplication` on jscpd 5.4.3), after which every PR whose suite ran went red
-  whatever it changed, so the signal meant nothing.
-- The drift (+0.24 points in five days) was mostly the same screen logic written once for web
-  (`apps/web/frapp`) and once for the phone (`apps/mobile/frapp`), which belongs once in
-  `@repo/hooks`, as #7585 did. That is a review question, not a repo-wide number.
-- Sonar's [clean-as-you-code](https://docs.sonarsource.com/sonarqube-server/latest/core-concepts/clean-as-you-code/introduction/)
-  guidance advises against gating on overall-code conditions.
-
-Duplication is now caught where it is written and swept where it piles up:
-[`/diff-review`](../../.claude/skills/diff-review/angles.md) asks whether a diff writes logic that
-already has a home, or writes it twice for web and phone, and the weekly
-[hygiene scan](../../.claude/skills/hygiene-scan/SKILL.md) reads the report for web/phone twins to
-move into `@repo/hooks`.
-
-`npm run check:duplication` stays as a local report: config [`.jscpd.json`](../../.jscpd.json),
-output in `.jscpd/` (gitignored), exit code 0. The legacy UI's component folders
-(`apps/web/components/`, `apps/mobile/components/`) stay out of it until the cutover's sweep deletes
-them ([`spec/ui/cutover.md` § The sweep PR](../../spec/ui/cutover.md#the-sweep-pr)).
-`npx jscpd --config .jscpd.json --reporters consoleFull` prints every clone. The measurement and
-threshold history is in git; when comparing against it, figures dated before 2026-09-27 were taken
-on jscpd 5.3.1, which counted every clone one line short.
-
----
+Local only: `npm run check:duplication`. Paul took it out of CI on 2026-12-16, because one repo-wide percentage went red on every pull request whatever it changed. Duplicates are caught in `/diff-review` and the hygiene scan. To list the clones: `npx jscpd --config .jscpd.json --reporters consoleFull`.
 
 ## Coverage
 
-Both were broken; neither could measure anything.
+`npm run test:cov`, or with `-w apps/api` or `-w packages/hooks` for one workspace.
 
-### The minimatch / test-exclude collision (`apps/api`)
-
-Real, and worth understanding before touching the root `overrides` block. The root override
-`"minimatch": "^10.2.3"` (added to close audit findings) forces minimatch 10 into `test-exclude@6.0.0`,
-which declares `minimatch@^3.0.4` and calls `require('minimatch')` **as a function**. minimatch 10
-exports an object, so every instrumented suite died with `TypeError: minimatch is not a function`.
-
-**Fix:** `coverageProvider: "v8"` in the API's Jest config, which takes `babel-plugin-istanbul`,
-`test-exclude` and `minimatch` out of the coverage path entirely.
-
-Resolving it through the dependency graph instead was attempted and rejected. A nested
-`"test-exclude": { "minimatch": "^3.1.2" }` override and an outright `"test-exclude": "^8.0.0"` bump
-both work in a clean project, but **npm will not apply a new override to a transitive-only package
-without a full lockfile regeneration** — it treats the existing lockfile as authoritative, and
-`--package-lock-only` produces no diff. Regenerating a 1M-line lockfile to fix a test-only tool is an
-unreviewable diff and a much larger blast radius than the problem.
-
-v8 is also what `@vitest/coverage-v8` uses, so both runners now report through one coverage engine.
-
-### The missing Vitest provider
-
-No workspace declared `@vitest/coverage-v8`, so `vitest run --coverage` failed with
-`MISSING DEPENDENCY`. It is now a root devDependency, pinned **exact** at `4.1.11` because Vitest
-declares it as an exact peer — the pin moves with every `vitest` bump.
-
-### Running it
-
-```sh
-npm run test:cov              # every workspace, via turbo
-npm run test:cov -w apps/api  # Jest + v8
-npm run test:cov -w packages/hooks
-```
-
-There is **no coverage threshold and no coverage gate.** Coverage is a measurement here, not a
-target — the point is to be able to see the refactor's real impact. Adding a threshold is a separate
-decision.
-
-### The spec's "minimum 80%" claim, resolved (#321)
-
-`spec/architecture/README.md` used to state a flat "Minimum 80% line coverage for API modules" with
-nothing in CI enforcing it. Measured 2026-09-01 on `main` with `npm run test:cov -w apps/api`
-(`coverageProvider: "v8"`, `collectCoverageFrom: ["**/*.(t|j)s"]` — every file, including
-zero-logic `*.module.ts` DI wiring): **80.05% lines**, 2506 tests across 136 suites. Excluding the 35
-`*.module.ts` files (1,141 lines, each legitimately 0% since they carry no branches) raises it to
-82.25% lines, but function coverage stays under 80% (79.80%) either way.
-
-**Decision: keep coverage a measurement, not a gate — the spec was amended instead of adding a
-threshold.** Two reasons, not one:
-
-1. **No margin.** 80.05% against an 80% floor is not "meets the bar," it is "one refactor away from
-   a red build with no code defect behind it." A threshold that thin fails on noise, not
-   regressions — the exact "a check nobody can satisfy teaches people to route around it" failure
-   the `migration-drift` demotion (ADR-20) exists to avoid elsewhere in this repo.
-2. **No settled definition of the denominator.** `*.module.ts` wiring files are ~9% of tracked lines
-   and always read 0% — they are not undertested code, they are DI glue with no branches to test.
-   Whether they belong in the ratio at all is an unmade call, and picking one silently inside this
-   fix would bake in an unreviewed answer to a question nobody was asked.
-
-If a future PR wants to gate this, the honest path is: settle the denominator question first (most
-likely `collectCoverageFrom` excluding `*.module.ts`/`main.ts`), then set the floor a few points
-**below** the resulting measurement so it has room to absorb normal variance, and only ever raise it
-— never lower it to make a red run green.
-
-`coverage/**` is ignored by the shared ESLint config
-([`packages/eslint-config/base.js`](../../packages/eslint-config/base.js)), and that line is
-load-bearing rather than tidiness: istanbul's HTML report assets carry an `/* eslint-disable */`
-header that suppresses nothing under the `react-internal` preset, so ESLint flags it as an unused
-directive — a warning, which `--max-warnings 0` turns into a failure. Without the ignore, running
-`npm run test:cov` in a workspace permanently breaks `npm run lint` there, pointing at a gitignored
-file `git status` never shows.
-
----
+- There is no threshold, on purpose. If one is ever added, first settle whether `*.module.ts` files count, then set the floor below what is measured.
+- `@vitest/coverage-v8` is pinned to the exact `vitest` version. Move both together.
+- Keep the `coverage/**` ignore in `packages/eslint-config/base.js`, or a coverage run breaks the next lint.

@@ -107,7 +107,14 @@ export type AddPhotosResult =
    * went in (`count`); `failed` are the picked photos to try again, and
    * `reason` the first refusal's sentence.
    */
-  | { status: "partial"; count: number; failed: PickedImage[]; reason: string };
+  | {
+      status: "partial";
+      count: number;
+      failed: PickedImage[];
+      reason: string;
+      /** At least one of `failed` may go up on another try. */
+      retryable: boolean;
+    };
 
 /**
  * Send the picked photos and channel photos to an album. Throws only what the
@@ -156,6 +163,7 @@ async function sendAlbumPhotosUntracked(
   const uploads: NonNullable<AddAlbumPhotosInput["uploads"]> = [];
   const failed: PickedImage[] = [];
   let reason: string | null = null;
+  let retryable = false;
   uploaded.forEach((result, at) => {
     if (result.status === "uploaded") {
       const { width, height, thumbhash } = described[at]!;
@@ -169,6 +177,7 @@ async function sendAlbumPhotosUntracked(
     } else {
       failed.push(images[at]!);
       reason ??= result.reason;
+      retryable ||= result.retryable;
     }
   });
 
@@ -184,7 +193,7 @@ async function sendAlbumPhotosUntracked(
   }
   return failed.length === 0
     ? { status: "added", count }
-    : { status: "partial", count, failed, reason: reason! };
+    : { status: "partial", count, failed, reason: reason!, retryable };
 }
 
 /**

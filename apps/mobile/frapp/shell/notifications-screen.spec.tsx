@@ -7,6 +7,7 @@ type Row = {
   title: string;
   body?: string | null;
   data?: unknown;
+  chat_message_id?: string | null;
   read_at?: string | null;
   created_at: string;
 };
@@ -21,8 +22,14 @@ const state = vi.hoisted(() => ({
   },
   markRead: vi.fn(),
   markAllRead: vi.fn(),
+  toast: vi.fn(),
   modules: { events: true } as Record<string, boolean>,
   permissions: ["members:view"] as string[],
+}));
+
+vi.mock("@/frapp/ui/toast", () => ({
+  errorToast: (...args: unknown[]) => state.toast(...args),
+  toast: (...args: unknown[]) => state.toast(...args),
 }));
 
 // The chapter's word for points (#7551): "points" unless a test sets its own.
@@ -371,7 +378,144 @@ describe("the phone's notifications", () => {
   it("marks everything read at once", async () => {
     await draw([row("a"), row("b", { data: { target: { screen: "tasks" } } })]);
     await press(NOTIFICATIONS_WORDS.markAllRead);
-    expect(state.markAllRead.mock.calls).toEqual([[undefined]]);
+    expect(state.markAllRead).toHaveBeenCalledWith(undefined, {
+      onError: expect.any(Function),
+    });
+  });
+
+  it("says a failed Mark all read in the error toast, with Try again (#8376)", async () => {
+    state.markAllRead.mockImplementationOnce(
+      (_vars: unknown, options?: { onError?: (error: unknown) => void }) => {
+        options?.onError?.(new TypeError("Failed to fetch"));
+      },
+    );
+    await draw([row("a")]);
+    await press(NOTIFICATIONS_WORDS.markAllRead);
+    expect(state.toast).toHaveBeenCalledOnce();
+    const said = state.toast.mock.calls[0]![0] as {
+      line: string;
+      retry: () => void;
+    };
+    expect(said.line).toBe(
+      `${NOTIFICATIONS_WORDS.markAllReadFailed} No connection.`,
+    );
+    const tries = state.markAllRead.mock.calls.length;
+    said.retry();
+    expect(state.markAllRead).toHaveBeenCalledTimes(tries + 1);
+  });
+
+  it("opens chat, DM, thread reply, event, task, and open-task posting rows on the item itself (#8376)", async () => {
+    const cases: Array<{
+      title: string;
+      entry: Row;
+      expected: string;
+      method: "push" | "dismissTo";
+    }> = [
+      {
+        title: "Jordan mentioned you",
+        entry: row("chat-1", {
+          title: "Jordan mentioned you",
+          chat_message_id: "m7",
+          data: {
+            target: { screen: "chat", channelId: "c1" },
+            senderId: "u2",
+            mentioned: true,
+          },
+        }),
+        expected: "/channel?channel=c1&message=m7",
+        method: "push",
+      },
+      {
+        title: "Jordan sent a DM",
+        entry: row("dm-1", {
+          title: "Jordan sent a DM",
+          chat_message_id: "m9",
+          data: {
+            target: { screen: "chat", channelId: "dm-c1" },
+            senderId: "u2",
+            chatKind: "dm",
+          },
+        }),
+        expected: "/channel?channel=dm-c1&message=m9",
+        method: "push",
+      },
+      {
+        title: "Jordan replied in thread",
+        entry: row("thread-1", {
+          title: "Jordan replied in thread",
+          chat_message_id: "reply-3",
+          data: {
+            target: {
+              screen: "chat",
+              channelId: "c1",
+              threadRootId: "root-1",
+            },
+            senderId: "u2",
+          },
+        }),
+        expected: "/channel?channel=c1&message=root-1",
+        method: "push",
+      },
+      {
+        title: "Chapter meeting reminder",
+        entry: row("ev-1", {
+          title: "Chapter meeting reminder",
+          data: { target: { screen: "events", eventId: "e1" } },
+        }),
+        expected: "/event?id=e1",
+        method: "push",
+      },
+      {
+        title: "Book room due tomorrow",
+        entry: row("task-1", {
+          title: "Book room due tomorrow",
+          data: { target: { screen: "tasks", taskId: "t1" } },
+        }),
+        expected: "/task?id=t1",
+        method: "push",
+      },
+      {
+        title: "New task up for grabs",
+        entry: row("post-1", {
+          title: "New task up for grabs",
+          data: { target: { screen: "tasks", openTaskId: "p1" } },
+        }),
+        expected: "/calendar?view=tasks&posting=p1",
+        method: "dismissTo",
+      },
+    ];
+
+    for (const { title, entry, expected, method } of cases) {
+      vi.clearAllMocks();
+      await draw([entry]);
+      await open(title);
+      expect(vi.mocked(router[method]).mock.calls).toEqual([[expected]]);
+      act(() => tree?.unmount());
+      tree = undefined;
+    }
+  });
+
+  it("still goes nowhere for an event or task row when Calendar is turned off (#8376)", async () => {
+    state.modules = { events: false };
+    await draw([
+      row("ev-off", {
+        title: "Chapter meeting reminder",
+        data: { target: { screen: "events", eventId: "e1" } },
+      }),
+      row("task-off", {
+        title: "Book room due tomorrow",
+        data: { target: { screen: "tasks", taskId: "t1" } },
+      }),
+      row("post-off", {
+        title: "New task up for grabs",
+        data: { target: { screen: "tasks", openTaskId: "p1" } },
+      }),
+    ]);
+    await open("Chapter meeting reminder");
+    await open("Book room due tomorrow");
+    await open("New task up for grabs");
+    expect(router.push).not.toHaveBeenCalled();
+    expect(router.dismissTo).not.toHaveBeenCalled();
   });
 
   it("leads back to everything when nothing is unread", async () => {

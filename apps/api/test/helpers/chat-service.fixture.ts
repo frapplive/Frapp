@@ -5,7 +5,6 @@ import {
   CHAT_MESSAGE_REPOSITORY,
   CHAT_MESSAGE_ACTION_REPOSITORY,
   CHAT_MESSAGE_ATTACHMENT_REPOSITORY,
-  MESSAGE_REACTION_REPOSITORY,
   CHANNEL_READ_RECEIPT_REPOSITORY,
 } from '#domain/repositories/chat.repository.interface';
 import type {
@@ -14,7 +13,6 @@ import type {
   IChatMessageActionRepository,
   IChatMessageAttachmentRepository,
   IChatMessageRepository,
-  IMessageReactionRepository,
   IChannelReadReceiptRepository,
 } from '#domain/repositories/chat.repository.interface';
 import { STORAGE_PROVIDER } from '#domain/adapters/storage.interface';
@@ -123,6 +121,7 @@ export async function createChatServiceFixture() {
     findRoleGates: jest.fn(),
     findInCategoryTakingLists: jest.fn().mockResolvedValue([]),
     removeUserFromPrivateChannels: jest.fn(),
+    removeUserFromChannelAccessLists: jest.fn(),
     setDefault: jest.fn(),
     reorder: jest.fn(),
   };
@@ -146,7 +145,6 @@ export async function createChatServiceFixture() {
     findPinnedByChannel: jest.fn(),
     findImportantInChannel: jest.fn(),
     countPinnedByChannel: jest.fn(),
-    findPollsByChapter: jest.fn(),
     readActivityCards: jest.fn(),
     findByClientMessageId: jest.fn(),
     findAuthorAvatarPaths: jest.fn().mockResolvedValue([]),
@@ -173,13 +171,6 @@ export async function createChatServiceFixture() {
     findByMessage: jest.fn().mockResolvedValue([]),
     findByMessages: jest.fn().mockResolvedValue([]),
     findSharedObjects: jest.fn().mockResolvedValue([]),
-  };
-
-  const mockReactionRepo: jest.Mocked<IMessageReactionRepository> = {
-    findByMessage: jest.fn(),
-    findOne: jest.fn(),
-    create: jest.fn(),
-    delete: jest.fn(),
   };
 
   const mockReadReceiptRepo: jest.Mocked<IChannelReadReceiptRepository> = {
@@ -241,8 +232,6 @@ export async function createChatServiceFixture() {
     findPreferencesForUser: jest.fn().mockResolvedValue([]),
     upsertChannelLevel: jest.fn(),
     findKindPreferencesForUser: jest.fn().mockResolvedValue([]),
-    upsertKindLevel: jest.fn(),
-    deleteKindLevel: jest.fn(),
     findChapterPreferencesForUser: jest.fn().mockResolvedValue([]),
     upsertChapterLevel: jest.fn(),
     deleteChannelLevel: jest.fn(),
@@ -363,7 +352,6 @@ export async function createChatServiceFixture() {
         provide: CHAT_MESSAGE_ATTACHMENT_REPOSITORY,
         useValue: mockAttachmentRepo,
       },
-      { provide: MESSAGE_REACTION_REPOSITORY, useValue: mockReactionRepo },
       {
         provide: CHANNEL_READ_RECEIPT_REPOSITORY,
         useValue: mockReadReceiptRepo,
@@ -416,7 +404,6 @@ export async function createChatServiceFixture() {
     mockMessageRepo,
     mockActionRepo,
     mockAttachmentRepo,
-    mockReactionRepo,
     mockReactionNotify,
     mockReadReceiptRepo,
     mockStorageProvider,

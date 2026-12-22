@@ -71,7 +71,10 @@ function ListScreen({
     body = <Group>{children}</Group>;
   }
   return (
-    <Screen header={<Header lead="back" backTo={backTo} title={title} />}>
+    <Screen
+      refreshable
+      header={<Header lead="back" backTo={backTo} title={title} />}
+    >
       {body}
     </Screen>
   );

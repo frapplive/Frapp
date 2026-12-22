@@ -16,15 +16,23 @@ const state = vi.hoisted(() => ({
   reopen: vi.fn(() => Promise.resolve()),
   confirm: vi.fn(),
   approve: vi.fn(),
+  addPeople: vi.fn(),
+  members: [] as string[],
   reject: vi.fn(() => Promise.resolve()),
   pushed: [] as string[],
   canSave: true,
   saved: [] as unknown[],
+  copied: [] as unknown[],
   tick: vi.fn(),
   addStep: vi.fn(),
   removeStep: vi.fn(),
 }));
 
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("@repo/hooks/use-task-nudges", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-task-nudges")>()),
   useNudgeTask: () => ({ mutate: state.nudge, isPending: false }),
@@ -48,6 +56,14 @@ vi.mock("expo-router", () => ({
 vi.mock("@/frapp/chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
 }));
+vi.mock("@/frapp/ui/copy-image", () => ({
+  useCopyImageAction: (photo: unknown) =>
+    photo && {
+      symbol: "copy",
+      label: "Copy Image",
+      onPress: () => state.copied.push(photo),
+    },
+}));
 vi.mock("@/lib/save-photos", () => ({
   CAMERA_ROLL_NAME: "Photos",
   canSavePhotos: () => state.canSave,
@@ -67,6 +83,18 @@ vi.mock("@/lib/tasks/task-photos", () => ({
 const askAccess = vi.hoisted(() => ({ current: "no" as "yes" | "no" }));
 vi.mock("@/frapp/ask/ask-access", () => ({
   useMayAsk: () => askAccess.current,
+}));
+vi.mock("@repo/hooks/use-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-tasks")>()),
+  useAddToTaskGroup: () => ({ mutateAsync: state.addPeople, isPending: false }),
+}));
+vi.mock("@repo/hooks/task-who-finder", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/task-who-finder")>()),
+  useTaskWhoChoices: () => ({
+    loading: false,
+    directory: { activeIds: state.members },
+    choices: state.members.map((id) => ({ kind: "person", id, name: id })),
+  }),
 }));
 vi.mock("@repo/hooks/use-task-page", async () => {
   const actual = await vi.importActual<
@@ -112,6 +140,7 @@ vi.mock("@repo/hooks", async () => {
     useReleaseTask: () => write(vi.fn()),
     useRemoveFromTaskGroup: () => write(vi.fn()),
     useDeleteTask: () => write(vi.fn()),
+    useTasks: () => ({ data: [] }),
     useUpdateTask: () => write(vi.fn()),
     useSetSubtaskDone: () => write(state.tick),
     useAddSubtask: () => write(state.addStep),
@@ -193,6 +222,7 @@ describe("a task's screen on the phone", () => {
     state.page = { status: "loading" };
     state.canSave = true;
     state.saved = [];
+    state.copied = [];
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -244,7 +274,9 @@ describe("a task's screen on the phone", () => {
       },
     );
     await draw();
-    expect(screenText(tree!)).toContain("Given by Tess Vaughn · Reminded 3 times");
+    expect(screenText(tree!)).toContain(
+      "Given by Tess Vaughn · Reminded 3 times",
+    );
   });
 
   it("keeps Mark done greyed until the link is in (R3Phones)", async () => {
@@ -367,6 +399,61 @@ describe("a task's screen on the phone", () => {
     });
     await act(async () => rows[0]!.props.onOpen());
     expect(state.pushed).toEqual(["/task?id=t-2"]);
+  });
+
+  it("adds people from beside the heading, together on Add (#8303)", async () => {
+    const jordan = {
+      taskId: "t-1",
+      userId: "jordan",
+      name: "Jordan",
+      mark: null,
+      line: "To do",
+      tone: "outline" as const,
+      isViewer: false,
+      review: false,
+      extensionId: null,
+      removable: true,
+      nudge: false,
+      nudgeWaits: false,
+      photo: null,
+    };
+    state.members = ["jordan", "drew"];
+    state.page = ready(
+      { assignee_id: "jordan", group_id: "g-1" },
+      { people: { rows: [jordan], count: "1 person" } },
+      { viewerId: "me", canManage: true },
+    );
+    await draw();
+    await press("Add people");
+    expect(screenText(tree!)).toContain("On this task");
+    const line = (id: string) =>
+      tree!.root.find(
+        (node) =>
+          node.props.accessibilityRole === "checkbox" &&
+          node.props.accessibilityLabel === id &&
+          typeof node.props.onPress === "function",
+      );
+    // Someone on it already is ticked and fixed.
+    expect(line("jordan").props.accessibilityState).toEqual({
+      checked: true,
+      disabled: true,
+    });
+    await act(async () => line("drew").props.onPress());
+    state.addPeople.mockRejectedValueOnce(new Error("offline"));
+    await press("Add 1");
+    expect(said.toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: expect.stringContaining("Couldn't add them"),
+      }),
+    );
+    state.addPeople.mockResolvedValueOnce({ added: ["drew"] });
+    await press("Add 1");
+    expect(state.addPeople).toHaveBeenLastCalledWith({
+      id: "t-1",
+      assigneeIds: ["drew"],
+    });
+    expect(screenText(tree!)).not.toContain("On this task");
   });
 
   it("nudges one person of a task given to many from their row's menu (#8003)", async () => {
@@ -647,12 +734,17 @@ describe("a task's screen on the phone", () => {
     expect(state.saved).toEqual([
       { id: "p-2", url: "https://fresh.example/p-2" },
     ]);
-    expect(screenText(tree!)).toContain("Saved to Photos");
-    // The line is the shown photo's own: another photo has none.
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: "Saved to Photos" }),
+    );
+    // Copy Image takes the photo shown, at the same fresh link (#8634).
+    await press("Copy Image");
+    expect(state.copied).toEqual([
+      { id: "p-2", url: "https://fresh.example/p-2" },
+    ]);
     await press(TASK_PAGE_WORDS.proofPhoto(1, 2));
     expect(screenText(tree!)).toContain("1 of 2");
-    expect(screenText(tree!)).not.toContain("Saved to Photos");
-    await press("Close");
+    await press("Close this photo");
     expect(viewers()).toHaveLength(0);
   });
 

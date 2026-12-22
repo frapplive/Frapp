@@ -5,7 +5,7 @@ import {
   useRejectTask,
   useRequestTaskExtension,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   extensionAsk,
   extensionAskedLine,
@@ -22,6 +22,11 @@ import { color, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { DateField, TimeField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
+import {
+  actionFailure,
+  useFailureToast,
+  type ActionFailure,
+} from "../ui/failure-toast";
 import { TextArea } from "../ui/field";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
@@ -62,26 +67,31 @@ export function ReasonSheet({
   failed?: string;
 }) {
   const [reason, setReason] = useState("");
-  const [problem, setProblem] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
   const trimmed = reason.trim();
   const close = () => {
     if (pending) return;
-    setProblem(null);
+    setFailure(null);
     onClose();
   };
   const submit = async () => {
     if ((!trimmed && unmet) || pending) return;
-    setProblem(null);
+    setFailure(null);
     try {
       await onSend(trimmed);
       setReason("");
       onClose();
     } catch (error) {
-      setProblem(`${failed} ${errorCopy(error)}`);
+      setFailure(actionFailure(error, failureLine(error, failed)));
     }
   };
+  useFailureToast(failure, {
+    track: "task-sheets: send failed",
+    retry: () => void submit(),
+  });
   return (
     <Sheet
+      track="task-sheets: title"
       open={open}
       onClose={close}
       title={title}
@@ -89,6 +99,7 @@ export function ReasonSheet({
       changed={trimmed !== ""}
       commit={{
         label: commit,
+        track: "task-sheets: commit",
         unmet: trimmed || !unmet ? null : unmet,
         pending,
         onPress: () => void submit(),
@@ -103,16 +114,8 @@ export function ReasonSheet({
           placeholder={placeholder}
           accessibilityLabel={label}
           maxLength={maxLength}
-          onChangeText={(next) => {
-            setReason(next);
-            if (problem) setProblem(null);
-          }}
+          onChangeText={setReason}
         />
-        {problem ? (
-          <Text accessibilityLiveRegion="polite" style={styles.problem}>
-            {problem}
-          </Text>
-        ) : null}
       </View>
     </Sheet>
   );
@@ -203,9 +206,11 @@ export function AskMoreTimeSheet({
     draft?.date !== opening?.date ||
     draft?.time !== opening?.time;
   const [problem, setProblem] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
   const close = () => {
     if (request.isPending) return;
     setProblem(null);
+    setFailure(null);
     onClose();
   };
   const submit = async () => {
@@ -216,15 +221,25 @@ export function AskMoreTimeSheet({
       return;
     }
     setProblem(null);
+    setFailure(null);
     try {
       const result = await request.mutateAsync({ id: task.id, body: ask.body });
-      toast({ line: extensionAskedLine(result, now) });
+      toast({
+        line: extensionAskedLine(result, now),
+        track: "task-sheets: extension asked line",
+      });
       setReason("");
       onClose();
     } catch (error) {
-      setProblem(`${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`);
+      setFailure(
+        actionFailure(error, failureLine(error, TASK_PAGE_WORDS.failed)),
+      );
     }
   };
+  useFailureToast(failure, {
+    track: "task-sheets: ask failed",
+    retry: () => void submit(),
+  });
   return (
     <Sheet
       open={open}
@@ -298,6 +313,7 @@ export function ConfirmStep({
 }) {
   return (
     <Dialog
+      track="task-sheets: title"
       open={open}
       title={title}
       line={line}
@@ -310,6 +326,7 @@ export function ConfirmStep({
             onPress={onClose}
           />
           <Button
+            track="task-sheets: commit"
             variant="danger"
             label={commit}
             pending={pending}

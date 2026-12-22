@@ -1,5 +1,5 @@
 import { MEETING_TRANSCRIPT_COPY } from "@repo/validation";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { pickMeetingTranscript } from "./transcript-file";
 
 /**
@@ -15,7 +15,10 @@ export async function pickTranscriptText(): Promise<string | null> {
   }));
   if (!picked) return null;
   if (!picked.ok) {
-    toast({ line: picked.problem });
+    errorToast({
+      line: picked.problem,
+      track: "pick-transcript: picked problem",
+    });
     return null;
   }
   return picked.text;

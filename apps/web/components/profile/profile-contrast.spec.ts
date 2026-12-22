@@ -31,8 +31,8 @@ const WIZARD_SURFACE = SURFACE.background;
 
 describe("the archetype card's selected state", () => {
   it("would have caught `bg-primary/5`, which did not render at all", () => {
-    // A raw opacity wash of the chapter hex — banned outright by
-    // `spec/ui/design-system/README.md` §2 — and at 5% it is not even a dim
+    // A raw opacity wash of the chapter hex — banned outright, because only
+    // the generated accent steps may paint — and at 5% it is not even a dim
     // version of the right answer. Measured across all 19 seeds it spans
     // 1.026:1 to 1.094:1 against the surface it sat on (`#FFFFFF` the best), so
     // the *best* case in the whole corpus is still no visible selection. On the
@@ -69,7 +69,7 @@ describe("the archetype card's selected state", () => {
   });
 
   it("separates selected from resting and from hover, under every seed", () => {
-    // §5's two card-seated accent states, measured on **`--background`**.
+    // The two card-seated accent states, measured on **`--background`**.
     // `components/settings/settings-contrast.spec.ts` pins the same recipe on
     // `--card` for the Settings archetype grid; that guard does not transfer,
     // because this grid lives on a full-screen overlay one step lower.
@@ -104,7 +104,7 @@ describe("a fill inside `--popover` (the first-run slideshow's step strip, delet
     // The natural instinct is to recolour rather than to drop the fill. On the
     // 2026-11-05 ladder `--accent-subtle` on `--popover` topped out at 1.097:1
     // across every seed — the same washout in a new place, which is
-    // `meter.ts`'s finding met from another direction. §10's answer is to drop
+    // `meter.ts`'s finding met from another direction. The answer is to drop
     // the fill and let the hairline carry the edge.
     //
     // (2026-11-12, #3826) Engine v3 takes the tint from step 5, so some seeds
@@ -183,8 +183,8 @@ describe("the emerald notice `/join` shipped", () => {
 
   it("keeps the danger tone the rebuilt inline error uses above the gate", () => {
     // `/join` renders its 410/409 copy as field-level text on the app floor,
-    // not on a tint — so §5's lift does not apply and the solid tone is the
-    // correct one. Reaching for `--destructive-text` here would over-apply §1.
+    // not on a tint — so the lifted tone does not apply and the solid one is
+    // correct.
     expect(
       ratio(SEMANTIC.destructive, SURFACE.background),
     ).toBeGreaterThanOrEqual(AA_TEXT);

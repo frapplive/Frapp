@@ -8,6 +8,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { openedFrom } from "@/tests/opened-from";
 import { setAddress } from "@/tests/address-search-params";
 
 const state = vi.hoisted(() => ({
@@ -17,6 +18,7 @@ const state = vi.hoisted(() => ({
     isError: false,
     error: null as unknown,
   },
+  replace: vi.fn(),
   refetch: vi.fn(() => Promise.resolve()),
   deleteAlbum: vi.fn(),
   create: vi.fn(),
@@ -60,9 +62,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 }));
 
 vi.mock("next/navigation", async () => ({
+  usePathname: () => "/photos",
   useSearchParams: (await import("@/tests/address-search-params"))
     .useAddressSearchParams,
-  useRouter: () => ({ push: state.push }),
+  useRouter: () => ({ push: state.push, replace: state.replace }),
 }));
 
 vi.mock("../shell/use-shell-access", () => ({
@@ -274,6 +277,14 @@ describe("Photos in the new Frapp (#7694)", () => {
     expect(screen.queryByPlaceholderText("Search 2 albums")).toBeNull();
   });
 
+  it("goes back to the page that opened the album, and names it (#8669)", async () => {
+    openedFrom("album=a", "/chat?channel=c1");
+    setAddress("/photos?album=a");
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "Back to Chat" }));
+    expect(state.replace).toHaveBeenCalledWith("/chat?channel=c1");
+  });
+
   it("says an album the address names is gone, and drops it from the address", async () => {
     setAddress("/photos?album=gone");
     renderPage();
@@ -343,7 +354,7 @@ describe("Photos in the new Frapp (#7694)", () => {
 });
 
 describe("an album (#7694)", () => {
-  it("draws its title, count and photos, with Add photos for every member and no menus for a reader", () => {
+  it("draws its title, count and photos, with Add photos for every member and no album menu for a reader", () => {
     state.albumRead = {
       data: fullAlbum(),
       isPending: false,
@@ -362,9 +373,32 @@ describe("an album (#7694)", () => {
     expect(
       screen.queryByRole("button", { name: "More for Spring formal" }),
     ).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: "More for Photo 1 of 3" }),
-    ).toBeNull();
+  });
+
+  it("gives every member Copy Image and Download on a photo (#8634)", async () => {
+    vi.stubGlobal("ClipboardItem", class {});
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      clipboard: { write: vi.fn() },
+    });
+    try {
+      state.albumRead = {
+        data: fullAlbum(),
+        isPending: false,
+        isError: false,
+        error: null,
+      };
+      setAddress("/photos?album=a");
+      renderPage();
+      fireEvent.contextMenu(
+        screen.getByRole("button", { name: "Photo 2 of 3" }),
+      );
+      expect(
+        screen.getAllByRole("menuitem").map((item) => item.textContent),
+      ).toEqual(["Copy Image", "Download"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("says an empty album in one line", () => {
@@ -402,7 +436,7 @@ describe("an album (#7694)", () => {
     );
     expect(
       screen.getAllByRole("menuitem").map((item) => item.textContent),
-    ).toEqual(["Make cover", "Remove from album"]);
+    ).toEqual(["Download", "Make cover", "Remove from album"]);
     await userEvent.click(
       screen.getByRole("menuitem", { name: "Remove from album" }),
     );

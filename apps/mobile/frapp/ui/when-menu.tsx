@@ -1,10 +1,10 @@
 import { type ReactNode, useState } from "react";
-import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import {
   scheduleAtParts,
   scheduleParts,
 } from "@repo/hooks/scheduled-message-times";
-import { color, space, text } from "../theme";
+import { space } from "../theme";
 import { Beside, type Box } from "./beside";
 import { Button } from "./button";
 import { DateField, TimeField } from "./date-field";
@@ -33,11 +33,6 @@ export type WhenWords = {
   time: string;
   /** The custom time's commit: "Schedule", "Set". */
   commit: string;
-  /**
-   * Said when taking the time failed and gave no reason of its own; only
-   * where `onPick` can reject.
-   */
-  failed?: string;
 };
 
 /** What a "when" asks: its words, its ready times and its limits. */
@@ -69,8 +64,8 @@ type WhenMenuProps = {
   beside: Box | null;
   times: WhenTimes;
   /**
-   * Takes the time. A promise that rejects keeps the day and time open
-   * with its message, so another time can be picked.
+   * Takes the time. A promise that rejects keeps the day and time open, so
+   * another time can be picked; whoever takes it says why in the error toast.
    */
   onPick: (at: Date) => Promise<void> | void;
 };
@@ -103,12 +98,18 @@ export function WhenMenu({
   const entries: MenuEntry[] = [
     ...presets(opened ?? new Date()).map((preset): MenuEntry => ({
       label: preset.label,
+      track: "when-menu: preset label",
       icon: "remind",
       onSelect: () =>
         void Promise.resolve(onPick(preset.at())).catch(() => undefined),
     })),
     "separator",
-    { label: words.pick, icon: "calendar", onSelect: () => onStep("pick") },
+    {
+      label: words.pick,
+      track: "when-menu: pick",
+      icon: "calendar",
+      onSelect: () => onStep("pick"),
+    },
   ];
   // The menu stands over its control when the control is low on the screen
   // (the composer's Send), under it otherwise, its corner at the control's.
@@ -135,6 +136,7 @@ export function WhenMenu({
                   <Button
                     variant="main"
                     label={words.commit}
+                    track="When commit"
                     pending={commit.pending}
                     unmet={commit.unmet}
                     onPress={commit.onPress}
@@ -144,12 +146,14 @@ export function WhenMenu({
             </Beside>
           ) : (
             <Sheet
+              track="when-menu: form title"
               open
               onClose={close}
               title={words.formTitle ?? words.title}
               changed={commit.changed}
               commit={{
                 label: words.commit,
+                track: "when-menu: words commit",
                 pending: commit.pending,
                 unmet: commit.unmet,
                 onPress: commit.onPress,
@@ -182,6 +186,7 @@ export function WhenMenu({
         />
       ) : (
         <MenuSheet
+          track="when-menu: words title"
           open={step === "times"}
           entries={entries}
           onClose={close}
@@ -220,9 +225,6 @@ function WhenForm({
   const [date, setDate] = useState(initial.parts.date);
   const [time, setTime] = useState(initial.parts.time);
   const [busy, setBusy] = useState(false);
-  // Why the last try didn't go: the owner's refusal, said here, where the
-  // form stays open so another time can be picked.
-  const [refused, setRefused] = useState<string | null>(null);
   // Drawn again when a press finds the time has passed since the last draw.
   const [, redraw] = useState(0);
   const at = scheduleAtParts(date, time);
@@ -236,16 +238,9 @@ function WhenForm({
       return;
     }
     setBusy(true);
-    setRefused(null);
     void Promise.resolve(onPick(at))
       .then(onClose)
-      .catch((error: unknown) =>
-        setRefused(
-          error instanceof Error && error.message
-            ? error.message
-            : (words.failed ?? null),
-        ),
-      )
+      .catch(() => undefined)
       .finally(() => setBusy(false));
   };
   const fields = (
@@ -258,20 +253,9 @@ function WhenForm({
         last={initial.last}
         anchor={initial.parts.time}
         problem={found}
-        onDate={(next) => {
-          setRefused(null);
-          setDate(next);
-        }}
-        onTime={(next) => {
-          setRefused(null);
-          setTime(next);
-        }}
+        onDate={setDate}
+        onTime={setTime}
       />
-      {refused ? (
-        <Text accessibilityRole="alert" style={styles.refused}>
-          {refused}
-        </Text>
-      ) : null}
     </View>
   );
   const changed = date !== initial.parts.date || time !== initial.parts.time;
@@ -352,5 +336,4 @@ const styles = StyleSheet.create({
   commit: { alignItems: "flex-end" },
   form: whenStyles.form,
   fields: { flexDirection: "row", flexWrap: "wrap", gap: space[4] },
-  refused: { ...text("meta"), color: color.bad },
 });

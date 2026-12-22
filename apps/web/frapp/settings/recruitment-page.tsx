@@ -17,7 +17,7 @@ import {
   useRushSettings,
   useSaveRushSettings,
 } from "@repo/hooks/use-rush-pipeline";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { LOCKED_WORDS } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { AboutMark } from "../ui/about-mark";
@@ -27,7 +27,7 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { Switch } from "../ui/switch";
 import { ErrorCard, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import {
   FeaturePage,
   type FeatureTabParts,
@@ -93,9 +93,7 @@ function recruitmentView(
   return undefined;
 }
 
-function tell(line: string) {
-  toast({ line });
-}
+const tell = tellAs("recruitment-page: line");
 
 function recruitmentParts(
   _tab: FeatureTab,
@@ -279,7 +277,7 @@ function BidRules({
               { new_member_class_id: next },
               {
                 onError: (error) =>
-                  tell(`${WORDS.bids.classFailed}. ${errorCopy(error)}`),
+                  tell(failureLine(error, WORDS.bids.classFailed), "failed"),
               },
             )
           }
@@ -298,7 +296,10 @@ function BidRules({
                   { bid_night_screen: next },
                   {
                     onError: (error) =>
-                      tell(`${WORDS.bids.nightFailed}. ${errorCopy(error)}`),
+                      tell(
+                        failureLine(error, WORDS.bids.nightFailed),
+                        "failed",
+                      ),
                   },
                 )
               }

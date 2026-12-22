@@ -3,12 +3,13 @@
 import type { ComponentPropsWithRef, ReactNode } from "react";
 import { cn } from "./cn";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
+import { pressAttributes, wordsOf } from "./press-name";
 import { S } from "./symbol";
 
 /**
- * A section's title: small, muted, in sentence case, never bold capitals
- * (rulebook § 7). A count sits after it in the fainter grey, and one quiet
- * action may sit at the trailing edge ("Add people").
+ * A section's title: small, muted, in sentence case, never bold capitals. A
+ * count sits after it in the fainter grey, and one quiet action may sit at the
+ * trailing edge ("Add people").
  *
  * Pass `folded` and `onFoldedChange` and the title is a button that folds
  * the section, with the chevron after the name.
@@ -79,17 +80,21 @@ export function SectionHeader({
  */
 export function LinkButton({
   size = "label",
+  track,
   className,
   ...props
 }: ComponentPropsWithRef<"button"> & {
   /** The type role of the line it sits in. */
   size?: "label" | "meta";
+  /** Its recorded name when its words are built at runtime (`press-name.ts`). */
+  track?: string;
 }) {
   return (
     <button
+      {...pressAttributes(track ?? wordsOf(props.children))}
       type="button"
       className={cn(
-        "fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:font-semibold fr:text-accent-text fr:hover:underline",
+        "fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:font-semibold fr:text-accent-text fr:hover:underline fr:disabled:cursor-default fr:disabled:text-text-off fr:disabled:no-underline",
         size === "label" ? "fr:text-label" : "fr:text-meta",
         FOCUS_CLASS,
         REACH_CLASS,

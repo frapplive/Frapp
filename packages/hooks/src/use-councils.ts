@@ -1,13 +1,15 @@
 "use client";
 
+import { failureLine } from "./error-copy";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import {
+  COUNCIL_PROFILES,
   COUNCIL_SCHOOL_UNVERIFIED_CODE,
   COUNCIL_TITLE_TAKEN_CODE,
   COUNCIL_TYPE_TAKEN_CODE,
+  isCouncilType,
 } from "@repo/validation";
-import { errorCopy } from "./error-copy";
 import { markLegalAcceptanceRecorded } from "./legal-acceptance";
 import { useFrappClient } from "./use-frapp-client";
 
@@ -62,6 +64,24 @@ export function useCouncil(
 }
 
 /**
+ * What a council is, as its pages name it (#7695): its type's name and its
+ * school, from the council's own read, else the space's row while that read
+ * is out. The council's profile says both from here, and its Chapters the
+ * school alone (#8570), on web and the phone.
+ */
+export function councilIdentity(
+  council:
+    { council_type?: unknown; school?: { name?: string } | null } | undefined,
+  space: { council_type?: unknown; university?: string | null } | undefined,
+): { typeName: string | null; school: string | null } {
+  const type = council?.council_type ?? space?.council_type;
+  return {
+    typeName: isCouncilType(type) ? COUNCIL_PROFILES[type].label : null,
+    school: council?.school?.name || space?.university || null,
+  };
+}
+
+/**
  * What the Start a council form shows for a failed create. The two council
  * refusals carry the API's own sentence, written for members; anything else
  * goes through `errorCopy` with the form's `fallback`.
@@ -79,5 +99,5 @@ export function councilStepErrorCopy(error: unknown, fallback: string): string {
       return message;
     }
   }
-  return errorCopy(error, fallback);
+  return failureLine(error, fallback);
 }

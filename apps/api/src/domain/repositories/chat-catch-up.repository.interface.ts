@@ -29,8 +29,8 @@ export interface CatchUpStretch {
 }
 
 /**
- * The messages Catch me up reads (#3946): a channel's messages from a moment
- * on, or one thread.
+ * The messages a model may be given from chat (#3946): a stretch of a
+ * channel, or one thread.
  *
  * Every read is scoped to the chapter and to a chapter channel in the query
  * itself: a direct message, a group DM and the audit-log channel return
@@ -44,34 +44,6 @@ export interface CatchUpStretch {
  * the member can read the channel, and decides whose messages are read.
  */
 export interface IChatCatchUpRepository {
-  /**
-   * When the member's unread stretch began: the send time of the `count`th
-   * newest message that counted as unread at `asOf` (a timeline message from
-   * someone else the member has not blocked, not deleted, not imported: the
-   * unread badge's rule, `get_channel_unread_counts`). Null when the channel
-   * holds fewer.
-   */
-  unreadStart(input: {
-    chapterId: string;
-    channelId: string;
-    userId: string;
-    count: number;
-    asOf: string;
-    /** Members the reader blocked, whose messages the badge does not count. */
-    blockedUserIds: readonly string[];
-  }): Promise<string | null>;
-
-  /**
-   * The channel's messages sent at or after `since`: timeline messages and
-   * thread replies alike, since a reply is part of what was said.
-   */
-  readChannelSince(input: {
-    chapterId: string;
-    channelId: string;
-    since: string;
-    limit: number;
-  }): Promise<CatchUpStretch>;
-
   /**
    * One thread: its first message and its replies. Null when `rootId` is not
    * a timeline message of this channel. A thread can hang off a card or a
@@ -98,6 +70,22 @@ export interface IChatCatchUpRepository {
     before?: string;
     limit: number;
     keep: 'newest' | 'oldest';
+  }): Promise<CatchUpStretch>;
+
+  /**
+   * A conversation read in the order it was indexed (#8400): oldest timeline
+   * root first, each thread's replies right after their root, starting from
+   * `anchorId` (or its thread root when the anchor is a reply, dropping rows
+   * ordered before the anchor) and falling back to `anchorAt` when the anchor
+   * is gone. `messages` are in conversation order, not sorted by send time.
+   */
+  readConversationFrom(input: {
+    chapterId: string;
+    channelId: string;
+    anchorId?: string | null;
+    anchorAt?: string | null;
+    before?: string;
+    limit: number;
   }): Promise<CatchUpStretch>;
 
   /**

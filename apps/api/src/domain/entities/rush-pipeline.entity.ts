@@ -97,6 +97,11 @@ export interface RushSettingsRow {
   contacts_role_id: string | null;
   /** Where an interest-form submission's card is posted; null posts none. */
   card_channel_id: string | null;
+  /**
+   * When `rush:manage` holders were told the card channel stopped being
+   * private enough (#5985), so they're told once; cleared by a new pick.
+   */
+  card_channel_warned_at: string | null;
   /** The class a bid is extended into (#6561); null means the newest. */
   new_member_class_id: string | null;
   /** Whether the bid-night screen is on (#6561). */
@@ -157,6 +162,27 @@ export interface RushSettings {
   bid_night_screen?: boolean;
 }
 
+/** What the pipeline reads of one interest-form submission (#5985). */
+export interface RushFormSubmission {
+  candidate_id: string;
+  /** The hand-added prospect of the same name it offers, until answered. */
+  link_candidate_id: string | null;
+  class_year: number | null;
+  referrer_user_id: string | null;
+  referrer_text: string | null;
+  created_at: string;
+}
+
+/** A prospect's sign-up on the interest form, as the pipeline shows it. */
+export interface RushSignUp {
+  /** When they first signed up; a later submission doesn't move it. */
+  at: string;
+  /** From the newest submission, as with the referrer. */
+  class_year: number | null;
+  /** The member the form matched, else the name as they typed it. */
+  referrer_name: string | null;
+}
+
 /**
  * One candidate as the pipeline shows it. Rating averages and vote counts are
  * left out for a viewer without `rush:view_results`, as on the card (#4084).
@@ -193,6 +219,17 @@ export interface RushPipelineCandidate {
   follow_up_note: string | null;
   follow_up_user_id: string | null;
   follow_up_user_name: string | null;
+  /**
+   * The other prospect of the same name while a member hasn't said whether
+   * the two are one person (#5985): the hand-added one's on the one a
+   * sign-up form created, and that one's, the newest, on the hand-added one.
+   */
+  possible_duplicate_id: string | null;
+  /**
+   * Their sign-up on the interest form (#5985), one merged into a hand-added
+   * prospect too. Null for one who never signed up, or withdrew everything.
+   */
+  sign_up: RushSignUp | null;
   /** The bid's full state and who did what when (#5973). */
   bid_state: RushBidState;
   bid_extended_at: string | null;

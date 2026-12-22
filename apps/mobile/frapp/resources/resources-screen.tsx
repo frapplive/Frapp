@@ -15,6 +15,7 @@ import {
   useResourcesData,
   type MinutesListFilter,
 } from "@repo/hooks";
+import { useKeptView } from "@repo/hooks/kept-view";
 import {
   RESOURCES_HEADER_LABELS,
   mayUploadDocuments,
@@ -92,11 +93,18 @@ export function ResourcesScreen({
   const data = useResourcesData({ enabled: views.includes("documents") });
   const library = useResourceSearchLibrary(data.index);
   const now = useNowDate();
-  const [picked, setView] = useState<ResourcesView | null>(null);
+  // How each is left is how it is found again (#8644): the view, and in each
+  // place what was typed and which minutes show.
+  const [picked, setView] = useKeptView<ResourcesView | null>(
+    "resources:view",
+    null,
+    folder !== null || type !== null ? "documents" : undefined,
+  );
   // The view picked, while this member still has it; else their first.
   const view: ResourcesView =
     picked && views.includes(picked) ? picked : views[0]!;
-  const [typed, setTyped] = useState("");
+  const placeAddress = `${folder ?? ""}\u0000${type ?? ""}`;
+  const [typed, setTyped] = useKeptView(`resources:${placeAddress}:search`, "");
   const query = useDeferredValue(typed);
   const place = data.index
     ? placeFromAddress(data.index, folder, type)
@@ -105,14 +113,21 @@ export function ResourcesScreen({
   // Select mode in this place, for a Move of several files (3C6, #7298).
   const [selecting, setSelecting] = useState(false);
   // The Minutes folder's dated list (R7Find), null anywhere else.
-  const [minutesFilter, setMinutesFilter] = useState<MinutesListFilter>("all");
+  const [minutesFilter, setMinutesFilter] = useKeptView<MinutesListFilter>(
+    `resources:${placeAddress}:minutes`,
+    "all",
+  );
   const { list: minutesList, reread: rereadMinutes } = useMinutesList({
     place: place ?? null,
     filter: minutesFilter,
     query,
     now,
   });
-  const minutesFilters = minutesFilterRows(minutesList, minutesFilter, setMinutesFilter);
+  const minutesFilters = minutesFilterRows(
+    minutesList,
+    minutesFilter,
+    setMinutesFilter,
+  );
   const mayUpload = mayUploadDocuments(data.viewer);
 
   let body;
@@ -174,25 +189,25 @@ export function ResourcesScreen({
           />
         </>
       ) : query.trim() ? (
-      <ResourcesSearch
-        index={data.index}
-        library={library}
-        place={place ?? null}
-        query={query}
-        menu={menu}
-        now={now}
-      />
-    ) : place ? (
-      <ResourcesPlaceList
-        place={place}
-        data={data}
-        menu={menu}
-        selecting={selecting}
-        onDoneSelecting={() => setSelecting(false)}
-      />
-    ) : (
-      <ResourcesTopView index={data.index} data={data} menu={menu} />
-    );
+        <ResourcesSearch
+          index={data.index}
+          library={library}
+          place={place ?? null}
+          query={query}
+          menu={menu}
+          now={now}
+        />
+      ) : place ? (
+        <ResourcesPlaceList
+          place={place}
+          data={data}
+          menu={menu}
+          selecting={selecting}
+          onDoneSelecting={() => setSelecting(false)}
+        />
+      ) : (
+        <ResourcesTopView index={data.index} data={data} menu={menu} />
+      );
     // The field keeps its place in the tree whatever shows under it, so
     // typing the first letter never takes the focus away from it.
     body = (
@@ -242,12 +257,15 @@ export function ResourcesScreen({
   } else if (headerShape === "menu") {
     more = resourcesHeaderEntries(headerActions, (action, label) => ({
       label,
+      track: "resources-screen: label",
       icon: HEADER_SYMBOLS[action],
       onSelect: () => runHeader(action),
     }));
   }
   return (
     <Screen
+      refreshable
+      keep={view === "backwork" ? "backwork" : `resources:${placeAddress}`}
       header={
         <Header
           lead="back"
@@ -281,7 +299,9 @@ export function ResourcesScreen({
                 variant="main"
                 label={RESOURCES_WORDS.upload}
                 onPress={() =>
-                  router.push(asRoute(resourceUploadPath(place?.folder?.name ?? null)))
+                  router.push(
+                    asRoute(resourceUploadPath(place?.folder?.name ?? null)),
+                  )
                 }
               />
             ) : undefined

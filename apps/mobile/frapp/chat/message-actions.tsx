@@ -22,7 +22,11 @@ import {
   DELETE_MESSAGE_CONFIRM_TITLE,
   type MemberLookup,
 } from "@repo/chat-core/message-actions";
-import { viewerImages, type ViewerImage } from "@repo/chat-core/attachments";
+import {
+  photoToCopy,
+  viewerImages,
+  type ViewerImage,
+} from "@repo/chat-core/attachments";
 import type { ClosableCardKind } from "@repo/chat-core/chat-client";
 import {
   CLOSE_CARD_QUESTION,
@@ -45,12 +49,14 @@ import {
   useMessageToAgenda,
   type ChannelMeetingEvent,
 } from "@repo/hooks/channel-meeting";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import type { ForwardDestination } from "@repo/hooks/forward-destinations";
-import {
-  reminderSetDescription,
-  useSetMessageReminder,
-} from "@repo/hooks/use-message-reminders";
+import type {
+  BlockTarget,
+  ModerationTarget,
+  MuteTarget,
+} from "@repo/hooks/moderation-forms";
+import { useRemindMe } from "@repo/hooks/use-message-reminders";
 import {
   can,
   CONTROL_WORDS,
@@ -61,12 +67,19 @@ import {
 import { DELETE_MESSAGE_FAILED_TITLE } from "@/lib/chat/confirm-delete-message";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { CAMERA_ROLL_NAME, canSavePhotos, savePhotos } from "@/lib/save-photos";
-import { offerPhotosSettings, saveMessage } from "@/lib/use-save-photos";
+import { offerPhotosSettings, tellSave } from "@/lib/use-save-photos";
 import { Button } from "../ui/button";
 import { copyText as copyToClipboard } from "../ui/copy";
+import { copyImage } from "../ui/copy-image";
 import { Dialog } from "../ui/dialog";
 import { MenuSheet, type MenuEntry } from "../ui/menu";
-import { toast, toastLine } from "../ui/toast";
+import {
+  errorToast,
+  tellAs,
+  tellNoticeAs,
+  toast,
+  toastLine,
+} from "../ui/toast";
 import { WhenMenu } from "../ui/when-menu";
 import { REMIND_TIMES } from "./when-times";
 import { ForwardPicker } from "./forward-picker";
@@ -76,14 +89,7 @@ import {
   type MessageSheetHandlers,
 } from "./message-sheet";
 import { useReactionPicker } from "./reaction-picker";
-import {
-  BlockDialog,
-  MuteSheet,
-  TimeOutSheet,
-  type BlockTarget,
-  type ModerationTarget,
-  type MuteTarget,
-} from "./moderation-sheets";
+import { BlockDialog, MuteSheet, TimeOutSheet } from "./moderation-sheets";
 import { ReportSheet } from "./report-sheet";
 
 /** What the open conversation lets the viewer do, beyond each message. */
@@ -193,7 +199,8 @@ export type MessageActionsInput = {
  * sheet of their own, where web opens a submenu, and "Pick a day and time"
  * opens web's dialog as a sheet; only the viewer ever sees their reminders.
  * Forward asks only where (`forward-picker.tsx`, #7028) and hands the
- * message and the conversation picked to the screen. Save to Photos (#7567)
+ * message and the conversation picked to the screen. Copy Image (#8634)
+ * copies the photo held, or a message's only one. Save to Photos (#7567)
  * saves a photo message's photos to the camera roll after Copy text, as
  * today's long-press does, and says how it went in a toast. Close sign-ups,
  * Close form and Close Find a time (#7590) ask first, in today's words, then
@@ -209,7 +216,8 @@ export type MessageActionsInput = {
  * else's message open `moderation-sheets.tsx`.
  */
 export function useMessageActions(input: MessageActionsInput): {
-  openActions: (message: ChatMessage) => void;
+  /** Opens the sheet; `fileId` is the file it was held on (#8634). */
+  openActions: (message: ChatMessage, fileId?: string) => void;
   /** The message whose sheet is open, lit above it. */
   heldId: string | null;
   /** Opens the tall emoji picker on a message: the chips' + (#6967). */
@@ -267,14 +275,18 @@ export function useMessageActions(input: MessageActionsInput): {
   );
   const { isStarred } = useGifFavorites(gifsOn);
   const toggleGif = useToggleMessageGifFavorite((error, { starred }) =>
-    toast({
+    errorToast({
       line: toastLine(
         starred ? GIF_FAVORITE_FAILED.add : GIF_FAVORITE_FAILED.remove,
         error.message,
       ),
+      track: "message-actions: toast line",
     }),
   ).mutate;
   const [actingId, setActingId] = useState<string | null>(null);
+  // The file the sheet was held open from: a photo is what Copy Image copies
+  // (#8634).
+  const [actingFileId, setActingFileId] = useState<string | null>(null);
   const [reportingId, setReportingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   // The card whose Close row was picked, while its question is open.
@@ -290,18 +302,7 @@ export function useMessageActions(input: MessageActionsInput): {
     id: string;
     step: "times" | "pick";
   } | null>(null);
-  const setReminder = useSetMessageReminder().mutate;
-  const remind = useCallback(
-    (messageId: string, at: Date) =>
-      setReminder(
-        { messageId, remindAt: at },
-        {
-          onSuccess: () => toast({ line: reminderSetDescription(at) }),
-          onError: (error) => toast({ line: errorCopy(error) }),
-        },
-      ),
-    [setReminder],
-  );
+  const remind = useRemindMe(sayReminder);
 
   const find = useCallback(
     (id: string | null) =>
@@ -356,8 +357,12 @@ export function useMessageActions(input: MessageActionsInput): {
     const closable = closeCard
       ? closableCardKind(acting, viewerId, new Date().getTime(), canManage)
       : null;
+    const photo = acting.is_deleted
+      ? null
+      : photoToCopy(actingPhotos, actingFileId);
     const rows = messageMenuRows({
       ...base.rows,
+      canCopyImage: photo !== null,
       // A build without the media library draws no Save (`canSavePhotos`).
       canSavePhotos:
         !acting.is_deleted && actingPhotos.length > 0 && canSavePhotos(),
@@ -384,15 +389,20 @@ export function useMessageActions(input: MessageActionsInput): {
     });
     const id = acting.id;
     const failed = (title: string) => (error: unknown) =>
-      toast({ line: toastLine(title, errorCopy(error)) });
-    const copy = (text: string, done: string) => copyToClipboard(text, done);
+      errorToast({
+        line: failureLine(error, title),
+        track: "message-actions: toast line",
+      });
+    const copy = (text: string, done: string, target: string) =>
+      copyToClipboard(text, done, target);
     const on: MessageSheetHandlers = {
       reply: startReply ? () => startReply(acting) : undefined,
       edit: startEdit ? () => startEdit(acting) : undefined,
       replyInThread: openThread ? () => openThread(acting) : undefined,
       copyText: copyText
-        ? () => copy(copyText, MESSAGE_MENU_WORDS.copied)
+        ? () => copy(copyText, MESSAGE_MENU_WORDS.copied, "Copy message")
         : undefined,
+      copyImage: photo ? () => void copyImage(photo) : undefined,
       savePhotos: () => void savePhotosOf(acting, actingPhotos),
       pin: () =>
         void setPinned?.(id, true).catch(failed(MESSAGE_ACTION_FAILED.pin)),
@@ -411,6 +421,7 @@ export function useMessageActions(input: MessageActionsInput): {
         copy(
           messageLinkUrl(webAppOrigin(), { channelId, messageId: id }),
           MESSAGE_MENU_WORDS.linkCopied,
+          "Copy message link",
         ),
       report: () => setReportingId(id),
       delete: () => setDeleting(id),
@@ -455,6 +466,7 @@ export function useMessageActions(input: MessageActionsInput): {
   }, [
     acting,
     actingPhotos,
+    actingFileId,
     viewerId,
     canReply,
     canPost,
@@ -492,8 +504,8 @@ export function useMessageActions(input: MessageActionsInput): {
     const current = flagged.flag ?? null;
     const pick = (next: ChatMessageFlag | null) =>
       void flag(flagged.id, next).catch((error: unknown) =>
-        toast({
-          line: toastLine(MESSAGE_ACTION_FAILED.flag, errorCopy(error)),
+        errorToast({
+          line: failureLine(error, MESSAGE_ACTION_FAILED.flag),
         }),
       );
     return flagChoices(current, isAuditLog).map((choice): MenuEntry =>
@@ -504,6 +516,7 @@ export function useMessageActions(input: MessageActionsInput): {
               choice.kind === "remove"
                 ? MESSAGE_MENU_WORDS.removeFlag
                 : choice.label,
+            track: "message-actions: remove flag",
             icon: choice.kind === "remove" ? "close" : "flags",
             checked: choice.kind === "flag" ? choice.checked : undefined,
             onSelect: () => pick(flagPicked(current, choice)),
@@ -593,10 +606,10 @@ export function useMessageActions(input: MessageActionsInput): {
                 // server's row does, and a refusal says so.
                 if (card && closeCard) {
                   void closeCard(card.id, card.kind).catch((error: unknown) =>
-                    toast({
-                      line: toastLine(
+                    errorToast({
+                      line: failureLine(
+                        error,
                         CLOSE_CARD_QUESTION[card.kind].failed,
-                        errorCopy(error),
                       ),
                     }),
                   );
@@ -628,11 +641,8 @@ export function useMessageActions(input: MessageActionsInput): {
                 // when the server's row does, and a refusal says so.
                 if (id) {
                   void remove(id).catch((error: unknown) =>
-                    toast({
-                      line: toastLine(
-                        DELETE_MESSAGE_FAILED_TITLE,
-                        errorCopy(error),
-                      ),
+                    errorToast({
+                      line: failureLine(error, DELETE_MESSAGE_FAILED_TITLE),
                     }),
                   );
                 }
@@ -645,10 +655,10 @@ export function useMessageActions(input: MessageActionsInput): {
   );
 
   return {
-    openActions: useCallback(
-      (message: ChatMessage) => setActingId(message.id),
-      [],
-    ),
+    openActions: useCallback((message: ChatMessage, fileId?: string) => {
+      setActingId(message.id);
+      setActingFileId(fileId ?? null);
+    }, []),
     heldId: acting ? actingId : null,
     pickReaction: picker.open,
     node,
@@ -661,8 +671,7 @@ export function useMessageActions(input: MessageActionsInput): {
  * closes on the press, so a toast says how it went ("Saved to Photos"). A
  * photo without a capture time of its own is dated from when the message
  * was sent (`savePhotos`' `sentAt`). Photos access refused for good offers
- * Settings; a no just now says nothing. A toast, not the hook's line under
- * the photo, because the sheet is gone by the time the save ends.
+ * Settings; a no just now says nothing.
  */
 async function savePhotosOf(
   message: ChatMessage,
@@ -681,6 +690,8 @@ async function savePhotosOf(
 
 /** The messages whose photos are saving from a sheet now. */
 const savingMessages = new Set<string>();
+/** When a reminder will come, or why it couldn't be set. */
+const sayReminder = tellNoticeAs("message-actions: reminder");
 
 async function savePhotosNow(
   message: ChatMessage,
@@ -696,8 +707,7 @@ async function savePhotosNow(
     })),
   );
   if (outcome.kind === "blocked") offerPhotosSettings();
-  const line = saveMessage(outcome);
-  if (line) toast({ line });
+  tellSave(outcome, tellAs("message-actions: line"));
 }
 
 /** What a toast says when a row's write is refused, then the reason. */

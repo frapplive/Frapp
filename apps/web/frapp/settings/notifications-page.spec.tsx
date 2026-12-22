@@ -42,7 +42,10 @@ vi.mock("@repo/hooks/use-point-words", () => ({
   pointWordsOf: () => pointWords.current,
 }));
 
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
 }));
@@ -204,9 +207,11 @@ describe("Notifications", () => {
     await userEvent.click(
       screen.getByRole("switch", { name: "Points you earn or lose" }),
     );
-    expect(toast).toHaveBeenCalledWith({
-      line: "Couldn't turn on points you earn or lose. Try again.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't turn on points you earn or lose.",
+      }),
+    );
   });
 
   it("changes nothing offline, and says so", async () => {
@@ -218,6 +223,7 @@ describe("Notifications", () => {
     expect(state.savePreference).not.toHaveBeenCalled();
     expect(toast).toHaveBeenCalledWith({
       line: "You're offline. Reconnect to change this.",
+      tone: "error",
     });
   });
 
@@ -239,7 +245,7 @@ describe("Notifications", () => {
   });
 
   it("saves a new chat level at once, and says why one put itself back", async () => {
-    state.saveLevel.mockRejectedValue(new Error("nope"));
+    state.saveLevel.mockRejectedValue(new TypeError("Failed to fetch"));
     render(<NotificationsPage />);
     await userEvent.click(
       screen.getByRole("button", { name: /Chat messages, Every message/ }),
@@ -248,9 +254,12 @@ describe("Notifications", () => {
       await screen.findByRole("option", { name: /Mentions and DMs only/ }),
     );
     expect(state.saveLevel).toHaveBeenCalledWith("mentions");
-    expect(toast).toHaveBeenCalledWith({
-      line: "Couldn't change chat messages. Try again.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't change chat messages. No connection.",
+        tone: "error",
+      }),
+    );
   });
 
   it("says Chat messages didn't load, with no picker to press", () => {
@@ -279,6 +288,7 @@ describe("Notifications", () => {
     expect(state.saveSettings).not.toHaveBeenCalled();
     expect(toast).toHaveBeenCalledWith({
       line: "You're offline. Reconnect to change this.",
+      tone: "error",
     });
   });
 

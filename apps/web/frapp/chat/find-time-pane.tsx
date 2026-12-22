@@ -9,6 +9,7 @@ import {
   FIND_TIME_FORM_WORDS,
   type FindTimeFormDraft,
 } from "@repo/chat-core/find-time-draft";
+import { canSendAgain } from "@repo/chat-core/failed-send-notice";
 import {
   buildFindTimeMessage,
   FIND_TIME_CLOSE_CHOICES,
@@ -25,7 +26,12 @@ import { useViewerUserId } from "@repo/hooks";
 import { useCreateDraft } from "@repo/hooks/create-drafts";
 import { DateField } from "../ui/date-field";
 import { TextArea } from "../ui/field";
-import { FormPane, FormTitle, PropertyRow, useFocusFirst } from "../ui/form-pane";
+import {
+  FormPane,
+  FormTitle,
+  PropertyRow,
+  useFocusFirst,
+} from "../ui/form-pane";
 import { IconButton } from "../ui/icon-button";
 import { Picker } from "../ui/picker";
 import { LinkButton } from "../ui/section-header";
@@ -38,7 +44,9 @@ import { useUnsavedGuard } from "../ui/unsaved-guard";
 export type PostFindTime = (card: {
   content: string;
   payload: FindTimePayload;
-}) => Promise<{ ok: true; warning?: string } | { ok: false; error: string }>;
+}) => Promise<
+  { ok: true; warning?: string } | { ok: false; error: string; cause?: unknown }
+>;
 
 /**
  * Find a time, inside New event (Paul, 12-07: it stays there, never its
@@ -96,17 +104,33 @@ export function FindTimePane({
           closesAt: findTimeClosesAt(draft.closes, now.getTime()),
         }),
       ).catch((error: unknown) => {
-        Sentry.captureException(error, { tags: { plus_menu_form: "find_time" } });
-        return { ok: false as const, error: FIND_TIME_FORM_WORDS.failed };
+        Sentry.captureException(error, {
+          tags: { plus_menu_form: "find_time" },
+        });
+        return {
+          ok: false as const,
+          error: FIND_TIME_FORM_WORDS.failed,
+          cause: error,
+        };
       });
-      if (!result.ok) return result.error || FIND_TIME_FORM_WORDS.failed;
-      if (result.warning) toast({ line: result.warning, lasting: true });
+      if (!result.ok)
+        return {
+          line: result.error || FIND_TIME_FORM_WORDS.failed,
+          retry: canSendAgain(result.cause),
+        };
+      if (result.warning)
+        toast({
+          line: result.warning,
+          track: "find-time-pane: result warning",
+          lasting: true,
+        });
       return null;
     });
   };
 
   return (
     <FormPane
+      track="Find a time: send"
       heading={FIND_TIME_FORM_WORDS.title}
       actionLabel={FIND_TIME_FORM_WORDS.send}
       unmet={null}
@@ -123,7 +147,11 @@ export function FindTimePane({
       guard={guard}
       title={
         <>
-          <LinkButton size="meta" className="fr:self-start" onClick={onBackToEvent}>
+          <LinkButton
+            size="meta"
+            className="fr:self-start"
+            onClick={onBackToEvent}
+          >
             {FIND_TIME_FORM_WORDS.backToEvent}
           </LinkButton>
           <FormTitle
@@ -132,7 +160,9 @@ export function FindTimePane({
             maxLength={FIND_TIME_TITLE_MAX_LENGTH}
             aria-label={FIND_TIME_FORM_WORDS.name}
             placeholder={FIND_TIME_FORM_WORDS.name}
-            onChange={(event) => update({ ...draft, title: event.target.value })}
+            onChange={(event) =>
+              update({ ...draft, title: event.target.value })
+            }
           />
           {problems.title ? (
             <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
@@ -158,7 +188,11 @@ export function FindTimePane({
         </>
       }
     >
-      <PropertyRow label={FIND_TIME_FORM_WORDS.times} stacked problem={problems.times}>
+      <PropertyRow
+        label={FIND_TIME_FORM_WORDS.times}
+        stacked
+        problem={problems.times}
+      >
         <ol className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-1.5 fr:p-0">
           {draft.times.map((row, index) => (
             <li key={row.key} className="fr:flex fr:flex-col fr:gap-1">
@@ -189,12 +223,15 @@ export function FindTimePane({
                 />
                 {draft.times.length > FIND_TIME_OPTIONS_MIN ? (
                   <IconButton
+                    track="find-time-pane: remove time"
                     size="small"
                     label={FIND_TIME_FORM_WORDS.removeTime(index + 1)}
                     onClick={() =>
                       update({
                         ...draft,
-                        times: draft.times.filter((each) => each.key !== row.key),
+                        times: draft.times.filter(
+                          (each) => each.key !== row.key,
+                        ),
                       })
                     }
                   >

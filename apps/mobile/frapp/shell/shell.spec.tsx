@@ -22,6 +22,9 @@ const state = vi.hoisted(() => ({
   aiOn: true,
   leave: vi.fn(),
   toast: vi.fn(),
+  /** The tabs' counts (#8300), each read in its own spec. */
+  counts: { pings: 0, conversations: 0, due: 0 },
+  dueEnabled: [] as boolean[],
 }));
 
 // Who has Frapp Intelligence is the Ask page's own answer (its spec): here
@@ -38,10 +41,15 @@ vi.mock("@/frapp/ask/ask-in-channel", () => ({
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-// Chat home's two cards have their own spec (`chat/home-cards`).
-vi.mock("../chat/home-cards", () => ({
-  AwayCard: () => null,
-  UpNext: () => null,
+// Chat home's sections have their own specs (`chat/home-cards`,
+// `away-card`, `needs-you`, `setup/setup`).
+vi.mock("../setup/setup-row", () => ({ SetupRow: () => null }));
+vi.mock("../chat/home-cards", () => ({ NowOrNext: () => null }));
+vi.mock("../chat/away-card", () => ({ AwayCard: () => null }));
+vi.mock("../chat/needs-you", () => ({ NeedsYou: () => null }));
+// So has the time away the shell holds (`away-host`).
+vi.mock("./away-host", () => ({
+  AwayHostProvider: ({ children }: { children: unknown }) => children,
 }));
 // The unread pills' measuring has its own spec (`lib/chat/use-unread-jump`).
 vi.mock("@/lib/chat/use-unread-jump", () => ({
@@ -69,11 +77,19 @@ vi.mock("@repo/hooks", async () => {
       data: { id: "u1", display_name: "Jordan Ellis", avatar_url: null },
     }),
     useOwnAvatarTint: () => null,
+    useMyChatTimeout: () => ({ data: { until: null, mutes: [] } }),
     updateUserSettingsMutationKey: ["settings", "update-user-settings"],
     useUserSettings: () => ({ data: { shape: state.shape } }),
     useUpdateUserSettings: () => ({ mutateAsync: vi.fn() }),
   };
 });
+vi.mock("@repo/hooks/tab-counts", () => ({
+  useChatTabCounts: () => state.counts,
+  useDueTaskCount: ({ enabled = true }: { enabled?: boolean } = {}) => {
+    state.dueEnabled.push(enabled);
+    return state.counts.due;
+  },
+}));
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-query")>()),
   useIsMutating: () => 0,
@@ -96,8 +112,9 @@ vi.mock("@/lib/quick-actions", async () => ({
 vi.mock("@/frapp/shell/use-leave-preview", () => ({
   useLeavePreview: () => ({ leave: state.leave, leaving: false }),
 }));
-vi.mock("@/frapp/ui/toast", () => ({
-  toast: state.toast,
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
   Toaster: () => null,
 }));
 // The channel list has its own spec (`frapp/chat/channel-list.spec.tsx`).
@@ -233,6 +250,8 @@ describe("the phone shell's table of where things open", () => {
         // A council has no albums (#7694).
         PLACE_PATHS.photos,
         SHELL_PATHS.photoAlbum,
+        // The setup checklist is a chapter's (#6563).
+        SHELL_PATHS.setup,
       ].sort(),
     );
   });
@@ -359,6 +378,25 @@ describe("the phone's shell", () => {
       expect(labels("button")).toContain("New");
     });
 
+    it("wears Chat's pings, Calendar's due tasks and Messages' new conversations, and says them", async () => {
+      state.counts = { pings: 3, conversations: 1, due: 2 };
+      await bar();
+      expect(labels("tab")).toEqual([
+        "Chat, 3 pings",
+        "Calendar, 2 due",
+        "Messages, 1 new",
+        "Profile",
+      ]);
+      state.counts = { pings: 0, conversations: 0, due: 0 };
+    });
+
+    it("reads no tasks for a member with no Calendar", async () => {
+      state.chapter = { ...state.chapter, enabled_modules: ALL_OFF };
+      state.dueEnabled = [];
+      await bar();
+      expect(state.dueEnabled.at(-1)).toBe(false);
+    });
+
     it("draws no Calendar for a chapter with events off, or for a council", async () => {
       state.chapter = { ...state.chapter, enabled_modules: ALL_OFF };
       await bar();
@@ -471,7 +509,9 @@ describe("the phone's shell", () => {
         await bar();
         await press("New");
         await press(label);
-        opened.push(...vi.mocked(router.push).mock.calls.map(([path]) => String(path)));
+        opened.push(
+          ...vi.mocked(router.push).mock.calls.map(([path]) => String(path)),
+        );
       }
       expect(opened).toEqual([
         "/directory?new=1",
@@ -599,6 +639,22 @@ describe("the phone's shell", () => {
       // shell's first guess: a place alone opens nothing.
       expect(chapterPageHasRows([], 1, true)).toBe(true);
       expect(chapterPageHasRows(["chapterSettings"], 1, false)).toBe(false);
+      // A council's Chapters (#8307).
+      expect(chapterPageHasRows([], 1, false, true)).toBe(true);
+    });
+
+    it("leads a council's page with its Chapters (#8307)", async () => {
+      state.chapter = { ...state.chapter, kind: "council" };
+      await draw(<ChapterPage />);
+      expect(labels("button").slice(0, 3)).toEqual([
+        "Back to Chat",
+        "Chapters",
+        "Directory",
+      ]);
+      await press("Chapters");
+      expect(vi.mocked(router.push).mock.calls).toEqual([
+        ["/council-chapters"],
+      ]);
     });
 
     it("lists the chapter's places this member has, in the boards' order", async () => {
@@ -652,7 +708,12 @@ describe("the phone's shell", () => {
       await press("Switch chapter");
       await press("Eastbrook");
       expect(state.toast.mock.calls).toEqual([
-        [{ line: SWITCH_CHAPTER_FAILED }],
+        [
+          expect.objectContaining({
+            tone: "error",
+            line: SWITCH_CHAPTER_FAILED,
+          }),
+        ],
       ]);
       expect(router.dismissTo).not.toHaveBeenCalled();
     });
@@ -669,5 +730,4 @@ describe("the phone's shell", () => {
       expect(labels("button")).not.toContain("Eastbrook");
     });
   });
-
 });

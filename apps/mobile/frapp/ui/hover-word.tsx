@@ -184,7 +184,7 @@ type HoverWordProps = {
 
 /**
  * The word a symbol shows when it is tapped: web's hover word, on a phone
- * (principle 7; R9bPhones, "The Hours tab"). The same small ink label as
+ * (R9bPhones, "The Hours tab"). The same small ink label as
  * web's: light on dark inverted, small type, a tight corner and an arrow at
  * what was tapped, with no edge and no shadow (Paul, 2026-12-14).
  *

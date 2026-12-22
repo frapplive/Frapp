@@ -15,7 +15,7 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { ModuleSwitchSection } from "./feature-page";
 import { ReportView } from "./reports-report";
 import { MODULE_SETTINGS } from "@repo/hooks/module-settings";
@@ -23,11 +23,11 @@ import { settingMark } from "@repo/hooks/settings-search";
 import { S } from "../ui/symbol";
 
 /** Reports' own switch, which no feature page draws (#7900). */
-const REPORTS_MODULE = MODULE_SETTINGS.find((module) => module.key === "reports");
+const REPORTS_MODULE = MODULE_SETTINGS.find(
+  (module) => module.key === "reports",
+);
 
-function tell(line: string) {
-  toast({ line });
-}
+const tell = tellAs("reports-page: line");
 
 /**
  * Settings › Chapter › Reports and data (3F10, #7452; R15Settings): the four

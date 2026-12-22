@@ -37,16 +37,3 @@ export function eventOnAt(
 
 /** The most events the Now read serves; a card shows one and counts the rest. */
 export const EVENTS_NOW_LIMIT = 5;
-
-/**
- * The words on the Now card and the event's pill, both apps. Indicates, never
- * narrates (Paul, 2026-11-20): "Now · until 10:25 PM", not "This event is
- * happening now, tap to check in". `clock` is the caller's formatted time.
- */
-export const EVENT_NOW_COPY = {
-  until: (clock: string) => `Now · until ${clock}`,
-  ended: (clock: string) => `Ended ${clock}`,
-  checkedIn: (clock?: string | null) =>
-    clock ? `Checked in ${clock}` : "Checked in",
-  more: (count: number) => `+${count} more on now`,
-} as const;

@@ -3,15 +3,12 @@
 import { ChoiceMark } from "../ui/choice-mark";
 import {
   composerCardEditLabel,
-  composerCardLanded,
   composerCardThing,
-  markComposerCardLanded,
   type ComposerCard,
 } from "@repo/chat-core/composer-card";
 import type { WaitingCardWarn } from "@repo/hooks/use-event-reach";
-import { composerAnatomy, curve, motion } from "@repo/theme/tokens";
+import { composerAnatomy } from "@repo/theme/tokens";
 import { COMPOSER_CARD_WORDS } from "@repo/validation";
-import { useEffect, useRef } from "react";
 import { eventColorOf } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { COMPOSER_GLYPH } from "../ui/composer-glyphs";
@@ -19,25 +16,18 @@ import { Button } from "../ui/button";
 import { EmojiText } from "../ui/emoji";
 import { IconButton } from "../ui/icon-button";
 import { EVENT_COLOR_CLASSES } from "../ui/chip";
-import { usePrefersReducedMotion } from "../ui/reduced-motion";
 import { S } from "../ui/symbol";
+import { LandingRing, useCardLanding } from "./card-landing";
 
 const RemoveGlyph = COMPOSER_GLYPH[composerAnatomy.glyph.remove];
-
-const SETTLE = `cubic-bezier(${curve[motion.signature.curve].join(", ")})`;
-const OUT = `cubic-bezier(${curve[motion.micro.curve].join(", ")})`;
 
 /**
  * The card waiting inside the composer's box, over the words, until Send
  * (#8187; the Send in chat design, Paul 2026-12-17, boards F3, F4, K1-K3).
  * It is the card as it will be posted, on the raised surface with a
  * brighter edge and a shadow, so it reads as lifted off the box, never a
- * strip over it.
- *
- * It pops in as it lands: up from 0.9 past 1.03 to rest, over the first
- * half of the signature beat, with a ring in the chapter colour that fades
- * over the whole of it. Under reduced motion it only fades in. Each new card
- * and each Update pops again (`popKey`).
+ * strip over it. It pops in as it lands (`useCardLanding`). A GIF is a
+ * picture and not a card: it waits as a photo does (`WaitingGif`).
  *
  * The pencil and the X sit on its top corner, always shown. A press on the
  * card is the pencil's: the same form, filled in, for a card the plus made;
@@ -66,46 +56,7 @@ export function WaitingCard({
   onEdit: () => void;
   onRemove: () => void;
 }) {
-  const body = useRef<HTMLDivElement | null>(null);
-  const ring = useRef<HTMLSpanElement | null>(null);
-  const reduced = usePrefersReducedMotion();
-  useEffect(() => {
-    const node = body.current;
-    if (!node || typeof node.animate !== "function") return;
-    // Only its arrival pops: a card already waiting shows as it is.
-    if (composerCardLanded(card)) return;
-    const landed = window.setTimeout(() => markComposerCardLanded(card), 0);
-    if (reduced) {
-      const fade = node.animate([{ opacity: 0 }, { opacity: 1 }], {
-        duration: motion.micro.duration,
-        easing: OUT,
-      });
-      return () => {
-        window.clearTimeout(landed);
-        fade.cancel();
-      };
-    }
-    const pop = node.animate(
-      [
-        { transform: "scale(0.9)", opacity: 0 },
-        { transform: "scale(1.03)", opacity: 1, offset: 0.29 },
-        { transform: "scale(1)", offset: 0.58 },
-        { transform: "scale(1)" },
-      ],
-      { duration: motion.signature.duration, easing: SETTLE },
-    );
-    const glow = ring.current?.animate([{ opacity: 1 }, { opacity: 0 }], {
-      duration: motion.signature.duration,
-      easing: SETTLE,
-      fill: "forwards",
-    });
-    return () => {
-      window.clearTimeout(landed);
-      pop.cancel();
-      glow?.cancel();
-    };
-  }, [card, popKey, reduced]);
-
+  const { body, ring } = useCardLanding(card, popKey);
   const thing = composerCardThing(card);
   const editLabel = composerCardEditLabel(card);
   const { face } = card;
@@ -127,12 +78,7 @@ export function WaitingCard({
           editing && "fr:ring-2 fr:ring-accent-border",
         )}
       >
-        {/* The ring it lands with, in the chapter colour, fading out. */}
-        <span
-          ref={ring}
-          aria-hidden="true"
-          className="fr:pointer-events-none fr:absolute fr:-inset-px fr:rounded-group fr:opacity-hidden fr:ring-4 fr:ring-accent-subtle-bg fr:outline fr:outline-accent-border"
-        />
+        <LandingRing ref={ring} corner="card" />
         {/* A press anywhere on the card is the pencil's. */}
         <button
           type="button"
@@ -150,6 +96,7 @@ export function WaitingCard({
             </div>
             <div className="fr:relative fr:flex fr:shrink-0 fr:gap-1 fr:p-1.5">
               <IconButton
+                track="composer-card: edit label"
                 label={editLabel}
                 size="small"
                 aria-disabled={sending || undefined}
@@ -162,6 +109,7 @@ export function WaitingCard({
                 )}
               </IconButton>
               <IconButton
+                track="composer-card: remove"
                 label={COMPOSER_CARD_WORDS.remove(thing)}
                 size="small"
                 aria-disabled={sending || undefined}
@@ -203,7 +151,12 @@ function WarnRow({
         {warn.line}
       </p>
       {warn.action ? (
-        <Button size="small" disabled={disabled} onClick={warn.action.onPress}>
+        <Button
+          track="composer-card: action label"
+          size="small"
+          disabled={disabled}
+          onClick={warn.action.onPress}
+        >
           {warn.action.label}
         </Button>
       ) : null}
@@ -220,20 +173,6 @@ function CardFace({
   colour: ReturnType<typeof eventColorOf>;
 }) {
   const { face } = card;
-  if (card.kind === "gif" && face.picture) {
-    return (
-      <div className="fr:p-2">
-        {/* eslint-disable-next-line @next/next/no-img-element -- the GIF provider's own URL, which Next's image optimiser doesn't load. */}
-        <img
-          src={face.picture.url}
-          alt={face.picture.title}
-          width={face.picture.width}
-          height={face.picture.height}
-          className="fr:block fr:h-auto fr:max-h-photo fr:w-auto fr:max-w-full fr:rounded-tile"
-        />
-      </div>
-    );
-  }
   const striped = card.kind === "event";
   // A document's or minutes' own mark stands where a type's colour would.
   const Mark = face.mark === "minutes" ? S.minutes : S.document;

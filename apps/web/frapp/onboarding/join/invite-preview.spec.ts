@@ -25,7 +25,19 @@ const LIVE: InviteDetails = {
     role_title: "President",
     avatar_url: "https://example.test/marcus.jpg",
   },
-  house: null,
+  house: {
+    classes: [],
+    members: [
+      {
+        id: "m-1",
+        initials: "EB",
+        avatar_url: "https://example.test/eb.jpg",
+        pledge_class_id: null,
+        joined_at: "2026-11-01T00:00:00.000Z",
+      },
+    ],
+    invited_pending: 2,
+  },
   state: "live",
   chapter_id: "00000000-0000-4000-8000-000000000001",
   member_count: 41,
@@ -54,9 +66,9 @@ describe("fetchInvitePreview", () => {
       chapterName: "Northfield",
       mark: "NO",
       sharer: "Marcus H.",
-      sharerInitials: "MH",
       accent: "#8b8cf6",
       live: true,
+      house: { home: 1, total: 3, yours: "seat" },
     });
     const [url, init] = (fetchImpl as unknown as ReturnType<typeof vi.fn>).mock
       .calls[0]!;
@@ -67,7 +79,7 @@ describe("fetchInvitePreview", () => {
     });
     // Never the officer's full name or anyone's photo.
     expect(JSON.stringify(preview)).not.toContain("Carlson");
-    expect(JSON.stringify(preview)).not.toContain("marcus.jpg");
+    expect(JSON.stringify(preview)).not.toContain(".jpg");
   });
 
   it("marks an expired link as not live", async () => {

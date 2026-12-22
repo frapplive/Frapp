@@ -58,10 +58,9 @@ export const ALL_CALENDAR_LAYERS: ReadonlySet<CalendarLayer> = new Set([
 ]);
 
 /**
- * A kind of thing on the Calendar (#5560; the phone's too since #5948): each has one hue
- * (`CALENDAR_KIND_HUE` in `activity-agenda.ts`), drawn the same on its rows,
- * its navigator dots and its colour key swatch. My tasks and Assigned by me
- * are both Tasks.
+ * A kind of thing on the Calendar (#5560; the phone's too since #5948): each has
+ * one hue, drawn the same on its rows, its navigator dots and its colour key
+ * swatch. My tasks and Assigned by me are both Tasks.
  */
 export type CalendarKind = "events" | "tasks" | "birthdays";
 
@@ -217,20 +216,19 @@ function calendarTaskState(
 } | null {
   const served = str(row, "status");
   const stored = str(row, "stored_status");
-  // Overdue by the member's own day (#5774): the server calls a task with
-  // only a date overdue once that date ends in UTC, the evening here.
-  const status =
-    served === "OVERDUE"
-      ? localTaskStatus(
-          {
-            status: "OVERDUE",
-            stored_status: isTaskStatus(stored) ? stored : undefined,
-            due_date: str(row, "due_date"),
-            due_at: str(row, "due_at"),
-          },
-          now,
-        )
-      : served;
+  // Overdue by the member's own day (#5774): the server ends the day where
+  // the assignee is (#8008), which can be before or after it ends here.
+  const status = isTaskStatus(served)
+    ? localTaskStatus(
+        {
+          status: served,
+          stored_status: isTaskStatus(stored) ? stored : undefined,
+          due_date: str(row, "due_date"),
+          due_at: str(row, "due_at"),
+        },
+        now,
+      )
+    : served;
   if (status === "COMPLETED") {
     const confirmed =
       row.points_awarded === true || str(row, "confirmed_at") !== null;

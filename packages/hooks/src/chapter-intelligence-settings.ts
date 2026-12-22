@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "./error-copy";
 import {
   AI_SETTINGS_COPY,
   AI_SWITCHES,
@@ -11,13 +12,13 @@ import {
   type AiChapterSwitchKey,
   type AiChapterSwitchValues,
 } from "@repo/validation";
-import { errorCopy } from "./error-copy";
 import {
   useAiChapterSettings,
   useAiConsent,
   useUpdateAiChapterSettings,
 } from "./use-ai";
 import { useMyPermissions } from "./use-user";
+import type { Tell } from "./use-failure-line";
 
 /**
  * Settings › Chapter › Frapp Intelligence (3F9, #7451; R15Settings): the
@@ -42,11 +43,8 @@ export const CHAPTER_INTELLIGENCE_WORDS = {
   loading: "Loading the chapter's Frapp Intelligence settings",
   /** Under a viewer the page doesn't open to (no `chapter-config:view`). */
   cantOpen: "Your role can't open the chapter's Frapp Intelligence settings.",
-  featuresHeading: AI_SETTINGS_COPY.featuresHeading,
   /** Why a control waits while the connection is down. */
   offline: CHAT_CARD_WORDS.offline,
-  /** A failed save, as the toast's line: what failed, then why. */
-  saveFailed: (reason: string) => `${AI_SETTINGS_COPY.saveFailed}. ${reason}`,
 } as const;
 
 /** One switch as both apps draw it. */
@@ -101,11 +99,7 @@ export function chapterIntelligenceAccess(
 export type ChapterIntelligenceStatus =
   "loading" | "error" | "unavailable" | "ready";
 
-export function useChapterIntelligenceSettings({
-  tell,
-}: {
-  tell: (line: string) => void;
-}) {
+export function useChapterIntelligenceSettings({ tell }: { tell: Tell }) {
   const granted = useMyPermissions().data?.permissions;
   const access = chapterIntelligenceAccess(
     granted as readonly string[] | undefined,
@@ -153,7 +147,7 @@ export function useChapterIntelligenceSettings({
         await update.mutateAsync({ [key]: next });
         return true;
       } catch (error) {
-        tell(CHAPTER_INTELLIGENCE_WORDS.saveFailed(errorCopy(error)));
+        tell(failureLine(error, AI_SETTINGS_COPY.saveFailed), "failed");
         return false;
       }
     },

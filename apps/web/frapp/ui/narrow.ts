@@ -3,8 +3,8 @@
 import { createContext, useContext } from "react";
 
 /**
- * How far the pane header a control sits in has folded (rulebook § 2,
- * 11-24). The header sets it; the controls in it that fold read it.
+ * How far the pane header a control sits in has folded. The header sets
+ * it; the controls in it that fold read it.
  *
  * - `wide`: nothing folds.
  * - `narrow` (the pane beside chat): search and Filter fold to their

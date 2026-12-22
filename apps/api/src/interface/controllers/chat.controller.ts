@@ -80,10 +80,11 @@ import {
   SendMessageDto,
   EditMessageDto,
   SetMessageFlagDto,
-  ReactionDto,
   ChatMessageActionDto,
   RequestChatUploadUrlDto,
   ChatUploadUrlResponseDto,
+  RequestChatUploadUrlsDto,
+  ChatUploadTicketsDto,
   ChannelUnreadCountDto,
   ChannelReadStampDto,
   MarkChannelReadQueryDto,
@@ -99,9 +100,6 @@ import {
   SetChapterChatLevelDto,
   ChapterChatLevelDto,
   ChannelNotificationPreferenceDto,
-  SetKindNotificationLevelDto,
-  KindNotificationPreferenceDto,
-  ClearedKindNotificationPreferenceDto,
   ResolveAuthorAvatarsDto,
   ListLinkPreviewImagesQueryDto,
   ListMessagesAttachmentsQueryDto,
@@ -232,7 +230,7 @@ export class ChatController {
     @CurrentUser('id') userId: string,
     @Query() query: MentionRolesQueryDto,
   ): Promise<MentionRoleDto[]> {
-    const roles = await this.mentions.listMentionRoles(
+    const roles = await this.mentions.listMentionRolesScoped(
       chapterId,
       userId,
       query.channel_id,
@@ -245,6 +243,7 @@ export class ChatController {
   // `getChannel('notification-preferences')`.
   // Enforced by `test/route-declaration-order.e2e-spec.ts` (#990).
   @Get('notification-preferences')
+  @VerifySessionLocally()
   @ApiOperation({
     summary: "The caller's own per-channel notification levels",
   })
@@ -256,64 +255,6 @@ export class ChatController {
     return this.notificationPreferences.getChannelNotificationPreferences(
       chapterId,
       userId,
-    );
-  }
-
-  // Two segments, so `@Get(':id')` (a single segment) cannot swallow this the
-  // way it would swallow a bare literal. Kept beside the channel-scoped read
-  // above because they answer the same question for the scope arms (the chapter-wide one is
-  // below), and a
-  // reader looking for one should find the other.
-  @Get('notification-preferences/kinds')
-  @ApiOperation({
-    summary:
-      "The caller's own per-message-kind notification overrides; level is null where none is set. For the level actually applied to a channel, read GET /v1/channels/notification-preferences.",
-  })
-  @ApiOkResponse({ type: KindNotificationPreferenceDto, isArray: true })
-  async getKindNotificationPreferences(
-    @CurrentChapterId() chapterId: string,
-    @CurrentUser('id') userId: string,
-  ): Promise<KindNotificationPreferenceDto[]> {
-    return this.notificationPreferences.getKindNotificationPreferences(
-      chapterId,
-      userId,
-    );
-  }
-
-  @Put('notification-preferences/kinds/:kind')
-  @ApiOperation({
-    summary: "Set the caller's notification level for one message kind",
-  })
-  @ApiOkResponse({ type: KindNotificationPreferenceDto })
-  async setKindNotificationLevel(
-    @Param('kind') kind: string,
-    @CurrentChapterId() chapterId: string,
-    @CurrentUser('id') userId: string,
-    @Body() dto: SetKindNotificationLevelDto,
-  ): Promise<KindNotificationPreferenceDto> {
-    return this.notificationPreferences.setKindNotificationLevel(
-      chapterId,
-      userId,
-      kind,
-      dto.level,
-    );
-  }
-
-  @Delete('notification-preferences/kinds/:kind')
-  @ApiOperation({
-    summary:
-      "Clear the caller's override for one message kind, returning it to the default",
-  })
-  @ApiOkResponse({ type: ClearedKindNotificationPreferenceDto })
-  async clearKindNotificationLevel(
-    @Param('kind') kind: string,
-    @CurrentChapterId() chapterId: string,
-    @CurrentUser('id') userId: string,
-  ): Promise<ClearedKindNotificationPreferenceDto> {
-    return this.notificationPreferences.clearKindNotificationLevel(
-      chapterId,
-      userId,
-      kind,
     );
   }
 
@@ -1333,41 +1274,13 @@ export class ChatController {
     );
   }
 
-  // ── Reactions ────────────────────────────────────────────────────────
-
-  @Post('messages/:messageId/reactions')
-  @ApiOperation({ summary: 'Toggle reaction (add/remove)' })
-  async toggleReaction(
-    @Param('messageId', ParseUUIDPipe) messageId: string,
-    @CurrentChapterId() chapterId: string,
-    @CurrentUser('id') userId: string,
-    @Body() dto: ReactionDto,
-  ) {
-    return this.reactions.toggleReaction(
-      messageId,
-      chapterId,
-      userId,
-      dto.emoji,
-    );
-  }
-
-  @Get('messages/:messageId/reactions')
-  @VerifySessionLocally()
-  @ApiOperation({ summary: 'Get reactions for a message' })
-  async getReactions(
-    @Param('messageId', ParseUUIDPipe) messageId: string,
-    @CurrentChapterId() chapterId: string,
-    @CurrentUser('id') userId: string,
-  ) {
-    return this.reactions.getReactions(messageId, chapterId, userId);
-  }
-
   // ── File Upload ────────────────────────────────────────────────────
 
   @Post(':id/upload-url')
   @ThrottleFanOutWrite()
   @ApiOperation({
-    summary: 'Generate a signed upload URL for a chat file attachment',
+    summary:
+      'Generate a signed upload URL for one chat file attachment. Kept for app builds already in the stores; current clients use upload-urls',
   })
   @ApiCreatedResponse({ type: ChatUploadUrlResponseDto })
   async requestUploadUrl(
@@ -1376,11 +1289,6 @@ export class ChatController {
     @CurrentUser('id') userId: string,
     @Body() dto: RequestChatUploadUrlDto,
   ): Promise<ChatUploadUrlResponseDto> {
-    // Same mapping as BackworkController.requestUploadUrl (#2129) — the
-    // service ticket is camelCase, the wire contract is snake_case. This 201
-    // used to pass the service object straight through with no response DTO,
-    // so OpenAPI documented it as empty and the composer had to read it
-    // through an `as unknown as` cast.
     const ticket = await this.attachments.requestChatUploadUrl(
       channelId,
       chapterId,
@@ -1392,23 +1300,40 @@ export class ChatController {
       dto.for_thread ?? false,
       dto.duration_seconds,
     );
-    if (!ticket.signedUrl || !ticket.storagePath) {
-      throw new InternalServerErrorException(
-        'Storage did not return a signed upload URL or storage path.',
-      );
-    }
-    return {
-      upload_url: ticket.signedUrl,
-      storage_path: ticket.storagePath,
-      message_id: ticket.messageId,
-      ...('previewSignedUrl' in ticket
-        ? {
-            preview_upload_url: ticket.previewSignedUrl,
-            preview_storage_path: ticket.previewStoragePath,
-          }
-        : {}),
-      ...(ticket.resumable ? { resumable: ticket.resumable } : {}),
-    };
+    return chatUploadTicketDto(ticket);
+  }
+
+  @Post(':id/upload-urls')
+  @HttpCode(200)
+  // Still ten requests a minute, as every upload link route is
+  // (`spec/behavior/README.md` § Per-route rate limits); one request now
+  // covers a whole pick (Paul, 2026-12-21, #8530).
+  @ThrottleFanOutWrite()
+  @ApiOperation({
+    summary:
+      'Signed upload URLs for every file of one pick, at most as many as a message carries, in the order asked',
+  })
+  @ApiOkResponse({ type: ChatUploadTicketsDto })
+  async requestUploadUrls(
+    @Param('id', ParseUUIDPipe) channelId: string,
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: RequestChatUploadUrlsDto,
+  ): Promise<ChatUploadTicketsDto> {
+    const tickets = await this.attachments.requestChatUploadUrls(
+      channelId,
+      chapterId,
+      userId,
+      dto.files.map((file) => ({
+        filename: file.filename,
+        contentType: file.content_type,
+        sizeBytes: file.size_bytes,
+        withPreview: file.with_preview ?? false,
+        durationSeconds: file.duration_seconds,
+      })),
+      dto.for_thread ?? false,
+    );
+    return { tickets: tickets.map(chatUploadTicketDto) };
   }
 
   // ── Read Receipts ────────────────────────────────────────────────────
@@ -1533,4 +1458,31 @@ export class ChatController {
       userId,
     );
   }
+}
+
+/**
+ * A minted chat upload as the wire has it. Same mapping as
+ * BackworkController.requestUploadUrl (#2129): the service ticket is
+ * camelCase, the wire contract is snake_case.
+ */
+function chatUploadTicketDto(
+  ticket: Awaited<ReturnType<ChatAttachmentService['requestChatUploadUrl']>>,
+): ChatUploadUrlResponseDto {
+  if (!ticket.signedUrl || !ticket.storagePath) {
+    throw new InternalServerErrorException(
+      'Storage did not return a signed upload URL or storage path.',
+    );
+  }
+  return {
+    upload_url: ticket.signedUrl,
+    storage_path: ticket.storagePath,
+    message_id: ticket.messageId,
+    ...('previewSignedUrl' in ticket
+      ? {
+          preview_upload_url: ticket.previewSignedUrl,
+          preview_storage_path: ticket.previewStoragePath,
+        }
+      : {}),
+    ...(ticket.resumable ? { resumable: ticket.resumable } : {}),
+  };
 }

@@ -1,3 +1,4 @@
+import { failureLine } from "./error-copy";
 import { useState } from "react";
 import {
   ARCHETYPES,
@@ -36,7 +37,8 @@ import {
   type ChapterProfileSettings,
   type ChapterProfileView,
 } from "./settings-chapter-profile";
-import type { Mutation, SavedOrSaid, Say } from "./screen-model-deps";
+import type { Mutation, SavedOrSaid } from "./screen-model-deps";
+import type { Tell } from "./use-failure-line";
 import { useConfirmAsking } from "./use-confirm-asking";
 
 /*
@@ -51,10 +53,10 @@ import { useConfirmAsking } from "./use-confirm-asking";
 /** Says a change can't be made offline, and is true when it can't. */
 export function chapterProfileOfflineRefusal(
   isOffline: boolean,
-  say: Say,
+  say: Tell,
 ): () => boolean {
   return () => {
-    if (isOffline) say(WORDS.offline);
+    if (isOffline) say(WORDS.offline, "failed");
     return isOffline;
   };
 }
@@ -161,7 +163,7 @@ export function useChapterTypeSwitch({
 }: {
   settings: ChapterProfileSettings;
   patch: Pick<Mutation<PatchChapterConfig>, "mutateAsync">;
-  say: Say;
+  say: Tell;
   keepWhileClosing: boolean;
 }) {
   const { asking, open, ask, close } =
@@ -178,7 +180,9 @@ export function useChapterTypeSwitch({
       close();
       patch
         .mutateAsync(chapterArchetypeSwitchPatch(key))
-        .catch(() => say(WORDS.typeFailed));
+        .catch((error: unknown) =>
+          say(failureLine(error, WORDS.typeFailed), "failed"),
+        );
     },
   };
 }
@@ -229,7 +233,7 @@ export function chapterMarkControls({
   isOffline: boolean;
   lettersPending: boolean;
   savedOrSaid: SavedOrSaid;
-  say: Say;
+  say: Tell;
 }) {
   const canManage = settings.canManage && !isOffline;
   return {
@@ -249,7 +253,9 @@ export function chapterMarkControls({
     setLetters: (next: boolean) => {
       void patch
         .mutateAsync({ branding: chapterMarkLettersDiff(next, false) })
-        .catch(() => say(WORDS.lettersFailed));
+        .catch((error: unknown) =>
+          say(failureLine(error, WORDS.lettersFailed), "failed"),
+        );
     },
   };
 }
@@ -270,7 +276,7 @@ export function useAccentPicker({
   update: Pick<Mutation<{ accent_color: string }>, "mutateAsync">;
   isOffline: boolean;
   savedOrSaid: SavedOrSaid;
-  say: Say;
+  say: Tell;
 }) {
   const [picking, setPicking] = useState<string | null>(null);
   const shown = picking ?? settings.accent;
@@ -301,7 +307,9 @@ export function useAccentPicker({
       setPicking(hex);
       update
         .mutateAsync({ accent_color: hex })
-        .catch(() => say(WORDS.accentFailed))
+        .catch((error: unknown) =>
+          say(failureLine(error, WORDS.accentFailed), "failed"),
+        )
         .finally(() => setPicking(null));
     },
     checkCustom: (next: string) =>
@@ -333,11 +341,14 @@ export function holidaySeasonSwitch({
 }: {
   stored: boolean | undefined;
   holiday: {
-    mutate: (next: boolean, options: { onError: () => void }) => void;
+    mutate: (
+      next: boolean,
+      options: { onError: (error: unknown) => void },
+    ) => void;
   };
   editable: boolean;
   isOffline: boolean;
-  say: Say;
+  say: Tell;
 }) {
   return {
     label: HOLIDAY_SEASON_COPY.label,
@@ -346,7 +357,8 @@ export function holidaySeasonSwitch({
     disabled: !editable || isOffline,
     onChange: (next: boolean) =>
       holiday.mutate(next, {
-        onError: () => say(HOLIDAY_SEASON_COPY.saveFailed),
+        onError: (error) =>
+          say(failureLine(error, HOLIDAY_SEASON_COPY.saveFailed), "failed"),
       }),
   };
 }

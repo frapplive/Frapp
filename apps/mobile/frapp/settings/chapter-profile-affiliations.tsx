@@ -31,7 +31,7 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 
 /**
  * Chapter profile › School and council's School and Councils on the phone
@@ -42,7 +42,9 @@ import { toast } from "../ui/toast";
  * Pick your school opens a sheet with a search, as the phone's pickers do.
  */
 export function SchoolAndCouncil() {
-  const page = useSchoolAndCouncil((line) => toast({ line }));
+  const page = useSchoolAndCouncil(
+    tellAs("chapter-profile-affiliations: line"),
+  );
   const { isOffline } = useConnection();
   const [picking, setPicking] = useState(false);
   if (!page.reads) return null;
@@ -86,7 +88,7 @@ export function SchoolAndCouncil() {
                 <Button
                   size="small"
                   label={COPY.pickSchool}
-                  pending={page.busyId === "link-school"}
+                  pending={page.isBusy("link-school")}
                   unmet={unmet}
                   onPress={() => setPicking(true)}
                 />
@@ -96,7 +98,7 @@ export function SchoolAndCouncil() {
         ) : (
           <Group>
             {schools.map((link) => {
-              const busy = page.busyId === link.link_id;
+              const busy = page.isBusy(link.link_id);
               const proposed = link.status === "proposed";
               let trailing = null;
               if (manages && proposed) {
@@ -122,6 +124,7 @@ export function SchoolAndCouncil() {
               } else if (manages) {
                 trailing = (
                   <IconButton
+                    track="chapter-profile-affiliations: leave school"
                     size="small"
                     symbol="close"
                     label={`${COPY.leaveSchool}: ${link.school.name}`}
@@ -201,6 +204,7 @@ export function SchoolAndCouncil() {
         }}
       />
       <Dialog
+        track="chapter-profile-affiliations: asked title"
         open={page.asking !== null}
         onClose={() => page.ask(null)}
         title={asked?.title ?? ""}
@@ -212,6 +216,7 @@ export function SchoolAndCouncil() {
               onPress={() => page.ask(null)}
             />
             <Button
+              track="chapter-profile-affiliations: confirm"
               variant="danger"
               label={asked?.confirm ?? ""}
               onPress={page.confirm}
@@ -291,6 +296,7 @@ function CouncilRow({
   } else if (manages && step === "leave") {
     trailing = (
       <IconButton
+        track="chapter-profile-affiliations: leave"
         size="small"
         symbol="leave"
         label={`${COPY.leave}: ${name}`}

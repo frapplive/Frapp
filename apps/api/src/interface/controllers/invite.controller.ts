@@ -42,7 +42,6 @@ import {
 import {
   CreateInviteDto,
   InvitedListDto,
-  BatchCreateInvitesDto,
   BulkEmailInviteDto,
   RedeemInviteDto,
   PreviewInviteDto,
@@ -60,7 +59,6 @@ import {
   FeatureEvent,
   type FeatureEventInput,
 } from '../decorators/feature-event.decorator';
-import type { Invite } from '#domain/entities/invite.entity';
 import type { BulkEmailInviteResult } from '../../application/services/invite.service';
 
 @ApiTags('Invites')
@@ -171,34 +169,6 @@ export class InviteController {
       userId,
       body?.role,
       body?.extra_roles,
-    );
-  }
-
-  @Post('batch')
-  @ThrottleExpensiveWrite()
-  @UseGuards(ChapterGuard, PermissionsGuard)
-  @TenantKinds('chapter', 'council')
-  @RequirePermissions(SystemPermissions.MEMBERS_INVITE)
-  @GraceBlocked()
-  @ApiOperation({ summary: 'Generate multiple invite tokens' })
-  @FeatureEvent(
-    'invite-created',
-    ({ result }: FeatureEventInput<BatchCreateInvitesDto, Invite[]>) => ({
-      invite_method: 'batch',
-      count: result.length,
-    }),
-  )
-  async createBatch(
-    @CurrentChapterId() chapterId: string,
-    @CurrentUser('id') userId: string,
-    @Body() dto: BatchCreateInvitesDto,
-  ) {
-    return this.inviteService.createBatch(
-      chapterId,
-      userId,
-      dto.role,
-      dto.count,
-      dto.extra_roles,
     );
   }
 

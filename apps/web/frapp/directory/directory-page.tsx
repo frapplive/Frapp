@@ -21,13 +21,15 @@ import {
   directorySearchWords,
   directoryViews,
 } from "@repo/hooks/directory-views";
+import { useOpenWhenAsked } from "@repo/hooks/use-open-when-asked";
 import { profileAddressProps } from "@repo/hooks/use-profile-opening";
-import { WEB_ADDRESS_PARAMS } from "@repo/validation";
+import { ONE_SHOT_ADDRESS_PARAMS, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import {
   closeAddress,
   pushAddress,
   replaceAddress,
 } from "@/lib/address/address";
+import { isOpeningPage } from "../shell/opening";
 import { useChapterModules } from "../chat/chapter-modules";
 import {
   CHAT_PATH,
@@ -35,10 +37,17 @@ import {
   memberAddress,
   shellPage,
 } from "../shell/pages";
+import {
+  useCameBack,
+  useGoToPlace,
+  useRecordBack,
+  useSettleHere,
+} from "../shell/place-address";
 import { useWindowForm } from "../shell/use-window-form";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
 import { SearchField } from "../ui/field";
+import { CopyButton } from "../ui/copy-button";
 import { IconButton } from "../ui/icon-button";
 import type { MenuEntry } from "../ui/menu";
 import { useElementWidth } from "../ui/element-width";
@@ -102,15 +111,27 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
     tab === "alumni" || tab === "invited" || tab === "new" || tab === "all"
       ? tab
       : "actives";
+  // A link to a list or an order shows it whole: no search or filter left
+  // from before stands over it.
+  const cameBack = useCameBack();
   const dir = useDirectory({
     // Invited only for someone who can invite: the hook opens anyone else's
     // link to it on Actives, with Actives' sorts and filters.
     list: asked,
     sort: params.get(P.sort),
     ...directoryModulesOn(modules),
+    keep: "directory",
+    whole: !cameBack && (tab !== null || params.get(P.sort) !== null),
   });
   const { list } = dir;
   const [inviting, setInviting] = useState(false);
+  // The setup checklist's first line lands here with Invite open (`?new=1`).
+  // On your own Profile the same mark is Log hours', so it is left alone.
+  useOpenWhenAsked(
+    !own && dir.can.invite && params.get(ONE_SHOT_ADDRESS_PARAMS.new) !== null,
+    () => setInviting(true),
+    () => replaceAddress({ [ONE_SHOT_ADDRESS_PARAMS.new]: null }),
+  );
   const mode = useGiveRoleMode(dir);
 
   // Your Profile (#7437) is this page at `/profile`, with your own pane
@@ -135,8 +156,16 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
     if (openId) replaceAddress(changes);
     else pushAddress(changes);
   };
-  const closeMember = () =>
-    own ? router.push(PLACE_PATHS.directory) : closeAddress([P.member]);
+  const goToPlace = useGoToPlace();
+  const memberBack = useRecordBack({
+    to: WORDS.title,
+    onBack: () =>
+      own
+        ? router.push(goToPlace(PLACE_PATHS.directory))
+        : closeAddress([P.member]),
+  });
+  const closeMember = memberBack.onBack;
+  const settle = useSettleHere();
   const setList = (next: DirectoryList) => {
     mode.leave();
     replaceAddress({
@@ -238,7 +267,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
           ? profileAddressProps((name) => params.get(name), replaceAddress)
           : {})}
         onClose={closeMember}
-        back={single ? { to: WORDS.title, onBack: closeMember } : undefined}
+        back={single ? memberBack : undefined}
       />
     ) : null;
 
@@ -247,6 +276,13 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
       <MemberPopout
         target={{ userId: cardFor, anchor: anchor.node, side: "bottom" }}
         onClose={closeMember}
+        // A press that is opening another page (a sidebar row, a channel,
+        // this page's Close) takes the card with this one.
+        onLeave={() => {
+          if (isOpeningPage()) return;
+          settle();
+          closeAddress([P.member]);
+        }}
         dir={dir}
         gone={gone}
         within={listEl}
@@ -273,7 +309,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
 
   return (
     <>
-      <Pane width="fill">
+      <Pane width="fill" onClickCapture={settle}>
         {mode.on ? (
           <GiveRoleBar mode={mode} dir={dir} />
         ) : (
@@ -303,8 +339,18 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
                       {WORDS.invite}
                     </Button>
                   ) : null}
-                  {lone ? (
+                  {head.lone === "myLink" && myLink?.url ? (
+                    <CopyButton
+                      value={myLink.url}
+                      label={WORDS.copyLink}
+                      track="Copy my link"
+                      failed={WORDS.copyLinkFailed}
+                      icon={myLink.icon}
+                      size="base"
+                    />
+                  ) : lone ? (
                     <IconButton
+                      track="directory-page: word"
                       label={lone.label}
                       word={"word" in lone ? lone.word : undefined}
                       onClick={lone.onSelect}
@@ -323,7 +369,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
             onClose={page.closes ? () => router.push(CHAT_PATH) : undefined}
           />
         )}
-        <PaneBody>
+        <PaneBody keep={`directory:${list}`}>
           {list === "invited" ? (
             <InvitedList dir={dir} />
           ) : (

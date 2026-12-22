@@ -7,7 +7,7 @@ import { ScheduledWorkProbe } from './scheduled-work-probe.service';
 
 /**
  * Once a minute, queues an indexing run for each AI corpus source that
- * needs one (#720). Does nothing while `AI_ENABLED` is off; the decision is
+ * needs one (#720). Does nothing while the server has no AI; the decision is
  * `CorpusIngestService.sweep`'s. A failure is reported by `@ReportedCron`
  * and the next minute tries again: a claimed source that was not queued
  * comes back when its wait runs out.
@@ -28,7 +28,7 @@ export class CorpusIndexSweepService {
    * Hourly: rebuilds chat windows whose authors' answers changed without a
    * No being given (a new sheet, a deleted account, a member who said yes),
    * well inside the day the spec allows (#4314). It runs whether or not
-   * `AI_ENABLED` is on, because it only ever removes words from, or
+   * the server has AI, because it only ever removes words from, or
    * re-queues, what is already stored.
    */
   @ReportedCron(CronExpression.EVERY_HOUR)

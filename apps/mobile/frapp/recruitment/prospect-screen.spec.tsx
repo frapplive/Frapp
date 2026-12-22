@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RushPipelineCandidate } from "@repo/hooks";
@@ -19,6 +20,9 @@ const { state, mutation } = vi.hoisted(() => {
     hold: null as string | null,
     contacts: [] as unknown[],
     notes: [] as unknown[],
+    form: null as unknown,
+    formError: null as Error | null,
+    onLinked: undefined as ((remainingId: string) => void) | undefined,
     calls: {} as Record<string, ReturnType<typeof vi.fn>>,
   };
   /** A write's stand-in, its calls kept under its name. */
@@ -105,11 +109,23 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/use-interest-form", () => ({
   useCandidateForm: () => ({
-    data: null,
+    data: state.form,
     isPending: false,
-    isError: false,
+    isError: state.formError !== null,
+    error: state.formError,
     refetch: vi.fn(),
   }),
+  useLinkFormNamesake: ({
+    onLinked,
+  }: {
+    onLinked?: (remainingId: string) => void;
+  }) => {
+    state.onLinked = onLinked;
+    return mutation("merge")();
+  },
+  useDismissFormNamesake: mutation("different"),
+  useConfirmFormReferrer: mutation("confirmReferrer"),
+  useDismissFormReferrer: mutation("notReferrer"),
 }));
 
 import {
@@ -208,6 +224,8 @@ beforeEach(() => {
   state.hold = null;
   state.contacts = [];
   state.notes = [];
+  state.form = null;
+  state.formError = null;
   state.entry = entry(MEMBER);
   state.pipeline = pipeline();
 });
@@ -395,7 +413,132 @@ describe("a prospect on the phone", () => {
   });
 });
 
+describe("a possible duplicate on the phone (#5985)", () => {
+  /** Added by hand and claimed: the screen's own prospect. */
+  const added = candidate({
+    stage: "met",
+    owner_id: "me",
+    owner_name: "Cole Hartman",
+    possible_duplicate_id: "p2",
+  });
+  /** The same name, from the form. */
+  const signedUp = candidate({
+    id: "p2",
+    origin: "pnm",
+    stage: "new",
+    possible_duplicate_id: "p1",
+  });
+
+  beforeEach(() => {
+    state.pipeline = pipeline([added, signedUp]);
+    state.form = { class_year: 2029, answers: [], email: "owen@example.edu" };
+  });
+
+  it("says so on top, with Compare for a role that adds prospects", async () => {
+    await draw();
+    expect(text()).toContain(WORDS.duplicate);
+    expect(find(WORDS.compare)).toHaveLength(1);
+    act(() => tree?.unmount());
+
+    state.entry = entry(["members:view", "rush:view"]);
+    await draw();
+    expect(text()).toContain(WORDS.duplicate);
+    expect(find(WORDS.compare)).toHaveLength(0);
+    act(() => tree?.unmount());
+
+    state.pipeline = pipeline([candidate()]);
+    await draw();
+    expect(text()).not.toContain(WORDS.duplicate);
+  });
+
+  it("compares the two and merges the sign-up", async () => {
+    await draw();
+    await press(WORDS.compare);
+    const shown = text();
+    expect(shown).toContain(WORDS.samePerson);
+    expect(shown).toContain("2029");
+    expect(shown).toContain(WORDS.mergeLine);
+    // The sign-up's New gives way to the hand-added one's Met.
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel === `New, ${WORDS.notKept}` &&
+          node.props.numberOfLines === 3,
+      ).length,
+    ).toBeGreaterThan(0);
+    await press(WORDS.merge);
+    expect(state.calls.merge).toHaveBeenCalledWith("p2");
+    await act(async () => state.onLinked?.("p1"));
+    // The open prospect is the one that remains, so it stays open.
+    expect(text()).not.toContain(WORDS.samePerson);
+    expect(vi.mocked(useRouter)().replace).not.toHaveBeenCalled();
+  });
+
+  it("opens the prospect that remains after merging from the sign-up's screen", async () => {
+    state.pipeline = pipeline([
+      candidate({ id: "p1", origin: "pnm", possible_duplicate_id: "p2" }),
+      candidate({ id: "p2", possible_duplicate_id: "p1" }),
+    ]);
+    await draw();
+    await press(WORDS.compare);
+    await press(WORDS.merge);
+    expect(state.calls.merge).toHaveBeenCalledWith("p1");
+    await act(async () => state.onLinked?.("p2"));
+    expect(vi.mocked(useRouter)().replace).toHaveBeenCalledWith(
+      "/prospect?prospect=p2",
+    );
+  });
+
+  it("drops the question with Different people", async () => {
+    await draw();
+    await press(WORDS.compare);
+    await press(WORDS.differentPeople);
+    expect(state.calls.different).toHaveBeenCalledWith("p2", expect.anything());
+    expect(state.calls.merge).not.toHaveBeenCalled();
+  });
+});
+
 describe("the Details sheet", () => {
+  it("asks whether the member the form matched referred them, then says Confirmed", async () => {
+    state.form = {
+      answers: [],
+      email: "owen@example.edu",
+      referrer_text: "Colby H",
+      referrer_suggestion: { user_id: "u2", display_name: "Cole Hartman" },
+      referrer_confirmed: false,
+    };
+    await draw();
+    await press(PROSPECT_PHONE_WORDS.details);
+    expect(text()).toContain(WORDS.typedReferrer("Colby H"));
+    await press(WORDS.confirmReferrer("Cole Hartman"));
+    expect(state.calls.confirmReferrer).toHaveBeenCalledWith("p1");
+    await press(WORDS.notReferrer("Cole Hartman"));
+    expect(state.calls.notReferrer).toHaveBeenCalledWith("p1");
+    act(() => tree?.unmount());
+
+    state.form = { ...(state.form as object), referrer_confirmed: true };
+    await draw();
+    await press(PROSPECT_PHONE_WORDS.details);
+    expect(labels()).toContain(WORDS.referrerConfirmed);
+    expect(find(WORDS.confirmReferrer("Cole Hartman"))).toHaveLength(0);
+    // A wrong yes can be taken back.
+    expect(find(WORDS.notReferrer("Cole Hartman"))).toHaveLength(1);
+  });
+
+  it("says a form that didn't load only for a prospect who signed up", async () => {
+    state.form = undefined;
+    state.formError = new Error("offline");
+    await draw();
+    await press(PROSPECT_PHONE_WORDS.details);
+    expect(text()).not.toContain(WORDS.cantLoadForm);
+    act(() => tree?.unmount());
+
+    state.pipeline = pipeline([candidate({ origin: "pnm" })]);
+    await draw();
+    await press(PROSPECT_PHONE_WORDS.details);
+    expect(text()).toContain(WORDS.cantLoadForm);
+  });
+
   it("reads the stage and owner as words to a role that can't change them", async () => {
     state.entry = entry(["members:view", "rush:view"]);
     await draw();
@@ -419,7 +562,12 @@ describe("the Details sheet", () => {
     ).toBe(true);
     await press(WORDS.claim);
     expect(state.calls.setOwner).toHaveBeenCalledWith(
-      { candidateId: "p1", ownerId: "me", ownerName: "Cole Hartman" },
+      {
+        candidateId: "p1",
+        ownerId: "me",
+        ownerName: "Cole Hartman",
+        onlyIfUnowned: true,
+      },
       expect.anything(),
     );
   });

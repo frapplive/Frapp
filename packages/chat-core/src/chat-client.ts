@@ -26,6 +26,7 @@ import {
   MODULE_DISABLED_CODE,
   MODULE_OFF_COPY,
   MY_CHAT_TIMEOUT_QUERY_ROOT,
+  NEEDS_YOU_QUERY_ROOT,
   moduleRefusalFromServerMessage,
   type ChatMessageFlag,
   type MentionPick,
@@ -58,7 +59,6 @@ import {
   applyActionUpdate,
   applyReactionInsert,
   emptyCache,
-  patchLoadedCache,
   readOverMadeCache,
   writeConversationCache,
   locateRow,
@@ -179,6 +179,15 @@ export interface ChatActionContext {
   track?: (event: string, properties?: AnalyticsProperties) => void;
 }
 
+/** Serializes uploaded attachment claims for `POST /v1/channels/{id}/messages`. */
+export function messageAttachmentsBody(
+  attachments: readonly OutboxAttachment[] | null | undefined,
+) {
+  return attachments?.length
+    ? attachments.map(attachmentRequestBody)
+    : undefined;
+}
+
 function patchCache(
   qc: QueryClient,
   channelId: string,
@@ -238,7 +247,7 @@ function serverReasonOf(error: unknown): string | null {
 }
 
 /**
- * What a member reads for a chat call that failed (principles.md P2.3): the
+ * What a member reads for a chat call that failed: the
  * polls-off row, then the shared refusal map in `@repo/validation`, then what
  * the status means. The server's own sentence never reaches the screen unless
  * the map rewrote it, so "Forbidden resource" or a class-validator line can't
@@ -406,8 +415,7 @@ function isFinalOutboxRow(row: OutboxRow): boolean {
 
 /**
  * What a member reads for a 429. The API's throttler sends the same sentence
- * (`THROTTLED_MESSAGE`); `spec/ui/design-system/writing.md` § Rate limited
- * (global) owns the copy.
+ * (`THROTTLED_MESSAGE`).
  */
 export const RATE_LIMITED_COPY =
   "Too many requests in a short time. Wait a minute, then try again.";
@@ -444,8 +452,8 @@ export function definitiveRefusalMessage(error: unknown): string | null {
 /**
  * A write the API refused for a chat timeout (#6006) or a mute (#6334):
  * re-read the member's own moderation (one read holds both), so the
- * composer's "You're timed out until …" or "You're muted in #…" banner
- * replaces it now rather than at the next poll. Anything else is left alone.
+ * composer's "Timed out" or "Muted in #…" box (`composerHold`) replaces it
+ * now rather than at the next poll. Anything else is left alone.
  */
 export function refreshTimeoutIfRefused(
   queryClient: QueryClient,
@@ -456,6 +464,14 @@ export function refreshTimeoutIfRefused(
   void queryClient.invalidateQueries({
     queryKey: [MY_CHAT_TIMEOUT_QUERY_ROOT],
   });
+}
+
+/**
+ * Re-reads Needs you after the member answered a card, or closed one, so its
+ * row leaves the section at once rather than at the next poll (#8301).
+ */
+export function refreshNeedsYou(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ queryKey: [NEEDS_YOU_QUERY_ROOT] });
 }
 
 /**
@@ -687,9 +703,7 @@ export async function sendMessage(
           kind: args.kind ?? "text",
           payload: (args.payload ?? undefined) as unknown as undefined,
           reply_to_id: args.replyToId ?? undefined,
-          attachments: attachments?.length
-            ? attachments.map(attachmentRequestBody)
-            : undefined,
+          attachments: messageAttachmentsBody(attachments),
           gif: args.gif ? gifRequestBody(args.gif) : undefined,
           mention_picks: intent.mentionPicks ?? undefined,
           role_picks: intent.rolePicks ?? undefined,
@@ -1300,12 +1314,17 @@ export interface EditMessageArgs extends RowTarget {
  * only into a cache that holds the row (`mergeHeldServerRow`): an edit of a
  * message the window no longer holds must not splice it back in out of
  * order, which would break older-page paging (#2775, #2871).
+ *
+ * A failure only rejects, with the API's answer: the composer keeps the edit
+ * open and says why itself, with Try again where it can work
+ * (`composerSendFailure`, #8544), so nothing is said here as well.
  */
 export async function editMessage(
   ctx: ChatActionContext,
   args: EditMessageArgs,
 ): Promise<void> {
-  await writeHeldRow(ctx, args, "Couldn't edit message", () =>
+  const quiet = { ...ctx, toast: undefined, onError: undefined };
+  await writeHeldRow(quiet, args, "Couldn't edit message", () =>
     ctx.apiClient.PATCH("/v1/channels/messages/{messageId}", {
       params: { path: { messageId: args.messageId } },
       body: {
@@ -1461,6 +1480,7 @@ export async function closePoll(
       params: { path: { messageId: args.messageId } },
     }),
   );
+  refreshNeedsYou(ctx.queryClient);
 }
 
 export interface CloseCardArgs extends RowTarget {
@@ -1490,6 +1510,7 @@ export async function closeCard(
       params: { path: { messageId: args.messageId } },
     }),
   );
+  refreshNeedsYou(ctx.queryClient);
 }
 
 export interface ScheduleFindTimeArgs extends RowTarget {
@@ -1517,74 +1538,6 @@ export async function scheduleFindTime(
       body: { option_id: args.optionId, event_id: args.eventId },
     }),
   );
-}
-
-/**
- * What a card action or a poll close needs when it is taken outside the
- * card's thread (the Activity page, #3897): no outbox, no optimistic row, and
- * no toast of its own, since the surface says what failed in its own words.
- */
-export interface DetachedCardContext {
-  queryClient: QueryClient;
-  apiClient: FrappApiClient;
-}
-
-/**
- * {@link actOnCard}'s route and cache contract for a card drawn outside its
- * thread: the same `POST …/actions`, and the same merge of the answer into
- * the channel's cache (when the channel is loaded), so the thread shows the
- * vote the moment the member goes back to it rather than a stale tally. The
- * thread's cache never goes stale by itself, so skipping the merge would
- * leave it wrong until a reload.
- *
- * Throws on a refusal; the caller words the failure.
- */
-export async function actOnDetachedCard(
-  ctx: DetachedCardContext,
-  args: CardActionArgs,
-): Promise<void> {
-  const { data, error, response } = await ctx.apiClient.POST(
-    "/v1/channels/messages/{messageId}/actions",
-    {
-      params: { path: { messageId: args.messageId } },
-      body: {
-        action_type: args.actionType,
-        // See `actOnCard` for the cast.
-        payload: (args.payload ?? undefined) as unknown as undefined,
-      },
-    },
-  );
-  if (error || !data) throwApiError(error, response, "Couldn't record action");
-  const body = data as { action?: RawChatMessageAction; updated?: boolean };
-  if (body.action) {
-    const action = body.action;
-    patchLoadedCache(ctx.queryClient, args.channelId, (cache) =>
-      body.updated
-        ? applyActionUpdate(cache, action)
-        : applyReactionInsert(cache, action),
-    );
-  }
-}
-
-/**
- * {@link closePoll} for a card drawn outside its thread: the same route, and
- * the closed row merged into the channel's cache when it is loaded. Returns
- * the row the server stamped. Throws on a refusal.
- */
-export async function closeDetachedPoll(
-  ctx: DetachedCardContext,
-  args: ClosePollArgs,
-): Promise<RawChatMessage> {
-  const { data, error, response } = await ctx.apiClient.POST(
-    "/v1/polls/{messageId}/close",
-    { params: { path: { messageId: args.messageId } } },
-  );
-  if (error || !data) throwApiError(error, response, "Couldn't close poll");
-  const row = data as RawChatMessage;
-  patchLoadedCache(ctx.queryClient, args.channelId, (cache) =>
-    mergeHeldServerRow(cache, row),
-  );
-  return row;
 }
 
 export interface CardActionArgs extends RowTarget {
@@ -1634,6 +1587,7 @@ export async function actOnCard(
           : applyReactionInsert(cache, action),
       );
     }
+    refreshNeedsYou(ctx.queryClient);
   } catch (err) {
     refreshTimeoutIfRefused(ctx.queryClient, err);
     const { message } = classifyChatError(err);

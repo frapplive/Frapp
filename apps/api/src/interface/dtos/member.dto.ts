@@ -181,4 +181,14 @@ export class DismissOpsNudgeDto {
   @IsString()
   @IsIn([...MEMBER_DISMISSAL_KEYS])
   module_key: string;
+
+  @ApiProperty({
+    required: false,
+    default: true,
+    description:
+      '`false` brings the card back: the Undo beside "Setup hidden" (#6563).',
+  })
+  @IsOptional()
+  @IsStrictBoolean()
+  dismissed?: boolean;
 }

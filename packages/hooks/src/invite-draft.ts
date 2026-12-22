@@ -7,17 +7,16 @@ import {
 } from "@repo/validation";
 import { DIRECTORY_WORDS as WORDS } from "./directory-page";
 import {
-  grantedRoleNames,
   NO_ROLE_LABEL,
   useInviteRoleChoices,
   type InviteRoleChoice,
 } from "./invite-role-choices";
+import { useInviteLink } from "./use-invite-link";
 import {
   chapterLinkExpiryLabel,
   useChapterLinks,
   useCreateChapterLink,
   useEmailInvites,
-  type ChapterLink,
 } from "./use-invites";
 
 /** The roles the invite sheet offers, as `useInviteRoleChoices` reads them. */
@@ -86,16 +85,6 @@ export function useInviteJoinsAs(roles: Roles) {
           : extras.filter((extra) => extra !== name),
       }),
     reset: () => setChosen(null),
-    /**
-     * Whether a chapter link grants exactly these roles, whichever of them
-     * it was made under (Everyone + Treasurer gives what Treasurer does).
-     */
-    fits: (link: Pick<ChapterLink, "role" | "extraRoles">) => {
-      if (primary === undefined) return false;
-      const want = new Set(grantedRoleNames(primary, extraRoles));
-      const gives = new Set(grantedRoleNames(link.role, link.extraRoles));
-      return want.size === gives.size && [...want].every((n) => gives.has(n));
-    },
   };
 }
 
@@ -105,18 +94,39 @@ export function useInviteJoinsAs(roles: Roles) {
  * with, and the chapter link that grants those same roles. Each platform
  * draws it and says the outcome its own way.
  */
-export function useInviteDraft({ open }: { open: boolean }) {
+export function useInviteDraft({
+  open,
+  copying,
+  mint,
+  onMakeFailed,
+}: {
+  open: boolean;
+} & Pick<
+  Parameters<typeof useInviteLink>[0],
+  "copying" | "mint" | "onMakeFailed"
+>) {
   const [emails, setEmails] = useState<string[]>([]);
   const [typed, setTyped] = useState("");
   const roles = useInviteRoleChoices();
   const joinsAs = useInviteJoinsAs(roles);
   const sending = useEmailInvites();
   const linksRead = useChapterLinks({ enabled: open });
-  const making = useCreateChapterLink();
-  const link =
-    linksRead.data?.links.find(
-      (entry) => entry.status === "pending" && joinsAs.fits(entry),
-    ) ?? null;
+  const {
+    link,
+    failed: linkFailed,
+    button: linkButton,
+  } = useInviteLink({
+    open,
+    pick:
+      joinsAs.primary === undefined
+        ? null
+        : { role: joinsAs.primary, extraRoles: joinsAs.extraRoles },
+    read: linksRead,
+    create: useCreateChapterLink(),
+    copying,
+    mint,
+    onMakeFailed,
+  });
 
   const all = typed.trim()
     ? dedupeEmails([...emails, ...splitAddresses(typed)])
@@ -128,12 +138,12 @@ export function useInviteDraft({ open }: { open: boolean }) {
       : joinsAs.primary === undefined
         ? WORDS.pickRoleFirst
         : bad.length === 1
-        ? WORDS.notAnAddress
-        : bad.length > 1
-          ? WORDS.notAddresses(bad.length)
-          : all.length > MAX_INVITE_EMAILS
-            ? WORDS.tooManyAddresses(MAX_INVITE_EMAILS)
-            : null;
+          ? WORDS.notAnAddress
+          : bad.length > 1
+            ? WORDS.notAddresses(bad.length)
+            : all.length > MAX_INVITE_EMAILS
+              ? WORDS.tooManyAddresses(MAX_INVITE_EMAILS)
+              : null;
 
   const take = (words: string) => {
     const parts = splitAddresses(words);
@@ -200,19 +210,9 @@ export function useInviteDraft({ open }: { open: boolean }) {
         },
       );
     },
-    makingLink: making.isPending,
-    /** What Make a link waits for: a role to make it at. */
-    linkUnmet: joinsAs.primary === undefined ? WORDS.pickRoleFirst : null,
-    /**
-     * Makes the link for exactly these roles. A link for any other set of
-     * roles keeps working (#8315), so this never stops one already shared.
-     */
-    makeLink: (failed: (error: unknown) => void) => {
-      if (joinsAs.primary === undefined) return;
-      making.mutate(
-        { role: joinsAs.primary, extraRoles: joinsAs.extraRoles },
-        { onError: failed },
-      );
-    },
+    /** The link row's one button: Copy link, Make a link, or Try again. */
+    linkButton,
+    /** The links couldn't be read, so the button offers Try again. */
+    linkFailed,
   };
 }

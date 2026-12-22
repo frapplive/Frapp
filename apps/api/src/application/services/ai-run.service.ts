@@ -13,9 +13,9 @@ import {
   AI_RUN_DEDUPE_KEY,
   AI_RUN_DEFAULT_MAX_ATTEMPTS,
   aiRunFailureMessage,
-  isAiEnabled,
   isAiRunRef,
 } from '#domain/utils/ai-runs';
+import { isAiEnabled } from '../../config/ai-config';
 import { AiRunRegistry } from './ai-run-registry';
 import {
   AiRunWorkerService,
@@ -23,7 +23,7 @@ import {
 } from '../workers/ai-run-worker.service';
 import { ServerError } from '#domain/errors/domain-error';
 
-/** The refusal every AI run route gives while `AI_ENABLED` is off. */
+/** The refusal every AI run route gives while the server has no AI. */
 function aiNotAvailable(): NotFoundException {
   return new NotFoundException({
     code: 'ai.not_available',
@@ -144,23 +144,6 @@ export class AiRunService {
       throw new NotFoundException('AI run not found');
     }
     return this.toView(run);
-  }
-
-  /**
-   * Runs the member started or that act for them, newest first. A run of the
-   * chapter's upkeep that only acts for them is left out (#4504).
-   */
-  async listForMember(
-    chapterId: string,
-    userId: string,
-    options: { kind?: string; limit: number },
-  ): Promise<AiRunView[]> {
-    if (!isAiEnabled()) throw aiNotAvailable();
-    const runs = await this.runs.listForMember(chapterId, userId, {
-      ...options,
-      upkeepKinds: this.registry.upkeepKinds(),
-    });
-    return runs.map((run) => this.toView(run));
   }
 
   private async canRead(run: AiRun, userId: string): Promise<boolean> {

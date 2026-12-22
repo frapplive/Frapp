@@ -20,14 +20,14 @@ import {
 } from "@repo/chat-core/block-copy";
 import { useUnblockAsk } from "@repo/hooks/ask-first";
 import { dmChannelIdOf } from "@repo/hooks/dm-search";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { useGetOrCreateDm } from "@repo/hooks/use-chat";
 import { useBlockedUserIds } from "@repo/hooks/use-chat-safety";
 import { AskFirst, BlockDialog } from "../chat/moderation-dialogs";
 import { chatAddress } from "../shell/open-channel";
 import type { MenuEntry } from "../ui/menu";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { MemberRolesDialog } from "./member-roles";
 
 type Asked = {
@@ -63,11 +63,16 @@ export function useDirectoryRowMenu(dir: Directory) {
         onSuccess: (data) => {
           const channelId = dmChannelIdOf(data);
           if (channelId) router.push(chatAddress(channelId, "direct"));
-          else toast({ line: startDmFailedTitle(row.name) });
+          else
+            errorToast({
+              line: startDmFailedTitle(row.name),
+              track: "row-menu: start dm failed title",
+            });
         },
         onError: (error) =>
-          toast({
-            line: `${startDmFailedTitle(row.name)}. ${errorCopy(error)}`,
+          errorToast({
+            line: failureLine(error, startDmFailedTitle(row.name)),
+            track: "row-menu: start dm failed title",
           }),
       },
     );
@@ -111,6 +116,7 @@ export function useDirectoryRowMenu(dir: Directory) {
         case "block":
           return {
             label: blockActionLabel(row.name || null),
+            track: "row-menu: block action label",
             icon: <S.block />,
             danger: true,
             onSelect: () => setAsked({ action, row }),
@@ -118,6 +124,7 @@ export function useDirectoryRowMenu(dir: Directory) {
         case "unblock":
           return {
             label: unblockActionLabel(row.name || null),
+            track: "row-menu: unblock action label",
             icon: <S.block />,
             onSelect: () => setAsked({ action, row }),
           };

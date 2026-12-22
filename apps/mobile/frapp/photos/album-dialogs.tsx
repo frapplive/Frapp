@@ -5,16 +5,16 @@ import {
   type PhotoAlbum,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { useFieldFailure } from "@repo/hooks/use-failure-line";
 import {
   ALBUM_TITLE_MAX_LENGTH,
   CONTROL_WORDS,
   PHOTOS_COPY,
   PHOTOS_WRITE_FAILED,
-  photosFailure,
 } from "@repo/validation";
-import { renameAlbum } from "@/lib/photos/album-writes";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 
 /** What the title dialog asks: a new album's title, or an album's new one. */
@@ -26,8 +26,8 @@ export type AlbumTitleAsk =
  * short dialog, as Resources asks New folder and Rename on the phone
  * (`resources/resource-dialogs.tsx`) and web asks both
  * (`apps/web/frapp/photos/album-dialogs.tsx`). The button waits for a
- * title, the field stops at the API's 80 characters, and a refusal is said
- * under the field. A new album opens once it is made (`onCreated`), the way
+ * title, the field stops at the API's 80 characters, and a title the API
+ * refuses is said under the field. A new album opens once it is made (`onCreated`), the way
  * Google Photos goes straight into a new album to add to it.
  */
 export function AlbumTitleDialog({
@@ -64,7 +64,7 @@ function AlbumTitleForm({
   const [title, setTitle] = useState(
     ask.kind === "rename" ? ask.album.title : "",
   );
-  const [problem, setProblem] = useState<string | null>(null);
+  const problem = useFieldFailure();
   // A ref, so a second press in the same frame doesn't send twice.
   const sending = useRef(false);
   const [pending, setPending] = useState(false);
@@ -75,29 +75,30 @@ function AlbumTitleForm({
     if (!trimmed || unchanged || sending.current) return;
     sending.current = true;
     setPending(true);
-    setProblem(null);
+    problem.clear();
     try {
       if (ask.kind === "create") {
-        try {
-          onCreated(await create.mutateAsync(trimmed));
-        } catch (error) {
-          setProblem(
-            photosFailure(
-              PHOTOS_WRITE_FAILED.create,
-              errorCopy(error, undefined, { serverWritesForMembers: true }),
-            ),
-          );
-        }
+        onCreated(await create.mutateAsync(trimmed));
       } else {
-        const refused = await renameAlbum(update, ask.album.id, trimmed);
-        if (refused) setProblem(refused);
-        else onClose();
+        await update.mutateAsync({ id: ask.album.id, title: trimmed });
+        onClose();
       }
+    } catch (error) {
+      const what = PHOTOS_WRITE_FAILED[ask.kind];
+      problem.say(
+        error,
+        errorCopy(error, what, { serverWritesForMembers: true }),
+        what,
+      );
     } finally {
       sending.current = false;
       setPending(false);
     }
   }
+  useFailureToast(problem.failure, {
+    track: "album-dialogs: title not saved",
+    retry: () => void save(),
+  });
 
   const words =
     ask.kind === "create" ? PHOTOS_COPY.createAlbum : PHOTOS_COPY.rename;
@@ -123,7 +124,7 @@ function AlbumTitleForm({
         </>
       }
     >
-      <Field label={PHOTOS_COPY.albumTitle} error={problem}>
+      <Field label={PHOTOS_COPY.albumTitle} error={problem.error}>
         <TextField
           autoFocus
           selectTextOnFocus
@@ -133,7 +134,7 @@ function AlbumTitleForm({
             ask.kind === "create" ? PHOTOS_COPY.titlePlaceholder : undefined
           }
           onChangeText={(next) => {
-            setProblem(null);
+            problem.clear();
             setTitle(next);
           }}
           onSubmitEditing={() => void save()}
@@ -168,6 +169,7 @@ export function ConfirmDialog({
   const running = useRef(false);
   return (
     <Dialog
+      track="album-dialogs: ask title"
       open={ask !== null}
       title={ask?.title ?? ""}
       line={ask?.body}
@@ -180,6 +182,7 @@ export function ConfirmDialog({
             onPress={onClose}
           />
           <Button
+            track="album-dialogs: ask action"
             variant="danger"
             label={ask?.action ?? ""}
             pending={pending}

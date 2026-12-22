@@ -1,12 +1,10 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
   Param,
   ParseUUIDPipe,
   Post,
-  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -31,9 +29,8 @@ import {
   CurrentUser,
 } from '../decorators/current-user.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
-import { CreatePollDto, ListPollsQueryDto, VoteDto } from '../dtos/poll.dto';
+import { VoteDto } from '../dtos/poll.dto';
 import { ChatMessageDto } from '../dtos/chat.dto';
-import { parseBooleanQueryParam } from '../utils/query-boolean';
 
 @ApiTags('Polls')
 @ApiBearerAuth()
@@ -46,26 +43,6 @@ export class PollController {
     private readonly pollService: PollService,
     private readonly rbacService: RbacService,
   ) {}
-
-  @Post('channels/:channelId/polls')
-  @RequirePermissions(SystemPermissions.POLLS_CREATE)
-  @ApiOperation({ summary: 'Create a poll in a channel' })
-  async createPoll(
-    @Param('channelId', ParseUUIDPipe) channelId: string,
-    @CurrentChapterId() chapterId: string,
-    @CurrentUser('id') userId: string,
-    @Body() dto: CreatePollDto,
-  ) {
-    return this.pollService.createPoll({
-      channelId,
-      chapterId,
-      senderId: userId,
-      question: dto.question,
-      options: dto.options,
-      expiresAt: dto.expires_at,
-      choiceMode: dto.choice_mode,
-    });
-  }
 
   @Post('polls/:messageId/vote')
   @RequirePermissions(SystemPermissions.MEMBERS_VIEW)
@@ -97,18 +74,6 @@ export class PollController {
     return { success: true };
   }
 
-  @Delete('polls/:messageId/vote')
-  @RequirePermissions(SystemPermissions.MEMBERS_VIEW)
-  @ApiOperation({ summary: 'Remove vote from a poll' })
-  async removeVote(
-    @Param('messageId', ParseUUIDPipe) messageId: string,
-    @CurrentChapterId() chapterId: string,
-    @CurrentUser('id') userId: string,
-  ) {
-    await this.pollService.removeVote(messageId, userId, chapterId);
-    return { success: true };
-  }
-
   @Post('polls/:messageId/close')
   // Any member reaches it, as with voting; the service decides. Its creator
   // may close a poll without `polls:create` (posting a card never needed it,
@@ -134,26 +99,6 @@ export class PollController {
         SystemPermissions.CHANNELS_MANAGE,
       ]),
     );
-  }
-
-  @Get('polls')
-  @RequirePermissions(SystemPermissions.POLLS_VIEW_ALL)
-  @ApiOperation({
-    summary: 'List polls across the chapter',
-    description:
-      "Chapter-wide poll list for dashboards (requires polls:view_all; not part of the default Everyone role). Supports channel filter, active=true|false filter, and limit. Each entry includes aggregate results plus the caller's own selections.",
-  })
-  async listPolls(
-    @CurrentChapterId() chapterId: string,
-    @CurrentUser('id') userId: string,
-    @Query() query: ListPollsQueryDto,
-  ) {
-    return this.pollService.listPolls(chapterId, {
-      channelId: query.channel_id,
-      active: parseBooleanQueryParam(query.active),
-      limit: query.limit,
-      userId,
-    });
   }
 
   @Get('polls/:messageId')

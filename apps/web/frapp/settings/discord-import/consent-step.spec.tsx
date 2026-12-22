@@ -2,7 +2,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const toast = vi.hoisted(() => vi.fn());
-vi.mock("../../ui/toast", () => ({ toast }));
+vi.mock("../../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 
 import { ConsentStep, DISCORD_NOTICE } from "./consent-step";
 
@@ -53,9 +56,11 @@ describe("ConsentStep", () => {
     render(<ConsentStep acknowledged={false} onChange={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Copy message" }));
     await waitFor(() =>
-      expect(toast).toHaveBeenCalledWith({
-        line: "Select the message and copy it manually.",
-      }),
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Select the message and copy it manually.",
+        }),
+      ),
     );
   });
 });

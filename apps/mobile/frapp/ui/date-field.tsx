@@ -62,7 +62,7 @@ type DateFieldProps = {
 };
 
 /**
- * A date is picked, never typed (P7.6). The pill reads the day written out
+ * A date is picked, never typed. The pill reads the day written out
  * ("Saturday, December 12", with the year only when it is not this one),
  * the same words as web's, and opens the phone's own calendar: on an
  * iPhone in a bubble right beside the pill, where each day tapped is the
@@ -165,7 +165,7 @@ type TimeFieldProps = {
 };
 
 /**
- * A time is picked, never typed (P7.6). The pill reads the time as a clock
+ * A time is picked, never typed. The pill reads the time as a clock
  * writes it ("6:30 PM"), the same words as web's, and opens the phone's own
  * time picker: on an iPhone the wheels in a bubble right beside the pill,
  * where a tap outside puts them away, never a sheet; on Android the

@@ -50,7 +50,8 @@ const state = vi.hoisted(() => ({
   meetingNotes: true,
   startMinutes: vi.fn(),
   sendTranscript: vi.fn(),
-  picked: null as null | { ok: true; text: string } | { ok: false; problem: string },
+  picked: null as
+    null | { ok: true; text: string } | { ok: false; problem: string },
   startNow: vi.fn(),
   ask: vi.fn(),
   page: { status: "loading" } as EventPage,
@@ -73,14 +74,12 @@ const state = vi.hoisted(() => ({
     { id: "ch1", name: "general", type: "TEXT", can_post: true },
     { id: "ch2", name: "brothers", type: "TEXT", can_post: true },
   ] as Record<string, unknown>[],
-  resolved: new Map<string, unknown>(),
   /** A Not tasks row's Assign and Make a task (#6062). */
   make: vi.fn(),
 }));
 
-vi.mock("@repo/hooks/use-frapp-links", () => ({
-  useFrappLinks: () => ({ resolved: state.resolved, isLoading: false }),
-}));
+// Attachments are `event-attachments.spec.tsx`'s.
+vi.mock("./event-attachments", () => ({ EventAttachments: () => null }));
 
 vi.mock("react-native", async () => {
   const { reactNativeStub, RenderingFlatList } =
@@ -129,6 +128,7 @@ vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
 vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../ui/toast")>()),
   toast: state.toast,
+  errorToast: (said: object) => state.toast({ ...said, tone: "error" }),
 }));
 vi.mock("@repo/hooks/start-minutes", () => ({
   MinutesStartError: class extends Error {},
@@ -137,7 +137,10 @@ vi.mock("@repo/hooks/start-minutes", () => ({
 // Upload a meeting transcript (#8045): what it sends is the hook's own
 // spec's; here, that the menu picks, starts the minutes and hands it on.
 vi.mock("@repo/hooks/meeting-transcript", () => ({
-  useSendMeetingTranscript: () => ({ send: state.sendTranscript, pending: false }),
+  useSendMeetingTranscript: () => ({
+    send: state.sendTranscript,
+    pending: false,
+  }),
 }));
 vi.mock("@/frapp/minutes/transcript-file", () => ({
   pickMeetingTranscript: async () => state.picked,
@@ -466,9 +469,7 @@ function postedAnswer(overrides: Partial<Posted>): Posted {
       ],
       overdue: 1,
       done: [task(8, "Book the DJ", "done", "Ada", true)],
-      notTasks: [
-        task(9, "Think about spring", null, "Unassigned · Suggested"),
-      ],
+      notTasks: [task(9, "Think about spring", null, "Unassigned · Suggested")],
       mine: 2,
     },
     ...overrides,
@@ -548,6 +549,8 @@ function draftMinutes(editor: Partial<MinutesEditor> = {}): Draft {
       clearFailure: vi.fn(),
       saveType: vi.fn(async () => true),
       saveReaders: vi.fn(async () => true),
+      linkEvent: vi.fn(),
+      unlinkEvent: vi.fn(),
       ...editor,
     },
   };
@@ -615,7 +618,10 @@ function makeable(): EventMinutes {
     ...answer,
     tasks: {
       ...answer.tasks,
-      notTasks: answer.tasks.notTasks.map((row) => ({ ...row, makeable: true })),
+      notTasks: answer.tasks.notTasks.map((row) => ({
+        ...row,
+        makeable: true,
+      })),
     },
   };
 }
@@ -735,58 +741,6 @@ describe("an event's screen on the phone", () => {
     expect(at("Third Floor Lounge")).toBeLessThan(at("Bring dues."));
   });
 
-  it("lists what is attached, opens a record, and locks one the reader can't open (#7924)", async () => {
-    state.resolved = new Map([
-      [
-        "document:d-1",
-        {
-          key: "document:d-1",
-          state: "ok",
-          title: "Rush budget",
-          date: null,
-          author: null,
-        },
-      ],
-      [
-        "document:d-2",
-        {
-          key: "document:d-2",
-          state: "hidden",
-          title: null,
-          date: null,
-          author: null,
-        },
-      ],
-    ]);
-    state.page = ready({
-      attachments: [
-        {
-          id: "a",
-          kind: "link",
-          url: "https://docs.google.com/x",
-          title: "Chapter agenda",
-        },
-        { id: "b", kind: "document", document_id: "d-1" },
-        { id: "c", kind: "document", document_id: "d-2" },
-        { id: "d", kind: "minutes", meeting_id: "m-1" },
-      ],
-    });
-    await draw();
-    const text = screenText(tree!);
-    expect(text).toContain("Attachments");
-    expect(text).toContain("Chapter agenda");
-    expect(text).toContain("docs.google.com");
-    expect(text).toContain("Rush budget");
-    expect(text).toContain("You don't have access");
-    await press("Rush budget, Chapter Files");
-    expect(state.push).toHaveBeenCalledWith("/resource-file?id=d-1");
-    expect(labelled("You don't have access, Document")).toEqual([]);
-    // Minutes go by their own screen, which reads them and hands them on
-    // to their meeting's screen or the editor.
-    await press("Minutes");
-    expect(state.push).toHaveBeenCalledWith("/meeting?id=m-1");
-  });
-
   it("asks to be excused from a sheet: Send stays held until there is a reason", async () => {
     state.page = ready({ myExcuse: { kind: "offer" } });
     await draw();
@@ -802,6 +756,22 @@ describe("an event's screen on the phone", () => {
       { eventId: "e1", reason: "family thing" },
       expect.anything(),
     );
+  });
+
+  it("shows Draft restored when Ask to be excused reopens on kept words, and Discard empties it", async () => {
+    state.page = ready({ myExcuse: { kind: "offer" } });
+    await draw();
+    await press(EVENT_PAGE_WORDS.ask);
+    await act(async () => field().props.onChangeText("family thing"));
+    await press("Close");
+
+    await press(EVENT_PAGE_WORDS.ask);
+    expect(screenText(tree!)).toContain("Draft restored");
+    expect(field().props.value).toBe("family thing");
+
+    await press("Discard");
+    expect(field().props.value).toBe("");
+    expect(screenText(tree!)).not.toContain("Draft restored");
   });
 
   it("opens the ask once from a link's excuse mark, when one can be asked", async () => {
@@ -1373,9 +1343,11 @@ describe("an event's screen on the phone", () => {
       index: 9,
       body: { text: "Think about spring", assignee_ids: ["u3"] },
     });
-    expect(state.toast).toHaveBeenCalledWith({
-      line: AI_SUGGESTION_COPY.created,
-    });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: AI_SUGGESTION_COPY.created,
+      }),
+    );
   });
 
   it("makes nothing when Assign is left without Done, and offers it only on Not tasks (#6062)", async () => {
@@ -1501,15 +1473,15 @@ describe("an event's screen on the phone", () => {
     try {
       await draw();
       const tabs = tree!.root
-        .findAll(
-          (node) => node.props.accessibilityRole === "tab",
-        )
+        .findAll((node) => node.props.accessibilityRole === "tab")
         .map((node) => String(node.props.accessibilityLabel));
       expect([...new Set(tabs)]).toEqual(["Agenda", "People"]);
       const text = screenText(tree!);
       expect(text).toContain("New business");
       // The tab names it, so the panel doesn't say Agenda again.
-      expect(text.split("\n").filter((line) => line === "Agenda")).toHaveLength(1);
+      expect(text.split("\n").filter((line) => line === "Agenda")).toHaveLength(
+        1,
+      );
     } finally {
       state.agenda = { visible: false };
     }
@@ -1745,7 +1717,11 @@ describe("an event's screen on the phone", () => {
     expect(bar.props.main.label).toBe("Take attendance");
     expect(bar.props.options).toBeUndefined();
     expect(
-      tree!.root.findAll((node) => Array.isArray(node.props.entries) && node.props.label === MINUTES_BAR_WORDS.title),
+      tree!.root.findAll(
+        (node) =>
+          Array.isArray(node.props.entries) &&
+          node.props.label === MINUTES_BAR_WORDS.title,
+      ),
     ).toHaveLength(0);
     const text = screenText(tree!);
     expect(text).not.toContain(MINUTES_BAR_WORDS.open);
@@ -1861,18 +1837,22 @@ describe("an event's screen on the phone", () => {
         transcript: "Tess: Call to order",
       }),
     );
-    expect(state.toast).toHaveBeenCalledWith({
-      line: MEETING_TRANSCRIPT_COPY.sent,
-    });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: MEETING_TRANSCRIPT_COPY.sent,
+      }),
+    );
 
     // A file it can't read is said, and nothing is started or sent.
     state.startMinutes.mockClear();
     state.sendTranscript.mockClear();
     state.picked = { ok: false, problem: MEETING_TRANSCRIPT_COPY.wrongType };
     await act(async () => upload.onSelect());
-    expect(state.toast).toHaveBeenCalledWith({
-      line: MEETING_TRANSCRIPT_COPY.wrongType,
-    });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: MEETING_TRANSCRIPT_COPY.wrongType,
+      }),
+    );
     expect(state.startMinutes).not.toHaveBeenCalled();
     expect(state.sendTranscript).not.toHaveBeenCalled();
     state.minutesBar = null;
@@ -1953,8 +1933,8 @@ describe("an event's screen on the phone", () => {
     expect(
       tree!.root.findAll(
         (node) =>
-          node.props.accessibilityLabel ===
-            RECORDING_SCREEN_WORDS.recording && node.props.accessible,
+          node.props.accessibilityLabel === RECORDING_SCREEN_WORDS.recording &&
+          node.props.accessible,
       ),
     ).not.toHaveLength(0);
     await pickTabIfAny("Notes");
@@ -2026,9 +2006,7 @@ describe("an event's screen on the phone", () => {
     state.minutesBar = { line: null, draftId: null };
     state.liveRecordings = [{ event_id: "other", user_id: "u2" }];
     await draw();
-    expect(screenText(tree!)).not.toContain(
-      RECORDING_SCREEN_WORDS.recording,
-    );
+    expect(screenText(tree!)).not.toContain(RECORDING_SCREEN_WORDS.recording);
     let bar = tree!.root.find((node) => node.props.main !== undefined);
     expect(bar.props.main.label).toBe(MINUTES_BAR_WORDS.start);
     expect(bar.props.main.symbol).toBe("mic");
@@ -2046,9 +2024,7 @@ describe("an event's screen on the phone", () => {
     state.liveRecordings = [{ event_id: "e1", user_id: "u2" }];
     await draw();
     expect(state.liveRecordingsRead.every((enabled) => !enabled)).toBe(true);
-    expect(screenText(tree!)).not.toContain(
-      RECORDING_SCREEN_WORDS.recording,
-    );
+    expect(screenText(tree!)).not.toContain(RECORDING_SCREEN_WORDS.recording);
   });
 
   it("tells the recorder whether its notes are on screen, and shows them when asked (#8045)", async () => {
@@ -2318,9 +2294,7 @@ describe("an event's screen on the phone", () => {
     expect(shown.setKind).toHaveBeenCalledWith("task");
     await press(SUGGESTION_KIND_COPY.createEvent);
     expect(shown.eventSeed).toHaveBeenCalledWith(null);
-    expect(state.push).toHaveBeenCalledWith(
-      "/event-new?made-from=suggestion",
-    );
+    expect(state.push).toHaveBeenCalledWith("/event-new?made-from=suggestion");
     // What New event calls once it made the event names it on the suggestion.
     handedSuggestionEvent()!.onCreated("e9", "Bus day");
     expect(shown.madeEvent).toHaveBeenCalledWith("e9", "Bus day");

@@ -160,6 +160,7 @@ export function FindTimeCard({
                   : findTimeCountsLine(counts)}
               </CardLine>
               <Choice
+                track="find-time-card: label"
                 size="small"
                 label={label}
                 clearable

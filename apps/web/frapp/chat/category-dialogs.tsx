@@ -46,6 +46,7 @@ export function CategoryDialogs({
         ) : null}
       </Dialog>
       <Dialog
+        track="category-dialogs: delete title"
         open={deleting !== null}
         onOpenChange={(open) => (open ? undefined : onCloseDelete())}
         title={WORDS.deleteTitle(deleting?.name ?? "")}

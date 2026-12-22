@@ -232,7 +232,7 @@ describe("pickAndSetProfilePhoto", () => {
       ),
     );
 
-    await expect(run()).resolves.toEqual({
+    await expect(run()).resolves.toMatchObject({
       status: "refused",
       reason: "Couldn't upload that photo. Try again in a moment.",
     });

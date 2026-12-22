@@ -2,8 +2,6 @@
 
 How the Frapp team tells whether Ask's answers are good, from records that hold no text (#4902). The rules are in [`spec/behavior/ai.md` § Stored AI text](../../spec/behavior/ai.md#stored-ai-text) and [§ Feedback on an answer](../../spec/behavior/ai.md#feedback-on-an-answer); the table shapes are the migration's (`20261113203728_ai_ask_traces_and_feedback.sql`). When a member chooses to send the words of an answer, that is a report, and reading it is on [`ai-stored-text.md`](ai-stored-text.md).
 
-> **Not running in production yet (2026-11-13; on outside production since 2026-11-15).** Only the tool loop calls `AskTraceService.record` (#4899), and production keeps it off unless the server sets `ASK_AGENT=on`. With it off no trace is written, so a thumbs or a tap on any answer is refused as not found and the tables stay empty.
-
 ## What is kept
 
 | Table | One row per | Holds |
@@ -110,4 +108,4 @@ The trace says what the turn did, not what was asked. For the words, the member 
 
 ## The same numbers in PostHog
 
-Each turn also sends `ai-answer-finished`, one `ai-answer-tool-called` per tool call, and the thumbs and taps send `ai-answer-rated`, `ai-answer-rating-cleared` and `ai-answer-signal`. Their properties are listed in [`spec/behavior/observability.md` § AI answer events](../../spec/behavior/observability.md#ai-answer-events). PostHog is the place for trends and funnels (how often a source is opened, Try again after a down); the database is the place to join a thumbs to its turn's steps. A chapter that has turned analytics off sends no events, and its traces are still kept.
+Each turn also sends `ai-answer-finished`, one `ai-answer-tool-called` per tool call, and the thumbs and taps send `ai-answer-rated`, `ai-answer-rating-cleared` and `ai-answer-signal`. What they may never carry is in [`spec/behavior/observability.md` § AI question events](../../spec/behavior/observability.md#ai-question-events). PostHog is the place for trends and funnels (how often a source is opened, Try again after a down); the database is the place to join a thumbs to its turn's steps. A chapter that has turned analytics off sends no events, and its traces are still kept.

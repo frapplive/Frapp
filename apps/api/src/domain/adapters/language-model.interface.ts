@@ -15,11 +15,6 @@
  * - `structured`: one JSON value matching a schema, through the provider's
  *   structured output mode. Never a forced tool call: current Claude models
  *   refuse a forced `tool_choice`.
- * - `cited`: prose plus the quotes it rests on, each naming the source it was
- *   taken from. The adapter says what the model quoted; whether a quote is
- *   really in its source is the gateway's check, not the provider's
- *   (decision 4). A request with no sources is plain prose.
- *
  * - `agent` (#4899): one round of a loop the caller owns. The model is
  *   offered tools and either calls some or writes the answer, citing what
  *   earlier calls returned. The adapter runs no tool and makes no second
@@ -27,7 +22,7 @@
  *   results as the next round. So every round is one metered call, and what
  *   a tool may do is decided in Frapp, not by a provider's tool runner.
  *
- * The first two never combine: a provider's structured output mode and its
+ * The two never combine: a provider's structured output mode and its
  * citations are mutually exclusive, so a feature that needs both makes two
  * calls (`spec/architecture/README.md` §13, Citation protocol).
  */
@@ -46,9 +41,20 @@ export type LanguageModelEffort = 'low' | 'medium' | 'high';
 export interface LanguageModelMessage {
   role: 'user' | 'assistant';
   content: string;
+  /**
+   * Photos the member attached, read ahead of `content` (#8327). A user
+   * message's only: the question they were sent with.
+   */
+  images?: readonly LanguageModelImage[];
 }
 
-/** One source a `cited` request may quote. `id` is Frapp's id for it. */
+/** A photo a model is shown: its bytes, base64, and the type they sniffed as. */
+export interface LanguageModelImage {
+  mediaType: 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp';
+  data: string;
+}
+
+/** One source an `agent` round may quote. `id` is Frapp's id for it. */
 export interface LanguageModelSource {
   id: string;
   title: string;
@@ -111,6 +117,8 @@ export interface LanguageModelUsage {
   outputTokens: number;
   /** Input tokens the provider served from its cache, already in `inputTokens`. */
   cachedInputTokens: number;
+  /** Input tokens written to the provider's cache, already in `inputTokens`. */
+  cacheCreationInputTokens: number;
 }
 
 interface LanguageModelRequestBase {
@@ -123,17 +131,18 @@ interface LanguageModelRequestBase {
   maxOutputTokens: number;
   effort?: LanguageModelEffort;
   signal?: AbortSignal;
+  /**
+   * Let the provider reuse the unchanged start of the request (the system
+   * text, and for an `agent` request its tools and rounds so far) from its
+   * cache. The cached prefix must be the same bytes from call to call.
+   */
+  cache?: boolean;
 }
 
 export interface StructuredLanguageModelRequest extends LanguageModelRequestBase {
   kind: 'structured';
   /** JSON Schema for the one value the model must return. */
   schema: Record<string, unknown>;
-}
-
-export interface CitedLanguageModelRequest extends LanguageModelRequestBase {
-  kind: 'cited';
-  sources: LanguageModelSource[];
 }
 
 export interface AgentLanguageModelRequest extends LanguageModelRequestBase {
@@ -153,18 +162,10 @@ export interface AgentLanguageModelRequest extends LanguageModelRequestBase {
    * before this one name them.
    */
   mustAnswer?: boolean;
-  /**
-   * Let the provider reuse the unchanged start of the request (the tools,
-   * the system text, the rounds so far) from its cache. So `system` and
-   * `tools` must be the same bytes from round to round.
-   */
-  cache?: boolean;
 }
 
 export type LanguageModelRequest =
-  | StructuredLanguageModelRequest
-  | CitedLanguageModelRequest
-  | AgentLanguageModelRequest;
+  StructuredLanguageModelRequest | AgentLanguageModelRequest;
 
 export interface LanguageModelCompletion {
   outcome: 'completed';
@@ -172,8 +173,8 @@ export interface LanguageModelCompletion {
   /** The parsed JSON value of a `structured` request; absent otherwise. */
   object?: unknown;
   /**
-   * What a `cited` request quoted, or an `agent` request quoted from its
-   * rounds' results, unchecked; empty otherwise.
+   * What an `agent` request quoted from its rounds' results, unchecked;
+   * empty otherwise.
    */
   citations: LanguageModelCitation[];
   /**

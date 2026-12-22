@@ -79,11 +79,13 @@ export type RowKit = {
   quotes?: ReplyQuotes;
   /**
    * The message's menu: the five rows and More (`messageMenu`). `photos` are
-   * the message's photos where its row has read them, for Download (#7567).
+   * the message's photos where its row has read them, for Download (#7567);
+   * `pressedFileId` the file it was opened on, for Copy Image (#8634).
    */
   menuOf: (
     message: ChatMessage,
     photos?: readonly ViewerImage[],
+    pressedFileId?: string | null,
   ) => readonly MenuEntry[];
   /** Reply, where the member can. */
   canReply: boolean;

@@ -45,11 +45,9 @@ import {
   assertManifestDestination,
   assertSafeObjectPath,
   assertStorageBackupTarget,
-  assertStorageMoveTarget,
   backupKey,
   budgetStopVerdict,
   checkDeletionSanity,
-  countByBucket,
   downloadObject,
   isMissingObjectError,
   knownGapIds,
@@ -58,10 +56,8 @@ import {
   listBuckets,
   listedByBucket,
   mirrorDestination,
-  moveShortfall,
   objectId,
   parseOffsiteListing,
-  planMove,
   planSync,
   runPool,
   settleManifest,
@@ -121,20 +117,10 @@ async function awsAsync(args, { endpoint, allowFailure = false } = {}) {
 }
 
 function parseArgs(argv) {
-  const opts = { mode: argv[0], prefix: "storage", dryRun: false, bucket: null, path: null, fromPrefix: null, sample: null };
+  const opts = { mode: argv[0], prefix: "storage", dryRun: false, bucket: null, path: null };
   for (let i = 1; i < argv.length; i += 1) {
     switch (argv[i]) {
       case "--prefix": opts.prefix = argv[++i]; break;
-      case "--from-prefix": opts.fromPrefix = argv[++i]; break;
-      case "--sample": {
-        const n = Number(argv[++i]);
-        if (!Number.isInteger(n) || n < 1) {
-          console.error("--sample takes a whole number of files per bucket, 1 or more");
-          process.exit(2);
-        }
-        opts.sample = n;
-        break;
-      }
       case "--bucket": opts.bucket = argv[++i]; break;
       case "--path": opts.path = argv[++i]; break;
       case "--dry-run": opts.dryRun = true; break;
@@ -722,139 +708,12 @@ async function runVerify(opts) {
   }
 }
 
-/** The target's own listing of `buckets`, for a move. Never names a folder. */
-async function listTarget({ supabaseUrl, serviceKey, buckets }) {
-  const present = [];
-  for (const bucket of buckets) {
-    try {
-      present.push(...(await listBucketObjects({ supabaseUrl, serviceKey, bucket })));
-    } catch (err) {
-      throw new Error(err.message.replace(new RegExp(`^Listing ${bucket}/.* failed`), `Listing ${bucket} failed`));
-    }
-  }
-  return present;
-}
-
-/**
- * The files half of the chapter move (#7334): copy what staging's mirror holds
- * into the Storage `SUPABASE_URL` names. Runbook:
- * docs/ops/database/chapter-move.md § The files.
- *
- * It reads the mirror and never staging's own Storage, so it needs no staging
- * credential and cannot change staging. It only adds to the target: a file
- * already there with the mirror's size and etag is left alone, nothing is
- * deleted, and a run that stopped half way is run again and carries on.
- *
- * It prints counts and never a path, in CI or out of it. A move's log is the
- * evidence that gets pasted into an issue, and a path carries a chapter's id
- * and a member's filename.
- */
-async function runMove(opts) {
-  const supabaseUrl = requireEnv("SUPABASE_URL");
-  const serviceKey = requireEnv("SUPABASE_SERVICE_ROLE_KEY");
-  const s3Bucket = requireEnv("BACKUP_S3_BUCKET");
-  const endpoint = requireEnv("BACKUP_S3_ENDPOINT");
-  const fromPrefix = opts.fromPrefix;
-  const counts = (label, records) => {
-    console.log(`${label}: ${records.length} file(s)`);
-    for (const line of countByBucket(records)) console.log(`  ${line}`);
-  };
-
-  const tmp = mkdtempSync(join(tmpdir(), "storage-move-"));
-  try {
-    const manifest = readManifest({ bucket: s3Bucket, prefix: fromPrefix, endpoint, tmp });
-    if (!manifest) throw new Error(`No manifest at ${fromPrefix}/manifest.json: there is nothing to move.`);
-    console.log(`Source: the mirror under '${fromPrefix}', as of its backup at ${manifest.generated_at}.`);
-    console.log(
-      `Not in any mirror, so not moved: ${[...NEVER_BACKED_UP_BUCKETS].join(", ")}.` +
-        (opts.sample ? ` Sample: the first ${opts.sample} file(s) of each bucket.` : ""),
-    );
-
-    const wantedBuckets = planMove({ manifest, samplePerBucket: opts.sample }).buckets;
-    const targetBuckets = new Set(await listBuckets({ supabaseUrl, serviceKey }));
-    const absent = wantedBuckets.filter((bucket) => !targetBuckets.has(bucket));
-    if (absent.length > 0) {
-      throw new Error(
-        `The target has no bucket named ${absent.join(", ")}. Migrations create the buckets, so the target ` +
-          "is behind the source: bring it to the same migrations first.",
-      );
-    }
-
-    const plan = planMove({
-      manifest,
-      present: await listTarget({ supabaseUrl, serviceKey, buckets: wantedBuckets }),
-      samplePerBucket: opts.sample,
-    });
-    const megabytes = (plan.copy.reduce((sum, o) => sum + (o.size ?? 0), 0) / 1024 / 1024).toFixed(1);
-    counts(`To copy (${megabytes} MB)`, plan.copy);
-    counts("Already in the target, same size and etag", plan.already);
-    if (plan.lost.length > 0) counts("In the manifest but lost offsite, so not copyable", plan.lost);
-    if (opts.dryRun) {
-      console.log("Dry run: nothing was copied.");
-      return;
-    }
-
-    const copied = await runPool(
-      plan.copy,
-      { limit: TRANSFER_CONCURRENCY, maxFailures: MAX_TRANSFER_FAILURES },
-      async (obj, slot) => {
-        try {
-          assertSafeObjectPath(obj.path);
-          const scratch = join(tmp, `obj-${slot}`);
-          await awsAsync(
-            ["s3", "cp", `s3://${s3Bucket}/${backupKey(fromPrefix, obj.bucket, obj.path)}`, scratch, "--only-show-errors"],
-            { endpoint },
-          );
-          const body = readFileSync(scratch);
-          await withRetry(() =>
-            uploadObject({ supabaseUrl, serviceKey, bucket: obj.bucket, path: obj.path, body, contentType: obj.mime_type }),
-          );
-        } catch (err) {
-          const segments = obj.path.split("/").map(encodeURIComponent).join("/");
-          throw new Error(withoutPaths(err.message, [obj.path, segments, encodeURIComponent(obj.path)]));
-        }
-      },
-    );
-    counts("Copied", copied.done);
-
-    // The target's own listing is the proof, not the count of calls that
-    // returned: it is what a member's app will be served from.
-    const wanted = [...plan.copy, ...plan.already];
-    const short = moveShortfall({ wanted, present: await listTarget({ supabaseUrl, serviceKey, buckets: wantedBuckets }) });
-
-    const problems = [];
-    if (copied.failures.length > 0) {
-      const reasons = [...new Set(copied.failures.map((f) => `${f.item.bucket}: ${f.error.message}`))].slice(0, 5);
-      problems.push(
-        `${copied.failures.length} copy(ies) failed` +
-          (copied.failures.length >= MAX_TRANSFER_FAILURES ? ", and the run stopped there" : "") +
-          `:\n${reasons.map((r) => `  - ${r}`).join("\n")}`,
-      );
-    }
-    if (short.length > 0) {
-      problems.push(`${short.length} file(s) are not in the target at the mirror's size:\n  ${countByBucket(short).join("\n  ")}`);
-    }
-    if (plan.lost.length > 0) {
-      problems.push(
-        `${plan.lost.length} file(s) the manifest lists have no copy offsite, so the mirror cannot supply them:\n  ` +
-          countByBucket(plan.lost).join("\n  "),
-      );
-    }
-    if (problems.length > 0) {
-      throw new Error(`The move is not complete. Fix the cause and run it again; it carries on where it stopped.\n${problems.join("\n")}`);
-    }
-    console.log(`Done: the target holds all ${wanted.length} file(s) at the mirror's sizes.`);
-  } finally {
-    rmSync(tmp, { recursive: true, force: true });
-  }
-}
-
 const opts = parseArgs(process.argv.slice(2));
-const modes = { backup: runBackup, restore: runRestore, rehearse: runRehearsal, verify: runVerify, move: runMove };
+const modes = { backup: runBackup, restore: runRestore, rehearse: runRehearsal, verify: runVerify };
 const run = modes[opts.mode];
 
 if (!run) {
-  console.error(`Usage: storage-backup-run.mjs <backup|restore|rehearse|verify|move> [options]`);
+  console.error(`Usage: storage-backup-run.mjs <backup|restore|rehearse|verify> [options]`);
   process.exit(2);
 }
 
@@ -862,24 +721,13 @@ if (!run) {
 // that compared SUPABASE_URL to .github/environments.json; a local rehearsal
 // with production credentials would otherwise write a canary into production.
 function fenceTarget() {
-  if (opts.mode !== "move") {
-    if (opts.fromPrefix || opts.sample) throw new Error("--from-prefix and --sample belong to `move` only.");
-    const target = assertStorageBackupTarget({
-      supabaseUrl: process.env.SUPABASE_URL,
-      prefix: opts.prefix,
-      mode: opts.mode,
-      expectedEnvironment: process.env.BACKUP_ENVIRONMENT || undefined,
-    });
-    console.log(`Target: ${target.environment} (${target.projectRef}) prefix '${opts.prefix}'.`);
-    return target;
-  }
-  // A move puts one environment's mirror into another's Storage on purpose,
-  // which is what the fence above refuses, so it has its own.
-  if (opts.prefix !== "storage" || opts.bucket || opts.path) {
-    throw new Error("`move` takes --from-prefix, --sample and --dry-run. It copies every bucket in the mirror.");
-  }
-  const target = assertStorageMoveTarget({ supabaseUrl: process.env.SUPABASE_URL, fromPrefix: opts.fromPrefix });
-  console.log(`Move: ${target.source}'s mirror into ${target.environment}${target.projectRef ? ` (${target.projectRef})` : ""}.`);
+  const target = assertStorageBackupTarget({
+    supabaseUrl: process.env.SUPABASE_URL,
+    prefix: opts.prefix,
+    mode: opts.mode,
+    expectedEnvironment: process.env.BACKUP_ENVIRONMENT || undefined,
+  });
+  console.log(`Target: ${target.environment} (${target.projectRef}) prefix '${opts.prefix}'.`);
   return target;
 }
 

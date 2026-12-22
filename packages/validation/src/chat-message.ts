@@ -112,6 +112,9 @@ export const CHAT_MESSAGE_KINDS = [
   // A prospect's yes to a bid, posted to the # Rush channel (#6561). Written
   // only by the server; a build that doesn't know it shows `content`.
   "bid_accepted",
+  // The day's sign-ups in the recruitment card channel (#5985): the day, and
+  // nobody's name. Written only by the server.
+  "rush_signups",
 ] as const;
 
 export const SendChatMessageSchema = z.object({
@@ -128,3 +131,11 @@ export const SendChatMessageSchema = z.object({
   payload: z.record(z.string(), z.unknown()).optional(),
   reply_to_id: z.string().uuid().optional(),
 });
+
+/**
+ * How many photos and files one message carries, on web and on the phone,
+ * and so how many upload links one request for a pick may ask for
+ * (`POST /v1/channels/{id}/upload-urls`, #8530). A pick, paste or drop past
+ * it keeps the first ones; iMessage and Discord both stop at 10.
+ */
+export const CHAT_FILE_LIMIT = 10;

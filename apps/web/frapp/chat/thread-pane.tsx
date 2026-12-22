@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   useCallback,
   useEffect,
@@ -10,12 +11,16 @@ import {
   type ReactNode,
 } from "react";
 import type { ViewerImage } from "@repo/chat-core/attachments";
-import type { ComposerTarget } from "@repo/chat-core/composer-target";
+import {
+  type ComposerTarget,
+  editTargetFor,
+} from "@repo/chat-core/composer-target";
 import type {
   MemberLookup,
   MessageActions,
 } from "@repo/chat-core/message-actions";
 import type { ClosableCardKind } from "@repo/chat-core/chat-client";
+import type { ComposerHold } from "@repo/chat-core/composer-hold";
 import {
   closableCardKind,
   messageMenuInputFor,
@@ -44,11 +49,13 @@ import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { scrollWithin } from "../ui/scroll-within";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { threadTitle } from "@repo/hooks/chat-row-facts";
+import { useThreadMessages } from "@repo/hooks/thread-messages";
+import { useRosterCatchUp } from "@repo/hooks/use-members";
 import { useComposerSendLater } from "@repo/hooks/use-scheduled-messages";
 import { S } from "../ui/symbol";
-import { Composer, ComposerClosed } from "./composer";
+import { Composer, ComposerClosed, ComposerHeld } from "./composer";
 import { ScheduledLine } from "./scheduled";
 import { useChapterModules } from "./chapter-modules";
 import {
@@ -87,6 +94,8 @@ export type ThreadTools = {
   canReply: boolean;
   /** And post in the channel, which an edit of the first message needs. */
   canPost: boolean;
+  /** Timed out or muted in the channel (#8299): the box that says so. */
+  held: ComposerHold | null;
   isAuditLog: boolean;
   /**
    * The channel's row writes (`useChatChannel`): `null` for the first
@@ -240,6 +249,10 @@ export function ThreadPane({
     viewerId,
   );
   const rows = useMemo(() => decorateThread(blocked.rows), [blocked.rows]);
+  // As the conversation: a new member is named above their reply. The
+  // channel's own catch-up never sees replies, nor a first message it
+  // doesn't hold.
+  useRosterCatchUp([], useThreadMessages(root, thread.messages));
 
   const draftKey = `${channelId}:${rootId}`;
   const [{ text: draft, picks: draftPicks }, setDraftState] = useState(
@@ -291,7 +304,11 @@ export function ThreadPane({
   const sendLater = useComposerSendLater(channelId, isOffline, rootId);
   // A reply that didn't send stays as a row with Retry; the toast says why.
   const notSent = useCallback((error: string | null) => {
-    if (error) toast({ line: `${SIDE_PANE_WORDS.replyNotSent} ${error}` });
+    if (error)
+      errorToast({
+        line: `${SIDE_PANE_WORDS.replyNotSent} ${error}`,
+        track: "thread-pane: reply not sent",
+      });
   }, []);
   const {
     authorOf,
@@ -313,6 +330,7 @@ export function ThreadPane({
     canManage,
     canReply,
     canPost,
+    held,
     isAuditLog,
     act,
     memberCount,
@@ -327,7 +345,11 @@ export function ThreadPane({
   const [closingCard, setClosingCard] = useState<ClosingCard | null>(null);
 
   const menuOf = useCallback(
-    (message: ChatMessage, photos?: readonly ViewerImage[]): MenuEntry[] => {
+    (
+      message: ChatMessage,
+      photos?: readonly ViewerImage[],
+      pressedFileId?: string | null,
+    ): MenuEntry[] => {
       const first = message.id === rootId;
       // The first message edits as a channel post; a reply as a reply. The
       // rules both apps share (#6997), Copy text's masking among them.
@@ -360,6 +382,7 @@ export function ThreadPane({
         copyText,
         // Download (#7567): the photos of a message that is still there.
         photos: message.is_deleted ? [] : photos,
+        pressedFileId,
         sentAt: message.created_at,
         // In a thread only its first message pins and has a link; a reply
         // isn't in the channel's list for Mark unread to move to.
@@ -380,12 +403,7 @@ export function ThreadPane({
           mention: undefined,
           reply: () => undefined,
           thread: () => undefined,
-          edit: () =>
-            setTarget({
-              kind: "edit",
-              messageId: message.id,
-              text: message.content,
-            }),
+          edit: () => setTarget(editTargetFor(message)),
           copyText: () => copy(copyText ?? "", MESSAGE_MENU_WORDS.copied),
           togglePinned: () =>
             void setPinned(message.id, !message.is_pinned).catch(
@@ -427,6 +445,7 @@ export function ThreadPane({
     ],
   );
 
+  const pane = useRef<HTMLElement | null>(null);
   const list = useRef<HTMLDivElement | null>(null);
   const kit = useMemo<RowKit>(
     () => ({
@@ -586,7 +605,12 @@ export function ThreadPane({
       onSelect: () =>
         void thread
           .setFollow(following ? "none" : "following")
-          .catch(() => toast({ line: SIDE_PANE_WORDS.followFailed })),
+          .catch((error: unknown) =>
+            errorToast({
+              line: failureLine(error, SIDE_PANE_WORDS.followFailed),
+              track: "thread-pane: follow failed",
+            }),
+          ),
     },
   ];
 
@@ -705,6 +729,7 @@ export function ThreadPane({
 
   return (
     <Pane
+      ref={pane}
       width={back ? "fill" : "side"}
       aria-label={SIDE_PANE_WORDS.thread}
       // Escape closes the thread, or goes back from it in a narrow window,
@@ -747,13 +772,17 @@ export function ThreadPane({
           mentions={mentions}
           draftPicks={draftPicks}
           onDraftPicksChange={setDraftPicks}
-          onSend={(text, _attachments, mentionPicks, rolePicks) => {
+          uploadTo={channelId}
+          uploadThreadRootId={rootId}
+          dropZone={pane}
+          onSend={(text, attachments, mentionPicks, rolePicks) => {
             void sendReply(
               text,
               undefined,
               mentionPicks,
               undefined,
               rolePicks,
+              attachments,
             ).then(({ error }) => notSent(error));
             // Refused before it becomes a row (signed out): the words, and
             // the people picked in them, stay in the box rather than vanish.
@@ -780,6 +809,11 @@ export function ThreadPane({
             })
           }
           sendLater={sendLater}
+        />
+      ) : held ? (
+        <ComposerHeld
+          hold={held}
+          className={cn("fr:pt-2 fr:pb-3.5", edgeClass)}
         />
       ) : (
         <ComposerClosed line={COMPOSER_WORDS.readOnly(name)} />

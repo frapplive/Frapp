@@ -2,44 +2,55 @@ import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
+  path: "/messages",
+  search: "",
   channelId: null as string | null,
-  channels: [] as { id: string; name: string; type: string }[],
 }));
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/messages",
+  usePathname: () => state.path,
   useRouter: () => ({ push: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(state.search),
 }));
 vi.mock("../shell/open-channel", () => ({
   useOpenChannel: () => ({ channelId: state.channelId }),
 }));
+// The shared rule names the record (`useAskOpenedRecord`, its own spec);
+// here it hands back what the page asked for.
 vi.mock("@repo/hooks", () => ({
-  useEvent: () => ({ data: undefined }),
-  useTask: () => ({ data: undefined }),
-  useChannels: () => ({ data: state.channels }),
+  useAskOpenedRecord: (opened: { kind: string; id: string } | null) =>
+    opened ? { ...opened, name: "named" } : null,
 }));
 vi.mock("./ask-page", () => ({ AskConversationPane: () => null }));
 vi.mock("./ask-host", () => ({ useAskHost: () => null }));
 
-import { useAskPageFrom } from "./ask-panel";
+import { PLACE_PATHS } from "../shell/pages";
+import { useAskPageOpened } from "./ask-panel";
 
-/** What the web panel's chip names (#7997). */
-describe("useAskPageFrom", () => {
-  it("names an open channel, and never a direct conversation", () => {
-    state.channels = [
-      { id: "c1", name: "general", type: "PUBLIC" },
-      { id: "d1", name: "dm-u1-u2", type: "DM" },
-      { id: "g1", name: "group-dm-1700000000", type: "GROUP_DM" },
-    ];
+const opened = () => renderHook(() => useAskPageOpened()).result.current;
+
+/** Which record the page beside the web panel has open (#7997). */
+describe("useAskPageOpened", () => {
+  it("reads the open channel in chat", () => {
+    state.path = "/messages";
+    state.search = "";
     state.channelId = "c1";
-    expect(renderHook(() => useAskPageFrom()).result.current).toMatchObject({
-      from: { channel_id: "c1" },
-      label: "#general",
-    });
-    state.channelId = "d1";
-    expect(renderHook(() => useAskPageFrom()).result.current).toBeNull();
-    state.channelId = "g1";
-    expect(renderHook(() => useAskPageFrom()).result.current).toBeNull();
+    expect(opened()).toEqual({ kind: "channel", id: "c1", name: "named" });
+  });
+
+  it("reads Calendar's open event, then its open task", () => {
+    state.channelId = null;
+    state.path = PLACE_PATHS.calendar;
+    state.search = "event=e1";
+    expect(opened()).toEqual({ kind: "event", id: "e1", name: "named" });
+    state.search = "task=t1";
+    expect(opened()).toEqual({ kind: "task", id: "t1", name: "named" });
+  });
+
+  it("has nothing open elsewhere", () => {
+    state.path = "/directory";
+    state.search = "event=e1";
+    state.channelId = null;
+    expect(opened()).toBeNull();
   });
 });

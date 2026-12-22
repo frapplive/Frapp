@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { MOVE_DOCUMENT_TITLE } from "./document-library";
-import { errorCopy } from "./error-copy";
+import { errorCopy, failureLine } from "./error-copy";
 import {
   matchingFolderChoices,
   moveChoiceNote,
@@ -15,6 +15,11 @@ import {
   type ResourcesData,
   type ResourcesPlace,
 } from "./resources-view";
+import {
+  actionFailure,
+  useFieldFailure,
+  type ActionFailure,
+} from "./use-failure-line";
 import type {
   useCreateDocumentFolder,
   useDeleteDocument,
@@ -111,7 +116,7 @@ export function useRenameResource({
   toasts: ResourceToasts;
 }) {
   const [name, setName] = useState(resourceTargetName(target));
-  const [error, setError] = useState<string | null>(null);
+  const refused = useFieldFailure();
   const trimmed = name.trim();
 
   const save = () => {
@@ -119,12 +124,18 @@ export function useRenameResource({
       onClose();
       return;
     }
+    refused.clear();
     const done = {
       onSuccess: () => {
         toasts.say(RESOURCES_WORDS.renamed);
         onClose();
       },
-      onError: (failure: unknown) => setError(errorCopy(failure)),
+      onError: (failure: unknown) =>
+        refused.say(
+          failure,
+          errorCopy(failure, RESOURCES_WORDS.cantRename),
+          RESOURCES_WORDS.cantRename,
+        ),
     };
     if (target.type === "file") {
       renameFile.mutate({ id: target.doc.id, title: trimmed }, done);
@@ -144,9 +155,10 @@ export function useRenameResource({
     /** A new name clears the last refusal. */
     setName: (next: string) => {
       setName(next);
-      setError(null);
+      refused.clear();
     },
-    error,
+    error: refused.error,
+    failure: refused.failure,
     trimmed,
     pending: renameFile.isPending || renameFolder.isPending,
     save,
@@ -244,11 +256,12 @@ export function useNewFolder({
   toasts: ResourceToasts;
 }) {
   const [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const refused = useFieldFailure();
   const trimmed = name.trim();
 
   const save = () => {
     if (!trimmed || create.isPending) return;
+    refused.clear();
     const inside = target.inside?.folder ?? null;
     create.mutate(
       inside ? { name: trimmed, inside_folder_id: inside.id } : { name: trimmed },
@@ -259,8 +272,12 @@ export function useNewFolder({
           onMade?.(made.name, made, !target.inside && made.my_level === "manage");
         },
         onError: (failure: unknown) =>
-          setError(
-            errorCopy(failure, undefined, { serverWritesForMembers: true }),
+          refused.say(
+            failure,
+            errorCopy(failure, RESOURCES_WORDS.cantMakeFolder, {
+              serverWritesForMembers: true,
+            }),
+            RESOURCES_WORDS.cantMakeFolder,
           ),
       },
     );
@@ -271,9 +288,10 @@ export function useNewFolder({
     /** A new name clears the last refusal. */
     setName: (next: string) => {
       setName(next);
-      setError(null);
+      refused.clear();
     },
-    error,
+    error: refused.error,
+    failure: refused.failure,
     trimmed,
     pending: create.isPending,
     save,
@@ -297,7 +315,7 @@ export function moveFilesKey(files: readonly ResourceDocumentRow[]): string {
  * another folder or the top. The places the member may put them, matched
  * against the search, each saying what moving there does to who sees them
  * (`moveChoiceNote`) before it is picked. Picking moves: there is no second
- * button (rulebook § 4). A copy from the connected Drive folder is never
+ * button. A copy from the connected Drive folder is never
  * offered a Move; if the API refuses one anyway, its words show.
  */
 export function useMoveResource({
@@ -317,7 +335,9 @@ export function useMoveResource({
   toasts: ResourceToasts;
 }) {
   const [query, setQuery] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<
+    (ActionFailure & { choice: FolderChoice }) | null
+  >(null);
   const folders = data.folderRows ?? [];
   const choices = moveFolderChoices(
     files,
@@ -329,7 +349,7 @@ export function useMoveResource({
 
   const pick = (choice: FolderChoice) => {
     if (move.isPending) return;
-    setError(null);
+    setFailure(null);
     move.mutate(
       { document_ids: files.map((file) => file.id), folder: choice.name },
       {
@@ -338,10 +358,16 @@ export function useMoveResource({
           onMoved?.();
           onClose();
         },
-        onError: (failure) =>
-          setError(
-            errorCopy(failure, undefined, { serverWritesForMembers: true }),
-          ),
+        onError: (error) =>
+          setFailure({
+            ...actionFailure(
+              error,
+              failureLine(error, RESOURCES_WORDS.cantMove, {
+                serverWritesForMembers: true,
+              }),
+            ),
+            choice,
+          }),
       },
     );
   };
@@ -349,7 +375,12 @@ export function useMoveResource({
   return {
     query,
     setQuery,
-    error,
+    /** The last move that failed, for the error toast. */
+    failure,
+    /** Moves to the same place again. */
+    retry: () => {
+      if (failure) pick(failure.choice);
+    },
     /** Nowhere to move them at all. */
     nowhere: choices.length === 0,
     /** The places matching the search. */

@@ -22,10 +22,13 @@ const state = vi.hoisted(() => ({
 const toast = vi.hoisted(() => vi.fn());
 const reportsModule = vi.hoisted(() => ({
   on: true,
-  set: vi.fn(() => Promise.resolve(true)),
+  set: vi.fn((): Promise<unknown> => Promise.resolve(null)),
 }));
 
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@repo/hooks/use-feature-module", () => ({
   useFeatureModule: () => ({
     ready: true,
@@ -162,9 +165,11 @@ describe("Chapter › Reports and data", () => {
       screen.getByRole("switch", { name: "Chapter analytics" }),
     );
     expect(state.patch).toHaveBeenCalledWith({ analytics_opt_out: true });
-    expect(toast).toHaveBeenCalledWith({
-      line: expect.stringMatching(/^Couldn't change analytics\. /),
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: expect.stringMatching(/^Couldn't change analytics\. /),
+      }),
+    );
   });
 
   it("shows analytics as a fact with a lock for a role that can only read it, and holds the switch offline", () => {

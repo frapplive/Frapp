@@ -3,8 +3,9 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useMeetingRecorder } from "@/lib/minutes/recorder/session";
 import { useMemberDisplayNames, useViewerUserId } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
+  minutesEditorHead,
   minutesSaveLine,
   useMinutesEditor,
   type MinutesEditor,
@@ -16,8 +17,6 @@ import {
   MINUTES_PAGE_EDITOR_COPY,
   SHELL_PLACE_NAMES,
   clampMeetingVote,
-  meetingDayLabel,
-  meetingTypeLabel,
   memberLabel,
   minutesVoteOutcome,
   type MeetingActionItem,
@@ -28,7 +27,7 @@ import {
   withActionItemWho,
 } from "@repo/validation";
 import { PLACE_PATHS, eventPath } from "../shell/places";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text, useEntryPad } from "../theme";
 import { type EventRecorder, useEventRecorder } from "../events/event-recorder";
 import { ActionBar } from "../ui/action-bar";
 import { BulletBox } from "../ui/bullet-box";
@@ -51,10 +50,11 @@ import {
   SkeletonRow,
 } from "../ui/states";
 import { Symbol } from "../ui/symbol";
-import { toast, toastLine } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { loneEntry } from "../events/event-menu";
 import { minutesMenuAlone } from "@repo/hooks/minutes-menu";
+import { LinkMeeting } from "./link-meeting";
 import { useMinutesMenu } from "./minutes-menu";
 import { MinutesProperties } from "./minutes-readers";
 
@@ -140,8 +140,9 @@ export function useMinutesFailureToast(
   });
   useEffect(() => {
     if (!failure) return;
-    toast({
-      line: toastLine(failureTitle(failure.kind), errorCopy(failure.error)),
+    errorToast({
+      line: failureLine(failure.error, failureTitle(failure.kind)),
+      track: "minutes-editor: toast line",
     });
     if (failure.kind !== "save") clearFailure.current?.();
   }, [failure]);
@@ -250,7 +251,7 @@ function EditorBody({
             memberLabel(null, meeting.created_by),
         )
     : null;
-  const day = meeting.event_id ? meetingDayLabel(meeting.event_start_time) : "";
+  const { type, when } = minutesEditorHead(meeting);
 
   const saveLine = minutesSaveLine(editor) ?? undefined;
 
@@ -284,21 +285,14 @@ function EditorBody({
   const bar = isDraft ? (
     <ActionBar
       summary={{ title: MINUTES_PAGE_EDITOR_COPY.draftShort, meta: saveLine }}
-      main={
-        meeting.event_id
-          ? {
-              label: editor.posting
-                ? MINUTES_PAGE_EDITOR_COPY.posting
-                : MINUTES_PAGE_EDITOR_COPY.post,
-              pending: editor.posting,
-              onPress: () => void post(),
-            }
-          : {
-              label: MINUTES_PAGE_EDITOR_COPY.linkFirst,
-              unmet: MINUTES_PAGE_EDITOR_COPY.linkFirst,
-              onPress: () => undefined,
-            }
-      }
+      main={{
+        label: editor.posting
+          ? MINUTES_PAGE_EDITOR_COPY.posting
+          : MINUTES_PAGE_EDITOR_COPY.post,
+        unmet: meeting.event_id ? null : MINUTES_PAGE_EDITOR_COPY.linkFirst,
+        pending: editor.posting,
+        onPress: () => void post(),
+      }}
     />
   ) : (
     <ActionBar
@@ -334,6 +328,7 @@ function EditorBody({
           action={
             lone ? (
               <IconButton
+                track="minutes-editor: lone label"
                 symbol={lone.icon}
                 label={lone.label}
                 onPress={lone.onSelect}
@@ -348,11 +343,7 @@ function EditorBody({
       <View style={styles.body}>
         <View style={[styles.inset, styles.head]}>
           <View style={styles.typeLine}>
-            <Text style={styles.typeName}>
-              {meeting.event_id
-                ? meetingTypeLabel(draft.meeting_type, draft.other_label)
-                : MINUTES_PAGE_EDITOR_COPY.noMeeting}
-            </Text>
+            <Text style={styles.typeName}>{type}</Text>
             {isDraft ? (
               <Chip label={MINUTES_PAGE_EDITOR_COPY.draftShort} />
             ) : null}
@@ -360,13 +351,19 @@ function EditorBody({
           <Text accessibilityRole="header" style={styles.name}>
             {meeting.event_name}
           </Text>
-          {day ? <Text style={styles.when}>{day}</Text> : null}
+          {when ? <Text style={styles.when}>{when}</Text> : null}
+          {meeting.event_id ? null : (
+            <LinkMeeting meeting={meeting} editor={editor} />
+          )}
           {writer ? <Text style={styles.meta}>{writer}</Text> : null}
-          {/* Who can read them and where they're filed (#7891). */}
-          <MinutesProperties
-            meeting={meeting}
-            saveReaders={isDraft ? editor.saveReaders : undefined}
-          />
+          {/* Who can read them and where they're filed (#7891): both follow
+              from the meeting. */}
+          {meeting.event_id ? (
+            <MinutesProperties
+              meeting={meeting}
+              saveReaders={isDraft ? editor.saveReaders : undefined}
+            />
+          ) : null}
         </View>
         {recorder.status}
         {recorder.notes}
@@ -537,6 +534,7 @@ function RowInput({
   label: string;
 }) {
   const accent = useAccent();
+  const pad = useEntryPad("body");
   return (
     <TextInput
       value={value}
@@ -548,7 +546,7 @@ function RowInput({
       selectionColor={accent.text}
       multiline
       submitBehavior="blurAndSubmit"
-      style={styles.rowInput}
+      style={[styles.rowInput, pad]}
     />
   );
 }
@@ -589,6 +587,7 @@ function DecisionRow({
         </Pressable>
       </View>
       <IconButton
+        track="minutes-editor: remove decision"
         symbol="close"
         size="small"
         label={MINUTES_PAGE_EDITOR_COPY.removeDecision(n)}
@@ -646,6 +645,7 @@ function TaskRow({
         </View>
       </View>
       <IconButton
+        track="minutes-editor: remove task"
         symbol="close"
         size="small"
         label={MINUTES_PAGE_EDITOR_COPY.removeTask(n)}
@@ -677,6 +677,7 @@ function TabledRow({
         />
       </View>
       <IconButton
+        track="minutes-editor: remove tabled"
         symbol="close"
         size="small"
         label={MINUTES_PAGE_EDITOR_COPY.removeTabled(n)}
@@ -740,6 +741,7 @@ function VoteSheet({
         ))}
         {decision?.vote ? (
           <LinkButton
+            track="minutes-editor: remove vote"
             label={words.removeVote}
             onPress={() => {
               onVote(null);
@@ -774,7 +776,6 @@ const styles = StyleSheet.create({
   },
   editWords: { flex: 1, gap: space[1] },
   rowInput: {
-    paddingVertical: 0,
     paddingHorizontal: 0,
     ...text("body", "semibold"),
     color: color.text,

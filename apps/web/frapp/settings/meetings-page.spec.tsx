@@ -12,7 +12,10 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
 }));
@@ -100,9 +103,11 @@ describe("Settings › Chapter › Meetings", () => {
     state.set.mockRejectedValue(new Error("boom"));
     render(<MeetingsPage view="sections" />);
     await userEvent.click(screen.getByRole("switch", { name: "Decisions" }));
-    expect(toast).toHaveBeenCalledWith({
-      line: expect.stringContaining("Couldn't change the sections"),
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: expect.stringContaining("Couldn't change the sections"),
+      }),
+    );
   });
 
   it("shows the switches as facts with a lock for a role that can't change them", () => {

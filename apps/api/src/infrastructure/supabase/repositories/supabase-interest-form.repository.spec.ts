@@ -16,6 +16,20 @@ import {
  */
 const STAMP = '2026-11-24T00:00:00Z';
 const CANDIDATE = '00000000-0000-4000-8000-0000000000c1';
+// Each chapter's own hand-added namesake, offered by its own submission.
+const namesakeOf = (chapterId: string) =>
+  `00000000-0000-4000-8000-00000000${chapterId.slice(-4)}`;
+const REFERRER = '00000000-0000-4000-8000-0000000000e1';
+
+// The hand-added namesake, one per chapter under the same id.
+const manual = (chapterId: string) => ({
+  id: namesakeOf(chapterId),
+  chapter_id: chapterId,
+  display_name: 'Pat Tier',
+  origin: 'manual',
+  pnm_id: null,
+  user_id: null as string | null,
+});
 
 const form = (chapterId: string) => ({
   id: `f-${chapterId.slice(-4)}`,
@@ -45,8 +59,10 @@ const submission = (chapterId: string) => ({
   phone: null,
   answers: {},
   referrer_text: null,
-  referrer_user_id: null,
-  link_candidate_id: null,
+  referrer_user_id: REFERRER,
+  referrer_confirmed_at: null,
+  referrer_confirmed_by: null,
+  link_candidate_id: namesakeOf(chapterId),
   source_label: null,
   consent_version: '2026-11-24',
   consent_boxes: ['agree_18'],
@@ -54,11 +70,54 @@ const submission = (chapterId: string) => ({
   created_at: STAMP,
 });
 
-function setup() {
+const PNM = '00000000-0000-4000-8000-0000000000a1';
+
+const owedInterest = (chapterId: string) => ({
+  id: `i-${chapterId.slice(-4)}`,
+  pnm_id: PNM,
+  chapter_id: chapterId,
+  registration_id: null,
+  source: 'interest_form',
+  source_label: null,
+  created_at: STAMP,
+  withdrawn_at: null,
+  push_up_email_due_at: STAMP,
+  push_up_email_attempts: 1,
+});
+
+function setup(
+  over: {
+    candidate?: Record<string, unknown>;
+    submission?: Record<string, unknown>;
+    /** A submission a link moved onto the namesake, in each chapter. */
+    linked?: boolean;
+  } = {},
+) {
+  const twins = <T>(make: (chapterId: string) => T, extra = {}) => [
+    { ...make(CHAPTER_A), ...extra },
+    { ...make(CHAPTER_B), ...extra },
+  ];
   const harness = createTenantHarness({
     tables: {
       chapter_interest_forms: [form(CHAPTER_A), form(CHAPTER_B)],
-      interest_form_submissions: [submission(CHAPTER_A), submission(CHAPTER_B)],
+      interest_form_submissions: [
+        ...twins(submission, over.submission),
+        ...(over.linked
+          ? [CHAPTER_A, CHAPTER_B].map((chapterId) => ({
+              ...submission(chapterId),
+              id: `l-${chapterId.slice(-4)}`,
+              candidate_id: namesakeOf(chapterId),
+              link_candidate_id: null,
+            }))
+          : []),
+      ],
+      // One PNM owed the push-up email by both chapters (#5985).
+      pnm_interests: [owedInterest(CHAPTER_A), owedInterest(CHAPTER_B)],
+      rush_candidates: twins(manual, over.candidate),
+    },
+    // Each chapter's submission offers its own chapter's namesake.
+    collisionExempt: {
+      interest_form_submissions: ['link_candidate_id', 'candidate_id'],
     },
   });
   return { harness, repo: new SupabaseInterestFormRepository(harness.client) };
@@ -92,11 +151,138 @@ describe('SupabaseInterestFormRepository — two chapters', () => {
     expect(row?.chapter_id).toBe(CHAPTER_A);
   });
 
+  it("findFirstSubmission reads only the chapter's own submission for a candidate", async () => {
+    const { harness, repo } = setup();
+    const row = await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.findFirstSubmission(CHAPTER_A, CANDIDATE),
+    );
+    expect(row?.id).toBe(submission(CHAPTER_A).id);
+  });
+
   it("findPrefill reads the address's details at this chapter only", async () => {
     const { harness, repo } = setup();
     const row = await harness.expectTenantScoped(CHAPTER_B, () =>
       repo.findPrefill(CHAPTER_B, [], 'Pat@Example.edu'),
     );
     expect(row?.first_name).toBe('Pat');
+  });
+
+  it("markPushUpEmailed clears only the chapter's own owed email", async () => {
+    const { harness, repo } = setup();
+    await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.markPushUpEmailed(CHAPTER_B, [PNM]),
+    );
+    const due = Object.fromEntries(
+      harness
+        .rows('pnm_interests')
+        .map((row) => [row.chapter_id, row.push_up_email_due_at]),
+    );
+    expect(due).toEqual({ [CHAPTER_A]: STAMP, [CHAPTER_B]: null });
+  });
+
+  it("findNamesakeOffer reads the chapter's own offer and namesake", async () => {
+    const { harness, repo } = setup();
+    const row = await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.findNamesakeOffer(CHAPTER_A, CANDIDATE),
+    );
+    expect(row).toMatchObject({
+      id: namesakeOf(CHAPTER_A),
+      display_name: 'Pat Tier',
+    });
+  });
+
+  it("findProspectPair reads the candidate and the chapter's own namesake", async () => {
+    const { harness, repo } = setup({ candidate: { user_id: REFERRER } });
+    await expect(
+      harness.expectTenantScoped(CHAPTER_A, () =>
+        repo.findProspectPair(CHAPTER_A, CANDIDATE),
+      ),
+    ).resolves.toMatchObject([
+      { id: namesakeOf(CHAPTER_A), user_id: REFERRER },
+    ]);
+    await expect(
+      harness.expectTenantScoped(CHAPTER_A, () =>
+        repo.findProspectPair(CHAPTER_A, namesakeOf(CHAPTER_A)),
+      ),
+    ).resolves.toMatchObject([{ id: namesakeOf(CHAPTER_A) }]);
+  });
+
+  it("dismissNamesake clears only the chapter's own offer", async () => {
+    const { harness, repo } = setup();
+    await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.dismissNamesake(CHAPTER_B, CANDIDATE),
+    );
+    const offers = Object.fromEntries(
+      harness
+        .rows('interest_form_submissions')
+        .map((row) => [row.chapter_id, row.link_candidate_id]),
+    );
+    expect(offers).toEqual({
+      [CHAPTER_A]: namesakeOf(CHAPTER_A),
+      [CHAPTER_B]: null,
+    });
+  });
+
+  it("confirmReferrer and dismissReferrer reach only the chapter's own submission", async () => {
+    const { harness, repo } = setup();
+    await expect(
+      harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.confirmReferrer(CHAPTER_B, `s-${CHAPTER_A.slice(-4)}`, REFERRER),
+      ),
+    ).resolves.toBe(false);
+    await expect(
+      harness.expectTenantScoped(CHAPTER_A, () =>
+        repo.dismissReferrer(CHAPTER_A, `s-${CHAPTER_A.slice(-4)}`),
+      ),
+    ).resolves.toBe(true);
+    const referrers = Object.fromEntries(
+      harness
+        .rows('interest_form_submissions')
+        .map((row) => [row.chapter_id, row.referrer_user_id]),
+    );
+    expect(referrers).toEqual({ [CHAPTER_A]: null, [CHAPTER_B]: REFERRER });
+  });
+
+  it('findNamesakeOffer offers only a namesake still hand-added and unlinked', async () => {
+    for (const candidate of [
+      { pnm_id: '00000000-0000-4000-8000-0000000000f1' },
+      { origin: 'pnm' },
+    ]) {
+      const { harness, repo } = setup({ candidate });
+      await expect(
+        harness.expectTenantScoped(CHAPTER_A, () =>
+          repo.findNamesakeOffer(CHAPTER_A, CANDIDATE),
+        ),
+      ).resolves.toBeNull();
+    }
+  });
+
+  it('confirmReferrer and dismissReferrer change nothing when no member is named', async () => {
+    const { harness, repo } = setup({ submission: { referrer_user_id: null } });
+    const own = `s-${CHAPTER_A.slice(-4)}`;
+    await expect(
+      harness.expectTenantScoped(CHAPTER_A, () =>
+        repo.confirmReferrer(CHAPTER_A, own, REFERRER),
+      ),
+    ).resolves.toBe(false);
+    await expect(
+      harness.expectTenantScoped(CHAPTER_A, () =>
+        repo.dismissReferrer(CHAPTER_A, own),
+      ),
+    ).resolves.toBe(false);
+    expect(
+      harness
+        .rows('interest_form_submissions')
+        .every((row) => row.referrer_confirmed_at === null),
+    ).toBe(true);
+  });
+
+  it('findNamesakeOffer offers no namesake a link already gave submissions (no school)', async () => {
+    const { harness, repo } = setup({ linked: true });
+    await expect(
+      harness.expectTenantScoped(CHAPTER_A, () =>
+        repo.findNamesakeOffer(CHAPTER_A, CANDIDATE),
+      ),
+    ).resolves.toBeNull();
   });
 });

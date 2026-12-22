@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import {
   fetchJson,
   fetchVercelDeployments,
-  findVercelDeploymentBySha,
   vercelDeploymentState,
 } from "../lib/providers.mjs";
 
@@ -90,81 +89,5 @@ describe("vercelDeploymentState", () => {
   it("is undefined for a row with neither, or no row at all", () => {
     assert.equal(vercelDeploymentState({ uid: "dpl_1" }), undefined);
     assert.equal(vercelDeploymentState(undefined), undefined);
-  });
-});
-
-// The class #1377 exists to fix: a single un-paginated page only holds the
-// newest slice, so a re-run against an old SHA reads "no deployment exists"
-// once enough newer deployments have pushed it off page one.
-describe("findVercelDeploymentBySha", () => {
-  function page(deployments, next) {
-    return jsonOk({ deployments, pagination: next ? { next } : {} });
-  }
-
-  it("finds a match on the first page without paginating further", async () => {
-    const { calls, fetchImpl } = recorder(page([{ meta: { githubCommitSha: "sha1" }, created: 100 }]));
-    const result = await findVercelDeploymentBySha({ apiKey: "k", projectId: "prj_1", sha: "sha1", fetchImpl });
-    assert.equal(result.matches.length, 1);
-    assert.equal(result.pagesSearched, 1);
-    assert.equal(calls.length, 1);
-  });
-
-  // The exact failure scenario in #1377: the SHA's deployment fell off page
-  // one, and is only visible after following the cursor to page two.
-  it("follows the cursor to a later page and finds the match there", async () => {
-    let callIndex = 0;
-    const responses = [
-      page([{ meta: { githubCommitSha: "other" }, created: 200 }], 100),
-      page([{ meta: { githubCommitSha: "sha1" }, created: 50 }]),
-    ];
-    const calls = [];
-    const fetchImpl = async (url) => {
-      calls.push(url);
-      return responses[callIndex++];
-    };
-
-    const result = await findVercelDeploymentBySha({ apiKey: "k", projectId: "prj_1", sha: "sha1", fetchImpl });
-
-    assert.equal(result.matches.length, 1);
-    assert.equal(result.pagesSearched, 2);
-    assert.match(calls[1], /until=100/);
-  });
-
-  it("reports exhausted when pagination runs out with no match", async () => {
-    const { fetchImpl } = recorder(page([{ meta: { githubCommitSha: "other" }, created: 100 }]));
-    const result = await findVercelDeploymentBySha({ apiKey: "k", projectId: "prj_1", sha: "sha1", fetchImpl });
-    assert.equal(result.matches.length, 0);
-    assert.equal(result.exhausted, true);
-    assert.equal(result.pagesSearched, 1);
-    assert.equal(result.oldestSeenMs, 100);
-  });
-
-  // A malformed page must not read as "zero deployments here" — that would
-  // silently trip the exhaustion check and report a false "genuinely
-  // absent" verdict instead of an honest "could not read".
-  it("throws rather than treating a malformed page as empty", async () => {
-    const { fetchImpl } = recorder(jsonOk({ notDeployments: [] }));
-    await assert.rejects(
-      () => findVercelDeploymentBySha({ apiKey: "k", projectId: "prj_1", sha: "sha1", fetchImpl }),
-      /unexpected payload/,
-    );
-  });
-
-  it("stops at maxPages, not exhausted, when the cursor still has more history", async () => {
-    let callIndex = 0;
-    const fetchImpl = async () => {
-      callIndex += 1;
-      return page([{ meta: { githubCommitSha: "other" }, created: 1000 - callIndex }], callIndex);
-    };
-    const result = await findVercelDeploymentBySha({
-      apiKey: "k",
-      projectId: "prj_1",
-      sha: "sha1",
-      maxPages: 3,
-      fetchImpl,
-    });
-    assert.equal(result.matches.length, 0);
-    assert.equal(result.pagesSearched, 3);
-    assert.equal(result.exhausted, false);
   });
 });

@@ -6,7 +6,7 @@ import {
   useRejectTask,
   useRequestTaskExtension,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   extensionAsk,
   extensionAskedLine,
@@ -21,15 +21,20 @@ import {
 } from "@repo/validation";
 import { Button } from "../ui/button";
 import { DateField } from "../ui/date-field";
-import { Dialog } from "../ui/dialog";
+import { Dialog, DialogCancel } from "../ui/dialog";
+import {
+  actionFailure,
+  type ActionFailure,
+  useFailureToast,
+} from "../ui/failure-toast";
 import { Field, TextArea } from "../ui/field";
 import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
 
 /**
  * One reason, asked in a dialog before it sends (Send back, Decline): the
- * commit is greyed until there is a reason, and a refusal stays in the
- * dialog with what was typed.
+ * commit is greyed until there is a reason, and a refusal leaves the dialog
+ * open on what was typed.
  */
 export function ReasonDialog({
   formId,
@@ -63,41 +68,43 @@ export function ReasonDialog({
   failed?: string;
 }) {
   const [reason, setReason] = useState("");
-  const [problem, setProblem] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
   const trimmed = reason.trim();
 
   async function submit() {
     if ((!trimmed && unmet) || pending) return;
-    setProblem(null);
+    setFailure(null);
     try {
       await onSend(trimmed);
       setReason("");
       onOpenChange(false);
     } catch (error) {
-      setProblem(`${failed} ${errorCopy(error)}`);
+      setFailure(actionFailure(error, failureLine(error, failed)));
     }
   }
+  useFailureToast(failure, {
+    track: "task-dialogs: send failed",
+    retry: () => void submit(),
+  });
 
   return (
     <Dialog
+      track="task-dialogs: title"
       open={open}
       onOpenChange={(next) => {
         if (!next && pending) return;
-        setProblem(null);
+        setFailure(null);
         onOpenChange(next);
       }}
+      changed={trimmed !== ""}
+      busy={pending}
       title={title}
       line={line}
       actions={
         <>
+          <DialogCancel disabled={pending} />
           <Button
-            variant="quiet"
-            disabled={pending}
-            onClick={() => onOpenChange(false)}
-          >
-            {CONTROL_WORDS.cancel}
-          </Button>
-          <Button
+            track="task-dialogs: commit"
             type="submit"
             form={formId}
             variant="main"
@@ -116,16 +123,13 @@ export function ReasonDialog({
           void submit();
         }}
       >
-        <Field label={label} error={problem}>
+        <Field label={label}>
           <TextArea
             value={reason}
             autoFocus
             placeholder={placeholder}
             maxLength={maxLength}
-            onChange={(event) => {
-              setReason(event.target.value);
-              if (problem) setProblem(null);
-            }}
+            onChange={(event) => setReason(event.target.value)}
           />
         </Field>
       </form>
@@ -219,10 +223,16 @@ export function AskMoreTimeDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const request = useRequestTaskExtension();
-  const [draft, setDraft] = useState(() => extensionDraftOf(task, now));
+  const [opening] = useState(() => extensionDraftOf(task, now));
+  const [draft, setDraft] = useState(opening);
   const [reason, setReason] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
   const ask = draft ? extensionAsk(task, draft, reason, now) : null;
+  const changed =
+    reason.trim() !== "" ||
+    draft?.date !== opening?.date ||
+    draft?.time !== opening?.time;
 
   async function submit() {
     if (!ask || request.isPending) return;
@@ -231,15 +241,25 @@ export function AskMoreTimeDialog({
       return;
     }
     setProblem(null);
+    setFailure(null);
     try {
       const result = await request.mutateAsync({ id: task.id, body: ask.body });
-      toast({ line: extensionAskedLine(result, now) });
+      toast({
+        line: extensionAskedLine(result, now),
+        track: "task-dialogs: extension asked line",
+      });
       setReason("");
       onOpenChange(false);
     } catch (error) {
-      setProblem(`${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`);
+      setFailure(
+        actionFailure(error, failureLine(error, TASK_PAGE_WORDS.failed)),
+      );
     }
   }
+  useFailureToast(failure, {
+    track: "task-dialogs: ask failed",
+    retry: () => void submit(),
+  });
 
   return (
     <Dialog
@@ -247,19 +267,16 @@ export function AskMoreTimeDialog({
       onOpenChange={(next) => {
         if (!next && request.isPending) return;
         setProblem(null);
+        setFailure(null);
         onOpenChange(next);
       }}
+      changed={changed}
+      busy={request.isPending}
       title={TASK_PAGE_WORDS.askTitle}
       line={TASK_PAGE_WORDS.askHint}
       actions={
         <>
-          <Button
-            variant="quiet"
-            disabled={request.isPending}
-            onClick={() => onOpenChange(false)}
-          >
-            {CONTROL_WORDS.cancel}
-          </Button>
+          <DialogCancel disabled={request.isPending} />
           <Button
             type="submit"
             form="task-ask-more-time"
@@ -337,6 +354,7 @@ export function ConfirmDialog({
 }) {
   return (
     <Dialog
+      track="task-dialogs: title"
       open={open}
       onOpenChange={(next) => {
         if (!next && pending) return;
@@ -353,7 +371,12 @@ export function ConfirmDialog({
           >
             {CONTROL_WORDS.cancel}
           </Button>
-          <Button variant="danger" pending={pending} onClick={onConfirm}>
+          <Button
+            track="task-dialogs: commit"
+            variant="danger"
+            pending={pending}
+            onClick={onConfirm}
+          >
             {commit}
           </Button>
         </>

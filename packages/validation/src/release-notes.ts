@@ -123,6 +123,105 @@ export function releaseNoteLineCount(note: ReleaseNote): number {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2026-12-22",
+    title: "New in this update",
+    changes: [
+      "A task due today no longer counts as overdue in the evening in Ask or on meeting minutes.",
+      "Making an invite link now copies it too, and the button tells you it copied.",
+      "Photos added to a chat message in quick succession now finish uploading instead of failing.",
+      "Frapp Intelligence answers sooner in chapters with a lot of documents.",
+      "A council's Chapters is a shorter list, and a suspended chapter stands out in it.",
+      "In chat, a GIF you pick now waits in the message box the way a photo does.",
+      "Channels stay connected when you leave one and come back to it.",
+      "Direct messages no longer get event or task suggestions.",
+      "Officers can add people to a task that already went out to a group.",
+      "Links in Frapp Intelligence answers open by name, and a Drive file goes straight into Documents.",
+      "A new house on sign-in, invites and bids: its windows light up as more of your chapter is home.",
+      "Chat message times show the day before today, and keep their minutes on the hour.",
+      "Chat names someone who just joined above their first message, instead of showing a code.",
+      "Rush now flags a possible duplicate, so you can compare a sign-up with someone already added and merge them.",
+      "You can ask Frapp Intelligence how to do something in Frapp.",
+      "Photos in chat, albums and tasks have Copy Image, so you can paste one into another app.",
+      "Editing a task you gave to several people now changes it for all of them.",
+      "Rush posts one channel card a day with everyone who signed up, and you can claim them right there.",
+      "Your channel list now opens with the event that's on and what needs you: due tasks, polls, sign-ups and reminders.",
+      "Calendar and other pages are how you left them when you come back.",
+      "New chapters get a setup list over their channels, with a line for roles and a count of what's done.",
+      "Your channel list sums up what you missed, and each line opens its message.",
+      "Events now take files, photos and links, added right on the event's page.",
+      "Minutes you start without a meeting can be linked to one later, then posted.",
+      "When a message, a photo or any other change doesn't go through, one notice says what failed and why.",
+      "Settings shows which version of Frapp you have.",
+    ],
+    web: [
+      "Closing an event, task or file you opened from a chat takes you back to that chat.",
+    ],
+    phone: [
+      "Photos waiting to send stay inside the chat message box as you scroll them.",
+      "Signing in from a bid or invite link on the phone keeps you on that bid or invite.",
+      "The chat message box stays above the keyboard and goes back to one line after you send.",
+      "If notifications are off, Chat shows a card to turn them on.",
+      "Tap an open file's name to see where it is and who can see it.",
+      "Search lists the channels you opened recently again.",
+    ],
+  },
+  {
+    date: "2026-12-21",
+    title: "New in this update",
+    changes: [
+      "A council's chapter list now shows each chapter's own short name or Greek letters.",
+      "In chat, the @ list stays open past a space, so typing a name like \"New members\" in full still lets you pick it.",
+    ],
+    web: [
+      "Click a day in the calendar's Month to see just that day beside it.",
+    ],
+    phone: [
+      "Council officers can accept, invite, suspend and remove member chapters on the phone.",
+      "Dictated words in a chat message or Ask go in where your cursor is.",
+    ],
+  },
+  {
+    date: "2026-12-20",
+    title: "New in this update",
+    changes: [
+      "Ask can answer from a short line, like a door code.",
+      "A channel's Who can see can name people as well as roles, so New channel no longer has a Private switch.",
+    ],
+    web: [
+      "Chat on web and the desktop app sends videos up to 100 MB.",
+    ],
+  },
+  {
+    date: "2026-12-19",
+    title: "New in this update",
+    changes: [
+      "Attach a chat, an event or a task to a question for Frapp Intelligence with the plus in its field.",
+      "Settings shows a face beside each of your blocked members.",
+      "Settings search finds pages by name and words like dark or invite, and every row has its symbol.",
+      "Thread replies can carry photos, and files on the web.",
+      "Attach photos to a question for Frapp Intelligence, and find them again in its History.",
+      "Search results now open the exact message, event, channel, or document you picked.",
+      "Chat, Calendar and Messages now count your pings, tasks due today and new conversations.",
+      "On the phone, a mention you pick shows in your message box in its colour, and the @ list no longer pushes the box under the keyboard.",
+      "Timed out in chat? Your message box now shows how much time is left, and timeouts no longer carry a reason.",
+      "Notifications for events, tasks and messages now open the item itself instead of the whole tab.",
+      "In chat on the web, a mention you pick shows in your message box in its colour, and editing a message keeps its mentions.",
+    ],
+    web: [
+      "Chat videos play again: press one to open it full screen, where it plays with its controls.",
+    ],
+    phone: [
+      "Chat photos: drag one down to close it, pinch or double-tap to zoom, and share or reply from under it.",
+      "On the phone, pull down on any tab or list to load it again.",
+      "On iPhone, what you type sits in the middle of every text box, not a little low.",
+      "Ask Frapp Intelligence out loud: tap the mic beside Send, and Frapp tidies what you said.",
+      "Settings keeps its title over its search, and on iPhone a Cancel sits beside the field.",
+      "Sheets you fill in now have a Cancel at the top right.",
+      "Photos you pick for a chat message show in the box right away, and the keyboard comes up for your words.",
+      "Chat channels you opened recently now open with their messages even when the network is slow to come back.",
+    ],
+  },
+  {
     date: "2026-12-18",
     title: "New in this update",
     changes: [
@@ -135,9 +234,11 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     web: [
       "Backwork's Clean up list now shows named courses, so you can rename a course or delete its name.",
       "The desktop app keeps its notification count and alerts current while it's closed to the tray or Dock.",
+      "Chat photos open full screen: click off one to close it, click it to zoom, and reply from its ⋯ menu.",
     ],
     phone: [
       "Sheets and menus now lift off the screen, and every sheet closes with a round X.",
+      "Send later's times now open right beside Send, adding a note-taker opens under its link, and long role lists can be searched.",
     ],
   },
   {

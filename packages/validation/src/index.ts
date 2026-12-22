@@ -38,6 +38,8 @@ export * from "./ask-feedback";
 export * from "./ask-greeting";
 // Ask History (#7363): kept chats, their shapes and their words.
 export * from "./ask-history";
+// Links in an answer: which addresses stand, and what each reads as (#8555).
+export * from "./ask-links";
 // A Frapp Intelligence answer posted to a channel (#4713).
 export * from "./ask-post";
 export * from "./ask-source-chip";
@@ -45,6 +47,7 @@ export * from "./ask-source-chip";
 export * from "./ask-source-open";
 // Ask's working state as a list of steps (#5427).
 export * from "./ask-steps";
+export * from "./away-summary";
 export * from "./backwork";
 // ── Backwork course names and nicknames (#3848) ──
 export * from "./backwork-courses";
@@ -56,6 +59,7 @@ export * from "./birthday";
 export * from "./channel-access-lists";
 // A channel's settings on both apps (#6031).
 export * from "./channel-settings-copy";
+export * from "./channels-home-words";
 export * from "./chapter-branding";
 export * from "./chapter-config";
 export * from "./chapter-goals";
@@ -71,7 +75,6 @@ export * from "./chat-archive";
 export * from "./chat-audit-log";
 export * from "./chat-backgrounds";
 // Catch me up (#3946): a channel's new messages or a thread, summarized.
-export * from "./chat-catch-up";
 export * from "./chat-hints";
 export * from "./chat-message";
 export * from "./chat-message-flags";
@@ -115,6 +118,8 @@ export * from "./document-folders";
 export * from "./document-links";
 // The `@` and `+` picks a chat draft keeps with its words (#6844).
 export * from "./draft-picks";
+// The Google Drive file a link names (#5434).
+export * from "./drive-file-link";
 // Typo distance shared by web search and the minutes owner check (#5490).
 export * from "./edit-distance";
 // The new look as an email carries it (Cutover 4.8, #6566).
@@ -181,8 +186,6 @@ export * from "./frapp-link";
 // The fraternal order: one comparator for the Directory, the house and the
 // invite card (#6529, #6560). See ./fraternal-order.
 export * from "./fraternal-order";
-// The house of rooms' words (#6559).
-export * from "./house-words";
 
 // The rule for a hover word: name the thing in two to four words (Paul, 2026-12-14).
 export * from "./hover-words";
@@ -233,6 +236,8 @@ export * from "./mentions";
 export * from "./menu-order";
 export * from "./message-link";
 export * from "./message-text";
+// Web addresses in written text (#2775).
+export * from "./message-urls";
 // Posted minutes sent to a channel as a card (#7285).
 export * from "./minutes-card";
 // A draft's action items in the new app: who each is for, and its Tasks tab (#7289).
@@ -294,6 +299,7 @@ export * from "./onboarding-you";
 // `selectOpsNudge` carries the spec's priority order, which is behavior rather
 // than presentation, so it is shared too rather than re-derived per surface.
 export * from "./ops-nudges";
+// The officer setup checklist, web, the phone and the API (#6563).
 // s02's "Already in a chapter?" line, shared by web `/join` and the phone.
 // The People settings pages' words, web and the phone (#6029).
 export * from "./people-settings-copy";
@@ -384,6 +390,7 @@ export * from "./role-rank";
 export * from "./role-summary";
 // The recruitment pipeline's stage categories, closed reasons and limits (#5924).
 export * from "./rush-pipeline";
+export * from "./rush-signups-card";
 // School-email verification (#5929): limits, refusal codes and the step's words.
 export * from "./school-verification";
 export * from "./screen-copy";
@@ -396,6 +403,7 @@ export * from "./semester-settings";
 export * from "./service-points";
 export * from "./service-receipt";
 // The places the new shell leads to, and who sees each (#6447).
+export * from "./setup-checklist";
 export * from "./shell-places";
 // The sign-up hosts Activity gathers, shared by its kind label and the API's title read (#4215).
 export * from "./sign-up-links";
@@ -451,12 +459,11 @@ export {
   MAX_BACKWORK_ZIP_LABEL,
   MAX_UPLOAD_BYTES,
   MAX_UPLOAD_LABEL,
-  MAX_VIDEO_LENGTH_LABEL,
-  MAX_VIDEO_SECONDS,
   MAX_VIDEO_UPLOAD_BYTES,
   MAX_VIDEO_UPLOAD_LABEL,
   mimeForUploadFile,
   normalizeExtension,
+  PHOTO_MAX_EDGE,
   type UploadKind,
 } from "./upload-allowlists";
 export * from "./video-embed";

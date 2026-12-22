@@ -545,7 +545,9 @@ describe('ChatService', () => {
 
         await expect(
           service.updateChannel('chan-1', 'ch-1', { who_can_see: [] }),
-        ).rejects.toThrow('Pick at least one tier, role or pledge class');
+        ).rejects.toThrow(
+          'Pick at least one tier, role, pledge class or person who can see it, or choose everyone',
+        );
         expect(mockChannelRepo.update).not.toHaveBeenCalled();
         expect(mockChannelCache.invalidate).not.toHaveBeenCalled();
       });
@@ -3493,6 +3495,8 @@ describe('ChatService', () => {
         'rush',
         // A minutes card names a meeting; only `sendMinutesCard` writes one (#7285).
         'minutes',
+        // The day's sign-ups; only `RushSignupsCardService` writes one (#5985).
+        'rush_signups',
       ] as const) {
         await expect(
           service.sendMessage({

@@ -63,7 +63,7 @@ function zone(header: string | undefined): string {
  * made by `POST /v1/ai/suggestions/{id}/accept`, which checks the action's
  * own permission again.
  *
- * `AiEnabledGuard` first, so a server with `AI_ENABLED` off answers 404
+ * `AiEnabledGuard` first, so a server with no AI (`isAiEnabled`) answers 404
  * `ai.not_available`. Then the member, their chapter, and both `ai:use` and
  * `ai:act`, with `members:view` as on every route this mirrors (a card
  * names members, and Confirm needs it). No seeded role holds `ai:act`: a

@@ -1,5 +1,5 @@
 import createClient, { Middleware } from "openapi-fetch";
-import { failureOf } from "./api-error";
+import { codeOf, failureOf } from "./api-error";
 import {
   CLIENT_APP_HEADER,
   CLIENT_BUILD_HEADER,
@@ -89,14 +89,30 @@ export interface FrappClientConfig {
    * shorten it. Unset, each request gets its own limit.
    */
   requestTimeoutMs?: number;
+  /**
+   * Told of every call that failed (#8313): its route as written in the
+   * contract (`/v1/channels/{id}`, never an id), its method, its status
+   * (`null` when no answer came: offline, timed out, cut off) and the API's
+   * error code. The apps record it as `request-failed`, so a failure a
+   * member saw sits beside the presses that led to it.
+   */
+  onFailedRequest?: (failure: FailedRequest) => void;
 }
 
+/** One failed call, as {@link FrappClientConfig.onFailedRequest} hears it. */
+export type FailedRequest = {
+  route: string;
+  method: string;
+  status: number | null;
+  code: string | null;
+};
+
 /**
- * How long an API request may wait for its response (#3433), as
- * `spec/ui/resilience/api-retry.md` § Per-Endpoint Timeout Configuration
- * sets it: 15s for a read, 20s for a write, 10s for what the member is
- * watching (search, a chat send), and 90s for the calls that answer only once
- * slow work is done (a model call, a Discord scan).
+ * How long an API request may wait for its response (#3433;
+ * `spec/ui/resilience/api-retry.md` § Per-Endpoint Timeout Configuration has
+ * why every one has a limit): 15s for a read, 20s for a write, 10s for what
+ * the member is watching (search, a chat send), and 90s for the calls that answer only once
+ * slow work is done (a model call, a Google Drive copy, a Discord scan).
  *
  * Nothing else bounds it on Android. React Native's OkHttp client is built
  * with connect, read and write timeouts of 0 ("no timeout"), so a request on a
@@ -126,7 +142,9 @@ const TIMEOUT_BY_ROUTE: Readonly<Record<string, number>> = {
   // A model call answered in the request, not streamed (Ask streams).
   "POST /v1/ai/act": REQUEST_TIMEOUT_MS.model,
   "POST /v1/ai/act/event-audience": REQUEST_TIMEOUT_MS.model,
-  "POST /v1/ai/catch-up": REQUEST_TIMEOUT_MS.model,
+  "POST /v1/ai/away-summary": REQUEST_TIMEOUT_MS.model,
+  // Copies the whole file out of Google Drive before it answers.
+  "POST /v1/google-drive-links": REQUEST_TIMEOUT_MS.model,
   // Walks the guild's channels and their threads through Discord's REST API
   // (rate-limited) before it answers.
   "POST /v1/discord-imports/{id}/discover": REQUEST_TIMEOUT_MS.model,
@@ -362,18 +380,35 @@ export const createFrappClient = (config: FrappClientConfig) => {
   for (const name of REQUEST_METHODS) {
     const call = methods[name];
     methods[name] = async (...args) => {
+      const told = (status: number | null, code: string | null) =>
+        config.onFailedRequest?.({
+          route: typeof args[0] === "string" ? args[0] : "",
+          method: name.toUpperCase(),
+          status,
+          code,
+        });
       let result: CallResult;
       try {
         result = await call(...args);
       } catch (error) {
         // openapi-fetch parses only a 2xx body without a guard (an error
         // body's parse is caught), so this is an answer that arrived cut off.
-        if (error instanceof SyntaxError) throw new ResponseCutOffError(error);
+        if (error instanceof SyntaxError) {
+          told(null, "response-cut-off");
+          throw new ResponseCutOffError(error);
+        }
+        // A call the app cancelled itself (a screen left mid-load, a
+        // query cancelled before an optimistic write) failed for no one:
+        // it is not recorded. One this client gave up on is a timeout.
+        if (isRequestTimeout(error)) told(null, "timeout");
+        else if (!(error instanceof Error && error.name === "AbortError"))
+          told(null, error instanceof Error ? error.name : null);
         throw error;
       }
-      return result.response.ok
-        ? result
-        : { ...result, error: failureOf(result) };
+      if (result.response.ok) return result;
+      const failure = failureOf(result);
+      told(result.response.status, codeOf(failure));
+      return { ...result, error: failure };
     };
   }
 

@@ -50,6 +50,7 @@ export function SendLater({
   const entries = (): MenuEntry[] => [
     ...sendLaterPresets(new Date()).map((preset): MenuEntry => ({
       label: preset.label,
+      track: "send-later: preset label",
       icon: <S.time />,
       onSelect: () => void onPick(preset.at).catch(() => undefined),
     })),
@@ -118,9 +119,6 @@ function PickTime({
   const [date, setDate] = useState(initial.parts.date);
   const [time, setTime] = useState(initial.parts.time);
   const [busy, setBusy] = useState(false);
-  // Why the last Schedule didn't go, said here over the composer's line,
-  // which the dialog covers.
-  const [refused, setRefused] = useState<string | null>(null);
   const at = scheduleAtParts(date, time);
   const problem = scheduleTimeProblem(at, new Date());
   return (
@@ -130,16 +128,10 @@ function PickTime({
         event.preventDefault();
         if (problem || busy) return;
         setBusy(true);
-        setRefused(null);
         void onPick(at)
           .then(onClose)
-          .catch((error: unknown) =>
-            setRefused(
-              error instanceof Error && error.message
-                ? error.message
-                : SCHEDULE_COPY.failed,
-            ),
-          )
+          // The composer's toast said why; the time stays to try again.
+          .catch(() => {})
           .finally(() => setBusy(false));
       }}
     >
@@ -160,11 +152,6 @@ function PickTime({
           <TimeField value={time || null} onChange={setTime} anchor="09:00" />
         </Field>
       </div>
-      {refused ? (
-        <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-          {refused}
-        </p>
-      ) : null}
       <div className="fr:flex fr:justify-end fr:gap-2">
         <Button type="button" variant="quiet" onClick={onClose}>
           {SCHEDULE_COPY.cancel}

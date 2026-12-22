@@ -29,17 +29,19 @@ import {
   useGifFavorites,
   useToggleMessageGifFavorite,
 } from "@repo/hooks";
+import type {
+  BlockTarget,
+  ModerationTarget,
+  MuteTarget,
+} from "@repo/hooks/moderation-forms";
 import { can, type ChatMessageFlag } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import type { MessageMenuInput } from "./message-menu";
 import {
   BlockDialog,
   MuteDialog,
   TimeOutDialog,
-  type BlockTarget,
-  type ModerationTarget,
-  type MuteTarget,
 } from "./moderation-dialogs";
 
 /** The rows `useMessageExtras` adds to a message's menu. */
@@ -128,11 +130,12 @@ export function useMessageExtras(input: {
   const { available: gifsOn, provider: gifProvider } = useGifAvailability();
   const { isStarred } = useGifFavorites(gifsOn);
   const toggleGif = useToggleMessageGifFavorite((error, { starred }) =>
-    toast({
+    errorToast({
       line: toastLine(
         starred ? GIF_FAVORITE_FAILED.add : GIF_FAVORITE_FAILED.remove,
         error.message,
       ),
+      track: "message-extras: toast line",
     }),
   ).mutate;
 
@@ -172,8 +175,7 @@ export function useMessageExtras(input: {
             void flag(message.id, next, root).catch(() => undefined),
           mention: mention && name ? () => mention(message, name) : undefined,
           toggleGifFavorite: gif
-            ? () =>
-                toggleGif({ messageId: message.id, gif, starred: !starred })
+            ? () => toggleGif({ messageId: message.id, gif, starred: !starred })
             : undefined,
           removePreview: () =>
             void removePreview(message.id, root).catch(() => undefined),

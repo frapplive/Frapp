@@ -120,9 +120,9 @@ export const MINUTES_FILE_COPY = {
   removeTitle: "Remove the uploaded minutes?",
   removeBody:
     "The file is deleted for everyone. Frapp's minutes stay as they are.",
-  uploadFailed: "Couldn't upload the minutes. Try again.",
-  removeFailed: "Couldn't remove the file. Try again.",
-  openFailed: "Couldn't open the file. Try again.",
+  uploadFailed: "Couldn't upload the minutes.",
+  removeFailed: "Couldn't remove the file.",
+  openFailed: "Couldn't open the file.",
 } as const;
 
 /** The event's way into its minutes: one row, on the event sheet and screen. */
@@ -153,7 +153,7 @@ export const MINUTES_WITHOUT_MEETING_NAME = "Minutes";
  */
 export type MinutesDraftState = "recording" | "drafting" | "notStarted";
 
-export function minutesDraftState(minutes: {
+function minutesDraftState(minutes: {
   status: string;
   started?: boolean;
   recording_by?: string | null;
@@ -491,11 +491,10 @@ export const MEETING_NOTES_COPY = {
   tooLong: (max: number, length: number) =>
     `Notes can be up to ${max.toLocaleString("en-US")} characters, and these are ${length.toLocaleString("en-US")}. Shorten them, or draft the meeting in two parts.`,
   consentCheckFailed: "Couldn't check your AI choice. Try again in a moment.",
-  startFailed:
-    "Couldn't start the draft. Your notes are still in the box, so try again.",
-  stopFailed: "Couldn't stop the draft. Try again.",
-  clearFailed: "Couldn't clear the notes. Try again.",
-  useFailed: "Couldn't use the draft. Try again.",
+  startFailed: "Couldn't start the draft. Your notes are still in the box.",
+  stopFailed: "Couldn't stop the draft.",
+  clearFailed: "Couldn't clear the notes.",
+  useFailed: "Couldn't use the draft.",
   replaceTitle: "Replace what's written?",
   replaceBodyDraft:
     "The draft replaces the sections below with what it finds in your notes. Who checked in stays as it is.",
@@ -531,7 +530,7 @@ export const MEETING_NOTES_COPY = {
  * Several members taking notes on one meeting (`meetings.md` § Several
  * note-takers, #4935). Web and phone say the same words.
  */
-export const MEETING_NOTE_TAKERS_COPY = {
+const MEETING_NOTE_TAKERS_COPY = {
   heading: "Notes for this meeting",
   /** The author's draft button once anyone else's notes or a transcript are in. */
   draftAll: "Draft from all notes",
@@ -550,7 +549,7 @@ export const MEETING_NOTE_TAKERS_COPY = {
   addPlaceholder: "Pick a member",
   addHint:
     "Anyone invited to this meeting can take notes. They're told, and their notes go into the draft.",
-  addFailed: "Couldn't add them. Try again.",
+  addFailed: "Couldn't add them.",
   notInAudience:
     "They aren't invited to this meeting, so they can't take notes on it.",
   author: "Author",
@@ -614,19 +613,6 @@ export const MEETING_NOTE_TAKERS_COPY = {
       : from === "Recording"
         ? "From the recording"
         : `From ${from}'s notes`,
-  /**
-   * Linking a meeting (#4935; Paul, 2026-11-20: minutes can start with no
-   * meeting and be linked later). A state, not an explanation: the minutes
-   * say they have no meeting and offer the link; Post is dimmed until then.
-   */
-  noEvent: "No meeting",
-  linkEvent: "Link a meeting",
-  linkPick: "Which meeting?",
-  linkNone: "No recent meetings without minutes.",
-  linkMake: "Add it to the calendar",
-  linkFailed: "Couldn't link the meeting. Try again.",
-  /** Why Post is dimmed on minutes with no meeting. */
-  postNeedsMeeting: "Link a meeting first",
 } as const;
 
 /** Where a note-taker's save-as-you-type stands. */

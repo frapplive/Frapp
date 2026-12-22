@@ -11,8 +11,6 @@ import {
   isWithinUploadSizeLimit,
   keptVideoSeconds,
   MAX_UPLOAD_LABEL,
-  MAX_VIDEO_LENGTH_LABEL,
-  MAX_VIDEO_SECONDS,
   MAX_VIDEO_UPLOAD_BYTES,
   MAX_VIDEO_UPLOAD_LABEL,
 } from '@repo/validation';
@@ -53,6 +51,7 @@ import {
 } from '#domain/constants/storage';
 import { isUnsafeStoragePath } from '#domain/utils/storage-path';
 import { channelAllowsThreads } from '#domain/utils/channel-access';
+import { MAX_ATTACHMENTS_PER_MESSAGE } from '#domain/constants/chat';
 import { ChannelAccessService } from './channel-access.service';
 import { ChatBlockService } from './chat-block.service';
 import {
@@ -72,15 +71,6 @@ import {
 } from './chapter-upload';
 
 const CHAT_BUCKET = 'chat';
-
-/**
- * Upper bound on attachments per message.
- *
- * Not a product rule anybody asked for — a bound so a single send cannot fan out
- * into an unbounded insert and an unbounded number of signed-URL mints on read.
- * Ten is well above what the composer's one-file-at-a-time picker produces.
- */
-const MAX_ATTACHMENTS_PER_MESSAGE = 10;
 
 /**
  * Signed-download-URL lifetime for an attachment, in seconds.
@@ -204,6 +194,57 @@ export function attachmentMetadataOf(
   };
 }
 
+/** One file a chat upload link is asked for. */
+export type ChatUploadFile = {
+  filename: string;
+  contentType: string;
+  sizeBytes?: number;
+  /** Also mint a link for its smaller copy, or a video's first frame. */
+  withPreview?: boolean;
+  /** A video's length in whole seconds; required for a video. */
+  durationSeconds?: number;
+};
+
+/**
+ * Refuses a file chat won't take a link for. A video (#3478) is its own kind
+ * with its own ceiling; every other chat file stays a `document` at the shared
+ * 25 MB. The bucket allows 100 MB for both, so for a photo or a PDF this
+ * refusal and the stored-size check on the claim (`checkStoredFiles`) are what
+ * hold 25 MB.
+ */
+function assertChatUploadAllowed({
+  filename,
+  contentType,
+  sizeBytes,
+  durationSeconds,
+}: ChatUploadFile): void {
+  const video = isVideoType(contentType);
+  assertUploadRequestAllowed(
+    video ? 'video' : 'document',
+    { filename, contentType, sizeBytes },
+    video
+      ? {
+          limit: {
+            bytes: MAX_VIDEO_UPLOAD_BYTES,
+            label: MAX_VIDEO_UPLOAD_LABEL,
+          },
+        }
+      : {},
+  );
+  if (!video) return;
+  // Both are the sender's word: the API never opens the file. The bucket
+  // enforces the size on the upload; the length is kept for the tile's
+  // duration chip.
+  if (sizeBytes === undefined || durationSeconds === undefined) {
+    throw new BadRequestException(
+      'A video upload must give its size and its length',
+    );
+  }
+  if (!Number.isInteger(durationSeconds) || durationSeconds < 1) {
+    throw new BadRequestException('Invalid video length');
+  }
+}
+
 /**
  * Chat's Storage objects, from the upload mint to the purge: a message's
  * attachments, an imported author's avatar, and the attachments a report holds
@@ -241,6 +282,11 @@ export class ChatAttachmentService {
 
   // ── Upload and send ──────────────────────────────────────────────────
 
+  /**
+   * One file's upload link: `requestChatUploadUrls` with a list of one. Kept
+   * for `POST /v1/channels/{id}/upload-url`, which phone builds already in the
+   * stores still call (the composers ask for a whole pick at once now).
+   */
   async requestChatUploadUrl(
     channelId: string,
     chapterId: string,
@@ -252,6 +298,37 @@ export class ChatAttachmentService {
     forThread = false,
     durationSeconds?: number,
   ) {
+    const [ticket] = await this.requestChatUploadUrls(
+      channelId,
+      chapterId,
+      userId,
+      [{ filename, contentType, sizeBytes, withPreview, durationSeconds }],
+      forThread,
+    );
+    return ticket;
+  }
+
+  /**
+   * Upload links for every file of one pick, in the order given (Paul,
+   * 2026-12-21, #8530): one request, so a member adding photos a few at a
+   * time spends one of the route's ten a minute per pick, not one per photo.
+   * Every file is checked before any link is minted, so a refusal mints none.
+   */
+  async requestChatUploadUrls(
+    channelId: string,
+    chapterId: string,
+    userId: string,
+    files: readonly ChatUploadFile[],
+    forThread = false,
+  ) {
+    if (files.length === 0) {
+      throw new BadRequestException('Name at least one file to upload');
+    }
+    if (files.length > MAX_ATTACHMENTS_PER_MESSAGE) {
+      throw new BadRequestException(
+        `A message can carry at most ${MAX_ATTACHMENTS_PER_MESSAGE} attachments`,
+      );
+    }
     // Authorized as a "post", for the same reason `editMessage` is: a signed
     // URL lets the caller put bytes under this channel's storage prefix, so it
     // must clear the gates that decide who may write here — the channel's
@@ -273,42 +350,18 @@ export class ChatAttachmentService {
     if (forThread && !channelAllowsThreads(channel)) {
       throw new BadRequestException('This channel does not take threads');
     }
-
-    // A video (#3478) is its own kind with its own ceiling; every other chat
-    // file stays a `document` at the shared 25 MB. The bucket allows 100 MB
-    // for both, so for a photo or a PDF this refusal and the stored-size
-    // check on the claim (`checkStoredFiles`) are what hold 25 MB.
-    const video = isVideoType(contentType);
-    assertUploadRequestAllowed(
-      video ? 'video' : 'document',
-      { filename, contentType, sizeBytes },
-      video
-        ? {
-            limit: {
-              bytes: MAX_VIDEO_UPLOAD_BYTES,
-              label: MAX_VIDEO_UPLOAD_LABEL,
-            },
-          }
-        : {},
+    for (const file of files) assertChatUploadAllowed(file);
+    return Promise.all(
+      files.map((file) => this.mintChatUpload(channelId, chapterId, file)),
     );
-    if (video) {
-      // Both are the sender's word: the API never opens the file. The bucket
-      // enforces the size on the upload; nothing can enforce the length, so
-      // what is refused here is a client that says it is sending a longer one.
-      if (sizeBytes === undefined || durationSeconds === undefined) {
-        throw new BadRequestException(
-          'A video upload must give its size and its length',
-        );
-      }
-      if (!Number.isInteger(durationSeconds) || durationSeconds < 1) {
-        throw new BadRequestException('Invalid video length');
-      }
-      if (durationSeconds > MAX_VIDEO_SECONDS) {
-        throw new BadRequestException(
-          `Videos can be at most ${MAX_VIDEO_LENGTH_LABEL} long`,
-        );
-      }
-    }
+  }
+
+  private async mintChatUpload(
+    channelId: string,
+    chapterId: string,
+    { filename, contentType, withPreview = false }: ChatUploadFile,
+  ) {
+    const video = isVideoType(contentType);
     const {
       signedUrl,
       storagePath,
@@ -431,15 +484,6 @@ export class ChatAttachmentService {
         throw new BadRequestException('Attachment is not a video');
       }
       if (
-        video &&
-        typeof attachment.duration_seconds === 'number' &&
-        attachment.duration_seconds > MAX_VIDEO_SECONDS
-      ) {
-        throw new BadRequestException(
-          `Videos can be at most ${MAX_VIDEO_LENGTH_LABEL} long`,
-        );
-      }
-      if (
         attachment.byte_size != null &&
         (!Number.isFinite(attachment.byte_size) || attachment.byte_size < 0)
       ) {
@@ -459,8 +503,8 @@ export class ChatAttachmentService {
    * readers draw it the way they draw a photo from before previews. A 400
    * here would fail the whole message over a blur. (A 30000 px panorama is a
    * real photo; its size is simply not recorded.) A video's length is kept
-   * the same way, and only on a video; one over the cap was refused above,
-   * because that is a rule and not a display field.
+   * the same way, and only on a video, whenever it is a whole number of
+   * seconds of 1 or more.
    *
    * The preview path is the one location rule, for the same reason
    * `storage_path` has one: it is signed for readers, and the purge deletes

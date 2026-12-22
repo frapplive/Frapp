@@ -83,13 +83,13 @@ const CONTROL_STEPS: Record<string, string> = Object.fromEntries(
  *
  * **Two Signet tokens still carry the `color-mix` floor un-modified.**
  * `--primary-pressed` and `--accent-subtle-hover` are themselves `color-mix()`
- * values (the button states `components.md` §3 names but the accent engine
- * emits no role for), so `bg-primary-pressed` needs `color-mix` support to
- * resolve at all — that is about what the token holds, not about the utility.
- * Below the floor those two degrade to no fill rather than to the un-pressed
- * colour; they are hover/pressed states on controls that are legible without
- * them, which is why they were an acceptable place to spend it. Do not reach
- * for a `color-mix` token for a *rest* state.
+ * values (the button states the accent engine emits no role for), so
+ * `bg-primary-pressed` needs `color-mix` support to resolve at all — that is
+ * about what the token holds, not about the utility. Below the floor those two
+ * degrade to no fill rather than to the un-pressed colour; they are
+ * hover/pressed states on controls that are legible without them, which is why
+ * they were an acceptable place to spend it. Do not reach for a `color-mix`
+ * token for a *rest* state.
  */
 export const colorVar = (token: string): string => `var(${token})`;
 
@@ -123,7 +123,7 @@ const config: Partial<Config> = {
         card: {
           DEFAULT: colorVar("--card"),
           foreground: colorVar("--card-foreground"),
-          // A card-filled control's hover (components.md §3); `signet.css`.
+          // A card-filled control's hover; `signet.css`.
           hover: colorVar("--card-hover"),
         },
         popover: {
@@ -393,8 +393,8 @@ const config: Partial<Config> = {
           "100%": { opacity: "1", transform: "translateX(0)" },
         },
         /*
-         * The signature class (`spec/ui/design-system/README.md` §7): only a
-         * signature moment uses these, once per flow, behind `motion-safe:`.
+         * The signature class: only a signature moment (one fun animation for
+         * an accomplishment) uses these, once per flow, behind `motion-safe:`.
          * Timings for the moment as a whole are in `./signature.ts`.
          */
         "signature-drop": {

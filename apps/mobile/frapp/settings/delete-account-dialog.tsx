@@ -3,7 +3,7 @@ import { useDeleteAccount } from "@repo/hooks";
 import { DELETE_ACCOUNT_WORDS } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /**
  * Delete account, asked first (`DELETE_ACCOUNT_WORDS`): Settings › Account,
@@ -26,7 +26,7 @@ export function useDeleteAccountDialog({
       setAsking(false);
       await onDeleted();
     } catch {
-      toast({
+      errorToast({
         line: `${DELETE_ACCOUNT_WORDS.failedTitle}. ${DELETE_ACCOUNT_WORDS.failedLine}`,
       });
     }

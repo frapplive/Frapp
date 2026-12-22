@@ -232,9 +232,10 @@ test("mobile: one action menu, never the system's", async () => {
 });
 
 // The new tree's fence (UI cutover, #6440): only its own tokens.
-// `spec/ui/cutover.md` § The fence states what the lint catches and what it
-// leaves alone; each line of that has a case here, firing in the new tree and
-// not in legacy, which keeps its own rules until the flip deletes it.
+// What it leaves to review is in `spec/ui/cutover.md` § The fence. Each line of
+// what it catches (`packages/eslint-config/ui-rules.js`) has a case here,
+// firing in the new tree and not in legacy, which keeps its own rules until
+// the sweep deletes it.
 
 /** A snippet's fence messages (the syntax rules and the class check), with their rule. */
 async function fenceHits(app, file, code) {

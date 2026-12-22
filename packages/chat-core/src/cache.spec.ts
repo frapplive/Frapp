@@ -541,7 +541,7 @@ describe("photo geometry (#3879)", () => {
         metadata: {
           attachment_count: 3,
           attachment_photos: [photo],
-          attachment_videos: [video, { width: 1280, seconds: 9999 }],
+          attachment_videos: [video, { width: 1280, seconds: 2_147_483_648 }],
         },
       }),
     );
@@ -549,7 +549,7 @@ describe("photo geometry (#3879)", () => {
     expect(message.attachment_photos).toEqual([photo]);
     expect(message.attachment_videos).toEqual([
       video,
-      // A lone width says nothing about the shape, and no video runs 9999 s.
+      // A lone width says nothing about the shape, and a length past Postgres integer max is dropped.
       { width: null, height: null, thumbhash: null, seconds: null },
     ]);
     expect(normalizeRow(toRawRow(message)).attachment_videos).toEqual(

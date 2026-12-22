@@ -6,6 +6,7 @@ import {
 } from "@repo/observability/next/sentry-build-config.js";
 import { assertProductionWebPublicEnv } from "./lib/assert-production-public-env.js";
 import { contentSecurityPolicyHeaders } from "./lib/content-security-policy.js";
+import { answeredHere, betaRingRewrites } from "./lib/release-ring.js";
 import { flipRedirects } from "./frapp/flip-map.js";
 
 // Vercel Production (`VERCEL_ENV=production`) inlines NEXT_PUBLIC_* into the
@@ -41,7 +42,7 @@ const nextConfig = {
   // from search (#4758); the `web` switch in search-indexing.mjs turns it off. The
   // `Content-Security-Policy` limits what the app may frame (#6410).
   async headers() {
-    return [
+    return answeredHere([
       ...searchIndexingHeaders("web"),
       ...contentSecurityPolicyHeaders(),
       // The Noto emoji images (#6735, `scripts/copy-emoji-images.mjs`) sit in
@@ -56,12 +57,17 @@ const nextConfig = {
           },
         ],
       },
-    ];
+    ]);
   },
   // The old app's addresses since the flip (#6460, `frapp/flip-map.js`):
   // each goes to the page of the new Frapp that does its job.
   async redirects() {
-    return flipRedirects();
+    return answeredHere(flipRedirects());
+  },
+  // A beta member's browser is answered by the newest build (#7339,
+  // `lib/release-ring.js`). Before the app's files, so its scripts are too.
+  async rewrites() {
+    return { beforeFiles: betaRingRewrites(), afterFiles: [], fallback: [] };
   },
   experimental: {
     // Next 16 defaults this to true and then looks for `typescript/bin/tsc`.
@@ -160,6 +166,11 @@ const nextConfig = {
      * `NEXT_PUBLIC_SENTRY_ENVIRONMENT`.
      */
     NEXT_PUBLIC_SENTRY_RELEASE: sentryGitSha || "",
+    /**
+     * The version Settings shows. Only a production deploy knows it
+     * (`scripts/ci/next-release-version.mjs`); empty anywhere else.
+     */
+    NEXT_PUBLIC_FRAPP_VERSION: process.env.FRAPP_VERSION || "",
   },
 };
 

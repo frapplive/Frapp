@@ -28,7 +28,9 @@ import {
   SkeletonLine,
   SkeletonRow,
 } from "../ui/states";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
+
+const tell = tellAs("take-attendance: line");
 
 type Ready = Extract<TakeAttendancePage, { status: "ready" }>;
 
@@ -44,7 +46,7 @@ type Ready = Extract<TakeAttendancePage, { status: "ready" }>;
  * (`@repo/hooks/take-attendance-page`), which web reads too.
  */
 export function AttendanceMarking({ eventId }: { eventId: string }) {
-  const page = useTakeAttendancePage(eventId, (line) => toast({ line }));
+  const page = useTakeAttendancePage(eventId, tell);
   return (
     <View style={styles.body}>
       <TakeAttendanceBody page={page} />
@@ -137,6 +139,7 @@ function RollCall({ page }: { page: Ready }) {
                 />
                 {markAll ? (
                   <LinkButton
+                    track="take-attendance: mark all"
                     label={markAll}
                     disabled={page.markingAll}
                     onPress={page.markAllHere}
@@ -228,6 +231,7 @@ function MarkRow({
       }
       trailing={
         <Choice<TakeAttendanceMark>
+          track="take-attendance: mark of"
           size="small"
           label={TAKE_ATTENDANCE_WORDS.markOf(person.fullName)}
           options={options}

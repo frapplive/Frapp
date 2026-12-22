@@ -37,7 +37,7 @@ import { AddLine, Sortable } from "../ui/sortable";
 import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
 
 /**
@@ -49,9 +49,7 @@ import { ReadOnlyLine } from "./chapter-profile-field";
  * confirm, added at the foot. `rush:manage` changes them. The phone's are
  * `apps/mobile/frapp/settings/recruitment-lists.tsx`.
  */
-function tell(line: string) {
-  toast({ line });
-}
+const tell = tellAs("recruitment-lists: line");
 
 /** A section's footnote, under its group. */
 export function Footnote({ children }: { children: ReactNode }) {
@@ -102,6 +100,7 @@ export function StagesView() {
             trailing: manage ? (
               <span className="fr:inline-flex fr:items-center fr:gap-2">
                 <IconButton
+                  track="recruitment-lists: rename stage label"
                   size="small"
                   label={renameStageLabel(draft.label)}
                   onClick={() => setRenaming(draft)}
@@ -109,6 +108,7 @@ export function StagesView() {
                   <S.edit aria-hidden="true" />
                 </IconButton>
                 <Switch
+                  track="recruitment-lists: show"
                   label={WORDS.stages.show(draft.label)}
                   checked={!draft.hidden}
                   onCheckedChange={(shown) =>
@@ -207,6 +207,7 @@ export function TagsView() {
       {manage && tags.full ? <Footnote>{WORDS.tagsFull}</Footnote> : null}
       <NameDialog {...nameEditor} />
       <Dialog
+        track="recruitment-lists: delete title"
         open={deleting !== null}
         onOpenChange={(open) => (open ? undefined : setDeleting(null))}
         title={deleting ? WORDS.tags.deleteTitle(deleting.label) : ""}
@@ -242,6 +243,7 @@ function NameDialog({
 }: NameEditorProps) {
   return (
     <Dialog
+      track="recruitment-lists: title"
       open={open}
       onOpenChange={(next) => (next ? undefined : onClose())}
       title={title}

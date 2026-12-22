@@ -104,6 +104,9 @@
 //   DRY_RUN                   — optional, `true` on a production rehearsal:
 //                               `SENTRY_AUTH_TOKEN` is withheld from the build
 //                               so it mints no Sentry release (#2275)
+//   RELEASE_VERSION           — optional, the version this ship will be tagged
+//                               (`next-release-version.mjs`). The web build gets
+//                               it as `FRAPP_VERSION` and says it in Settings
 //   DEPLOY_REF                — optional, the BRANCH stamped as
 //                               `meta.githubCommitRef` (default `main`). Both
 //                               current callers deploy `main` and leave it
@@ -174,7 +177,7 @@ export function expectedDeploymentTarget(target) {
  * `GET /v13/deployments/{idOrUrl}` accepts a hostname, which is what
  * `vercel deploy` gives us. Resolving it to an id immediately is worth the one
  * extra call: the id is what the poll loop, the run log and
- * `ensure-vercel-staging-alias.mjs` all key on, and a hostname is not stable
+ * `assign-vercel-alias.mjs` all key on, and a hostname is not stable
  * vocabulary for any of them.
  */
 export async function resolveDeploymentByHost({
@@ -753,6 +756,8 @@ export const DRY_RUN_WITHHELD_KEYS = Object.freeze(["SENTRY_AUTH_TOKEN"]);
  * Every project is checked before any is returned, so a missing required key
  * in landing stops the run before web has built, rather than after.
  *
+ * `version` goes to web alone, which says it at the foot of Settings.
+ *
  * With `dryRun`, `DRY_RUN_WITHHELD_KEYS` are dropped from each `appEnv` and
  * listed in `withheld`. The pulled env file keeps only Vercel's system
  * variables, so it loses them too: neither channel can hand the build a Sentry
@@ -760,7 +765,7 @@ export const DRY_RUN_WITHHELD_KEYS = Object.freeze(["SENTRY_AUTH_TOKEN"]);
  * what keeps the lost-key warning from calling a key Infisical did supply
  * missing.
  */
-export function buildEnvsFor({ projects, env, readBaseline, dryRun = false }) {
+export function buildEnvsFor({ projects, env, readBaseline, dryRun = false, version = "" }) {
   const baselineNames = parseEnvBaseline(readBaseline());
   const errors = [];
   const withEnv = projects.map((project) => {
@@ -771,6 +776,7 @@ export function buildEnvsFor({ projects, env, readBaseline, dryRun = false }) {
       // still not call it lost.
       buildEnv.withheld = dryRun ? [...DRY_RUN_WITHHELD_KEYS] : [];
       for (const key of buildEnv.withheld) delete buildEnv.appEnv[key];
+      if (version && project.label === "frapp-web") buildEnv.appEnv.FRAPP_VERSION = version;
       return { ...project, buildEnv };
     } catch (error) {
       errors.push(error.message);
@@ -800,6 +806,7 @@ async function main() {
   }
   const projects = buildEnvsFor({
     dryRun,
+    version: process.env.RELEASE_VERSION,
     projects: [
       { projectId: env.VERCEL_WEB_PROJECT_ID, label: "frapp-web" },
       { projectId: env.VERCEL_LANDING_PROJECT_ID, label: "frapp-landing" },
@@ -811,7 +818,7 @@ async function main() {
     // Names only. The values are masked in the log anyway, but a list of names
     // is what tells a reader which keys this build actually compiled against.
     console.log(
-      `[${label}] App config from Infisical: ${Object.keys(buildEnv.appEnv).sort().join(", ") || "none"}.`,
+      `[${label}] App config: ${Object.keys(buildEnv.appEnv).sort().join(", ") || "none"}.`,
     );
   }
 

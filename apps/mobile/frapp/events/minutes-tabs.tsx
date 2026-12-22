@@ -73,7 +73,7 @@ import { Chip } from "../ui/chip";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
-import { toast, toastLine } from "../ui/toast";
+import { errorToast, toast, toastLine } from "../ui/toast";
 import { ActionItemWhoChip } from "./action-item-who";
 import { handActionItemTask } from "./suggestion-change";
 import { TellRecipientChip } from "./tell-recipient";
@@ -356,7 +356,11 @@ function Decisions({ decisions }: { decisions: MinutesDecisionRow[] }) {
       </Group>
       {cuts ? (
         <View style={styles.more}>
-          <LinkButton label={moreLabel} onPress={toggleAll} />
+          <LinkButton
+            track="minutes-tabs: more label"
+            label={moreLabel}
+            onPress={toggleAll}
+          />
         </View>
       ) : null}
     </View>
@@ -465,6 +469,7 @@ function MinutesTasksTab({
   const filterButton = (
     <FilterButton form="worded" count={filter === "mine" ? 1 : 0}>
       <Choice<MinutesTasksFilter>
+        track="minutes-tabs: whose"
         label={copy.whose}
         options={options}
         value={filter}
@@ -478,6 +483,7 @@ function MinutesTasksTab({
         <View style={styles.filterLine}>
           <Text style={styles.filterWords}>{copy.mineOnly}</Text>
           <LinkButton
+            track="minutes-tabs: show all"
             size="meta"
             label={MINUTES_PAGE_COPY.showAll(tasks.total)}
             onPress={() => setFilter("all")}
@@ -752,7 +758,11 @@ function CutSection<T>({
       {rows.length > 0 ? <Group>{visible.map(render)}</Group> : null}
       {cuts ? (
         <View style={styles.more}>
-          <LinkButton label={moreLabel} onPress={toggleAll} />
+          <LinkButton
+            track="minutes-tabs: more label"
+            label={moreLabel}
+            onPress={toggleAll}
+          />
         </View>
       ) : null}
     </View>
@@ -840,9 +850,13 @@ function MakeableTaskRow({
     if (!outcome) return;
     // A refusal keeps the picks, so trying again needs no picking again.
     if (outcome.ok) setWho({ kind: "nobody" });
-    toast({
-      line: outcome.ok ? outcome.line : toastLine(outcome.line, outcome.detail),
-    });
+    if (outcome.ok)
+      toast({ line: outcome.line, track: "minutes-tabs: outcome line" });
+    else
+      errorToast({
+        line: toastLine(outcome.line, outcome.detail),
+        track: "minutes-tabs: outcome line",
+      });
   };
   return (
     <Row
@@ -863,6 +877,7 @@ function MakeableTaskRow({
             onDismiss={() => setWho({ kind: "nobody" })}
           />
           <IconButton
+            track="minutes-tabs: make task of"
             symbol="task"
             size="small"
             label={copy.makeTaskOf(row.title)}

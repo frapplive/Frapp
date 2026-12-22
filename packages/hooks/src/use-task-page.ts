@@ -11,9 +11,9 @@ import {
 } from "@repo/formatting";
 import {
   can,
+  linkHost,
   memberLabel,
   nudgedRecently,
-  proofLinkDomain,
   proofLinkOpens,
   remindedTimesLabel,
   TASK_EXTENSION_COPY,
@@ -45,6 +45,7 @@ import {
   copyRemovable,
   groupCopies,
   rowGroupLabel,
+  rowIsOverdue,
   rowIsSentBack,
   rowStatus,
   sortCopies,
@@ -112,7 +113,7 @@ export const TASK_PAGE_WORDS = {
   proofPhoto: (place: number, total: number) =>
     total === 1 ? "Proof photo" : `Proof photo ${place} of ${total}`,
   /** Web's Download, when neither the file nor a tab of the photo could open. */
-  downloadFailed: "Couldn't download this photo. Try again.",
+  downloadFailed: "Couldn't download this photo.",
   replyLabel: "Reply to the officer",
   replyPlaceholder: "What you changed",
   people: "People",
@@ -180,7 +181,7 @@ export const TASK_PAGE_WORDS = {
   askReasonPlaceholder: TASK_EXTENSION_COPY.reasonPlaceholder,
   askHint: TASK_EXTENSION_COPY.hint,
   send: TASK_EXTENSION_COPY.send,
-  failed: "Couldn't save that. Try again.",
+  failed: "Couldn't save that.",
   takenOff: (name: string) => `${name} is off this task`,
   deleted: "Task deleted",
   givenBack: "Given back",
@@ -263,7 +264,7 @@ export function proofLinkShown(link: string | null): TaskPageHandedIn["link"] {
   const trimmed = link?.trim();
   if (!trimmed) return null;
   return proofLinkOpens(trimmed)
-    ? { text: proofLinkDomain(trimmed), opens: trimmed }
+    ? { text: linkHost(trimmed), opens: trimmed }
     : { text: trimmed, opens: null };
 }
 
@@ -333,7 +334,7 @@ export function personLine(copy: TaskRowModel, now: Date): string {
   if (copy.isDone && copy.completedAt && !copy.pointsAwarded) {
     return (
       formatActedLabel("Marked it done", copy.completedAt, now) ??
-      taskStatusLabel(rowStatus(copy))
+      taskStatusLabel(rowStatus(copy, now))
     );
   }
   if (rowIsSentBack(copy) && copy.sentBackAt) {
@@ -342,7 +343,7 @@ export function personLine(copy: TaskRowModel, now: Date): string {
       return copy.sentBackReason ? `${sent} · “${copy.sentBackReason}”` : sent;
     }
   }
-  return taskStatusLabel(rowStatus(copy));
+  return taskStatusLabel(rowStatus(copy, now));
 }
 
 /** "Today at 12:05 AM", or `null` for no time. */
@@ -377,7 +378,7 @@ export function taskPersonMark(
       line: joined([until, extension.reason ? `“${extension.reason}”` : null])!,
     };
   }
-  const status = rowStatus(copy);
+  const status = rowStatus(copy, now);
   if (copy.isDone && copy.pointsAwarded) {
     return {
       mark: { status: "done", word: taskStatusLabel(status) },
@@ -435,7 +436,7 @@ export function taskPagePerson(
     userId: copy.assigneeId,
     name: isViewer ? TASK_PAGE_WORDS.you : nameOf(copy.assigneeId),
     ...taskPersonMark(copy, now),
-    tone: taskStatusTone(rowStatus(copy)),
+    tone: taskStatusTone(rowStatus(copy, now)),
     isViewer,
     review: !isViewer && controls.confirm && controls.sendBack,
     extensionId:
@@ -630,7 +631,7 @@ export function useTaskPage(taskId: string): TaskPage {
   });
 
   const copies = task.groupId
-    ? sortCopies(groupCopies(all.data, task.groupId), nameOf)
+    ? sortCopies(groupCopies(all.data, task.groupId), nameOf, now)
     : [task];
   const showPeople = canManage && (task.groupId !== null || !mine);
   const rows = showPeople
@@ -646,7 +647,7 @@ export function useTaskPage(taskId: string): TaskPage {
       ? TASK_PAGE_WORDS.givenByYou
       : TASK_PAGE_WORDS.givenBy(nameOf(task.createdBy))
     : null;
-  const status = rowStatus(task);
+  const status = rowStatus(task, now);
   const sentBack = mine && rowIsSentBack(task);
   const handedLine = task.isDone
     ? taskHandedInLine(
@@ -680,7 +681,8 @@ export function useTaskPage(taskId: string): TaskPage {
     due: formatDueOn(task.dueAt ?? task.dueDay, now) ?? TASK_PAGE_WORDS.noDue,
     dueUrgent:
       !task.isDone &&
-      (task.isOverdue || (mine && task.fixedDeadline && !!task.dueDay)),
+      (rowIsOverdue(task, now) ||
+        (mine && task.fixedDeadline && !!task.dueDay)),
     meta: taskPageMeta({
       meeting: meeting.data?.event_name ?? null,
       givenBy,

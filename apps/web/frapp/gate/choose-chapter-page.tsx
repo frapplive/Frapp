@@ -1,14 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import {
   firstOnStreet,
-  houseInputFrom,
+  houseCountsFrom,
   useChapterStreet,
   useCurrentUser,
   type ChapterMembershipSummary,
   type ChapterOnStreet,
 } from "@repo/hooks";
+import {
+  chapterAccentVars,
+  readChapterAccent,
+} from "@repo/chapter-theme/accent-vars";
 import { space } from "@repo/theme/tokens";
 import { CHAPTER_STREET_WORDS, CHOOSE_CHAPTER_WORDS } from "@repo/validation";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
@@ -17,6 +21,7 @@ import { JoinFrame, JoinHeading } from "../onboarding/join/join-frame";
 import { JOIN_PATH } from "../routes";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
+import { useFailureToast } from "../ui/failure-toast";
 import { FOCUS_CLASS } from "../ui/focus";
 
 /**
@@ -41,7 +46,8 @@ export function ChooseChapterPage({
   const street = useChapterStreet(ids, { enabled: ids.length > 0 });
   const [chosen, setChosen] = useState<string | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  // The chapter that wouldn't open, for Try again.
+  const [failed, setFailed] = useState<string | null>(null);
 
   const selected =
     chosen && ids.includes(chosen) ? chosen : firstOnStreet(ids, null);
@@ -50,14 +56,23 @@ export function ChooseChapterPage({
 
   async function open(chapterId: string) {
     if (opening) return;
-    setFailed(false);
+    setFailed(null);
     setOpening(chapterId);
     const opened = await selectChapter(chapterId);
     if (!opened) {
       setOpening(null);
-      setFailed(true);
+      setFailed(chapterId);
     }
   }
+  useFailureToast(
+    failed ? { line: CHOOSE_CHAPTER_WORDS.failed, retry: true } : null,
+    {
+      track: "choose-chapter-page: open failed",
+      retry: () => {
+        if (failed) void open(failed);
+      },
+    },
+  );
 
   const name =
     (me.data as { display_name?: string | null } | undefined)?.display_name ??
@@ -74,7 +89,7 @@ export function ChooseChapterPage({
         />
       }
       house={(width) => (
-        <ul className="fr:m-0 fr:flex fr:list-none fr:flex-wrap fr:items-end fr:gap-3 fr:p-0">
+        <ul className="fr:m-0 fr:flex fr:list-none fr:flex-wrap fr:items-stretch fr:gap-3 fr:p-0">
           {memberships.map((membership) => (
             <ChapterHouse
               key={membership.chapter_id}
@@ -92,13 +107,9 @@ export function ChooseChapterPage({
       )}
       panel={
         <>
-          {failed ? (
-            <p role="alert" className="fr:m-0 fr:text-label fr:text-bad">
-              {CHOOSE_CHAPTER_WORDS.failed}
-            </p>
-          ) : null}
           {selectedRow ? (
             <Button
+              track="choose-chapter-page: open"
               variant="main"
               pending={opening !== null}
               onClick={() => void open(selectedRow.chapter_id)}
@@ -130,6 +141,8 @@ function ChapterHouse({
   onPress: () => void;
 }) {
   const chapter = membership.chapter;
+  // Each house in its own chapter's colour, not the current one's.
+  const palette = readChapterAccent(chapter.theme_palette);
   const house = onStreet?.house;
   const members = onStreet?.members ?? null;
   const unread = onStreet?.unread ?? 0;
@@ -148,22 +161,24 @@ function ChapterHouse({
         data-chapter={membership.chapter_id}
         onClick={onPress}
         className={cn(
-          "fr:flex fr:w-full fr:flex-col fr:items-center fr:gap-2 fr:border-0 fr:bg-transparent fr:p-0 fr:text-left",
+          "fr:flex fr:h-full fr:w-full fr:flex-col fr:gap-3 fr:rounded-group fr:border fr:bg-raised fr:p-3 fr:text-left",
+          selected ? "fr:border-text-muted" : "fr:border-line",
           FOCUS_CLASS,
         )}
       >
-        <House
-          input={house ? houseInputFrom(house) : null}
-          state={house ? "lit" : "blueprint"}
-          chapter={{ name: chapter.name, branding: chapter.branding ?? null }}
-          width={width}
-        />
         <span
-          className={cn(
-            "fr:flex fr:w-full fr:flex-col fr:gap-1 fr:rounded-group fr:border fr:bg-raised fr:p-3",
-            selected ? "fr:border-text-muted" : "fr:border-line",
-          )}
+          style={
+            palette ? (chapterAccentVars(palette) as CSSProperties) : undefined
+          }
         >
+          <House
+            counts={house ? houseCountsFrom(house) : null}
+            state={house ? "lit" : "empty"}
+            chapter={{ name: chapter.name, branding: chapter.branding ?? null }}
+            width={width - space[3] * 2}
+          />
+        </span>
+        <span className="fr:flex fr:w-full fr:flex-col fr:gap-1">
           <span className="fr:text-label fr:font-semibold fr:text-text">
             {chapter.name}
           </span>

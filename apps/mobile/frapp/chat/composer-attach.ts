@@ -6,12 +6,13 @@ import {
   plusMenuModel,
   type PlusCreateContext,
 } from "@repo/chat-core/plus-menu";
+import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import type { OutgoingGif } from "@repo/chat-core/types";
 import {
   gifToSend,
   useGifAvailability,
   useMyPermissions,
-  useRequestChatUploadUrl,
+  useRequestChatUploadUrls,
   type GifResult,
 } from "@repo/hooks";
 import { type CreateKind, useKeptCreateKinds } from "@repo/hooks/create-drafts";
@@ -20,18 +21,21 @@ import {
   pickChatPhotos,
   recoverChatPhotos,
   takeChatPhotoFor,
-  uploadChatPhoto,
+  uploadChatPick,
   type ChatPhotoPickResult,
   type ChatPhotoTakeResult,
   type PickedChatPhoto,
 } from "@/lib/chat/attachment-upload";
-import { offerCameraSettings } from "@/lib/camera-settings";
-import type {
-  StagedPhoto,
-  UseChatChannelResult,
-} from "@/lib/chat/use-chat-channel";
+import { usePhotoPick, type PhotoPickSource } from "@/lib/photo-pick";
+import { COMPOSER_WORDS } from "@repo/validation";
+import {
+  useStagedPhotos,
+  type NewStagedPhoto,
+  type StagedPhoto,
+} from "@/lib/chat/use-staged-photos";
+import type { UseChatChannelResult } from "@/lib/chat/use-chat-channel";
 import { useConnection } from "@/lib/connection/use-connection";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { useChapterModules } from "./chapter-modules";
 
 /**
@@ -56,9 +60,22 @@ export type ComposerAttach = {
   photos: readonly StagedPhoto[];
   /**
    * Opens the library for as many photos as the message still holds;
-   * `null` where the composer takes no photos (a thread's reply).
+   * `null` where the composer takes no photos.
    */
   pickPhotos: (() => void) | null;
+  /**
+   * The library or the camera is open, or its photos are still on their
+   * way to the box: the phone copies each one out of the library after the
+   * picker closes, which takes seconds for a photo kept in iCloud. The box
+   * holds a tile for them from the moment the picker goes (Paul,
+   * 2026-12-19), so a pick never looks like nothing happened.
+   */
+  picking?: boolean;
+  /**
+   * How many picks have landed in the box while its screen was in front:
+   * each one brings the keyboard up (`useFocusWhenPicked`).
+   */
+  landed?: number;
   /**
    * Why Photo is greyed, beside its row: offline ("Reconnect first": a
    * photo uploads live, with no outbox behind it), or the message holds no
@@ -110,6 +127,129 @@ export type ComposerAttach = {
  * field, if any, so the GIF goes as that reply, as web's does (#6990), and
  * gives it back if the GIF couldn't queue.
  */
+function usePhotoAttach({
+  channelId,
+  cameraScope,
+  forThread,
+  photos,
+  addPhotos,
+  removePhoto,
+  retryPhoto,
+  isOffline,
+}: {
+  channelId: string;
+  cameraScope: string;
+  forThread: boolean;
+  photos: readonly StagedPhoto[];
+  addPhotos: (photos: NewStagedPhoto[]) => void;
+  removePhoto: (key: string) => void;
+  retryPhoto: (key: string) => void;
+  isOffline: boolean;
+}) {
+  const requestUploadUrls = useRequestChatUploadUrls();
+  const room = CHAT_PHOTO_LIMIT - photos.length;
+  const requestUrls = requestUploadUrls.mutateAsync;
+
+  const stage = useCallback(
+    (picked: readonly PickedChatPhoto[]) => {
+      // The pick's links come in one request (#8530); removing a photo
+      // before its turn takes it out of that request.
+      const removed = picked.map(() => new AbortController());
+      const uploads = uploadChatPick(channelId, picked, requestUrls, {
+        forThread,
+        removed: removed.map((controller) => controller.signal),
+      });
+      addPhotos(
+        picked.map((photo, index) => ({
+          previewUri: photo.previewUri,
+          width: photo.width,
+          height: photo.height,
+          upload: uploads[index]!,
+          cancel: () => removed[index]!.abort(),
+        })),
+      );
+    },
+    [addPhotos, channelId, requestUrls, forThread],
+  );
+  // The library and the camera share one pick: one is open at a time.
+  const pick = usePhotoPick(forThread ? "thread" : "chat");
+  const runPick = pick.run;
+  const open = useCallback(
+    (
+      source: PhotoPickSource,
+      choose: () => Promise<ChatPhotoPickResult | ChatPhotoTakeResult>,
+    ) => {
+      if (room < 1 || isOffline) return;
+      void runPick(source, choose, stage).then((refused) => {
+        if (refused) {
+          errorToast({
+            line: refused,
+            track: "composer-attach: result reason",
+          });
+        }
+      });
+    },
+    [runPick, stage, room, isOffline],
+  );
+  const pickPhotos = useCallback(
+    () => open("library", () => pickChatPhotos(room)),
+    [open, room],
+  );
+  const takePhoto = useCallback(
+    () => open("camera", () => takeChatPhotoFor(cameraScope)),
+    [open, cameraScope],
+  );
+  // A shot Android stranded by closing Frapp behind the camera comes back
+  // to this composer, unsent (`recoverChatPhotos` takes only this scope's
+  // own shot), while the message has room for it. The refs keep it one
+  // function for the scope, so the composer asks once as it mounts.
+  const stageRef = useRef(stage);
+  const roomRef = useRef(room);
+  useEffect(() => {
+    stageRef.current = stage;
+    roomRef.current = room;
+  }, [stage, room]);
+  const recoverShot = useCallback(() => {
+    void recoverChatPhotos(cameraScope).then((recovered) => {
+      if (recovered && roomRef.current >= recovered.length) {
+        stageRef.current(recovered);
+      }
+    });
+  }, [cameraScope]);
+
+  // Photo's own limit, in the shared model's words ("Up to 10 photos").
+  const photoFull = plusMenuModel({
+    forms: [],
+    moduleStatus: "ready",
+    isModuleEnabled: () => true,
+    replying: false,
+    attachmentNoun: "photo",
+    attachmentsStaged: photos.length,
+    attachmentLimit: CHAT_PHOTO_LIMIT,
+    offline: false,
+    roleRetryHint: "",
+  }).attachDisabledReason;
+
+  // While photos are still coming, Photo and the camera wait for them.
+  const photoOff = isOffline
+    ? PLUS_MENU_RECONNECT
+    : pick.pending
+      ? COMPOSER_WORDS.photosComing
+      : photoFull;
+  return {
+    photos,
+    pickPhotos,
+    picking: pick.pending,
+    landed: pick.landed,
+    photoOff,
+    takePhoto,
+    cameraOff: photoOff,
+    recoverShot,
+    removePhoto,
+    retryPhoto,
+  };
+}
+
 export function useComposerAttach(
   chat: Pick<
     UseChatChannelResult,
@@ -130,79 +270,20 @@ export function useComposerAttach(
   stageGif?: (gif: OutgoingGif) => boolean,
 ): ComposerAttach {
   const { isOffline } = useConnection();
-  const requestUploadUrl = useRequestChatUploadUrl();
   const gifs = useGifAvailability();
-  // Two taps landing in one tick both read the state before it commits, and
-  // on Android a second library launch over the first rejects.
-  const picking = useRef(false);
   const { photos, addPhotos, removePhoto, retryPhoto, sendGif, viewerId } =
     chat;
   const create = useComposerCreate(viewerId, channelId, openCreate);
-  const room = CHAT_PHOTO_LIMIT - photos.length;
-  const requestUrl = requestUploadUrl.mutateAsync;
-
-  const stage = useCallback(
-    (photos: readonly PickedChatPhoto[]) =>
-      addPhotos(
-        photos.map((photo) => ({
-          previewUri: photo.previewUri,
-          width: photo.width,
-          height: photo.height,
-          upload: (onProgress) =>
-            uploadChatPhoto(channelId, photo, requestUrl, onProgress),
-        })),
-      ),
-    [addPhotos, channelId, requestUrl],
-  );
-  // The library and the camera share one guard: one is open at a time.
-  const open = useCallback(
-    (pick: () => Promise<ChatPhotoPickResult | ChatPhotoTakeResult>) => {
-      if (picking.current || room < 1 || isOffline) return;
-      picking.current = true;
-      void (async () => {
-        try {
-          const result = await pick();
-          if (result.status === "picked") {
-            stage(result.photos);
-          } else if (result.status === "refused") {
-            toast({ line: result.reason });
-          } else if (result.status === "blocked") {
-            // The camera is off for Frapp and the OS won't ask again.
-            offerCameraSettings(result.reason);
-          }
-        } finally {
-          picking.current = false;
-        }
-      })();
-    },
-    [stage, room, isOffline],
-  );
-  const pickPhotos = useCallback(
-    () => open(() => pickChatPhotos(room)),
-    [open, room],
-  );
-  const takePhoto = useCallback(
-    () => open(() => takeChatPhotoFor(channelId)),
-    [open, channelId],
-  );
-  // A shot Android stranded by closing Frapp behind the camera comes back
-  // to this channel's composer, unsent, as today's thread brings it back
-  // (`recoverChatPhotos` takes only this channel's own shot), while the
-  // message has room for it. The refs keep it one function for the channel,
-  // so the composer asks once as it mounts.
-  const stageRef = useRef(stage);
-  const roomRef = useRef(room);
-  useEffect(() => {
-    stageRef.current = stage;
-    roomRef.current = room;
-  }, [stage, room]);
-  const recoverShot = useCallback(() => {
-    void recoverChatPhotos(channelId).then((recovered) => {
-      if (recovered && roomRef.current >= recovered.length) {
-        stageRef.current(recovered);
-      }
-    });
-  }, [channelId]);
+  const photoAttach = usePhotoAttach({
+    channelId,
+    cameraScope: channelId,
+    forThread: false,
+    photos,
+    addPhotos,
+    removePhoto,
+    retryPhoto,
+    isOffline,
+  });
 
   const { provider } = gifs;
   const sendPicked = useCallback(
@@ -216,35 +297,17 @@ export function useComposerAttach(
       }).then((result) => {
         if (result.ok) return;
         reply?.giveBack();
-        toast({ line: result.error });
+        errorToast({
+          line: result.error,
+          track: "composer-attach: result error",
+        });
       });
     },
     [sendGif, provider, onSent, takeReply, stageGif],
   );
 
-  // Photo's own limit, in the shared model's words ("Up to 10 photos").
-  const photoFull = plusMenuModel({
-    forms: [],
-    moduleStatus: "ready",
-    isModuleEnabled: () => true,
-    replying: false,
-    attachmentNoun: "photo",
-    attachmentsStaged: photos.length,
-    attachmentLimit: CHAT_PHOTO_LIMIT,
-    offline: false,
-    roleRetryHint: "",
-  }).attachDisabledReason;
-
-  const photoOff = isOffline ? PLUS_MENU_RECONNECT : photoFull;
   return {
-    photos,
-    pickPhotos,
-    photoOff,
-    takePhoto,
-    cameraOff: photoOff,
-    recoverShot,
-    removePhoto,
-    retryPhoto,
+    ...photoAttach,
     gif: gifs.available
       ? {
           provider,
@@ -301,20 +364,40 @@ function useComposerCreate(
 }
 
 /**
- * A thread's reply plus (#7037, step 4g2): a GIF is all it holds, so the
- * composer's plus opens the picker itself, as web's thread does. The GIF
- * goes as a reply in the thread (`useMessageThread().sendGif`); one that
- * didn't send stays as a row with Retry, and `onSent` runs as it goes so
- * the list keeps to its end. Where this server has no GIF search, nothing:
- * no plus.
+ * A thread reply's attachments: staged photos from the library or camera
+ * (uploaded with `for_thread: true` so read-only announcement threads work)
+ * and the GIF picker when configured on the server.
  */
-export function useThreadGifAttach(
-  sendGif: (gif: OutgoingGif) => Promise<{ error: string | null }>,
-  onSent: () => void,
-  notSent: (error: string | null) => void,
-): ComposerAttach | null {
+export function useThreadAttach({
+  channelId,
+  rootId,
+  sendGif,
+  onSent,
+  notSent,
+}: {
+  channelId: string;
+  rootId: string;
+  sendGif: (gif: OutgoingGif) => Promise<{ error: string | null }>;
+  onSent: () => void;
+  notSent: (error: string | null) => void;
+}): {
+  attach: ComposerAttach;
+  takeReady: () => OutboxAttachment[];
+} {
   const { isOffline } = useConnection();
   const gifs = useGifAvailability();
+  const scope = `${channelId}|${rootId}`;
+  const staged = useStagedPhotos(scope);
+  const photoAttach = usePhotoAttach({
+    channelId,
+    cameraScope: scope,
+    forThread: true,
+    photos: staged.photos,
+    addPhotos: staged.addPhotos,
+    removePhoto: staged.removePhoto,
+    retryPhoto: staged.retryPhoto,
+    isOffline,
+  });
   const { provider } = gifs;
   const send = useCallback(
     (gif: GifResult) => {
@@ -325,21 +408,18 @@ export function useThreadGifAttach(
     },
     [sendGif, provider, onSent, notSent],
   );
-  if (!gifs.available) return null;
   return {
-    photos: NO_PHOTOS,
-    pickPhotos: null,
-    photoOff: null,
-    removePhoto: ignore,
-    retryPhoto: ignore,
-    gif: {
-      provider,
-      send,
-      off: isOffline ? PLUS_MENU_RECONNECT : null,
+    attach: {
+      ...photoAttach,
+      gif: gifs.available
+        ? {
+            provider,
+            send,
+            off: isOffline ? PLUS_MENU_RECONNECT : null,
+          }
+        : null,
+      create: null,
     },
-    create: null,
+    takeReady: staged.takeReady,
   };
 }
-
-const NO_PHOTOS: readonly StagedPhoto[] = [];
-const ignore = () => undefined;

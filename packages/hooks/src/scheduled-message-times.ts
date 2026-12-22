@@ -172,7 +172,7 @@ export const SCHEDULE_COPY = {
   command: "Commands can't be scheduled. Send them now.",
   uploading: "Wait for your files to finish uploading.",
   /** A staged photo whose upload failed (the phone's; web drops one). */
-  photoFailed: "A photo didn't upload. Tap it to try again, or remove it.",
+  photoFailed: "A photo didn't upload.",
   /** A second schedule while the first is still out: refused, not dropped. */
   busy: "Wait for the last message to finish scheduling.",
   failed: "Couldn't schedule it",

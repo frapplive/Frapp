@@ -1,12 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  useDeferredValue,
-  useEffect,
-  useState,
-  type ReactNode,
-} from "react";
+import { useDeferredValue, useEffect, useState, type ReactNode } from "react";
 import {
   BACKWORK_WORDS,
   RESOURCES_WORDS,
@@ -22,6 +17,7 @@ import {
   useResourcesData,
   type MinutesListFilter,
 } from "@repo/hooks";
+import { useKeptMemory, useKeptView } from "@repo/hooks/kept-view";
 import {
   RESOURCES_HEADER_LABELS,
   mayUploadDocuments,
@@ -169,25 +165,37 @@ export function ResourcesPage() {
   const fileParam = params.get(WEB_ADDRESS_PARAMS.documents.document);
   const menu = useResourceMenu(data, place?.key ?? null, fileParam);
   const library = useResourceSearchLibrary(data.index);
-  const setView = (next: ResourcesView) =>
-    router.push(next === "backwork" ? BACKWORK_VIEW_PATH : PLACE_PATHS.resources);
+  // Documents again after Backwork is the folder that was open (#8644).
+  const { read: readKept, write: keep } = useKeptMemory();
+  const setView = (next: ResourcesView) => {
+    if (next === view) return;
+    if (next === "backwork") {
+      const query = params.toString();
+      keep(
+        "resources:documents",
+        query ? `${PLACE_PATHS.resources}?${query}` : PLACE_PATHS.resources,
+      );
+      router.push(BACKWORK_VIEW_PATH);
+    } else {
+      router.push(
+        readKept<string>("resources:documents") ?? PLACE_PATHS.resources,
+      );
+    }
+  };
   const panelParam = params.get(WEB_ADDRESS_PARAMS.documents.panel);
   const accessParam = params.get(WEB_ADDRESS_PARAMS.documents.access);
   // Select mode, for a Move of several files: the place it was turned on in.
   const [selectingAt, setSelectingAt] = useState<string | null>(null);
 
-  // What is typed is the place's own: stepping somewhere else starts clean.
-  // The place is the folder, or with none `?type=minutes`'s Minutes folder,
-  // so both name it.
+  // What is typed is the place's own: stepping somewhere else starts clean,
+  // and stepping back finds it as it was. The place is the folder, or with
+  // none `?type=minutes`'s Minutes folder, so both name it.
   const placeAddress = `${folderParam ?? ""}\u0000${typeParam ?? ""}`;
-  const [typed, setTyped] = useState("");
-  const [minutesFilter, setMinutesFilter] = useState<MinutesListFilter>("all");
-  const [typedAt, setTypedAt] = useState(placeAddress);
-  if (typedAt !== placeAddress) {
-    setTypedAt(placeAddress);
-    setTyped("");
-    setMinutesFilter("all");
-  }
+  const [typed, setTyped] = useKeptView(`resources:${placeAddress}:search`, "");
+  const [minutesFilter, setMinutesFilter] = useKeptView<MinutesListFilter>(
+    `resources:${placeAddress}:minutes`,
+    "all",
+  );
   // 3C1 timed a search at 40 to 75 ms over 4,172 documents: the field keeps
   // up with the keys, and the list follows a moment behind.
   const query = useDeferredValue(typed);
@@ -199,7 +207,11 @@ export function ResourcesPage() {
     query,
     now,
   });
-  const minutesFilters = minutesFilterRows(minutesList, minutesFilter, setMinutesFilter);
+  const minutesFilters = minutesFilterRows(
+    minutesList,
+    minutesFilter,
+    setMinutesFilter,
+  );
 
   const mayUpload = mayUploadDocuments(data.viewer);
   // New's Upload (`?new=1`): once the library has read, so the place it
@@ -275,7 +287,12 @@ export function ResourcesPage() {
   }
   // Import a folder (#7900 row 6), for whoever may upload documents: from
   // Upload's Import a folder, or today's `?panel=import`.
-  if (view === "documents" && panelParam === "import" && mayUpload && data.index) {
+  if (
+    view === "documents" &&
+    panelParam === "import" &&
+    mayUpload &&
+    data.index
+  ) {
     return <FolderImportPane data={data} onBack={backToPlace} />;
   }
   // Drive's settings, for whoever manages the documents (3C13, #7505): the
@@ -287,10 +304,16 @@ export function ResourcesPage() {
     const accessFolder = data.folderRows?.find((row) => row.id === accessParam);
     if (accessFolder && accessFolder.my_level === "manage") {
       return (
-        <FolderAccessPane folder={accessFolder} data={data} onBack={backToPlace} />
+        <FolderAccessPane
+          folder={accessFolder}
+          data={data}
+          onBack={backToPlace}
+        />
       );
     }
-    const accessDoc = data.index.documents.find((doc) => doc.id === accessParam);
+    const accessDoc = data.index.documents.find(
+      (doc) => doc.id === accessParam,
+    );
     if (accessDoc) {
       return <FileAccessPane doc={accessDoc} onBack={backToPlace} />;
     }
@@ -338,7 +361,10 @@ export function ResourcesPage() {
     body = <ResourcesEmpty viewer={data.viewer} menu={menu} />;
   } else {
     const list =
-      minutesList && place && isMinutesPlace(place) && selectingAt !== place.key ? (
+      minutesList &&
+      place &&
+      isMinutesPlace(place) &&
+      selectingAt !== place.key ? (
         <>
           <ActiveFilterChips filters={minutesFilters} />
           <ResourcesMinutes
@@ -356,30 +382,30 @@ export function ResourcesPage() {
           />
         </>
       ) : query.trim() ? (
-      <ResourcesSearch
-        index={data.index}
-        library={library}
-        place={place ?? null}
-        query={query}
-        menu={menu}
-      />
-    ) : place ? (
-      <ResourcesPlaceList
-        place={place}
-        data={data}
-        menu={menu}
-        onOpenPlace={open}
-        selecting={selectingAt === place.key}
-        onDoneSelecting={() => setSelectingAt(null)}
-      />
-    ) : (
-      <ResourcesTopView
-        index={data.index}
-        data={data}
-        menu={menu}
-        onOpenPlace={open}
-      />
-    );
+        <ResourcesSearch
+          index={data.index}
+          library={library}
+          place={place ?? null}
+          query={query}
+          menu={menu}
+        />
+      ) : place ? (
+        <ResourcesPlaceList
+          place={place}
+          data={data}
+          menu={menu}
+          onOpenPlace={open}
+          selecting={selectingAt === place.key}
+          onDoneSelecting={() => setSelectingAt(null)}
+        />
+      ) : (
+        <ResourcesTopView
+          index={data.index}
+          data={data}
+          menu={menu}
+          onOpenPlace={open}
+        />
+      );
     // The field keeps its place in the tree whatever shows under it, so
     // typing the first letter never takes the focus away from it.
     body = (
@@ -427,6 +453,7 @@ export function ResourcesPage() {
     headerActions,
     (action, label) => ({
       label,
+      track: "resources-page: label",
       icon: HEADER_ICONS[action],
       onSelect: () => runHeader(action),
     }),
@@ -499,7 +526,11 @@ export function ResourcesPage() {
         }
         onClose={page.closes ? () => router.push(CHAT_PATH) : undefined}
       />
-      <PaneBody>{body}</PaneBody>
+      <PaneBody
+        keep={view === "backwork" ? "backwork" : `resources:${placeAddress}`}
+      >
+        {body}
+      </PaneBody>
       {menu.dialogs}
     </Pane>
   );

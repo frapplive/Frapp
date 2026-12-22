@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   useContext,
   useEffect,
@@ -39,6 +40,7 @@ import {
 } from "@repo/hooks";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import { useWaitingBackground } from "@repo/hooks/kept-chat-backgrounds";
+import { useKeptView } from "@repo/hooks/kept-view";
 import {
   CHANNEL_LIST_WORDS,
   CHANNEL_VIEW_WORDS,
@@ -78,16 +80,16 @@ import { IconButton } from "../ui/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { toast } from "../ui/toast";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { ChatBackground } from "./chat-background";
-import { ConversationSkeleton } from "./conversation-skeleton";
+import { errorToast } from "../ui/toast";
+import { EmptyLine, ErrorCard } from "../ui/states";
+import { ConversationFrame } from "./conversation-frame";
 import { Conversation } from "./conversation";
 import {
   hasNewMessageDraft,
   subscribeNewMessageDrafts,
 } from "@repo/chat-core/first-message";
 import { S } from "../ui/symbol";
+import { MessagesListSkeleton } from "./messages-frame";
 import { NewMessagePane } from "./new-message-pane";
 import {
   isCandidateChannelId,
@@ -167,7 +169,7 @@ export function MessagesPage() {
   const latest = useChannelLatestMessages();
   const unread = useChannelUnreadCounts();
   const { pinnedIds } = useSidebarPreferences();
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useKeptView("messages:search", "");
   const hidden = useMemo(
     () =>
       channels.filter(
@@ -176,7 +178,7 @@ export function MessagesPage() {
       ),
     [channels, named],
   );
-  const [hiddenFolded, setHiddenFolded] = useState(true);
+  const [hiddenFolded, setHiddenFolded] = useKeptView("messages:hidden", true);
   const chapterId = useActiveChapterId();
 
   // A new message, in the conversation's place while it is written.
@@ -282,7 +284,11 @@ export function MessagesPage() {
   // Opening a hidden conversation is what brings it back to the list.
   const reopen = useReopenConversation(viewerId, {
     onOpen: (channelId) => go(chatAddress(channelId, "direct")),
-    onFailed: () => toast({ line: CONVERSATION_MENU_WORDS.reopenFailed }),
+    onFailed: (error) =>
+      errorToast({
+        line: failureLine(error, CONVERSATION_MENU_WORDS.reopenFailed),
+        track: "chat-pages: reopen failed",
+      }),
   });
   const row = (channel: ChatChannel, onOpen: () => void, folded = false) => {
     // A hidden conversation's last line isn't read: only its name.
@@ -411,7 +417,7 @@ export function MessagesPage() {
             placeholder={MESSAGES_PAGE_WORDS.search}
           />
         </div>
-        <PaneBody className="fr:gap-0 fr:px-3.5">
+        <PaneBody keep="messages" className="fr:gap-0 fr:px-3.5">
           {query.isError && channels.length === 0 ? (
             <ErrorCard
               title={MESSAGES_PAGE_WORDS.failed}
@@ -419,11 +425,7 @@ export function MessagesPage() {
               onRetry={() => void query.refetch()}
             />
           ) : query.isPending ? (
-            <Skeleton label={MESSAGES_PAGE_WORDS.loading}>
-              <SkeletonRow lead="person" />
-              <SkeletonRow lead="person" />
-              <SkeletonRow lead="person" />
-            </Skeleton>
+            <MessagesListSkeleton />
           ) : shown.length === 0 && (search.trim() || hidden.length === 0) ? (
             <EmptyLine
               action={
@@ -704,7 +706,8 @@ function useNamedConversation(
 
 /**
  * The pane while a conversation is found, or when there is none to show.
- * While it loads it draws the background the conversation will (#8037):
+ * While it loads it draws the conversation's own frame, on the background
+ * the conversation will have (#8037):
  * what that channel resolved to last time on this device, then its own read
  * (`useWaitingBackground`), never a guess at the chapter's default, which a
  * direct conversation would flash.
@@ -718,20 +721,12 @@ function ConversationWaiting({
 }) {
   const background = useWaitingBackground(line(state) ? null : channelId);
   const said = line(state);
+  if (!said) return <ConversationFrame background={background} />;
   return (
     <Pane>
-      {said ? (
-        <PaneBody className="fr:items-center fr:justify-center">
-          <EmptyLine>{said}</EmptyLine>
-        </PaneBody>
-      ) : (
-        <PaneBody className="fr:relative fr:px-0 fr:pt-0 fr:pb-0">
-          <ChatBackground background={background} />
-          <div className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col">
-            <ConversationSkeleton />
-          </div>
-        </PaneBody>
-      )}
+      <PaneBody className="fr:items-center fr:justify-center">
+        <EmptyLine>{said}</EmptyLine>
+      </PaneBody>
     </Pane>
   );
 }

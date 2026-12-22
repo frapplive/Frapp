@@ -26,6 +26,7 @@ import {
   useFrappClient,
   type FrappClient,
 } from "./use-frapp-client";
+import { accessibleChaptersQuery } from "./use-chapters";
 import { invalidatePointReads } from "./use-points";
 import { forgetGoneQueries, memberOwnQuery } from "./gone-record";
 import {
@@ -156,19 +157,19 @@ export function useChapterRoster(options?: { enabled?: boolean }) {
   });
 }
 
+/** What the roster query held when an id was asked for: which read it was. */
+type RosterRead = { updatedAt: number; count: number };
+
 /**
- * Ids each chapter's roster has already been re-read for, shared by every
- * surface for the life of the app, so one id costs one re-read however many
- * screens name it or however often they remount.
+ * The ids each chapter's roster has been re-read for, and the read it held
+ * then. Shared by every surface for the life of the app, so one id costs one
+ * re-read however many screens name it or however often they remount.
  */
-const rosterCatchUpTried = new Map<string, Set<string>>();
-/** Ids whose re-read failed, tried again only when a surface's ids change. */
-const rosterCatchUpFailed = new Set<string>();
+const rosterCatchUpAsked = new Map<string, Map<string, RosterRead>>();
 
 /** Clears {@link useRosterCatchUp}'s memory, for specs. */
 export function resetRosterCatchUpForTests(): void {
-  rosterCatchUpTried.clear();
-  rosterCatchUpFailed.clear();
+  rosterCatchUpAsked.clear();
 }
 
 /**
@@ -180,19 +181,22 @@ export function resetRosterCatchUpForTests(): void {
  * typing row for that long, which during the beta's onboarding is most of
  * their first conversation.
  *
- * Pass the surface's typists and the rows it draws. Each missing id triggers
- * at most one re-read per chapter across every surface, so a member who really
- * is gone (a removed member's old messages, an imported author) costs one
- * read, not one per screen or per visit. A re-read that fails is tried again
- * only when the surface's ids next change (a new message or typist), never in
- * a loop against a failing API. The system sender is never looked up.
+ * Pass the surface's typists and the rows it draws. Once a re-read lands, an
+ * id it didn't bring is never asked for again in that chapter, so a member
+ * who really is gone (a removed member's old messages, an imported author)
+ * costs one read, not one per message, screen or visit. A re-read that never
+ * landed (it failed, or was cancelled) is tried again at the surface's next
+ * change (a new message or typist), never in a loop against a failing API. A
+ * change that arrives while a read is under way waits for it to settle. The
+ * system sender is never looked up.
  */
 export function useRosterCatchUp(
   typists: readonly string[],
   rows: readonly { sender_id?: string | null }[] = [],
 ): void {
   const chapterId = useActiveChapterId();
-  const { data, isFetching, refetch } = useChapterRoster();
+  const queryClient = useQueryClient();
+  const { data, fetchStatus, refetch } = useChapterRoster();
   // A string, so a fresh array of the same ids each render reruns nothing.
   const wanted = useMemo(
     () =>
@@ -207,31 +211,41 @@ export function useRosterCatchUp(
         .join(","),
     [typists, rows],
   );
-  const lastWanted = useRef(wanted);
+  // Another message from the same people changes only how many rows there are.
+  const change = `${rows.length}:${wanted}`;
+  const triedAt = useRef<string | null>(null);
 
   useEffect(() => {
-    const wantedChanged = lastWanted.current !== wanted;
-    lastWanted.current = wanted;
-    if (!chapterId || !data || isFetching || !wanted) return;
-    let tried = rosterCatchUpTried.get(chapterId);
-    if (!tried) {
-      tried = new Set();
-      rosterCatchUpTried.set(chapterId, tried);
+    if (!chapterId || !data || !wanted) return;
+    // Read live: another surface may have started a read in this same commit.
+    const roster = queryClient.getQueryState<typeof data>(
+      rosterQueryKey(chapterId),
+    );
+    if (!roster?.data || roster.fetchStatus !== "idle") return;
+    const changed = triedAt.current !== change;
+    triedAt.current = change;
+    let asked = rosterCatchUpAsked.get(chapterId);
+    if (!asked) {
+      asked = new Map();
+      rosterCatchUpAsked.set(chapterId, asked);
     }
-    if (wantedChanged) {
-      for (const id of rosterCatchUpFailed) tried.delete(id);
-      rosterCatchUpFailed.clear();
-    }
-    const known = new Set(data.map((row) => row.user_id));
-    const missing = wanted
-      .split(",")
-      .filter((id) => !known.has(id) && !tried.has(id));
-    if (missing.length === 0) return;
-    for (const id of missing) tried.add(id);
-    void refetch().then((result) => {
-      if (result.isError) for (const id of missing) rosterCatchUpFailed.add(id);
+    const read = {
+      updatedAt: roster.dataUpdatedAt,
+      count: roster.dataUpdateCount,
+    };
+    const known = new Set(roster.data.map((row) => row.user_id));
+    const missing = wanted.split(",").filter((id) => {
+      if (known.has(id)) return false;
+      const before = asked.get(id);
+      if (!before) return true;
+      const landed =
+        before.updatedAt !== read.updatedAt || before.count !== read.count;
+      return !landed && changed;
     });
-  }, [chapterId, data, isFetching, refetch, wanted]);
+    if (missing.length === 0) return;
+    for (const id of missing) asked.set(id, read);
+    void refetch();
+  }, [chapterId, data, fetchStatus, queryClient, refetch, wanted, change]);
 }
 
 export interface MemberDisplayNames {
@@ -289,7 +303,7 @@ export interface MemberDisplayNames {
   /**
    * No roster has landed yet and the first read is still under way: fetching,
    * or paused offline with nothing cached (`spec/ui/design-system/README.md`
-   * gates a loading state on `isLoading` or a paused fetch). Unlike
+   * §4 gates a loading state on `isLoading` or a paused fetch). Unlike
    * {@link isPending} it goes false, and stays false through later retries,
    * once the read has failed, and it is never true for a disabled read (no
    * active chapter). So a row that draws a name placeholder on it falls back
@@ -743,28 +757,63 @@ export function useUpdateOnboarding() {
  * than a queued write — but the "forever" case is gone, so it is not claimed
  * here.
  *
- * One consequence of that same change is worth knowing at this call site: an
- * offline dismissal now **fails** instead of resuming on reconnect. `onError`
- * below is a deliberate no-op, so the card stays gone for the session and the
- * next `GET /v1/chapters` re-offers it. That is the documented behaviour for a
- * failed dismissal either way — the member closes it again — and #1754 accepts
- * the same trade repo-wide rather than keeping an accidental queue with no UI.
+ * So an offline dismissal **fails** instead of resuming on reconnect, and
+ * `onError` puts the card back. It undoes this one key rather than restoring a
+ * snapshot, because a second dismissal may already be marked behind it.
  */
 export function useDismissOpsNudge() {
   const client = useFrappClient();
+  const chapterId = useActiveChapterId();
   const queryClient = useQueryClient();
+  const mark = (moduleKey: MemberDismissalKey, dismissed: boolean) =>
+    queryClient.setQueryData(accessibleChaptersQuery(client).queryKey, (list) =>
+      list?.map((row) => {
+        if (row.chapter_id !== chapterId) return row;
+        const others = (row.dismissed_ops_nudges ?? []).filter(
+          (key) => key !== moduleKey,
+        );
+        return {
+          ...row,
+          dismissed_ops_nudges: dismissed ? [...others, moduleKey] : others,
+        };
+      }),
+    );
   return useMutation({
     mutationKey: ["members", "dismiss-ops-nudge"],
     scope: { id: "ops-nudge-dismiss" },
-    mutationFn: async (body: { module_key: MemberDismissalKey }) => {
+    mutationFn: async ({
+      module_key,
+      dismissed = true,
+    }: {
+      module_key: MemberDismissalKey;
+      /** `false` brings the card back (the setup checklist's Undo, #6563). */
+      dismissed?: boolean;
+    }) => {
       const { data, error } = await client.PATCH(
         "/v1/members/me/ops-nudges/dismiss",
-        { body },
+        { body: { module_key, dismissed } },
       );
       if (error) throw error;
       return data;
     },
-    onSuccess: () => {
+    // Gone (or back) on the press; the list read after it settles is the truth.
+    onMutate: async ({ module_key, dismissed = true }) => {
+      const { queryKey } = accessibleChaptersQuery(client);
+      const list = queryClient.getQueryData(queryKey);
+      if (!list) return undefined;
+      const was =
+        list
+          .find((row) => row.chapter_id === chapterId)
+          ?.dismissed_ops_nudges?.includes(module_key) ?? false;
+      // A list read already on its way would answer from before the save.
+      await queryClient.cancelQueries({ queryKey });
+      mark(module_key, dismissed);
+      return { was };
+    },
+    onError: (_error, { module_key }, context) => {
+      if (context) mark(module_key, context.was);
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["chapters"] });
     },
   });

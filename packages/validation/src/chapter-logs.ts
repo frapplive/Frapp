@@ -60,6 +60,8 @@ const ACTION_PHRASES: Readonly<Record<string, string>> = {
     "changed the color of a pledge class, class year or major",
   member_removed: "removed a member",
   member_profile_corrected: "edited a member's profile",
+  // The build of the apps a member gets (#7336).
+  member_release_ring_set: "changed the app version of a member",
   // Chat timeouts (#6006).
   member_timed_out: "timed out a member",
   member_timeout_lifted: "lifted a member's timeout",
@@ -75,9 +77,6 @@ const ACTION_PHRASES: Readonly<Record<string, string>> = {
   president_orphaned: "left the chapter without a president",
   ai_settings_updated: "changed the AI settings",
   chapter_goals_updated: "changed the chapter's goals",
-  ai_diagnostics_started:
-    "turned on saving Frapp Intelligence answers for the Frapp team",
-  ai_diagnostics_stopped: "turned off saving Frapp Intelligence answers",
 };
 
 /**
@@ -92,6 +91,7 @@ const PHRASES_BEFORE_A_NAME: Readonly<Record<string, string>> = {
   role_self_left: "left",
   member_removed: "removed",
   member_profile_corrected: "edited the profile of",
+  member_release_ring_set: "changed the app version of",
   member_timed_out: "timed out",
   member_timeout_lifted: "lifted the timeout on",
   presidency_transferred: "handed the presidency to",
@@ -180,6 +180,7 @@ export const CHAPTER_LOG_KINDS = [
     actions: [
       "member_removed",
       "member_profile_corrected",
+      "member_release_ring_set",
       "member_timed_out",
       "member_timeout_lifted",
       "member_muted",
@@ -204,8 +205,6 @@ export const CHAPTER_LOG_KINDS = [
       "chapter_custom_field_deleted",
       "chapter_goals_updated",
       "ai_settings_updated",
-      "ai_diagnostics_started",
-      "ai_diagnostics_stopped",
     ],
   },
 ] as const satisfies readonly {

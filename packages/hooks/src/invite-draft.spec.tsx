@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { useInviteJoinsAs } from "./invite-draft";
+import { grantsSameRoles } from "./invite-role-choices";
 
 /** What an invite's Joins as holds (#8315): one base role or none, and other roles. */
 const EV = { id: "ev", name: "Everyone", label: "No role" };
@@ -61,29 +62,6 @@ describe("useInviteJoinsAs (#8315)", () => {
     expect(result.current.extraRoles).toEqual(["Social Chair"]);
   });
 
-  it("fits a link only when it grants exactly these roles", () => {
-    const { result } = renderHook(() => useInviteJoinsAs(roles("Alumni")));
-    act(() => result.current.toggle("Social Chair", true));
-    const fits = result.current.fits;
-    expect(fits({ role: "Alumni", extraRoles: ["Social Chair"] })).toBe(true);
-    expect(fits({ role: "Alumni", extraRoles: [] })).toBe(false);
-    expect(
-      fits({ role: "Alumni", extraRoles: ["Social Chair", "Rush Chair"] }),
-    ).toBe(false);
-    expect(fits({ role: "New Member", extraRoles: ["Social Chair"] })).toBe(
-      false,
-    );
-  });
-
-  it("fits a link made under Everyone that gives the same roles", () => {
-    const { result } = renderHook(() => useInviteJoinsAs(roles("Everyone")));
-    act(() => result.current.toggle("Social Chair", true));
-    const fits = result.current.fits;
-    expect(fits({ role: "Everyone", extraRoles: ["Social Chair"] })).toBe(true);
-    expect(fits({ role: "Social Chair", extraRoles: [] })).toBe(true);
-    expect(fits({ role: "Everyone", extraRoles: [] })).toBe(false);
-  });
-
   it("has no role to send while the roles are still loading", () => {
     const { result } = renderHook(() =>
       useInviteJoinsAs({
@@ -94,7 +72,38 @@ describe("useInviteJoinsAs (#8315)", () => {
       }),
     );
     expect(result.current.primary).toBeUndefined();
-    expect(result.current.fits({ role: "Everyone", extraRoles: [] })).toBe(
+  });
+});
+
+describe("grantsSameRoles (#8315)", () => {
+  it("matches a link only when it gives exactly these roles", () => {
+    const want = { role: "Alumni", extraRoles: ["Social Chair"] };
+    expect(
+      grantsSameRoles({ role: "Alumni", extraRoles: ["Social Chair"] }, want),
+    ).toBe(true);
+    expect(grantsSameRoles({ role: "Alumni", extraRoles: [] }, want)).toBe(
+      false,
+    );
+    expect(
+      grantsSameRoles(
+        { role: "Alumni", extraRoles: ["Social Chair", "Rush Chair"] },
+        want,
+      ),
+    ).toBe(false);
+    expect(
+      grantsSameRoles(
+        { role: "New Member", extraRoles: ["Social Chair"] },
+        want,
+      ),
+    ).toBe(false);
+  });
+
+  it("reads Everyone beside other roles as those roles alone", () => {
+    const want = { role: "Social Chair", extraRoles: [] };
+    expect(
+      grantsSameRoles({ role: "Everyone", extraRoles: ["Social Chair"] }, want),
+    ).toBe(true);
+    expect(grantsSameRoles({ role: "Everyone", extraRoles: [] }, want)).toBe(
       false,
     );
   });

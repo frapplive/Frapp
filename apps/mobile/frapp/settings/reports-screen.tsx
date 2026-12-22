@@ -15,23 +15,23 @@ import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space } from "../theme";
 import { Header } from "../ui/header";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
-import { Footnote, ModuleSwitchGroup } from "./feature-page-screen";
+import { tellAs } from "../ui/toast";
+import { ModuleSwitchGroup } from "./feature-page-screen";
 import { ReportScreen } from "./reports-report";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
 /** Reports' own switch, which no feature page draws (#7900). */
-const REPORTS_MODULE = MODULE_SETTINGS.find((module) => module.key === "reports");
+const REPORTS_MODULE = MODULE_SETTINGS.find(
+  (module) => module.key === "reports",
+);
 
-function tell(line: string) {
-  toast({ line });
-}
+const tell = tellAs("reports-screen: line");
 
 /**
  * Settings › Chapter › Reports and data on the phone (3F10, #7452;
@@ -140,7 +140,7 @@ function Analytics() {
               />
             )}
           </Group>
-          <Footnote>{analytics.footnote}</Footnote>
+          <GroupNote>{analytics.footnote}</GroupNote>
         </>
       )}
     </View>

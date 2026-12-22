@@ -9,6 +9,9 @@ const data = vi.hoisted(() => ({
   permissions: undefined as string[] | undefined,
   network: "ONLINE" as "ONLINE" | "DEGRADED" | "OFFLINE",
   transport: null as null | "polling" | "reconnecting" | "offline",
+  conversations: 0,
+  due: 0,
+  eventOn: false,
 }));
 
 vi.mock("next/link", () => ({
@@ -25,17 +28,18 @@ vi.mock("next/link", () => ({
     </a>
   ),
 }));
-vi.mock("@repo/hooks", async () => {
-  const actual =
-    await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
-  return {
-    sidebarUnreadCounts: actual.sidebarUnreadCounts,
-    useChannelUnreadCounts: () => ({ data: undefined }),
-    useChannels: () => ({ data: [] }),
-    useCurrentChapter: () => ({ data: data.chapter }),
-    useMyPermissions: () => ({ data: { permissions: data.permissions } }),
-  };
-});
+vi.mock("@repo/hooks", () => ({
+  useCurrentChapter: () => ({ data: data.chapter }),
+  useMyPermissions: () => ({ data: { permissions: data.permissions } }),
+}));
+vi.mock("@repo/hooks/tab-counts", () => ({
+  useChatTabCounts: () => ({ pings: 0, conversations: data.conversations }),
+  useDueTaskCount: () => data.due,
+}));
+vi.mock("@repo/hooks/now-or-next", () => ({
+  useNowOrNext: ({ enabled }: { enabled: boolean }) =>
+    enabled && data.eventOn ? { kind: "now", rows: [] } : null,
+}));
 vi.mock("@repo/hooks/open-chat-transport", () => ({
   useOpenChatTransport: () => data.transport,
 }));
@@ -52,7 +56,9 @@ vi.mock("./account-menu", () => ({
 vi.mock("./channel-list", () => ({
   ChannelList: () => <span>The channel list</span>,
 }));
+vi.mock("./home-sections", () => ({ OnDot: () => <i data-on-dot /> }));
 
+import { CHANNEL_LIST_WORDS, CHANNELS_HOME_WORDS } from "@repo/validation";
 import { Sidebar } from "./sidebar";
 
 function draw(
@@ -171,6 +177,45 @@ describe("the sidebar's places", () => {
 
 /** The one connection indicator, beside the bell (#6447). */
 /** New opens Frapp Intelligence's page, in both forms of the sidebar. */
+/** The counts on the places (#8300), the phone's tabs' rules. */
+describe("the sidebar's counts", () => {
+  beforeEach(() => {
+    data.chapter = { enabled_modules: {} };
+    data.permissions = [];
+    data.conversations = 0;
+    data.due = 0;
+  });
+
+  it("counts new conversations on Messages and due tasks on Calendar, and says so", () => {
+    data.conversations = 1;
+    data.due = 2;
+    draw();
+    const nav = within(screen.getByRole("navigation", { name: "Frapp" }));
+    const messages = nav.getByRole("link", { name: /^Messages/ });
+    const calendar = nav.getByRole("link", { name: /^Calendar/ });
+    expect(messages).toHaveTextContent("Messages1, 1 new");
+    expect(calendar).toHaveTextContent("Calendar2, 2 due");
+    expect(nav.getByRole("link", { name: /^Resources/ })).toHaveTextContent(
+      /^Resources$/,
+    );
+  });
+
+  it("draws no count at zero", () => {
+    draw();
+    const nav = within(screen.getByRole("navigation", { name: "Frapp" }));
+    expect(nav.getByRole("link", { name: /^Calendar/ })).toHaveTextContent(
+      /^Calendar$/,
+    );
+  });
+
+  it("names the count with the row on the rail", () => {
+    data.due = 3;
+    draw("rail");
+    expect(places()).toContain("Calendar, 3 due");
+    expect(places()).toContain("Messages");
+  });
+});
+
 describe("the sidebar's New", () => {
   beforeEach(() => {
     data.chapter = { enabled_modules: {}, kind: "chapter" };
@@ -240,5 +285,17 @@ describe("the connection mark", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Slow connection. Some features may be delayed.",
     );
+  });
+
+  it("says on the rail that an event is on, behind the channels' button (#8304)", () => {
+    const on = `${CHANNEL_LIST_WORDS.list}, ${CHANNELS_HOME_WORDS.eventOn}`;
+    const view = draw("rail");
+    expect(screen.queryByRole("button", { name: on })).toBeNull();
+    view.unmount();
+    data.eventOn = true;
+    draw("rail");
+    const button = screen.getByRole("button", { name: on });
+    expect(button.querySelector("[data-on-dot]")).not.toBeNull();
+    data.eventOn = false;
   });
 });

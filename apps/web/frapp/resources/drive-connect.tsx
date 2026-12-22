@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { DRIVE_STATUS_WORDS } from "@repo/hooks/google-drive-line";
+import { toastLine } from "@repo/validation";
+import { useEffect, useRef, useState } from "react";
 import {
   DRIVE_STATUS_WORDS as WORDS,
   RESOURCES_WORDS,
@@ -11,6 +13,7 @@ import {
 } from "@repo/hooks";
 import { codeOf } from "@repo/api-sdk";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { useFieldFailure } from "@repo/hooks/use-failure-line";
 import {
   DRIVE_SHARE_BY_HAND,
   DRIVE_SHARE_CHECK_MS,
@@ -26,13 +29,20 @@ import {
 import { Button } from "../ui/button";
 import { CopyButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
+import {
+  actionFailure,
+  type ActionFailure,
+  useFailureToast,
+} from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { Group, Row } from "../ui/row";
 import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 function refusal(caught: unknown): string {
-  return errorCopy(caught, undefined, { serverWritesForMembers: true });
+  return errorCopy(caught, DRIVE_STATUS_WORDS.cantConnect, {
+    serverWritesForMembers: true,
+  });
 }
 
 /**
@@ -113,7 +123,7 @@ export function usePickedConnect(
   const connect = useConnectPickedGoogleDrive();
   const [picking, setPicking] = useState(false);
   const [folder, setFolder] = useState<PickedFolder | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
   const [shareStep, setShareStep] = useState(false);
   const [waitingSince, setWaitingSince] = useState<number | null>(null);
   // Bumped by every new pick and by closing: an answer for an older one is
@@ -139,7 +149,7 @@ export function usePickedConnect(
     if (!active) {
       setRound((last) => last + 1);
       setFolder(null);
-      setError(null);
+      setFailure(null);
       setShareStep(false);
       setWaitingSince(null);
     }
@@ -157,6 +167,7 @@ export function usePickedConnect(
       if (mine !== generation.current) return;
       toast({
         line: WORDS.connectedFolder(picked.name || WORDS.untitledFolder),
+        track: "drive-connect: connected folder",
       });
       onConnected();
     } catch (caught) {
@@ -176,7 +187,12 @@ export function usePickedConnect(
       setFolder(null);
       setShareStep(false);
       setWaitingSince(null);
-      setError(refusal(caught));
+      setFailure(
+        actionFailure(
+          caught,
+          toastLine(DRIVE_STATUS_WORDS.cantConnect, refusal(caught)),
+        ),
+      );
     } finally {
       if (checking.current === mine) checking.current = null;
     }
@@ -184,14 +200,17 @@ export function usePickedConnect(
 
   async function choose() {
     if (picking || !picker) return;
+    setFailure(null);
     setPicking(true);
     let result: PickedFolder | null = null;
     try {
       result = await pickDriveFolder(picker);
     } catch (caught) {
-      setError(
-        caught instanceof DrivePickerError ? caught.message : WORDS.cantPick,
-      );
+      setFailure({
+        line:
+          caught instanceof DrivePickerError ? caught.message : WORDS.cantPick,
+        retry: true,
+      });
     } finally {
       setPicking(false);
     }
@@ -200,7 +219,6 @@ export function usePickedConnect(
     generation.current += 1;
     setRound(generation.current);
     setFolder(result);
-    setError(null);
     setShareStep(false);
     setWaitingSince(null);
     void attempt(result, false);
@@ -230,10 +248,15 @@ export function usePickedConnect(
     };
   }, [folder, waitingSince, picking]);
 
+  // Either way the next try starts from picking a folder.
+  useFailureToast(failure, {
+    track: "drive-connect: pick failed",
+    retry: () => void choose(),
+  });
+
   return {
     picking,
     folder,
-    error,
     shareStep,
     waiting: waitingSince !== null,
     connecting: connect.isPending && waitingSince === null,
@@ -256,10 +279,12 @@ function PickView({
   onClose: () => void;
   onUseLink: () => void;
 }) {
-  const { folder, error, shareStep, waiting, connecting } = flow;
+  const { folder, shareStep, waiting, connecting } = flow;
   return (
     <div className="fr:flex fr:flex-col fr:gap-4.5">
-      <p className="fr:m-0 fr:text-label fr:text-text-muted">{WORDS.pickLine}</p>
+      <p className="fr:m-0 fr:text-label fr:text-text-muted">
+        {WORDS.pickLine}
+      </p>
       <div className="fr:flex fr:flex-col fr:gap-2">
         <Group>
           <Row
@@ -282,11 +307,6 @@ function PickView({
             }
           />
         </Group>
-        {error ? (
-          <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-            {error}
-          </p>
-        ) : null}
       </div>
       {shareStep && folder ? (
         <ShareByHand
@@ -326,8 +346,12 @@ function ShareByHand({
 }) {
   return (
     <div className="fr:flex fr:flex-col fr:gap-3 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-4 fr:py-3">
-      <p className="fr:m-0 fr:text-label fr:font-semibold">{WORDS.shareTitle}</p>
-      <p className="fr:m-0 fr:text-meta fr:text-text-muted">{WORDS.shareLine}</p>
+      <p className="fr:m-0 fr:text-label fr:font-semibold">
+        {WORDS.shareTitle}
+      </p>
+      <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+        {WORDS.shareLine}
+      </p>
       {email ? <ShareAddress email={email} /> : null}
       <div className="fr:flex fr:flex-wrap fr:items-center fr:justify-between fr:gap-2">
         <Button size="small" asChild>
@@ -383,12 +407,12 @@ function LinkForm({
 }) {
   const connect = useConnectGoogleDrive();
   const [link, setLink] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const { error, failure, say, clear } = useFieldFailure();
   const trimmed = link.trim();
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  const submit = () => {
     if (!trimmed || connect.isPending) return;
+    clear();
     connect.mutate(
       { folderLink: trimmed },
       {
@@ -396,13 +420,24 @@ function LinkForm({
           toast({ line: WORDS.connected });
           onClose();
         },
-        onError: (failure) => setError(refusal(failure)),
+        onError: (caught) =>
+          say(caught, refusal(caught), DRIVE_STATUS_WORDS.cantConnect),
       },
     );
   };
+  useFailureToast(failure, {
+    track: "drive-connect: link failed",
+    retry: submit,
+  });
 
   return (
-    <form onSubmit={submit} className="fr:flex fr:flex-col fr:gap-4.5">
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+      className="fr:flex fr:flex-col fr:gap-4.5"
+    >
       <p className="fr:m-0 fr:text-label fr:text-text-muted">
         {WORDS.connectLine(email)}
       </p>
@@ -414,7 +449,7 @@ function LinkForm({
           placeholder={WORDS.folderLinkPlaceholder}
           onChange={(event) => {
             setLink(event.target.value);
-            setError(null);
+            clear();
           }}
         />
       </Field>

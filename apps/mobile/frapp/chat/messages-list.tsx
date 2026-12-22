@@ -1,7 +1,9 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   Fragment,
   useCallback,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -59,7 +61,7 @@ import { Group, type SpokenAction } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { channelPath, channelPinnedPath, SHELL_PATHS } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { useChannelRowMenus } from "./channel-row-menu";
@@ -67,7 +69,7 @@ import { useConversationActions } from "./conversation-menu";
 import { ReadCheck } from "./read-check";
 import { ThreadRows } from "./thread-rows";
 import { useSwipeToLast } from "./swipe-to-last";
-import { UnreadDot } from "./unread-marks";
+import { UnreadDot } from "../ui/unread-marks";
 
 /** A direct conversation, as far as Messages reads it. */
 export type ListedConversation = {
@@ -124,6 +126,7 @@ export function MessagesTab() {
   );
   return swipe.area(
     <Screen
+      refreshable
       header={
         <Header
           title={MESSAGES_PAGE_WORDS.title}
@@ -288,7 +291,11 @@ export function MessagesList({
   // Opening a hidden conversation is what brings it back to the list.
   const reopen = useReopenConversation(viewerId, {
     onOpen,
-    onFailed: () => toast({ line: CONVERSATION_MENU_WORDS.reopenFailed }),
+    onFailed: (error) =>
+      errorToast({
+        line: failureLine(error, CONVERSATION_MENU_WORDS.reopenFailed),
+        track: "messages-list: reopen failed",
+      }),
   });
 
   const row = (channel: ListedConversation, kept: boolean) => {
@@ -442,7 +449,8 @@ function ConversationRow({
   spoken: SpokenAction | null;
 }) {
   const open = useGuardedBySwipe(onOpen) ?? undefined;
-  const thing = useThingMenu(menu, { label: title });
+  const box = useRef<View>(null);
+  const thing = useThingMenu(menu, { label: title, box });
   // The menu's actions, then the swipe's, as `Row` offers them.
   const spokenActions = [
     ...thing.actions.accessibilityActions,
@@ -459,6 +467,7 @@ function ConversationRow({
   return (
     <>
       <Pressable
+        ref={box}
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityActions={
@@ -473,7 +482,10 @@ function ConversationRow({
         }}
         onPress={open}
         onLongPress={thing.onLongPress}
-        style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+        style={({ pressed }) => [
+          styles.row,
+          (pressed || thing.isOpen) && styles.pressed,
+        ]}
       >
         <Face name={title} src={face.src} tint={face.tint} size="medium" />
         <View style={styles.words}>

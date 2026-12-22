@@ -83,6 +83,8 @@ const ROW_ORDER: readonly (readonly ChannelRowActionKey[])[] = [
 export interface ChannelRowMenuRow {
   key: ChannelRowMenuKey;
   label: string;
+  /** Its recorded name in analytics, when the label is built at runtime (#8313). */
+  track?: string;
   /** A second, quieter line: what Notifications is set to now. */
   detail?: string;
   disabled?: boolean;
@@ -115,7 +117,7 @@ export function useChannelRowMenuModel({
   categories: readonly { id: string; name: string }[];
   isUnread: (channelId: string) => boolean;
   /** A notification write that failed. */
-  onError: () => void;
+  onError: (error: unknown) => void;
   on: {
     /** Opens the notification levels (web: nothing, its submenu opens itself). */
     notifications: (channel: RowMenuChannel) => void;
@@ -123,7 +125,7 @@ export function useChannelRowMenuModel({
     copyLink: (channel: RowMenuChannel) => void;
     newChannel: (categoryId: string | null) => void;
     delete: (channel: RowMenuChannel) => void;
-    pinFailed: () => void;
+    pinFailed: (error: unknown) => void;
     /** Lists the conversation's pinned messages (#7899). */
     pinnedMessages?: (channel: RowMenuChannel) => void;
     /** Names a group conversation (#7220). */
@@ -264,6 +266,7 @@ export function useChannelRowMenuModel({
       "new-channel": () => ({
         key: "new-channel",
         label: newChannelHereLabel(categoryName(channel.category_id) ?? null),
+        track: "channel-row-menu: new channel here label",
         onSelect: () => on.newChannel(channel.category_id ?? null),
       }),
       // Arranging is a heading's (#7899) and Settings', not a channel's.
@@ -310,6 +313,7 @@ export function useChannelRowMenuModel({
       rows.push({
         key: "new-channel",
         label: newChannelHereLabel(categoryName(categoryId) ?? null),
+        track: "channel-row-menu: new channel here label",
         onSelect: () => on.newChannel(categoryId),
       });
     }

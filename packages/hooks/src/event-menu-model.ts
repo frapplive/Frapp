@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { EventAttendanceFields, EventEditScope } from "@repo/validation";
-import { errorCopy } from "./error-copy";
+import { failureLine } from "./error-copy";
 import {
   EVENT_MENU_WORDS,
   eventDeleteAsksWhich,
@@ -12,6 +12,7 @@ import {
   type EventMenuGrants,
   type EventMenuKey,
 } from "./event-menu";
+import type { Tell } from "./use-failure-line";
 
 /** What the menu needs of an event: its page's read or a Calendar row's. */
 export interface EventMenuEvent {
@@ -67,6 +68,7 @@ export function useEventMenuModel<E>({
     key: EventMenuKey,
     row: {
       label: string;
+      track?: string;
       danger: boolean;
       disabled: boolean;
       onSelect: () => void;
@@ -83,7 +85,7 @@ export function useEventMenuModel<E>({
       handlers: { onSuccess: () => void; onError: (error: unknown) => void },
     ) => void;
   };
-  tell: (line: string) => void;
+  tell: Tell;
   onDeleted?: (eventId: string) => void;
 }) {
   const [deleting, setDeleting] = useState<{
@@ -144,7 +146,7 @@ export function useEventMenuModel<E>({
             onDeleted?.(event.id);
           },
           onError: (error) =>
-            tell(`${EVENT_MENU_WORDS.deleteFailed} ${errorCopy(error)}`),
+            tell(failureLine(error, EVENT_MENU_WORDS.deleteFailed), "failed"),
         },
       );
     },

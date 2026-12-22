@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
   CHANNEL_EDIT_WORDS,
-  channelAccessChoices,
-  withAccessEntry,
+  useChannelAccessFinder,
+  useMemberDisplayNames,
   withoutAccessEntry,
   type ChannelAccessPill,
 } from "@repo/hooks";
@@ -13,27 +13,24 @@ import {
   type ChannelAccessQuestion,
 } from "@repo/hooks/channel-access";
 import { roleColorOrNull } from "@repo/validation";
+import { WhoFinder } from "../calendar/who-finder";
+import { ColorDot } from "../settings/roles-parts";
 import { color, space, text } from "../theme";
+import { Beside, openBeside, type Box } from "../ui/beside";
 import { IconButton } from "../ui/button";
 import { Chip } from "../ui/chip";
-import { PickerList, type PickerOption } from "../ui/picker";
-import { Sheet } from "../ui/sheet";
-import { Symbol } from "../ui/symbol";
-import { ColorDot } from "../settings/roles-parts";
-
-/** The picker's first row while a list is protected: open it to everyone. */
-const EVERYONE = "everyone";
+import { Face } from "../ui/face";
+import { LinkButton } from "../ui/section-header";
 
 /**
- * Who can see a channel, or post in it, as pills in each role's own colour,
- * on the phone (#7833), as web's `RolePills`: everyone reads them; whoever
- * may manage channels gets an X on each and a + after them, which opens a
- * sheet of every tier, role and pledge class the list doesn't hold, with a
- * search line past eight (a long list is a sheet on the phone, rulebook
- * § 9).
+ * Who can see a channel, or post in it, as pills in each role's own colour
+ * or a member's face, on the phone (#7833, #8451), as web's `RolePills`:
+ * everyone reads them; whoever may manage channels gets an X on each and a +
+ * after them, which opens the shared `WhoFinder` in place via `Beside`
+ * (never a Sheet).
  *
  * The last pill has no X: the API refuses an empty list, so "Open to
- * everyone", the sheet's first row, is how a channel opens up again.
+ * everyone", the finder's first row, is how a channel opens up again.
  */
 export function RolePills({
   question,
@@ -42,6 +39,8 @@ export function RolePills({
   everyone,
   onChange,
   disabled = false,
+  allowPeople = true,
+  summary,
 }: {
   question: ChannelAccessQuestion;
   pills: readonly ChannelAccessPill[];
@@ -52,89 +51,119 @@ export function RolePills({
   /** Changes the list, `null` for everyone. Without it the pills only read. */
   onChange?: (list: string[] | null) => void;
   disabled?: boolean;
+  /** Whether the finder offers individual chapter members (false for categories). */
+  allowPeople?: boolean;
+  /** Reach summary line rendered under the pills for editors. */
+  summary?: string;
 }) {
-  const [adding, setAdding] = useState(false);
+  const plus = useRef<View>(null);
+  const [at, setAt] = useState<Box | null>(null);
   const list = everyone ? null : pills.map((pill) => pill.entry);
-  const choices: PickerOption<string>[] = [
-    ...(list !== null
-      ? [
-          {
-            value: EVERYONE,
-            label: CHANNEL_EDIT_WORDS.openToEveryone[question],
-            lead: <Symbol name="people" size="small" tint={color.textMuted} />,
-          },
-        ]
-      : []),
-    ...channelAccessChoices(list, options).map((option) => ({
-      value: option.entry,
-      label: option.name,
-      lead: <ColorDot hex={option.color} />,
-    })),
-  ];
+  const finder = useChannelAccessFinder(list, options, {
+    question,
+    allowPeople,
+    onChange,
+    disabled,
+  });
+  const { shown, hiddenCount, expand } = finder.fold(pills);
+  const label = CHANNEL_EDIT_WORDS.addTo(question);
+
   return (
-    <View style={styles.pills}>
-      {everyone ? (
-        <Text style={styles.everyone}>
-          {CHANNEL_ACCESS_MODE_LABELS[question].everyone}
-        </Text>
-      ) : (
-        pills.map((pill) => (
-          <Chip
-            key={pill.entry}
-            label={pill.name}
-            tint={roleColorOrNull(pill.color)}
-            lead={<ColorDot hex={pill.color} />}
-            onRemove={
-              onChange && pills.length > 1 && !disabled
-                ? () => onChange(withoutAccessEntry(list ?? [], pill.entry))
-                : undefined
-            }
-            removeLabel={CHANNEL_EDIT_WORDS.remove(pill.name)}
-          />
-        ))
-      )}
-      {onChange ? (
-        <>
-          <IconButton
-            symbol="plus"
-            size="small"
-            label={CHANNEL_EDIT_WORDS.addTo(question)}
-            held={adding}
-            onPress={() => {
-              if (!disabled) setAdding(true);
-            }}
-          />
-          <Sheet
-            scrolls={false}
-            edge="flush"
-            open={adding}
-            onClose={() => setAdding(false)}
-            title={CHANNEL_EDIT_WORDS.addTo(question)}
-          >
-            <PickerList<string>
-              value={null}
-              options={choices}
-              onPick={(entry) => {
-                setAdding(false);
-                onChange(
-                  entry === EVERYONE ? null : withAccessEntry(list, entry),
-                );
-              }}
-            />
-          </Sheet>
-        </>
-      ) : null}
+    <View style={styles.wrap}>
+      <View style={styles.pills}>
+        {everyone ? (
+          <Text style={styles.everyone}>
+            {CHANNEL_ACCESS_MODE_LABELS[question].everyone}
+          </Text>
+        ) : (
+          <>
+            {shown.map((pill) => (
+              <Chip
+                key={pill.entry}
+                label={pill.name}
+                tint={roleColorOrNull(pill.color)}
+                lead={
+                  pill.kind === "user" && pill.userId ? (
+                    <UserPillFace userId={pill.userId} name={pill.name} />
+                  ) : (
+                    <ColorDot hex={pill.color} />
+                  )
+                }
+                onRemove={
+                  onChange && pills.length > 1 && !disabled
+                    ? () => onChange(withoutAccessEntry(list ?? [], pill.entry))
+                    : undefined
+                }
+                removeLabel={CHANNEL_EDIT_WORDS.remove(pill.name)}
+              />
+            ))}
+            {hiddenCount > 0 ? (
+              <LinkButton
+                track="role-pills: show more"
+                size="meta"
+                label={CHANNEL_EDIT_WORDS.moreCount(hiddenCount)}
+                onPress={expand}
+              />
+            ) : null}
+          </>
+        )}
+        {onChange ? (
+          <>
+            <View ref={plus} collapsable={false}>
+              <IconButton
+                track="role-pills: add to"
+                symbol="plus"
+                size="small"
+                label={label}
+                held={at !== null}
+                onPress={() => {
+                  if (!disabled) openBeside(plus.current, setAt);
+                }}
+              />
+            </View>
+            <Beside wide at={at} label={label} onClose={() => setAt(null)}>
+              <WhoFinder
+                label={label}
+                choices={finder.choices}
+                loading={finder.loading}
+                disabled={disabled}
+                words={finder.words}
+                everyone={finder.everyone}
+                picked={finder.picked}
+                onToggle={finder.toggle}
+              />
+            </Beside>
+          </>
+        ) : null}
+      </View>
+      {summary ? <Text style={styles.summary}>{summary}</Text> : null}
     </View>
   );
 }
 
+function UserPillFace({ userId, name }: { userId: string; name: string }) {
+  const { avatarFor, avatarTintFor } = useMemberDisplayNames();
+  return (
+    <Face
+      size="tiny"
+      name={name}
+      src={avatarFor(userId)}
+      tint={avatarTintFor(userId)}
+    />
+  );
+}
+
 const styles = StyleSheet.create({
-  pills: {
+  wrap: {
     flex: 1,
+    gap: space[1.5],
+  },
+  pills: {
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
     gap: space[1.5],
   },
   everyone: { ...text("label"), color: color.text },
+  summary: { ...text("meta"), color: color.textMuted },
 });

@@ -1,17 +1,22 @@
+import { aiReportProblem } from "@repo/hooks/use-ai-report";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { codeOf } from "@repo/api-sdk";
 import { useAiReportPolicy, useReportAi } from "@repo/hooks";
 import {
   AI_REPORT_COPY,
   AI_REPORT_NOTE_MAX_LENGTH,
   AI_REPORT_REASONS,
   aiReportAttachedLine,
-  aiReportFailureLine,
   aiReportKeepsText,
   type AiReportReason,
+  type AiReportSubject,
 } from "@repo/validation";
 import { color, opacity, size, space, text } from "../theme";
+import {
+  actionFailure,
+  useFailureToast,
+  type ActionFailure,
+} from "../ui/failure-toast";
 import { Field, TextArea } from "../ui/field";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
@@ -19,26 +24,29 @@ import { toast, toastLine } from "../ui/toast";
 
 /**
  * Report this, for an Ask answer on the phone's new Ask page (3E5, #7366;
- * `spec/behavior/ai.md` § Stored AI text), opened from the answer's "...".
+ * `spec/behavior/ai.md` § Stored AI text), opened from the answer's "...",
+ * and for a line of "While you were away" (#8298), which reports the summary.
  * Web's `frapp/ask/report-answer-dialog.tsx` as a sheet, drawn as chat's
  * report sheet is (`frapp/chat/report-sheet.tsx`, whose reasons and send
  * are a message's, so it isn't bent to this): why, a few words more if the
  * member wants, and before Send exactly what goes with it, who reads it and
  * for how long, because this is the one place Frapp keeps AI text. It can't
  * be closed while the report is out: closing would throw it away. Like
- * every form sheet, Send sits at its foot and it closes by a tap outside or
- * a drag rather than a Cancel button (web's dialog has one), asking first
- * once a reason or a note is set.
+ * every form sheet, Send sits at its foot and Cancel after its title, and
+ * Cancel, a tap outside or a drag asks first once a reason or a note is
+ * set.
  */
 export function ReportAnswerSheet({
   askId,
+  subject = "ask_answer",
   receipt,
   initialReason = null,
   onClose,
   onReported,
 }: {
-  /** The turn's id, which the report names. */
+  /** The turn's id, or the summary's, which the report names. */
   askId: string;
+  subject?: Extract<AiReportSubject, "ask_answer" | "chat_summary">;
   /** The answer's `report_receipt`, as it came. */
   receipt: string | null;
   /** The reason a thumbs down already gave, so it isn't picked twice. */
@@ -51,14 +59,12 @@ export function ReportAnswerSheet({
   const report = useReportAi();
   const [reason, setReason] = useState<AiReportReason | null>(initialReason);
   const [note, setNote] = useState("");
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
 
   // Until the server has said whether it keeps text, Send waits, so nobody
-  // confirms unseen; if that read fails, the line says the most a report
-  // could keep. An answer with no receipt keeps none of its text.
-  // Until the server has said whether it keeps text, Send waits, so nobody
-  // confirms unseen (`aiReportKeepsText`, every "Report this" reads it).
-  const keepsText = aiReportKeepsText(policy, "ask_answer", receipt);
+  // confirms unseen (`aiReportKeepsText`, every "Report this" reads it). An
+  // answer with no receipt keeps none of its text.
+  const keepsText = aiReportKeepsText(policy, subject, receipt);
 
   const close = () => {
     if (!report.isPending) onClose();
@@ -69,7 +75,7 @@ export function ReportAnswerSheet({
     setFailure(null);
     try {
       const filed = await report.mutateAsync({
-        subject: "ask_answer",
+        subject,
         subjectId: askId,
         reason,
         note,
@@ -83,15 +89,19 @@ export function ReportAnswerSheet({
       onReported();
       onClose();
     } catch (error) {
-      setFailure(aiReportFailureLine(codeOf(error), "ask_answer"));
+      setFailure(actionFailure(error, aiReportProblem(error, subject)));
     }
   }
+  useFailureToast(failure, {
+    track: "Report an answer: failed",
+    retry: () => void send(),
+  });
 
   return (
     <Sheet
       open
       onClose={close}
-      title={AI_REPORT_COPY.titles.ask_answer}
+      title={AI_REPORT_COPY.titles[subject]}
       changed={reason !== initialReason || note.trim().length > 0}
       commit={{
         label: AI_REPORT_COPY.send,
@@ -134,15 +144,8 @@ export function ReportAnswerSheet({
         </Field>
         {/* What goes with it, said before Send. */}
         <Text style={styles.attached}>
-          {keepsText === null
-            ? null
-            : aiReportAttachedLine("ask_answer", keepsText)}
+          {keepsText === null ? null : aiReportAttachedLine(subject, keepsText)}
         </Text>
-        {failure ? (
-          <Text accessibilityRole="alert" style={styles.failure}>
-            {failure}
-          </Text>
-        ) : null}
       </View>
     </Sheet>
   );
@@ -161,5 +164,4 @@ const styles = StyleSheet.create({
   held: { opacity: opacity.pressed },
   reasonLabel: { flex: 1, ...text("body"), color: color.text },
   attached: { ...text("meta"), color: color.textMuted, minHeight: space[10] },
-  failure: { ...text("meta"), color: color.bad },
 });

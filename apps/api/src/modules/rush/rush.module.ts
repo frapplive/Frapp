@@ -30,10 +30,12 @@ import { SupabasePledgeClassRepository } from '../../infrastructure/supabase/rep
 import { PLEDGE_CLASS_REPOSITORY } from '#domain/repositories/pledge-class.repository.interface';
 import { BidService } from '../../application/services/bid.service';
 import { BidWelcomeService } from '../../application/services/bid-welcome.service';
+import { RushSignupsCardService } from '../../application/services/rush-signups-card.service';
 import { BidController } from '../../interface/controllers/bid.controller';
 import { RushBidNightController } from '../../interface/controllers/rush-bid-night.controller';
 import { AuthSyncInterceptor } from '../../interface/interceptors/auth-sync.interceptor';
 import { InviteCardModule } from '../invite-card/invite-card.module';
+import { NotificationModule } from '../notification/notification.module';
 
 @Module({
   // ChatModule → ChatService (posts the /rush card); AuthModule → USER_REPOSITORY
@@ -54,6 +56,9 @@ import { InviteCardModule } from '../invite-card/invite-card.module';
     // InviteCardModule → the anonymous house and the extender's card, which
     // the bid page shows as the invite card does (#6561).
     InviteCardModule,
+    // NotificationModule → the readers' time zones and the notice when the
+    // card channel stops being private enough (#5985).
+    NotificationModule,
   ],
   controllers: [
     RushController,
@@ -71,6 +76,7 @@ import { InviteCardModule } from '../invite-card/invite-card.module';
     RushBidService,
     BidService,
     BidWelcomeService,
+    RushSignupsCardService,
     AuthSyncInterceptor,
     { provide: RUSH_BID_REPOSITORY, useClass: SupabaseRushBidRepository },
     // The bid's class, and the class channel it opens (#6561).
@@ -96,5 +102,7 @@ import { InviteCardModule } from '../invite-card/invite-card.module';
       useClass: SupabaseRushCandidateRepository,
     },
   ],
+  // The interest form puts each sign-up on the day's card (#5985).
+  exports: [RushSignupsCardService],
 })
 export class RushModule {}

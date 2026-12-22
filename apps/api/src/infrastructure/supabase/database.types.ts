@@ -15,9 +15,8 @@ import type {
   ApiWake,
   AskConversationRow,
   AskConversationTurnRow,
-  AskDiagnosticsExchange,
-  AskDiagnosticsWindow,
   AskFeedbackRow,
+  AskPhotoRow,
   AskTraceRow,
   AskTraceStepRow,
   AttendanceMark,
@@ -53,6 +52,7 @@ import type {
   ChapterInterestForm,
   ChapterInterestFormLabel,
   ChapterPointsConfig,
+  ChapterReleaseRing,
   ChapterServiceConfig,
   ChapterWorkflow,
   ChatChannel,
@@ -66,7 +66,6 @@ import type {
   ChatMessage,
   ChatMessageAction,
   ChatMessageAttachment,
-  ChatMessageBookmark,
   ChatMessageImportantSeen,
   ChatMessageLink,
   ChatMessageReminder,
@@ -153,6 +152,7 @@ import type {
   PredictionStake,
   PushReceiptTicket,
   PushToken,
+  ReleaseRingParts,
   Role,
   RoleTier,
   RushCandidateVote,
@@ -183,6 +183,7 @@ import type {
   TenantSlug,
   User,
   UserAiConsent,
+  UserReleaseRing,
   UserSettings,
   VisibleAlbumPhoto,
   WaitlistSignup,
@@ -254,10 +255,9 @@ export interface Database {
       ai_ask_conversation_turns: TableDefinition<AskConversationTurnRow>;
       ai_ask_conversations: TableDefinition<AskConversationRow>;
       ai_ask_feedback: TableDefinition<AskFeedbackRow>;
+      ai_ask_photos: TableDefinition<AskPhotoRow>;
       ai_ask_trace_steps: TableDefinition<AskTraceStepRow>;
       ai_ask_traces: TableDefinition<AskTraceRow>;
-      ai_diagnostics_exchanges: TableDefinition<AskDiagnosticsExchange>;
-      ai_diagnostics_windows: TableDefinition<AskDiagnosticsWindow>;
       ai_reports: TableDefinition<AiReport>;
       ai_runs: TableDefinition<AiRun>;
       ai_suggestion_changes: TableDefinition<AiSuggestionChange>;
@@ -290,6 +290,7 @@ export interface Database {
       chapter_interest_forms: TableDefinition<ChapterInterestForm>;
       chapter_pledge_classes: TableDefinition<PledgeClassRow>;
       chapter_points_config: TableDefinition<ChapterPointsConfig>;
+      chapter_release_rings: TableDefinition<ChapterReleaseRing>;
       chapter_service_config: TableDefinition<ChapterServiceConfig>;
       chapter_workflows: TableDefinition<ChapterWorkflow>;
       chapters: TableDefinition<Chapter>;
@@ -301,7 +302,6 @@ export interface Database {
       chat_member_blocks: TableDefinition<ChatMemberBlock>;
       chat_message_actions: TableDefinition<ChatMessageAction>;
       chat_message_attachments: TableDefinition<ChatMessageAttachment>;
-      chat_message_bookmarks: TableDefinition<ChatMessageBookmark>;
       chat_message_important_seen: TableDefinition<ChatMessageImportantSeen>;
       chat_message_links: TableDefinition<ChatMessageLink>;
       chat_message_reminders: TableDefinition<ChatMessageReminder>;
@@ -419,6 +419,7 @@ export interface Database {
       tasks: TableDefinition<Task>;
       tenant_slugs: TableDefinition<TenantSlug>;
       user_ai_consents: TableDefinition<UserAiConsent>;
+      user_release_rings: TableDefinition<UserReleaseRing>;
       user_settings: TableDefinition<UserSettings>;
       users: TableDefinition<User>;
       waitlist_signups: TableDefinition<WaitlistSignup>;
@@ -685,6 +686,19 @@ export interface Database {
         };
         Returns: ChannelPhotoAttachment[];
       };
+      /**
+       * `20261220233710` (#8451). Strips `user:<p_user_id>` from every channel's
+       * `who_can_see` and `who_can_post` in the chapter, falling back to the
+       * chapter's top tier when a list would otherwise empty. Returns the ids
+       * of the channels it changed.
+       */
+      chat_access_strip_user: {
+        Args: {
+          p_chapter_id: string;
+          p_user_id: string;
+        };
+        Returns: string[];
+      };
       /** `20261112170000` (#4314) — who the chapter's chat index holds or left out. */
       chat_corpus_authors: {
         Args: { p_chapter_id: string };
@@ -820,6 +834,14 @@ export interface Database {
           p_president_role_id: string;
         };
         Returns: boolean;
+      };
+      /**
+       * `20261221085559` (#5985). Owed push-up emails that are due, each
+       * claimed for one try: `ClaimedPushUpEmail[]` as jsonb.
+       */
+      claim_push_up_emails: {
+        Args: { p_limit: number };
+        Returns: Json;
       };
       claim_signup_slots: {
         Args: {
@@ -1449,6 +1471,14 @@ export interface Database {
         }[];
       };
       /**
+       * `20261221091358` (#5985). Folds a form-created candidate into the
+       * hand-added namesake its submission offered: `LinkInterestFormNamesakeResult`.
+       */
+      link_interest_form_namesake: {
+        Args: { p_chapter_id: string; p_candidate_id: string };
+        Returns: Json;
+      };
+      /**
        * `20261216064227` (#6564). The signed-in devices: record a request
        * from an Auth session, list the member's live sessions, sign one or
        * all others out, and whether a session is still live. Each takes the
@@ -1590,7 +1620,8 @@ export interface Database {
        * master list once the link is accepted and a season is open.
        */
       push_up_chapter_form_interests: {
-        Args: { p_chapter_id: string };
+        /** `p_owe_email` since `20261221085559` (#5985). */
+        Args: { p_chapter_id: string; p_owe_email?: boolean };
         Returns: Json;
       };
       /**
@@ -1736,6 +1767,11 @@ export interface Database {
           p_user_id: string;
         };
         Returns: OpenTask[];
+      };
+      /** `20261222134832` (#7336), always one row; service role only. */
+      release_ring_of: {
+        Args: { p_user_id: string };
+        Returns: ReleaseRingParts[];
       };
       remove_private_channel_member: {
         Args: {

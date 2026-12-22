@@ -12,13 +12,14 @@ import {
   EMAIL_RESEND_COOLDOWN_SECONDS,
   emailCooldownSeconds,
   isEmailNotConfirmed,
+  SIGN_IN_FAILED,
 } from "@repo/hooks/auth-error-copy";
 import {
   maskEmail,
   SIGN_IN_WORDS,
   useSendAgainCountdown,
 } from "@repo/hooks/sign-in";
-import { JOIN_WORDS } from "@repo/validation";
+import { JOIN_WORDS, toastLine } from "@repo/validation";
 import { requestEmailCode } from "@/lib/auth/email-code";
 import {
   DESKTOP_HANDOFF_COPY,
@@ -32,9 +33,15 @@ import { PRIVACY_URL, TERMS_URL } from "../../legal-links";
 import { BrandMark } from "../../ui/brand-marks";
 import { Button } from "../../ui/button";
 import { CodeBoxes } from "../../ui/code-boxes";
+import { type ActionFailure, useFailureToast } from "../../ui/failure-toast";
 import { Field, TextField } from "../../ui/field";
 import { S } from "../../ui/symbol";
-import { toast } from "../../ui/toast";
+import { errorToast, toast, clearFailure } from "../../ui/toast";
+import { canTryAgain } from "@repo/hooks/error-copy";
+import { useFieldFailure } from "@repo/hooks/use-failure-line";
+
+/** Apple or Google didn't open, until another try or another way in. */
+const PROVIDER_FAILED = "sign-in-ways: provider failed";
 
 /**
  * Where the ways in stand: the buttons, an address being typed (for a code
@@ -58,7 +65,7 @@ const QUIET_WIDE_CLASS =
  * and the email code signs this tab in without leaving it (`onSignedIn`).
  * Sign-in (Cutover 4.6, #6564) adds today's password accounts, tucked as
  * a quiet "Have a password?" (`returning`). Full width, as a single-column
- * sign-in is (the rulebook's one exception to sized buttons). Apple first
+ * sign-in is (the one exception to sized buttons). Apple first
  * (App Store Guideline 4.8).
  */
 export function SignInWays({
@@ -95,11 +102,14 @@ export function SignInWays({
   const [pending, setPending] = useState<OAuthProvider | null>(null);
   const [stage, setStageState] = useState<SignInStage>({ kind: "ways" });
   const setStage = (next: SignInStage) => {
+    // Another way in: what the last one failed at is over.
+    clearFailure(PROVIDER_FAILED);
     setStageState(next);
     onStage?.(next);
   };
 
   async function start(provider: OAuthProvider) {
+    clearFailure(PROVIDER_FAILED);
     setPending(provider);
     onStart();
     record?.({ step: "sign-in-started", method: provider });
@@ -118,7 +128,10 @@ export function SignInWays({
       }
     } catch (error) {
       reportAuthFailure({ flow: "oauth_start", screen, error });
-      toast({ line: describeOAuthKickoffError(error) });
+      errorToast({
+        line: describeOAuthKickoffError(error),
+        track: PROVIDER_FAILED,
+      });
       setPending(null);
     }
   }
@@ -261,7 +274,9 @@ function EmailWays({
   const [secret, setSecret] = useState("");
   const [sent, setSentState] = useState<CodeSent | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // What was typed is refused beside its field; anything else that failed is
+  // a toast.
+  const refused = useFieldFailure();
 
   const setSent = (next: CodeSent | null) => {
     setSentState(next);
@@ -275,11 +290,11 @@ function EmailWays({
   async function send() {
     const address = email.trim();
     if (!address.includes("@")) {
-      setError(EMAIL_CODE_COPY.invalidEmail);
+      refused.refuse(EMAIL_CODE_COPY.invalidEmail);
       return;
     }
     setBusy(true);
-    setError(null);
+    refused.clear();
     try {
       onSending();
       await requestEmailCode(address);
@@ -303,7 +318,11 @@ function EmailWays({
         });
         return;
       }
-      setError(describeEmailSendError(caught));
+      refused.say(
+        caught,
+        describeEmailSendError(caught),
+        EMAIL_CODE_COPY.sendFailed,
+      );
     } finally {
       setBusy(false);
     }
@@ -312,33 +331,40 @@ function EmailWays({
   async function signInWithPassword() {
     const address = email.trim();
     if (!address.includes("@")) {
-      setError(EMAIL_CODE_COPY.invalidEmail);
+      refused.refuse(EMAIL_CODE_COPY.invalidEmail);
       return;
     }
     setBusy(true);
-    setError(null);
+    refused.clear();
     try {
       onSending();
-      const { error: refused } =
+      const { error: denied } =
         await createSupabaseBrowserClient().auth.signInWithPassword({
           email: address,
           password: secret,
         });
-      if (refused) throw refused;
+      if (denied) throw denied;
       onSignedIn();
     } catch (caught) {
       reportAuthFailure({ flow: "password_sign_in", screen, error: caught });
-      setSecret("");
+      // Kept where the same one can be tried again.
+      if (!canTryAgain(caught)) setSecret("");
       if (isEmailNotConfirmed(caught)) {
         // No password gets past this: the code from the sign-up email does.
         setSent({ email: address, confirm: true, cooldown: 0, notice: null });
         return;
       }
-      setError(describePasswordSignInError(caught));
+      refused.say(caught, describePasswordSignInError(caught), SIGN_IN_FAILED);
     } finally {
       setBusy(false);
     }
   }
+
+  const submit = () => void (withPassword ? signInWithPassword() : send());
+  useFailureToast(refused.failure, {
+    track: "sign-in-ways: email step failed",
+    retry: submit,
+  });
 
   if (sent) {
     return (
@@ -361,10 +387,13 @@ function EmailWays({
       className="fr:flex fr:flex-col fr:gap-3"
       onSubmit={(event) => {
         event.preventDefault();
-        void (withPassword ? signInWithPassword() : send());
+        submit();
       }}
     >
-      <Field label={JOIN_WORDS.emailLabel} error={withPassword ? null : error}>
+      <Field
+        label={JOIN_WORDS.emailLabel}
+        error={withPassword ? null : refused.error}
+      >
         <TextField
           type="email"
           autoComplete={withPassword ? "username" : "email"}
@@ -373,12 +402,12 @@ function EmailWays({
           disabled={disabled || busy}
           onChange={(event) => {
             setEmail(event.target.value);
-            setError(null);
+            refused.clear();
           }}
         />
       </Field>
       {withPassword ? (
-        <Field label={SIGN_IN_WORDS.passwordLabel} error={error}>
+        <Field label={SIGN_IN_WORDS.passwordLabel} error={refused.error}>
           <TextField
             type="password"
             autoComplete="current-password"
@@ -386,7 +415,7 @@ function EmailWays({
             disabled={disabled || busy}
             onChange={(event) => {
               setSecret(event.target.value);
-              setError(null);
+              refused.clear();
             }}
           />
         </Field>
@@ -437,7 +466,12 @@ function CodeStep({
 }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  // A wrong code is said under its boxes; anything else that failed is a
+  // toast, with what to do again.
   const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<
+    (ActionFailure & { of: "verify" | "send" }) | null
+  >(null);
   const [notice, setNotice] = useState(sent.notice);
   const wait = useSendAgainCountdown(sent.cooldown);
 
@@ -445,6 +479,7 @@ function CodeStep({
     if (busy) return;
     setBusy(true);
     setError(null);
+    setFailure(null);
     try {
       const { error: refused } =
         await createSupabaseBrowserClient().auth.verifyOtp({
@@ -457,10 +492,19 @@ function CodeStep({
       onSignedIn();
     } catch (caught) {
       const { message, wrongCode } = describeEmailCodeError(caught);
-      setError(message);
-      if (wrongCode) setCode("");
-      else
+      if (wrongCode) {
+        setError(message);
+        setCode("");
+      } else {
+        // The network or the server: the six digits stay, so Try again sends
+        // the same ones.
+        setFailure({
+          line: toastLine(EMAIL_CODE_COPY.checkFailed, message),
+          retry: true,
+          of: "verify",
+        });
         reportAuthFailure({ flow: "email_code_verify", screen, error: caught });
+      }
       setBusy(false);
     }
   }
@@ -468,6 +512,7 @@ function CodeStep({
   async function sendAgain() {
     setBusy(true);
     setError(null);
+    setFailure(null);
     try {
       if (sent.confirm) {
         const { error: refused } =
@@ -489,11 +534,23 @@ function CodeStep({
       });
       const left = emailCooldownSeconds(caught);
       if (left !== undefined) wait.restart(Math.max(1, left));
-      else setError(describeEmailSendError(caught));
+      else
+        setFailure({
+          line: toastLine(
+            EMAIL_CODE_COPY.sendFailed,
+            describeEmailSendError(caught),
+          ),
+          retry: canTryAgain(caught),
+          of: "send",
+        });
     } finally {
       setBusy(false);
     }
   }
+  useFailureToast(failure, {
+    track: "sign-in-ways: code step failed",
+    retry: () => void (failure?.of === "send" ? sendAgain() : verify(code)),
+  });
 
   const masked = maskEmail(sent.email);
   const line = sent.confirm
@@ -524,6 +581,7 @@ function CodeStep({
           onChange={(next) => {
             setCode(next);
             setError(null);
+            setFailure(null);
           }}
           // Six digits typed, pasted or suggested go at once.
           onComplete={(value) => void verify(value)}
@@ -537,10 +595,9 @@ function CodeStep({
           {error}
         </p>
       ) : null}
-      {/* A check that failed for any other reason than a wrong code (the
-          network, the server) keeps the six digits: one press sends them
-          again, as today's form did on Enter. */}
-      {error && !busy && code.length === EMAIL_CODE_LENGTH ? (
+      {/* The digits a failed check left in the boxes go again from here too,
+          once the toast that offers it is closed. */}
+      {failure?.of === "verify" && !busy ? (
         <Button
           variant="quiet"
           size="small"

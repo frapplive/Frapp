@@ -32,7 +32,12 @@ import {
 } from "@repo/chat-core/message-actions";
 import { mentionsViewer } from "@repo/chat-core/mentions-viewer";
 import { emojiFromActionType, type ChatMessage } from "@repo/chat-core/types";
-import { formatClockShort } from "@repo/formatting";
+import {
+  formatLastReplyWhen,
+  formatMessageTime,
+  formatTimeOfDay,
+} from "@repo/formatting";
+import { useLocalDay } from "@repo/hooks/use-now";
 import type { MessageAttachment } from "@repo/hooks";
 import { useMentionChips } from "@repo/hooks/mention-chips";
 import { useReplyQuote } from "@repo/hooks/reply-quotes";
@@ -94,8 +99,8 @@ export type { RowKit } from "./row-kit";
 
 /**
  * One message in a conversation on the phone (#6851, the phone's half of
- * R6Chat), in the member's density (`components.md` §11 § Density, the
- * rules in `@repo/chat-core/density` and `grouping`):
+ * R6Chat), in the member's density (the rules in `@repo/chat-core/density` and
+ * `grouping`):
  *
  * - **Cozy**: the sender's face, then their name, role mark and time on one
  *   line where a run of their messages starts, then the words. As tight as
@@ -221,7 +226,9 @@ function AuditLine({
 }) {
   const { phrase, detail } = auditLineText(audit);
   const actor = audit.actor_user_id ? kit.nameOf(audit.actor_user_id) : null;
-  const time = formatClockShort(message.created_at);
+  // Read so the day words move when the day turns (#8536).
+  useLocalDay();
+  const time = formatMessageTime(message.created_at);
   const pinned = !message.is_deleted && message.is_pinned;
   const { openActions } = kit;
   const opens = !!openActions && canOpenMessageActions(message, kit.viewerId);
@@ -293,7 +300,10 @@ const SentRow = memo(function SentRow({
   const failed = message._status === "failed";
   const sending = message._status === "pending";
   const author = kit.authorOf(message);
-  const time = formatClockShort(message.created_at);
+  // The author line's time, with its day before today (Paul, 2026-12-21),
+  // read again when the day turns.
+  useLocalDay();
+  const time = formatMessageTime(message.created_at);
   const words = tombstone
     ? TOMBSTONE_TEXT
     : message.is_deleted
@@ -354,6 +364,16 @@ const SentRow = memo(function SentRow({
         ? () => {
             pressHaptic();
             openActions?.(message);
+          }
+        : undefined,
+    [opens, openActions, message],
+  );
+  const holdFile = useMemo(
+    () =>
+      opens
+        ? (fileId: string) => {
+            pressHaptic();
+            openActions?.(message, fileId);
           }
         : undefined,
     [opens, openActions, message],
@@ -457,7 +477,13 @@ const SentRow = memo(function SentRow({
         bubbles && sending && styles.bubbleSending,
       ]}
     >
-      <MessageCard message={message} card={card} kit={kit} onChip={onChip} />
+      <MessageCard
+        message={message}
+        card={card}
+        kit={kit}
+        onChip={onChip}
+        onHold={hold}
+      />
       {sending ? (
         <View
           accessible
@@ -498,12 +524,13 @@ const SentRow = memo(function SentRow({
       {author.name}
     </Text>
   );
-  // Compact's lead: the time, then the name one step above the words at
-  // 700 (§11 § Density, #6642), before the words' first line.
+  // Compact's lead: the clock, then the name one step above the words at
+  // 700 (#6642), before the words' first line. The day stays on the day line
+  // above, as web's gutter of clocks keeps it.
   const lead =
     compact && startsRun ? (
       <Text>
-        <Text style={styles.time}>{time} </Text>
+        <Text style={styles.time}>{formatTimeOfDay(message.created_at)} </Text>
         {name(true)}
         {flair ? (
           <>
@@ -599,7 +626,7 @@ const SentRow = memo(function SentRow({
       own={own}
       onRead={setRead}
       onOpenPhoto={setViewing}
-      onLongPress={hold}
+      onHoldFile={holdFile}
     />
   ) : null;
   const gifNode = gif ? (
@@ -774,9 +801,8 @@ const SentRow = memo(function SentRow({
     />
   ) : null;
 
-  // Bubbles' chips ride the bubble's lower corner (§11 § Bubbles, #8029)
-  // when they come straight under it; under a card, files or a line they
-  // sit below as in Cozy.
+  // Bubbles' chips ride the bubble's lower corner (#8029) when they come
+  // straight under it; under a card, files or a line they sit below as in Cozy.
   const chipsOnBubble =
     bubbles &&
     reactions.length > 0 &&
@@ -813,7 +839,7 @@ const SentRow = memo(function SentRow({
                 styles.bubble,
                 own ? { backgroundColor: accent.primary } : styles.bubbleTheirs,
                 tucked(own, startsRun, endsRun),
-                // A send in flight dims the bubble, not the row (§11).
+                // A send in flight dims the bubble, not the row.
                 sending && styles.bubbleSending,
                 chipsOnBubble && styles.bubbleUnderChips,
               ]}
@@ -930,6 +956,8 @@ const SentRow = memo(function SentRow({
           onClose={closeViewer}
           sender={author.name}
           sentAt={message.created_at}
+          onReply={kit.startReply ? () => kit.startReply?.(message) : undefined}
+          onGoTo={kit.jumpTo ? () => kit.jumpTo?.(message.id) : undefined}
         />
       ) : null}
     </Pressable>
@@ -1002,7 +1030,7 @@ function threadReplies(
   const thread = message.thread;
   if (!kit.openThread || !thread || thread.reply_count <= 0) return null;
   const last = thread.last_reply_at
-    ? formatClockShort(thread.last_reply_at)
+    ? formatLastReplyWhen(thread.last_reply_at)
     : "";
   const count = MESSAGE_WORDS.replies(thread.reply_count);
   return {
@@ -1177,8 +1205,8 @@ function ReactionChips({
   own: boolean;
   /**
    * Bubbles, straight under the bubble: the chips ride its lower corner on
-   * the speaker's side, overlapping it by 8 (§11 § Bubbles, #8029), each on
-   * an opaque base so the bubble doesn't show through its tint.
+   * the speaker's side, overlapping it by 8 (#8029), each on an opaque base so
+   * the bubble doesn't show through its tint.
    */
   overlap?: boolean;
   enabled: boolean;
@@ -1290,7 +1318,7 @@ function ReactionChips({
  * The space above a row that starts a run, past the 2 each row's padding
  * already gives (Bubbles has none; a stacked bubble sits 2 below the one
  * above). Cozy's is the new tree's tight one (12 in all); Compact's runs sit
- * 8 apart and Bubbles' stacks 16, as §11 § Density and § Bubbles say.
+ * 8 apart and Bubbles' stacks 16.
  */
 const RUN_START = {
   cozy: { marginTop: space[2] },
@@ -1338,7 +1366,14 @@ const styles = StyleSheet.create({
   audit: { ...text("meta"), color: color.textMuted, flex: 1, minWidth: 0 },
   leadBubbles: { justifyContent: "flex-end" },
   words: { flex: 1, minWidth: 0 },
-  byline: { flexDirection: "row", alignItems: "baseline", gap: space[2] },
+  // A long name and a day's time (#8536) wrap the time under the name
+  // rather than cut the name short.
+  byline: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    columnGap: space[2],
+  },
   bylineOwn: { justifyContent: "flex-end" },
   name: { ...text("body", "semibold"), color: color.text, flexShrink: 1 },
   leadName: { ...text("title", "bold"), color: color.text },
@@ -1353,7 +1388,7 @@ const styles = StyleSheet.create({
   stackTheirs: { alignItems: "flex-start" },
   stackOwn: { alignItems: "flex-end" },
   bubble: {
-    // §11 § Bubbles: at most 80% of the row on the phone.
+    // At most 80% of the row on the phone.
     maxWidth: "80%",
     borderRadius: radius.bubble,
     paddingHorizontal: space[3],
@@ -1370,7 +1405,8 @@ const styles = StyleSheet.create({
   },
   bubbleTheirs: {
     backgroundColor: color.raised,
-    // Load-bearing: one step of the ladder alone is no edge (§11 § Surfaces).
+    // Load-bearing: raised on the pane is about 1.1:1, too faint to be an
+    // edge alone.
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: color.line,
   },
@@ -1381,8 +1417,8 @@ const styles = StyleSheet.create({
     marginTop: space[1.5],
   },
   reactionsOwn: { justifyContent: "flex-end" },
-  // §11 § Bubbles: on the bubble's lower corner, overlapping it by 8, set in
-  // from the corner's curve on the speaker's side.
+  // On the bubble's lower corner, overlapping it by 8, set in from the corner's
+  // curve on the speaker's side.
   reactionsOverlap: {
     marginTop: -space[2],
     paddingHorizontal: space[2],

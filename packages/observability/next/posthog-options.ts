@@ -1,6 +1,8 @@
 import {
+  AUTOCAPTURE_ELEMENT_KEYS,
   POSTHOG_EXCEPTION_AUTOCAPTURE,
   analyticsRouteTemplate,
+  foldPressTarget,
   isPseudonymHex,
   shouldEnablePostHogReplay,
 } from "../src/index";
@@ -52,6 +54,36 @@ export function buildAnonymousPostHogBrowserOptions(opts: {
   };
 }
 
+/**
+ * The signed-in web app's click capture (#8313; Paul, 2026-12-19: "every
+ * event should be collected"): every click, change and submit, a click that
+ * changed nothing (dead), and repeated clicks on one spot (rage). Nothing
+ * about the element leaves but the name its kit control carries
+ * (`data-ph-capture-attribute-target`): its text and attributes are masked
+ * here, copied text is never read, and the sanitizer drops the element list
+ * (`AUTOCAPTURE_ELEMENT_KEYS`). Landing keeps capture off. Spread over
+ * {@link buildAnonymousPostHogBrowserOptions} by the web app only.
+ */
+export const APP_CLICK_CAPTURE_OPTIONS: {
+  autocapture: {
+    dom_event_allowlist: ("click" | "change" | "submit")[];
+    capture_copied_text: false;
+  };
+  mask_all_text: true;
+  mask_all_element_attributes: true;
+  rageclick: true;
+  capture_dead_clicks: true;
+} = {
+  autocapture: {
+    dom_event_allowlist: ["click", "change", "submit"],
+    capture_copied_text: false,
+  },
+  mask_all_text: true,
+  mask_all_element_attributes: true,
+  rageclick: true,
+  capture_dead_clicks: true,
+};
+
 const EMAIL_RE = /[^\s@]+@[^\s@]+\.[^\s@]+/;
 
 function looksLikeUrlOrPath(value: string): boolean {
@@ -73,6 +105,7 @@ export function sanitizeAnonymousPostHogProperties(
   const next: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(properties)) {
     if (
+      (AUTOCAPTURE_ELEMENT_KEYS as readonly string[]).includes(key) ||
       key === "$ip" ||
       key === "ip" ||
       key === "email" ||
@@ -152,7 +185,9 @@ export function sanitizeIdentifiedPostHogCapture<
   T extends { properties?: unknown; $set?: unknown; $set_once?: unknown },
 >(cr: T | null): T | null {
   if (!cr) return null;
-  const rawProps = asPropertyMap(cr.properties) ?? {};
+  // A press keeps only the name its control carried (#8313), folded out of
+  // the element list before the list is dropped with everything else nested.
+  const rawProps = foldPressTarget(asPropertyMap(cr.properties) ?? {});
   const properties = sanitizeAnonymousPostHogProperties(rawProps);
   const nestedSet = asPropertyMap(rawProps.$set);
   const nestedSetOnce = asPropertyMap(rawProps.$set_once);

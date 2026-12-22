@@ -57,6 +57,10 @@ vi.mock("@/lib/updates/use-resume-updates", () => ({
   useResumeUpdates: () => calls.push("resume-updates"),
 }));
 
+vi.mock("@/lib/updates/use-follow-ring", () => ({
+  useFollowRing: () => calls.push("follow-ring"),
+}));
+
 const { AppRuntime } = await import("./app-runtime");
 
 describe("AppRuntime", () => {
@@ -114,5 +118,11 @@ describe("AppRuntime", () => {
     calls.length = 0;
     renderHook(() => AppRuntime());
     expect(calls).toContain("resume-updates");
+  });
+
+  it("keeps the phone on its member's release ring (#7340)", () => {
+    calls.length = 0;
+    renderHook(() => AppRuntime());
+    expect(calls).toContain("follow-ring");
   });
 });

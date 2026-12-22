@@ -27,7 +27,7 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 
 /**
@@ -209,7 +209,7 @@ function NewSemester({
   const semester = useNewSemester({
     archives,
     canPromote,
-    tell: (line) => toast({ line }),
+    tell: tellAs("semester-page: line"),
     onStarted: onBack,
   });
   const { hold } = usePaidWriteHold();
@@ -274,6 +274,7 @@ function NewSemester({
             title={COPY.promoteLabel(semester.pledgeTerm)}
             trailing={
               <Switch
+                track="semester-page: promote label"
                 label={COPY.promoteLabel(semester.pledgeTerm)}
                 checked={semester.draft.promoteNewMembers}
                 disabled={hold !== null || semester.pending}
@@ -296,6 +297,7 @@ function NewSemester({
         </Button>
       </div>
       <Dialog
+        track="semester-page: confirm title"
         open={semester.confirming}
         onOpenChange={semester.setConfirming}
         title={COPY.confirmTitle(semester.form.name)}

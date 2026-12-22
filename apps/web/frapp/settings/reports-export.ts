@@ -6,6 +6,7 @@ import {
   reportRowsToXlsx,
 } from "@repo/hooks/reports-settings";
 import { downloadBlob } from "../download";
+import { writeClipboard } from "../ui/copy";
 
 /**
  * Handing a report's rows over on web (3F10, #7452): a `.csv` download, an
@@ -40,7 +41,7 @@ export async function exportReportRows(
   format: ReportExportFormat,
 ): Promise<void> {
   if (format === "sheets") {
-    await navigator.clipboard.writeText(reportRowsToTsv(rows));
+    await writeClipboard(reportRowsToTsv(rows), "Copy report for Sheets");
     return;
   }
   if (format === "csv") {

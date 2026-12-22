@@ -16,7 +16,7 @@ import {
   useRushCandidate,
   useVoteRushCandidate,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import { CHAT_CARD_WORDS, MORE_CARD_WORDS } from "@repo/validation";
 import { space } from "../theme";
@@ -24,7 +24,7 @@ import { Button } from "../ui/button";
 import { emojiText } from "../ui/emoji";
 import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { useChapterModules, usePaidWriteHold } from "./chapter-modules";
 
 /**
@@ -80,7 +80,10 @@ export function RushCard({
       ? RUSH_CARD_TALLY_ERROR
       : null;
   const refused = (fallback: string) => (error: unknown) =>
-    toast({ line: rushCardGateRefusal(error) ?? errorCopy(error, fallback) });
+    errorToast({
+      line: rushCardGateRefusal(error) ?? failureLine(error, fallback),
+      track: "rush-card: rush card gate refusal",
+    });
 
   return (
     <CardShell>

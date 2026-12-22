@@ -29,13 +29,14 @@ import {
   SkeletonRow,
 } from "../ui/states";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { ConfirmDialog } from "./task-dialogs";
 import {
   PANEL_MARK,
   panelAddress,
   postingPanelAddress,
-  useClosePanel,
+  usePanelBack,
+  usePanelDayBack,
 } from "../calendar/calendar-panel";
 import { TaskHeadView } from "./task-page";
 
@@ -61,16 +62,19 @@ export function PostingPage({
   const router = useRouter();
   const params = useSearchParams();
   const page = usePostingPage(postingId);
-  const back = useClosePanel();
+  const panelBack = usePanelBack();
+  const back = panelBack.onBack;
+  const dayBack = usePanelDayBack();
   const hold = usePaidWriteHold();
   const docked = !narrow;
   const ready = page.status === "ready" ? page : null;
   // A posting that became a task opens that task in the posting's place,
   // beside the same list: Back skips the posting, which is gone.
   const moves = usePostingMoves({
-    say: (line) => toast({ line }),
+    say: tellAs("posting-page: line"),
     openTask: (taskId) => {
-      if (taskId) router.replace(panelAddress(params, { kind: "task", id: taskId }));
+      if (taskId)
+        router.replace(panelAddress(params, { kind: "task", id: taskId }));
       else back();
     },
     leave: back,
@@ -99,7 +103,9 @@ export function PostingPage({
         titleHidden={docked}
         title={ready ? ready.posting.title : POSTING_PAGE_WORDS.eyebrow}
         back={
-          docked ? undefined : { to: POSTING_PAGE_WORDS.back, onBack: back }
+          docked
+            ? dayBack
+            : dayBack ?? panelBack
         }
         action={
           ready && (ready.canClaim || ready.canManage) ? (
@@ -137,7 +143,7 @@ export function PostingPage({
       <PaneBody>
         <PostingPageBody
           page={page}
-          onBack={back}
+          onBack={() => router.push(panelAddress(params, null))}
           busy={moves.busy}
           hold={hold.hold}
           onWho={moves.changeWho}

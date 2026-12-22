@@ -21,6 +21,7 @@ const read = (data: unknown, error: unknown = null): Read => ({
   refetch: vi.fn(async () => undefined),
 });
 
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
 const state = vi.hoisted(() => ({
   status: "unauthenticated" as string,
   details: undefined as unknown,
@@ -57,6 +58,10 @@ vi.mock("@repo/hooks", async () => {
     }),
   };
 });
+vi.mock("../../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({
     status: state.status,
@@ -251,6 +256,34 @@ describe("the phone's join from an invite", () => {
       vi.advanceTimersByTime(2000);
     });
     expect(router.replace).toHaveBeenCalledWith("/welcome");
+  });
+
+  it("counts you in when your membership is read before the join is done", async () => {
+    state.status = "authenticated";
+    state.me = read({ id: "u-jordan", display_name: "Jordan Reyes" });
+    state.chapters = read([]);
+    state.select.mockImplementationOnce(async () => {
+      state.chapters = read([{ chapter_id: "ch-north", member_id: "m-new" }]);
+      state.activeChapter = "ch-north";
+    });
+    draw();
+    await press.press(JOIN_WORDS.join("Northfield"));
+    expect(screenText(tree!)).toContain(JOIN_WORDS.homeCount(4, 5));
+  });
+
+  it("signed in: a join that fails says so in an error toast, whose Try again joins", async () => {
+    state.status = "authenticated";
+    state.me = read({ id: "u-jordan", display_name: "Jordan Reyes" });
+    state.chapters = read([]);
+    state.redeem.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    draw();
+    await press.press(JOIN_WORDS.join("Northfield"));
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ tone: "error" }),
+    );
+    expect(state.select).not.toHaveBeenCalled();
+    await act(async () => said.toast.mock.calls[0]![0].retry());
+    expect(state.select).toHaveBeenCalledWith("ch-north");
   });
 
   it("already a member: your room is here, Open Northfield, never a sign-in", async () => {

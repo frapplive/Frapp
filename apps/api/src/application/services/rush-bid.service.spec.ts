@@ -676,7 +676,7 @@ describe('RushBidService (#5973)', () => {
       expect(bids.candidate.pledge_class_id).toBe('class-spring');
     });
 
-    it("sends the house as it stands, the bid's room waiting by the door (#6566)", async () => {
+    it("sends the house as it stands, the bid's window waiting by the door (#6566)", async () => {
       bids.candidate = row({ pnm_id: PNM.id });
       bids.pnms = [PNM];
       settings.bidClass.mockResolvedValue({
@@ -697,11 +697,8 @@ describe('RushBidService (#5973)', () => {
       const { house } = email.sendBidEmail.mock.calls[0][0];
       // No short name, so its initials; no palette, so Frapp's own colour.
       expect(house).toMatchObject({ marks: ['FI'], accent: null });
-      expect(house.input.viewer).toEqual({ seatClassId: 'class-spring' });
-      const residents = house.input.residents as { waiting?: boolean }[];
-      // Three yeses lit; of the two out, this one is your room, one dashed.
-      expect(residents).toHaveLength(4);
-      expect(residents.filter((each) => each.waiting)).toHaveLength(1);
+      // Three yeses home; of the two out, this one's window is kept.
+      expect(house.counts).toEqual({ home: 3, total: 5, yours: 'seat' });
     });
 
     it("draws the chapter's own short name and colour (#6566)", async () => {

@@ -6,6 +6,7 @@ import type { RushContact, RushPipelineCandidate } from "./use-rush-pipeline";
 import {
   RUSH_BID_WAITING_TO_CONFIRM,
   RUSH_CONTACT_KIND_PAST,
+  STATUS_WORDS,
   formatRushDay,
   isRushCandidateStale,
   isRushFollowUpDue,
@@ -286,6 +287,8 @@ export const RUSH_ADD_PROSPECT = {
   missing: "Add a name first",
 } as const;
 
+export const RUSH_ADD_FAILED = "Couldn't add them.";
+
 /** What a refused add says: a name the chapter already has is a 409. */
 export function rushAddProspectProblem(
   error: unknown,
@@ -316,13 +319,30 @@ export function rushOwnerProblem(error: unknown): string | null {
 }
 
 /**
- * A board card's one status symbol (R14Board, #7360), the most pressing of
- * what is true: a follow-up due, then gone quiet past the chapter's stale
- * days, then an acceptance waiting to be confirmed. `null` with none, and on
- * a closed prospect. One symbol, so a card never stacks badges.
+ * Whether a prospect's row or card says someone else on the list may be them
+ * (#5985). Not once the work is over: nobody is about to reach out twice.
+ */
+export function rushMayBeDuplicate(
+  candidate: Pick<
+    RushPipelineCandidate,
+    "possible_duplicate_id" | "closed_reason" | "bid_state"
+  >,
+): boolean {
+  // `!=`: a list kept on this device from before the field carries none.
+  return candidate.possible_duplicate_id != null && isRushWorkOpen(candidate);
+}
+
+/**
+ * A prospect's one status symbol, on the board's card and the phone's row
+ * (R14Board, #7360), the most pressing of what is true: a follow-up due,
+ * then someone else who may be them, then gone quiet past the chapter's
+ * stale days, then an acceptance waiting to be confirmed. `null` with none,
+ * and on a closed prospect. One symbol, so a card never stacks badges.
  */
 export type RushCardMark = {
-  kind: "due" | "stale" | "waiting";
+  kind: "due" | "duplicate" | "stale" | "waiting";
+  /** The symbol it draws. */
+  status: "waiting" | "duplicate";
   /** Its word, on hover and for a screen reader. */
   word: string;
 };
@@ -336,15 +356,34 @@ export function rushCardMark(
     | "last_contact_on"
     | "follow_up_on"
     | "bid_acceptance_recorded_at"
+    | "possible_duplicate_id"
   >,
   staleDays: number,
   today: string,
+  /** In a Closed stage, which a board knows by its column. */
+  closed = false,
 ): RushCardMark | null {
+  if (closed) return null;
   const row = rushRowMark(candidate, staleDays, today);
-  if (row?.tone === "due") return { kind: "due", word: row.label };
-  if (row?.tone === "stale") return { kind: "stale", word: row.label };
+  if (row?.tone === "due") {
+    return { kind: "due", status: "waiting", word: row.label };
+  }
+  if (rushMayBeDuplicate(candidate)) {
+    return {
+      kind: "duplicate",
+      status: "duplicate",
+      word: STATUS_WORDS.duplicate,
+    };
+  }
+  if (row?.tone === "stale") {
+    return { kind: "stale", status: "waiting", word: row.label };
+  }
   if (rushBidWaiting(candidate)) {
-    return { kind: "waiting", word: RUSH_BID_WAITING_TO_CONFIRM };
+    return {
+      kind: "waiting",
+      status: "waiting",
+      word: RUSH_BID_WAITING_TO_CONFIRM,
+    };
   }
   return null;
 }
@@ -394,6 +433,8 @@ export const RUSH_FIELD_WORDS = {
   you: "You",
   /** An owner whose name the read no longer has. */
   formerMember: "A former member",
+  /** Takes a prospect nobody has. */
+  claim: "Claim",
 } as const;
 
 /**

@@ -103,8 +103,8 @@ export const RECRUITMENT_TERM_MAX = 40;
 
 // Copy ------------------------------------------------------------------------------
 //
-// `COUNCIL_CHAPTERS_COPY` is the council's Chapters list on both apps (a page
-// on web, a section of the council home on the phone). The chapter's School
+// `COUNCIL_CHAPTERS_COPY` is the council's Chapters page on both apps (web's
+// `/chapters`, the phone's `/council-chapters`). The chapter's School
 // and council page is web only for now, so `CHAPTER_AFFILIATIONS_COPY` has
 // one reader.
 
@@ -153,9 +153,10 @@ export const COUNCIL_CHAPTERS_COPY = {
   cancelInvite: "Cancel invite",
   unverified:
     "Your council isn't verified yet. Chapters can still join; PNM records wait for verification.",
+  noAccess: "Only your council's members can see its chapters.",
   loadFailedTitle: "Couldn't load your chapters",
-  actionFailed: "Couldn't update that chapter. Try again in a moment.",
-  inviteFailed: "Couldn't invite that chapter. Try again in a moment.",
+  actionFailed: "Couldn't update that chapter.",
+  inviteFailed: "Couldn't invite that chapter.",
   candidatesFailed: "Couldn't load your school's chapters.",
   candidatesLoading: "Loading chapters",
   findChapter: "Find a chapter",
@@ -194,7 +195,7 @@ export const CHAPTER_AFFILIATIONS_COPY = {
   leave: "Leave council",
   noAccess: "Only your chapter's officers can see its school and councils.",
   loadFailedTitle: "Couldn't load your school and councils",
-  actionFailed: "Couldn't save that. Try again in a moment.",
+  actionFailed: "Couldn't save that.",
   findSchool: "Find your school",
   typeMore: "Type your school's name",
   searching: "Searching",

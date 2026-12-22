@@ -56,5 +56,6 @@
   "0055_api_speed.sql": "c7139d3850c7a81b46f8d8afbe60a9bf8c55517cac55e234e9702e9259a1e5da",
   "0056_api_load.sql": "d607a9b289300f09a242641fe64ebe965293e957fe6f72edabadfe986745176d",
   "0057_uptime_staging_deploys.sql": "ae5acdb74c140cea1bd6b98c2ce011bd8b8c4f562901ff1cbdc4874552028e99",
-  "0058_drop_db_load.sql": "68c38eb73e6f10cdc2a31ad40d52848c28d3d2c11000e0a1b4420a9870ea32ae"
+  "0058_drop_db_load.sql": "68c38eb73e6f10cdc2a31ad40d52848c28d3d2c11000e0a1b4420a9870ea32ae",
+  "0059_drop_stitch_reviews.sql": "e7a7dcecd9057097dce3e0d1d3689b6b33ddeb48c63752572bcf8a986aa5a9f5"
 }

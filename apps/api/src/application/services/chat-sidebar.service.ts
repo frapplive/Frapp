@@ -8,6 +8,7 @@ import {
   categoryIdFromSectionKey,
   DEFAULT_SIDEBAR_SORT,
   isSidebarSectionKey,
+  SIDEBAR_FIXED_SECTION_KEYS,
   isSidebarSort,
   type SidebarSort,
 } from '@repo/validation';
@@ -42,8 +43,7 @@ export interface ChatSidebarView {
  * unread counts, notification levels), and the unread and muted inputs to it
  * are still the server's own numbers.
  *
- * **A separate service from `ChatService`**, for the reason `ChatBookmarkService`
- * gives: it shares nothing with the chat hot path but the authorization seam,
+ * **A separate service from `ChatService`**, : it shares nothing with the chat hot path but the authorization seam,
  * `ChannelAccessService`, and #1380 is open to split `ChatService` rather than
  * grow it.
  *
@@ -146,7 +146,7 @@ export class ChatSidebarService {
   ): Promise<ChatSidebarView> {
     if (!isSidebarSectionKey(sectionKey)) {
       throw new BadRequestException(
-        'Unknown sidebar section. Use pinned, channels, direct, system, or category:<id>.',
+        `Unknown sidebar section. Use ${SIDEBAR_FIXED_SECTION_KEYS.join(', ')}, or category:<id>.`,
       );
     }
     const categoryId = categoryIdFromSectionKey(sectionKey);

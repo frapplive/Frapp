@@ -1,19 +1,19 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
-import { houseInputFrom, type House as HouseRead } from "@repo/hooks";
+import { houseCountsFrom, type House as HouseRead } from "@repo/hooks";
 import {
   founderClassName,
   foundingArrival,
   foundingChannelChips,
 } from "@repo/hooks/founding";
 import { FOUND_WORDS, JOIN_WORDS } from "@repo/validation";
+import { FOUNDER_COUNTS } from "@repo/validation/house";
 import { Button } from "../../ui/button";
 import { Chip } from "../../ui/chip";
 import { Face } from "../../ui/face";
 import { House } from "../house";
 import { JoinFrame, JoinHeading } from "../join/join-frame";
-import { FOUNDER_SEAT_HOUSE } from "./found-look";
 
 type Mark = {
   name: string;
@@ -33,9 +33,9 @@ type ChapterScreen = {
 
 /**
  * The house as one of these screens draws it: the read's house, or, for
- * the moment before it answers, the founder's seat in the standing house.
+ * the moment before it answers, the founder alone in it.
  */
-export function FoundHouse({
+function FoundHouse({
   house,
   seenAt,
   state,
@@ -44,14 +44,14 @@ export function FoundHouse({
 }: {
   house: HouseRead | undefined;
   seenAt?: string | null;
-  state: "building" | "lit" | "newFaces";
+  state: "arriving" | "lit" | "newFaces";
   mark: Mark;
   width: number;
 }) {
   return (
     <House
-      input={house ? houseInputFrom(house, { seenAt }) : FOUNDER_SEAT_HOUSE}
-      state={house ? state : "lit"}
+      counts={house ? houseCountsFrom(house, { seenAt }) : FOUNDER_COUNTS}
+      state={state}
       chapter={mark}
       width={width}
     />
@@ -59,8 +59,7 @@ export function FoundHouse({
 }
 
 /**
- * The chapter is open (`mf2`): the house builds and the founder's room
- * lights first, the chapter's seeded channels as chips, and Bring them in
+ * The chapter is open (`mf2`): the founder's window lights, the chapter's seeded channels as chips, and Bring them in
  * or Later.
  */
 export function OpenScreen({
@@ -90,7 +89,7 @@ export function OpenScreen({
         />
       }
       house={(width) => (
-        <FoundHouse house={house} state="building" mark={mark} width={width} />
+        <FoundHouse house={house} state="arriving" mark={mark} width={width} />
       )}
       panel={
         <>
@@ -189,9 +188,14 @@ export function MovingScreen({
       )}
       panel={
         <>
-          {/* Each arrival is said once, as its room lights. */}
+          {/* Each arrival is said once, as its window lights. */}
           <div aria-live="polite">{card}</div>
-          <Button variant="main" className="fr:w-full" onClick={onOpenChapter}>
+          <Button
+            track="house-steps: open chapter"
+            variant="main"
+            className="fr:w-full"
+            onClick={onOpenChapter}
+          >
             {FOUND_WORDS.openChapter(chapterName)}
           </Button>
           <Button variant="plain" className="fr:w-full" onClick={onShareAgain}>

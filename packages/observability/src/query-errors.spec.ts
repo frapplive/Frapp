@@ -425,8 +425,40 @@ describe("createQueryErrorReporter", () => {
         "react-query",
         "query",
         "polls",
+        "thrown",
       ]);
       expect(h.reports[0]!.tags.query_failure).toBe("exception");
+    });
+
+    it("reports at error, the level the alert rules email on (#8706)", () => {
+      // What every chat photo threw on phones on 2026-12-22, unannounced.
+      const thrown = new TypeError("undefined is not a function");
+      const h = harness();
+      h.query(thrown, ["polls", CHAPTER_ID]);
+      h.mutation(thrown, ["channels", "request-chat-upload-urls"]);
+      expect(h.reports.map((r) => [r.tags.query_kind, r.level])).toEqual([
+        ["query", "error"],
+        ["mutation", "error"],
+      ]);
+    });
+
+    it("reads a reworded failure by its cause, so a refusal or a timeout is not our bug (#8706)", () => {
+      const reworded = (cause: unknown) => new Error("Couldn't send your answers", { cause });
+      const h = harness();
+      h.mutation(reworded(apiBody(400, { code: "FORM_CLOSED" })), ["form-answers"]);
+      h.mutation(reworded(new TypeError("Network request timed out")), ["events"]);
+      h.mutation(reworded(apiBody(401)), ["form-answers"]);
+      h.mutation(reworded(new RangeError("our bug")), ["polls"]);
+      expect(h.reports.map((r) => [r.tags.query_failure, r.level])).toEqual([
+        ["http", "warning"],
+        ["network", "warning"],
+        ["exception", "error"],
+      ]);
+      expect(h.reports[0]!.tags).toMatchObject({
+        error_code: "FORM_CLOSED",
+        request_id: REQUEST_ID,
+      });
+      expect(h.reports[2]!.error.message).toBe("Couldn't send your answers");
     });
 
     it("replaces a thrown non-Error with an Error that names only the root", () => {

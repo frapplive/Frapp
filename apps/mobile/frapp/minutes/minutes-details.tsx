@@ -12,10 +12,11 @@ import {
 } from "@repo/validation";
 import { color, space, text } from "../theme";
 import { DateField, TimeField } from "../ui/date-field";
+import { useFailureToast } from "../ui/failure-toast";
 import { TextField } from "../ui/field";
 import { Choice } from "../ui/segments";
 import { Sheet } from "../ui/sheet";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 
 const WORDS = MINUTES_READ_COPY.details;
 
@@ -41,19 +42,21 @@ export function MinutesDetailsSheet({
   const details = useMinutesDetailsForm(meeting, {
     saveType,
     eventFields,
-    tell: (line) => toast({ line }),
+    tell: tellAs("minutes-details: line"),
     onSaved: onClose,
   });
   const { draft, problem } = details;
-  // The draft is plain words and picks, so equal text is an equal draft.
-  const changed = JSON.stringify(draft) !== JSON.stringify(details.stored);
+  useFailureToast(details.failure, {
+    track: "minutes-details: not saved",
+    retry: () => void details.submit(),
+  });
 
   return (
     <Sheet
       open
       onClose={() => (details.saving ? undefined : onClose())}
       title={details.eventFields ? WORDS.title : WORDS.typeTitle}
-      changed={changed}
+      changed={details.changed}
       commit={{
         label: WORDS.save,
         pending: details.saving,

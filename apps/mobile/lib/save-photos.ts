@@ -3,7 +3,11 @@ import { Platform } from "react-native";
 import { viewableImageExtension } from "@repo/chat-core/attachments";
 import { loadMediaLibrary, type MediaLibraryModule } from "./media-library";
 import { ensureCaptureDate } from "./photo-capture-date";
-import { downloadRemoteFile, safeFileStem } from "./share-remote-file";
+import {
+  downloadRemoteFile,
+  headerValue,
+  safeFileStem,
+} from "./share-remote-file";
 
 /**
  * Saves chapter photos to the phone's camera roll: a chat photo, an album's
@@ -151,15 +155,4 @@ async function saveOne(
       () => undefined,
     );
   }
-}
-
-/** A response header by name, whatever case the platform kept it in. */
-function headerValue(
-  headers: Record<string, string>,
-  name: string,
-): string | null {
-  for (const [key, value] of Object.entries(headers)) {
-    if (key.toLowerCase() === name) return value;
-  }
-  return null;
 }

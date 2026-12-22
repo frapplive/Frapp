@@ -26,7 +26,10 @@ vi.mock("./points-tools", () => ({
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@/frapp/ui/toast", () => ({ toast }));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),
 }));
@@ -223,9 +226,11 @@ describe("the phone's Chapter › Points and hours", () => {
     await act(async () =>
       control("Ask for proof", "onValueChange").props.onValueChange(true),
     );
-    expect(toast).toHaveBeenCalledWith({
-      line: expect.stringContaining("Couldn't make proof required"),
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: expect.stringContaining("Couldn't make proof required"),
+      }),
+    );
   });
 
   it("pushes a goal's own screen from its row", async () => {

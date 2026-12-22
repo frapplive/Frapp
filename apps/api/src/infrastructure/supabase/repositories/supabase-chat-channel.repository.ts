@@ -155,7 +155,7 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
     if (!ids.length) return [];
     // Inside a bootstrap that is already reading the chapter's whole list (its
     // `channels` section), pick these rows out of it: a read saved for each
-    // section that resolves ids (unread counts, pins, bookmarks; #5755). That
+    // section that resolves ids (unread counts, pins; #5755). That
     // list can fail, and a channel created after it was read is missing from
     // it: any id it didn't answer is read here as before, so this answer
     // never depends on either.
@@ -436,6 +436,18 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
       'remove_user_from_private_channels',
       { p_chapter_id: chapterId, p_user_id: userId },
     );
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
+  async removeUserFromChannelAccessLists(
+    chapterId: string,
+    userId: string,
+  ): Promise<string[]> {
+    const { data, error } = await this.supabase.rpc('chat_access_strip_user', {
+      p_chapter_id: chapterId,
+      p_user_id: userId,
+    });
     if (error) throw new SupabaseQueryError(error);
     return data ?? [];
   }

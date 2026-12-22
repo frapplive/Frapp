@@ -1,5 +1,12 @@
-import * as FileSystem from "expo-file-system/legacy";
+import { File } from "expo-file-system";
 import { downloadRemoteFile } from "@/lib/share-remote-file";
+
+interface PdfFile {
+  exists: boolean;
+  size: number;
+  base64(): Promise<string>;
+  delete(): void;
+}
 
 /**
  * The PDF's bytes, as base64, for the viewer page (3C8, #7300): downloaded
@@ -13,10 +20,7 @@ import { downloadRemoteFile } from "@/lib/share-remote-file";
  */
 export async function readPdfBase64(
   file: { key: string; url: string },
-  read: Pick<
-    typeof FileSystem,
-    "readAsStringAsync" | "deleteAsync" | "getInfoAsync"
-  > = FileSystem,
+  open: (uri: string) => PdfFile = (uri) => new File(uri),
   download: typeof downloadRemoteFile = downloadRemoteFile,
 ): Promise<string | "too-large" | null> {
   const saved = await download(
@@ -24,17 +28,20 @@ export async function readPdfBase64(
     "documents-view",
   );
   if (!saved) return null;
+  let cached: PdfFile | undefined;
   try {
+    cached = open(saved.uri);
     // A row with no recorded size is checked here, before it is read.
-    const info = await read.getInfoAsync(saved.uri);
-    if (info.exists && info.size > MAX_VIEWER_BYTES) return "too-large";
-    return await read.readAsStringAsync(saved.uri, {
-      encoding: "base64",
-    });
+    if (cached.exists && cached.size > MAX_VIEWER_BYTES) return "too-large";
+    return await cached.base64();
   } catch {
     return null;
   } finally {
-    void read.deleteAsync(saved.uri, { idempotent: true }).catch(() => undefined);
+    try {
+      cached?.delete();
+    } catch {
+      // Cached copy cleanup is best-effort; never mask the read result.
+    }
   }
 }
 

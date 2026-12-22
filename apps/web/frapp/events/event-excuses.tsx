@@ -22,11 +22,15 @@ import { CONTROL_WORDS, EVENT_EXCUSE_REASON_MAX } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
+import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextArea } from "../ui/field";
 import { Group, Row } from "../ui/row";
 import { StatusSymbol } from "../ui/status-symbol";
 import { SectionHeader } from "../ui/section-header";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
+import { DraftRestored } from "../ui/unsaved-guard";
+
+const tell = tellAs("event-excuses: line");
 
 /**
  * The organizer's excuses (R3Event): "Excuses · 1 to decide", each with its
@@ -44,7 +48,7 @@ export function EventExcuses({
   const { busy, pending, decide } = useEventExcuseDecisions(
     useDecideEventExcuse(),
     eventId,
-    (line) => toast({ line }),
+    tell,
   );
   const { avatarFor, avatarTintFor } = useMemberDisplayNames();
 
@@ -119,9 +123,7 @@ export function MyExcuse({
   mine: EventPageMyExcuse;
   onAsk: () => void;
 }) {
-  const withdraw = withdrawMyExcuse(useWithdrawEventExcuse(), eventId, (line) =>
-    toast({ line }),
-  );
+  const withdraw = withdrawMyExcuse(useWithdrawEventExcuse(), eventId, tell);
   if (mine.kind === "none") return null;
   if (mine.kind === "offer") {
     return (
@@ -190,12 +192,17 @@ export function AskExcuseDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const ask = useAskExcuse(useSendEventExcuse(), useEditEventExcuse(), editing);
+  const ask = useAskExcuse(
+    useSendEventExcuse(),
+    useEditEventExcuse(),
+    editing,
+    open,
+  );
   const { write, trimmed } = ask;
 
   async function submit() {
     if (!trimmed || write.isPending) return;
-    ask.clearProblem();
+    ask.clearFailure();
     try {
       await write.mutateAsync({ eventId, reason: trimmed });
       ask.sent();
@@ -204,13 +211,19 @@ export function AskExcuseDialog({
       ask.failed(error);
     }
   }
+  useFailureToast(ask.failure, {
+    track: "event-excuses: send failed",
+    retry: () => void submit(),
+  });
 
   return (
     <Dialog
+      track="event-excuses: ask title"
       open={open}
+      busy={write.isPending}
       onOpenChange={(next) => {
         if (!next && write.isPending) return;
-        ask.clearProblem();
+        ask.clearFailure();
         onOpenChange(next);
       }}
       title={ask.title}
@@ -221,13 +234,14 @@ export function AskExcuseDialog({
             variant="quiet"
             disabled={write.isPending}
             onClick={() => {
-              ask.clearProblem();
+              ask.clearFailure();
               onOpenChange(false);
             }}
           >
             {CONTROL_WORDS.cancel}
           </Button>
           <Button
+            track="event-excuses: submit label"
             type="submit"
             form="event-ask-excuse"
             variant="main"
@@ -241,12 +255,14 @@ export function AskExcuseDialog({
     >
       <form
         id="event-ask-excuse"
+        className="fr:flex fr:flex-col fr:gap-3"
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
         }}
       >
-        <Field label={EVENT_PAGE_WORDS.askPlaceholder} error={ask.problem}>
+        {ask.restored ? <DraftRestored onDiscard={ask.discard} /> : null}
+        <Field label={EVENT_PAGE_WORDS.askPlaceholder}>
           <TextArea
             value={ask.reason}
             autoFocus

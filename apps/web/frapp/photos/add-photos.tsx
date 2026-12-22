@@ -12,7 +12,11 @@ import {
   useChannelPhotos,
   type ChannelPhoto,
 } from "@repo/hooks";
-import { describeLoadFailure, errorCopy } from "@repo/hooks/error-copy";
+import {
+  describeLoadFailure,
+  errorCopy,
+  failureLine,
+} from "@repo/hooks/error-copy";
 import {
   ALBUM_ADD_MAX,
   MESSAGE_WORDS,
@@ -25,6 +29,11 @@ import {
 } from "@repo/validation";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
+import {
+  actionFailure,
+  type ActionFailure,
+  useFailureToast,
+} from "../ui/failure-toast";
 import { FOCUS_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
 import { PaneBody } from "../ui/pane";
@@ -40,6 +49,10 @@ import {
   PhotoSquare,
 } from "./photo-square";
 import { useAddToAlbum, type PickedUpload } from "./use-add-to-album";
+import { clearFailure, errorToast } from "../ui/toast";
+
+/** A pick that was turned away, taken down by the next one that isn't. */
+const PICK_REFUSED = "add-photos: pick refused";
 
 type Source = "upload" | "channel";
 
@@ -56,17 +69,16 @@ let uploadKeys = 0;
 /**
  * Add photos (`spec/behavior/photos.md` § Screens; P3HAlbum's main action):
  * the album's pane turned to the add flow (`&panel=add`), its back crumb
- * going back to the album, since it holds a growing grid (rulebook § 2,
- * "Big things are big"). Two sources, as GroupMe's album and Google Photos'
- * shared album offer them: **Upload** (several at once, or dropped onto the
- * pane) and **From a channel** (a channel the whole chapter reads, then its
- * photos newest first, a page at a time, pressed to pick). Picks from both
- * are kept while the member switches between them, and the header's one
- * button adds them all, naming how many ("Add 12 photos"), up to
- * `ALBUM_ADD_MAX`.
+ * going back to the album, since it holds a growing grid.
+ * Two sources, as GroupMe's album and Google Photos' shared album offer
+ * them: **Upload** (several at once, or dropped onto the pane) and **From a
+ * channel** (a channel the whole chapter reads, then its photos newest first, a
+ * page at a time, pressed to pick). Picks from both are kept while the member
+ * switches between them, and the header's one button adds them all, naming how
+ * many ("Add 12 photos"), up to `ALBUM_ADD_MAX`.
  *
  * While it sends, the picks dim in place and the button reads Uploading; a
- * refusal is said in one line at the top and the picks stay to try again.
+ * refusal is said in the error toast and the picks stay to try again.
  */
 export function AddPhotosPane({
   albumTitle,
@@ -89,7 +101,7 @@ export function AddPhotosPane({
     () => new Map(),
   );
   const [channelId, setChannelId] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
   const adder = useAddToAlbum();
   const count = uploads.length + picks.size;
   const busy = adder.pending;
@@ -106,9 +118,12 @@ export function AddPhotosPane({
     [],
   );
 
+  // Said by hand, not kept in state: the same refusal twice is said twice.
+  const refuse = (line: string) => errorToast({ line, track: PICK_REFUSED });
+
   function addFiles(files: readonly File[]) {
     if (busy) return;
-    setProblem(null);
+    setFailure(null);
     const room = ALBUM_ADD_MAX - count;
     const accepted: LocalUpload[] = [];
     let skipped = false;
@@ -131,8 +146,9 @@ export function AddPhotosPane({
       });
     }
     if (accepted.length > 0) setUploads((current) => [...current, ...accepted]);
-    if (over) setProblem(PHOTOS_COPY.tooMany);
-    else if (skipped) setProblem(PHOTOS_COPY.skipped);
+    if (over) refuse(PHOTOS_COPY.tooMany);
+    else if (skipped) refuse(PHOTOS_COPY.skipped);
+    else clearFailure(PICK_REFUSED);
   }
 
   function removeUpload(key: string) {
@@ -148,11 +164,12 @@ export function AddPhotosPane({
 
   function togglePick(photo: ChannelPhoto) {
     if (busy) return;
-    setProblem(null);
+    setFailure(null);
     if (!picks.has(photo.attachment_id) && count >= ALBUM_ADD_MAX) {
-      setProblem(PHOTOS_COPY.tooMany);
+      refuse(PHOTOS_COPY.tooMany);
       return;
     }
+    clearFailure(PICK_REFUSED);
     setPicks((current) => {
       const next = new Map(current);
       if (next.has(photo.attachment_id)) next.delete(photo.attachment_id);
@@ -163,7 +180,7 @@ export function AddPhotosPane({
 
   async function commit() {
     if (count === 0 || busy) return;
-    setProblem(null);
+    setFailure(null);
     try {
       await adder.run({
         albumId,
@@ -172,14 +189,20 @@ export function AddPhotosPane({
       });
       onDone();
     } catch (error) {
-      setProblem(
-        photosFailure(
-          PHOTOS_WRITE_FAILED.add,
-          errorCopy(error, undefined, { serverWritesForMembers: true }),
+      setFailure(
+        actionFailure(
+          error,
+          failureLine(error, PHOTOS_WRITE_FAILED.add, {
+            serverWritesForMembers: true,
+          }),
         ),
       );
     }
   }
+  useFailureToast(failure, {
+    track: "add-photos: failed",
+    retry: () => void commit(),
+  });
 
   return (
     <>
@@ -188,6 +211,7 @@ export function AddPhotosPane({
         back={{ to: albumTitle, onBack }}
         action={
           <Button
+            track="add-photos: uploading"
             variant="main"
             pending={busy}
             unmet={count === 0 ? PHOTOS_COPY.addPhotos : null}
@@ -221,11 +245,6 @@ export function AddPhotosPane({
           onChange={setSource}
           className="fr:self-start"
         />
-        {problem ? (
-          <p role="alert" className="fr:m-0 fr:text-label fr:text-bad">
-            {problem}
-          </p>
-        ) : null}
         <div
           className={cn(busy && "fr:pointer-events-none fr:opacity-disabled")}
         >
@@ -291,6 +310,7 @@ function UploadPicks({
           <PhotoSquare photo={{ url: upload.previewUrl }}>
             <span className="fr:absolute fr:top-1 fr:right-1 fr:rounded-control fr:bg-scrim">
               <IconButton
+                track="add-photos: Remove"
                 label={`Remove ${upload.file.name}`}
                 size="small"
                 disabled={busy}

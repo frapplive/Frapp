@@ -96,6 +96,7 @@ import { appendFileSync } from "node:fs";
 
 import {
   ALERT_LOOKUP_LABEL,
+  FAILED_RESULTS,
   defineAlert,
   findAlertIssues as findAlertIssuesByIdentity,
   findAlertIssuesDetailed,
@@ -221,7 +222,7 @@ export const DEPLOY_STAGING_CONFIG = {
  * watching), a cancelled run never does, and a green `migrations-only` run
  * never does, because the code didn't ship and so it can't close the alert.
  * The one case decided here is a deploy job that ran no step, such as one
- * whose approval was declined. Its result is `failure` like a real one, and
+ * GitHub never started. Its result is `failure` like a real one, and
  * production is unchanged, so `deployNeverStarted` reads this attempt's jobs
  * and the script files nothing. Every other run that arrives
  * either raises (the deploy job failed) or closes (a real `full` release
@@ -264,8 +265,8 @@ export const DEPLOY_PRODUCTION_CONFIG = {
     "expected: `deploy-outcome` runs only when `deploy` was attempted, so reaching this state " +
     "means the workflow's conditions have drifted.",
   whyLines: [
-    "`Deploy production` is dispatched by hand, and a failed dispatch reds one row in the Actions",
-    "list and emails only the person who ran it. Nothing durable recorded that production was left",
+    "`Deploy production` is dispatched, by a person or after a merge, and a failure reds one row in the Actions",
+    "list and emails at most the person who ran it. Nothing durable recorded that production was left",
     "half-shipped: a migrated database under the previous API, or a new API under the previous",
     "frontends. The run log names the step that failed, and what each step leaves behind is in",
     `\`${ALERT_ROUTING}\`. Recovery: \`${ROLLBACK_PLAYBOOK}\`.`,
@@ -297,7 +298,7 @@ export const OUTCOME_COPY = {
     "no-op": "⏭️ **NO-OP — nothing deployed**",
     superseded: "⏭️ **SUPERSEDED — a newer run decides**",
     "not-started":
-      "⏭️ **NOT STARTED — the deploy job ran no step (a declined approval, say); production is unchanged**",
+      "⏭️ **NOT STARTED — the deploy job ran no step; production is unchanged**",
   },
   brokenLines: (label, closesOn = DEFAULT_CLOSES_ON) => [
     `deploy path is broken: the most recent \`${label}\` run that actually tried to deploy did`,
@@ -332,11 +333,6 @@ export function resolveAlertConfig(name) {
 export function alertJobNames(config = DEFAULT_ALERT_CONFIG) {
   return config.gateJob ? [config.gateJob, ...config.deployJobs] : [...config.deployJobs];
 }
-
-// Results that mean the job did not do its work. `cancelled` and `timed_out`
-// are included deliberately: a cancelled deploy is not a deploy, and treating it
-// as benign is precisely the "green history" failure this script exists to end.
-export const FAILED_RESULTS = new Set(["failure", "cancelled", "timed_out"]);
 
 /**
  * Pure classifier over the `needs` context's job results.
@@ -914,7 +910,7 @@ function defaultWriteSummary(summary) {
  * Whether this attempt's deploy job never ran a step (#2805): true, false, or
  * null when that can't be read.
  *
- * A declined approval ends the job before any step, with a result a real
+ * A job GitHub never started ends before any step, with a result a real
  * failure also has. The jobs API tells them apart: a job that ran nothing
  * lists no steps. (Derived from a skipped job's shape, run 34916333773: no
  * `steps`, no `runner_id`. Any other pre-step end is quiet if it lists no

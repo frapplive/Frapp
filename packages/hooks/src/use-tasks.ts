@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
+import { isDueOverdue } from "@repo/formatting";
 import {
   TASK_PHOTO_LINK_SECONDS,
   taskNeedsSignOff,
@@ -42,6 +43,13 @@ export const taskKeys = {
   /** Prefix for every task-scoped entry, across chapters. */
   all: ["tasks"] as const,
   lists: (chapterId: string | null) => ["tasks", chapterId, "list"] as const,
+  /**
+   * The caller's own open tasks (`GET /v1/tasks?scope=mine_open`, #8448).
+   * Sits under `lists(chapterId)` on purpose so every existing list
+   * invalidation and cancellation covers it with no new call site.
+   */
+  ownOpen: (chapterId: string | null) =>
+    ["tasks", chapterId, "list", "own-open"] as const,
   detail: (chapterId: string | null, id: string) =>
     ["tasks", chapterId, "detail", id] as const,
   /** A chat chip's read of a mentioned task (#6485, `useTaskMention`). */
@@ -56,6 +64,7 @@ export type TaskStatus = "TODO" | "IN_PROGRESS" | "COMPLETED" | "OVERDUE";
 /** The fields the optimistic writes below touch, as much as we rely on. */
 interface CachedTask {
   id?: string;
+  assignee_id?: string | null;
   status?: string;
   stored_status?: string;
   due_date?: string | null;
@@ -97,23 +106,6 @@ type TaskPatch = Partial<
 >;
 
 /**
- * Today in UTC, as `YYYY-MM-DD`.
- *
- * Deliberately UTC, and deliberately not the local date: this feeds
- * {@link deriveDisplayStatus}, which mirrors `toDisplayStatus` in
- * `apps/api/src/application/services/task.service.ts` — and that computes
- * `new Date().toISOString().slice(0, 10)`. A local-midnight comparison would
- * disagree with the server every evening west of Greenwich, which is exactly
- * when someone finishes a task due today.
- *
- * Human-readable date *copy* is a different problem with a different answer —
- * see the local-noon parsing in `apps/mobile/lib/more/service-hours.ts`.
- */
-function todayUtc(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
-/**
  * What the server will *render* a task's status as, given the status it will
  * *store*.
  *
@@ -125,33 +117,22 @@ function todayUtc(): string {
  * reading to the member as a failed tap. It type-checks, and it passes every
  * test that does not use a past due date.
  *
+ * A task due on a day is read by this device's day: the server ends the day
+ * where the assignee is (#8008), and the person moving a task is nearly always
+ * its assignee, on the device whose zone the server holds.
+ *
  * Exported for the unit table; callers below use it on every status write.
  */
 export function deriveDisplayStatus(
   storedStatus: TaskStatus,
-  dueDate: string | undefined,
-  today: string,
-  /**
-   * A task due at a time of day is overdue from that minute (#4003), as
-   * `toDisplayStatus` reads it; `now` is injected for the unit table.
-   */
-  dueAt?: string | null,
+  due: { due_date?: string | null; due_at?: string | null } | null | undefined,
   now: Date = new Date(),
 ): TaskStatus {
-  const derivable = storedStatus === "TODO" || storedStatus === "IN_PROGRESS";
-  const dueAtMs = dueAt ? Date.parse(dueAt) : Number.NaN;
-  if (!Number.isNaN(dueAtMs)) {
-    return derivable && dueAtMs <= now.getTime() ? "OVERDUE" : storedStatus;
+  if (storedStatus !== "TODO" && storedStatus !== "IN_PROGRESS") {
+    return storedStatus;
   }
-  if (
-    derivable &&
-    typeof dueDate === "string" &&
-    dueDate !== "" &&
-    dueDate < today
-  ) {
-    return "OVERDUE";
-  }
-  return storedStatus;
+  const value = due?.due_at || due?.due_date;
+  return value && isDueOverdue(value, now) ? "OVERDUE" : storedStatus;
 }
 
 function asCachedTask(value: unknown): CachedTask | null {
@@ -160,7 +141,14 @@ function asCachedTask(value: unknown): CachedTask | null {
   return typeof row.id === "string" ? row : null;
 }
 
-/** The cached task with this id, from the detail entry or the list, if either holds it. */
+function taskListKeys(chapterId: string | null) {
+  return [
+    { key: taskKeys.lists(chapterId), ownOpen: false },
+    { key: taskKeys.ownOpen(chapterId), ownOpen: true },
+  ] as const;
+}
+
+/** The cached task with this id, from the detail entry or either list, if any holds it. */
 function readCachedTask(
   queryClient: QueryClient,
   chapterId: string | null,
@@ -170,11 +158,13 @@ function readCachedTask(
     queryClient.getQueryData(taskKeys.detail(chapterId, id)),
   );
   if (fromDetail) return fromDetail;
-  const list = queryClient.getQueryData(taskKeys.lists(chapterId));
-  if (!Array.isArray(list)) return null;
-  for (const row of list) {
-    const task = asCachedTask(row);
-    if (task?.id === id) return task;
+  for (const { key } of taskListKeys(chapterId)) {
+    const list = queryClient.getQueryData(key);
+    if (!Array.isArray(list)) continue;
+    for (const row of list) {
+      const task = asCachedTask(row);
+      if (task?.id === id) return task;
+    }
   }
   return null;
 }
@@ -188,14 +178,23 @@ interface TaskWriteContext {
    * What each entry held beforehand, captured **per entry**. A key absent from
    * one of these was absent on that row.
    *
-   * Per entry rather than once, because the detail and the list can legitimately
+   * Per entry rather than once, because the detail and the lists can legitimately
    * disagree: `invalidateQueries` defaults to `refetchType: "active"`, so an
    * unmounted board's list entry goes stale while a mounted chat card refetches
    * the detail. Replaying one entry's history into the other on rollback would
    * write a row neither the server nor that entry ever held.
    */
   detailRestore: TaskPatch | null;
-  listRestore: TaskPatch | null;
+  listRestores: readonly {
+    key: readonly unknown[];
+    restore: TaskPatch;
+  }[];
+  /**
+   * True when this write inserted the row into `taskKeys.ownOpen` (e.g. Undo or
+   * Mark not done after a refetch had already removed the completed row), so
+   * `onError` takes it back out.
+   */
+  insertedOwnOpen: boolean;
   /** False when nothing was written, so `onError` must not touch the cache. */
   wrote: boolean;
 }
@@ -233,9 +232,11 @@ function applyTaskPatch(
   chapterId: string | null,
   id: string,
   patch: TaskPatch,
+  insertIntoOwnOpen?: CachedTask,
 ): TaskWriteContext {
   let detailRestore: TaskPatch | null = null;
-  let listRestore: TaskPatch | null = null;
+  const listRestores: { key: readonly unknown[]; restore: TaskPatch }[] = [];
+  let insertedOwnOpen = false;
 
   // `asCachedTask` is what enforces the never-resolved rule for this entry: it
   // returns null for `undefined`, so an unfetched detail is skipped here rather
@@ -247,20 +248,28 @@ function applyTaskPatch(
     queryClient.setQueryData(detailKey, mergePatch(detailRow, patch));
   }
 
-  const listKey = taskKeys.lists(chapterId);
-  const list = queryClient.getQueryData(listKey);
-  if (Array.isArray(list)) {
+  for (const { key: listKey, ownOpen } of taskListKeys(chapterId)) {
+    const list = queryClient.getQueryData(listKey);
+    if (!Array.isArray(list)) continue;
     const target = list.map(asCachedTask).find((row) => row?.id === id);
-    if (target) {
-      listRestore = captureRestore(target, patch);
-      queryClient.setQueryData(
-        listKey,
-        list.map((row) => {
-          const task = asCachedTask(row);
-          return task?.id === id ? mergePatch(task, patch) : row;
-        }),
-      );
+    if (!target) {
+      if (insertIntoOwnOpen && ownOpen) {
+        insertedOwnOpen = true;
+        queryClient.setQueryData(listKey, [
+          mergePatch(insertIntoOwnOpen, patch),
+          ...list,
+        ]);
+      }
+      continue;
     }
+    listRestores.push({ key: listKey, restore: captureRestore(target, patch) });
+    queryClient.setQueryData(
+      listKey,
+      list.map((row) => {
+        const task = asCachedTask(row);
+        return task?.id === id ? mergePatch(task, patch) : row;
+      }),
+    );
   }
 
   return {
@@ -268,8 +277,9 @@ function applyTaskPatch(
     id,
     patch,
     detailRestore,
-    listRestore,
-    wrote: detailRestore !== null || listRestore !== null,
+    listRestores,
+    insertedOwnOpen,
+    wrote: detailRestore !== null || listRestores.length > 0 || insertedOwnOpen,
   };
 }
 
@@ -288,7 +298,7 @@ function revertTaskPatch(
   queryClient: QueryClient,
   context: TaskWriteContext,
 ): void {
-  const { chapterId, id, patch, detailRestore, listRestore } = context;
+  const { chapterId, id, patch, detailRestore, listRestores } = context;
 
   const undo = (row: CachedTask, restore: TaskPatch): CachedTask => {
     const next: CachedTask = { ...row };
@@ -311,13 +321,28 @@ function revertTaskPatch(
     });
   }
 
-  if (listRestore) {
-    const listKey = taskKeys.lists(chapterId);
+  for (const { key: listKey, restore } of listRestores) {
     queryClient.setQueryData(listKey, (current: unknown) => {
       if (!Array.isArray(current)) return current;
       return current.map((row) => {
         const task = asCachedTask(row);
-        return task?.id === id ? undo(task, listRestore) : row;
+        return task?.id === id ? undo(task, restore) : row;
+      });
+    });
+  }
+
+  if (context.insertedOwnOpen) {
+    const ownOpenKey = taskKeys.ownOpen(chapterId);
+    queryClient.setQueryData(ownOpenKey, (current: unknown) => {
+      if (!Array.isArray(current)) return current;
+      return current.filter((row) => {
+        const task = asCachedTask(row);
+        if (task?.id !== id) return true;
+        // Leave the row alone if a newer write already replaced what we put here.
+        return (
+          task.status !== patch.status ||
+          task.stored_status !== patch.stored_status
+        );
       });
     });
   }
@@ -368,18 +393,19 @@ export function invalidateTask(
 /**
  * The chapter's tasks, as the server scopes them.
  *
- * There is deliberately **no assignee argument**. An earlier signature took one,
- * put it in the cache key, and never sent it — `GET /v1/tasks` accepts no query
- * parameters — so it was a parameter that changed the cache key and nothing
- * else, which is strictly worse than no parameter: two callers asking for
- * different assignees got two entries holding identical data.
+ * There is deliberately **no assignee argument**. `GET /v1/tasks` accepts
+ * paging parameters (`limit`, `before`, `before_id`) and `scope`, and
+ * `useTasks` sends no `scope`: an earlier signature took an assignee argument,
+ * put it in the cache key, and never sent it, which gave two callers asking for
+ * different assignees two entries holding identical data.
  *
  * The list is read in pages ({@link readAllTaskPages}) but cached whole.
  *
  * Assignee scoping is the server's, and no client argument can reproduce or
  * override it: `TaskService.list` returns the chapter's whole task set to a
  * `tasks:manage` holder and only the caller's own rows to everyone else. A
- * surface drawn as a personal board therefore has to filter by assignee itself.
+ * surface drawn as a personal board therefore has to filter by assignee itself,
+ * or read {@link useOwnOpenTasks} when it only needs the caller's own open rows.
  */
 export function useTasks(options: { enabled?: boolean } = {}) {
   const client = useFrappClient();
@@ -389,6 +415,27 @@ export function useTasks(options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: taskKeys.lists(chapterId),
     queryFn: ({ signal }) => readAllTaskPages(client, signal),
+    staleTime: 30_000,
+    enabled: scope === "chapter" && (options.enabled ?? true),
+  });
+}
+
+/**
+ * The caller's own open tasks (`GET /v1/tasks?scope=mine_open`, #8448): bare
+ * rows whose stored status is not `COMPLETED`, for every caller whatever their
+ * permissions. Cached under {@link taskKeys.ownOpen} (a child of
+ * {@link taskKeys.lists}), so every existing task list invalidation and
+ * cancellation refreshes it too.
+ */
+export function useOwnOpenTasks(options: { enabled?: boolean } = {}) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  // No chapter-scoped read without a chapter to scope it to (#4094).
+  const scope = useChapterScope();
+  return useQuery({
+    queryKey: taskKeys.ownOpen(chapterId),
+    queryFn: ({ signal }) =>
+      readAllTaskPages(client, signal, { scope: "mine_open" }),
     staleTime: 30_000,
     enabled: scope === "chapter" && (options.enabled ?? true),
   });
@@ -423,6 +470,7 @@ const TASK_PAGE_CEILING = 500;
 export async function readAllTaskPages(
   client: ReturnType<typeof useFrappClient>,
   signal?: AbortSignal,
+  extraQuery?: { scope?: "mine_open" },
 ): Promise<unknown[]> {
   const rows: unknown[] = [];
   let cursor: { before: string; before_id: string } | undefined;
@@ -431,7 +479,7 @@ export async function readAllTaskPages(
       throw new Error("The task list did not end; stopped paging.");
     }
     const { data, error } = await client.GET("/v1/tasks", {
-      params: { query: { limit: TASK_PAGE_SIZE, ...cursor } },
+      params: { query: { ...extraQuery, limit: TASK_PAGE_SIZE, ...cursor } },
       signal,
     });
     if (error) throw error;
@@ -647,12 +695,7 @@ export function useUpdateTaskStatus() {
       // first leaves the button unchanged after a successful write — the member
       // taps again and collects a 400 for an action that already succeeded.
       const patch: TaskPatch = {
-        status: deriveDisplayStatus(
-          body.status,
-          row?.due_date ?? undefined,
-          todayUtc(),
-          row?.due_at,
-        ),
+        status: deriveDisplayStatus(body.status, row),
         stored_status: body.status,
       };
       // Mirrors the server stamping `completed_at` on COMPLETED and leaving it
@@ -672,10 +715,10 @@ export function useUpdateTaskStatus() {
       // The assignee taking back their own "done" (`COMPLETED → IN_PROGRESS`):
       // the server clears `completed_at` on that move, so a done row doesn't
       // keep its done subtitle for a round trip.
-      if (
+      const leavingCompleted =
         body.status !== "COMPLETED" &&
-        (row?.stored_status ?? row?.status) === "COMPLETED"
-      ) {
+        (row?.stored_status ?? row?.status) === "COMPLETED";
+      if (leavingCompleted) {
         patch.completed_at = null;
         patch.completed_by = null;
         // Taking back a Done that needed no sign-off unconfirms it too.
@@ -684,7 +727,23 @@ export function useUpdateTaskStatus() {
           patch.points_awarded = false;
         }
       }
-      return applyTaskPatch(queryClient, chapterId, id, patch);
+      // After a refetch drops a completed row from `taskKeys.ownOpen`, Undo /
+      // Mark not done puts the viewer's own row back into `ownOpen` right away
+      // so the due count rises on the same frame (and removes it on failure).
+      const insertIntoOwnOpen =
+        leavingCompleted &&
+        row &&
+        viewerId !== null &&
+        row.assignee_id === viewerId
+          ? row
+          : undefined;
+      return applyTaskPatch(
+        queryClient,
+        chapterId,
+        id,
+        patch,
+        insertIntoOwnOpen,
+      );
     },
     onError: (_error, _variables, context) => {
       if (!context?.wrote) return;
@@ -931,12 +990,7 @@ export function useRejectTask() {
         ...(row?.points_awarded
           ? { points_awarded: false, confirmed_at: null }
           : {}),
-        status: deriveDisplayStatus(
-          "IN_PROGRESS",
-          row?.due_date ?? undefined,
-          todayUtc(),
-          row?.due_at,
-        ),
+        status: deriveDisplayStatus("IN_PROGRESS", row),
         stored_status: "IN_PROGRESS",
         completed_at: null,
       });

@@ -85,6 +85,7 @@ export function LogsScreen({
 
   return (
     <Screen
+      refreshable
       header={
         <Header
           lead="back"

@@ -100,6 +100,7 @@ export function RecordingNotes({
                           copyText(
                             note.text,
                             RECORDING_SCREEN_WORDS.noteCopied,
+                            "Copy note",
                           ),
                       },
                       {

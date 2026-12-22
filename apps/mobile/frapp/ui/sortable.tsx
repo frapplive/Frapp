@@ -31,7 +31,16 @@ import {
   agendaRowShift,
   type AgendaRowBox,
 } from "@/lib/events/agenda-drag";
-import { color, layer, motion, radius, size, space, text } from "../theme";
+import {
+  color,
+  entryText,
+  layer,
+  motion,
+  radius,
+  size,
+  space,
+  text,
+} from "../theme";
 import { type MenuEntry, MoreMenu, useThingMenu } from "./menu";
 import { entryPaint } from "./field";
 import { useAccent, useUi } from "./provider";
@@ -232,7 +241,11 @@ export function Sortable({
 
   if (rows.length === 0 && !children) return null;
   return (
-    <View accessibilityRole="list" accessibilityLabel={label} style={styles.group}>
+    <View
+      accessibilityRole="list"
+      accessibilityLabel={label}
+      style={styles.group}
+    >
       {rows.map((row, index) => (
         <SortableRowView
           key={row.key}
@@ -287,7 +300,11 @@ function SortableRowView({
 }) {
   const { reduceMotion } = useUi();
   const named = row.meta ? `${row.label}, ${row.meta}` : row.label;
-  const thing = useThingMenu(waiting ? undefined : row.menu, { label: named });
+  const box = useRef<View>(null);
+  const thing = useThingMenu(waiting ? undefined : row.menu, {
+    label: named,
+    box,
+  });
   const lifted = color.held;
   const slide = reduceMotion ? 0 : motion.micro.duration;
 
@@ -408,6 +425,7 @@ function SortableRowView({
     >
       {trailingGrip ? null : held}
       <Pressable
+        ref={box}
         // A checkbox in the title takes its own press and is its own stop.
         accessible={!row.titleControl}
         accessibilityLabel={row.titleControl ? undefined : named}
@@ -428,7 +446,11 @@ function SortableRowView({
         <View style={styles.trailing}>
           {row.trailing}
           {row.menu && row.menu.length > 0 && !waiting ? (
-            <MoreMenu label={moreLabel(row.label)} entries={row.menu} size="small" />
+            <MoreMenu
+              label={moreLabel(row.label)}
+              entries={row.menu}
+              size="small"
+            />
           ) : null}
         </View>
       ) : null}
@@ -503,7 +525,11 @@ export function ShowAllLine({
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.showAll, styles.ruled, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.showAll,
+        styles.ruled,
+        pressed && styles.pressed,
+      ]}
     >
       <Text style={styles.showAllText}>{label}</Text>
     </Pressable>
@@ -519,7 +545,10 @@ const styles = StyleSheet.create({
     backgroundColor: color.pane,
     overflow: "hidden",
   },
-  ruled: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
+  ruled: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: color.line,
+  },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -573,7 +602,7 @@ const styles = StyleSheet.create({
   },
   addField: {
     flex: 1,
-    ...text("bodyLarge"),
+    ...entryText("bodyLarge"),
     color: color.text,
     paddingVertical: space[2],
   },

@@ -15,7 +15,8 @@ import {
   type BackworkViewer,
   type LibraryRow,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
+import { useKeptView } from "@repo/hooks/kept-view";
 import { color, size, space, text } from "../theme";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
@@ -29,7 +30,7 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import type { SymbolName } from "../ui/symbol";
-import { toast, toastLine } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { useShareOneSheet } from "./share-one-sheet";
 
 /** Each menu row's symbol (R4Phones2's, as Documents' are). */
@@ -61,7 +62,7 @@ export function BackworkView({
 }) {
   const library = useBackworkLibrary(true);
   const drafts = useBackworkDraftCount(viewer.uploads);
-  const [typed, setTyped] = useState("");
+  const [typed, setTyped] = useKeptView("backwork:search", "");
   const query = useDeferredValue(typed);
   const search = useBackworkSearch(library.rows, query);
 
@@ -166,15 +167,6 @@ function BackworkList({
   onClear: () => void;
 }) {
   const menu = useBackworkMenu(viewer, coursesReady, hold);
-  const [all, setAll] = useState(false);
-  // A new search or filter starts at the top of its list again; a refetch
-  // (after a delete, a rename, a merge) keeps the list as long as it was.
-  const searchKey = `${query}\u0000${search.filterRows.map((row) => row.value).join("\u0000")}`;
-  const [allFor, setAllFor] = useState(searchKey);
-  if (allFor !== searchKey) {
-    setAllFor(searchKey);
-    setAll(false);
-  }
   const results = search.results;
   const lines = useMemo(() => results.map(backworkRowLines), [results]);
   if (results.length === 0) {
@@ -187,7 +179,9 @@ function BackworkList({
       />
     );
   }
-  const shown = all ? results.length : Math.min(results.length, BACKWORK_SHOWN);
+  const shown = search.all
+    ? results.length
+    : Math.min(results.length, BACKWORK_SHOWN);
   return (
     <View style={styles.section}>
       <SectionHeader
@@ -200,8 +194,9 @@ function BackworkList({
         action={
           results.length > shown ? (
             <LinkButton
+              track="backwork-view: show more"
               label={BACKWORK_WORDS.showMore(results.length)}
-              onPress={() => setAll(true)}
+              onPress={search.showAll}
             />
           ) : undefined
         }
@@ -270,6 +265,7 @@ function useBackworkMenu(
       group = item.group;
       list.push({
         label: item.label,
+        track: "backwork-view: item label",
         icon: SYMBOLS[item.action] ?? "details",
         danger: item.destructive,
         disabled: Boolean(item.write && hold),
@@ -287,6 +283,7 @@ function useBackworkMenu(
   const dialogs = (
     <>
       <Sheet
+        track="backwork-view: details title"
         open={details !== null}
         onClose={() => setDetails(null)}
         title={details?.title ?? BACKWORK_WORDS.details}
@@ -304,6 +301,7 @@ function useBackworkMenu(
         </View>
       </Sheet>
       <Dialog
+        track="backwork-view: delete file"
         open={deleting !== null}
         title={deleting ? BACKWORK_WORDS.deleteFile(deleting.title) : ""}
         line={BACKWORK_WORDS.deleteFileLine}
@@ -328,11 +326,8 @@ function useBackworkMenu(
                     setDeleting(null);
                   },
                   onError: (error) =>
-                    toast({
-                      line: toastLine(
-                        BACKWORK_WORDS.cantDelete,
-                        errorCopy(error),
-                      ),
+                    errorToast({
+                      line: failureLine(error, BACKWORK_WORDS.cantDelete),
                     }),
                 });
               }}

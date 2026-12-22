@@ -14,6 +14,7 @@ import {
 } from "./role-tiers";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { useGiveRole, useUpdateMemberRoles } from "./use-members";
+import type { Tell } from "./use-failure-line";
 
 /**
  * A member's roles as one list that both gives and takes (#7898, row 1), as
@@ -172,7 +173,7 @@ export function useMemberRoles({
   held: readonly string[];
   /** How the app says what a write did (`MemberPageSay`'s shape). */
   say: {
-    toast: (line: string) => void;
+    toast: Tell;
     failedLine: (title: string, error: unknown) => string;
   };
 }) {
@@ -245,7 +246,7 @@ export function useMemberRoles({
               answer?.outcome !== "already_held"
             ) {
               remember(roleId, null);
-              say.toast(answer?.message ?? MEMBER_ROLES_WORDS.failed);
+              say.toast(answer?.message ?? MEMBER_ROLES_WORDS.failed, "failed");
               return;
             }
           } else {
@@ -254,7 +255,7 @@ export function useMemberRoles({
           remember(roleId, { on, after: lastKey.current });
         } catch (error) {
           remember(roleId, null);
-          say.toast(say.failedLine(MEMBER_ROLES_WORDS.failed, error));
+          say.toast(say.failedLine(MEMBER_ROLES_WORDS.failed, error), "failed");
         }
       })
       .finally(() => mark(roleId, false));

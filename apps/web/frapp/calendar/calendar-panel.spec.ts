@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  dayPanelAddress,
   panelAddress,
   panelStep,
   postingPanelAddress,
+  validDayParam,
   type PanelItem,
 } from "./calendar-panel";
 
 const task = (id: string): PanelItem => ({ kind: "task", id });
 const event = (id: string): PanelItem => ({ kind: "event", id });
+const day = (id: string): PanelItem => ({ kind: "day", id });
 
 describe("panelStep (#8003, #8138)", () => {
   it("steps to the row above or below, task or event, and stops at either end", () => {
@@ -43,6 +46,32 @@ describe("panelAddress (#8003, #8138)", () => {
     expect(
       panelAddress(new URLSearchParams("event=e&tab=notes"), task("a")),
     ).toBe("/events?task=a");
+  });
+
+  it("opens a day and steps back one level on close", () => {
+    expect(panelAddress(new URLSearchParams(), day("2026-12-08"))).toBe(
+      "/events?day=2026-12-08",
+    );
+    expect(
+      panelAddress(new URLSearchParams("day=2026-12-08&event=e1"), day("2026-12-09")),
+    ).toBe("/events?day=2026-12-09");
+    // Closing an item with day returns to that day.
+    expect(
+      panelAddress(new URLSearchParams("day=2026-12-08&event=e1"), null),
+    ).toBe("/events?day=2026-12-08");
+    // Closing the day itself drops day.
+    expect(panelAddress(new URLSearchParams("day=2026-12-08"), null)).toBe(
+      "/events",
+    );
+    expect(dayPanelAddress("2026-12-08")).toBe("/events?day=2026-12-08");
+  });
+});
+
+describe("validDayParam", () => {
+  it("accepts real ISO dates and rejects impossible ones", () => {
+    expect(validDayParam("2026-12-08")).toBe("2026-12-08");
+    expect(validDayParam("2026-02-31")).toBeUndefined();
+    expect(validDayParam(null)).toBeUndefined();
   });
 });
 

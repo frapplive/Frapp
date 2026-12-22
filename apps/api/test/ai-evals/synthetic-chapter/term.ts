@@ -1079,8 +1079,7 @@ export const TERM_BACKWORK = {
 
 /**
  * The chapter as records, for an agent whose tools take arguments: the loop
- * (#4899) backs its tools' services with this instead of a database. The
- * one-shot Ask reads the same records through `harness/term-reads.ts`.
+ * (#4899) backs its tools' services with this instead of a database.
  */
 export interface TermChapter {
   chapterId: string;

@@ -203,13 +203,24 @@ describe("rushBidMenuEntry", () => {
         { kind: "extend", label: "Extend bid", onSelect },
         ICONS,
       ),
-    ).toEqual({ label: "Extend bid", icon: "e", onSelect });
+    ).toEqual({
+      label: "Extend bid",
+      track: "Bid: extend",
+      icon: "e",
+      onSelect,
+    });
     expect(
       rushBidMenuEntry(
         { kind: "rescind", label: "Rescind the bid", onSelect, danger: true },
         ICONS,
       ),
-    ).toEqual({ label: "Rescind the bid", icon: "r", onSelect, danger: true });
+    ).toEqual({
+      label: "Rescind the bid",
+      track: "Bid: rescind",
+      icon: "r",
+      onSelect,
+      danger: true,
+    });
   });
 });
 

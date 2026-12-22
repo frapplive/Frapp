@@ -188,7 +188,8 @@ export interface MemberProfile {
    * anyone else, and when there is none.
    */
   chat_timeout_until?: string | null;
-  chat_timeout_reason?: string | null;
+  /** Always null since #8299; phone builds in stores still read it. */
+  chat_timeout_reason?: null;
   /**
    * Whether the requesting viewer may mute or unmute this member in a
    * channel (#6334): `members:mute` (or `*`) and the timeout's rank rule.
@@ -200,7 +201,7 @@ export interface MemberProfile {
    * every channel, for the member themselves and a viewer who can mute;
    * empty for anyone else.
    */
-  chat_mutes?: { channel_id: string | null; reason: string | null }[];
+  chat_mutes?: { channel_id: string | null; reason: null }[];
 }
 
 /**
@@ -220,6 +221,17 @@ export type MemberSummary = MemberProfile;
  */
 const IN_ANOTHER_CHAPTER_REFUSAL =
   'This member is also in another chapter, so only they can change their name and graduation year.';
+
+/** Why an officer can't change what follows a member outside this chapter. */
+export type ProfileEditRefusal =
+  NonNullable<ReturnType<typeof rankBlock>> | 'in-another-chapter';
+
+const CORRECTION_REFUSALS: Readonly<Record<ProfileEditRefusal, string>> = {
+  self: 'Change your own name and graduation year from your profile.',
+  'out-of-reach':
+    'You can only edit the profiles of members ranked below you or at your own rank.',
+  'in-another-chapter': IN_ANOTHER_CHAPTER_REFUSAL,
+};
 
 /**
  * One roster row: enough to render a name, its title and an avatar, and
@@ -921,15 +933,21 @@ export class MemberService {
    * carries something a member cannot trivially redo, this needs to become an
    * atomic `array_append` first.
    */
-  async dismissOpsNudge(memberId: string, moduleKey: string): Promise<Member> {
+  async dismissOpsNudge(
+    memberId: string,
+    moduleKey: string,
+    dismiss = true,
+  ): Promise<Member> {
     const member = await this.memberRepo.findById(memberId);
     if (!member) throw new NotFoundException('Member not found');
 
     const dismissed = member.dismissed_ops_nudges ?? [];
-    if (dismissed.includes(moduleKey)) return member;
+    if (dismissed.includes(moduleKey) === dismiss) return member;
 
     return this.memberRepo.update(memberId, {
-      dismissed_ops_nudges: [...dismissed, moduleKey],
+      dismissed_ops_nudges: dismiss
+        ? [...dismissed, moduleKey]
+        : dismissed.filter((key) => key !== moduleKey),
     });
   }
 
@@ -1005,10 +1023,19 @@ export class MemberService {
         chapterId,
         member.user_id,
       );
-    // `member_ids` decides who is pushed a channel's messages, and a re-invite
-    // inside the cache's TTL would otherwise be pushed from the stale list
-    // (`ChannelCacheService`).
+    // `member_ids` and `who_can_see` decide who is pushed a channel's messages,
+    // and a re-invite inside the cache's TTL would otherwise be pushed from
+    // the stale list (`ChannelCacheService`). Evict after each call so a
+    // failure in the second never leaves the first's committed prune cached.
     for (const channelId of prunedChannelIds) {
+      this.channelCache.invalidate(channelId);
+    }
+    const strippedListChannelIds =
+      await this.channelRepo.removeUserFromChannelAccessLists(
+        chapterId,
+        member.user_id,
+      );
+    for (const channelId of strippedListChannelIds) {
       this.channelCache.invalidate(channelId);
     }
     try {
@@ -1020,7 +1047,7 @@ export class MemberService {
       logThrowable(
         this.logger,
         'error',
-        `Member row delete failed after their PRIVATE channels were pruned (chapter ${chapterId}, member ${memberId}, user ${member.user_id}, pruned channels [${prunedChannelIds.join(', ')}])`,
+        `Member row delete failed after their channels were pruned (chapter ${chapterId}, member ${memberId}, user ${member.user_id}, private channels [${prunedChannelIds.join(', ')}], list channels [${strippedListChannelIds.join(', ')}])`,
         error,
       );
       throw error;
@@ -1044,6 +1071,8 @@ export class MemberService {
         user_id: member.user_id,
         // Which PRIVATE channels the removal took them off (#1302).
         private_channel_ids: prunedChannelIds,
+        // Which channels' who-can-see / who-can-post lists stripped `user:<id>` (#8451).
+        channel_list_ids: strippedListChannelIds,
       },
     });
     // Removing the current President is one of the two ways a chapter can be
@@ -1142,19 +1171,34 @@ export class MemberService {
       member,
       actorUserId,
     ),
-  ): Promise<string | null> {
+  ): Promise<ProfileEditRefusal | null> {
     const [context, inAnotherChapter] = await Promise.all([
       rankContextOrSkip(member, actorUserId, rankContext),
       this.isInAnotherChapter(member),
     ]);
-    switch (rankBlock(member, actorUserId, context, 'peer')) {
-      case 'self':
-        return 'Change your own name and graduation year from your profile.';
-      case 'out-of-reach':
-        return 'You can only edit the profiles of members ranked below you or at your own rank.';
+    const block = rankBlock(member, actorUserId, context, 'peer');
+    return block ?? (inAnotherChapter ? 'in-another-chapter' : null);
+  }
+
+  /**
+   * The member, when the actor may change what follows them outside this
+   * chapter: their name and year, or their release ring (#7336). 403 with
+   * the caller's words for each refusal.
+   */
+  async memberInProfileReach(
+    memberId: string,
+    chapterId: string,
+    actorUserId: string,
+    refusals: Readonly<Record<ProfileEditRefusal, string>>,
+  ): Promise<Member> {
+    const member = await this.memberRepo.findById(memberId);
+    if (!member) throw new NotFoundException('Member not found');
+    if (member.chapter_id !== chapterId) {
+      throw new ForbiddenException('Member not in current chapter');
     }
-    if (inAnotherChapter) return IN_ANOTHER_CHAPTER_REFUSAL;
-    return null;
+    const refusal = await this.profileEditRefusal(member, actorUserId);
+    if (refusal) throw new ForbiddenException(refusals[refusal]);
+    return member;
   }
 
   /** Whether `member`'s person also belongs to a chapter other than this one. */
@@ -1213,13 +1257,12 @@ export class MemberService {
     actorUserId: string,
     changes: MemberProfileCorrection,
   ): Promise<MemberProfile> {
-    const member = await this.memberRepo.findById(memberId);
-    if (!member) throw new NotFoundException('Member not found');
-    if (member.chapter_id !== chapterId) {
-      throw new ForbiddenException('Member not in current chapter');
-    }
-    const refusal = await this.profileEditRefusal(member, actorUserId);
-    if (refusal) throw new ForbiddenException(refusal);
+    const member = await this.memberInProfileReach(
+      memberId,
+      chapterId,
+      actorUserId,
+      CORRECTION_REFUSALS,
+    );
 
     const user = await this.userRepo.findById(member.user_id);
     if (!user || user.deleted_at) {
@@ -1519,13 +1562,14 @@ export class MemberService {
         viewer_can_edit_profile: viewerCanEditProfile,
         viewer_can_timeout: viewerCanModerate.timeout,
         chat_timeout_until: timeout?.until ?? null,
-        chat_timeout_reason: timeout?.reason ?? null,
+        // Always null since #8299; phone builds in stores still read it.
+        chat_timeout_reason: null,
         viewer_can_mute: viewerCanModerate.mute,
         // Ids only, of channels the viewer reads: the client names them from
         // its own channel list.
         chat_mutes: visibleMutes.map((mute) => ({
           channel_id: mute.channel_id,
-          reason: mute.reason ?? null,
+          reason: null,
         })),
       },
       member.user_id,

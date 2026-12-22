@@ -102,9 +102,13 @@ describe('DTO constraint coverage (#849)', () => {
    * part of the write committed. A new field lands here only with a reason.
    */
   const UNBOUNDED_INTS: Record<string, string> = {
+    'RequestPresignedUploadUrlDto.size_bytes':
+      "the shared upload-URL request; each route's service refuses one past its own ceiling",
     'RequestBackworkUploadUrlDto.size_bytes':
       'not stored; the service refuses one past MAX_BACKWORK_UPLOAD_BYTES with its own message',
     'RequestDocumentUploadUrlDto.size_bytes':
+      'not stored; the service refuses one past MAX_UPLOAD_BYTES with its own message',
+    'ChatUploadFileDto.size_bytes':
       'not stored; the service refuses one past MAX_UPLOAD_BYTES with its own message',
     'RequestChatUploadUrlDto.size_bytes':
       'not stored; the service refuses one past MAX_UPLOAD_BYTES with its own message',
@@ -124,7 +128,6 @@ describe('DTO constraint coverage (#849)', () => {
       'display metadata; the service drops one outside 1–MAX_PHOTO_EDGE rather than fail the send',
     'ListChapterAuditLogQueryDto.limit': 'a page size, clamped to 1–200',
     'ListPointTransactionsQueryDto.limit': 'a page size, clamped to 1–200',
-    'ListPollsQueryDto.limit': 'a page size, clamped to 1–200',
     'CustomFieldOptionsDto.max_length':
       'a jsonb key; only the web form reads it',
   };
@@ -183,7 +186,6 @@ describe('DTO constraint coverage (#849)', () => {
     ['CreateEventDto', 'point_value', 'ledger write above the ceiling', 2e9],
     ['UpdateEventDto', 'point_value', 'ledger write above the ceiling', 2e9],
     ['CreateTaskDto', 'point_reward', 'ledger write above the ceiling', 2e9],
-    ['ListPollsQueryDto', 'channel_id', 'non-uuid channel', 'not-a-uuid'],
     [
       'ListChapterAuditLogQueryDto',
       'actor_user_id',

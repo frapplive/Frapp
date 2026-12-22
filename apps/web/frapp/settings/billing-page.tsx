@@ -32,7 +32,7 @@ import {
   SkeletonRow,
 } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { BillingPlanTable } from "./billing-plan-table";
 import { RowValue } from "./notifications-page";
 import { settingMark } from "@repo/hooks/settings-search";
@@ -292,10 +292,11 @@ function PlanActionSlot({ plan, action }: { plan: Plan; action: PlanAction }) {
   const run = async () => {
     const result = await stripe.start(action.kind, window.location.origin);
     if ("url" in result) window.location.assign(result.url);
-    else toast({ line: result.failed });
+    else errorToast({ line: result.failed, track: "billing-page: failed" });
   };
   return (
     <Button
+      track="billing-page: action label"
       size="small"
       variant={action.main ? "main" : "quiet"}
       unmet={plan.isOffline ? OFFLINE_WORD : null}

@@ -81,7 +81,10 @@ describe('MemberService', () => {
     deleteFiles: jest.Mock;
     getSignedDownloadUrls: jest.Mock;
   };
-  let mockChannelRepo: { removeUserFromPrivateChannels: jest.Mock };
+  let mockChannelRepo: {
+    removeUserFromPrivateChannels: jest.Mock;
+    removeUserFromChannelAccessLists: jest.Mock;
+  };
   let mockChannelCache: { invalidate: jest.Mock };
 
   const mockTierRepo = {
@@ -178,6 +181,7 @@ describe('MemberService', () => {
     };
     mockChannelRepo = {
       removeUserFromPrivateChannels: jest.fn().mockResolvedValue([]),
+      removeUserFromChannelAccessLists: jest.fn().mockResolvedValue([]),
     };
     mockChannelCache = { invalidate: jest.fn() };
 
@@ -2053,16 +2057,24 @@ describe('MemberService', () => {
         'chan-a',
         'chan-b',
       ]);
+      mockChannelRepo.removeUserFromChannelAccessLists.mockResolvedValue([
+        'chan-c',
+      ]);
 
       await service.remove('member-1', 'chapter-1', 'actor-1');
 
+      expect(
+        mockChannelRepo.removeUserFromChannelAccessLists,
+      ).toHaveBeenCalledWith('chapter-1', 'user-1');
       expect(mockChannelCache.invalidate).toHaveBeenCalledWith('chan-a');
       expect(mockChannelCache.invalidate).toHaveBeenCalledWith('chan-b');
+      expect(mockChannelCache.invalidate).toHaveBeenCalledWith('chan-c');
       expect(mockAuditLogService.record).toHaveBeenCalledWith(
         expect.objectContaining({
           diff: {
             user_id: existingMember.user_id,
             private_channel_ids: ['chan-a', 'chan-b'],
+            channel_list_ids: ['chan-c'],
           },
         }),
       );
@@ -2082,6 +2094,22 @@ describe('MemberService', () => {
       expect(mockRepo.delete).not.toHaveBeenCalled();
     });
 
+    it('still invalidates private channels already pruned when stripping channel access lists fails', async () => {
+      mockRepo.findById.mockResolvedValue(existingMember);
+      mockChannelRepo.removeUserFromPrivateChannels.mockResolvedValue([
+        'chan-a',
+      ]);
+      mockChannelRepo.removeUserFromChannelAccessLists.mockRejectedValue(
+        new Error('strip failed'),
+      );
+
+      await expect(
+        service.remove('member-1', 'chapter-1', 'actor-1'),
+      ).rejects.toThrow('strip failed');
+      expect(mockChannelCache.invalidate).toHaveBeenCalledWith('chan-a');
+      expect(mockRepo.delete).not.toHaveBeenCalled();
+    });
+
     it('writes a chapter_audit_log entry after a successful removal', async () => {
       mockRepo.findById.mockResolvedValue(existingMember);
       mockRepo.delete.mockResolvedValue(undefined);
@@ -2094,7 +2122,11 @@ describe('MemberService', () => {
         action: 'member_removed',
         targetType: 'member',
         targetId: 'member-1',
-        diff: { user_id: existingMember.user_id, private_channel_ids: [] },
+        diff: {
+          user_id: existingMember.user_id,
+          private_channel_ids: [],
+          channel_list_ids: [],
+        },
       });
     });
 
@@ -2319,7 +2351,6 @@ describe('MemberService', () => {
     const timedOutBrother = {
       ...members.find((m) => m.id === TIERED_MEMBER.brother)!,
       chat_timeout_until: '2999-01-01T00:00:00.000Z',
-      chat_timeout_reason: 'spamming',
       chat_timeout_by: USER.vicePresident,
     };
     const profileAs = (
@@ -2356,7 +2387,8 @@ describe('MemberService', () => {
       expect(profile).toMatchObject({
         viewer_can_timeout: true,
         chat_timeout_until: '2999-01-01T00:00:00.000Z',
-        chat_timeout_reason: 'spamming',
+        // Never served since #8299, even from a row an older timeout left.
+        chat_timeout_reason: null,
       });
       expect(profile).not.toHaveProperty('chat_timeout_by');
     });
@@ -2378,7 +2410,7 @@ describe('MemberService', () => {
       ]);
       expect(profile).toMatchObject({
         viewer_can_timeout: false,
-        chat_timeout_reason: 'spamming',
+        chat_timeout_until: '2999-01-01T00:00:00.000Z',
       });
     });
 
@@ -2412,7 +2444,7 @@ describe('MemberService', () => {
       expect(profile).toMatchObject({
         viewer_can_mute: true,
         viewer_can_timeout: false,
-        chat_mutes: [{ channel_id: 'ch-general', reason: 'spamming' }],
+        chat_mutes: [{ channel_id: 'ch-general', reason: null }],
       });
     });
 
@@ -2481,14 +2513,12 @@ describe('MemberService', () => {
       {
         ...row,
         chat_timeout_until: '2999-01-01T00:00:00.000Z',
-        chat_timeout_reason: 'x',
       },
     ]);
     mockUserRepo.findByIds.mockResolvedValue([
       { ...userFixture(), id: row.user_id },
     ]);
     const [listed] = await service.findByChapter(CHAPTER_ID);
-    expect(listed).not.toHaveProperty('chat_timeout_reason');
     expect(listed).not.toHaveProperty('chat_timeout_until');
   });
 
@@ -3627,6 +3657,31 @@ describe('MemberService', () => {
 
       expect(mockRepo.update).not.toHaveBeenCalled();
       expect(result.dismissed_ops_nudges).toEqual(['dues']);
+    });
+
+    it('brings one back and keeps the others (the Undo, #6563)', async () => {
+      mockRepo.findById.mockResolvedValue({
+        ...member,
+        dismissed_ops_nudges: ['dues', 'setup-checklist'],
+      });
+      mockRepo.update.mockResolvedValue({} as Member);
+
+      await service.dismissOpsNudge('member-1', 'setup-checklist', false);
+
+      expect(mockRepo.update).toHaveBeenCalledWith('member-1', {
+        dismissed_ops_nudges: ['dues'],
+      });
+    });
+
+    it('does not write when there is nothing to bring back', async () => {
+      mockRepo.findById.mockResolvedValue({
+        ...member,
+        dismissed_ops_nudges: ['dues'],
+      });
+
+      await service.dismissOpsNudge('member-1', 'setup-checklist', false);
+
+      expect(mockRepo.update).not.toHaveBeenCalled();
     });
 
     // The column was added after these rows existed, so a row read back from a

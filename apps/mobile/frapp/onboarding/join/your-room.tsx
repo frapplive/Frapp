@@ -41,6 +41,7 @@ import {
 import { Button } from "../../ui/button";
 import { Checkbox } from "../../ui/checkbox";
 import { Face } from "../../ui/face";
+import { useFailureToast } from "../../ui/failure-toast";
 import { Field, TextField } from "../../ui/field";
 import { ErrorCard, Skeleton } from "../../ui/states";
 import { Symbol } from "../../ui/symbol";
@@ -115,27 +116,7 @@ export function YourRoom({
     }
   }, [me]);
 
-  if (!me) {
-    return (
-      <StepFrame step={step} of={of} title={JOIN_WORDS.roomTitle} foot={null}>
-        {userQuery.isError ? (
-          <ErrorCard
-            error={userQuery.error}
-            retrying={userQuery.isFetching}
-            onRetry={() => void userQuery.refetch()}
-          />
-        ) : (
-          <Skeleton label={JOIN_WORDS.roomTitle}>
-            <View style={styles.holding}>
-              <View style={styles.room} />
-            </View>
-          </Skeleton>
-        )}
-      </StepFrame>
-    );
-  }
-
-  const { locked, start, name, ready, shown, saveError, type, lineFor } = room;
+  const { locked, start, name, ready, shown, type, lineFor } = room;
 
   async function leave() {
     if (leaving || !ready) return;
@@ -165,6 +146,30 @@ export function YourRoom({
       }
     }
     onDone();
+  }
+  useFailureToast(room.failure, {
+    track: "your-room: save failed",
+    retry: () => void leave(),
+  });
+
+  if (!me) {
+    return (
+      <StepFrame step={step} of={of} title={JOIN_WORDS.roomTitle} foot={null}>
+        {userQuery.isError ? (
+          <ErrorCard
+            error={userQuery.error}
+            retrying={userQuery.isFetching}
+            onRetry={() => void userQuery.refetch()}
+          />
+        ) : (
+          <Skeleton label={JOIN_WORDS.roomTitle}>
+            <View style={styles.holding}>
+              <View style={styles.room} />
+            </View>
+          </Skeleton>
+        )}
+      </StepFrame>
+    );
   }
 
   return (
@@ -258,6 +263,7 @@ export function YourRoom({
       </Field>
       {room.keepOld ? (
         <Checkbox
+          track="your-room: keep old label"
           checked={room.keepOld.checked}
           onCheckedChange={room.keepOld.set}
           disabled={leaving}
@@ -265,11 +271,7 @@ export function YourRoom({
           {room.keepOld.label}
         </Checkbox>
       ) : null}
-      {saveError ? (
-        <Text accessibilityRole="alert" style={styles.failed}>
-          {saveError}
-        </Text>
-      ) : locked ? (
+      {locked ? (
         <Text style={styles.under}>{NAME_LOCK_COPY.lockedLine}</Text>
       ) : null}
     </StepFrame>
@@ -323,5 +325,4 @@ const styles = StyleSheet.create({
   name: { ...text("title"), color: color.text },
   placeLine: { ...text("meta"), color: color.textMuted, textAlign: "center" },
   under: { ...text("meta"), color: color.textMuted },
-  failed: { ...text("meta"), color: color.bad },
 });

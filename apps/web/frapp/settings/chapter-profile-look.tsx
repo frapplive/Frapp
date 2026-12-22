@@ -22,7 +22,7 @@ import {
   holidaySeasonSwitch,
   useAccentPicker,
 } from "@repo/hooks/chapter-profile-model";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   CHAT_BACKGROUND_PHOTO_NOTE,
   CHAPTER_SHORT_NAME_MAX_LENGTH,
@@ -41,7 +41,7 @@ import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, tellAs } from "../ui/toast";
 import { Choices, ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
 import { ConfirmDelete } from "./roles-parts";
 import { SavedField, savedOrSaid } from "./saved-field";
@@ -53,9 +53,7 @@ import { SavedField, savedOrSaid } from "./saved-field";
  * and words.
  */
 
-function say(line: string) {
-  toast({ line });
-}
+const say = tellAs("chapter-profile-look: line");
 
 /** Says a change can't be made offline, and is true when it can't. */
 function useRefuseOffline(): () => boolean {
@@ -140,14 +138,14 @@ export function LogoRow({
     remove
       .mutateAsync()
       .catch((error: unknown) =>
-        toast({ line: `${WORDS.logoRemoveFailed}. ${errorCopy(error)}` }),
+        errorToast({ line: failureLine(error, WORDS.logoRemoveFailed) }),
       );
   };
 
   const send = async (file: File) => {
     const inspected = inspectUploadFile("image", file);
     if (!inspected.ok) {
-      toast({
+      errorToast({
         line:
           inspected.reason === "size"
             ? WORDS.logoTooLarge
@@ -164,7 +162,7 @@ export function LogoRow({
       );
       await upload.mutateAsync(image);
     } catch (error) {
-      toast({ line: `${WORDS.logoFailed}. ${errorCopy(error)}` });
+      errorToast({ line: failureLine(error, WORDS.logoFailed) });
     }
   };
 
@@ -409,6 +407,7 @@ export function BackgroundView({
           meta={season.meta}
           trailing={
             <Switch
+              track="chapter-profile-look: season label"
               label={season.label}
               checked={season.checked}
               disabled={season.disabled}

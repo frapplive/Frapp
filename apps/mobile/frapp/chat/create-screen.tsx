@@ -10,6 +10,7 @@ import {
   postTask,
   SIGNED_OUT_POST_COPY,
 } from "@repo/chat-core/dispatch";
+import { canSendAgain } from "@repo/chat-core/failed-send-notice";
 import { plusCreateHold } from "@repo/chat-core/plus-menu";
 import {
   addPollOption,
@@ -51,6 +52,7 @@ import { NewTaskScreen, type TaskFormChat } from "../tasks/task-form-screen";
 import { color, size, space, text } from "../theme";
 import { ActionBar } from "../ui/action-bar";
 import { IconButton } from "../ui/button";
+import { useFailureToast, type ActionFailure } from "../ui/failure-toast";
 import { TextField } from "../ui/field";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
@@ -81,7 +83,7 @@ import { usePlusCreateContext } from "./composer-attach";
  *
  * The draft is kept per conversation (`useCreateDraft`, which web's pane
  * shares): a swipe back or Android's back keeps it, and the plus's row then
- * says "Draft". The X asks before it throws work away (principle 21).
+ * says "Draft". The X asks before it throws work away.
  *
  * It is opened from its conversation, which stays under it and owns the
  * outbox's flush (`useChatActionContext`). A link straight to it (nothing to
@@ -181,10 +183,14 @@ function CreateFrame({
   guard: ReturnType<typeof useUnsavedGuard>;
   restored: boolean;
   onDiscard: () => void;
-  failure: string | null;
+  failure: ActionFailure | null;
   title: ReactNode;
   children: ReactNode;
 }) {
+  useFailureToast(failure, {
+    track: "create-screen: post failed",
+    retry: onAction,
+  });
   return (
     <Screen
       header={
@@ -196,7 +202,13 @@ function CreateFrame({
       }
       bar={
         <ActionBar
-          main={{ label: actionLabel, onPress: onAction, unmet, pending }}
+          main={{
+            label: actionLabel,
+            track: "create-screen: action label",
+            onPress: onAction,
+            unmet,
+            pending,
+          }}
         />
       }
     >
@@ -204,11 +216,6 @@ function CreateFrame({
         <View style={styles.inset}>
           {restored ? <DraftRestored onDiscard={onDiscard} /> : null}
           {title}
-          {failure ? (
-            <Text accessibilityRole="alert" style={styles.failure}>
-              {failure}
-            </Text>
-          ) : null}
         </View>
         <Group>{children}</Group>
       </View>
@@ -263,7 +270,7 @@ function PollScreen({
     void kept.send(async () => {
       // Through the outbox like a message, so it queues offline; the
       // channel under this screen owns the flush (`useChatActionContext`).
-      if (!ctx) return SIGNED_OUT_POST_COPY;
+      if (!ctx) return { line: SIGNED_OUT_POST_COPY, retry: false };
       const result = await postPoll(
         ctx,
         channelId,
@@ -282,11 +289,19 @@ function PollScreen({
             tags: { chat_send: "poll_form" },
           });
         }
-        return result.error || CREATE_CARD_WORDS.postFailed;
+        return {
+          line: result.error || CREATE_CARD_WORDS.postFailed,
+          retry: canSendAgain(result.cause),
+        };
       }
       // Posted, but this phone couldn't finish saving it: said until
       // closed, so nobody posts it twice.
-      if (result.warning) toast({ line: result.warning, lasting: true });
+      if (result.warning)
+        toast({
+          line: result.warning,
+          track: "create-screen: result warning",
+          lasting: true,
+        });
       return null;
     });
   };
@@ -345,6 +360,7 @@ function PollScreen({
             </View>
             {canRemovePollOption(draft) ? (
               <IconButton
+                track="create-screen: remove option"
                 symbol="close"
                 label={CREATE_CARD_WORDS.removeOption(index + 1)}
                 onPress={() => kept.update(removePollOption(draft, option.key))}
@@ -465,7 +481,6 @@ function ChatFormScreen({
 const styles = StyleSheet.create({
   form: { gap: space[4], paddingTop: space[2] },
   inset: { gap: space[3], paddingHorizontal: size.screenInset },
-  failure: { ...text("meta"), color: color.bad },
   // A row whose value is a list (a poll's options) puts it under its name.
   stacked: {
     gap: space[2],

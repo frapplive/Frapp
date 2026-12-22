@@ -30,30 +30,27 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { directoryPath, settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { Button } from "../ui/button";
-import { copyText } from "../ui/copy";
+import { useCopying } from "../ui/copy";
+import { CopyWordsButton } from "../ui/copy-button";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { PledgeClassesScreen } from "./members-classes";
 import { MemberFieldsScreen } from "./members-fields";
 import {
-  Footnote,
   membersStyles as styles,
   opens,
   useRefuseOffline,
 } from "./members-parts";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
-function say(line: string) {
-  toast({ line });
-}
+const say = tellAs("members-screen: line");
 
 /**
  * Settings › Chapter › Members and invites on the phone (3F6, #7448;
@@ -206,7 +203,7 @@ function JoinLinkRow() {
     refuseOffline: useRefuseOffline(),
     say,
     mint: webJoinUrl,
-    copy: copyText,
+    copying: useCopying(open),
   });
   return (
     <>
@@ -217,11 +214,7 @@ function JoinLinkRow() {
         trailing={opens}
         onOpen={() => setOpen(true)}
       />
-      <Sheet
-        open={open}
-        onClose={() => setOpen(false)}
-        title={WORDS.joinLink}
-      >
+      <Sheet open={open} onClose={() => setOpen(false)} title={WORDS.joinLink}>
         {link.on === null ? (
           link.read.isError ? (
             <ErrorCard
@@ -254,18 +247,20 @@ function JoinLinkRow() {
                 <Row
                   key={entry.id}
                   size="compact"
+                  wrap
                   title={controls.rowTitle(entry)}
+                  meta={controls.rowMeta(entry)}
                   trailing={
-                    <Button
-                      size="small"
+                    <CopyWordsButton
                       label={WORDS.copyLink}
-                      onPress={() => controls.copyLink(entry)}
+                      shown={controls.copyShown(entry)}
+                      onCopy={() => controls.copyLink(entry)}
                     />
                   }
                 />
               ))}
             </Group>
-            <Footnote>{WORDS.joinLinkLine}</Footnote>
+            <GroupNote>{WORDS.joinLinkLine}</GroupNote>
           </View>
         )}
       </Sheet>

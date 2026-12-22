@@ -12,7 +12,7 @@ import {
   useRequestChapterLogoUploadUrl,
 } from "@repo/hooks";
 import { announcementsChannelOf } from "@repo/hooks/chapter-chat-model";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   foundChapterBody,
   foundingChapterName,
@@ -35,7 +35,12 @@ import {
 import { useSelectChapter } from "@/lib/select-chapter";
 import { landInApp } from "../../shell/land-in-app";
 import { channelPath } from "../../shell/places";
-import { toast } from "../../ui/toast";
+import {
+  actionFailure,
+  type ActionFailure,
+  useFailureToast,
+} from "../../ui/failure-toast";
+import { errorToast, toastLine } from "../../ui/toast";
 import { ColourStep } from "./colour-step";
 import { FindStep } from "./find-step";
 import { MovingStep } from "./moving-step";
@@ -45,9 +50,6 @@ import { useHouseLive } from "./use-house-live";
 
 /** Today's sign-in, for a visit here with no account. */
 const SIGN_IN_PATH = "/sign-in";
-
-const OPEN_FAILED =
-  "Couldn't open that chapter. Check the details and try again.";
 
 /**
  * The founder's path on the phone (Cutover 4.4, #6562; `M-Found` and the
@@ -84,10 +86,11 @@ export function FoundFlow() {
 
   const [step, setStep] = useState<FoundStep>("find");
   const [choice, setChoice] = useState<FoundingChoice | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [logo, setLogo] = useState<PickedImage | null>(null);
   const [opening, setOpening] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // Why the chapter didn't open: the founder stays on the colour step to
+  // try again, or goes back to finding it when someone else opened it first.
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
   const [chapterId, setChapterId] = useState<string | null>(null);
   const [openedAt, setOpenedAt] = useState<string | null>(null);
   // Whether a link has gone out: closing the sheet then goes back to
@@ -136,7 +139,7 @@ export function FoundFlow() {
     }
     // Held while the chapter is being made: it may exist a moment later.
     if (opening) return;
-    setError(null);
+    setFailure(null);
     setStep("find");
   }, [founded, enterChapter, opening]);
   // Android's back: the colour step's, and the open and moving screens'.
@@ -150,13 +153,14 @@ export function FoundFlow() {
   const pickLogo = async () => {
     const picked = await pickChapterLogo();
     if (picked.status === "picked") setLogo(picked.image);
-    else if (picked.status === "refused") toast({ line: picked.reason });
+    else if (picked.status === "refused")
+      errorToast({ line: picked.reason, track: "found-flow: logo refused" });
   };
 
   const openChapter = async () => {
     if (!choice || opening || !foundingChoiceIsComplete(choice)) return;
     setOpening(true);
-    setError(null);
+    setFailure(null);
     try {
       const made = await onboard.mutateAsync(foundChapterBody(choice));
       const id = onboardedChapterId(made);
@@ -177,31 +181,40 @@ export function FoundFlow() {
           requestUploadUrl: requestLogoUrl.mutateAsync,
           confirm: confirmLogo.mutateAsync,
         });
-        if (sent.status === "refused") toast({ line: FOUND_WORDS.logoFailed });
+        if (sent.status === "refused")
+          errorToast({
+            line: toastLine(FOUND_WORDS.logoFailed, sent.reason),
+            track: "found-flow: logo failed",
+          });
       }
     } catch (caught) {
       if (isAlreadyOnFrapp(caught)) {
         // Someone founded this row while the founder picked a colour: back
         // to Find, where its row now leads to joining.
-        setNotice(FOUND_WORDS.alreadyOnFrapp);
+        setFailure({ line: FOUND_WORDS.alreadyOnFrapp, retry: false });
         setStep("find");
         return;
       }
-      setError(errorCopy(caught, OPEN_FAILED));
+      setFailure(
+        actionFailure(caught, failureLine(caught, FOUND_WORDS.openFailed)),
+      );
     } finally {
       setOpening(false);
     }
   };
 
+  useFailureToast(failure, {
+    track: "found-flow: open chapter failed",
+    retry: () => void openChapter(),
+  });
+
   if (step === "find" || !choice) {
     return (
       <FindStep
         previous={choice}
-        notice={notice}
         onChoose={(next) => {
           setChoice(next);
-          setNotice(null);
-          setError(null);
+          setFailure(null);
           setStep("colour");
         }}
       />
@@ -210,7 +223,7 @@ export function FoundFlow() {
 
   const name = foundingChapterName(choice.identity);
   const school = choice.identity.university.trim();
-  // The gable's chapter: named as `chapters.name` will be, not the heading.
+  // The mark's chapter: named as `chapters.name` will be, not the heading.
   const mark = foundingMarkChapter(choice);
 
   if (step === "colour") {
@@ -219,7 +232,6 @@ export function FoundFlow() {
         choice={choice}
         logoUri={logo?.uri ?? null}
         opening={opening}
-        error={error}
         onPick={(hex) =>
           setChoice({
             ...choice,
@@ -229,7 +241,7 @@ export function FoundFlow() {
         onLogo={() => void pickLogo()}
         onRemoveLogo={() => setLogo(null)}
         onBack={() => {
-          setError(null);
+          setFailure(null);
           setStep("find");
         }}
         onOpen={() => void openChapter()}

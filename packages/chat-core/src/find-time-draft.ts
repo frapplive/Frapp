@@ -100,7 +100,7 @@ export const FIND_TIME_FORM_WORDS = {
   details: "Details",
   detailsPlaceholder: "Add details",
   backToEvent: "New event",
-  failed: "Couldn't post Find a time. Try again.",
+  failed: "Couldn't post Find a time.",
 } as const;
 
 /**

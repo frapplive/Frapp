@@ -16,6 +16,11 @@ import { color, radius, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { GateFrame } from "./gate-frame";
+import {
+  actionFailure,
+  useFailureToast,
+  type ActionFailure,
+} from "../ui/failure-toast";
 
 /**
  * The Terms, asked of a member who has not agreed to the current ones
@@ -32,21 +37,26 @@ export function TermsScreen() {
   const { status, signOut } = useAuthSession();
   const acceptTerms = useAcceptLegalTerms();
   const [accepted, setAccepted] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<
+    (ActionFailure & { of: "agree" | "sign-out" }) | null
+  >(null);
   const [leaving, setLeaving] = useState(false);
 
   async function out() {
+    setFailure(null);
     setLeaving(true);
     try {
       await signOut();
     } catch {
-      setError(TERMS_PROMPT_COPY.signOutFailed);
+      setFailure({
+        line: TERMS_PROMPT_COPY.signOutFailed,
+        retry: true,
+        of: "sign-out",
+      });
       setLeaving(false);
     }
   }
   const deleting = useDeleteAccountDialog({ onDeleted: out });
-
-  if (status === "unauthenticated") return <Redirect href={SIGN_IN_FLOW_PATH} />;
 
   // Agreed and waiting for the gate counts as busy too: a second press
   // would only race it.
@@ -54,18 +64,24 @@ export function TermsScreen() {
   const busy = agreeing || leaving;
 
   async function agree() {
-    if (!accepted) {
-      setError(TERMS_PROMPT_COPY.unticked);
-      return;
-    }
-    if (busy) return;
-    setError(null);
+    if (!accepted || busy) return;
+    setFailure(null);
     try {
       await acceptTerms.mutateAsync();
     } catch (caught) {
-      setError(termsPromptErrorCopy(caught));
+      setFailure({
+        ...actionFailure(caught, termsPromptErrorCopy(caught)),
+        of: "agree",
+      });
     }
   }
+  useFailureToast(failure, {
+    track: "terms-screen: failed",
+    retry: () => void (failure?.of === "sign-out" ? out() : agree()),
+  });
+
+  if (status === "unauthenticated")
+    return <Redirect href={SIGN_IN_FLOW_PATH} />;
 
   return (
     <GateFrame>
@@ -97,16 +113,11 @@ export function TermsScreen() {
             disabled={busy}
             onCheckedChange={(next) => {
               setAccepted(next);
-              setError(null);
+              setFailure(null);
             }}
           >
             {LEGAL_ACCEPTANCE_LABEL}
           </Checkbox>
-          {error ? (
-            <Text accessibilityRole="alert" style={styles.error}>
-              {error}
-            </Text>
-          ) : null}
           <Button
             wide
             variant="main"
@@ -153,6 +164,5 @@ const styles = StyleSheet.create({
     color: color.textMuted,
     textDecorationLine: "underline",
   },
-  error: { ...text("meta"), color: color.bad },
   leave: { flexDirection: "row", justifyContent: "center", gap: space[2] },
 });

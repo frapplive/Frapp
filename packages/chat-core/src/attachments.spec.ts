@@ -5,6 +5,8 @@ import {
   isViewableImage,
   viewableImageExtension,
   nextUploadProgress,
+  maybeSeeThrough,
+  photoToCopy,
 } from "./attachments";
 
 describe("isViewableImage", () => {
@@ -101,6 +103,43 @@ describe("live chat's image uploads", () => {
     ].filter((mime) => isAllowedUploadMime("document", mime));
     expect(images.length).toBeGreaterThan(0);
     for (const mime of images) expect(isViewableImage(mime)).toBe(true);
+  });
+});
+
+describe("photoToCopy (#8634)", () => {
+  const photo = (id: string) => ({
+    id,
+    filename: `${id}.jpg`,
+    contentType: "image/jpeg",
+    url: `https://storage.example.test/${id}`,
+    previewUrl: null,
+  });
+
+  it("is a message's only photo, pressed or not", () => {
+    expect(photoToCopy([photo("a")], null)?.id).toBe("a");
+    expect(photoToCopy([photo("a")], "a")?.id).toBe("a");
+  });
+
+  it("is the one pressed of several, and none when none was", () => {
+    const photos = [photo("a"), photo("b")];
+    expect(photoToCopy(photos, "b")?.id).toBe("b");
+    expect(photoToCopy(photos, null)).toBeNull();
+    expect(photoToCopy(photos, "a file")).toBeNull();
+    expect(photoToCopy([], null)).toBeNull();
+  });
+
+  it("is none on a video or a document, even beside a message's only photo", () => {
+    expect(photoToCopy([photo("a")], "a video")).toBeNull();
+  });
+});
+
+describe("maybeSeeThrough", () => {
+  it("is a PNG, WebP or GIF, however its type is written, and not a photograph", () => {
+    expect(maybeSeeThrough("image/png")).toBe(true);
+    expect(maybeSeeThrough("IMAGE/WEBP; charset=binary")).toBe(true);
+    expect(maybeSeeThrough("image/gif")).toBe(true);
+    expect(maybeSeeThrough("image/jpeg")).toBe(false);
+    expect(maybeSeeThrough(null)).toBe(false);
   });
 });
 

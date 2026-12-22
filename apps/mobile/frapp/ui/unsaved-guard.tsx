@@ -1,5 +1,6 @@
-import { type ReactNode, useCallback, useState } from "react";
+import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { useLeaveGuard } from "@repo/hooks/unsaved-guard";
 import { UNSAVED_CHANGES_WORDS } from "@repo/validation";
 import { color, space, text } from "../theme";
 import { Button } from "./button";
@@ -7,7 +8,7 @@ import { Dialog } from "./dialog";
 import { LinkButton } from "./section-header";
 
 /**
- * The unsaved-changes guard (Paul, 2026-11-30; principle 21): never lose
+ * The unsaved-changes guard (Paul, 2026-11-30): never lose
  * someone's work. The same hook, the same words and the same two answers as
  * web's.
  *
@@ -35,18 +36,10 @@ export function useUnsavedGuard({
   attempt: (leave: () => void) => void;
   dialog: ReactNode;
 } {
-  const [leaving, setLeaving] = useState<(() => void) | null>(null);
-  const attempt = useCallback(
-    (leave: () => void) => {
-      if (changed) setLeaving(() => leave);
-      else leave();
-    },
-    [changed],
-  );
-  const keep = () => setLeaving(null);
+  const { leaving, attempt, keep, discard } = useLeaveGuard({ changed });
   const dialog = (
     <Dialog
-      open={leaving !== null}
+      open={leaving}
       onClose={keep}
       title={UNSAVED_CHANGES_WORDS.title}
       line={line}
@@ -59,11 +52,7 @@ export function useUnsavedGuard({
           <Button
             variant="quietDanger"
             label={UNSAVED_CHANGES_WORDS.discard}
-            onPress={() => {
-              const leave = leaving;
-              setLeaving(null);
-              leave?.();
-            }}
+            onPress={discard}
           />
         </>
       }

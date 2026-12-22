@@ -2,7 +2,6 @@ import Anthropic from '@anthropic-ai/sdk';
 import {
   LanguageModelError,
   type AgentLanguageModelRequest,
-  type CitedLanguageModelRequest,
   type LanguageModelStreamEvent,
   type StructuredLanguageModelRequest,
 } from '#domain/adapters/language-model.interface';
@@ -22,19 +21,6 @@ const structured: StructuredLanguageModelRequest = {
   maxOutputTokens: 16_000,
   effort: 'medium',
   schema: { type: 'object', properties: { title: { type: 'string' } } },
-};
-
-const cited: CitedLanguageModelRequest = {
-  kind: 'cited',
-  task: 'ask.answer',
-  model: 'claude-sonnet-5-5',
-  messages: [{ role: 'user', content: 'When is formal?' }],
-  maxOutputTokens: 4000,
-  effort: 'low',
-  sources: [
-    { id: 'doc-bylaws', title: 'Bylaws', text: 'Dues are $450.' },
-    { id: 'doc-minutes', title: 'Minutes', text: 'Formal is April 12.' },
-  ],
 };
 
 function message(overrides: Record<string, unknown>): Anthropic.Message {
@@ -109,7 +95,12 @@ describe('AnthropicLanguageModel', () => {
         object: { title: 'Chapter' },
         citations: [],
         truncated: false,
-        usage: { inputTokens: 100, outputTokens: 20, cachedInputTokens: 0 },
+        usage: {
+          inputTokens: 100,
+          outputTokens: 20,
+          cachedInputTokens: 0,
+          cacheCreationInputTokens: 0,
+        },
       });
     });
 
@@ -126,7 +117,12 @@ describe('AnthropicLanguageModel', () => {
         kind: 'invalid_output',
         // The reply was generated and billed, so the ledger gets its counts.
         details: {
-          usage: { inputTokens: 100, outputTokens: 20, cachedInputTokens: 0 },
+          usage: {
+            inputTokens: 100,
+            outputTokens: 20,
+            cachedInputTokens: 0,
+            cacheCreationInputTokens: 0,
+          },
         },
       });
       expect(JSON.stringify(error) + (error as Error).message).not.toContain(
@@ -169,100 +165,62 @@ describe('AnthropicLanguageModel', () => {
         },
       });
     });
-  });
 
-  describe('a cited request', () => {
-    it('sends the sources as documents with citations on, ahead of the question', async () => {
+    it('marks system for prompt caching when cache is true, and leaves user messages unmarked', async () => {
       const { create, model } = clientReturning(
-        message({ content: [{ type: 'text', text: 'ok' }] }),
+        message({ content: [{ type: 'text', text: '{"title":"Chapter"}' }] }),
       );
-      await model.generate(cited);
+      await model.generate({ ...structured, cache: true });
 
       const [params] = create.mock.calls[0] as [Anthropic.MessageCreateParams];
+      expect(params.system).toEqual([
+        {
+          type: 'text',
+          text: 'Draft minutes.',
+          cache_control: { type: 'ephemeral' },
+        },
+      ]);
+      expect(params.messages).toEqual([{ role: 'user', content: SECRET }]);
+    });
+
+    it('sends a question’s photos as image blocks ahead of its words (#8327)', async () => {
+      const { create, model } = clientReturning(
+        message({ content: [{ type: 'text', text: '{"title":"A flyer"}' }] }),
+      );
+      await model.generate({
+        ...structured,
+        messages: [
+          {
+            role: 'user',
+            content: 'What is this?',
+            images: [{ mediaType: 'image/png', data: 'iVBOR' }],
+          },
+        ],
+      });
+      const [params] = create.mock.calls[0] as [{ messages: unknown[] }];
       expect(params.messages).toEqual([
         {
           role: 'user',
           content: [
             {
-              type: 'document',
+              type: 'image',
               source: {
-                type: 'text',
-                media_type: 'text/plain',
-                data: 'Dues are $450.',
+                type: 'base64',
+                media_type: 'image/png',
+                data: 'iVBOR',
               },
-              title: 'Bylaws',
-              citations: { enabled: true },
             },
-            {
-              type: 'document',
-              source: {
-                type: 'text',
-                media_type: 'text/plain',
-                data: 'Formal is April 12.',
-              },
-              title: 'Minutes',
-              citations: { enabled: true },
-            },
+            { type: 'text', text: 'What is this?' },
           ],
         },
-        { role: 'user', content: 'When is formal?' },
       ]);
-      // Citations and structured outputs cannot share a request.
-      expect(params.output_config).toEqual({ effort: 'low' });
-    });
-
-    it('sends no document message when there are no sources', async () => {
-      const { create, model } = clientReturning(
-        message({ content: [{ type: 'text', text: 'I do not know.' }] }),
-      );
-      await model.generate({ ...cited, sources: [] });
-      const [params] = create.mock.calls[0] as [{ messages: unknown[] }];
-      expect(params.messages).toEqual([
-        { role: 'user', content: 'When is formal?' },
-      ]);
-    });
-
-    it('maps each citation back to the source it indexes', async () => {
-      const { model } = clientReturning(
-        message({
-          content: [
-            { type: 'text', text: 'Formal is ' },
-            {
-              type: 'text',
-              text: 'April 12.',
-              citations: [
-                {
-                  type: 'char_location',
-                  document_index: 1,
-                  cited_text: 'Formal is April 12.',
-                  start_char_index: 0,
-                  end_char_index: 19,
-                },
-                // An index outside the request is not any source of ours.
-                {
-                  type: 'char_location',
-                  document_index: 7,
-                  cited_text: 'made up',
-                  start_char_index: 0,
-                  end_char_index: 7,
-                },
-              ],
-            },
-          ],
-        }),
-      );
-
-      await expect(model.generate(cited)).resolves.toMatchObject({
-        text: 'Formal is April 12.',
-        citations: [{ sourceId: 'doc-minutes', quote: 'Formal is April 12.' }],
-      });
     });
   });
 
   describe('a round of a tool loop', () => {
     const agent: AgentLanguageModelRequest = {
       kind: 'agent',
-      task: 'ask.answer',
+      task: 'ask.agent',
       model: 'claude-sonnet-5-5',
       system: 'You are Frapp Intelligence.',
       messages: [
@@ -459,6 +417,34 @@ describe('AnthropicLanguageModel', () => {
       });
     });
 
+    it('puts a question’s photos after what Frapp knows and before its words (#8327)', async () => {
+      const { create, model } = clientReturning(
+        message({ content: [{ type: 'text', text: 'ok' }] }),
+      );
+      const last = { role: 'user' as const, content: 'What do I owe for it?' };
+      await model.generate({
+        ...agent,
+        messages: [
+          ...agent.messages.slice(0, -1),
+          { ...last, images: [{ mediaType: 'image/jpeg', data: '/9j/' }] },
+        ],
+      });
+      const [params] = create.mock.calls[0] as [
+        { messages: { content: unknown }[] },
+      ];
+      expect(params.messages.at(-1)?.content).toEqual([
+        {
+          type: 'text',
+          text: 'The member asking\nThe member asking this question is Jordan Lee.',
+        },
+        {
+          type: 'image',
+          source: { type: 'base64', media_type: 'image/jpeg', data: '/9j/' },
+        },
+        { type: 'text', text: 'What do I owe for it?' },
+      ]);
+    });
+
     it('marks a call that was not run, and never sends an empty result', async () => {
       const { create, model } = clientReturning(message({ content: [] }));
 
@@ -546,10 +532,15 @@ describe('AnthropicLanguageModel', () => {
     const { model } = clientReturning(
       message({ stop_reason: 'refusal', stop_details: { category: 'cyber' } }),
     );
-    await expect(model.generate(cited)).resolves.toEqual({
+    await expect(model.generate(structured)).resolves.toEqual({
       outcome: 'refused',
       category: 'cyber',
-      usage: { inputTokens: 100, outputTokens: 20, cachedInputTokens: 0 },
+      usage: {
+        inputTokens: 100,
+        outputTokens: 20,
+        cachedInputTokens: 0,
+        cacheCreationInputTokens: 0,
+      },
     });
   });
 
@@ -557,18 +548,18 @@ describe('AnthropicLanguageModel', () => {
     const { model } = clientReturning(
       message({
         stop_reason: 'max_tokens',
-        content: [{ type: 'text', text: 'Half an' }],
+        content: [{ type: 'text', text: '{"title":"Half"}' }],
       }),
     );
-    await expect(model.generate(cited)).resolves.toMatchObject({
+    await expect(model.generate(structured)).resolves.toMatchObject({
       truncated: true,
     });
   });
 
-  it('counts cache writes and reads as input, and reads as cached', async () => {
+  it('counts cache writes and reads as input, and reports reads and writes apart', async () => {
     const { model } = clientReturning(
       message({
-        content: [{ type: 'text', text: 'ok' }],
+        content: [{ type: 'text', text: '{}' }],
         usage: {
           input_tokens: 10,
           output_tokens: 5,
@@ -577,21 +568,26 @@ describe('AnthropicLanguageModel', () => {
         },
       }),
     );
-    await expect(model.generate(cited)).resolves.toMatchObject({
-      usage: { inputTokens: 3210, outputTokens: 5, cachedInputTokens: 3000 },
+    await expect(model.generate(structured)).resolves.toMatchObject({
+      usage: {
+        inputTokens: 3210,
+        outputTokens: 5,
+        cachedInputTokens: 3000,
+        cacheCreationInputTokens: 200,
+      },
     });
   });
 
   it('streams text deltas, then the whole result', async () => {
     const final = message({
-      content: [{ type: 'text', text: 'Formal is April 12.' }],
+      content: [{ type: 'text', text: '{"title":"Chapter"}' }],
     });
     const stream = {
       async *[Symbol.asyncIterator]() {
         await Promise.resolve();
         yield {
           type: 'content_block_delta',
-          delta: { type: 'text_delta', text: 'Formal is ' },
+          delta: { type: 'text_delta', text: '{"title":' },
         };
         yield {
           type: 'content_block_delta',
@@ -599,7 +595,7 @@ describe('AnthropicLanguageModel', () => {
         };
         yield {
           type: 'content_block_delta',
-          delta: { type: 'text_delta', text: 'April 12.' },
+          delta: { type: 'text_delta', text: '"Chapter"}' },
         };
       },
       finalMessage: () => Promise.resolve(final),
@@ -610,18 +606,19 @@ describe('AnthropicLanguageModel', () => {
 
     const events: LanguageModelStreamEvent[] = [];
     for await (const event of new AnthropicLanguageModel(client).stream(
-      cited,
+      structured,
     )) {
       events.push(event);
     }
 
     expect(events).toEqual([
-      { type: 'text', delta: 'Formal is ' },
-      { type: 'text', delta: 'April 12.' },
+      { type: 'text', delta: '{"title":' },
+      { type: 'text', delta: '"Chapter"}' },
       {
         type: 'done',
         result: expect.objectContaining({
-          text: 'Formal is April 12.',
+          text: '{"title":"Chapter"}',
+          object: { title: 'Chapter' },
         }) as unknown,
       },
     ]);
@@ -691,15 +688,15 @@ describe('AnthropicLanguageModel', () => {
       await expect(
         clientThrowing(
           new Anthropic.APIConnectionError({ message: 'x' }),
-        ).generate(cited),
+        ).generate(structured),
       ).rejects.toMatchObject({ kind: 'connection', retryable: true });
       await expect(
         clientThrowing(new Anthropic.APIConnectionTimeoutError()).generate(
-          cited,
+          structured,
         ),
       ).rejects.toMatchObject({ kind: 'timeout', retryable: true });
       await expect(
-        clientThrowing(new Anthropic.APIUserAbortError()).generate(cited),
+        clientThrowing(new Anthropic.APIUserAbortError()).generate(structured),
       ).rejects.toMatchObject({ kind: 'aborted', retryable: false });
     });
 
@@ -720,7 +717,7 @@ describe('AnthropicLanguageModel', () => {
           type as InstanceType<typeof Anthropic.APIError>['type'],
         );
         const error = await clientThrowing(sdkError)
-          .generate(cited)
+          .generate(structured)
           .catch((e: unknown) => e);
         expect(error).toMatchObject({ kind, retryable });
         expect((error as Error).message).not.toContain(SECRET);
@@ -729,7 +726,7 @@ describe('AnthropicLanguageModel', () => {
 
     it('replaces anything else with an unknown failure', async () => {
       const error = await clientThrowing(new TypeError(`cannot read ${SECRET}`))
-        .generate(cited)
+        .generate(structured)
         .catch((e: unknown) => e);
       expect(error).toMatchObject({ kind: 'unknown' });
       expect((error as Error).message).not.toContain(SECRET);

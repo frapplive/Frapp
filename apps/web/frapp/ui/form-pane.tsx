@@ -10,17 +10,18 @@ import {
 import { CONTROL_WORDS } from "@repo/validation";
 import { Button } from "./button";
 import { cn } from "./cn";
+import { useFailureToast, type ActionFailure } from "./failure-toast";
 import { Pane, PaneBody } from "./pane";
 import { PaneHeader } from "./pane-header";
 import { Group } from "./row";
 import { DraftRestored, type useUnsavedGuard } from "./unsaved-guard";
 
 /**
- * A create form in a pane (rulebook § "Create forms are a borderless title
- * plus property rows"): the header with its title, its one main button and
- * its X, then the borderless title and the rows, each opening its picker in
- * place. Chat's plus docks it beside the conversation; Calendar opens New
- * event, Edit and New task in its own place (R15Calendar, #7008).
+ * A create form in a pane (frapp-ui.md § Create forms): the header with its
+ * title, its one main button and its X, then the borderless title and the rows,
+ * each opening its picker in place. Chat's plus docks it beside the
+ * conversation; Calendar opens New event, Edit and New task in its own place
+ * (R15Calendar, #7008).
  */
 
 /** The borderless title: the form's first and largest field. */
@@ -54,7 +55,7 @@ export function useFocusFirst<T extends HTMLElement = HTMLInputElement>(
 }
 
 /**
- * One property row: its name, then its value's control (rulebook § 2), with
+ * One property row: its name, then its value's control, with
  * what is wrong with it under, when something is.
  */
 export function PropertyRow({
@@ -115,6 +116,7 @@ export function PropertyRow({
 export function FormPane({
   heading,
   actionLabel,
+  track = "Form submit",
   unmet,
   pending,
   onAction,
@@ -133,6 +135,11 @@ export function FormPane({
   heading: string;
   /** The main button's words: "Create poll", "Give", "Save". */
   actionLabel: string;
+  /**
+   * The main button's recorded name (#8313). Its words are often built
+   * ("Give Sam a task"), so they are never the name.
+   */
+  track?: string;
   /** Why it can't be pressed yet, or `null`. */
   unmet: string | null;
   pending: boolean;
@@ -141,7 +148,8 @@ export function FormPane({
   back?: { to: string; onBack: () => void };
   restored: boolean;
   onDiscard: () => void;
-  failure: string | null;
+  /** Why the last press of the main button failed, said in an error toast. */
+  failure: ActionFailure | null;
   title: ReactNode;
   children: ReactNode;
   after?: ReactNode;
@@ -157,21 +165,23 @@ export function FormPane({
   inCard?: boolean;
 }) {
   const reasonId = useId();
+  useFailureToast(failure, {
+    track: `${track}: failed`,
+    retry: () => {
+      if (!unmet && !pending) onAction();
+    },
+  });
   if (inCard) {
     return (
       <section aria-label={heading} className="fr:flex fr:flex-col fr:gap-4">
         <p className="fr:m-0 fr:text-meta fr:text-text-muted">{heading}</p>
         {restored ? <DraftRestored onDiscard={onDiscard} /> : null}
         {title}
-        {failure ? (
-          <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-            {failure}
-          </p>
-        ) : null}
         <Group>{children}</Group>
         {after}
         <div className="fr:flex fr:items-center fr:gap-2">
           <Button
+            track={track}
             variant="main"
             unmet={unmet}
             pending={pending}
@@ -198,6 +208,7 @@ export function FormPane({
         back={back}
         action={
           <Button
+            track={track}
             variant="main"
             size="small"
             unmet={unmet}
@@ -214,11 +225,6 @@ export function FormPane({
       <PaneBody className="fr:gap-4">
         {restored ? <DraftRestored onDiscard={onDiscard} /> : null}
         {title}
-        {failure ? (
-          <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-            {failure}
-          </p>
-        ) : null}
         <Group>{children}</Group>
         {after}
       </PaneBody>

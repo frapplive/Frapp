@@ -14,7 +14,7 @@ import {
   type ReportKindKey,
 } from "@repo/validation";
 import { memberLabel } from "./display-names";
-import { describeLoadFailure, errorCopy } from "./error-copy";
+import { describeLoadFailure, errorCopy, failureLine } from "./error-copy";
 import {
   flattenReportRow,
   reportRowsOf,
@@ -40,6 +40,7 @@ import {
   type ReportTruncation,
 } from "./use-reports";
 import { useMyPermissions } from "./use-user";
+import type { Tell } from "./use-failure-line";
 
 // A report's rows and their files, shared with today's page: `./report-rows`.
 export {
@@ -91,8 +92,6 @@ export const REPORTS_PAGE_WORDS = {
   analyticsLine: PRIVACY_SETTINGS_COPY.line,
   analyticsFootnote: privacySettingsFootnote,
   analyticsFailed: "Couldn't load the chapter's privacy settings.",
-  analyticsSaveFailed: (reason: string) =>
-    `${PRIVACY_SETTINGS_COPY.saveFailed}. ${reason}`,
   loading: "Loading reports",
   /** A report opened by a link whose kind isn't one. */
   noSuchReport: "That report isn't here.",
@@ -128,7 +127,7 @@ export const REPORTS_PAGE_WORDS = {
   copyFailed:
     "Couldn't copy the rows. Export a CSV and open it in Google Sheets instead.",
   exportFailed: "Couldn't export. Try again, or export a CSV instead.",
-  shareFailed: "Couldn't share the report. Try again.",
+  shareFailed: "Couldn't share the report.",
   exportedIncomplete: (summary: string, copied: boolean) =>
     `${copied ? "Copied" : "Exported"} an incomplete report. ${summary} Don't treat it as a complete record of the chapter.`,
   /** A picker's line when its list didn't load or is empty. */
@@ -255,7 +254,7 @@ export function useReportRun({
 }: {
   kind: ReportKindKey;
   enabled?: boolean;
-  tell: (line: string) => void;
+  tell: Tell;
 }) {
   const attendance = useAttendanceReport();
   const points = usePointsReport();
@@ -384,7 +383,7 @@ export function useReportRun({
       const line = errorCopy(error, describeLoadFailure(error));
       // Both: the toast says it now, the preview keeps saying it after.
       setResult({ key, preview: null, truncation: null, error: line });
-      tell(`${REPORTS_PAGE_WORDS.failed(kind)}. ${line}`);
+      tell(`${REPORTS_PAGE_WORDS.failed(kind)}. ${line}`, "failed");
     }
   }
 
@@ -402,12 +401,7 @@ export function useReportRun({
       }
       return payload;
     } catch (error) {
-      tell(
-        `${REPORTS_PAGE_WORDS.pdfFailed(kind)}. ${errorCopy(
-          error,
-          error instanceof Error ? error.message : describeLoadFailure(error),
-        )}`,
-      );
+      tell(failureLine(error, REPORTS_PAGE_WORDS.pdfFailed(kind)), "failed");
       return null;
     } finally {
       setPdfPending(false);
@@ -492,7 +486,7 @@ export function useChapterAnalyticsSetting({
   tell,
 }: {
   enabled?: boolean;
-  tell: (line: string) => void;
+  tell: Tell;
 }) {
   const granted = useMyPermissions().data?.permissions as
     readonly string[] | undefined;
@@ -523,7 +517,7 @@ export function useChapterAnalyticsSetting({
         await patch.mutateAsync({ analytics_opt_out: !on });
         return true;
       } catch (error) {
-        tell(REPORTS_PAGE_WORDS.analyticsSaveFailed(errorCopy(error)));
+        tell(failureLine(error, PRIVACY_SETTINGS_COPY.saveFailed), "failed");
         return false;
       }
     },

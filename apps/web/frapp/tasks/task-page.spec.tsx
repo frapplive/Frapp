@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { openedFrom } from "@/tests/opened-from";
 import { localIsoDate } from "@repo/formatting";
 import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
 import { TaskPage } from "./task-page";
@@ -28,12 +29,15 @@ const state = vi.hoisted(() => ({
   permissions: [] as string[],
   photoLinks: false,
   push: vi.fn(),
+  replace: vi.fn(),
   update: vi.fn(() => Promise.resolve()),
   confirm: vi.fn(),
   reject: vi.fn(() => Promise.resolve()),
   approve: vi.fn(),
   decline: vi.fn(() => Promise.resolve()),
   remove: vi.fn(),
+  addPeople: vi.fn(),
+  members: [] as string[],
   del: vi.fn(),
   release: vi.fn(),
   tick: vi.fn(),
@@ -49,6 +53,11 @@ const state = vi.hoisted(() => ({
 const pointWords = vi.hoisted(() => ({
   current: { point: "point", points: "points" },
 }));
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("@repo/hooks/use-task-nudges", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-task-nudges")>()),
   useNudgeTask: () => ({ mutate: state.nudge, isPending: false }),
@@ -60,7 +69,8 @@ vi.mock("@repo/hooks/use-point-words", () => ({
 }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: state.push }),
+  usePathname: () => "/events",
+  useRouter: () => ({ push: state.push, replace: state.replace }),
   useSearchParams: () => new URLSearchParams("view=tasks&task=t1"),
 }));
 vi.mock("../chat/chapter-modules", () => ({
@@ -77,6 +87,15 @@ vi.mock("@repo/hooks/use-tasks", async (importOriginal) => ({
   }),
   useTasks: () => ({ data: state.tasks }),
   useUpdateTaskStatus: () => ({ mutateAsync: state.update, isPending: false }),
+  useAddToTaskGroup: () => ({ mutateAsync: state.addPeople, isPending: false }),
+}));
+vi.mock("@repo/hooks/task-who-finder", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/task-who-finder")>()),
+  useTaskWhoChoices: () => ({
+    loading: false,
+    directory: { activeIds: state.members },
+    choices: state.members.map((id) => ({ kind: "person", id, name: id })),
+  }),
 }));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
@@ -163,6 +182,8 @@ beforeEach(() => {
   state.viewer = "me";
   state.permissions = [];
   state.photoLinks = false;
+  state.members = ["jordan", "sam", "officer"];
+  state.addPeople.mockReset();
   for (const mock of [
     state.nudge,
     state.push,
@@ -189,6 +210,20 @@ afterEach(cleanup);
 function draw() {
   return render(<TaskPage taskId="t-1" />);
 }
+
+describe("closing it (#8669)", () => {
+  it("goes back to the page that opened it: its X, and a back arrow that names it", async () => {
+    openedFrom("task=t1", "/chat?channel=c1");
+    const { unmount } = render(<TaskPage taskId="t-1" side />);
+    await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
+    expect(state.replace).toHaveBeenCalledWith("/chat?channel=c1");
+    unmount();
+    state.replace.mockClear();
+    draw();
+    await userEvent.click(screen.getByRole("button", { name: "Back to Chat" }));
+    expect(state.replace).toHaveBeenCalledWith("/chat?channel=c1");
+  });
+});
 
 describe("Nudge (#8003)", () => {
   it("gives whoever gave someone's open task Nudge, and holds it a day after", async () => {
@@ -527,6 +562,53 @@ describe("an officer's task given to many", () => {
     state.permissions = ["tasks:manage"];
     state.task = copies[0];
     state.tasks = copies;
+  });
+
+  it("adds people from beside the heading, together on Add (#8303)", async () => {
+    const user = userEvent.setup();
+    state.members = ["jordan", "sam", "officer", "drew", "kai"];
+    state.addPeople.mockRejectedValueOnce(new Error("offline"));
+    draw();
+    await user.click(screen.getByRole("button", { name: "Add people" }));
+    const add = () => screen.getByRole("button", { name: /^Add( \d+)?$/ });
+    expect(add().getAttribute("aria-disabled")).toBe("true");
+    // Who has it is under On this task, ticked and fixed.
+    expect(screen.getByText("On this task")).toBeTruthy();
+    const jordan = screen.getByRole("checkbox", { name: "jordan" });
+    expect(jordan.getAttribute("aria-checked")).toBe("true");
+    expect((jordan as HTMLButtonElement).disabled).toBe(true);
+    await user.type(screen.getByRole("searchbox"), "jord{Enter}");
+    expect(add().textContent).toBe("Add");
+    await user.clear(screen.getByRole("searchbox"));
+    await user.click(screen.getByRole("checkbox", { name: "drew" }));
+    await user.type(screen.getByRole("searchbox"), "kai{Enter}");
+    expect(add().textContent).toBe("Add 2");
+    // It didn't save: the picks stay, so Add can be pressed again.
+    await user.click(add());
+    expect(said.toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: expect.stringContaining("Couldn't add them"),
+      }),
+    );
+    expect(add().textContent).toBe("Add 2");
+    state.addPeople.mockResolvedValueOnce({ added: ["drew", "kai"] });
+    await user.click(add());
+    expect(state.addPeople).toHaveBeenLastCalledWith({
+      id: "t-1",
+      assigneeIds: ["drew", "kai"],
+    });
+    expect(screen.queryByRole("searchbox")).toBeNull();
+  });
+
+  it("offers no Add people once everyone is on it, or to a member", () => {
+    const { unmount } = draw();
+    expect(screen.queryByRole("button", { name: "Add people" })).toBeNull();
+    unmount();
+    state.members = ["jordan", "sam", "officer", "drew"];
+    state.permissions = [];
+    draw();
+    expect(screen.queryByRole("button", { name: "Add people" })).toBeNull();
   });
 
   it("lists the people with what waits on you, both answers side by side", () => {

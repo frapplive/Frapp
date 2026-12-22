@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { AiRunService } from '../../application/services/ai-run.service';
 import { AiRunRegistry } from '../../application/services/ai-run-registry';
 import { AiRunWorkerService } from '../../application/workers/ai-run-worker.service';
-import { AiRunController } from '../../interface/controllers/ai-run.controller';
 import { SupabaseAiRunRepository } from '../../infrastructure/supabase/repositories/supabase-ai-run.repository';
 import { SupabaseMemberRepository } from '../../infrastructure/supabase/repositories/supabase-member.repository';
 import { AI_RUN_REPOSITORY } from '#domain/repositories/ai-run.repository.interface';
@@ -21,7 +20,6 @@ import { RbacModule } from '../rbac/rbac.module';
 @Module({
   // `RbacService`, for reading a run under a permission its kind names.
   imports: [RbacModule],
-  controllers: [AiRunController],
   providers: [
     AiRunService,
     AiRunRegistry,

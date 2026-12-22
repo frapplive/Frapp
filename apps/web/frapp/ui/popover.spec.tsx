@@ -55,3 +55,22 @@ describe("a popover's place", () => {
     expect(panel?.className).toContain("fr:overscroll-contain");
   });
 });
+
+it("keeps the focus on the panel where its first control is a close mark", async () => {
+  const user = userEvent.setup();
+  render(
+    <Popover
+      focusPanel
+      label="Channels"
+      trigger={<button type="button">Open</button>}
+    >
+      <button type="button">Close While you were away</button>
+    </Popover>,
+  );
+  await user.click(screen.getByRole("button", { name: "Open" }));
+  expect(await screen.findByRole("dialog", { name: "Channels" })).toBe(
+    document.activeElement,
+  );
+  await user.tab();
+  expect(document.activeElement?.textContent).toBe("Close While you were away");
+});

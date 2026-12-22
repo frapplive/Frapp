@@ -1,7 +1,7 @@
 # Build context: repo root (run: docker build -f apps/api/Dockerfile .)
 #
 # Stage 1: Install ALL dependencies (dev included, needed for build)
-FROM node:24-alpine AS deps
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/api/package.json ./apps/api/
@@ -15,7 +15,7 @@ COPY packages/typescript-config/package.json ./packages/typescript-config/
 RUN npm ci --workspace=apps/api --workspace=packages/validation --workspace=packages/org-archetypes --workspace=packages/chapter-theme --workspace=packages/color --workspace=packages/formatting --workspace=packages/observability --workspace=packages/typescript-config --include-workspace-root
 
 # Stage 2: Compile TypeScript
-FROM node:24-alpine AS builder
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS builder
 WORKDIR /app
 COPY --from=deps /app/ ./
 COPY packages/typescript-config/ ./packages/typescript-config/
@@ -83,7 +83,7 @@ ARG DEPLOYED_GIT_COMMIT
 RUN --mount=type=secret,id=sentry_auth_token node apps/api/dist/infrastructure/observability/upload-sentry-sourcemaps.js
 
 # Stage 3: Production-only dependencies (clean install, no dev deps)
-FROM node:24-alpine AS prod-deps
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS prod-deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/api/package.json ./apps/api/
@@ -113,7 +113,7 @@ RUN npm ci --omit=dev --workspace=apps/api --workspace=packages/validation --wor
        packages/observability/node_modules
 
 # Stage 4: Minimal production image
-FROM node:24-alpine AS runner
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runner
 WORKDIR /app
 RUN addgroup -S frapp && adduser -S frapp -G frapp
 
@@ -144,6 +144,9 @@ COPY --from=prod-deps --chown=frapp:frapp /app/packages/observability/node_modul
 # from this font (house-picture.ts, #6566), so the image needs no system
 # font; the module finds it from dist/ at this same place in the repo.
 COPY --chown=frapp:frapp packages/theme/fonts/Figtree-Bold.ttf packages/theme/fonts/OFL-Figtree.txt ./packages/theme/fonts/
+# The public help pages, which Ask searches to say how Frapp works
+# (ask/agent/tools-help/help-pages.ts), found from dist/ the same way.
+COPY --chown=frapp:frapp help/ ./help/
 
 # The commit this image was built from, for `/health`'s `commit` and Sentry's
 # `release` (deployed-commit.ts). The deploy job passes it as a build arg

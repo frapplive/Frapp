@@ -130,7 +130,7 @@ describe("the composer's shape and its tools (#7627)", () => {
     }
   });
 
-  it("shows a dictation notice or the Original chip over the box, not while dictating", () => {
+  it("shows a dictation notice over the box, not while dictating", () => {
     expect(phone({ dictated: true }).parts).toEqual(["dictated", "box"]);
     expect(phone({ dictated: true, dictation: "listening" }).parts).toEqual([
       "box",
@@ -218,13 +218,12 @@ describe("the composer model", () => {
   it("draws the parts in one order, top to bottom", () => {
     const model = at({
       dragging: true,
-      error: "e",
       files: 1,
       target: "reply",
       held: "h",
       adds: { photos: true, gif: false, forms: 0 },
     });
-    expect(model.parts).toEqual(["drop", "error", "target", "status", "box"]);
+    expect(model.parts).toEqual(["drop", "target", "status", "box"]);
   });
 
   it("draws the photos waiting inside the box, never as a part over it (Paul, 2026-12-17)", () => {
@@ -243,19 +242,25 @@ describe("the composer model", () => {
     expect(at({ files: 2, uploading: false }).send.state).toBe("ready");
   });
 
-  it("holds Send while a photo that didn't upload waits, and says so over the box at once", () => {
-    const one = at({ text: "hi", files: 2, failed: 1 });
+  it("holds Send while a photo that didn't upload waits, with nothing over the box (#8544)", () => {
+    const one = at({ text: "hi", files: 2, failed: [{ photo: true }] });
     expect(one.send.state).toBe("off");
     expect(one.send.why).toBe(COMPOSER_WORDS.photosFailed(1));
-    expect(one.status).toEqual([COMPOSER_WORDS.photosFailed(1)]);
+    // The shell's error toast says it once; the tile keeps its mark.
+    expect(one.status).toEqual([]);
+    expect(one.parts).toEqual(["box"]);
     // Said before "still uploading", since only the member can fix it.
-    expect(at({ files: 3, failed: 2, uploading: true }).send.why).toBe(
-      COMPOSER_WORDS.photosFailed(2),
-    );
+    expect(
+      at({
+        files: 3,
+        failed: [{ photo: true }, { photo: true }],
+        uploading: true,
+      }).send.why,
+    ).toBe(COMPOSER_WORDS.photosFailed(2));
     // A forward carries no photos, so none of them holds it.
-    expect(at({ files: 1, failed: 1, target: "forward" }).send.state).toBe(
-      "ready",
-    );
+    expect(
+      at({ files: 1, failed: [{ photo: true }], target: "forward" }).send.state,
+    ).toBe("ready");
   });
 
   it("names Send Save, with a check, while editing", () => {

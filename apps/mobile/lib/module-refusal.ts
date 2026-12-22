@@ -5,8 +5,7 @@
  * switched off, with a message addressed to that officer: "Re-enable it in
  * Settings → Modules to make changes." A member can't do that, so a member
  * surface that relays the server's 403 message has to catch this one first
- * and say it in the member's terms (`writing.md` § Module off (mobile,
- * cross-surface), which holds each surface's row and the two rules they obey).
+ * and say it in the member's terms ({@link MODULE_REFUSAL_COPY}).
  *
  * The same two-condition shape as `subscriptionRefusalOf`, for the same
  * reasons:
@@ -35,7 +34,7 @@ export function moduleRefusalOf(error: unknown): { moduleKey: string } | null {
 }
 
 /**
- * Per-surface member copy (`writing.md` § Module off (mobile, cross-surface)).
+ * Per-surface member copy.
  * Study's rows live with its other copy, as `MODULE_OFF_COPY` in
  * `packages/hooks/src/study/errors.ts`.
  *

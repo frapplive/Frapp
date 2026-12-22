@@ -134,6 +134,19 @@ export function grantedRoleNames(
 }
 
 /**
+ * Whether two invites give the same roles (#8315), whichever of them each
+ * was made under: Everyone + Treasurer gives what Treasurer does.
+ */
+export function grantsSameRoles(
+  a: { role: string; extraRoles: readonly string[] },
+  b: { role: string; extraRoles: readonly string[] },
+): boolean {
+  const left = new Set(grantedRoleNames(a.role, a.extraRoles));
+  const right = new Set(grantedRoleNames(b.role, b.extraRoles));
+  return left.size === right.size && [...left].every((n) => right.has(n));
+}
+
+/**
  * The label for an invite's or a link's stored role name: the picker's
  * label when the role is still offered, `No role` for Everyone by name, else
  * the name as stored (a role since deleted; the API sends a renamed role's

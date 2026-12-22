@@ -15,7 +15,7 @@
  * message is further back (#1571). Paging is contiguous, so reaching a message
  * costs every page between it and the newest one: at `OLDER_PAGE_LIMIT` rows
  * a page this is two thousand messages, a few seconds of reads, which covers
- * any search hit or bookmark from ordinary use. Past it the target stays
+ * any search hit from ordinary use. Past it the target stays
  * pending, so scrolling up still opens it once it loads.
  */
 export const JUMP_MAX_OLDER_PAGES = 20;
@@ -32,7 +32,7 @@ export type UnreachableReason =
   | "unloaded"
   | "deleted";
 
-/** `spec/ui/design-system/writing.md` § Chat (dashboard). */
+/** Why a jump to a message can't reach it. */
 export const UNREACHABLE_COPY: Record<UnreachableReason, string> = {
   far: "That message is further back than the history loaded here. Scrolling up loads more, and it opens once it loads.",
   missing: "That message isn't in this channel anymore.",

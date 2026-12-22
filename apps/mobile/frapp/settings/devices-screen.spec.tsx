@@ -53,7 +53,11 @@ vi.mock("@/frapp/ui/toast", async () => {
     await vi.importActual<typeof import("@/frapp/ui/toast")>(
       "@/frapp/ui/toast",
     );
-  return { ...actual, toast: state.toast };
+  return {
+    ...actual,
+    toast: state.toast,
+    errorToast: (said: object) => state.toast({ ...said, tone: "error" }),
+  };
 });
 
 import { DevicesScreen } from "@/frapp/settings/devices-screen";
@@ -172,9 +176,11 @@ describe("the phone's Signed-in devices", () => {
       onError: () => void;
     };
     onError();
-    expect(state.toast).toHaveBeenCalledWith({
-      line: "Couldn't sign out iPhone 13. Try again.",
-    });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't sign out iPhone 13.",
+      }),
+    );
   });
 
   it("asks before signing out everywhere else", async () => {

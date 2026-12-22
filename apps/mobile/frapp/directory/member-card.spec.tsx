@@ -29,6 +29,9 @@ const state = vi.hoisted(() => ({
   give: vi.fn(),
   get: vi.fn(),
   restore: vi.fn(),
+  myRing: undefined as string | undefined,
+  memberRing: undefined as string | undefined,
+  setRing: vi.fn(),
   blockedExt: [] as { user_id: string }[],
   close: vi.fn(),
   leave: vi.fn(),
@@ -106,8 +109,8 @@ vi.mock("@repo/hooks/use-chat-timeout", async (importOriginal) => ({
   useUnmuteMember: () => ({ mutateAsync: state.unmute, isPending: false }),
 }));
 vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/frapp/ui/toast")>()),
-  toast: state.toast,
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));
 // The page's Message reads these at their own paths (`useMemberMessage`).
 vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
@@ -136,6 +139,15 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
     mutateAsync: state.updateRoles,
     isPending: false,
   }),
+}));
+// Put on beta and Take off beta (#7336), run from "...".
+vi.mock("@repo/hooks/use-release-ring", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-release-ring")>()),
+  useMyReleaseRing: () => ({ data: state.myRing }),
+  useMemberReleaseRing: (_id: string, options: { enabled: boolean }) => ({
+    data: options.enabled ? state.memberRing : undefined,
+  }),
+  useSetMemberReleaseRing: () => ({ mutate: state.setRing, isPending: false }),
 }));
 // Restore extension requests (#7898 row 5), run from "...".
 vi.mock("@repo/hooks/use-task-extensions", async (importOriginal) => ({
@@ -308,6 +320,8 @@ beforeEach(() => {
   state.permissions = [];
   state.memberPoints = undefined;
   state.blockedExt = [];
+  state.myRing = "stable";
+  state.memberRing = "stable";
   state.tasksModule = true;
   state.presence = { status: null, line: null };
 });
@@ -632,9 +646,31 @@ describe("a member's card on the phone", () => {
       await press(/^More for/);
       await press(WORDS.restoreExtension);
       expect(state.restore).toHaveBeenCalledWith("u1", expect.anything());
-      expect(state.toast).toHaveBeenCalledWith({
-        line: TASK_EXTENSION_COPY.restored,
-      });
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: TASK_EXTENSION_COPY.restored,
+        }),
+      );
+    });
+
+    it("takes a member off beta at once, for an officer who is on beta", async () => {
+      state.profile = { ...COLE, viewer_can_edit_profile: true };
+      state.myRing = "beta";
+      state.memberRing = "beta";
+      state.setRing.mockImplementation(
+        (_ask: unknown, { onSuccess }: { onSuccess: () => void }) =>
+          onSuccess(),
+      );
+      await draw();
+      await press(/^More for/);
+      await press("Take off beta");
+      expect(state.setRing).toHaveBeenCalledWith(
+        { id: COLE.id, ring: "stable" },
+        expect.anything(),
+      );
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ line: "Cole Hartman is off beta" }),
+      );
     });
 
     it("offers no Restore, and reads no blocked list, to a viewer without tasks:manage", async () => {
@@ -689,9 +725,8 @@ describe("a member's card on the phone", () => {
     it("shows a running timeout and each mute, with Lift, Unmute and Unblock", async () => {
       moderator({
         chat_timeout_until: new Date(Date.now() + 3_600_000).toISOString(),
-        chat_timeout_reason: "Spam",
         chat_mutes: [
-          { channel_id: "ch-gen", reason: "Off topic" },
+          { channel_id: "ch-gen", reason: null },
           { channel_id: null, reason: null },
         ],
       });
@@ -700,10 +735,10 @@ describe("a member's card on the phone", () => {
       // Marks beside the name, each a symbol with its word on a tap.
       expect(text()).not.toContain("Muted in all channels");
       expect(
-        labels().some((label) => /^Timed out\. Until .* · Spam$/.test(label)),
+        labels().some((label) => /^Timed out\. 1 hour left$/.test(label)),
       ).toBe(true);
       expect(labels()).toContain("Muted in all channels");
-      expect(labels()).toContain("Muted in #general. Off topic");
+      expect(labels()).toContain("Muted in #general");
       await press(/^More for/);
       expect(menuRows()).toEqual([
         "Lift timeout",
@@ -726,9 +761,11 @@ describe("a member's card on the phone", () => {
       expect(state.lift).not.toHaveBeenCalled();
       await press("Lift timeout");
       expect(state.lift).toHaveBeenCalledWith({ memberId: "m-u1" });
-      expect(state.toast).toHaveBeenCalledWith({
-        line: "Cole Hartman's timeout is lifted",
-      });
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Cole Hartman's timeout is lifted",
+        }),
+      );
     });
 
     it("mutes in all channels with no channel to pick", async () => {
@@ -743,11 +780,12 @@ describe("a member's card on the phone", () => {
       expect(state.mute).toHaveBeenCalledWith({
         memberId: "m-u1",
         channelId: null,
-        reason: "",
       });
-      expect(state.toast).toHaveBeenCalledWith({
-        line: "Cole Hartman is muted in all channels",
-      });
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Cole Hartman is muted in all channels",
+        }),
+      );
     });
 
     it("times out from the sheet chat uses, and says so", async () => {
@@ -768,9 +806,11 @@ describe("a member's card on the phone", () => {
       expect(state.timeOut).toHaveBeenCalledWith(
         expect.objectContaining({ memberId: "m-u1" }),
       );
-      expect(state.toast).toHaveBeenCalledWith({
-        line: "Cole Hartman is timed out",
-      });
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Cole Hartman is timed out",
+        }),
+      );
     });
 
     it("asks before unmuting in one channel, and unmutes there only", async () => {
@@ -798,9 +838,11 @@ describe("a member's card on the phone", () => {
       expect(text()).toContain("Block Cole Hartman?");
       await press("Block");
       expect(state.block).toHaveBeenCalledWith("u1", expect.anything());
-      expect(state.toast).toHaveBeenCalledWith({
-        line: "Cole Hartman is blocked",
-      });
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Cole Hartman is blocked",
+        }),
+      );
       act(() => tree!.unmount());
       state.blockIds = new Set(["u1"]);
       state.unblock.mockResolvedValue({});

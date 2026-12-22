@@ -74,9 +74,6 @@ export const CLIENT_CONTRACT_ERROR_CODES = [
   // Changes for one kind of suggestion sent to accept another kind. The
   // review screen sends a suggestion's edits under its own kind (#4309).
   "ai.suggestion.edits_kind",
-  // Catch me up asked for on a DM or an audit log (#3946). No client offers
-  // it there.
-  "ai.catch_up.not_a_channel",
   // Minutes typed Standards (#4312). No minutes screen offers the type, so
   // only a client that skipped its own type list sends it.
   "meeting.standards_refused",
@@ -190,7 +187,7 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // The same in the one channel an officer muted the member in (#6334),
   // answered with its "You're muted in #…" banner.
   "chat.muted",
-  // An AI route while `AI_ENABLED` is off on the server (#4310, and
+  // An AI route on a server with no AI provider configured (#4310, and
   // `AiEnabledGuard`, ADR-28). A state the deployment is in, and how a
   // client learns to hide its AI entry points.
   "ai.not_available",
@@ -245,6 +242,8 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // the rest. It is a 503, so its status reports it as a server fault
   // whatever this list says; it is here because every dotted code is listed.
   "ai.suggestion.points.partial",
+  // A retryable AI provider failure: 503, listed only because every dotted code is.
+  "ai.provider.unavailable",
   // Two officers started minutes for one event at once, or one saved over
   // the other's newer version (#4312).
   "meeting.already_started",
@@ -252,11 +251,6 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // Readers sent for minutes posted meanwhile: once posted, they are changed
   // on the minutes' Documents row (#7890).
   "meeting.readers_on_row",
-  // Ask's beta diagnostics window (#4315): it is already on, this chapter
-  // is not the one it is offered to, or the caller is not the president.
-  "ai.ask.diagnostics.already_on",
-  "ai.ask.diagnostics.not_offered",
-  "ai.ask.diagnostics.president_only",
   // A draft from notes asked for on minutes that were posted meanwhile.
   "meeting.draft_posted",
   // "Use the draft" on a draft that is no longer waiting.
@@ -267,6 +261,11 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   "meeting.not_in_audience",
   "meeting.notes_too_long",
   "meeting.event_linked",
+  // Linking a meeting to minutes started without one (#8302): the new
+  // meeting's invite leaves the member's own roles off, or Undo pressed
+  // after its two minutes.
+  "meeting.link_leaves_you_out",
+  "meeting.link_settled",
   // Posting minutes started with no meeting before one is linked (Paul,
   // 2026-11-20). Current clients hold Post until then; an older phone build
   // that can open such minutes doesn't.

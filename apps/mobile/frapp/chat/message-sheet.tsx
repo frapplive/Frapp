@@ -19,6 +19,7 @@ const ROW_SYMBOL: Record<MessageMenuRowId, SymbolName> = {
   reply: "reply",
   replyInThread: "thread",
   copyText: "copy",
+  copyImage: "copy",
   savePhotos: "download",
   closePoll: "lock",
   closeSignup: "lock",
@@ -76,6 +77,7 @@ export function messageSheetEntries(
       ? [
           {
             label: labels[id] ?? MESSAGE_MENU_ROW_LABELS[id],
+            track: "message-sheet: labels",
             icon: ROW_SYMBOL[id],
             onSelect,
             danger: isDangerRow(id),

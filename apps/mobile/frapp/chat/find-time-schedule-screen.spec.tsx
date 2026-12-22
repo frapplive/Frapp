@@ -20,8 +20,7 @@ vi.mock("@/lib/chat/use-chat-runtime", () => ({
   useChatActionContext: () => ({ ctx: data.ctx, viewerId: "viewer-1" }),
 }));
 vi.mock("@/lib/chat/use-chat-channel", () => ({
-  SCHEDULE_FIND_TIME_FAILURE:
-    "Couldn't link the event to Find a time. Try again.",
+  SCHEDULE_FIND_TIME_FAILURE: "Couldn't link the event to Find a time.",
   withFailureMessage: async (
     run: (onError: () => void) => Promise<void>,
     fallback: string,
@@ -46,6 +45,7 @@ vi.mock("../events/event-form-screen", () => ({
   },
 }));
 vi.mock("../ui/toast", () => ({
+  errorToast: ({ line }: { line: string }) => data.toasts.push(line),
   toast: ({ line }: { line: string }) => data.toasts.push(line),
   toastLine: (title: string, reason: string) => `${title}. ${reason}`,
 }));
@@ -152,9 +152,7 @@ describe("New event from a Find a time's Schedule", () => {
     data.link.mockRejectedValue(new Error("refused"));
     act(() => screen().onCreated("e9", "Exec retreat"));
     await flush();
-    expect(data.toasts).toEqual([
-      "Couldn't link the event. Couldn't link the event to Find a time. Try again.",
-    ]);
+    expect(data.toasts).toEqual(["Couldn't link the event to Find a time."]);
     expect(onMade).toHaveBeenCalledWith("e9");
   });
 
@@ -190,8 +188,6 @@ describe("New event from a Find a time's Schedule", () => {
     act(() => screen().onCreated("e9", "Exec retreat"));
     await flush();
     expect(data.link).not.toHaveBeenCalled();
-    expect(data.toasts).toEqual([
-      "Couldn't link the event. Couldn't link the event to Find a time. Try again.",
-    ]);
+    expect(data.toasts).toEqual(["Couldn't link the event to Find a time."]);
   });
 });

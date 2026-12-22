@@ -1,7 +1,9 @@
 "use client";
 
+import { RUSH_ADD_FAILED } from "@repo/hooks/rush-work";
+import { errorCopy } from "@repo/hooks/error-copy";
 import { useState } from "react";
-import { describeLoadFailure } from "@repo/hooks/error-copy";
+import { useFieldFailure } from "@repo/hooks/use-failure-line";
 import { CONTROL_WORDS } from "@repo/validation";
 import {
   RUSH_ADD_PROSPECT,
@@ -18,14 +20,15 @@ import {
 } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { Picker } from "../ui/picker";
 
 /**
- * New prospect: one name, in a centred dialog, as a short question is
- * (rulebook § 9), with today's words. A name the chapter already has (409)
- * is said under the field, so the member can change it without starting
- * over, and closing keeps what was typed for the next open (rulebook § 4).
+ * New prospect: one name, in a centred dialog, as a short question is, with
+ * today's words. A name the chapter already has (409) is said under the field,
+ * so the member can change it without starting over, and closing keeps what was
+ * typed for the next open.
  */
 export function AddProspectDialog({
   open,
@@ -36,29 +39,36 @@ export function AddProspectDialog({
 }) {
   const add = useAddRushProspect();
   const [name, setName] = useState("");
-  const [problem, setProblem] = useState<string | null>(null);
+  const { error: problem, failure, say, clear } = useFieldFailure();
   const trimmed = name.trim();
 
   async function submit() {
     if (!trimmed || add.isPending) return;
-    setProblem(null);
+    clear();
     try {
       await add.mutateAsync(trimmed);
       setName("");
       onOpenChange(false);
     } catch (error) {
-      setProblem(
-        rushAddProspectProblem(error, trimmed) ?? describeLoadFailure(error),
+      say(
+        error,
+        rushAddProspectProblem(error, trimmed) ??
+          errorCopy(error, RUSH_ADD_FAILED),
+        RUSH_ADD_FAILED,
       );
     }
   }
+  useFailureToast(failure, {
+    track: "dialogs: add prospect failed",
+    retry: () => void submit(),
+  });
 
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
         if (!next && add.isPending) return;
-        setProblem(null);
+        clear();
         onOpenChange(next);
       }}
       title={RUSH_ADD_PROSPECT.title}
@@ -89,7 +99,7 @@ export function AddProspectDialog({
             autoComplete="off"
             onChange={(event) => {
               setName(event.target.value);
-              if (problem) setProblem(null);
+              clear();
             }}
           />
         </Field>
@@ -131,6 +141,7 @@ export function ClosedReasonDialog({
 
   return (
     <Dialog
+      track="dialogs: question"
       open={asking !== null}
       onOpenChange={(next) => {
         if (!next) onCancel();
@@ -142,6 +153,7 @@ export function ClosedReasonDialog({
             {CONTROL_WORDS.cancel}
           </Button>
           <Button
+            track="dialogs: commit"
             variant="main"
             unmet={unmet}
             onClick={() => {

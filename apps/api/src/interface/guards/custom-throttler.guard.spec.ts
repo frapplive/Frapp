@@ -39,7 +39,7 @@ import { ChatHintController } from '../controllers/chat-hint.controller';
 import { EventController } from '../controllers/event.controller';
 import { AskController } from '../controllers/ask.controller';
 import { AttendanceController } from '../controllers/attendance.controller';
-import { ChatCatchUpController } from '../controllers/chat-catch-up.controller';
+import { AwaySummaryController } from '../controllers/away-summary.controller';
 import { ChapterDocumentController } from '../controllers/chapter-document.controller';
 import { BackworkController } from '../controllers/backwork.controller';
 import { ChatController } from '../controllers/chat.controller';
@@ -1231,7 +1231,6 @@ describe('CustomThrottlerGuard', () => {
       route('POST /reports/points', ReportController, RP.points, 5),
       route('POST /reports/roster', ReportController, RP.roster, 5),
       route('POST /reports/service', ReportController, RP.service, 5),
-      route('POST /invites/batch', InviteController, IN.createBatch, 5),
       route(
         'POST /members/give-role',
         MemberController,
@@ -1308,9 +1307,9 @@ describe('CustomThrottlerGuard', () => {
         10,
       ),
       route(
-        'POST /ai/catch-up',
-        ChatCatchUpController,
-        ChatCatchUpController.prototype.catchUp,
+        'POST /ai/away-summary',
+        AwaySummaryController,
+        AwaySummaryController.prototype.summarize,
         10,
       ),
       route(
@@ -1341,6 +1340,12 @@ describe('CustomThrottlerGuard', () => {
         'POST /channels/:id/upload-url',
         ChatController,
         CT.requestUploadUrl,
+        10,
+      ),
+      route(
+        'POST /channels/:id/upload-urls',
+        ChatController,
+        CT.requestUploadUrls,
         10,
       ),
       route(

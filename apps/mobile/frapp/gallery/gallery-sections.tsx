@@ -1154,6 +1154,7 @@ export function Layers({ say }: { say: Say }) {
   ).map(([key, label, symbol]) => ({
     key,
     label,
+    track: "gallery-sections: label",
     symbol,
     onPress: () => {
       setPlus(false);

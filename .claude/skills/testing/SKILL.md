@@ -41,7 +41,7 @@ The root has no `test` script and `turbo.json` has no `test` task, so `npm run l
 | Node only | `npm install` | Lint, type-check, `nest build`, every unit suite, API E2E (mocked Supabase), `check:api-contract`, `check:migration-safety`, `check:pglite-migrations` (Postgres in WASM), `test:ci-scripts`, `check:dep-cruiser` (after `packages/*` are built) |
 | + Chromium | `npx playwright install chromium` | `test:floor -w apps/web`, `test:fold -w apps/landing`. Each starts its own app server with stand-in env |
 | + Docker | A running Docker daemon | `docker build -f apps/api/Dockerfile .` |
-| + local Supabase | Docker, then `npm run supabase -- start` and `npm run supabase -- db push --local` | `test:integration -w apps/api` (skips cleanly without a stack, and no CI job runs it), `check:role-lock-race` (two real connections; or point `DATABASE_URL` at a bare Postgres and add `-- --apply-migrations`, as CI does), manual API testing, running the apps |
+| + local Supabase | Docker, then `npm run supabase -- start` and `npm run supabase -- db push --local` | `test:integration -w apps/api` (skips cleanly without a stack locally; CI runs it in the advisory `api-integration-tests` job), `check:role-lock-race` (two real connections; or point `DATABASE_URL` at a bare Postgres and add `-- --apply-migrations`, as CI does), manual API testing, running the apps |
 | Staging | none locally | The [`live-verification`](../live-verification/SKILL.md) skill |
 
 To run the apps, prefer Infisical-injected env: `npm run dev:api` (port 3001) and `npm run dev:web`
@@ -72,7 +72,7 @@ is reused for up to 5 minutes;
   - `npm run check:mobile-native-version`: run after `npm ci` with `BASE_SHA=$(git merge-base origin/main HEAD)` to judge your branch as CI does.
   - `npm run check:migration-safety` and `npm run check:secrets`: pass `-- --base "$(git merge-base origin/main HEAD)" --head HEAD` so commit-range rules run (`npm run ci:local-gate` threads these automatically).
 - **Prebuilt package traps:**
-  - `clean-checkout-typecheck` guards `turbo.json`'s `^build` wiring on a tree with no prebuilt `packages/*/dist`.
+  - `clean-checkout-typecheck` is where CI runs `npm run check-types` and `npm run lint`, for every workspace. It runs them on a tree with no prebuilt `packages/*/dist`, which also guards `turbo.json`'s `^build` wiring.
   - `mobile-validate` runs `npx expo export --platform ios` *before* `packages/*` are built, so a local `packages/*/dist` can hide a resolution failure ([`docs/mobile/testing.md` § Gotchas](../../../docs/mobile/testing.md#gotchas)).
 - **Mobile native declarations order:** `npm run check:mobile-native-declarations` refuses to run while a generated `apps/mobile/ios` or `android` directory exists — run it before `npx expo prebuild --no-install --clean --platform all`.
 - **Two-connection role-lock race (`-- --apply-migrations`):** `npm run check:role-lock-race` runs directly against local Supabase (which already has migrations applied); against a bare Postgres container (`DATABASE_URL=...`), pass `-- --apply-migrations` as `pglite-migrations` does in CI.
@@ -89,9 +89,9 @@ committed PNGs was deleted because its baselines drifted with every Chromium bum
 **Never re-add an `--update-snapshots` step to a checklist** — there are no baselines to update.
 
 - A new spec in `apps/web/tests/visual/` joins `web-responsive-floor` automatically (see its
-  `README.md`). Two specs there skip in that job and run signed in on a real stack in their own:
-  `app-walk.spec.ts` in the required `web-app-walk`, which opens eighteen screens of the new look
-  and sends a message, and `request-budget.spec.ts` in the advisory `web-request-budget`
+  `README.md`). Two specs there skip in that job and run signed in on a real stack in
+  `web-app-walk`: `app-walk.spec.ts`, which opens eighteen screens of the new look, sends a message
+  and can fail the job, and `request-budget.spec.ts`, an advisory step after it
   ([`quality-gates.md` § The app walk](../../../docs/ci-cd/quality-gates.md#the-app-walk)).
 - `apps/landing/tests/visual/` holds one spec on purpose. Playwright exits 1 when it collects no
   tests, and that is the only guard against the job going green with nothing asserted. With a

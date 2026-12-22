@@ -13,8 +13,8 @@ const state = vi.hoisted(() => ({
   send: vi.fn(),
   revoke: vi.fn(),
   resend: vi.fn(),
-  makeLink: vi.fn(),
   links: [] as Record<string, unknown>[],
+  makeLink: vi.fn(),
 }));
 
 vi.mock("react-native", async () => {
@@ -61,15 +61,20 @@ vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
   }),
   useRevokeInvite: () => ({ mutate: state.revoke, isPending: false }),
   useChapterLinks: () => ({ data: { links: state.links } }),
-  useCreateChapterLink: () => ({ mutate: state.makeLink, isPending: false }),
+  useCreateChapterLink: () => ({
+    mutateAsync: state.makeLink,
+    isPending: false,
+  }),
 }));
 
 import { Share } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { DIRECTORY_WORDS as WORDS, type Directory } from "@repo/hooks";
+import { COPY_STATE_WORDS } from "@repo/hooks/use-copy-state";
 import { InviteSheet } from "@/frapp/directory/invite-sheet";
 import { InvitedList } from "@/frapp/directory/invited-list";
 import { FrappUi } from "@/frapp/ui/provider";
+import { Sheet } from "@/frapp/ui/sheet";
 import { screenText } from "@/test/screen-text";
 
 let tree: ReactTestRenderer | undefined;
@@ -132,9 +137,13 @@ describe("inviting on the phone", () => {
 
   it("picks a base role and other roles in the sheet's place, and sends with them all (#8315)", async () => {
     await draw(<InviteSheet open onClose={vi.fn()} chapterName="Northfield" />);
+    expect(tree!.root.findByType(Sheet).props.cancel).toBe(true);
     await press(/^New Member/);
     expect(text()).toContain(WORDS.baseRole);
     expect(text()).toContain(WORDS.inviteRoles);
+    // The roles are a step inside the invite: its way back is the link
+    // under the title, so the head draws no Cancel that would close it all.
+    expect(tree!.root.findByType(Sheet).props.cancel).toBe(false);
     await press("Alumni");
     await press("Social Chair");
     await press(WORDS.inviteTo("Northfield"));
@@ -188,15 +197,17 @@ describe("inviting on the phone", () => {
       ),
     ).toHaveLength(0);
     await press(WORDS.makeLink);
-    expect(state.makeLink).toHaveBeenCalledWith(
-      { role: "New Member", extraRoles: [] },
-      expect.anything(),
-    );
+    // Only the link for the very same roles would be replaced (#8315).
+    expect(state.makeLink).toHaveBeenCalledWith({
+      role: "New Member",
+      extraRoles: [],
+    });
   });
 
   it("copies the role's link, and never shows its token", async () => {
     state.links = [
       {
+        id: "l1",
         role: "New Member",
         extraRoles: [],
         status: "pending",
@@ -210,11 +221,56 @@ describe("inviting on the phone", () => {
     expect(Clipboard.setStringAsync).toHaveBeenCalledWith(
       expect.stringContaining("secret-token"),
     );
+    // The button itself says so, not only a toast (#8554).
+    expect(find(COPY_STATE_WORDS.copied)).toBeTruthy();
+  });
+
+  it("copies the link that Make a link makes, in the same press, and says so (#8554)", async () => {
+    const made = {
+      id: "l9",
+      role: "New Member",
+      extraRoles: [],
+      status: "pending",
+      token: "made-token",
+      expires_at: "2026-12-14T00:00:00Z",
+    };
+    // What the hook does: the new link is in the list when the press hears back.
+    state.makeLink.mockImplementation(async () => {
+      state.links = [made];
+      return made;
+    });
+    await draw(<InviteSheet open onClose={vi.fn()} chapterName="Northfield" />);
+    await press(WORDS.makeLink);
+    expect(Clipboard.setStringAsync).toHaveBeenCalledTimes(1);
+    expect(Clipboard.setStringAsync).toHaveBeenCalledWith(
+      expect.stringMatching(/\/join\?token=made-token$/),
+    );
+    expect(find(COPY_STATE_WORDS.copied)).toBeTruthy();
+  });
+
+  it("says on the button that the clipboard refused, and copies on the next press (#8554)", async () => {
+    state.links = [
+      {
+        id: "l1",
+        role: "New Member",
+        extraRoles: [],
+        status: "pending",
+        token: "secret-token",
+        expires_at: "2026-12-14T00:00:00Z",
+      },
+    ];
+    vi.mocked(Clipboard.setStringAsync).mockResolvedValueOnce(false);
+    await draw(<InviteSheet open onClose={vi.fn()} chapterName="Northfield" />);
+    await press(WORDS.copyLink);
+    await press(COPY_STATE_WORDS.failed);
+    expect(Clipboard.setStringAsync).toHaveBeenCalledTimes(2);
+    expect(find(COPY_STATE_WORDS.copied)).toBeTruthy();
   });
 
   it("shares the role's link through the phone's own share sheet, beside Copy (#7898)", async () => {
     state.links = [
       {
+        id: "l1",
         role: "New Member",
         extraRoles: [],
         status: "pending",

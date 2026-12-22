@@ -9,10 +9,10 @@ import {
 /**
  * A remark transform that lifts every `@`-token in a message body out of its
  * surrounding text and into a `mark` element of its own, so each client's
- * `MessageMarkdown` can paint it as the §11 mention chip (`components.md`
- * § In-body mention chip). Shared since 2026-11-06, when mobile started
- * drawing the chip: web had it alone before, and a second copy is how the two
- * clients would come to disagree about which runs are mentions.
+ * `MessageMarkdown` can paint it as the mention chip. Shared since 2026-11-06,
+ * when mobile started drawing the chip: web had it alone before, and a second
+ * copy is how the two clients would come to disagree about which runs are
+ * mentions.
  *
  * Both clients link a bare URL before this runs (`remarkBareUrls`), and a
  * link label is opaque here, so `https://youtube.com/@MrBeast` draws as a link

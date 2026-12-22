@@ -38,7 +38,7 @@ import { Glass } from "../ui/glass";
 import { IconButton } from "../ui/icon-button";
 import { Group, Row } from "../ui/row";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 
 /**
  * The shell's notices (3H, #7693; boards P3HShellNotices and
@@ -242,8 +242,8 @@ function PresidencyClaimBar() {
   const words = PRESIDENCY_CLAIM_WORDS;
   const claim = async () => {
     setAsking(false);
-    const { line } = await presidency.claim();
-    toast({ line });
+    const { ok, line } = await presidency.claim();
+    (ok ? toast : errorToast)({ line, track: "shell-notices: line" });
   };
   return (
     <>
@@ -256,6 +256,7 @@ function PresidencyClaimBar() {
           </span>
         </p>
         <Button
+          track="shell-notices: claim"
           size="small"
           variant="main"
           pending={presidency.pending}
@@ -265,6 +266,7 @@ function PresidencyClaimBar() {
         </Button>
       </Glass>
       <Dialog
+        track="shell-notices: confirm title"
         open={asking}
         onOpenChange={setAsking}
         title={words.confirmTitle}
@@ -274,7 +276,11 @@ function PresidencyClaimBar() {
             <Button variant="quiet" onClick={() => setAsking(false)}>
               {CONTROL_WORDS.cancel}
             </Button>
-            <Button variant="main" onClick={() => void claim()}>
+            <Button
+              track="shell-notices: claim"
+              variant="main"
+              onClick={() => void claim()}
+            >
               {words.claim}
             </Button>
           </>

@@ -1,10 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { throwUnlessOk } from "@repo/api-sdk";
 import type { AskCardState } from "@repo/validation";
-import { useAiSuggestions, type AiSuggestion } from "./use-ai-suggestions";
+import {
+  aiSuggestionKeys,
+  useAiSuggestions,
+  type AiSuggestion,
+} from "./use-ai-suggestions";
 import { isAiNotAvailable } from "./use-ai";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { useViewerUserId } from "./use-user";
@@ -79,11 +83,16 @@ export function useAskCards(ids: readonly string[]): {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   const me = useViewerUserId();
+  const queryClient = useQueryClient();
   const wanted = ids.length > 0;
-  const list = useAiSuggestions({
-    source: { type: "request", id: me ?? "" },
-    enabled: wanted && !!me,
-  });
+  const source = { type: "request", id: me ?? "" } as const;
+  const list = useAiSuggestions({ source, enabled: wanted && !!me });
+  // How many times the list has been written, by a read or by an edit here. A
+  // count and not a time: two reads can land in the same millisecond. A read
+  // cut short doesn't add to it.
+  const listReads = () =>
+    queryClient.getQueryState(aiSuggestionKeys.list(chapterId, source))
+      ?.dataUpdateCount ?? 0;
   const listed = useMemo(() => {
     const map = new Map<string, AiSuggestion>();
     for (const item of list.data?.items ?? []) {
@@ -137,10 +146,12 @@ export function useAskCards(ids: readonly string[]): {
         signal,
         params: { query: { ids: openKey } },
       });
-      if (isAiNotAvailable(result.error)) return { items: [] };
+      if (isAiNotAvailable(result.error)) {
+        return { items: [], listReads: listReads() };
+      }
       throwUnlessOk(result);
       if (!result.data) throw new Error("The AI route returned no body.");
-      return result.data;
+      return { items: result.data.items, listReads: listReads() };
     },
     staleTime: 0,
     refetchInterval: (query) =>
@@ -150,7 +161,9 @@ export function useAskCards(ids: readonly string[]): {
       )
         ? STATES_REREAD_MS
         : false,
-    enabled: !!openKey && !!chapterId && listReady && listedFor === openKey,
+    // Not held back while the list is being read: that would ask again after
+    // each read of the list, and each answer reads the list again.
+    enabled: !!openKey && !!chapterId && listedFor === openKey,
   });
 
   // A card the server says still waits comes back whole when the asker can
@@ -180,19 +193,15 @@ export function useAskCards(ids: readonly string[]): {
         .join(","),
     [states.data, open],
   );
-  const statesAt = states.dataUpdatedAt;
-  const relisted = useRef<string | null>(null);
+  const listReadSince = !!states.data && listReads() !== states.data.listReads;
   useEffect(() => {
-    if (!waitingKey || !listReady || list.dataUpdatedAt > statesAt) return;
-    const key = `${waitingKey}@${statesAt}`;
-    if (relisted.current === key) return;
-    relisted.current = key;
-    void refetchList();
-  }, [waitingKey, listReady, list.dataUpdatedAt, statesAt, refetchList]);
-  const stuck = !!waitingKey && listReady && list.dataUpdatedAt > statesAt;
+    if (waitingKey && listReady && !listReadSince) void refetchList();
+  }, [waitingKey, listReady, listReadSince, refetchList]);
+  const stuck = !!waitingKey && listReady && listReadSince;
 
   // Each states answer, once: what it says ended is kept (adjusted while
   // rendering, as React's "storing information from previous renders" does).
+  const statesAt = states.dataUpdatedAt;
   const [readStatesAt, setReadStatesAt] = useState(0);
   if (states.data && openKey && statesAt !== readStatesAt) {
     setReadStatesAt(statesAt);
@@ -202,7 +211,6 @@ export function useAskCards(ids: readonly string[]): {
 
   const { refetch: refetchStates } = states;
   const retry = useCallback(() => {
-    relisted.current = null;
     void refetchList().then(() => refetchStates());
   }, [refetchList, refetchStates]);
 

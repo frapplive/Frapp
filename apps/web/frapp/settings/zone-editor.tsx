@@ -34,7 +34,7 @@ import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 import type { OtherZone, ZoneMapFocus } from "./zone-map";
 
@@ -73,9 +73,7 @@ function MapFrame({ children }: { children?: ReactNode }) {
   );
 }
 
-function tell(line: string) {
-  toast({ line });
-}
+const tell = tellAs("zone-editor: line");
 
 export function StudyZoneEditor({
   zone,
@@ -225,6 +223,7 @@ export function StudyZoneEditor({
       {guard.dialog}
       {zone ? (
         <Dialog
+          track="zone-editor: delete title"
           open={confirming}
           onOpenChange={setConfirming}
           title={STUDY_ZONES_WORDS.deleteTitle(zone.name)}

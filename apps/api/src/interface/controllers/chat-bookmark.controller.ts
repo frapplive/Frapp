@@ -1,3 +1,6 @@
+/* eslint-disable @typescript-eslint/no-unused-vars -- The retired stubs keep
+   their parameters so the contract the phone builds in stores were made
+   against is unchanged; they read none of them. */
 import { TenantKinds } from '../decorators/tenant-kinds.decorator';
 import {
   Controller,
@@ -12,87 +15,70 @@ import {
 import {
   ApiBearerAuth,
   ApiCreatedResponse,
+  ApiGoneResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { ChatBookmarkService } from '../../application/services/chat-bookmark.service';
-import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
+import { SystemPermissions } from '#domain/constants/permissions';
+import { GoneError } from '#domain/errors/domain-error';
+import { RequirePermissions } from '../decorators/permissions.decorator';
+import { VerifySessionLocally } from '../decorators/session-check.decorator';
+import { FreeTier } from '../decorators/subscription.decorator';
+import { BookmarkDto, BookmarkRefDto } from '../dtos/chat.dto';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
-import { RequirePermissions } from '../decorators/permissions.decorator';
-import { FreeTier } from '../decorators/subscription.decorator';
-import {
-  CurrentChapterId,
-  CurrentUser,
-} from '../decorators/current-user.decorator';
-import { SystemPermissions } from '#domain/constants/permissions';
-import { BookmarkDto, BookmarkRefDto } from '../dtos/chat.dto';
+import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
+
+export const SAVED_MESSAGES_GONE = 'Saved messages are no longer in Frapp.';
 
 /**
- * Personal message bookmarks (#462).
- *
- * **A controller of its own rather than more routes on `ChatController`.**
- * `ChatController` is `@Controller('channels')`, where a chapter-scoped
- * `GET /bookmarks` would have to be declared above `@Get(':id')` or be
- * swallowed by it — the exact hazard `test/route-declaration-order.e2e-spec.ts`
- * exists to catch (#990). Mounting bookmarks at their own root removes the
- * ordering constraint instead of adding one more route that depends on it.
- *
- * Guard chain matches `ChatController` exactly, including `@FreeTier()`:
- * bookmarks are part of the chat wedge, so a chapter in the `past_due` /
- * `incomplete` grace window keeps them. `MEMBERS_VIEW` is the same floor chat
- * itself requires — every route here is further narrowed to the caller's own
- * rows by the service, and no route accepts a user id.
+ * Kept only for the mobile builds already in the stores. Saved messages were
+ * taken out (Paul, 2026-12-18: "not coming back", #8308): the list is always
+ * empty and a new save is refused, so an old build never shows a message as
+ * saved when nothing kept it. Delete these, the `bookmarks` section of
+ * bootstrap and their DTOs once production's minimum mobile version is above
+ * 0.20.0.
  */
 @ApiTags('Chat')
 @ApiBearerAuth()
 @UseGuards(SupabaseAuthGuard, ChapterGuard, PermissionsGuard)
 @RequirePermissions(SystemPermissions.MEMBERS_VIEW)
 @FreeTier()
-// Councils too (#5933): the council space reuses the chapter shell.
 @TenantKinds('chapter', 'council')
 @Controller('bookmarks')
 export class ChatBookmarkController {
-  constructor(private readonly bookmarkService: ChatBookmarkService) {}
-
   @Get()
+  @VerifySessionLocally()
   @ApiOperation({
-    summary: "List the caller's own bookmarked messages in this chapter",
+    summary: 'Deprecated: always empty (saved messages were taken out)',
+    deprecated: true,
   })
-  // Declared rather than inferred: without it the generated SDK types this
-  // response `never` (the #1049 defect), which is a compile error at the first
-  // client that reads a field off it.
   @ApiOkResponse({ type: BookmarkDto, isArray: true })
-  async listBookmarks(
-    @CurrentChapterId() chapterId: string,
-    @CurrentUser('id') userId: string,
-  ) {
-    return this.bookmarkService.listBookmarks(chapterId, userId);
+  listBookmarks(): BookmarkDto[] {
+    return [];
   }
 
   @Post('messages/:messageId')
-  @ApiOperation({ summary: 'Bookmark a message (idempotent)' })
+  @ApiOperation({
+    summary: 'Gone: saved messages were taken out',
+    deprecated: true,
+  })
   @ApiCreatedResponse({ type: BookmarkRefDto })
-  async bookmarkMessage(
-    @Param('messageId', ParseUUIDPipe) messageId: string,
-    @CurrentChapterId() chapterId: string,
-    @CurrentUser('id') userId: string,
-  ) {
-    return this.bookmarkService.bookmarkMessage(messageId, chapterId, userId);
+  @ApiGoneResponse({ description: SAVED_MESSAGES_GONE })
+  bookmarkMessage(
+    @Param('messageId', ParseUUIDPipe) _messageId: string,
+  ): never {
+    throw new GoneError(SAVED_MESSAGES_GONE);
   }
 
   @Delete('messages/:messageId')
-  // 204 rather than the default 200: an idempotent DELETE has no body worth
-  // returning, and "was it actually bookmarked?" is deliberately not answerable
-  // from the status — both cases succeed identically.
   @HttpCode(204)
-  @ApiOperation({ summary: 'Remove the caller’s bookmark (idempotent)' })
-  async unbookmarkMessage(
-    @Param('messageId', ParseUUIDPipe) messageId: string,
-    @CurrentChapterId() chapterId: string,
-    @CurrentUser('id') userId: string,
-  ): Promise<void> {
-    await this.bookmarkService.unbookmarkMessage(messageId, chapterId, userId);
-  }
+  @ApiOperation({
+    summary: 'Deprecated: does nothing (saved messages were taken out)',
+    deprecated: true,
+  })
+  unbookmarkMessage(
+    @Param('messageId', ParseUUIDPipe) _messageId: string,
+  ): void {}
 }

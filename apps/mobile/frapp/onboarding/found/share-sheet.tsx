@@ -1,21 +1,18 @@
 import { useMemo, useState } from "react";
 import { Share, StyleSheet, Text, View } from "react-native";
-import * as Clipboard from "expo-clipboard";
-import {
-  houseInputFrom,
-  useFounderChapterLink,
-  type House as HouseRead,
-} from "@repo/hooks";
+import { useFounderChapterLink, type House as HouseRead } from "@repo/hooks";
 import { foundingShareText } from "@repo/hooks/founding";
 import { FOUND_WORDS } from "@repo/validation";
+import { seatCounts } from "@repo/validation/house";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { color, radius, size, space, text } from "../../theme";
-import { Button } from "../../ui/button";
+import { useFailureToast } from "../../ui/failure-toast";
 import { Field, TextField } from "../../ui/field";
 import { Sheet } from "../../ui/sheet";
-import { toast } from "../../ui/toast";
+import { errorToast } from "../../ui/toast";
 import { House } from "../house";
-import { PanelLine } from "../join/join-frame";
+import { useCopying } from "../../ui/copy";
+import { CopyWordsButton } from "../../ui/copy-button";
 
 /** The preview card's house is drawn at this share of the sheet's width. */
 const PREVIEW_HOUSE_SHARE = 0.6;
@@ -25,7 +22,7 @@ const PREVIEW_HOUSE_SHARE = 0.6;
  * the founder's own copy of the chapter link (making it, once, when the new
  * chapter has none), and `webJoinUrl` writes it on the web app's origin. A
  * build whose origin can't carry a link (a public `http:` one) is a link
- * that failed, said under the buttons, never a screen that throws.
+ * that failed, said in an error toast, never a screen that throws.
  */
 function useFounderLinkUrl(enabled: boolean): {
   url: string | null;
@@ -72,7 +69,7 @@ export function ShareSheet({
   /** The founder's own name, for "Marcus saved you a seat". */
   founder: string | null;
   house: HouseRead | undefined;
-  /** The gable's chapter (`foundingMarkChapter`); `name` is the words'. */
+  /** The mark's chapter (`foundingMarkChapter`); `name` is the words'. */
   mark: { name: string; branding: Record<string, unknown> };
   logoUrl: string | null;
   onClose: () => void;
@@ -84,6 +81,12 @@ export function ShareSheet({
   const [sharing, setSharing] = useState(false);
   const [cardWidth, setCardWidth] = useState(0);
   const link = useFounderLinkUrl(open);
+  const copying = useCopying(open);
+  // The buttons stay grey, with the same words, once it is closed.
+  useFailureToast(
+    open && link.failed && !link.url ? FOUND_WORDS.linkFailed : null,
+    { track: "share-sheet: link failed" },
+  );
 
   const share = async () => {
     if (!link.url || sharing) return;
@@ -96,21 +99,20 @@ export function ShareSheet({
       // answers shared, which is as much as it knows.
       if (result.action !== Share.dismissedAction) onShared();
     } catch {
-      toast({ line: FOUND_WORDS.shareFailed });
+      errorToast({ line: FOUND_WORDS.shareFailed });
     } finally {
       setSharing(false);
     }
   };
 
   const copy = () => {
-    if (!link.url) return;
-    Clipboard.setStringAsync(link.url).then(
-      () => {
-        toast({ line: FOUND_WORDS.copied });
-        onCopied();
-      },
-      () => toast({ line: FOUND_WORDS.shareFailed }),
-    );
+    const { url } = link;
+    if (!url) return;
+    void copying
+      .copy(url, () => url, "Copy chapter link")
+      .then((took) => {
+        if (took) onCopied();
+      });
   };
 
   const unready = link.url ? null : FOUND_WORDS.noLinkWord;
@@ -132,10 +134,11 @@ export function ShareSheet({
         onPress: () => void share(),
       }}
       options={
-        <Button
+        <CopyWordsButton
           label={FOUND_WORDS.copy}
+          shown={link.url ? copying.shownFor(link.url) : null}
           unmet={unready}
-          onPress={copy}
+          onCopy={copy}
         />
       }
     >
@@ -146,8 +149,8 @@ export function ShareSheet({
         >
           <View style={styles.cardHouse}>
             <House
-              input={house ? houseInputFrom(house) : null}
-              state={house ? "lit" : "blueprint"}
+              counts={house ? seatCounts(house) : null}
+              state={house ? "lit" : "empty"}
               width={cardWidth * PREVIEW_HOUSE_SHARE}
               chapter={{ ...mark, logoUrl }}
             />
@@ -162,9 +165,6 @@ export function ShareSheet({
         <Field label={FOUND_WORDS.messageLabel}>
           <TextField value={message} onChangeText={setMessage} />
         </Field>
-        {link.failed && !link.url ? (
-          <PanelLine tone="bad">{FOUND_WORDS.linkFailed}</PanelLine>
-        ) : null}
       </View>
     </Sheet>
   );

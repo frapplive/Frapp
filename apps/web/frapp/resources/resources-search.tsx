@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   RESOURCES_WORDS,
   SEARCH_SHOWN,
@@ -12,6 +12,7 @@ import {
   type ResourcesPlace,
 } from "@repo/hooks";
 import type { LibraryDocument } from "@repo/hooks/document-library";
+import { useKeptShowAll } from "@repo/hooks/kept-view";
 import { formatChangedDay } from "@repo/formatting";
 import { nothingForLine } from "@repo/validation";
 import { SearchField } from "../ui/field";
@@ -72,7 +73,10 @@ export function ResourcesSearch({
   menu: ReturnType<typeof useResourceMenu>;
 }) {
   const now = useNowDate();
-  const [all, setAll] = useState(false);
+  const [all, showAll] = useKeptShowAll(
+    "resources:all",
+    `${place?.key ?? ""}\u0000${query.trim()}`,
+  );
   // Once per query, not per render: a search over a library of thousands
   // takes tens of milliseconds, and the field's keys must not wait on it.
   const rows = useMemo(
@@ -105,7 +109,7 @@ export function ResourcesSearch({
           <EmptyLine
             className="fr:border-t fr:border-line"
             action={
-              <LinkButton onClick={() => setAll(true)}>
+              <LinkButton track="resources-search: show all" onClick={showAll}>
                 {RESOURCES_WORDS.showAll(rows.length)}
               </LinkButton>
             }

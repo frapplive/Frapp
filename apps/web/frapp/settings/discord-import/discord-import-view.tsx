@@ -10,7 +10,7 @@ import {
   useDiscordImports,
   useStartDiscordImport,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   currentImport,
   importStage,
@@ -30,7 +30,7 @@ import { Dialog } from "../../ui/dialog";
 import { Group } from "../../ui/row";
 import { LinkButton, SectionHeader } from "../../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../../ui/states";
-import { toast } from "../../ui/toast";
+import { errorToast, toast } from "../../ui/toast";
 import { ImportWizard, type WizardStep } from "./import-wizard";
 import {
   ImportDeleting,
@@ -115,7 +115,14 @@ export function useDiscordReturn(): DiscordReturn {
       outcome && outcome !== "pending"
         ? DISCORD_CONNECT_MESSAGES[outcome]
         : undefined;
-    if (known) toast({ line: known.message });
+    if (known)
+      // Cancelling at Discord is the officer's own choice, not a failure.
+      (known.variant === "success" || outcome === "declined"
+        ? toast
+        : errorToast)({
+        line: known.message,
+        track: "discord-import-view: message",
+      });
     url.searchParams.delete("discord");
     url.searchParams.delete("wizard");
     url.searchParams.delete("handshake");
@@ -207,15 +214,16 @@ function ImportState({
   } | null>(null);
 
   function failed(error: unknown, fallback: string) {
-    toast({
-      line: errorCopy(error, fallback, DISCORD_ROUTES_WRITE_FOR_MEMBERS),
+    errorToast({
+      line: failureLine(error, fallback, DISCORD_ROUTES_WRITE_FOR_MEMBERS),
+      track: "discord-import-view: error copy",
     });
   }
 
   async function stop(row: ImportRow) {
     try {
       await cancelImport.mutateAsync({ id: row.id });
-      toast({ line: words.stopping });
+      toast({ line: words.stopping, track: "discord-import-view: stopping" });
     } catch (error) {
       failed(error, "Could not stop the import.");
     }
@@ -226,7 +234,7 @@ function ImportState({
   async function resume(row: ImportRow) {
     try {
       await startImport.mutateAsync({ id: row.id });
-      toast({ line: words.resuming });
+      toast({ line: words.resuming, track: "discord-import-view: resuming" });
     } catch (error) {
       failed(error, "Could not resume the import.");
     }
@@ -257,6 +265,7 @@ function ImportState({
 
   const dialog = (
     <Dialog
+      track="discord-import-view: words title"
       open={asking !== null}
       onOpenChange={(open) => {
         if (!open) setAsking(null);
@@ -265,8 +274,14 @@ function ImportState({
       line={asking?.words.description}
       actions={
         <>
-          <Button onClick={() => setAsking(null)}>{words.cancel}</Button>
           <Button
+            track="discord-import-view: cancel"
+            onClick={() => setAsking(null)}
+          >
+            {words.cancel}
+          </Button>
+          <Button
+            track="discord-import-view: confirm label"
             variant="danger"
             pending={deleteImport.isPending}
             onClick={() => {
@@ -324,7 +339,10 @@ function ImportState({
       {imports.isError ? (
         <p className="fr:m-0 fr:flex fr:items-center fr:gap-2 fr:text-meta fr:text-warn">
           {words.stale}
-          <LinkButton onClick={() => void imports.refetch()}>
+          <LinkButton
+            track="discord-import-view: retry"
+            onClick={() => void imports.refetch()}
+          >
             {words.retry}
           </LinkButton>
         </p>
@@ -332,7 +350,10 @@ function ImportState({
       {issues ? (
         <>
           <div>
-            <LinkButton onClick={() => onIssues(false)}>
+            <LinkButton
+              track="discord-import-view: back to import"
+              onClick={() => onIssues(false)}
+            >
               {words.backToImport}
             </LinkButton>
           </div>
@@ -373,7 +394,7 @@ function ImportState({
   );
 }
 
-/** Today's words for a viewer the import isn't open to (`writing.md` §7). */
+/** Today's words for a viewer the import isn't open to. */
 export const DISCORD_IMPORT_GATE_WORDS = {
   denied:
     "Your role can't import Discord history. Ask your chapter president for access.",

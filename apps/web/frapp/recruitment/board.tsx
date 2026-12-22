@@ -22,7 +22,7 @@ import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
 import { StatusSymbol } from "../ui/status-symbol";
-
+import { useKeptScroll } from "../ui/use-kept-scroll";
 
 export type BoardProps = {
   stages: readonly RushStage[];
@@ -78,15 +78,17 @@ export function Board({
   // (and so not drawn) rather than in the first column, then drawn without.
   const everyColumn = rushBoardColumns(stages, all);
   const byColumn = rushCandidatesByColumn(everyColumn, shown);
-  const columns = everyColumn.filter(
-    (column) => column.category !== "closed",
-  );
+  const columns = everyColumn.filter((column) => column.category !== "closed");
   const movable = rushMovableStages(stages);
   const faces = useMemberDisplayNames();
   // Held in a ref as well as state: a drop reads it in the same tick.
   const held = useRef<RushPipelineCandidate | null>(null);
   const [heldId, setHeldId] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
+
+  // Scrolled across to the same columns when it is gone back to (#8644).
+  const box = useRef<HTMLDivElement>(null);
+  useKeptScroll(box, "recruitment:board", "across");
 
   const endDrag = () => {
     held.current = null;
@@ -108,7 +110,10 @@ export function Board({
   };
 
   return (
-    <div className="fr:flex fr:min-h-0 fr:flex-1 fr:gap-2.5 fr:overflow-x-auto fr:pb-2">
+    <div
+      ref={box}
+      className="fr:flex fr:min-h-0 fr:flex-1 fr:gap-2.5 fr:overflow-x-auto fr:pb-2"
+    >
       {columns.map((column, index) => {
         const cards = byColumn.get(column.id) ?? [];
         const labelId = `recruitment-column-${column.id}`;
@@ -146,7 +151,9 @@ export function Board({
               id={labelId}
               className="fr:m-0 fr:flex fr:items-baseline fr:gap-2 fr:px-1 fr:text-label"
             >
-              <span className="fr:truncate fr:font-semibold">{column.label}</span>
+              <span className="fr:truncate fr:font-semibold">
+                {column.label}
+              </span>
               <span className="fr:text-text-muted fr:tabular-nums">
                 {cards.length}
               </span>
@@ -168,6 +175,7 @@ export function Board({
                     ? rushMoveTargets(candidate, movable).map(
                         (stage): MenuEntry => ({
                           label: `${RUSH_MOVE_WORDS.moveTo} ${stage.label}`,
+                          track: "board: move to",
                           icon: <S.goTo />,
                           onSelect: () => onMove(candidate, [stage]),
                         }),
@@ -177,69 +185,68 @@ export function Board({
                 const draggable = canMove && !rushPlacedByBid(candidate);
                 const hasMenu = entries.length > 0;
                 const card = (
-                    <li
-                      key={candidate.id}
-                      // With no name button (no `onOpen`), the card itself
-                      // takes the focus, so a keyboard reaches its "..." and
-                      // Move to.
-                      tabIndex={hasMenu && !onOpen ? 0 : undefined}
-                      aria-label={
-                        hasMenu && !onOpen ? candidate.display_name : undefined
+                  <li
+                    key={candidate.id}
+                    // With no name button (no `onOpen`), the card itself
+                    // takes the focus, so a keyboard reaches its "..." and
+                    // Move to.
+                    tabIndex={hasMenu && !onOpen ? 0 : undefined}
+                    aria-label={
+                      hasMenu && !onOpen ? candidate.display_name : undefined
+                    }
+                    draggable={draggable}
+                    data-card={candidate.id}
+                    onDragStart={(event) => {
+                      held.current = candidate;
+                      setHeldId(candidate.id);
+                      event.dataTransfer?.setData("text/plain", candidate.id);
+                      if (event.dataTransfer) {
+                        event.dataTransfer.effectAllowed = "move";
                       }
-                      draggable={draggable}
-                      data-card={candidate.id}
-                      onDragStart={(event) => {
-                        held.current = candidate;
-                        setHeldId(candidate.id);
-                        event.dataTransfer?.setData("text/plain", candidate.id);
-                        if (event.dataTransfer) {
-                          event.dataTransfer.effectAllowed = "move";
-                        }
-                      }}
-                      onDragEnd={endDrag}
-                      className={cn(
-                        "fr:group fr:relative fr:rounded-tile fr:border fr:border-line fr:bg-raised fr:transition-opacity",
-                        draggable &&
-                          "fr:cursor-grab fr:active:cursor-grabbing",
-                        heldId === candidate.id && "fr:opacity-disabled",
-                        FOCUS_CLASS,
-                      )}
-                    >
-                      <Card
-                        candidate={candidate}
-                        ownerFace={
-                          candidate.owner_id ? (
-                            <Face
-                              size="small"
-                              name={candidate.owner_name}
-                              src={faces.avatarFor(candidate.owner_id)}
-                              tint={faces.avatarTintFor(candidate.owner_id)}
-                            />
-                          ) : (
-                            <span
-                              role="img"
-                              aria-label={RUSH_BOARD_WORDS.noOwner}
-                              className="fr:size-face-small fr:shrink-0 fr:rounded-full fr:border fr:border-dashed fr:border-line-strong"
-                            />
-                          )
-                        }
-                        viewResults={viewResults}
-                        staleDays={staleDays}
-                        today={today}
-                        onOpen={onOpen ? () => onOpen(candidate) : undefined}
-                      />
-                      {/* Shown on hover, and once the card has the focus, so a
-                          keyboard tabs from the card to Move to. */}
-                      {hasMenu ? (
-                        <div className="fr:absolute fr:top-1 fr:right-1 fr:hidden fr:rounded-control fr:bg-raised fr:group-hover:flex fr:group-focus-within:flex">
-                          <MoreMenu
+                    }}
+                    onDragEnd={endDrag}
+                    className={cn(
+                      "fr:group fr:relative fr:rounded-tile fr:border fr:border-line fr:bg-raised fr:transition-opacity",
+                      draggable && "fr:cursor-grab fr:active:cursor-grabbing",
+                      heldId === candidate.id && "fr:opacity-disabled",
+                      FOCUS_CLASS,
+                    )}
+                  >
+                    <Card
+                      candidate={candidate}
+                      ownerFace={
+                        candidate.owner_id ? (
+                          <Face
                             size="small"
-                            label={`${RUSH_BOARD_WORDS.more} ${candidate.display_name}`}
-                            entries={entries}
+                            name={candidate.owner_name}
+                            src={faces.avatarFor(candidate.owner_id)}
+                            tint={faces.avatarTintFor(candidate.owner_id)}
                           />
-                        </div>
-                      ) : null}
-                    </li>
+                        ) : (
+                          <span
+                            role="img"
+                            aria-label={RUSH_BOARD_WORDS.noOwner}
+                            className="fr:size-face-small fr:shrink-0 fr:rounded-full fr:border fr:border-dashed fr:border-line-strong"
+                          />
+                        )
+                      }
+                      viewResults={viewResults}
+                      staleDays={staleDays}
+                      today={today}
+                      onOpen={onOpen ? () => onOpen(candidate) : undefined}
+                    />
+                    {/* Shown on hover, and once the card has the focus, so a
+                          keyboard tabs from the card to Move to. */}
+                    {hasMenu ? (
+                      <div className="fr:absolute fr:top-1 fr:right-1 fr:hidden fr:rounded-control fr:bg-raised fr:group-hover:flex fr:group-focus-within:flex">
+                        <MoreMenu
+                          size="small"
+                          label={`${RUSH_BOARD_WORDS.more} ${candidate.display_name}`}
+                          entries={entries}
+                        />
+                      </div>
+                    ) : null}
+                  </li>
                 );
                 // A right click opens the same menu, when there is one.
                 return hasMenu ? (
@@ -327,7 +334,7 @@ function Card({
         ) : null}
         {mark ? (
           <StatusSymbol
-            status="waiting"
+            status={mark.status}
             word={mark.word}
             // Its 28 press box overhangs the line, so every card is one height.
             className="fr:relative fr:-my-1.5 fr:-mr-1"

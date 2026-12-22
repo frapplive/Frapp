@@ -19,7 +19,16 @@ import {
   View,
 } from "react-native";
 import { CONTROL_WORDS } from "@repo/validation";
-import { color, opacity, radius, size, space, text } from "../theme";
+import {
+  color,
+  entryText,
+  opacity,
+  radius,
+  size,
+  space,
+  text,
+  useEntryPad,
+} from "../theme";
 import type { ControlSize } from "./control-size";
 import { SEARCH_FLOOR_ON_WASH } from "./on-wash";
 import { useAccent } from "./provider";
@@ -55,7 +64,7 @@ export function useFieldControl(): FieldControl | null {
  * "Editing"). The error is one line under it in the destructive tone.
  *
  * Pass `error` only once the member has left the field or pressed the
- * form's commit: an error never shows while they are still typing (P4.5).
+ * form's commit: an error never shows while they are still typing.
  *
  * A screen reader hears an error once, as it appears or changes its words
  * (#6682). It is announced by hand because iOS has no live region, and the
@@ -197,7 +206,8 @@ export function TextField({
       onBlur={control.onBlur}
       style={[
         styles.input,
-        step === "small" && styles.inputSmall,
+        styles.line,
+        step === "small" && styles.lineSmall,
         control.edge,
         disabled && styles.disabled,
       ]}
@@ -215,6 +225,7 @@ export function TextArea({
   ...props
 }: Omit<TextFieldProps, "size"> & { ref?: Ref<TextInput> }) {
   const control = useControl(props);
+  const pad = useEntryPad("body", space[3]);
   return (
     <TextInput
       accessibilityLabelledBy={control.labelId}
@@ -229,6 +240,7 @@ export function TextArea({
       style={[
         styles.input,
         styles.area,
+        pad,
         control.edge,
         disabled && styles.disabled,
       ]}
@@ -331,24 +343,27 @@ const styles = StyleSheet.create({
   // `meta`, muted, as the boards' `.pfl` and web draw it (#6681).
   fieldLabel: { ...text("meta"), color: color.textMuted },
   fieldError: { ...text("meta"), color: color.bad },
+  // What one line and several share: the edge, the fill and the ink.
   input: {
-    height: size.controlLarge,
     paddingHorizontal: size.controlInset,
-    paddingVertical: 0,
     // Round, as the buttons beside it are (#7947), in their one fill with
     // no outline at rest (#8315): focus and an error draw the edge.
     borderRadius: radius.field,
     borderWidth: 1,
     borderColor: color.clear,
     backgroundColor: color.fillControl,
-    ...text("body"),
     color: color.text,
   },
-  inputSmall: { height: size.controlSmall, ...text("label") },
+  // One line, centred in the control's height (`entryText`).
+  line: {
+    height: size.controlLarge,
+    paddingVertical: 0,
+    ...entryText("body"),
+  },
+  lineSmall: { height: size.controlSmall, ...entryText("label") },
   area: {
-    height: "auto",
     minHeight: size.fieldArea,
-    paddingVertical: space[3],
+    ...text("body"),
     // Several lines are a box, not a stretched capsule.
     borderRadius: radius.control,
   },
@@ -378,10 +393,10 @@ const styles = StyleSheet.create({
     flex: 1,
     height: "100%",
     paddingVertical: 0,
-    ...text("body"),
+    ...entryText("body"),
     color: color.text,
   },
-  searchSmallText: { ...text("label") },
+  searchSmallText: { ...entryText("label") },
   clear: {
     width: CLEAR,
     height: CLEAR,

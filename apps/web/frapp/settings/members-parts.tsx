@@ -7,7 +7,7 @@ import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 import { LinkButton } from "../ui/section-header";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /**
  * The pieces Members and invites' views share on web (3F6, #7448): the back
@@ -27,7 +27,11 @@ export function BackLink({
 }) {
   return (
     <div className="fr:mb-2">
-      <LinkButton onClick={onBack} className="fr:inline-flex fr:items-center">
+      <LinkButton
+        track="members-parts: to"
+        onClick={onBack}
+        className="fr:inline-flex fr:items-center"
+      >
         <S.back aria-hidden="true" className="fr:size-icon-small" />
         {to}
       </LinkButton>
@@ -72,7 +76,7 @@ export function OpenName({
 export function useRefuseOffline(): () => boolean {
   const { isOffline } = useNetwork();
   return () => {
-    if (isOffline) toast({ line: MEMBERS_PAGE_WORDS.offline });
+    if (isOffline) errorToast({ line: MEMBERS_PAGE_WORDS.offline });
     return isOffline;
   };
 }

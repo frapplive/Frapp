@@ -7,7 +7,7 @@ import {
   rushMemberOptions,
   rushMovableStages,
   rushMoveTargets,
-  rushOwnerProblem,
+  rushMayBeDuplicate,
   rushRowMark,
   rushStageLabel,
   useChapterRoster,
@@ -19,11 +19,11 @@ import {
   type RushStage,
   type RushTag,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
 import { RUSH_FILTER_WORDS } from "@repo/hooks/rush-filter-rows";
 import {
   RUSH_LIST_DEFAULT_SORT,
   RUSH_LIST_WORDS,
+  rushGiveFailedLine,
   rushGiveToChoices,
   rushListNextSort,
   rushListSorted,
@@ -36,13 +36,14 @@ import {
   formatRushDay,
   formatRushRatingAverage,
 } from "@repo/validation";
+import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
 import { useElementWidth } from "../ui/element-width";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 export type ProspectListProps = {
   stages: readonly RushStage[];
@@ -79,7 +80,7 @@ type Foldable = "lastContact" | "rating" | "owner" | "followUp";
 /**
  * Below what width each column folds, least read first, on the list's own
  * width: beside chat the list is often under 600, and a table that scrolls
- * sideways hides the row's "..." off the edge (rulebook, 11-24). Name, Stage
+ * sideways hides the row's "..." off the edge. Name, Stage
  * and the "..." always show; the prospect's pane holds every fact a folded
  * column drops. Follow-up's width holds the closed list's reason too.
  */
@@ -153,13 +154,17 @@ export function ProspectList({
     ownerName: string | null,
   ) =>
     setOwner.mutate(
-      { candidateId: candidate.id, ownerId, ownerName },
+      {
+        candidateId: candidate.id,
+        ownerId,
+        ownerName,
+        onlyIfUnowned: candidate.owner_id === null,
+      },
       {
         onError: (error) =>
-          toast({
-            line: `${RUSH_LIST_WORDS.giveFailed(candidate.display_name)}. ${
-              rushOwnerProblem(error) ?? errorCopy(error)
-            }`,
+          errorToast({
+            line: rushGiveFailedLine(candidate.display_name, error),
+            track: "list: give failed",
           }),
       },
     );
@@ -177,6 +182,7 @@ export function ProspectList({
       ...(canMove
         ? rushMoveTargets(candidate, movable).map((stage): MenuEntry => ({
             label: `${RUSH_MOVE_WORDS.moveTo} ${stage.label}`,
+            track: "list: move to",
             icon: <S.goTo />,
             onSelect: () => onMove(candidate, [stage]),
           }))
@@ -189,6 +195,7 @@ export function ProspectList({
               onSelect: () => undefined,
               submenu: choices.map((choice): MenuEntry => ({
                 label: choice.label,
+                track: "list: choice label",
                 icon: <S.person />,
                 onSelect: () =>
                   give(candidate, choice.ownerId, choice.ownerName),
@@ -280,6 +287,9 @@ export function ProspectList({
                     >
                       {candidate.display_name}
                     </button>
+                    {rushMayBeDuplicate(candidate) ? (
+                      <StatusSymbol status="duplicate" className="fr:-ml-2" />
+                    ) : null}
                   </span>
                 </Cell>
                 <Cell muted>

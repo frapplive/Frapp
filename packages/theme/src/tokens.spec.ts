@@ -23,6 +23,7 @@ import {
 import {
   accent,
   color,
+  composerAnatomy,
   eventTypeColor,
   faceTint,
   fontWeight,
@@ -72,6 +73,106 @@ describe("frapp.css is tokens.ts, written out", () => {
     );
     const repeated = names.filter((name, i) => names.indexOf(name) !== i);
     expect(repeated).toEqual([]);
+  });
+});
+
+describe("web text-size scaling (rem units)", () => {
+  const vars = new Map(
+    frappThemeVars().flatMap(([, lines]) => lines),
+  );
+  const REM_SIZE_KEYS = [
+    "control",
+    "controlSmall",
+    "controlLarge",
+    "chip",
+    "row",
+    "rowCompact",
+    "rowLarge",
+    "navRow",
+    "navRowDense",
+    "menuRow",
+    "paneHeader",
+    "paneHeaderCompact",
+    "faceSmall",
+    "face",
+    "faceMedium",
+    "faceLarge",
+    "faceCard",
+    "facePortrait",
+    "mark",
+    "markWide",
+    "count",
+    "countSmall",
+    "fieldArea",
+    "fieldAreaTall",
+  ] as const;
+
+  it("emits all 12 type roles (font size and line height) in rem matching tokens.ts at 16px", () => {
+    const roles = Object.entries(type);
+    expect(roles).toHaveLength(12);
+    for (const [key, role] of roles) {
+      const sizeVar = `--text-${tokenName(key)}`;
+      const lineVar = `${sizeVar}--line-height`;
+      const sizeVal = vars.get(sizeVar);
+      const lineVal = vars.get(lineVar);
+      expect(sizeVal, sizeVar).toMatch(/^\d+(?:\.\d+)?rem$/);
+      expect(lineVal, lineVar).toMatch(/^\d+(?:\.\d+)?rem$/);
+      expect(Number.parseFloat(sizeVal!) * 16, sizeVar).toBe(role.size);
+      expect(Number.parseFloat(lineVal!) * 16, lineVar).toBe(role.lineHeight);
+    }
+  });
+
+  it("emits all 24 text-bearing size/height tokens and composer fieldMax in rem matching tokens.ts at 16px", () => {
+    expect(REM_SIZE_KEYS).toHaveLength(24);
+    for (const key of REM_SIZE_KEYS) {
+      const name = `--spacing-${tokenName(key)}`;
+      const value = vars.get(name);
+      expect(value, name).toMatch(/^\d+(?:\.\d+)?rem$/);
+      expect(Number.parseFloat(value!) * 16, name).toBe(size[key]);
+    }
+    const composerMax = vars.get("--spacing-composer-field-max");
+    expect(composerMax, "--spacing-composer-field-max").toMatch(
+      /^\d+(?:\.\d+)?rem$/,
+    );
+    expect(
+      Number.parseFloat(composerMax!) * 16,
+      "--spacing-composer-field-max",
+    ).toBe(composerAnatomy.fieldMax);
+  });
+
+  it("keeps non-text-bearing spacing, size, radius, composer anatomy and blur tokens in px", () => {
+    const remSizeNames = new Set(
+      REM_SIZE_KEYS.map((key) => `--spacing-${tokenName(key)}`),
+    );
+    expect(vars.get("--spacing-face-tiny")).toBe(`${size.faceTiny}px`);
+    for (const key of Object.keys(size)) {
+      const name = `--spacing-${tokenName(key)}`;
+      if (remSizeNames.has(name)) continue;
+      expect(vars.get(name), name).toMatch(/^\d+(?:\.\d+)?px$/);
+    }
+    for (const key of [
+      "inset",
+      "fieldStart",
+      "gap",
+      "fieldPad",
+      "rowGap",
+      "lines",
+      "uploadTile",
+      "uploadGap",
+      "uploadRing",
+    ] as const) {
+      const name = `--spacing-composer-${tokenName(key)}`;
+      expect(vars.get(name), name).toMatch(/^\d+(?:\.\d+)?px$/);
+    }
+    for (const key of Object.keys(space)) {
+      const name = `--spacing-${tokenName(key)}`;
+      expect(vars.get(name), name).toMatch(/^\d+(?:\.\d+)?px$/);
+    }
+    for (const key of Object.keys(radius)) {
+      const name = `--radius-${tokenName(key)}`;
+      expect(vars.get(name), name).toMatch(/^\d+(?:\.\d+)?px$/);
+    }
+    expect(vars.get("--blur-chrome-glass")).toMatch(/^\d+(?:\.\d+)?px$/);
   });
 });
 
@@ -616,7 +717,7 @@ describe("what the browser and the system draw is styled from the tokens", () =>
     expect(thumb).toContain(`border: ${scrollbar.inset}px solid transparent`);
     expect(css).toContain(`background-color: ${scrollbar.thumb}`);
     expect(css).toContain(`background-color: ${scrollbar.thumbHover}`);
-    // Its own rules never read the chapter's palette (principle 25).
+    // Its own rules never read the chapter's palette.
     const bars = css.slice(css.indexOf("/* Scroll bars"));
     expect(bars).not.toContain("--accent-");
     expect(scrollbar.width - 2 * scrollbar.inset).toBeGreaterThan(0);

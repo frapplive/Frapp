@@ -3,7 +3,7 @@ import type { ScriptedHandler } from './scripted-language-model';
 /**
  * The scripted adapter's reply for `ask.dictation` (#5276), so dictation's
  * cleanup can be walked locally with no key
- * (`AI_ENABLED=true AI_PROVIDER=scripted`).
+ * (`AI_PROVIDER=scripted`).
  *
  * It is not a model and proves nothing about one. It reads the words between
  * the fence the prompt puts them in (`ask-dictation-prompt.ts`), drops "um"

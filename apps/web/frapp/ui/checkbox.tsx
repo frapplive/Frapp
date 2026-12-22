@@ -9,6 +9,7 @@ import {
 } from "./choice-mark";
 import { cn } from "./cn";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
+import { pressAttributes, wordsOf } from "./press-name";
 
 /**
  * A checkbox: one thing agreed to or picked, with its words beside it (the
@@ -29,6 +30,7 @@ export function Checkbox({
   onCheckedChange,
   disabled = false,
   children,
+  track,
   className,
 }: {
   checked: boolean;
@@ -36,11 +38,17 @@ export function Checkbox({
   disabled?: boolean;
   /** The words it answers, as its label. */
   children: ReactNode;
+  /** Its recorded name when its words are built at runtime (`press-name.ts`). */
+  track?: string;
   className?: string;
 }) {
   const id = useId();
   return (
-    <div className={cn("fr:flex fr:items-start fr:gap-3", className)}>
+    <div
+      // On the row, so a press on the box or on its words carries it.
+      {...pressAttributes(track ?? wordsOf(children))}
+      className={cn("fr:flex fr:items-start fr:gap-3", className)}
+    >
       {/* The box sits on the first line of its words, whatever they wrap to. */}
       <span className="fr:relative fr:mt-px fr:flex fr:size-icon fr:shrink-0">
         <input

@@ -9,8 +9,9 @@ import {
   type PhotoAlbumSummary,
 } from "@repo/hooks";
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { matchesWordStarts } from "@repo/hooks/fuzzy-match";
+import { useKeptView } from "@repo/hooks/kept-view";
 import {
   DOCKED_PANELS,
   PHOTOS_COPY,
@@ -19,7 +20,6 @@ import {
   deleteAlbumConfirm,
   nothingForLine,
   photoCountLabel,
-  photosFailure,
   searchAlbumsLabel,
 } from "@repo/validation";
 import {
@@ -29,6 +29,7 @@ import {
 } from "@/lib/address/address";
 import { toastLine } from "../root/toast-bridge";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
+import { useRecordBack } from "../shell/place-address";
 import { useShellAccess } from "../shell/use-shell-access";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -36,7 +37,7 @@ import { Pane, PaneBody } from "../ui/pane";
 import { NewButton, PaneHeader } from "../ui/pane-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { AddPhotosPane } from "./add-photos";
 import {
   AlbumTitleDialog,
@@ -89,7 +90,7 @@ export function PhotosPage() {
     title: string;
   } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useKeptView("photos:search", "");
 
   const params = useSearchParams();
   const openId = params.get(A.album);
@@ -98,7 +99,10 @@ export function PhotosPage() {
   // reopens what was closed (`@/lib/address/address`).
   const openAlbum = (id: string) =>
     pushAddress({ [A.album]: id, [A.panel]: null });
-  const closeAlbum = () => closeAddress([A.album, A.panel]);
+  const albumBack = useRecordBack({
+    to: PHOTOS_COPY.title,
+    onBack: () => closeAddress([A.album, A.panel]),
+  });
   const openAdd = () => pushAddress({ [A.panel]: ADD_PANEL });
   const closeAdd = () => closeAddress([A.panel]);
 
@@ -131,16 +135,16 @@ export function PhotosPage() {
     setBusyId(album.id);
     try {
       await deleteAlbum.mutateAsync(album.id);
-      if (openId === album.id) closeAlbum();
+      if (openId === album.id) albumBack.onBack();
     } catch (error) {
-      toast({
+      errorToast({
         line: toastLine(
-          photosFailure(
-            PHOTOS_WRITE_FAILED.delete,
-            errorCopy(error, undefined, { serverWritesForMembers: true }),
-          ),
+          failureLine(error, PHOTOS_WRITE_FAILED.delete, {
+            serverWritesForMembers: true,
+          }),
           null,
         ),
+        track: "photos-page: toast line",
       });
     } finally {
       setBusyId(null);
@@ -195,7 +199,7 @@ export function PhotosPage() {
               key={openId}
               albumId={openId}
               knownTitle={knownTitle}
-              onBack={closeAlbum}
+              back={albumBack}
               onAdd={openAdd}
               onRename={rename}
               onDelete={(album) =>
@@ -272,7 +276,7 @@ export function PhotosPage() {
           }
           onClose={onClose}
         />
-        <PaneBody>
+        <PaneBody keep="photos">
           {deadAlbum !== null ? (
             // An album the address names that isn't here (web README § Addresses).
             <p

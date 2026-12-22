@@ -19,15 +19,15 @@ import {
 } from "@repo/hooks/rush-bid-strip";
 import { CONTROL_WORDS, RUSH_BID_RESCIND_REASON_MAX } from "@repo/validation";
 import { Button } from "../ui/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog, DialogCancel } from "../ui/dialog";
 import { Field, TextArea, TextField } from "../ui/field";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { failed } from "./failed";
 
-const say = (line: string) => toast({ line });
+const say = tellAs("bid-strip: line");
 
 /** Each bid row's symbol on the web. */
 const ICONS: Record<RushBidRowKind, ReactNode> = {
@@ -179,6 +179,7 @@ export function useProspectBid(
         onOpenChange={(open) => setAsking(open ? "accept" : null)}
       />
       <Dialog
+        track="bid-strip: decline question"
         open={asking === "decline"}
         onOpenChange={(open) => setAsking(open ? "decline" : null)}
         title={RUSH_BID_WORDS.declineQuestion(name)}
@@ -296,17 +297,17 @@ function RescindDialog({
   const why = useRushRescindReason();
   return (
     <Dialog
+      track="bid-strip: rescind question"
       open={open}
       onOpenChange={(next) => {
         if (!next) onCancel();
       }}
+      changed={why.reason.trim() !== ""}
       title={RUSH_BID_WORDS.rescindQuestion(name)}
       line={RUSH_BID_WORDS.rescindLine}
       actions={
         <>
-          <Button variant="quiet" onClick={onCancel}>
-            {CONTROL_WORDS.cancel}
-          </Button>
+          <DialogCancel />
           <Button
             variant="danger"
             unmet={why.unmet}

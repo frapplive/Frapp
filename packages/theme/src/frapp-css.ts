@@ -22,7 +22,9 @@ import {
   shadow,
   type Shadow,
   size,
+  type SizeToken,
   space,
+  timing,
   type,
   wash,
 } from "./tokens";
@@ -56,6 +58,41 @@ export function tokenName(key: string | number): string {
 }
 
 const px = (value: number): string => (value === 0 ? "0px" : `${value}px`);
+
+const rem = (value: number): string => (value === 0 ? "0rem" : `${value / 16}rem`);
+
+/**
+ * Text-bearing size and height tokens emitted in `rem` so controls, rows,
+ * chips, pane headers, initial/count boxes, and growing-field line caps scale
+ * with the browser's default text size alongside the type roles, while
+ * side-by-side controls keep one height per size (#6706).
+ */
+const REM_SIZES: ReadonlySet<SizeToken> = new Set([
+  "control",
+  "controlSmall",
+  "controlLarge",
+  "chip",
+  "row",
+  "rowCompact",
+  "rowLarge",
+  "navRow",
+  "navRowDense",
+  "menuRow",
+  "paneHeader",
+  "paneHeaderCompact",
+  "faceSmall",
+  "face",
+  "faceMedium",
+  "faceLarge",
+  "faceCard",
+  "facePortrait",
+  "mark",
+  "markWide",
+  "count",
+  "countSmall",
+  "fieldArea",
+  "fieldAreaTall",
+]);
 
 /**
  * The custom properties a chapter's own palette is written under at runtime
@@ -162,7 +199,11 @@ export function frappThemeVars(): readonly (readonly [
       "Sizes with a job",
       [
         ...Object.entries(size).map(
-          ([key, value]) => [`--spacing-${tokenName(key)}`, px(value)] as const,
+          ([key, value]) =>
+            [
+              `--spacing-${tokenName(key)}`,
+              REM_SIZES.has(key as SizeToken) ? rem(value) : px(value),
+            ] as const,
         ),
         ["--spacing-emoji", `${emoji.inText}em`] as const,
       ],
@@ -204,7 +245,9 @@ export function frappThemeVars(): readonly (readonly [
         (key) =>
           [
             `--spacing-composer-${tokenName(key)}`,
-            px(composerAnatomy[key]),
+            key === "fieldMax"
+              ? rem(composerAnatomy[key])
+              : px(composerAnatomy[key]),
           ] as const,
       ),
     ],
@@ -214,6 +257,15 @@ export function frappThemeVars(): readonly (readonly [
         (key) =>
           [`--spacing-reply-${tokenName(key)}`, px(replyAnatomy[key])] as const,
       ),
+    ],
+    [
+      // `fr:max-rail:` and `fr:max-narrow:`, for what is drawn before any
+      // code runs; the running shell reads the same widths (`useWindowForm`).
+      "The window widths the shell folds at",
+      [
+        ["--breakpoint-rail", px(size.windowRail)] as const,
+        ["--breakpoint-narrow", px(size.windowNarrow)] as const,
+      ],
     ],
     [
       "Radius",
@@ -242,8 +294,8 @@ export function frappThemeVars(): readonly (readonly [
         ...Object.entries(type).flatMap(([key, role]) => {
           const name = `--text-${tokenName(key)}`;
           return [
-            [name, px(role.size)] as const,
-            [`${name}--line-height`, px(role.lineHeight)] as const,
+            [name, rem(role.size)] as const,
+            [`${name}--line-height`, rem(role.lineHeight)] as const,
             [`${name}--font-weight`, String(fontWeight[role.weight])] as const,
             [`${name}--letter-spacing`, `${role.tracking}em`] as const,
           ];
@@ -309,6 +361,7 @@ export function frappThemeVars(): readonly (readonly [
           "--default-transition-timing-function",
           `cubic-bezier(${curve[motion.micro.curve].join(", ")})`,
         ] as const,
+        ["--animate-spin", `frapp-spin ${timing.spin}ms linear infinite`] as const,
       ],
     ],
   ];
@@ -352,6 +405,8 @@ export function renderFrappBase(): string {
       "   * Android, the desktop app). Only the vertical axis: the trackpad's\n" +
       "   * sideways swipe still goes back and forward. */",
     rule("html,\n  body", ["overscroll-behavior-y: none"]),
+    "  /* One turn, for `animate-spin`: a file on its way up. */",
+    "  @keyframes frapp-spin {\n    to {\n      transform: rotate(360deg);\n    }\n  }",
     "  /* Selected text, and the caret: the chapter's colour, as on the phone's\n" +
       "   * fields. The highlight is the chapter's edge colour, a step brighter\n" +
       "   * than the tint a selected row or mention already wears, so a\n" +

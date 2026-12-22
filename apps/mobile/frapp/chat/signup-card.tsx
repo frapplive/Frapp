@@ -42,7 +42,7 @@ import {
   CardType,
 } from "../ui/message-card";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import type { RowKit } from "./row-kit";
 
 /**
@@ -130,7 +130,7 @@ export function SignupCard({
       MORE_CARD_WORDS.exportTitle,
     );
     setExporting(false);
-    if (!shared) toast({ line: MORE_CARD_WORDS.exportFailed });
+    if (!shared) errorToast({ line: MORE_CARD_WORDS.exportFailed });
   };
 
   return (

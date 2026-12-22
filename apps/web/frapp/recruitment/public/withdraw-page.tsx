@@ -1,16 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { failureLine } from "@repo/hooks/error-copy";
+import { useRef, useState } from "react";
 import {
   useInterestFormWithdrawalPreview,
   useWithdrawInterestForm,
   type InterestFormWithdrawalScope,
 } from "@repo/hooks";
+import { statusOf } from "@repo/api-sdk";
 import { INTEREST_FORM_WITHDRAW_COPY as COPY } from "@repo/validation";
 import { Button } from "../../ui/button";
 import { cn } from "../../ui/cn";
+import {
+  actionFailure,
+  type ActionFailure,
+  useFailureToast,
+} from "../../ui/failure-toast";
 import { Group } from "../../ui/row";
-import { Skeleton, SkeletonLine } from "../../ui/states";
+import { ErrorCard, Skeleton, SkeletonLine } from "../../ui/states";
 import { useFragmentToken } from "./fragment-token";
 import { PublicNotice } from "./public-header";
 import { Radio } from "./radio";
@@ -51,12 +58,31 @@ function Withdraw({ token }: { token: string }) {
   const [scope, setScope] = useState<InterestFormWithdrawalScope | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [done, setDone] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [gone, setGone] = useState(false);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
+  const again = useRef<() => void>(undefined);
+  useFailureToast(failure, {
+    track: "withdraw-page: withdraw failed",
+    retry: () => again.current?.(),
+  });
 
   // Done first: the link is spent once it worked, and a refetch of its
   // preview (on reconnecting) fails without unsaying what happened.
   if (done) return <PublicNotice title={COPY.title} body={done} />;
+  if (gone) return <LinkGone />;
   if (preview.isPending) return <Opening />;
+  if (preview.isError && !preview.data) {
+    const status = statusOf(preview.error);
+    if (status === 404 || status === 400) return <LinkGone />;
+    return (
+      <ErrorCard
+        title={COPY.loadFailedTitle}
+        error={preview.error}
+        onRetry={() => void preview.refetch()}
+        retrying={preview.isFetching}
+      />
+    );
+  }
   if (!preview.data) return <LinkGone />;
 
   const chapter = preview.data.chapter_name;
@@ -82,7 +108,7 @@ function Withdraw({ token }: { token: string }) {
 
   function run() {
     if (!scope) return;
-    setError(null);
+    setFailure(null);
     withdraw.mutate(
       { token, scope },
       {
@@ -92,7 +118,15 @@ function Withdraw({ token }: { token: string }) {
               ? COPY.doneChapter(chapter)
               : COPY.doneEverywhere,
           ),
-        onError: () => setError(COPY.failed),
+        onError: (error) => {
+          const status = statusOf(error);
+          if (status === 400 || status === 404) {
+            setGone(true);
+            return;
+          }
+          again.current = run;
+          setFailure(actionFailure(error, failureLine(error, COPY.failed)));
+        },
       },
     );
   }
@@ -113,13 +147,6 @@ function Withdraw({ token }: { token: string }) {
               ? COPY.confirmChapter(chapter)
               : COPY.confirmEverywhere}
           </p>
-          <div aria-live="polite">
-            {error ? (
-              <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-                {error}
-              </p>
-            ) : null}
-          </div>
           <div className="fr:flex fr:items-center fr:gap-2">
             <Button
               type="button"
@@ -132,7 +159,11 @@ function Withdraw({ token }: { token: string }) {
             <Button
               type="button"
               disabled={withdraw.isPending}
-              onClick={() => setConfirming(false)}
+              onClick={() => {
+                // Its Try again would withdraw from the choice gone back on.
+                setFailure(null);
+                setConfirming(false);
+              }}
             >
               {COPY.back}
             </Button>

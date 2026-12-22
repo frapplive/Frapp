@@ -27,6 +27,7 @@ import {
 } from "../../routes";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
+import { useFailureToast } from "../../ui/failure-toast";
 import { ErrorCard } from "../../ui/states";
 import { House } from "../house";
 import { JoinHolding } from "./invite-flow";
@@ -71,6 +72,14 @@ export function NoChapter() {
   const [asks, setAsks] = useState(0);
   const [leaveFailed, setLeaveFailed] = useState(false);
   const leave = useLeaveAccount({ onFailed: () => setLeaveFailed(true) });
+  const signOut = () => {
+    setLeaveFailed(false);
+    void leave.signOut();
+  };
+  useFailureToast(
+    leaveFailed ? { line: TERMS_PROMPT_COPY.signOutFailed, retry: true } : null,
+    { track: "no-chapter: sign out failed", retry: signOut },
+  );
 
   const memberships = Array.isArray(chapters.data) ? chapters.data : [];
   // School chapters draw with the page, never under its buttons after.
@@ -114,7 +123,7 @@ export function NoChapter() {
       <JoinFrame
         label={JOIN_WORDS.noChapterEyebrow}
         heading={null}
-        house={(width) => <House state="outline" width={width} />}
+        house={(width) => <House state="empty" width={width} />}
         panel={<ErrorCard onRetry={session.recheck} />}
       />
     );
@@ -135,11 +144,7 @@ export function NoChapter() {
         pasting={pasting}
         onPaste={() => setPasting(true)}
         leaving={leave.leaving === "sign-out"}
-        leaveFailed={leaveFailed}
-        onSignInAnotherWay={() => {
-          setLeaveFailed(false);
-          void leave.signOut();
-        }}
+        onSignInAnotherWay={signOut}
       />
     );
   }
@@ -157,7 +162,7 @@ export function NoChapter() {
           line={current ? JOIN_WORDS.anotherLine(current) : null}
         />
       }
-      house={(width) => <House state="outline" width={width} />}
+      house={(width) => <House state="empty" width={width} />}
       panel={
         <>
           {waiting.length > 0 ? (
@@ -211,6 +216,7 @@ export function NoChapter() {
           )}
           {current ? (
             <Button
+              track="no-chapter: open"
               variant="plain"
               className="fr:w-full"
               onClick={() => router.replace(HOME_PATH)}
@@ -218,13 +224,23 @@ export function NoChapter() {
               {JOIN_WORDS.open(current)}
             </Button>
           ) : (
-            <Button asChild variant="plain" className="fr:w-full">
+            <Button
+              track="no-chapter: "
+              asChild
+              variant="plain"
+              className="fr:w-full"
+            >
               {/* The founder's house (Cutover 4.4, #6562). */}
               <a href={FOUND_PATH}>{JOIN_WORDS.startChapter}</a>
             </Button>
           )}
           {current ? null : (
-            <Button asChild variant="plain" className="fr:w-full">
+            <Button
+              track="no-chapter: "
+              asChild
+              variant="plain"
+              className="fr:w-full"
+            >
               {/* A council's officer starts it the same way (#5933). */}
               <a href={START_COUNCIL_PATH}>{START_COUNCIL_ENTRY.action}</a>
             </Button>
@@ -234,21 +250,10 @@ export function NoChapter() {
             size="small"
             className="fr:self-center"
             pending={leave.leaving === "sign-out"}
-            onClick={() => {
-              setLeaveFailed(false);
-              void leave.signOut();
-            }}
+            onClick={signOut}
           >
             {SHELL_WORDS.signOut}
           </Button>
-          {leaveFailed ? (
-            <p
-              role="alert"
-              className="fr:m-0 fr:text-center fr:text-meta fr:text-bad"
-            >
-              {TERMS_PROMPT_COPY.signOutFailed}
-            </p>
-          ) : null}
         </>
       }
     />
@@ -267,14 +272,12 @@ function RelayAccount({
   pasting,
   onPaste,
   leaving,
-  leaveFailed,
   onSignInAnotherWay,
 }: {
   email: string;
   pasting: boolean;
   onPaste: () => void;
   leaving: boolean;
-  leaveFailed: boolean;
   onSignInAnotherWay: () => void;
 }) {
   return (
@@ -288,7 +291,7 @@ function RelayAccount({
           line={SIGN_IN_WORDS.signedInAs(email)}
         />
       }
-      house={(width) => <House state="outline" width={width} />}
+      house={(width) => <House state="empty" width={width} />}
       panel={
         <>
           <section
@@ -320,14 +323,6 @@ function RelayAccount({
           <Button asChild variant="plain" className="fr:w-full">
             <a href={FOUND_PATH}>{JOIN_WORDS.startChapter}</a>
           </Button>
-          {leaveFailed ? (
-            <p
-              role="alert"
-              className="fr:m-0 fr:text-center fr:text-meta fr:text-bad"
-            >
-              {TERMS_PROMPT_COPY.signOutFailed}
-            </p>
-          ) : null}
         </>
       }
     />

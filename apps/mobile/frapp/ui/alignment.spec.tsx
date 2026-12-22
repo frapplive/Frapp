@@ -214,6 +214,36 @@ describe("one inset inside a box", () => {
     ]);
   });
 
+  it("one line of typed words is centred by the field, not by a line height (an iPhone sets a tall line's words low)", async () => {
+    await draw(
+      <>
+        <Field label="Name">
+          <TextField />
+          <TextField size="small" />
+        </Field>
+        <SearchField value="" onChange={() => {}} />
+        <SearchField value="" onChange={() => {}} size="small" />
+      </>,
+    );
+    for (const field of hosts("TextInput")) {
+      expect(drawn(field)).not.toHaveProperty("lineHeight");
+      expect(drawn(field).paddingVertical).toBe(0);
+    }
+  });
+
+  it("a text area's words keep their line, with the room an iPhone leaves over them moved under", async () => {
+    await draw(
+      <Field label="Why">
+        <TextArea />
+      </Field>,
+    );
+    const area = drawn(hosts("TextInput")[0]!);
+    expect(area.lineHeight).toBe(22);
+    expect(area.paddingTop).toBeCloseTo(space[3] - 2);
+    expect(area.paddingBottom).toBeCloseTo(space[3] + 2);
+    expect(area).not.toHaveProperty("height");
+  });
+
   it("a search box's symbol starts at it at either size", async () => {
     await draw(
       <>

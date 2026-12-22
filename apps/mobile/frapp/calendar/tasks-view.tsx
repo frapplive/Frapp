@@ -13,9 +13,10 @@ import {
   type TaskViewScope,
   type TaskViewSection,
 } from "@repo/hooks/calendar-task-view";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
+import { useKeptView } from "@repo/hooks/kept-view";
 import { claimedTaskId } from "@repo/hooks/open-task-lines";
-import type { TaskRowModel } from "@repo/hooks/task-page";
+import { rowIsOverdue, type TaskRowModel } from "@repo/hooks/task-page";
 import { lingerInView, useTaskTicks } from "@repo/hooks/task-ticks";
 import { useNudgeTasks } from "@repo/hooks/use-task-nudges";
 import { nudgePeopleLine, TASK_NUDGE_WORDS } from "@repo/validation";
@@ -36,7 +37,9 @@ import { Choice } from "../ui/segments";
 import { useScrollToView } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, tellNoticeAs, toast } from "../ui/toast";
+
+const TELL_TICKED = tellNoticeAs("tasks-view: tick");
 
 function openTask(taskId: string) {
   router.push(asRoute(taskPath(taskId)));
@@ -73,7 +76,7 @@ export function TasksView({
   onScope: (scope: TaskViewScope) => void;
   posting?: string;
 }) {
-  const ticks = useTaskTicks(toast);
+  const ticks = useTaskTicks(TELL_TICKED);
   const sections = lingerInView(view.sections, ticks.lingering);
   let body;
   if (view.failed) {
@@ -109,6 +112,7 @@ export function TasksView({
       <TasksSection
         key={section.key}
         section={section}
+        scope={scope}
         sectionAt={sectionAt}
         posting={posting}
         ticks={ticks}
@@ -165,12 +169,15 @@ function NudgeAll({ nudge }: { nudge: TaskNudgeAll }) {
           send.mutate(asked.byPerson, {
             onSuccess: (done) => {
               setAsked(null);
-              toast({ line: TASK_NUDGE_WORDS.sentMany(done.people) });
+              toast({
+                line: TASK_NUDGE_WORDS.sentMany(done.people),
+                track: "tasks-view: sent many",
+              });
             },
             onError: (error) => {
               setAsked(null);
-              toast({
-                line: `${TASK_NUDGE_WORDS.failed} ${errorCopy(error)}`,
+              errorToast({
+                line: failureLine(error, TASK_NUDGE_WORDS.failed),
               });
             },
           });
@@ -182,18 +189,23 @@ function NudgeAll({ nudge }: { nudge: TaskNudgeAll }) {
 
 function TasksSection({
   section,
+  scope,
   sectionAt,
   posting,
   ticks,
 }: {
   section: TaskViewSection;
+  scope: TaskViewScope;
   sectionAt: number;
   posting?: string;
   ticks: Ticks;
 }) {
   // A held posting past the first few opens the section whole, worked out
   // each render, so one a refetch adds later is still shown.
-  const [showAll, setShowAll] = useState(false);
+  const [showAll, setShowAll] = useKeptView(
+    `calendar:tasks:${scope}:${section.key}`,
+    false,
+  );
   const shown = shownTaskViewRows(section.rows, { showAll, posting });
   const all = shown.whole;
   const many = shown.many;
@@ -209,6 +221,7 @@ function TasksSection({
               {section.nudgeAll ? <NudgeAll nudge={section.nudgeAll} /> : null}
               {many ? (
                 <LinkButton
+                  track="tasks-view: show fewer"
                   label={
                     all
                       ? TASK_VIEW_WORDS.showFewer
@@ -367,7 +380,7 @@ function Tick({
       hitSlop={space[2]}
       onPress={() => onPress(task)}
     >
-      <TaskCircle overdue={!done && task.isOverdue} done={done} />
+      <TaskCircle overdue={!done && rowIsOverdue(task)} done={done} />
     </Pressable>
   );
 }
@@ -422,7 +435,11 @@ function OpenRow({ row, held = false }: { row: OpenTaskRow; held?: boolean }) {
                   const id = claimedTaskId(data);
                   if (id) openTask(id);
                 },
-                onError: (error) => toast({ line: claimProblem(error) }),
+                onError: (error) =>
+                  errorToast({
+                    line: claimProblem(error),
+                    track: "tasks-view: claim problem",
+                  }),
               })
             }
           />

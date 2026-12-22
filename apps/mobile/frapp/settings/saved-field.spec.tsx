@@ -1,6 +1,11 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -61,12 +66,17 @@ describe("the phone's SavedField", () => {
   });
 
   it("puts the stored text back and says why when a save fails", async () => {
-    const onSave = vi.fn(async () => "Couldn't save. Try again.");
+    const onSave = vi.fn(async () => "Couldn't save.");
     await draw(<SavedField label="Name" value="Alpha" onSave={onSave} />);
     await type("Beta");
     await act(async () => input().props.onBlur());
     expect(input().props.value).toBe("Alpha");
-    expect(screenText(tree!)).toContain("Couldn't save. Try again.");
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: "Couldn't save.",
+      }),
+    );
     expect(saidSaved()).toBe(false);
   });
 

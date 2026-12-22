@@ -1,3 +1,4 @@
+import { failureLine } from "./error-copy";
 import {
   grantedRoleNames,
   inviteRoleLabel,
@@ -8,7 +9,8 @@ import {
   type useDefaultInviteRole,
   type useJoinLink,
 } from "./members-settings";
-import type { Say } from "./screen-model-deps";
+import type { CopyState } from "./use-copy-state";
+import type { Tell } from "./use-failure-line";
 import { chapterLinkExpiryLabel } from "./use-invites";
 
 /*
@@ -35,7 +37,7 @@ type JoinLink = ReturnType<typeof useJoinLink>;
 /**
  * The join link's switch and its live links. Turning it says which way it
  * failed; Copy link writes the whole join address (`mint`, each app's own,
- * from the token), never the token alone (rulebook § 4).
+ * from the token), never the token alone.
  */
 export function joinLinkControls({
   link,
@@ -43,22 +45,29 @@ export function joinLinkControls({
   refuseOffline,
   say,
   mint,
-  copy,
+  copying,
 }: {
   link: JoinLink;
   choices: readonly InviteRoleChoice[];
   refuseOffline: () => boolean;
-  say: Say;
+  say: Tell;
   mint: (token: string) => string;
-  copy: (text: string, done: string, failed: string) => void;
+  /** Each app's `useCopying`: a link's own button says how its copy went. */
+  copying: CopyState;
 }) {
   return {
     turn: (next: boolean) => {
       if (refuseOffline()) return;
       link
         .turn(next)
-        .catch(() =>
-          say(next ? WORDS.joinLinkOnFailed : WORDS.joinLinkOffFailed),
+        .catch((error: unknown) =>
+          say(
+            failureLine(
+              error,
+              next ? WORDS.joinLinkOnFailed : WORDS.joinLinkOffFailed,
+            ),
+            "failed",
+          ),
         );
     },
     /** Off with no role to make one at: says why the switch is held. */
@@ -69,18 +78,12 @@ export function joinLinkControls({
         grantedRoleNames(entry.role, entry.extraRoles)
           .map((name) => inviteRoleLabel(name, choices))
           .join(", "),
-        chapterLinkExpiryLabel(entry),
       ),
-    copyLink: (entry: JoinLink["links"][number]) => {
-      let url: string;
-      try {
-        url = mint(entry.token);
-      } catch {
-        say(WORDS.copyLinkFailed);
-        return;
-      }
-      copy(url, WORDS.linkCopied, WORDS.copyLinkFailed);
-    },
+    /** A line of its own, so the date is never cut beside the button. */
+    rowMeta: chapterLinkExpiryLabel,
+    copyLink: (entry: JoinLink["links"][number]) =>
+      void copying.copy(entry.id, () => mint(entry.token), "Copy join link"),
+    copyShown: (entry: JoinLink["links"][number]) => copying.shownFor(entry.id),
   };
 }
 
@@ -102,7 +105,7 @@ export function defaultRolePicker({
   pending: boolean;
   isOffline: boolean;
   patch: ConfigPatch;
-  say: Say;
+  say: Tell;
 }) {
   const options = [
     { value: NO_ROLE, label: WORDS.noDefaultRole },
@@ -125,6 +128,8 @@ export function defaultRolePicker({
     onChange: (next: string) =>
       patch
         .mutateAsync({ default_invite_role_id: next === NO_ROLE ? null : next })
-        .catch(() => say(WORDS.defaultRoleFailed)),
+        .catch((error: unknown) =>
+          say(failureLine(error, WORDS.defaultRoleFailed), "failed"),
+        ),
   };
 }

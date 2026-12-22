@@ -33,9 +33,9 @@ import {
   AI_RUN_MAX_CONCURRENT,
   AI_RUN_RETENTION_DAYS,
   aiRunRetryDelayMs,
-  isAiEnabled,
   isAiRunRef,
 } from '#domain/utils/ai-runs';
+import { isAiEnabled } from '../../config/ai-config';
 import {
   AiRunFailure,
   AiRunRegistry,
@@ -74,7 +74,7 @@ const SHUTDOWN_WAIT_MS = 10_000;
  * for the next tick. What wakes it is not part of the claim: on Google Cloud a
  * Cloud Tasks push can call `drain` instead of the cron (ADR-28).
  *
- * With `AI_ENABLED` off it does nothing at all, not even a query.
+ * With no AI on the server it does nothing at all, not even a query.
  *
  * Logs carry run ids, kinds and attempt numbers only, never a prompt, an
  * answer or member text (ADR-28 decision 8).

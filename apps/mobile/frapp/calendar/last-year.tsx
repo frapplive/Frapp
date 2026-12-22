@@ -4,6 +4,7 @@ import { useAcceptAiSuggestion, useMyPermissions } from "@repo/hooks";
 import type { TaskViewRow } from "@repo/hooks/calendar-task-view";
 import {
   useLastYearDecide,
+  type LastYearOutcome,
   useLastYearEventForm,
 } from "@repo/hooks/last-year-suggestions";
 import {
@@ -22,7 +23,7 @@ import { Skeleton, SkeletonLine, SkeletonRow } from "../ui/states";
 import type { MenuEntry } from "../ui/menu";
 import { Row } from "../ui/row";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 
 /**
  * A row of This time last year (#7811) in Calendar's Tasks view, web's
@@ -40,14 +41,15 @@ export function LastYearRowView({
   const accept = useAcceptAiSuggestion();
   const decide = useLastYearDecide();
   const granted = useMyPermissions().data?.permissions as
-    | readonly string[]
-    | undefined;
+    readonly string[] | undefined;
   // Add to calendar only for who may create events (an officer may edit
   // events without it); the rest still decide it from the "...".
   const opens =
     row.what === "task" || canAll(EVENT_CREATE_PERMISSIONS, granted);
-  const say = async (outcome: Promise<{ line: string }>) =>
-    toast({ line: (await outcome).line });
+  const say = async (outcome: Promise<LastYearOutcome>) => {
+    const { ok, line } = await outcome;
+    (ok ? toast : errorToast)({ line, track: "last-year: line" });
+  };
   const open = () => {
     if (row.what === "event") {
       router.push(asRoute(lastYearEventPath(row.suggestionId)));
@@ -73,7 +75,10 @@ export function LastYearRowView({
               row.what === "event"
                 ? LAST_YEAR_COPY.addEvent
                 : LAST_YEAR_COPY.createTask,
-            icon: row.what === "event" ? ("addToCalendar" as const) : ("plus" as const),
+            icon:
+              row.what === "event"
+                ? ("addToCalendar" as const)
+                : ("plus" as const),
             onSelect: open,
           },
         ]
@@ -128,12 +133,12 @@ export function LastYearEventScreen({
   const failure = form.status === "failed" ? form.line : null;
   useEffect(() => {
     if (!failure) return;
-    toast({ line: failure });
+    errorToast({ line: failure, track: "last-year: failure" });
     leave.current();
   }, [failure]);
   if (form.status !== "ready") {
     return (
-      <Screen header={<Header lead="back" onLead={onLeave} />}>
+      <Screen refreshable header={<Header lead="back" onLead={onLeave} />}>
         <Skeleton label={LAST_YEAR_COPY.loading}>
           <SkeletonLine />
           <SkeletonRow />

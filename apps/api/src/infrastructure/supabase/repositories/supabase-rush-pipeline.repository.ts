@@ -13,6 +13,7 @@ import type {
   RushCandidateNote,
   RushCandidateRating,
   RushCandidateTag,
+  RushFormSubmission,
   RushSettingsPatch,
   RushSettingsRow,
   RushStage,
@@ -309,6 +310,29 @@ export class SupabaseRushPipelineRepository implements IRushPipelineRepository {
     return rows;
   }
 
+  async listFormSubmissions(chapterId: string): Promise<RushFormSubmission[]> {
+    // Paged: a big rush's form passes PostgREST's 1000-row cap. `id` breaks a
+    // tie between two sent at the same instant.
+    const { rows } = await fetchCountedPages(
+      (from, to, withCount) =>
+        this.supabase
+          .from('interest_form_submissions')
+          .select(
+            'candidate_id, link_candidate_id, class_year, referrer_user_id, referrer_text, created_at',
+            withCount ? { count: 'exact' } : undefined,
+          )
+          .eq('chapter_id', chapterId)
+          .not('candidate_id', 'is', null)
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: true })
+          .range(from, to),
+      { pageSize: 1000 },
+    );
+    return rows.flatMap((row) =>
+      row.candidate_id ? [{ ...row, candidate_id: row.candidate_id }] : [],
+    );
+  }
+
   async listNotes(
     candidateId: string,
     chapterId: string,
@@ -490,7 +514,7 @@ export class SupabaseRushPipelineRepository implements IRushPipelineRepository {
 
   async saveSettings(
     chapterId: string,
-    patch: RushSettingsPatch,
+    patch: RushSettingsPatch & { card_channel_warned_at?: null },
   ): Promise<RushSettingsRow> {
     // An upsert writes only the columns it names, so a field the patch leaves
     // out keeps its value on an existing row and its default on a new one.
@@ -508,5 +532,32 @@ export class SupabaseRushPipelineRepository implements IRushPipelineRepository {
       .single();
     if (error) throw new SupabaseQueryError(error);
     return data;
+  }
+
+  async claimCardChannelWarning(
+    chapterId: string,
+    channelId: string,
+  ): Promise<boolean> {
+    const { data, error } = await this.supabase
+      .from('rush_settings')
+      .update({ card_channel_warned_at: new Date().toISOString() })
+      .eq('chapter_id', chapterId)
+      .eq('card_channel_id', channelId)
+      .is('card_channel_warned_at', null)
+      .select('chapter_id');
+    if (error) throw new SupabaseQueryError(error);
+    return (data ?? []).length > 0;
+  }
+
+  async releaseCardChannelWarning(
+    chapterId: string,
+    channelId: string,
+  ): Promise<void> {
+    const { error } = await this.supabase
+      .from('rush_settings')
+      .update({ card_channel_warned_at: null })
+      .eq('chapter_id', chapterId)
+      .eq('card_channel_id', channelId);
+    if (error) throw new SupabaseQueryError(error);
   }
 }

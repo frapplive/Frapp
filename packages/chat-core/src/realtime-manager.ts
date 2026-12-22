@@ -118,12 +118,12 @@ const LAST_SEEN_PREFIX = "chat:lastSeen:";
 
 /**
  * How long a channel may sit non-live before we stop waiting on Realtime and
- * start pulling messages over REST. `spec/ui/resilience/message-delivery.md#receiving-messages-realtime`: "Disconnected
- * (>10s) → switch to polling mode".
+ * start pulling messages over REST. What polling must keep to:
+ * `spec/ui/resilience/message-delivery.md#receiving-messages-realtime`.
  */
 export const POLL_DEGRADE_AFTER_MS = 10_000;
 
-/** Poll cadence once degraded — Receiving messages: "Poll every 5s for new messages". */
+/** How often to poll for new messages once degraded. */
 export const POLL_INTERVAL_MS = 5_000;
 
 /**
@@ -659,8 +659,7 @@ class ChatRealtimeManager {
     this.unbindAuth();
     this.unwatchChannelList();
     for (const state of this.channels.values()) {
-      if (state.retryTimer) clearTimeout(state.retryTimer);
-      if (state.channel) void this.ctx?.supabase.removeChannel(state.channel);
+      this.dropChannel(state);
     }
     this.channels.clear();
     if (this.actionsChannel) {
@@ -817,10 +816,23 @@ class ChatRealtimeManager {
     } else {
       this.cleanExitWitnesses.delete(channelId);
     }
-    if (state.retryTimer) clearTimeout(state.retryTimer);
-    if (state.channel) void this.ctx?.supabase.removeChannel(state.channel);
+    this.dropChannel(state);
     this.channels.delete(channelId);
     this.emitStatus();
+  }
+
+  /**
+   * Leaves a channel nobody has open any more. `state.channel` is cleared
+   * before the leave is sent, because realtime-js answers the leave with
+   * `CLOSED` on this same channel: while the state still held it, that read as
+   * a dropped connection and booked a rejoin of the channel just left (#7971).
+   */
+  private dropChannel(state: PerChannelState): void {
+    if (state.retryTimer) clearTimeout(state.retryTimer);
+    state.retryTimer = null;
+    const channel = state.channel;
+    state.channel = null;
+    if (channel) void this.ctx?.supabase.removeChannel(channel);
   }
 
   /**

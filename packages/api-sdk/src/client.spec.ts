@@ -494,7 +494,7 @@ describe("createFrappClient request timeout (#3433)", () => {
       "a model call",
       () =>
         createFrappClient({ baseUrl: "http://api.test" }).POST(
-          "/v1/ai/catch-up",
+          "/v1/ai/away-summary",
           {
             body: {} as never,
           },
@@ -678,5 +678,94 @@ describe("createFrappClient request timeout (#3433)", () => {
 
     expect(data).toEqual([]);
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("createFrappClient onFailedRequest (#8313)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("tells the route pattern, method, status and code of a refused call", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({ statusCode: 409, code: "invite.expired" }),
+            { status: 409, headers: { "content-type": "application/json" } },
+          ),
+      ),
+    );
+    const onFailedRequest = vi.fn();
+    const client = createFrappClient({
+      baseUrl: "http://api.test",
+      onFailedRequest,
+    });
+    await client.GET("/health");
+    expect(onFailedRequest).toHaveBeenCalledWith({
+      route: "/health",
+      method: "GET",
+      status: 409,
+      code: "invite.expired",
+    });
+  });
+
+  it("tells a call that never got an answer, with no status", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("Network request failed");
+      }),
+    );
+    const onFailedRequest = vi.fn();
+    const client = createFrappClient({
+      baseUrl: "http://api.test",
+      onFailedRequest,
+    });
+    await expect(client.GET("/health")).rejects.toThrow();
+    expect(onFailedRequest).toHaveBeenCalledWith({
+      route: "/health",
+      method: "GET",
+      status: null,
+      code: "TypeError",
+    });
+  });
+
+  it("says nothing for a call the app cancelled itself", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new DOMException("The operation was aborted.", "AbortError");
+      }),
+    );
+    const onFailedRequest = vi.fn();
+    const client = createFrappClient({
+      baseUrl: "http://api.test",
+      onFailedRequest,
+    });
+    await expect(client.GET("/health")).rejects.toThrow();
+    expect(onFailedRequest).not.toHaveBeenCalled();
+  });
+
+  it("says nothing for a call that worked", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ status: "ok" }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          }),
+      ),
+    );
+    const onFailedRequest = vi.fn();
+    const client = createFrappClient({
+      baseUrl: "http://api.test",
+      onFailedRequest,
+    });
+    await client.GET("/health");
+    expect(onFailedRequest).not.toHaveBeenCalled();
   });
 });

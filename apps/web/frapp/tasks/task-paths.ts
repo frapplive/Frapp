@@ -69,6 +69,11 @@ export function newEventOnPath(day: string): string {
   return `${PLACE_PATHS.calendar}?${ONE_SHOT_ADDRESS_PARAMS.new}=1&${P.day}=${day}`;
 }
 
+/** `/events?new=task&day=<day>`: New task due on that day (#8480). */
+export function newTaskOnPath(day: string): string {
+  return `${PLACE_PATHS.calendar}?${ONE_SHOT_ADDRESS_PARAMS.new}=${NEW_TASK_INTENT}&${P.day}=${day}`;
+}
+
 /**
  * `/events?new=1&duplicate=<id>`: New event filled in from that event, an
  * event's Duplicate (#7897).

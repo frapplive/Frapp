@@ -62,6 +62,61 @@ describe("useChapterLinks / useCreateChapterLink (#5633)", () => {
     });
   });
 
+  it("puts the new link in its role's place at once, before the read answers (#8554)", async () => {
+    const brother = { ...LINK, id: "link-2", token: "token-2" };
+    const pledge = { ...LINK, id: "link-3", role: "Pledge" };
+    const GET = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: { link: LINK, links: [LINK, pledge], default_role: "Brother" },
+        error: undefined,
+      })
+      // The read after the write never answers.
+      .mockReturnValue(new Promise(() => undefined));
+    const POST = vi.fn().mockResolvedValue({ data: brother, error: undefined });
+    const { result } = renderHook(
+      () => ({ read: useChapterLinks(), make: useCreateChapterLink() }),
+      { wrapper: wrapperFor({ GET, POST }) },
+    );
+    await waitFor(() => expect(result.current.read.isSuccess).toBe(true));
+    await act(() => result.current.make.mutateAsync({ role: "Brother" }));
+    await waitFor(() =>
+      expect(result.current.read.data?.links).toEqual([brother, pledge]),
+    );
+  });
+
+  it("leaves a live link for other roles in place beside the new one (#8315)", async () => {
+    const plain = {
+      ...LINK,
+      id: "link-plain",
+      extra_roles: [],
+      extraRoles: [],
+    };
+    const made = { ...LINK, id: "link-2", token: "token-2" };
+    const GET = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: { link: plain, links: [plain], default_role: "Brother" },
+        error: undefined,
+      })
+      .mockReturnValue(new Promise(() => undefined));
+    const POST = vi.fn().mockResolvedValue({ data: made, error: undefined });
+    const { result } = renderHook(
+      () => ({ read: useChapterLinks(), make: useCreateChapterLink() }),
+      { wrapper: wrapperFor({ GET, POST }) },
+    );
+    await waitFor(() => expect(result.current.read.isSuccess).toBe(true));
+    await act(() =>
+      result.current.make.mutateAsync({
+        role: "Brother",
+        extraRoles: ["Photographer"],
+      }),
+    );
+    await waitFor(() =>
+      expect(result.current.read.data?.links).toEqual([made, plain]),
+    );
+  });
+
   it("sends the other roles only when there are some (#8315)", async () => {
     const POST = vi
       .fn()

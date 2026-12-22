@@ -14,7 +14,7 @@ import {
  * web's window and the phone's page read one source and say the same thing
  * in the same order.
  *
- * A row shows what it is set to and saves at once (rulebook § 9): quiet
+ * A row shows what it is set to and saves at once: quiet
  * hours read "11:00 PM to 8:00 AM" or "Off", Chat messages its level, and
  * Conversations you changed a count of what was changed.
  */
@@ -37,13 +37,13 @@ export const NOTIFICATION_PAGE_WORDS = {
     "You haven't changed any. A conversation's own menu changes how it notifies you.",
   conversationsLoadFailed: "Your conversations didn't load",
   chatLevelLoadFailed: "Chat messages didn't load",
-  conversationFailed: "Couldn't change that conversation. Try again.",
+  conversationFailed: "Couldn't change that conversation.",
   pickChapter: "Pick a chapter to set its notifications.",
   offline: "You're offline. Reconnect to change this.",
-  quietHoursFailed: "Couldn't save quiet hours. Try again.",
-  chatLevelFailed: "Couldn't change chat messages. Try again.",
+  quietHoursFailed: "Couldn't save quiet hours.",
+  chatLevelFailed: "Couldn't change chat messages.",
   categoryFailed: (label: string, on: boolean) =>
-    `Couldn't turn ${on ? "on" : "off"} ${label.toLowerCase()}. Try again.`,
+    `Couldn't turn ${on ? "on" : "off"} ${label.toLowerCase()}.`,
   loadFailed: "Your notification settings didn't load",
   quietHoursLoadFailed: "Quiet hours didn't load",
   back: "Notifications",

@@ -8,7 +8,7 @@ import {
 
 /**
  * The names of the app's places and of what New starts, one list for web and
- * the phone (`principles.md` P6.1; Paul, 2026-11-24, #5943).
+ * the phone (Paul, 2026-11-24, #5943).
  *
  * The product answers three questions, each in one place
  * (`spec/product/positioning.md` § Three questions): what is being said

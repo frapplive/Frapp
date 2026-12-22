@@ -1,5 +1,5 @@
-import { errorCopy } from "@repo/hooks/error-copy";
-import { toast } from "../ui/toast";
+import { failureLine } from "@repo/hooks/error-copy";
+import { errorToast } from "../ui/toast";
 
 /**
  * A refused write on Recruitment, said in a toast: what didn't happen, then
@@ -7,5 +7,9 @@ import { toast } from "../ui/toast";
  * recruitment screen says a failure this one way.
  */
 export function failed(title: string) {
-  return (error: unknown) => toast({ line: `${title}. ${errorCopy(error)}` });
+  return (error: unknown) =>
+    errorToast({
+      line: failureLine(error, title),
+      track: "failed: title",
+    });
 }

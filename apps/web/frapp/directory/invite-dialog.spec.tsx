@@ -17,7 +17,10 @@ const state = vi.hoisted(() => ({
   toast: vi.fn(),
 }));
 
-vi.mock("../ui/toast", () => ({ toast: state.toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+}));
 vi.mock("@repo/hooks/invite-role-choices", async (importOriginal) => {
   const NM = { id: "nm", name: "New Member", label: "New Member" };
   const ACT = { id: "act", name: "Actives", label: "Actives" };
@@ -43,7 +46,10 @@ vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
   useChapterLinks: () => ({
     data: { links: state.links, defaultRole: "New Member" },
   }),
-  useCreateChapterLink: () => ({ mutate: state.makeLink, isPending: false }),
+  useCreateChapterLink: () => ({
+    mutateAsync: state.makeLink,
+    isPending: false,
+  }),
 }));
 
 function open() {
@@ -55,6 +61,7 @@ function open() {
 beforeEach(() => {
   vi.clearAllMocks();
   state.links = [];
+  state.makeLink.mockReset().mockReturnValue(new Promise(() => undefined));
 });
 afterEach(cleanup);
 
@@ -136,10 +143,10 @@ describe("InviteDialog", () => {
     ];
     open();
     await userEvent.click(screen.getByRole("button", { name: "Make a link" }));
-    expect(state.makeLink).toHaveBeenCalledWith(
-      { role: "New Member", extraRoles: [] },
-      expect.anything(),
-    );
+    expect(state.makeLink).toHaveBeenCalledWith({
+      role: "New Member",
+      extraRoles: [],
+    });
     cleanup();
     state.links = [
       {
@@ -158,5 +165,122 @@ describe("InviteDialog", () => {
     expect(
       screen.getByText(/Joins as New Member · Works until/),
     ).toBeInTheDocument();
+  });
+
+  it("copies the link that Make a link makes, and the button says how it went (#8554)", async () => {
+    const user = userEvent.setup();
+    const write = vi.spyOn(navigator.clipboard, "writeText");
+    const made = {
+      id: "l9",
+      role: "New Member",
+      status: "pending",
+      token: "made-token",
+      expires_at: "2026-12-07T12:00:00Z",
+    };
+    // What the hook does: the new link is in the list when the press hears back.
+    state.makeLink.mockImplementation(async () => {
+      state.links = [made];
+      return made;
+    });
+    open();
+    const pressed = screen.getByRole("button", { name: "Make a link" });
+    await user.click(pressed);
+    const button = await screen.findByRole("button", { name: "Copied" });
+    expect(write).toHaveBeenCalledWith(
+      `${window.location.origin}/join?token=made-token`,
+    );
+    // One button throughout, so the keyboard stays on it.
+    expect(button).toBe(pressed);
+    expect(button).toHaveFocus();
+
+    write.mockRejectedValueOnce(new Error("refused"));
+    await user.click(button);
+    expect(
+      await screen.findByRole("button", { name: "Couldn't copy" }),
+    ).toBeInTheDocument();
+  });
+
+  it("closes on Escape when untouched and asks before discarding typed addresses", async () => {
+    const onOpenChange = vi.fn();
+    const { rerender } = render(
+      <InviteDialog
+        open
+        onOpenChange={onOpenChange}
+        chapterName="Northfield"
+      />,
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+
+    onOpenChange.mockReset();
+    rerender(
+      <InviteDialog
+        open
+        onOpenChange={onOpenChange}
+        chapterName="Northfield"
+      />,
+    );
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Email addresses" }),
+      "owen@example.edu",
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("dialog", { name: "Discard your changes?" }),
+    ).toBeInTheDocument();
+
+    // Discard closes and empties the form so the next open starts clean.
+    await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+
+    rerender(
+      <InviteDialog
+        open={false}
+        onOpenChange={onOpenChange}
+        chapterName="Northfield"
+      />,
+    );
+    rerender(
+      <InviteDialog
+        open
+        onOpenChange={onOpenChange}
+        chapterName="Northfield"
+      />,
+    );
+    expect(
+      screen.getByRole("textbox", { name: "Email addresses" }),
+    ).toHaveValue("");
+    expect(
+      screen.queryByRole("dialog", { name: "Discard your changes?" }),
+    ).toBeNull();
+  });
+
+  it("closes without asking after a successful send", async () => {
+    const onOpenChange = vi.fn();
+    state.send.mockImplementation(
+      (
+        _input: unknown,
+        options?: { onSuccess?: (answer: { failed: string[] }) => void },
+      ) => {
+        options?.onSuccess?.({ failed: [] });
+      },
+    );
+    render(
+      <InviteDialog
+        open
+        onOpenChange={onOpenChange}
+        chapterName="Northfield"
+      />,
+    );
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Email addresses" }),
+      "owen@example.edu ",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Send 1 invite" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(
+      screen.queryByRole("dialog", { name: "Discard your changes?" }),
+    ).toBeNull();
   });
 });

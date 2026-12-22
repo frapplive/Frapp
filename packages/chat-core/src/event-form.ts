@@ -210,7 +210,7 @@ export interface EventFormTemplate {
  * A template as New event opens it, on web and the phone (#7590): `track`
  * is the conversation's card bookkeeping (`useChatChannel().trackEventCard`),
  * so the event's card lands in the conversation as legacy's editor posts it.
- * `@repo/hooks/event-form-create`'s `createEventFromForm` uses it.
+ * `@repo/hooks/event-form`'s `createEventFromForm` uses it.
  */
 export type EventFormTemplateOpening = EventFormTemplate & {
   track: (channelId: string, name: string) => EventCardTrack;
@@ -559,7 +559,7 @@ export function withEventFormDate(
 
 /**
  * The draft after its start moves: an event that ends the day it starts
- * keeps its length, as the quick form's does (rulebook § 4); a longer one
+ * keeps its length, as the quick form's does; a longer one
  * keeps its end as set.
  */
 export function withEventFormStart(
@@ -1408,8 +1408,11 @@ export const EVENT_FORM_LABELS = {
   cantOpen: "Couldn't open this event",
   opening: "Opening the event",
   seriesRefused: SERIES_SCOPE_COPY.seriesRefused,
+  /** An edit the server refused. */
   cantSave:
     "That change can't be saved. Check the times and try something else.",
+  /** An edit that failed on the way, or one no word here fits better. */
+  notSaved: "That change wasn't saved.",
 } as const;
 
 /**

@@ -1,19 +1,17 @@
 /**
- * Generic locale date / datetime / clock formatters.
+ * Generic locale clock and time-of-day formatters (`formatClock`,
+ * `formatTimeOfDay`, `formatTimeOfDayShort`).
  *
- * These are the C1–C3 consolidations: identical `toLocaleString` /
- * `toLocaleDateString` wrappers that differed only in input-guard width.
  * Each takes an ISO timestamp or a `Date` (the instant it is, #4976) and
  * treats anything else, an `Invalid Date` included, as missing.
  *
  * Do **not** fold the protected clusters into these:
  * - stopwatch padding (`formatPaddedStopwatch` / `formatTimer`)
  * - bare-date timezone parsing (`parseBareDateLocalMidnight` / `parseBareDateLocalNoon`),
- *   and its own formatter `formatBareDate` — which returns the same shape as
- *   {@link formatLocaleDate} (a `string`, `"—"` on failure) and is therefore
- *   the member most likely to be mistaken for a duplicate wrapper. It is not:
- *   it parses a bare `YYYY-MM-DD` at local noon where `formatLocaleDate` reads
- *   it as UTC midnight. A `date` column takes `formatBareDate`.
+ *   and its own formatters `formatBareDateMedium` / `formatBareDateShort` —
+ *   they parse a bare `YYYY-MM-DD` at local noon where `parseInstant` (and
+ *   therefore `formatClock`) reads it as UTC midnight. A `date` column takes
+ *   a display helper or `formatBareDateMedium` / `formatBareDateShort`.
  * - minute-duration rounding (`formatMinutesExact` / `formatMinutesRounded`)
  *
  * Specs in `protected-clusters.spec.ts` fail if a merge attempt uses these
@@ -23,32 +21,10 @@
 import { readInstant } from "./instant";
 
 /**
- * Full locale datetime, or `"—"` when the value is missing / unparseable.
- *
- * Widest input guard of the nine web copies this replaced (`unknown`).
- */
-export function formatLocaleDateTime(value: unknown): string {
-  const parsed = readInstant(value);
-  return parsed ? parsed.toLocaleString() : "—";
-}
-
-/**
- * Locale date-only, or `"—"` when the value is missing / unparseable.
- *
- * Uses `new Date(value)` — correct for ISO instants, **wrong** for a bare
- * `YYYY-MM-DD` near a timezone boundary. Use `parseBareDateLocalNoon` or
- * `parseBareDateLocalMidnight` for those.
- */
-export function formatLocaleDate(value: unknown): string {
-  const parsed = readInstant(value);
-  return parsed ? parsed.toLocaleDateString() : "—";
-}
-
-/**
  * A clock with its date: `"August 16 at 5:09 PM"` (locale-dependent), or `""` when
  * missing. The chat popovers (pins, saved messages, search) and the events
- * calendar use it. The thread's author line does not: the date there lives in
- * the day divider, so it takes {@link formatTimeOfDay}.
+ * calendar use it. The thread's author line does not: it takes
+ * `formatMessageTime` (`display.ts`), the day in words before today.
  *
  * Empty string, not `"—"`, because callers concatenate this next to a name
  * and a missing timestamp should not paint an em dash.
@@ -100,11 +76,9 @@ function clockParts(at: Date): Intl.DateTimeFormatPart[] {
  * Chat's time of day, `"5:09 PM"` (locale-dependent), or `""` when missing.
  * Takes an ISO timestamp or a `Date` (#4976).
  *
- * What a run's author line prints, on web and mobile alike. It carries no date
- * on purpose: in the compact chat layout the date lives only in the day
- * divider (`components.md` §11, #2873), and {@link formatClock}'s
- * `"August 16 at 5:09 PM"` on every author line is exactly what that decision
- * removed.
+ * The clock a chat message's time prints, always with its minutes:
+ * `formatMessageTime` (`display.ts`) puts the day before it for a message
+ * from before today (#8536), and Compact's lead prints it alone.
  */
 export function formatTimeOfDay(value: unknown): string {
   const parsed = readInstant(value);

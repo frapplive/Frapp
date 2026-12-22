@@ -35,8 +35,16 @@ export const FIRST_CHUNK_MESSAGE_LIMIT = 30;
  * last tail written. Keeping the few most
  * recent tails means the cache is warm for whichever of those the shell picks;
  * eviction pins the landing channel on top (`evictOldestTails`).
+ *
+ * Ten since 2026-12-19 (FRAPP-MOBILE-2C): a phone back from the background can
+ * have no working network for a minute or more, and a channel with no kept
+ * tail opens as a skeleton for all of it. Ten covers the channels a member
+ * moves between in a day. The phone keeps them in one storage value and
+ * drops the oldest past `KEPT_TAILS_MAX_CHARS`
+ * (`apps/mobile/lib/launch/first-paint-cache.ts`), since ten channels of long
+ * messages can weigh megabytes.
  */
-export const FIRST_CHUNK_CHANNEL_LIMIT = 3;
+export const FIRST_CHUNK_CHANNEL_LIMIT = 10;
 
 /**
  * How old a row may be and still paint.
@@ -65,8 +73,8 @@ export const FIRST_CHUNK_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
  * (see the header for a tab still on the old bundle).
  *
  * **What the marker does not close.** A REST row's cleared verdict is kept on
- * purpose, so a warm load paints other members' cached rows at once (the rank-1
- * "render real" clause, `spec/ui/resilience/performance-budgets.md`). That
+ * purpose, so a warm load paints other members' cached rows at once
+ * (`spec/ui/resilience/performance-budgets.md` § First paint). That
  * verdict is only as old as the REST read that produced it, not the tail write:
  * `toRawRow` carries it through every rewrite, and each Realtime merge
  * rewrites the tail, so it can outlive a block made after that read, and the

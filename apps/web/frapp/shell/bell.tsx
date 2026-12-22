@@ -8,10 +8,12 @@ import {
   useMemberDisplayNames,
   useNotifications,
 } from "@repo/hooks";
+import { canTryAgain, failureLine } from "@repo/hooks/error-copy";
 import {
   NOTIFICATION_PLACE,
   groupNotificationsBySource,
   notificationChatTarget,
+  notificationItemTarget,
   notificationBadgeLook,
   notificationKindLabel,
   notificationLook,
@@ -46,6 +48,7 @@ import { IconButton } from "../ui/icon-button";
 import { Popover } from "../ui/popover";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { errorToast } from "../ui/toast";
 import { countLabel, UnreadDot } from "./count";
 import {
   CHAT_PATH,
@@ -55,7 +58,11 @@ import {
   profilePath,
 } from "./pages";
 import { useShellAccess } from "./use-shell-access";
-import { CALENDAR_TASKS_PATH } from "../tasks/task-paths";
+import {
+  CALENDAR_TASKS_PATH,
+  calendarPostingPath,
+  taskPagePath,
+} from "../tasks/task-paths";
 import {
   CHAT_REPORTS_HOME,
   oldSettingsWebPath,
@@ -78,16 +85,11 @@ type NotificationRow = {
 
 /**
  * The page each of a notification's places opens on web
- * (`NOTIFICATION_PLACE` in `@repo/hooks`, the rule the phone reads too).
- * Opening the thing itself (the message, the event, the task) is each
- * page's stage: until a new page can open what an address names, a link
- * that names a thing stays on today's page (`LEGACY_ADDRESS_PARAMS`), so
- * the panel opens the page and nothing more. Chat's notices are the
- * exception since 2026-12-03 (#6450): the new chat opens a conversation and
- * a message in it, so a notice about one opens there (`entryAddress`), and
- * only a chat notice that names no conversation falls back to its page here.
- * Minutes notices are the second (3B12, #7290): one that names its event
- * opens that event's page, where the posted minutes are (`minutesEventOf`).
+ * (`NOTIFICATION_PLACE` in `@repo/hooks`, the rule the phone reads too),
+ * used when a notice names no specific item. Chat notices open their
+ * conversation at the message (`notificationChatTarget`), and event, task,
+ * open-task posting and minutes notices open their own page in Calendar
+ * (`entryAddress`).
  */
 /** Chapter › Chat's report queue in the Settings window (3F7, #7449). */
 const REPORT_QUEUE_PATH = oldSettingsWebPath({
@@ -152,9 +154,11 @@ export function targetAddress(
  * Where a notification opens. A chat notice opens its conversation at the
  * message it is about, and a thread reply's opens its thread at the reply
  * (`notificationChatTarget`, #7194), as today's panel does (#4975); a direct
- * conversation's address moves itself to Messages. Anything else opens
- * what it is about (`targetAddress`): a new member's page, your Points or
- * Hours, or else the page of its kind, or nothing.
+ * conversation's address moves itself to Messages. An event, task or open-task
+ * posting notice opens its own page in Calendar (`notificationItemTarget`,
+ * #8376) when the member's shell has Calendar. Anything else opens what it is
+ * about (`targetAddress`): a new member's page, your Points or Hours, or else
+ * the page of its kind, or nothing.
  */
 export function entryAddress(
   row: NotificationRow,
@@ -168,21 +172,25 @@ export function entryAddress(
     look.kind === "reports"
       ? kindPage(look.kind, places)
       : targetAddress(notificationTarget(row, isMember), places);
-  // Minutes (posted, asked for, a date to fix) open on their meeting's page
-  // in Calendar, where the new look keeps them (3B12, #7290).
-  const event = minutesEventOf(row.data);
-  if (event && page === PLACE_PATHS.calendar) return eventWebHref(event);
-  // Minutes that name no event, and suggested tasks from minutes (#7811):
-  // the minutes' own address, which hands them to their event's page or
-  // their own (#7809). Last year's suggestions and any other: Calendar's
-  // Tasks, where Suggested and This time last year are listed.
-  const minutes = minutesOnlyOf(row.data);
-  if (minutes && page === PLACE_PATHS.calendar) return minutesWebHref(minutes);
-  const suggestions = suggestionsNoticeSource(row);
-  if (suggestions && page === PLACE_PATHS.calendar) {
-    return suggestions.meetingId
-      ? minutesWebHref(suggestions.meetingId)
-      : CALENDAR_TASKS_PATH;
+  if (page === PLACE_PATHS.calendar) {
+    const item = notificationItemTarget(row);
+    if (item) {
+      if (item.kind === "event") return eventWebHref(item.eventId);
+      if (item.kind === "task") return taskPagePath(item.taskId);
+      return calendarPostingPath(item.postingId);
+    }
+    // Minutes that name no event, and suggested tasks from minutes (#7811):
+    // the minutes' own address, which hands them to their event's page or
+    // their own (#7809). Last year's suggestions and any other: Calendar's
+    // Tasks, where Suggested and This time last year are listed.
+    const minutes = minutesOnlyOf(row.data);
+    if (minutes) return minutesWebHref(minutes);
+    const suggestions = suggestionsNoticeSource(row);
+    if (suggestions) {
+      return suggestions.meetingId
+        ? minutesWebHref(suggestions.meetingId)
+        : CALENDAR_TASKS_PATH;
+    }
   }
   return page;
 }
@@ -198,25 +206,6 @@ function minutesOnlyOf(data: unknown): string | null {
     meetingId &&
     !eventId
     ? meetingId
-    : null;
-}
-
-/**
- * The event a minutes notice is about: an `events` target that names the
- * minutes (`meetingId`) and their meeting (`eventId`), as the API sends
- * "Minutes posted" and the minutes' reminders.
- */
-function minutesEventOf(data: unknown): string | null {
-  if (!data || typeof data !== "object") return null;
-  const target = (data as { target?: unknown }).target;
-  if (!target || typeof target !== "object") return null;
-  const { screen, meetingId, eventId } = target as Record<string, unknown>;
-  return screen === "events" &&
-    typeof meetingId === "string" &&
-    meetingId &&
-    typeof eventId === "string" &&
-    eventId
-    ? eventId
     : null;
 }
 
@@ -446,6 +435,16 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
       </section>
     );
 
+  const readAll = () =>
+    markAllRead.mutate(undefined, {
+      onError: (error) =>
+        errorToast({
+          line: failureLine(error, NOTIFICATIONS_WORDS.markAllReadFailed),
+          track: "notifications: mark all read failed",
+          retry: canTryAgain(error) ? readAll : undefined,
+        }),
+    });
+
   const bellName = notificationsLabel(unreadCount);
   const allState = filter === "all" ? "on" : "off";
   const unreadState = filter === "unread" ? "on" : "off";
@@ -462,6 +461,7 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
       className="fr:flex fr:max-h-dvh fr:w-notifications fr:max-w-full fr:flex-col fr:overflow-hidden"
       trigger={
         <IconButton
+          track="bell: bell name"
           label={bellName}
           quietLabel={open}
           aria-pressed={open}
@@ -508,13 +508,16 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
           <span className="fr:flex-1" />
           <LinkButton
             disabled={unreadCount === 0 || markAllRead.isPending}
-            onClick={() => markAllRead.mutate(undefined)}
+            onClick={readAll}
             className="fr:whitespace-nowrap fr:disabled:cursor-default fr:disabled:text-text-off fr:disabled:no-underline"
           >
             {NOTIFICATIONS_WORDS.markAllRead}
           </LinkButton>
         </header>
-        <div data-scroll-gutter className="fr:min-h-0 fr:flex-1 fr:overflow-y-auto">
+        <div
+          data-scroll-gutter
+          className="fr:min-h-0 fr:flex-1 fr:overflow-y-auto"
+        >
           {notifications.data === undefined ? (
             notifications.isError ? (
               <ErrorCard

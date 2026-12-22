@@ -58,8 +58,6 @@ export const REPORT_ALREADY_BODY =
   "You already reported this message, and that report is still open. Your chapter's officers can see it.";
 
 export const REPORT_FAILED_TITLE = "Couldn't send your report";
-export const REPORT_FAILED_BODY =
-  "Your report didn't send. Check your connection and try again.";
 
 /**
  * A refusal that trying again cannot change. `POST /v1/chat/reports` authorizes
@@ -67,7 +65,7 @@ export const REPORT_FAILED_BODY =
  * 403 when the member can no longer read that channel (removed from a private
  * channel or a DM), 404 when the message is gone or is not in their chapter,
  * and 409 when it has been deleted (its only 409 — `messageDeletedConflict`).
- * "Check your connection" would send them round a loop that cannot succeed.
+ * Offering Try again would send them round a loop that cannot succeed.
  */
 export const REPORT_UNAVAILABLE_BODY =
   "This message can't be reported anymore. It may have been deleted, or you may no longer have access to where it was posted.";
@@ -75,11 +73,11 @@ export const REPORT_UNAVAILABLE_BODY =
 /**
  * What a failed report says, by status: a permanent refusal (403 / 404 / 409) gets
  * {@link REPORT_UNAVAILABLE_BODY}; anything else — no response at all, a 5xx —
- * is worth another try and gets {@link REPORT_FAILED_BODY}.
+ * is worth another try and gets `null`: the error says why.
  */
-export function reportFailureBody(error: unknown): string {
+export function reportFailureBody(error: unknown): string | null {
   const status = statusOf(error);
   return status === 403 || status === 404 || status === 409
     ? REPORT_UNAVAILABLE_BODY
-    : REPORT_FAILED_BODY;
+    : null;
 }

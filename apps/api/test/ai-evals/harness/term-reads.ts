@@ -1,17 +1,8 @@
 /**
- * The term chapter's records as the one-shot Ask's reads return them: the
- * five reads the beta ships (`ask-tools.ts`; dues are off for the beta),
- * each already run for one asker, under the product's tool name and the
- * product's description, which is what the planner picks by.
- *
- * This is the baseline's view of the chapter. None of these reads takes an
- * argument, so nothing here can answer "what is overdue across the chapter"
- * or "who came on Saturday": that is the gap the loop's tools (#4898) close,
- * and the real-question set is meant to show it.
- *
- * The names and descriptions are copied, not imported: `ask-tools.ts` goes
- * away when the loop replaces the one-shot Ask, and the baseline has to keep
- * running as it was scored.
+ * The term chapter's live records as one asker would read them (the roster,
+ * events, points, standings and their own tasks), already run for that
+ * asker. The real-question set uses them to say what an asker could be
+ * shown at all, and hands them to a case as its `toolResults`.
  */
 import { TERM_REQUIREMENT, type TermChapter } from '../synthetic-chapter/term';
 import type { ToolResult } from './types';
@@ -101,7 +92,7 @@ export function termReadsFor(
         : [],
     ),
     ...read(
-      'points_leaderboard',
+      'points_standings',
       "The chapter's points standings this semester: who has the most points.",
       standings.map(
         ([id, points], index) => `${index + 1}. ${name(id)}: ${points} points`,

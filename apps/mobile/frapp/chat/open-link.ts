@@ -49,6 +49,11 @@ export function openBodyLink(href: string): void {
     void openMessageLink(href);
     return;
   }
+  openLinkedPath(path);
+}
+
+/** Opens one of the app's own screens from a link or a card, as above. */
+export function openLinkedPath(path: string): void {
   // A tab (your Profile, 3D7 #7439) is gone down to, never pushed: a second
   // copy of the tabs over the chat would stack.
   if (isTabPath(path)) {

@@ -103,6 +103,8 @@ export const COMPOSER_QUIET_MARK = color.textFaint;
  * from `apps/mobile/frapp`, and so never faint.
  */
 export const ON_GLASS_FILES = [
-  "chat/composer.tsx",
-  "chat/composer-dictation.tsx",
+  "chat/composer-box.tsx",
+  "chat/composer-field.tsx",
+  "chat/composer-strips.tsx",
+  "ui/dictation.tsx",
 ] as const;

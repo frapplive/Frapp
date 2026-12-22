@@ -459,6 +459,15 @@ describe('stripImageMetadata — WebP', () => {
     expect(stripImageMetadata(result.bytes)!.changed).toBe(false);
   });
 
+  it('removes metadata from a simple WebP, which should not hold any (#8652)', () => {
+    const input = webp(
+      VP8,
+      riffChunk('EXIF', phoneTiff(3)),
+      riffChunk('XMP ', bytes('<x:xmpmeta/>')),
+    );
+    expect(stripImageMetadata(input)!.bytes).toEqual(webp(VP8));
+  });
+
   it('leaves a simple WebP, which cannot hold metadata, as it is', () => {
     const input = webp(VP8);
     expect(stripImageMetadata(input)!.changed).toBe(false);

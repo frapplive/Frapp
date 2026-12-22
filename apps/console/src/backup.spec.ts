@@ -43,10 +43,10 @@ describe("a backup", () => {
     await audit(from, "refused", null, { github_id: 4242 });
     await audit(from, "sign_out", { githubId: OWNER.id, login: "o'hara \"quoted\" \\ back\nslash" });
     const archive = await exportDatabase(from);
-    expect(archive).toMatchObject({ tables: 23, rows: 3 });
+    expect(archive).toMatchObject({ tables: 22, rows: 3 });
 
     const into = await database();
-    expect(await restoreDatabase(into, archive.body)).toEqual({ tables: 23, rows: 3 });
+    expect(await restoreDatabase(into, archive.body)).toEqual({ tables: 22, rows: 3 });
     expect(await auditRows(into)).toEqual(await auditRows(from));
 
     await audit(into, "after", null);
@@ -63,7 +63,7 @@ describe("a backup", () => {
     await from.query("insert into console.agent_plans (issue, body, by_github_id, by_login, by_label, state, build_start_id) values (7, 'The plan.', $1, $2, 'Account A', 'built', $3)", [OWNER.id, OWNER.login, started[0]?.id]);
     const archive = await exportDatabase(from);
     const into = await database();
-    expect(await restoreDatabase(into, archive.body)).toEqual({ tables: 23, rows: 2 });
+    expect(await restoreDatabase(into, archive.body)).toEqual({ tables: 22, rows: 2 });
     const { rows } = await into.query<{ body: string; outcome: string }>("select p.body, s.outcome from console.agent_plans p join console.agent_starts s on s.id = p.build_start_id");
     expect(rows).toEqual([{ body: "The plan.", outcome: "started" }]);
   });
@@ -77,7 +77,7 @@ describe("a backup", () => {
     const into = await database();
     await into.exec("alter table console.audit_log add column source text not null default 'web'");
     await into.exec("alter table console.audit_log add column action_upper text generated always as (upper(action)) stored");
-    expect(await restoreDatabase(into, archive.body)).toEqual({ tables: 23, rows: 1 });
+    expect(await restoreDatabase(into, archive.body)).toEqual({ tables: 22, rows: 1 });
     const { rows } = await into.query("select action, source, action_upper from console.audit_log");
     expect(rows).toEqual([{ action: "sign_in", source: "web", action_upper: "SIGN_IN" }]);
   });
@@ -88,7 +88,24 @@ describe("a backup", () => {
     await audit(from, "sign_in", null);
     const archive = await exportDatabase(from);
     const into = await database();
-    expect(await restoreDatabase(into, archive.body)).toEqual({ tables: 23, rows: 1 });
+    expect(await restoreDatabase(into, archive.body)).toEqual({ tables: 22, rows: 1 });
+  });
+
+  it("restores a copy made before 0059 without the Stitch tables and review starts it dropped (#8328)", async () => {
+    const from = await database();
+    await from.query(
+      "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome) values ($1, $2, 'Account A', 'build', 7, $1, $2, 'started')",
+      [OWNER.id, OWNER.login],
+    );
+    const [header, ...lines] = gunzipSync((await exportDatabase(from)).body).toString("utf8").split("\n").filter(Boolean);
+    const older = JSON.parse(header ?? "{}") as { tables: string[] };
+    older.tables.push("stitch_reviews");
+    const build = lines.map((line) => JSON.parse(line) as { table: string; row: Record<string, unknown> }).find((line) => line.table === "agent_starts");
+    const review = JSON.stringify({ table: "agent_starts", row: { ...build?.row, id: 99, kind: "review" } });
+    const stitched = JSON.stringify({ table: "stitch_reviews", row: { id: 1, pull: 70, lane: "core" } });
+    const into = await database();
+    expect(await restoreDatabase(into, gzipSync([JSON.stringify(older), ...lines, review, stitched].join("\n") + "\n"))).toEqual({ tables: 22, rows: 1 });
+    expect((await into.query("select kind from console.agent_starts")).rows).toEqual([{ kind: "build" }]);
   });
 
   it("refuses to build a copy of tables too large for memory, before reading a row", async () => {
@@ -112,7 +129,7 @@ describe("a backup", () => {
     const all = rows.map((row) => row.table_name).sort();
     expect(all).toContain("sessions");
     // A table added later is backed up unless it is named here, with its reason, in backup.ts.
-    const leftOut = ["sessions", "github_items", "github_pulls", "github_sync", "github_deliveries", "agent_tokens", "agent_sessions", "agent_calls", "agent_call_details", "agent_start_addresses", "stalls", "included_sweeps", "sentry_errors", "sentry_sync", "tool_keys", "form_once", "hub_reads", "uptime_checks", "provider_keys", "speed_windows", "speed_summaries", "speed_reads", "api_speed_minutes", "api_speed_hours", "api_speed_callers", "api_load_minutes", "api_load_hours", "api_load_reads", "item_now", "account_meters", "account_meter_readings", "stitch_pulls", "repo_writers", "db_egress_days"];
+    const leftOut = ["sessions", "github_items", "github_pulls", "github_sync", "github_deliveries", "agent_tokens", "agent_sessions", "agent_calls", "agent_call_details", "agent_start_addresses", "stalls", "included_sweeps", "sentry_errors", "sentry_sync", "tool_keys", "form_once", "hub_reads", "uptime_checks", "provider_keys", "speed_windows", "speed_summaries", "speed_reads", "api_speed_minutes", "api_speed_hours", "api_speed_callers", "api_load_minutes", "api_load_hours", "api_load_reads", "item_now", "account_meters", "account_meter_readings", "db_egress_days"];
     for (const table of leftOut) expect(all).toContain(table);
     expect(await tablesBackedUp(db)).toEqual(all.filter((table) => !leftOut.includes(table)));
   });
@@ -169,7 +186,7 @@ describe("the nightly run", () => {
     expect(readdirSync(join(kept, "database"))).toEqual(["2026-12-05T00-20-00Z.ndjson.gz"]);
     expect(await lastBackupAt(db)).toBeInstanceOf(Date);
     const [row] = await auditRows(db);
-    expect(row).toMatchObject({ action: "backup", actor_login: null, detail: { object: "database/2026-12-05T00-20-00Z.ndjson.gz", tables: 23, rows: 0 } });
+    expect(row).toMatchObject({ action: "backup", actor_login: null, detail: { object: "database/2026-12-05T00-20-00Z.ndjson.gz", tables: 22, rows: 0 } });
   });
 
   it("does nothing more that day, whatever restarts, and backs up again the next", async () => {
@@ -196,7 +213,7 @@ describe("the nightly run", () => {
     expect(second).not.toBe(good);
     expect(readdirSync(join(kept, "database")).sort()).toEqual([good, second].map((name) => name.replace("database/", "")).sort());
     const into = await database();
-    expect(await restoreDatabase(into, await store.get(good))).toEqual({ tables: 23, rows: 1 });
+    expect(await restoreDatabase(into, await store.get(good))).toEqual({ tables: 22, rows: 1 });
 
     // And the same name twice is refused rather than replaced.
     await expect(store.put(good, Buffer.from("empty"))).rejects.toThrow();
@@ -216,7 +233,7 @@ describe("the nightly run", () => {
     const store = directoryStore(directory());
     const name = await backUpIfDue(db, store, MIDNIGHT);
     const into = await database();
-    expect(await restoreDatabase(into, await store.get(name as string))).toEqual({ tables: 23, rows: 1 });
+    expect(await restoreDatabase(into, await store.get(name as string))).toEqual({ tables: 22, rows: 1 });
   });
 });
 

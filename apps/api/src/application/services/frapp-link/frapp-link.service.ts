@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  documentFileType,
   frappLinkKey,
   type FrappLinkResolved,
   type FrappLinkTarget,
@@ -144,6 +145,7 @@ export class FrappLinkService {
         date: null,
         author: null,
         folder: row.folder,
+        content_type: documentFileType(row).groupBy,
       };
     });
   }

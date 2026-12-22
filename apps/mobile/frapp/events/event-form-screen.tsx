@@ -1,22 +1,15 @@
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import * as Sentry from "@sentry/react-native";
-import { postFromForm } from "@repo/chat-core/create-form";
 import {
   localDateTimeToIso,
   type DispatchResult,
   type EventInput,
 } from "@repo/chat-core/dispatch";
 import {
-  checkEventForm,
   EVENT_FORM_LABELS,
-  eventFormCardFor,
   eventFormDraftFrom,
-  eventFormDraftOf,
   eventFormUnmet,
-  calendarFormKey,
-  eventFormSave,
-  eventFormSeriesLine,
   eventFormDated,
   eventFormRequiredEntries,
   eventFormRequiredMixed,
@@ -36,43 +29,34 @@ import {
   withEventFormWhoRemoved,
   type EventFormDraft,
   type EventFormField,
-  type EventFormSave,
   type EventFormTemplateOpening,
 } from "@repo/chat-core/event-form";
 import {
-  useCreateEvent,
   useEventTypes,
   useMyPermissions,
-  useNow,
-  useUpdateEvent,
   useViewerUserId,
-  useActiveChapterId,
 } from "@repo/hooks";
-import { useCreateDraft } from "@repo/hooks/create-drafts";
 import {
   useEventEditTarget,
   type EditableEvent,
 } from "@repo/hooks/event-edit-target";
-import { useWhoChoices, type WhoChoice } from "@repo/hooks/event-who-choices";
-import { errorCopy } from "@repo/hooks/error-copy";
-import { createEventFromForm } from "@repo/hooks/event-form-create";
 import {
-  ACT_COPY,
-  can,
-  CREATE_CARD_WORDS,
+  eventFormGrants,
+  useEditEventForm,
+  useNewEventForm,
+  type EventFormGrants,
+  type EventFormProblem,
+} from "@repo/hooks/event-form";
+import { useWhoChoices, type WhoChoice } from "@repo/hooks/event-who-choices";
+import {
   EVENT_DESCRIPTION_MAX_LENGTH,
   EVENT_LOCATION_MAX_LENGTH,
   EVENT_NAME_MAX_LENGTH,
   eventTakesAttendance,
   eventTypeColorKeyOrNull,
   type EventTiming,
-  leavesAfterSave,
-  repeatEditSeriesOf,
-  saveRequestFor,
-  type EventEditScope,
   type EventEditTarget,
   type RepeatEditSeries,
-  COMPOSER_CARD_WORDS,
 } from "@repo/validation";
 import {
   ChoiceRow,
@@ -88,13 +72,13 @@ import { WhenRow } from "../calendar/when-row";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import type { ComposerCard } from "@repo/chat-core/composer-card";
-import { eventFormComposerCard } from "@repo/hooks/composer-form-cards";
 import { FindTimeScreen, type PostFindTime } from "../chat/find-time-form";
 import { color, eventTypeColor, radius, size, space, text } from "../theme";
 import { SHOWS_IN_AUTO, useShowsInOptions } from "@repo/hooks/channel-meeting";
 import { Button } from "../ui/button";
 import { Chip, EventDot } from "../ui/chip";
 import { Checkbox } from "../ui/checkbox";
+import { useFailureToast, type ActionFailure } from "../ui/failure-toast";
 import { Group, Row } from "../ui/row";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
@@ -104,8 +88,6 @@ import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { formProblemText } from "@repo/chat-core/points-input";
-
-type Problem = { field: EventFormField; text: string } | null;
 
 /**
  * Where a new event's card goes, when New event opens from a conversation's
@@ -188,123 +170,26 @@ export function NewEventScreen({
   const fromCard = !!seed && seedIn === "card";
   const ownViewerId = useViewerUserId();
   const viewerId = chat ? chat.viewerId : ownViewerId;
-  const chapterId = useActiveChapterId();
-  const create = useCreateEvent();
-  const createdId = useRef<string | null>(null);
-  const createdName = useRef("");
-  const kept = useCreateDraft<EventFormDraft>(
-    {
-      viewerId,
-      channelId:
-        seed?.key ??
-        template?.key ??
-        chat?.channelId ??
-        calendarFormKey(chapterId, prefill?.name ? prefill.date : null),
-      onDone: () =>
-        onCreated
-          ? onCreated(createdId.current, createdName.current)
-          : onClose(),
-      editing: chat?.editing,
-    },
-    "event",
-    () => seed?.draft ?? template?.draft ?? eventFormDraftFrom(prefill),
-  );
   const grants = useEventFormGrants(chat?.hold);
-  const [problem, setProblem] = useState<Problem>(null);
+  const form = useNewEventForm({
+    chat,
+    prefill,
+    template,
+    seed,
+    fromCard,
+    viewerId,
+    grants,
+    onClose,
+    onCreated,
+    toast,
+    report: (error) =>
+      Sentry.captureException(error, {
+        tags: { plus_menu_form: "event" },
+      }),
+    lineTrack: "event-form-screen: line",
+  });
   // Find a time swapped in place of the form (#7490); both drafts are kept.
   const [findingTime, setFindingTime] = useState(false);
-  const editing = chat?.editing !== undefined;
-  const words = usePointWords();
-  const typeId = kept.draft.eventTypeId ?? null;
-  const types = useEventTypes({ enabled: Boolean(chat?.stage && typeId) });
-  // From a conversation an event that can carry a card waits in the
-  // composer; one that can't (dated, calendar-only, kept to some) is made.
-  const preview = chat?.stage
-    ? checkEventForm(kept.draft, {
-        now: new Date(),
-        setsRequirements: grants.setsRequirements,
-      })
-    : null;
-  const stagesCard =
-    preview !== null &&
-    (!preview.ok || eventFormCardFor(preview.value) === "card");
-
-  const submit = () => {
-    const checked = checkEventForm(kept.draft, {
-      now: new Date(),
-      setsRequirements: grants.setsRequirements,
-    });
-    if (!checked.ok) {
-      setProblem({ field: checked.field, text: checked.problem });
-      return;
-    }
-    setProblem(null);
-    const body = checked.value;
-    // Where its card goes: the plus's conversation, or the one a Find a
-    // time's Schedule came from.
-    const cardIn = chat?.channelId ?? template?.channelId ?? null;
-    const card = cardIn ? eventFormCardFor(body) : null;
-    if (chat?.stage && card === "card" && body.start_time && body.end_time) {
-      // Waits in the composer, drawn as its card will be (#8187).
-      const stage = chat.stage;
-      const input: EventInput = {
-        ...body,
-        start_time: body.start_time,
-        end_time: body.end_time,
-      };
-      const type = typeId
-        ? (types.data ?? []).find((entry) => entry.id === typeId)
-        : undefined;
-      const waiting = eventFormComposerCard(
-        input,
-        type
-          ? { name: type.name, color_key: type.color_key ?? null }
-          : undefined,
-        words,
-        new Date(),
-      );
-      kept.stage((held) => stage({ ...waiting, draft: held }));
-      return;
-    }
-    if (chat && card === "card" && body.start_time && body.end_time) {
-      const input: EventInput = {
-        ...body,
-        start_time: body.start_time,
-        end_time: body.end_time,
-      };
-      void kept.send(() =>
-        postFromForm(
-          () => chat.post(input),
-          CREATE_CARD_WORDS.eventUnconfirmed,
-          {
-            report: (error) =>
-              Sentry.captureException(error, {
-                tags: { plus_menu_form: "event" },
-              }),
-            lasting: (line) => toast({ line, lasting: true }),
-          },
-        ),
-      );
-      return;
-    }
-    void kept.send(async () => {
-      // A Schedule's event posts its card with the create and answers with
-      // its id for the link (#7590): `createEventFromForm` says how.
-      const outcome = await createEventFromForm(body, {
-        cardIn,
-        template,
-        create: (sent) => create.mutateAsync(sent),
-        toast,
-      });
-      if (outcome.problem === null) {
-        // Made at once from Edit event: the card it was leaves the box.
-        if (editing) chat?.stage?.(null);
-        createdId.current = outcome.eventId;
-        createdName.current = body.name;
-      }
-      return outcome.problem;
-    });
-  };
 
   if (findingTime && chat?.findTime) {
     return (
@@ -320,48 +205,25 @@ export function NewEventScreen({
 
   return (
     <EventFormFrame
-      heading={
-        editing
-          ? COMPOSER_CARD_WORDS.editTitle.event
-          : fromCard
-            ? ACT_COPY.editing
-            : EVENT_FORM_LABELS.newTitle
-      }
+      heading={form.heading}
       onFindTime={
-        chat?.findTime && !seed && !editing
+        chat?.findTime && !seed && !form.editing
           ? () => setFindingTime(true)
           : undefined
       }
-      actionLabel={
-        fromCard
-          ? ACT_COPY.create_event
-          : stagesCard
-            ? editing
-              ? COMPOSER_CARD_WORDS.update
-              : COMPOSER_CARD_WORDS.addToMessage
-            : EVENT_FORM_LABELS.create
-      }
-      hold={editing && !kept.touched ? COMPOSER_CARD_WORDS.unchanged : null}
-      draft={kept.draft}
-      update={(next) => {
-        setProblem(null);
-        kept.update(next);
-      }}
-      problem={problem}
+      actionLabel={form.actionLabel}
+      hold={form.hold}
+      draft={form.draft}
+      update={form.update}
+      problem={form.problem}
       grants={grants}
-      pending={kept.posting}
-      onAction={submit}
-      onClose={() => {
-        // Closing Edit event drops its changes; the waiting card stays.
-        if (!seed) kept.drop();
-        onClose();
-      }}
-      restored={kept.restored}
-      onDiscard={kept.discard}
-      failure={kept.failure}
-      // From a card, Cancel keeps what was typed for its next Edit, so
-      // there is nothing to warn about losing.
-      changed={seed ? false : kept.changed}
+      pending={form.pending}
+      onAction={form.submit}
+      onClose={form.close}
+      restored={form.restored}
+      onDiscard={form.discard}
+      failure={form.failure}
+      changed={form.changed}
     />
   );
 }
@@ -374,17 +236,13 @@ export function NewEventScreen({
 function useEventFormGrants(plus?: {
   refused: string | null;
   loading: boolean;
-}) {
+}): EventFormGrants {
   const permissions = useMyPermissions().data?.permissions;
   const paid = usePaidWriteHold();
-  return {
-    setsRequirements: can("events:update", permissions),
-    hold: plus?.refused ?? paid.hold,
-    loading: (plus?.loading ?? false) || paid.loading,
-  };
+  return eventFormGrants(permissions, paid, plus);
 }
 
-type Grants = ReturnType<typeof useEventFormGrants>;
+type Grants = EventFormGrants;
 
 /**
  * Edit, "this same form" (R15Calendar), at `/event-edit?id=<id>`, web's
@@ -452,128 +310,38 @@ function EditEventForm({
   onClose: () => void;
   onSaved: (leave: boolean) => void;
 }) {
-  const viewerId = useViewerUserId();
-  const update = useUpdateEvent();
   const grants = useEventFormGrants();
-  // A save hands its answer to `onSaved` rather than `onClose`.
-  const after = useRef<() => void>(onClose);
-  const kept = useCreateDraft<EventFormDraft>(
-    {
-      viewerId,
-      channelId: `edit:${target.event.id}`,
-      onDone: () => after.current(),
-    },
-    "event",
-    () => eventFormDraftOf(target.event, target.seriesRule),
-  );
-  const [problem, setProblem] = useState<Problem>(null);
-  const [asking, setAsking] = useState<Extract<
-    EventFormSave,
-    { kind: "save" }
-  > | null>(null);
-
-  const send = (
-    outcome: Extract<EventFormSave, { kind: "save" }>,
-    scope: EventEditScope,
-  ) => {
-    const request = saveRequestFor(target, outcome.patch, scope);
-    void kept.send(async () => {
-      try {
-        const saved = (await update.mutateAsync({
-          id: request.id,
-          body: { ...request.body, scope: request.scope } as Parameters<
-            typeof update.mutateAsync
-          >[0]["body"],
-        })) as { id?: unknown } | undefined;
-        toast({ line: EVENT_FORM_LABELS.saved });
-        const leave = leavesAfterSave(
-          request,
-          target,
-          typeof saved?.id === "string" ? saved.id : null,
-        );
-        after.current = () => onSaved(leave);
-        return null;
-      } catch (error) {
-        return errorCopy(
-          error,
-          scope === "series" && outcome.scope === "ask"
-            ? EVENT_FORM_LABELS.seriesRefused
-            : EVENT_FORM_LABELS.cantSave,
-        );
-      }
-    });
-  };
-
-  const submit = () => {
-    const outcome = eventFormSave(target, kept.draft, {
-      now: new Date(),
-      setsRequirements: grants.setsRequirements,
-    });
-    if (outcome.kind === "refused") {
-      setProblem({ field: outcome.field, text: outcome.problem });
-      return;
-    }
-    if (outcome.kind === "conflict") {
-      setProblem({ field: "when", text: outcome.problem });
-      return;
-    }
-    setProblem(null);
-    if (outcome.kind === "unchanged") {
-      kept.drop();
-      onClose();
-      return;
-    }
-    if (outcome.scope === "ask") {
-      setAsking(outcome);
-      return;
-    }
-    send(outcome, outcome.scope);
-  };
-
-  const now = new Date(useNow());
-  const start = localDateTimeToIso(
-    kept.draft.date,
-    kept.draft.startTime || "00:00",
-  );
-  const series = repeatEditSeriesOf(
+  const form = useEditEventForm({
     target,
-    start ? new Date(start) : new Date(target.event.start_time),
-    now,
-  );
+    onClose,
+    onSaved,
+    grants,
+    toast,
+  });
 
   return (
     <EventFormFrame
       heading={EVENT_FORM_LABELS.editTitle}
       actionLabel={EVENT_FORM_LABELS.save}
-      draft={kept.draft}
-      update={(next) => {
-        setProblem(null);
-        kept.update(next);
-      }}
-      problem={problem}
+      draft={form.draft}
+      update={form.update}
+      problem={form.problem}
       grants={grants}
-      series={series}
-      pending={kept.posting}
-      onAction={submit}
-      onClose={() => {
-        kept.drop();
-        onClose();
-      }}
-      restored={kept.restored}
-      onDiscard={kept.discard}
-      failure={kept.failure}
-      changed={kept.changed}
+      series={form.series}
+      pending={form.pending}
+      onAction={form.submit}
+      onClose={form.close}
+      restored={form.restored}
+      onDiscard={form.discard}
+      failure={form.failure}
+      changed={form.changed}
       question={
         <SeriesQuestion
-          open={asking !== null}
-          line={eventFormSeriesLine(kept.draft)}
+          open={form.asking}
+          line={form.seriesLine}
           thisDay={target.event.start_time}
-          onCancel={() => setAsking(null)}
-          onPick={(scope) => {
-            const outcome = asking;
-            setAsking(null);
-            if (outcome) send(outcome, scope);
-          }}
+          onCancel={form.cancelAsking}
+          onPick={form.pickScope}
         />
       }
     />
@@ -619,7 +387,7 @@ function EventFormFrame({
   actionLabel: string;
   draft: EventFormDraft;
   update: (next: EventFormDraft) => void;
-  problem: Problem;
+  problem: EventFormProblem;
   grants: Grants;
   series?: RepeatEditSeries;
   pending: boolean;
@@ -627,7 +395,7 @@ function EventFormFrame({
   onClose: () => void;
   restored: boolean;
   onDiscard: () => void;
-  failure: string | null;
+  failure: ActionFailure | null;
   changed: boolean;
   /** Edit's "Change which events?", drawn over the form. */
   question?: ReactNode;
@@ -638,6 +406,12 @@ function EventFormFrame({
 }) {
   const words = usePointWords();
   const guard = useUnsavedGuard({ changed });
+  useFailureToast(failure, {
+    track: "event-form-screen: failed",
+    retry: () => {
+      if (!unmet && !pending) onAction();
+    },
+  });
   const showsInOptions = useShowsInOptions();
   const types = useEventTypes().data ?? [];
   const who = useWhoChoices();
@@ -672,6 +446,7 @@ function EventFormFrame({
           onLead={() => guard.attempt(onClose)}
           action={
             <Button
+              track="event-form-screen: action label"
               variant="main"
               label={actionLabel}
               unmet={unmet}
@@ -728,11 +503,6 @@ function EventFormFrame({
                 );
               })}
             </View>
-          ) : null}
-          {failure ? (
-            <Text accessibilityRole="alert" style={styles.failure}>
-              {failure}
-            </Text>
           ) : null}
           {onFindTime ? (
             <View style={styles.findTime}>
@@ -969,6 +739,7 @@ function RequiredRows({
           <View style={styles.choose}>
             {entries.map((entry) => (
               <Checkbox
+                track="event-form-screen: name of"
                 key={`${entry.kind}:${entry.id ?? ""}`}
                 checked={entry.required}
                 onCheckedChange={(on) =>

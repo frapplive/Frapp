@@ -20,7 +20,10 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
 }));
@@ -376,9 +379,11 @@ describe("Settings › Chapter › Recruitment", () => {
     expect(screen.getByText("legacy")).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText("Add a tag"), "athlete{Enter}");
     expect(state.createTag).toHaveBeenCalledWith("athlete");
-    expect(toast).toHaveBeenCalledWith({
-      line: expect.stringContaining("Couldn't add athlete"),
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: expect.stringContaining("Couldn't add athlete"),
+      }),
+    );
   });
 
   it("reads the tags under View only to a role that can't change them", () => {

@@ -119,10 +119,14 @@ describe('the onboarding emails in the new look (#6566)', () => {
       'Sent by Frapp for Northfield',
     ]);
     const pictured = renderEmail(
-      bidEmail(bid, { width: 432, height: 400, rooms: 46 }),
+      bidEmail(bid, {
+        width: 432,
+        height: 313,
+        counts: { home: 30, total: 47, yours: 'seat' },
+      }),
     );
     expect(pictured.text.split('\n\n')[1]).toBe(
-      "Northfield's house: 46 rooms, and a room waiting for you in the Spring 2027 class.",
+      "Northfield's house: 30 of 47 are home, and a room waiting for you in the Spring 2027 class.",
     );
     expect(pictured.html).toContain('src="cid:house"');
     expect(renderEmail(bidEmail(bid, null)).html).not.toContain('cid:');

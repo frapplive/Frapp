@@ -38,8 +38,8 @@ import { LinkButton } from "./section-header";
 import { S } from "./symbol";
 
 /**
- * A pane's header, and the one place a page's actions live (rulebook § 2,
- * P8.1): never a row of controls under it. In reading order:
+ * A pane's header, and the one place a page's actions live: never a row of
+ * controls under it. In reading order:
  *
  * back or title · the view switch · search · Filter · the panes it opens
  * beside it · the one main action · More · close.
@@ -56,7 +56,7 @@ import { S } from "./symbol";
  * picker too, the main action drops to its glyph, and the controls sit
  * closer. The quiet line beside the title gives way before the title does,
  * and tight it is left out, beside the title or under it; the title
- * truncates last, never below a few letters (rulebook § 2, 11-24).
+ * truncates last, never below a few letters.
  *
  * Tight (below 472, a phone's window or a pane beside a side pane), when
  * the controls still crowd the title (the row runs past the edge, or the
@@ -121,8 +121,8 @@ type Folded = "panes" | "views";
 function foldable(holder: HTMLElement | null): boolean {
   return Boolean(
     holder &&
-      holder.childElementCount > 0 &&
-      !holder.querySelector('[data-tone="on"]'),
+    holder.childElementCount > 0 &&
+    !holder.querySelector('[data-tone="on"]'),
   );
 }
 
@@ -233,7 +233,7 @@ export function PaneHeader({
    * title only, not under it. Tight, where the quiet line is left out, it
    * moves into More, so it never leaves the header (#7817).
    */
-  metaLink?: { label: string; onSelect: () => void };
+  metaLink?: { label: string; track?: string; onSelect: () => void };
   /** A face before the title: a person's, in a direct conversation. */
   lead?: ReactNode;
   /** For a page under another: where back goes. Replaces the big title. */
@@ -285,7 +285,12 @@ export function PaneHeader({
   const { ref, fold, narrow, width, side } = useFold<HTMLElement>();
   const tight = fold === "tight";
   // Tight, the controls that crowd the title go behind one "...".
-  const { folded: trayFolded, setTitle, setPanes, setViews } = useTray({
+  const {
+    folded: trayFolded,
+    setTitle,
+    setPanes,
+    setViews,
+  } = useTray({
     tight,
     width,
     shape: [views, panes, more].map((slot) => (slot ? 1 : 0)).join(""),
@@ -299,6 +304,7 @@ export function PaneHeader({
         ...(more?.length ? [...more, "separator" as const] : []),
         {
           label: metaLink.label,
+          track: metaLink.track ?? "Header meta link",
           icon: <S.goTo aria-hidden="true" />,
           onSelect: metaLink.onSelect,
         },
@@ -347,11 +353,7 @@ export function PaneHeader({
           // (#6769): a side pane's own, or `panePad`. Folded tight it starts
           // 16 in, nearer than its body, so the title keeps its letters
           // (#7670): the one place the two part.
-          side
-            ? "fr:pl-side-pane-pad"
-            : tight
-              ? "fr:pl-4"
-              : "fr:pl-pane-pad",
+          side ? "fr:pl-side-pane-pad" : tight ? "fr:pl-4" : "fr:pl-pane-pad",
           className,
         )}
       >
@@ -499,7 +501,11 @@ export function PaneHeader({
                       // its clip would cut the link's reach (#6940).
                       <span className="fr:flex fr:shrink-0 fr:items-baseline fr:gap-1">
                         <span aria-hidden="true">·</span>
-                        <LinkButton size="meta" onClick={metaLink.onSelect}>
+                        <LinkButton
+                          track={metaLink.track ?? "Header meta link"}
+                          size="meta"
+                          onClick={metaLink.onSelect}
+                        >
                           {metaLink.label}
                         </LinkButton>
                       </span>
@@ -582,7 +588,7 @@ export function PaneHeader({
 }
 
 /**
- * The one create control (P8.2): the white main button, worded "New
+ * The one create control: the white main button, worded "New
  * <thing>", the same on every page. A page whose main action isn't "New"
  * uses a main `Button` that names the thing. In a tight header it is its
  * plus alone, still named "New <thing>".
@@ -595,16 +601,22 @@ export function NewButton({
   thing: string;
 }) {
   return (
-    <Button variant="main" glyph={<S.plus aria-hidden="true" />} {...props}>
+    <Button
+      variant="main"
+      glyph={<S.plus aria-hidden="true" />}
+      {...props}
+      // `thing` is fixed wording at every caller (the coverage spec checks).
+      track={props.track ?? newThingLabel(thing)}
+    >
       {newThingLabel(thing)}
     </Button>
   );
 }
 
 /**
- * The one Filter button (rulebook § 9): a quiet pill that opens the page's
+ * The one Filter button: a quiet pill that opens the page's
  * filters in a popover. With filters on it wears the chapter's colour and
- * says how many, so nobody has to remember what they picked (P4.6). In a
+ * says how many, so nobody has to remember what they picked. In a
  * folded header it is its symbol alone.
  */
 export function FilterButton({
@@ -631,6 +643,7 @@ export function FilterButton({
       trigger={
         narrow ? (
           <IconButton
+            track="pane-header: filter button label"
             label={filterButtonLabel(count)}
             tone={on ? "on" : "plain"}
           >

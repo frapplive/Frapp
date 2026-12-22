@@ -9,7 +9,6 @@ import {
 import {
   ScrollView,
   StyleSheet,
-  Text,
   View,
   type LayoutChangeEvent,
   type TextInput,
@@ -22,8 +21,10 @@ import {
   askStarterStore,
   useActStatus,
   useAsk,
+  useAskAttachKinds,
+  useAskAttachments,
+  useAskOpenedRecord,
   useAskStarter,
-  useAskStatus,
   useAskSuggestions,
   useMyPermissions,
   useMinutesMeetings,
@@ -35,12 +36,9 @@ import {
 import {
   ASK_COPY,
   ASK_HISTORY_COPY,
-  ASK_SOURCE_OPEN_FAILED,
   SHELL_WORDS,
-  askSavedLine,
   can,
   askSourceOpenTarget,
-  formatAiAnswerDate,
   type AskSource,
   type AskSuggestion,
 } from "@repo/validation";
@@ -49,21 +47,21 @@ import { KeyboardAvoidingArea, ScreenBottomEdge } from "@/lib/keyboard";
 import { useClearedOnSend } from "@/lib/use-cleared-on-send";
 import { SHELL_PATHS, channelPath, type AskFromKind } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, scrollbar, size, space, text } from "../theme";
+import { color, scrollbar, size, space } from "../theme";
 import { IconButton } from "../ui/button";
-import { Chip } from "../ui/chip";
-import { Symbol } from "../ui/symbol";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
 import { Skeleton, SkeletonLine } from "../ui/states";
-import { toast } from "../ui/toast";
 import { Wash } from "../ui/wash";
-import { useAskAccess, useKeptAskDraft } from "./ask-access";
+import { useMayAsk, useKeptAskDraft } from "./ask-access";
 import { AskTurn } from "./ask-answer";
-import { AskOpenersProvider, type AskOpeners } from "./ask-sources";
+import {
+  AskOpenersProvider,
+  type AskOpeners,
+  sayCantOpenSource,
+} from "./ask-sources";
 import { AskCardFormsProvider } from "./ask-card";
 import { AskField } from "./ask-field";
-import { ASK_FROM_SYMBOL, useAskOpenedFrom } from "./ask-from";
 import { AskGreeting, AskStart } from "./ask-start";
 import { useMeetGate } from "./meet-sheet";
 import { NewActions } from "./new-actions";
@@ -99,7 +97,7 @@ export function AskScreen({
   /** The record a screen's ⋯ opened Ask with (#7997): its chip. */
   opened?: { kind: AskFromKind; id: string } | null;
 } = {}) {
-  const access = useAskAccess();
+  const access = useMayAsk();
   if (access === "yes") return <AskConversation opened={opened} />;
   return (
     <Screen
@@ -154,8 +152,6 @@ function AskConversation({
     resolveProposal,
     resolveCard,
   } = useAsk();
-  const status = useAskStatus();
-  const refetchStatus = status.refetch;
   const { ensureConsent, consentSheet } = useMeetGate();
   // A request comes back as a card (`./ask-card`, 3E7), as on web's page.
   // No request for a member without `ai:act`: the server would answer 403.
@@ -191,13 +187,7 @@ function AskConversation({
   // The box on screen empties with the draft on a send, as the chat
   // composer's does: iOS can put the question back after the clear.
   const { markSent, isStaleEcho } = useClearedOnSend(field, draft, "ask");
-  const savedUntil = status.data?.saved_until ?? null;
   const starting = exchanges.length === 0;
-
-  // Whether answers are being saved can change while the app sits open.
-  useEffect(() => {
-    void refetchStatus({ cancelRefetch: false });
-  }, [refetchStatus]);
 
   // The field takes the focus when the page opens, and follows the field
   // when it moves between the start view and the foot of the thread.
@@ -225,14 +215,7 @@ function AskConversation({
     },
     [navigate, minutes],
   );
-  const sources = useAskSourceOpener(undefined, openHere);
-  const { failedOwner, clearNotice } = sources;
-  // A source that didn't open says so, as web's toast does.
-  useEffect(() => {
-    if (!failedOwner) return;
-    toast({ line: ASK_SOURCE_OPEN_FAILED });
-    clearNotice();
-  }, [failedOwner, clearNotice]);
+  const sources = useAskSourceOpener(sayCantOpenSource, undefined, openHere);
   const openSource = sources.open;
   const openers = useMemo<AskOpeners>(
     () => ({
@@ -243,39 +226,45 @@ function AskConversation({
     [openSource, sources.openingKey, navigate],
   );
 
-  // What the page was opened from rides on every question as `from`, as
-  // web's panel sends the page beside it, until the chip's X takes it off.
-  const openedFrom = useAskOpenedFrom(opened);
-  const [dropped, setDropped] = useState<string | null>(null);
-  const chip = openedFrom && openedFrom.key !== dropped ? openedFrom : null;
+  // What the page was opened from rides on every question until its chip's
+  // X takes it off, as web's panel sends the page beside it; the plus adds
+  // more (`useAskAttachments`).
+  const attach = useAskAttachments(useAskOpenedRecord(opened));
+  const attachKinds = useAskAttachKinds();
 
   const options = (): AskOptions => ({
-    // The server keeps nothing from a client that didn't show the line.
-    savedNoticeShown: savedUntil !== null,
     // The list of actions only words the opening: a request typed before it
     // arrives, or after it failed to load, must still come back as a card.
     actions: mayAct,
     cardEdits: true,
-    // The record this page was opened from, until its chip's X (#7997).
-    ...(chip ? { from: chip.from } : {}),
+    // The field's chips: the record this page was opened from, until its
+    // X (#7997), and what the plus attached.
+    attached: attach.chips,
+    // Its photos, once each is up (#8327).
+    photos: attach.photos.ready(),
     gate: ensureConsent,
     // Ask's own page keeps its turns in the member's History (#7369).
     save: true,
   });
 
   function send() {
-    if (!draft.trim() || working) return;
+    if (!draft.trim() || working || attach.photos.unmet) return;
     const words = draft;
+    const sending = options();
     setDraft("");
     markSent();
-    void ask(words, options());
+    attach.sent();
+    void ask(words, sending);
   }
 
   function pick(suggestion: AskSuggestion) {
-    if (working) return;
+    // A photo still going up would be dropped by the send.
+    if (working || attach.photos.unmet) return;
     // A question can name a record someone else wrote, so it is sent as a
     // suggestion; the one request holds none and goes like typed words.
-    void ask(suggestion.text, { ...options(), suggested: !suggestion.request });
+    const sending = { ...options(), suggested: !suggestion.request };
+    attach.sent();
+    void ask(suggestion.text, sending);
   }
 
   // Taken apart here: lint reads the whole object as a ref once one part of
@@ -292,27 +281,6 @@ function AskConversation({
 
   const fieldBlock = (
     <View style={styles.fieldBlock}>
-      {savedUntil ? (
-        <Text style={styles.saved}>
-          {askSavedLine(formatAiAnswerDate(savedUntil))}
-        </Text>
-      ) : null}
-      {chip ? (
-        <View style={styles.chipRow}>
-          <Chip
-            label={chip.label}
-            lead={
-              <Symbol
-                name={ASK_FROM_SYMBOL[chip.kind]}
-                size="small"
-                tint={color.textMuted}
-              />
-            }
-            onRemove={() => setDropped(chip.key)}
-            removeLabel={ASK_COPY.remove_from(chip.label)}
-          />
-        </View>
-      ) : null}
       <AskField
         field={field}
         value={draft}
@@ -326,6 +294,8 @@ function AskConversation({
         // stale one after it is back (R15Ask greys it; see web's page).
         unmet={working ? ASK_COPY.still_answering_word : null}
         tall={starting}
+        attach={attach}
+        attachKinds={attachKinds}
       />
     </View>
   );
@@ -566,7 +536,5 @@ const styles = StyleSheet.create({
   turns: { gap: space[8] },
   fieldBlock: { gap: space[2] },
   // The chip sits at the field's start, never stretched across it.
-  chipRow: { flexDirection: "row" },
-  saved: { ...text("meta"), color: color.textMuted },
   foot: { paddingHorizontal: size.screenInset, paddingTop: space[2] },
 });

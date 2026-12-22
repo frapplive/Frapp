@@ -7,6 +7,7 @@ import {
 import type { ReactNode } from "react";
 import { cn } from "./cn";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
+import { pressAttributes } from "./press-name";
 import { S } from "./symbol";
 
 /**
@@ -18,7 +19,7 @@ import { S } from "./symbol";
  *   a task's People row, a filter that is on) and is a pill with an X.
  *
  * `tone="on"` is the chapter's colour, for a chip that is selected or on.
- * Status is a symbol, never a chip (principle 7); `ok` is for the rare boxed
+ * Status is a symbol, never a chip; `ok` is for the rare boxed
  * state the boards draw (a type that is picked, a step that is complete).
  */
 const CHIP_BASE_CLASS =
@@ -75,6 +76,7 @@ export function Chip({
   wash = null,
   className,
   children,
+  track,
 }: {
   tone?: ChipTone;
   /** A dot in a type's colour, a small face, a symbol. */
@@ -101,6 +103,12 @@ export function Chip({
   wash?: string | null;
   className?: string;
   children: ReactNode;
+  /**
+   * The name its presses are recorded under (#8313). A chip's words are
+   * often a member's name or a filter's value, so they never are: an
+   * unnamed chip is recorded unnamed.
+   */
+  track?: string;
 }) {
   const paint =
     tint && !wrong
@@ -129,6 +137,7 @@ export function Chip({
   if (onPress && !onRemove) {
     return (
       <button
+        {...pressAttributes(track)}
         type="button"
         aria-pressed={pressed}
         onClick={onPress}
@@ -150,6 +159,7 @@ export function Chip({
       {body}
       {onRemove ? (
         <button
+          {...pressAttributes(track ? `${track}: remove` : "Remove chip")}
           type="button"
           aria-label={removeLabel}
           onClick={onRemove}

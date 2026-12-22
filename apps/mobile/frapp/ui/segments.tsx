@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { selectionHaptic } from "@/lib/haptics";
 import { color, radius, size, space, text } from "../theme";
 import type { ControlSize } from "./control-size";
+import { pressTag } from "./press-name";
 import { touchReach } from "./touch";
 
 /**
@@ -12,7 +13,7 @@ import { touchReach } from "./touch";
  * 2026-12-01, #6445).
  *
  * - `ViewSwitch`: a page's views (Schedule, Month, Tasks). It lives in the page's `Header` and nowhere else: a switcher
- *   sitting over a list stays banned (rulebook § 2).
+ *   sitting over a list stays banned.
  * - `Tabs`: sections inside one page, across the body.
  * - `Choice`: two to four short answers that stay visible in a form or on a
  *   row (Proof: None, Photo, Link; attendance: Here, Late, Excused).
@@ -57,6 +58,7 @@ function Segments<T extends string>({
   value,
   onChange,
   label,
+  track,
   size: step,
   stretch,
   clearable = false,
@@ -66,6 +68,8 @@ function Segments<T extends string>({
   value: T | null;
   onChange: (value: T) => void;
   label: string;
+  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  track?: string;
   size: SegmentSize;
   /** Share the width of what holds it, instead of sizing to its words. */
   stretch: boolean;
@@ -93,6 +97,8 @@ function Segments<T extends string>({
         return (
           <Pressable
             key={option.value}
+            // The group's name and the option's value, both written in code.
+            {...pressTag(`${track ?? label}: ${option.value}`)}
             accessibilityRole={role === "tablist" ? "tab" : "radio"}
             accessibilityLabel={
               option.count === undefined
@@ -164,12 +170,15 @@ export function ViewSwitch<T extends string>({
   value,
   onChange,
   label,
+  track,
 }: {
   views: readonly SegmentOption<T>[];
   value: T;
   onChange: (value: T) => void;
   /** What the views are of, for a screen reader: "Calendar views". */
   label: string;
+  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  track?: string;
 }) {
   if (views.length < 2) return null;
   return (
@@ -179,6 +188,7 @@ export function ViewSwitch<T extends string>({
       value={value}
       onChange={onChange}
       label={label}
+      track={track}
       size="large"
       stretch
     />
@@ -191,6 +201,7 @@ export function Choice<T extends string>({
   value,
   onChange,
   label,
+  track,
   size: step = "large",
   clearable = false,
 }: {
@@ -200,6 +211,8 @@ export function Choice<T extends string>({
   onChange: (value: T) => void;
   /** What is being answered, for a screen reader: "Proof". */
   label: string;
+  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  track?: string;
   size?: SegmentSize;
   /**
    * A press on the held answer is passed on as well, for an answer a second
@@ -215,6 +228,7 @@ export function Choice<T extends string>({
       value={value}
       onChange={onChange}
       label={label}
+      track={track}
       size={step}
       stretch={false}
       clearable={clearable}
@@ -231,12 +245,15 @@ export function Tabs<T extends string>({
   value,
   onChange,
   label,
+  track,
 }: {
   tabs: readonly (SegmentOption<T> & { content: ReactNode })[];
   value: T;
   onChange: (value: T) => void;
   /** What the sections are of, for a screen reader: "Maya Kim". */
   label: string;
+  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  track?: string;
 }) {
   const shown = tabs.find((tab) => tab.value === value);
   return (
@@ -248,6 +265,7 @@ export function Tabs<T extends string>({
           value={value}
           onChange={onChange}
           label={label}
+          track={track}
           size="large"
           stretch
         />

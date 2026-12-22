@@ -9,7 +9,8 @@ import {
   type ShapeSetName,
 } from "@repo/theme/tokens";
 import { SHAPE_WORDS } from "@repo/validation";
-import { toast } from "./ui/toast";
+import { errorToast } from "./ui/toast";
+import { failureLine } from "@repo/hooks/error-copy";
 
 /**
  * A member's density on web and the desktop app (#7947; corners and spacing
@@ -26,9 +27,9 @@ import { toast } from "./ui/toast";
  * This browser also keeps a copy in local storage. It is only a cache: the
  * preview gate can open the page before the settings read has answered, and
  * without the copy a member on a tighter set would see Soft first on every
- * load. (The server sends no page under the gate, so nothing is painted
- * before this runs.) The account's answer always wins, and rewrites the
- * copy.
+ * load. (What the server does paint first, the app's empty frame, has its
+ * own copy: `shell/keep-frame.tsx`.) The account's answer always wins, and
+ * rewrites the copy.
  */
 
 export const SHAPE_STORAGE_KEY = "frapp_shape";
@@ -42,9 +43,10 @@ const kebab = (key: string) =>
 
 /**
  * The variables a set writes over the root, as one rule. Empty for Soft,
- * whose values are already the stylesheet's own.
+ * whose values are already the stylesheet's own. `over` is the element it
+ * writes them on.
  */
-export function shapeCss(set: ShapeSetName): string {
+export function shapeCss(set: ShapeSetName, over = ":root"): string {
   if (set === DEFAULT_SHAPE) return "";
   const { size } = shapeOverrides(set);
   const lines = Object.entries(size).map(
@@ -52,7 +54,7 @@ export function shapeCss(set: ShapeSetName): string {
   );
   // Unlayered, and after the stylesheet, so it beats the theme layer's own
   // declarations of the same variables.
-  return `:root { ${lines.join(" ")} }`;
+  return `${over} { ${lines.join(" ")} }`;
 }
 
 function readCopy(): string | null {
@@ -99,7 +101,7 @@ export function useShape({
   account?: boolean;
 } = {}): [ShapeSetName, (next: ShapeSetName) => void] {
   const saved = useUserSettings({ enabled: account }).data?.shape;
-  const { mutate } = useUpdateUserSettings();
+  const { mutateAsync } = useUpdateUserSettings();
   // The server has no copy and draws Soft.
   const copy = useSyncExternalStore(subscribe, readCopy, () => null);
   const set = parseShape(saved ?? copy);
@@ -114,12 +116,14 @@ export function useShape({
 
   const choose = useCallback(
     (next: ShapeSetName) => {
-      mutate(
-        { shape: next },
-        { onError: () => toast({ line: SHAPE_WORDS.notSaved }) },
+      mutateAsync({ shape: next }).catch((error: unknown) =>
+        errorToast({
+          line: failureLine(error, SHAPE_WORDS.notSaved),
+          track: "shape: not saved",
+        }),
       );
     },
-    [mutate],
+    [mutateAsync],
   );
   return [set, choose];
 }

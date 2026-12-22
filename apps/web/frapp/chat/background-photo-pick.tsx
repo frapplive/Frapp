@@ -9,7 +9,7 @@ import {
 import { chapterProfileOfflineRefusal } from "@repo/hooks/chapter-profile-model";
 import { acceptAttribute, inspectUploadFile } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { toast } from "../ui/toast";
+import { errorToast, tellAs } from "../ui/toast";
 
 /** The picker's value that asks for a photo first. */
 const PHOTO = "photo";
@@ -34,8 +34,9 @@ export function useBackgroundPick<T extends string>(
   fileInput: ReactNode;
 } {
   const { isOffline } = useNetwork();
-  const refuseOffline = chapterProfileOfflineRefusal(isOffline, (line) =>
-    toast({ line }),
+  const refuseOffline = chapterProfileOfflineRefusal(
+    isOffline,
+    tellAs("background-photo-pick: line"),
   );
   const input = useRef<HTMLInputElement | null>(null);
   const [picking, setPicking] = useState<T | null>(null);
@@ -44,7 +45,10 @@ export function useBackgroundPick<T extends string>(
     setPicking(value);
     save(value, photo)
       .catch((error: unknown) =>
-        toast({ line: chatBackgroundErrorCopy(error) }),
+        errorToast({
+          line: chatBackgroundErrorCopy(error),
+          track: "background-photo-pick: chat background error copy",
+        }),
       )
       .finally(() => setPicking(null));
   };
@@ -74,7 +78,7 @@ export function useBackgroundPick<T extends string>(
         if (!file) return;
         const inspected = inspectUploadFile("image", file);
         if (!inspected.ok) {
-          toast({
+          errorToast({
             line:
               inspected.reason === "size"
                 ? CHAPTER_PROFILE_WORDS.photoTooLarge

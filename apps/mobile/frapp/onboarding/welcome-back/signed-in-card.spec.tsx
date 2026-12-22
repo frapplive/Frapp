@@ -10,6 +10,11 @@ const state = vi.hoisted(() => ({
   mutate: vi.fn(),
 }));
 
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("@repo/hooks", async () => {
   const actual =
     await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
@@ -114,7 +119,13 @@ describe("Signed in on this iPhone (#6564)", () => {
     );
     await draw();
     await press.press(SIGNED_IN_CARD_WORDS.signOut);
-    expect(screenText(tree!)).toContain(SIGNED_IN_CARD_WORDS.signOutFailed);
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: SIGNED_IN_CARD_WORDS.signOutFailed,
+      }),
+    );
+    expect(screenText(tree!)).toContain("Your iPhone 13 is still signed in.");
   });
 
   it("with no other phone, offers only the dismiss, which settles it for good", async () => {

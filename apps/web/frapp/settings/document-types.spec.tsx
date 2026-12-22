@@ -11,7 +11,10 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: false }),
 }));
@@ -157,5 +160,23 @@ describe("Settings › Chapter › Resources › Document types (#7900)", () => 
   it("opens straight on the list at view=document-types", () => {
     render(<ResourcesPage view="document-types" />);
     expect(screen.getByText("Bylaws")).toBeInTheDocument();
+  });
+
+  it("closes New type on Escape when untouched and asks before discarding a typed name", async () => {
+    render(<DocumentTypesView />);
+    await userEvent.click(screen.getByRole("button", { name: "New type" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "New type" }));
+    await userEvent.type(
+      within(screen.getByRole("dialog")).getByRole("textbox"),
+      "Budget",
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(
+      screen.getByRole("dialog", { name: "Discard your changes?" }),
+    ).toBeInTheDocument();
   });
 });

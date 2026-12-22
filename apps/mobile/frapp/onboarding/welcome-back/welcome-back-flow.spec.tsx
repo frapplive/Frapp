@@ -66,7 +66,7 @@ const base: WelcomeBackData = {
   userId: "u-jordan",
   name: "Jordan Reyes",
   chapter: { name: "Northfield", university: "State University" },
-  houseInput: null,
+  houseCounts: null,
   cameWithYou: ["profile", "channels"],
   away: null,
   rows: [],

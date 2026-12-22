@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { moveSpanAttributes } from "./move-timer";
 import {
   createSentryScrubber,
   NO_PSEUDONYMS,
@@ -257,6 +258,37 @@ describe("browser path — no salt available", () => {
       "chat.push.presence_channels": 41,
     });
     expect(serialize(scrubbed)).not.toContain(MEMBER_EMAIL);
+  });
+
+  // A finished move is a root span too, built from the same record both apps
+  // send, so a number added to it and not to the allowlist fails here (#2735).
+  it("keeps every number a finished move carries, and nothing beside them", () => {
+    const attributes = moveSpanAttributes({
+      from: null,
+      to: "settings/[page]",
+      responseMs: 41,
+      contentMs: 312,
+      seenBefore: false,
+      pageRequests: 0,
+      apiReads: 3,
+    });
+    const scrubbed = browser.scrubSentryTransaction({
+      transaction: "move to settings/[page]",
+      contexts: {
+        trace: {
+          op: "ui.move",
+          data: { ...attributes, "move.channel_name": MEMBER_EMAIL },
+        },
+      },
+    });
+
+    expect(
+      (
+        scrubbed as {
+          contexts?: { trace?: { data?: Record<string, unknown> } };
+        }
+      ).contexts?.trace?.data,
+    ).toEqual(attributes);
   });
 
   it("reduces HTTP-shaped span descriptions to method + path-only (#2080)", () => {

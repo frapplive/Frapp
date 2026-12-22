@@ -99,6 +99,7 @@ add("A highlighted menu row", "text", color.text, "highlight on float", [color.f
 add("A highlighted row's quiet line or shortcut", "text-faint", color.textFaint, "highlight on float", [color.float, color.fillActive]);
 add("A menu's destructive row", "bad", color.bad, "float", SOLID.float);
 add("A menu's destructive row, highlighted", "bad", color.bad, "highlight on float", [color.float, color.fillActive]);
+add("An error toast's symbol", "bad", color.bad, "float", SOLID.float);
 add("A toast's action", "accent-text", accent.text, "float", SOLID.float);
 add("Typed text in a popover's field", "text", color.text, "a field on float", [color.float, color.fillField]);
 add("A placeholder in a popover's field", "text-faint", color.textFaint, "a field on float", [color.float, color.fillField]);
@@ -123,8 +124,8 @@ for (const [name, stack] of Object.entries({ pane: SOLID.pane, raised: SOLID.rai
 // The chapter's colour.
 add("A chip or a filter that is on", "accent-text", accent.text, "the chapter's tint", [accent.subtleBg]);
 add("Today, in the date picker", "accent-on-primary", accent.onPrimary, "the chapter's colour", [accent.primary]);
-// Bubbles (`components.md` §11 § Bubbles): the viewer's own bubble, and the
-// opaque pairs a mention and code paint on it (`chat/on-accent.ts`).
+// Bubbles: the viewer's own bubble, and the opaque pairs a mention and code
+// paint on it (`chat/on-accent.ts`).
 add("Your own chat bubble's words", "accent-on-primary", accent.onPrimary, "the chapter's colour", [accent.primary]);
 add("A mention on your own chat bubble", "accent-text", accent.text, "raised, on the chapter's colour", SOLID.raised);
 add("Code on your own chat bubble", "text", color.text, "raised, on the chapter's colour", SOLID.raised);

@@ -1,22 +1,29 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useIsFocused } from "expo-router";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import { classifyMessage } from "@repo/chat-core/blocks";
-import type { ComposerTarget } from "@repo/chat-core/composer-target";
+import {
+  type ComposerTarget,
+  editTargetFor,
+} from "@repo/chat-core/composer-target";
 import { FORMAL_CHAT_DENSITY } from "@repo/chat-core/density";
 import { decorateThread } from "@repo/chat-core/grouping";
 import { channelAllowsThreadReplies } from "@repo/chat-core/message-actions";
 import type { ChatMessage } from "@repo/chat-core/types";
 import type { MentionPick, MentionRolePick } from "@repo/validation";
 import {
+  useComposerHold,
   useComposerSendLater,
   useMyPermissions,
+  useRosterCatchUp,
   useViewerUserId,
 } from "@repo/hooks";
 import { threadTitle } from "@repo/hooks/chat-row-facts";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
+import { useThreadMessages } from "@repo/hooks/thread-messages";
 import {
   can,
   COMPOSER_WORDS,
@@ -42,7 +49,7 @@ import { Button } from "../ui/button";
 import { Header, TitleMark } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import {
   ChannelMissing,
   ConversationFrame,
@@ -52,15 +59,18 @@ import {
   type ScreenChannel,
   WithConversationRoom,
 } from "./screen-channel";
-import { Composer, ComposerRefusal, type ComposerSend } from "./composer";
+import { Composer, type ComposerSend } from "./composer";
+import { ComposerHeld, ComposerRefusal } from "./composer-box";
 import { ScheduledLine } from "./scheduled";
-import { useThreadGifAttach } from "./composer-attach";
+import { useThreadAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
 import { MessageRow, type RowKit } from "./message-row";
 import { useMessageActions } from "./message-actions";
+import { useMessageJump } from "./message-jump";
 import { useForwardFromThread } from "./use-forward";
 import { useReaderCount } from "./reader-count";
 import { useRosterLookups } from "./roster-lookups";
+import { JumpLine } from "./timeline";
 import { TypingRow } from "./typing-row";
 import { useReactorsSheet } from "./reactors-sheet";
 import { reactionToggle, useMentionTargets, useRowPeople } from "./row-people";
@@ -74,6 +84,9 @@ import { reactionToggle, useMentionTargets, useRowPeople } from "./row-people";
  * Cleared when sent.
  */
 const threadDrafts = new Map<string, string>();
+
+/** A thread's first read is of its newest replies: none come after them. */
+const nothingNewer = async () => 0;
 
 /** Within this of the foot, a new reply keeps the list at its end. */
 const AT_END_WITHIN = 80;
@@ -100,9 +113,15 @@ const AT_END_WITHIN = 80;
 export function ThreadScreen({
   channelId,
   rootId,
+  messageId = null,
+  onMessageSettled,
 }: {
   channelId: string;
   rootId: string;
+  /** The reply to open at (#8577): scrolled to and lit for a moment. */
+  messageId?: string | null;
+  /** Takes `message=` off the route once its jump is over. */
+  onMessageSettled?: () => void;
 }) {
   const { channel, channels } = useScreenChannel(channelId);
   if (!channel) {
@@ -121,15 +140,27 @@ export function ThreadScreen({
       </ConversationFrame>
     );
   }
-  return <Thread key={rootId} channel={channel} rootId={rootId} />;
+  return (
+    <Thread
+      key={rootId}
+      channel={channel}
+      rootId={rootId}
+      messageId={messageId}
+      onMessageSettled={onMessageSettled}
+    />
+  );
 }
 
 function Thread({
   channel,
   rootId,
+  messageId,
+  onMessageSettled,
 }: {
   channel: ScreenChannel;
   rootId: string;
+  messageId: string | null;
+  onMessageSettled?: () => void;
 }) {
   const focused = useIsFocused();
   const channelId = channel.id;
@@ -162,7 +193,7 @@ function Thread({
   const { reactionError, clearReactionError } = writes;
   useEffect(() => {
     if (!reactionError) return;
-    toast({ line: reactionError });
+    errorToast({ line: reactionError, track: "thread-screen: reaction error" });
     clearReactionError();
   }, [reactionError, clearReactionError]);
 
@@ -171,11 +202,17 @@ function Thread({
   const { actionError, clearActionError } = writes;
   useEffect(() => {
     if (!actionError) return;
-    toast({ line: actionError });
+    errorToast({ line: actionError, track: "thread-screen: action error" });
     clearActionError();
   }, [actionError, clearActionError]);
 
-  const canReply = channelAllowsThreadReplies(channel);
+  // Timed out or muted in the channel (#8299): the box takes the composer's
+  // place, and replying and reacting go with it, as in the channel. A thread
+  // closed to replies anyway keeps its own line, as on web.
+  const hold = useComposerHold(channel);
+  const repliesOpen = channelAllowsThreadReplies(channel);
+  const held = repliesOpen ? hold : null;
+  const canReply = repliesOpen && !held;
   const { isOffline } = useConnection();
 
   // No member yet (the viewer still resolving): nothing is kept.
@@ -201,7 +238,11 @@ function Thread({
 
   // A reply that didn't send stays as a row with Retry; the toast says why.
   const notSent = useCallback((error: string | null) => {
-    if (error) toast({ line: `${SIDE_PANE_WORDS.replyNotSent} ${error}` });
+    if (error)
+      errorToast({
+        line: `${SIDE_PANE_WORDS.replyNotSent} ${error}`,
+        track: "thread-screen: reply not sent",
+      });
   }, []);
 
   const people = useRowPeople({
@@ -223,10 +264,10 @@ function Thread({
     [viewerId, react, unreact],
   );
   // Who reacted (#6627), on the first message and every reply.
-  const reactable = useMemo(
-    () => (root ? [root, ...thread.messages] : thread.messages),
-    [root, thread.messages],
-  );
+  const reactable = useThreadMessages(root, thread.messages);
+  // As the channel: a new member is named above their reply. The channel's
+  // own catch-up never sees replies, nor a first message it doesn't hold.
+  useRosterCatchUp([], reactable);
   // Edit (#7667): the message being changed waits above the composer, as
   // in the channel (#6990), and saves through the thread's writes, which
   // name the row's home: the first message edits as a channel post, a
@@ -238,12 +279,7 @@ function Thread({
   > | null>(null);
   const [out, setOut] = useState(0);
   const startEdit = useCallback(
-    (message: ChatMessage) =>
-      setEditing({
-        kind: "edit",
-        messageId: message.id,
-        text: message.content,
-      }),
+    (message: ChatMessage) => setEditing(editTargetFor(message)),
     [],
   );
   // A message deleted underneath its edit takes the strip with it.
@@ -286,7 +322,7 @@ function Thread({
   // read-only channel's thread can still take replies under.
   const channelCanPost = isAuditLog
     ? false
-    : (channel.can_post ?? !channel.is_read_only);
+    : !hold && (channel.can_post ?? !channel.is_read_only);
   const canPostFor = useCallback(
     (message: ChatMessage) =>
       message.id === rootId ? channelCanPost : canReply,
@@ -383,6 +419,64 @@ function Thread({
   const atEnd = useRef(true);
   const [olderFailed, setOlderFailed] = useState(false);
 
+  // A reply the route names (#8577), by the conversation's own jump rules, as
+  // web's pane opens one (`useMessageJump`): once its row is drawn, scroll to
+  // it and light it. One older than the loaded replies is paged back for, and
+  // one out of reach says why. A thread reads its newest replies as it opens,
+  // so there is nothing newer to look for.
+  const { loadOlder } = thread;
+  const pageOlder = useCallback(async () => {
+    const result = await loadOlder();
+    setOlderFailed(Boolean(result.error));
+    return result;
+  }, [loadOlder]);
+  const drawnIds = useMemo(
+    () => new Set(rows.map(({ row }) => row.message.id)),
+    [rows],
+  );
+  const consumeNamed = useCallback(
+    () => onMessageSettled?.(),
+    [onMessageSettled],
+  );
+  const rootFailed = !root && Boolean(thread.metaError);
+  const jumping = useMessageJump({
+    named: messageId === rootId ? null : messageId,
+    ready: !!root || rootFailed,
+    messages: thread.messages,
+    drawnIds,
+    isLoading: !rootFailed && (thread.isLoading || thread.isReadingReplies),
+    loadError:
+      rootFailed || (Boolean(thread.repliesError) && rows.length === 0),
+    hasOlder: thread.hasOlder,
+    isLoadingOlder: thread.isLoadingOlder,
+    olderError: olderFailed,
+    loadOlder: pageOlder,
+    loadNewer: nothingNewer,
+    consumeNamed,
+  });
+  const { landing } = jumping;
+  // Where each reply sits in the list, for a landing to scroll to: its row
+  // may be measured before or after the jump reaches it, so both ask.
+  const places = useRef(new Map<string, { y: number; height: number }>());
+  const view = useRef({ height: 0, top: 0, bottom: 0 });
+  const landed = useRef<number | null>(null);
+  const goToLanding = useCallback(() => {
+    if (!landing || landed.current === landing.key) return;
+    const place = places.current.get(landing.id);
+    if (!place || view.current.height === 0) return;
+    landed.current = landing.key;
+    // The reader is where the row put them, not at the newest.
+    atEnd.current = false;
+    // In the middle of what shows between the header and the composer.
+    const { height, top, bottom } = view.current;
+    const shown = height - top - bottom;
+    list.current?.scrollTo({
+      y: Math.max(0, place.y - top - Math.max(0, shown - place.height) / 2),
+      animated: false,
+    });
+  }, [landing]);
+  useEffect(goToLanding, [goToLanding]);
+
   // The line under the first message: the thread's own count while older
   // replies aren't loaded yet, else the replies held. Unsent ones never
   // count, as web's reads it.
@@ -399,27 +493,47 @@ function Thread({
       icon: following ? "unfollow" : "follow",
       checked: following,
       onSelect: () =>
-        void setFollow(following ? "none" : "following").catch(() =>
-          toast({ line: SIDE_PANE_WORDS.followFailed }),
+        void setFollow(following ? "none" : "following").catch(
+          (error: unknown) =>
+            errorToast({
+              line: failureLine(error, SIDE_PANE_WORDS.followFailed),
+              track: "thread-screen: follow failed",
+            }),
         ),
     },
   ];
 
   const { send } = thread;
+  const keepAtEnd = useCallback(() => {
+    atEnd.current = true;
+  }, []);
+  const { attach: threadAttach, takeReady: takeReadyPhotos } = useThreadAttach({
+    channelId,
+    rootId,
+    sendGif: thread.sendGif,
+    onSent: keepAtEnd,
+    notSent,
+  });
   const sendDraft = useCallback(
     ({ body, mentionPicks, rolePicks }: ComposerSend) => {
       // Refused before it becomes a row (signed out): the words stay.
       if (!viewerId) return;
+      const attachments = takeReadyPhotos();
       setDraft("");
       atEnd.current = true;
       // A reply keeps no draft record, so its `@` and `+` picks last as long
-      // as the screen does (#6996); a failed reply's picks are held for its
-      // Retry by `send` (#3835).
-      void send(body, undefined, mentionPicks, undefined, rolePicks).then(
-        ({ error }) => notSent(error),
-      );
+      // as the screen does (#6996); a failed reply's picks and attachments are
+      // held for its Retry by `send` (#3835).
+      void send(
+        body,
+        undefined,
+        mentionPicks,
+        undefined,
+        rolePicks,
+        attachments,
+      ).then(({ error }) => notSent(error));
     },
-    [viewerId, setDraft, send, notSent],
+    [viewerId, takeReadyPhotos, setDraft, send, notSent],
   );
   // Send later from the reply box schedules into this thread (#5005).
   const sendLater = useComposerSendLater(channelId, isOffline, rootId);
@@ -429,13 +543,6 @@ function Thread({
     [askAccess],
   );
   const composerMentions = useComposerMentions(channelId);
-  // The plus opens the GIF picker itself (#7037), as web's thread's does. A
-  // GIF reply leaves the draft in place; one that fails stays as a row with
-  // Retry, as a typed reply does.
-  const keepAtEnd = useCallback(() => {
-    atEnd.current = true;
-  }, []);
-  const gifAttach = useThreadGifAttach(thread.sendGif, keepAtEnd, notSent);
 
   let body;
   if (!root && thread.metaError) {
@@ -487,6 +594,14 @@ function Thread({
                         layoutMeasurement.height <
                       AT_END_WITHIN;
                   }}
+                  onLayout={({ nativeEvent }) => {
+                    view.current = {
+                      height: nativeEvent.layout.height,
+                      top: room.top,
+                      bottom: room.bottom,
+                    };
+                    goToLanding();
+                  }}
                   onContentSizeChange={() => {
                     if (atEnd.current)
                       list.current?.scrollToEnd({ animated: false });
@@ -508,11 +623,7 @@ function Thread({
                         pending={thread.isLoadingOlder}
                         onPress={() => {
                           atEnd.current = false;
-                          void thread
-                            .loadOlder()
-                            .then(({ error }) =>
-                              setOlderFailed(Boolean(error)),
-                            );
+                          void pageOlder();
                         }}
                       />
                       {olderFailed ? (
@@ -543,14 +654,22 @@ function Thread({
                     </Text>
                   ) : null}
                   {rows.map(({ row, startsRun, endsRun }) => (
-                    <MessageRow
+                    <View
                       key={row.message.client_message_id}
-                      message={row.message}
-                      startsRun={startsRun}
-                      endsRun={endsRun}
-                      tombstone={row.visibility === "tombstone"}
-                      kit={kit}
-                    />
+                      onLayout={({ nativeEvent: { layout } }) => {
+                        places.current.set(row.message.id, layout);
+                        if (row.message.id === landing?.id) goToLanding();
+                      }}
+                    >
+                      <MessageRow
+                        message={row.message}
+                        startsRun={startsRun}
+                        endsRun={endsRun}
+                        tombstone={row.visibility === "tombstone"}
+                        kit={kit}
+                        lit={row.message.id === landing?.id}
+                      />
+                    </View>
                   ))}
                   <TypingRow
                     typingUsers={thread.typingUsers}
@@ -598,7 +717,7 @@ function Thread({
                   error={null}
                   hold={isOffline ? SIDE_PANE_WORDS.offline : null}
                   onTyping={thread.emitTyping}
-                  attach={gifAttach}
+                  attach={threadAttach}
                   target={editing}
                   onCancelTarget={cancelEdit}
                   onSaveEdit={saveEdit}
@@ -613,6 +732,8 @@ function Thread({
                   ask={askHere}
                   sendLater={sendLater}
                 />
+              ) : held ? (
+                <ComposerHeld hold={held} />
               ) : (
                 <ComposerRefusal line={COMPOSER_WORDS.readOnly(channel.name)} />
               )}
@@ -620,6 +741,7 @@ function Thread({
           }
         >
           {body}
+          <JumpLine notice={jumping.notice} onDismiss={jumping.dismiss} />
         </ConversationStage>
       </KeyboardAvoidingArea>
       {reactors.sheet}

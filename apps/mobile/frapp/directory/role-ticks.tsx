@@ -75,6 +75,7 @@ export function RoleTicks({
           </View>
         ) : (
           <Checkbox
+            track="role-ticks: row name"
             key={row.id}
             checked={row.held}
             disabled={row.disabled}

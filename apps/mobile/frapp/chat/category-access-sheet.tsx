@@ -10,9 +10,11 @@ import { space } from "../theme";
 import { Group } from "../ui/row";
 import { Sheet } from "../ui/sheet";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
-import { toast } from "../ui/toast";
+import { tellNoticeAs } from "../ui/toast";
 import { RolePills } from "./role-pills";
 import { Fact } from "./fact";
+
+const TELL_SAVED = tellNoticeAs("category-access-sheet: list");
 
 /**
  * A category's who can see and who can post on the phone (#7899 row 11), as
@@ -33,6 +35,7 @@ export function CategoryAccessSheet({
 }) {
   return (
     <Sheet
+      track="category-access-sheet: title for"
       open={category !== null}
       onClose={onClose}
       title={category ? WORDS.titleFor(category.name) : WORDS.title}
@@ -45,7 +48,7 @@ export function CategoryAccessSheet({
 }
 
 function CategoryAccess({ category }: { category: ChapterCategoryRow }) {
-  const edit = useCategoryAccessEdit(category, toast);
+  const edit = useCategoryAccessEdit(category, TELL_SAVED);
   let body: ReactNode;
   if (edit.failed) {
     body = <ErrorCard title={WORDS.loadFailed} onRetry={edit.retry} />;
@@ -66,6 +69,7 @@ function CategoryAccess({ category }: { category: ChapterCategoryRow }) {
           pills={question === "see" ? edit.seePills : edit.postPills}
           options={edit.options}
           disabled={edit.busy}
+          allowPeople={false}
           onChange={(next) => void edit.change(question, next)}
         />
       );
@@ -86,7 +90,7 @@ function CategoryAccess({ category }: { category: ChapterCategoryRow }) {
       </Group>
     );
     if (edit.followingFailed) {
-      // Where the row would have been, with Try again (P5.9), as the roles'
+      // Where the row would have been, with Try again, as the roles'
       // failure is drawn.
       body = (
         <View style={styles.stack}>

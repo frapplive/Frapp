@@ -2,74 +2,37 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { useChannels, useEvent, useTask } from "@repo/hooks";
-import { WEB_ADDRESS_PARAMS, isDirectChannel } from "@repo/validation";
+import { useAskOpenedRecord } from "@repo/hooks";
+import { WEB_ADDRESS_PARAMS, type AskAttachedShown } from "@repo/validation";
 import { useOpenChannel } from "../shell/open-channel";
 import { PAGE_PATHS, PLACE_PATHS, shellPageFor } from "../shell/pages";
 import { useAskHost } from "./ask-host";
-import { AskConversationPane, type AskPageFrom } from "./ask-page";
+import { AskConversationPane } from "./ask-page";
 
 const EVENTS = WEB_ADDRESS_PARAMS.events;
 
 /**
  * The record the page beside the panel has open, if it is one Ask can read
  * as the member (`AskFromService`): an event or a task in Calendar, or a
- * channel in chat. A direct conversation has no name to show, and the
- * server reads none, so it has no chip.
+ * channel in chat, named by `useAskOpenedRecord` as the phone names its
+ * screen's record.
  */
-export function useAskPageFrom(): AskPageFrom | null {
+export function useAskPageOpened(): AskAttachedShown | null {
   const path = usePathname();
   const search = useSearchParams();
   const { channelId } = useOpenChannel();
   const onCalendar = path === PLACE_PATHS.calendar;
   const eventId = onCalendar ? (search.get(EVENTS.event) ?? "") : "";
   const taskId = onCalendar && !eventId ? (search.get(EVENTS.task) ?? "") : "";
-  const event = useEvent(eventId);
-  const task = useTask(taskId);
-  const channels = useChannels({ enabled: !!channelId });
-  if (eventId) {
-    const name = event.data?.name;
-    return name
-      ? {
-          key: `event:${eventId}`,
-          from: { event_id: eventId },
-          label: name,
-          kind: "event",
-        }
-      : null;
-  }
-  if (taskId) {
-    // The task read's schema is loose here, as elsewhere (`chat/task-card`).
-    const title = (task.data as { title?: string } | undefined)?.title;
-    return title
-      ? {
-          key: `task:${taskId}`,
-          from: { task_id: taskId },
-          label: title,
-          kind: "task",
-        }
-      : null;
-  }
-  if (channelId) {
-    const list = channels.data as
-      { id: string; name?: string | null; type?: string }[] | undefined;
-    const channel = list?.find((each) => each.id === channelId);
-    // A direct conversation's stored name is its members' ids, and the
-    // server reads none for one, so it has no chip (as on the phone).
-    const name =
-      channel && !isDirectChannel({ type: channel.type ?? "" })
-        ? channel.name
-        : null;
-    return name
-      ? {
-          key: `channel:${channelId}`,
-          from: { channel_id: channelId },
-          label: `#${name}`,
-          kind: "channel",
-        }
-      : null;
-  }
-  return null;
+  return useAskOpenedRecord(
+    eventId
+      ? { kind: "event", id: eventId }
+      : taskId
+        ? { kind: "task", id: taskId }
+        : channelId
+          ? { kind: "channel", id: channelId }
+          : null,
+  );
 }
 
 /**
@@ -95,12 +58,12 @@ function AskPanelBody({ over }: { over: boolean }) {
   const router = useRouter();
   const host = useAskHost();
   const path = usePathname();
-  const pageFrom = useAskPageFrom();
+  const opened = useAskPageOpened();
   const close = () => host?.setPanel(false);
   return (
     <AskConversationPane
       panel={{
-        from: pageFrom,
+        opened,
         onFullPage: () => {
           host?.setPanel(false);
           router.push(PAGE_PATHS.ask);

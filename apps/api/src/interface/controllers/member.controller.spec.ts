@@ -409,8 +409,22 @@ describe('MemberController', () => {
       expect(memberService.dismissOpsNudge).toHaveBeenCalledWith(
         'member-1',
         'dues',
+        true,
       );
       expect(result).toEqual(updatedMember);
+    });
+
+    it('passes on the Undo (#6563)', async () => {
+      await controller.dismissOpsNudge(
+        { id: 'member-1' },
+        { module_key: 'setup-checklist', dismissed: false },
+      );
+
+      expect(memberService.dismissOpsNudge).toHaveBeenCalledWith(
+        'member-1',
+        'setup-checklist',
+        false,
+      );
     });
   });
 

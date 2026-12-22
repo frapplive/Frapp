@@ -9,7 +9,7 @@ import {
   useServiceEntries,
   useViewerUserId,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
 import {
   logAgainDraft,
@@ -31,7 +31,7 @@ import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { useLogHoursSheet } from "./log-hours-sheet";
 
 /**
@@ -61,12 +61,18 @@ export function useEntryActions(
             ? (data as { url?: unknown }).url
             : null;
         if (typeof url === "string" && url) {
-          Linking.openURL(url).catch(() => toast({ line: WORDS.proofFailed }));
+          Linking.openURL(url).catch(() =>
+            errorToast({ line: WORDS.proofFailed }),
+          );
         } else {
-          toast({ line: WORDS.proofFailed });
+          errorToast({ line: WORDS.proofFailed });
         }
       },
-      onError: () => toast({ line: WORDS.proofFailed }),
+      onError: (error) =>
+        errorToast({
+          line: failureLine(error, WORDS.proofFailed),
+          track: "service-entry-screen: proof failed",
+        }),
     });
   };
   const entries: MenuEntry[] = [];
@@ -113,8 +119,8 @@ export function useEntryActions(
                 },
                 onError: (error) => {
                   setAsking(false);
-                  toast({
-                    line: `${WORDS.withdrawFailed}. ${errorCopy(error)}`,
+                  errorToast({
+                    line: failureLine(error, WORDS.withdrawFailed),
                   });
                 },
               });

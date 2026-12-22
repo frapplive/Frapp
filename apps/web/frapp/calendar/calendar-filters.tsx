@@ -2,11 +2,13 @@
 
 import {
   CALENDAR_WORDS,
+  isThisMonth,
   monthTitle,
   shiftMonth,
   type CalendarData,
   type CalendarScope,
 } from "@repo/hooks";
+import { localIsoDate } from "@repo/formatting";
 import { Checkbox } from "../ui/checkbox";
 import { Chip, EventDot } from "../ui/chip";
 import { IconButton } from "../ui/icon-button";
@@ -25,7 +27,8 @@ const SCOPES = [
  * or Whole chapter, the Required chip, and at the end which event types
  * show, whose list is the legend and the filter (R2Phones' "Shown on
  * Calendar"), with Tasks and Birthdays under it. On Month, the month's name
- * and its arrows close the row.
+ * and its arrows close the row, with Today before them on any other month:
+ * the month stays where it was left (#8644), so this is the way home.
  */
 export function CalendarFilters({
   data,
@@ -64,7 +67,7 @@ export function CalendarFilters({
             align="end"
             label={CALENDAR_WORDS.filter}
             trigger={
-              <LinkButton size="meta">
+              <LinkButton track="calendar-filters: types shown" size="meta">
                 {CALENDAR_WORDS.typesShown(shown, types.length)}
               </LinkButton>
             }
@@ -100,6 +103,18 @@ export function CalendarFilters({
         ) : null}
         {month && title ? (
           <div className="fr:flex fr:items-center fr:gap-1">
+            {/* Before the name, so the arrows stay under the pointer as it
+                comes and goes. */}
+            {isThisMonth(month.value, month.now) ? null : (
+              <LinkButton
+                track="calendar-filters: today"
+                size="meta"
+                className="fr:mr-2"
+                onClick={() => month.onChange(localIsoDate(month.now))}
+              >
+                {CALENDAR_WORDS.today}
+              </LinkButton>
+            )}
             <h2 className="fr:m-0 fr:mr-2 fr:text-title">{title}</h2>
             <IconButton
               label={CALENDAR_WORDS.previousMonth}

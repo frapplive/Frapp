@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -27,7 +27,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useUnmuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
   useBlockMember: () => ({ isPending: false, mutate: page.block }),
 }));
-vi.mock("../ui/toast", () => ({ toast: page.toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(page.toast),
+}));
 
 /** Today's moderation forms in the new look (#7590). */
 beforeEach(() => {
@@ -46,19 +49,36 @@ afterEach(cleanup);
 const SAM = { userId: "sam", name: "Sam" };
 
 describe("Time out", () => {
-  it("times them out for the length picked, with the reason", async () => {
+  it("times them out for the length picked", async () => {
     const onClose = vi.fn();
     render(<TimeOutDialog target={SAM} onClose={onClose} />);
     await userEvent.click(screen.getByRole("radio", { name: "1 day" }));
-    await userEvent.type(screen.getByRole("textbox"), "Spamming");
+    expect(screen.queryByRole("textbox")).toBeNull();
     await userEvent.click(
       screen.getByRole("button", { name: CHAT_TIMEOUT_COPY.commit }),
     );
     expect(page.timeOut).toHaveBeenCalledWith({
       memberId: "mem-sam",
       duration: "1d",
-      reason: "Spamming",
     });
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("says in an error toast that it didn't go, and Try again sends it", async () => {
+    page.timeOut.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const onClose = vi.fn();
+    render(<TimeOutDialog target={SAM} onClose={onClose} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: CHAT_TIMEOUT_COPY.commit }),
+    );
+    await waitFor(() =>
+      expect(page.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ tone: "error" }),
+      ),
+    );
+    expect(onClose).not.toHaveBeenCalled();
+    await act(async () => page.toast.mock.calls[0]![0].retry());
+    expect(page.timeOut).toHaveBeenCalledTimes(2);
     expect(onClose).toHaveBeenCalled();
   });
 
@@ -73,6 +93,21 @@ describe("Time out", () => {
     );
     expect(page.timeOut).not.toHaveBeenCalled();
   });
+
+  it("closes on Escape when untouched and asks before discarding a picked length", async () => {
+    const onClose = vi.fn();
+    render(<TimeOutDialog target={SAM} onClose={onClose} />);
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    onClose.mockReset();
+    await userEvent.click(screen.getByRole("radio", { name: "1 day" }));
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("dialog", { name: "Discard your changes?" }),
+    ).toBeInTheDocument();
+  });
 });
 
 describe("Mute", () => {
@@ -85,7 +120,6 @@ describe("Mute", () => {
     expect(page.mute).toHaveBeenLastCalledWith({
       memberId: "mem-sam",
       channelId: "c1",
-      reason: "",
     });
     await userEvent.click(
       screen.getByRole("radio", { name: CHAT_MUTE_COPY.everywhere }),
@@ -96,8 +130,25 @@ describe("Mute", () => {
     expect(page.mute).toHaveBeenLastCalledWith({
       memberId: "mem-sam",
       channelId: null,
-      reason: "",
     });
+  });
+
+  it("closes on Escape when untouched and asks before discarding a changed scope", async () => {
+    const onClose = vi.fn();
+    const target = { ...SAM, channel: { id: "c1", name: "general" } };
+    render(<MuteDialog target={target} onClose={onClose} />);
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    onClose.mockReset();
+    await userEvent.click(
+      screen.getByRole("radio", { name: CHAT_MUTE_COPY.everywhere }),
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("dialog", { name: "Discard your changes?" }),
+    ).toBeInTheDocument();
   });
 });
 

@@ -1,13 +1,33 @@
-import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsIn, IsOptional, IsString } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
-  CHAT_MUTE_REASON_MAX,
   CHAT_TIMEOUT_DURATION_KEYS,
-  CHAT_TIMEOUT_REASON_MAX,
   type ChatTimeoutDurationKey,
 } from '@repo/validation';
 
-/** `PUT /v1/members/{id}/chat-timeout`: how long, and why (#6006). */
+/**
+ * What the API still accepts as a reason, and ignores (#8299): timeouts and
+ * mutes carry none since Paul's call of 2026-12-19, but phone builds already
+ * in stores still send one, and the request must not be refused for it.
+ */
+const IGNORED_REASON = {
+  type: String,
+  nullable: true,
+  deprecated: true,
+  description:
+    'Ignored: timeouts and mutes carry no reason since #8299. Accepted so ' +
+    'phone builds already in stores keep working.',
+} as const;
+
+/** An always-null reason in a response, for those same phone builds. */
+const NULL_REASON = {
+  type: String,
+  nullable: true,
+  deprecated: true,
+  description: 'Always null since #8299. Kept for phone builds in stores.',
+} as const;
+
+/** `PUT /v1/members/{id}/chat-timeout`: how long (#6006). */
 export class SetChatTimeoutDto {
   @ApiProperty({
     enum: CHAT_TIMEOUT_DURATION_KEYS,
@@ -16,16 +36,9 @@ export class SetChatTimeoutDto {
   @IsIn(CHAT_TIMEOUT_DURATION_KEYS)
   duration: ChatTimeoutDurationKey;
 
-  @ApiPropertyOptional({
-    type: String,
-    nullable: true,
-    maxLength: CHAT_TIMEOUT_REASON_MAX,
-    description:
-      'Shown to the member and to officers who can time out. Optional.',
-  })
+  @ApiPropertyOptional(IGNORED_REASON)
   @IsOptional()
   @IsString()
-  @MaxLength(CHAT_TIMEOUT_REASON_MAX)
   reason?: string | null;
 }
 
@@ -40,8 +53,8 @@ export class ChatTimeoutStateDto {
   })
   until: string | null;
 
-  @ApiProperty({ type: String, nullable: true })
-  reason: string | null;
+  @ApiProperty(NULL_REASON)
+  reason: null;
 }
 
 /** One mute the caller (or a member) has (#6334). */
@@ -54,13 +67,8 @@ export class ChatMuteEntryDto {
   })
   channel_id: string | null;
 
-  @ApiProperty({
-    type: String,
-    nullable: true,
-    description:
-      'The reason the officer gave, shown to the member and to officers who can mute.',
-  })
-  reason: string | null;
+  @ApiProperty(NULL_REASON)
+  reason: null;
 }
 
 /**
@@ -77,17 +85,14 @@ export class MyChatModerationDto extends ChatTimeoutStateDto {
   mutes: ChatMuteEntryDto[];
 }
 
-/** `PUT /v1/members/{id}/chat-mutes/{channelId}` (or `/everywhere`): why (#6334). */
+/**
+ * `PUT /v1/members/{id}/chat-mutes/{channelId}` (or `/everywhere`) (#6334):
+ * no body is needed; a reason is accepted and ignored (#8299).
+ */
 export class SetChatMuteDto {
-  @ApiPropertyOptional({
-    type: String,
-    nullable: true,
-    maxLength: CHAT_MUTE_REASON_MAX,
-    description: 'Shown to the member and to officers who can mute. Optional.',
-  })
+  @ApiPropertyOptional(IGNORED_REASON)
   @IsOptional()
   @IsString()
-  @MaxLength(CHAT_MUTE_REASON_MAX)
   reason?: string | null;
 }
 
@@ -107,8 +112,8 @@ export class MemberChatMuteDto {
   @ApiProperty({ description: 'Whether they are muted there now.' })
   muted: boolean;
 
-  @ApiProperty({ type: String, nullable: true })
-  reason: string | null;
+  @ApiProperty(NULL_REASON)
+  reason: null;
 }
 
 /** A member's chat timeout after an officer set or lifted it. */

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   ROLES_PAGE_WORDS,
   permissionGroups,
@@ -29,7 +29,7 @@ import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /*
  * The pieces Settings › Roles and permissions' screens share on the phone
@@ -41,7 +41,10 @@ import { toast } from "../ui/toast";
 
 /** "What failed. Why.", one toast line. */
 export function failed(title: string, error: unknown): void {
-  toast({ line: `${title}. ${errorCopy(error)}` });
+  errorToast({
+    line: failureLine(error, title),
+    track: "roles-parts: title",
+  });
 }
 
 /** Whether the phone can reach the server now. */
@@ -70,6 +73,7 @@ export function menuEntries(
       return [
         {
           label: item.label,
+          track: "roles-parts: item label",
           icon: "tier",
           disabled: item.disabled,
           onSelect: () => onMoveTo(item),
@@ -130,6 +134,7 @@ export function RoleRow({
         label={role.name}
         entries={(moving?.choices ?? []).map((choice) => ({
           label: choice.label,
+          track: "roles-parts: choice label",
           icon: "tier",
           onSelect: choice.onSelect,
         }))}
@@ -167,11 +172,6 @@ export function ColorDot({ hex }: { hex: string | null | undefined }) {
       style={[styles.dot, paint ? { backgroundColor: paint } : styles.dotNone]}
     />
   );
-}
-
-/** One muted line under a group, or above a screen that can't change. */
-export function Footnote({ children }: { children: ReactNode }) {
-  return <Text style={styles.footnote}>{children}</Text>;
 }
 
 /** A loading screen, in the loaded shape. */
@@ -255,6 +255,7 @@ export function ConfirmDelete({
 }) {
   return (
     <Dialog
+      track="roles-parts: words title"
       open={open}
       title={words.title}
       line={words.body}
@@ -267,6 +268,7 @@ export function ConfirmDelete({
             onPress={onClose}
           />
           <Button
+            track="roles-parts: words action"
             label={words.action}
             variant="danger"
             unmet={unmet}
@@ -298,6 +300,7 @@ export function NameDialog({
   const close = entry.close;
   return (
     <Dialog
+      track="roles-parts: title"
       open={open}
       title={title}
       onClose={close}
@@ -360,6 +363,7 @@ export function PermissionSwitches(props: PermissionSwitchesProps) {
                   title={row.label}
                   trailing={
                     <Switch
+                      track="roles-parts: row label"
                       label={`${row.label} for ${holderName}`}
                       checked={on}
                       locked={locked}
@@ -385,10 +389,4 @@ const styles = StyleSheet.create({
   value: { ...text("label"), color: color.textMuted, flexShrink: 1 },
   dot: { width: size.dot, height: size.dot, borderRadius: size.dot },
   dotNone: { borderWidth: StyleSheet.hairlineWidth, borderColor: color.line },
-  footnote: {
-    ...text("meta"),
-    color: color.textMuted,
-    paddingHorizontal: space[1],
-    marginTop: space[1],
-  },
 });

@@ -70,6 +70,9 @@ export interface InterestFormSubmission {
   questions: FormQuestion[];
   referrer_text: string | null;
   referrer_user_id: string | null;
+  /** When and by whom the chapter confirmed `referrer_user_id` (#5985). */
+  referrer_confirmed_at: string | null;
+  referrer_confirmed_by: string | null;
   link_candidate_id: string | null;
   source_label: string | null;
   consent_version: string;
@@ -124,6 +127,38 @@ export interface PushedUpPnm {
   pnm_id: string;
   email: string;
   first_name: string;
+}
+
+/**
+ * One owed push-up email `claim_push_up_emails` handed out for a try
+ * (#5985). `council_name` is null when the PNM's registration is gone.
+ */
+export interface ClaimedPushUpEmail {
+  interest_id: string;
+  pnm_id: string;
+  chapter_id: string;
+  email: string;
+  first_name: string;
+  chapter_name: string;
+  council_name: string | null;
+  /** Tries so far, this one included. */
+  attempts: number;
+  /** This is the last try: if it fails, the row stays recorded as not sent. */
+  last_try: boolean;
+}
+
+/** What `link_interest_form_namesake` answers (#5985). */
+export interface LinkInterestFormNamesakeResult {
+  ok: boolean;
+  reason?: 'not_found' | 'no_namesake' | 'has_bid';
+  /** The hand-added candidate the form's one was folded into. */
+  candidate_id?: string;
+}
+
+/** A hand-added candidate a submission offered to link, as the page shows it. */
+export interface InterestFormNamesake {
+  id: string;
+  display_name: string;
 }
 
 /** What `push_up_chapter_form_interests` answers. */

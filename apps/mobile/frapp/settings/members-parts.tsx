@@ -1,10 +1,9 @@
-import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
 import { MEMBERS_PAGE_WORDS } from "@repo/hooks";
 import { useConnection } from "@/lib/connection/use-connection";
 import { color, space, text } from "../theme";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /**
  * The pieces Members and invites' screens share on the phone (3F6, #7448):
@@ -42,14 +41,9 @@ export function OpenName({
 export function useRefuseOffline(): () => boolean {
   const { isOffline } = useConnection();
   return () => {
-    if (isOffline) toast({ line: MEMBERS_PAGE_WORDS.offline });
+    if (isOffline) errorToast({ line: MEMBERS_PAGE_WORDS.offline });
     return isOffline;
   };
-}
-
-/** A screen's muted line under its group. */
-export function Footnote({ children }: { children: ReactNode }) {
-  return <Text style={styles.footnote}>{children}</Text>;
 }
 
 export const membersStyles = StyleSheet.create({
@@ -59,10 +53,4 @@ export const membersStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   name: { ...text("body"), color: color.text },
-  footnote: {
-    ...text("meta"),
-    color: color.textMuted,
-    paddingHorizontal: space[1],
-    marginTop: space[1],
-  },
 });

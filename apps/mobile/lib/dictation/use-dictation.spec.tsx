@@ -104,7 +104,6 @@ describe("useDictation", () => {
     );
     expect(view.onText).toHaveBeenCalledWith(
       "Tidy: so um the bid dinner moved",
-      "so um the bid dinner moved",
     );
     expect(view.result.current.live.get().words).toBe("");
   });
@@ -120,10 +119,7 @@ describe("useDictation", () => {
       await listen(view);
       act(() => speech.handlers!.onEnd(" move it to Friday "));
       await waitFor(() => expect(view.onText).toHaveBeenCalled());
-      expect(view.onText).toHaveBeenCalledWith(
-        "move it to Friday",
-        "move it to Friday",
-      );
+      expect(view.onText).toHaveBeenCalledWith("move it to Friday");
       view.unmount();
     }
   });
@@ -136,7 +132,9 @@ describe("useDictation", () => {
         speech.handlers!.onLevel(i / 100);
       }
     });
-    expect(view.result.current.live.get().levels).toHaveLength(DICTATION_LEVEL_SAMPLES);
+    expect(view.result.current.live.get().levels).toHaveLength(
+      DICTATION_LEVEL_SAMPLES,
+    );
     expect(view.result.current.live.get().levels.at(-1)).toBe(
       (DICTATION_LEVEL_SAMPLES + 4) / 100,
     );
@@ -165,9 +163,7 @@ describe("useDictation", () => {
     speech.begin = false;
     const view = setup();
     act(() => view.result.current.start());
-    await waitFor(() =>
-      expect(view.result.current.notice).toBe("unavailable"),
-    );
+    await waitFor(() => expect(view.result.current.notice).toBe("unavailable"));
     expect(view.result.current.phase).toBe("idle");
   });
 
@@ -240,22 +236,21 @@ describe("useDictation", () => {
       "remind the rush",
       expect.anything(),
     );
-    expect(view.onText).toHaveBeenCalledWith(
-      "remind the rush",
-      "remind the rush",
-    );
+    expect(view.onText).toHaveBeenCalledWith("remind the rush");
     expect(view.result.current.notice).toBe("full");
   });
 
   it("keeps the words as heard when the tidied ones would overflow the room", async () => {
     const view = setup(
-      vi.fn<UseDictationOptions["clean"]>(async () => "a much longer tidy text"),
+      vi.fn<UseDictationOptions["clean"]>(
+        async () => "a much longer tidy text",
+      ),
       12,
     );
     await listen(view);
     act(() => speech.handlers!.onEnd("short words"));
     await waitFor(() => expect(view.onText).toHaveBeenCalled());
-    expect(view.onText).toHaveBeenCalledWith("short words", "short words");
+    expect(view.onText).toHaveBeenCalledWith("short words");
   });
 
   it("clears its notice on cancel, so a closed sheet reopens clean", async () => {

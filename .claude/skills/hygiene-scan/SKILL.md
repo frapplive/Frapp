@@ -1,7 +1,7 @@
 ---
 name: hygiene-scan
 description: >
-  Run the hygiene phase of the Weekly Upkeep routine (weekly, except the first Wednesday of the month): ground in the repo's engineering standards and gates, read
+  Run the hygiene phase of the Weekly Upkeep routine (every week): ground in the repo's engineering standards and gates, read
   a calendar-derived slice of the codebase whole (legacy patterns, grandfathered violations,
   orphaned code, not just the recent diff), fix one bounded, verified hygiene theme in a
   product-code PR a human merges, and file or ledger the rest. Use when the Weekly Upkeep
@@ -102,11 +102,9 @@ licenses skipping the check it describes.
 ### 0.2 Name today's slice — deterministically, carrying no state
 
 Sessions carry no state, so the calendar alone picks the slice: read the group that
-[`weekly-upkeep`](../weekly-upkeep/SKILL.md#this-weeks-job-and-slice) prints, from the week of the
-scheduled fire. Run outside the routine, use the same snippet's `hygiene group`. It steps by one
-per hygiene run, so every group is read every fifth run, and a manual re-run in the same week
-takes the same one. Until 2026-11-11 the day of the year picked it, which skipped groups once docs
-weeks took a Wednesday a month.
+[`weekly-upkeep`](../weekly-upkeep/SKILL.md#this-weeks-slice) prints, from the week of the
+scheduled fire. Run outside the routine, use the same command. It steps by one a week, so every
+group is read every fifth run, and a manual re-run in the same week takes the same one.
 
 | Group | Slice (read it whole) | Grounding skill |
 | --- | --- | --- |
@@ -183,8 +181,9 @@ rule.
 - **Gate output.** Every jscpd clone, every `apps/api` lint warning, every coverage-ledger entry, and
   any dep-cruiser entry that reappeared (find how it got there; don't grandfather it). These are
   findings the repo has already made.
-- **Named anti-patterns, by grep.** The canonical bad forms in `spec/engineering.md`'s rule sections,
-  plus: a `.single()` where the row may be absent, a bare `SupabaseClient` injection, a raw `fetch`
+- **Named anti-patterns, by grep.** The bad forms of `spec/engineering.md`'s rules: a literal user
+  id on a write, a "mine" filter that returns true, `ARCHETYPES[...]` read directly, a shallow-spread
+  seed (`[...SOME_SEED]`), `+e.target.value`, and a division with no zero guard. Also: a `.single()` where the row may be absent, a bare `SupabaseClient` injection, a raw `fetch`
   where `@repo/hooks` owns the data layer, and a cast or `@ts-expect-error` on an
   `.insert`/`.update`/`.upsert` payload. `as never` is one spelling (`as any`, `as unknown as …` and
   an expanded `Database[…]['Insert']` erase as much), and `no-as-never.spec.ts` covers only

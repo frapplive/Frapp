@@ -22,7 +22,7 @@ import type {
 
 /**
  * Isolation module for `expo-notifications`
- * (`spec/ui/mobile/README.md` § Expo Go, `patterns.md` § Push notifications).
+ * (`spec/ui/mobile/README.md` § Run paths, `patterns.md` § Push notifications).
  *
  * Remote push was removed from Expo Go in SDK 53, and the package links native
  * modules at import, so an unguarded import crashes Go at launch. Nothing
@@ -111,8 +111,7 @@ export function isPushAvailable(): boolean {
  * update may fix (the case `isolated-module.ts` warns about), and a missing
  * project id is a deployment setting the member cannot do anything about.
  * `spec/ui/design-system/README.md` §5: "A disabled control with no
- * explanation is its own dead end." The strings are tabled in
- * `spec/ui/design-system/writing.md` § Push availability.
+ * explanation is its own dead end."
  *
  * Its one reader is Settings (s16), which keeps a push row in every build and
  * states this in place of the switch. Onboarding's notifications step and the

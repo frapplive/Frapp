@@ -19,7 +19,6 @@ import { forgetCreateDrafts } from "@repo/hooks/create-drafts";
 import { EVENT_CREATE_UNCONFIRMED } from "@repo/hooks/use-events";
 import { EditEventPane, NewEventPane } from "./event-form";
 import { NewTaskPane } from "../tasks/task-form";
-import { toast } from "../ui/toast";
 
 /**
  * New event, Edit and New task in Calendar (R15Calendar, cutover 3A9,
@@ -28,6 +27,7 @@ import { toast } from "../ui/toast";
  * edit of a repeating event asks "Change which events?", and a task for
  * several people can't repeat.
  */
+const toast = vi.hoisted(() => vi.fn());
 const state = vi.hoisted(() => ({
   createEvent: vi.fn<(body: unknown) => Promise<{ id: string }>>(async () => ({
     id: "e-new",
@@ -60,6 +60,42 @@ vi.mock("@repo/hooks/channel-meeting", async (importOriginal) => ({
 // The task form's From reads the who directory (#7897).
 vi.mock("@repo/hooks/use-who-directory", () => ({
   useWhoDirectory: () => ({ followers: [], sets: "ready" }),
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useViewerUserId: () => "u1",
+}));
+// `use-frapp-client` is a .tsx module the package's `./*` export doesn't map.
+vi.mock(
+  "../../../../packages/hooks/src/use-frapp-client",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("../../../../packages/hooks/src/use-frapp-client")
+    >()),
+    useActiveChapterId: () => "ch1",
+  }),
+);
+vi.mock("@repo/hooks/use-event-types", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-event-types")>()),
+  useEventTypes: () => ({
+    data: [
+      {
+        id: "type-social",
+        name: "Social",
+        point_value: 5,
+        is_mandatory: false,
+        color_key: "pink",
+      },
+    ],
+  }),
+}));
+vi.mock("@repo/hooks/use-events", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-events")>()),
+  useCreateEvent: () => ({ mutateAsync: state.createEvent }),
+  useUpdateEvent: () => ({ mutateAsync: state.updateEvent }),
+}));
+vi.mock("@repo/hooks/use-now", () => ({
+  useNow: () => Date.now(),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -145,8 +181,8 @@ vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
 }));
 vi.mock("../ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ui/toast")>()),
-  toast: vi.fn(),
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
 
 function main(name: string) {
@@ -286,9 +322,11 @@ describe("New event", () => {
     );
     expect(track.lost).toHaveBeenCalledTimes(1);
     expect(track.failed).not.toHaveBeenCalled();
-    expect(toast).toHaveBeenCalledWith({
-      line: eventCardOutcomeCopy("Exec retreat", { cardLost: true }),
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: eventCardOutcomeCopy("Exec retreat", { cardLost: true }),
+      }),
+    );
   });
 
   it("takes back a Schedule's waiting card when the create's answer is lost (#7590)", async () => {

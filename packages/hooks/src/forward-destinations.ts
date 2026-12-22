@@ -7,7 +7,11 @@
  */
 
 import { statusOf } from "@repo/api-sdk";
-import { isDirectChannel } from "@repo/validation";
+import {
+  composerSendFailure,
+  type ActionFailure,
+} from "@repo/chat-core/failed-send-notice";
+import { COMPOSER_WORDS, isDirectChannel } from "@repo/validation";
 import {
   directChannelDisplayName,
   type DirectChannelNameInput,
@@ -22,28 +26,27 @@ export const FORWARD_COMMENT_PLACEHOLDER = "Add a message (optional)";
 export const FORWARD_SEND_LABEL = "Send";
 /** Said to a screen reader once the forward lands. */
 export const FORWARD_DONE_ANNOUNCEMENT = "Forwarded";
-export const FORWARD_FAILED_TITLE = "Couldn't forward";
 /** A refusal (403 / 404): the destination or the message is out of reach. */
 export const FORWARD_UNAVAILABLE_BODY =
   "You can't forward this message there anymore. It may have been deleted, or you may no longer be able to post in that conversation.";
 /** A 400: the API says this message can't be forwarded. */
 export const FORWARD_REFUSED_BODY = "This message can't be forwarded.";
-/** Anything else: no response, a 5xx. */
-export const FORWARD_RETRY_BODY =
-  "Something went wrong. Check your connection and try again.";
 export const FORWARD_NO_MATCHES = "No channels or people match that search.";
 export const FORWARD_NO_DESTINATIONS =
   "There's nowhere you can post right now.";
 
 /**
- * What a failed forward says: whether trying again can help, the way
- * `reportFailureBody` reads a failed report.
+ * What a failed forward says, and whether trying again can help: a refusal
+ * says why the message can't go there, anything else what went wrong
+ * (`composerSendFailure`).
  */
-export function forwardFailureBody(error: unknown): string {
+export function forwardFailure(error: unknown): ActionFailure {
   const status = statusOf(error);
-  if (status === 403 || status === 404) return FORWARD_UNAVAILABLE_BODY;
-  if (status === 400) return FORWARD_REFUSED_BODY;
-  return FORWARD_RETRY_BODY;
+  if (status === 403 || status === 404) {
+    return { line: FORWARD_UNAVAILABLE_BODY, retry: false };
+  }
+  if (status === 400) return { line: FORWARD_REFUSED_BODY, retry: false };
+  return composerSendFailure(COMPOSER_WORDS.forwardFailed, error);
 }
 
 /** What the picker reads off a channel-list row. */

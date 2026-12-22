@@ -63,18 +63,22 @@ export function isCardMessage(message: { kind?: string | null }): boolean {
 
 /**
  * Kinds the new look draws as a card that today's renderers still draw as
- * their words (#7285): posted minutes sent to a channel, whose `content` is
+ * their words: posted minutes sent to a channel (#7285), whose `content` is
  * the sender's note or the server's one line for builds that can't draw the
- * card. Not in {@link CARD_KINDS}, which today's web renderer switch must
- * agree with (`registry.spec.tsx`), and today's app is frozen.
+ * card, and the day's sign-ups (#5985), whose `content` is that one line. Not
+ * in {@link CARD_KINDS}, which today's web renderer switch must agree with
+ * (`registry.spec.tsx`), and today's app is frozen.
  */
-const NEW_LOOK_CARD_KINDS: ReadonlySet<string> = new Set(["minutes"]);
+const NEW_LOOK_CARD_KINDS: ReadonlySet<string> = new Set([
+  "minutes",
+  "rush_signups",
+]);
 
 /**
  * Whether the new look draws this message as a card: every
- * {@link isCardMessage} kind, and minutes. A card is its own object in the
- * channel (its own run, under its author line), and the pinned list and
- * Copy text treat it as a card.
+ * {@link isCardMessage} kind, and {@link NEW_LOOK_CARD_KINDS}. A card is its
+ * own object in the channel (its own run, under its author line), and the
+ * pinned list and Copy text treat it as a card.
  */
 export function isDrawnCard(message: { kind?: string | null }): boolean {
   return (
@@ -234,7 +238,7 @@ export function channelAllowsReplies(channel: {
   return channel.can_post !== false;
 }
 
-/** The marker trailing a message edited since it was sent (§11 § What rides the row). */
+/** The marker trailing a message edited since it was sent. */
 export const EDITED_MARKER = "(edited)";
 
 /**
@@ -555,6 +559,8 @@ export function copyableText(
         ?.content_is_label === true;
     return !label && message.content.trim() ? message.content : null;
   }
+  // The day's sign-ups (#5985): its words are always the server's line.
+  if (message.kind === "rush_signups") return null;
   if (message.content.trim()) return message.content;
   const copy = message.forwarded_from;
   if (!copy || copy.deleted || copy.sender_blocked) return null;

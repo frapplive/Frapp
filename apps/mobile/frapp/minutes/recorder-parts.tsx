@@ -49,6 +49,8 @@ export function RecordAsk({
       open={open}
       onClose={onClose}
       title={RECORDING_SCREEN_WORDS.askTitle}
+      // Not now is this sheet's way out.
+      cancel={false}
       commit={{
         label: RECORDING_SCREEN_WORDS.record,
         symbol: "mic",

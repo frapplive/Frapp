@@ -1,9 +1,9 @@
 /**
- * The words both apps say when a downloaded update is waiting for a restart
- * (`spec/ui/design-system/writing.md`): the desktop app's sidebar control and bar
+ * The words both apps say when a downloaded update is waiting for a restart:
+ * the desktop app's sidebar control and bar
  * (`apps/web/lib/desktop/update-ready.ts`), and the phone's pill once an
  * over-the-air update has downloaded (`apps/mobile/lib/updates/update-ready.ts`,
- * #7103). One set, so the same moment reads the same on every app (P6.5).
+ * #7103). One set, so the same moment reads the same on every app.
  */
 export const RESTART_TO_UPDATE_WORDS = {
   restart: "Restart to update",

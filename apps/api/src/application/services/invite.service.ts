@@ -707,33 +707,9 @@ export class InviteService {
     );
   }
 
-  async createBatch(
-    chapterId: string,
-    createdBy: string,
-    requestedRole: string | undefined,
-    count: number,
-    requestedExtras?: readonly string[],
-  ): Promise<Invite[]> {
-    const { role, extras } = await this.resolveInviteRole(
-      chapterId,
-      requestedRole,
-      createdBy,
-      requestedExtras,
-    );
-    const inviteData: Partial<Invite>[] = Array.from({ length: count }, () =>
-      this.prepareInviteData(chapterId, createdBy, role, null, false, extras),
-    );
-
-    const invites = await this.inviteRepo.createMany(inviteData);
-    await this.activation.record(chapterId, 'activation-first-invite-created', {
-      batch_size: invites.length,
-    });
-    return invites;
-  }
-
   /**
    * Create one invite token per email address and send each an emailed join
-   * link. Same gating as `create`/`createBatch` — no billing check here; the
+   * link. Same gating as `create` — no billing check here; the
    * subscription rules live in the controller's decorators, which are
    * `@FreeTier()` *and* `@GraceBlocked()`. The latter is what blocks minting
    * on a `past_due` chapter, so these decorators gate this route rather than

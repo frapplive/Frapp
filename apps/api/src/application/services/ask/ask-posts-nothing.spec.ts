@@ -89,7 +89,6 @@ const CALLS = new Set([
   'rbac.findByChapter',
   'rbac.getEffectivePermissions',
   'retrieval.retrieve',
-  'roles.findByChapterAndSystemKey',
   'tasks.findById',
   'tasks.list',
   'users.findDisplayIdentitiesByIds',
@@ -98,7 +97,6 @@ const CALLS = new Set([
   // A card from the tool loop: `ActService.proposePlanned`, which saves a
   // proposal for the asker alone (`act-agent-tools.ts`).
   'act.proposePlanned',
-  'actService.act',
   'askService.ask',
   'askService.assertMayAsk',
   // What the member had open, looked up as them (`AskFromService`).
@@ -112,11 +110,26 @@ const CALLS = new Set([
   'conversation.converse',
   // Dictation's cleanup (#5276): one gateway call, the words handed back.
   'dictation.clean',
-  // The officer's diagnostics routes, and the opening examples (in the
-  // route, `suggestions` is `AskSuggestionsService`, which reads).
-  'diagnostics.start',
-  'diagnostics.stop',
-  'diagnostics.view',
+  // Photos attached to a question (#8327): the member's own private files,
+  // read, signed, kept with a saved chat and deleted with it. None of these
+  // touches a channel or notifies.
+  'photos.load',
+  'photos.uploadUrl',
+  'photos.keep',
+  'photos.links',
+  'photos.removing',
+  'photos.sweep',
+  'storage.getSignedUploadUrl',
+  'storage.downloadFile',
+  'storage.getSignedDownloadUrls',
+  'storage.listFolders',
+  'storage.listObjects',
+  'storage.deleteFiles',
+  'store.keepPhotos',
+  'store.photoPathsOf',
+  'store.photoPathsStillKept',
+  // The opening examples (in the route, `suggestions` is
+  // `AskSuggestionsService`, which reads).
   'suggestions.suggest',
   'people.resolve',
   // The roles, groups and tiers a proposed task may say it is from (#5473).
@@ -150,6 +163,7 @@ const CALLS = new Set([
   'search.searchBackwork',
   // The agent's conversation tools (#4900, `agent/tools-conversation/`):
   // reads of channels, messages, documents and minutes, as the asker.
+  'catchUp.readConversation',
   'catchUp.readStretch',
   'catchUp.readableAmong',
   'channelReads.list',
@@ -179,18 +193,9 @@ const CALLS = new Set([
   // The model.
   'gateway.generateObject',
   'gateway.streamAgentRound',
-  'gateway.streamCited',
   // What asking writes: a proposal card for the asker (nobody is notified),
-  // the diagnostics window's own rows, its audit entries, and the count.
+  // and the count.
   'analytics.track',
-  'auditLog.record',
-  'diagnostics.keep',
-  'store.deleteExchangesByUser',
-  'store.deleteExpiredWindows',
-  'store.deleteWindow',
-  'store.findWindow',
-  'store.insertExchange',
-  'store.openWindow',
   'suggestions.proposeBatch',
   'suggestions.withdrawSource',
   // Ask History (#7363, `ask-history.service.ts`): the asker's own kept
@@ -227,7 +232,14 @@ const CALLS = new Set([
   'events.findVisibleByIds',
   'meetings.readableAmong',
   'tasks.findById',
+  'tasks.followEntriesOf',
+  'tasks.mayRead',
   'messages.locateMessages',
+  // An answer's links (#8555, `ask-links.service.ts`): reads only, the
+  // addresses in what the answer read and the preview cards the messages
+  // already have. It fetches no page and saves nothing.
+  'links.linksOf',
+  'previews.findCards',
   'readToolNames.has',
   'toolsByName.get',
   // A chat hint (#6298, `act/chat-hint.service.ts`): it reads the member's
@@ -236,6 +248,7 @@ const CALLS = new Set([
   'act.chatHintOffer',
   'act.draftChatHint',
   'act.proposeChatHint',
+  'channelAccess.assertChannelAccess',
   'channelAccess.assertMessageAccess',
   'suggestions.findRequestKeyed',
   // Logging.

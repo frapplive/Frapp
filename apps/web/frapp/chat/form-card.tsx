@@ -85,6 +85,7 @@ export function FormCard({
       {openForm ? (
         <div className="fr:mt-2.5 fr:flex fr:flex-wrap fr:gap-2">
           <Button
+            track="form-card: fill label"
             size="small"
             unmet={buttons.fill.unmet}
             onClick={() => openForm(message, "fill")}
@@ -93,6 +94,7 @@ export function FormCard({
           </Button>
           {buttons.responses ? (
             <Button
+              track="form-card: responses label"
               size="small"
               unmet={buttons.responses.unmet}
               onClick={() => openForm(message, "responses")}

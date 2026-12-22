@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { Group, RadioGroup, RadioRow } from "./row";
+import { Group, RadioGroup, RadioRow, Row } from "./row";
 
 type Which = "this" | "upcoming";
 
@@ -59,6 +59,27 @@ describe("Group", () => {
 });
 
 /** The radio row (#6987): a row whose title is a radio, in a radio group. */
+describe("Row", () => {
+  it("drops buttons that fold under a title that keeps its floor (#8570)", () => {
+    render(
+      <Group aria-label="Requests">
+        <Row title="Sigma Tau" trailing={<button>Accept</button>} />
+        <Row
+          title="Zeta Psi"
+          trailing={<button>Accept</button>}
+          trailingFolds
+        />
+      </Group>,
+    );
+    const [plain, folds] = screen.getAllByRole("listitem");
+    expect(plain!.className).not.toContain("fr:flex-wrap");
+    expect(folds!.className).toContain("fr:flex-wrap");
+    expect(
+      screen.getByText("Zeta Psi").closest(".fr\\:min-w-pane-title-floor"),
+    ).not.toBeNull();
+  });
+});
+
 describe("RadioGroup and RadioRow", () => {
   it("is one named radio group of rows, each radio named by its title and described by its line", () => {
     render(<Which />);
@@ -137,5 +158,22 @@ describe("RadioGroup and RadioRow", () => {
     await user.keyboard("{Alt>}{ArrowDown}{/Alt}");
     expect(screen.getByRole("radio", { name: "This event" })).toHaveFocus();
     expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("Row's wrap", () => {
+  it("gives a title that opens something its second line too", () => {
+    render(
+      <Group>
+        <Row title="Long name" href="/a" wrap />
+        <Row title="Short name" href="/b" />
+      </Group>,
+    );
+    expect(screen.getByRole("link", { name: "Long name" }).className).toContain(
+      "line-clamp-2",
+    );
+    expect(
+      screen.getByRole("link", { name: "Short name" }).className,
+    ).toContain("truncate");
   });
 });

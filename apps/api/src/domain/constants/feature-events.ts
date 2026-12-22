@@ -227,7 +227,7 @@ export const FEATURE_EVENTS = {
   // Documents and backwork
   'document-uploaded': {
     feature: 'documents',
-    properties: ['has_document_type', 'has_folder'],
+    properties: ['has_document_type', 'has_folder', 'to_event'],
   },
   'document-viewed': { feature: 'documents', properties: [] },
   // A new version of an uploaded file (#6055): the same row, a new file.

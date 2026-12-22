@@ -8,13 +8,11 @@ import {
 } from '@google/genai';
 import {
   LanguageModelError,
-  type CitedLanguageModelRequest,
   type LanguageModelStreamEvent,
   type StructuredLanguageModelRequest,
 } from '#domain/adapters/language-model.interface';
 import {
   GoogleLanguageModel,
-  embeddingLocation,
   type GoogleModelsClient,
 } from './google-language-model';
 
@@ -33,23 +31,6 @@ const structured: StructuredLanguageModelRequest = {
     type: 'object',
     properties: { title: { type: 'string' } },
   },
-};
-
-const cited: CitedLanguageModelRequest = {
-  kind: 'cited',
-  task: 'ask.answer',
-  model: 'gemini-3.8-flash',
-  messages: [{ role: 'user', content: 'When is formal?' }],
-  maxOutputTokens: 4000,
-  effort: 'low',
-  sources: [
-    { id: 'doc-bylaws', title: 'Bylaws', text: 'Dues are $450.' },
-    {
-      id: 'doc-minutes',
-      title: 'Minutes "spring"',
-      text: 'Formal is April 12.',
-    },
-  ],
 };
 
 function response(fields: Record<string, unknown>): GenerateContentResponse {
@@ -80,7 +61,6 @@ describe('GoogleLanguageModel', () => {
       try {
         const model = GoogleLanguageModel.fromSettings({
           project: 'frapp-ai-staging',
-          location: 'global',
           credentials: {
             type: 'service_account',
             client_email: 'unit-test@example.invalid',
@@ -99,29 +79,20 @@ describe('GoogleLanguageModel', () => {
       }
     });
 
-    it('sends embeddings to a region when the location is global, where the model is not served', () => {
-      const settings = {
+    it('sends embeddings to a region and everything else to global, where the embedding model is not served', () => {
+      const model = GoogleLanguageModel.fromSettings({
         project: 'frapp-ai-staging',
         credentials: {
           type: 'service_account',
           client_email: 'unit-test@example.invalid',
           private_key: 'unit-test-value',
         },
-      };
-      const clients = (location: string) =>
-        GoogleLanguageModel.fromSettings({
-          ...settings,
-          location,
-        }) as unknown as { client: unknown; embedClient: unknown };
-
-      expect(embeddingLocation('global')).toBe('us-central1');
-      const global = clients('global');
-      expect(global.embedClient).not.toBe(global.client);
-
-      // A regional location already serves both, so one client does.
-      expect(embeddingLocation('europe-west4')).toBe('europe-west4');
-      const regional = clients('europe-west4');
-      expect(regional.embedClient).toBe(regional.client);
+      }) as unknown as Record<
+        'client' | 'embedClient',
+        { apiClient: { getLocation(): string | undefined } }
+      >;
+      expect(model.client.apiClient.getLocation()).toBe('global');
+      expect(model.embedClient.apiClient.getLocation()).toBe('us-central1');
     });
 
     it('embeds through the embedding client, not the generation one', async () => {
@@ -180,7 +151,12 @@ describe('GoogleLanguageModel', () => {
         citations: [],
         truncated: false,
         // Thinking is billed as output.
-        usage: { inputTokens: 100, outputTokens: 25, cachedInputTokens: 40 },
+        usage: {
+          inputTokens: 100,
+          outputTokens: 25,
+          cachedInputTokens: 40,
+          cacheCreationInputTokens: 0,
+        },
       });
     });
 
@@ -201,116 +177,17 @@ describe('GoogleLanguageModel', () => {
         kind: 'invalid_output',
         provider: 'google',
         details: {
-          usage: { inputTokens: 100, outputTokens: 25, cachedInputTokens: 40 },
+          usage: {
+            inputTokens: 100,
+            outputTokens: 25,
+            cachedInputTokens: 40,
+            cacheCreationInputTokens: 0,
+          },
         },
       });
       expect(JSON.stringify(error) + (error as Error).message).not.toContain(
         SECRET,
       );
-    });
-  });
-
-  describe('a cited request', () => {
-    it('sends numbered sources first and maps quotes back to Frapp ids', async () => {
-      const generateContent = jest.fn().mockResolvedValue(
-        response({
-          candidates: textCandidate(
-            JSON.stringify({
-              answer: 'Formal is April 12.',
-              citations: [
-                { source: 2, quote: 'Formal is April 12.' },
-                // A number that names no source goes nowhere.
-                { source: 9, quote: 'Made up.' },
-                { source: 'one', quote: 'Wrong shape.' },
-              ],
-            }),
-          ),
-        }),
-      );
-      const result = await clientWith({ generateContent }).generate(cited);
-
-      const [params] = generateContent.mock.calls[0] as [
-        {
-          contents: Array<{ role: string; parts: Array<{ text: string }> }>;
-          config: Record<string, unknown>;
-        },
-      ];
-      expect(params.contents).toHaveLength(2);
-      const sources = params.contents[0].parts[0].text;
-      expect(sources).toContain('<source number="1" title="Bylaws">');
-      expect(sources).toContain('Dues are $450.');
-      // A title cannot close its own tag.
-      expect(sources).toContain('title="Minutes &#34;spring&#34;"');
-      expect(params.contents[1]).toEqual({
-        role: 'user',
-        parts: [{ text: 'When is formal?' }],
-      });
-      expect(params.config.responseMimeType).toBe('application/json');
-      expect(params.config.thinkingConfig).toEqual({
-        thinkingLevel: ThinkingLevel.LOW,
-      });
-
-      expect(result).toMatchObject({
-        outcome: 'completed',
-        text: 'Formal is April 12.',
-        citations: [{ sourceId: 'doc-minutes', quote: 'Formal is April 12.' }],
-      });
-    });
-
-    it('is plain prose when there are no sources', async () => {
-      const generateContent = jest
-        .fn()
-        .mockResolvedValue(response({ candidates: textCandidate('Hello.') }));
-      const result = await clientWith({ generateContent }).generate({
-        ...cited,
-        sources: [],
-      });
-      const [params] = generateContent.mock.calls[0] as [
-        { config: Record<string, unknown> },
-      ];
-      expect(params.config).not.toHaveProperty('responseMimeType');
-      expect(result).toMatchObject({ text: 'Hello.', citations: [] });
-    });
-
-    it('keeps the answer so far when the reply is cut off at the ceiling', async () => {
-      const generateContent = jest.fn().mockResolvedValue(
-        response({
-          candidates: textCandidate(
-            '{"answer":"Formal is \\"April\\" 12, and the',
-            FinishReason.MAX_TOKENS,
-          ),
-        }),
-      );
-      await expect(
-        clientWith({ generateContent }).generate(cited),
-      ).resolves.toMatchObject({
-        outcome: 'completed',
-        text: 'Formal is "April" 12, and the',
-        citations: [],
-        truncated: true,
-      });
-    });
-
-    it('treats a reply cut off before the answer began as invalid output', async () => {
-      const generateContent = jest.fn().mockResolvedValue(
-        response({
-          candidates: textCandidate('{"ans', FinishReason.MAX_TOKENS),
-        }),
-      );
-      await expect(
-        clientWith({ generateContent }).generate(cited),
-      ).rejects.toMatchObject({ kind: 'invalid_output' });
-    });
-
-    it('treats a reply that is not the answer shape as invalid output', async () => {
-      const generateContent = jest
-        .fn()
-        .mockResolvedValue(
-          response({ candidates: textCandidate('{"text":"no"}') }),
-        );
-      await expect(
-        clientWith({ generateContent }).generate(cited),
-      ).rejects.toMatchObject({ kind: 'invalid_output' });
     });
   });
 
@@ -338,7 +215,7 @@ describe('GoogleLanguageModel', () => {
           response({ candidates: textCandidate('', FinishReason.SAFETY) }),
         );
       await expect(
-        clientWith({ generateContent }).generate(cited),
+        clientWith({ generateContent }).generate(structured),
       ).resolves.toMatchObject({ outcome: 'refused', category: 'safety' });
     });
 
@@ -353,6 +230,25 @@ describe('GoogleLanguageModel', () => {
   });
 
   describe('errors', () => {
+    it('refuses an agent round without calling the provider', async () => {
+      const generateContent = jest.fn();
+      const error = (await clientWith({ generateContent })
+        .generate({
+          kind: 'agent',
+          task: 'ask.agent',
+          model: 'gemini-3.8-flash',
+          messages: [{ role: 'user', content: 'When is formal?' }],
+          maxOutputTokens: 1000,
+          tools: [],
+          context: [],
+          rounds: [],
+        })
+        .catch((e: unknown) => e)) as LanguageModelError;
+      expect(error).toBeInstanceOf(LanguageModelError);
+      expect(error.kind).toBe('unsupported');
+      expect(generateContent).not.toHaveBeenCalled();
+    });
+
     it.each([
       [429, 'rate_limited', true],
       [403, 'auth', false],
@@ -419,62 +315,41 @@ describe('GoogleLanguageModel', () => {
       return out;
     }
 
-    it('streams prose as it arrives, then one done with the usage', async () => {
+    it('streams the reply as it arrives, then one done with the value and the usage', async () => {
       async function* chunks() {
         yield response({
           candidates: textCandidate(
-            'Formal ',
+            '{"title":',
             FinishReason.FINISH_REASON_UNSPECIFIED,
           ),
           usageMetadata: undefined,
         });
-        yield response({ candidates: textCandidate('is in April.') });
+        yield response({ candidates: textCandidate('"Chapter"}') });
       }
       const generateContentStream = jest.fn().mockResolvedValue(chunks());
       const events = await collect(
-        clientWith({ generateContentStream }).stream({ ...cited, sources: [] }),
+        clientWith({ generateContentStream }).stream(structured),
       );
       expect(events).toEqual([
-        { type: 'text', delta: 'Formal ' },
-        { type: 'text', delta: 'is in April.' },
+        { type: 'text', delta: '{"title":' },
+        { type: 'text', delta: '"Chapter"}' },
         {
           type: 'done',
           result: {
             outcome: 'completed',
-            text: 'Formal is in April.',
+            text: '{"title":"Chapter"}',
+            object: { title: 'Chapter' },
             citations: [],
             truncated: false,
             usage: {
               inputTokens: 100,
               outputTokens: 25,
               cachedInputTokens: 40,
+              cacheCreationInputTokens: 0,
             },
           },
         },
       ]);
-    });
-
-    it('answers a cited request with sources in one piece, never as raw JSON', async () => {
-      const generateContent = jest.fn().mockResolvedValue(
-        response({
-          candidates: textCandidate(
-            JSON.stringify({
-              answer: 'Dues are $450.',
-              citations: [{ source: 1, quote: 'Dues are $450.' }],
-            }),
-          ),
-        }),
-      );
-      const events = await collect(
-        clientWith({ generateContent }).stream(cited),
-      );
-      expect(events[0]).toEqual({ type: 'text', delta: 'Dues are $450.' });
-      expect(events[1]).toMatchObject({
-        type: 'done',
-        result: {
-          citations: [{ sourceId: 'doc-bylaws', quote: 'Dues are $450.' }],
-        },
-      });
     });
   });
 
@@ -569,7 +444,11 @@ describe('GoogleLanguageModel', () => {
       expect(error).toMatchObject({ kind: 'overloaded', retryable: true });
       expect((error as LanguageModelError).details).toMatchObject({
         status: 503,
-        usage: { outputTokens: 0, cachedInputTokens: 0 },
+        usage: {
+          outputTokens: 0,
+          cachedInputTokens: 0,
+          cacheCreationInputTokens: 0,
+        },
       });
       const { usage } = (error as LanguageModelError).details;
       const embedded = (

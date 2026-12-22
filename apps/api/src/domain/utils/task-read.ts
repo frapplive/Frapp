@@ -1,20 +1,19 @@
 import { TaskStatus, type Task } from '../entities/task.entity';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 /**
- * The instant a task is due: its time when it has one, else the end of its
- * day (UTC), which is when `TaskService` starts calling it overdue. A task
- * with no due date (#5761) is due at `Infinity`: never overdue, never due
- * soon, and after every dated task in a sort.
+ * Whether a task is past its due: from the minute of its time when it has
+ * one (#4003), else once its day is over where its assignee is (#8008).
+ * `today` is the assignee's own date, `YYYY-MM-DD`. A task with no due date
+ * (#5761) never is.
  */
-export function taskDueInstant(
+export function isTaskPastDue(
   task: Pick<Task, 'due_date' | 'due_at'>,
-): number {
+  now: Date,
+  today: string,
+): boolean {
   const dueAt = task.due_at ? Date.parse(task.due_at) : Number.NaN;
-  if (!Number.isNaN(dueAt)) return dueAt;
-  if (task.due_date === null) return Number.POSITIVE_INFINITY;
-  return Date.parse(`${task.due_date}T00:00:00.000Z`) + DAY_MS;
+  if (!Number.isNaN(dueAt)) return dueAt <= now.getTime();
+  return task.due_date !== null && task.due_date.slice(0, 10) < today;
 }
 
 /**
@@ -42,17 +41,17 @@ export async function mayReadTask(
 }
 
 /**
- * The status a client renders: `OVERDUE` for an open task past its due. A
- * task with a time is past due from that minute; one without, from the day
- * after `due_date` (UTC), as it always was (#4003).
+ * The status a client renders: `OVERDUE` for an open task past its due
+ * ({@link isTaskPastDue}); `today` is its assignee's own date.
  */
 export function taskDisplayStatus(
   task: Pick<Task, 'status' | 'due_date' | 'due_at'>,
   now: Date,
+  today: string,
 ): TaskStatus {
   return (task.status === TaskStatus.TODO ||
     task.status === TaskStatus.IN_PROGRESS) &&
-    taskDueInstant(task) <= now.getTime()
+    isTaskPastDue(task, now, today)
     ? TaskStatus.OVERDUE
     : task.status;
 }

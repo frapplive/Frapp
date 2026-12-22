@@ -16,8 +16,16 @@ const state = vi.hoisted(() => ({
   isError: false,
   markOne: vi.fn(),
   markAll: vi.fn(),
+  toast: vi.fn(),
   names: {} as Record<string, string>,
   modules: { events: true } as Record<string, boolean>,
+}));
+
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(
+    (...args: unknown[]) => state.toast(...args),
+  ),
 }));
 
 // The chapter's word for points (#7551): "points" unless a test sets its own.
@@ -80,6 +88,7 @@ describe("the bell", () => {
     state.isError = false;
     state.markOne.mockReset();
     state.markAll.mockReset();
+    state.toast.mockReset();
     state.names = {};
     state.modules = { events: true };
   });
@@ -208,6 +217,27 @@ describe("the bell", () => {
       }),
     );
     expect(state.markAll).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows an error toast when Mark all read fails (#8376)", async () => {
+    state.rows = [row("1", null)];
+    state.markAll.mockImplementationOnce(
+      (_vars: unknown, options?: { onError?: (error: unknown) => void }) => {
+        options?.onError?.(new TypeError("Failed to fetch"));
+      },
+    );
+    const { user, panel } = await openBell("Notifications, 1 unread");
+    await user.click(
+      within(panel).getByRole("button", {
+        name: NOTIFICATIONS_WORDS.markAllRead,
+      }),
+    );
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: expect.stringContaining(NOTIFICATIONS_WORDS.markAllReadFailed),
+      }),
+    );
   });
 
   it("opens a new member's notice on their page when the roster holds them (3D7)", async () => {
@@ -412,7 +442,7 @@ describe("entryAddress", () => {
     );
   });
 
-  it("opens the page of its kind for anything else", () => {
+  it("opens the page of its kind when a notice names no item", () => {
     expect(
       entryAddress({
         id: "n2",
@@ -421,6 +451,41 @@ describe("entryAddress", () => {
         data: { target: { screen: "tasks" } },
       }),
     ).toBe("/events");
+    expect(
+      entryAddress({
+        id: "n2b",
+        title: "Event updated",
+        created_at: now,
+        data: { target: { screen: "events" } },
+      }),
+    ).toBe("/events");
+  });
+
+  it("opens an event, task, or open-task posting on its own page (#8376)", () => {
+    const notice = (
+      target: Record<string, unknown>,
+      places?: ReadonlySet<never>,
+    ) =>
+      entryAddress(
+        {
+          id: "n-item",
+          title: "Notice",
+          created_at: now,
+          data: { target },
+        },
+        places,
+      );
+    expect(notice({ screen: "events", eventId: "e1" })).toBe(
+      "/events?event=e1",
+    );
+    expect(notice({ screen: "tasks", taskId: "t1" })).toBe("/events?task=t1");
+    expect(notice({ screen: "tasks", openTaskId: "p1" })).toBe(
+      "/events?view=tasks&whose=chapter&posting=p1",
+    );
+    // Calendar off: nowhere, as any Calendar notice.
+    expect(notice({ screen: "events", eventId: "e1" }, new Set())).toBeNull();
+    expect(notice({ screen: "tasks", taskId: "t1" }, new Set())).toBeNull();
+    expect(notice({ screen: "tasks", openTaskId: "p1" }, new Set())).toBeNull();
   });
 
   it("opens suggested tasks on their minutes, and last year's on Calendar's Tasks (#7811)", () => {
@@ -483,7 +548,7 @@ describe("entryAddress", () => {
     );
   });
 
-  it("opens a minutes notice on its meeting's page, never today's minutes (3B12)", () => {
+  it("opens a minutes notice on its meeting's page, or its own address when it names no event (3B12, #7809)", () => {
     const minutes = (target: Record<string, unknown>, places?: Set<never>) =>
       entryAddress(
         {
@@ -497,13 +562,12 @@ describe("entryAddress", () => {
     expect(minutes({ eventId: "e1", meetingId: "m1" })).toBe(
       "/events?event=e1",
     );
-    // No event named, or an event notice that isn't about minutes.
     // Minutes that name no event: their own address, which hands them on
     // to their own page (#7809).
     expect(minutes({ meetingId: "m1" })).toBe("/meetings/m1");
-    expect(minutes({ eventId: "e1" })).toBe("/events");
     // Calendar off: nowhere, as any Calendar notice.
     expect(minutes({ eventId: "e1", meetingId: "m1" }, new Set())).toBeNull();
+    expect(minutes({ meetingId: "m1" }, new Set())).toBeNull();
   });
 });
 

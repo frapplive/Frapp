@@ -1,13 +1,5 @@
 export {
   formatClock,
-  /**
-   * @public No web screen has called it since 2026-11-05
-   * (`spec/architecture/README.md`); retiring it is #3420, after mobile stops
-   * using it. `apps/web/lib/date-call-sites.spec.ts` names it.
-   */
-  formatLocaleDate,
-  /** @public See `formatLocaleDate`. */
-  formatLocaleDateTime,
   formatTimeOfDay,
   formatTimeOfDayShort,
 } from "./locale";
@@ -15,8 +7,6 @@ export { formatPaddedStopwatch, formatTimer } from "./stopwatch";
 export { parseInstant } from "./instant";
 export { CLOSES_AT_CASES, closesAtHasPassed } from "./deadline";
 export {
-  /** @public See `formatLocaleDate`. */
-  formatBareDate,
   formatBareDateMedium,
   formatBareDateShort,
   parseBareDateLocalMidnight,
@@ -47,6 +37,8 @@ export {
   formatTimeRange,
   formatClockShort,
   formatConversationTime,
+  formatLastReplyWhen,
+  formatMessageTime,
   formatDueLabel,
   formatEndsLabel,
   formatDueOn,

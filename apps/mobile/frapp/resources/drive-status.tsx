@@ -12,18 +12,20 @@ import {
   useSyncGoogleDrive,
   type DriveSyncState,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { errorCopy, failureLine } from "@repo/hooks/error-copy";
+import { useFieldFailure } from "@repo/hooks/use-failure-line";
 import { featurePage } from "@repo/hooks/settings-feature-page";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space, text } from "../theme";
 import { Button } from "../ui/button";
+import { useFailureToast } from "../ui/failure-toast";
 import { Symbol } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { Sheet } from "../ui/sheet";
-import { toast, toastLine } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 
 const STATE_TINT: Record<DriveSyncState, string> = {
   current: color.ok,
@@ -50,11 +52,10 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
     sync.mutate(undefined, {
       onSuccess: () => toast({ line: DRIVE_STATUS_WORDS.asked }),
       onError: (error) =>
-        toast({
-          line: toastLine(
-            DRIVE_STATUS_WORDS.cantAsk,
-            errorCopy(error, undefined, { serverWritesForMembers: true }),
-          ),
+        errorToast({
+          line: failureLine(error, DRIVE_STATUS_WORDS.cantAsk, {
+            serverWritesForMembers: true,
+          }),
         }),
     });
 
@@ -100,7 +101,7 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
               label={DRIVE_STATUS_WORDS.openFolder}
               onPress={() =>
                 void WebBrowser.openBrowserAsync(connection.folder_url).catch(
-                  () => toast({ line: RESOURCES_WORDS.cantOpen }),
+                  () => errorToast({ line: RESOURCES_WORDS.cantOpen }),
                 )
               }
             />
@@ -141,11 +142,12 @@ function ConnectForm({ onClose }: { onClose: () => void }) {
   const status = useGoogleDriveStatus();
   const connect = useConnectGoogleDrive();
   const [link, setLink] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const { error, failure, say, clear } = useFieldFailure();
   const trimmed = link.trim();
 
   const submit = () => {
     if (!trimmed || connect.isPending) return;
+    clear();
     connect.mutate(
       { folderLink: trimmed },
       {
@@ -153,13 +155,21 @@ function ConnectForm({ onClose }: { onClose: () => void }) {
           toast({ line: DRIVE_STATUS_WORDS.connected });
           onClose();
         },
-        onError: (failure) =>
-          setError(
-            errorCopy(failure, undefined, { serverWritesForMembers: true }),
+        onError: (caught) =>
+          say(
+            caught,
+            errorCopy(caught, DRIVE_STATUS_WORDS.cantConnect, {
+              serverWritesForMembers: true,
+            }),
+            DRIVE_STATUS_WORDS.cantConnect,
           ),
       },
     );
   };
+  useFailureToast(failure, {
+    track: "drive-status: connect failed",
+    retry: submit,
+  });
 
   return (
     <Dialog
@@ -195,7 +205,7 @@ function ConnectForm({ onClose }: { onClose: () => void }) {
           autoCorrect={false}
           onChangeText={(next) => {
             setLink(next);
-            setError(null);
+            clear();
           }}
           onSubmitEditing={submit}
           returnKeyType="done"

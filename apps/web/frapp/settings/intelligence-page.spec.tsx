@@ -14,7 +14,10 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: false }),
 }));
@@ -113,7 +116,9 @@ describe("Frapp Intelligence", () => {
       within(dialog).getByRole("button", { name: "Delete" }),
     );
     expect(state.deleteAll).toHaveBeenCalled();
-    expect(toast).toHaveBeenCalledWith({ line: "Deleted 3 chats" });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: "Deleted 3 chats" }),
+    );
   });
 
   it("says when deleting your History failed", async () => {
@@ -125,9 +130,12 @@ describe("Frapp Intelligence", () => {
       screen.getByRole("button", { name: "Delete your History" }),
     );
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
-    expect(toast).toHaveBeenCalledWith({
-      line: "Couldn't delete your History. Try again.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't delete your History.",
+        tone: "error",
+      }),
+    );
   });
 
   it("off: one row, and turning it on opens Meet Frapp Intelligence", async () => {

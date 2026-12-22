@@ -1,3 +1,4 @@
+import { failureLine } from "./error-copy";
 import { serverMessageOf, statusOf } from "@repo/api-sdk";
 import {
   ACCOUNT_DELETED_MESSAGE,
@@ -5,11 +6,12 @@ import {
 } from "@repo/validation";
 import { isTermsRequiredError } from "./legal-acceptance";
 
+const JOIN_FAILED_COPY = "Couldn't join that chapter.";
+
 /**
  * Copy for a failed invite redemption, shared by web `/join` and mobile s02 so
  * two surfaces redeeming the same token can't explain the same failure
- * differently. `spec/ui/design-system/writing.md` § 7, Join chapter, is where
- * the strings are specified.
+ * differently.
  *
  * Status is the reliable split, and `spec/behavior/onboarding.md` § Invite
  * Token Rules fixes the codes: a token that is missing, used or past its 24
@@ -41,15 +43,14 @@ export function joinErrorCopy(error: unknown): string {
   if (status === 409) {
     return "You're already a member of this chapter. Open it from your chapter list.";
   }
-  return (
-    serverMessageOf(error) ??
-    "Couldn't join that chapter. Check the invite and try again."
-  );
+  // No answer at all: the thrown error's own words are the browser's.
+  if (status === undefined) return failureLine(error, JOIN_FAILED_COPY);
+  return serverMessageOf(error) ?? JOIN_FAILED_COPY;
 }
 
 /**
  * The title of an invite offered to the signed-in account (#3776, #3782):
- * web `/join` and mobile s02 both draw it (`writing.md` § Join chapter).
+ * web `/join` and mobile s02 both draw it.
  */
 export function pendingInviteTitle(chapterName: string): string {
   return `You've been invited to ${chapterName}`;

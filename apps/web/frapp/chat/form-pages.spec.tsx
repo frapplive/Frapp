@@ -35,8 +35,8 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   }),
 }));
 vi.mock("../ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ui/toast")>()),
-  toast: data.toast,
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(data.toast),
 }));
 vi.mock("../settings/reports-export", () => ({
   exportReportRows: data.exportRows,
@@ -169,7 +169,31 @@ describe("the form to answer", () => {
     await userEvent.click(send!);
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(data.put).toHaveBeenCalledWith({ q1: "Jordan", q2: "o2" });
-    expect(data.toast).toHaveBeenCalledWith({ line: FORM_PAGE_WORDS.sent });
+    expect(data.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: FORM_PAGE_WORDS.sent }),
+    );
+  });
+
+  it("says in an error toast that they didn't send, and Try again sends them", async () => {
+    client.PUT.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const { onClose } = draw("fill");
+    await userEvent.type(await nameField(), "Jordan");
+    const [send] = screen.getAllByRole("button", {
+      name: FORM_PAGE_WORDS.send,
+    });
+    await userEvent.click(send!);
+    await waitFor(() =>
+      expect(data.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tone: "error",
+          retry: expect.any(Function),
+        }),
+      ),
+    );
+    expect(onClose).not.toHaveBeenCalled();
+    await act(async () => data.toast.mock.calls[0]![0].retry());
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(data.put).toHaveBeenCalledWith({ q1: "Jordan" });
   });
 
   it("updates answers sent before", async () => {
@@ -181,9 +205,11 @@ describe("the form to answer", () => {
     });
     await userEvent.click(update!);
     await waitFor(() =>
-      expect(data.toast).toHaveBeenCalledWith({
-        line: FORM_PAGE_WORDS.updated,
-      }),
+      expect(data.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: FORM_PAGE_WORDS.updated,
+        }),
+      ),
     );
   });
 

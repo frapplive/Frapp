@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import { useMemo, type ReactNode } from "react";
 import {
   CHANNEL_EDIT_WORDS,
@@ -35,6 +36,7 @@ import {
 } from "@repo/hooks";
 import { setChannelLocked } from "@repo/chat-core/density";
 import {
+  channelAccessSummaryLine,
   matchesCategoryAccess,
   takesChannelAccessLists,
   type ChannelAccessQuestion,
@@ -71,11 +73,13 @@ import { LinkButton } from "../ui/section-header";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, tellNoticeAs } from "../ui/toast";
 import { useBackgroundPick } from "./background-photo-pick";
 import { RolePills } from "./role-pills";
 import { Fact } from "./fact";
 import { notificationEntries } from "./notification-entries";
+
+const TELL_SAVED = tellNoticeAs("details-pane: edit");
 
 /** How many faces stand for the members before "and 41 more". */
 const FACES_SHOWN = 6;
@@ -144,19 +148,26 @@ export function DetailsPane({
   const editing = canManage && channel.is_audit_log !== true;
 
   // How it notifies you.
-  const notify = useNotificationLevel(channelId, () =>
-    toast({ line: SIDE_PANE_WORDS.notificationsFailed }),
+  const notify = useNotificationLevel(channelId, (error) =>
+    errorToast({
+      line: failureLine(error, SIDE_PANE_WORDS.notificationsFailed),
+      track: "details-pane: notifications failed",
+    }),
   );
 
   // Whether it is pinned to the top of your list.
   const { pinnedIds } = useSidebarPreferences();
   const pinsKnown = useSidebarPinsKnown();
   const setPinned = useSetChannelPinned({
-    onError: () => toast({ line: SIDE_PANE_WORDS.pinToTopFailed }),
+    onError: (error) =>
+      errorToast({
+        line: failureLine(error, SIDE_PANE_WORDS.pinToTopFailed),
+        track: "details-pane: pin to top failed",
+      }),
   }).mutate;
 
   // The channel's own, changed in place by whoever may.
-  const edit = useChannelDetailsEdit(channel, toast);
+  const edit = useChannelDetailsEdit(channel, TELL_SAVED);
   const see = edit.shown("who_can_see");
   const post = edit.shown("who_can_post");
   const lists = takesChannelAccessLists(channel);
@@ -196,9 +207,19 @@ export function DetailsPane({
       <RolePills
         question={question}
         everyone={list === null}
-        pills={channelAccessPills(list, names.options)}
+        pills={channelAccessPills(list, names.options, byId)}
         options={names.options}
         disabled={edit.busy}
+        summary={
+          editing && lists
+            ? channelAccessSummaryLine(
+                question,
+                list,
+                names.options,
+                names.known,
+              )
+            : undefined
+        }
         onChange={
           editing && lists ? (next) => void edit.change(field, next) : undefined
         }
@@ -395,6 +416,7 @@ export function DetailsPane({
                     />
                     {editing && !matches ? (
                       <LinkButton
+                        track="details-pane: match category label"
                         size="meta"
                         disabled={edit.busy}
                         onClick={() =>
@@ -564,7 +586,13 @@ function ChannelSettingsGroup({
               onCheckedChange={(next) =>
                 void album.set(next).then((error) => {
                   if (error)
-                    toast({ line: CHANNEL_SETTINGS_COPY.photoAlbumFailed });
+                    errorToast({
+                      line: failureLine(
+                        error,
+                        CHANNEL_SETTINGS_COPY.photoAlbumFailed,
+                      ),
+                      track: "details-pane: photo album failed",
+                    });
                 })
               }
             />
@@ -644,8 +672,14 @@ function AlwaysFormalRow({
             { id: channelId, locked: next },
             {
               onSuccess: () => setChannelLocked(channelId, next),
-              onError: () =>
-                toast({ line: CHANNEL_LOOK_WORDS.alwaysFormalFailed }),
+              onError: (error) =>
+                errorToast({
+                  line: failureLine(
+                    error,
+                    CHANNEL_LOOK_WORDS.alwaysFormalFailed,
+                  ),
+                  track: "details-pane: always formal failed",
+                }),
             },
           )
         }

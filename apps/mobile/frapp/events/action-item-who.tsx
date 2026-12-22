@@ -20,9 +20,7 @@ import {
 } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
 import { Beside, type Box, openBeside } from "../ui/beside";
-import { Button } from "../ui/button";
 import { PickerPill, type PickerSize } from "../ui/picker";
-import { space } from "../theme";
 
 /**
  * Who an action item or a suggested task is for, as a chip that opens the
@@ -143,19 +141,18 @@ export function ActionItemWhoChip<W extends TaskPickedWho = ActionItemWho>({
           }
           picked={(choice) => taskPickedWhoHas(who, taskPickedLineOf(choice))}
           onToggle={(choice, on) => toggle(taskPickedLineOf(choice), on)}
-        />
-        {onDone ? (
-          <View style={styles.done}>
-            <Button
-              variant="main"
-              label={WHO_FINDER_WORDS.done}
-              onPress={() => {
+          submit={
+            onDone && {
+              label: WHO_FINDER_WORDS.done,
+              track: WHO_FINDER_WORDS.done,
+              onPress: async () => {
                 setAt(null);
                 onDone();
-              }}
-            />
-          </View>
-        ) : null}
+                return true;
+              },
+            }
+          }
+        />
       </Beside>
     </>
   );
@@ -164,5 +161,4 @@ export function ActionItemWhoChip<W extends TaskPickedWho = ActionItemWho>({
 const styles = StyleSheet.create({
   // The pill keeps its own width; the view only gives the bubble a place.
   anchor: { alignSelf: "flex-start" },
-  done: { alignSelf: "flex-end", paddingTop: space[3] },
 });

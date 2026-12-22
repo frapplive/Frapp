@@ -21,10 +21,7 @@ import {
   type PledgeClass,
   orderViewDrop,
 } from "@repo/hooks";
-import {
-  errorCopy,
-  fraternalOrderErrorCopy,
-} from "@repo/hooks/error-copy";
+import { fraternalOrderErrorCopy, failureLine } from "@repo/hooks/error-copy";
 import {
   CONTROL_WORDS,
   PLEDGE_CLASS_NAME_MAX_LENGTH,
@@ -49,7 +46,7 @@ import { SectionHeader } from "../ui/section-header";
 import { AddLine } from "../ui/sortable";
 import { useSortableList } from "../ui/sortable-list";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { MemberRow } from "./member-rows";
 
 /** The order view's words, shared with the phone's (`@repo/validation`). */
@@ -105,8 +102,11 @@ export function OrderView({
   const { isOffline } = useNetwork();
   const refuseOffline = useRefuseOffline();
   const tools = dir.can.order;
-  const classOrder = usePledgeClassOrder({ enabled: tools }, () =>
-    toast({ line: MEMBERS_PAGE_WORDS.orderFailed }),
+  const classOrder = usePledgeClassOrder({ enabled: tools }, (error) =>
+    errorToast({
+      line: failureLine(error, MEMBERS_PAGE_WORDS.orderFailed),
+      track: "order-view: order failed",
+    }),
   );
   const draggable = dir.order.draggable && !isOffline;
   const sections = useMemo<Section[]>(() => {
@@ -168,17 +168,24 @@ export function OrderView({
       if (!undo) return;
       toast({
         line: ORDER_VIEW_WORDS.moved(row.name),
+        track: "order-view: moved",
         action: {
           label: TOAST_UNDO_WORD,
           onAction: () => {
             undo().catch((error: unknown) =>
-              toast({ line: orderError(error, ORDER_VIEW_WORDS.undoFailed) }),
+              errorToast({
+                line: orderError(error, ORDER_VIEW_WORDS.undoFailed),
+                track: "order-view: order error",
+              }),
             );
           },
         },
       });
     } catch (error) {
-      toast({ line: orderError(error, ORDER_VIEW_WORDS.moveFailed(row.name)) });
+      errorToast({
+        line: orderError(error, ORDER_VIEW_WORDS.moveFailed(row.name)),
+        track: "order-view: order error",
+      });
     }
   }
 
@@ -266,10 +273,7 @@ export function OrderView({
                   }
                   className={GRIP_CLASS}
                 >
-                  <S.grip
-                    aria-hidden="true"
-                    className="fr:size-icon-small"
-                  />
+                  <S.grip aria-hidden="true" className="fr:size-icon-small" />
                 </button>
               ) : null}
               <SectionHeader
@@ -397,6 +401,7 @@ function classMenu(
     },
     {
       label: ORDER_VIEW_WORDS.delete(entry.name),
+      track: "order-view: delete",
       icon: <S.delete aria-hidden="true" />,
       danger: true,
       disabled: isOffline,
@@ -448,8 +453,9 @@ function NewClassLine({
             const name = typed.trim();
             if (!name || refuseOffline()) return false;
             create.mutateAsync(name).catch((error: unknown) =>
-              toast({
-                line: errorCopy(error, MEMBERS_PAGE_WORDS.addFailed(name)),
+              errorToast({
+                line: failureLine(error, MEMBERS_PAGE_WORDS.addFailed(name)),
+                track: "order-view: error copy",
               }),
             );
             return true;
@@ -465,7 +471,7 @@ function NewClassLine({
   );
 }
 
-/** Rename: a short question, so a centred dialog (rulebook § 9). */
+/** Rename: a short question, so a centred dialog. */
 function RenameDialog({
   entry,
   onClose,
@@ -488,13 +494,15 @@ function RenameDialog({
       .mutateAsync({ id: entry.id, name: trimmed })
       .then(onClose)
       .catch((error: unknown) =>
-        toast({
-          line: errorCopy(error, MEMBERS_PAGE_WORDS.renameFailed(entry.name)),
+        errorToast({
+          line: failureLine(error, MEMBERS_PAGE_WORDS.renameFailed(entry.name)),
+          track: "order-view: error copy",
         }),
       );
   };
   return (
     <Dialog
+      track="order-view: rename title"
       open
       onOpenChange={(open) => (open ? undefined : onClose())}
       title={ORDER_VIEW_WORDS.renameTitle(entry.name)}
@@ -544,8 +552,9 @@ function useClassRemoval(dir: Directory) {
     setOpen(false);
     if (refuseOffline()) return;
     del.mutateAsync(entry.id).catch((error: unknown) =>
-      toast({
-        line: errorCopy(error, MEMBERS_PAGE_WORDS.deleteFailed(entry.name)),
+      errorToast({
+        line: failureLine(error, MEMBERS_PAGE_WORDS.deleteFailed(entry.name)),
+        track: "order-view: error copy",
       }),
     );
   };
@@ -556,6 +565,7 @@ function useClassRemoval(dir: Directory) {
     },
     dialog: (
       <Dialog
+        track="order-view: words title"
         open={open}
         onOpenChange={setOpen}
         title={words.title}
@@ -565,7 +575,11 @@ function useClassRemoval(dir: Directory) {
             <Button variant="quiet" onClick={() => setOpen(false)}>
               {CONTROL_WORDS.cancel}
             </Button>
-            <Button variant="danger" onClick={confirm}>
+            <Button
+              track="order-view: words action"
+              variant="danger"
+              onClick={confirm}
+            >
               {words.action}
             </Button>
           </>

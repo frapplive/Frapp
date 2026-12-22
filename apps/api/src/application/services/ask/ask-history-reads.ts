@@ -1,4 +1,8 @@
-import type { AskAnswer, AskSourceTarget } from '@repo/validation';
+import type {
+  AskAnswer,
+  AskAttachedShown,
+  AskSourceTarget,
+} from '@repo/validation';
 
 /**
  * One thing an answer was given to write from, kept sealed on its saved turn
@@ -33,6 +37,8 @@ export interface AskSourcesRead {
   authorIds: readonly string[];
   /** Every source given to the model, cited or not, and the live reads. */
   reads: readonly AskHistoryRead[];
+  /** The records the member attached, as History shows them with the question. */
+  attached?: readonly AskAttachedShown[];
 }
 
 /** A channel alone: passes while the member can open the channel. */

@@ -8,7 +8,11 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { openedFrom } from "@/tests/opened-from";
+import { createFrappClient } from "@repo/api-sdk";
 import { localIsoDate } from "@repo/formatting";
+import { FrappClientProvider } from "@repo/hooks";
+import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import type { RushPipelineCandidate, RushStage } from "@repo/hooks";
 import {
   RUSH_NO_RESULTS,
@@ -59,6 +63,7 @@ vi.mock("@/lib/address/address", () => ({
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push, replace: state.replace }),
+  usePathname: () => "/rush",
   useSearchParams: () => state.params,
 }));
 vi.mock("../shell/use-window-form", () => ({
@@ -191,6 +196,11 @@ const STAGES = [
 
 /** Built from today on this machine, so the day holds in any time zone. */
 const TODAY = localIsoDate(new Date());
+const signedUp = (at: Date) => ({
+  at: at.toISOString(),
+  class_year: null,
+  referrer_name: null,
+});
 function daysAgo(days: number): string {
   const day = new Date();
   day.setDate(day.getDate() - days);
@@ -337,6 +347,27 @@ describe("Recruitment's board (R14Board)", () => {
     state.permissions = EXEC.filter((key) => key !== "rush:view_results");
     render(<RecruitmentPage />);
     expect(screen.queryByLabelText(/^Rated/)).not.toBeInTheDocument();
+  });
+
+  it("marks a card whose prospect may be a duplicate", () => {
+    state.pipeline = {
+      ...bigPipeline(),
+      candidates: [
+        prospect("hand", {
+          display_name: "Owen Tran",
+          possible_duplicate_id: "form",
+        }),
+        prospect("form", { display_name: "Marcus Lin" }),
+      ],
+    };
+    render(<RecruitmentPage />);
+    const owen = screen.getByText("Owen Tran").closest("li")!;
+    expect(
+      within(owen).getByRole("button", { name: "Possible duplicate" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button", { name: "Possible duplicate" }),
+    ).toHaveLength(1);
   });
 
   it("narrows the board by name as it is typed", async () => {
@@ -528,11 +559,15 @@ describe("Recruitment's Summary and Sign-ups (3G6, #7499)", () => {
     yesterday.setDate(yesterday.getDate() - 1);
     const pipeline = bigPipeline();
     pipeline.candidates.push(
-      prospect("owen", { display_name: "Owen Tran", origin: "pnm" }),
+      prospect("owen", {
+        display_name: "Owen Tran",
+        origin: "pnm",
+        sign_up: signedUp(new Date()),
+      }),
       prospect("old", {
         display_name: "Old Signup",
         origin: "pnm",
-        created_at: yesterday.toISOString(),
+        sign_up: signedUp(yesterday),
       }),
     );
     state.pipeline = pipeline;
@@ -584,7 +619,11 @@ describe("Recruitment's Summary and Sign-ups (3G6, #7499)", () => {
     state.permissions = [...EXEC, "rush:manage"];
     const pipeline = bigPipeline();
     pipeline.candidates = [
-      prospect("owen", { display_name: "Owen Tran", origin: "pnm" }),
+      prospect("owen", {
+        display_name: "Owen Tran",
+        origin: "pnm",
+        sign_up: signedUp(new Date()),
+      }),
       prospect("taken", {
         display_name: "Taken One",
         owner_id: "u2",
@@ -674,6 +713,38 @@ describe("Recruitment's address (#7713)", () => {
     ).toBeInTheDocument();
     expect(within(column("New")).getAllByRole("listitem")).toHaveLength(1);
     expect(screen.getByText("Owen Tran")).toBeInTheDocument();
+  });
+
+  it("shows a link's follow-ups whole, with no search left from before (#8644)", async () => {
+    const client = createFrappClient({ baseUrl: "http://localhost" });
+    const open = () =>
+      render(
+        <FrappClientProvider client={client} userId="me" chapterId="chapter-a">
+          <RecruitmentPage />
+        </FrappClientProvider>,
+      );
+    state.pipeline = {
+      ...bigPipeline(),
+      candidates: [
+        prospect("due", {
+          display_name: "Owen Tran",
+          follow_up_on: TODAY,
+          follow_up_user_id: "me",
+        }),
+        prospect("later", { display_name: "Marcus Lin" }),
+      ],
+    };
+    open();
+    await userEvent.type(screen.getByRole("searchbox"), "mar");
+    cleanup();
+    open();
+    expect(screen.getByRole("searchbox")).toHaveValue("mar");
+    cleanup();
+    state.params = new URLSearchParams("view=follow-up");
+    open();
+    expect(screen.getByRole("searchbox")).toHaveValue("");
+    expect(screen.getByText("Owen Tran")).toBeInTheDocument();
+    dropAllKeptDrafts();
   });
 
   it("leaves the filters off for `?view=all`", () => {
@@ -832,6 +903,22 @@ describe("A prospect beside the list (3G3 and 3G4, #7474 and #7475)", () => {
     );
     expect(state.closeAddress).toHaveBeenCalledWith(["prospect"]);
     expect(state.push).not.toHaveBeenCalled();
+  });
+
+  it("closes a prospect another page opened to that page, until the list is used (#8669)", async () => {
+    openedFrom("prospect=new-0", "/chat?channel=c1");
+    state.params = new URLSearchParams("prospect=new-0");
+    render(<RecruitmentPage />);
+    const close = screen.getByRole("button", { name: "Close prospect" });
+    await userEvent.click(close);
+    expect(state.replace).toHaveBeenCalledWith("/chat?channel=c1");
+    expect(state.closeAddress).not.toHaveBeenCalled();
+
+    state.replace.mockClear();
+    await userEvent.click(screen.getByRole("heading", { level: 1 }));
+    await userEvent.click(close);
+    expect(state.closeAddress).toHaveBeenCalledWith(["prospect"]);
+    expect(state.replace).not.toHaveBeenCalled();
   });
 
   it("takes the page in a narrow window, with a way back to the list", () => {

@@ -4,15 +4,15 @@ import { routePages } from "@/frapp/shell/route-pages";
 import { CHAT_PATH, SHELL_PAGES } from "@/frapp/shell/pages";
 
 /**
- * Every page has a way back and the sidebar says where you are (rulebook
- * § 8, Paul 2026-11-20: a meeting's minutes opened with no X, no back and
- * nothing lit in the sidebar). The app's pages (`app/(frapp)`, since the
- * flip, #6460) are walked against the shell's own table, `SHELL_PAGES` (`frapp/shell/pages.ts`, Stage
- * 1.4, #6447): the current shell's title table and nav config are not
- * theirs to lean on (`spec/ui/cutover.md` § The fence). Every new page is
- * in that table with its name, the sidebar row it lights and whether it
- * closes, and the page's file must draw through the table, so a page can't
- * land unseen, the way the meeting's minutes page did.
+ * Every page has a way back and the sidebar says where you are (Paul
+ * 2026-11-20: a meeting's minutes opened with no X, no back and nothing lit in
+ * the sidebar). The app's pages (`app/(frapp)`, since the flip, #6460) are
+ * walked against the shell's own table, `SHELL_PAGES` (`frapp/shell/pages.ts`,
+ * Stage 1.4, #6447): the current shell's title table and nav config are not
+ * theirs to lean on (`spec/ui/cutover.md` § The fence). Every new page is in
+ * that table with its name, the sidebar row it lights and whether it closes,
+ * and the page's file must draw through the table, so a page can't land unseen,
+ * the way the meeting's minutes page did.
  *
  * A page that is not a page of the app is named here instead, with why.
  */

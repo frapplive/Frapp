@@ -1,8 +1,8 @@
 import { useTaskPhotoUrl, type LiveTaskPhoto } from "@repo/hooks";
 import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
-import { useSavePhotos } from "@/lib/use-save-photos";
-import { PhotoPages, PhotoPagesLead, type PhotoPage } from "../ui/photo-pages";
-import { PhotoSaveAction, PhotoSaveLine } from "../ui/photo-save";
+import { useCopyImageAction } from "../ui/copy-image";
+import { PhotoPages, type PhotoPage } from "../ui/photo-pages";
+import { savePhotoAction, usePhotoSaver } from "../ui/photo-save";
 
 /** A task photo's place in the image cache, so its link's signature is no part of it. */
 const cacheKeyOf = (photo: LiveTaskPhoto) => `task-photo:${photo.id}`;
@@ -10,9 +10,9 @@ const cacheKeyOf = (photo: LiveTaskPhoto) => `task-photo:${photo.id}`;
 /**
  * A task's handed-in photos full screen on the phone (#6770), in the frame
  * chat's and an album's photos open in (`ui/photo-pages.tsx`): the task's
- * title, "2 of 3", Save to the camera roll beside the close, and the line
- * that says how a save went (`spec/behavior/photos.md` § What a member sees
- * and does, "Saving to the phone").
+ * title, "2 of 3", Copy Image (#8634) and Save to the camera roll in the
+ * glass bar (`spec/behavior/photos.md` § What a member sees and does,
+ * "Saving to the phone").
  *
  * Each page draws the link the task read signed with it. The photo shown
  * draws `useTaskPhotoUrl`'s, the one its thumbnail already holds, which is
@@ -35,7 +35,7 @@ export function TaskPhotoViewer({
   onShow: (id: string) => void;
   onClose: () => void;
 }) {
-  const saver = useSavePhotos();
+  const saver = usePhotoSaver();
   const shown = openId
     ? (photos.find((photo) => photo.id === openId) ?? null)
     : null;
@@ -51,21 +51,22 @@ export function TaskPhotoViewer({
   }));
   const saveKey = shown ? `task-photo:${shown.id}` : null;
   const shownLink = shown ? urlOf(shown) : "";
+  const copy = useCopyImageAction(
+    shown && shownLink ? { id: shown.id, url: shownLink } : null,
+  );
+  const save = savePhotoAction(
+    saver,
+    shownLink ? saveKey : null,
+    shown && shownLink ? [{ id: shown.id, url: shownLink }] : [],
+  );
   return (
     <PhotoPages
       pages={pages}
       openId={openId}
       onShow={onShow}
       onClose={onClose}
-      lead={<PhotoPagesLead title={title} />}
-      actions={
-        <PhotoSaveAction
-          saver={saver}
-          saveKey={shownLink ? saveKey : null}
-          photos={shown && shownLink ? [{ id: shown.id, url: shownLink }] : []}
-        />
-      }
-      note={<PhotoSaveLine state={saveKey ? saver.stateFor(saveKey) : null} />}
+      title={title}
+      actions={[copy, save].filter((action) => action !== null)}
     />
   );
 }

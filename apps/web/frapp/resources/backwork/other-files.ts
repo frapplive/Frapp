@@ -21,7 +21,7 @@ import {
   type CollectedFiles,
 } from "@/lib/bulk-upload/collect-files";
 import { sha256Hex } from "@/lib/bulk-upload/hash";
-import { toast } from "../../ui/toast";
+import { errorToast } from "../../ui/toast";
 
 /** A file that isn't a PDF, on its way to being a draft. */
 export type OtherFile = {
@@ -137,7 +137,7 @@ export function useOtherFiles({
       patch(id, null);
     } catch (error) {
       const reason = errorCopy(error, W.couldntUpload);
-      if (!mounted.current) toast({ line: W.otherFailedOffPage });
+      if (!mounted.current) errorToast({ line: W.otherFailedOffPage });
       patch(id, { state: "failed", reason, retryable: true });
     } finally {
       release();

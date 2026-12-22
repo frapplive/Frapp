@@ -5,7 +5,7 @@ import { Button } from "../../ui/button";
 import { Group, Row } from "../../ui/row";
 import { Switch } from "../../ui/switch";
 import { Symbol } from "../../ui/symbol";
-import { StudyLines } from "./study-lines";
+import { StudyNotice } from "./study-notice";
 import { STUDY_WORDS } from "./study-words";
 import { usePointWords } from "@repo/hooks/use-point-words";
 
@@ -21,7 +21,7 @@ import { usePointWords } from "@repo/hooks/use-point-words";
  * stops changing. Pausing has no button: leaving the app is the pause and
  * coming back the resume (`spec/behavior/study-sessions.md` § Anti-Distraction),
  * so the status line says which it is, as a symbol with its word, never a
- * colour alone (principle 7).
+ * colour alone.
  */
 export function SessionPane({
   seconds,
@@ -32,7 +32,6 @@ export function SessionPane({
   focus,
   keepScreenOn,
   notice,
-  failure,
   onToggleFocus,
   onToggleKeepScreenOn,
   onEnd,
@@ -45,7 +44,6 @@ export function SessionPane({
   focus: { text: string; isBreak: boolean; hint: string | null } | null;
   keepScreenOn: boolean;
   notice: string | null;
-  failure: string | null;
   onToggleFocus: () => void;
   onToggleKeepScreenOn: () => void;
   onEnd: () => void;
@@ -127,7 +125,7 @@ export function SessionPane({
           pending={isEnding}
           onPress={onEnd}
         />
-        <StudyLines notice={notice} failure={failure} />
+        <StudyNotice notice={notice} />
       </View>
     </View>
   );

@@ -385,6 +385,7 @@ export function EmojiGrid({ onPick }: { onPick: (emoji: string) => void }) {
       >
         {browsing.map((section, index) => (
           <IconButton
+            track="emoji-grid: section name"
             key={section.key}
             size="small"
             label={section.name}

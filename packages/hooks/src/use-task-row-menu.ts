@@ -1,10 +1,13 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
-import { can, taskSeriesBody, TOAST_UNDO_WORD } from "@repo/validation";
+import type { TaskFormEdit } from "@repo/chat-core/task-form";
+import { can, TOAST_UNDO_WORD } from "@repo/validation";
 import { TASK_VIEW_WORDS } from "./calendar-task-view";
-import { errorCopy } from "./error-copy";
+import { failureLine } from "./error-copy";
+import { taskEditWrites } from "./task-form-submit";
 import {
+  groupCopies,
   readTaskRows,
   taskScreenControls,
   type TaskRowModel,
@@ -15,10 +18,10 @@ import {
   TASK_MENU_WORDS,
   type TaskActionKey,
 } from "./task-row-menu";
-import type { TaskTickNotice } from "./task-ticks";
 import { useTaskStatusMoves } from "./use-task-page";
 import { useTasks, type useUpdateTask } from "./use-tasks";
 import { useMyPermissions, useViewerUserId } from "./use-user";
+import type { Notice } from "./use-failure-line";
 
 /** A task row's menu, worked out: the task it acts on and its rows. */
 export interface TaskRowMenuModel {
@@ -40,8 +43,7 @@ export function useTaskRowMenuModel(): (
   const tasksQuery = useTasks();
   const viewerId = useViewerUserId();
   const permissions = useMyPermissions().data?.permissions as
-    | readonly string[]
-    | undefined;
+    readonly string[] | undefined;
   const canManage = can("tasks:manage", permissions);
   const byId = useMemo(
     () => new Map(readTaskRows(tasksQuery.data).map((row) => [row.id, row])),
@@ -72,13 +74,16 @@ export function useTaskRowMenuModel(): (
  * `notify` is the app's `toast`.
  */
 export function useMarkDoneWithUndo(
-  notify: (notice: TaskTickNotice) => void,
+  notify: (notice: Notice) => void,
 ): (task: TaskRowModel) => void {
   const moves = useTaskStatusMoves();
   return useCallback(
     (task) => {
       const failed = (error: unknown) =>
-        notify({ line: `${TASK_VIEW_WORDS.failed} ${errorCopy(error)}` });
+        notify({
+          failed: true,
+          line: failureLine(error, TASK_VIEW_WORDS.failed),
+        });
       moves.markDone(task, { photoPaths: [] }).then(() => {
         let undone = false;
         notify({
@@ -108,13 +113,16 @@ export function useMarkDoneWithUndo(
  * the task form's own save (`taskQuickDueSave`), sent at once and said with
  * one Undo that puts the old due back, so a stray Today is one press to
  * take back. Returns `"ask"` when a repeating copy needs This task or All
- * upcoming first; call again with the picked `scope`. Undo is offered on a
- * one-task move only: putting a whole series back is Edit's. `update` is
- * the app's `useUpdateTask()`.
+ * upcoming first; call again with the picked `scope`. A task given to
+ * several people moves on everyone's copy, as Edit does. Undo is offered
+ * where one due puts everything back: not on a series, nor on a group whose
+ * copies were due at different times (someone was given more time).
+ * `update` is the app's `useUpdateTask()`, `tasksQuery` its `useTasks()`.
  */
 export function useQuickDueMove(
-  notify: (notice: TaskTickNotice) => void,
+  notify: (notice: Notice) => void,
   update: ReturnType<typeof useUpdateTask>,
+  tasksQuery: Pick<ReturnType<typeof useTasks>, "data">,
 ): (
   task: TaskRowModel,
   day: string,
@@ -122,41 +130,44 @@ export function useQuickDueMove(
   scope?: "instance" | "series",
 ) => "ask" | undefined {
   const { mutate } = update;
+  const { data: tasks } = tasksQuery;
   return useCallback(
     (task, day, now, scope) => {
       const saved = taskQuickDueSave(task, day, now);
       if (saved.kind === "unchanged") return undefined;
       if (saved.kind === "refused") {
-        notify({ line: saved.problem });
+        notify({ failed: true, line: saved.problem });
         return undefined;
       }
       const chosen = scope ?? saved.scope;
       if (chosen === "ask") return "ask";
-      type Body = Parameters<typeof update.mutateAsync>[0]["body"];
       const failed = (error: unknown) =>
-        notify({ line: `${TASK_VIEW_WORDS.failed} ${errorCopy(error)}` });
-      const send = (body: Body, after: () => void) =>
-        mutate(
-          {
-            id: task.id,
-            body: (chosen === "series" ? taskSeriesBody(body) : body) as Body,
-          },
-          { onSuccess: after, onError: failed },
-        );
+        notify({
+          failed: true,
+          line: failureLine(error, TASK_VIEW_WORDS.failed),
+        });
+      // A due move never hands the task over, so it is always one write.
+      const send = (due: TaskFormEdit, after: () => void) => {
+        for (const body of taskEditWrites(task, due, chosen)) {
+          mutate({ id: task.id, body }, { onSuccess: after, onError: failed });
+        }
+      };
+      const oneDue = groupCopies(tasks, task.groupId).every(
+        (copy) => copy.dueDay === task.dueDay && copy.dueAt === task.dueAt,
+      );
       let undone = false;
-      send(saved.body as Body, () =>
+      send(saved.body, () =>
         notify({
           line: TASK_MENU_WORDS.dueMoved,
           action:
-            chosen === "instance"
+            chosen === "instance" && oneDue
               ? {
                   label: TOAST_UNDO_WORD,
                   onAction: () => {
                     if (undone) return;
                     undone = true;
-                    send(
-                      { due_date: task.dueDay, due_at: task.dueAt } as Body,
-                      () => notify({ line: TASK_MENU_WORDS.dueMoved }),
+                    send({ due_date: task.dueDay, due_at: task.dueAt }, () =>
+                      notify({ line: TASK_MENU_WORDS.dueMoved }),
                     );
                   },
                 }
@@ -165,8 +176,6 @@ export function useQuickDueMove(
       );
       return undefined;
     },
-    // `update` itself changes every render; its `mutate` is stable.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mutate, notify],
+    [mutate, notify, tasks],
   );
 }

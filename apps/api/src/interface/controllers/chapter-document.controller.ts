@@ -31,6 +31,7 @@ import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { RequireModule } from '../decorators/module.decorator';
+import { VerifySessionLocally } from '../decorators/session-check.decorator';
 import { ThrottleFanOutWrite } from '../decorators/throttle-profiles.decorator';
 import {
   FeatureEvent,
@@ -110,6 +111,7 @@ export class ChapterDocumentController {
           sizeBytes: dto.size_bytes,
         },
         userId,
+        dto.event_id,
       ),
     );
   }
@@ -193,6 +195,7 @@ export class ChapterDocumentController {
         document_type: doc.document_type,
         effective_date: doc.effective_date,
         who_can_see: doc.who_can_see,
+        event_id: doc.event_id,
       })),
     );
     return { results };
@@ -200,12 +203,14 @@ export class ChapterDocumentController {
 
   @Post()
   @ApiOperation({ summary: 'Confirm upload with metadata' })
+  @ApiCreatedResponse({ type: ChapterDocumentDto })
   @FeatureEvent(
     'document-uploaded',
     ({ body }: FeatureEventInput<ConfirmDocumentUploadDto>) => ({
       // Both are free text, so only their presence is sent.
       has_document_type: hasText(body.document_type),
       has_folder: hasText(body.folder),
+      to_event: body.event_id !== undefined,
     }),
   )
   async confirmUpload(
@@ -225,6 +230,7 @@ export class ChapterDocumentController {
       document_type: dto.document_type,
       effective_date: dto.effective_date,
       who_can_see: dto.who_can_see,
+      event_id: dto.event_id,
     });
   }
 
@@ -297,6 +303,7 @@ export class ChapterDocumentController {
   // and the setup checklist, which only need "none or some". Before `:id`, so
   // `any` isn't read as a document id.
   @Get('any')
+  @VerifySessionLocally()
   @ApiOperation({ summary: 'Whether the caller sees at least one document' })
   @ApiOkResponse({ type: DocumentsAnyDto })
   async any(

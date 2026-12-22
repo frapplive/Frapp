@@ -120,9 +120,14 @@ export type PickerOption<T extends string> = {
   lead?: ReactNode;
   /** How many it holds, after its words: a list's members (#8315). */
   count?: number;
+  /**
+   * The heading of the run of options it starts or continues: Ask's event
+   * list reads "Coming up", then "Earlier", as web's does.
+   */
+  group?: string;
 };
 
-/** Past this many options a picker shows its search line (rulebook § 9). */
+/** Past this many options a picker shows its search line. */
 export const PICKER_SEARCH_PAST = 8;
 
 /**
@@ -157,7 +162,7 @@ type PickerProps<T extends string> = {
 };
 
 /**
- * Picks one value from a list (rulebook § 9): the pill shows the current
+ * Picks one value from a list: the pill shows the current
  * value, and its choices list with a check on the current one. Picking is
  * the commit: the list closes, with no Save and no Cancel. Never the
  * system's picker wheel.
@@ -166,7 +171,7 @@ type PickerProps<T extends string> = {
  * opens under its pill and Expedia's sort opens under its own (Paul,
  * 2026-12-11: short pickers open beside the pill, not in a sheet). Past
  * eight a search line comes with them, so a long list (roles, members,
- * channels) opens in a sheet with room to type and scroll (P5.6).
+ * channels) opens in a sheet with room to type and scroll.
  */
 export function Picker<T extends string>({
   value,
@@ -213,6 +218,7 @@ export function Picker<T extends string>({
         <PickerList value={value} options={options} onPick={pick} beside />
       </Beside>
       <Sheet
+        track="picker: label"
         scrolls={false}
         edge="flush"
         open={open}
@@ -225,17 +231,34 @@ export function Picker<T extends string>({
   );
 }
 
-/** A picker's list: the options, the check, and the search line past eight. */
+/**
+ * A picker's list: the options, the check, and the search line past eight.
+ * Also the sheet a field's plus opens (Ask's attach), which ticks every
+ * option already on the field, searches whatever its length, and says what
+ * it holds when it holds nothing, as web's list does.
+ */
 export function PickerList<T extends string>({
   value,
   options,
   onPick,
   beside = false,
   inline = false,
+  checked,
+  search,
+  empty,
 }: {
   value: T | null;
   options: readonly PickerOption<T>[];
   onPick: (value: T) => void;
+  /** Ticks each option this says is picked, in place of `value`'s one. */
+  checked?: (value: T) => boolean;
+  /** The search line's words, shown whatever the list's length. */
+  search?: string;
+  /**
+   * What the list says when it holds nothing at all; empty while what it
+   * holds is still on its way.
+   */
+  empty?: string;
   /** In a pill's bubble: menu-sized rows, inset from the bubble's edge. */
   beside?: boolean;
   /**
@@ -246,13 +269,28 @@ export function PickerList<T extends string>({
   inline?: boolean;
 }) {
   const [query, setQuery] = useState("");
-  const searches = options.length > PICKER_SEARCH_PAST;
+  const searches = search !== undefined || options.length > PICKER_SEARCH_PAST;
   const shown = useMemo(
     () => matchingOptions(options, query),
     [options, query],
   );
+  const emptyLine =
+    query.trim() || empty === undefined ? nothingMatchesLine(query) : empty;
+  // A heading row before each run of a group, in the list's own order.
+  const items = useMemo(() => {
+    const out: (PickerOption<T> | { heading: string })[] = [];
+    let group: string | undefined;
+    for (const option of shown) {
+      if (option.group !== undefined && option.group !== group) {
+        out.push({ heading: option.group });
+      }
+      group = option.group;
+      out.push(option);
+    }
+    return out;
+  }, [shown]);
   const row = (item: PickerOption<T>) => {
-    const picked = item.value === value;
+    const picked = checked ? checked(item.value) : item.value === value;
     return (
       <Pressable
         key={item.value}
@@ -312,26 +350,42 @@ export function PickerList<T extends string>({
     <>
       {searches ? (
         <View style={styles.search}>
-          <SearchField value={query} onChange={setQuery} />
+          <SearchField
+            value={query}
+            onChange={setQuery}
+            {...(search !== undefined ? { placeholder: search } : {})}
+          />
         </View>
       ) : null}
       {/* With a search line the list keeps one height, so the sheet holds
-          still while what is typed narrows it (P4.4). */}
+          still while what is typed narrows it. */}
       <View style={searches ? styles.listSearched : undefined}>
         {shown.length === 0 ? (
-          <View style={styles.none}>
-            <EmptyLine line={nothingMatchesLine(query)} />
-          </View>
+          emptyLine ? (
+            <View style={styles.none}>
+              <EmptyLine line={emptyLine} />
+            </View>
+          ) : null
         ) : (
           <FlatList
-            data={shown}
-            keyExtractor={(option) => option.value}
+            data={items}
+            keyExtractor={(item) =>
+              "heading" in item ? `heading:${item.heading}` : item.value
+            }
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             indicatorStyle={scrollbar.indicatorOnPhone}
             accessibilityRole="radiogroup"
             initialNumToRender={12}
-            renderItem={({ item }) => row(item)}
+            renderItem={({ item }) =>
+              "heading" in item ? (
+                <Text accessibilityRole="header" style={styles.heading}>
+                  {item.heading}
+                </Text>
+              ) : (
+                row(item)
+              )
+            }
           />
         )}
       </View>
@@ -419,4 +473,12 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   checkRoom: { width: size.iconSmall },
+  // A run's heading, as a sheet's section heading reads.
+  heading: {
+    ...text("meta", "semibold"),
+    color: color.textMuted,
+    paddingHorizontal: size.screenInset,
+    paddingTop: space[3],
+    paddingBottom: space[1],
+  },
 });

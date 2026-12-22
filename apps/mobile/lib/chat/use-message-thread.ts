@@ -7,9 +7,9 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { randomClientId } from "@repo/api-sdk";
 import type { MentionPick, MentionRolePick } from "@repo/validation";
 import { memberThreadKeys, useFrappClient } from "@repo/hooks";
+import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import {
   chatRealtime,
   NO_TYPING_USERS,
@@ -45,17 +45,6 @@ import {
   selectMessages,
 } from "@repo/chat-core/cache";
 import { getSupabaseClient } from "@/lib/supabase";
-
-/**
- * A failed thread reply's `@` picks, by its client id, until it sends or is
- * discarded (#3835, #6532): the row keeps only its text, and Retry sends them
- * again. Held for the app's life, not the panel's, as the failed row is held
- * in the query cache: closing and reopening the thread, or the panel moving,
- * remounts the hook, and Retry must still carry them.
- */
-const failedReplyPicks = new Map<string, readonly MentionPick[]>();
-/** The roles a failed reply was sent with, for its Retry (#7614). */
-const failedReplyRoles = new Map<string, readonly MentionRolePick[]>();
 
 /**
  * One open message thread (#3785): its parent, its replies, the viewer's
@@ -297,29 +286,20 @@ export function useMessageThread(
       mentionPicks?: readonly MentionPick[],
       gif?: OutgoingGif | null,
       rolePicks?: readonly MentionRolePick[],
+      attachments?: readonly OutboxAttachment[],
     ) => {
       if (!viewerId) return { error: "You're signed out." };
-      // The id is minted here, not in `sendThreadReply`, so a failed reply's
-      // picks can be held for its Retry (#3835): the row keeps only its text.
-      const clientId = clientMessageId ?? randomClientId();
-      const picks = mentionPicks ?? failedReplyPicks.get(clientId);
-      if (picks?.length) failedReplyPicks.set(clientId, picks);
-      const roles = rolePicks ?? failedReplyRoles.get(clientId);
-      if (roles?.length) failedReplyRoles.set(clientId, roles);
       const result = await sendThreadReply(queryClient, api, {
         channelId,
         rootId,
         senderId: viewerId,
         content,
-        clientMessageId: clientId,
-        mentionPicks: picks,
-        rolePicks: roles,
+        clientMessageId,
+        mentionPicks,
+        rolePicks,
+        attachments,
         gif,
       });
-      if (!result.error) {
-        failedReplyPicks.delete(clientId);
-        failedReplyRoles.delete(clientId);
-      }
       // Replying follows the thread (the server's rule); show it now.
       if (!result.error && !meta.data?.follow_state) patchFollow("following");
       return result;
@@ -351,8 +331,6 @@ export function useMessageThread(
 
   const discard = useCallback(
     (clientMessageId: string) => {
-      failedReplyPicks.delete(clientMessageId);
-      failedReplyRoles.delete(clientMessageId);
       discardThreadReply(queryClient, channelId, rootId, clientMessageId);
     },
     [queryClient, channelId, rootId],
@@ -370,6 +348,8 @@ export function useMessageThread(
     followState: meta.data?.follow_state ?? null,
     metaError: meta.error,
     isLoading: meta.isLoading || replies.isLoading,
+    /** A read of the replies is out, the first or a later one. */
+    isReadingReplies: replies.isFetching,
     repliesError: replies.error,
     retryLoad: () => {
       void meta.refetch();

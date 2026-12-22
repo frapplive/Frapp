@@ -18,16 +18,15 @@ import { canCreateChannel } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { color, space } from "../theme";
 import { Header } from "../ui/header";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { AddLine, Sortable } from "../ui/sortable";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { CategoryDialogs } from "../chat/category-dialogs";
 import { NewChannelSheet } from "../chat/new-channel-sheet";
-import { Footnote } from "./feature-page-screen";
 
 /**
  * Settings › Chapter › Chat › Channels on the phone (3F7, #7449): the same
@@ -99,7 +98,7 @@ export function ChannelsView({
                 count={section.channels.length}
               />
               {section.channels.length === 0 ? (
-                <Footnote>{CHAPTER_CHAT_WORDS.noChannels}</Footnote>
+                <GroupNote>{CHAPTER_CHAT_WORDS.noChannels}</GroupNote>
               ) : (
                 <Group>
                   {section.channels.map((channel) => (
@@ -147,9 +146,7 @@ export function ChannelsView({
   );
 }
 
-function tell(line: string) {
-  toast({ line });
-}
+const tell = tellAs("chapter-channels: line");
 
 function Categories({
   categories,

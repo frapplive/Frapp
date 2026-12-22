@@ -46,6 +46,7 @@ import { TenantModule } from './modules/tenant/tenant.module';
 import { AiSuggestionModule } from './modules/ai-suggestion/ai-suggestion.module';
 import { PledgeClassModule } from './modules/pledge-class/pledge-class.module';
 import { HouseModule } from './modules/house/house.module';
+import { ChapterSetupModule } from './modules/chapter-setup/chapter-setup.module';
 import { ChapterGroupModule } from './modules/chapter-group/chapter-group.module';
 import { PhotoAlbumModule } from './modules/photo-album/photo-album.module';
 import { InterestFormModule } from './modules/interest-form/interest-form.module';
@@ -76,10 +77,12 @@ import { DevLogModule } from './modules/dev-log/dev-log.module';
 import { AiModule } from './modules/ai/ai.module';
 import { AiConsentModule } from './modules/ai-consent/ai-consent.module';
 import { NewFrappPreviewModule } from './modules/new-frapp-preview/new-frapp-preview.module';
+import { ReleaseRingModule } from './modules/release-ring/release-ring.module';
 import { AskModule } from './modules/ask/ask.module';
 import { AskPostModule } from './modules/ask-post/ask-post.module';
 import { AskObserveModule } from './modules/ask-observe/ask-observe.module';
 import { ActModule } from './modules/act/act.module';
+import { AwaySummaryModule } from './modules/away-summary/away-summary.module';
 import { ChatCatchUpModule } from './modules/chat-catch-up/chat-catch-up.module';
 import { BackworkFillModule } from './modules/backwork-fill/backwork-fill.module';
 import { AiReportModule } from './modules/ai-report/ai-report.module';
@@ -177,10 +180,12 @@ import { validateEnv } from './config/env.validation';
     AiModule,
     AiConsentModule,
     NewFrappPreviewModule,
+    ReleaseRingModule,
     AskModule,
     AskPostModule,
     AskObserveModule,
     ActModule,
+    AwaySummaryModule,
     ChatCatchUpModule,
     BackworkFillModule,
     AiReportModule,
@@ -198,6 +203,8 @@ import { validateEnv } from './config/env.validation';
     BootstrapModule,
     // Last, so its routes append to the exported contract (#5974).
     AffiliationModule,
+    // The setup checklist's read (#6563).
+    ChapterSetupModule,
   ],
   providers: [
     {

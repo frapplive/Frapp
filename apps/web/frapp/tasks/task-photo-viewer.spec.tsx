@@ -30,8 +30,11 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
 }));
 vi.mock("../download", () => ({ downloadBlob: download }));
-vi.mock("../ui/toast", () => ({
-  toast: (message: { line: string }) => toasts.push(message.line),
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(
+    (message: { line: string }) => toasts.push(message.line),
+  ),
 }));
 
 const photo = (id: string): LiveTaskPhoto => ({

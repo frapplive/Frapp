@@ -3,6 +3,7 @@ import { Linking, StyleSheet, Text, View } from "react-native";
 import {
   RUSH_NEEDS_FOLLOW_UP,
   rushStageLabel,
+  useMemberDisplayNames,
   type RushPipelineAccess,
   type RushPipelineCandidate,
   type RushTag,
@@ -20,10 +21,12 @@ import {
   useRushProspectRating,
   useRushProspectTags,
   useRushProspectVote,
+  useRushSignUpReferrer,
   useRushTagSearch,
   type RushProspectFollowUpProps,
   type RushProspectOwnerProps,
   type RushProspectSideProps,
+  type RushSignUpReferrer,
 } from "@repo/hooks/rush-prospect-side";
 import { RUSH_FOLLOW_UP_NOTE_MAX, RUSH_RATING_MAX } from "@repo/validation";
 import { color, size, space, text } from "../theme";
@@ -31,6 +34,7 @@ import { Button, IconButton } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
 import { Face } from "../ui/face";
+import { useFailureToast } from "../ui/failure-toast";
 import { SearchField, TextField } from "../ui/field";
 import { Picker, type PickerOption } from "../ui/picker";
 import { Row } from "../ui/row";
@@ -64,6 +68,7 @@ export function ProspectDetailsSheet({
 }) {
   return (
     <Sheet
+      track="prospect-details-sheet: title"
       open={open}
       onClose={onClose}
       title={title}
@@ -137,9 +142,7 @@ function ProspectDetails(props: ProspectDetailsProps) {
 
       <Tags {...view.tags} />
 
-      {candidate.origin === "pnm" ? (
-        <SignUpForm candidateId={candidate.id} />
-      ) : null}
+      <SignUpForm candidate={candidate} canAnswer={view.canAnswerReferrer} />
     </View>
   );
 }
@@ -174,14 +177,6 @@ function Value({
   );
 }
 
-function Problem({ children }: { children: ReactNode }) {
-  return (
-    <Text accessibilityLiveRegion="polite" style={styles.problem}>
-      {children}
-    </Text>
-  );
-}
-
 /**
  * The owner (`useRushProspectOwner`): `rush:manage` picks any member or
  * nobody; `rush:add` claims an unowned prospect or lets go of their own.
@@ -189,6 +184,10 @@ function Problem({ children }: { children: ReactNode }) {
 function OwnerValue(props: RushProspectOwnerProps) {
   const { candidate } = props;
   const owner = useRushProspectOwner(props);
+  useFailureToast(owner.failure, {
+    track: "prospect-details-sheet: owner failed",
+    retry: owner.retry,
+  });
 
   const faceOf = (id: string, name: string) => (
     <Face
@@ -226,6 +225,7 @@ function OwnerValue(props: RushProspectOwnerProps) {
         )}
         {only ? (
           <Button
+            track="prospect-details-sheet: only word"
             size="small"
             label={owner.onlyWord}
             pending={owner.pending}
@@ -235,12 +235,7 @@ function OwnerValue(props: RushProspectOwnerProps) {
       </View>
     );
   }
-  return (
-    <>
-      {control}
-      {owner.problem ? <Problem>{owner.problem}</Problem> : null}
-    </>
-  );
+  return control;
 }
 
 /**
@@ -250,6 +245,10 @@ function OwnerValue(props: RushProspectOwnerProps) {
 function FollowUpValue(props: RushProspectFollowUpProps) {
   const { candidate, canEdit, stale, today } = props;
   const followUp = useRushProspectFollowUp({ ...props, failed });
+  useFailureToast(followUp.failure, {
+    track: "prospect-details-sheet: follow-up failed",
+    retry: followUp.retry,
+  });
   const { on, forWhom } = followUp;
 
   if (!canEdit) {
@@ -299,7 +298,6 @@ function FollowUpValue(props: RushProspectFollowUpProps) {
         />
       ) : null}
       {forWhom && on ? <Value muted>{forWhom}</Value> : null}
-      {followUp.problem ? <Problem>{followUp.problem}</Problem> : null}
     </>
   );
 }
@@ -353,16 +351,21 @@ function Rating({
       accessibilityLabel={WORDS.ratingOf(candidate.display_name)}
       style={styles.stars}
     >
-      {RUSH_RATING_STEPS.map((step) => (
-        <IconButton
-          key={step}
-          size="small"
-          symbol="starred"
-          tone={value !== null && step <= value ? "on" : "plain"}
-          label={WORDS.rateStep(step, RUSH_RATING_MAX)}
-          onPress={() => rate(step)}
-        />
-      ))}
+      {RUSH_RATING_STEPS.map((step) => {
+        const given = value !== null && step <= value;
+        return (
+          <IconButton
+            track="prospect-details-sheet: rate step"
+            key={step}
+            size="small"
+            // Filled only up to the rating: five solid stars read as a five.
+            symbol={given ? "starred" : "star"}
+            tone={given ? "on" : "plain"}
+            label={WORDS.rateStep(step, RUSH_RATING_MAX)}
+            onPress={() => rate(step)}
+          />
+        );
+      })}
     </View>
   );
 }
@@ -526,15 +529,24 @@ function TagSheet({
 const COULD_NOT_OPEN = "Couldn't open that";
 
 /**
- * What a prospect gave on the chapter's sign-up form (`rush:view`), only
- * for one their own form created, in the board's order: class, their
- * answers, who referred them, then how to reach them.
+ * What a prospect gave on the chapter's sign-up form (`rush:view`), in the
+ * board's order: class, their answers, who referred them, then how to reach
+ * them. Read for everyone, since someone added by hand has one once a
+ * sign-up is merged into them; until it is read, nothing shows for a
+ * hand-added prospect, since most have none to load or to fail.
  */
-function SignUpForm({ candidateId }: { candidateId: string }) {
-  const form = useCandidateForm(candidateId);
+function SignUpForm({
+  candidate,
+  canAnswer,
+}: {
+  candidate: RushPipelineCandidate;
+  canAnswer: boolean;
+}) {
+  const form = useCandidateForm(candidate.id);
   const open = (address: string) =>
     void Linking.openURL(address).catch(failed(COULD_NOT_OPEN));
   let body: ReactNode;
+  if (!form.data && candidate.origin !== "pnm") return null;
   if (form.isPending) {
     body = (
       <Skeleton label={WORDS.fromForm}>
@@ -559,8 +571,18 @@ function SignUpForm({ candidateId }: { candidateId: string }) {
           const href = row.href;
           return (
             <PropertyRow key={row.key} label={row.label}>
-              {href ? (
-                <LinkButton label={row.value} onPress={() => open(href)} />
+              {row.referrer ? (
+                <Referrer
+                  candidateId={candidate.id}
+                  referrer={row.referrer}
+                  canAnswer={canAnswer}
+                />
+              ) : href ? (
+                <LinkButton
+                  track="prospect-details-sheet: row value"
+                  label={row.value}
+                  onPress={() => open(href)}
+                />
               ) : (
                 <Value>{row.value}</Value>
               )}
@@ -575,6 +597,69 @@ function SignUpForm({ candidateId }: { candidateId: string }) {
       <SectionHeader title={WORDS.fromForm} />
       {body}
     </View>
+  );
+}
+
+/**
+ * The member the form matched to "Who referred you?": their face and name,
+ * then yes or not them for a role that adds prospects. Once someone said
+ * yes the green check takes yes's place, and not them stays, so a wrong yes
+ * can be taken back. What the prospect typed sits under it when it reads
+ * differently.
+ */
+function Referrer({
+  candidateId,
+  referrer: { member, typed, confirmed },
+  canAnswer,
+}: {
+  candidateId: string;
+  referrer: RushSignUpReferrer;
+  canAnswer: boolean;
+}) {
+  const faces = useMemberDisplayNames();
+  const answer = useRushSignUpReferrer(candidateId, failed);
+  return (
+    <>
+      <View style={styles.referrer}>
+        <Face
+          size="small"
+          name={member.name}
+          src={faces.avatarFor(member.id)}
+          tint={faces.avatarTintFor(member.id)}
+        />
+        <View style={styles.referrerName}>
+          <Value>{member.name}</Value>
+        </View>
+        {confirmed ? (
+          <StatusSymbol status="done" word={WORDS.referrerConfirmed} />
+        ) : null}
+        {canAnswer ? (
+          <>
+            {confirmed ? null : (
+              <IconButton
+                size="small"
+                symbol="check"
+                label={WORDS.confirmReferrer(member.name)}
+                track="prospect-details-sheet: confirm referrer"
+                busy={answer.pending}
+                onPress={answer.confirm}
+              />
+            )}
+            <IconButton
+              size="small"
+              symbol="close"
+              label={WORDS.notReferrer(member.name)}
+              track="prospect-details-sheet: not the referrer"
+              busy={answer.pending}
+              onPress={answer.drop}
+            />
+          </>
+        ) : null}
+      </View>
+      {typed && !confirmed ? (
+        <Text style={styles.typed}>{WORDS.typedReferrer(typed)}</Text>
+      ) : null}
+    </>
   );
 }
 
@@ -602,7 +687,14 @@ const styles = StyleSheet.create({
   },
   value: { ...text("label"), color: color.text },
   valueMuted: { color: color.textMuted },
-  problem: { ...text("meta"), color: color.bad },
+  referrer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[2],
+    minHeight: size.controlSmall,
+  },
+  referrerName: { flexShrink: 1 },
+  typed: { ...text("meta"), color: color.textMuted },
   inline: {
     flexDirection: "row",
     flexWrap: "wrap",

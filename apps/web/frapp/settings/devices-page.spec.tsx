@@ -17,7 +17,10 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@repo/hooks", async () => {
   const actual =
     await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
@@ -133,9 +136,11 @@ describe("Signed-in devices on web (#6564)", () => {
       onError: () => void;
     };
     onError();
-    expect(toast).toHaveBeenCalledWith({
-      line: "Couldn't sign out iPhone 13. Try again.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't sign out iPhone 13.",
+      }),
+    );
   });
 
   it("asks before signing out everywhere else, and only then signs out", async () => {

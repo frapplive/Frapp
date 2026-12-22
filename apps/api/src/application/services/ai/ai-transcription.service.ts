@@ -80,7 +80,7 @@ export interface AiTranscriptionInput {
  * The one way a feature has a recording transcribed (ADR-28 decision 1): the
  * gateway's steps, for the one kind of call `AiGatewayService` does not make.
  *
- * 1. the server switch (`AI_ENABLED`), then the task's transcriber, then the
+ * 1. the server switch (`isAiEnabled`: a provider is configured), then the task's transcriber, then the
  *    vendor's limits against the recording;
  * 2. the consent check (seam 1);
  * 3. the spend hold (seam 2), for the longest recording the feature takes

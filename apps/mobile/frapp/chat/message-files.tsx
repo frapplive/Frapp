@@ -24,7 +24,7 @@ import { PhotoImage, type PhotoSource } from "@/lib/photo-image";
 import { color, radius, size, space, text } from "../theme";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /**
  * A message's photos and files on the phone (#7570), the twin of web's
@@ -49,7 +49,7 @@ export function MessageFiles({
   own,
   onRead,
   onOpenPhoto,
-  onLongPress,
+  onHoldFile,
 }: {
   message: ChatMessage;
   /** The viewer's own message in Bubbles: drawn on the right. */
@@ -57,7 +57,8 @@ export function MessageFiles({
   /** Hands the row what was read, for its label, its actions and the viewer. */
   onRead: (files: readonly MessageAttachment[]) => void;
   onOpenPhoto: (id: string) => void;
-  onLongPress?: () => void;
+  /** A press and hold on a photo or a file: the message's sheet, naming it. */
+  onHoldFile?: (id: string) => void;
 }) {
   const count = message.attachment_count;
   const confirmed = message._status === "confirmed";
@@ -141,7 +142,7 @@ export function MessageFiles({
                 alone={photos.length === 1}
                 label={MESSAGE_WORDS.openPhoto(photo.filename)}
                 onPress={() => onOpenPhoto(photo.id)}
-                onLongPress={onLongPress}
+                onLongPress={onHoldFile && (() => onHoldFile(photo.id))}
               />
             );
           })}
@@ -154,7 +155,7 @@ export function MessageFiles({
           accessibilityRole="button"
           accessibilityLabel={MESSAGE_WORDS.openLink(file.filename)}
           onPress={() => openChatFile(file.download_url)}
-          onLongPress={onLongPress}
+          onLongPress={onHoldFile && (() => onHoldFile(file.id))}
           style={({ pressed }) => [
             styles.file,
             own && styles.end,
@@ -186,7 +187,7 @@ export function openChatFile(url: string) {
   if (opening) return;
   opening = true;
   void WebBrowser.openBrowserAsync(url)
-    .catch(() => toast({ line: MESSAGE_WORDS.fileOpenFailed }))
+    .catch(() => errorToast({ line: MESSAGE_WORDS.fileOpenFailed }))
     .finally(() => {
       opening = false;
     });
@@ -369,6 +370,15 @@ function fit(width: number, height: number) {
   };
 }
 
+/** The "GIF" mark on a still GIF's corner, while it isn't playing. */
+export function GifBadge({ testID }: { testID: string }) {
+  return (
+    <View testID={testID} pointerEvents="none" style={styles.badge}>
+      <Text style={styles.badgeText}>{MESSAGE_WORDS.gifBadge}</Text>
+    </View>
+  );
+}
+
 /** A still GIF's tap, for the row to offer a screen reader. */
 export type GifControl = { playing: boolean; toggle: () => void };
 
@@ -429,15 +439,7 @@ export function MessageGifTile({
         autoplay={playing}
         accessible={false}
       />
-      {still && !played ? (
-        <View
-          testID="message-gif-still"
-          pointerEvents="none"
-          style={styles.badge}
-        >
-          <Text style={styles.badgeText}>{MESSAGE_WORDS.gifBadge}</Text>
-        </View>
-      ) : null}
+      {still && !played ? <GifBadge testID="message-gif-still" /> : null}
     </Pressable>
   );
 }

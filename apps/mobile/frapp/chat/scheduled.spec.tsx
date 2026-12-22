@@ -70,8 +70,8 @@ vi.mock("@/frapp/chat/composer-mentions", () => ({
 
 const toast = vi.hoisted(() => vi.fn());
 vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/frapp/ui/toast")>()),
-  toast,
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
 
 import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
@@ -79,7 +79,7 @@ import { ScheduledLine } from "@/frapp/chat/scheduled";
 import { DateField, TimeField } from "@/frapp/ui/date-field";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Row } from "@/frapp/ui/row";
-import { screenText } from "@/test/screen-text";
+import { drawnText, screenText } from "@/test/screen-text";
 
 function row(over: Partial<ScheduledMessage>): ScheduledMessage {
   return {
@@ -209,7 +209,7 @@ describe("the scheduled line and its list on the phone", () => {
     expect(menuRows()).toEqual([SCHEDULE_COPY.edit, SCHEDULE_COPY.delete]);
   });
 
-  it("sends now, says so, and says in the list why one didn't", async () => {
+  it("sends now, says so, and says in an error toast why one didn't", async () => {
     hooks.rows = [row({ id: "a" })];
     hooks.sendNow.mockImplementationOnce(
       (_id: string, options: { onSuccess: () => void }) => options.onSuccess(),
@@ -226,7 +226,12 @@ describe("the scheduled line and its list on the phone", () => {
     );
     await act(async () => rows()[0]!.props.onOpen());
     await press(SCHEDULE_COPY.sendNow);
-    expect(screenText(tree!)).toContain(`${SCHEDULE_COPY.couldntSend}. `);
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: `${SCHEDULE_COPY.couldntSend}.`,
+      }),
+    );
   });
 
   it("asks before it deletes, then deletes", async () => {
@@ -260,7 +265,11 @@ describe("the scheduled line and its list on the phone", () => {
         (node.type as unknown) === "Pressable",
     );
     await act(async () => role.props.onPress());
-    expect(field().props.value).toBe("dues close friday @Cabinet ");
+    // The picked role is drawn as its chip: the field's words are runs then.
+    expect(drawnText(field())).toBe("dues close friday @Cabinet ");
+    expect(
+      field().findAll((node) => node.props.testID === "composer-chip"),
+    ).not.toHaveLength(0);
     await press(SCHEDULE_COPY.save);
     expect(hooks.update).toHaveBeenCalledWith(
       {
@@ -271,6 +280,56 @@ describe("the scheduled line and its list on the phone", () => {
       },
       expect.anything(),
     );
+  });
+
+  it("says in an error toast that an edit didn't save, and keeps it open", async () => {
+    hooks.rows = [row({ id: "a", content: "dues close friday" })];
+    hooks.update.mockImplementationOnce(
+      (_input: unknown, options: { onError: (error: unknown) => void }) =>
+        options.onError(new TypeError("Failed to fetch")),
+    );
+    await draw();
+    await openRow(0);
+    await press(SCHEDULE_COPY.edit);
+    const field = tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "TextInput" &&
+        node.props.accessibilityLabel === SCHEDULE_COPY.message,
+    );
+    await act(async () => field.props.onChangeText("dues close at six"));
+    await press(SCHEDULE_COPY.save);
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: expect.stringContaining(`${SCHEDULE_COPY.couldntSave}. `),
+        retry: expect.any(Function),
+      }),
+    );
+    expect(screenText(tree!)).toContain(SCHEDULE_COPY.editTitle);
+  });
+
+  it("draws the people it already picked as chips when its edit opens (#8369)", async () => {
+    hooks.rows = [
+      row({
+        id: "a",
+        content: "@Jordan Ellis dues close friday",
+        mention_picks: [{ user_id: "u-jordan", label: "Jordan Ellis" }],
+      }),
+    ];
+    await draw();
+    await openRow(0);
+    await press(SCHEDULE_COPY.edit);
+    const field = tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "TextInput" &&
+        node.props.accessibilityLabel === SCHEDULE_COPY.message,
+    );
+    expect(drawnText(field)).toBe("@Jordan Ellis dues close friday");
+    expect(
+      field
+        .findAll((node) => node.props.testID === "composer-chip")
+        .map((node) => drawnText(node)),
+    ).toContain("@Jordan Ellis");
   });
 
   it("opens one that didn't send with its time empty, which sends it as it is saved", async () => {

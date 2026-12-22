@@ -19,12 +19,7 @@ import {
   type AskTurnsStore,
   type ChannelAskCore,
 } from "@repo/hooks";
-import {
-  ASK_COPY,
-  ASK_POST_COPY,
-  ASK_SOURCE_OPEN_FAILED,
-  type AskAccess,
-} from "@repo/validation";
+import { ASK_COPY, ASK_POST_COPY, type AskAccess } from "@repo/validation";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import { useAskSourceOpener } from "@/lib/ask/use-ask-source-opener";
 import { color, radius, size, space, text } from "../theme";
@@ -32,7 +27,11 @@ import { Button } from "../ui/button";
 import { Symbol } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
 import { AskTurn } from "./ask-answer";
-import { AskOpenersProvider, type AskOpeners } from "./ask-sources";
+import {
+  AskOpenersProvider,
+  type AskOpeners,
+  sayCantOpenSource,
+} from "./ask-sources";
 import { useMeetGate } from "./meet-sheet";
 
 /**
@@ -55,7 +54,6 @@ const AccessContext = createContext<AskAccess>("no");
 const StoreContext = createContext<AskTurnsStore | null>(null);
 const CoreContext = createContext<ChannelAskCore | null>(null);
 /** A source of this turn's didn't open: its owner's id. */
-const FailedContext = createContext<string | null>(null);
 /** The channel's "Post for everyone here", given by its screen. */
 const StageContext = createContext<AskPostStage | null>(null);
 
@@ -69,7 +67,7 @@ export function ChannelAskBridge({ children }: { children: ReactNode }) {
   const enabled = access === "yes";
   const { ensureConsent, consentSheet } = useMeetGate();
   const { store, core } = useChannelAskCore({ enabled, gate: ensureConsent });
-  const sources = useAskSourceOpener();
+  const sources = useAskSourceOpener(sayCantOpenSource);
   const openSource = sources.open;
   const openers = useMemo<AskOpeners>(
     () => ({
@@ -82,12 +80,10 @@ export function ChannelAskBridge({ children }: { children: ReactNode }) {
     <AccessContext value={access}>
       <StoreContext value={store}>
         <CoreContext value={core}>
-          <FailedContext value={sources.failedOwner}>
-            <AskOpenersProvider value={openers}>
-              {children}
-              {enabled ? consentSheet : null}
-            </AskOpenersProvider>
-          </FailedContext>
+          <AskOpenersProvider value={openers}>
+            {children}
+            {enabled ? consentSheet : null}
+          </AskOpenersProvider>
         </CoreContext>
       </StoreContext>
     </AccessContext>
@@ -197,7 +193,6 @@ export const ChannelAskTurn = memo(function ChannelAskTurn({
 }) {
   const core = useContext(CoreContext);
   const stage = useContext(StageContext);
-  const failedOwner = useContext(FailedContext);
   const exchange = useAskTurnIn(useContext(StoreContext), id);
   if (!core || !exchange) return null;
   return (
@@ -225,11 +220,6 @@ export const ChannelAskTurn = memo(function ChannelAskTurn({
         onThinkHarder={() => core.retry(exchange.id, true)}
         onAnswerConsent={() => core.retry(exchange.id)}
       />
-      {failedOwner === exchange.id ? (
-        <Text accessibilityLiveRegion="polite" style={styles.caption}>
-          {ASK_SOURCE_OPEN_FAILED}
-        </Text>
-      ) : null}
       {exchange.phase !== "working" ? (
         <TurnActions
           exchange={exchange}
@@ -255,7 +245,6 @@ function TurnActions({
   onDismiss: () => void;
 }) {
   const state = askTurnPostState(exchange, stage);
-  const error = state.kind === "post" ? state.error : null;
   return (
     <View style={styles.actionsWrap}>
       <View style={styles.actions}>
@@ -281,11 +270,6 @@ function TurnActions({
       </View>
       {state.kind === "stays" ? (
         <Text style={styles.caption}>{state.reason}</Text>
-      ) : null}
-      {error ? (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error}
-        </Text>
       ) : null}
     </View>
   );
@@ -314,7 +298,6 @@ const styles = StyleSheet.create({
   },
   name: { ...text("body", "semibold"), color: color.text },
   caption: { ...text("meta"), color: color.textMuted },
-  error: { ...text("meta"), color: color.bad },
   quote: {
     borderLeftWidth: 2,
     borderLeftColor: color.lineStrong,

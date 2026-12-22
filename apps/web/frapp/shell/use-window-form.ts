@@ -27,8 +27,9 @@ function subscribe(onChange: () => void): () => void {
 
 /**
  * The window's form, kept current as it is resized. On the server there is
- * no window, and the shell mounts only in the browser (behind its gates),
- * so the widest form stands in.
+ * no window, so the widest form stands in: the shell mounts only in the
+ * browser (behind its gates), and what the server does draw (`AppFrame`)
+ * folds by breakpoint instead.
  */
 export function useWindowForm(): WindowForm {
   const beside = useContext(PanelBesideContext);

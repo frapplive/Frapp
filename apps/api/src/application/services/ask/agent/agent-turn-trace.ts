@@ -74,8 +74,12 @@ function stepsOf(
 ): AskTraceStep[] {
   const entry = aiCatalogEntry(task);
   // An agent task is a generation task, which is priced by its tokens.
-  const cost = (round: { inputTokens: number; outputTokens: number }) =>
-    entry.kind === 'transcription' ? 0 : aiCostMicroUsd(entry, round);
+  const cost = (round: {
+    inputTokens: number;
+    outputTokens: number;
+    cachedInputTokens: number;
+    cacheCreationInputTokens: number;
+  }) => (entry.kind === 'transcription' ? 0 : aiCostMicroUsd(entry, round));
   return outcome.rounds.flatMap((round, index): AskTraceStep[] => [
     {
       kind: 'model',

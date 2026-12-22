@@ -43,6 +43,7 @@ import {
 } from '@repo/validation';
 import { RbacService } from '../services/rbac.service';
 import { SystemPermissions } from '#domain/constants/permissions';
+import { RUSH_NOTIFICATION_CATEGORY } from '#domain/constants/rush';
 import {
   DEFAULT_PUSH_TIME_ZONE,
   formatDueDate,
@@ -167,15 +168,6 @@ const DAILY_REMINDER_FROM_HOUR = 9;
 const DAILY_REMINDER_UNTIL_HOUR = 12;
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
-
-/**
- * The category of the recruitment follow-up and stale pushes (#5934). It has
- * no switch in the notification settings, as a chat reminder's `reminder`
- * has none: each push answers a follow-up someone set for this member, or a
- * prospect they took on, so muting it would mean dropping the work, not the
- * noise. Not in `NOTIFICATION_CATEGORIES`, so no stored row can mute it.
- */
-export const RUSH_NOTIFICATION_CATEGORY = 'rush';
 
 /**
  * The stale push's body, with the real gap: a prospect who went stale weeks
@@ -782,10 +774,9 @@ export class ScheduledJobsService {
     // stability requirement applies: every tick that sees this poll before
     // it's claimed must compute the same key.
     //
-    // `expires_at` is caller-supplied. `CreatePollDto` refuses one `Date`
-    // can't parse since #3498, but a row stored before then was validated
-    // only as a string, so a malformed value reaching this far is possible.
-    // Guard explicitly
+    // `expires_at` is caller-supplied, and a row stored before #3498 was
+    // validated only as a string, so a malformed value reaching this far is
+    // possible. Guard explicitly
     // rather than letting `toDateKey`'s `.toISOString()` throw a generic
     // `RangeError` the sweep's outer catch would log without naming the
     // cause — an unparseable date can never become parseable on a later

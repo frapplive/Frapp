@@ -135,7 +135,7 @@ export interface SidebarWriteOptions {
    * hook: a pin that failed while a second pin was in flight would otherwise
    * be dropped silently.
    */
-  onError?: () => void;
+  onError?: (error: unknown) => void;
 }
 
 /**
@@ -190,12 +190,12 @@ function useSidebarWrite<TVars>(
         entry: queryClient.getQueryCache().find({ queryKey: key, exact: true }),
       };
     },
-    onError: (_error, _vars, context) => {
+    onError: (error, _vars, context) => {
       // Not when the cache entry this write started against is gone: the
       // member signed out, switched account or left the chapter, and whoever
       // is on screen now made no such write.
       if (context?.entry && !isCurrentEntry(context)) return;
-      options.onError?.();
+      options.onError?.(error);
     },
     onSettled: (data, error, _vars, context) => {
       if (!context) return;

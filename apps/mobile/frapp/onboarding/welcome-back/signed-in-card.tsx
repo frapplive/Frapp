@@ -5,6 +5,7 @@ import { SIGNED_IN_CARD_WORDS } from "@repo/validation";
 import { useConversationRoom } from "../../chat/screen-channel";
 import { color, elevation, radius, size, space, text } from "../../theme";
 import { Button, IconButton } from "../../ui/button";
+import { useFailureToast } from "../../ui/failure-toast";
 import { toast } from "../../ui/toast";
 import {
   settleSignedInCard,
@@ -32,11 +33,20 @@ export function SignedInCard({ hidden }: { hidden: boolean }) {
 function OwedCard({ cardFor, hidden }: { cardFor: string; hidden: boolean }) {
   const chrome = useConversationRoom();
   const card = useSignedInCard(cardFor, useViewerUserId(), (label) => {
-    toast({ line: SIGNED_IN_CARD_WORDS.signedOut(label) });
+    toast({
+      line: SIGNED_IN_CARD_WORDS.signedOut(label),
+      track: "signed-in-card: signed out",
+    });
     settleSignedInCard();
   });
+  useFailureToast(
+    card.failed
+      ? { line: SIGNED_IN_CARD_WORDS.signOutFailed, retry: true }
+      : null,
+    { track: "signed-in-card: sign out failed", retry: card.signOutOther },
+  );
   if (hidden || !card.ready) return null;
-  const { here, other, failed } = card;
+  const { here, other } = card;
 
   return (
     <View
@@ -53,11 +63,6 @@ function OwedCard({ cardFor, hidden }: { cardFor: string; hidden: boolean }) {
               ? SIGNED_IN_CARD_WORDS.stillSignedIn(other.label)
               : SIGNED_IN_CARD_WORDS.plain}
           </Text>
-          {failed ? (
-            <Text accessibilityRole="alert" style={styles.failed}>
-              {SIGNED_IN_CARD_WORDS.signOutFailed}
-            </Text>
-          ) : null}
           {other ? (
             <View style={styles.actions}>
               <Button
@@ -101,6 +106,5 @@ const styles = StyleSheet.create({
   words: { flex: 1, gap: space[1] },
   title: { ...text("label", "semibold"), color: color.text },
   line: { ...text("meta"), color: color.textMuted },
-  failed: { ...text("meta"), color: color.bad },
   actions: { flexDirection: "row", marginTop: space[1] },
 });

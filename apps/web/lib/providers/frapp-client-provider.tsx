@@ -28,13 +28,13 @@ import {
   clearKeptChatBackgrounds,
   keepChatBackgroundsInThisBrowser,
 } from "@/lib/chat/kept-chat-backgrounds";
-import { clearCachedAccent } from "@/lib/theme/accent-cache";
 import { clearShellCache } from "@/lib/shell-cache/shell-cache-clear";
 import { ShellCacheSync } from "@/lib/shell-cache/shell-cache-sync";
 import {
   handleRejectedSession,
   leaveWhenSignedOutElsewhere,
 } from "@/lib/auth/rejected-session";
+import { recordFailedRequest } from "@repo/observability/identified-posthog";
 
 keepChatBackgroundsInThisBrowser();
 
@@ -59,15 +59,6 @@ keepChatBackgroundsInThisBrowser();
  * `first-chunk-wipe.ts` rather than from the cache module itself, because this
  * provider is on the shell path of every dashboard route and that module
  * imports Dexie — see that file's header for the bundle argument.
- *
- * The chapter accent cache (`lib/theme/accent-cache.ts`) is dropped on the same
- * two events and for the same reason, and carries the same caveat: it is
- * hygiene, not the boundary. That cookie is only ever *read* at the scope the
- * request's own access token names, so a row this clear misses — and a
- * navigation moments later can make it miss — is unreachable rather than
- * merely unread. Its module needs no bundle carve-out of its own: it is a
- * cookie, so the clear is three lines of string handling with no dependency
- * behind it.
  *
  * Kept form drafts (`@repo/hooks/kept-drafts`) are dropped here too.
  *
@@ -97,7 +88,6 @@ function dropCacheWhenIdentityChanges(
   if (previous === next) return;
   queryClient.clear();
   void wipeFirstChunkCache();
-  clearCachedAccent();
   clearShellCache();
   // Kept form drafts carry the chapter in their keys already; this drops
   // another account's or chapter's from memory too (#4593).
@@ -158,6 +148,9 @@ export function FrappProvider({
       // `GET /v1/bootstrap` covers go out together, the shell's and the page's
       // as two calls at once (#4709, #3728, #5049).
       batchFirstScreenReads: true,
+      // Every failed call is recorded beside the presses that led to it
+      // (#8313): its route pattern, status and error code, never its data.
+      onFailedRequest: recordFailedRequest,
     });
     // "View as a role" (#4072) is for looking: while it runs, a write the
     // officer starts is answered here with a refusal the error map words

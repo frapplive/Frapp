@@ -1,23 +1,24 @@
 import { useState } from "react";
 import { Share, StyleSheet, Text, View } from "react-native";
-import * as Clipboard from "expo-clipboard";
 import {
   DIRECTORY_WORDS as WORDS,
   useInviteDraft,
   type useInviteJoinsAs,
   type useInviteRoleChoices,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { color, space, text } from "../theme";
-import { Button, IconButton } from "../ui/button";
+import { IconButton } from "../ui/button";
 import { Radio } from "../ui/checkbox";
 import { Chip } from "../ui/chip";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
-import { toast, toastLine } from "../ui/toast";
+import { useCopying } from "../ui/copy";
+import { CopyWordsButton } from "../ui/copy-button";
+import { errorToast, toast } from "../ui/toast";
 import { ToField } from "../ui/to-field";
 import { RoleTicks, roleTicksFind } from "./role-ticks";
 
@@ -33,8 +34,9 @@ import { RoleTicks, roleTicksFind } from "./role-ticks";
  *   sheet's place: one base role or none, and any other roles as ticks
  *   (Paul, 2026-12-19: "select multiple roles if desired").
  * - Or share a link: the chapter's link that grants those same roles, with
- *   when it stops working, Copy and Share as round grey buttons, or Make a
- *   link when no link grants them. Nobody is ever handed a token
+ *   when it stops working, Copy link and Share, or Make a link when no link
+ *   grants them, which copies the link it makes. The button itself says
+ *   Copied or Couldn't copy (#8554). Nobody is ever handed a token
  *   (rulebook § 4).
  *
  * Send is the sheet's one commit, saying how many go ("Send 3 invites").
@@ -48,7 +50,13 @@ export function InviteSheet({
   onClose: () => void;
   chapterName: string | null;
 }) {
-  const draft = useInviteDraft({ open });
+  const draft = useInviteDraft({
+    open,
+    copying: useCopying(open),
+    mint: webJoinUrl,
+    onMakeFailed: (error) =>
+      errorToast({ line: failureLine(error, WORDS.makeLinkFailed) }),
+  });
   const [pickingRoles, setPickingRoles] = useState(false);
   const { joinsAs, link } = draft;
   const title = WORDS.inviteTo(chapterName ?? WORDS.title);
@@ -71,10 +79,10 @@ export function InviteSheet({
   const submit = () =>
     draft.send(
       (line) => {
-        toast({ line });
+        toast({ line, track: "invite-sheet: sent" });
         close();
       },
-      (error) => toast({ line: toastLine(WORDS.sendFailed, errorCopy(error)) }),
+      (error) => errorToast({ line: failureLine(error, WORDS.sendFailed) }),
     );
   // The phone's own share sheet for the link, beside Copy (#7898 row 12).
   const shareLink = () => {
@@ -83,24 +91,23 @@ export function InviteSheet({
       () => undefined,
     );
   };
-  const copyLink = () => {
-    if (!link) return;
-    Clipboard.setStringAsync(webJoinUrl(link.token)).then(
-      () => toast({ line: WORDS.linkCopied }),
-      () => toast({ line: WORDS.copyLinkFailed }),
-    );
-  };
 
   return (
     <Sheet
+      track="invite-sheet: invite"
       open={open}
       onClose={close}
       changed={draft.changed}
+      // Picking the roles is a step inside the invite: its way back is the
+      // link under the title, and a Cancel there would read as leaving the
+      // step while closing the whole invite.
+      cancel={!pickingRoles}
       commit={
         pickingRoles
           ? undefined
           : {
               label: draft.sendLabel,
+              track: "invite-sheet: send",
               unmet: draft.unmet,
               pending: draft.sending,
               onPress: submit,
@@ -118,6 +125,7 @@ export function InviteSheet({
       {pickingRoles ? (
         <View style={styles.body}>
           <LinkButton
+            track="invite-sheet: invite to"
             size="meta"
             label={title}
             onPress={() => setPickingRoles(false)}
@@ -162,6 +170,7 @@ export function InviteSheet({
             <SectionHeader title={WORDS.joinsAs} />
             <Group>
               <Row
+                track="invite-sheet: joins as"
                 title={joinsAs.summary}
                 wrap
                 onOpen={() => setPickingRoles(true)}
@@ -176,43 +185,31 @@ export function InviteSheet({
             <Group>
               <Row
                 title={WORDS.linkTitle}
-                meta={draft.linkLine ?? undefined}
+                meta={
+                  draft.linkLine ??
+                  (draft.linkFailed ? WORDS.linkLoadFailed : undefined)
+                }
                 wrap
                 trailing={
-                  link ? (
-                    <View style={styles.linkButtons}>
+                  <View style={styles.linkButtons}>
+                    <CopyWordsButton
+                      label={draft.linkButton.label}
+                      track={draft.linkButton.label}
+                      shown={draft.linkButton.shown}
+                      pending={draft.linkButton.pending}
+                      unmet={draft.linkButton.unmet}
+                      onCopy={draft.linkButton.press}
+                    />
+                    {link ? (
                       <IconButton
-                        surface="filled"
-                        symbol="copy"
-                        label={WORDS.copyLink}
-                        onPress={copyLink}
-                      />
-                      <IconButton
+                        size="small"
                         surface="filled"
                         symbol="share"
                         label={WORDS.share}
                         onPress={shareLink}
                       />
-                    </View>
-                  ) : (
-                    <Button
-                      variant="quiet"
-                      size="small"
-                      label={WORDS.makeLink}
-                      unmet={draft.linkUnmet}
-                      pending={draft.makingLink}
-                      onPress={() =>
-                        draft.makeLink((error) =>
-                          toast({
-                            line: toastLine(
-                              WORDS.makeLinkFailed,
-                              errorCopy(error),
-                            ),
-                          }),
-                        )
-                      }
-                    />
-                  )
+                    ) : null}
+                  </View>
                 }
               />
             </Group>

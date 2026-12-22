@@ -85,6 +85,8 @@ vi.mock("@repo/hooks/event-head-edit", async (importOriginal) => ({
     clearProblem: () => undefined,
   }),
 }));
+// Attachments are `event-attachments.spec.tsx`'s.
+vi.mock("./event-attachments", () => ({ EventAttachments: () => null }));
 vi.mock("./minutes-start", () => ({
   useMinutesStartButton: () => ({ shown: false, node: null }),
 }));
@@ -94,6 +96,7 @@ vi.mock("@repo/hooks/use-point-words", () => ({
 }));
 
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/events",
   useRouter: () => ({ push: state.routerPush, replace: state.routerReplace }),
   useSearchParams: () => state.params,
 }));
@@ -246,7 +249,12 @@ vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => {
     readers_added: ["role:new"],
     total: 44,
     groups: [
-      { entry: "role:actives", label: "Actives", count: 34, state: "on_folder" },
+      {
+        entry: "role:actives",
+        label: "Actives",
+        count: 34,
+        state: "on_folder",
+      },
       { entry: "tier:top", label: "President", count: 1, state: "always" },
       { entry: "role:new", label: "New members", count: 9, state: "added" },
     ],
@@ -269,7 +277,11 @@ vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => {
     useMinutesReadersView: () => view,
   };
 });
-vi.mock("../ui/toast", () => ({ toast: state.toast, Toaster: () => null }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+  Toaster: () => null,
+}));
 // New event itself is its own spec's (`event-form.spec.tsx`); here only that
 // Create event opens it on the card's seed.
 vi.mock("./event-form", async (importOriginal) => ({
@@ -473,9 +485,7 @@ function postedAnswer(overrides: Partial<PostedMinutes> = {}): EventMinutes {
       ],
       overdue: 1,
       done: [task(8, "Book the DJ", "done", "Ada", true, "t8")],
-      notTasks: [
-        task(9, "Think about spring", null, "Unassigned · Suggested"),
-      ],
+      notTasks: [task(9, "Think about spring", null, "Unassigned · Suggested")],
       mine: 2,
     },
     ...overrides,
@@ -817,7 +827,9 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
       screen.queryByRole("button", { name: /Assign Think about spring/ }),
     ).toBeNull();
     expect(
-      screen.queryByRole("button", { name: "Make a task of Think about spring" }),
+      screen.queryByRole("button", {
+        name: "Make a task of Think about spring",
+      }),
     ).toBeNull();
   });
 
@@ -828,7 +840,9 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     await userEvent.click(
       screen.getByRole("button", { name: /Assign Think about spring/ }),
     );
-    await userEvent.click(screen.getByRole("checkbox", { name: "Tess Vaughn" }));
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Tess Vaughn" }),
+    );
     await userEvent.keyboard("{Escape}");
     expect(state.make).not.toHaveBeenCalled();
     // The picks went with it: Done now has nobody to send.
@@ -856,7 +870,9 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     await userEvent.click(
       screen.getByRole("button", { name: /Assign Think about spring/ }),
     );
-    await userEvent.click(screen.getByRole("checkbox", { name: "Tess Vaughn" }));
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Tess Vaughn" }),
+    );
     // A tick alone sends nothing: several can be picked first.
     expect(state.make).not.toHaveBeenCalled();
     await userEvent.click(
@@ -870,7 +886,9 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
       }),
     );
     await waitFor(() =>
-      expect(state.toast).toHaveBeenCalledWith({ line: "Task created" }),
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ line: "Task created" }),
+      ),
     );
   });
 
@@ -885,14 +903,18 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     await userEvent.click(
       screen.getByRole("button", { name: /Assign Think about spring/ }),
     );
-    await userEvent.click(screen.getByRole("checkbox", { name: "Tess Vaughn" }));
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Tess Vaughn" }),
+    );
     await userEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", { name: "Done" }),
     );
     await waitFor(() =>
-      expect(state.toast).toHaveBeenCalledWith({
-        line: "This action item is already a task.",
-      }),
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "This action item is already a task.",
+        }),
+      ),
     );
   });
 
@@ -1120,7 +1142,9 @@ describe("the reader's own draft under the tabs (3B7)", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: /^More/ }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Edit event" }));
-    expect(state.routerPush).toHaveBeenCalledWith("/events?event=e1&edit=1&full=1");
+    expect(state.routerPush).toHaveBeenCalledWith(
+      "/events?event=e1&edit=1&full=1",
+    );
     state.page = page;
   });
 
@@ -1365,6 +1389,34 @@ describe("a draft's To tell (#7531)", () => {
       action_items: [items[0], items[2]],
     });
   });
+
+  it("closes message edit on Escape when untouched and asks before discarding edited words", async () => {
+    state.minutes = draftMinutes(items, { edit: vi.fn() });
+    state.params = new URLSearchParams("event=e1&tab=tasks");
+    render(<EventPage eventId="e1" />);
+    const openEdit = async () => {
+      await userEvent.click(
+        screen.getByRole("button", {
+          name: "More for The retreat moved to Saturday.",
+        }),
+      );
+      await userEvent.click(
+        screen.getByRole("menuitem", { name: "Edit message" }),
+      );
+      return screen.getByRole("textbox", { name: "Message" });
+    };
+
+    await openEdit();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
+
+    const field = await openEdit();
+    await userEvent.type(field, " at noon");
+    await userEvent.keyboard("{Escape}");
+    expect(
+      screen.getByRole("dialog", { name: "Discard your changes?" }),
+    ).toBeInTheDocument();
+  });
 });
 
 function card(patch: Partial<SuggestedTaskCard> = {}): SuggestedTaskCard {
@@ -1446,7 +1498,9 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
       within(region).getByRole("button", { name: "Create task" }),
     );
     await waitFor(() => expect(shown.create).toHaveBeenCalled());
-    expect(state.toast).toHaveBeenCalledWith({ line: "Task created" });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: "Task created" }),
+    );
   });
 
   it("gives it to a role picked on the card's who, and names it (2026-12-17)", async () => {
@@ -1574,9 +1628,11 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
     expect(said.action.label).toBe("Undo");
     await said.action.onAction();
     expect(undo).toHaveBeenCalled();
-    expect(state.toast).toHaveBeenLastCalledWith({
-      line: "Put back in suggested tasks",
-    });
+    expect(state.toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        line: "Put back in suggested tasks",
+      }),
+    );
   });
 
   it("offers Report this only to a member who may use AI, and opens the report", async () => {
@@ -1722,7 +1778,9 @@ describe("posted minutes with no event, on their own page (#7809)", () => {
       screen.getByText("Minutes posted by Elias Brandt at 10:05 PM"),
     ).toBeTruthy();
     expect(
-      within(screen.getByRole("tablist", { name: "Minutes of Retreat planning" }))
+      within(
+        screen.getByRole("tablist", { name: "Minutes of Retreat planning" }),
+      )
         .getAllByRole("tab")
         .map((tab) => tab.textContent),
     ).toEqual(["Summary", "Notes", "Tasks"]);
@@ -1762,7 +1820,9 @@ describe("posted minutes with no event, on their own page (#7809)", () => {
     state.meetingMinutes = { status: "none" };
     render(<EventsPlace />);
     expect(screen.getByText("These minutes aren't here.")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: /Back to Calendar/ }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /Back to Calendar/ }),
+    );
     expect(state.routerPush).toHaveBeenCalledWith("/events");
   });
 

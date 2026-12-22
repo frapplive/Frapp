@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { formatAiAnswerDate } from "./ai-copy";
+import { ASK_LINKS_MAX, AskLinkSchema, AskLinkTaskSchema } from "./ask-links";
 import { askMentionQuestion } from "./mentions";
 import { DEFAULT_POINT_WORDS, raised, type PointWords } from "./point-words";
 
@@ -99,6 +100,125 @@ export const AskFromSchema = z.object({
 });
 export type AskFrom = z.infer<typeof AskFromSchema>;
 
+/**
+ * What a member can attach to a question with the field's + (Paul,
+ * 2026-12-19: "attach chats or events as they want"), and the record a
+ * screen opened Ask with, which rides as the first attachment.
+ */
+export const ASK_ATTACHED_KINDS = ["channel", "event", "task"] as const;
+export type AskAttachedKind = (typeof ASK_ATTACHED_KINDS)[number];
+/** The most records one question carries. */
+export const ASK_ATTACHED_MAX = 5;
+
+/**
+ * One record attached to a question. The server looks each up as the asker,
+ * as it does `from`, and drops one they cannot open.
+ */
+export const AskAttachedSchema = z.object({
+  kind: z.enum(ASK_ATTACHED_KINDS),
+  id: z.string().uuid(),
+});
+export type AskAttached = z.infer<typeof AskAttachedSchema>;
+
+/** An attached record as a question's chip names it: its name as the server read it. */
+export const AskAttachedShownSchema = AskAttachedSchema.extend({
+  name: z.string(),
+});
+export type AskAttachedShown = z.infer<typeof AskAttachedShownSchema>;
+
+/**
+ * Photos attached to a question (Paul, 2026-12-19: "let user send images"):
+ * each is uploaded first (`POST /v1/ai/ask/photos`), then named here by the
+ * path the upload returned. The model sees them with the question, and a
+ * saved chat keeps them until it is deleted (his pick: "Keep it with the
+ * saved chat").
+ */
+export const ASK_PHOTOS_MAX = 4;
+/**
+ * The most one attached photo may weigh (#8327): the model's own limit for
+ * one image, and the `ask-photos` bucket's. Both apps shrink a photo well
+ * under it.
+ */
+export const ASK_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+/**
+ * A photo's upload path, as `POST /v1/ai/ask/photos` returned it: the
+ * chapter's id, the member's id, the photo's own id and its type.
+ */
+export const ASK_PHOTO_PATH_PATTERN =
+  /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp|gif)$/;
+export const AskPhotoPathSchema = z
+  .string()
+  .max(200)
+  .regex(ASK_PHOTO_PATH_PATTERN);
+/** The photo types Ask takes; every client sends a JPEG it made itself. */
+export const ASK_PHOTO_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+] as const;
+export type AskPhotoType = (typeof ASK_PHOTO_TYPES)[number];
+
+/**
+ * The words of the field's + and its pickers, web's and the phone's (Paul's
+ * pick on the Voice in Ask canvas, 2026-12-19).
+ */
+export const ASK_ATTACH_COPY = {
+  /** The + itself, for a screen reader and its hover label. */
+  attach: "Attach",
+  /** The chips a field or a question holds, for a screen reader. */
+  attached: "Attached",
+  /** The menu's rows. A channel reads as a chat, as the canvas has it. */
+  kind: { channel: "Chat", event: "Event", task: "Task" },
+  /** The menu's photo rows; the camera is the phone's only. */
+  photo: "Photo",
+  takePhoto: "Take a photo",
+  /** A photo's chip, for a screen reader, and its X. */
+  photoName: "Photo",
+  removePhoto: "Remove photo",
+  /** A photo that didn't go up, said under the photos; the API's refusal too. */
+  photoFailed: "That photo didn't upload.",
+  /** Send's hover label while a photo is still going up. */
+  photoUploading: "Photo uploading",
+  /** Send's hover label while a photo that didn't go up is on the field. */
+  photoNotUp: "Photo didn't upload",
+  /** A pick or paste held a file Ask doesn't take as a photo. */
+  photoRefused: "Use a JPEG, PNG, GIF or WebP photo.",
+  /** Why the photo rows are greyed: the question holds its most. */
+  photosFull: `Up to ${ASK_PHOTOS_MAX} photos on one question.`,
+  /** Each picker's title. */
+  title: {
+    channel: "Attach a chat",
+    event: "Attach an event",
+    task: "Attach a task",
+  },
+  /** Each picker's search field. */
+  search: {
+    channel: "Search chats",
+    event: "Search events",
+    task: "Search tasks",
+  },
+  /** The event picker's two groups. */
+  coming: "Coming up",
+  earlier: "Earlier",
+  /** A kind with nothing in it yet. */
+  empty: {
+    channel: "No chats yet.",
+    event: "No events yet.",
+    task: "No tasks yet.",
+  },
+  /** Why the + is greyed: the field holds as many as one question carries. */
+  full: `That's all one question can carry.`,
+  /** A chip's X, the opened record's chip too. */
+  remove: (name: string) => `Remove ${name}`,
+} as const satisfies {
+  kind: Record<AskAttachedKind, string>;
+  title: Record<AskAttachedKind, string>;
+  search: Record<AskAttachedKind, string>;
+  empty: Record<AskAttachedKind, string>;
+  [key: string]: unknown;
+};
+
 /** `POST /v1/ai/ask`. */
 export const AskRequestSchema = z.object({
   question: z.string().trim().min(1).max(ASK_QUESTION_MAX_LENGTH),
@@ -138,13 +258,6 @@ export const AskRequestSchema = z.object({
    */
   card_edits: z.boolean().optional(),
   /**
-   * The client showed the "answers are being saved" line before this
-   * question was sent. An exchange is kept by the beta diagnostics window
-   * only when this is true, so a client that does not know about the window
-   * never has an answer saved (`ai.md` § Stored AI text).
-   */
-  saved_notice_shown: z.boolean().optional(),
-  /**
    * Where the member asked from ({@link ASK_DOORS}). Counted, never read:
    * the answer is the same from every door. Left out by builds before #4713,
    * which only have the Ask screen.
@@ -153,10 +266,23 @@ export const AskRequestSchema = z.object({
   /**
    * What the member had open ({@link AskFromSchema}), so "this channel" and
    * "this event" mean something. Unlike `door` it is read, by a server that
-   * answers through the tool loop (#4899, `AskFromService`). No build sends
-   * it yet (#4904 adds it), and Ask's own screen never will.
+   * answers through the tool loop (#4899, `AskFromService`). A channel's
+   * `@Frapp` sends it; Ask's page and panel sent it for the record beside
+   * them until `attached` (2026-12-19), so builds from before then still do.
    */
   from: AskFromSchema.nullish(),
+  /**
+   * Records attached to the question ({@link AskAttachedSchema}): the field's
+   * chips, the record a screen opened Ask with first. Read like `from`, and
+   * kept with the turn in History. A build that sends these sends no `from`.
+   */
+  attached: z.array(AskAttachedSchema).max(ASK_ATTACHED_MAX).optional(),
+  /**
+   * Photos attached to the question ({@link AskPhotoPathSchema}), uploaded
+   * first. The model sees them with this question only; a saved turn keeps
+   * them with its chat.
+   */
+  photos: z.array(AskPhotoPathSchema).max(ASK_PHOTOS_MAX).optional(),
   /** {@link ASK_EFFORTS}. Left out means `default`. */
   effort: z.enum(ASK_EFFORTS).optional(),
 });
@@ -174,11 +300,9 @@ export const ASK_DICTATION_MAX_LENGTH = ASK_QUESTION_MAX_LENGTH;
  * What the server is doing while a turn works, each named when it happens
  * (`ai.md` § Frapp Intelligence, #4701):
  *
- * - `searching`: the index is being searched and the question read for which
- *   live records it needs.
- * - `reading`: something was found, or a live read was picked, and it is
- *   being read. Carries which reads (`reads`) and how many sources the
- *   search found (`found`). Not sent when there is nothing to read.
+ * - `searching`: the turn has started and the model is choosing what to read.
+ * - `reading`: one of the loop's reads has started (`tool`, `call`); its
+ *   `step` event says how it ended.
  * - `writing`: the first word of the answer has been written.
  * - `proposing`: the member's words were read as something to do, and the
  *   card's details are being looked up.
@@ -246,6 +370,8 @@ export const ASK_SOURCE_KINDS = [
    * professor, never the file's contents. A tap downloads the file.
    */
   "backwork",
+  /** One of Frapp's public help pages: how the app works, not the chapter. */
+  "help",
 ] as const;
 export type AskSourceKind = (typeof ASK_SOURCE_KINDS)[number];
 
@@ -381,7 +507,7 @@ export const AskAnswerSchema = z.object({
   unverified_citations: z.number().int().min(0),
   /** The answer hit the length limit and stops early. */
   truncated: z.boolean(),
-  /** This exchange was kept by the beta diagnostics window. */
+  /** Always false. Phones already in the stores refuse an answer without it. */
   saved: z.boolean(),
   /**
    * Channel messages were among what the model was given for this answer,
@@ -425,9 +551,20 @@ export const AskAnswerSchema = z.object({
   /**
    * Contact cards under the answer ({@link AskContactSchema}). Absent from
    * servers before them, and on every answer that asked for none. Never kept
-   * by diagnostics or a report, and never posted to a channel.
+   * by a report, and never posted to a channel.
    */
   contacts: z.array(AskContactSchema).max(ASK_CONTACTS_MAX).nullish(),
+  /**
+   * The web addresses in `text` that are links ({@link AskLinkSchema}): an
+   * address that is not listed is plain text. Absent from servers before
+   * #8555, and on an answer with none.
+   */
+  links: z.array(AskLinkSchema).max(ASK_LINKS_MAX).nullish(),
+  /**
+   * With `links`: the asker's open task they could be attached to
+   * ({@link AskLinkTaskSchema}).
+   */
+  link_task: AskLinkTaskSchema.nullish(),
   /**
    * This ask's id, on an answer whose turn the server kept a record of, so
    * feedback can name it (`ask-feedback.ts`). Absent when there is no
@@ -453,11 +590,7 @@ export const AskStreamEventSchema = z.discriminatedUnion("type", [
     v: version,
     type: z.literal("status"),
     step: z.string(),
-    /** With `reading`: the live reads being made, by name (`ASK_COPY.reads`). */
-    reads: z.array(z.string()).optional(),
-    /** With `reading`: how many sources the search found. */
-    found: z.number().int().nonnegative().optional(),
-    /** With `reading`, from the tool loop: the read that just started. */
+    /** With `reading`: the read that just started. */
     tool: z.string().optional(),
     /** With `tool`: the server's words for the read ("Searching #general"). */
     label: z.string().optional(),
@@ -771,26 +904,12 @@ export const ASK_COPY = {
     writing: "Writing",
     proposing: "Working out what that would change",
   } satisfies Record<AskStep, string>,
-  /**
-   * What each live read of the one-shot path is called in its step
-   * ("Reading the roster", `askStepsOn`), by the read's name. `ask-tools.spec.ts` in the API holds every class in
-   * `ASK_TOOL_CLASSES`, the list the server offers from, to an entry here.
-   */
-  reads: {
-    roster: "the roster",
-    events: "the events calendar",
-    my_points: "your points",
-    points_leaderboard: "the points standings",
-    my_tasks: "your tasks",
-  } as Record<string, string>,
   not_found:
-    "I couldn't find that in your chapter's documents, minutes or records.",
-  not_found_hint:
-    "Frapp Intelligence can only answer from what your chapter has uploaded or posted in Frapp.",
+    "I couldn't find that in your chapter's documents, minutes or records, or in Frapp's help pages.",
   /** Under an answer in Frapp's own words (`AskAnswer.own_words`). */
   own_words: "Frapp's own words, not from your chapter's records.",
   refused: "Frapp Intelligence can't help with that question.",
-  failed: "That didn't go through. Try again.",
+  failed: "That didn't go through.",
   truncated: "This answer was cut short. Ask a narrower question for the rest.",
   unverified:
     "Part of this answer could not be matched to a source. Check the sources before you rely on it.",
@@ -827,6 +946,7 @@ export const ASK_COPY = {
     dues: "Dues",
     tasks: "Tasks",
     backwork: "Backwork",
+    help: "Frapp help",
   } satisfies Record<AskSourceKind, string>,
   send: "Send",
   try_again: "Try again",
@@ -834,8 +954,6 @@ export const ASK_COPY = {
   new_conversation: "New conversation",
   /** The panel beside a page (#7997): the same thread as its own page. */
   full_page: "Full page",
-  /** The X on the chip naming what the page beside has open. */
-  remove_from: (name: string) => `Remove ${name}`,
   /** An event's, task's or channel's ⋯ on the phone: Ask with it attached. */
   ask_here: "Ask Frapp Intelligence",
   consent_action: "Turn on Frapp Intelligence",
@@ -992,39 +1110,6 @@ export function askSourceKindLabel(
   return (ASK_COPY.kinds as Record<string, string>)[kind] ?? null;
 }
 
-/**
- * The beta diagnostics window's words in Chapter settings (`ai.md` § Stored
- * AI text). Shown only to the one chapter the server offers it to.
- */
-export const ASK_DIAGNOSTICS_COPY = {
-  label: "Save questions for the Frapp team",
-  /** The group's heading on Chapter settings → AI (#6028). */
-  heading: "Diagnostics",
-  /** Under the group: what every saved question shares. */
-  footnote:
-    "For 14 days, encrypted, then deleted. Answers that used channel messages are never saved.",
-  start: "Start saving",
-  stop: "Stop and delete",
-  on: (endsOn: string) => `Saving until ${endsOn}.`,
-  off: "Not saving.",
-  presidentOnly: "Only the chapter president can turn this on or off.",
-  confirmStartTitle: "Save questions for 14 days?",
-  confirmStartBody: (endsOn: string) =>
-    `Until ${endsOn}, each member sees a line in Frapp Intelligence saying their questions and answers are saved for the Frapp team. You can stop it sooner, which deletes everything saved. Your yes is recorded in the chapter's audit log.`,
-  confirmStart: "Start saving",
-  confirmStopTitle: "Stop saving and delete?",
-  confirmStopBody:
-    "Every saved question and answer is deleted now. This can't be undone.",
-  confirmStop: "Stop and delete",
-  cancel: "Cancel",
-  started: "Questions are being saved",
-  stopped: "Saving stopped and everything saved was deleted",
-  failed: "That didn't save. Try again.",
-} as const;
-
-/** How long the window runs, for the confirm's end date before the server sets it. */
-export const ASK_DIAGNOSTICS_DAYS = 14;
-
 /** A run of an answer's text, or the marker of one citation inside it. */
 export type AskAnswerSegment =
   | { type: "text"; text: string }
@@ -1095,11 +1180,6 @@ export function askLeftOutLines(count: number, unlinked = 0): string[] {
   return lines;
 }
 
-/** The line Ask shows while the beta diagnostics window is on. */
-export function askSavedLine(endsOn: string): string {
-  return `Questions and answers here are saved for the Frapp team until ${endsOn}, to fix problems during the beta.`;
-}
-
 /**
  * "Minutes · Budget · November 9, 2026": a source's kind, the place inside
  * it, and its date written out, as web and mobile both list it.
@@ -1113,7 +1193,12 @@ export function askSourceMetaLine(
     // Live data's title is already its kind ("Events"), so it is said once.
     kind === source.title ? null : kind,
     source.detail,
-    source.date ? formatAiAnswerDate(source.date) : ASK_COPY.live,
+    source.date
+      ? formatAiAnswerDate(source.date)
+      : // A help page is neither dated nor live.
+        source.kind === "help"
+        ? null
+        : ASK_COPY.live,
   ]
     .filter((part): part is string => !!part)
     .join(" · ");

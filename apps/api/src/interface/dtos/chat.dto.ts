@@ -24,9 +24,11 @@ import { MaxJsonLength } from '../decorators/max-json-length.decorator';
 import { Trim } from '../decorators/trim.decorator';
 import { Transform, Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { RequestPresignedUploadUrlDto } from './presigned-upload-url.dto';
 import {
   CHANNEL_ACCESS_ENTRY_PATTERN,
   CHANNEL_ACCESS_LIST_MAX,
+  CHANNEL_LIST_ENTRY_PATTERN,
   CHAT_CHAPTER_LEVELS,
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   MAX_MENTION_LABEL_LENGTH,
@@ -45,6 +47,7 @@ import {
   CHAT_CARD_PAYLOAD_MAX_CHARS,
   CHAT_FORM_CARD_PAYLOAD_MAX_CHARS,
   CHAT_MESSAGE_METADATA_MAX_CHARS,
+  MAX_ATTACHMENTS_PER_MESSAGE,
   MAX_GROUP_DM_MEMBERS,
 } from '#domain/constants/chat';
 import {
@@ -55,12 +58,10 @@ import { MAX_GIF_EDGE } from '#domain/adapters/gif-search.interface';
 import {
   CHAT_MESSAGE_KINDS,
   CHAT_THREAD_FOLLOW_STATES,
-  SETTABLE_NOTIFICATION_KINDS,
 } from '#domain/entities/chat.entity';
 import type {
   ChatThreadFollowState,
   MessageType,
-  SettableNotificationKind,
 } from '#domain/entities/chat.entity';
 import {
   ISO_INSTANT_MESSAGE,
@@ -80,11 +81,14 @@ const CHANNEL_TYPES = ['PUBLIC', 'PRIVATE', 'ROLE_GATED'] as const;
 const ENTRY_MESSAGE =
   'each entry must be tier:<id>, role:<id> or group:<id>, as GET /v1/channels/access-options lists them';
 
+const CHANNEL_ENTRY_MESSAGE =
+  'each entry must be tier:<id>, role:<id>, group:<id> or user:<id>';
+
 const WHO_CAN_SEE_DESCRIPTION =
-  "Who can see the channel (#3722): null for everyone in the chapter, or the tiers, roles and groups named, each as `tier:<id>`, `role:<id>` or `group:<id>` from GET /v1/channels/access-options. Not empty. Left out, a new channel copies its category's list (everyone with no category).";
+  "Who can see the channel (#3722, #8451): null for everyone in the chapter, or the tiers, roles, pledge classes and people named, each as `tier:<id>`, `role:<id>`, `group:<id>` or `user:<id>`. Not empty. Left out, a new channel copies its category's list (everyone with no category).";
 
 const WHO_CAN_POST_DESCRIPTION =
-  "Who can post (#3722): null for everyone who can see it, or the tiers, roles and groups named, each as `tier:<id>`, `role:<id>` or `group:<id>`. Not empty. Someone on this list who cannot see the channel still cannot post. Left out, a new channel copies its category's list.";
+  "Who can post (#3722, #8451): null for everyone who can see it, or the tiers, roles, pledge classes and people named, each as `tier:<id>`, `role:<id>`, `group:<id>` or `user:<id>`. Not empty. Someone on this list who cannot see the channel still cannot post. Left out, a new channel copies its category's list.";
 
 const LEGACY_FIELD_DESCRIPTION =
   'Replaced by `who_can_see` and `who_can_post` (#3722); kept so an open page from before the change gets a clear refusal. A value that would change who can see or post is refused with a reload message.';
@@ -118,7 +122,10 @@ export class CreateChannelDto {
   @IsArray()
   @ArrayMaxSize(CHANNEL_ACCESS_LIST_MAX)
   @IsString({ each: true })
-  @Matches(CHANNEL_ACCESS_ENTRY_PATTERN, { each: true, message: ENTRY_MESSAGE })
+  @Matches(CHANNEL_LIST_ENTRY_PATTERN, {
+    each: true,
+    message: CHANNEL_ENTRY_MESSAGE,
+  })
   who_can_see?: string[] | null;
 
   @ApiPropertyOptional({
@@ -131,7 +138,10 @@ export class CreateChannelDto {
   @IsArray()
   @ArrayMaxSize(CHANNEL_ACCESS_LIST_MAX)
   @IsString({ each: true })
-  @Matches(CHANNEL_ACCESS_ENTRY_PATTERN, { each: true, message: ENTRY_MESSAGE })
+  @Matches(CHANNEL_LIST_ENTRY_PATTERN, {
+    each: true,
+    message: CHANNEL_ENTRY_MESSAGE,
+  })
   who_can_post?: string[] | null;
 
   @ApiPropertyOptional({
@@ -205,7 +215,10 @@ export class UpdateChannelDto {
   @IsArray()
   @ArrayMaxSize(CHANNEL_ACCESS_LIST_MAX)
   @IsString({ each: true })
-  @Matches(CHANNEL_ACCESS_ENTRY_PATTERN, { each: true, message: ENTRY_MESSAGE })
+  @Matches(CHANNEL_LIST_ENTRY_PATTERN, {
+    each: true,
+    message: CHANNEL_ENTRY_MESSAGE,
+  })
   who_can_see?: string[] | null;
 
   @ApiPropertyOptional({
@@ -218,7 +231,10 @@ export class UpdateChannelDto {
   @IsArray()
   @ArrayMaxSize(CHANNEL_ACCESS_LIST_MAX)
   @IsString({ each: true })
-  @Matches(CHANNEL_ACCESS_ENTRY_PATTERN, { each: true, message: ENTRY_MESSAGE })
+  @Matches(CHANNEL_LIST_ENTRY_PATTERN, {
+    each: true,
+    message: CHANNEL_ENTRY_MESSAGE,
+  })
   who_can_post?: string[] | null;
 
   @ApiPropertyOptional({
@@ -624,7 +640,7 @@ export class MessageAttachmentDto {
 
   @ApiPropertyOptional({
     description:
-      'A video’s length in whole seconds, as the client measured it. Kept only on a video, where one over 180 refuses the message and one under 1 is dropped; dropped on any other file.',
+      'A video’s length in whole seconds, as the client measured it. Kept on a video when it is 1 or more and dropped under 1; dropped on any other file.',
   })
   // The column's range only, like `width`: what is kept, dropped and refused
   // is `ChatAttachmentService.validateAttachmentInputs`'s to say.
@@ -1114,34 +1130,10 @@ export class SetMessageFlagDto {
   flag: ChatMessageFlag;
 }
 
-export class ReactionDto {
-  @ApiProperty({ description: 'Emoji string (e.g. "👍")' })
-  @IsString()
-  @MaxLength(50)
-  emoji: string;
-}
-
-export class RequestChatUploadUrlDto {
-  @ApiProperty({ description: 'Original filename' })
-  @IsString()
-  @MaxLength(255)
-  filename: string;
-
+/** One file a chat upload link is asked for. */
+export class ChatUploadFileDto extends RequestPresignedUploadUrlDto {
   @ApiProperty({ description: 'MIME content type (e.g. image/png)' })
-  @IsString()
-  @MaxLength(255)
   content_type: string;
-
-  @ApiPropertyOptional({
-    description:
-      'File size in bytes, if known. Rejected server-side against the upload size ceiling when present.',
-  })
-  // Omitted is "size unknown"; `null` is not a size. `@IsOptional` would
-  // let it through to the ceiling check, which then called it too large (#2913).
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsInt()
-  @Min(0)
-  size_bytes?: number;
 
   @ApiPropertyOptional({
     description:
@@ -1153,7 +1145,7 @@ export class RequestChatUploadUrlDto {
 
   @ApiPropertyOptional({
     description:
-      'A video’s length in whole seconds, as the client measured it. Required for a video, with size_bytes, and refused under 1 or over 180; ignored for any other file.',
+      'A video’s length in whole seconds, as the client measured it. Required for a video, with size_bytes, and refused under 1; ignored for any other file.',
   })
   // Bounded at the column's range here; what a video's length may be is the
   // service's, so its 400 can say what the limit is and a file that is not a
@@ -1162,11 +1154,37 @@ export class RequestChatUploadUrlDto {
   @IsInt()
   @Max(INT4_MAX)
   duration_seconds?: number;
+}
 
-  @ApiPropertyOptional({
+const FOR_THREAD_DESCRIPTION =
+  'The file is for a reply inside a message thread (#3785). Authorizes as a thread write, which a read-only channel allows, so mint and send agree for a thread reply under an announcement.';
+
+export class RequestChatUploadUrlDto extends ChatUploadFileDto {
+  @ApiPropertyOptional({ description: FOR_THREAD_DESCRIPTION })
+  @IsOptional()
+  @IsStrictBoolean()
+  for_thread?: boolean;
+}
+
+export class RequestChatUploadUrlsDto {
+  @ApiProperty({
+    type: [ChatUploadFileDto],
+    minItems: 1,
+    maxItems: MAX_ATTACHMENTS_PER_MESSAGE,
     description:
-      'The file is for a reply inside a message thread (#3785). Authorizes as a thread write, which a read-only channel allows, so mint and send agree for a thread reply under an announcement.',
+      'Every file of one pick, at most as many as a message carries. The answer’s tickets are in the same order.',
   })
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(MAX_ATTACHMENTS_PER_MESSAGE)
+  // Each entry an object: `ValidateNested` would otherwise walk into a nested
+  // array and let `[[…100 files]]` past the count, to crash the service.
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => ChatUploadFileDto)
+  files: ChatUploadFileDto[];
+
+  @ApiPropertyOptional({ description: FOR_THREAD_DESCRIPTION })
   @IsOptional()
   @IsStrictBoolean()
   for_thread?: boolean;
@@ -1222,6 +1240,14 @@ export class ChatUploadUrlResponseDto {
       'Only for a video: the same object for a resumable upload, which survives a dropped connection. Use it or upload_url, not both.',
   })
   resumable?: ChatResumableUploadDto;
+}
+
+export class ChatUploadTicketsDto {
+  @ApiProperty({
+    type: [ChatUploadUrlResponseDto],
+    description: 'One per file asked for, in the same order.',
+  })
+  tickets: ChatUploadUrlResponseDto[];
 }
 
 /**
@@ -1365,11 +1391,11 @@ export class ChannelAccessOptionDto {
 export class ChannelAccessNameDto {
   @ApiProperty({
     description:
-      'The entry as the list stores it: `tier:<id>`, `role:<id>` or `group:<id>`.',
+      'The entry as the list stores it: `tier:<id>`, `role:<id>`, `group:<id>` or `user:<id>`.',
   })
   entry: string;
 
-  @ApiProperty({ enum: ['tier', 'role', 'group'] })
+  @ApiProperty({ enum: ['tier', 'role', 'group', 'user'] })
   kind: string;
 
   @ApiProperty()
@@ -1379,7 +1405,7 @@ export class ChannelAccessNameDto {
     type: String,
     nullable: true,
     description:
-      "A role's or group's color; null for a tier or an uncolored one.",
+      "A role's or group's color; null for a tier, a person, or an uncolored one.",
   })
   color: string | null;
 }
@@ -1647,7 +1673,7 @@ export class SetChapterChatLevelDto {
   @ApiProperty({
     enum: CHAT_CHAPTER_LEVELS,
     description:
-      'every = "Every message", where every member starts: every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported and ask_answer kinds stay off. all = "Each channel\'s default": each channel at its own default. mentions = "Mentions and DMs only": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins.',
+      'every = "Every message", where every member starts: every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported, ask_answer and rush_signups kinds stay off. all = "Each channel\'s default": each channel at its own default. mentions = "Mentions and DMs only": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins.',
   })
   @IsIn(CHAT_CHAPTER_LEVELS)
   level: ChatChapterLevel;
@@ -1656,60 +1682,6 @@ export class SetChapterChatLevelDto {
 export class ChapterChatLevelDto {
   @ApiProperty({ enum: CHAT_CHAPTER_LEVELS })
   level: ChatChapterLevel;
-}
-
-export class SetKindNotificationLevelDto {
-  @ApiProperty({
-    enum: CHAT_NOTIFICATION_LEVELS,
-    description:
-      'all = every message of this kind; mentions = only when you are mentioned; off = muted, though @mentions still notify — the one exception is the system_audit kind, whose off a mention does not lift. A channel-scoped preference outranks this one for messages in that channel. In a DM or group DM this applies only when it is louder than the DM default of all, so it cannot quiet a DM.',
-  })
-  @IsIn(CHAT_NOTIFICATION_LEVELS)
-  level: (typeof CHAT_NOTIFICATION_LEVELS)[number];
-}
-
-export class KindNotificationPreferenceDto {
-  @ApiProperty({
-    enum: SETTABLE_NOTIFICATION_KINDS,
-    description:
-      'A `chat_messages.kind`. `imported` and `loading` are absent by design — the first is refused by the push worker before any preference is read, and the second is an internal optimistic placeholder rather than a category of message a member receives.',
-  })
-  kind: SettableNotificationKind;
-
-  @ApiProperty({
-    enum: CHAT_NOTIFICATION_LEVELS,
-    type: String,
-    nullable: true,
-    description:
-      "The member's chapter-wide override for this kind, or null when they have set none. Null is not a level: what a kind falls back to depends on the channel a message lands in (the channel's own default: officer-set, else `all` in the announcements channel, #general and DMs, `mentions` elsewhere), so there is no single default to report here. For the effective level of a real message, read GET /v1/channels/notification-preferences.",
-  })
-  level: (typeof CHAT_NOTIFICATION_LEVELS)[number] | null;
-}
-
-/**
- * The DELETE response, separate from {@link KindNotificationPreferenceDto}
- * because its `kind` enum is genuinely wider. The clearer accepts any
- * `chat_messages.kind`, not just the settable subset, so that a row written
- * for a kind that has since become non-settable can still be removed; typing
- * the echo on the narrow enum would either be a lie or force the route to
- * refuse exactly the rows it exists to clean up.
- */
-export class ClearedKindNotificationPreferenceDto {
-  @ApiProperty({
-    enum: CHAT_MESSAGE_KINDS,
-    description:
-      'The kind whose override was cleared. Wider than the settable set on purpose — see the DELETE route.',
-  })
-  kind: (typeof CHAT_MESSAGE_KINDS)[number];
-
-  @ApiProperty({
-    type: String,
-    nullable: true,
-    enum: CHAT_NOTIFICATION_LEVELS,
-    description:
-      'Always null: the override is gone, and what the kind now falls back to depends on the channel.',
-  })
-  level: null;
 }
 
 /** Bounds one request to roughly one page of distinct message authors (#1231). */
@@ -2187,13 +2159,9 @@ export class ChatMessageDto {
 }
 
 /**
- * The message a bookmark points at, as the Bookmarks view renders it (#462).
- *
- * A narrow projection rather than the whole `ChatMessage`: the panel draws an
- * author, a timestamp and a preview, and jumps to the message in its channel.
- * Declaring it explicitly is what keeps the generated SDK from typing this
- * endpoint's response `never` — the defect #1049 tracks across the
- * member-facing reads that never got a response schema.
+ * What a saved message looked like (#462). Kept so the retired routes
+ * (`ChatBookmarkController`) still match the contract the phone builds in
+ * stores were made against; nothing sends one.
  */
 export class BookmarkedMessageDto {
   @ApiProperty({ format: 'uuid' })
@@ -2296,15 +2264,7 @@ export class SendMinutesResultDto extends ChatMessageDto {
   deduplicated: boolean;
 }
 
-/**
- * One of the caller's own bookmarks (#462).
- *
- * There is deliberately no `user_id` on the wire and no count of who else
- * bookmarked the message: every row this endpoint returns already belongs to
- * the caller, and `spec/behavior/chat/README.md` is explicit that nobody —
- * channel admins included — may see who bookmarked what. Putting an owner
- * field here would be the first step toward a client rendering one.
- */
+/** One saved message, kept as {@link BookmarkedMessageDto} is. */
 export class BookmarkDto {
   @ApiProperty({ format: 'uuid' })
   id: string;
@@ -2330,16 +2290,7 @@ export class BookmarkDto {
   message_available: boolean;
 }
 
-/**
- * What `POST /v1/bookmarks/messages/{id}` returns: the bookmark row itself,
- * with no joined message.
- *
- * Separate from {@link BookmarkDto} rather than reusing it with an optional
- * `message`, because the two really are different shapes and an optional field
- * would push the "is it there?" question onto every client. The caller already
- * holds the message it just bookmarked; re-sending it would be bytes for
- * nothing.
- */
+/** A saved message's own row, kept as {@link BookmarkedMessageDto} is. */
 export class BookmarkRefDto {
   @ApiProperty({ format: 'uuid' })
   id: string;

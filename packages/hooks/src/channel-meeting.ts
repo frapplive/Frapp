@@ -391,6 +391,7 @@ export function useMessageToAgenda(input: {
   meeting: ChannelMeetingEvent | null;
   toast: (toast: {
     line: string;
+    track?: string;
     action?: { label: string; onAction: () => void };
   }) => void;
 }): {
@@ -420,6 +421,7 @@ export function useMessageToAgenda(input: {
           onSuccess: ({ itemId }) =>
             toast({
               line: CHANNEL_MEETING_WORDS.added(meeting.name),
+              track: "channel-meeting: added",
               action: {
                 label: CHANNEL_MEETING_WORDS.undo,
                 onAction: () =>
@@ -427,12 +429,19 @@ export function useMessageToAgenda(input: {
                     { eventId: meeting.id, itemId },
                     {
                       onError: (error) =>
-                        toast({ line: agendaItemProblem(error, "remove") }),
+                        toast({
+                          line: agendaItemProblem(error, "remove"),
+                          track: "channel-meeting: agenda item problem",
+                        }),
                     },
                   ),
               },
             }),
-          onError: (error) => toast({ line: agendaItemProblem(error, "add") }),
+          onError: (error) =>
+            toast({
+              line: agendaItemProblem(error, "add"),
+              track: "channel-meeting: agenda item problem",
+            }),
         },
       );
     },

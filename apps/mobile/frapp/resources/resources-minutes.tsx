@@ -1,3 +1,5 @@
+import { MEETING_NOTES_COPY } from "@repo/validation";
+import { failureLine } from "@repo/hooks/error-copy";
 import { useState } from "react";
 import { router } from "expo-router";
 import { StyleSheet, View } from "react-native";
@@ -13,7 +15,6 @@ import {
   type ResourcesIndex,
 } from "@repo/hooks";
 import { fileKind } from "@repo/hooks/document-library";
-import { errorCopy } from "@repo/hooks/error-copy";
 import { MinutesStartError, useStartMinutes } from "@repo/hooks/start-minutes";
 import { asRoute } from "@/lib/href";
 import { eventPath, minutesPath } from "../shell/places";
@@ -22,7 +23,7 @@ import { Button } from "../ui/button";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { minutesOpeningRoute } from "./open-file";
 import type { useResourceMenu } from "./resource-menu";
 import { FileLead, ResourceFileRow, ResourceFolderRow } from "./resource-rows";
@@ -74,9 +75,12 @@ export function ResourcesMinutes({
     } catch (error) {
       // Someone else started them: read again, and the offer leaves.
       if (error instanceof MinutesStartError && error.alreadyStarted) reread();
-      toast({
+      errorToast({
         line:
-          error instanceof MinutesStartError ? error.message : errorCopy(error),
+          error instanceof MinutesStartError
+            ? error.message
+            : failureLine(error, MEETING_NOTES_COPY.startFailed),
+        track: "resources-minutes: message",
       });
     } finally {
       setStarting(null);
@@ -111,7 +115,9 @@ export function ResourcesMinutes({
         onOpen={() =>
           router.push(asRoute(minutesOpeningRoute(minutesRowOpening(row))))
         }
-        menu={row.kind === "posted" ? menu.fileEntries(index, row.doc) : undefined}
+        menu={
+          row.kind === "posted" ? menu.fileEntries(index, row.doc) : undefined
+        }
         menuAs="sheet"
         more
       />

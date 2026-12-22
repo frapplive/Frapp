@@ -9,7 +9,8 @@ vi.mock("@repo/hooks", async () => ({
   useActiveChapterId: () => scope.chapterId,
 }));
 
-const { useKeepLastChannel } = await import("./last-channel");
+const { readRecentChannels, useKeepLastChannel } =
+  await import("./last-channel");
 
 const { __blur, __refocus } = router as unknown as {
   __blur: () => void;
@@ -19,11 +20,13 @@ const { __blur, __refocus } = router as unknown as {
 function Probe({
   viewerId,
   channelId,
+  inSearch = true,
 }: {
   viewerId: string | null;
   channelId: string | null;
+  inSearch?: boolean;
 }) {
-  useKeepLastChannel(viewerId, channelId);
+  useKeepLastChannel(viewerId, channelId, inSearch);
   return null;
 }
 
@@ -68,8 +71,29 @@ describe("keeping the last channel", () => {
       tree = create(<Probe viewerId="u-1" channelId="a" />);
     });
     scope.chapterId = "ch-2";
-    act(() => tree?.update(<Probe viewerId="u-1" channelId="a" />));
+    // The new chapter's list doesn't hold the channel.
+    act(() =>
+      tree?.update(<Probe viewerId="u-1" channelId="a" inSearch={false} />),
+    );
     expect(writes()).toEqual([["frapp.chat.last-channel.u-1.ch-1", "a"]]);
+  });
+
+  it("lists it in Search's Recently opened once it is known to be a channel", async () => {
+    const store = new Map<string, string>();
+    vi.mocked(AsyncStorage.getItem).mockImplementation(
+      async (key: string) => store.get(key) ?? null,
+    );
+    vi.mocked(AsyncStorage.setItem).mockImplementation(
+      async (key: string, value: string) => {
+        store.set(key, value);
+      },
+    );
+    act(() => {
+      tree = create(<Probe viewerId="u-1" channelId="a" inSearch={false} />);
+    });
+    expect(await readRecentChannels("u-1", "ch-1")).toEqual([]);
+    act(() => tree?.update(<Probe viewerId="u-1" channelId="a" />));
+    expect(await readRecentChannels("u-1", "ch-1")).toEqual(["a"]);
   });
 
   it("keeps nothing without a member or a channel", () => {

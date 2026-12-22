@@ -18,9 +18,10 @@ import { httpStatusClass } from "./sentry-http";
  * and TanStack's `isCancelledError`. Query and mutation are read structurally,
  * so this package takes no `@tanstack` dependency either.
  *
- * **What is reported.** Every final failure (after retries), at `warning`
- * level, except a 4xx whose `code` is a client-contract code
- * (`api-error-codes.ts`), which is a bug and goes at `error` (#4096). Not
+ * **What is reported.** Every final failure (after retries). Our own bugs go
+ * at `error`, the level the alert rules email on: an exception our code threw
+ * (#8706), and a 4xx whose `code` is a client-contract code
+ * (`api-error-codes.ts`, #4096). Everything else goes at `warning`. Not
  * reported at all:
  * - a 401 or 403, which is the auth flow answering, not a bug;
  * - a 4xx whose `code` is a member-caused code (`api-error-codes.ts`): the
@@ -36,8 +37,11 @@ import { httpStatusClass } from "./sentry-http";
  *
  * A failure with no status while online is still reported. A fetch that dies
  * before any answer (`network`) is a timeout, an outage or a CORS fault, and
- * an exception thrown inside a `queryFn` (`exception`) is usually a client bug
- * or contract drift. The issue listed both as invisible.
+ * an exception thrown inside a `queryFn` or `mutationFn` (`exception`) is a
+ * client bug or contract drift. A hook that rewords a failure for its member
+ * throws the new `Error` with the failure as its `cause`, which is what is
+ * read then: without it, a refusal or a timeout reads as our own bug and
+ * emails.
  *
  * **What the event carries.** Only identifiers:
  * - the query key's first element, when it is identifier-shaped. Later
@@ -74,7 +78,9 @@ import { httpStatusClass } from "./sentry-http";
  * its fingerprint with `client-contract`, so it opens an issue of its own at
  * `error` level rather than joining a `warning` one an older build opened. An `exception` keeps Sentry's
  * own grouping (`{{ default }}`) ahead of the kind and root, so two different
- * bugs under one root stay two issues.
+ * bugs under one root stay two issues. It ends with `thrown` for the same
+ * reason `client-contract` is there: builds from before #8706 send the same
+ * bug at `warning`, and an issue one of those opened would never email.
  *
  * **Rate limit.** One report per fingerprint per {@link DEFAULT_REPORT_INTERVAL_MS}
  * for each reporter, so a query that fails on every focus, reconnect or retry
@@ -173,7 +179,7 @@ type QueryErrorKind = "query" | "mutation";
 /** What each app's Sentry binding passes to `captureException`. */
 export interface QueryErrorReport {
   readonly error: Error;
-  /** `error` only for a client-contract 4xx; every other failure is `warning`. */
+  /** `error` for our own bugs (an exception, a client-contract 4xx), else `warning`. */
   readonly level: "warning" | "error";
   readonly fingerprint: string[];
   readonly tags: Record<string, string>;
@@ -231,7 +237,7 @@ export interface QueryErrorReporter {
 }
 
 type Failure =
-  | { readonly kind: "http"; readonly status: number }
+  | { readonly kind: "http"; readonly status: number; readonly answer: unknown }
   | { readonly kind: "network"; readonly message: string }
   | { readonly kind: "exception"; readonly error: unknown };
 
@@ -255,11 +261,15 @@ export function createQueryErrorReporter(
     try {
       const failure = classify(error, options);
       if (!failure) return;
-      if (retriesRateLimit && failure.kind === "http" && failure.status === 429) {
+      if (
+        retriesRateLimit &&
+        failure.kind === "http" &&
+        failure.status === 429
+      ) {
         return;
       }
       const root = keyRoot(key);
-      const built = buildReport(failure, error, kind, root, queryHash);
+      const built = buildReport(failure, kind, root, queryHash);
       if (!allow(built.rateKey)) return;
       options.capture(built.report);
     } catch {
@@ -307,17 +317,21 @@ function classify(
     ) {
       return null;
     }
-    return { kind: "http", status };
+    return { kind: "http", status, answer: error };
   }
   if (!options.isOnline()) return null;
   const deadFetch = deadFetchMessage(error);
   if (deadFetch !== undefined) return { kind: "network", message: deadFetch };
+  const cause = fieldOf(error, "cause");
+  if (cause !== undefined && cause !== error) {
+    const caused = classify(cause, options);
+    if (caused?.kind !== "exception") return caused;
+  }
   return { kind: "exception", error };
 }
 
 function buildReport(
   failure: Failure,
-  error: unknown,
   kind: QueryErrorKind,
   root: string,
   queryHash: string | undefined,
@@ -327,12 +341,12 @@ function buildReport(
     query_key_root: root,
     query_failure: failure.kind,
   };
-  const requestId = requestIdOf(error);
-  if (requestId) tags.request_id = requestId;
 
   if (failure.kind === "http") {
+    const requestId = requestIdOf(failure.answer);
+    if (requestId) tags.request_id = requestId;
     const statusClass = httpStatusClass(failure.status) ?? "unknown";
-    const code = codeOf(error);
+    const code = codeOf(failure.answer);
     // A 5xx is the server's fault whatever its code; the API reports it.
     const clientContract =
       statusClass === "4xx" && isClientContractErrorCode(code);
@@ -393,8 +407,8 @@ function buildReport(
   return {
     report: {
       error: thrown,
-      level: "warning",
-      fingerprint: ["{{ default }}", "react-query", kind, root],
+      level: "error",
+      fingerprint: ["{{ default }}", "react-query", kind, root, "thrown"],
       tags,
     },
     // Sentry splits these by stack, so the limit is per error type and
@@ -438,7 +452,9 @@ function statusOf(error: unknown): number | undefined {
 
 function codeOf(error: unknown): string | undefined {
   const code = fieldOf(error, "code");
-  return typeof code === "string" && ERROR_CODE_RE.test(code) ? code : undefined;
+  return typeof code === "string" && ERROR_CODE_RE.test(code)
+    ? code
+    : undefined;
 }
 
 /** The API error body's `requestId`, the id the API logged the request under. */
@@ -447,7 +463,8 @@ function requestIdOf(error: unknown): string | undefined {
   return typeof id === "string" && REQUEST_ID_RE.test(id) ? id : undefined;
 }
 
-function deadFetchMessage(error: unknown): string | undefined {
+/** The message of a `fetch` that got no answer, or `undefined` for any other error. */
+export function deadFetchMessage(error: unknown): string | undefined {
   const name = nameOf(error);
   const message = fieldOf(error, "message");
   if (typeof message !== "string") return undefined;

@@ -142,7 +142,7 @@ describe("useMakeAlbumForm", () => {
     const { result, onMade } = form();
     type(result, "Rush");
     await press(result);
-    expect(result.current.problem).toContain(PHOTOS_WRITE_FAILED.create);
+    expect(result.current.failure?.line).toContain(PHOTOS_WRITE_FAILED.create);
     expect(api.add).not.toHaveBeenCalled();
     await press(result);
     expect(onMade).toHaveBeenCalled();
@@ -157,7 +157,9 @@ describe("useMakeAlbumForm", () => {
     const first = form();
     type(first.result, "Rush");
     await press(first.result);
-    expect(first.result.current.problem).toContain(ALBUM_OFFER_WORDS.addFailed);
+    expect(first.result.current.failure?.line).toContain(
+      ALBUM_OFFER_WORDS.addFailed,
+    );
     expect(first.result.current.made).toBe(true);
     expect(first.result.current.pressWords).toBe(ALBUM_OFFER_WORDS.tryAgain);
     expect(first.onMade).not.toHaveBeenCalled();

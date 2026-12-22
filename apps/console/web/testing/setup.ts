@@ -11,6 +11,7 @@ installDialogShim();
 // waitFor and findBy give up after 1 s by default. The console's specs share a CI job that runs for many minutes
 // under load, where a read that lands in 50 ms here can take longer than that, so a passing spec failed at random
 // (#7701, #8201). A spec that passes waits no longer; only one that would fail waits up to 5 s before it does.
+// The page specs also run apart from the server specs, whose in-process Postgres starved them (vitest.config.ts).
 configure({ asyncUtilTimeout: 5_000 });
 
 afterEach(() => {

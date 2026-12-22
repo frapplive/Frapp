@@ -1,7 +1,6 @@
-import * as Clipboard from "expo-clipboard";
 import { DIRECTORY_WORDS as WORDS, useMyChapterLinkShare } from "@repo/hooks";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
-import { toast } from "../ui/toast";
+import { copyText } from "../ui/copy";
 
 /**
  * A member's own copy of the chapter link (#6560), for someone who can't
@@ -13,19 +12,20 @@ import { toast } from "../ui/toast";
 export function useMyLinkItem(canInvite: boolean): {
   label: string;
   icon: "link";
+  /** The address, for the header's own button when this is all it holds. */
+  url: string;
   onSelect: () => void;
 } | null {
   const mine = useMyChapterLinkShare({ enabled: !canInvite });
   const token = canInvite ? null : (mine.data?.token ?? null);
   if (!token) return null;
+  const url = webJoinUrl(token);
   return {
     label: WORDS.copyLink,
     icon: "link",
+    url,
     onSelect: () => {
-      Clipboard.setStringAsync(webJoinUrl(token)).then(
-        () => toast({ line: WORDS.linkCopied }),
-        () => toast({ line: WORDS.copyLinkFailed }),
-      );
+      copyText(url, WORDS.linkCopied, "Copy my link", WORDS.copyLinkFailed);
     },
   };
 }

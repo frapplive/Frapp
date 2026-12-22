@@ -1,9 +1,9 @@
+import { messageReportProblem } from "@repo/hooks/moderation-forms";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   REPORT_ALREADY_BODY,
   REPORT_ALREADY_TITLE,
-  REPORT_FAILED_TITLE,
   REPORT_FORM_PROMPT,
   REPORT_FORM_TITLE,
   REPORT_REASON_NEEDED,
@@ -11,14 +11,13 @@ import {
   REPORT_SEND_LABEL,
   REPORT_SENT_BODY,
   REPORT_SENT_TITLE,
-  reportFailureBody,
 } from "@repo/chat-core/report-copy";
 import { CHAT_REPORT_DETAILS_MAX_LENGTH, useReportMessage } from "@repo/hooks";
 import { color, size, space, text } from "../theme";
 import { TextArea } from "../ui/field";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
-import { toast, toastLine } from "../ui/toast";
+import { errorToast, toast, toastLine } from "../ui/toast";
 
 type ChatReportReason = (typeof REPORT_REASON_OPTIONS)[number]["reason"];
 
@@ -58,8 +57,9 @@ export function ReportSheet({
           close();
         },
         onError: (error) =>
-          toast({
-            line: toastLine(REPORT_FAILED_TITLE, reportFailureBody(error)),
+          errorToast({
+            line: messageReportProblem(error),
+            track: "report-sheet: toast line",
           }),
       },
     );
