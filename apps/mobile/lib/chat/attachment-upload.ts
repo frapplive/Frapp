@@ -108,6 +108,8 @@ export type RequestUploadUrl = (args: {
     with_preview?: boolean;
     for_thread?: boolean;
   };
+  /** Stops a link still waiting out the upload limit (#8530). */
+  signal?: AbortSignal;
 }) => Promise<unknown>;
 
 export type AttachmentPickResult =
@@ -1157,8 +1159,11 @@ export async function uploadChatPhoto(
   requestUploadUrl: RequestUploadUrl,
   /** Told how much of the photo has gone up, 0 to 1, for its ring. */
   onProgress?: UploadProgress,
-  /** Pass `{ forThread: true }` when uploading for a thread reply. */
-  options?: { forThread?: boolean },
+  /**
+   * `forThread` when uploading for a thread reply; `signal` aborts when the
+   * photo is removed, so its link stops waiting out the upload limit.
+   */
+  options?: { forThread?: boolean; signal?: AbortSignal },
 ): Promise<AttachmentPickResult> {
   const prepared = await preparePickedPhoto(photo, {
     kind: "document",
@@ -1179,6 +1184,7 @@ export async function uploadChatPhoto(
       requestUploadUrl({
         id: channelId,
         body: forThread ? { ...body, for_thread: true } : body,
+        signal: options?.signal,
       }),
     described.previewUri,
     undefined,

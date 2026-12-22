@@ -934,6 +934,8 @@ describe("files and photos in a thread's reply", () => {
           content_type: "image/png",
           for_thread: true,
         }),
+        // Removing the file aborts a link still waiting out the limit (#8530).
+        signal: expect.any(AbortSignal),
       }),
     );
 
@@ -985,6 +987,8 @@ describe("files and photos in a thread's reply", () => {
           filename: "notes.pdf",
           for_thread: true,
         }),
+        // Removing the file aborts a link still waiting out the limit (#8530).
+        signal: expect.any(AbortSignal),
       }),
     );
     expect(
@@ -1037,6 +1041,8 @@ describe("files and photos in a thread's reply", () => {
           filename: "flyer.png",
           for_thread: true,
         }),
+        // Removing the file aborts a link still waiting out the limit (#8530).
+        signal: expect.any(AbortSignal),
       }),
     );
 
@@ -1230,6 +1236,8 @@ describe("files and photos in a thread's reply", () => {
           filename: "thread-drop.png",
           for_thread: true,
         }),
+        // Removing the file aborts a link still waiting out the limit (#8530).
+        signal: expect.any(AbortSignal),
       }),
     );
     await waitFor(() =>
@@ -1252,6 +1260,7 @@ describe("files and photos in a thread's reply", () => {
       expect(uploads.mint).toHaveBeenCalledWith({
         id: "c1",
         body: expect.not.objectContaining({ for_thread: true }),
+        signal: expect.any(AbortSignal),
       }),
     );
     await waitFor(() =>
