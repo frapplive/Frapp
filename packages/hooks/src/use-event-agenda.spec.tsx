@@ -540,8 +540,18 @@ describe("useEventListsEditor keeps what this build can't read (#5186)", () => {
 });
 
 describe("a change made on Calendar's row for the event (#7607)", () => {
-  const mine = { id: "mine", kind: "link", url: "https://a.example/", title: "Mine" };
-  const theirs = { id: "theirs", kind: "link", url: "https://b.example/", title: "Theirs" };
+  const mine = {
+    id: "mine",
+    kind: "link",
+    url: "https://a.example/",
+    title: "Mine",
+  };
+  const theirs = {
+    id: "theirs",
+    kind: "link",
+    url: "https://b.example/",
+    title: "Theirs",
+  };
   const add = (list: EventLists["attachments"]) => [
     ...list,
     mine as EventLists["attachments"][number],

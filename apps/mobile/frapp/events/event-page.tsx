@@ -742,7 +742,7 @@ function EventHead({
             // Who is here is on its way: its line is held.
             <View style={styles.hereReading}>
               <SkeletonLine width="medium" />
-              <Text style={styles.when}>{" "}</Text>
+              <Text style={styles.when}> </Text>
             </View>
           ) : came ? (
             <Text style={[styles.when, styles.shrink]}>{came}</Text>
