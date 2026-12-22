@@ -11,6 +11,7 @@ import {
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { matchesWordStarts } from "@repo/hooks/fuzzy-match";
+import { useKeptView } from "@repo/hooks/kept-view";
 import {
   DOCKED_PANELS,
   PHOTOS_COPY,
@@ -89,7 +90,7 @@ export function PhotosPage() {
     title: string;
   } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useKeptView("photos:search", "");
 
   const params = useSearchParams();
   const openId = params.get(A.album);
@@ -273,7 +274,7 @@ export function PhotosPage() {
           }
           onClose={onClose}
         />
-        <PaneBody>
+        <PaneBody keep="photos">
           {deadAlbum !== null ? (
             // An album the address names that isn't here (web README § Addresses).
             <p

@@ -18,7 +18,7 @@
  * and passes `pointsOn` and `serviceOn`), and where the list and sort live
  * (web keeps them in the address; the phone in state).
  */
-import { useDeferredValue, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useMemo, useRef } from "react";
 import {
   can,
   compareByLastName,
@@ -69,6 +69,7 @@ import {
   usesFraternalOrder,
 } from "./fraternal-order";
 import { filtersOn, type FilterRow } from "./filter-rows";
+import { useKeptView } from "./kept-view";
 import { NO_BASE_ROLE_FILTER, NO_BASE_ROLE_LABEL } from "./member-assignments";
 import {
   assignsRole,
@@ -176,6 +177,12 @@ export function useDirectory(input: {
   sort: string | null;
   pointsOn: boolean;
   serviceOn: boolean;
+  /**
+   * The Directory's own list keeps its search and filters while a member is
+   * elsewhere (`kept-view.ts`), under this name. Left out by a card or a
+   * profile, which read the same list for one member.
+   */
+  keep?: "directory";
 }) {
   const viewerId = useViewerUserId();
   const chapter = useCurrentChapter();
@@ -233,12 +240,16 @@ export function useDirectory(input: {
   const { reach } = useMemberPhoneReach();
   const seesPhoneReach = reach?.scope === "chapter";
 
-  const [query, setQuery] = useState("");
+  const keep = (part: string) => (input.keep ? `${input.keep}:${part}` : null);
+  const [query, setQuery] = useKeptView(keep("search"), "");
   const typed = query.trim();
   const deferred = useDeferredValue(typed);
   const searchRead = useMemberSearch(deferred);
-  const [picks, setPicks] = useState(NO_FILTER);
-  const [window, setWindow] = useState<string>(DEFAULT_STANDINGS_WINDOW);
+  const [picks, setPicks] = useKeptView(keep("filters"), NO_FILTER);
+  const [window, setWindow] = useKeptView<string>(
+    keep("window"),
+    DEFAULT_STANDINGS_WINDOW,
+  );
 
   const positions = useMemo(
     () => tierPositionsOf(tiersRead.data ?? []),

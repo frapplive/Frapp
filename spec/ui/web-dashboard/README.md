@@ -124,6 +124,17 @@ The web reads and moves these through one hook, `use-address-params.ts` over [`a
 A docked panel addressed as `panel=` (Resources' Upload, Import a folder and clean-up, #6157) opens through `use-addressed-dialog.ts`, which keeps the subscription gate's refusal and revoke, and whose `useAddressArrival` runs the panel's own opening steps when the address opens it.
 The parameter names live in [`@repo/validation` `web-addresses.ts`](../../../packages/validation/src/web-addresses.ts): the web's own names (`EVENT_PARAM`, `TASKS_TASK_PARAM` and the rest) are read from it, and the phone reads it ([#6050](https://github.com/frapplive/Frapp/issues/6050); [`../mobile/navigation.md` § Deep links](../mobile/navigation.md#deep-links)).
 
+### Coming back to a page
+
+Going back to a page finds it as it was left: its view, month, filters, search, what is unfolded, and where it was scrolled (Paul, 2026-12-22, [#8644](https://github.com/frapplive/Frapp/issues/8644)).
+
+- **A form or a page opened over another closes to where it was opened from.** New event closes to the month and view under it, and Settings to the page it was opened on. Opened from a link, it closes to its parent, as above.
+- **A sidebar row opens its place at the address it was left at,** so an open folder is still open. Pressing the row of the place you are on goes to the place itself, as a phone's tab does; its view and filters stay.
+- **A link says what it wants.** A day or a view in an address wins over what was kept, unless the page was last left at that same address.
+- **Kept in memory, for this tab.** A reload keeps only the address. Signing out, another account or another chapter drops all of it.
+
+A new page keeps its state with `useKeptView` ([`kept-view.ts`](../../../packages/hooks/src/kept-view.ts), the phone's too) and its scroll with `PaneBody`'s `keep`; the addresses are [`place-address.ts`](../../../apps/web/frapp/shell/place-address.ts).
+
 ### The table
 
 Rows marked "planned" are built by the sub-issue named; until it merges the page keeps the behaviour it has today.

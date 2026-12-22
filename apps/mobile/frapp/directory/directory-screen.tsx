@@ -24,6 +24,7 @@ import {
   type DirectoryHeaderItem,
 } from "@repo/hooks/directory-page";
 import { filterValueLabel, filtersOn } from "@repo/hooks/filter-rows";
+import { useKeptView } from "@repo/hooks/kept-view";
 import {
   CONTROL_WORDS,
   FILTER_CHIP_WORDS,
@@ -95,12 +96,13 @@ import { useDirectoryRowActions } from "./row-actions";
  * is `useDirectory` (`@repo/hooks`), which web's Directory reads too.
  */
 export function DirectoryScreen({
-  opensOn = "actives",
+  opensOn,
   inviteOnArrival = false,
 }: {
   /**
    * The list it opens on (`directoryPath`): Invited from Members and
    * invites. Someone who can't invite gets Actives, as the hook answers.
+   * With none, the list it was left on (#8644).
    */
   opensOn?: DirectoryList;
   /**
@@ -110,18 +112,28 @@ export function DirectoryScreen({
   inviteOnArrival?: boolean;
 } = {}) {
   const modules = useChapterModules();
-  const [asked, setAsked] = useState<DirectoryList>(opensOn);
   const params = useLocalSearchParams<{
     [DIRECTORY_SORT_PARAM]?: string;
     [MEMBER_PARAM]?: string | string[];
   }>();
-  const [sort, setSort] = useState<string | null>(
-    params[DIRECTORY_SORT_PARAM] === ORDER_SORT ? ORDER_SORT : null,
+  // The order is the Actives'; a link to a list opens it on its own sort.
+  const orderAsked = params[DIRECTORY_SORT_PARAM] === ORDER_SORT;
+  const listAsked = orderAsked ? "actives" : opensOn;
+  const [asked, setAsked] = useKeptView<DirectoryList>(
+    "directory:list",
+    "actives",
+    listAsked,
+  );
+  const [sort, setSort] = useKeptView<string | null>(
+    "directory:sort",
+    null,
+    orderAsked ? ORDER_SORT : listAsked ? null : undefined,
   );
   const dir = useDirectory({
     list: asked,
     sort,
     ...directoryModulesOn(modules),
+    keep: "directory",
   });
   // Invited only for someone who can invite: the hook answers Actives
   // otherwise, with Actives' sorts and filters.

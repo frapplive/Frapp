@@ -20,6 +20,8 @@ import {
  */
 const state = vi.hoisted(() => ({
   dir: {} as Record<string, unknown>,
+  /** What the screen last asked the list for. */
+  asked: null as { list: string; sort: string | null } | null,
   myLink: null as { token: string } | null,
   give: vi.fn(),
   showRole: vi.fn(),
@@ -64,10 +66,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useChapterAccent: () => null,
   // The list shown is the one asked for, as the hook answers someone who
   // may see it.
-  useDirectory: (input: { list: string }) => ({
-    list: input.list,
-    ...state.dir,
-  }),
+  useDirectory: (input: { list: string; sort: string | null }) => {
+    state.asked = input;
+    return { list: input.list, ...state.dir };
+  },
   useMemberDisplayNames: () => ({
     avatarFor: () => null,
     avatarTintFor: () => null,
@@ -123,7 +125,7 @@ vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
   useRevokeInvite: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DIRECTORY_WORDS as WORDS, FrappClientProvider } from "@repo/hooks";
 import { directoryRowFacts } from "@repo/hooks/directory-views";
@@ -252,6 +254,30 @@ describe("the Directory on the phone", () => {
     await draw(<DirectoryScreen opensOn="invited" />);
     // Invited's list, not Actives' rows.
     expect(text()).not.toContain("Aaron Blake");
+  });
+
+  it("comes back to the list and the sort it was left on; a link's list wins (#8644)", async () => {
+    const reopen = async (screen?: React.ReactElement) => {
+      act(() => tree!.unmount());
+      await draw(screen);
+    };
+    await draw();
+    await press(WORDS.alumni);
+    expect(state.asked).toMatchObject({ list: "alumni", sort: null });
+    await press(new RegExp(`^${WORDS.sortBy}`));
+    await act(async () =>
+      tree!.root
+        .find((node) => typeof node.props.onPick === "function")
+        .props.onPick("office"),
+    );
+    await reopen();
+    expect(state.asked).toMatchObject({ list: "alumni", sort: "office" });
+    // Settings' "Order and classes" is the Actives' order, whatever was open.
+    vi.mocked(useLocalSearchParams).mockReturnValueOnce({ sort: "order:asc" });
+    await reopen();
+    expect(state.asked).toMatchObject({ list: "actives", sort: "order:asc" });
+    await reopen(<DirectoryScreen opensOn="invited" />);
+    expect(state.asked).toMatchObject({ list: "invited", sort: null });
   });
 
   it("draws a row as a face, a name and one line, and waits for the roles before an office", async () => {

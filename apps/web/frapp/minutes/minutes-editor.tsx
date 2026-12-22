@@ -36,6 +36,7 @@ import { closeToAddress } from "@/lib/address/address";
 import { ActionItemWhoChip } from "../events/action-item-who";
 import { loneEntry } from "../events/event-menu";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
+import { useOpenedFrom } from "../shell/place-address";
 import { BulletBox } from "../ui/bullet-box";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
@@ -77,7 +78,8 @@ const COPY = MINUTES_PAGE_EDITOR_COPY;
  * Cancel and Save, since an edit changes what members already read; a save
  * someone else's save beat keeps every word typed and offers Load their
  * version. The back arrow goes to the meeting's event, or to Calendar for
- * minutes with no meeting, which can't be posted until one is linked.
+ * minutes with no meeting, which can't be posted until one is linked; opened
+ * from another page, it goes back there.
  */
 export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
   const router = useRouter();
@@ -85,8 +87,14 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
   const calendar = shellPage(PLACE_PATHS.calendar);
   const ready = editor.status === "ready" ? editor : null;
   const eventId = ready?.meeting.event_id ?? null;
+  // Opened from another page (Resources' Minutes, a chat), it goes back
+  // there (#8644).
+  const from = useOpenedFrom();
+  const elsewhere = from && from.path !== PLACE_PATHS.calendar ? from : null;
   const back = () =>
-    closeToAddress(eventId ? eventWebHref(eventId) : PLACE_PATHS.calendar);
+    elsewhere
+      ? router.push(elsewhere.address)
+      : closeToAddress(eventId ? eventWebHref(eventId) : PLACE_PATHS.calendar);
 
   // Posted minutes lose an edit on leaving; a draft saves itself as it goes
   // (`useMinutesEditor` sends what waits as the page closes), unless someone
@@ -119,7 +127,9 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
       <PaneHeader
         title={ready ? ready.meeting.event_name : calendar.title}
         back={{
-          to: eventId && ready ? ready.meeting.event_name : calendar.title,
+          to:
+            elsewhere?.title ??
+            (eventId && ready ? ready.meeting.event_name : calendar.title),
           onBack: () => guard.attempt(back),
         }}
         action={

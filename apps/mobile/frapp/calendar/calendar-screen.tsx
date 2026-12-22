@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { localIsoDate, parseBareDateLocalNoon } from "@repo/formatting";
@@ -17,6 +16,7 @@ import {
   useCalendarTaskView,
   type TaskViewScope,
 } from "@repo/hooks/calendar-task-view";
+import { useKeptView } from "@repo/hooks/kept-view";
 import {
   EVENT_CREATE_PERMISSIONS,
   SHELL_PLACE_NAMES,
@@ -131,12 +131,13 @@ function CalendarFilterSheet({ data }: { data: CalendarData }) {
  * with that posting up for grabs held, as web's `?posting=`.
  */
 export function CalendarScreen({
-  initialView = "schedule",
+  initialView,
   initialDay,
   initialPosting,
 }: {
+  /** The view a link asks for; the one it was left on if none (#8644). */
   initialView?: CalendarViewKey;
-  /** The day Month opens on, `YYYY-MM-DD` (an old day's link); today if none. */
+  /** The day Month opens on, `YYYY-MM-DD` (an old day's link). */
   initialDay?: string;
   /** A posting up for grabs to hold in Tasks, on Whole chapter. */
   initialPosting?: string;
@@ -147,18 +148,26 @@ export function CalendarScreen({
   const canCreate = canAll(EVENT_CREATE_PERMISSIONS, permissions);
   const canGive = canAll(TASK_CREATE_PERMISSIONS, permissions);
   const hold = usePaidWriteHold();
-  const [view, setView] = useState<CalendarViewKey>(
+  const [view, setView] = useKeptView<CalendarViewKey>(
+    "calendar:view",
+    "schedule",
     initialPosting ? "tasks" : initialView,
   );
-  const [taskScope, setTaskScope] = useState<TaskViewScope>(
-    initialPosting ? "chapter" : "mine",
+  const [taskScope, setTaskScope] = useKeptView<TaskViewScope>(
+    "calendar:tasks",
+    "mine",
+    initialPosting ? "chapter" : undefined,
   );
   const taskView = useCalendarTaskView(taskScope, {
     enabled: view === "tasks",
   });
   const today = localIsoDate(now);
-  const [month, setMonth] = useState(initialDay ?? today);
-  const [selected, setSelected] = useState(initialDay ?? today);
+  const [month, setMonth] = useKeptView("calendar:month", today, initialDay);
+  const [selected, setSelected] = useKeptView(
+    "calendar:day",
+    today,
+    initialDay,
+  );
   const data = useCalendarData(now, parseBareDateLocalNoon(month) ?? now);
   const schedule = useCalendarSchedule(data, now);
 

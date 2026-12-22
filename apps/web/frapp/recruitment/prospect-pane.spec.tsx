@@ -113,7 +113,8 @@ vi.mock("@repo/hooks/use-rush", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-interest-form", () => ({
   useCandidateForm: () => query(null),
 }));
-vi.mock("@repo/hooks/kept-drafts", () => ({
+vi.mock("@repo/hooks/kept-drafts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/kept-drafts")>()),
   readKeptDraft: () => undefined,
   useKeptDraftKeys: () => ({ draft: (form: string) => form }),
   useKeptFormDraft: () => state.kept,

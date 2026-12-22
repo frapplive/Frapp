@@ -22,6 +22,7 @@ import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
 import { StatusSymbol } from "../ui/status-symbol";
+import { useKeptScroll } from "../ui/use-kept-scroll";
 
 export type BoardProps = {
   stages: readonly RushStage[];
@@ -85,6 +86,10 @@ export function Board({
   const [heldId, setHeldId] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
 
+  // Scrolled across to the same columns when it is gone back to (#8644).
+  const box = useRef<HTMLDivElement>(null);
+  useKeptScroll(box, "recruitment:board", "across");
+
   const endDrag = () => {
     held.current = null;
     setHeldId(null);
@@ -105,7 +110,10 @@ export function Board({
   };
 
   return (
-    <div className="fr:flex fr:min-h-0 fr:flex-1 fr:gap-2.5 fr:overflow-x-auto fr:pb-2">
+    <div
+      ref={box}
+      className="fr:flex fr:min-h-0 fr:flex-1 fr:gap-2.5 fr:overflow-x-auto fr:pb-2"
+    >
       {columns.map((column, index) => {
         const cards = byColumn.get(column.id) ?? [];
         const labelId = `recruitment-column-${column.id}`;

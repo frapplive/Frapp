@@ -35,6 +35,7 @@ import {
   memberAddress,
   shellPage,
 } from "../shell/pages";
+import { usePlaceAddress } from "../shell/place-address";
 import { useWindowForm } from "../shell/use-window-form";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
@@ -108,6 +109,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
     list: asked,
     sort: params.get(P.sort),
     ...directoryModulesOn(modules),
+    keep: "directory",
   });
   const { list } = dir;
   const [inviting, setInviting] = useState(false);
@@ -135,8 +137,11 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
     if (openId) replaceAddress(changes);
     else pushAddress(changes);
   };
+  const placeAddress = usePlaceAddress();
   const closeMember = () =>
-    own ? router.push(PLACE_PATHS.directory) : closeAddress([P.member]);
+    own
+      ? router.push(placeAddress(PLACE_PATHS.directory))
+      : closeAddress([P.member]);
   const setList = (next: DirectoryList) => {
     mode.leave();
     replaceAddress({
@@ -324,7 +329,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
             onClose={page.closes ? () => router.push(CHAT_PATH) : undefined}
           />
         )}
-        <PaneBody>
+        <PaneBody keep={`directory:${list}`}>
           {list === "invited" ? (
             <InvitedList dir={dir} />
           ) : (

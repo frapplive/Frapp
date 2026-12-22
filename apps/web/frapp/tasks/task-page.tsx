@@ -47,6 +47,7 @@ import {
 } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
+import { useCalendarHome } from "../shell/place-address";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Face } from "../ui/face";
@@ -140,10 +141,12 @@ export function TaskPage({
   const remove = useRemoveFromTaskGroup();
   const docked = side && !narrow;
   // Beside the list, leaving closes the panel over the list as it was;
-  // the task's own page goes back to Calendar's Tasks.
+  // the task's own page goes back to Calendar as it was left, or its Tasks.
   const closePanel = useClosePanel();
   const dayBack = usePanelDayBack();
-  const back = () => (side ? closePanel() : router.push(CALENDAR_TASKS_PATH));
+  const calendarHome = useCalendarHome();
+  const back = () =>
+    side ? closePanel() : router.push(calendarHome(CALENDAR_TASKS_PATH));
   const pathOf = side ? taskPagePath : taskFullPagePath;
   const editOf = side ? taskEditPath : taskFullEditPath;
   const hold = usePaidWriteHold();

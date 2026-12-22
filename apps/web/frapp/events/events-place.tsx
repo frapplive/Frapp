@@ -41,6 +41,7 @@ import { DayPane } from "../calendar/day-pane";
 import { LastYearEventPlace, LastYearTaskPlace } from "../calendar/last-year";
 import { MinutesEditorPage } from "../minutes/minutes-editor";
 import { PLACE_PATHS } from "../shell/pages";
+import { useReturnTo } from "../shell/place-address";
 import { useWindowForm } from "../shell/use-window-form";
 import { EditPostingPane, EditTaskPane, NewTaskPane } from "../tasks/task-form";
 import { PostingPage } from "../tasks/posting-page";
@@ -76,6 +77,8 @@ import { MinutesPartPage } from "./minutes-part";
 export function EventsPlace() {
   const router = useRouter();
   const params = useSearchParams();
+  // A form closes to where it was opened from (#8644).
+  const returnTo = useReturnTo();
   // Each form opens only for who may save it, as its button is drawn (and
   // as today's page let an address open its editor); anyone else, or while
   // the grants load, gets the page underneath.
@@ -157,7 +160,7 @@ export function EventsPlace() {
         <LastYearTaskPlace
           key={fromSuggestion}
           suggestionId={fromSuggestion}
-          onLeave={() => router.replace(CALENDAR_TASKS_PATH)}
+          onLeave={() => router.replace(returnTo(CALENDAR_TASKS_PATH))}
         />
       );
     }
@@ -167,7 +170,7 @@ export function EventsPlace() {
         <DuplicateTaskPlace
           key={duplicateOf}
           taskId={duplicateOf}
-          onLeave={() => router.replace(CALENDAR_TASKS_PATH)}
+          onLeave={() => router.replace(returnTo(CALENDAR_TASKS_PATH))}
         />
       );
     }
@@ -178,7 +181,9 @@ export function EventsPlace() {
         // `new` is a one-shot mark: leaving replaces it, so Back never
         // opens the form again.
         onClose={() =>
-          router.replace(day ? dayPanelAddress(day) : CALENDAR_TASKS_PATH)
+          router.replace(
+            returnTo(day ? dayPanelAddress(day) : CALENDAR_TASKS_PATH),
+          )
         }
       />
     );
@@ -194,7 +199,9 @@ export function EventsPlace() {
           key={fromSuggestion}
           suggestionId={fromSuggestion}
           onLeave={(id) =>
-            router.replace(id ? eventWebHref(id) : CALENDAR_TASKS_PATH)
+            router.replace(
+              id ? eventWebHref(id) : returnTo(CALENDAR_TASKS_PATH),
+            )
           }
         />
       );
@@ -206,7 +213,9 @@ export function EventsPlace() {
           key={duplicateOf}
           eventId={duplicateOf}
           onLeave={(id) =>
-            router.replace(id ? eventWebHref(id) : PLACE_PATHS.calendar)
+            router.replace(
+              id ? eventWebHref(id) : returnTo(PLACE_PATHS.calendar),
+            )
           }
         />
       );
@@ -223,7 +232,7 @@ export function EventsPlace() {
         }}
         onClose={() => {
           handEventFormPrefill(null);
-          router.replace(leavePath);
+          router.replace(returnTo(leavePath));
         }}
         onCreated={(id) => {
           handEventFormPrefill(null);
@@ -232,7 +241,7 @@ export function EventsPlace() {
               ? day
                 ? panelAddress(params, { kind: "event", id })
                 : eventWebHref(id)
-              : leavePath,
+              : returnTo(leavePath),
           );
         }}
       />
@@ -302,6 +311,7 @@ function EventEditPlace({
   children: ReactNode;
 }) {
   const router = useRouter();
+  const returnTo = useReturnTo();
   const read = useEvent(eventId);
   const opens = eventEditOpensFor({
     permissions: useMyPermissions().data?.permissions as
@@ -311,13 +321,16 @@ function EventEditPlace({
     eventFailed: read.isError,
   });
   if (!opens) return <>{children}</>;
-  const page = full ? eventFullPagePath(eventId) : eventWebHref(eventId);
+  const back = () =>
+    router.push(
+      full ? eventFullPagePath(eventId) : returnTo(eventWebHref(eventId)),
+    );
   return (
     <EditEventPane
       eventId={eventId}
-      onClose={() => router.push(page)}
+      onClose={back}
       // A series save can rebuild the meeting on screen with a new id.
-      onSaved={(leave) => router.push(leave ? PLACE_PATHS.calendar : page)}
+      onSaved={(leave) => (leave ? router.push(PLACE_PATHS.calendar) : back())}
     />
   );
 }
@@ -370,7 +383,8 @@ function DuplicateTaskPlace({
 }
 
 /**
- * A task's Edit, once its page has read it; back to the page after. A
+ * A task's Edit, once its page has read it; back to where it was opened
+ * from after, the task's page when that was a link. A
  * Reassign (`&who=1`) opens it with the people picker open.
  */
 function EditTaskPlace({
@@ -386,9 +400,12 @@ function EditTaskPlace({
   narrow?: boolean;
 }) {
   const router = useRouter();
+  const returnTo = useReturnTo();
   const page = useTaskPage(taskId);
   const back = () =>
-    router.push(full ? taskFullPagePath(taskId) : taskPagePath(taskId));
+    router.push(
+      full ? taskFullPagePath(taskId) : returnTo(taskPagePath(taskId)),
+    );
   const side = !full;
   if (page.status !== "ready" || !page.controls.edit) {
     return <TaskPage taskId={taskId} side={side} narrow={narrow} />;

@@ -247,6 +247,31 @@ describe("the phone's Resources", () => {
     expect(marks).toContain("everyone");
   });
 
+  it("comes back to the view and the search it was left on, each place its own (#8644)", async () => {
+    const field = (label: string) =>
+      tree!.root.findAll(
+        (node) =>
+          typeof node.props.onChangeText === "function" &&
+          String(node.props.placeholder).startsWith(label),
+      )[0]!;
+    const reopen = async (folderKey: string | null = null) => {
+      await act(async () => tree!.unmount());
+      await draw(folderKey);
+    };
+    await draw();
+    await act(async () => field("Search").props.onChangeText("bylaws"));
+    await reopen("folder-3");
+    expect(field("Search").props.value).toBe("");
+    await reopen();
+    expect(field("Search").props.value).toBe("bylaws");
+    await press("Backwork");
+    await reopen();
+    expect(field("Search 1 file")).toBeTruthy();
+    // A folder's own address is Documents, whatever was open.
+    await reopen("folder-3");
+    expect(screenText(tree!)).toContain("2 files · Everyone");
+  });
+
   it("steps into a folder, pushed so Back steps out", async () => {
     await draw();
     await press("House");

@@ -281,7 +281,7 @@ export function AlbumPane({
         more={more}
         onClose={onClose}
       />
-      <PaneBody>{body}</PaneBody>
+      <PaneBody keep={`photos:${albumId}`}>{body}</PaneBody>
       <ConfirmDialog
         words={
           removing ? removeAlbumPhotoConfirm(removing.source === "chat") : null
