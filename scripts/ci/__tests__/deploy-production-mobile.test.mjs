@@ -436,6 +436,7 @@ describe("the build jobs, one per platform", () => {
         EAS_PLATFORM: eas,
         ARCHIVE: ARCHIVES[id],
         DEPLOY_SHA: "${{ inputs.sha }}",
+        EXPO_PUBLIC_RELEASE_VERSION: "${{ steps.tag-before-build.outputs.version }}",
       });
     }
   });
@@ -608,7 +609,7 @@ describe("the latest-tag check, before the build and again before the upload", (
       const result = run({ tags: { "v0.9.0": OLD, [newest]: SHA } });
       assert.equal(result.status, 0, `${newest}: ${result.stdout}${result.stderr}`);
       assert.match(result.stdout, new RegExp(`is the latest tag \\(${newest.replace(/\./g, "\\.")}\\)`));
-      assert.deepEqual(result.outputs, {});
+      assert.deepEqual(result.outputs, { version: newest.slice(1) });
     }
   });
 
@@ -1298,5 +1299,58 @@ describe("the Retry a store upload workflow", () => {
     const job = Number(jobOf(RETRY, "retry").keys.get("timeout-minutes"));
     assert.ok(Number(poll.stepEnv.get("DEADLINE_MINUTES")) < step);
     assert.ok(step + 5 <= job && job <= 360);
+  });
+});
+
+describe("Roll back the app update", () => {
+  const ROLLBACK = join(REPO_ROOT, ".github", "workflows", "mobile-rollback.yml");
+  const step = (name) => workflowSteps(ROLLBACK).find((s) => s.name === name);
+  const RUNTIME = "0.21.0";
+  const GROUP = "dca89d93-8403-4c9a-9a89-0b4edaf9cf94";
+
+  /** Runs `name` with an `npm` that logs its arguments and fails on the channel `refuse`. */
+  function run(name, env, refuse = "none") {
+    const stub = withStub("npm", `echo "$*" >> "$STUB_LOG"; case " $* " in *" ${refuse} "*) exit 1 ;; esac`);
+    const log = join(stub.dir, "log");
+    writeFileSync(log, "");
+    try {
+      const result = runStep(step(name), {
+        cwd: stub.dir,
+        env: { PATH: stub.path, STUB_LOG: log, GITHUB_OUTPUT: stub.output, RUNTIME, PLATFORM: "all", GROUP: "", ACTOR: "x", RUN_URL: "https://x", ...env },
+      });
+      return { ...result, outputs: readOutputs(stub.output), calls: readFileSync(log, "utf8").split("\n").filter(Boolean) };
+    } finally {
+      rmSync(stub.dir, { recursive: true, force: true });
+    }
+  }
+
+  it("turns the ring picked into its channels, everyone's by default", () => {
+    const inputs = { REF: "refs/heads/main", TO: "store_build", HAS_EXPO_TOKEN: "true", AUTO_DEPLOY: "off" };
+    for (const [ring, channels] of [["everyone", "production beta"], ["beta", "beta"], ["stable", "production"]]) {
+      const result = run("Check the inputs, and that EXPO_TOKEN reached this job", { ...inputs, RING: ring });
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      assert.equal(result.outputs.channels, channels);
+    }
+    assert.equal(run("Check the inputs, and that EXPO_TOKEN reached this job", { ...inputs, RING: "alpha" }).status, 1);
+    assert.match(readFileSync(ROLLBACK, "utf8"), /ring:\n(?: {8}.*\n)*? {8}default: everyone\n/);
+  });
+
+  it("rolls back each channel, to the store build or to an earlier update", () => {
+    const back = run("Roll back", { TO: "store_build", CHANNELS: "production beta" });
+    assert.equal(back.status, 0, back.stderr);
+    assert.equal(back.outputs.done, "production beta");
+    assert.deepEqual(
+      back.calls.map((c) => c.match(/^run eas -- update:roll-back-to-embedded --channel (\S+) --runtime-version 0\.21\.0 --platform all /)?.[1]),
+      ["production", "beta"],
+    );
+    const group = run("Roll back", { TO: "update_group", GROUP, CHANNELS: "beta" });
+    assert.match(group.calls[0], new RegExp(`^run eas -- update:republish --group ${GROUP} --destination-channel beta --platform all `));
+  });
+
+  it("still rolls back one ring when the other fails, and says which", () => {
+    const result = run("Roll back", { TO: "store_build", CHANNELS: "production beta" }, "production");
+    assert.equal(result.status, 1);
+    assert.equal(result.outputs.done, "beta");
+    assert.match(result.stdout, /::error::Not rolled back on: production\./);
   });
 });

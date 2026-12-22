@@ -380,7 +380,7 @@ describe("_mobile-update.yml", () => {
     assert.match(checkout.body, /ref: \$\{\{ inputs\.sha \}\}/);
     assert.match(checkout.body, /persist-credentials: false/);
     const withToken = all.map((s, i) => [s, i]).filter(([s]) => /EXPO_TOKEN: \$\{\{ secrets\.EXPO_TOKEN \}\}/.test(s.body));
-    assert.deepEqual(withToken.map(([s]) => s.name), ["Publish through the guard"]);
+    assert.deepEqual(withToken.map(([s]) => s.name), ["Publish through the guard", "Give the beta ring this update"]);
     const installs = all.map((s, i) => [s, i]).filter(([s]) => s.body.split("\n").some(runsInstall) || /scripts\/eas\.mjs --version/.test(s.body));
     assert.equal(installs.length, 2);
     for (const [, i] of installs) assert.ok(i < withToken[0][1], "every install runs before the token appears");
@@ -398,5 +398,11 @@ describe("_mobile-update.yml", () => {
     assert.match(publish.body, /npm run eas -- update --channel production --platform "\$PLATFORM" --non-interactive/);
     assert.doesNotMatch(text(), /^\s+(?:run:\s*)?eas update\b/m, "a bare eas update skips the guard");
     assert.match(publish.body, /SENTRY_AUTH_TOKEN: \$\{\{ secrets\.SENTRY_AUTH_TOKEN \}\}/);
+  });
+
+  it("then copies that same update to the beta channel", () => {
+    const copy = steps().find((s) => s.name === "Give the beta ring this update");
+    assert.match(copy.body, /FROM: production\n\s+TO: beta\n\s+EXPECT: \$\{\{ inputs\.sha \}\}/);
+    assert.match(copy.body, /run: node scripts\/ci\/copy-app-update\.mjs/);
   });
 });

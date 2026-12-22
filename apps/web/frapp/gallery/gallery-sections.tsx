@@ -213,7 +213,7 @@ function Chips() {
 
 /**
  * Members' own emoji, drawn as Noto (#6735). Built from code points: Frapp's
- * own words carry no emoji (rulebook § 7), and these stand for a member's.
+ * own words carry no emoji, and these stand for a member's.
  */
 const PARTY = String.fromCodePoint(0x1f389);
 const FLAG = String.fromCodePoint(0x1f1fa, 0x1f1f8);
@@ -365,7 +365,7 @@ function Faces() {
 /**
  * A file's menu, as a screen writes one: the actions done most, then the
  * rare ones, then the destructive one, red, last and confirmed. Three groups
- * at most (rulebook § 9). The row's "..." and its right click take the same
+ * at most. The row's "..." and its right click take the same
  * entries.
  */
 function useFileMenu(): {

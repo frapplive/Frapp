@@ -281,8 +281,6 @@ A hosted build takes these from its profile in `apps/mobile/eas.json` and from t
 | `EXPO_PUBLIC_SENTRY_DSN` | EAS; `eas.json` for staging | The `frapp-mobile` project's DSN. Give it Plain text or Sensitive visibility: publishing a production update needs to read it |
 | `EXPO_PUBLIC_SENTRY_ENVIRONMENT` | `eas.json` | Sentry's environment tag |
 | `EXPO_PUBLIC_POSTHOG_KEY`, `EXPO_PUBLIC_POSTHOG_HOST` | EAS | Unset key, no analytics |
-| `EXPO_PUBLIC_FRAPP_RING` | set by `npm run eas -- update` for a ring | Which ring an update is for. Never store it in EAS: the update refuses if you do |
-| `EXPO_PUBLIC_RING_PROOF_USER_ID` | EAS `preview` only | The one account that sees the ring test screen. Temporary ([#7638](https://github.com/frapplive/Frapp/issues/7638)) |
 | `EXPO_PUBLIC_WEB_SECURE_STORE` | laptop only | `1` stores the session in the browser for the local web demo. Never in a hosted build |
 | `GOOGLE_SERVICES_JSON` | EAS File variable, `production` and `preview` | Firebase's Android config; a production Android build stops without it. Give it Plain text or Sensitive visibility: GitHub's runners can't read a Secret one. A laptop uses `apps/mobile/google-services.json`, which is never committed |
 | `SENTRY_AUTH_TOKEN` | EAS, Secret; GitHub `automation` | See below |
@@ -290,6 +288,7 @@ A hosted build takes these from its profile in `apps/mobile/eas.json` and from t
 | `FRAPP_APP_VARIANT` | `eas.json`, staging only | `staging` makes the build Frapp Staging, and it then refuses production's addresses |
 | `FRAPP_STAGING_RUNTIME` | set by `npm run eas -- update`, or printed by `node scripts/staging-runtime.mjs` for a local build | Which installed builds an update reaches. Never store it in EAS |
 | `FRAPP_EAS_UPDATE_PROFILE`, `FRAPP_EAS_UPDATE_GIT_SHA` | set by `npm run eas -- update` | They make an update pass the same checks as a build. A bare `eas update` skips them, so use the wrapper |
+| `EXPO_PUBLIC_RELEASE_VERSION` | set by `npm run eas -- update` and `_mobile-build.yml` | The version Settings shows. Local and staging builds have none |
 | `EAS_BUILD_PROFILE`, `EAS_BUILD_PLATFORM`, `EAS_BUILD_GIT_COMMIT_HASH` | set by EAS | Read by `app.config.js` |
 
 - **A production build refuses the legacy anon key**, though it is a client key. A store binary keeps the key it shipped with for years, and Supabase supports the legacy ones only until the end of 2026. It also refuses any Supabase or API address that isn't production's.

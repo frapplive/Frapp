@@ -7,14 +7,6 @@ const VERCEL_DEPLOYMENTS_URL = (projectId, until, { teamId, limit = 20 } = {}) =
   (teamId ? `&teamId=${encodeURIComponent(teamId)}` : "") +
   (until ? `&until=${until}` : "");
 
-// A single un-paginated page (20 Vercel deployments) is only the newest slice.
-// Re-running an old verify job after enough newer deployments have landed
-// means the SHA it is looking for has fallen off that page, which used to read
-// as "no deployment exists" (#1377). The finder below pages back,
-// newest-first, bounded by `maxPages` rather than walking all the way to a
-// project's first deployment ever.
-const DEFAULT_MAX_PAGES = 5;
-
 /**
  * `fetch` a URL, throw on a non-2xx, return the parsed JSON body.
  *
@@ -66,67 +58,9 @@ export function vercelDeploymentState(deployment) {
 }
 
 // Terminal deployment states. A caller decides what each means for it:
-// `deploy-vercel.mjs` fails a deployment it created on CANCELED, and
-// `ensure-vercel-staging-alias.mjs` reads CANCELED as "nothing to alias".
+// `deploy-vercel.mjs` fails a deployment it created on CANCELED.
 export const VERCEL_TERMINAL_SUCCESS_STATES = new Set(["READY"]);
 export const VERCEL_TERMINAL_FAILURE_STATES = new Set(["ERROR"]);
 // Neither a successful build nor a build failure: Vercel produced no deployed
 // output, without erroring.
 export const VERCEL_NEUTRAL_TERMINAL_STATES = new Set(["CANCELED"]);
-
-/**
- * Page back through Vercel's deployments list looking for `sha`, bounded by
- * `maxPages`. The API is newest-first; `pagination.next` is an epoch-ms
- * cursor passed back as `until` on the next call.
- *
- * `exhausted: true` means pagination reached the true end of this project's
- * deployment history with no match — a genuinely absent deployment.
- * `exhausted: false` with no match means `maxPages` was reached first —
- * older history may still hold the match; the caller ran out of budget, not
- * evidence.
- */
-export async function findVercelDeploymentBySha({
-  apiKey,
-  projectId,
-  sha,
-  maxPages = DEFAULT_MAX_PAGES,
-  fetchImpl = fetch,
-}) {
-  const deployments = [];
-  let until;
-  let pagesSearched = 0;
-  let oldestSeenMs = null;
-
-  while (pagesSearched < maxPages) {
-    const body = await fetchVercelDeployments({ apiKey, projectId, until, fetchImpl });
-    // A malformed page (not the shape Vercel's API actually returns) must not
-    // read as "zero deployments on this page" — that would trip the
-    // `!until || batch.length === 0` exhaustion check below and report a
-    // false, confident "searched all N pages, no match" instead of the
-    // honest "could not read" this deserves.
-    if (!Array.isArray(body?.deployments)) {
-      throw new Error(
-        `Vercel API for project ${projectId} returned an unexpected payload (page ${pagesSearched + 1})`,
-      );
-    }
-    const batch = body.deployments;
-    deployments.push(...batch);
-    pagesSearched += 1;
-    for (const deployment of batch) {
-      const at = vercelDeploymentCreatedAt(deployment);
-      if (oldestSeenMs === null || at < oldestSeenMs) oldestSeenMs = at;
-    }
-
-    const matches = deployments.filter((deployment) => deployment?.meta?.githubCommitSha === sha);
-    if (matches.length > 0) {
-      return { deployments, matches, pagesSearched, oldestSeenMs, exhausted: false };
-    }
-
-    until = body?.pagination?.next;
-    if (!until || batch.length === 0) {
-      return { deployments, matches: [], pagesSearched, oldestSeenMs, exhausted: true };
-    }
-  }
-
-  return { deployments, matches: [], pagesSearched, oldestSeenMs, exhausted: false };
-}

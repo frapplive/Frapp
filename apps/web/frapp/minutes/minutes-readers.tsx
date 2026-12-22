@@ -170,7 +170,7 @@ function ReadersPicker({
 /**
  * One group in the list. A group that can be added or taken off is a
  * checkbox; one the folder or the rank rule keeps is a fact, its tick
- * drawn plain (rulebook § "A fact is not a control"); one the meeting
+ * drawn plain (frapp-ui.md § Locked); one the meeting
  * doesn't invite is greyed and says so.
  */
 function ReaderRow({

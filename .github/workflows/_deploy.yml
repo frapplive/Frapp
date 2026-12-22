@@ -31,6 +31,11 @@ on:
         required: false
         default: full
         type: string
+      version:
+        description: "Production only: the version the web app shows in Settings, or empty"
+        required: false
+        default: ""
+        type: string
     outputs:
       plan:
         description: "Staging: plan-staging-deploy.mjs's API verdict: deploy, current, forward or stale"
@@ -705,6 +710,7 @@ jobs:
           DEPLOY_SHA: ${{ inputs.sha }}
           VERCEL_BUILD_STASH_DIR: ${{ runner.temp }}/vercel-builds
           VERCEL_BUILD_ENV_BASELINE: ${{ runner.temp }}/env-names-before-infisical.json
+          RELEASE_VERSION: ${{ inputs.version }}
           # A dry run mints no Sentry release (#2275).
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
@@ -982,6 +988,7 @@ jobs:
       # A fresh production build, not a promoted preview: NEXT_PUBLIC_* are inlined
       # at build time. deploy-vercel.mjs checks target and commit before release.
       - name: Deploy the commit to Vercel production (web + landing)
+        id: upload-production
         if: ${{ inputs.environment == 'production' && !inputs.dry_run && inputs.scope != 'migrations-only' }}
         env:
           VERCEL_API_KEY: ${{ secrets.VERCEL_API_KEY }}
@@ -993,10 +1000,25 @@ jobs:
           DEPLOY_SHA: ${{ inputs.sha }}
           VERCEL_BUILD_STASH_DIR: ${{ runner.temp }}/vercel-builds
           VERCEL_BUILD_ENV_BASELINE: ${{ runner.temp }}/env-names-before-infisical.json
-        run: node scripts/ci/deploy-vercel.mjs
+        run: |
+          set -euo pipefail
+          node scripts/ci/deploy-vercel.mjs | tee "${RUNNER_TEMP:-/tmp}/vercel.log"
+          echo "web_id=$(grep -oP '^vercel_deployment_id\[frapp-web\]=\K.*' "${RUNNER_TEMP:-/tmp}/vercel.log" | tail -n1)" >> "$GITHUB_OUTPUT"
 
-      # Keyed on the upload's deployment ids, never a search by SHA
-      # (ensure-vercel-staging-alias.mjs's header). The `-z` check below is what makes
+      # The address the beta ring's browsers are answered from (#7339,
+      # apps/web/lib/release-ring.js). It never fails the job: production is already
+      # serving this commit, and beta keeps the build it had.
+      - name: Give the beta ring this web build
+        if: ${{ inputs.environment == 'production' && !inputs.dry_run && inputs.scope != 'migrations-only' }}
+        env:
+          VERCEL_API_KEY: ${{ secrets.VERCEL_API_KEY }}
+          VERCEL_DEPLOYMENT_ID: ${{ steps.upload-production.outputs.web_id }}
+          VERCEL_ALIAS: beta.app.frapp.live
+        run: |
+          node scripts/ci/assign-vercel-alias.mjs ||
+            echo "::warning::beta.app.frapp.live was not moved, so the beta ring's browsers keep the previous web build. The next production deploy moves it."
+
+      # Keyed on the upload's deployment ids. The `-z` check below is what makes
       # an empty id fail (`echo` exits 0 on a failed grep; docs/ops/deployment/vercel.md).
       # Don't trim it as redundant.
       - name: Point the staging hostnames at the new deployments
@@ -1012,13 +1034,11 @@ jobs:
             exit 1
           fi
           VERCEL_DEPLOYMENT_ID="$WEB_DEPLOYMENT_ID" \
-            VERCEL_STAGING_ALIAS=app.staging.frapp.live \
-            SERVICE_LABEL=frapp-web \
-            node scripts/ci/ensure-vercel-staging-alias.mjs
+            VERCEL_ALIAS=app.staging.frapp.live \
+            node scripts/ci/assign-vercel-alias.mjs
           VERCEL_DEPLOYMENT_ID="$LANDING_DEPLOYMENT_ID" \
-            VERCEL_STAGING_ALIAS=staging.frapp.live \
-            SERVICE_LABEL=frapp-landing \
-            node scripts/ci/ensure-vercel-staging-alias.mjs
+            VERCEL_ALIAS=staging.frapp.live \
+            node scripts/ci/assign-vercel-alias.mjs
 
       # After everything that ships, and it never fails the job: did Sentry get
       # this commit's source maps (#2489)? From the trusted copy.

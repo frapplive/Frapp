@@ -34,9 +34,9 @@ import { S } from "./symbol";
  * `Field` gives any of them its label and its error. The label sits above
  * the control, small and muted, as R9bLeave's Edit profile draws it. The
  * error line shows only when one is passed, and a screen passes it on blur or
- * on submit, never while the person is still typing (P4.5). A screen reader
+ * on submit, never while the person is still typing. A screen reader
  * hears it once as it appears, and again on landing on the control. There is no
- * helper sentence: a label that needs one is the wrong label (P1.2).
+ * helper sentence: a label that needs one is the wrong label.
  *
  * A field is a filled field (`filled-field.ts`): a tint with a line under
  * it, the line in the chapter's colour while it is typed in, not the white

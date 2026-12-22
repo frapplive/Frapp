@@ -2,7 +2,7 @@
 
 How Frapp words its screens, on web and on the phone; the landing site follows it too.
 The words themselves are in the code: the components' in `packages/validation/src/component-words.ts`, the rest in the shared `*_WORDS` and `*_COPY` objects beside the logic they word, and the tests hold many of them.
-What a label may say at all is principle 6 in [`principles.md`](../../../.claude/skills/ui-development/principles.md#2-design-dont-explain) and [`rulebook.md` § Words and dates](../../../.claude/skills/ui-development/rulebook.md#6-words-and-dates).
+What a label may say at all is the first line of the [rulebook](../../../.claude/skills/ui-development/rulebook.md#the-five-that-matter-most).
 The old text, with every string the screens before 2026-12-17 used, is in Git history at `d12b766`.
 
 ## 1. Voice and tone
@@ -48,7 +48,7 @@ An error says three things: what failed, why if that is known, and what to do ne
 
 ## 4. Empty state pattern
 
-What an empty place shows is [`rulebook.md`](../../../.claude/skills/ui-development/rulebook.md) § 5's.
+What an empty place shows is [`frapp-ui.md` § EmptyLine](frapp-ui.md#emptyline).
 Its line is worded like this:
 
 - One sentence, two at most, ending in a period.
@@ -66,7 +66,8 @@ Its line is worded like this:
 
 ## 5a. Dates and times
 
-Dates are written out on every screen, as the rulebook says (owner, 2026-11-07 and 2026-11-19).
+Dates are written out on every screen (owner, 2026-11-07 and 2026-11-19): Today, Tomorrow, the weekday within the week, then `November 14`, with the year only when it differs.
+A duration reads `1h 5m` in a figure (`formatMinutesRounded`) and in words in a sentence.
 Where the weekday matters it leads: `Friday, November 6 · 5:00 PM`.
 Format through `@repo/formatting`, never a screen's own `toLocaleDateString` options, so one change reaches every row.
 

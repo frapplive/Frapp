@@ -71,22 +71,22 @@ Every GitHub secret sits in one of these four environments. They and `promote`, 
 | | | `VERCEL_API_KEY` | `production-guardrails.yml`, `production-release-pin.yml` |
 | | | `RELEASE_GITHUB_TOKEN` | `release.yml`, `mobile-release-tags.yml` |
 | | | `PR_BASE_SYNC_APP_CLIENT_ID`, `PR_BASE_SYNC_APP_PRIVATE_KEY` | `pr-base-sync.yml`, `release-notes-fold.yml`, `_mobile-build.yml` |
-| | | `EXPO_TOKEN` | `_mobile-build.yml`, `_mobile-update.yml`, `mobile-retry-upload.yml`, `mobile-rollback.yml`, `staging-app.yml`, `ring-proof.yml` (temporary, [#7638](https://github.com/frapplive/Frapp/issues/7638)) |
+| | | `EXPO_TOKEN` | `_mobile-build.yml`, `_mobile-update.yml`, `mobile-retry-upload.yml`, `mobile-rollback.yml`, `staging-app.yml` |
 | | | `SENTRY_AUTH_TOKEN` (optional) | `_mobile-build.yml`, `_mobile-update.yml`. Without it the build still ships, and its Sentry stack traces are unreadable |
 | | | The twelve desktop signing secrets, listed in [`desktop-releases.md` § 2](../ops/deployment/desktop-releases.md#2-signing-secrets) | `desktop-release.yml` |
 | | | `DEV_LOG_TOKEN` (optional) | `dev-log.yml`. Without it nothing is posted and the run stays green |
 | `staging` | None | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `_deploy.yml`, `api-watch.yml`, `db-backup.yml`, `staging-app.yml`, `staging-conformance.yml` |
 | | | `VERCEL_API_KEY` | `_deploy.yml`, `deploy-staging.yml` |
 | | | `STAGING_SMOKE_USER_EMAIL`, `STAGING_SMOKE_USER_PASSWORD` (optional, not set) | `staging-conformance.yml` |
-| `production` | **None, on purpose** ([#7341](https://github.com/frapplive/Frapp/issues/7341)) | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `_deploy.yml`, `deploy-production.yml`, `app-review-seed.yml`, `ring-proof.yml` (temporary) |
-| | | `VERCEL_API_KEY` | `_deploy.yml`, `ring-proof.yml` (temporary) |
+| `production` | **None, on purpose** ([#7341](https://github.com/frapplive/Frapp/issues/7341)) | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `_deploy.yml`, `deploy-production.yml`, `app-review-seed.yml` |
+| | | `VERCEL_API_KEY` | `_deploy.yml` |
 | `production-backup` | **None, on purpose** | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `db-backup.yml` |
 
 Everything else a workflow needs, such as `SUPABASE_ACCESS_TOKEN`, comes from Infisical when the job runs, through that pair.
 Infisical's slug for production is `prod`, not `production`.
 How to set or fix the pair: [`SECRETS_MANAGEMENT.md` § 6](../internal/environment/SECRETS_MANAGEMENT.md#6-configure-github).
 
-**A run a person starts against production waits for the owner's click, in the `promote` environment.** Its required reviewer is the owner. Deploy production, Desktop release, App Review seed and Ring proof each have one small `approve` job there. A deploy that Deploy on merge started asks nobody, because merging was the approval (Paul, 2026-12-21, #7341).
+**A run a person starts against production waits for the owner's click, in the `promote` environment.** Its required reviewer is the owner. Deploy production, Desktop release and App Review seed each have one small `approve` job there. A deploy that Deploy on merge started asks nobody, because merging was the approval (Paul, 2026-12-21, #7341).
 
 - Never add a reviewer to `production`, because every merge's deploy would then wait for a person. Never add one, or a wait timer, to `automation` or `production-backup` either. On `production-backup` it would stop the nightly backup.
 - A new workflow a person can start against production needs the `approve` job before anything that names `production`. `deploy-production-fence.test.mjs` fails without it. The run also stops if `promote` has no reviewer, because GitHub creates a missing environment with no protection.

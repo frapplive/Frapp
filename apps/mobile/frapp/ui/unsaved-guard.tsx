@@ -8,7 +8,7 @@ import { Dialog } from "./dialog";
 import { LinkButton } from "./section-header";
 
 /**
- * The unsaved-changes guard (Paul, 2026-11-30; principle 21): never lose
+ * The unsaved-changes guard (Paul, 2026-11-30): never lose
  * someone's work. The same hook, the same words and the same two answers as
  * web's.
  *

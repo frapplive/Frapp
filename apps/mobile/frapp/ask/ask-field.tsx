@@ -62,7 +62,7 @@ function sayRefused(line: string | null) {
  *
  * Send is greyed with its reason while it can't send (`unmet`): a question
  * still being answered (R15Ask: "Send is greyed"). A press on it then says
- * why, as a greyed button does (principle 13).
+ * why, as a greyed button does.
  *
  * Under the box, one muted line says answers can be wrong (#7739), in both
  * layouts. Its owner's field block spaces the two.

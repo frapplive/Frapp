@@ -276,7 +276,7 @@ export function Composer({
   needs?: string | null;
   /**
    * The send is on its way and the box waits for it, dimmed in place with
-   * its words still in it (P4.2): nothing can be written or sent meanwhile.
+   * its words still in it: nothing can be written or sent meanwhile.
    */
   busy?: boolean;
   /** Each keystroke, for who-is-typing (a thread's). */

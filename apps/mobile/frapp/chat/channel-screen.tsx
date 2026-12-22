@@ -245,12 +245,12 @@ export function ChannelScreen({
   const router = useRouter();
   const { channel, channels } = useScreenChannel(channelId);
   const viewerId = useViewerUserId();
-  // The channel the next launch opens, in either Frapp (#7153): on focus, as
-  // today's thread keeps it (`lib/chat/last-channel.ts`).
-  useKeepLastChannel(viewerId, channelId);
   const names = useMemberDisplayNames();
   const { byId } = names;
   const direct = channel !== null && isDirectChannel(channel);
+  // The channel the next launch opens (#7153), and one Search lists as
+  // recently opened, on focus (`lib/chat/last-channel.ts`).
+  useKeepLastChannel(viewerId, channelId, channel !== null && !direct);
   // A direct conversation goes by the name Messages shows it by.
   const backTo = useBackTo(direct);
   const name = channel

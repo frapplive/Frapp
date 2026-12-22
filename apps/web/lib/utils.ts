@@ -84,7 +84,7 @@ export function guardDecimalDraft(raw: string): string | undefined {
  * The member's words for a caught error (a toast description, an inline
  * error): what to do next, from the shared map in `@repo/hooks`
  * (`errorCopy`), with `fallback` for a failure whose meaning depends on the
- * screen. It never shows a raw server message (principles.md P2.3).
+ * screen. It never shows a raw server message.
  */
 export function getErrorMessage(
   error: unknown,

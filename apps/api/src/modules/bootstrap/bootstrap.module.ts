@@ -12,6 +12,7 @@ import { EventModule } from '../event/event.module';
 import { NewFrappPreviewModule } from '../new-frapp-preview/new-frapp-preview.module';
 import { NotificationModule } from '../notification/notification.module';
 import { RbacModule } from '../rbac/rbac.module';
+import { ReleaseRingModule } from '../release-ring/release-ring.module';
 import { StudyModule } from '../study/study.module';
 import { UserModule } from '../user/user.module';
 
@@ -28,6 +29,7 @@ import { UserModule } from '../user/user.module';
     NewFrappPreviewModule,
     NotificationModule,
     RbacModule,
+    ReleaseRingModule,
     StudyModule,
     UserModule,
   ],

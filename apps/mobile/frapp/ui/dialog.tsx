@@ -10,7 +10,7 @@ type DialogProps = {
   open: boolean;
   /** The question: "Discard your changes?". */
   title: string;
-  /** One muted line that says something the title doesn't (P1.5). */
+  /** One muted line that says something the title doesn't. */
   line?: string;
   /** The answers: base (36) buttons, the safe one first, at the trailing edge. */
   actions: ReactNode;

@@ -609,7 +609,7 @@ export function useAskProposalCard(
 
   return {
     busy,
-    /** Confirm is on its way: only the named action dims (P4). */
+    /** Confirm is on its way: only the named action dims. */
     accepting: confirming || accept.isPending,
     failure,
     confirm,

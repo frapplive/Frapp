@@ -69,14 +69,13 @@ let uploadKeys = 0;
 /**
  * Add photos (`spec/behavior/photos.md` § Screens; P3HAlbum's main action):
  * the album's pane turned to the add flow (`&panel=add`), its back crumb
- * going back to the album, since it holds a growing grid (rulebook § 2,
- * "Big things are big"). Two sources, as GroupMe's album and Google Photos'
- * shared album offer them: **Upload** (several at once, or dropped onto the
- * pane) and **From a channel** (a channel the whole chapter reads, then its
- * photos newest first, a page at a time, pressed to pick). Picks from both
- * are kept while the member switches between them, and the header's one
- * button adds them all, naming how many ("Add 12 photos"), up to
- * `ALBUM_ADD_MAX`.
+ * going back to the album, since it holds a growing grid.
+ * Two sources, as GroupMe's album and Google Photos' shared album offer
+ * them: **Upload** (several at once, or dropped onto the pane) and **From a
+ * channel** (a channel the whole chapter reads, then its photos newest first, a
+ * page at a time, pressed to pick). Picks from both are kept while the member
+ * switches between them, and the header's one button adds them all, naming how
+ * many ("Add 12 photos"), up to `ALBUM_ADD_MAX`.
  *
  * While it sends, the picks dim in place and the button reads Uploading; a
  * refusal is said in the error toast and the picks stay to try again.

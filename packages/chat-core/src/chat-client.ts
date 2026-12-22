@@ -247,7 +247,7 @@ function serverReasonOf(error: unknown): string | null {
 }
 
 /**
- * What a member reads for a chat call that failed (principles.md P2.3): the
+ * What a member reads for a chat call that failed: the
  * polls-off row, then the shared refusal map in `@repo/validation`, then what
  * the status means. The server's own sentence never reaches the screen unless
  * the map rewrote it, so "Forbidden resource" or a class-validator line can't

@@ -49,10 +49,9 @@ type Proof = { file: File; contentType: string; path: string | null };
 /**
  * Log hours (#6454 step 3D6, #7438; R15Profile, "Logging hours"): what you
  * did, the day, how long, and proof. Send for approval stays greyed until
- * each is there, proof included when the chapter asks for it (principle
- * 13): an officer's config says so up front; a member can't read it, so for
- * them it is greyed for proof once the API has said the chapter asks
- * (`proofRequired`).
+ * each is there, proof included when the chapter asks for it: an officer's
+ * config says so up front; a member can't read it, so for them it is greyed for
+ * proof once the API has said the chapter asks (`proofRequired`).
  *
  * Leaving by Escape or a click away keeps what was typed for the next open
  * (the draft lives with the hook); Cancel with something typed asks first.

@@ -11,11 +11,10 @@ import { S } from "./symbol";
 /**
  * The empty line: one muted line where the rows would be, and at most one
  * quiet action after it. A search that matched nothing, a quiet week, a list
- * with nothing in it yet. Never a card, never a picture, never a paragraph
- * (P1.3). Inside a Group it reads as the group's only row.
- * Changed in #8480 by stitch, 2026-12-20 (Paul's ask of 2026-12-20): the
- * one exception is an empty day in Month's side pane (`DayPane`), which
- * draws `DayArt` above the line.
+ * with nothing in it yet. Never a card, never a picture, never a paragraph.
+ * Inside a Group it reads as the group's only row. Changed in #8480 by stitch,
+ * 2026-12-20 (Paul's ask of 2026-12-20): the one exception is an empty day in
+ * Month's side pane (`DayPane`), which draws `DayArt` above the line.
  */
 export function EmptyLine({
   action,
@@ -41,11 +40,11 @@ export function EmptyLine({
 }
 
 /**
- * The error card: the one place a card survives (rulebook § 5). It says in
+ * The error card: the one place a card survives. It says in
  * plain words what happened and what to do, with one quiet button to try
- * again; never a status code or a server's message (P2.3). A part of a page
+ * again; never a status code or a server's message. A part of a page
  * that failed to load draws this where it would have been, so it never reads
- * as empty or zero (P5.9).
+ * as empty or zero.
  *
  * Hand it the failure (`error`) and it reads its line from the words both
  * apps share (`errorCopy`: no connection, signed out, your role can't, it
@@ -109,7 +108,7 @@ export function ErrorCard({
 }
 
 /**
- * Loading, in the shape of what loads (P4.3): the same group, the same row
+ * Loading, in the shape of what loads: the same group, the same row
  * heights, a bar where each line of text will be. Still, not shimmering: the
  * new look has four motion classes and none of them is a loop.
  */

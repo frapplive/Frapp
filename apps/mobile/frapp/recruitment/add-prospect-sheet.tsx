@@ -18,7 +18,7 @@ import { Sheet } from "../ui/sheet";
  * New prospect on the phone, web's `AddProspectDialog` in a sheet: one
  * name, with the same words. A name the chapter already has (409) is said
  * under the field, so the member can change it without starting over, and
- * closing keeps what was typed for the next open (rulebook § 4). The
+ * closing keeps what was typed for the next open. The
  * paid-write hold greys the header's button that opens this, as on web.
  */
 export function AddProspectSheet({

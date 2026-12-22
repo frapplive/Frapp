@@ -121,11 +121,11 @@ export function DialogCancel({
 /**
  * A dialog: centred, for a short question (rename, confirm, discard, "Ask to
  * be excused"). It opens on the thing to do: a title, at most one muted line,
- * then the control or the buttons, compact and on the right (P1.5). A solid
+ * then the control or the buttons, compact and on the right. A solid
  * raised layer with the dialog shadow over a dimmed, softly blurred window.
  *
  * Anything that scrolls, holds a growing list or shows a whole record is a
- * pane, not a dialog (rulebook § 2). Focus is trapped inside while it is
+ * pane, not a dialog. Focus is trapped inside while it is
  * open and returns to what opened it; Escape and a click on the dim close it.
  * A form dialog passes `changed` (or its child calls `useDialogChanged`), so
  * Escape, a click outside and `DialogCancel` ask "Discard your changes?"

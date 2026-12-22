@@ -313,7 +313,7 @@ export function AddPhotosSheet({
       ) : null}
       {choosing ? (
         // From a channel's pick, in the sheet's place: the list, with its
-        // search line past eight, as every pick does (rulebook § 9).
+        // search line past eight, as every pick does.
         <PickerList
           value={channelId}
           options={channelOptions}

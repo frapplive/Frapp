@@ -20,6 +20,7 @@ import type { GifService } from './gif.service';
 import type { LegalAcceptanceService } from './legal-acceptance.service';
 import type { MemberService } from './member.service';
 import type { NewFrappPreviewService } from './new-frapp-preview.service';
+import type { ReleaseRingService } from './release-ring.service';
 import type { NotificationService } from './notification.service';
 import type { NotificationActionService } from './notification-action.service';
 import type { RbacService } from './rbac.service';
@@ -96,6 +97,9 @@ function build() {
       },
     ]),
   };
+  const releaseRings = {
+    ringOf: jest.fn().mockResolvedValue({ ring: 'beta' }),
+  };
   const gifs = {
     availability: jest
       .fn()
@@ -122,6 +126,7 @@ function build() {
   const service = new BootstrapService(
     users as unknown as UserService,
     newFrappPreview as unknown as NewFrappPreviewService,
+    releaseRings as unknown as ReleaseRingService,
     rbac as unknown as RbacService,
     legalAcceptance as unknown as LegalAcceptanceService,
     chapters as unknown as ChapterService,
@@ -182,6 +187,7 @@ describe('BootstrapService', () => {
       legal_acceptance: { accepted: true },
       whats_new: { seen_version: '2026.11.12' },
       new_frapp_preview: { allowed: true, on: true, notice_seen: false },
+      release_ring: { ring: 'beta' },
       chapters: [{ chapter_id: CHAPTER }],
       current_chapter: { id: CHAPTER, logo_url: null },
       settings: { theme: 'dark' },

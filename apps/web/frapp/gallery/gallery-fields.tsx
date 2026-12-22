@@ -45,7 +45,7 @@ function Fields() {
   const [query, setQuery] = useState("");
   const [days, setDays] = useState("7");
   const [typed, setTyped] = useState("de");
-  // The error waits for blur: nothing is said while it is being typed (P4.5).
+  // The error waits for blur: nothing is said while it is being typed.
   const phoneError =
     phoneLeft && phone.replace(/\D/g, "").length !== 10
       ? "Enter the ten digits of a phone number."

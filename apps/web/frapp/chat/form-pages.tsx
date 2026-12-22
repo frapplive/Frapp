@@ -55,7 +55,7 @@ import { exportEntries } from "./export-entries";
  * answer, or its creator's Responses. Today's chat opens both over the
  * conversation in a dialog (`components/chat/form-fill-dialog.tsx`,
  * `form-responses-dialog.tsx`); the new look docks a whole record or form in
- * place and keeps dialogs for a short question (rulebook § 2), so here it is
+ * place and keeps dialogs for a short question, so here it is
  * the one pane beside the conversation, as a thread, Pinned and the plus's
  * forms are, the way Slack opens a workflow's form beside the channel and
  * Google Forms reads one page of questions.
@@ -249,7 +249,7 @@ function FormFillPane({
             ) : null}
           </div>
           {questions}
-          {/* A long form also ends with its commit (rulebook § 9), with what
+          {/* A long form also ends with its commit, with what
               stopped the last press beside it. */}
           {fill.problemLine || (commit && fill.loaded) ? (
             <div className="fr:flex fr:flex-wrap fr:items-center fr:justify-end fr:gap-3">
@@ -478,7 +478,7 @@ function QuestionField({
  * option's count with a bar, each text answer listed), each person's
  * answers (Individual), who hasn't answered yet, and Export (CSV, Excel, or
  * a copy for Google Sheets, through Reports' own export). The two views are
- * the header's switch, where a page's views live (rulebook § 2).
+ * the header's switch, where a page's views live.
  */
 function FormResponsesPane({
   messageId,

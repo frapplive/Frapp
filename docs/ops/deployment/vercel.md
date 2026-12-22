@@ -95,6 +95,12 @@ In each Vercel project → Settings → Domains:
 | `frapp-web`     | `app.frapp.live`                |
 | `frapp-landing` | `frapp.live` + `www.frapp.live` |
 
+`beta.app.frapp.live` holds the build the beta ring gets ([`release-rings.md` § On the web](../../../spec/behavior/release-rings.md#on-the-web)).
+It is an alias each production deploy moves (`assign-vercel-alias.mjs`), not a domain of the project: a project
+domain would follow every promoted deployment. Members never see it, because `app.frapp.live` hands a beta
+browser's requests to it (`apps/web/lib/release-ring.js`). To take a bad build away from the beta ring, point the alias at
+an older deployment.
+
 `www.frapp.live` serves the landing. `frapp.live` is a redirect domain: Vercel answers it with its
 default 307 to `www.frapp.live` and keeps the path (read from the project's domain list,
 2026-09-28).
@@ -115,9 +121,8 @@ landing reskin had been on `main` for ten days while `www.frapp.live` still serv
 #### Staging hostnames
 
 CI aliases these after each staging upload (`deploy-staging.yml` →
-`ensure-vercel-staging-alias.mjs`), pointing each hostname at the deployment id that the upload
-step printed. The workflow fails on an empty id rather than letting the script fall back to its
-`githubCommitSha` search, which can exit 0 having aliased nothing. Dashboard Preview + `main`
+`assign-vercel-alias.mjs`), pointing each hostname at the deployment id that the upload
+step printed, and fails on an empty id. Dashboard Preview + `main`
 branch filters are leftover from the Git integration and do not attach hostnames any more.
 
 | Project         | Domain                   |

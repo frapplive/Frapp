@@ -92,7 +92,7 @@ export function LogContact({
  * The longer way (web's Log a contact dialog, as a sheet): the other kinds,
  * each logged today with one press, then which kind, which day (today back
  * to 120 days) and a note. Closing it keeps what was typed for this
- * prospect (rulebook § 4); logging drops it.
+ * prospect; logging drops it.
  */
 function LogContactSheet({
   candidate,

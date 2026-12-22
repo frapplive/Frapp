@@ -31,10 +31,10 @@ import { isTextEntry } from "./text-entry";
  * the composer where there is one (`useFootCleared`), for something that has just left the screen ("Deleted", "Moved to Minutes"),
  * with at most one action, usually Undo.
  *
- * It is never the only sign of a success the screen itself could show
- * (P4.7), and never a stack: a new one replaces the one showing. It leaves
- * on its own after five seconds and waits while it is hovered or focused;
- * a `lasting` one stays until its Dismiss is pressed.
+ * It is never the only sign of a success the screen itself could show, and
+ * never a stack: a new one replaces the one showing. It leaves on its own after
+ * five seconds and waits while it is hovered or focused; a `lasting` one stays
+ * until its Dismiss is pressed.
  *
  * Something the member did that failed is an error toast (`errorToast`,
  * Paul, 2026-12-21, #8544), the phone's on web: the problem symbol in the

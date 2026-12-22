@@ -41,7 +41,7 @@ type Open =
  * another and, only when no file uses it, deletes it (§ Taxonomy Admin).
  * Rename and merge are the dialogs a file's own menu opens
  * (`backwork-dialogs.tsx`), so each job has one form. A pane, not a
- * dialog: it holds a list that grows with the library (rulebook § 2).
+ * dialog: it holds a list that grows with the library.
  */
 export function BackworkCleanupPane({
   hold,

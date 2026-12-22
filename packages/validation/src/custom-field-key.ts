@@ -6,7 +6,7 @@ const KEY_MAX_LENGTH = 64;
 
 /**
  * The key for a new custom field, derived from its name so the
- * officer never types one (principles.md P2.2): `"Pledge Educator"` becomes
+ * officer never types one: `"Pledge Educator"` becomes
  * `pledge_educator`, and a key the chapter already uses gets `_2`, `_3`, ….
  * The API accepts `^[a-z0-9_]+$`; a name with no letters or digits falls back
  * to `fallback`.

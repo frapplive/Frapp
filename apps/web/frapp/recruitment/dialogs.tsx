@@ -25,10 +25,10 @@ import { Field, TextField } from "../ui/field";
 import { Picker } from "../ui/picker";
 
 /**
- * New prospect: one name, in a centred dialog, as a short question is
- * (rulebook § 9), with today's words. A name the chapter already has (409)
- * is said under the field, so the member can change it without starting
- * over, and closing keeps what was typed for the next open (rulebook § 4).
+ * New prospect: one name, in a centred dialog, as a short question is, with
+ * today's words. A name the chapter already has (409) is said under the field,
+ * so the member can change it without starting over, and closing keeps what was
+ * typed for the next open.
  */
 export function AddProspectDialog({
   open,

@@ -29,11 +29,10 @@ import { useShellAccess } from "./use-shell-access";
  * arranged in the current app (`lib/quick-actions`), or its first six.
  *
  * The ask line is a door, not a field: it opens Frapp Intelligence's page
- * (`/ask`, 3E5), which takes the words, so nothing is typed here
- * (principle 21). It is drawn only for someone who has Frapp Intelligence,
- * by the Ask page's own answer (`useMayAsk`: the server has AI, the chapter
- * has it on, the role may use it), so with AI off it never opens a page
- * that has no field.
+ * (`/ask`, 3E5), which takes the words, so nothing is typed here. It is drawn
+ * only for someone who has Frapp Intelligence, by the Ask page's own answer
+ * (`useMayAsk`: the server has AI, the chapter has it on, the role may use it),
+ * so with AI off it never opens a page that has no field.
  *
  * Where each tile opens is `newActionPath`. Not built: arranging the set
  * (press and hold in the current app), which is the plus's own piece of a

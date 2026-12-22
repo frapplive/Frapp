@@ -21,7 +21,7 @@ import { usePointWords } from "@repo/hooks/use-point-words";
  * stops changing. Pausing has no button: leaving the app is the pause and
  * coming back the resume (`spec/behavior/study-sessions.md` § Anti-Distraction),
  * so the status line says which it is, as a symbol with its word, never a
- * colour alone (principle 7).
+ * colour alone.
  */
 export function SessionPane({
   seconds,
