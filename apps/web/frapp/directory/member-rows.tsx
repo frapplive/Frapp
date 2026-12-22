@@ -107,10 +107,12 @@ export function MemberRows({
       })}
     </Group>
   );
-  if (!laid?.wide) return group;
+  // One shape with or without the headings: they arrive once the list has
+  // been measured, and rows drawn anew under them would leave a member's card
+  // hanging from a row that is gone.
   return (
     <div className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1">
-      <ColumnHeadings words={laid.words} />
+      {laid?.wide ? <ColumnHeadings words={laid.words} /> : null}
       {group}
     </div>
   );

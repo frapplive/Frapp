@@ -4,6 +4,7 @@ import {
   type RefObject,
   useCallback,
   useContext,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -15,6 +16,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import { useKeptMemory } from "@repo/hooks/kept-view";
 import type { ScreenScroll } from "@/lib/screen-scroll";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
@@ -51,6 +53,81 @@ export function useScrollToView(): (node: View | null) => void {
 /** The room left above a view scrolled to, so what is over it still shows. */
 const SCROLLED_ROOM = space[16];
 
+/**
+ * Scrolls `list` as near `target` as its rows allow, and answers where that
+ * is: past its end an iPhone would show nothing.
+ */
+function scrollNear(
+  list: ScrollView | null,
+  { viewport, content }: ScreenScroll,
+  target: number,
+): number {
+  if (viewport === 0) return 0;
+  const y = Math.min(target, Math.max(0, content - viewport));
+  list?.scrollTo({ y, animated: false });
+  return y;
+}
+
+/**
+ * Keeps where a list was scrolled under `name`, and puts it back there when
+ * the list is opened again (#8669), as web's `useKeptScroll` does. The rows
+ * may still be loading, so it holds the place as they arrive, until they
+ * reach it, the member scrolls, or something else moves the list. Another
+ * name on the same screen (Actives, then Alumni) opens at its own place.
+ *
+ * `at` is where the content is now. `moved` is told each change of it, with
+ * what it was; `letGo` is the start of the member's own drag.
+ */
+function useKeptPlace(
+  scroller: RefObject<ScrollView | null>,
+  at: RefObject<ScreenScroll>,
+  name: string | undefined,
+): { moved: (was: ScreenScroll) => void; letGo: () => void } {
+  const { read, write } = useKeptMemory();
+  const key = name === undefined ? null : `scroll:${name}`;
+  /** Where it is still to be put, or `null` once it is there. */
+  const target = useRef<number | null>(null);
+  /** Where it was last put on the way there. */
+  const placed = useRef(0);
+  const shown = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const switched = shown.current !== null && shown.current !== key;
+    shown.current = key;
+    if (key === null) return;
+    target.current = read<number>(key) ?? (switched ? 0 : null);
+    if (target.current === null) return;
+    // The size known here is still the last list's, so this isn't the end of
+    // it: the new rows say their own size next.
+    placed.current = scrollNear(scroller.current, at.current, target.current);
+  }, [key, read, scroller, at]);
+
+  return {
+    moved: (was) => {
+      if (key === null) return;
+      const { y, viewport, content } = at.current;
+      if (target.current !== null) {
+        if (content !== was.content || viewport !== was.viewport) {
+          placed.current = scrollNear(
+            scroller.current,
+            at.current,
+            target.current,
+          );
+          if (viewport > 0 && placed.current === target.current)
+            target.current = null;
+          return;
+        }
+        if (Math.abs(y - placed.current) <= 1) return;
+        target.current = null;
+      }
+      // Pulled past its top, it is at its top.
+      write(key, Math.max(0, y));
+    },
+    letGo: () => {
+      target.current = null;
+    },
+  };
+}
+
 type ScreenProps = {
   /** The screen's `Header`. */
   header?: ReactNode;
@@ -75,6 +152,13 @@ type ScreenProps = {
    */
   scrollRef?: RefObject<ScrollView | null>;
   onScroll?: (scroll: ScreenScroll) => void;
+  /**
+   * Names the list the screen holds (`directory:actives`, a folder), so
+   * opening it again finds it scrolled where it was, as web's `PaneBody`
+   * does. A place's pushed list has one; a tab's stays mounted, and a form or
+   * a record leaves it out.
+   */
+  keep?: string;
   /** Drawn over the content, outside its scroll view: it never moves a row. */
   overlay?: ReactNode;
   /**
@@ -106,6 +190,7 @@ export function Screen({
   bleed = false,
   scrollRef,
   onScroll,
+  keep,
   overlay,
   refreshable = false,
   children,
@@ -118,11 +203,15 @@ export function Screen({
   // Where the content is: kept whole, so a layout or a size change reports
   // as a scroll does, and a list that never scrolled still says its size.
   const at = useRef<ScreenScroll>({ y: 0, viewport: 0, content: 0 });
+  const kept = useKeptPlace(scroller, at, keep);
   const tell = (change: Partial<ScreenScroll>) => {
-    at.current = { ...at.current, ...change };
+    const was = at.current;
+    at.current = { ...was, ...change };
     onScroll?.(at.current);
+    kept.moved(was);
   };
-  const report = onScroll
+  const followed = onScroll !== undefined || keep !== undefined;
+  const report = followed
     ? (event: NativeSyntheticEvent<NativeScrollEvent>) => {
         const { contentOffset, layoutMeasurement, contentSize } =
           event.nativeEvent;
@@ -152,14 +241,15 @@ export function Screen({
       innerViewRef={inner}
       onScroll={report}
       onLayout={
-        onScroll
+        followed
           ? (event) => tell({ viewport: event.nativeEvent.layout.height })
           : undefined
       }
       onContentSizeChange={
-        onScroll ? (_width, height) => tell({ content: height }) : undefined
+        followed ? (_width, height) => tell({ content: height }) : undefined
       }
-      scrollEventThrottle={onScroll ? 16 : undefined}
+      onScrollBeginDrag={keep === undefined ? undefined : kept.letGo}
+      scrollEventThrottle={followed ? 16 : undefined}
       style={styles.fill}
       contentContainerStyle={[
         styles.content,

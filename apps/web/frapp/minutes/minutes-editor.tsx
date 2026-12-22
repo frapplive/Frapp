@@ -106,8 +106,7 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
     : ready && !ready.isDraft
       ? meetingMinutesWebHref(meetingId)
       : PLACE_PATHS.calendar;
-  const back = () =>
-    elsewhere ? router.push(elsewhere.goBack()) : closeToAddress(parent);
+  const back = () => (elsewhere ? elsewhere.goBack() : closeToAddress(parent));
 
   // Posted minutes lose an edit on leaving; a draft saves itself as it goes
   // (`useMinutesEditor` sends what waits as the page closes), unless someone

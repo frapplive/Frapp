@@ -22,7 +22,7 @@ import {
   moreLabel,
 } from "@repo/validation";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
-import { useOpenedFrom } from "../shell/place-address";
+import { useLeadOn, useOpenedFrom } from "../shell/place-address";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -93,22 +93,23 @@ export function ResourceFile({
   // do, once the minutes read says where that is.
   const minutesHref =
     doc && minutes && menu.minutesSettled ? menu.fileHref(doc) : null;
+  const leadOn = useLeadOn();
   useEffect(() => {
-    if (minutesHref) router.replace(minutesHref);
-  }, [minutesHref, router]);
+    if (minutesHref) router.replace(leadOn(minutesHref));
+  }, [minutesHref, router, leadOn]);
 
-  // Back to the place in Resources it was opened from, a search over the top
-  // of Documents included (#8644); its own folder when a link, a chat or
-  // Find opened it.
+  // Back to where it was opened from (#8644): the place in Resources, a
+  // search over the top of Documents included, or a chat; its own folder
+  // when a link opened it.
   const from = useOpenedFrom();
   const openedOver =
-    index && from?.path === PLACE_PATHS.resources
-      ? placeLabelAt(index, from.address)
-      : undefined;
+    from?.path === PLACE_PATHS.resources
+      ? index && placeLabelAt(index, from.address)
+      : from?.title;
   const place = index && doc ? resourcePlaceOf(index, doc) : null;
   const back =
     from && openedOver
-      ? { to: openedOver, onBack: () => router.push(from.goBack()) }
+      ? { to: openedOver, onBack: from.goBack }
       : {
           to: place?.label ?? RESOURCES_WORDS.documents,
           onBack: () =>

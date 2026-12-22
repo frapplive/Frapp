@@ -26,7 +26,7 @@ import {
   PLACE_PATHS,
   shellPage,
 } from "../shell/pages";
-import { useCameBack } from "../shell/place-address";
+import { useCameBack, useSettleHere } from "../shell/place-address";
 import { NewButton, PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { ViewSwitch } from "../ui/segments";
@@ -154,6 +154,7 @@ export function CalendarPage({
   }, [day, dayEntry.rows]);
   useRegisterDayItems(dayItems);
   const permissions = useMyPermissions();
+  const settle = useSettleHere();
   const canCreate = canAll(
     EVENT_CREATE_PERMISSIONS,
     permissions.data?.permissions,
@@ -228,7 +229,11 @@ export function CalendarPage({
   }
 
   return (
-    <Pane hidden={hidden} {...{ [PANEL_LIST_MARK]: "" }}>
+    <Pane
+      hidden={hidden}
+      onClickCapture={settle}
+      {...{ [PANEL_LIST_MARK]: "" }}
+    >
       <PaneHeader
         title={page.title}
         views={

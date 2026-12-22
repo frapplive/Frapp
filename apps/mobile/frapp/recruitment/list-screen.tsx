@@ -259,6 +259,7 @@ export function RecruitmentListScreen() {
   return (
     <Screen
       refreshable
+      keep={`recruitment:${view}`}
       header={
         <Header
           lead="back"

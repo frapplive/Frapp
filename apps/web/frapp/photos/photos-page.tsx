@@ -30,6 +30,7 @@ import {
 } from "@/lib/address/address";
 import { toastLine } from "../root/toast-bridge";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
+import { useRecordBack } from "../shell/place-address";
 import { useShellAccess } from "../shell/use-shell-access";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -99,7 +100,10 @@ export function PhotosPage() {
   // reopens what was closed (`@/lib/address/address`).
   const openAlbum = (id: string) =>
     pushAddress({ [A.album]: id, [A.panel]: null });
-  const closeAlbum = () => closeAddress([A.album, A.panel]);
+  const albumBack = useRecordBack({
+    to: PHOTOS_COPY.title,
+    onBack: () => closeAddress([A.album, A.panel]),
+  });
   const openAdd = () => pushAddress({ [A.panel]: ADD_PANEL });
   const closeAdd = () => closeAddress([A.panel]);
 
@@ -132,7 +136,7 @@ export function PhotosPage() {
     setBusyId(album.id);
     try {
       await deleteAlbum.mutateAsync(album.id);
-      if (openId === album.id) closeAlbum();
+      if (openId === album.id) albumBack.onBack();
     } catch (error) {
       toast({
         line: toastLine(
@@ -197,7 +201,7 @@ export function PhotosPage() {
               key={openId}
               albumId={openId}
               knownTitle={knownTitle}
-              onBack={closeAlbum}
+              back={albumBack}
               onAdd={openAdd}
               onRename={rename}
               onDelete={(album) =>
