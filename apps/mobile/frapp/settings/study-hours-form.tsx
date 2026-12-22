@@ -30,9 +30,6 @@ import { tellAs } from "../ui/toast";
 
 const tell = tellAs("study-hours-form: line");
 
-/** The list of people stands this tall and scrolls, so the hours stay near. */
-const LIST_HEIGHT = size.row * 4.5;
-
 type Form = ReturnType<typeof useStudyHoursForm>;
 
 /**
@@ -117,11 +114,13 @@ function Who({ form }: { form: Form }) {
         retrying={read.isFetching}
       />
     ) : (
-      <Skeleton label={WORDS.formTitle}>
-        <SkeletonRow size="base" />
-        <SkeletonRow size="base" />
-        <SkeletonRow size="base" />
-      </Skeleton>
+      <View style={styles.people}>
+        <Skeleton label={WORDS.formTitle}>
+          <SkeletonRow size="base" />
+          <SkeletonRow size="base" />
+          <SkeletonRow size="base" />
+        </Skeleton>
+      </View>
     );
   }
   return (
@@ -147,7 +146,9 @@ function Who({ form }: { form: Form }) {
         ))}
       </View>
       {found.length === 0 ? (
-        <EmptyLine line={WORDS.nobodyFound} />
+        <View style={styles.people}>
+          <EmptyLine line={WORDS.nobodyFound} />
+        </View>
       ) : (
         <ScrollView
           nestedScrollEnabled
@@ -219,7 +220,9 @@ function PersonLine({
 const styles = StyleSheet.create({
   form: { gap: space[4], paddingBottom: space[4] },
   groups: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
-  people: { maxHeight: LIST_HEIGHT },
+  // One height however many are found, so the sheet, and the search in it,
+  // stay still while a name is typed.
+  people: { height: size.pickerList },
   person: {
     flexDirection: "row",
     alignItems: "center",

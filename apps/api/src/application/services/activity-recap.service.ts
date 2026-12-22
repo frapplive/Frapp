@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { isModuleEnabled } from '@repo/validation';
+import { addIsoDays } from '@repo/formatting';
+import { FALLBACK_TIME_ZONE, isModuleEnabled } from '@repo/validation';
 import { ATTENDANCE_REPOSITORY } from '#domain/repositories/attendance.repository.interface';
 import type { IAttendanceRepository } from '#domain/repositories/attendance.repository.interface';
 import { TaskStatus } from '#domain/entities/task.entity';
@@ -69,11 +70,6 @@ function calendarDay(localMidnight: Date): string {
   return isoDay(new Date(localMidnight.getTime() + DAY_MS / 2));
 }
 
-/** `YYYY-MM-DD` plus `days`. */
-function addDays(day: string, days: number): string {
-  return isoDay(new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS));
-}
-
 /**
  * The recap's week from what the client sent. A week that crosses a clock
  * change is an hour longer or shorter than seven days, so the client's own
@@ -133,6 +129,8 @@ export class ActivityRecapService {
       weekStart?: Date;
       lastWeekStart?: Date;
       firstDay?: string;
+      /** The client's, for study at an event set by day. */
+      timeZone?: string;
       now?: Date;
     } = {},
   ): Promise<ActivityRecap> {
@@ -183,6 +181,7 @@ export class ActivityRecapService {
           this.studyHours.minutesIn(chapterId, userId, {
             from: window.start,
             to: window.end,
+            timeZone: options.timeZone ?? FALLBACK_TIME_ZONE,
           }),
         ),
       ]);
@@ -286,7 +285,7 @@ export class ActivityRecapService {
     { firstDay }: Window,
   ): Promise<number> {
     const startDate = firstDay;
-    const endDate = addDays(firstDay, 6);
+    const endDate = addIsoDays(firstDay, 6);
     const entries = await this.serviceEntryService.findByChapterFiltered(
       chapterId,
       { userId, startDate, endDate },

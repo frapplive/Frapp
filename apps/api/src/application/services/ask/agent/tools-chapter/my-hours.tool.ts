@@ -9,10 +9,10 @@ import type {
   AgentToolContext,
   AgentToolResult,
 } from '../agent-tool';
+import { durationWords } from '#domain/utils/duration-words';
 import {
   count,
   dayArg,
-  duration,
   fitRows,
   found,
   listSourceId,
@@ -90,20 +90,20 @@ export class MyHoursAgentTool implements AgentReadTool<Args> {
     const range = `from ${longDay(days.from, timeZone)} to ${longDay(days.to, timeZone)}`;
     const summary = [
       `Service entries you logged ${range}: ${entries.length}.`,
-      `Approved service in that range: ${duration(minutesOf('APPROVED'))}.`,
-      `Service waiting for approval in that range: ${duration(minutesOf('PENDING'))}.`,
+      `Approved service in that range: ${durationWords(minutesOf('APPROVED'))}.`,
+      `Service waiting for approval in that range: ${durationWords(minutesOf('PENDING'))}.`,
     ];
     const { service, study } = standing;
     if (service) {
       summary.push(
-        `Your approved service time this semester: ${duration(service.approved_minutes)}.`,
+        `Your approved service time this semester: ${durationWords(service.approved_minutes)}.`,
       );
       if (service.goal_minutes !== null) {
         summary.push(
-          `Your service goal this semester: ${duration(service.goal_minutes)}.`,
+          `Your service goal this semester: ${durationWords(service.goal_minutes)}.`,
           service.approved_minutes >= service.goal_minutes
             ? 'You have reached your service goal.'
-            : `You need ${duration(service.goal_minutes - service.approved_minutes)} more of approved service to reach your goal.`,
+            : `You need ${durationWords(service.goal_minutes - service.approved_minutes)} more of approved service to reach your goal.`,
         );
       }
     }
@@ -115,7 +115,7 @@ export class MyHoursAgentTool implements AgentReadTool<Args> {
       .sort((a, b) => b.date.localeCompare(a.date))
       .map(
         (entry) =>
-          `${longDay(entry.date, timeZone)}: ${duration(entry.duration_minutes)} of service, ${STATUS_WORDS[entry.status]}${entry.description ? `, ${quoted(entry.description)}` : ''}.`,
+          `${longDay(entry.date, timeZone)}: ${durationWords(entry.duration_minutes)} of service, ${STATUS_WORDS[entry.status]}${entry.description ? `, ${quoted(entry.description)}` : ''}.`,
       );
     const shown = fitRows(summary, rows, ENTRIES_LIMIT);
     const cut = rows.length - shown.length;

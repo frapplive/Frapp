@@ -52,6 +52,8 @@ const seed = () => ({
   ],
 });
 
+const ZONE = 'America/New_York';
+
 describe('SupabaseStudyHoursRepository — tenant scope', () => {
   const entry = { id: 'attendance-1', minutes: 60 };
   let harness: TenantHarness;
@@ -77,6 +79,7 @@ describe('SupabaseStudyHoursRepository — tenant scope', () => {
         {
           from: new Date('2026-12-13T05:00:00.000Z'),
           to: new Date('2026-12-20T05:00:00.000Z'),
+          timeZone: ZONE,
         },
         [USER_SHARED],
       ),
@@ -93,6 +96,7 @@ describe('SupabaseStudyHoursRepository — tenant scope', () => {
           p_user_ids: [USER_SHARED],
           // Three hours: when a timer nobody stopped stops itself.
           p_timer_cap: 180,
+          p_time_zone: ZONE,
         },
       },
     ]);
@@ -100,13 +104,13 @@ describe('SupabaseStudyHoursRepository — tenant scope', () => {
 
   it('entries reads nobody for an empty list, never everybody', async () => {
     await expect(
-      repo.entries(CHAPTER_B, { from: null, to: null }, []),
+      repo.entries(CHAPTER_B, { from: null, to: null, timeZone: ZONE }, []),
     ).resolves.toEqual([]);
     expect(harness.rpcCalls).toEqual([]);
   });
 
   it('entries with no list and no ends asks for everyone, all time', async () => {
-    await repo.entries(CHAPTER_B, { from: null, to: null });
+    await repo.entries(CHAPTER_B, { from: null, to: null, timeZone: ZONE });
 
     expect(harness.rpcCalls[0].args).toMatchObject({
       p_from: null,
@@ -120,6 +124,7 @@ describe('SupabaseStudyHoursRepository — tenant scope', () => {
       repo.totals(CHAPTER_B, {
         from: new Date('2026-09-02T00:00:00.000Z'),
         to: null,
+        timeZone: ZONE,
       }),
     );
 
@@ -131,6 +136,7 @@ describe('SupabaseStudyHoursRepository — tenant scope', () => {
         p_from: '2026-09-02T00:00:00.000Z',
         p_to: null,
         p_timer_cap: 180,
+        p_time_zone: ZONE,
       },
     });
   });
@@ -218,12 +224,12 @@ describe('SupabaseStudyHoursRepository — tenant scope', () => {
     [
       'study_hours_entries',
       (r: SupabaseStudyHoursRepository) =>
-        r.entries(CHAPTER_A, { from: null, to: null }),
+        r.entries(CHAPTER_A, { from: null, to: null, timeZone: ZONE }),
     ],
     [
       'study_hours_totals',
       (r: SupabaseStudyHoursRepository) =>
-        r.totals(CHAPTER_A, { from: null, to: null }),
+        r.totals(CHAPTER_A, { from: null, to: null, timeZone: ZONE }),
     ],
     [
       'end_study_hour_requirement',

@@ -95,6 +95,12 @@ export function StudyHoursForm({
   );
 }
 
+/**
+ * One height however many are found, so the dialog, and the search in it,
+ * stay still while a name is typed.
+ */
+const PEOPLE_CLASS = "fr:h-picker-list fr:overflow-y-auto";
+
 /** Who: a search, the groups one press picks, then everyone, each ticked. */
 function Who({ form }: { form: Form }) {
   const { read, found, groups, draft } = form;
@@ -108,13 +114,15 @@ function Who({ form }: { form: Form }) {
         retrying={read.isFetching}
       />
     ) : (
-      <Skeleton label={WORDS.formTitle}>
-        <Group>
-          <SkeletonRow size="compact" />
-          <SkeletonRow size="compact" />
-          <SkeletonRow size="compact" />
-        </Group>
-      </Skeleton>
+      <div className={PEOPLE_CLASS}>
+        <Skeleton label={WORDS.formTitle}>
+          <Group>
+            <SkeletonRow size="compact" />
+            <SkeletonRow size="compact" />
+            <SkeletonRow size="compact" />
+          </Group>
+        </Skeleton>
+      </div>
     );
   }
   return (
@@ -139,43 +147,41 @@ function Who({ form }: { form: Form }) {
           </Chip>
         ))}
       </div>
-      {found.length === 0 ? (
-        <EmptyLine>{WORDS.nobodyFound}</EmptyLine>
-      ) : (
-        <Group
-          role="group"
-          aria-label={WORDS.formTitle}
-          className="fr:max-h-picker-list fr:overflow-y-auto"
-        >
-          {found.map((person) => (
-            <Checkbox
-              key={person.userId}
-              boxAt="end"
-              track="Study hours pick: person"
-              checked={draft.userIds.has(person.userId)}
-              onCheckedChange={() => form.toggle(person.userId)}
-              className="fr:min-h-row-compact fr:border-t fr:border-line fr:px-control-inset fr:first:border-t-0"
-            >
-              <span className="fr:flex fr:items-center fr:gap-3 fr:py-1">
-                <Face
-                  size="small"
-                  name={person.name}
-                  src={person.avatarUrl}
-                  tint={avatarTintFor(person.userId)}
-                />
-                <span className="fr:min-w-0 fr:flex-1 fr:truncate">
-                  {person.name}
-                </span>
-                {person.owes ? (
-                  <span className="fr:shrink-0 fr:text-meta fr:text-text-muted">
-                    {person.owes}
+      <div className={PEOPLE_CLASS}>
+        {found.length === 0 ? (
+          <EmptyLine>{WORDS.nobodyFound}</EmptyLine>
+        ) : (
+          <Group role="group" aria-label={WORDS.formTitle}>
+            {found.map((person) => (
+              <Checkbox
+                key={person.userId}
+                boxAt="end"
+                track="Study hours pick: person"
+                checked={draft.userIds.has(person.userId)}
+                onCheckedChange={() => form.toggle(person.userId)}
+                className="fr:min-h-row-compact fr:border-t fr:border-line fr:px-control-inset fr:first:border-t-0"
+              >
+                <span className="fr:flex fr:items-center fr:gap-3 fr:py-1">
+                  <Face
+                    size="small"
+                    name={person.name}
+                    src={person.avatarUrl}
+                    tint={avatarTintFor(person.userId)}
+                  />
+                  <span className="fr:min-w-0 fr:flex-1 fr:truncate">
+                    {person.name}
                   </span>
-                ) : null}
-              </span>
-            </Checkbox>
-          ))}
-        </Group>
-      )}
+                  {person.owes ? (
+                    <span className="fr:shrink-0 fr:text-meta fr:text-text-muted">
+                      {person.owes}
+                    </span>
+                  ) : null}
+                </span>
+              </Checkbox>
+            ))}
+          </Group>
+        )}
+      </div>
     </>
   );
 }

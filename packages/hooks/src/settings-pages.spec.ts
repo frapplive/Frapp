@@ -300,10 +300,22 @@ describe("addresses of a page's own views (3F4–3F6)", () => {
   it("drops a view that isn't one, and reads ?item= as given", () => {
     expect(settingsPageView("nope")).toBeUndefined();
     expect(settingsPageView(["mark"])).toBeUndefined();
-    expect(settingsPageItem("tier-1")).toBe("tier-1");
-    expect(settingsPageItem(" ")).toBeUndefined();
-    expect(settingsPageItem(["a", "b"])).toBeUndefined();
+    expect(settingsPageItem("tier-1", "tier")).toBe("tier-1");
+    expect(settingsPageItem(" ", "tier")).toBeUndefined();
+    expect(settingsPageItem(["a", "b"], "tier")).toBeUndefined();
   });
+
+  it.each(["study-zones", "goal-study"])(
+    "opens Study hours from a kept ?view=%s, without what that view named",
+    (gone) => {
+      expect(
+        settingsAddress(
+          "/settings/chapter/points",
+          `tab=study&view=${gone}&item=zone-1`,
+        ),
+      ).toMatchObject({ view: "study-hours", item: undefined });
+    },
+  );
 
   it.each(
     SETTINGS_INDEX.filter((entry) => entry.home.view).map(

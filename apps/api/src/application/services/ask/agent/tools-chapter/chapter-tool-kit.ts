@@ -104,17 +104,6 @@ export function percent(part: number, whole: number): string | null {
   return whole > 0 ? `${Math.round((part / whole) * 100)}%` : null;
 }
 
-/** "2 hours 30 minutes", "45 minutes", "3 hours". */
-export function duration(minutes: number): string {
-  const whole = Math.max(0, Math.round(minutes));
-  const hours = Math.floor(whole / 60);
-  const rest = whole % 60;
-  if (hours === 0) return count(rest, 'minute');
-  return rest === 0
-    ? count(hours, 'hour')
-    : `${count(hours, 'hour')} ${count(rest, 'minute')}`;
-}
-
 /**
  * Text a member wrote (a task's title, an event's name, a reason), on one
  * line and inside quotation marks, with its own quotation marks made single.

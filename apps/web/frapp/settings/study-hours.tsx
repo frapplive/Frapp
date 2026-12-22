@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
   SETTINGS_WINDOW_WORDS,
@@ -10,7 +10,11 @@ import {
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
 import { useMemberMessage, type MemberPageSay } from "@repo/hooks/member-page";
-import { studyHoursAddress } from "@repo/hooks/points-tools";
+import {
+  STUDY_SEMESTER_PARAM,
+  hoursTabAddress,
+  studyHoursAddress,
+} from "@repo/hooks/points-tools";
 import {
   STUDY_HOURS_WORDS as WORDS,
   canManageStudyHours,
@@ -29,9 +33,9 @@ import {
   type StudyHoursPageView,
 } from "@repo/hooks/study-hours-page";
 import { eventWebHref, moreLabel } from "@repo/validation";
-import { goWithinPage } from "@/lib/address/address";
+import { closeToAddress, pushAddressHref } from "@/lib/address/address";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { TakeOffStudyDialog } from "../profile/study-list";
+import { SessionMore, TakeOffStudyDialog } from "../profile/study-list";
 import { chatAddress } from "../shell/open-channel";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import { Button } from "../ui/button";
@@ -67,13 +71,13 @@ const SAY: MemberPageSay = {
 };
 
 /** The row under Hours' Tools that opens it. */
-export function StudyHoursRow({ onOpen }: { onOpen: () => void }) {
+export function StudyHoursRow() {
   if (!canManageStudyHours(usePermissionList())) return null;
   return (
     <Row
       setting="study-hours"
       title={WORDS.title}
-      onOpen={onOpen}
+      onOpen={() => pushAddressHref(studyHoursAddress())}
       trailing={<Opens />}
     />
   );
@@ -81,7 +85,7 @@ export function StudyHoursRow({ onOpen }: { onOpen: () => void }) {
 
 /** `?view=study-hours`, for whoever holds the permission. */
 export function StudyHoursView({ item }: { item?: string }) {
-  const back = useFeatureViewBack();
+  const back = useStudyHoursBack();
   if (!canManageStudyHours(usePermissionList())) {
     return (
       <div className="fr:flex fr:flex-col fr:gap-4">
@@ -93,29 +97,67 @@ export function StudyHoursView({ item }: { item?: string }) {
   return <StudyHoursPage item={item} />;
 }
 
+/** Back to the Hours tab, and the address with it. */
+function useStudyHoursBack() {
+  const back = useFeatureViewBack();
+  return {
+    to: back.to,
+    onBack: () => {
+      back.onBack();
+      closeToAddress(hoursTabAddress());
+    },
+  };
+}
+
 /**
- * The list, or one person's hours (`&item=`). The address follows the
- * person, so a reload or a shared link opens the same place.
+ * The list, or one person's hours (`&item=`), in the past semester whose list
+ * opened them (`&semester=`). Opening someone is a step the browser's Back
+ * undoes, and the list keeps the week or semester it was on under them.
  */
 function StudyHoursPage({ item }: { item?: string }) {
-  const back = useFeatureViewBack();
-  const [person, setPerson] = useState<string | null>(item ?? null);
-  // An address that names someone else moves the open page to them.
+  const back = useStudyHoursBack();
+  const semester = useSearchParams().get(STUDY_SEMESTER_PARAM);
+  const page = useStudyHoursPage(item ? semester : null);
+  // Drawn at the press, a moment before the address moves; then the address
+  // says who is open, whoever moved it.
+  const [opened, setOpened] = useState<StudyPersonOpened | null>(
+    item ? { userId: item, semester } : null,
+  );
   const [named, setNamed] = useState(item);
   if (named !== item) {
     setNamed(item);
-    setPerson(item ?? null);
+    if (item !== opened?.userId) {
+      setOpened(item ? { userId: item, semester } : null);
+    }
   }
-  const page = useStudyHoursPage();
-  const show = (userId: string | null) => {
-    setPerson(userId);
-    goWithinPage(studyHoursAddress(userId ?? undefined), "replace");
-  };
-  return person ? (
-    <StudyPerson key={person} userId={person} onBack={() => show(null)} />
-  ) : (
-    <StudyLists page={page} back={back} onOpen={show} />
+  if (opened) {
+    return (
+      <StudyPerson
+        key={opened.userId}
+        {...opened}
+        onBack={() => {
+          setOpened(null);
+          closeToAddress(studyHoursAddress());
+        }}
+      />
+    );
+  }
+  return (
+    <StudyLists
+      page={page}
+      back={back}
+      onOpen={(userId) => {
+        setOpened({ userId, semester: page.past });
+        pushAddressHref(studyHoursAddress(userId, page.past));
+      }}
+    />
   );
+}
+
+/** Whose hours are open, and in which semester (`null` is the one now). */
+interface StudyPersonOpened {
+  userId: string;
+  semester: string | null;
 }
 
 function Opens() {
@@ -138,7 +180,7 @@ function StudyLists({
 }: {
   /** Held by the view, so coming back from a person keeps the week. */
   page: Page;
-  back: ReturnType<typeof useFeatureViewBack>;
+  back: ReturnType<typeof useStudyHoursBack>;
   onOpen: (userId: string) => void;
 }) {
   const { hold } = usePaidWriteHold();
@@ -528,12 +570,13 @@ function Semester({
 
 function StudyPerson({
   userId,
+  semester,
   onBack,
-}: {
-  userId: string;
-  onBack: () => void;
-}) {
-  const { query, person, weeks } = useStudyPersonPage(userId);
+}: StudyPersonOpened & { onBack: () => void }) {
+  const { query, person, weeks, nothing } = useStudyPersonPage(
+    userId,
+    semester,
+  );
   const { hold } = usePaidWriteHold();
   const off = useTakeOffStudy({ tell });
   const [form, setForm] = useState<StudyHoursFormFor | null>(null);
@@ -561,21 +604,23 @@ function StudyPerson({
                 {person.owed ? owedWords(person.owed) : WORDS.owesNothing}
               </p>
             </div>
-            <Button
-              unmet={hold ?? null}
-              onClick={() =>
-                setForm({
-                  userId,
-                  name: person.display_name,
-                  owed: person.owed,
-                })
-              }
-            >
-              {WORDS.change}
-            </Button>
+            {person.can_owe ? (
+              <Button
+                unmet={hold ?? null}
+                onClick={() =>
+                  setForm({
+                    userId,
+                    name: person.display_name,
+                    owed: person.owed,
+                  })
+                }
+              >
+                {WORDS.change}
+              </Button>
+            ) : null}
           </div>
           {weeks.length === 0 ? (
-            <EmptyLine>{WORDS.nothingThisSemester}</EmptyLine>
+            <EmptyLine>{nothing}</EmptyLine>
           ) : (
             weeks.map((week) => (
               <PersonWeek key={week.week} week={week} onTakeOff={off.ask} />
@@ -619,7 +664,10 @@ function PersonWeek({
   );
 }
 
-/** One stretch: a host's mark opens its event, solo time can come off. */
+/**
+ * One stretch: a host's mark opens its event, and solo time can come off,
+ * unless it earned points under the old timer.
+ */
 function PersonSession({
   row,
   onTakeOff,
@@ -639,15 +687,17 @@ function PersonSession({
           onSelect: () => router.push(eventWebHref(eventId)),
         },
       ]
-    : [
-        {
-          label: WORDS.takeOffThese(row.length),
-          track: WORDS.takeOff,
-          icon: <S.delete />,
-          danger: true,
-          onSelect: () => onTakeOff(row),
-        },
-      ];
+    : row.removable
+      ? [
+          {
+            label: WORDS.takeOffThese(row.length),
+            track: WORDS.takeOff,
+            icon: <S.delete />,
+            danger: true,
+            onSelect: () => onTakeOff(row),
+          },
+        ]
+      : [];
   return (
     <Row
       lead={
@@ -660,7 +710,7 @@ function PersonSession({
       trailing={
         <>
           <span className="fr:text-label fr:text-text-muted">{row.length}</span>
-          <MoreMenu size="small" label={label} entries={entries} />
+          <SessionMore label={label} entries={entries} />
         </>
       }
     />

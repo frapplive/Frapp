@@ -1,3 +1,4 @@
+import { studyMarkedHere } from "./study-marking";
 import type { TakeAttendancePage } from "./take-attendance-page";
 
 /**
@@ -22,6 +23,7 @@ export function attendancePersonFixture(
     place: null,
     avatarUrl: null,
     mark,
+    checkedIn: false,
     line: null,
     minutes: null,
     length: null,
@@ -49,7 +51,7 @@ export function takeAttendanceReadyFixture(
       people,
       numbered: true,
       notMarked: unmarked.length,
-      here: people.filter((entry) => entry.minutes !== null).length,
+      here: people.filter(studyMarkedHere).length,
       markAllIds: unmarked.map((entry) => entry.userId),
       tally: "1 here · 1 late · 5 not marked",
       total: people.length,

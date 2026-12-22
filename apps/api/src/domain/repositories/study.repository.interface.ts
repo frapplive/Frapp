@@ -44,6 +44,8 @@ export const STUDY_HOURS_REPOSITORY = 'STUDY_HOURS_REPOSITORY';
 export interface StudyWindow {
   from: Date | null;
   to: Date | null;
+  /** The reader's: where the day of an event set by day begins. */
+  timeZone: string;
 }
 
 /** What counts, and who owes it (#8758; migration 20261222211308). */

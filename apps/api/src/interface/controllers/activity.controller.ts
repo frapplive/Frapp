@@ -260,6 +260,7 @@ export class ActivityController {
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
     @CurrentEnabledModules() enabledModules: Record<string, boolean> | null,
+    @Headers(TIME_ZONE_HEADER) timeZone: string | undefined,
     @Query() query: ActivityRecapQueryDto,
   ): Promise<ActivityRecap> {
     const now = new Date();
@@ -269,6 +270,7 @@ export class ActivityController {
         ? new Date(query.last_week_start)
         : undefined,
       firstDay: query.first_day,
+      timeZone: isSupportedTimeZone(timeZone) ? timeZone : undefined,
       now,
     });
   }

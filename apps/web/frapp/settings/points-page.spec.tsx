@@ -38,11 +38,7 @@ vi.mock("./study-hours", async () => {
     );
   }
   return {
-    StudyHoursRow: ({ onOpen }: { onOpen: () => void }) => (
-      <button type="button" onClick={onOpen}>
-        study hours row
-      </button>
-    ),
+    StudyHoursRow: () => <p>study hours row</p>,
     StudyHoursView,
   };
 });
@@ -258,8 +254,7 @@ describe("Settings › Chapter › Points and hours", () => {
 
   it("opens Study hours whole, with its own way back to Hours", async () => {
     state.tab = "hours";
-    render(<PointsPage />);
-    await userEvent.click(screen.getByText("study hours row"));
+    render(<PointsPage view="study-hours" />);
     expect(screen.queryByRole("tab")).toBeNull();
     await userEvent.click(
       screen.getByRole("button", {

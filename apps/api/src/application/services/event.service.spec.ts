@@ -66,7 +66,9 @@ describe('EventService', () => {
         can_take_attendance: true,
         can_decide_excuses: true,
       });
-      expect(mockRbacService.findUserIdsWithPermissions).not.toHaveBeenCalled();
+      expect(
+        mockRbacService.findUserIdsWithAnyPermissions,
+      ).not.toHaveBeenCalled();
     });
 
     it('keeps the creator off a points event while an officer can take it', async () => {
@@ -81,7 +83,7 @@ describe('EventService', () => {
 
     it('lets the creator take a points event when nobody can edit events (Paul, 2026-12-02)', async () => {
       mockMemberRepo.findByUserAndChapter.mockResolvedValue(member);
-      mockRbacService.findUserIdsWithPermissions.mockResolvedValue([]);
+      mockRbacService.findUserIdsWithAnyPermissions.mockResolvedValue([]);
       await expect(
         service.organizerPowers(asCreator, 'ch-1', 'creator-1'),
       ).resolves.toEqual({
@@ -116,6 +118,18 @@ describe('EventService', () => {
           service.organizerPowers(studyEvent, 'ch-1', 'creator-1'),
         ).resolves.toEqual({
           can_take_attendance: false,
+          can_decide_excuses: true,
+        });
+      });
+
+      it('is its creator’s like any other while the chapter has Hours off', async () => {
+        mockMemberRepo.findByUserAndChapter.mockResolvedValue(member);
+        await expect(
+          service.organizerPowers(studyEvent, 'ch-1', 'creator-1', {
+            hours: false,
+          }),
+        ).resolves.toEqual({
+          can_take_attendance: true,
           can_decide_excuses: true,
         });
       });

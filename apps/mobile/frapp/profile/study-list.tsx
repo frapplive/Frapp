@@ -124,9 +124,10 @@ export function StudyList({ page }: { page: MyStudyPage }) {
                     ? () => router.push(eventPath(row.eventId!))
                     : undefined
                 }
-                // Your own time is yours to take off; a host's mark is theirs.
+                // Your own time is yours to take off, unless it earned points
+                // under the old timer; a host's mark is theirs.
                 menu={
-                  row.alone
+                  row.removable
                     ? [
                         {
                           label: WORDS.takeOffThese(row.length),

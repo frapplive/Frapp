@@ -189,14 +189,17 @@ export type StudyHoursPageView = "owe" | "everyone";
 /**
  * The page's two views: who owes hours, a week at a time, and everyone's
  * semester. A week or a semester stepped to stays while the other is open.
+ * `opensOn` is the past semester an address names, whose list it came from.
  */
-export function useStudyHoursPage() {
+export function useStudyHoursPage(opensOn: string | null = null) {
   const now = useNowDate();
   const thisWeek = thisStudyWeek(now);
-  const [view, setView] = useState<StudyHoursPageView>("owe");
+  const [view, setView] = useState<StudyHoursPageView>(
+    opensOn ? "everyone" : "owe",
+  );
   // `null` is the week running now, so the page moves on with it.
   const [stepped, setStepped] = useState<string | null>(null);
-  const [semester, setSemester] = useState<string | null>(null);
+  const [semester, setSemester] = useState<string | null>(opensOn);
   const week = stepped ?? thisWeek;
   const owed = useStudyHoursWeek(week, { enabled: view === "owe" });
   const totals = useStudyHoursSemester(semester, {
@@ -209,6 +212,8 @@ export function useStudyHoursPage() {
   return {
     view,
     setView,
+    /** The past semester a person opened from here is shown in, or `null`. */
+    past: view === "everyone" ? semester : null,
     week: {
       label: studyWeekLabel(week, now),
       /** Only this week's list can be changed: an earlier one is a record. */
@@ -226,16 +231,19 @@ export function useStudyHoursPage() {
   };
 }
 
-/** One person's hours, week by week. */
+/** One person's hours in a semester (now's for `null`), week by week. */
 export function useStudyPersonPage(
   userId: string,
+  semester: string | null,
   options: { brief?: boolean } = {},
 ) {
   const now = useNowDate();
-  const query = useMemberStudyHours(userId);
+  const query = useMemberStudyHours(userId, semester);
   return {
     query,
     person: query.data ?? null,
+    /** Said in place of the weeks when there are none. */
+    nothing: semester ? WORDS.nothingThatSemester : WORDS.nothingThisSemester,
     weeks: query.data
       ? studyPersonWeeks(query.data, { brief: options.brief, now })
       : [],

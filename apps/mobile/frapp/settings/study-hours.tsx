@@ -57,8 +57,17 @@ const PAGE = featurePage("points-and-hours");
 
 const tell = tellAs("study-hours: line");
 
-/** `&view=study-hours`: the list, or one person's hours (`&item=`). */
-export function StudyHoursScreen({ item }: { item?: string }) {
+/**
+ * `&view=study-hours`: the list, or one person's hours (`&item=`), in the
+ * past semester whose list opened them (`&semester=`).
+ */
+export function StudyHoursScreen({
+  item,
+  semester,
+}: {
+  item?: string;
+  semester?: string;
+}) {
   const manages = canManageStudyHours(usePermissionList());
   if (!manages) {
     return (
@@ -69,7 +78,11 @@ export function StudyHoursScreen({ item }: { item?: string }) {
       </Screen>
     );
   }
-  return item ? <StudyPersonScreen userId={item} /> : <StudyListScreen />;
+  return item ? (
+    <StudyPersonScreen userId={item} semester={semester ?? null} />
+  ) : (
+    <StudyListScreen />
+  );
 }
 
 // ── Who owes hours, and everyone ────────────────────────────────────────
@@ -80,7 +93,13 @@ function StudyListScreen() {
   const { hold } = usePaidWriteHold();
   const [form, setForm] = useState<StudyHoursFormFor | null>(null);
   const openPerson = (userId: string) =>
-    open(settingsPageRoute(PAGE, { view: "study-hours", item: userId }));
+    open(
+      settingsPageRoute(PAGE, {
+        view: "study-hours",
+        item: userId,
+        semester: page.past ?? undefined,
+      }),
+    );
   const add = () => setForm("new");
   return (
     <Screen
@@ -281,7 +300,13 @@ function OwedWeek({
         week.current ? (
           <EmptyLine
             line={WORDS.nobodyOwes}
-            action={<LinkButton label={WORDS.add} onPress={onAdd} />}
+            action={
+              <LinkButton
+                label={WORDS.add}
+                disabled={hold !== null}
+                onPress={onAdd}
+              />
+            }
           />
         ) : (
           <EmptyLine line={WORDS.nobodyOwed} />
@@ -457,8 +482,20 @@ function TotalRow({ row, onOpen }: { row: StudyTotalRow; onOpen: () => void }) {
 
 // ── One person ──────────────────────────────────────────────────────────
 
-function StudyPersonScreen({ userId }: { userId: string }) {
-  const { query, person, weeks } = useStudyPersonPage(userId, { brief: true });
+function StudyPersonScreen({
+  userId,
+  semester,
+}: {
+  userId: string;
+  semester: string | null;
+}) {
+  const { query, person, weeks, nothing } = useStudyPersonPage(
+    userId,
+    semester,
+    {
+      brief: true,
+    },
+  );
   const { hold } = usePaidWriteHold();
   const off = useTakeOffStudy({ tell });
   const [changing, setChanging] = useState(false);
@@ -475,18 +512,20 @@ function StudyPersonScreen({ userId }: { userId: string }) {
             lead={<Symbol name="hours" tint={color.textMuted} />}
             title={person.owed ? owedWords(person.owed) : WORDS.owesNothing}
             trailing={
-              <Button
-                size="base"
-                label={WORDS.changeShort}
-                accessibilityLabel={WORDS.change}
-                unmet={hold}
-                onPress={() => setChanging(true)}
-              />
+              person.can_owe ? (
+                <Button
+                  size="base"
+                  label={WORDS.changeShort}
+                  accessibilityLabel={WORDS.change}
+                  unmet={hold}
+                  onPress={() => setChanging(true)}
+                />
+              ) : undefined
             }
           />
         </Group>
         {weeks.length === 0 ? (
-          <EmptyLine line={WORDS.nothingThisSemester} />
+          <EmptyLine line={nothing} />
         ) : (
           weeks.map((week) => (
             <PersonWeek key={week.week} week={week} onTakeOff={off.ask} />
@@ -564,15 +603,18 @@ function PersonRow({
   const openEvent = eventId ? () => open(eventPath(eventId)) : undefined;
   const menu: MenuEntry[] = openEvent
     ? [{ label: WORDS.openSession, icon: "event", onSelect: openEvent }]
-    : [
-        {
-          label: WORDS.takeOffThese(row.length),
-          track: WORDS.takeOff,
-          icon: "delete",
-          danger: true,
-          onSelect: () => onTakeOff(row),
-        },
-      ];
+    : // Time that earned points under the old timer stays.
+      row.removable
+      ? [
+          {
+            label: WORDS.takeOffThese(row.length),
+            track: WORDS.takeOff,
+            icon: "delete",
+            danger: true,
+            onSelect: () => onTakeOff(row),
+          },
+        ]
+      : [];
   return (
     <Row
       track="Study session"

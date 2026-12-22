@@ -9,6 +9,7 @@ import {
   EVENT_TYPES_MAX,
   eventTypeColorKeyOrNull,
   eventTypeHueOrNull,
+  isModuleEnabled,
   nextEventTypeColorKey,
 } from '@repo/validation';
 import { EVENT_TYPE_REPOSITORY } from '#domain/repositories/event-type.repository.interface';
@@ -148,13 +149,16 @@ export class EventTypeService {
 
   /**
    * Whether an event of this type earns study hours (#8758). An event with no
-   * type, or one whose type has since been deleted, earns none.
+   * type, or one whose type has since been deleted, earns none, and none does
+   * while the chapter has Hours off. `modules` is the chapter's
+   * `enabled_modules`, null for none switched off.
    */
   async countsStudyHours(
     id: string | null | undefined,
     chapterId: string,
+    modules: Record<string, boolean> | null,
   ): Promise<boolean> {
-    if (!id) return false;
+    if (!id || !isModuleEnabled(modules, 'hours')) return false;
     const type = await this.eventTypeRepo.findById(id, chapterId);
     return type?.counts_study_hours ?? false;
   }

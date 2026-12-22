@@ -26,8 +26,9 @@
 --
 -- Every saved study session and every zone. The zones, the location check and
 -- the old timer are out of the apps, but no row is deleted here. A session
--- left running when this lands is closed with the minutes it had, which is
--- what the old API did the next time the member opened Study.
+-- left running when this lands is closed with the minutes it had, which count
+-- as study hours. It earns no points: the old API paid those for a paused
+-- session, by its zone's rate, when it settled one, and nothing here does.
 --
 -- PRIVACY
 --
@@ -35,8 +36,15 @@
 -- (Paul, 2026-12-22). The table has RLS on, no policy and no client grant, so
 -- the API is the only reader, and it asks for the permission.
 --
--- Promotion: apply before the API that calls these. Rollback: put back an API
--- from before this first. The columns and the table can stay, unread.
+-- Promotion: apply before the API that calls these. Rollback: an API from
+-- before this can't settle a timer that has no zone, so close those first,
+-- then put it back. The columns and the table can stay, unread.
+--
+--   update public.study_sessions
+--      set status = 'COMPLETED', end_time = now(),
+--          total_foreground_minutes =
+--            least(180, floor(extract(epoch from now() - start_time) / 60))
+--    where status = 'ACTIVE' and geofence_id is null;
 
 -- ---------------------------------------------------------------------------
 -- 1. Event types that count
@@ -341,10 +349,12 @@ comment on column public.study_sessions.removed_at is
   'When the member, or whoever manages study hours, took this session off. The row stays and counts for nothing.';
 
 -- The old timer needed its app to close a session. No app does any more.
+-- A new timer has no zone, so running this again leaves one alone.
 update public.study_sessions
-   set status = 'EXPIRED',
+   set status = case when paused_at is null then 'EXPIRED' else 'PAUSED_EXPIRED' end,
        end_time = coalesce(end_time, paused_at, last_heartbeat_at)
- where status = 'ACTIVE';
+ where status = 'ACTIVE'
+   and geofence_id is not null;
 
 -- ---------------------------------------------------------------------------
 -- 4. Who owes hours
@@ -530,12 +540,17 @@ $$;
 -- counts nothing until it is stopped, or until it reaches `p_timer_cap`
 -- minutes, which is when it stops itself: nothing sweeps, so the end is worked
 -- out here.
+--
+-- An event set by day has no hour to count from: its `start_time` is midnight
+-- where whoever saved it was. It counts from the start of its day where the
+-- reader is (`p_time_zone`), so a Sunday reads as that Sunday everywhere.
 create or replace function public.study_hours_counted(
   p_chapter_id uuid,
   p_from timestamptz,
   p_to timestamptz,
   p_user_ids uuid[],
-  p_timer_cap integer
+  p_timer_cap integer,
+  p_time_zone text
 )
 returns table (
   kind text,
@@ -547,7 +562,8 @@ returns table (
   starts_at timestamptz,
   ends_at timestamptz,
   minutes integer,
-  marked_by uuid
+  marked_by uuid,
+  removable boolean
 )
 language sql
 stable
@@ -555,20 +571,27 @@ security invoker
 set search_path = public, pg_temp
 as $$
   select 'hosted', a.id, a.user_id, e.id, e.name, e.location,
-         e.start_time, e.end_time, a.study_minutes, a.marked_by
+         began.at, case when e.timing = 'timed' then e.end_time end,
+         a.study_minutes, a.marked_by, false
     from public.event_attendance a
     join public.events e on e.id = a.event_id
+   cross join lateral (
+      select case when e.timing = 'timed' then e.start_time
+                  else e.start_date::timestamp at time zone p_time_zone end as at
+   ) began
    where e.chapter_id = p_chapter_id
      and a.study_minutes is not null
      and a.status in ('PRESENT', 'LATE')
-     and (p_from is null or e.start_time >= p_from)
-     and (p_to is null or e.start_time < p_to)
+     and (p_from is null or began.at >= p_from)
+     and (p_to is null or began.at < p_to)
      and (p_user_ids is null or a.user_id = any (p_user_ids))
   union all
   select 'alone', t.id, t.user_id, null, null, null,
-         t.start_time, t.ended_at, t.counted, null
+         t.start_time, t.ended_at, t.counted, null,
+         -- Points the old timer paid would stay behind.
+         t.points_awarded is not true
     from (
-      select s.id, s.user_id, s.start_time,
+      select s.id, s.user_id, s.start_time, s.points_awarded,
              case when s.status = 'ACTIVE'
                   then s.start_time + make_interval(mins => p_timer_cap)
                   else coalesce(s.end_time, s.last_heartbeat_at) end as ended_at,
@@ -593,7 +616,8 @@ create or replace function public.study_hours_entries(
   p_from timestamptz,
   p_to timestamptz,
   p_user_ids uuid[],
-  p_timer_cap integer
+  p_timer_cap integer,
+  p_time_zone text
 )
 returns jsonb
 language sql
@@ -602,7 +626,8 @@ security invoker
 set search_path = public, pg_temp
 as $$
   select coalesce(jsonb_agg(to_jsonb(c) order by c.starts_at desc, c.id), '[]'::jsonb)
-    from public.study_hours_counted(p_chapter_id, p_from, p_to, p_user_ids, p_timer_cap) c;
+    from public.study_hours_counted(
+           p_chapter_id, p_from, p_to, p_user_ids, p_timer_cap, p_time_zone) c;
 $$;
 
 -- Each member's sessions and minutes, and how many sessions were hosted.
@@ -610,7 +635,8 @@ create or replace function public.study_hours_totals(
   p_chapter_id uuid,
   p_from timestamptz,
   p_to timestamptz,
-  p_timer_cap integer
+  p_timer_cap integer,
+  p_time_zone text
 )
 returns jsonb
 language sql
@@ -619,7 +645,8 @@ security invoker
 set search_path = public, pg_temp
 as $$
   with counted as materialized (
-    select * from public.study_hours_counted(p_chapter_id, p_from, p_to, null, p_timer_cap)
+    select * from public.study_hours_counted(
+      p_chapter_id, p_from, p_to, null, p_timer_cap, p_time_zone)
   )
   select jsonb_build_object(
     'hosted_sessions', (select count(distinct event_id) from counted),
@@ -644,9 +671,9 @@ begin
     'public.mark_event_attendance_here(uuid, uuid[], uuid, uuid, integer, text, timestamptz, integer)',
     'public.set_study_hour_requirements(uuid, uuid[], integer, text, date, date, date, uuid)',
     'public.end_study_hour_requirement(uuid, uuid, date)',
-    'public.study_hours_counted(uuid, timestamptz, timestamptz, uuid[], integer)',
-    'public.study_hours_entries(uuid, timestamptz, timestamptz, uuid[], integer)',
-    'public.study_hours_totals(uuid, timestamptz, timestamptz, integer)',
+    'public.study_hours_counted(uuid, timestamptz, timestamptz, uuid[], integer, text)',
+    'public.study_hours_entries(uuid, timestamptz, timestamptz, uuid[], integer, text)',
+    'public.study_hours_totals(uuid, timestamptz, timestamptz, integer, text)',
     'public.study_hour_requirements_drop_for_deleted_user()'
   ]
   loop

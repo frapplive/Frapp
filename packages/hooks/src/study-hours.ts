@@ -101,6 +101,7 @@ export const STUDY_HOURS_WORDS = {
   openSession: "Open the event",
   owesNothing: "Owes no hours",
   nothingThisSemester: "No study hours this semester.",
+  nothingThatSemester: "No study hours that semester.",
   columns: { name: "Name", sessions: "Sessions", hours: "Hours" },
   // Who owes hours, the form.
   formTitle: "Who owes hours",
@@ -198,6 +199,8 @@ export interface StudyRow {
   /** "52 minutes". */
   length: string;
   spoken: string;
+  /** Whether it can be taken off: solo time, unless it once earned points. */
+  removable: boolean;
 }
 
 function studyRow(
@@ -215,6 +218,7 @@ function studyRow(
     meta: line,
     length,
     spoken: [title, line, length].filter(Boolean).join(", "),
+    removable: entry.removable,
   };
 }
 

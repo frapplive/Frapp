@@ -16,6 +16,7 @@ import {
   studyMarkingGroups,
   studyMarkingLine,
   studyMarkMenu,
+  studyStanding,
   type StudyMarking,
 } from "@repo/hooks/study-marking";
 import {
@@ -25,6 +26,7 @@ import {
   useTakeAttendanceFind,
 } from "@repo/hooks/take-attendance-view";
 import { useRouter } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
@@ -319,7 +321,10 @@ function MarkRow({
   );
 }
 
-/** Here, or the hours someone here was given, which open the other amounts. */
+/**
+ * Here, or what stands beside the name: the hours they were given, in green,
+ * or a mark that gave none. Pressing it opens the amounts and Not here.
+ */
 function StudyMark({
   person,
   study,
@@ -329,19 +334,59 @@ function StudyMark({
   study: StudyMarking;
   give: Ready["give"];
 }) {
-  if (person.minutes === null || person.length === null) {
-    return (
-      <Button
-        size="small"
-        track="Study session: here"
-        aria-label={STUDY_MARKING_WORDS.hereFor(person.fullName)}
-        disabled={!person.invited}
-        onClick={() => give(person.userId, study.minutes)}
-      >
-        {STUDY_MARKING_WORDS.here}
-      </Button>
-    );
-  }
+  const standing = studyStanding(person);
+  // One press swaps Here for the menu's button, and Not here swaps it back,
+  // so the control under the keyboard goes. Focus moves to the one that took
+  // its place, unless the person has already gone somewhere else.
+  const root = useRef<HTMLSpanElement>(null);
+  const pressed = useRef(false);
+  const marked = standing !== null;
+  useEffect(() => {
+    if (!pressed.current) return;
+    pressed.current = false;
+    const { activeElement, body } = document;
+    if (activeElement && activeElement !== body) return;
+    root.current?.querySelector("button")?.focus({ preventScroll: true });
+  }, [marked]);
+  const send = (minutes: number | null) => {
+    pressed.current = true;
+    give(person.userId, minutes);
+  };
+  return (
+    <span ref={root} className="fr:contents">
+      {standing ? (
+        <StudyMarkMenu
+          person={person}
+          study={study}
+          standing={standing}
+          give={send}
+        />
+      ) : (
+        <Button
+          size="small"
+          track="Study session: here"
+          aria-label={STUDY_MARKING_WORDS.hereFor(person.fullName)}
+          disabled={!person.invited}
+          onClick={() => send(study.minutes)}
+        >
+          {STUDY_MARKING_WORDS.here}
+        </Button>
+      )}
+    </span>
+  );
+}
+
+function StudyMarkMenu({
+  person,
+  study,
+  standing,
+  give,
+}: {
+  person: TakeAttendancePerson;
+  study: StudyMarking;
+  standing: NonNullable<ReturnType<typeof studyStanding>>;
+  give: (minutes: number | null) => void;
+}) {
   const amounts = studyMarkMenu(study, person);
   const entries: MenuEntry[] = [
     ...amounts.map((choice): MenuEntry => ({
@@ -349,16 +394,16 @@ function StudyMark({
       track: "Study session: change hours",
       icon: <S.time />,
       checked: choice.checked,
-      onSelect: () => give(person.userId, choice.minutes),
+      onSelect: () => give(choice.minutes),
     })),
     ...(amounts.length > 0 ? (["separator"] as const) : []),
     {
       label: STUDY_MARKING_WORDS.notHere,
       icon: <S.absent />,
-      onSelect: () => give(person.userId, null),
+      onSelect: () => give(null),
     },
   ];
-  const label = STUDY_MARKING_WORDS.lengthFor(person.fullName, person.length);
+  const label = STUDY_MARKING_WORDS.lengthFor(person.fullName, standing.text);
   return (
     <Menu
       label={label}
@@ -366,11 +411,11 @@ function StudyMark({
       trigger={
         <Button
           size="small"
-          variant="quietOk"
+          variant={standing.hours ? "quietOk" : "quiet"}
           track="Study session: hours"
           aria-label={label}
         >
-          {person.length}
+          {standing.text}
           <S.expand aria-hidden="true" className="fr:size-icon-small" />
         </Button>
       }

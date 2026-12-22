@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   week: (() => undefined) as (week: string) => unknown,
   semester: (() => undefined) as (semester: string | null) => unknown,
   person: undefined as unknown,
+  askedPerson: vi.fn(),
   failed: false,
   refetch: vi.fn(),
   candidates: undefined as StudyCandidate[] | undefined,
@@ -74,7 +75,10 @@ vi.mock("@repo/hooks/use-study-hours", async (importOriginal) => {
       options?: { enabled?: boolean },
     ) =>
       read(options?.enabled === false ? undefined : state.semester(semester)),
-    useMemberStudyHours: () => read(state.person),
+    useMemberStudyHours: (userId: string, semester: string | null) => {
+      state.askedPerson(userId, semester);
+      return read(state.person);
+    },
     useStudyCandidates: () => ({
       read: read(state.candidates),
       people: state.candidates ?? [],
@@ -118,6 +122,7 @@ const alone = (day: number, minutes = 52) => ({
   ends_at: at(day, 17, 2),
   minutes,
   marked_by_name: null,
+  removable: true,
 });
 const hosted = (day: number, minutes = 60) => ({
   kind: "hosted",
@@ -129,6 +134,7 @@ const hosted = (day: number, minutes = 60) => ({
   ends_at: at(day, 21),
   minutes,
   marked_by_name: "Luke Anders",
+  removable: false,
 });
 const member = (
   id: string,
@@ -169,11 +175,11 @@ const candidate = (
 describe("Study hours, for whoever manages them", () => {
   let tree: ReactTestRenderer | undefined;
   const { find, press, longPress } = pressByLabel(() => tree!);
-  const draw = async (item?: string) => {
+  const draw = async (item?: string, semester?: string) => {
     await act(async () => {
       tree = create(
         <FrappUi>
-          <StudyHoursScreen item={item} />
+          <StudyHoursScreen item={item} semester={semester} />
         </FrappUi>,
       );
     });
@@ -369,6 +375,17 @@ describe("Study hours, for whoever manages them", () => {
       expect(lines()).not.toContain("Add people");
     });
 
+    it("greys both of an empty week's Add people while it can't be sent", async () => {
+      state.hold = "You're offline";
+      state.week = (week) => ({ week_start: week, members: [] });
+      await draw();
+      const both = find("Add people");
+      expect(both.length).toBeGreaterThan(1);
+      expect(
+        both.map((node) => node.props.accessibilityState?.disabled),
+      ).toEqual(both.map(() => true));
+    });
+
     it("says it is loading, and a read that failed with a way to try again", async () => {
       state.week = () => undefined;
       await draw();
@@ -427,7 +444,19 @@ describe("Study hours, for whoever manages them", () => {
       expect(said()).toContain("This semester");
       expect(said()).toContain("2 sessions · 1 person · 12.5 hours");
       await press("Caleb Rhodes, 9 sessions, 12.5 hours");
-      expect(state.pushed).toEqual([expect.stringContaining("item=u-caleb")]);
+      expect(state.pushed).toEqual([
+        expect.stringMatching(/item=u-caleb(?!.*semester=)/),
+      ]);
+    });
+
+    it("opens someone from a past semester in it", async () => {
+      await draw();
+      await press(/^Everyone/);
+      await press("Previous semester");
+      await press("Marcus Hale, 1 session, 1 hour");
+      expect(state.pushed).toEqual([
+        expect.stringMatching(/item=u-marcus.*semester=fall/),
+      ]);
     });
 
     it("steps back a semester and forward to the one running now", async () => {
@@ -449,6 +478,7 @@ describe("Study hours, for whoever manages them", () => {
         user_id: "u-caleb",
         display_name: "Caleb Rhodes",
         avatar_url: null,
+        can_owe: true,
         owed: weekly(180, 112),
         weeks: [
           {
@@ -515,12 +545,38 @@ describe("Study hours, for whoever manages them", () => {
         user_id: "u-caleb",
         display_name: "Caleb Rhodes",
         avatar_url: null,
+        can_owe: true,
         owed: null,
         weeks: [],
       };
       await draw("u-caleb");
       expect(said()).toContain("Owes no hours");
       expect(said()).toContain("No study hours this semester.");
+      expect(find("Change hours").length).toBeGreaterThan(0);
+    });
+
+    it("shows a past semester of someone who has left, with nothing to change", async () => {
+      state.person = {
+        user_id: "u-marcus",
+        display_name: "Marcus Hale",
+        avatar_url: null,
+        can_owe: false,
+        owed: null,
+        weeks: [
+          {
+            week_start: "2026-11-08",
+            minutes: 30,
+            owed: null,
+            sessions: [{ ...alone(19, 30), removable: false }],
+          },
+        ],
+      };
+      await draw("u-marcus", "fall");
+      expect(state.askedPerson).toHaveBeenLastCalledWith("u-marcus", "fall");
+      expect(find("Change hours")).toHaveLength(0);
+      // Time that earned points under the old timer stays.
+      expect(said()).toContain("On their own");
+      expect(find("More for On their own")).toHaveLength(0);
     });
 
     it("says a read that failed", async () => {

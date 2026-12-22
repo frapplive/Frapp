@@ -1,5 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { addIsoDays } from '@repo/formatting';
 import { isStudyRequirementMinutes } from '@repo/validation';
+import type { Member } from '#domain/entities/member.entity';
 import type {
   StudyHourRequirement,
   StudyHoursEntry,
@@ -29,12 +31,8 @@ import {
   resolveArchiveRange,
   resolveWindowSince,
 } from '#domain/utils/points-window';
-import {
-  dayStartIn,
-  isWeekStart,
-  shiftDate,
-  weekStartAt,
-} from '#domain/utils/study-week';
+import { dayStartIn, isWeekStart, weekStartAt } from '#domain/utils/study-week';
+import { durationWords } from '#domain/utils/duration-words';
 import { localDateIn, parseLocalDate } from '#domain/utils/zoned-time';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { NotificationService } from './notification.service';
@@ -52,6 +50,8 @@ export interface StudySessionLine {
   ends_at: string | null;
   minutes: number;
   marked_by_name: string | null;
+  /** Whether it can be taken off. */
+  removable: boolean;
 }
 
 /** What a member owes, and how much of it is done. */
@@ -124,9 +124,11 @@ export interface StudyPersonWeek {
 }
 
 export interface StudyPerson extends Person {
+  /** Whether hours can be set for them: a member, and not an alumnus. */
+  can_owe: boolean;
   /** What they owe now. */
   owed: StudyOwed | null;
-  /** This semester's weeks with study in them or owed, newest first. */
+  /** The semester's weeks with study in them or owed, newest first. */
   weeks: StudyPersonWeek[];
 }
 
@@ -178,14 +180,13 @@ export class StudyHoursService {
     userId: string,
     reader: StudyReader,
   ): Promise<MyStudyHours> {
-    const [read, active, alumni] = await Promise.all([
+    const [read, active] = await Promise.all([
       this.readMember(chapterId, userId, reader),
       this.sessionRepo.findActiveByUserAndChapter(userId, chapterId),
-      this.rbac.isAlumni(chapterId, userId),
     ]);
     return {
       ...read.summary,
-      can_start: !alumni,
+      can_start: read.canOwe,
       running:
         active && !isLapsed(active, reader.now)
           ? { id: active.id, started_at: active.start_time }
@@ -222,13 +223,17 @@ export class StudyHoursService {
     if (!isWeekStart(shown)) {
       throw new InvalidInputError('A week starts on a Sunday.');
     }
-    const [requirements, members] = await Promise.all([
+    const [requirements, members, alumni] = await Promise.all([
       this.hoursRepo.requirements(chapterId, { week: shown }),
       this.memberRepo.findByChapter(chapterId),
+      this.alumniIn(chapterId),
     ]);
-    // What someone owes is kept when they leave the chapter, and not shown.
-    const here = new Set(members.map((member) => member.user_id));
-    const owing = requirements.filter(({ user_id }) => here.has(user_id));
+    // What someone owes is kept when they leave the chapter or become an
+    // alumnus, and not shown.
+    const owes = new Set(
+      members.filter((m) => !alumni(m)).map(({ user_id }) => user_id),
+    );
+    const owing = requirements.filter(({ user_id }) => owes.has(user_id));
     if (owing.length === 0) return { week_start: shown, members: [] };
 
     const userIds = owing.map(({ user_id }) => user_id);
@@ -242,7 +247,8 @@ export class StudyHoursService {
         chapterId,
         {
           from: dayStartIn(first, reader.timeZone),
-          to: dayStartIn(shiftDate(shown, 7), reader.timeZone),
+          to: dayStartIn(addIsoDays(shown, 7), reader.timeZone),
+          timeZone: reader.timeZone,
         },
         userIds,
       ),
@@ -269,7 +275,7 @@ export class StudyHoursService {
   async semester(
     chapterId: string,
     semesterId: string | undefined,
-    now: Date,
+    reader: StudyReader,
   ): Promise<StudySemester> {
     const archives = await this.semesterRepo.findByChapter(chapterId);
     const archive = semesterId
@@ -277,17 +283,21 @@ export class StudyHoursService {
       : undefined;
     if (semesterId && !archive) throw new NotFoundError('Semester not found');
     const window = archive
-      ? archiveWindow(archive)
-      : await this.currentSemester(chapterId, now);
-    const [totals, members] = await Promise.all([
+      ? archiveWindow(archive, reader.timeZone)
+      : await this.currentSemester(chapterId, reader);
+    const [totals, members, alumni] = await Promise.all([
       this.hoursRepo.totals(chapterId, window),
       this.memberRepo.findByChapter(chapterId),
+      this.alumniIn(chapterId),
     ]);
     const totalOf = new Map(totals.members.map((row) => [row.user_id, row]));
-    // Everyone here now, at nothing if need be, and anyone who has left but
-    // studied that semester.
+    // Everyone who keeps study hours, at nothing if need be, and anyone who
+    // has left or become an alumnus but studied that semester.
     const ids = [
-      ...new Set([...members.map((m) => m.user_id), ...totalOf.keys()]),
+      ...new Set([
+        ...members.filter((m) => !alumni(m)).map(({ user_id }) => user_id),
+        ...totalOf.keys(),
+      ]),
     ];
     const people = await this.people(ids);
     return {
@@ -309,37 +319,58 @@ export class StudyHoursService {
     };
   }
 
-  /** One member's semester, week by week. */
+  /**
+   * One person's semester, week by week: the one running now by default. Anyone
+   * {@link semester} lists opens, so someone who has left is found while the
+   * semester holds study of theirs.
+   */
   async person(
     chapterId: string,
     userId: string,
+    semesterId: string | undefined,
     reader: StudyReader,
   ): Promise<StudyPerson> {
-    const [member, read, people] = await Promise.all([
-      this.memberRepo.findByUserAndChapter(userId, chapterId),
-      this.readMember(chapterId, userId, reader),
+    const archive = semesterId
+      ? (await this.semesterRepo.findByChapter(chapterId)).find(
+          ({ id }) => id === semesterId,
+        )
+      : undefined;
+    if (semesterId && !archive) throw new NotFoundError('Semester not found');
+    const [read, people] = await Promise.all([
+      this.readMember(
+        chapterId,
+        userId,
+        reader,
+        archive && archiveWindow(archive, reader.timeZone),
+      ),
       this.people([userId]),
     ]);
-    if (!member) throw new NotFoundError('Member not found');
+    if (!read.member && read.semester.length === 0) {
+      throw new NotFoundError('Member not found');
+    }
     const names = await this.markers(read.entries);
     const thisWeek = read.summary.week_start;
+    const lastWeek = read.window.to
+      ? weekStartAt(new Date(read.window.to.getTime() - 1), reader.timeZone)
+      : thisWeek;
     const weekOf = (entry: StudyHoursEntry) =>
       weekStartAt(new Date(entry.starts_at), reader.timeZone);
 
     const weeks = new Set(read.semester.map(weekOf));
-    const firstWeek = read.semesterFrom
-      ? weekStartAt(read.semesterFrom, reader.timeZone)
+    const firstWeek = read.window.from
+      ? weekStartAt(read.window.from, reader.timeZone)
       : null;
     for (const row of read.requirements) {
-      const last = row.ends_on ? shiftDate(row.ends_on, -7) : thisWeek;
+      const last = row.ends_on ? addIsoDays(row.ends_on, -7) : lastWeek;
       let at =
         firstWeek && firstWeek > row.starts_on ? firstWeek : row.starts_on;
-      for (; at <= last && at <= thisWeek; at = shiftDate(at, 7)) {
+      for (; at <= last && at <= lastWeek; at = addIsoDays(at, 7)) {
         if (standsIn(row, at)) weeks.add(at);
       }
     }
     return {
       ...person(userId, people),
+      can_owe: read.canOwe,
       owed: read.summary.owed,
       weeks: [...weeks]
         .sort((a, b) => b.localeCompare(a))
@@ -387,18 +418,24 @@ export class StudyHoursService {
       if (!dueOn || !parseLocalDate(dueOn)) {
         throw new InvalidInputError('Pick the day the hours are due.');
       }
-      if (dueOn < today || dueOn > shiftDate(today, DUE_WITHIN_DAYS)) {
+      if (dueOn < today || dueOn > addIsoDays(today, DUE_WITHIN_DAYS)) {
         throw new InvalidInputError(
           'Pick a day from today to a year from now.',
         );
       }
     }
     const userIds = [...new Set(input.user_ids)];
-    const members = await this.memberRepo.findByChapter(chapterId, userIds);
+    const [members, alumni] = await Promise.all([
+      this.memberRepo.findByChapter(chapterId, userIds),
+      this.alumniIn(chapterId),
+    ]);
     if (members.length !== userIds.length) {
       throw new InvalidInputError(
         'Someone picked is no longer in the chapter.',
       );
+    }
+    if (members.some(alumni)) {
+      throw new InvalidInputError('Alumni owe no study hours.');
     }
     const changed = await this.hoursRepo.setRequirements(chapterId, {
       userIds,
@@ -440,19 +477,26 @@ export class StudyHoursService {
 
   /**
    * One member's requirements and every session that could count toward them
-   * or toward the semester, in one window, so each figure is cut from the
-   * same rows.
+   * or toward the semester (the one running now, unless `past` is another), in
+   * one window, so each figure is cut from the same rows. Alumni and people who
+   * have left owe nothing, whatever was set before.
    */
   private async readMember(
     chapterId: string,
     userId: string,
-    { now, timeZone }: StudyReader,
+    reader: StudyReader,
+    past?: StudyWindow,
   ) {
+    const { now, timeZone } = reader;
     const week = weekStartAt(now, timeZone);
-    const [requirements, semester] = await Promise.all([
+    const [member, alumni, set, semester] = await Promise.all([
+      this.memberRepo.findByUserAndChapter(userId, chapterId),
+      this.alumniIn(chapterId),
       this.hoursRepo.requirements(chapterId, { userId }),
-      this.currentSemester(chapterId, now),
+      past ?? this.currentSemester(chapterId, reader),
     ]);
+    const canOwe = member !== null && !alumni(member);
+    const requirements = canOwe ? set : [];
     const current = requirements.find((row) => standsIn(row, week)) ?? null;
     const from = semester.from
       ? dayStartIn(
@@ -466,41 +510,57 @@ export class StudyHoursService {
       : null;
     const entries = await this.hoursRepo.entries(
       chapterId,
-      { from, to: null },
+      { from, to: null, timeZone },
       [userId],
     );
     const semesterStart = semester.from?.getTime() ?? -Infinity;
-    const inSemester = entries.filter(
-      (entry) => Date.parse(entry.starts_at) >= semesterStart,
-    );
+    const semesterEnd = semester.to?.getTime() ?? Infinity;
+    const inSemester = entries.filter((entry) => {
+      const at = Date.parse(entry.starts_at);
+      return at >= semesterStart && at < semesterEnd;
+    });
     const summary: MemberStudyHours = {
       week_start: week,
-      week_minutes: sum(within(entries, week, shiftDate(week, 7), timeZone)),
+      week_minutes: sum(within(entries, week, addIsoDays(week, 7), timeZone)),
       semester_minutes: sum(inSemester),
       owed: current
         ? owedOf(current, countedFor(current, entries, week, timeZone))
         : null,
     };
     return {
+      member,
+      canOwe,
       summary,
       requirements,
       entries,
       semester: inSemester,
-      semesterFrom: semester.from,
+      window: semester,
     };
+  }
+
+  /** Tells who in the chapter is an alumnus: they keep no study hours. */
+  private async alumniIn(
+    chapterId: string,
+  ): Promise<(member: Pick<Member, 'role_ids'>) => boolean> {
+    const roleId = await this.rbac.getAlumniRoleId(chapterId);
+    return ({ role_ids }) => roleId !== null && role_ids.includes(roleId);
   }
 
   /** The semester points count too: from the day after the last archive ends. */
   private async currentSemester(
     chapterId: string,
-    now: Date,
+    { now, timeZone }: StudyReader,
   ): Promise<StudyWindow> {
     const latest = await this.semesterRepo.findLatestByChapter(chapterId);
     const since = resolveWindowSince('semester', {
       now,
       latestArchiveEndDate: latest?.end_date,
     });
-    return { from: since ? new Date(since.getTime() + 1) : null, to: null };
+    return {
+      from: since ? new Date(since.getTime() + 1) : null,
+      to: null,
+      timeZone,
+    };
   }
 
   private async people(
@@ -616,9 +676,9 @@ function countedFor(
   week: string,
   timeZone: string,
 ): StudyHoursEntry[] {
-  const weekEnd = shiftDate(week, 7);
+  const weekEnd = addIsoDays(week, 7);
   if (row.kind === 'weekly') return within(entries, week, weekEnd, timeZone);
-  const afterDue = row.due_on ? shiftDate(row.due_on, 1) : weekEnd;
+  const afterDue = row.due_on ? addIsoDays(row.due_on, 1) : weekEnd;
   return within(
     entries,
     row.starts_on,
@@ -655,6 +715,7 @@ function line(
     marked_by_name: entry.marked_by
       ? (names.get(entry.marked_by) ?? null)
       : null,
+    removable: entry.removable,
   };
 }
 
@@ -677,15 +738,16 @@ const byName = (a: Person, b: Person): number =>
   a.display_name.localeCompare(b.display_name) ||
   a.user_id.localeCompare(b.user_id);
 
-function archiveWindow(archive: {
-  start_date: string;
-  end_date: string;
-}): StudyWindow {
+function archiveWindow(
+  archive: { start_date: string; end_date: string },
+  timeZone: string,
+): StudyWindow {
   const range = resolveArchiveRange(archive);
   if (!range) throw new NotFoundError('Semester not found');
   return {
     from: new Date(range.since.getTime() + 1),
     to: new Date(range.until.getTime() + 1),
+    timeZone,
   };
 }
 
@@ -693,7 +755,7 @@ function archiveWindow(archive: {
 export function owedWords(
   owed: Pick<StudyOwed, 'minutes' | 'kind' | 'due_on'>,
 ): string {
-  const amount = amountWords(owed.minutes);
+  const amount = durationWords(owed.minutes);
   if (owed.kind === 'weekly' || !owed.due_on) return `${amount} every week`;
   const day = new Intl.DateTimeFormat('en-US', {
     weekday: 'long',
@@ -702,14 +764,4 @@ export function owedWords(
     timeZone: 'UTC',
   }).format(new Date(`${owed.due_on}T00:00:00Z`));
   return `${amount} by ${day}`;
-}
-
-function amountWords(minutes: number): string {
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  const parts = [
-    hours > 0 ? `${hours} ${hours === 1 ? 'hour' : 'hours'}` : null,
-    rest > 0 ? `${rest} ${rest === 1 ? 'minute' : 'minutes'}` : null,
-  ];
-  return parts.filter(Boolean).join(' ');
 }

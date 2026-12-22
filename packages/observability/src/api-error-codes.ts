@@ -44,6 +44,9 @@ export const CLIENT_CONTRACT_ERROR_CODES = [
   // Take attendance (#6449) never offers Excused on the organizer's own row
   // to a creator without `events:update`: an officer decides that.
   "attendance.mark.own_excused",
+  // Nor Excused at all to whoever takes a study event's attendance only
+  // because they manage study hours (#8758).
+  "attendance.mark.excused_not_yours",
   // A chapter's role or tier write holding a `council:` key (#5933,
   // `school-layer.md` § 4.2 rule 3). A chapter's catalog never offers one,
   // so only a client sending a string it typed itself meets it.
@@ -284,6 +287,9 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   "event.officer_settings_locked",
   "event.delete_officers_only",
   "event.shows_in_officers_only",
+  // The same, once someone was marked for study hours there (#8758).
+  "event.study_hours_locked",
+  "event.delete_study_hours_locked",
   // Asking for minutes (#5471): they were posted meanwhile, or the meeting
   // hasn't ended yet. The third is a 503 (the reminder couldn't be sent and
   // nothing was recorded), so its status reports it as a server fault.

@@ -61,6 +61,7 @@ class HoursTable implements IStudyHoursRepository {
       ends_at: null,
       minutes,
       marked_by: 'host',
+      removable: false,
       ...more,
     });
   }
@@ -157,7 +158,7 @@ describe('StudyHoursService', () => {
   let inChapter: string[];
   let active: StudySession | null;
   let notifyUser: jest.Mock;
-  let alumni: boolean;
+  let alumni: string[];
   let service: StudyHoursService;
 
   beforeEach(() => {
@@ -165,10 +166,15 @@ describe('StudyHoursService', () => {
     archives = [];
     inChapter = Object.keys(PEOPLE);
     active = null;
-    alumni = false;
+    alumni = [];
     notifyUser = jest.fn().mockResolvedValue(undefined);
     const member = (user_id: string) =>
-      memberFixture({ id: `member-${user_id}`, user_id, chapter_id: CHAPTER });
+      memberFixture({
+        id: `member-${user_id}`,
+        user_id,
+        chapter_id: CHAPTER,
+        role_ids: [alumni.includes(user_id) ? 'role-alumni' : 'role-member'],
+      });
     service = new StudyHoursService(
       table,
       {
@@ -204,7 +210,7 @@ describe('StudyHoursService', () => {
           ),
       } as never,
       { notifyUser } as never,
-      { isAlumni: () => Promise.resolve(alumni) } as never,
+      { getAlumniRoleId: () => Promise.resolve('role-alumni') } as never,
     );
   });
 
@@ -276,10 +282,31 @@ describe('StudyHoursService', () => {
     });
 
     it('says alumni can’t start a timer, which the timer would refuse', async () => {
-      alumni = true;
+      alumni = ['casey'];
       await expect(
         service.mine(CHAPTER, 'casey', reader()),
       ).resolves.toMatchObject({ can_start: false });
+    });
+
+    it('says which sessions can be taken off', async () => {
+      const alone = { kind: 'alone', event_id: null, marked_by: null } as const;
+      table.studied('casey', '2026-12-21T23:00:00Z', 75);
+      table.studied('casey', '2026-12-20T20:00:00Z', 45, {
+        ...alone,
+        removable: true,
+      });
+      // The old timer paid points for this one.
+      table.studied('casey', '2026-12-01T20:00:00Z', 30, alone);
+
+      const { sessions } = await service.mine(CHAPTER, 'casey', reader());
+
+      expect(
+        sessions.map(({ minutes, removable }) => [minutes, removable]),
+      ).toEqual([
+        [75, false],
+        [45, true],
+        [30, false],
+      ]);
     });
 
     it('shows the timer while it runs, and not once its three hours are up', async () => {
@@ -512,6 +539,19 @@ describe('StudyHoursService', () => {
       expect(week.members.map(({ user_id }) => user_id)).toEqual(['devon']);
     });
 
+    it('leaves out alumni, who keep no study hours', async () => {
+      table.owes('casey');
+      table.owes('devon');
+      alumni = ['casey'];
+
+      const week = await service.week(CHAPTER, undefined, reader());
+
+      expect(week.members.map(({ user_id }) => user_id)).toEqual(['devon']);
+      await expect(
+        service.summary(CHAPTER, 'casey', reader()),
+      ).resolves.toMatchObject({ owed: null });
+    });
+
     it('shows a one-time amount’s progress as it stood in the week shown', async () => {
       table.owes('casey', {
         kind: 'once',
@@ -561,7 +601,7 @@ describe('StudyHoursService', () => {
     });
 
     it('running now is everyone since the last one ended, most time first', async () => {
-      const semester = await service.semester(CHAPTER, undefined, NOW);
+      const semester = await service.semester(CHAPTER, undefined, reader());
 
       expect(semester).toMatchObject({
         id: null,
@@ -589,7 +629,7 @@ describe('StudyHoursService', () => {
     });
 
     it('past counts its own days, the last one whole', async () => {
-      const semester = await service.semester(CHAPTER, 'spring', NOW);
+      const semester = await service.semester(CHAPTER, 'spring', reader());
 
       expect(semester).toMatchObject({
         id: 'spring',
@@ -602,7 +642,7 @@ describe('StudyHoursService', () => {
     it('keeps someone who has left but studied in it', async () => {
       inChapter = ['devon', 'ellis'];
 
-      const now = await service.semester(CHAPTER, undefined, NOW);
+      const now = await service.semester(CHAPTER, undefined, reader());
       expect(now.members.map(({ user_id }) => user_id)).toEqual([
         'devon',
         'casey',
@@ -611,24 +651,48 @@ describe('StudyHoursService', () => {
       // Harper left too, and has nothing in this one.
     });
 
+    it('lists alumni only with study in it', async () => {
+      alumni = ['devon', 'ellis'];
+
+      const now = await service.semester(CHAPTER, undefined, reader());
+
+      expect(now.members.map(({ user_id }) => user_id)).toEqual([
+        'devon',
+        'casey',
+        'host',
+      ]);
+    });
+
+    it('asks where the reader’s days begin', async () => {
+      const at = reader(NOW, 'Asia/Tokyo');
+      await service.semester(CHAPTER, undefined, at);
+      await service.semester(CHAPTER, 'spring', at);
+
+      expect(
+        table.totals.mock.calls.map(([, window]) => window.timeZone),
+      ).toEqual(['Asia/Tokyo', 'Asia/Tokyo']);
+    });
+
     it('is not found when it is another chapter’s, or no semester at all', async () => {
-      await expect(service.semester(CHAPTER, 'elsewhere', NOW)).rejects.toThrow(
-        new NotFoundError('Semester not found'),
-      );
+      await expect(
+        service.semester(CHAPTER, 'elsewhere', reader()),
+      ).rejects.toThrow(new NotFoundError('Semester not found'));
       expect(table.totals).not.toHaveBeenCalled();
     });
 
     it('is everything there is when the chapter has archived none', async () => {
       archives = [];
       await expect(
-        service.semester(CHAPTER, undefined, NOW),
+        service.semester(CHAPTER, undefined, reader()),
       ).resolves.toMatchObject({ minutes: 365, past: [] });
     });
   });
 
   describe('one member, week by week', () => {
     const weeks = async (now = NOW) =>
-      (await service.person(CHAPTER, 'casey', reader(now))).weeks.map(
+      (
+        await service.person(CHAPTER, 'casey', undefined, reader(now))
+      ).weeks.map(
         ({ week_start, minutes, owed }) =>
           `${week_start}: ${minutes} of ${owed?.minutes ?? 'none'}`,
       );
@@ -663,7 +727,12 @@ describe('StudyHoursService', () => {
       table.studied('casey', '2026-12-02T20:00:00Z', 60);
       table.studied('casey', '2026-12-07T20:00:00Z', 90);
 
-      const person = await service.person(CHAPTER, 'casey', reader());
+      const person = await service.person(
+        CHAPTER,
+        'casey',
+        undefined,
+        reader(),
+      );
 
       expect(person.owed).toBeNull();
       expect(
@@ -682,7 +751,12 @@ describe('StudyHoursService', () => {
       table.owes('casey', { starts_on: LAST_WEEK, ends_on: THIS_WEEK });
       table.studied('casey', '2026-12-21T20:00:00Z', 60);
 
-      const person = await service.person(CHAPTER, 'casey', reader());
+      const person = await service.person(
+        CHAPTER,
+        'casey',
+        undefined,
+        reader(),
+      );
 
       expect(person.owed).toBeNull();
       await expect(weeks()).resolves.toEqual([
@@ -716,7 +790,12 @@ describe('StudyHoursService', () => {
       table.studied('casey', '2026-12-07T20:00:00Z', 180);
 
       const week = await service.week(CHAPTER, '2026-12-06', reader());
-      const person = await service.person(CHAPTER, 'casey', reader());
+      const person = await service.person(
+        CHAPTER,
+        'casey',
+        undefined,
+        reader(),
+      );
 
       expect(week.members[0].owed.done_minutes).toBe(180);
       expect(
@@ -737,7 +816,12 @@ describe('StudyHoursService', () => {
       table.studied('casey', '2026-12-14T20:00:00Z', 180);
 
       const week = await service.week(CHAPTER, LAST_WEEK, reader());
-      const person = await service.person(CHAPTER, 'casey', reader());
+      const person = await service.person(
+        CHAPTER,
+        'casey',
+        undefined,
+        reader(),
+      );
 
       expect(week.members[0].owed.done_minutes).toBe(300);
       expect(
@@ -746,12 +830,93 @@ describe('StudyHoursService', () => {
       ).toBe(300);
     });
 
+    describe('in a past semester', () => {
+      beforeEach(() => {
+        archives = [archive()];
+        table.owes('casey', {
+          minutes: 120,
+          starts_on: '2026-05-03',
+          ends_on: '2026-09-06',
+        });
+        table.owes('casey', { minutes: 240, starts_on: LAST_WEEK });
+        table.studied('casey', '2026-02-10T20:00:00Z', 90);
+        table.studied('casey', '2026-05-12T20:00:00Z', 60);
+        table.studied('casey', '2026-12-16T20:00:00Z', 45);
+      });
+
+      it('has that semester’s weeks, and what they owe now', async () => {
+        const person = await service.person(
+          CHAPTER,
+          'casey',
+          'spring',
+          reader(),
+        );
+
+        expect(
+          person.weeks.map(({ week_start, minutes, owed }) => [
+            week_start,
+            minutes,
+            owed?.minutes ?? null,
+          ]),
+        ).toEqual([
+          ['2026-05-17', 0, 120],
+          ['2026-05-10', 60, 120],
+          ['2026-05-03', 0, 120],
+          ['2026-02-08', 90, null],
+        ]);
+        expect(person).toMatchObject({ can_owe: true, owed: { minutes: 240 } });
+      });
+
+      it('opens someone who has left, whom its list still names', async () => {
+        inChapter = ['devon'];
+
+        const person = await service.person(
+          CHAPTER,
+          'casey',
+          'spring',
+          reader(),
+        );
+
+        expect(person).toMatchObject({
+          display_name: 'Casey Alder',
+          can_owe: false,
+          owed: null,
+        });
+        expect(
+          person.weeks.map(({ minutes, owed }) => [minutes, owed]),
+        ).toEqual([
+          [60, null],
+          [90, null],
+        ]);
+      });
+
+      it('is not found when there is no such semester', async () => {
+        await expect(
+          service.person(CHAPTER, 'casey', 'elsewhere', reader()),
+        ).rejects.toThrow(new NotFoundError('Semester not found'));
+      });
+    });
+
+    it('owes nothing as an alumnus, and hours can’t be set', async () => {
+      alumni = ['casey'];
+      table.owes('casey');
+      table.studied('casey', '2026-12-16T20:00:00Z', 45);
+
+      await expect(
+        service.person(CHAPTER, 'casey', undefined, reader()),
+      ).resolves.toMatchObject({
+        can_owe: false,
+        owed: null,
+        weeks: [{ minutes: 45, owed: null }],
+      });
+    });
+
     it('is not found for someone who isn’t in the chapter', async () => {
       inChapter = ['devon'];
 
-      await expect(service.person(CHAPTER, 'casey', reader())).rejects.toThrow(
-        new NotFoundError('Member not found'),
-      );
+      await expect(
+        service.person(CHAPTER, 'casey', undefined, reader()),
+      ).rejects.toThrow(new NotFoundError('Member not found'));
     });
   });
 
@@ -940,6 +1105,20 @@ describe('StudyHoursService', () => {
     });
   });
 
+  it('sets nobody’s when someone picked is an alumnus', async () => {
+    alumni = ['devon'];
+
+    await expect(
+      service.setRequirements(
+        CHAPTER,
+        { user_ids: ['casey', 'devon'], minutes: 180, kind: 'weekly' },
+        'host',
+        reader(),
+      ),
+    ).rejects.toThrow(new InvalidInputError('Alumni owe no study hours.'));
+    expect(table.setRequirements).not.toHaveBeenCalled();
+  });
+
   describe('taking a member off', () => {
     it('ends it from this week, and tells no one', async () => {
       await service.endRequirement(CHAPTER, 'casey', reader());
@@ -971,6 +1150,7 @@ describe('StudyHoursService', () => {
         service.minutesIn(CHAPTER, 'casey', {
           from: new Date('2026-12-13T05:00:00Z'),
           to: new Date('2026-12-20T05:00:00Z'),
+          timeZone: NEW_YORK,
         }),
       ).resolves.toBe(60);
     });

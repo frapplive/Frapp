@@ -69,6 +69,7 @@ const hosted = (over: Partial<StudySessionEntry> = {}): StudySessionEntry => ({
   ends_at: at(18, 21),
   minutes: 120,
   marked_by_name: "Tess Vaughn",
+  removable: false,
   ...over,
 });
 const alone = (over: Partial<StudySessionEntry> = {}): StudySessionEntry => ({
@@ -81,6 +82,7 @@ const alone = (over: Partial<StudySessionEntry> = {}): StudySessionEntry => ({
   ends_at: at(19, 17, 2),
   minutes: 52,
   marked_by_name: null,
+  removable: true,
   ...over,
 });
 
@@ -168,6 +170,7 @@ describe("the member's own list", () => {
         meta: "Tuesday, January 19",
         length: "52 minutes",
         spoken: "Your own time, Tuesday, January 19, 52 minutes",
+        removable: true,
       },
       {
         id: "mark-1",
@@ -177,8 +180,14 @@ describe("the member's own list", () => {
         meta: "Monday, January 18",
         length: "2 hours",
         spoken: "Main library, Monday, January 18, 2 hours",
+        removable: false,
       },
     ]);
+  });
+
+  it("can't be taken off once it earned points, as the old timer's did", () => {
+    const [row] = myStudyRows({ sessions: [alone({ removable: false })] }, NOW);
+    expect(row).toMatchObject({ alone: true, removable: false });
   });
 
   it("names a session with no place by its event, never blank", () => {

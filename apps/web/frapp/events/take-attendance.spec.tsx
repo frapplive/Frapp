@@ -1,5 +1,12 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   TAKE_ATTENDANCE_WORDS,
@@ -364,6 +371,68 @@ describe("Attendance marking at a study event", () => {
     await userEvent.click(screen.getByRole("button", { name: /^Marcus Hale/ }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Not here" }));
     expect(state.give).toHaveBeenCalledWith("Marcus Hale", null);
+  });
+
+  it("changes or clears a mark that gave no hours", async () => {
+    state.page = study(null, {
+      shown: [person("Ben Carver", "LATE"), person("Owen Park", "EXCUSED")],
+    });
+    render(<AttendanceMarking eventId="e1" />);
+    expect(screen.queryByRole("button", { name: /^Mark .* here$/ })).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "Ben Carver, Late. Change how long",
+      }),
+    );
+    expect(
+      screen
+        .getAllByRole("menuitemcheckbox")
+        .map((item) => item.getAttribute("aria-checked")),
+    ).toEqual(["false", "false", "false", "false"]);
+    await userEvent.click(
+      screen.getByRole("menuitemcheckbox", { name: "1 hour" }),
+    );
+    expect(state.give).toHaveBeenLastCalledWith("Ben Carver", 60);
+    await userEvent.click(screen.getByRole("button", { name: /^Owen Park/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Not here" }));
+    expect(state.give).toHaveBeenLastCalledWith("Owen Park", null);
+  });
+
+  it("keeps the keyboard on the row as Here becomes hours and back", async () => {
+    /** Each press lands, as the page's own mark does at once. */
+    function Marking() {
+      const [minutes, setMinutes] = useState<number | null>(null);
+      state.page = study(null, {
+        shown: [
+          person("Ben Carver", minutes === null ? null : "PRESENT", {
+            minutes,
+            length: minutes === null ? null : "2 hours",
+          }),
+          person("Owen Park"),
+        ],
+        give: (_userId, given) => setMinutes(given),
+      });
+      return <AttendanceMarking eventId="e1" />;
+    }
+    const user = userEvent.setup();
+    render(<Marking />);
+    screen.getByRole("button", { name: "Mark Ben Carver here" }).focus();
+    await user.keyboard("{Enter}");
+    const hours = screen.getByRole("button", { name: /^Ben Carver, 2 hours/ });
+    await waitFor(() => expect(hours).toHaveFocus());
+
+    await user.keyboard("{Enter}");
+    await user.keyboard("{End}{Enter}");
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Mark Ben Carver here" }),
+      ).toHaveFocus(),
+    );
+    // The next person is one Tab away.
+    await user.tab();
+    expect(
+      screen.getByRole("button", { name: "Mark Owen Park here" }),
+    ).toHaveFocus();
   });
 
   it("puts who owes hours first, with how far along they are", () => {

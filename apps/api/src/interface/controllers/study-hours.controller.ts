@@ -112,22 +112,40 @@ export class StudyHoursController {
   @ApiNotFoundResponse({ description: 'No such semester in this chapter.' })
   semester(
     @CurrentChapterId() chapterId: string,
+    @Headers(TIME_ZONE_HEADER) timeZone: string | undefined,
     @Query() query: StudySemesterQueryDto,
   ): Promise<StudySemester> {
-    return this.studyHours.semester(chapterId, query.semester, new Date());
+    return this.studyHours.semester(
+      chapterId,
+      query.semester,
+      readerOf(timeZone),
+    );
   }
 
   @Get('members/:userId')
   @RequirePermissions(SystemPermissions.STUDY_HOURS_MANAGE)
-  @ApiOperation({ summary: 'Get one member’s study hours, week by week' })
+  @ApiOperation({
+    summary: 'Get one person’s study hours in a semester, week by week',
+    description:
+      'Anyone the semester’s own list names, so someone who has left the chapter is found while that semester holds study of theirs.',
+  })
   @ApiOkResponse({ type: StudyPersonDto })
-  @ApiNotFoundResponse({ description: 'Not a member of this chapter.' })
+  @ApiNotFoundResponse({
+    description:
+      'No such semester in this chapter, or not a member and no study in it.',
+  })
   person(
     @CurrentChapterId() chapterId: string,
     @Param('userId', ParseUUIDPipe) userId: string,
     @Headers(TIME_ZONE_HEADER) timeZone: string | undefined,
+    @Query() query: StudySemesterQueryDto,
   ): Promise<StudyPerson> {
-    return this.studyHours.person(chapterId, userId, readerOf(timeZone));
+    return this.studyHours.person(
+      chapterId,
+      userId,
+      query.semester,
+      readerOf(timeZone),
+    );
   }
 
   @Put('requirements')
@@ -140,7 +158,7 @@ export class StudyHoursController {
   @ApiOkResponse({ type: SetStudyRequirementsResultDto })
   @ApiBadRequestResponse({
     description:
-      'The amount is out of range, `once` has no day or one out of range, or someone named is not in the chapter.',
+      'The amount is out of range, `once` has no day or one out of range, or someone named is not in the chapter or is an alumnus.',
   })
   @FeatureEvent(
     'study-hours-set',

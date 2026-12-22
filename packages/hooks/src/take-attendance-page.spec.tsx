@@ -1168,6 +1168,7 @@ describe("useTakeAttendancePage at an event that counts study hours (#8758)", ()
     });
     await page.drawn();
     expect(page.person("a")).toMatchObject({
+      checkedIn: true,
       minutes: null,
       length: null,
       line: { text: expect.stringMatching(/^Checked in at 6:05\sPM$/) },
@@ -1182,6 +1183,50 @@ describe("useTakeAttendancePage at an event that counts study hours (#8758)", ()
       study_minutes: 120,
     });
     expect(page.person("a").length).toBe("2 hours");
+  });
+
+  it("keeps Late when it changes how long they were here", async () => {
+    const page = open({
+      rows: [
+        row("a", "Amy", {
+          status: "LATE",
+          marked_by: VIEWER,
+          study_minutes: 120,
+        }),
+      ],
+    });
+    await page.drawn();
+    expect(await page.give("a", 60)).toEqual({
+      to: "a",
+      body: { status: "LATE", study_minutes: 60 },
+    });
+    await page.land();
+    expect(page.person("a")).toMatchObject({ mark: "LATE", length: "1 hour" });
+  });
+
+  it("counts, changes and clears a mark that gave no hours", async () => {
+    const marked = { marked_by: VIEWER, marked_at: at(6, 18, 5).toISOString() };
+    const page = open({
+      rows: [
+        row("a", "Amy", { status: "PRESENT", ...marked }),
+        row("b", "Ben", { status: "EXCUSED", ...marked }),
+        row("c", "Cal"),
+      ],
+    });
+    await page.drawn();
+    expect(page.person("a")).toMatchObject({ checkedIn: false, length: null });
+    expect(page.ready().list.here).toBe(1);
+    act(() => page.ready().setFilter("here"));
+    expect(page.shown()).toEqual(["a"]);
+
+    expect((await page.give("a", null)).body).toEqual({ status: null });
+    await page.land();
+    expect(page.person("a").mark).toBeNull();
+    // Someone excused who came after all.
+    expect((await page.give("b", 120)).body).toEqual({
+      status: "PRESENT",
+      study_minutes: 120,
+    });
   });
 
   it("only clears someone the event no longer invites", async () => {

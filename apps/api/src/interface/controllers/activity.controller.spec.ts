@@ -295,6 +295,7 @@ describe('ActivityController', () => {
         'chapter-1',
         'user-1',
         enabledModules,
+        'America/New_York',
         {
           week_start: weekStart.toISOString(),
           last_week_start: lastWeekStart.toISOString(),
@@ -310,6 +311,7 @@ describe('ActivityController', () => {
           weekStart,
           lastWeekStart,
           firstDay: '2026-11-08',
+          timeZone: 'America/New_York',
           now: expect.any(Date),
         },
       );
@@ -320,7 +322,7 @@ describe('ActivityController', () => {
       const monthAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
       await expect(
-        controller.getRecap('chapter-1', 'user-1', null, {
+        controller.getRecap('chapter-1', 'user-1', null, undefined, {
           week_start: monthAgo.toISOString(),
         }),
       ).rejects.toBeInstanceOf(BadRequestException);

@@ -123,6 +123,7 @@ describe('AttendanceService', () => {
       checkInAtomic: jest.fn(),
       rollCallCheckInAtomic: jest.fn(),
       undoRollCallCheckIn: jest.fn(),
+      anyStudyMinutes: jest.fn(),
       setMarkAtomic: jest.fn(),
       markHereAtomic: jest.fn(),
     };

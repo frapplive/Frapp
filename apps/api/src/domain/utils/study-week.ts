@@ -1,3 +1,4 @@
+import { addIsoDays } from '@repo/formatting';
 import { localDateIn, parseLocalDate, zonedTimeToUtc } from './zoned-time';
 
 /**
@@ -7,17 +8,10 @@ import { localDateIn, parseLocalDate, zonedTimeToUtc } from './zoned-time';
  * `YYYY-MM-DD`.
  */
 
-/** `date` moved by `days`, both `YYYY-MM-DD`. */
-export function shiftDate(date: string, days: number): string {
-  const at = new Date(`${date}T00:00:00Z`);
-  at.setUTCDate(at.getUTCDate() + days);
-  return at.toISOString().slice(0, 10);
-}
-
 /** The Sunday on or before `date`. */
 export function weekStartOf(date: string): string {
   // The weekday of a calendar day is the same wherever it is read.
-  return shiftDate(date, -new Date(`${date}T00:00:00Z`).getUTCDay());
+  return addIsoDays(date, -new Date(`${date}T00:00:00Z`).getUTCDay());
 }
 
 /** The week `at` falls in for a reader in `timeZone`. */

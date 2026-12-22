@@ -130,19 +130,26 @@ export function useStudyHoursSemester(
   });
 }
 
-/** One member's semester, week by week. Needs `geofences:manage`. */
+/**
+ * One person's semester, week by week: the one running now for `null`. Needs
+ * `geofences:manage`.
+ */
 export function useMemberStudyHours(
   userId: string,
+  semester: string | null,
   options: { enabled?: boolean } = {},
 ) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
-    queryKey: studyHoursKeys.detail(chapterId!, userId),
+    queryKey: [...studyHoursKeys.detail(chapterId!, userId), { semester }],
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET(
         "/v1/study-hours/members/{userId}",
-        { signal, params: { path: { userId } } },
+        {
+          signal,
+          params: { path: { userId }, query: semester ? { semester } : {} },
+        },
       );
       if (error) throw error;
       return data;

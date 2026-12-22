@@ -14,7 +14,11 @@ import {
 } from "./fraternal-order";
 import { durationWords } from "./profile-records";
 import { canManageStudyHours, thisStudyWeek } from "./study-hours";
-import { studyMarking, type StudyMarking } from "./study-marking";
+import {
+  studyMarkedHere,
+  studyMarking,
+  type StudyMarking,
+} from "./study-marking";
 import { useMembers } from "./use-members";
 import { useNow } from "./use-now";
 import { usePledgeClasses } from "./use-pledge-classes";
@@ -60,7 +64,8 @@ export { rollCallComparator } from "./fraternal-order";
  *
  * At an event that counts study hours (`study` set, #8758) a row is one
  * press, Here, which gives the whole session's hours, and the hours it gave,
- * which can be changed or taken back (`study-marking.ts`).
+ * which can be changed or taken back; a mark that gave none shows as the mark
+ * it is (`study-marking.ts`).
  */
 
 /** The three marks an organizer gives, in the row's order. */
@@ -232,6 +237,8 @@ export interface TakeAttendancePerson {
   avatarUrl: string | null;
   /** The held choice, or `null` (unmarked, or the sweep's absent). */
   mark: TakeAttendanceMark | null;
+  /** The mark is their own check-in, which no organizer has set over. */
+  checkedIn: boolean;
   line: TakeAttendanceLine | null;
   /**
    * The study time their mark gave, in minutes, or `null` when it gave none:
@@ -264,7 +271,7 @@ export interface TakeAttendanceList {
   numbered: boolean;
   /** Not marked's count: no mark, or counted absent. */
   notMarked: number;
-  /** Here's count at a study event: who a host has given hours. */
+  /** Here's count at a study event: who a host has as here. */
   here: number;
   /** The ids Mark all here sends: invited, with no mark. */
   markAllIds: string[];
@@ -325,6 +332,8 @@ export function takeAttendanceList(
       place: ranks?.get(row.user_id) ?? null,
       avatarUrl: row.avatar_url ?? null,
       mark: markOf(row),
+      checkedIn:
+        markOf(row) !== null && !row.marked_by && row.check_in_time !== null,
       line: takeAttendanceLine(row, viewerId, now),
       minutes: row.study_minutes,
       length:
@@ -337,7 +346,7 @@ export function takeAttendanceList(
     people,
     numbered: ranks !== null,
     notMarked: unmarked.length,
-    here: people.filter((person) => person.minutes !== null).length,
+    here: people.filter(studyMarkedHere).length,
     markAllIds: unmarked
       .filter((person) => person.invited)
       .map((person) => person.userId),
@@ -361,7 +370,7 @@ export function takeAttendanceShown(
   return list.people.filter(
     (person) =>
       kept.has(person.userId) ||
-      (filter === "here" ? person.minutes !== null : person.mark === null),
+      (filter === "here" ? studyMarkedHere(person) : person.mark === null),
   );
 }
 
@@ -742,8 +751,14 @@ export function useTakeAttendancePage(
             eventWeek === thisStudyWeek(now),
             now,
           ),
-    give: (userId, minutes) =>
-      send(userId, minutes === null ? null : "PRESENT", minutes),
+    give: (userId, minutes) => {
+      if (minutes === null) return send(userId, null, null);
+      // How long someone was here doesn't say they came on time.
+      const late = shown.rows.some(
+        (row) => row.user_id === userId && row.status === "LATE",
+      );
+      send(userId, late ? "LATE" : "PRESENT", minutes);
+    },
     markAllHere,
     markingAll,
   };

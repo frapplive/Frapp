@@ -1,3 +1,4 @@
+import { FALLBACK_TIME_ZONE } from '@repo/validation';
 import * as caughtFailure from '../../infrastructure/observability/report-caught-failure';
 import { ActivityRecapService } from './activity-recap.service';
 import { TaskStatus } from '#domain/entities/task.entity';
@@ -189,6 +190,7 @@ describe('ActivityRecapService', () => {
     expect(studyHours.minutesIn).toHaveBeenCalledWith(CHAPTER, ME, {
       from: LAST_WEEK,
       to: THIS_WEEK,
+      timeZone: FALLBACK_TIME_ZONE,
     });
     expect(recap.study_minutes).toBe(45);
   });
@@ -239,6 +241,7 @@ describe('ActivityRecapService', () => {
       weekStart: end,
       lastWeekStart: lastSunday,
       firstDay: '2027-03-14',
+      timeZone: 'America/Chicago',
       now: NOW,
     });
 
@@ -246,6 +249,7 @@ describe('ActivityRecapService', () => {
     expect(studyHours.minutesIn).toHaveBeenCalledWith(CHAPTER, ME, {
       from: lastSunday,
       to: end,
+      timeZone: 'America/Chicago',
     });
     expect(serviceEntryService.findByChapterFiltered).toHaveBeenCalledWith(
       CHAPTER,

@@ -7,8 +7,8 @@ import type {
   AgentToolContext,
   AgentToolResult,
 } from '../agent-tool';
+import { durationWords } from '#domain/utils/duration-words';
 import {
-  duration,
   found,
   listSourceId,
   liveSource,
@@ -77,15 +77,15 @@ export class MyStandingAgentTool implements AgentReadTool<Args> {
     }
     if (service) {
       lines.push(
-        `Your approved service time this semester: ${duration(service.approved_minutes)}.`,
-        `Your service time waiting for approval: ${duration(service.pending_minutes)}.`,
+        `Your approved service time this semester: ${durationWords(service.approved_minutes)}.`,
+        `Your service time waiting for approval: ${durationWords(service.pending_minutes)}.`,
       );
       if (service.goal_minutes !== null) {
         lines.push(
-          `Your service goal this semester: ${duration(service.goal_minutes)}.`,
+          `Your service goal this semester: ${durationWords(service.goal_minutes)}.`,
           service.approved_minutes >= service.goal_minutes
             ? 'You have reached your service goal.'
-            : `You need ${duration(service.goal_minutes - service.approved_minutes)} more of approved service to reach your goal.`,
+            : `You need ${durationWords(service.goal_minutes - service.approved_minutes)} more of approved service to reach your goal.`,
         );
       } else lines.push('You have no service goal this semester.');
     }

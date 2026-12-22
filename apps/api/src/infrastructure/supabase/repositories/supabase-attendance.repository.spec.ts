@@ -275,6 +275,33 @@ describe('SupabaseAttendanceRepository — tenant scope', () => {
     expect(harness.ops).toHaveLength(2);
   });
 
+  it('anyStudyMinutes says whether a mark at any of these events gave hours', async () => {
+    const rows = seed();
+    const given = createTenantHarness({
+      tables: {
+        ...rows,
+        event_attendance: rows.event_attendance.map((row) => ({
+          ...row,
+          study_minutes: row.id === ATTEND_A ? 60 : null,
+        })),
+      },
+      untenantedTables: ['event_attendance'],
+    });
+    const reads = new SupabaseAttendanceRepository(given.client);
+
+    await expect(reads.anyStudyMinutes([EVENT_A])).resolves.toBe(true);
+    // The same member's mark at the other event gave none.
+    await expect(reads.anyStudyMinutes([EVENT_B])).resolves.toBe(false);
+    await expect(reads.anyStudyMinutes([])).resolves.toBe(false);
+    // Past the first chunk of 100 ids.
+    const many = Array.from(
+      { length: 150 },
+      (_, index) =>
+        `0c000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+    );
+    await expect(reads.anyStudyMinutes([...many, EVENT_A])).resolves.toBe(true);
+  });
+
   it('update stays inside the caller chapter and filters on the row id alone', async () => {
     // Two things at once. The guard proves the write stayed in chapter B —
     // `parentTenant` resolves the row's chapter through its event, so a filter

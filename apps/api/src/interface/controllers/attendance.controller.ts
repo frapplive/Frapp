@@ -37,6 +37,7 @@ import {
 } from '../decorators/feature-event.decorator';
 import {
   CurrentChapterId,
+  CurrentEnabledModules,
   CurrentUser,
 } from '../decorators/current-user.decorator';
 import {
@@ -213,15 +214,16 @@ export class AttendanceController {
   @ApiOperation({
     summary: "Take attendance: the organizer's list",
     description:
-      'Everyone the event invites, each with the mark that stands (Here is PRESENT, Late, Excused), who set it and when, and their excuse. Once check-in has closed, anyone left unmarked reads ABSENT. For an `events:update` holder, or whoever made the event while it carries no points and gives no study hours (or while nobody in the chapter holds `events:update`); an event that gives study hours and carries no points is also for a `geofences:manage` holder. 403 `attendance.organizer_only` otherwise.',
+      'Everyone the event invites, each with the mark that stands (Here is PRESENT, Late, Excused), who set it and when, and their excuse. Once check-in has closed, anyone left unmarked reads ABSENT. For an `events:update` holder, or whoever made the event while it carries no points and gives no study hours (or while nobody in the chapter holds `events:update`); an event that gives study hours and carries no points is also for a `geofences:manage` holder, who reads every `excuse` as null unless they organize it too. 403 `attendance.organizer_only` otherwise.',
   })
   @ApiOkResponse({ type: AttendanceRosterDto })
   async roster(
     @Param('eventId', ParseUUIDPipe) eventId: string,
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
+    @CurrentEnabledModules() modules: Record<string, boolean> | null,
   ): Promise<AttendanceRosterDto> {
-    return this.marks.getRoster(eventId, chapterId, userId);
+    return this.marks.getRoster(eventId, chapterId, userId, modules);
   }
 
   // PUT: it says what the member's mark is, and repeating it changes nothing
@@ -233,7 +235,7 @@ export class AttendanceController {
   @ApiOperation({
     summary: "Take attendance: set or clear one person's mark",
     description:
-      "Marks the member Here (PRESENT), Late or Excused, or clears the mark that stands (`status: null`), and answers their row as the list now shows it. Here and Late earn the event's points once; Excused and a cleared mark take them back. Excused approves the member's waiting excuse. A mark waits for check-in to open (400 `attendance.mark.not_open`). The organizer may mark themselves. 403 `attendance.organizer_only` for anyone who neither holds `events:update` nor made the event, and for a creator without the permission once the event carries points or gives study hours, unless nobody in the chapter holds it; a `geofences:manage` holder marks an event that gives study hours and carries no points; 403 `attendance.mark.not_invited` for a member the event doesn't invite; 409 `attendance.mark.absent_by_officer` when a creator without the permission would change an ABSENT someone else set.",
+      "Marks the member Here (PRESENT), Late or Excused, or clears the mark that stands (`status: null`), and answers their row as the list now shows it. Here and Late earn the event's points once; Excused and a cleared mark take them back. Excused approves the member's waiting excuse. A mark waits for check-in to open (400 `attendance.mark.not_open`). The organizer may mark themselves. 403 `attendance.organizer_only` for anyone who neither holds `events:update` nor made the event, and for a creator without the permission once the event carries points or gives study hours, unless nobody in the chapter holds it; a `geofences:manage` holder marks an event that gives study hours and carries no points, but excuses nobody there unless they organize it (403 `attendance.mark.excused_not_yours`); 403 `attendance.mark.not_invited` for a member the event doesn't invite; 409 `attendance.mark.absent_by_officer` when a creator without the permission would change an ABSENT someone else set.",
   })
   @ApiOkResponse({ type: AttendanceRosterRowDto })
   @FeatureEvent(
@@ -249,6 +251,7 @@ export class AttendanceController {
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') organizerId: string,
     @Body() dto: SetAttendanceMarkDto,
+    @CurrentEnabledModules() modules: Record<string, boolean> | null,
   ): Promise<AttendanceRosterRowDto> {
     return this.marks.setMark(
       eventId,
@@ -257,6 +260,7 @@ export class AttendanceController {
       dto.status,
       organizerId,
       dto.study_minutes,
+      modules,
     );
   }
 
@@ -284,12 +288,14 @@ export class AttendanceController {
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') organizerId: string,
     @Body() dto: MarkAttendanceHereDto,
+    @CurrentEnabledModules() modules: Record<string, boolean> | null,
   ): Promise<MarkAttendanceHereResultDto> {
     return this.marks.markAllHere(
       eventId,
       chapterId,
       dto.user_ids,
       organizerId,
+      modules,
     );
   }
 

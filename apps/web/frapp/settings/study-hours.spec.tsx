@@ -1,7 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { studyHoursAddress } from "@repo/hooks/points-tools";
+import { hoursTabAddress, studyHoursAddress } from "@repo/hooks/points-tools";
 import type {
   StudyCandidate,
   StudyOwed,
@@ -30,6 +30,7 @@ const state = vi.hoisted(() => ({
   failed: false,
   refetch: vi.fn(),
   askedWeek: vi.fn(),
+  askedPerson: vi.fn(),
   set: vi.fn(),
   clear: vi.fn(),
   takeOff: vi.fn(),
@@ -62,6 +63,14 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useCurrentChapter: () => ({ data: { name: "Northfield" } }),
     useWarmSettingsPages: () => vi.fn(),
     useMyReleaseRing: () => ({ data: undefined }),
+    // The Hours tab around the row that opens it.
+    useFeatureModule: () => ({
+      ready: true,
+      on: true,
+      canManage: false,
+      pending: false,
+      set: vi.fn(),
+    }),
     useSettingsPages: () => {
       const context = {
         permissions: state.permissions,
@@ -85,6 +94,32 @@ vi.mock("@repo/hooks", async (importOriginal) => {
 vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useCurrentChapter: () => ({ data: { name: "Northfield" } }),
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+}));
+const LOADING = vi.hoisted(() => ({
+  data: undefined,
+  isPending: true,
+  isError: false,
+  isFetching: true,
+}));
+vi.mock("@repo/hooks/use-org-config", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useOrgConfig: () => LOADING,
+  usePatchOrgConfig: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+vi.mock("@repo/hooks/chapter-goals", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useChapterGoals: () => LOADING,
+}));
+vi.mock("@/lib/providers/network-provider", () => ({
+  useNetwork: () => ({ isOffline: false }),
+}));
+vi.mock("./who-can", () => ({
+  WhoCanGroup: () => null,
+  PermissionView: () => null,
 }));
 // A row's Message (`useMemberMessage`) reads these at their own paths.
 vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
@@ -121,7 +156,10 @@ vi.mock("@repo/hooks/use-study-hours", async (importOriginal) => {
     },
     useStudyHoursSemester: (semester: string | null) =>
       read(state.semesters[semester ?? "now"]),
-    useMemberStudyHours: (userId: string) => read(state.people[userId]),
+    useMemberStudyHours: (userId: string, semester: string | null) => {
+      state.askedPerson(userId, semester);
+      return read(state.people[userId]);
+    },
     useStudyCandidates: () => ({
       read: read(state.candidates),
       people: state.failed ? [] : state.candidates,
@@ -158,6 +196,7 @@ const hosted: StudySessionEntry = {
   ends_at: at(18, 21),
   minutes: 60,
   marked_by_name: "Luke Anders",
+  removable: false,
 };
 const alone: StudySessionEntry = {
   kind: "alone",
@@ -169,6 +208,16 @@ const alone: StudySessionEntry = {
   ends_at: at(19, 17, 2),
   minutes: 52,
   marked_by_name: null,
+  removable: true,
+};
+/** Time from before #8758 that earned points, so it stays. */
+const paid: StudySessionEntry = {
+  ...alone,
+  id: "paid-1",
+  starts_at: at(18, 9),
+  ends_at: at(18, 9, 30),
+  minutes: 30,
+  removable: false,
 };
 const owes = (
   user_id: string,
@@ -195,6 +244,7 @@ const DYLAN: StudyPersonRead = {
   user_id: "u-dylan",
   display_name: "Dylan Frost",
   avatar_url: null,
+  can_owe: true,
   owed: weekly(180, 112),
   weeks: [
     {
@@ -256,6 +306,11 @@ const choose = (name: string | RegExp) =>
   user().click(screen.getByRole("menuitem", { name }));
 const menuItems = () =>
   screen.getAllByRole("menuitem").map((item) => item.textContent);
+const address = () => window.location.pathname + window.location.search;
+/** The Settings window, which reads what to draw from the address. */
+const settings = () => (
+  <SettingsWindow area="chapter" slug="points-and-hours" view="study-hours" />
+);
 /** A list's rows by what each says to a screen reader. */
 const rowsOf = (list: string) =>
   within(screen.getByRole("list", { name: list }))
@@ -311,6 +366,7 @@ beforeEach(() => {
     state.push,
     state.refetch,
     state.askedWeek,
+    state.askedPerson,
     state.dm,
     toast,
   ]) {
@@ -421,11 +477,47 @@ describe("who owes hours", () => {
     expect(
       screen.getByRole("heading", { name: "Dylan Frost" }),
     ).toBeInTheDocument();
-    const address = () => window.location.pathname + window.location.search;
     expect(address()).toBe(studyHoursAddress("u-dylan"));
     await press("Study hours");
     expect(rowsOf("Short")).toHaveLength(2);
+    await waitFor(() => expect(address()).toBe(studyHoursAddress()));
+  });
+
+  it("opens each step as one the browser's Back undoes", async () => {
+    window.history.replaceState(null, "", hoursTabAddress());
+    const { rerender } = render(settings());
+    await press("Study hours");
     expect(address()).toBe(studyHoursAddress());
+    rerender(settings());
+    await press("Previous week");
+    await user().click(button("Next week"));
+    await press(/^Dylan Frost, /);
+    rerender(settings());
+    expect(
+      screen.getByRole("heading", { name: "Dylan Frost" }),
+    ).toBeInTheDocument();
+
+    // The browser's own Back, to the list and then to the Hours tab.
+    window.history.back();
+    await waitFor(() => expect(address()).toBe(studyHoursAddress()));
+    rerender(settings());
+    expect(rowsOf("Short")).toHaveLength(2);
+    window.history.back();
+    await waitFor(() => expect(address()).toBe(hoursTabAddress()));
+    rerender(settings());
+    expect(screen.getByRole("tab", { name: "Hours" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
+  it("goes back to the Hours tab from its own arrow", async () => {
+    const { rerender } = render(settings());
+    await press("Hours");
+    await waitFor(() => expect(address()).toBe(hoursTabAddress()));
+    rerender(settings());
+    expect(screen.queryByRole("tab", { name: /^Owe hours/ })).toBeNull();
+    expect(screen.getByRole("tab", { name: "Hours" })).toBeInTheDocument();
   });
 
   it("comes back from a person to the week it was on", async () => {
@@ -433,14 +525,6 @@ describe("who owes hours", () => {
       week_start: LAST_WEEK,
       members: [owes("u-dylan", "Dylan Frost", weekly(180))],
     };
-    // In the window, which reads the page to draw from the address.
-    const settings = () => (
-      <SettingsWindow
-        area="chapter"
-        slug="points-and-hours"
-        view="study-hours"
-      />
-    );
     const { rerender } = render(settings());
     await press("Previous week");
     await press(/^Dylan Frost, /);
@@ -449,6 +533,7 @@ describe("who owes hours", () => {
       screen.getByRole("heading", { name: "Dylan Frost" }),
     ).toBeInTheDocument();
     await press("Study hours");
+    await waitFor(() => expect(address()).toBe(studyHoursAddress()));
     rerender(settings());
     expect(screen.getByText("January 10 to 16")).toBeInTheDocument();
   });
@@ -557,6 +642,45 @@ describe("everyone's semester", () => {
     await open();
     await press(/^Dylan Frost, /);
     expect(screen.getByText("3 hours every week")).toBeInTheDocument();
+    expect(state.askedPerson).toHaveBeenLastCalledWith("u-dylan", null);
+  });
+
+  it("opens someone in the past semester they were listed in, and comes back to it", async () => {
+    // Luke studied in the fall and has left since.
+    state.people = {
+      "u-luke": {
+        ...DYLAN,
+        user_id: "u-luke",
+        display_name: "Luke Anders",
+        can_owe: false,
+        owed: null,
+      },
+    };
+    await open();
+    await press("Previous semester");
+    await press(/^Luke Anders, /);
+    expect(
+      screen.getByRole("heading", { name: "Luke Anders" }),
+    ).toBeInTheDocument();
+    expect(state.askedPerson).toHaveBeenLastCalledWith("u-luke", "sem-fall");
+    expect(address()).toBe(studyHoursAddress("u-luke", "sem-fall"));
+    // They can owe nothing, so there is nothing to change.
+    expect(screen.queryByRole("button", { name: "Change hours" })).toBeNull();
+    await press("Study hours");
+    expect(screen.getByText("Fall 2026")).toBeInTheDocument();
+  });
+
+  it("opens from a link that names someone in a past semester", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      studyHoursAddress("u-dylan", "sem-fall"),
+    );
+    render(<StudyHoursView item="u-dylan" />);
+    expect(state.askedPerson).toHaveBeenLastCalledWith("u-dylan", "sem-fall");
+    await press("Study hours");
+    expect(address()).toBe(studyHoursAddress());
+    expect(screen.getByText("Fall 2026")).toBeInTheDocument();
   });
 });
 
@@ -758,6 +882,18 @@ describe("one person", () => {
     });
     await user().click(within(ask).getByRole("button", { name: "Take off" }));
     expect(state.takeOff).toHaveBeenCalledWith("alone-1", expect.anything());
+  });
+
+  it("offers nothing on time that earned points under the old timer", () => {
+    state.people = {
+      "u-dylan": {
+        ...DYLAN,
+        weeks: [{ ...DYLAN.weeks[0]!, sessions: [paid] }],
+      },
+    };
+    render(<StudyHoursView item="u-dylan" />);
+    expect(screen.getByText("On their own")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^More for/ })).toBeNull();
   });
 
   it("opens the event from time a host marked, which isn't theirs to take off", async () => {

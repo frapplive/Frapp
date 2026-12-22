@@ -160,7 +160,7 @@ function HoursTools({ open }: { open: OpenFeatureView }) {
   if (!study && !service) return null;
   return (
     <ToolsSection>
-      <StudyHoursRow onOpen={() => openTool("study-hours")} />
+      <StudyHoursRow />
       {service ? (
         <>
           <ServiceReviewRow onOpen={() => openTool("service-review")} />

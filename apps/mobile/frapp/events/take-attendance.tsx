@@ -7,6 +7,7 @@ import {
   studyMarkingGroups,
   studyMarkingLine,
   studyMarkMenu,
+  studyStanding,
   type StudyMarking,
 } from "@repo/hooks/study-marking";
 import {
@@ -290,7 +291,8 @@ function StudyMarkList({
 
 /**
  * One person's mark at a study session: Here, which gives the whole session,
- * then the hours it gave, in green, whose menu changes or takes them back.
+ * then what stands: the hours it gave, in green, or a mark that gave none. Its
+ * menu changes how long, or clears it.
  */
 function StudyMark({
   person,
@@ -302,7 +304,8 @@ function StudyMark({
   study: StudyMarking;
 }) {
   const menu = useMenu();
-  if (person.length === null) {
+  const standing = studyStanding(person);
+  if (standing === null) {
     // Someone the event no longer invites can't be given hours.
     return person.invited ? (
       <Button
@@ -315,13 +318,13 @@ function StudyMark({
     ) : null;
   }
   const choices = studyMarkMenu(study, person);
-  const spoken = STUDY_MARKING_WORDS.lengthFor(person.fullName, person.length);
+  const spoken = STUDY_MARKING_WORDS.lengthFor(person.fullName, standing.text);
   return (
     <>
       <Button
-        variant="quietOk"
+        variant={standing.hours ? "quietOk" : "quiet"}
         size="base"
-        label={person.length}
+        label={standing.text}
         accessibilityLabel={spoken}
         track="Study session: hours"
         opensMenu

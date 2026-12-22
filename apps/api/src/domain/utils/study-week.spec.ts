@@ -1,7 +1,7 @@
+import { addIsoDays } from '@repo/formatting';
 import {
   dayStartIn,
   isWeekStart,
-  shiftDate,
   weekStartAt,
   weekStartOf,
 } from './study-week';
@@ -47,7 +47,7 @@ describe('study weeks', () => {
   describe('dayStartIn', () => {
     const HOUR = 60 * 60 * 1000;
     const weekHours = (sunday: string, zone: string) =>
-      (dayStartIn(shiftDate(sunday, 7), zone).getTime() -
+      (dayStartIn(addIsoDays(sunday, 7), zone).getTime() -
         dayStartIn(sunday, zone).getTime()) /
       HOUR;
 
@@ -74,14 +74,6 @@ describe('study weeks', () => {
       expect(
         weekStartAt(new Date(start.getTime() - 1), 'America/Santiago'),
       ).toBe('2026-08-30');
-    });
-  });
-
-  describe('shiftDate', () => {
-    it('steps across months, years and a leap day', () => {
-      expect(shiftDate('2026-12-27', 7)).toBe('2027-01-03');
-      expect(shiftDate('2027-01-03', -7)).toBe('2026-12-27');
-      expect(shiftDate('2028-02-28', 1)).toBe('2028-02-29');
     });
   });
 

@@ -38,6 +38,11 @@ export interface StudyHoursEntry {
   ends_at: string | null;
   minutes: number;
   marked_by: string | null;
+  /**
+   * Whether it can be taken off: time alone, unless the old timer paid points
+   * for it, which would stay behind.
+   */
+  removable: boolean;
 }
 
 /** Each member's study in a window, as `study_hours_totals` returns it. */

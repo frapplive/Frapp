@@ -118,7 +118,7 @@ console.log("\n=== demo seed load (#2308) ===");
       loginStudied: (
         await db.query(
           `select coalesce(string_agg(distinct kind, ',' order by kind), '') as kinds
-             from study_hours_counted('${chapterId}', null, null, array['${loginUserId}']::uuid[], 180)`,
+             from study_hours_counted('${chapterId}', null, null, array['${loginUserId}']::uuid[], 180, 'UTC')`,
         )
       ).rows[0].kinds,
       // Last week, which is whole whatever day this runs: who did their hours
@@ -130,7 +130,7 @@ console.log("\n=== demo seed load (#2308) ===");
            ), owed as (
              select r.minutes,
                     coalesce((select sum(c.minutes) from study_hours_counted(
-                      '${chapterId}', w.starts, w.starts + interval '7 days', array[r.user_id], 180) c), 0) as done
+                      '${chapterId}', w.starts, w.starts + interval '7 days', array[r.user_id], 180, 'UTC') c), 0) as done
                from study_hour_requirements r cross join week w
               where r.chapter_id = '${chapterId}' and r.kind = 'weekly'
                 and r.starts_on <= w.starts::date and (r.ends_on is null or r.ends_on > w.starts::date)

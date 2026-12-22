@@ -25,6 +25,8 @@ export interface IAttendanceRepository {
    * checked in to the events a member made (#4792).
    */
   findByEvents(eventIds: readonly string[]): Promise<EventAttendance[]>;
+  /** Whether a mark at any of these events gave study time (#8758). */
+  anyStudyMinutes(eventIds: readonly string[]): Promise<boolean>;
   createMany(data: Partial<EventAttendance>[]): Promise<EventAttendance[]>;
   update(id: string, data: Partial<EventAttendance>): Promise<EventAttendance>;
   /**

@@ -111,7 +111,8 @@ describe('StudyHoursController', () => {
 
       await controller.mine(CHAPTER, CALLER, sent);
       await controller.week(CHAPTER, sent, { week: '2026-12-13' });
-      await controller.person(CHAPTER, MEMBER, sent);
+      await controller.semester(CHAPTER, sent, {});
+      await controller.person(CHAPTER, MEMBER, sent, { semester: 'spring' });
       await controller.setRequirements(CHAPTER, CALLER, sent, {
         ...dto,
         user_ids: [...dto.user_ids],
@@ -120,7 +121,13 @@ describe('StudyHoursController', () => {
 
       expect(service.mine).toHaveBeenCalledWith(CHAPTER, CALLER, reader);
       expect(service.week).toHaveBeenCalledWith(CHAPTER, '2026-12-13', reader);
-      expect(service.person).toHaveBeenCalledWith(CHAPTER, MEMBER, reader);
+      expect(service.semester).toHaveBeenCalledWith(CHAPTER, undefined, reader);
+      expect(service.person).toHaveBeenCalledWith(
+        CHAPTER,
+        MEMBER,
+        'spring',
+        reader,
+      );
       expect(service.setRequirements).toHaveBeenCalledWith(
         CHAPTER,
         { ...dto, due_on: undefined },
@@ -136,12 +143,13 @@ describe('StudyHoursController', () => {
   });
 
   it('reads the semester running now when none is named', async () => {
-    await controller.semester(CHAPTER, {});
-    await controller.semester(CHAPTER, { semester: 'spring' });
+    await controller.semester(CHAPTER, 'UTC', {});
+    await controller.semester(CHAPTER, 'UTC', { semester: 'spring' });
 
+    const reader = { now: NOW, timeZone: 'UTC' };
     expect(service.semester.mock.calls).toEqual([
-      [CHAPTER, undefined, NOW],
-      [CHAPTER, 'spring', NOW],
+      [CHAPTER, undefined, reader],
+      [CHAPTER, 'spring', reader],
     ]);
   });
 

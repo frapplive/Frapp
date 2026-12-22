@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { addIsoDays } from '@repo/formatting';
 import { isModuleEnabled } from '@repo/validation';
 import {
   SystemPermissions,
@@ -34,7 +35,6 @@ import {
   compareWithLastYear,
   lastYearWindows,
   seenThisYear,
-  shiftDate,
   titleTokens,
   type LastYearThing,
 } from '#domain/utils/last-year-comparison';
@@ -400,7 +400,10 @@ export class LastYearSuggestionsService implements AiRunHandler, OnModuleInit {
                     // handed the job on.
                     assignee_id: null,
                     audience: null,
-                    due_date: shiftDate(thing.lastYearOn, LAST_YEAR_SHIFT_DAYS),
+                    due_date: addIsoDays(
+                      thing.lastYearOn,
+                      LAST_YEAR_SHIFT_DAYS,
+                    ),
                     subtasks: [...thing.subtasks],
                     last_year_on: thing.lastYearOn,
                   },

@@ -39,7 +39,7 @@ export default async function NewFrappChapterSettingsPage({
       area="chapter"
       slug={page}
       view={settingsPageView(view)}
-      item={settingsPageItem(item)}
+      item={settingsPageItem(item, view)}
     />
   );
 }

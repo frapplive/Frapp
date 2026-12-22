@@ -911,14 +911,29 @@ export function ledgerTitle(words: PointWords): string {
     : `${raised(words.points)} ledger`;
 }
 
+const POINTS_AND_HOURS = settingsPagePath(settingsPageById("points-and-hours"));
+
+/** `&semester=`, beside whose study hours an address opens. */
+export const STUDY_SEMESTER_PARAM = "semester";
+
 /**
  * Study hours in Settings on web (Points and hours, Hours, `?view=study-hours`),
- * and with `userId` that one person's page in it (#8758).
+ * and with `userId` that one person's page in it (#8758), in a past
+ * semester when its list opened them.
  */
-export function studyHoursAddress(userId?: string): string {
+export function studyHoursAddress(
+  userId?: string,
+  semester?: string | null,
+): string {
   const params = new URLSearchParams({ tab: "hours", view: "study-hours" });
   if (userId) params.set("item", userId);
-  return `${settingsPagePath(settingsPageById("points-and-hours"))}?${params}`;
+  if (userId && semester) params.set(STUDY_SEMESTER_PARAM, semester);
+  return `${POINTS_AND_HOURS}?${params}`;
+}
+
+/** The tab Study hours opens from on web, and its back arrow goes to. */
+export function hoursTabAddress(): string {
+  return `${POINTS_AND_HOURS}?tab=hours`;
 }
 
 /** The three tools of Points and hours, by the view each opens. */

@@ -123,6 +123,7 @@ describe("useMyStudyPage", () => {
     ends_at: new Date(2027, 0, 19, 17, 2).toISOString(),
     minutes: 52,
     marked_by_name: null,
+    removable: true,
   };
 
   /** A server whose timer starts and stops as the writes say. */
@@ -303,7 +304,7 @@ describe.each([
 });
 
 describe("useStudyHoursPage", () => {
-  function open() {
+  function open(opensOn?: string) {
     const client = {
       GET: vi.fn(
         async (
@@ -329,7 +330,7 @@ describe("useStudyHoursPage", () => {
         },
       ),
     };
-    const hook = renderHook(() => useStudyHoursPage(), {
+    const hook = renderHook(() => useStudyHoursPage(opensOn), {
       wrapper: createHookWrapper({ client, chapterId: CHAPTER }),
     });
     const asked = () =>
@@ -369,6 +370,20 @@ describe("useStudyHoursPage", () => {
         new Set(["2027-01-17", "2027-01-10", "2027-01-03"]),
       ),
     );
+  });
+
+  it("opens on everyone in a past semester an address names", async () => {
+    const { result, asked } = open("fall");
+    expect(result.current.view).toBe("everyone");
+    await waitFor(() =>
+      expect(result.current.semester.totals?.label).toBe("Fall 2026"),
+    );
+    expect(asked()).toEqual(["fall"]);
+    // Someone opened from this list opens in its semester, and from this
+    // week's in the one running now.
+    expect(result.current.past).toBe("fall");
+    act(() => result.current.setView("owe"));
+    expect(result.current.past).toBeNull();
   });
 
   it("moves on to the new week when it begins, unless another is open", async () => {

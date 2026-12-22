@@ -90,6 +90,20 @@ export class SupabaseAttendanceRepository implements IAttendanceRepository {
     return rows;
   }
 
+  async anyStudyMinutes(eventIds: readonly string[]): Promise<boolean> {
+    for (const chunk of chunkIds([...new Set(eventIds)])) {
+      const { data, error } = await this.supabase
+        .from('event_attendance')
+        .select('id')
+        .in('event_id', chunk)
+        .not('study_minutes', 'is', null)
+        .limit(1);
+      if (error) throw new SupabaseQueryError(error);
+      if ((data ?? []).length > 0) return true;
+    }
+    return false;
+  }
+
   async createMany(
     rows: TablesInsert<'event_attendance'>[],
   ): Promise<EventAttendance[]> {

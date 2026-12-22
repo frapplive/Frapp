@@ -3048,14 +3048,14 @@ export interface paths {
         post?: never;
         /**
          * Delete an event, or cancel a recurring series from now forward
-         * @description An `events:delete` holder deletes any event, and whoever made the event deletes it while they are still a member who can see it, unless an officer gave it (or, for `scope` series, any meeting the delete removes) points or made people required (403 `event.delete_officers_only`). Anyone else gets 403 `event.delete_not_yours`, the same for an event that isn't there or that they can't see.
+         * @description An `events:delete` holder deletes any event, and whoever made the event deletes it while they are still a member who can see it, unless an officer gave it (or, for `scope` series, any meeting the delete removes) points or made people required (403 `event.delete_officers_only`), or attendance there gave study hours and they don't hold `geofences:manage` (403 `event.delete_study_hours_locked`). Anyone else gets 403 `event.delete_not_yours`, the same for an event that isn't there or that they can't see.
          */
         delete: operations["EventController_delete_v1"];
         options?: never;
         head?: never;
         /**
          * Update an event
-         * @description An `events:update` holder edits any event. Whoever made the event edits it too while they are still a member who can see it, but without `events:update` they can't change its points, whether everyone must come, the roles or people it requires, or turn on On the calendar only for an event with points or required for everyone (403 `event.requirements_officers_only`), or change or clear the channel it shows in (403 `event.shows_in_officers_only`). Once an officer has given the event (or, for `scope` series, the head or any meeting not yet begun) points or made people required, they also can't change who else is invited, On the calendar only, or a series' times (403 `event.officer_settings_locked`). Anyone else gets 403 `event.edit_not_yours`, the same for an event that isn't there or that they can't see.
+         * @description An `events:update` holder edits any event. Whoever made the event edits it too while they are still a member who can see it, but without `events:update` they can't change its points, whether everyone must come, the roles or people it requires, or turn on On the calendar only for an event with points or required for everyone (403 `event.requirements_officers_only`), or change or clear the channel it shows in (403 `event.shows_in_officers_only`). Once an officer has given the event (or, for `scope` series, the head or any meeting not yet begun) points or made people required, they also can't change who else is invited, On the calendar only, or a series' times (403 `event.officer_settings_locked`). Once attendance there has given study hours, a creator who doesn't hold `geofences:manage` can't change when it starts, its type, or turn on On the calendar only (403 `event.study_hours_locked`). Anyone else gets 403 `event.edit_not_yours`, the same for an event that isn't there or that they can't see.
          */
         patch: operations["EventController_update_v1"];
         trace?: never;
@@ -3441,7 +3441,7 @@ export interface paths {
         };
         /**
          * Take attendance: the organizer's list
-         * @description Everyone the event invites, each with the mark that stands (Here is PRESENT, Late, Excused), who set it and when, and their excuse. Once check-in has closed, anyone left unmarked reads ABSENT. For an `events:update` holder, or whoever made the event while it carries no points and gives no study hours (or while nobody in the chapter holds `events:update`); an event that gives study hours and carries no points is also for a `geofences:manage` holder. 403 `attendance.organizer_only` otherwise.
+         * @description Everyone the event invites, each with the mark that stands (Here is PRESENT, Late, Excused), who set it and when, and their excuse. Once check-in has closed, anyone left unmarked reads ABSENT. For an `events:update` holder, or whoever made the event while it carries no points and gives no study hours (or while nobody in the chapter holds `events:update`); an event that gives study hours and carries no points is also for a `geofences:manage` holder, who reads every `excuse` as null unless they organize it too. 403 `attendance.organizer_only` otherwise.
          */
         get: operations["AttendanceController_roster_v1"];
         put?: never;
@@ -3462,7 +3462,7 @@ export interface paths {
         get?: never;
         /**
          * Take attendance: set or clear one person's mark
-         * @description Marks the member Here (PRESENT), Late or Excused, or clears the mark that stands (`status: null`), and answers their row as the list now shows it. Here and Late earn the event's points once; Excused and a cleared mark take them back. Excused approves the member's waiting excuse. A mark waits for check-in to open (400 `attendance.mark.not_open`). The organizer may mark themselves. 403 `attendance.organizer_only` for anyone who neither holds `events:update` nor made the event, and for a creator without the permission once the event carries points or gives study hours, unless nobody in the chapter holds it; a `geofences:manage` holder marks an event that gives study hours and carries no points; 403 `attendance.mark.not_invited` for a member the event doesn't invite; 409 `attendance.mark.absent_by_officer` when a creator without the permission would change an ABSENT someone else set.
+         * @description Marks the member Here (PRESENT), Late or Excused, or clears the mark that stands (`status: null`), and answers their row as the list now shows it. Here and Late earn the event's points once; Excused and a cleared mark take them back. Excused approves the member's waiting excuse. A mark waits for check-in to open (400 `attendance.mark.not_open`). The organizer may mark themselves. 403 `attendance.organizer_only` for anyone who neither holds `events:update` nor made the event, and for a creator without the permission once the event carries points or gives study hours, unless nobody in the chapter holds it; a `geofences:manage` holder marks an event that gives study hours and carries no points, but excuses nobody there unless they organize it (403 `attendance.mark.excused_not_yours`); 403 `attendance.mark.not_invited` for a member the event doesn't invite; 409 `attendance.mark.absent_by_officer` when a creator without the permission would change an ABSENT someone else set.
          */
         put: operations["AttendanceController_setMark_v1"];
         post?: never;
@@ -6297,7 +6297,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get one member’s study hours, week by week */
+        /**
+         * Get one person’s study hours in a semester, week by week
+         * @description Anyone the semester’s own list names, so someone who has left the chapter is found while that semester holds study of theirs.
+         */
         get: operations["StudyHoursController_person_v1"];
         put?: never;
         post?: never;
@@ -16451,6 +16454,8 @@ export interface components {
             minutes: number;
             /** @description Who marked them; null when `alone`. */
             marked_by_name: string | null;
+            /** @description Whether `DELETE /v1/study-sessions/{id}` takes it off: an `alone` one, unless the timer before 2026-12-22 paid points for it. */
+            removable: boolean;
         };
         MyStudyHoursDto: {
             /**
@@ -16510,7 +16515,7 @@ export interface components {
             /** @description Members with any study time. */
             people: number;
             minutes: number;
-            /** @description Everyone in the chapter and anyone who has left but studied, most time first, then by name. */
+            /** @description Everyone in the chapter but alumni, and any alumni or people who have left who studied, most time first, then by name. */
             members: components["schemas"]["StudySemesterMemberDto"][];
             /** @description Past semesters, newest first. */
             past: components["schemas"]["PastStudySemesterDto"][];
@@ -16528,9 +16533,11 @@ export interface components {
             user_id: string;
             display_name: string;
             avatar_url: string | null;
+            /** @description Whether hours can be set for them. False for alumni and for someone who has left. */
+            can_owe: boolean;
             /** @description What they owe now, or null for nothing. */
             owed: components["schemas"]["StudyOwedDto"] | null;
-            /** @description This semester’s weeks with study in them, or owed, newest first. */
+            /** @description The semester’s weeks with study in them, or owed, newest first. */
             weeks: components["schemas"]["StudyPersonWeekDto"][];
         };
         SetStudyRequirementsDto: {
@@ -33644,7 +33651,10 @@ export interface operations {
     };
     StudyHoursController_person_v1: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description A past semester, from `past`. Omitted: the semester running now. */
+                semester?: string;
+            };
             header?: never;
             path: {
                 userId: string;
@@ -33661,7 +33671,7 @@ export interface operations {
                     "application/json": components["schemas"]["StudyPersonDto"];
                 };
             };
-            /** @description Not a member of this chapter. */
+            /** @description No such semester in this chapter, or not a member and no study in it. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -33700,7 +33710,7 @@ export interface operations {
                     "application/json": components["schemas"]["SetStudyRequirementsResultDto"];
                 };
             };
-            /** @description The amount is out of range, `once` has no day or one out of range, or someone named is not in the chapter. */
+            /** @description The amount is out of range, `once` has no day or one out of range, or someone named is not in the chapter or is an alumnus. */
             400: {
                 headers: {
                     [name: string]: unknown;

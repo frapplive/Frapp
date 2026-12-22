@@ -346,6 +346,23 @@ describe("Take attendance on the phone", () => {
       expect(state.give).toHaveBeenLastCalledWith("Marcus Hale", null);
     });
 
+    it("changes or clears a mark that gave no hours", async () => {
+      state.page = session({
+        shown: [
+          person("Ben Carver", "LATE"),
+          person("Devin Okafor", "EXCUSED"),
+        ],
+      });
+      await draw();
+      expect(controls.find(/^Mark .* here$/)).toHaveLength(0);
+      await controls.press("Ben Carver, Late. Change how long");
+      await controls.press("1 hour");
+      expect(state.give).toHaveBeenLastCalledWith("Ben Carver", 60);
+      await controls.press("Devin Okafor, Excused. Change how long");
+      await controls.press("Not here");
+      expect(state.give).toHaveBeenLastCalledWith("Devin Okafor", null);
+    });
+
     it("opens the week from the heading, only for an event in this one", async () => {
       state.page = session();
       await draw();

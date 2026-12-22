@@ -114,7 +114,8 @@ export function StudyList({ page }: { page: MyStudyPage }) {
 
 /**
  * One session of this semester's. Your own time is yours to take off, from
- * its ⋯; a host's mark is theirs, so its row opens the event instead.
+ * its ⋯, unless it earned points under the old timer; a host's mark is
+ * theirs, so its row opens the event instead.
  */
 function SessionRow({
   row,
@@ -124,7 +125,7 @@ function SessionRow({
   onTakeOff: (row: StudyRow) => void;
 }) {
   const label = moreLabel(row.title);
-  const entries: MenuEntry[] = row.alone
+  const entries: MenuEntry[] = row.removable
     ? [
         {
           label: WORDS.takeOffThese(row.length),
@@ -157,11 +158,26 @@ function SessionRow({
               />
             </span>
           ) : (
-            <MoreMenu size="small" label={label} entries={entries} />
+            <SessionMore label={label} entries={entries} />
           )}
         </>
       }
     />
+  );
+}
+
+/** A session's ⋯, or its room when nothing can be done, so lengths line up. */
+export function SessionMore({
+  label,
+  entries,
+}: {
+  label: string;
+  entries: MenuEntry[];
+}) {
+  return entries.length > 0 ? (
+    <MoreMenu size="small" label={label} entries={entries} />
+  ) : (
+    <span aria-hidden="true" className="fr:size-control-small" />
   );
 }
 

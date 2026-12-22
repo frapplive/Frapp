@@ -324,7 +324,9 @@ export async function filterVisibleEvents<E extends EventAttendanceFields>(
  * points or none, because the mark is what proves an hour: a member who could
  * make a session and mark themselves would be giving themselves hours. Whoever
  * manages study hours takes any of them they can see that carries no points:
- * managing hours is not the officers' say over points.
+ * managing hours is not the officers' say over points. So a creator is left to
+ * take one only where nobody holds either permission, and even then their own
+ * mark gives no hours (`AttendanceMarkService`).
  *
  * The one statement of the rule: `AttendanceMarkService` refuses by it, and
  * the event read's `can_take_attendance` says it, so the button and the
@@ -335,16 +337,16 @@ export async function organizerTakesAttendance(
   organizer: { role: EventOrganizerRole; userId: string },
   chapterId: string,
   rbac: Pick<EventViewerLookups['rbac'], 'memberHasAnyPermission'> & {
-    findUserIdsWithPermissions(
+    findUserIdsWithAnyPermissions(
       chapterId: string,
-      permissions: string[],
+      requirements: readonly (readonly string[])[],
     ): Promise<string[]>;
   },
 ): Promise<boolean> {
   if (organizer.role === 'officer') return true;
+  const hoursOnly = event.counts_study_hours && event.point_value === 0;
   if (
-    event.counts_study_hours &&
-    event.point_value === 0 &&
+    hoursOnly &&
     (await rbac.memberHasAnyPermission(chapterId, organizer.userId, [
       SystemPermissions.STUDY_HOURS_MANAGE,
     ]))
@@ -353,8 +355,9 @@ export async function organizerTakesAttendance(
   }
   if (organizer.role !== 'creator') return false;
   if (event.point_value === 0 && !event.counts_study_hours) return true;
-  const holders = await rbac.findUserIdsWithPermissions(chapterId, [
-    SystemPermissions.EVENTS_UPDATE,
+  const holders = await rbac.findUserIdsWithAnyPermissions(chapterId, [
+    [SystemPermissions.EVENTS_UPDATE],
+    ...(hoursOnly ? [[SystemPermissions.STUDY_HOURS_MANAGE]] : []),
   ]);
   return holders.length === 0;
 }

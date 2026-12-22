@@ -839,6 +839,8 @@ export function settingsPageRoute(
     view?: SettingsPageView;
     /** The tier, role or group that screen opens (3F5, #7447). */
     item?: string;
+    /** The past semester whose study hours it opens someone in (#8758). */
+    semester?: string;
     /** A feature page's tab (3F7, #7449). */
     tab?: string;
     /** One permission's Who can, opened from a feature page's row. */
@@ -852,6 +854,8 @@ export function settingsPageRoute(
   if (options.view) route = `${route}&view=${options.view}`;
   // The tier, role or group that screen opens (3F5, #7447).
   if (options.item) route = `${route}&item=${encodeURIComponent(options.item)}`;
+  if (options.semester)
+    route = `${route}&semester=${encodeURIComponent(options.semester)}`;
   if (options.tab) route = `${route}&tab=${encodeURIComponent(options.tab)}`;
   if (options.can) route = `${route}&can=${encodeURIComponent(options.can)}`;
   // A chair's one area, opened in the list's place: its back goes to the

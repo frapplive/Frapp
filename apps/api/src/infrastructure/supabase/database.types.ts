@@ -2339,6 +2339,7 @@ export interface Database {
           p_to: string | null;
           p_user_ids: string[] | null;
           p_timer_cap: number;
+          p_time_zone: string;
         };
         Returns: StudyHoursEntry[];
       };
@@ -2349,6 +2350,7 @@ export interface Database {
           p_from: string | null;
           p_to: string | null;
           p_timer_cap: number;
+          p_time_zone: string;
         };
         Returns: StudyHoursTotals;
       };

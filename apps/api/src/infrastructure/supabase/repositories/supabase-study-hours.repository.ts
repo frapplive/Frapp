@@ -33,6 +33,7 @@ export class SupabaseStudyHoursRepository implements IStudyHoursRepository {
       p_to: window.to?.toISOString() ?? null,
       p_user_ids: userIds ? [...userIds] : null,
       p_timer_cap: STUDY_TIMER_MAX_MINUTES,
+      p_time_zone: window.timeZone,
     });
     if (error) throw new SupabaseQueryError(error);
     return data ?? [];
@@ -47,6 +48,7 @@ export class SupabaseStudyHoursRepository implements IStudyHoursRepository {
       p_from: window.from?.toISOString() ?? null,
       p_to: window.to?.toISOString() ?? null,
       p_timer_cap: STUDY_TIMER_MAX_MINUTES,
+      p_time_zone: window.timeZone,
     });
     if (error) throw new SupabaseQueryError(error);
     return data ?? { hosted_sessions: 0, members: [] };

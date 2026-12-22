@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { StudyOwed, StudyWeekRead } from "./study-hours";
 import {
+  studyMarkedHere,
   studyMarkMenu,
   studyMarking,
   studyMarkingGroups,
   studyMarkingLine,
+  studyStanding,
 } from "./study-marking";
 import { attendancePersonFixture as person } from "./take-attendance-fixtures";
 
@@ -72,8 +74,67 @@ describe("the amounts beside a name", () => {
     ]);
   });
 
+  it("ticks none for a mark that gave no hours", () => {
+    expect(labels(menu(null))).toEqual([
+      "30 minutes",
+      "1 hour",
+      "1 hour 30 minutes",
+      "2 hours",
+    ]);
+  });
+
   it("offers someone no longer invited no other amount", () => {
     expect(menu(120, 120, false)).toEqual([]);
+  });
+});
+
+describe("what stands beside a name", () => {
+  const given = { minutes: 120, length: "2 hours" };
+  const itself = { checkedIn: true };
+
+  it.each([
+    ["the hours a host gave", person("Amy", "PRESENT", given), "2 hours", true],
+    [
+      "the hours of someone late",
+      person("Amy", "LATE", given),
+      "2 hours",
+      true,
+    ],
+    // Before the event counted hours, a host's own, or from another list.
+    ["Here with no hours", person("Amy", "PRESENT"), "Here", false],
+    ["Late with no hours", person("Amy", "LATE"), "Late", false],
+    ["Excused", person("Amy", "EXCUSED"), "Excused", false],
+    [
+      "a check-in by someone no longer invited, which can still be cleared",
+      person("Amy", "PRESENT", { ...itself, invited: false }),
+      "Here",
+      false,
+    ],
+  ])("is %s", (_what, someone, text, hours) => {
+    expect(studyStanding(someone)).toEqual({ text, hours });
+  });
+
+  it.each([
+    ["nobody has marked them", person("Amy")],
+    ["they only checked themselves in", person("Amy", "PRESENT", itself)],
+    ["they checked themselves in late", person("Amy", "LATE", itself)],
+  ])("is the one press, Here, while %s", (_what, someone) => {
+    expect(studyStanding(someone)).toBeNull();
+  });
+
+  it("counts as here whoever a host marked Here or Late, hours or none", () => {
+    expect(
+      [
+        person("given", "PRESENT", given),
+        person("here", "PRESENT"),
+        person("late", "LATE"),
+        person("excused", "EXCUSED"),
+        person("checked in", "PRESENT", itself),
+        person("nobody"),
+      ]
+        .filter(studyMarkedHere)
+        .map(({ userId }) => userId),
+    ).toEqual(["given", "here", "late"]);
   });
 });
 
@@ -167,6 +228,20 @@ describe("a row's line", () => {
     expect(studyMarkingLine(person("Ben", null, { line: wait }), study)).toBe(
       wait,
     );
+  });
+
+  it("says who isn't on the event's list any more, hours or none", () => {
+    const line = {
+      text: "No longer on this event's list · Marked here by you just now",
+      tone: "muted",
+    } as const;
+    const gone = person("Ben", "PRESENT", {
+      line,
+      minutes: 120,
+      length: "2 hours",
+      invited: false,
+    });
+    expect(studyMarkingLine(gone, marking(null))).toBe(line);
   });
 
   it("leaves out who marked them once the hours beside the name say it", () => {

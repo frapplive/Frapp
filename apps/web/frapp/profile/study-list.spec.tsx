@@ -71,6 +71,7 @@ const ALONE = {
   ends_at: at(19, 17, 2),
   minutes: 52,
   marked_by_name: null,
+  removable: true,
 };
 const HOSTED = {
   kind: "hosted",
@@ -82,6 +83,7 @@ const HOSTED = {
   ends_at: at(18, 21),
   minutes: 60,
   marked_by_name: "Luke Anders",
+  removable: false,
 };
 const RUNNING = { id: "timer-1", started_at: at(20, 19, 15) };
 
@@ -277,6 +279,19 @@ describe("your Study list", () => {
       expect(toast).toHaveBeenCalledWith(
         expect.objectContaining({ line: "Hours taken off" }),
       );
+    });
+
+    it("offers nothing on time that earned points under the old timer", () => {
+      state.mine = {
+        can_start: true,
+        running: null,
+        sessions: [{ ...ALONE, removable: false }],
+      };
+      render(<Study />);
+      expect(screen.getByText("Your own time")).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "More for Your own time" }),
+      ).toBeNull();
     });
 
     it("keeps it when you cancel, and says when it couldn't be taken off", async () => {

@@ -236,6 +236,7 @@ describe("takeAttendanceRefusal", () => {
       "attendance.mark.not_invited",
       "attendance.mark.own_excused",
       "attendance.mark.absent_by_officer",
+      "attendance.mark.excused_not_yours",
     ]) {
       expect(takeAttendanceRefusal({ code })).toEqual(expect.any(String));
     }

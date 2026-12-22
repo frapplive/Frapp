@@ -171,6 +171,12 @@ export class StudySessionLineDto implements StudySessionLine {
     description: 'Who marked them; null when `alone`.',
   })
   marked_by_name: string | null;
+
+  @ApiProperty({
+    description:
+      'Whether `DELETE /v1/study-sessions/{id}` takes it off: an `alone` one, unless the timer before 2026-12-22 paid points for it.',
+  })
+  removable: boolean;
 }
 
 class RunningStudyTimerDto {
@@ -304,7 +310,7 @@ export class StudySemesterDto implements StudySemester {
   @ApiProperty({
     type: [StudySemesterMemberDto],
     description:
-      'Everyone in the chapter and anyone who has left but studied, most time first, then by name.',
+      'Everyone in the chapter but alumni, and any alumni or people who have left who studied, most time first, then by name.',
   })
   members: StudySemesterMemberDto[];
 
@@ -335,6 +341,12 @@ export class StudyPersonWeekDto implements StudyPersonWeek {
 
 export class StudyPersonDto extends StudyMemberDto implements StudyPerson {
   @ApiProperty({
+    description:
+      'Whether hours can be set for them. False for alumni and for someone who has left.',
+  })
+  can_owe: boolean;
+
+  @ApiProperty({
     type: StudyOwedDto,
     nullable: true,
     description: 'What they owe now, or null for nothing.',
@@ -344,7 +356,7 @@ export class StudyPersonDto extends StudyMemberDto implements StudyPerson {
   @ApiProperty({
     type: [StudyPersonWeekDto],
     description:
-      'This semester’s weeks with study in them, or owed, newest first.',
+      'The semester’s weeks with study in them, or owed, newest first.',
   })
   weeks: StudyPersonWeekDto[];
 }

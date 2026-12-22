@@ -55,7 +55,7 @@ describe('AttendanceMarkService', () => {
   let rbac: {
     memberHasAnyPermission: jest.Mock;
     getAlumniRoleId: jest.Mock;
-    findUserIdsWithPermissions: jest.Mock;
+    findUserIdsWithAnyPermissions: jest.Mock;
   };
   let excuses: { notifyDecision: jest.Mock };
   let eventTypes: { countsStudyHours: jest.Mock };
@@ -208,7 +208,7 @@ describe('AttendanceMarkService', () => {
       memberHasAnyPermission: jest.fn().mockResolvedValue(false),
       getAlumniRoleId: jest.fn().mockResolvedValue('role-alumni'),
       // The chapter has officers who can take any event's attendance.
-      findUserIdsWithPermissions: jest.fn().mockResolvedValue(['organizer']),
+      findUserIdsWithAnyPermissions: jest.fn().mockResolvedValue(['organizer']),
     };
     // The organizer made the event and holds events:update, as whoever makes
     // a chapter meeting worth points does.
@@ -279,13 +279,13 @@ describe('AttendanceMarkService', () => {
       // Paul, 2026-12-02: "you never want an event with nobody able to take
       // attendance".
       eventRepo.findById.mockResolvedValue(chairsEvent({ point_value: 10 }));
-      rbac.findUserIdsWithPermissions.mockResolvedValue([]);
+      rbac.findUserIdsWithAnyPermissions.mockResolvedValue([]);
 
       await expect(
         service.setMark('evt-1', 'ch-1', 'ben', 'PRESENT', 'chair'),
       ).resolves.toMatchObject({ status: 'PRESENT' });
-      expect(rbac.findUserIdsWithPermissions).toHaveBeenCalledWith('ch-1', [
-        SystemPermissions.EVENTS_UPDATE,
+      expect(rbac.findUserIdsWithAnyPermissions).toHaveBeenCalledWith('ch-1', [
+        [SystemPermissions.EVENTS_UPDATE],
       ]);
       expect(attendanceRepo.setMarkAtomic).toHaveBeenCalledWith(
         expect.objectContaining({ markedBy: 'chair', pointValue: 10 }),
@@ -296,7 +296,7 @@ describe('AttendanceMarkService', () => {
       await service.setMark('evt-1', 'ch-1', 'ben', 'PRESENT', 'organizer');
       eventRepo.findById.mockResolvedValue(chairsEvent());
       await service.setMark('evt-1', 'ch-1', 'ben', 'PRESENT', 'chair');
-      expect(rbac.findUserIdsWithPermissions).not.toHaveBeenCalled();
+      expect(rbac.findUserIdsWithAnyPermissions).not.toHaveBeenCalled();
     });
 
     it("lets an events:update holder who didn't make the event", async () => {
@@ -829,12 +829,113 @@ describe('AttendanceMarkService', () => {
       },
     );
 
-    it('lets that member take it when nobody in the chapter can edit events', async () => {
+    describe('with nobody in the chapter who can edit events or manage study hours', () => {
+      beforeEach(() => {
+        eventRepo.findById.mockResolvedValue(studyEvent());
+        rbac.findUserIdsWithAnyPermissions.mockResolvedValue([]);
+      });
+
+      it('lets that member take it, and looks for both', async () => {
+        await expect(
+          service.setMark('evt-1', 'ch-1', 'ben', 'PRESENT', 'chair'),
+        ).resolves.toMatchObject({ status: 'PRESENT' });
+        expect(attendanceRepo.setMarkAtomic).toHaveBeenCalledWith(
+          expect.objectContaining({ userId: 'ben', studyMinutes: 120 }),
+        );
+        expect(rbac.findUserIdsWithAnyPermissions).toHaveBeenCalledWith(
+          'ch-1',
+          [
+            [SystemPermissions.EVENTS_UPDATE],
+            [SystemPermissions.STUDY_HOURS_MANAGE],
+          ],
+        );
+      });
+
+      it('marks them Here at their own session and gives them no hours', async () => {
+        await service.setMark(
+          'evt-1',
+          'ch-1',
+          'chair',
+          'PRESENT',
+          'chair',
+          720,
+        );
+        expect(attendanceRepo.setMarkAtomic).toHaveBeenCalledWith(
+          expect.objectContaining({ userId: 'chair', studyMinutes: null }),
+        );
+      });
+
+      it('gives everyone but them the session when all are marked at once', async () => {
+        memberRepo.findByChapter.mockResolvedValue(
+          members(['chair'], ['ben'], ['devin']),
+        );
+        await expect(
+          service.markAllHere(
+            'evt-1',
+            'ch-1',
+            ['ben', 'chair', 'devin'],
+            'chair',
+          ),
+        ).resolves.toEqual({
+          marked: ['ben', 'devin', 'chair'],
+          already_marked: 0,
+          not_invited: 0,
+        });
+        expect(
+          attendanceRepo.markHereAtomic.mock.calls.map(
+            ([mark]: [{ userIds: string[]; studyMinutes: number | null }]) => [
+              mark.userIds,
+              mark.studyMinutes,
+            ],
+          ),
+        ).toEqual([
+          [['ben', 'devin'], 120],
+          [['chair'], null],
+        ]);
+      });
+    });
+
+    it('reads the type with the chapter’s modules, so Hours off gives none', async () => {
+      const off = { hours: false };
       eventRepo.findById.mockResolvedValue(studyEvent());
-      rbac.findUserIdsWithPermissions.mockResolvedValue([]);
-      await expect(
-        service.setMark('evt-1', 'ch-1', 'ben', 'PRESENT', 'chair'),
-      ).resolves.toMatchObject({ status: 'PRESENT' });
+      eventTypes.countsStudyHours.mockResolvedValue(false);
+
+      const roster = await service.getRoster('evt-1', 'ch-1', 'chair', off);
+
+      expect(roster.study_minutes).toBeNull();
+      expect(eventTypes.countsStudyHours).toHaveBeenCalledWith(
+        'type-study',
+        'ch-1',
+        off,
+      );
+    });
+
+    describe('someone here only because they manage study hours', () => {
+      beforeEach(() => {
+        eventRepo.findById.mockResolvedValue(studyEvent());
+        studyChairIs('officer');
+        excuseRepo.findByEvent.mockResolvedValue([excuse()]);
+        excuseRepo.findByEventAndUser.mockResolvedValue(excuse());
+      });
+
+      it('never reads why anyone asked to be excused', async () => {
+        const roster = await service.getRoster('evt-1', 'ch-1', 'officer');
+        expect(roster.rows.map(({ excuse: sent }) => sent)).toEqual(
+          roster.rows.map(() => null),
+        );
+        await expect(
+          service.setMark('evt-1', 'ch-1', 'devin', 'PRESENT', 'officer'),
+        ).resolves.toMatchObject({ excuse: null });
+      });
+
+      it('excuses nobody', async () => {
+        await expect(
+          refusal(
+            service.setMark('evt-1', 'ch-1', 'devin', 'EXCUSED', 'officer'),
+          ),
+        ).resolves.toMatchObject({ code: 'attendance.mark.excused_not_yours' });
+        expect(attendanceRepo.setMarkAtomic).not.toHaveBeenCalled();
+      });
     });
 
     it('lets whoever manages study hours take one they did not make', async () => {

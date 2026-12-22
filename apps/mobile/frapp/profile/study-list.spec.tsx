@@ -94,6 +94,7 @@ const ALONE = {
   ends_at: at(19, 17, 2),
   minutes: 52,
   marked_by_name: null,
+  removable: true,
 };
 const HOSTED = {
   kind: "hosted",
@@ -105,6 +106,7 @@ const HOSTED = {
   ends_at: at(18, 21),
   minutes: 60,
   marked_by_name: "Luke Anders",
+  removable: false,
 };
 const MINE = {
   week_start: "2027-01-17",
@@ -310,6 +312,13 @@ describe("your Hours page on Study", () => {
     it("offers none on a host's mark", async () => {
       await draw();
       expect(find("More for Main library")).toHaveLength(0);
+    });
+
+    it("offers none on time that earned points under the old timer", async () => {
+      state.mine = { ...MINE, sessions: [{ ...ALONE, removable: false }] };
+      await draw();
+      expect(said()).toContain("Your own time");
+      expect(find("More for Your own time")).toHaveLength(0);
     });
   });
 

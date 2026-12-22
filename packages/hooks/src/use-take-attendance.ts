@@ -170,6 +170,8 @@ export const TAKE_ATTENDANCE_REFUSALS = {
   "attendance.mark.not_invited": "This member isn't on this event's list.",
   "attendance.mark.own_excused":
     "An officer who can edit events decides whether you are excused.",
+  "attendance.mark.excused_not_yours":
+    "Whoever made this event, or an officer who can edit events, decides who is excused.",
   "attendance.mark.absent_by_officer":
     "An officer marked this member absent, so an officer who can edit events changes it.",
 } as const satisfies Record<string, string>;

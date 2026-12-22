@@ -25,11 +25,18 @@ export const STUDY_MARKING_WORDS = {
   seeWeek: "See the week",
 } as const;
 
+type StandingMark = "PRESENT" | "LATE" | "EXCUSED";
+
 /** What a row here needs of a roll call's person (`TakeAttendancePerson`). */
 interface MarkedPerson {
   userId: string;
+  mark: StandingMark | null;
+  /** They checked themselves in, and no host has marked them. */
+  checkedIn: boolean;
   /** The study time their mark gave, or `null` when it gave none. */
   minutes: number | null;
+  /** "2 hours", for `minutes`. */
+  length: string | null;
   invited: boolean;
   line: { text: string; tone: "muted" | "warn" } | null;
 }
@@ -79,6 +86,38 @@ export function studyMarking(
       : null,
     thisWeek,
   };
+}
+
+/** What a mark that gave no hours reads as beside the name. */
+const STANDING: Record<StandingMark, string> = {
+  PRESENT: STUDY_MARKING_WORDS.here,
+  LATE: "Late",
+  EXCUSED: "Excused",
+};
+
+/**
+ * What stands beside a name, and opens the menu that changes or clears it:
+ * the hours they were given, or a mark that gave none (Excused, one from
+ * before the event counted hours, or a host's own). `null` is the one press,
+ * Here: nobody has marked them, or they checked themselves in and a host
+ * hasn't said how long yet, which their line tells.
+ */
+export function studyStanding(
+  person: Pick<MarkedPerson, "mark" | "checkedIn" | "length" | "invited">,
+): { text: string; hours: boolean } | null {
+  if (person.length !== null) return { text: person.length, hours: true };
+  if (person.mark === null || (person.checkedIn && person.invited)) return null;
+  return { text: STANDING[person.mark], hours: false };
+}
+
+/** Whether a host has this person as here: given hours, or marked Here or Late. */
+export function studyMarkedHere(
+  person: Pick<MarkedPerson, "mark" | "checkedIn" | "minutes">,
+): boolean {
+  if (person.minutes !== null) return true;
+  return (
+    (person.mark === "PRESENT" || person.mark === "LATE") && !person.checkedIn
+  );
 }
 
 /** The amounts beside one name, the one given ticked even when it's not listed. */
@@ -136,15 +175,16 @@ export function studyMarkingGroups<Person extends Pick<MarkedPerson, "userId">>(
 
 /**
  * A row's quiet line here: how far along someone who owes hours is, with an
- * excuse that waits after it. Who marked someone isn't said: the hours beside
- * the name say they are marked.
+ * excuse that waits after it. Who gave someone hours isn't said: the hours
+ * beside the name say they are marked. Someone the event no longer invites
+ * keeps their line, which says why only Not here is left.
  */
 export function studyMarkingLine(
   person: MarkedPerson,
   study: StudyMarking,
 ): MarkedPerson["line"] {
   const owes = study.owing?.get(person.userId);
-  const line = person.minutes === null ? person.line : null;
+  const line = person.minutes === null || !person.invited ? person.line : null;
   if (!owes) return line;
   return {
     text: line ? `${owes} · ${line.text}` : owes,

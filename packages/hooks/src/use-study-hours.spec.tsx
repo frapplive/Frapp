@@ -87,7 +87,8 @@ describe("study hours' reads", () => {
         week: useStudyHoursWeek("2027-01-10"),
         now: useStudyHoursSemester(null),
         past: useStudyHoursSemester("fall"),
-        person: useMemberStudyHours("u1"),
+        person: useMemberStudyHours("u1", null),
+        personThen: useMemberStudyHours("u1", "fall"),
       }),
       { wrapper: createHookWrapper({ client, chapterId: CHAPTER }) },
     );
@@ -105,7 +106,14 @@ describe("study hours' reads", () => {
       // The semester running now has no id to send.
       ["/v1/study-hours/semester", { query: {} }],
       ["/v1/study-hours/semester", { query: { semester: "fall" } }],
-      ["/v1/study-hours/members/{userId}", { path: { userId: "u1" } }],
+      [
+        "/v1/study-hours/members/{userId}",
+        { path: { userId: "u1" }, query: {} },
+      ],
+      [
+        "/v1/study-hours/members/{userId}",
+        { path: { userId: "u1" }, query: { semester: "fall" } },
+      ],
     ]);
   });
 
@@ -141,7 +149,7 @@ describe("study hours' reads", () => {
       useMyStudyHours({ enabled });
       useStudyHoursWeek("2027-01-17", { enabled });
       useStudyHoursSemester(null, { enabled });
-      useMemberStudyHours("u1", { enabled });
+      useMemberStudyHours("u1", null, { enabled });
     };
     renderHook(reads(true), { wrapper: createHookWrapper({ client }) });
     renderHook(reads(false), {
@@ -253,7 +261,7 @@ describe("study hours' writes", () => {
           mine: useMyStudyHours(),
           week: useStudyHoursWeek("2027-01-17"),
           semester: useStudyHoursSemester(null),
-          person: useMemberStudyHours("u1"),
+          person: useMemberStudyHours("u1", null),
           standing: useActivityStanding(),
           write: useWrites[name as keyof typeof useWrites](),
         }),

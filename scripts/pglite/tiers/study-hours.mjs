@@ -24,6 +24,7 @@ console.log(
     library: "a8758000-0000-4000-8000-0000000000e2",
     meeting: "a8758000-0000-4000-8000-0000000000e3",
     elsewhere: "a8758000-0000-4000-8000-0000000000e4",
+    allDay: "a8758000-0000-4000-8000-0000000000e5",
   };
   /** The week of Sunday 2026-11-08, in UTC. */
   const WEEK = ["2026-11-08T00:00:00Z", "2026-11-15T00:00:00Z"];
@@ -48,23 +49,26 @@ console.log(
     users = null,
     [from, to] = [null, null],
     chapter = CHAPTER,
+    zone = "UTC",
   ) =>
     (
-      await one(`select study_hours_entries($1, $2, $3, $4::uuid[], $5) as e`, [
-        chapter,
-        from,
-        to,
-        users,
-        CAP,
-      ])
+      await one(
+        `select study_hours_entries($1, $2, $3, $4::uuid[], $5, $6) as e`,
+        [chapter, from, to, users, CAP, zone],
+      )
     ).e;
-  const totals = async ([from, to] = [null, null], chapter = CHAPTER) =>
+  const totals = async (
+    [from, to] = [null, null],
+    chapter = CHAPTER,
+    zone = "UTC",
+  ) =>
     (
-      await one(`select study_hours_totals($1, $2, $3, $4) as t`, [
+      await one(`select study_hours_totals($1, $2, $3, $4, $5) as t`, [
         chapter,
         from,
         to,
         CAP,
+        zone,
       ])
     ).t;
   const minutesOf = async (user, window, chapter) =>
@@ -127,7 +131,8 @@ console.log(
             e.event_id === EVENTS.hall &&
             e.name === "Study hall" &&
             e.location === "Library" &&
-            e.marked_by === HOST,
+            e.marked_by === HOST &&
+            e.removable === false,
         ) &&
         hosted.find((e) => e.user_id === MEMBER)?.minutes === 120 &&
         hosted.find((e) => e.user_id === OTHER)?.minutes === 60,
@@ -175,6 +180,7 @@ console.log(
         alone[0].event_id === null &&
         alone[0].name === null &&
         alone[0].marked_by === null &&
+        alone[0].removable === true &&
         Date.parse(alone[0].ends_at) === Date.parse("2026-11-09T18:47:00Z"),
       { alone },
     );
@@ -242,11 +248,13 @@ console.log(
     `);
     const old = await entries([SPARE]);
     check(
-      "sessions from the old timer still count, ending at the last it was heard from when it was never stopped",
+      "sessions from the old timer still count, ending at the last it was heard from when it was never stopped, and one that earned points can't be taken off",
       old.length === 2 &&
         old[0].minutes === 20 &&
         Date.parse(old[0].ends_at) === Date.parse("2026-11-12T18:20:00Z") &&
-        old[1].minutes === 60,
+        old[0].removable === true &&
+        old[1].minutes === 60 &&
+        old[1].removable === false,
       { old },
     );
 
@@ -299,6 +307,39 @@ console.log(
         byUser(there, MEMBER)?.minutes === 233,
       { here, there },
     );
+
+    // ── An event set by day ──
+    // Saved in Auckland, where Sunday the 15th begins on UTC's Saturday.
+    await db.exec(`
+      insert into events (id, chapter_id, name, timing, start_date, end_date, start_time, end_time)
+        values ('${EVENTS.allDay}', '${ELSEWHERE}', 'Study day', 'all_day', '2026-11-15', '2026-11-15',
+                '2026-11-14T11:00:00Z', '2026-11-15T11:00:00Z');
+    `);
+    await mark(EVENTS.allDay, OTHER, "PRESENT", 60, ELSEWHERE);
+    const allDay = {};
+    for (const [zone, sunday] of [
+      ["UTC", "2026-11-15T00:00:00.000Z"],
+      ["America/New_York", "2026-11-15T05:00:00.000Z"],
+      ["Pacific/Auckland", "2026-11-14T11:00:00.000Z"],
+    ]) {
+      const read = (window) => entries([OTHER], window, ELSEWHERE, zone);
+      const [entry] = await read([sunday, null]);
+      allDay[zone] =
+        entry?.minutes === 60 &&
+        new Date(entry.starts_at).toISOString() === sunday &&
+        entry.ends_at === null &&
+        (await read([null, sunday])).length === 0 &&
+        byUser(await totals([sunday, null], ELSEWHERE, zone), OTHER)
+          ?.minutes === 60 &&
+        byUser(await totals([null, sunday], ELSEWHERE, zone), OTHER) ===
+          undefined;
+    }
+    check(
+      "an all-day event counts from the start of its day where the reader is, whoever saved it",
+      Object.values(allDay).every(Boolean),
+      { allDay },
+    );
+
     const none = await totals(["2020-01-01T00:00:00Z", "2020-02-01T00:00:00Z"]);
     check(
       "a window with nothing in it is empty lists and a zero, never null",
@@ -505,9 +546,9 @@ console.log(
         `select r.rolname, f.fn
            from pg_roles r
            cross join unnest(array[
-             'study_hours_counted(uuid, timestamptz, timestamptz, uuid[], integer)',
-             'study_hours_entries(uuid, timestamptz, timestamptz, uuid[], integer)',
-             'study_hours_totals(uuid, timestamptz, timestamptz, integer)',
+             'study_hours_counted(uuid, timestamptz, timestamptz, uuid[], integer, text)',
+             'study_hours_entries(uuid, timestamptz, timestamptz, uuid[], integer, text)',
+             'study_hours_totals(uuid, timestamptz, timestamptz, integer, text)',
              'set_study_hour_requirements(uuid, uuid[], integer, text, date, date, date, uuid)',
              'end_study_hour_requirement(uuid, uuid, date)',
              'study_hour_requirements_drop_for_deleted_user()'
@@ -531,7 +572,7 @@ console.log(
       for (const [name, sql] of Object.entries({
         table: `select * from study_hour_requirements`,
         sessions: `select * from study_sessions`,
-        rpc: `select study_hours_entries('${CHAPTER}', null, null, null, ${CAP})`,
+        rpc: `select study_hours_entries('${CHAPTER}', null, null, null, ${CAP}, 'UTC')`,
       })) {
         reads[`${role} ${name}`] = await refused(async () => {
           await db.exec(`set local role ${role};`);
@@ -584,11 +625,14 @@ console.log(
       insert into users (id, supabase_auth_id, email, display_name) values
         ('${MEMBER}', gen_random_uuid(), 'a8758-m@example.test', 'Member'),
         ('${OTHER}', gen_random_uuid(), 'a8758-o@example.test', 'Other');
+      insert into study_geofences (id, chapter_id, name, coordinates)
+        values ('${ZONE}', '${NONE}', 'Library', '[]'::jsonb);
       insert into study_sessions
-        (chapter_id, user_id, status, start_time, last_heartbeat_at, paused_at, total_foreground_minutes)
+        (chapter_id, user_id, geofence_id, status, start_time, last_heartbeat_at, paused_at, total_foreground_minutes)
       values
-        ('${NONE}', '${MEMBER}', 'ACTIVE', '2026-12-22T10:00:00Z', '2026-12-22T10:40:00Z', null, 40),
-        ('${NONE}', '${OTHER}', 'ACTIVE', '2026-12-22T10:00:00Z', '2026-12-22T10:20:00Z', '2026-12-22T10:21:00Z', 20);
+        ('${NONE}', '${MEMBER}', '${ZONE}', 'ACTIVE', '2026-12-22T10:00:00Z', '2026-12-22T10:40:00Z', null, 40),
+        ('${NONE}', '${OTHER}', '${ZONE}', 'ACTIVE', '2026-12-22T10:00:00Z', '2026-12-22T10:20:00Z', '2026-12-22T10:21:00Z', 20),
+        ('${BUSY}', '${OTHER}', null, 'ACTIVE', '2026-12-22T10:00:00Z', '2026-12-22T10:00:00Z', null, 0);
     `);
     await db.exec(MIGRATION);
     const types = async () =>
@@ -633,7 +677,7 @@ console.log(
     check(
       "a session left running is closed where it was last heard from, with the minutes it had",
       closed.length === 2 &&
-        closed.every((s) => s.status === "EXPIRED") &&
+        closed.map((s) => s.status).join() === "EXPIRED,PAUSED_EXPIRED" &&
         closed[0].minutes === 40 &&
         new Date(closed[0].end_time).toISOString() ===
           "2026-12-22T10:40:00.000Z" &&
@@ -641,6 +685,15 @@ console.log(
         new Date(closed[1].end_time).toISOString() ===
           "2026-12-22T10:21:00.000Z",
       { closed },
+    );
+    const { rows: alone } = await db.query(
+      `select status from study_sessions where chapter_id = $1`,
+      [BUSY],
+    );
+    check(
+      "a timer with no zone is a new one, and keeps running",
+      alone.length === 1 && alone[0].status === "ACTIVE",
+      { alone },
     );
     await db.exec(MIGRATION);
     check(

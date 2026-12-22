@@ -17,7 +17,7 @@ import { SupabaseStudySessionRepository } from '../../src/infrastructure/supabas
 import type { FrappSupabaseClient } from '../../src/infrastructure/supabase/database.types';
 import { createServiceRoleClient, describeIntegration } from './stack';
 
-const EVERYTHING = { from: null, to: null };
+const EVERYTHING = { from: null, to: null, timeZone: 'UTC' };
 
 describeIntegration('Study hours', () => {
   let supabase: FrappSupabaseClient;
