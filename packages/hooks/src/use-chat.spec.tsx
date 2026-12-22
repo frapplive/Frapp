@@ -17,6 +17,7 @@ import {
   useChannelNotificationPreferences,
   useSetChannelNotificationLevel,
   useUploadSignedUrl,
+  useRequestChatUploadUrl,
   useForwardMessage,
   channelSetFingerprint,
   CHANNEL_NOTIFICATION_PREFERENCES_KEY,
@@ -1530,5 +1531,46 @@ describe("a channel seen to go (#5936)", () => {
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(isChannelGone("chan-1")).toBe(false);
+  });
+});
+
+describe("useRequestChatUploadUrl", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("waits out the chat upload limit's 429 and returns the next link (Paul, 2026-12-21)", async () => {
+    vi.useFakeTimers();
+    const ticket = { signed_url: "https://storage/up", storage_path: "c/p" };
+    const POST = vi
+      .fn()
+      .mockResolvedValueOnce({ data: undefined, error: { statusCode: 429 } })
+      .mockResolvedValueOnce({ data: ticket, error: undefined });
+    const { result } = renderHook(() => useRequestChatUploadUrl(), {
+      wrapper: createWrapper(createTestQueryClient(), { POST }),
+    });
+    const pending = result.current.mutateAsync({
+      id: "chan-1",
+      body: { filename: "a.jpg", content_type: "image/jpeg" },
+    });
+    await vi.advanceTimersByTimeAsync(15_000);
+    await expect(pending).resolves.toEqual(ticket);
+    expect(POST).toHaveBeenCalledTimes(2);
+  });
+
+  it("fails at once on a refusal that isn't the limit", async () => {
+    const POST = vi
+      .fn()
+      .mockResolvedValue({ data: undefined, error: { statusCode: 403 } });
+    const { result } = renderHook(() => useRequestChatUploadUrl(), {
+      wrapper: createWrapper(createTestQueryClient(), { POST }),
+    });
+    await expect(
+      result.current.mutateAsync({
+        id: "chan-1",
+        body: { filename: "a.jpg", content_type: "image/jpeg" },
+      }),
+    ).rejects.toEqual({ statusCode: 403 });
+    expect(POST).toHaveBeenCalledTimes(1);
   });
 });
