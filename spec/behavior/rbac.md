@@ -35,7 +35,7 @@ A line marked *(untested)* is built but no test pins it.
 
 - Resolve a member's roles inside the active chapter only, because a member row can carry a stale id or another chapter's. Such an id grants nothing, and a request with no chapter is denied.
 - A role change or a removal reaches reads within 5 seconds, and at once on the API instance that made it. Reads that arrive together may share a lookup up to 250 ms old (Paul, 2026-11-13, #3752), and one instance may reuse a member's context for 5 seconds (at Paul's ask, 2026-12-09, #7465). The delay was accepted because one app open sends about 70 requests, which once stalled production.
-- A request that may write never shares or reuses a lookup, so a role change stops a write at once.
+- A request that may write never shares or reuses another request's lookup, so a role change stops a write at once. Within one request, sending a message, reacting, and marking a channel or thread read decide on the one lookup their own checks made, because none of them changes a membership or a role.
 
 ### Lifecycle rules are separate from permissions
 

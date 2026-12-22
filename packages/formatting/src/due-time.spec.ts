@@ -3,7 +3,6 @@ import {
   dueTimePassed,
   formatDueTimeLabel,
   splitDueEntry,
-  suggestedDueTime,
   suggestTaskDue,
 } from "./due-time";
 
@@ -13,20 +12,6 @@ describe("formatDueTimeLabel", () => {
     expect(formatDueTimeLabel("09:30")).toBe("9:30 AM");
     expect(formatDueTimeLabel("00:00")).toBe("12 AM");
     expect(formatDueTimeLabel("12:05")).toBe("12:05 PM");
-  });
-});
-
-describe("suggestedDueTime", () => {
-  it("starts at 5 PM, or the next hour today once 5 PM has passed", () => {
-    const morning = new Date(2026, 8, 29, 9, 0);
-    expect(suggestedDueTime("2026-09-29", morning)).toBe("17:00");
-    const evening = new Date(2026, 8, 29, 18, 20);
-    expect(suggestedDueTime("2026-09-29", evening)).toBe("19:00");
-    expect(suggestedDueTime("2026-09-30", evening)).toBe("17:00");
-    const late = new Date(2026, 8, 29, 23, 30);
-    expect(suggestedDueTime("2026-09-29", late)).toBe("23:59");
-    const eleven = new Date(2026, 8, 29, 22, 10);
-    expect(suggestedDueTime("2026-09-29", eleven)).toBe("23:00");
   });
 });
 

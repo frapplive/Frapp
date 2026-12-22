@@ -1,7 +1,6 @@
 import {
   createContext,
   useCallback,
-  useContext,
   useMemo,
   useState,
   type ReactNode,
@@ -60,25 +59,4 @@ export function AskKeptProvider({
   return (
     <AskKeptContext.Provider value={value}>{children}</AskKeptContext.Provider>
   );
-}
-
-/**
- * The lists kept on points cards, shared by every place a card is drawn: the
- * Ask sheet, and a channel the member asked `@Frapp` from (#4713). With no
- * provider above it (a screen rendered alone), the caller's own.
- */
-export function useAskKept(): AskKept {
-  const shared = useContext(AskKeptContext);
-  const [own, setOwn] = useState<KeptTargets>(NONE);
-  const keep = useCallback(
-    (suggestionId: string, targets: readonly string[]) =>
-      setOwn((current) => ({ ...current, [suggestionId]: targets })),
-    [],
-  );
-  const forget = useCallback(() => setOwn(NONE), []);
-  const local = useMemo(
-    () => ({ kept: own, keep, forget }),
-    [own, keep, forget],
-  );
-  return shared ?? local;
 }

@@ -57,34 +57,3 @@ export function readActiveChapterClaim(
 ): string | null {
   return readStringClaim(token, "active_chapter_id");
 }
-
-/**
- * The `sub` claim — the Supabase auth uid — or `null`.
- *
- * The same value `useAuthUserId` reports on the client, which is what makes it
- * usable as the server half of a cache key the client writes
- * (`lib/theme/server-accent.ts`). Not `users.id`; see
- * `lib/chat/first-chunk-cache.ts` for why every cache in this app keys on the
- * auth uid instead.
- */
-export function readAuthSubjectClaim(
-  token: string | null | undefined,
-): string | null {
-  return readStringClaim(token, "sub");
-}
-
-/**
- * A signed-in token that names no chapter: an account with none yet, or
- * several and none picked. The dashboard layout holds the shell's first
- * paint for it (`ChapterDecisionPending`, #5077) so an invited account is
- * sent to `/join` before chat shows. An unreadable token is `false`, which
- * is the shell painting at once, as before.
- */
-export function tokenStartsWithoutChapter(
-  token: string | null | undefined,
-): boolean {
-  return (
-    readAuthSubjectClaim(token) !== null &&
-    readActiveChapterClaim(token) === null
-  );
-}

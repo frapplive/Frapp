@@ -57,13 +57,6 @@ export const RECURRENCE_RULES = ["WEEKLY", "BIWEEKLY", "MONTHLY"] as const;
 
 export type RecurrenceRule = (typeof RECURRENCE_RULES)[number];
 
-/** Short labels for a legacy token, for a list badge. */
-export const RECURRENCE_RULE_LABELS: Record<RecurrenceRule, string> = {
-  WEEKLY: "Weekly",
-  BIWEEKLY: "Bi-weekly",
-  MONTHLY: "Monthly",
-};
-
 /** A legacy token as a calendar app says it ("Every week"). */
 export const RECURRENCE_REPEAT_LABELS: Record<RecurrenceRule, string> = {
   WEEKLY: "Every week",

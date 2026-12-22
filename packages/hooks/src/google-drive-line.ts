@@ -54,30 +54,6 @@ export function driveShortfallNote(connection: DriveConnection): string | null {
   return notes.length > 0 ? notes.join(" ") : null;
 }
 
-/**
- * What the folder's menu offers, one rule for web and the phone. Only the
- * connected folder has a menu: Sync now and Disconnect act on the whole
- * connection, so a folder below it offers just Open in Google Drive, as a
- * button (a menu of one becomes a button).
- */
-export function driveFolderActions(
-  connection: DriveConnection,
-  driveFolderId: string,
-  syncPending: boolean,
-): {
-  /** The connected folder itself, rather than one sync made below it. */
-  root: boolean;
-  lost: boolean;
-  syncing: boolean;
-  /** Sync now runs: the connected folder, not mid-pass, not lost. */
-  canSync: boolean;
-} {
-  const root = driveFolderId === connection.folder_id;
-  const lost = connection.status === "no_access";
-  const syncing = connection.syncing || syncPending;
-  return { root, lost, syncing, canSync: root && !syncing && !lost };
-}
-
 /** A synced folder in Google Drive, to open from Documents. */
 export function driveFolderUrl(driveFolderId: string): string {
   return `https://drive.google.com/drive/folders/${encodeURIComponent(driveFolderId)}`;

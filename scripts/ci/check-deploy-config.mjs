@@ -93,6 +93,7 @@
 //   CHECK_API_BOOT     — `true` when this run deploys the API, else `false`
 //   DEPLOYS_FUNCTIONS  — `true` when this run deploys the Edge Functions
 //   VERIFIES_API       — `true` when this run checks the commit the API serves
+//   BACKS_UP           — `true` when a migration is pending, so this run backs up before the apply
 //   ENV_BASELINE       — the file `record-env-baseline.mjs` wrote
 //   TRUSTED_SHA        — the trusted ref (`github.sha`), whose mobile files name
 //                        the builds the minimum is checked against
@@ -135,7 +136,10 @@ export const BOOT_CHECK_BUILD = join("apps", "api", "dist", "config", "env.valid
  */
 export const CLOUD_RUN_PLATFORM = Object.freeze({ K_SERVICE: "deploy-config-check" });
 
-const FLAGS = ["CHECK_API_BOOT", "DEPLOYS_FUNCTIONS", "VERIFIES_API"];
+const FLAGS = ["CHECK_API_BOOT", "DEPLOYS_FUNCTIONS", "VERIFIES_API", "BACKS_UP"];
+
+/** Where the backup before a migration goes; `db-offsite-backup.sh` refuses to start without all four. */
+const BACKUP_DESTINATION = ["BACKUP_S3_ENDPOINT", "BACKUP_S3_BUCKET", "BACKUP_S3_ACCESS_KEY_ID", "BACKUP_S3_SECRET_ACCESS_KEY"];
 
 /** This step's own inputs. Not part of the store, so neither checked nor redacted. */
 export const OWN_INPUTS = Object.freeze([...FLAGS, "TARGET_ENVIRONMENT", "ENV_BASELINE", "TRUSTED_CI", "TRUSTED_SHA"]);
@@ -409,6 +413,19 @@ export function checkDeployConfig({
     }
   }
 
+  if (flags.BACKS_UP) {
+    const missing = BACKUP_DESTINATION.filter((name) => isBlank(env[name]));
+    if (missing.length > 0) {
+      problems.push(
+        `${missing.join(", ")} ${missing.length > 1 ? "are" : "is"} not set in this Infisical environment, and this run ` +
+          `carries a migration, so it takes an offsite backup before the apply (db-offsite-backup.sh). ` +
+          `See docs/internal/environment/ENV_REFERENCE.md § Offsite Backup Secrets.`,
+      );
+    } else {
+      passed.push("The offsite backup destination (BACKUP_S3_*) is set, for the backup before the migration.");
+    }
+  }
+
   return { problems, warnings, passed };
 }
 
@@ -416,7 +433,7 @@ export function checkDeployConfig({
 const annotation = (level, message) =>
   `::${level}::${message.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A")}`;
 
-const NOTHING_TO_CHECK = "Nothing to check: this run deploys no API or function and verifies no API.";
+const NOTHING_TO_CHECK = "Nothing to check: this run deploys no API or function, verifies no API and carries no migration.";
 
 /** The step summary's section: what passed, what it warns about or skipped, what failed. Names only. */
 export function formatSummary({ problems, warnings, passed }) {

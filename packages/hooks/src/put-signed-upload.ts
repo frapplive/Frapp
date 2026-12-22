@@ -20,6 +20,8 @@ import { recordPutFailure } from "./upload-record";
  * fails the bucket's allowlist.
  */
 
+import { abortReason, throwIfAborted } from "@repo/api-sdk/abort";
+
 /** What a refused upload says when its surface has nothing more specific. */
 export const UPLOAD_REJECTED_COPY =
   "The upload didn't go through. Check the file's size and type, then try again.";
@@ -151,7 +153,7 @@ async function putToSignedUrl({
 }: PutSignedUploadInput): Promise<void> {
   const headers: Record<string, string> = { "content-type": contentType };
   if (upsert) headers["x-upsert"] = "true";
-  signal?.throwIfAborted();
+  throwIfAborted(signal);
   if (onProgress && typeof XMLHttpRequest !== "undefined") {
     return putWithProgress({
       signedUrl,
@@ -167,7 +169,7 @@ async function putToSignedUrl({
   // the clock, whichever comes first. Built by hand rather than with
   // `AbortSignal.any` / `AbortSignal.timeout`, which older Safari lacks.
   const controller = new AbortController();
-  const stop = () => controller.abort(signal?.reason);
+  const stop = () => controller.abort(abortReason(signal));
   signal?.addEventListener("abort", stop, { once: true });
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -266,7 +268,7 @@ function putWithProgress({
     };
     request.onabort = () => {
       done();
-      reject(signal?.reason ?? new DOMException("Aborted", "AbortError"));
+      reject(abortReason(signal));
     };
     signal?.addEventListener("abort", stop, { once: true });
     request.send(body);

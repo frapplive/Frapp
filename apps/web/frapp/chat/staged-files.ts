@@ -519,8 +519,6 @@ export function useStagedFiles(
   };
 }
 
-export type StagedFiles = ReturnType<typeof useStagedFiles>;
-
 function objectUrl(file: Blob): string | null {
   if (typeof URL.createObjectURL !== "function") return null;
   try {

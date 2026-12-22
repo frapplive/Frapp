@@ -115,8 +115,7 @@ function settling(answered: VisitState["visible"]): VisitState["settle"] {
  * A channel thread's "New messages" divider and the pill pointing to it
  * (#6052): the rules in `./new-messages`, kept per visit. Both threads use it:
  * web's timeline (`components/chat/message-timeline.tsx`) and the phone's
- * (`app/(app)/chat-thread.tsx`). Each owns its own scroll, as with
- * `useJumpToLatest`, and speaks to this in rows oldest first: the phone's list
+ * (`app/(app)/chat-thread.tsx`). Each owns its own scroll, and speaks to this in rows oldest first: the phone's list
  * is inverted, so it turns its indices round on the way in and out.
  *
  * `mark` is what the counts said as the channel opened (each thread takes it

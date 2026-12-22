@@ -6,7 +6,7 @@ import { MEETING_NOTES_MAX_LENGTH } from "./meeting-draft";
  * only, or upload a meeting transcript"): a transcript the person already
  * has, such as the one a video call exports, read on the device and handed
  * to the drafter as the officer's notes. No endpoint of its own. A long one
- * reads as a pasted transcript (`notesLookLikeTranscript`: past 3,000
+ * reads as a pasted transcript (past 3,000
  * characters, since the timings are dropped), folded into its card, and the
  * draft says "Drafted from your transcript"; a short one drafts as notes.
  *

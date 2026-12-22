@@ -17,7 +17,6 @@
  */
 
 import {
-  compareByLastName,
   fraternalOrderComparator,
   type FraternalOrderMember,
 } from "@repo/validation";
@@ -26,7 +25,7 @@ import { memberLabel } from "./display-names";
 // The sort itself lives in `@repo/validation` so the API's invite card orders
 // its house by the same rule (#6560). Re-exported so web and the phone keep
 // importing it from `@repo/hooks`.
-export { compareByLastName, fraternalOrderComparator };
+export { fraternalOrderComparator };
 export type { FraternalOrderMember };
 
 /** A pledge class as the sort reads it: the list's order is the chapter's. */

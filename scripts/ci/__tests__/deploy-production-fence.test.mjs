@@ -1005,15 +1005,7 @@ describe("the Vercel steps run on the pre-injection env baseline", () => {
     assert.match(production.body, USES_INFISICAL);
     assert.match(production.body, /env-slug:\s*"prod"/);
     assert.equal(production.if, "inputs.environment == 'production'");
-    // Two injections into the job env. The third call reads production's
-    // backup destination into a file (`export-file`, #7639), adding nothing to
-    // the env the baseline is measured against.
-    const calls = steps().filter((s) => USES_INFISICAL.test(s.body));
-    assert.equal(calls.filter((s) => !/export-file:/.test(s.body)).length, 2);
-    assert.deepEqual(
-      calls.filter((s) => /export-file:/.test(s.body)).map((s) => s.name),
-      ["Read the offsite backup destination from Infisical staging (production)"],
-    );
+    assert.equal(steps().filter((s) => USES_INFISICAL.test(s.body)).length, 2);
   });
 
   it("hands every Vercel step the file the record step wrote", () => {

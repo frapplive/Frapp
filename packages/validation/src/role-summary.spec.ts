@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  mentionRoleLine,
-  peopleCountLabel,
-  roleAbilitiesLine,
-} from "./role-summary";
+import { peopleCountLabel, roleAbilitiesLine } from "./role-summary";
 
 const EVERYONE = ["members:view", "rush:view", "rush:vote"];
 
@@ -74,49 +70,5 @@ describe("peopleCountLabel", () => {
     expect(peopleCountLabel(0)).toBe("No one");
     expect(peopleCountLabel(1)).toBe("1 person");
     expect(peopleCountLabel(4)).toBe("4 people");
-  });
-});
-
-describe("mentionRoleLine", () => {
-  it("names a role's tier and who it notifies", () => {
-    expect(
-      mentionRoleLine({
-        name: "Secretary",
-        kind: "role",
-        tier: "Officers",
-        member_count: 1,
-      }),
-    ).toBe("Officers · 1 person");
-  });
-
-  it("says Role for a role outside the tiers", () => {
-    expect(
-      mentionRoleLine({ name: "Committee", kind: "role", member_count: 4 }),
-    ).toBe("Role · 4 people");
-  });
-
-  it("names a tier and a group by kind", () => {
-    expect(
-      mentionRoleLine({ name: "Brothers", kind: "tier", member_count: 30 }),
-    ).toBe("Tier · 30 people");
-    expect(
-      mentionRoleLine({
-        name: "Fall 2026",
-        kind: "group",
-        group_kind: "pledge_class",
-        member_count: 6,
-      }),
-    ).toBe("Pledge class · 6 people");
-  });
-
-  it("keeps @everyone and @here saying who they reach", () => {
-    expect(mentionRoleLine({ name: "everyone", member_count: 40 })).toBe(
-      "Notifies the whole channel",
-    );
-    expect(mentionRoleLine({ name: "here" })).toBe("Notifies who's online");
-  });
-
-  it("reads as the kind alone from an API with no count", () => {
-    expect(mentionRoleLine({ name: "Committee", kind: "role" })).toBe("Role");
   });
 });

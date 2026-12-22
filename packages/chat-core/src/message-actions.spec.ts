@@ -15,7 +15,6 @@ import {
   isOwnPostedAnswer,
   isCardMessage,
   messageGifToFavorite,
-  replyTargetId,
 } from "./message-actions";
 
 const VIEWER = "user-1";
@@ -194,16 +193,6 @@ describe("a Frapp Intelligence answer posted to the channel (#4713)", () => {
   it("is a card, so it is never edited", () => {
     expect(isCardMessage({ kind: "ask_answer" })).toBe(true);
     expect(canEditMessage(posted(VIEWER), VIEWER)).toBe(false);
-  });
-});
-
-describe("replyTargetId", () => {
-  it("replies to a root message directly", () => {
-    expect(replyTargetId({ id: "m1", reply_to_id: null })).toBe("m1");
-  });
-
-  it("replies to a reply's root, not the reply", () => {
-    expect(replyTargetId({ id: "m2", reply_to_id: "m1" })).toBe("m1");
   });
 });
 

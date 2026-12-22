@@ -203,24 +203,3 @@ export function useDisconnectGoogleDrive() {
     },
   });
 }
-
-/**
- * Move a Drive copy that sync held back (#5220) into the folder Drive put it
- * in, so everyone who sees that folder sees it.
- */
-export function useOpenUpDriveCopy() {
-  const client = useFrappClient();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationKey: ["google-drive", "open-up"],
-    mutationFn: async (id: string): Promise<void> => {
-      const result = await client.POST("/v1/google-drive/copies/{id}/open-up", {
-        params: { path: { id } },
-      });
-      throwUnlessOk(result);
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["documents"] });
-    },
-  });
-}

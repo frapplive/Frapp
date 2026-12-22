@@ -31,10 +31,7 @@ export {
   rehypeEmojiImages,
 } from "./markdown-emoji";
 export { remarkMentionChips } from "./markdown-mentions";
-export {
-  remarkRecordMentions,
-  remarkTaskMentions,
-} from "./markdown-record-mentions";
+export { remarkRecordMentions } from "./markdown-record-mentions";
 
 // Only the combined check is exported, not its two halves: a renderer that
 // asked one of them would pay the other's parse.
@@ -144,7 +141,7 @@ export const MESSAGE_RENDER_ELEMENTS: readonly string[] = [
   ...MESSAGE_MARKDOWN_ELEMENTS,
   "mark",
   // A mentioned record's pill (#6485, #6843): only `remarkRecordMentions`
-  // and `remarkTaskMentions` emit a `data`.
+  // emits a `data`.
   "data",
 ];
 

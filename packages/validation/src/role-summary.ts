@@ -1,5 +1,4 @@
 import { joinNamesCapped } from "./ai-copy";
-import { mentionRoleHint, reservedMentionName } from "./everyone-role";
 import {
   PERMISSION_MODULES,
   permissionDefinition,
@@ -92,36 +91,4 @@ export function roleAbilitiesLine(
 export function peopleCountLabel(count: number): string {
   if (count <= 0) return "No one";
   return count === 1 ? "1 person" : `${count} people`;
-}
-
-/** A mention row's role, tier or group as {@link mentionRoleLine} reads it. */
-export interface MentionRoleLineSource {
-  name: string;
-  /** `role`, `tier` or `group`; none from an older API, a role. */
-  kind?: string | null;
-  group_kind?: string | null;
-  /** The role's tier's name; none for a tier, a group or a role outside. */
-  tier?: string | null;
-  /** How many members the mention reaches; none from an older API. */
-  member_count?: number | null;
-}
-
-/**
- * The muted line under a role row's name in the `@` picker (#6744): what it
- * is, then how many people the mention notifies, "Officers · 4 people",
- * since in a mention picker who gets pinged matters more than what the role
- * may do. A role names its tier ("Role" outside the tiers), a tier "Tier",
- * a group its kind ("Pledge class"). `@everyone` and `@here` keep saying who
- * they reach (`mentionRoleHint`), and an API from before the count reads as
- * the kind alone.
- */
-export function mentionRoleLine(role: MentionRoleLineSource): string {
-  const hint = mentionRoleHint(role.name, role.kind, role.group_kind);
-  if (reservedMentionName(role.name) !== null) return hint;
-  const what =
-    (role.kind ?? "role") === "role" && role.tier?.trim()
-      ? role.tier.trim()
-      : hint;
-  if (typeof role.member_count !== "number") return what;
-  return `${what} · ${peopleCountLabel(role.member_count)}`;
 }

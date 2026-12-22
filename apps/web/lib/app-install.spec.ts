@@ -4,7 +4,7 @@ import {
   STAGING_NATIVE_APP,
   STORE_LISTING_URLS,
 } from "@repo/validation";
-import { appInstallUrl, installSource } from "./app-install";
+import { appInstallUrl } from "./app-install";
 
 const none = { ios: undefined, android: undefined };
 
@@ -53,21 +53,5 @@ describe("appInstallUrl", () => {
         appInstallUrl("ios", STAGING_NATIVE_APP, { ios, android: undefined }),
       ).toBeNull();
     }
-  });
-});
-
-describe("installSource", () => {
-  it("tells TestFlight, Play's tester page and a store listing apart", () => {
-    expect(installSource("https://testflight.apple.com/join/AbCd1234")).toBe(
-      "testflight",
-    );
-    expect(
-      installSource("https://play.google.com/apps/internaltest/4701234567890"),
-    ).toBe("play-testing");
-    expect(
-      installSource("https://play.google.com/apps/testing/live.frapp.mobile"),
-    ).toBe("play-testing");
-    expect(installSource(STORE_LISTING_URLS.android)).toBe("store");
-    expect(installSource(STORE_LISTING_URLS.ios)).toBe("store");
   });
 });

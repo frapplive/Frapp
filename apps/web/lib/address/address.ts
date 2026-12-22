@@ -168,24 +168,6 @@ export function consumeAddressParam(name: string, expected?: string): void {
 }
 
 /**
- * Moves an entry this tab has just pushed as a copy of the one under it (the
- * chat pane's same-address step below `lg`, `chat-shell.tsx`) to `changes`,
- * marked as pushed over the address under it, so closing it goes Back as for
- * any `pushAddress` entry, and one press is one step.
- */
-export function replacePushedCopy(changes: AddressChanges): void {
-  const from = currentAddress();
-  const to = addressWith(from, changes);
-  if (to === from) return;
-  const state = ownState();
-  window.history.replaceState(
-    { ...state, [ADDRESS_FROM_KEY]: [...pushedOver(state), withoutHash(from)] },
-    "",
-    to,
-  );
-}
-
-/**
  * Opens a page of the same route addressed in full (`href`, a Chapter
  * settings row's link): pushes it, marked with the address it was pushed
  * from, as `pushAddress` does for a change. Does nothing when `href` is the

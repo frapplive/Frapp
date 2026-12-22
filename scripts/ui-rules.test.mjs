@@ -60,8 +60,14 @@ test("web: each UI rule fires", async () => {
       "bare --variable",
     ],
     ['export const c = cn("p-1", "data-[x]:origin-[--o]");', "bare --variable"],
-    ["export const c = (x: string) => `${x} bg-[--accent]`;", "bare --variable"],
-    ['export const c = "bg-[color:--accent] w-[length:--w]";', "bare --variable"],
+    [
+      "export const c = (x: string) => `${x} bg-[--accent]`;",
+      "bare --variable",
+    ],
+    [
+      'export const c = "bg-[color:--accent] w-[length:--w]";',
+      "bare --variable",
+    ],
     ["export const A = () => <MoreHorizontal />;", "One action menu"],
     [
       'import { ContextMenu } from "@/components/ui/context-menu";\nexport const A = ContextMenu;',
@@ -181,7 +187,10 @@ test("mobile: a screen's views are never a boxed switch in its header", async ()
 test("mobile: the new tree and lib ask in Frapp's own dialog, never the system alert (#7947)", async () => {
   const code =
     'import { Alert } from "react-native";\nexport const f = () => Alert.alert("Delete?", "", [{ text: "Cancel" }, { text: "Delete" }]);';
-  for (const file of ["frapp/zz-ui-rules-probe.tsx", "lib/zz-ui-rules-probe.ts"]) {
+  for (const file of [
+    "frapp/zz-ui-rules-probe.tsx",
+    "lib/zz-ui-rules-probe.ts",
+  ]) {
     assert.ok(
       has(await uiHits("mobile", file, code), "Frapp's own dialog"),
       file,
@@ -251,19 +260,26 @@ async function fenceHits(app, file, code) {
     .map((m) => `${m.ruleId}: ${m.message}`);
 }
 
-const NEW_WEB_FILES = ["frapp/zz-ui-rules-probe.tsx", "app/(frapp)/x/zz-probe/page.tsx"];
+const NEW_WEB_FILES = [
+  "frapp/zz-ui-rules-probe.tsx",
+  "app/(frapp)/x/zz-probe/page.tsx",
+];
 const NEW_MOBILE_FILES = [
   "frapp/zz-ui-rules-probe.tsx",
   "app/(app)/(frapp)/x/zz-ui-rules-probe.tsx",
 ];
 
-const div = (className) => `export const A = () => <div className="${className}" />;`;
+const div = (className) =>
+  `export const A = () => <div className="${className}" />;`;
 
 async function expectEach(app, files, cases) {
   for (const file of files) {
     for (const [code, words] of cases) {
       const hits = await fenceHits(app, file, code);
-      assert.ok(has(hits, words), `expected "${words}" in ${file} for: ${code}\n${hits}`);
+      assert.ok(
+        has(hits, words),
+        `expected "${words}" in ${file} for: ${code}\n${hits}`,
+      );
     }
   }
 }
@@ -345,7 +361,9 @@ test("web new tree: no alpha after a slash, and no bare number for motion, a lay
       div("fr:duration-micro fr:delay-micro fr:z-float fr:opacity-disabled"),
       // Not restricted: border, outline and ring widths, grid columns, line
       // clamps, and the spacing scale.
-      div("fr:border-2 fr:outline-2 fr:ring-2 fr:grid-cols-3 fr:line-clamp-2 fr:w-67 fr:p-2.5"),
+      div(
+        "fr:border-2 fr:outline-2 fr:ring-2 fr:grid-cols-3 fr:line-clamp-2 fr:w-67 fr:p-2.5",
+      ),
     ],
     uiHits,
   );
@@ -381,7 +399,10 @@ test("web new tree: a style object, an SVG's paint and a colour keyword", async 
     // A colour keyword under a key or a prop that takes a colour.
     ['export const tone = { color: "white" };', COLOUR],
     ['export const tone = { "background": "black" };', COLOUR],
-    ['export const tone = (on: boolean) => ({ borderColor: on ? "tomato" : undefined });', COLOUR],
+    [
+      'export const tone = (on: boolean) => ({ borderColor: on ? "tomato" : undefined });',
+      COLOUR,
+    ],
     ['export const A = () => <i color="tomato" />;', COLOUR],
   ]);
   await expectNone("web", NEW_WEB_FILES[0], [
@@ -400,25 +421,70 @@ test("web new tree: a class reaches a className only from where lint reads it", 
   const A = "export const A = ({ on }: { on: boolean }) =>";
   await expectEach("web", NEW_WEB_FILES, [
     // A constant named for what it holds is read, whatever its shape.
-    ['const ROW_CLASS = "bg-background fr:flex"; export const A = () => <div className={ROW_CLASS} />;', UNKNOWN],
-    ['const rowClasses = { on: "fr:flex shadow-lg", off: "fr:hidden" }; ' + `${A} <div className={on ? rowClasses.on : rowClasses.off} />;`, UNKNOWN],
-    ['const rowClass = (on: boolean) => (on ? "fr:flex shadow-lg" : "fr:hidden"); ' + `${A} <div className={rowClass(on)} />;`, UNKNOWN],
-    ['const ROWS = [{ label: "Messages", rowClass: "bg-background" }]; export const A = () => <>{ROWS.map((row) => <p key={row.label} className={row.rowClass}>{row.label}</p>)}</>;', UNKNOWN],
+    [
+      'const ROW_CLASS = "bg-background fr:flex"; export const A = () => <div className={ROW_CLASS} />;',
+      UNKNOWN,
+    ],
+    [
+      'const rowClasses = { on: "fr:flex shadow-lg", off: "fr:hidden" }; ' +
+        `${A} <div className={on ? rowClasses.on : rowClasses.off} />;`,
+      UNKNOWN,
+    ],
+    [
+      'const rowClass = (on: boolean) => (on ? "fr:flex shadow-lg" : "fr:hidden"); ' +
+        `${A} <div className={rowClass(on)} />;`,
+      UNKNOWN,
+    ],
+    [
+      'const ROWS = [{ label: "Messages", rowClass: "bg-background" }]; export const A = () => <>{ROWS.map((row) => <p key={row.label} className={row.rowClass}>{row.label}</p>)}</>;',
+      UNKNOWN,
+    ],
     // The helpers the plugin knows.
     [`${A} <div className={cn("fr:flex", on && "bg-background")} />;`, UNKNOWN],
     [`${A} <div className={clsx("fr:flex", { "shadow-lg": on })} />;`, UNKNOWN],
-    ['const buttonClass = cva("fr:flex bg-background", { variants: { size: { sm: "fr:p-1" } } }); export const A = () => <button className={buttonClass({ size: "sm" })} />;', UNKNOWN],
-    ['const buttonClass = cva("fr:flex", { variants: { size: { sm: "shadow-lg" } } }); export const A = () => <button className={buttonClass({ size: "sm" })} />;', UNKNOWN],
+    [
+      'const buttonClass = cva("fr:flex bg-background", { variants: { size: { sm: "fr:p-1" } } }); export const A = () => <button className={buttonClass({ size: "sm" })} />;',
+      UNKNOWN,
+    ],
+    [
+      'const buttonClass = cva("fr:flex", { variants: { size: { sm: "shadow-lg" } } }); export const A = () => <button className={buttonClass({ size: "sm" })} />;',
+      UNKNOWN,
+    ],
     ['export const A = () => <Row iconClassName="bg-background" />;', UNKNOWN],
     // Anything else can't feed a className: lint would never see inside it.
-    ['const ROW = "bg-background"; export const A = () => <div className={ROW} />;', UNREAD],
-    [`const ROW = "bg-background"; ${A} <div className={on ? ROW : "fr:flex"} />;`, UNREAD],
-    [`const ROW = "bg-background"; ${A} <div className={cn("fr:flex", on && ROW)} />;`, UNREAD],
-    ["const ROW = \"bg-background\"; export const A = () => <div className={`fr:flex ${ROW}`} />;", UNREAD],
-    ['const row = { look: "bg-background" }; export const A = () => <div className={row.look} />;', UNREAD],
-    ['const look = () => "bg-background"; export const A = () => <div className={look()} />;', UNREAD],
-    ['const button = cva("fr:flex"); export const A = () => <button className={button()} />;', UNREAD],
-    ['function rowClass(on: boolean) { return on ? "bg-background" : "fr:flex"; } ' + `${A} <div className={rowClass(on)} />;`, UNREAD],
+    [
+      'const ROW = "bg-background"; export const A = () => <div className={ROW} />;',
+      UNREAD,
+    ],
+    [
+      `const ROW = "bg-background"; ${A} <div className={on ? ROW : "fr:flex"} />;`,
+      UNREAD,
+    ],
+    [
+      `const ROW = "bg-background"; ${A} <div className={cn("fr:flex", on && ROW)} />;`,
+      UNREAD,
+    ],
+    [
+      'const ROW = "bg-background"; export const A = () => <div className={`fr:flex ${ROW}`} />;',
+      UNREAD,
+    ],
+    [
+      'const row = { look: "bg-background" }; export const A = () => <div className={row.look} />;',
+      UNREAD,
+    ],
+    [
+      'const look = () => "bg-background"; export const A = () => <div className={look()} />;',
+      UNREAD,
+    ],
+    [
+      'const button = cva("fr:flex"); export const A = () => <button className={button()} />;',
+      UNREAD,
+    ],
+    [
+      'function rowClass(on: boolean) { return on ? "bg-background" : "fr:flex"; } ' +
+        `${A} <div className={rowClass(on)} />;`,
+      UNREAD,
+    ],
   ]);
   await expectNone("web", NEW_WEB_FILES[0], [
     'const ROW_CLASS = "fr:flex fr:bg-pane"; export const A = () => <div className={ROW_CLASS} />;',
@@ -446,30 +512,48 @@ test("web new tree: only the Glass primitive names the chrome-glass tokens", asy
     div("fr:border fr:border-chrome-glass-edge fr:backdrop-blur-chrome-glass"),
     div("fr:supports-backdrop-filter:bg-chrome-glass"),
     'const BAR_CLASS = "fr:flex fr:bg-chrome-glass-sheen"; export const A = () => <div className={BAR_CLASS} />;',
-    "export const c = (on: boolean) => cn(`fr:flex ${on ? \"fr:p-2\" : \"\"} fr:bg-chrome-glass-solid`);",
+    'export const c = (on: boolean) => cn(`fr:flex ${on ? "fr:p-2" : ""} fr:bg-chrome-glass-solid`);',
     // Read as a variable, it is the same recipe written a second time.
     'export const A = () => <div style={{ background: "var(--fr-color-chrome-glass)" }} />;',
   ];
-  await expectEach("web", NEW_WEB_FILES, cases.map((code) => [code, GLASS]));
+  await expectEach(
+    "web",
+    NEW_WEB_FILES,
+    cases.map((code) => [code, GLASS]),
+  );
   // The primitive itself: excused from this rule, held to every other.
   const GLASS_FILE = "frapp/ui/glass.tsx";
   for (const code of cases) {
     const hits = await fenceHits("web", GLASS_FILE, code);
-    assert.ok(!has(hits, GLASS), `${GLASS_FILE} must be excused for: ${code}\n${hits}`);
+    assert.ok(
+      !has(hits, GLASS),
+      `${GLASS_FILE} must be excused for: ${code}\n${hits}`,
+    );
   }
   await expectNone("web", GLASS_FILE, [
-    div("fr:border fr:border-chrome-glass-edge fr:bg-chrome-glass fr:bg-chrome-glass-sheen fr:backdrop-blur-chrome-glass"),
+    div(
+      "fr:border fr:border-chrome-glass-edge fr:bg-chrome-glass fr:bg-chrome-glass-sheen fr:backdrop-blur-chrome-glass",
+    ),
   ]);
-  await expectEach("web", [GLASS_FILE], [
-    [div("fr:bg-chrome-glass fr:p-[13px]"), ARBITRARY],
-    [div("fr:bg-chrome-glass bg-background"), UNKNOWN],
-    ['export const A = () => <div style={{ color: "#0b0a0d" }} />;', COLOUR],
-    ['const ROW = "fr:bg-chrome-glass"; export const A = () => <div className={ROW} />;', "Lint can't read the classes"],
-  ]);
+  await expectEach(
+    "web",
+    [GLASS_FILE],
+    [
+      [div("fr:bg-chrome-glass fr:p-[13px]"), ARBITRARY],
+      [div("fr:bg-chrome-glass bg-background"), UNKNOWN],
+      ['export const A = () => <div style={{ color: "#0b0a0d" }} />;', COLOUR],
+      [
+        'const ROW = "fr:bg-chrome-glass"; export const A = () => <div className={ROW} />;',
+        "Lint can't read the classes",
+      ],
+    ],
+  );
   // A neighbour of the primitive is not the primitive.
-  await expectEach("web", ["frapp/ui/glass-bar.tsx", "frapp/ui/pane.tsx"], [
-    [div("fr:bg-chrome-glass"), GLASS],
-  ]);
+  await expectEach(
+    "web",
+    ["frapp/ui/glass-bar.tsx", "frapp/ui/pane.tsx"],
+    [[div("fr:bg-chrome-glass"), GLASS]],
+  );
   // Solid surfaces stay legal everywhere in the new tree.
   await expectNone("web", NEW_WEB_FILES[0], [
     div("fr:bg-float fr:shadow-float fr:border fr:border-line-strong"),
@@ -489,11 +573,15 @@ test("web new tree: no browser tooltip from a title attribute", async () => {
     'export const A = () => <a href="/x" title="Open">Open</a>;',
     'import * as Popover from "@radix-ui/react-popover"; export const A = () => <Popover.Trigger title="Filter" />;',
   ];
-  await expectEach("web", NEW_WEB_FILES, cases.map((code) => [code, TIP]));
+  await expectEach(
+    "web",
+    NEW_WEB_FILES,
+    cases.map((code) => [code, TIP]),
+  );
   // A component's own `title` is its heading, not the browser's tooltip.
   await expectNone("web", NEW_WEB_FILES[0], [
     'export const A = () => <PaneHeader title="Members" />;',
-    'export const A = () => <Dialog.Title>Delete</Dialog.Title>;',
+    "export const A = () => <Dialog.Title>Delete</Dialog.Title>;",
   ]);
   // Legacy keeps its own rules.
   assert.deepEqual(await uiHits("web", WEB_FILE, cases[0]), []);
@@ -506,50 +594,90 @@ test("web new tree: only the menu's own file draws a ⋯, and the message names 
     'import { Ellipsis } from "lucide-react"; export const A = () => <button aria-label="More"><Ellipsis /></button>;';
   for (const file of NEW_WEB_FILES) {
     const hits = await fenceHits("web", file, code);
-    assert.ok(has(hits, MORE), `${file} must name the new tree's menu\n${hits}`);
+    assert.ok(
+      has(hits, MORE),
+      `${file} must name the new tree's menu\n${hits}`,
+    );
     // The current app's rule names a component the fence forbids here.
-    assert.ok(!has(hits, LEGACY_MORE), `${file} must not point at legacy\n${hits}`);
+    assert.ok(
+      !has(hits, LEGACY_MORE),
+      `${file} must not point at legacy\n${hits}`,
+    );
   }
   // The menu's own file: excused from this rule, held to every other.
   const MENU_FILE = "frapp/ui/menu.tsx";
   const home = await fenceHits("web", MENU_FILE, code);
-  assert.ok(!has(home, MORE) && !has(home, LEGACY_MORE), `${MENU_FILE} must be excused\n${home}`);
-  await expectEach("web", [MENU_FILE], [
-    [div("fr:p-[13px]"), ARBITRARY],
-    [div("fr:bg-chrome-glass"), "Only the Glass primitive draws glass"],
-  ]);
+  assert.ok(
+    !has(home, MORE) && !has(home, LEGACY_MORE),
+    `${MENU_FILE} must be excused\n${home}`,
+  );
+  await expectEach(
+    "web",
+    [MENU_FILE],
+    [
+      [div("fr:p-[13px]"), ARBITRARY],
+      [div("fr:bg-chrome-glass"), "Only the Glass primitive draws glass"],
+    ],
+  );
   // A neighbour of the menu is not the menu.
   const neighbour = await fenceHits("web", "frapp/ui/pane-header.tsx", code);
-  assert.ok(has(neighbour, MORE), `a neighbour must not be excused\n${neighbour}`);
+  assert.ok(
+    has(neighbour, MORE),
+    `a neighbour must not be excused\n${neighbour}`,
+  );
 });
 
 test("new tree: a symbol is drawn by its meaning, from the one symbol file on each app (#7952)", async () => {
   const ICON = "Draw a symbol by its meaning";
   await expectEach("web", NEW_WEB_FILES, [
-    ['import { Palette } from "lucide-react"; export const A = () => <Palette />;', ICON],
-    ['import Palette from "lucide-react/dist/esm/icons/palette"; export const A = () => <Palette />;', ICON],
+    [
+      'import { Palette } from "lucide-react"; export const A = () => <Palette />;',
+      ICON,
+    ],
+    [
+      'import Palette from "lucide-react/dist/esm/icons/palette"; export const A = () => <Palette />;',
+      ICON,
+    ],
   ]);
   await expectEach("mobile", NEW_MOBILE_FILES, [
-    ['import { Palette } from "lucide-react-native"; export const A = () => <Palette />;', ICON],
-    ['import Palette from "lucide-react-native/icons/palette"; export const A = () => <Palette />;', ICON],
-    ['import { Feather } from "@expo/vector-icons"; export const A = () => <Feather name="edit-2" />;', ICON],
+    [
+      'import { Palette } from "lucide-react-native"; export const A = () => <Palette />;',
+      ICON,
+    ],
+    [
+      'import Palette from "lucide-react-native/icons/palette"; export const A = () => <Palette />;',
+      ICON,
+    ],
+    [
+      'import { Feather } from "@expo/vector-icons"; export const A = () => <Feather name="edit-2" />;',
+      ICON,
+    ],
   ]);
   // Each app's symbol file, and web's composer glyphs (#7629), import the set.
-  const webHome = 'import { Palette, type LucideIcon } from "lucide-react"; export const S: Record<string, LucideIcon> = { appearance: Palette };';
+  const webHome =
+    'import { Palette, type LucideIcon } from "lucide-react"; export const S: Record<string, LucideIcon> = { appearance: Palette };';
   for (const file of ["frapp/ui/symbol.tsx", "frapp/ui/composer-glyphs.ts"]) {
     assert.ok(!has(await fenceHits("web", file, webHome), ICON), file);
   }
-  const phoneHome = 'import Palette from "lucide-react-native/icons/palette"; export const ICON = { appearance: Palette };';
-  assert.ok(!has(await fenceHits("mobile", "frapp/ui/symbol.tsx", phoneHome), ICON));
+  const phoneHome =
+    'import Palette from "lucide-react-native/icons/palette"; export const ICON = { appearance: Palette };';
+  assert.ok(
+    !has(await fenceHits("mobile", "frapp/ui/symbol.tsx", phoneHome), ICON),
+  );
   // A neighbour of the symbol file is not the symbol file.
   assert.ok(has(await fenceHits("web", "frapp/ui/menu.tsx", webHome), ICON));
-  assert.ok(has(await fenceHits("mobile", "frapp/ui/menu.tsx", phoneHome), ICON));
+  assert.ok(
+    has(await fenceHits("mobile", "frapp/ui/menu.tsx", phoneHome), ICON),
+  );
 });
 
 test("web new tree: a row is scrolled within its own list, never with scrollIntoView", async () => {
   const SCROLL = "Scroll a row with scrollWithin";
   await expectEach("web", NEW_WEB_FILES, [
-    ["export const go = (node: Element) => node.scrollIntoView({ block: \"center\" });", SCROLL],
+    [
+      'export const go = (node: Element) => node.scrollIntoView({ block: "center" });',
+      SCROLL,
+    ],
     ["export const go = (node?: Element) => node?.scrollIntoView();", SCROLL],
   ]);
   // Scrolling a list itself stays legal.
@@ -572,7 +700,10 @@ test("new tree: no number written as a prop, on either app", async () => {
     ["export const A = () => <Pop offset={-4} />;", NUMBER_PROP],
     ["export const A = () => <Pop offset={0.5} />;", NUMBER_PROP],
     ["export const A = () => <Pop offset={6 as const} />;", NUMBER_PROP],
-    ["export const A = (on: boolean) => <Face delayMs={on ? 300 : 0} />;", NUMBER_PROP],
+    [
+      "export const A = (on: boolean) => <Face delayMs={on ? 300 : 0} />;",
+      NUMBER_PROP,
+    ],
     ["export const A = (n?: number) => <Glyph size={n ?? 22} />;", NUMBER_PROP],
   ];
   await expectEach("web", NEW_WEB_FILES, cases);
@@ -585,8 +716,8 @@ test("new tree: no number written as a prop, on either app", async () => {
     "export const A = () => <span tabIndex={-1} />;",
     "export const A = () => <Filter count={3} />;",
     "export const A = () => <svg strokeWidth={1.7} />;",
-    "export const A = () => <Stop offset=\"1\" stopOpacity={1} />;",
-    "export const A = () => <Pick disabled={true} label=\"5\" />;",
+    'export const A = () => <Stop offset="1" stopOpacity={1} />;',
+    'export const A = () => <Pick disabled={true} label="5" />;',
     "export const A = (a: number) => <Bar shown={a > 3} />;",
     // A number deeper in than the prop's own value is its own rules' business.
     "export const A = (p: boolean) => <V onPress={() => go(p ? 2 : 1)} />;",
@@ -608,14 +739,20 @@ test("new tree: no number written as a prop, on either app", async () => {
 
 test("new tree: no time or distance written into a module constant", async () => {
   const cases = [
-    ["const TOAST_DURATION_MS = 5000;\nexport const t = TOAST_DURATION_MS;", NUMBER_CONSTANT],
+    [
+      "const TOAST_DURATION_MS = 5000;\nexport const t = TOAST_DURATION_MS;",
+      NUMBER_CONSTANT,
+    ],
     ["export const WORD_MILLISECONDS = 2400;", NUMBER_CONSTANT],
     ["export const hoverDelay = 400;", NUMBER_CONSTANT],
     ["export const SIDE_OFFSET = 6;", NUMBER_CONSTANT],
     ["export const ROW_PX = 32;", NUMBER_CONSTANT],
     ["export const LIFE_MS = 5 * 1000;", NUMBER_CONSTANT],
     ["export const TOAST_DURATION_MS = 5000 as const;", NUMBER_CONSTANT],
-    ["export const SIDE_OFFSET = 6 as const satisfies number;", NUMBER_CONSTANT],
+    [
+      "export const SIDE_OFFSET = 6 as const satisfies number;",
+      NUMBER_CONSTANT,
+    ],
     ["export const PULL_OFFSET = -12;", NUMBER_CONSTANT],
     ["export const LIFE_MS = 5 * 60 * 1000;", NUMBER_CONSTANT],
   ];
@@ -674,8 +811,14 @@ test("web new tree: no spacing step as a glyph's, a target's or a control's size
 
 test("mobile new tree: no spacing step as a box's size", async () => {
   await expectEach("mobile", NEW_MOBILE_FILES, [
-    ["export const s = { width: space[5], height: space[5] };", PHONE_SIZE_STEP],
-    ["export const s = { height: space[2], gap: space[1], width: space[2] };", PHONE_SIZE_STEP],
+    [
+      "export const s = { width: space[5], height: space[5] };",
+      PHONE_SIZE_STEP,
+    ],
+    [
+      "export const s = { height: space[2], gap: space[1], width: space[2] };",
+      PHONE_SIZE_STEP,
+    ],
     ["export const s = { minHeight: space[8] };", PHONE_SIZE_STEP],
     ["export const s = { height: space[8] };", PHONE_SIZE_STEP],
   ]);
@@ -771,19 +914,62 @@ test("web new tree: controls side by side in a row share one height (#8315)", as
 test("new tree: a file held back for #6911 is excused from its one rule only", async () => {
   // Each excused file keeps every other new-tree rule, the token rules first.
   const RAW = 'export const s = { color: "#0b0a0d" };';
-  for (const file of ["frapp/ui/face.tsx", "frapp/ui/field.tsx", "frapp/ui/date-field.tsx"]) {
-    assert.ok(has(await fenceHits("web", file, RAW), COLOUR), `web ${file} lost the token rules`);
+  for (const file of [
+    "frapp/ui/face.tsx",
+    "frapp/ui/field.tsx",
+    "frapp/ui/date-field.tsx",
+  ]) {
+    assert.ok(
+      has(await fenceHits("web", file, RAW), COLOUR),
+      `web ${file} lost the token rules`,
+    );
   }
-  assert.ok(has(await fenceHits("web", "frapp/ui/field.tsx", "export const A = () => <M sideOffset={6} />;"), NUMBER_PROP));
-  assert.ok(has(await fenceHits("web", "frapp/ui/face.tsx", div("fr:size-4.5")), WEB_SIZE_STEP));
-  await expectNone("web", "frapp/ui/face.tsx", ["export const A = (s?: string) => <F delayMs={s ? 300 : 0} />;"]);
+  assert.ok(
+    has(
+      await fenceHits(
+        "web",
+        "frapp/ui/field.tsx",
+        "export const A = () => <M sideOffset={6} />;",
+      ),
+      NUMBER_PROP,
+    ),
+  );
+  assert.ok(
+    has(
+      await fenceHits("web", "frapp/ui/face.tsx", div("fr:size-4.5")),
+      WEB_SIZE_STEP,
+    ),
+  );
+  await expectNone("web", "frapp/ui/face.tsx", [
+    "export const A = (s?: string) => <F delayMs={s ? 300 : 0} />;",
+  ]);
   await expectNone("web", "frapp/ui/field.tsx", [div("fr:size-4.5")]);
-  for (const file of ["frapp/ui/toast.tsx", "frapp/ui/field.tsx", "frapp/dev/glass-test.tsx"]) {
-    assert.ok(has(await fenceHits("mobile", file, RAW), COLOUR), `mobile ${file} lost the token rules`);
+  for (const file of [
+    "frapp/ui/toast.tsx",
+    "frapp/ui/field.tsx",
+    "frapp/dev/glass-test.tsx",
+  ]) {
+    assert.ok(
+      has(await fenceHits("mobile", file, RAW), COLOUR),
+      `mobile ${file} lost the token rules`,
+    );
   }
-  assert.ok(has(await fenceHits("mobile", "frapp/ui/toast.tsx", "export const s = { width: space[5], height: space[5] };"), PHONE_SIZE_STEP));
-  await expectNone("mobile", "frapp/ui/toast.tsx", ["export const TOAST_MILLISECONDS = 5000;"]);
-  await expectNone("mobile", "frapp/ui/field.tsx", ["export const s = { width: space[5], height: space[5] };"]);
+  assert.ok(
+    has(
+      await fenceHits(
+        "mobile",
+        "frapp/ui/toast.tsx",
+        "export const s = { width: space[5], height: space[5] };",
+      ),
+      PHONE_SIZE_STEP,
+    ),
+  );
+  await expectNone("mobile", "frapp/ui/toast.tsx", [
+    "export const TOAST_MILLISECONDS = 5000;",
+  ]);
+  await expectNone("mobile", "frapp/ui/field.tsx", [
+    "export const s = { width: space[5], height: space[5] };",
+  ]);
 });
 
 const SIZE = "size tokens only";
@@ -800,7 +986,10 @@ test("mobile new tree: tokens only", async () => {
     ['export const s = { "color": "white" };', COLOUR],
     ['export const s = { ["tintColor"]: "white" };', COLOUR],
     ['export const s = { color: `#${"fff"}` };', COLOUR],
-    ['export const s = (on: boolean) => ({ backgroundColor: on ? "white" : color.pane });', COLOUR],
+    [
+      'export const s = (on: boolean) => ({ backgroundColor: on ? "white" : color.pane });',
+      COLOUR,
+    ],
     ['export const A = () => <Feather name="hash" color="white" />;', COLOUR],
     ["export const s = { borderRadius: 12 };", SIZE],
     ["export const s = { paddingHorizontal: 16 };", SIZE],
@@ -879,15 +1068,36 @@ test("new tree: a value under a TypeScript wrapper is as written as a bare one",
     ["export const s = { padding: (4 as const) };", SIZE],
     ["export const s = { marginTop: -(4 as number) };", SIZE],
     ["export const s = { gap: space[2] + (2 as number) };", SIZE],
-    ["export const s = (a: boolean) => ({ padding: a ? (12 as const) : space[2] });", SIZE],
-    ["export const s = (a: boolean) => ({ height: (a ? size.row : 40) as number });", SIZE],
+    [
+      "export const s = (a: boolean) => ({ padding: a ? (12 as const) : space[2] });",
+      SIZE,
+    ],
+    [
+      "export const s = (a: boolean) => ({ height: (a ? size.row : 40) as number });",
+      SIZE,
+    ],
     ['export const s = { backgroundColor: "white" as const };', COLOUR],
-    ['export const s = { borderColor: "transparent" satisfies string };', COLOUR],
+    [
+      'export const s = { borderColor: "transparent" satisfies string };',
+      COLOUR,
+    ],
     ['export const s = { color: `#${"fff"}` as const };', COLOUR],
-    ['export const s = (on: boolean) => ({ color: on ? ("white" as const) : color.text });', COLOUR],
-    ['export const A = () => <Feather name="hash" color={"white" as const} />;', COLOUR],
-    ['export const A = () => <Feather name="hash" color={"white" as const satisfies string} />;', COLOUR],
-    ['export const A = () => <Feather name="hash" color={`white` as const} />;', COLOUR],
+    [
+      'export const s = (on: boolean) => ({ color: on ? ("white" as const) : color.text });',
+      COLOUR,
+    ],
+    [
+      'export const A = () => <Feather name="hash" color={"white" as const} />;',
+      COLOUR,
+    ],
+    [
+      'export const A = () => <Feather name="hash" color={"white" as const satisfies string} />;',
+      COLOUR,
+    ],
+    [
+      'export const A = () => <Feather name="hash" color={`white` as const} />;',
+      COLOUR,
+    ],
     ['export const s = { fontFamily: "Figtree_600SemiBold" as const };', TYPE],
     // A key written as a template, and a number spelt out in one.
     ["export const s = { [`gap`]: 4 };", SIZE],
@@ -896,23 +1106,44 @@ test("new tree: a value under a TypeScript wrapper is as written as a bare one",
   ]);
   await expectEach("web", NEW_WEB_FILES, [
     ["export const A = () => <div style={{ padding: 4 as const }} />;", STYLE],
-    ['export const A = () => <div style={{ color: "white" as const }} />;', STYLE],
-    ['export const A = () => <div style={{ display: "none" satisfies string }} />;', STYLE],
-    ["export const A = () => <div style={{ width: `13px` as const }} />;", STYLE],
+    [
+      'export const A = () => <div style={{ color: "white" as const }} />;',
+      STYLE,
+    ],
+    [
+      'export const A = () => <div style={{ display: "none" satisfies string }} />;',
+      STYLE,
+    ],
+    [
+      "export const A = () => <div style={{ width: `13px` as const }} />;",
+      STYLE,
+    ],
     ["export const A = () => <div style={{ top: -(4 as number) }} />;", STYLE],
     ["export const A = () => <div style={{ width: `${13}px` }} />;", STYLE],
     [
       "export const A = ({ on }: { on: boolean }) => <div style={{ margin: on ? (12 as const) : 0 }} />;",
       STYLE,
     ],
-    ['export const A = () => <svg><path fill={"black" as const} /></svg>;', PAINT],
-    ['export const A = () => <svg><stop stopColor={"#fff" as const satisfies string} /></svg>;', PAINT],
+    [
+      'export const A = () => <svg><path fill={"black" as const} /></svg>;',
+      PAINT,
+    ],
+    [
+      'export const A = () => <svg><stop stopColor={"#fff" as const satisfies string} /></svg>;',
+      PAINT,
+    ],
     ['export const tone = { color: "white" as const };', COLOUR],
     ['export const tone = { [`background`]: "black" };', COLOUR],
     ['export const A = () => <i color={"tomato" as const} />;', COLOUR],
     // A class source by another name is no easier to read under a wrapper.
-    ['const ROW = "bg-background"; export const A = () => <div className={ROW as string} />;', UNREAD],
-    ['const ROW: string | undefined = "bg-background"; export const A = () => <div className={ROW!} />;', UNREAD],
+    [
+      'const ROW = "bg-background"; export const A = () => <div className={ROW as string} />;',
+      UNREAD,
+    ],
+    [
+      'const ROW: string | undefined = "bg-background"; export const A = () => <div className={ROW!} />;',
+      UNREAD,
+    ],
   ]);
   // A wrapper on a token read, or on its index or argument, is still a read.
   await expectNone("mobile", NEW_MOBILE_FILES[0], [
@@ -930,7 +1161,7 @@ test("new tree: a value under a TypeScript wrapper is as written as a bare one",
     'export const A = () => <div style={{ color: "currentColor" as const, outlineColor: "var(--fr-color-line)" satisfies string }} />;',
     'export const A = () => <svg><path fill={"none" as const} stroke={"currentColor" as const} /></svg>;',
     'const ROW_CLASS = "fr:flex fr:bg-pane"; export const A = () => <div className={ROW_CLASS as string} />;',
-    'export const A = (props: { className?: string }) => <div className={props.className!} />;',
+    "export const A = (props: { className?: string }) => <div className={props.className!} />;",
   ]);
   // Legacy keeps its own rules.
   assert.deepEqual(
@@ -960,7 +1191,9 @@ test("new tree: a spec is held to the class check on web, and to no other token 
       "frapp/zz-ui-rules-probe.spec.tsx",
       'export const A = () => <div className="fr:p-[13px] bg-background" style={{ color: "#fff", padding: 13 }} />;',
     ),
-    ["better-tailwindcss/no-unknown-classes: Unknown class detected: bg-background"],
+    [
+      "better-tailwindcss/no-unknown-classes: Unknown class detected: bg-background",
+    ],
   );
   assert.deepEqual(
     await fenceHits(
@@ -1090,7 +1323,9 @@ function cssFenceProblems(sheets) {
   const problems = [];
   for (const [file, css] of Object.entries(sheets)) {
     if (file !== NEW_TREE_SHEET) {
-      problems.push(`${file}: the new tree has one stylesheet, ${NEW_TREE_SHEET}`);
+      problems.push(
+        `${file}: the new tree has one stylesheet, ${NEW_TREE_SHEET}`,
+      );
       continue;
     }
     for (const statement of cssStatements(css)) {
@@ -1105,7 +1340,9 @@ function cssFenceProblems(sheets) {
 function newTreeSheets() {
   const sheets = {};
   const walk = (dir) => {
-    for (const entry of readdirSync(path.join(REPO_ROOT, dir), { withFileTypes: true })) {
+    for (const entry of readdirSync(path.join(REPO_ROOT, dir), {
+      withFileTypes: true,
+    })) {
       const file = `${dir}/${entry.name}`;
       if (entry.isDirectory()) {
         if (entry.name !== "node_modules") walk(file);
@@ -1128,12 +1365,33 @@ test("new tree CSS: one stylesheet, and only its own Tailwind build in it", () =
   const sheet = (extra) => ({ [NEW_TREE_SHEET]: `${SHEET_SETUP}${extra}` });
   const refused = [
     // A second stylesheet, wherever it sits in the new tree.
-    [{ ...sheet(""), "apps/web/frapp/shell/shell.css": ".row { color: #fff; }" }, "one stylesheet"],
-    [{ ...sheet(""), "apps/web/app/(frapp)/x/messages/page.module.css": ".row {}" }, "one stylesheet"],
-    [{ ...sheet(""), "apps/mobile/frapp/shell/shell.css": ".row {}" }, "one stylesheet"],
+    [
+      {
+        ...sheet(""),
+        "apps/web/frapp/shell/shell.css": ".row { color: #fff; }",
+      },
+      "one stylesheet",
+    ],
+    [
+      {
+        ...sheet(""),
+        "apps/web/app/(frapp)/x/messages/page.module.css": ".row {}",
+      },
+      "one stylesheet",
+    ],
+    [
+      { ...sheet(""), "apps/mobile/frapp/shell/shell.css": ".row {}" },
+      "one stylesheet",
+    ],
     // The legacy theme, by any door.
-    [sheet('@import "@repo/theme/signet.css";'), '@import of "@repo/theme/signet.css"'],
-    [sheet('@import "../app/globals.css" layer(base);'), '@import of "../app/globals.css"'],
+    [
+      sheet('@import "@repo/theme/signet.css";'),
+      '@import of "@repo/theme/signet.css"',
+    ],
+    [
+      sheet('@import "../app/globals.css" layer(base);'),
+      '@import of "../app/globals.css"',
+    ],
     [sheet('@import "tailwindcss";'), '@import of "tailwindcss"'],
     [sheet('@config "../tailwind.config.ts";'), "@config"],
     [sheet('@plugin "tailwindcss-animate";'), "@plugin"],
@@ -1146,7 +1404,10 @@ test("new tree CSS: one stylesheet, and only its own Tailwind build in it", () =
     [sheet(".row { color: #fff; padding: 13px; }"), "written by hand"],
     [sheet("@layer components { .row { color: #fff; } }"), "inside @layer"],
     [sheet("@utility pad-odd { padding: 13px; }"), "@utility"],
-    [sheet("@custom-variant dark (&:where(.dark, .dark *));"), "@custom-variant"],
+    [
+      sheet("@custom-variant dark (&:where(.dark, .dark *));"),
+      "@custom-variant",
+    ],
     [sheet("@media (min-width: 900px) { .row { color: #fff; } }"), "@media"],
   ];
   for (const [sheets, words] of refused) {
@@ -1157,13 +1418,20 @@ test("new tree CSS: one stylesheet, and only its own Tailwind build in it", () =
     );
   }
   // The sheet as #6444 leaves it loads the tokens; it writes none itself.
-  assert.deepEqual(cssFenceProblems(sheet('@import "@repo/theme/frapp.css";')), []);
+  assert.deepEqual(
+    cssFenceProblems(sheet('@import "@repo/theme/frapp.css";')),
+    [],
+  );
   assert.ok(
-    cssFenceProblems(sheet("@theme { --color-pane: #141317; }"))[0]?.includes("tokens.ts"),
+    cssFenceProblems(sheet("@theme { --color-pane: #141317; }"))[0]?.includes(
+      "tokens.ts",
+    ),
   );
   // A brace or a semicolon inside a string or a comment is not a statement.
   assert.deepEqual(
-    cssFenceProblems(sheet('/* @config "x"; .row { } @theme { --font-x: "a;b{c}"; } */')),
+    cssFenceProblems(
+      sheet('/* @config "x"; .row { } @theme { --font-x: "a;b{c}"; } */'),
+    ),
     [],
   );
 });
@@ -1172,4 +1440,45 @@ test("new tree CSS: the real tree passes", () => {
   const sheets = newTreeSheets();
   assert.deepEqual(Object.keys(sheets), [NEW_TREE_SHEET]);
   assert.deepEqual(cssFenceProblems(sheets), []);
+});
+
+test("what a phone's AbortSignal lacks is refused wherever the phone app loads it", async () => {
+  // `phone-runtime.js`, through each kind of config that carries it (#8708).
+  const places = [
+    "apps/mobile/frapp/chat/zz-probe.ts",
+    "apps/mobile/lib/zz-probe.ts",
+    "packages/api-sdk/src/zz-probe.ts",
+    "packages/chat-core/src/zz-probe.ts",
+    "packages/hooks/src/zz-probe.ts",
+  ];
+  const refused = [
+    "signal?.throwIfAborted()",
+    "options.stop.throwIfAborted()",
+    "signal?.reason",
+    "signal!.reason",
+    "ask.signal!.reason",
+    "ask.signal?.reason",
+    "callerSignal.reason",
+    "{ const { reason } = signal!; return reason; }",
+  ];
+  const legal = ["signal?.aborted", "result.reason", "row.reason"];
+  for (const place of places) {
+    const [area, name] = place.split("/");
+    const eslint = new ESLint({ cwd: path.join(REPO_ROOT, area, name) });
+    const hits = async (read) => {
+      const [result] = await eslint.lintText(
+        `export const f = (signal: any, callerSignal: any, ask: any, options: any, result: any, row: any) => ${read};`,
+        { filePath: path.join(REPO_ROOT, place) },
+      );
+      assert.equal(result.fatalErrorCount, 0, `${read} did not parse`);
+      return result.messages.filter((m) => m.ruleId === "phone/abort-signal")
+        .length;
+    };
+    for (const read of refused) {
+      assert.equal(await hits(read), 1, `${read} at ${place}`);
+    }
+    for (const read of legal) {
+      assert.equal(await hits(read), 0, `${read} at ${place}`);
+    }
+  }
 });

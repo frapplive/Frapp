@@ -230,8 +230,6 @@ export const CHAPTER_LOG_WINDOWS = [
   { value: "90d", label: "Last 90 days", days: 90 },
 ] as const;
 
-export type ChapterLogWindow = (typeof CHAPTER_LOG_WINDOWS)[number]["value"];
-
 /** The ISO instant a window starts at, counted back from `now`. */
 export function chapterLogWindowStart(
   window: string,

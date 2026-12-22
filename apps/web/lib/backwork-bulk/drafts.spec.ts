@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MAX_BACKWORK_DRAFT_BATCH } from "@repo/validation";
 import type { BackworkDraft } from "@repo/hooks";
-import { cellPatch, cellText, chunkIds, draftLabel, publishBlocker } from "./drafts";
+import { cellPatch, cellText, chunkIds, draftLabel } from "./drafts";
 
 const draft = (overrides: Partial<BackworkDraft> = {}): BackworkDraft => ({
   id: "d1",
@@ -50,16 +50,6 @@ describe("backwork draft cells (#5208)", () => {
 
   it("keeps text as typed, trimmed", () => {
     expect(cellPatch("department_code", " csci ")).toEqual({ department_code: "csci" });
-  });
-
-  it("holds back an as-is upload marked Student Copy, and only that", () => {
-    expect(
-      publishBlocker(draft({ is_redacted: false, draft_fields: { document_variant: "Student Copy" } })),
-    ).toMatch(/Student Copy/);
-    expect(publishBlocker(draft({ draft_fields: { document_variant: "Student Copy" } }))).toBeNull();
-    expect(
-      publishBlocker(draft({ is_redacted: false, draft_fields: { document_variant: "Blank Copy" } })),
-    ).toBeNull();
   });
 
   it("labels a row by its title, else by its stored file name", () => {

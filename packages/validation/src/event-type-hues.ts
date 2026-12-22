@@ -1,8 +1,4 @@
-import {
-  roleColorLabel,
-  type RoleColorHex,
-  type RoleColorKey,
-} from "./role-colors";
+import { type RoleColorHex, type RoleColorKey } from "./role-colors";
 
 /**
  * The hues an event type may wear (#5311): the role palette
@@ -48,12 +44,6 @@ export function eventTypeHueOrNull(value: unknown): EventTypeHue | null {
   return typeof value === "string"
     ? (BY_UPPER.get(value.toUpperCase()) ?? null)
     : null;
-}
-
-/** A hue's name for a label ("Teal"), or null for one off the list. */
-export function eventTypeHueLabel(value: string | null): string | null {
-  const hex = eventTypeHueOrNull(value);
-  return hex ? roleColorLabel(hex) : null;
 }
 
 /** What a type needs for its hue: its id and the colour it stores. */

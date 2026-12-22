@@ -1,6 +1,7 @@
 "use client";
 
 import { randomClientId, throwUnlessOk } from "@repo/api-sdk";
+import { abortReason } from "@repo/api-sdk/abort";
 import {
   can,
   isDirectChannel,
@@ -1065,25 +1066,6 @@ export function useNameGroupConversation() {
   });
 }
 
-export function useUnpinMessage() {
-  const client = useFrappClient();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationKey: ["channels", "unpin-message"],
-    mutationFn: async (messageId: string) => {
-      const { data, error } = await client.DELETE(
-        "/v1/channels/messages/{messageId}/pin",
-        { params: { path: { messageId } } },
-      );
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["channels"] });
-    },
-  });
-}
-
 /**
  * Identifies `useMarkChannelRead` (#3393), so a client can give it its own
  * defaults. Mobile retries it once through a resume-time socket drop (#3747,
@@ -1527,7 +1509,7 @@ function createMessageBatcher<T>(
     ): Promise<T> {
       return new Promise((resolve, reject) => {
         if (signal?.aborted) {
-          reject(signal.reason);
+          reject(abortReason(signal));
           return;
         }
         let forChannel = pending.get(channelId);
@@ -1557,7 +1539,7 @@ function createMessageBatcher<T>(
           ) {
             channelWaiters.delete(messageId);
           }
-          reject(signal!.reason);
+          reject(abortReason(signal));
         }
         signal?.addEventListener("abort", onAbort, { once: true });
         waiters.push(waiter);

@@ -11,7 +11,6 @@ import {
   taskRepeatRuleOf,
   taskRepeatSummary,
   taskFirstDue,
-  taskRepeatCadence,
   taskSaveScope,
   taskSeriesBody,
   taskSeriesLine,
@@ -230,35 +229,6 @@ describe("the task helpers both apps share (#5119)", () => {
     );
     expect(taskFirstDue("")).toBeNull();
     expect(taskFirstDue("soon")).toBeNull();
-  });
-
-  it("says how often a copy comes in a word, for a phone row", () => {
-    const series = (rule: string, ended = false) => ({
-      recurrence_rule: rule,
-      next_due_date: "2026-11-23",
-      ended,
-    });
-    expect(
-      taskRepeatCadence(series("FREQ=WEEKLY;BYDAY=MO;TZID=America/New_York")),
-    ).toBe("Weekly");
-    expect(taskRepeatCadence(series("FREQ=DAILY;TZID=America/New_York"))).toBe(
-      "Daily",
-    );
-    expect(
-      taskRepeatCadence(
-        series("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO;TZID=America/New_York"),
-      ),
-    ).toBe("Every 2 weeks");
-    expect(
-      taskRepeatCadence(
-        series("FREQ=MONTHLY;BYMONTHDAY=16;TZID=America/New_York"),
-      ),
-    ).toBe("Monthly");
-    expect(
-      taskRepeatCadence(series("FREQ=WEEKLY;TZID=America/New_York", true)),
-    ).toBeNull();
-    expect(taskRepeatCadence(null)).toBeNull();
-    expect(taskRepeatCadence(series("not a rule"))).toBeNull();
   });
 
   it("sends an All upcoming tasks write without the day", () => {

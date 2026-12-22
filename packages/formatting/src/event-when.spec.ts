@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  allDayCheckInWords,
-  eventChipWords,
   eventRunsIntoToday,
   formatContinuingRowTime,
   formatEventDayTime,
@@ -167,83 +165,6 @@ describe("formatEventRelativeWhen", () => {
     expect(formatEventRelativeWhen(allDay("2026-12-14"), now)).toBe(
       "December 14 · All day",
     );
-  });
-});
-
-describe("eventChipWords", () => {
-  it("says the name, when, required and tentative in one order", () => {
-    expect(
-      eventChipWords("Rush BBQ", "Time TBD", {
-        required: true,
-        tentative: true,
-      }),
-    ).toEqual({
-      label: "Open Rush BBQ, Time TBD, required, tentative",
-      visible: "Time TBD",
-    });
-    expect(eventChipWords("Chapter", null, {}).label).toBe("Open Chapter");
-  });
-});
-
-describe("allDayCheckInWords (#6144)", () => {
-  // Package tests run in America/Los_Angeles. Thursday, November 12.
-  const thursday = new Date(2026, 10, 12, 15);
-  const firstDay = (start_date: string) => ({
-    timing: "all_day",
-    start_date,
-  });
-  // A window as the API bounds it, around the saver's midnights.
-  const around = (from: Date, to: Date) => ({ opensAt: from, closesAt: to });
-
-  it("says the day, not a midnight clock, when the window covers the viewer's day", () => {
-    // Saved here: it opens 10 minutes before the 13th and closes 15 after.
-    const window = around(
-      new Date(2026, 10, 12, 23, 50),
-      new Date(2026, 10, 14, 0, 15),
-    );
-    expect(
-      allDayCheckInWords(firstDay("2026-11-13"), window, thursday),
-    ).toEqual({ opens: "tomorrow", openAllDay: true });
-    expect(
-      allDayCheckInWords(
-        firstDay("2026-11-15"),
-        around(new Date(2026, 10, 14, 23, 50), new Date(2026, 10, 16, 0, 15)),
-        thursday,
-      )?.opens,
-    ).toBe("Sunday");
-  });
-
-  it("keeps the clocks for a viewer west of the saver, whose day outlasts the window", () => {
-    // Saved in New York: midnight there is 9 PM here.
-    const window = around(
-      new Date(2026, 10, 12, 20, 50),
-      new Date(2026, 10, 13, 21, 15),
-    );
-    expect(
-      allDayCheckInWords(firstDay("2026-11-13"), window, thursday)?.openAllDay,
-    ).toBe(false);
-  });
-
-  it("keeps the opening clock for a viewer east of the saver, where it opens mid-morning", () => {
-    const window = around(
-      new Date(2026, 10, 13, 2, 50),
-      new Date(2026, 10, 14, 3, 15),
-    );
-    expect(
-      allDayCheckInWords(firstDay("2026-11-13"), window, thursday)?.opens,
-    ).toBe(null);
-  });
-
-  it("is only for an all-day event", () => {
-    const window = around(thursday, thursday);
-    expect(
-      allDayCheckInWords(
-        { timing: "time_tbd", start_date: "2026-11-13" },
-        window,
-        thursday,
-      ),
-    ).toBe(null);
-    expect(allDayCheckInWords({}, window, thursday)).toBe(null);
   });
 });
 

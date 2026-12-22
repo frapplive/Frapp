@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   EVENT_TYPE_HUE_KEYS,
   EVENT_TYPE_HUES,
-  eventTypeHueLabel,
   eventTypeHueOrNull,
   eventTypeHues,
 } from "./event-type-hues";
@@ -23,11 +22,6 @@ describe("eventTypeHueOrNull", () => {
     expect(eventTypeHueOrNull(roleColor("sky"))).toBeNull();
     expect(eventTypeHueOrNull("#123456")).toBeNull();
     expect(eventTypeHueOrNull(null)).toBeNull();
-  });
-
-  it("names a hue", () => {
-    expect(eventTypeHueLabel("#3DD6C4")).toBe("Teal");
-    expect(eventTypeHueLabel(null)).toBeNull();
   });
 });
 

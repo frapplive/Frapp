@@ -43,11 +43,3 @@ export { isRecord, num, records, str } from "@repo/hooks/narrow";
 export function initialsFor(name: string | null): string {
   return chatInitialsFor(name ?? "");
 }
-
-/** `"· "`-joined, skipping absent parts so no separator ever dangles. */
-export function metaLine(parts: (string | null | undefined)[]): string | null {
-  const kept = parts.filter(
-    (part): part is string => typeof part === "string" && part.length > 0,
-  );
-  return kept.length > 0 ? kept.join(" · ") : null;
-}

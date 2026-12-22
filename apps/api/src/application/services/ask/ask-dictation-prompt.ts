@@ -33,7 +33,6 @@ export const ASK_DICTATION_SYSTEM = [
 ].join('\n');
 
 export const AskDictationOutputSchema = z.object({ text: z.string() });
-export type AskDictationOutput = z.infer<typeof AskDictationOutputSchema>;
 
 /**
  * The user turn: the member's words, fenced. A fence written into the words

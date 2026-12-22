@@ -12,7 +12,6 @@ import {
   settleIfEnded,
   TERMINAL_STATUSES,
   zeroAward,
-  zeroAwardNote,
 } from "./session";
 
 function session(overrides: Record<string, unknown> = {}) {
@@ -276,20 +275,5 @@ describe("zeroAward", () => {
     });
     expect(zeroAward("PAUSED_EXPIRED")).toBeNull();
     expect(zeroAward("COMPLETED")).toBeNull();
-  });
-});
-
-describe("zeroAwardNote", () => {
-  it("names the two endings that credit nothing", () => {
-    expect(zeroAwardNote("EXPIRED")).toBe("Ended early · no points");
-    expect(zeroAwardNote("LOCATION_INVALID")).toBe(
-      "Location unconfirmed · no points",
-    );
-  });
-
-  it("says nothing for an ending that awards, or a live session", () => {
-    expect(zeroAwardNote("COMPLETED")).toBeNull();
-    expect(zeroAwardNote("PAUSED_EXPIRED")).toBeNull();
-    expect(zeroAwardNote("ACTIVE")).toBeNull();
   });
 });

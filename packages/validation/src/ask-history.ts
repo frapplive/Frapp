@@ -158,12 +158,6 @@ export const AskConversationSchema = AskConversationSummarySchema.extend({
 });
 export type AskConversation = z.infer<typeof AskConversationSchema>;
 
-/** `PATCH /v1/ai/ask/conversations/{id}`. */
-export const AskConversationRenameSchema = z.object({
-  title: z.string().trim().min(1).max(ASK_HISTORY_RENAME_MAX_LENGTH),
-});
-export type AskConversationRename = z.infer<typeof AskConversationRenameSchema>;
-
 /** The words web and the phone share for History (R11History, R15Ask). */
 export const ASK_HISTORY_COPY = {
   /** In place of an answer taken out (`removed`). */

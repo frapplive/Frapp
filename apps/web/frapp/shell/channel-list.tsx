@@ -22,7 +22,6 @@ import {
   countsLookUnread,
   MANAGE_CHANNELS_PERMISSION,
   groupChannelsByCategory,
-  landingChannelId,
   quietsPlainUnread,
   sidebarMutedChannelIds,
   sidebarSections,
@@ -586,16 +585,4 @@ function UnreadPill({
       {UNREAD_JUMP_WORDS[side]}
     </button>
   );
-}
-
-/** The channel the app lands on when none is open: the shared rule. */
-export function useLandingChannel(): ListedChannel | null {
-  const channels = useChannels().data as ListedChannel[] | undefined;
-  return useMemo(() => {
-    const listed = (channels ?? []).filter(
-      (channel) => !isDirectChannel(channel),
-    );
-    const id = landingChannelId(listed, null);
-    return listed.find((channel) => channel.id === id) ?? null;
-  }, [channels]);
 }

@@ -154,45 +154,12 @@ export function classifyMessage(
 }
 
 /**
- * Whether the thread card may show its latest reply's preview (#4297).
- *
- * The preview is the replier's words on the parent's row, so it is
- * classified as the replier's own message would be, with the parent's
- * provenance and the server's verdict on the preview itself: a REST read
- * withholds a blocked replier's preview (`chat-block-mask.ts`,
- * `sender_blocked: true`, kept onto later echoes by `mergeServerRow`), so one
- * it served clear was cleared; the parent's Realtime echo carries it raw. Anything short of `visible` shows no
- * preview: there is no tombstone line on a card, and a held one fails
- * closed until the list is back. The card itself stays either way.
- */
-export function threadPreviewVisible(
-  reply: { id: string; sender_id: string | null; sender_blocked?: boolean },
-  parent: Pick<ChatMessage, "_blockEvaluated">,
-  blockState: BlockState,
-  viewerId: string | null,
-): boolean {
-  return (
-    classifyMessage(
-      {
-        id: reply.id,
-        sender_id: reply.sender_id,
-        sender_blocked: reply.sender_blocked === true,
-        _blockEvaluated: parent._blockEvaluated,
-      },
-      blockState,
-      viewerId,
-    ) === "visible"
-  );
-}
-
-/**
  * The placeholder a forward's card draws for a copy the viewer's block list
  * hides (#4864), or `null` when the copy may be drawn.
  *
  * The copy is its original author's words riding on the forwarder's row, so
  * it is classified as the author's own message would be, with the row's
- * provenance and the server's verdict on the copy itself, the way
- * `threadPreviewVisible` classifies a thread card's preview: a REST read
+ * provenance and the server's verdict on the copy itself: a REST read
  * withholds a blocked author's copy (`sender_blocked: true`, carried onto
  * later echoes by `mergeServerRow`), and the row's Realtime echo carries it
  * raw. The words match `hiddenQuoteText`: the tombstone's for a blocked

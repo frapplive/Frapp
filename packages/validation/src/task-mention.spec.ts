@@ -5,7 +5,6 @@ import {
   extractTaskMentionIds,
   findTaskMentionSpans,
   remindedTimesLabel,
-  taskIdOfMentionHref,
   taskMentionSuggestions,
   taskMentionToken,
   taskPickLabel,
@@ -21,17 +20,6 @@ const tokenA = taskMentionToken(A);
 describe("taskMentionToken", () => {
   it("is the task's production address", () => {
     expect(tokenA).toBe(`https://app.frapp.live/activity?task=${A}`);
-  });
-
-  it("reads back from a link's own address, and nothing else", () => {
-    expect(taskIdOfMentionHref(tokenA)).toBe(A);
-    expect(taskIdOfMentionHref(`${tokenA}&view=all`)).toBeNull();
-    expect(
-      taskIdOfMentionHref(`https://staging.frapp.live/activity?task=${A}`),
-    ).toBeNull();
-    expect(
-      taskIdOfMentionHref("https://app.frapp.live/activity?task=nope"),
-    ).toBeNull();
   });
 });
 

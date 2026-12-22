@@ -19,16 +19,11 @@ import { ChapterAuditLogService } from './chapter-audit-log.service';
 import { NotificationService } from './notification.service';
 import { RbacService } from './rbac.service';
 import {
-  CHAT_MODERATION_NOTIFICATION_CATEGORY,
   moderatedMember,
   moderationRefusal,
   moderatorName,
   pushModeration,
 } from './chat-moderation';
-
-/** The category a timeout push goes under: chat moderation's (`chat-moderation.ts`). */
-export const CHAT_TIMEOUT_NOTIFICATION_CATEGORY =
-  CHAT_MODERATION_NOTIFICATION_CATEGORY;
 
 /** What a member's own timeout reads as (`GET /v1/chat/timeout`). */
 export interface ChatTimeoutState {

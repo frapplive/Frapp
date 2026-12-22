@@ -6,8 +6,6 @@ import {
   aiAvailableFrom,
   aiConsentKey,
   askAccessFrom,
-  isFirstAiReadInFlight,
-  shouldMeetFrappAi,
   useAiChapterSettings,
   useAiConsent,
   useAnswerAiConsent,
@@ -184,13 +182,6 @@ describe("Meet Frapp Intelligence's answers (#4790)", () => {
       chapterId: "chapter-1",
       displayName: "MeetAiWrapper",
     });
-  it("is put in front of a member only while they have never answered", () => {
-    expect(shouldMeetFrappAi(STATE as never)).toBe(true);
-    expect(shouldMeetFrappAi({ ...STATE, answer: "no" } as never)).toBe(false);
-    expect(shouldMeetFrappAi({ ...STATE, answer: "yes" } as never)).toBe(false);
-    expect(shouldMeetFrappAi(null)).toBe(false);
-    expect(shouldMeetFrappAi(undefined)).toBe(false);
-  });
 
   it("Continue records the yes, and never reads or writes the chapter's switches (#5294)", async () => {
     // A chapter's switches start on; a president's Continue used to turn
@@ -228,26 +219,6 @@ describe("Meet Frapp Intelligence's answers (#4790)", () => {
     expect(PUT).toHaveBeenCalledWith("/v1/ai/consent", {
       body: { sheet_version: 1, answer: "no" },
     });
-  });
-});
-
-describe("isFirstAiReadInFlight (#4504)", () => {
-  const read = (failureCount: number, fetchStatus = "fetching" as const) => ({
-    isPending: true,
-    fetchStatus,
-    failureCount,
-  });
-
-  it("holds only for the first attempt, not the retries after a failure", () => {
-    expect(isFirstAiReadInFlight(read(0))).toBe(true);
-    expect(isFirstAiReadInFlight(read(1))).toBe(false);
-  });
-
-  it("never holds for a paused read or one that has answered", () => {
-    expect(isFirstAiReadInFlight({ ...read(0), fetchStatus: "paused" })).toBe(
-      false,
-    );
-    expect(isFirstAiReadInFlight({ ...read(0), isPending: false })).toBe(false);
   });
 });
 

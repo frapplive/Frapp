@@ -708,6 +708,35 @@ describe('AnalyticsService', () => {
       expect(provider.capture).not.toHaveBeenCalled();
     });
 
+    it('reads the opt-out beside the membership, not after it', async () => {
+      const members = makeMemberRepo();
+      let answerMember!: (member: Member) => void;
+      members.findByUserAndChapter.mockReturnValue(
+        new Promise((resolve) => (answerMember = resolve)),
+      );
+      const { repo: chapters } = makeChapterRepo({
+        data: { analytics_opt_out: true },
+        error: null,
+      });
+      const optedOut = jest.spyOn(chapters, 'isAnalyticsOptedOut');
+      const service = await buildService({
+        salt: SALT,
+        chapters,
+        provider,
+        members,
+      });
+
+      const tracked = service.trackFromClient('opened-channel', USER_ID, {
+        chapterId: 'chapter-1',
+      });
+      expect(optedOut).toHaveBeenCalledTimes(1);
+      answerMember(makeMember('chapter-1'));
+      await tracked;
+
+      expect(optedOut).toHaveBeenCalledTimes(1);
+      expect(provider.capture).not.toHaveBeenCalled();
+    });
+
     it('captures when the caller is a member of an opted-in chapter', async () => {
       const members = makeMemberRepo();
       members.findByUserAndChapter.mockResolvedValue(makeMember('chapter-1'));

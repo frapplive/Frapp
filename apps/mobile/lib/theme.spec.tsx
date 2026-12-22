@@ -2,20 +2,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import React from "react";
-import { Platform } from "react-native";
 import { renderHook } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { signetDarkTokens } from "@repo/theme/signet";
 import {
-  avatarRadius,
   fieldTypeRole,
-  FIGTREE_FACES,
-  FIGTREE_FAMILY,
-  FIGTREE_ITALIC_FAMILY,
-  fontFamilyFor,
   FrappThemeProvider,
-  italicFontFamilyFor,
-  MONO_FONT_FAMILY,
   tint,
   typeRole,
   useFrappTheme,
@@ -105,60 +97,8 @@ describe("token helpers", () => {
     expect(tint(input)).toBe(expected);
   });
 
-  it("avatarRadius halves the size (radius.avatar is a percent string)", () => {
-    expect(avatarRadius(48)).toBe(24);
-  });
-
-  it("fontFamilyFor maps the three locked weights", () => {
-    expect(fontFamilyFor(400)).toBe("Figtree_400Regular");
-    expect(fontFamilyFor(600)).toBe("Figtree_600SemiBold");
-    expect(fontFamilyFor(700)).toBe("Figtree_700Bold");
-  });
-
-  it("italicFontFamilyFor maps to Figtree's italic faces", () => {
-    expect(italicFontFamilyFor(400)).toBe("Figtree_400Regular_Italic");
-    expect(italicFontFamilyFor(700)).toBe("Figtree_700Bold_Italic");
-  });
-
-  // A style that names a face nobody loaded draws in the system font, with no
-  // error. The types keep the family maps inside FIGTREE_FACES; these keep the
-  // root layout loading that map rather than a list of its own.
-  it("the family maps name only faces in FIGTREE_FACES", () => {
-    const loaded = Object.keys(FIGTREE_FACES);
-    for (const family of [
-      ...Object.values(FIGTREE_FAMILY),
-      ...Object.values(FIGTREE_ITALIC_FAMILY),
-    ]) {
-      expect(loaded).toContain(family);
-    }
-  });
-
   it("FIGTREE_FACES is what the root layout loads", () => {
     const layout = readFileSync(join(process.cwd(), "app/_layout.tsx"), "utf8");
     expect(layout).toContain("useFonts(FIGTREE_FACES)");
-  });
-
-  it("mono resolves to a native system stack, never a bundled font", () => {
-    // Platform is mocked as iOS suite-wide.
-    expect(MONO_FONT_FAMILY).toBe("Menlo");
-  });
-
-  it("mono falls back to the generic monospace stack off-iOS", () => {
-    // No doMock/registry surgery (doUnmock would evict the suite-wide
-    // react-native mock for the rest of this file): the suite mock's
-    // Platform.select is a vi.fn, so the options object theme.tsx passed at
-    // import time is recorded — assert the non-iOS branch from it directly.
-    const monoCall = vi
-      .mocked(Platform.select)
-      .mock.calls.find(
-        ([opts]) =>
-          (opts as Record<string, unknown>).ios === "Menlo" &&
-          "default" in (opts as Record<string, unknown>),
-      );
-
-    expect(monoCall).toBeDefined();
-    expect((monoCall?.[0] as Record<string, unknown>).default).toBe(
-      "monospace",
-    );
   });
 });

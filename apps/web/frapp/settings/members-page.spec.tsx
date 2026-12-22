@@ -24,6 +24,7 @@ const state = vi.hoisted(() => ({
   joinLinks: [] as {
     id: string;
     role: string;
+    extraRoles?: string[];
     token: string;
     status: string;
     expires_at: string;

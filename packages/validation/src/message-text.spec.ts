@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { extractMentionTokens } from "./mentions";
-import {
-  titleToggleEdit,
-  withoutObjectReplacement,
-  withoutTitleMarkers,
-} from "./message-text";
+import { withoutObjectReplacement, withoutTitleMarkers } from "./message-text";
 
 describe("withoutObjectReplacement", () => {
   it("turns every object replacement character into a space", () => {
@@ -76,26 +72,5 @@ describe("withoutTitleMarkers on hostile and \\r bodies", () => {
 
   it("reads \\r and \\r\\n as line ends, keeping them", () => {
     expect(withoutTitleMarkers("# A\r\nb\r## C")).toBe("A\r\nb\rC");
-  });
-});
-
-describe("titleToggleEdit", () => {
-  it.each([
-    ["Rush", { remove: 0, insert: "# " }],
-    ["", { remove: 0, insert: "# " }],
-    ["#general", { remove: 0, insert: "# " }],
-    ["# Rush", { remove: 2, insert: "" }],
-    ["  ## Rush", { remove: 5, insert: "# " }],
-    ["#\tRush", { remove: 2, insert: "" }],
-    ["#### Small", { remove: 5, insert: "# " }],
-    ["## Rush", { remove: 3, insert: "# " }],
-  ])("%j", (line, edit) => {
-    expect(titleToggleEdit(line)).toEqual(edit);
-  });
-
-  it("makes the size asked for, or plain when the line is already it", () => {
-    expect(titleToggleEdit("Rush", 2)).toEqual({ remove: 0, insert: "## " });
-    expect(titleToggleEdit("# Rush", 3)).toEqual({ remove: 2, insert: "### " });
-    expect(titleToggleEdit("### Rush", 3)).toEqual({ remove: 4, insert: "" });
   });
 });

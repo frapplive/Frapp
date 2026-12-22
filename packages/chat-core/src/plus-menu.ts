@@ -129,11 +129,6 @@ function rowModule(command: PlusMenuCommand): string | null {
   return getSlashCommand(command)?.requiredModule ?? null;
 }
 
-/** The typed shortcut a row shows beside its label. */
-export function plusMenuShortcut(command: PlusMenuCommand): string | null {
-  return getSlashCommand(command) ? `/${command}` : null;
-}
-
 /** The forms that post through the outbox like a message, so work offline. */
 const QUEUED_COMMANDS: ReadonlySet<PlusMenuCommand> = new Set([
   "poll",

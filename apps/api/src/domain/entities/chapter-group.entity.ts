@@ -41,7 +41,7 @@ export interface ChapterGroup {
   class_year: number | null;
   /**
    * The major an automatic `major` group follows, folded (trimmed, spacing
-   * collapsed, lower case: `majorGroupKey`), else `null`.
+   * collapsed, lower case), else `null`.
    */
   major_key: string | null;
   created_at: string;

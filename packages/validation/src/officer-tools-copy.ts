@@ -122,22 +122,9 @@ export const STUDY_ZONES_COPY = {
   every: "Every",
   shortestSession: "Shortest session",
   pauseGrace: "Pause grace",
-  /** Each Earns box's unit, plural; `studyZoneRuleUnit` picks by the box. */
+  /** Each Earns box's unit, plural. */
   pointsUnit: "points",
   minutesUnit: "minutes",
   earnsFootnote:
     "Shorter sessions earn nothing. A session left in the background past its grace ends.",
 } as const;
-
-/**
- * The unit after an Earns box, agreeing with what's in it: "1 point",
- * "30 minutes". A box left empty or mid-edit reads plural.
- */
-export function studyZoneRuleUnit(
-  unit: "points" | "minutes",
-  value: string | number,
-): string {
-  const one = String(value).trim() === "1";
-  if (unit === "points") return one ? "point" : STUDY_ZONES_COPY.pointsUnit;
-  return one ? "minute" : STUDY_ZONES_COPY.minutesUnit;
-}

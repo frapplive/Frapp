@@ -33,8 +33,7 @@ import { AskLinkPill } from "./ask-link";
  * apart, each list item its own row with its bullet in a gutter, and each
  * line's or item's markers at its end, one per source.
  * `@repo/chat-core/ask-markdown` says how the three are carried through the
- * parse; the phone's new Ask reads the same passes, and today's screens
- * read `remarkAskLists` instead.
+ * parse; the phone's Ask reads the same passes.
  *
  * The parse depends only on the text, its markers and the listed names and
  * links, so those are the memo's key; how a marker draws and which channels open

@@ -12,12 +12,10 @@ import {
   applyBlockList,
   blockClearance,
   contradictingRows,
-  maskedRefresh,
   reconcileContradiction,
   rowsToRemember,
   type BlockedThread,
   type BlockState,
-  type MaskedRefreshState,
 } from "@repo/chat-core/blocks";
 import { drawnInConversation } from "@repo/chat-core/deleted";
 import { blockIdsWithFloor } from "@repo/chat-core/first-chunk";
@@ -139,16 +137,4 @@ export function useThreadBlockList(
   }, [contradicted, isReady, retry]);
 
   return { blockList, blockState, thread };
-}
-
-/**
- * Every member's post-unblock re-read (`maskedRefresh`), re-rendering when one
- * changes. A stale tombstone reads it to offer Reload when the re-read failed.
- */
-export function useMaskedRefresh(): ReadonlyMap<string, MaskedRefreshState> {
-  return useSyncExternalStore(
-    maskedRefresh.subscribe,
-    maskedRefresh.snapshot,
-    maskedRefresh.snapshot,
-  );
 }

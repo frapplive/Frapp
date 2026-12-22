@@ -32,7 +32,7 @@ export interface ChapterMembershipSummary {
    * checklist (`MEMBER_DISMISSAL_KEYS`). Optional here for the same reason the rest of this
    * interface warns about: `useListChapters` *asserts* the response into this
    * type, so a server older than the column returns `undefined` at runtime with
-   * nothing failing to say so. `selectOpsNudge` defaults it.
+   * nothing failing to say so.
    */
   dismissed_ops_nudges?: string[];
   /**

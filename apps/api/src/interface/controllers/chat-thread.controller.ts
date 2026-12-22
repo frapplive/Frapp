@@ -37,6 +37,7 @@ import {
   ThreadFollowStateDto,
   ThreadReadDto,
 } from '../dtos/chat.dto';
+import { KeepsGuardReads } from '../decorators/keeps-guard-reads.decorator';
 import { VerifySessionLocally } from '../decorators/session-check.decorator';
 
 /**
@@ -130,6 +131,7 @@ export class ChatThreadController {
   }
 
   @Post(':id/threads/:rootId/read')
+  @KeepsGuardReads()
   // Moves a cursor; it creates nothing a client would address (#3085).
   @HttpCode(200)
   @ApiOperation({ summary: 'Mark a thread read through now' })

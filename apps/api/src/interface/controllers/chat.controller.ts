@@ -119,6 +119,7 @@ import {
   ChatChannelOpenService,
   type ChannelOpenView,
 } from '../../application/services/chat-channel-open.service';
+import { KeepsGuardReads } from '../decorators/keeps-guard-reads.decorator';
 import { VerifySessionLocally } from '../decorators/session-check.decorator';
 import { parseBooleanQueryParam } from '../utils/query-boolean';
 
@@ -708,6 +709,7 @@ export class ChatController {
   }
 
   @Post(':id/messages')
+  @KeepsGuardReads()
   @ApiOperation({
     summary: 'Send a message (hot path; idempotent on client_message_id)',
   })
@@ -1215,6 +1217,7 @@ export class ChatController {
   // ── Actions (chat_message_actions hot-path: reactions / votes / RSVPs) ──
 
   @Post('messages/:messageId/actions')
+  @KeepsGuardReads()
   @ApiOperation({
     summary:
       'Record a reaction / vote / sign-up claim / card action (hot path; atomic dedup; vote and sign-up claim UPSERT; 409 on a full sign-up slot)',
@@ -1339,6 +1342,7 @@ export class ChatController {
   // ── Read Receipts ────────────────────────────────────────────────────
 
   @Post(':id/read')
+  @KeepsGuardReads()
   @ApiOperation({ summary: 'Mark channel as read' })
   @ApiCreatedResponse({ type: ChannelReadStampDto })
   async markRead(

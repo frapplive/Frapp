@@ -138,7 +138,7 @@ export class RedeemInviteDto {
    * /v1/users/me/legal-acceptance` says which. The server stamps the record,
    * so this is the user's claim, not the record itself. The join screens send
    * it on every join (#5625): their Terms line under the buttons ("By joining
-   * you agree to…", `termsLine` in `@repo/validation`) is the agreement, and
+   * you agree to…", `terms` in `join-words.ts`) is the agreement, and
    * the old checkbox (`LEGAL_ACCEPTANCE_LABEL`) is gone from them.
    */
   @ApiPropertyOptional({

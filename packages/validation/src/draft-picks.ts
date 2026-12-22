@@ -166,33 +166,3 @@ export function storedDraftFrom(record: unknown): StoredDraft {
   if (typeof body !== "string" || !body) return NO_STORED_DRAFT;
   return { body, picks: draftPicksFrom(picks) };
 }
-
-/** The task links in a draft's picks, as the phone's composer keeps them. */
-export function taskPicksOf(
-  picks: DraftPicks,
-): { task_id: string; label: string }[] {
-  return picks.links
-    .filter((pick) => pick.kind === "task")
-    .map((pick) => ({ task_id: pick.id, label: pick.label }));
-}
-
-/**
- * `picks` with its task links replaced by `tasks`, for a composer that links
- * tasks alone. Links of another kind are kept, ahead of the tasks.
- */
-export function withTaskPicks(
-  picks: DraftPicks,
-  tasks: readonly { task_id: string; label: string }[],
-): DraftPicks {
-  return {
-    ...picks,
-    links: [
-      ...picks.links.filter((pick) => pick.kind !== "task"),
-      ...tasks.map((pick) => ({
-        kind: "task" as const,
-        id: pick.task_id,
-        label: pick.label,
-      })),
-    ],
-  };
-}

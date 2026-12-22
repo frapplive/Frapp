@@ -19,8 +19,6 @@ export type PhotoAlbum = components["schemas"]["PhotoAlbumDto"];
 export type AlbumPhoto = components["schemas"]["AlbumPhotoDto"];
 /** One photo's image: its URLs, size and ThumbHash. */
 export type AlbumPhotoImage = components["schemas"]["AlbumPhotoImageDto"];
-/** A channel the whole chapter can read, which photos can be pulled from. */
-export type AlbumSourceChannel = components["schemas"]["AlbumSourceChannelDto"];
 /** A channel's "Keep a photo album" switch and its album (#6438). */
 export type ChannelAlbum = components["schemas"]["ChannelAlbumDto"];
 /** One photo posted in a channel. */

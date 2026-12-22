@@ -10,7 +10,6 @@ import {
   canEditCardTask,
   canReadCardTask,
   cardTaskDue,
-  readEditableCardTask,
   isTaskStatus,
   localTaskStatus,
   readLiveTask,
@@ -23,7 +22,7 @@ import {
   viewerIsCardAssignee,
   type LiveTask,
 } from "./task-card";
-import { checkedInUserIds, countCheckedIn } from "./use-attendance";
+import { checkedInUserIds } from "./use-attendance";
 
 function live(overrides: Partial<LiveTask> = {}): LiveTask {
   return {
@@ -414,26 +413,6 @@ describe("taskSendBackOpen (#4635, #5513)", () => {
   });
 });
 
-describe("countCheckedIn", () => {
-  it("counts PRESENT and LATE rows only", () => {
-    expect(
-      countCheckedIn([
-        { status: "PRESENT" },
-        { status: "LATE" },
-        { status: "ABSENT" },
-        { status: "EXCUSED" },
-        null,
-      ]),
-    ).toBe(2);
-  });
-
-  it("is null for anything that isn't a roster, so no count is drawn", () => {
-    expect(countCheckedIn(undefined)).toBe(null);
-    expect(countCheckedIn({ status: "PRESENT" })).toBe(null);
-    expect(countCheckedIn([])).toBe(0);
-  });
-});
-
 describe("checkedInUserIds", () => {
   it("names who is there, in the roster's order", () => {
     expect(
@@ -546,93 +525,6 @@ describe("canEditCardTask (#4512)", () => {
   it("offers nothing to anyone else, or before the task is read", () => {
     expect(canEditCardTask({ live: live(), canManage: false })).toBe(false);
     expect(canEditCardTask({ live: null, canManage: true })).toBe(false);
-  });
-});
-
-describe("readEditableCardTask", () => {
-  const raw = {
-    id: "task-1",
-    title: "Sweep",
-    description: null,
-    assignee_id: "u1",
-    due_date: "2026-11-14",
-    due_at: "2026-11-14T22:00:00.000Z",
-    point_reward: 5,
-    status: "TODO",
-    stored_status: "TODO",
-    subtasks: [],
-  };
-
-  it("opens a task with no due date (#5761)", () => {
-    expect(
-      readEditableCardTask({ ...raw, due_date: null, due_at: null }),
-    ).toMatchObject({ due_date: null, due_at: null });
-  });
-
-  it("reads what the edit form opens on", () => {
-    expect(readEditableCardTask(raw)).toEqual({
-      id: "task-1",
-      title: "Sweep",
-      description: null,
-      assignee_id: "u1",
-      due_date: "2026-11-14",
-      due_at: "2026-11-14T22:00:00.000Z",
-      point_reward: 5,
-      status: "TODO",
-      stored_status: "TODO",
-      subtasks: [],
-      photos: [],
-      proof_kind: "none",
-      series: null,
-    });
-  });
-
-  it("carries how a copy of a repeating task repeats (#5119)", () => {
-    const series = {
-      recurrence_rule: "FREQ=WEEKLY;INTERVAL=1;BYDAY=MO;TZID=UTC",
-      next_due_date: "2026-11-21",
-      ended: false,
-    };
-    expect(readEditableCardTask({ ...raw, series })?.series).toEqual(series);
-    expect(
-      readEditableCardTask({ ...raw, series: { ended: "no" } })?.series,
-    ).toBeNull();
-  });
-
-  it("carries the task's reference photos and its proof kind (#4635)", () => {
-    expect(
-      readEditableCardTask({
-        ...raw,
-        proof_kind: "link",
-        photos: [
-          {
-            id: "p1",
-            kind: "reference",
-            storage_path: "chapters/c/tasks/1/a.jpg",
-          },
-          { id: "p2", kind: "proof", storage_path: "chapters/c/tasks/2/b.jpg" },
-          { id: "p3", kind: "bogus", storage_path: "x" },
-        ],
-      }),
-    ).toMatchObject({
-      // The edit form keeps the reference ones; the board's rows carry the
-      // same `photos`, so both open the form the same way.
-      photos: [
-        {
-          id: "p1",
-          kind: "reference",
-          storage_path: "chapters/c/tasks/1/a.jpg",
-        },
-        { id: "p2", kind: "proof", storage_path: "chapters/c/tasks/2/b.jpg" },
-      ],
-      proof_kind: "link",
-    });
-  });
-
-  it("is null without a field the form needs", () => {
-    expect(readEditableCardTask(undefined)).toBeNull();
-    expect(readEditableCardTask({ ...raw, assignee_id: null })).toBeNull();
-    expect(readEditableCardTask({ ...raw, due_date: "" })).toBeNull();
   });
 });
 

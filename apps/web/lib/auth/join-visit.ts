@@ -14,33 +14,6 @@
  */
 const JOIN_FROM_SIGN_IN = "sign-in";
 
-/**
- * A phone visit to `/join` that goes on in the browser, marked `web=1`.
- *
- * Nobody chooses it on this page any more: on a phone the app is the only
- * way in (Paul, 2026-11-21), so the page's "Join on the web instead" is gone.
- * Phone builds from before #4341 (2026-11-20) still send a member's invite to
- * another chapter here in an in-app browser with this mark, because they
- * can't join a second chapter themselves; without it the page would hand the
- * invite straight back to the app, which would send it here again. The mark
- * survives the sign-in round trip (whose `redirectTo` carries the query).
- * Drop it once no supported build predates #4341.
- */
-export const JOIN_IN_BROWSER_KEY = "web";
-export const JOIN_IN_BROWSER_VALUE = "1";
-
-/** The sign-in footer's destination: `/join`, marked as coming from sign-in. */
-export const JOIN_FROM_SIGN_IN_PATH = `/join?from=${JOIN_FROM_SIGN_IN}`;
-
-/**
- * `/join`'s **Create a chapter**: `/chat`, marked so the chapter wizard gate
- * opens setup without first sending an account with an emailed invite back
- * to `/join` (#5077), which would loop.
- */
-const CREATE_CHAPTER_KEY = "setup";
-const CREATE_CHAPTER_VALUE = "chapter";
-export const CREATE_CHAPTER_PATH = `/chat?${CREATE_CHAPTER_KEY}=${CREATE_CHAPTER_VALUE}`;
-
 /** Start a council (#5933): the form, on the pre-auth frame. */
 export const START_COUNCIL_PATH = "/start-council";
 
@@ -50,13 +23,6 @@ export const START_COUNCIL_PATH = "/start-council";
  * chat.
  */
 export const WELCOME_PATH = "/welcome";
-
-/** Whether a dashboard visit came from `/join`'s Create a chapter. */
-export function isCreateChapterVisit(search: string): boolean {
-  return (
-    new URLSearchParams(search).get(CREATE_CHAPTER_KEY) === CREATE_CHAPTER_VALUE
-  );
-}
 
 /**
  * Whether this visit could skip the page at all: the footer's marked visit.

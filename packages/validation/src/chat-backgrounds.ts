@@ -15,7 +15,6 @@ export const CHAT_BACKGROUND_BUILT_INS = [
   "letters",
   "holiday",
 ] as const;
-export type ChatBackgroundBuiltIn = (typeof CHAT_BACKGROUND_BUILT_INS)[number];
 
 /** An uploaded chapter photo, stored beside the key as a `branding` path. */
 export const CHAT_BACKGROUND_PHOTO = "photo" as const;
@@ -25,12 +24,6 @@ export const CHAT_BACKGROUND_KEYS = [
   CHAT_BACKGROUND_PHOTO,
 ] as const;
 export type ChatBackgroundKey = (typeof CHAT_BACKGROUND_KEYS)[number];
-
-/**
- * What a background may draw as: a stored key, or `hanukkah`, which chapter
- * Holiday draws on Hanukkah's dates (#6521, `withHanukkah`). Never stored.
- */
-export type ChatBackgroundPaintKey = ChatBackgroundKey | "hanukkah";
 
 export const CHAT_BACKGROUND_LABELS: Record<ChatBackgroundKey, string> = {
   plain: "Plain",
@@ -49,15 +42,6 @@ export const CHAT_BACKGROUND_LABELS: Record<ChatBackgroundKey, string> = {
  */
 export const CHAT_BACKGROUND_PHOTO_NOTE =
   "Dimmed and blurred. Setting one posts a line anyone can report.";
-
-/** The inherit swatch's label: "(photo)" when the default is a photo it previews as plain. */
-export function chatBackgroundDefaultLabel(
-  chapterDefault: string | null | undefined,
-): string {
-  return chapterDefault === CHAT_BACKGROUND_PHOTO
-    ? "Chapter default (photo)"
-    : "Chapter default";
-}
 
 /**
  * Whether a channel can have its own background at all: never a DM or group

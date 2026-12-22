@@ -24,14 +24,7 @@ import {
   type OrgMarkFields,
 } from "@repo/org-archetypes";
 import { HOUSE_SEED } from "@repo/chapter-theme/accent-vars";
-import {
-  CHAPTER_NAME_MAX_LENGTH,
-  CHAPTER_NAME_MIN_LENGTH,
-  CHAPTER_UNIVERSITY_MAX_LENGTH,
-  CHAPTER_UNIVERSITY_MIN_LENGTH,
-  apiTextLength,
-  resolveChapterMark,
-} from "@repo/validation";
+import { resolveChapterMark } from "@repo/validation";
 
 /**
  * The accent a chapter starts with when the directory has none and the founder
@@ -159,25 +152,6 @@ export function parseFoundedYear(
   )
     return undefined;
   return parsed;
-}
-
-/**
- * Whether the identity step can submit. These are the API's own `MinLength`
- * and `MaxLength` bounds on `ChapterOnboardingDto`, from the shared limits in
- * `@repo/validation`, checked after a trim because the wizards send trimmed
- * values, and counted as the API counts (`apiTextLength`: an emoji is one).
- * The fields' `maxLength` stops typing past the top; this also catches a value
- * set from code that arrives longer (#5399).
- */
-export function chapterIdentityIsValid(identity: ChapterIdentityForm): boolean {
-  const name = apiTextLength(identity.name.trim());
-  const university = apiTextLength(identity.university.trim());
-  return (
-    name >= CHAPTER_NAME_MIN_LENGTH &&
-    name <= CHAPTER_NAME_MAX_LENGTH &&
-    university >= CHAPTER_UNIVERSITY_MIN_LENGTH &&
-    university <= CHAPTER_UNIVERSITY_MAX_LENGTH
-  );
 }
 
 export type ChapterIdentityBranding = {
