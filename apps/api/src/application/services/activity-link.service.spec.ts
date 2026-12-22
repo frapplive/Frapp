@@ -1,6 +1,6 @@
 import { ActivityLinkService } from './activity-link.service';
 import type { ChatMessageLink } from '#domain/entities/chat.entity';
-import { NotAllowedError, NotFoundError } from '#domain/errors/domain-error';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 const CHAPTER = 'chapter-1';
 const ME = 'user-me';
@@ -40,7 +40,7 @@ const CHANNELS = [
 
 function build() {
   const channelAccess = {
-    assertChannelAccess: jest.fn().mockResolvedValue({ id: GENERAL }),
+    readableOrNotFound: jest.fn().mockResolvedValue({ id: GENERAL }),
   };
   const linkRepo = {
     findShowing: jest.fn().mockResolvedValue([]),
@@ -90,7 +90,7 @@ describe('ActivityLinkService', () => {
 
     it('lists every showing link in the channel, of any age, with the caller’s state', async () => {
       const { service, channelAccess, linkRepo } = build();
-      channelAccess.assertChannelAccess.mockResolvedValue(ADS_CHANNEL);
+      channelAccess.readableOrNotFound.mockResolvedValue(ADS_CHANNEL);
       linkRepo.findShowing.mockResolvedValue([
         link({ id: 'mine', channel_id: ADS, posted_by: ME }),
         link({ id: 'done', channel_id: ADS }),
@@ -106,6 +106,11 @@ describe('ActivityLinkService', () => {
 
       const rows = await service.listForChannel(CHAPTER, ME, ADS);
 
+      expect(channelAccess.readableOrNotFound).toHaveBeenCalledWith(
+        ADS,
+        CHAPTER,
+        ME,
+      );
       // No window, no Activity exclusion: the channel's own list.
       expect(linkRepo.findShowing).toHaveBeenCalledWith(CHAPTER, {
         channelIds: [ADS],
@@ -126,7 +131,7 @@ describe('ActivityLinkService', () => {
 
     it('leaves out links from members the caller blocked', async () => {
       const { service, channelAccess, linkRepo, chatBlocks } = build();
-      channelAccess.assertChannelAccess.mockResolvedValue(ADS_CHANNEL);
+      channelAccess.readableOrNotFound.mockResolvedValue(ADS_CHANNEL);
       chatBlocks.listBlockedUserIds.mockResolvedValue([BLOCKED]);
       linkRepo.findShowing.mockResolvedValue([
         link({ id: 'blocked', channel_id: ADS, posted_by: BLOCKED }),
@@ -140,8 +145,8 @@ describe('ActivityLinkService', () => {
 
     it('answers a channel the caller can’t read as missing', async () => {
       const { service, channelAccess, linkRepo } = build();
-      channelAccess.assertChannelAccess.mockRejectedValue(
-        new NotAllowedError(),
+      channelAccess.readableOrNotFound.mockRejectedValue(
+        new NotFoundError('Channel not found'),
       );
 
       await expect(
@@ -152,7 +157,7 @@ describe('ActivityLinkService', () => {
 
     it('reads no states for a channel with no links', async () => {
       const { service, channelAccess, linkRepo } = build();
-      channelAccess.assertChannelAccess.mockResolvedValue(ADS_CHANNEL);
+      channelAccess.readableOrNotFound.mockResolvedValue(ADS_CHANNEL);
 
       await expect(service.listForChannel(CHAPTER, ME, ADS)).resolves.toEqual(
         [],
@@ -299,11 +304,11 @@ describe('ActivityLinkService', () => {
       await service.setState(CHAPTER, ME, 'link-1', 'hidden');
       await service.clearState(CHAPTER, ME, 'link-1');
 
-      expect(channelAccess.assertChannelAccess).toHaveBeenCalledWith(
+      expect(channelAccess.readableOrNotFound).toHaveBeenCalledWith(
         GENERAL,
         CHAPTER,
         ME,
-        'read',
+        'Link not found',
       );
       expect(linkRepo.setState).toHaveBeenCalledWith(
         CHAPTER,
@@ -323,26 +328,24 @@ describe('ActivityLinkService', () => {
       expect(linkRepo.setState).not.toHaveBeenCalled();
     });
 
-    it.each([
-      ['403', new NotAllowedError()],
-      ['404', new NotFoundError()],
-    ])(
-      'answers 404, not the channel’s %s, for a link in a channel the caller can’t read',
-      async (_status, refusal) => {
-        const { service, linkRepo, channelAccess } = build();
-        linkRepo.findById.mockResolvedValue(link());
-        channelAccess.assertChannelAccess.mockRejectedValue(refusal);
+    it('answers "Link not found", never the channel, for a link in a channel the caller can’t read', async () => {
+      const { service, linkRepo, channelAccess } = build();
+      linkRepo.findById.mockResolvedValue(link());
+      channelAccess.readableOrNotFound.mockImplementation(
+        async (_channel, _chapter, _user, missing?: string) => {
+          throw new NotFoundError(missing);
+        },
+      );
 
-        await expect(
-          service.setState(CHAPTER, ME, 'link-1', 'done'),
-        ).rejects.toThrow(new NotFoundError('Link not found'));
-        await expect(service.clearState(CHAPTER, ME, 'link-1')).rejects.toThrow(
-          NotFoundError,
-        );
-        expect(linkRepo.setState).not.toHaveBeenCalled();
-        expect(linkRepo.clearState).not.toHaveBeenCalled();
-      },
-    );
+      await expect(
+        service.setState(CHAPTER, ME, 'link-1', 'done'),
+      ).rejects.toThrow(new NotFoundError('Link not found'));
+      await expect(service.clearState(CHAPTER, ME, 'link-1')).rejects.toThrow(
+        new NotFoundError('Link not found'),
+      );
+      expect(linkRepo.setState).not.toHaveBeenCalled();
+      expect(linkRepo.clearState).not.toHaveBeenCalled();
+    });
   });
 
   describe('setRemoved', () => {

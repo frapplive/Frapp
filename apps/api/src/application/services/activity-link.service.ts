@@ -12,7 +12,7 @@ import type {
 import { ChannelAccessService } from './channel-access.service';
 import { ChatBlockService } from './chat-block.service';
 import { displayNamesById } from './display-names';
-import { NotAllowedError, NotFoundError } from '#domain/errors/domain-error';
+import { NotFoundError } from '#domain/errors/domain-error';
 
 /** How long a link shows on Activity, from when it was posted. */
 export const ACTIVITY_LINK_WINDOW_DAYS = 30;
@@ -182,7 +182,11 @@ export class ActivityLinkService {
     userId: string,
     channelId: string,
   ): Promise<ChannelLink[]> {
-    const channel = await this.readableChannel(chapterId, userId, channelId);
+    const channel = await this.channelAccess.readableOrNotFound(
+      channelId,
+      chapterId,
+      userId,
+    );
     const [showing, blockedUserIds] = await Promise.all([
       this.linkRepo.findShowing(chapterId, {
         channelIds: [channel.id],
@@ -251,31 +255,6 @@ export class ActivityLinkService {
   }
 
   /**
-   * A channel the caller can read. One they can't answers as missing, so the
-   * route can't be used to learn which channels exist.
-   */
-  private async readableChannel(
-    chapterId: string,
-    userId: string,
-    channelId: string,
-    missing = 'Channel not found',
-  ): Promise<ChatChannel> {
-    try {
-      return await this.channelAccess.assertChannelAccess(
-        channelId,
-        chapterId,
-        userId,
-        'read',
-      );
-    } catch (error) {
-      if (error instanceof NotAllowedError || error instanceof NotFoundError) {
-        throw new NotFoundError(missing);
-      }
-      throw error;
-    }
-  }
-
-  /**
    * A link in the chapter whose channel the caller can read. A link they
    * can't read answers as missing, so the route can't be used to learn which
    * links exist in channels they can't see.
@@ -287,10 +266,10 @@ export class ActivityLinkService {
   ): Promise<ChatMessageLink> {
     const link = await this.linkRepo.findById(chapterId, linkId);
     if (!link) throw new NotFoundError('Link not found');
-    await this.readableChannel(
+    await this.channelAccess.readableOrNotFound(
+      link.channel_id,
       chapterId,
       userId,
-      link.channel_id,
       'Link not found',
     );
     return link;

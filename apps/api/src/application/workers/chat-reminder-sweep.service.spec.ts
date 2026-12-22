@@ -8,7 +8,6 @@ import * as caughtFailure from '../../infrastructure/observability/report-caught
 import type { StoredChatMessageReminder } from '#domain/repositories/chat-message-reminder.repository.interface';
 import type { StoredReminderMessage } from '#domain/repositories/chat-message-reminder.repository.interface';
 import { workDue } from '#test/helpers/scheduled-work-probe.stub';
-import { NotAllowedError, NotFoundError } from '#domain/errors/domain-error';
 
 const NOW = Date.parse('2026-11-14T12:00:00.000Z');
 const AT = new Date(NOW).toISOString();
@@ -53,9 +52,7 @@ function build(due: StoredChatMessageReminder[] = [reminder()]) {
     claimDue: jest.fn().mockResolvedValue(true),
   };
   const channelAccess = {
-    assertChannelAccess: jest
-      .fn()
-      .mockResolvedValue({ id: 'ch-1', name: 'general' }),
+    readable: jest.fn().mockResolvedValue({ id: 'ch-1', name: 'general' }),
   };
   const chatBlocks = { listBlockedUserIds: jest.fn().mockResolvedValue([]) };
   const notificationService = {
@@ -85,11 +82,10 @@ describe('ChatReminderSweepService', () => {
 
     expect(reminderRepo.findDue).toHaveBeenCalledWith(AT, REMINDER_SWEEP_BATCH);
     expect(reminderRepo.claimDue).toHaveBeenCalledWith(reminder(), AT);
-    expect(channelAccess.assertChannelAccess).toHaveBeenCalledWith(
+    expect(channelAccess.readable).toHaveBeenCalledWith(
       'ch-1',
       'chap-1',
       'member',
-      'read',
     );
     expect(notificationService.notifyUser).toHaveBeenCalledWith(
       'member',
@@ -127,16 +123,13 @@ describe('ChatReminderSweepService', () => {
     expect(notificationService.notifyUser).not.toHaveBeenCalled();
   });
 
-  it.each([new NotAllowedError(), new NotFoundError()])(
-    'fires without a push when the member can no longer read the channel (%p)',
-    async (refusal) => {
-      const { sweep, channelAccess, notificationService } = build();
-      channelAccess.assertChannelAccess.mockRejectedValue(refusal);
+  it('fires without a push when the member can no longer read the channel', async () => {
+    const { sweep, channelAccess, notificationService } = build();
+    channelAccess.readable.mockResolvedValue(null);
 
-      expect(await sweep.sweep(NOW)).toEqual({ fired: 1, pushed: 0 });
-      expect(notificationService.notifyUser).not.toHaveBeenCalled();
-    },
-  );
+    expect(await sweep.sweep(NOW)).toEqual({ fired: 1, pushed: 0 });
+    expect(notificationService.notifyUser).not.toHaveBeenCalled();
+  });
 
   it('does not quote a blocked author, nor tie the row to the message an edit would rewrite it from', async () => {
     const { sweep, chatBlocks, notificationService } = build();

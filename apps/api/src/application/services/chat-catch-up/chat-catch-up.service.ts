@@ -23,7 +23,6 @@ import type {
 } from '#domain/utils/chat-catch-up';
 import { AiConsentService } from '../ai/ai-consent.service';
 import { ChannelAccessService } from '../channel-access.service';
-import { NotAllowedError, NotFoundError } from '#domain/errors/domain-error';
 
 /** The most messages one read of a channel fetches, whoever asks. */
 const MAX_MESSAGES = 300;
@@ -425,20 +424,12 @@ export class ChatCatchUpService {
     reader: ChatReader,
     channelId: string,
   ): Promise<ChatChannel | null> {
-    let channel: ChatChannel;
-    try {
-      channel = await this.channels.assertChannelAccess(
-        channelId,
-        reader.chapterId,
-        reader.userId,
-        'read',
-      );
-    } catch (error) {
-      if (error instanceof NotFoundError || error instanceof NotAllowedError) {
-        return null;
-      }
-      throw error;
-    }
+    const channel = await this.channels.readable(
+      channelId,
+      reader.chapterId,
+      reader.userId,
+    );
+    if (!channel) return null;
     return isDirectChannel(channel) || channel.is_audit_log ? null : channel;
   }
 

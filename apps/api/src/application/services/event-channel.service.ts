@@ -12,10 +12,7 @@ import {
   ConflictError,
   InvalidInputError,
   NotAllowedError,
-  NotFoundError,
-  isRefusal,
 } from '#domain/errors/domain-error';
-import type { ChatChannel } from '#domain/entities/chat.entity';
 import { nextMeetingByChannel } from '#domain/utils/event-channel';
 import { ChannelAccessService } from './channel-access.service';
 import { ChatChannelListService } from './chat-channel-list.service';
@@ -81,7 +78,11 @@ export class EventChannelService {
     channelId: string,
   ): Promise<EventChannelReach> {
     const event = await this.events.findById(eventId, chapterId, userId);
-    const channel = await this.readableChannel(chapterId, userId, channelId);
+    const channel = await this.channelAccess.readableOrNotFound(
+      channelId,
+      chapterId,
+      userId,
+    );
     const readers = await this.channelAccess.channelReaders(channel, chapterId);
     const leftOut = readers
       .filter(
@@ -99,27 +100,6 @@ export class EventChannelService {
       can_invite: rights.optional,
       can_require: rights.required,
     };
-  }
-
-  /** The channel, when the caller reads it; a 404 otherwise. */
-  private async readableChannel(
-    chapterId: string,
-    userId: string,
-    channelId: string,
-  ): Promise<ChatChannel> {
-    try {
-      return await this.channelAccess.assertChannelAccess(
-        channelId,
-        chapterId,
-        userId,
-        'read',
-      );
-    } catch (error) {
-      if (isRefusal(error) && error.getStatus() === 403) {
-        throw new NotFoundError('Channel not found');
-      }
-      throw error;
-    }
   }
 
   /**

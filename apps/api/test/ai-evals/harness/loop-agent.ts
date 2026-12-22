@@ -62,7 +62,6 @@ import type {
   ProposedCard,
   RecordedToolCall,
 } from './types';
-import { NotFoundError } from '#domain/errors/domain-error';
 
 /** The clock every case is asked at, so a source's age never moves a result. */
 export const EVAL_NOW = new Date('2026-11-12T17:00:00.000Z');
@@ -305,16 +304,12 @@ function createCorpusWorld(
   const channelReads = {
     list: (inChapter: string) =>
       Promise.resolve(inChapter === chapterId ? openChannels : []),
-    assertChannelAccess: (
-      targetChannelId: string,
-      inChapter: string,
-      _userId: string,
-    ) => {
-      const channel =
-        inChapter === chapterId ? channelMap.get(targetChannelId) : undefined;
-      if (!channel) throw new NotFoundError('Channel not found');
-      return Promise.resolve(channel);
-    },
+    readable: (targetChannelId: string, inChapter: string, _userId: string) =>
+      Promise.resolve(
+        inChapter === chapterId
+          ? (channelMap.get(targetChannelId) ?? null)
+          : null,
+      ),
   };
   const catchUp = new ChatCatchUpService(
     channelReads as never,

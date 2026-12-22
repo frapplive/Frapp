@@ -471,6 +471,23 @@ export class ChannelAccessService {
     }
   }
 
+  /**
+   * The channel when `userId` reads it, and otherwise a 404 saying `missing`:
+   * a channel they can't read answers exactly as one that doesn't exist, so a
+   * route can't be used to learn which channels there are. `missing` names
+   * what was asked for, when that is something in the channel (a link).
+   */
+  async readableOrNotFound(
+    channelId: string,
+    chapterId: string,
+    userId: string,
+    missing = 'Channel not found',
+  ): Promise<ChatChannel> {
+    const channel = await this.readable(channelId, chapterId, userId);
+    if (!channel) throw new NotFoundError(missing);
+    return channel;
+  }
+
   /** Whether `userId` reads the channel in this chapter ({@link readable}). */
   async canRead(
     channelId: string,
