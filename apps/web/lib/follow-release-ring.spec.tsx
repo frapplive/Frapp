@@ -92,7 +92,7 @@ describe("following the member's ring (#7339)", () => {
     expect(servedReleaseRing()).toBe("stable");
   });
 
-  it("keeps the beta build for a week after each answer, and no longer", () => {
+  it("keeps the beta build for two days after each answer, and no longer", () => {
     const set = vi.spyOn(document, "cookie", "set");
     requestReleaseRing("beta");
     const page = open("beta");
@@ -100,7 +100,7 @@ describe("following the member's ring (#7339)", () => {
     page.answer("beta");
     expect(page.reload).not.toHaveBeenCalled();
     expect(set.mock.calls.length).toBe(before + 1);
-    expect(set.mock.lastCall![0]).toContain("Max-Age=604800;");
+    expect(set.mock.lastCall![0]).toContain("Max-Age=172800;");
   });
 
   it("never reloads a browser that refuses the cookie", () => {

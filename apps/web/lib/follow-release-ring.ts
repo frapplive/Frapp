@@ -28,6 +28,6 @@ export function useFollowReleaseRing(reload: () => void = reloadPage): void {
     settled.current = true;
     if (!mayMove && ring !== servedReleaseRing()) return;
     if (requestReleaseRing(ring)) reload();
-    // `dataUpdatedAt`: each fresh answer keeps the cookie another week.
+    // `dataUpdatedAt`: each fresh answer keeps the cookie two more days.
   }, [ring, isError, dataUpdatedAt, reload]);
 }

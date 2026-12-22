@@ -19,7 +19,7 @@ The first line that fits decides:
 
 - Everyone opens `app.frapp.live`, on either ring. A beta member's browser carries a cookie, and Vercel answers it there with the newest build. Links, the sign-in, drafts and the installed desktop app therefore work the same on both rings.
 - The app reads the ring when it opens. If the browser is on the other ring's build, it sets or clears the cookie and reloads once, before the member has started anything. A ring changed while the app is open, or read late, takes effect the next time it is opened.
-- The cookie lasts a week, and the beta build renews it each time it reads the ring. So a browser that can't open the beta build goes back to stable by itself.
+- The cookie lasts two days, and the beta build renews it each time it reads the ring. So a member whose browser can't open the beta build is back on stable within two days of being taken off beta. When beta is broken for everyone, it is rolled back instead.
 - Sign-in and the public pages come from whichever build the browser was last given.
 - Errors in Sentry carry the tag `ring`, and usage events in PostHog the property `release_ring`: which ring's build sent them.
 
