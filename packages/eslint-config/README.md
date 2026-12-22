@@ -9,9 +9,9 @@ Shared ESLint flat configs used across the monorepo.
   never touch one because the NestJS API or React Native loads them. A package that
   feature-detects the browser on purpose (`@repo/chat-core`) stays on `base`. Why: the comment
   in [`isomorphic.js`](./isomorphic.js).
-- `@repo/eslint-config/phone-runtime` — what a phone's JavaScript lacks that TypeScript and Node
-  both have, refused by name. `isomorphic` and `react-internal` include it; `@repo/chat-core` adds
-  it itself. Why: the comment in [`phone-runtime.js`](./phone-runtime.js).
+- `@repo/eslint-config/phone-runtime` — refuses the parts of `AbortSignal` a phone doesn't have.
+  `isomorphic` and `react-internal` include it; `@repo/chat-core` adds it itself. Why: the comment
+  in [`phone-runtime.js`](./phone-runtime.js).
 - `@repo/eslint-config/next-js` — Next.js + React + hooks config.
 - `@repo/eslint-config/react-internal` — React library config for shared packages.
 - `@repo/eslint-config/ui-rules` — the owner's UI rulings a syntax tree can check, plus

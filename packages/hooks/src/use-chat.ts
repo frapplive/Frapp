@@ -1,6 +1,7 @@
 "use client";
 
 import { randomClientId, throwUnlessOk } from "@repo/api-sdk";
+import { abortReason } from "@repo/api-sdk/abort";
 import {
   can,
   isDirectChannel,
@@ -34,7 +35,6 @@ import {
   markChannelGone,
   type GoneQuery,
 } from "./gone-record";
-import { abortReason } from "./abort";
 import { useChapterScope } from "./chapter-scope";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import { putSignedUpload } from "./put-signed-upload";

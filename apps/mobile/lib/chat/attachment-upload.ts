@@ -2,6 +2,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { abortable } from "@repo/api-sdk/abort";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import type { CaptureDate } from "@repo/validation";
 import { describeChatPhoto } from "./photo-preview";
@@ -12,7 +13,6 @@ import {
 } from "@/lib/photo-capture-date";
 import { trackUpload } from "@/lib/uploads-in-flight";
 import {
-  abortable,
   chatPickLinks,
   chatUploadLink,
   type RequestChatUploadUrls,

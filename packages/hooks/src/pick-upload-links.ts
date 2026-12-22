@@ -1,4 +1,4 @@
-import { abortReason } from "./abort";
+import { abortable, abortReason } from "@repo/api-sdk/abort";
 import type { ChatUploadFileBody } from "./use-chat";
 
 /**
@@ -108,38 +108,6 @@ export function pickUploadLinks<Body, Ticket>(
       flush();
     },
   };
-}
-
-/**
- * `promise`, or the abort's reason as soon as `signal` aborts: a removed
- * file stops waiting for what it asked for, which still settles unheard.
- */
-export function abortable<T>(
-  promise: Promise<T>,
-  signal?: AbortSignal,
-): Promise<T> {
-  if (!signal) return promise;
-  if (signal.aborted) {
-    promise.catch(() => undefined);
-    return Promise.reject(abortReason(signal));
-  }
-  return new Promise<T>((resolve, reject) => {
-    const stop = () => {
-      promise.catch(() => undefined);
-      reject(abortReason(signal));
-    };
-    signal.addEventListener("abort", stop, { once: true });
-    promise.then(
-      (value) => {
-        signal.removeEventListener("abort", stop);
-        resolve(value);
-      },
-      (error: unknown) => {
-        signal.removeEventListener("abort", stop);
-        reject(error);
-      },
-    );
-  });
 }
 
 /** A pick's chat links: `useRequestChatUploadUrls().mutateAsync`. */

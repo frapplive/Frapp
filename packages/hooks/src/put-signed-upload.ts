@@ -18,7 +18,7 @@
  * fails the bucket's allowlist.
  */
 
-import { abortReason, throwIfAborted } from "./abort";
+import { abortReason, throwIfAborted } from "@repo/api-sdk/abort";
 
 /** What a refused upload says when its surface has nothing more specific. */
 export const UPLOAD_REJECTED_COPY =

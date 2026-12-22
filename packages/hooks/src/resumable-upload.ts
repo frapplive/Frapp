@@ -1,4 +1,4 @@
-import { throwIfAborted } from "./abort";
+import { throwIfAborted } from "@repo/api-sdk/abort";
 
 /**
  * A resumable upload straight to Supabase Storage, over the TUS protocol

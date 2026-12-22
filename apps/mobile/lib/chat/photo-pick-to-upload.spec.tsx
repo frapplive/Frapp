@@ -7,6 +7,9 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { createFrappClient } from "@repo/api-sdk";
 import { FrappClientProvider, useRequestChatUploadUrls } from "@repo/hooks";
+import { pickUploadLinks } from "@repo/hooks/pick-upload-links";
+import { waitOutRateLimit } from "@repo/hooks/rate-limit-waits";
+import { createTickBatcher } from "@repo/hooks/tick-batch";
 import { pickChatPhotos, uploadChatPick } from "./attachment-upload";
 import { describeChatPhoto } from "./photo-preview";
 import { useStagedPhotos } from "./use-staged-photos";
@@ -31,7 +34,9 @@ vi.mock("./photo-preview", () => ({
 const picker = vi.mocked(ImagePicker);
 const fs = vi.mocked(FileSystem);
 
-type LinksCall = { body: { files: { filename: string }[] } };
+type LinksCall = {
+  body: { files: { filename: string }[]; for_thread?: boolean };
+};
 
 const POST = vi.fn(async (_path: string, { body }: LinksCall) => ({
   data: {
@@ -89,7 +94,10 @@ function renderTray() {
   );
 }
 
-async function pickInto(result: ReturnType<typeof renderTray>["result"]) {
+async function pickInto(
+  result: ReturnType<typeof renderTray>["result"],
+  forThread = false,
+) {
   const picked = await pickChatPhotos();
   if (picked.status !== "picked") throw new Error(picked.status);
   const removed = picked.photos.map(() => new AbortController());
@@ -97,7 +105,7 @@ async function pickInto(result: ReturnType<typeof renderTray>["result"]) {
     "ch1",
     picked.photos,
     result.current.requestUrls,
-    { removed: removed.map(({ signal }) => signal) },
+    { forThread, removed: removed.map(({ signal }) => signal) },
   );
   act(() =>
     result.current.tray.addPhotos(
@@ -122,14 +130,21 @@ describe("a chat pick, from the picker to ready to send (#8708)", () => {
     expect("reason" in signal).toBe(false);
   });
 
-  it("asks for the pick's links once and uploads every photo", async () => {
-    const { result } = renderTray();
-    await pickInto(result);
+  it.each([
+    ["a channel", false],
+    ["a thread", true],
+  ])(
+    "in %s, asks once for the pick's links and uploads every photo",
+    async (_where, forThread) => {
+      const { result } = renderTray();
+      await pickInto(result, forThread);
 
-    await waitFor(() => expect(statuses(result)).toEqual(["ready", "ready"]));
-    expect(POST).toHaveBeenCalledTimes(1);
-    expect(fs.uploadAsync).toHaveBeenCalledTimes(2);
-  });
+      await waitFor(() => expect(statuses(result)).toEqual(["ready", "ready"]));
+      expect(POST).toHaveBeenCalledTimes(1);
+      expect(POST.mock.calls[0]![1].body.for_thread ?? false).toBe(forThread);
+      expect(fs.uploadAsync).toHaveBeenCalledTimes(2);
+    },
+  );
 
   it("uploads on Try again after the links request failed", async () => {
     POST.mockResolvedValueOnce({
@@ -166,5 +181,44 @@ describe("a chat pick, from the picker to ready to send (#8708)", () => {
     expect(POST.mock.calls.map(([, { body }]) => body.files.length)).toEqual([
       1,
     ]);
+  });
+
+  // A phone's signal keeps no reason, so these rejected with `undefined`,
+  // which the error reporter can't tell from a failure.
+  it("reads as a cancel when stopped, in every shared wait that takes a signal", async () => {
+    const cancelled = expect.objectContaining({ name: "AbortError" });
+    const forever = () => new Promise<never>(() => {});
+    const waits: [string, (signal: AbortSignal) => Promise<unknown>][] = [
+      [
+        "a pick's links",
+        (signal) => pickUploadLinks(1, forever).mint(0, {}, signal),
+      ],
+      [
+        "the wait for the upload limit",
+        (signal) =>
+          waitOutRateLimit(() => Promise.reject({ statusCode: 429 }), {
+            signal,
+            sleep: forever,
+          }),
+      ],
+      [
+        "a batched read",
+        (signal) =>
+          createTickBatcher<object, string, string>({
+            max: 10,
+            keyOf: (key) => key,
+            read: forever,
+          })({}, "a", signal),
+      ],
+    ];
+    for (const [name, wait] of waits) {
+      const controller = new AbortController();
+      const waiting = wait(controller.signal);
+      // Past the batcher's own tick, so the read is out.
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      controller.abort();
+      await expect(waiting, name).rejects.toEqual(cancelled);
+      await expect(wait(controller.signal), name).rejects.toEqual(cancelled);
+    }
   });
 });
