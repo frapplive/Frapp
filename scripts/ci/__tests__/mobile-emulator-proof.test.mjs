@@ -10,8 +10,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CLEARTEXT_HOSTS, networkSecurityConfig, patchManifest } from "../android-proof-cleartext.mjs";
 import { idleCpu, idleOnIn, judge, opensIn, readRuns, threadTicks } from "../emulator-open-times.mjs";
-import { legs } from "../emulator-proof-legs.mjs";
 import { bundleHash, repack } from "../emulator-repack.mjs";
+import { evaluate, stepRunScript, workflowJobs, workflowSteps } from "./helpers/workflow-yaml.mjs";
 
 const MANIFEST = `<manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <application android:name=".MainApplication" android:label="@string/app_name">
@@ -218,90 +218,129 @@ describe("emulator-open-times", () => {
   });
 });
 
-describe("emulator-proof-legs (#8124)", () => {
+describe("when the walk runs, and what stops it (#8687)", () => {
   const here = dirname(fileURLToPath(import.meta.url));
-  const workflow = readFileSync(join(here, "../../../.github/workflows/mobile-emulator-proof.yml"), "utf8");
-  // The quoted paths in a YAML block, from its first line to the line that ends it.
-  const quotedPaths = (from, to) => {
+  const file = join(here, "../../../.github/workflows/mobile-emulator-proof.yml");
+  const workflow = readFileSync(file, "utf8");
+  const steps = workflowSteps(file);
+  const step = (name) => {
+    const found = steps.find((s) => s.name === name);
+    assert.ok(found, `no step "${name}"`);
+    return found;
+  };
+  const listed = (from, to) => {
     const block = workflow.slice(workflow.indexOf(from), workflow.indexOf(to, workflow.indexOf(from)));
-    // Every list item, quoted or not, so an unquoted path cannot slip past the parity check below.
-    return [...block.matchAll(/^\s+- (?!name:)(.+)$/gm)].map((m) => m[1].trim().replace(/^"(.*)"$/, "$1"));
+    // Every list item, quoted or not, so an unquoted path cannot slip past.
+    return [...block.matchAll(/^\s+- (.+)$/gm)].map((m) => m[1].trim().replace(/^"(.*)"$/, "$1"));
   };
 
-  it("runs the healthy leg only, advisory, on a phone pull request that leaves the proof alone", () => {
-    assert.deepEqual(legs({ event: "pull_request", proofChanged: false }), [{ tree: "healthy", walk: true, revert: "", expect: "pass", advisory: true }]);
-  });
-
-  it("runs the healthy leg only, strict, when the proof's own files change (#8103)", () => {
-    assert.deepEqual(legs({ event: "pull_request", proofChanged: true }), [{ tree: "healthy", walk: true, revert: "", expect: "pass", advisory: false }]);
-  });
-
-  it("runs one leg with the dispatch's inputs, never an expectation other than pass or fail", () => {
-    assert.deepEqual(legs({ event: "workflow_dispatch", proofChanged: false, revert: "abc123", expect: "fail" }), [
-      { tree: "dispatched", walk: true, revert: "abc123", expect: "fail", advisory: false },
-    ]);
-    assert.equal(legs({ event: "workflow_dispatch", proofChanged: true, expect: "maybe" })[0].expect, "pass");
-  });
-
-  it("walks nothing on a push to main, and only builds the base there (#8636)", () => {
-    assert.deepEqual(legs({ event: "push", proofChanged: false }), [{ tree: "seed", walk: false, revert: "", expect: "pass", advisory: false }]);
-    for (const name of ["Bring up the throwaway stack", "Put this tree's JS into the base APK", "Install Maestro", "Boot the emulator and run the flow", "Expect ${{ matrix.expect }}"]) {
-      const step = workflow.slice(workflow.indexOf(`      - name: ${name}\n`)).split(/\n\n|\n      - /)[0];
-      assert.match(step, /\n\s+if: (always\(\) && )?matrix\.walk\n/, name);
+  it("runs on a pull request only for the walk's own files, never for the phone app", () => {
+    const paths = listed("  pull_request:\n", "  workflow_dispatch:");
+    assert.ok(paths.includes(".github/workflows/mobile-emulator-proof.yml"));
+    for (const path of paths) {
+      assert.ok(!path.startsWith("apps/mobile/") || path === "apps/mobile/.maestro/proof/**", path);
+      assert.doesNotMatch(path, /^!/, "nothing to leave out: no phone path is in");
     }
   });
 
-  it("prints a matrix line the workflow can read, with a dispatch's input kept as data", () => {
-    const script = join(here, "../emulator-proof-legs.mjs");
-    const out = spawnSync(process.execPath, [script], {
-      env: { ...process.env, EVENT: "workflow_dispatch", PROOF_CHANGED: "false", REVERT: 'x"},{"tree":"y', EXPECT: "pass" },
+  it("walks for a call, a dispatch and a pull request; a push to main only builds the base", () => {
+    const [proof, ...rest] = workflowJobs(file);
+    assert.equal(rest.length, 0);
+    const env = workflow.match(/^ {6}WALK: (.*)$/m)[1];
+    const walks = (sha, event_name) => evaluate(env, { inputs: { sha }, github: { event_name } });
+    assert.deepEqual(
+      [walks("", "push"), walks("", "pull_request"), walks("", "workflow_dispatch"), walks("abc", "workflow_dispatch"), walks("abc", "push")],
+      [false, true, true, true, true],
+    );
+    assert.equal(proof.jobId, "proof");
+    for (const name of ["Bring up the throwaway stack", "Put this tree's JS into the base APK", "Install Maestro", "Boot the emulator and run the flow"]) {
+      assert.equal(step(name).if, "env.WALK == 'true'", name);
+    }
+  });
+
+  it("walks the shipped commit once, and four times where the judge is under test", () => {
+    assert.match(workflow, /^ {6}REF: \$\{\{ inputs\.sha \|\| inputs\.ref \}\}$/m);
+    assert.match(workflow, /^ {6}REPEATS: \$\{\{ inputs\.repeats \|\| \(inputs\.sha && '1' \|\| '4'\) \}\}$/m);
+    assert.match(workflow, /^ {6}EXPECT: \$\{\{ inputs\.expect \|\| 'pass' \}\}$/m);
+  });
+
+  it("holds no secret, and asks its caller for no more than reading the code", () => {
+    assert.doesNotMatch(workflow, /secrets\s*[.[]|toJSON\(secrets\)|environment:|: write\b/);
+    assert.match(workflow, /\npermissions:\n {2}contents: read\n\n/);
+    assert.equal(workflowJobs(file)[0].keys.has("permissions"), false);
+  });
+
+  it("lets no step's failure pass but the two runs the verdict reads", () => {
+    const forgiven = steps.filter((s) => /continue-on-error/.test(s.body)).map((s) => s.name);
+    assert.deepEqual(forgiven, ["Boot the emulator and run the flow", "Boot a fresh emulator and run the flow once more"]);
+  });
+
+  it("tries once more only where one run was asked for and it failed", () => {
+    const again = step("Boot a fresh emulator and run the flow once more");
+    const tries = (REPEATS, EXPECT, outcome) => evaluate(again.if, { env: { REPEATS, EXPECT }, steps: { run: { outcome } } });
+    assert.equal(tries("1", "pass", "failure"), true);
+    for (const args of [["1", "pass", "success"], ["1", "pass", "skipped"], ["4", "pass", "failure"], ["1", "fail", "failure"]]) {
+      assert.equal(tries(...args), false, args.join(" "));
+    }
+  });
+
+  it("gives the second try the first one's machine, on an emulator of its own", () => {
+    const input = (name) => step(name).body.slice(step(name).body.indexOf("        with:\n")).trimEnd();
+    const second = input("Boot a fresh emulator and run the flow once more");
+    assert.equal(second.replace("          avd-name: again\n          emulator-port: 5556\n", ""), input("Boot the emulator and run the flow").trimEnd());
+    const uses = (name) => step(name).body.match(/uses: (\S+)/)[1];
+    assert.equal(uses("Boot a fresh emulator and run the flow once more"), uses("Boot the emulator and run the flow"));
+  });
+
+  // The verdict step itself, run with the outcomes GitHub would hand it.
+  const verdict = (env) => {
+    const dir = mkdtempSync(join(tmpdir(), "walk-verdict-"));
+    mkdirSync(join(dir, "results"));
+    if (env.verdict) writeFileSync(join(dir, "results", "verdict.json"), JSON.stringify(env.verdict));
+    const run = spawnSync("bash", ["-c", stepRunScript(step("Expect ${{ env.EXPECT }}"))], {
       encoding: "utf8",
+      env: { ...process.env, EXPECT: "pass", AGAIN: "skipped", ...env, JOB_START: "0", RUNNER_TEMP: dir, RESULTS: join(dir, "results"), GITHUB_STEP_SUMMARY: join(dir, "summary.md") },
     });
-    assert.equal(out.status, 0, out.stderr);
-    const [key, json] = [out.stdout.slice(0, 7), out.stdout.slice(7).trim()];
-    assert.equal(key, "matrix=");
-    assert.deepEqual(JSON.parse(json), [{ tree: "dispatched", walk: true, revert: 'x"},{"tree":"y', expect: "pass", advisory: false }]);
+    return { status: run.status, said: run.stdout, summary: readFileSync(join(dir, "summary.md"), "utf8") };
+  };
+
+  it("passes a walk that passed, and one that passed on its second try, saying so", () => {
+    assert.equal(verdict({ OUTCOME: "success" }).status, 0);
+    const second = verdict({ OUTCOME: "failure", AGAIN: "success" });
+    assert.equal(second.status, 0);
+    assert.match(second.said, /::warning title=The walk needed a second try::/);
+    assert.match(second.summary, /First run: fail\. On a fresh emulator: pass\./);
   });
 
-  it("triggers on every phone change, and the `proof` filter names exactly the trigger's other paths", () => {
-    const trigger = quotedPaths("  pull_request:\n", "  workflow_dispatch:");
-    const filter = quotedPaths("            proof:\n", "      - name: Pick the legs");
-    const phone = ["apps/mobile/**", "!apps/mobile/store/**", "!apps/mobile/**/*.md"];
-    assert.deepEqual(trigger.slice(0, 3), phone, "a phone pull request starts the proof; the store records and Markdown do not");
-    assert.deepEqual(filter, trigger.slice(3));
-    assert.ok(filter.includes("scripts/ci/emulator-proof-legs.mjs"));
+  it("fails a walk that failed twice, one that never ran, and one whose second try never finished", () => {
+    for (const env of [
+      { OUTCOME: "failure", AGAIN: "failure" },
+      { OUTCOME: "failure" },
+      { OUTCOME: "skipped" },
+      { OUTCOME: "" },
+      { OUTCOME: "cancelled" },
+      { OUTCOME: "failure", AGAIN: "cancelled" },
+    ]) assert.equal(verdict(env).status, 1, JSON.stringify(env));
   });
 
-  it("keeps an advisory leg's job green on a red verdict, and fails every other leg that misses", () => {
-    const expectStep = workflow.slice(workflow.indexOf("      - name: Expect ${{ matrix.expect }}"), workflow.indexOf("      - name: Show the API log"));
-    assert.match(expectStep, /if \[ "\$got" != "\$EXPECT" \] && \[ "\$ADVISORY" = "true" \]; then\n\s+echo "::warning [^\n]+\n[^\n]+\n\s+exit 0/);
-    assert.match(expectStep, /\[ "\$got" = "\$EXPECT" \] \|\| \{ echo "::error::expected \$EXPECT, got \$got"; exit 1; \}/);
-    assert.match(workflow, /ADVISORY: \$\{\{ matrix\.advisory \}\}/);
+  it("counts an expected failure only as a catch", () => {
+    assert.equal(verdict({ OUTCOME: "failure", EXPECT: "fail", verdict: { catches: ["run-1"] } }).status, 0);
+    assert.equal(verdict({ OUTCOME: "failure", EXPECT: "fail", verdict: { catches: [] } }).status, 1);
+    assert.equal(verdict({ OUTCOME: "success", EXPECT: "fail" }).status, 1);
   });
 
-  it("lets an advisory leg's build, stack and emulator steps fail into a warning, not a red job", () => {
-    for (const id of ["stack", "apk", "repack", "maestro"]) {
-      assert.match(workflow, new RegExp(`id: ${id}\\n(?:\\s+(?:#|if:)[^\\n]*\\n)*\\s+continue-on-error: \\$\\{\\{ matrix\\.advisory \\}\\}\\n`), id);
-      assert.match(workflow, new RegExp(`${id}=\\$\\{\\{ steps\\.${id}\\.outcome \\}\\}`), id);
-    }
+  it("judges even after a step before it failed, so the job says what stopped it", () => {
+    assert.match(step("Expect ${{ env.EXPECT }}").if, /^always\(\) && env\.WALK == 'true'$/);
   });
 
-  it("fails the legs job when the script prints no matrix", () => {
-    const pick = workflow.slice(workflow.indexOf("      - name: Pick the legs"), workflow.indexOf("\n  proof:\n"));
-    assert.match(pick, /set -euo pipefail/);
-    assert.match(pick, /printed no matrix[^\n]*exit 1/);
-  });
-
-  it("feeds the filter's answer to the script, and runs the filter on every pull request", () => {
-    const pick = workflow.slice(workflow.indexOf("      - name: Did the proof's own files change"), workflow.indexOf("\n  proof:\n"));
-    assert.match(pick, /id: filter\n\s+if: github\.event_name == 'pull_request'\n/);
-    assert.match(pick, /PROOF_CHANGED: \$\{\{ steps\.filter\.outputs\.proof \|\| 'false' \}\}/);
-  });
-
-  it("takes its matrix from the legs job, and stays off the required roster", () => {
-    assert.match(workflow, /include: \$\{\{ fromJSON\(needs\.legs\.outputs\.matrix\) \}\}/);
-    const roster = readFileSync(join(here, "../lib/required-checks.mjs"), "utf8");
-    assert.doesNotMatch(roster, /Emulator proof/i);
+  // The local actions install and build the trusted ref's tree, ahead of the move.
+  it("installs and builds the moved tree's own packages before anything reads them", () => {
+    const names = steps.map((s) => s.name);
+    const [move, own, key] = ["Move to the ref and revert a commit in the workspace", "Install and build what that tree changes", "Name the base APK this tree needs"].map((name) => names.indexOf(name));
+    assert.ok(move >= 0 && move + 1 === own && own + 1 === key);
+    assert.equal(steps[own].if, steps[move].if);
+    assert.match(stepRunScript(steps[own]), /git diff --quiet "\$GITHUB_SHA" -- package-lock\.json \|\| npm ci /);
+    assert.match(stepRunScript(steps[own]), /npx turbo run build --filter='\.\/packages\/\*'/);
   });
 });
 
@@ -349,11 +388,11 @@ describe("the base APK (#8636)", () => {
     ]) assert.ok(paths.includes(path), path);
   });
 
-  it("is kept after a build of the tree itself, never of a dispatched ref or revert", () => {
+  it("is kept after a build of the tree itself or a shipped commit, never of a dispatched ref or revert", () => {
     const keep = step("Keep the base APK").text;
     assert.equal(
       keep.match(/\n {8}if: (.*)\n/)[1],
-      "env.REF == '' && env.REVERT == '' && steps.base-key.outputs.key != '' && steps.base-cache.outputs.cache-hit != 'true' && steps.apk.outcome == 'success'",
+      "(env.REF == '' || inputs.sha != '') && env.REVERT == '' && steps.base-key.outputs.key != '' && steps.base-cache.outputs.cache-hit != 'true' && steps.apk.outcome == 'success'",
     );
     const at = (name) => step(name).text.match(/\n {10}path: (.*)\n/)[1];
     assert.equal(at("Keep the base APK"), at("Restore the base APK"));
@@ -364,8 +403,10 @@ describe("the base APK (#8636)", () => {
     assert.match(run, /elif \[ "\$WALK" != true \]; then\n\s+echo "::error::[^\n]*\n\s+exit 1/);
   });
 
-  it("walks once on a phone pull request, four times where the judge is under test", () => {
-    assert.match(workflow, /REPEATS: \$\{\{ inputs\.repeats \|\| \(matrix\.advisory && '1' \|\| '4'\) \}\}/);
+  it("is compiled a second time when the first build fails, and no more", () => {
+    const run = step("Build the base APK").text;
+    assert.equal(run.match(/bash scripts\/ci\/emulator-base-apk\.sh "\$BASE_APK"/g).length, 2);
+    assert.match(run, /emulator-base-apk\.sh "\$BASE_APK" \|\| \{\n/);
   });
 
   it("bundles the JS a member runs, with none of what the base's bundle left cached", () => {

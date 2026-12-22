@@ -567,14 +567,33 @@ jobs:
       sha: ${{ needs.validate.outputs.sha }}
       platform: ${{ needs.mobile-plan.outputs.build }}
 
+  # Opens the app on an Android emulator before phones can get it (#8687, the
+  # owner's pick, 2026-12-22): signs in, opens channels, sends a message. `ota`
+  # publishes only if this passed, after a second try of its own. It runs beside
+  # `deploy`, which takes longer, so it seldom holds the update up, and exactly
+  # when an update can follow. The production ship itself never waits for it.
+  #
+  # It runs the shipped commit's code, so it gets no secret and names no
+  # environment. Red for a reason that isn't the app: "Re-run failed jobs" on
+  # this run walks and publishes again, and deploys nothing.
+  walk:
+    name: Open the app on an emulator before phones get it
+    needs: [validate, approve]
+    if: ${{ !inputs.dry_run_only && inputs.scope != 'migrations-only' && (inputs.mobile_build == 'auto' || inputs.mobile_build == 'update') }}
+    uses: ./.github/workflows/mobile-emulator-proof.yml
+    permissions:
+      contents: read
+    with:
+      sha: ${{ needs.validate.outputs.sha }}
+
   # The OTA update, `auto` and `update` only: publish the SHA that just went live to the
   # `production` channel through the guard (`npm run eas -- update`), for the
   # platforms `mobile-plan` names. `_mobile-update.yml`'s header has the rules.
   # Beside `mobile`: on a run that does both, each covers its own platform.
   ota:
     name: Publish the live SHA as an OTA update (does not roll back a live ship)
-    needs: [validate, deploy, release, mobile-plan]
-    if: ${{ needs.deploy.result == 'success' && needs.release.result == 'success' && needs.mobile-plan.result == 'success' && !inputs.dry_run_only && inputs.scope != 'migrations-only' && (inputs.mobile_build == 'auto' || inputs.mobile_build == 'update') && (needs.mobile-plan.outputs.update == 'ios' || needs.mobile-plan.outputs.update == 'android' || needs.mobile-plan.outputs.update == 'all') }}
+    needs: [validate, deploy, release, mobile-plan, walk]
+    if: ${{ needs.deploy.result == 'success' && needs.release.result == 'success' && needs.mobile-plan.result == 'success' && needs.walk.result == 'success' && !inputs.dry_run_only && inputs.scope != 'migrations-only' && (inputs.mobile_build == 'auto' || inputs.mobile_build == 'update') && (needs.mobile-plan.outputs.update == 'ios' || needs.mobile-plan.outputs.update == 'android' || needs.mobile-plan.outputs.update == 'all') }}
     uses: ./.github/workflows/_mobile-update.yml
     permissions:
       contents: read
@@ -586,7 +605,8 @@ jobs:
 
   # Emails the owner when the app release after a ship fails (Paul,
   # 2026-11-18). `deploy-outcome` reads only `deploy` and `release`, so a
-  # failed store build or OTA update after a good ship raised nothing. One
+  # failed store build or OTA update after a good ship raised nothing; an update
+  # the walk stopped counts too. One
   # `incident` alert, commented only when what fails changes, closed by the
   # next `mobile_build: auto` run whose app release jobs all succeed, or an
   # `update` run that also left no platform waiting for a store build
@@ -594,7 +614,7 @@ jobs:
   # nothing shipped, or `mobile_build` was `none`.
   mobile-outcome:
     name: Email the owner if the app release failed
-    needs: [validate, mobile-plan, mobile, ota]
+    needs: [validate, mobile-plan, walk, mobile, ota]
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.mobile-plan.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

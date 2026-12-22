@@ -179,21 +179,27 @@ maestro test .maestro
 
 ### The emulator proof on GitHub's runners (#8066)
 
-`.github/workflows/mobile-emulator-proof.yml` is an advisory walk, started by hand or by a pull request that changes the phone app or the proof itself, of running the
-app on GitHub's free runners instead of Expo's: it makes a release APK on the runner (no Expo
-account), boots an Android emulator, and runs
+`.github/workflows/mobile-emulator-proof.yml` opens the app on GitHub's free runners instead of
+Expo's before a phone update goes out: Deploy production walks the commit it ships, and publishes
+the update only when the walk passed ([`mobile.md` § 6.7](../ops/deployment/mobile.md#67-ota-updates)).
+It makes a release APK on the runner (no Expo account), boots an Android emulator, and runs
 `.maestro/proof/channel-hang.yaml` against a throwaway local stack (`scripts/ci/demo-stack.sh`,
 the same one the web walk uses) as the demo chapter's president, never against staging. The flow
 opens channels from Chat home six times and logs each open's time from tap to messages, then
 goes back to Chat home (`.maestro/proof/settle-home.yaml`) and reads the app's CPU per thread
-over 10 s idle there; `scripts/ci/emulator-open-times.mjs` judges both. A pull request that changes
-`apps/mobile/**` runs the healthy leg (the tree as it is, which should pass); one that changes the
-proof's own files runs the same leg strict, so a red verdict fails it
-(`scripts/ci/emulator-proof-legs.mjs` picks the leg). A dispatch can revert a commit and expect a
-failure, to calibrate the judge by hand. A change to the demo seed, the shared
-stack script or the shared subflow that leaves `apps/mobile` alone is checked with a dispatch. On a
-phone pull request the walk is advisory: a red verdict warns, and the job stays green.
-When it becomes a required check: [`quality-gates.md` § The emulator walk](../ci-cd/quality-gates.md#the-emulator-walk). The only build change is a cleartext allowance
+over 10 s idle there; `scripts/ci/emulator-open-times.mjs` judges both. Before an update the flow
+runs once, and once more on a fresh emulator if it failed. A pull request that changes the walk's own files
+runs it four times; a phone pull request runs none (why:
+[`quality-gates.md` § The emulator walk](../ci-cd/quality-gates.md#the-emulator-walk)). So walk your
+branch by hand when you change what the flow taps (sign-in, Chat home, opening a channel, sending),
+or the demo seed, the shared stack script or the shared subflow. A flow that no longer matches the
+app stops the next update:
+
+```bash
+gh workflow run mobile-emulator-proof.yml --ref <your branch> -f repeats=1
+```
+
+A dispatch can also revert a commit and expect a failure, to calibrate the judge. The only build change is a cleartext allowance
 for the loopback names, written into the generated Android project by
 `scripts/ci/android-proof-cleartext.mjs`, so no store or OTA build has it. The flow lives
 outside `flows/`, so the device smoke run above never picks it up.
@@ -204,9 +210,8 @@ for each set of native inputs and kept in GitHub's cache. The key is the staging
 (`scripts/staging-runtime.mjs`), the same answer that decides whether an over-the-air update reaches
 a phone, plus the modules autolinking leaves out and the scripts that build the base. Every walk then puts its own tree's JS, assets and app config into the base with
 `@expo/repack-app` (`scripts/ci/emulator-repack.mjs`). A push to `main` that changes the phone app or
-the lockfile runs the `seed` leg, which builds the base when `main` has none, because a pull request
-can read only its own caches and `main`'s. A pull request that changes a native input compiles its
-own base, about 13 minutes more. What it measured as a one-day
+the lockfile walks nothing: it builds the base when `main` has none, so a deploy finds it. A walk
+that finds no base compiles its own, about 13 minutes more. What it measured as a one-day
 proof: [#8066](https://github.com/frapplive/Frapp/issues/8066).
 
 ## Unit tests

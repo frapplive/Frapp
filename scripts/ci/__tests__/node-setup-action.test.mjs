@@ -70,6 +70,10 @@ const EXCEPTIONS = [
   "ring-proof.yml",
 ];
 
+// Sets Node up through the action, then moves to the commit it walks and installs
+// that commit's own lockfile, where the action would load from the moved tree (#8687).
+const MOVED_TREE_INSTALLS = ["mobile-emulator-proof.yml"];
+
 const INSTALL_MODES = ["ci", "none", "omit-dev"];
 
 const codeLines = (text) => text.split(/\r?\n/).filter((l) => !/^\s*#/.test(l));
@@ -227,6 +231,7 @@ describe("node-setup call sites", () => {
 
   it("nothing outside the action and the exceptions hand-writes the install", () => {
     const offenders = guardedFiles()
+      .filter((f) => !MOVED_TREE_INSTALLS.some((name) => f.name === `.github/workflows/${name}`))
       .flatMap((f) =>
         shellLines(f.text)
           .filter(runsInstall)
@@ -253,7 +258,7 @@ describe("node-setup call sites", () => {
   // `snapshot`, which go on to hold the base-sync App token and `actions:
   // write`) installs through node-setup like any other.
   it("in an exception file, only a job on another commit hand-writes the install or setup-node", () => {
-    const offenders = EXCEPTIONS.flatMap((file) => {
+    const offenders = [...EXCEPTIONS, ...MOVED_TREE_INSTALLS].flatMap((file) => {
       const text = readFileSync(join(WORKFLOW_DIR, file), "utf8");
       // As in the exception test above: a path-limited overlay leaves
       // `.github/actions` where it was, so it doesn't make a job an exception.

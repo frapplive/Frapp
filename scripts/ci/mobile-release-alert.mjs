@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Emails the owner when an app release run fails: the Staging app workflow
 // (`staging-app.yml`, after every staging deploy), Deploy production's app
-// release (its `mobile-plan`, `mobile` and `ota` jobs), and the desktop apps'
+// release (its `mobile-plan`, `walk`, `mobile` and `ota` jobs), and the desktop apps'
 // releases (`desktop-release.yml`, and Deploy production's `desktop` job,
 // #6409).
 //
@@ -99,7 +99,7 @@ export const STAGING_APP_CONFIG = {
   closesOn: "the next automatic (or `build: auto`) Staging app run in which every job that ran succeeds",
 };
 
-/** Deploy production's app release: `deploy-production.yml`'s `mobile-plan`, `mobile` and `ota`. */
+/** Deploy production's app release: `deploy-production.yml`'s `mobile-plan`, `walk`, `mobile` and `ota`. */
 export const PRODUCTION_MOBILE_CONFIG = {
   name: "production-mobile",
   workflowLabel: "Deploy production",
@@ -109,6 +109,7 @@ export const PRODUCTION_MOBILE_CONFIG = {
   gateJob: "mobile-plan",
   jobs: {
     "mobile-plan": "decide the app release (OTA update or store build)",
+    walk: "open the shipped app on an Android emulator, sign in and send a message, so no phone got the update",
     mobile: "build the shipped commit for the stores and upload it",
     ota: "publish the shipped commit as an OTA update to the `production` channel",
   },
@@ -123,7 +124,10 @@ export const PRODUCTION_MOBILE_CONFIG = {
     "The web and the API shipped, but the store build or the OTA update did not, so installed apps " +
     "are behind what production serves until a later Deploy production releases the app.",
   howToFix:
-    `Open the failed step's log from the run link. A store upload that failed can be retried with ` +
+    `Open the failed step's log from the run link. For a failed \`walk\`, the run's \`emulator-proof\` ` +
+    `artifact has the screen it stopped on: if the app is broken, fix it and the next deploy walks the fix; ` +
+    `if the machine failed, choose "Re-run failed jobs" on that run, which walks and publishes again and ` +
+    `deploys nothing. A store upload that failed can be retried with ` +
     `Retry a store upload; an iOS build that fails on a provisioning profile capability needs the ` +
     `owner's interactive \`npm run eas -- credentials --platform ios\` on the \`production\` profile ` +
     `(${MOBILE_DOC} § 6.6).`,
