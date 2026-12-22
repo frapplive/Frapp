@@ -21,7 +21,6 @@ import { ChatReactionService } from '../../application/services/chat-reaction.se
 import { ChatReactionNotifyService } from '../../application/services/chat-reaction-notify.service';
 import { CHAT_REACTION_PUSH_REPOSITORY } from '#domain/repositories/chat-reaction-push.repository.interface';
 import { SupabaseChatReactionPushRepository } from '../../infrastructure/supabase/repositories/supabase-chat-reaction-push.repository';
-import { ChatBookmarkService } from '../../application/services/chat-bookmark.service';
 import { ChatReportService } from '../../application/services/chat-report.service';
 import { ChatSidebarService } from '../../application/services/chat-sidebar.service';
 import { ChatThreadService } from '../../application/services/chat-thread.service';
@@ -62,7 +61,6 @@ import { SupabaseChatMessageActionRepository } from '../../infrastructure/supaba
 import { SupabaseChatMessageAttachmentRepository } from '../../infrastructure/supabase/repositories/supabase-chat-message-attachment.repository';
 import { SupabaseMessageReactionRepository } from '../../infrastructure/supabase/repositories/supabase-message-reaction.repository';
 import { SupabaseReadReceiptRepository } from '../../infrastructure/supabase/repositories/supabase-read-receipt.repository';
-import { SupabaseChatMessageBookmarkRepository } from '../../infrastructure/supabase/repositories/supabase-chat-message-bookmark.repository';
 import { SupabaseChatMessageReportRepository } from '../../infrastructure/supabase/repositories/supabase-chat-message-report.repository';
 import { SupabaseChatSidebarRepository } from '../../infrastructure/supabase/repositories/supabase-chat-sidebar.repository';
 import {
@@ -73,7 +71,6 @@ import {
   CHAT_MESSAGE_ATTACHMENT_REPOSITORY,
   MESSAGE_REACTION_REPOSITORY,
   CHANNEL_READ_RECEIPT_REPOSITORY,
-  CHAT_MESSAGE_BOOKMARK_REPOSITORY,
 } from '#domain/repositories/chat.repository.interface';
 import { CHAT_MESSAGE_REPORT_REPOSITORY } from '#domain/repositories/chat-moderation.repository.interface';
 import { CHAT_SIDEBAR_REPOSITORY } from '#domain/repositories/chat-sidebar.repository.interface';
@@ -130,6 +127,7 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
     ChatController,
     // A member's own answers to a form card (#3926 step 3).
     ChatFormController,
+    // Retired routes, kept only for the mobile builds already in the stores.
     ChatBookmarkController,
     // Report and block (#2257) live beside chat rather than in a module of
     // their own: both need `ChannelAccessService` and `MEMBER_REPOSITORY`,
@@ -138,19 +136,18 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
     ChatReportController,
     ChatBlockController,
     // A member's own sidebar arrangement (#2877), at its own root for the
-    // reason bookmarks are.
+    // reason its docblock gives.
     ChatSidebarController,
     ChatThreadController,
     MemberThreadController,
-    // Chat backgrounds (#3973), at their own root for the reason bookmarks are.
+    // Chat backgrounds (#3973), at their own root for the same reason.
     ChatBackgroundController,
     ChatOrderController,
-    // The Important strip (#4186), for the reason bookmarks are separate.
+    // The Important strip (#4186), at its own root too.
     ChatImportantController,
     // GIF search for the composer's picker (#4631).
     GifController,
-    // A member's own scheduled messages (#4956), for the reason bookmarks are
-    // separate.
+    // A member's own scheduled messages (#4956).
     ChatScheduledMessageController,
   ],
   providers: [
@@ -221,14 +218,11 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
       provide: CHAT_FORM_RESPONSE_REPOSITORY,
       useClass: SupabaseChatFormResponseRepository,
     },
-    // Bookmarks (#462) share this module's wiring but not `ChatService` — see
-    // the service's own docblock for why they are a separate class.
-    ChatBookmarkService,
-    // Member-side moderation (#2257). A separate service for the same reason
-    // bookmarks are: it shares the authorization seam with the chat hot path
-    // and nothing else. `ChatBlockService` is NOT provided here — it comes from
-    // `ChatBlockModule` above, so the push worker and search resolve the same
-    // instance of the same rule.
+    // Member-side moderation (#2257). A service of its own: it shares the
+    // authorization seam with the chat hot path and nothing else.
+    // `ChatBlockService` is NOT provided here: it comes from `ChatBlockModule`
+    // above, so the push worker and search resolve the same instance of the
+    // same rule.
     ChatReportService,
     // Sidebar arrangement (#2877): shares the channel-access seam and the
     // category repository, nothing of the chat hot path.
@@ -287,10 +281,6 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
       useClass: SupabaseReadReceiptRepository,
     },
     {
-      provide: CHAT_MESSAGE_BOOKMARK_REPOSITORY,
-      useClass: SupabaseChatMessageBookmarkRepository,
-    },
-    {
       provide: CHAT_MESSAGE_REPORT_REPOSITORY,
       useClass: SupabaseChatMessageReportRepository,
     },
@@ -319,7 +309,6 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
     ChatMentionService,
     GifService,
     ChatBackgroundService,
-    ChatBookmarkService,
     // The task chip's read, `GET /v1/tasks/mentions` (TaskModule, #6485).
     TaskMentionService,
     // Member removal and account deletion discard the uploads of the

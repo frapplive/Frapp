@@ -25,8 +25,6 @@ function tell(line: string) {
  * model (`@repo/hooks/chapter-intelligence-settings`). Every officer who
  * opens it reads them; only the president changes them. A failed save says
  * so in a toast and the switch stays where the server has it.
- *
- * Diagnostics stays on web only, as today (Paul, 2026-11-27).
  */
 export function ChapterIntelligenceScreen({
   straight = false,

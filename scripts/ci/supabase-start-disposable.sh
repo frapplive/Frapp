@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 # Start the disposable Supabase stack a CI job applies migrations to (#2609).
 #
-# Five jobs start one: migration-drift-gate.yml's `migration-replay` (a required
+# Four jobs start one: migration-drift-gate.yml's `migration-replay` (a required
 # check on every PR that touches supabase/migrations/), _deploy.yml's
 # production rehearsal, ci.yml's `api-integration-tests` (#1568, the API's
-# live-PostgREST suite), and ci.yml's two walks of the web app, `web-app-walk`
-# (#8054) and `web-request-budget` (#7604), which also need auth, storage (the
-# demo seed uploads files) and realtime (the app they walk subscribes). All
-# call this script, so they start the same stack.
+# live-PostgREST suite), and ci.yml's `web-app-walk` (#8054), whose walks also
+# need auth, storage (the demo seed uploads files) and realtime (the app they
+# walk subscribes). All call this script, so they start the same stack.
 # The exclusion list is part of what a rehearsal rehearses, and a second copy of
 # it would be a different rehearsal.
 #
@@ -26,7 +25,7 @@
 # The other failure is the host refusing one of the stack's ports: "failed to
 # bind host port 0.0.0.0:54322/tcp: address already in use", on a runner
 # nothing else has started a container on (#8385). It ended 3 of
-# `web-request-budget`'s 134 runs between 2026-12-14 and 2026-12-16 and
+# the budget walk's 134 runs between 2026-12-14 and 2026-12-16 and
 # `web-app-walk` on 2026-12-20 and 12-21, each time on the database, the first
 # container started, seconds after the image pulls, and each time for every
 # retry (about 40 s). The cause: the stack's ports sit inside Linux's range

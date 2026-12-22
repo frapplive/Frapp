@@ -175,10 +175,9 @@ export interface ReportedAttachmentWithUrl extends ReportedAttachmentSummary {
  * What actually leaves the report repository: the row **without**
  * `reporter_user_id`.
  *
- * A separate type rather than reusing {@link ChatMessageReport}, for the same
- * reason `ChatMessageBookmarkRef` exists — the repository strips the column on
- * every exit, and a return type that still promised it would be a lie the
- * compiler enforced.
+ * A separate type rather than reusing {@link ChatMessageReport}: the
+ * repository strips the column on every exit, and a return type that still
+ * promised it would be a lie the compiler enforced.
  *
  * The strip itself is the contract's "the reporter is never disclosed to the
  * reported member" made structural. The officer queue is chapter-wide and a

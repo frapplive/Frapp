@@ -18,7 +18,7 @@ import type { ActService } from '../../application/services/act/act.service';
  * Frapp AI keeps up with what a member can do to a task or an event (#6311,
  * Paul 2026-11-30: "it can do anything basically that the human would be
  * able to do in the same scenario"). `spec/behavior/ai.md` § What Frapp AI
- * can do to a task or an event is the readable table; this file is the
+ * can do to a task or an event is the rule; this file is the
  * field-by-field record, and the guard that keeps it true.
  *
  * Every field of the task, task-up-for-grabs and event create and update
@@ -30,7 +30,7 @@ import type { ActService } from '../../application/services/act/act.service';
  *   it either.
  * - `read`: a GET route an Ask read tool answers.
  * - `gap`: not covered yet; the sub-issue of #6311 that covers it. Covering
- *   it means changing the entry here and the row in `ai.md`.
+ *   it means changing the entry here.
  * - `excluded`: left out on purpose, and why.
  *
  * **A new field or route fails this spec until it gets an entry.** For the
@@ -446,7 +446,7 @@ describe('Frapp AI keeps up with what a member can do to a task or an event (#63
     ({ actual, table }) => {
       // A failure here: add the new field or route to this file's table as
       // covered (`arg`), a `gap` with its sub-issue of #6311, or `excluded`
-      // with the reason, and to `spec/behavior/ai.md`'s table.
+      // with the reason.
       expect(Object.keys(table).sort()).toEqual(actual());
     },
   );

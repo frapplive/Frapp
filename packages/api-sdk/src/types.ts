@@ -1515,8 +1515,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Generate a signed upload URL for a chat file attachment */
+        /** Generate a signed upload URL for one chat file attachment. Kept for app builds already in the stores; current clients use upload-urls */
         post: operations["ChatController_requestUploadUrl_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/channels/{id}/upload-urls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Signed upload URLs for every file of one pick, at most as many as a message carries, in the order asked */
+        post: operations["ChatController_requestUploadUrls_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1638,7 +1655,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the caller's own bookmarked messages in this chapter */
+        /**
+         * Deprecated: always empty (saved messages were taken out)
+         * @deprecated
+         */
         get: operations["ChatBookmarkController_listBookmarks_v1"];
         put?: never;
         post?: never;
@@ -1657,9 +1677,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Bookmark a message (idempotent) */
+        /**
+         * Gone: saved messages were taken out
+         * @deprecated
+         */
         post: operations["ChatBookmarkController_bookmarkMessage_v1"];
-        /** Remove the caller’s bookmark (idempotent) */
+        /**
+         * Deprecated: does nothing (saved messages were taken out)
+         * @deprecated
+         */
         delete: operations["ChatBookmarkController_unbookmarkMessage_v1"];
         options?: never;
         head?: never;
@@ -8323,7 +8349,7 @@ export interface paths {
         };
         /**
          * What Ask needs to know before the first question
-         * @description Whether questions and answers are being kept by the beta diagnostics window, which a client must show before it sends a question.
+         * @description Phones already in the stores ask this when Ask opens and show a line when `saved_until` is set. Nothing keeps a question or an answer that way any more, so it is always null.
          */
         get: operations["AskController_status_v1"];
         put?: never;
@@ -8393,30 +8419,6 @@ export interface paths {
          */
         post: operations["AskController_cleanDictation_v1"];
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/ai/ask/diagnostics": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Turn on the beta diagnostics window (president only)
-         * @description The president’s yes: for 14 days from now, questions asked in Ask and their answers are kept, encrypted, for the Frapp team. Offered to one chapter only. The end date is fixed; the window turns itself off and deletes what it kept. Recorded in the audit log.
-         */
-        post: operations["AskController_startDiagnostics_v1"];
-        /**
-         * Turn off the beta diagnostics window (president only)
-         * @description Ends the window now and deletes everything it kept. Recorded in the audit log.
-         */
-        delete: operations["AskDiagnosticsStopController_stopDiagnostics_v1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -9282,7 +9284,7 @@ export interface paths {
         };
         /**
          * What a client's first screen reads, in one request
-         * @description The reads a client's first screen makes (the user, chapters, current chapter, permissions, settings, legal acceptance, What's new, channels and their unread counts, categories, notification levels, mention roles, sidebar, blocks, default background, GIF availability, bookmarks, roles, events, geofences, documents, whether any document exists, roster and the first inbox page), in one request (#4709). Each section is exactly the body of the route it names, `null` when that read failed, and absent when `include` left it out; read such a section from its own route.
+         * @description The reads a client's first screen makes (the user, chapters, current chapter, permissions, settings, legal acceptance, What's new, channels and their unread counts, categories, notification levels, mention roles, sidebar, blocks, default background, GIF availability, roles, events, geofences, documents, whether any document exists, roster and the first inbox page), in one request (#4709). Each section is exactly the body of the route it names, `null` when that read failed, and absent when `include` left it out; read such a section from its own route.
          */
         get: operations["BootstrapController_getBootstrap_v1"];
         put?: never;
@@ -11174,6 +11176,28 @@ export interface components {
             preview_storage_path?: string;
             /** @description Only for a video: the same object for a resumable upload, which survives a dropped connection. Use it or upload_url, not both. */
             resumable?: components["schemas"]["ChatResumableUploadDto"];
+        };
+        ChatUploadFileDto: {
+            /** @description Original filename */
+            filename: string;
+            /** @description MIME content type (e.g. image/png) */
+            content_type: string;
+            /** @description File size in bytes, if known. Rejected server-side against the upload size ceiling when present. */
+            size_bytes?: number;
+            /** @description Also mint an upload URL for a smaller JPEG copy of this photo, which readers draw in the timeline, or for a video’s first frame. Ignored unless content_type is an image or a video. */
+            with_preview?: boolean;
+            /** @description A video’s length in whole seconds, as the client measured it. Required for a video, with size_bytes, and refused under 1; ignored for any other file. */
+            duration_seconds?: number;
+        };
+        RequestChatUploadUrlsDto: {
+            /** @description Every file of one pick, at most as many as a message carries. The answer’s tickets are in the same order. */
+            files: components["schemas"]["ChatUploadFileDto"][];
+            /** @description The file is for a reply inside a message thread (#3785). Authorizes as a thread write, which a read-only channel allows, so mint and send agree for a thread reply under an announcement. */
+            for_thread?: boolean;
+        };
+        ChatUploadTicketsDto: {
+            /** @description One per file asked for, in the same order. */
+            tickets: components["schemas"]["ChatUploadUrlResponseDto"][];
         };
         ChannelReadStampDto: {
             /** Format: uuid */
@@ -15996,6 +16020,11 @@ export interface components {
             follow_up_user_id: string | null;
             follow_up_user_name: string | null;
             /**
+             * Format: uuid
+             * @description The other prospect of the same name, one added by hand and one from the sign-up form, until a member merges them or says they are different people (`/v1/rush/candidates/{id}/form/namesake`). Null for everyone else.
+             */
+            possible_duplicate_id: string | null;
+            /**
              * @description The bid’s full state; `bid_status` is its two-value form for shipped clients. A recorded acceptance stays `extended`, with `bid_acceptance_recorded_at` set, until it is confirmed.
              * @enum {string}
              */
@@ -18897,24 +18926,12 @@ export interface components {
              */
             announcement_seen?: true;
         };
-        AskDiagnosticsDto: {
-            /** @description Whether this chapter is the one the beta diagnostics window may be turned on for. */
-            offered: boolean;
-            /** @description Whether the caller may turn it on or off: the chapter’s president. */
-            can_change: boolean;
-            /**
-             * Format: date-time
-             * @description When the open window ends, or null when nothing is being kept.
-             */
-            ends_at: string | null;
-        };
         AskStatusDto: {
             /**
              * Format: date-time
-             * @description While the beta diagnostics window is on for this chapter: questions and answers in Ask are kept until this time, and the client must say so before a question is sent. Null when nothing is kept.
+             * @description Always null. Kept because phones already in the stores read it when Ask opens.
              */
             saved_until: string | null;
-            diagnostics: components["schemas"]["AskDiagnosticsDto"];
         };
         AskSuggestionDto: {
             /**
@@ -18979,8 +18996,6 @@ export interface components {
              * @example What do the bylaws say about quorum?
              */
             question: string;
-            /** @description True when the client showed the "answers are being saved" line before sending. An exchange is kept by the beta diagnostics window only when this is true. */
-            saved_notice_shown?: boolean;
             /** @description The conversation before this question, oldest first, so a follow-up is understood. The client holds the conversation and sends it; the server does not read a saved chat (`conversation_id`) back as history. */
             history?: components["schemas"]["AskHistoryTurnDto"][];
             /** @description True when the client can show a proposal card. Then, for a caller who also holds `ai:act` and `members:view`, words that ask for something to be done end the stream with a `proposal` event in place of `done`. Nothing is changed by it: the card is confirmed with `POST /v1/ai/suggestions/{id}/accept`. */
@@ -18992,7 +19007,7 @@ export interface components {
             /** @description True when the client, with `card_shapes`, draws the cards that change an existing event (`agenda_items` and `event_change`, #7997). Without it Ask is not offered them. */
             card_edits?: boolean;
             /**
-             * @description Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer. A question from `chat_private` is never kept in the beta diagnostics window, whatever `saved_notice_shown` says, because a channel shows no notice. No door writes to a channel: this route never posts a message.
+             * @description Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer. No door writes to a channel: this route never posts a message.
              * @enum {string}
              */
             door?: "ask" | "chat_private";
@@ -20030,7 +20045,10 @@ export interface components {
             chat_background_default?: components["schemas"]["ChapterChatBackgroundResponseDto"] | null;
             /** @description As `GET /v1/gifs/availability`. */
             gif_availability?: components["schemas"]["GifAvailabilityDto"] | null;
-            /** @description As `GET /v1/bookmarks`. */
+            /**
+             * @deprecated
+             * @description Always empty: saved messages were taken out (#8308). Kept for phone builds already in stores.
+             */
             bookmarks?: components["schemas"]["BookmarkDto"][] | null;
             /** @description As `GET /v1/roles`. */
             roles?: {
@@ -23608,6 +23626,40 @@ export interface operations {
             };
         };
     };
+    ChatController_requestUploadUrls_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestChatUploadUrlsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatUploadTicketsDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     ChatController_markRead_v1: {
         parameters: {
             query?: {
@@ -23937,6 +23989,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BookmarkRefDto"];
                 };
+            };
+            /** @description Saved messages are no longer in Frapp. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {
@@ -38594,97 +38653,6 @@ export interface operations {
                 content?: never;
             };
             /** @description AI is off on this server (`ai.not_available`). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    AskController_startDiagnostics_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AskDiagnosticsDto"];
-                };
-            };
-            /** @description The caller is not the chapter’s president (`ai.ask.diagnostics.president_only`). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description AI is off (`ai.not_available`), or the window is not offered to this chapter (`ai.ask.diagnostics.not_offered`). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description A window is already on (`ai.ask.diagnostics.already_on`). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    AskDiagnosticsStopController_stopDiagnostics_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AskDiagnosticsDto"];
-                };
-            };
-            /** @description The caller is not the chapter’s president (`ai.ask.diagnostics.president_only`). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description No window is open and none is offered to this chapter (`ai.ask.diagnostics.not_offered`). Answers the same whether or not AI is on. */
             404: {
                 headers: {
                     [name: string]: unknown;

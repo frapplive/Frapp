@@ -11,6 +11,12 @@ import {
   type DatedAsset,
 } from "@/lib/photo-capture-date";
 import { trackUpload } from "@/lib/uploads-in-flight";
+import {
+  abortable,
+  chatPickLinks,
+  chatUploadLink,
+  type RequestChatUploadUrls,
+} from "@repo/hooks/pick-upload-links";
 import { CHAT_FILE_LIMIT } from "@repo/chat-core/attachments";
 import { definitiveRefusalMessage } from "@repo/chat-core/chat-client";
 import {
@@ -29,19 +35,18 @@ import {
 /**
  * Pick photos and put each in the bucket, returning the claim a send carries.
  *
- * This is the mobile half of the upload path web has had since the chat
- * rework; `apps/web/components/chat/composer.tsx`'s `handleAttach` is the
- * shape being ported, and the three wire steps are identical — mint a signed
- * URL, PUT the bytes, hand back an `OutboxAttachment` for the send to claim.
- * Nothing changes server-side for this: `POST /v1/channels/{id}/upload-url`
- * already authorizes with the same `assertChannelAccess(… 'post')` the send
- * uses, and `ChatAttachmentService.persistAttachments` already turns a claimed
- * `storage_path` into a `chat_message_attachments` row.
+ * The same three wire steps as web's (`apps/web/lib/chat/chat-upload.ts`):
+ * mint a signed URL, PUT the bytes, hand back an `OutboxAttachment` for the
+ * send to claim. `POST /v1/channels/{id}/upload-urls` mints a whole pick's
+ * links at once (#8530) and authorizes with the same
+ * `assertChannelAccess(… 'post')` the send uses, and
+ * `ChatAttachmentService.persistAttachments` turns a claimed `storage_path`
+ * into a `chat_message_attachments` row.
  *
  * ## Why this is not a hook
  *
  * The signed-URL mint is a TanStack mutation the calling screen already holds,
- * so it arrives as {@link RequestUploadUrl} rather than being called here.
+ * so it arrives as {@link RequestUploadUrls} rather than being called here.
  * That keeps this module a plain async function: testable without a renderer,
  * and callable from a handler rather than only from a component body.
  *
@@ -98,19 +103,8 @@ import {
  * writes none of them, and the API strips what they might carry.
  */
 
-/** The mutation the screen already holds, narrowed to what this needs. */
-export type RequestUploadUrl = (args: {
-  id: string;
-  body: {
-    filename: string;
-    content_type: string;
-    size_bytes?: number;
-    with_preview?: boolean;
-    for_thread?: boolean;
-  };
-  /** Stops a link still waiting out the upload limit (#8530). */
-  signal?: AbortSignal;
-}) => Promise<unknown>;
+/** The pick's upload links, in one request (#8530). */
+export type RequestUploadUrls = RequestChatUploadUrls;
 
 export type AttachmentPickResult =
   /** The member backed out of the picker, or declined the library. */
@@ -580,7 +574,9 @@ export type CameraRefusal =
  * its own Retake and Use Photo, on iOS and on Android's camera apps, so what
  * comes back is a shot the member already chose to use.
  */
-async function launchCamera(cropSquare = false): Promise<
+async function launchCamera(
+  cropSquare = false,
+): Promise<
   | { status: "cancelled" }
   | CameraRefusal
   | { status: "picked"; asset: LibraryAsset }
@@ -777,6 +773,21 @@ export async function pickImages(
   }
 }
 
+/** What a link for `image` is asked with, and its preview copy's. */
+export function signedUploadBody(
+  image: PickedImage,
+  previewUri: string | null = null,
+): Parameters<RequestSignedUpload>[0] {
+  return {
+    filename: image.filename,
+    content_type: image.contentType,
+    // Declared so the API's own 25 MB check runs and answers with a
+    // readable 400 instead of the bucket's raw one.
+    size_bytes: image.byteSize,
+    ...(previewUri ? { with_preview: true } : {}),
+  };
+}
+
 /**
  * PUT a picked photo to a freshly minted signed URL. Never throws: a refused
  * mint or a failed PUT comes back as a sentence.
@@ -799,14 +810,7 @@ async function uploadPickedImageUntracked(
   onProgress?: UploadProgress,
 ): Promise<Exclude<ImageUploadResult, { status: "cancelled" }>> {
   try {
-    const ticket = await requestUploadUrl({
-      filename: image.filename,
-      content_type: image.contentType,
-      // Declared so the API's own 25 MB check runs and answers with a
-      // readable 400 instead of the bucket's raw one.
-      size_bytes: image.byteSize,
-      ...(previewUri ? { with_preview: true } : {}),
-    });
+    const ticket = await requestUploadUrl(signedUploadBody(image, previewUri));
     const { signedUrl, storagePath } = readSignedUpload(ticket);
     const previewTicket = previewUri ? readPreviewUpload(ticket) : null;
 
@@ -1148,23 +1152,20 @@ export async function recoverChatPhotos(
   }
 }
 
+/** A chat photo ready to go up: the bytes, and what readers draw first. */
+export type PreparedChatPhoto = {
+  status: "ready";
+  image: PickedImage;
+  described: Awaited<ReturnType<typeof describeChatPhoto>>;
+};
+
 /**
- * Prepare one picked photo (transcode or shrink, then gate) and PUT it to a
- * signed URL minted for `channelId`, returning the claim a send carries.
- * Never throws: every failure is a sentence for the photo's tile.
+ * Prepare one picked photo (transcode or shrink, then gate) and describe the
+ * bytes it will send. Never throws: a failure is a sentence for its tile.
  */
-export async function uploadChatPhoto(
-  channelId: string,
+export async function prepareChatPhoto(
   photo: PickedChatPhoto,
-  requestUploadUrl: RequestUploadUrl,
-  /** Told how much of the photo has gone up, 0 to 1, for its ring. */
-  onProgress?: UploadProgress,
-  /**
-   * `forThread` when uploading for a thread reply; `signal` aborts when the
-   * photo is removed, so its link stops waiting out the upload limit.
-   */
-  options?: { forThread?: boolean; signal?: AbortSignal },
-): Promise<AttachmentPickResult> {
+): Promise<PreparedChatPhoto | { status: "refused"; reason: string }> {
   const prepared = await preparePickedPhoto(photo, {
     kind: "document",
     copy: CHAT_COPY,
@@ -1177,15 +1178,28 @@ export async function uploadChatPhoto(
     prepared.image.uri,
     prepared.image.contentType,
   );
-  const forThread = options?.forThread === true;
+  return { status: "ready", image: prepared.image, described };
+}
+
+/** What a prepared photo's link is asked with. */
+export function chatPhotoUploadBody(prepared: PreparedChatPhoto) {
+  return signedUploadBody(prepared.image, prepared.described.previewUri);
+}
+
+/**
+ * PUT a prepared photo with the link `ticket` brings, returning the claim a
+ * send carries. Never throws: every failure is a sentence for its tile.
+ */
+export async function sendChatPhoto(
+  prepared: PreparedChatPhoto,
+  ticket: () => Promise<unknown>,
+  /** Told how much of the photo has gone up, 0 to 1, for its ring. */
+  onProgress?: UploadProgress,
+): Promise<AttachmentPickResult> {
+  const { described } = prepared;
   const result = await uploadPickedImage(
     prepared.image,
-    (body) =>
-      requestUploadUrl({
-        id: channelId,
-        body: forThread ? { ...body, for_thread: true } : body,
-        signal: options?.signal,
-      }),
+    ticket,
     described.previewUri,
     undefined,
     onProgress,
@@ -1200,4 +1214,116 @@ export async function uploadChatPhoto(
       thumbhash: described.thumbhash,
     },
   };
+}
+
+/**
+ * One picked photo on its own (a retry): prepare it, ask for its link as a
+ * list of one, and PUT it. Never throws: every failure is a sentence for the
+ * photo's tile. A whole pick asks once for all its links (`composer-attach`).
+ */
+export async function uploadChatPhoto(
+  channelId: string,
+  photo: PickedChatPhoto,
+  requestUploadUrls: RequestUploadUrls,
+  /** Told how much of the photo has gone up, 0 to 1, for its ring. */
+  onProgress?: UploadProgress,
+  /**
+   * `forThread` when uploading for a thread reply; `signal` aborts when the
+   * photo is removed, so its link stops waiting out the upload limit.
+   */
+  options?: { forThread?: boolean; signal?: AbortSignal },
+): Promise<AttachmentPickResult> {
+  const prepared = await prepareChatPhoto(photo);
+  if (prepared.status !== "ready") return prepared;
+  return sendChatPhoto(
+    prepared,
+    () =>
+      chatUploadLink(
+        requestUploadUrls,
+        channelId,
+        chatPhotoUploadBody(prepared),
+        {
+          forThread: options?.forThread,
+          signal: options?.signal,
+        },
+      ),
+    onProgress,
+  );
+}
+
+/**
+ * A pick's uploads, one per photo for its tile to run when its turn comes.
+ * The photos are prepared one at a time as soon as the pick lands, and their
+ * links asked for in one request once the last is ready (Paul, 2026-12-21,
+ * #8530: the link route allows ten requests a minute, and a message holds
+ * ten photos). That runs outside the box's upload slots, which only the PUTs
+ * wait for, so a photo still waiting for a slot can't hold up the pick's
+ * request; one at a time also keeps a ten-photo pick to one full-size photo
+ * in memory. A photo's second run (a retry) asks for a link of its own, since
+ * the pick's may have been spent on the try that failed. Never rejects.
+ */
+export function uploadChatPick(
+  channelId: string,
+  picked: readonly PickedChatPhoto[],
+  requestUploadUrls: RequestUploadUrls,
+  options?: {
+    forThread?: boolean;
+    /**
+     * One per photo, aborted when that photo is removed: a photo removed
+     * before its turn drops out of the pick's request, and the request is
+     * never sent (or is stopped) once every photo is gone.
+     */
+    removed?: readonly AbortSignal[];
+  },
+): Array<
+  (
+    onProgress: UploadProgress | undefined,
+    signal: AbortSignal,
+  ) => Promise<AttachmentPickResult>
+> {
+  const forThread = options?.forThread === true;
+  const pick = chatPickLinks(
+    picked.length,
+    channelId,
+    forThread,
+    requestUploadUrls,
+  );
+  let before: Promise<unknown> = Promise.resolve();
+  return picked.map((photo, index) => {
+    const prepared = before.then(() => prepareChatPhoto(photo));
+    before = prepared;
+    const ticket = prepared.then((ready) => {
+      if (ready.status === "ready") {
+        return pick.mint(
+          index,
+          chatPhotoUploadBody(ready),
+          options?.removed?.[index],
+        );
+      }
+      pick.drop(index);
+      return null;
+    });
+    // Heard only once the photo's turn comes; a photo removed first never
+    // listens, so its failure is not left unhandled.
+    ticket.catch(() => undefined);
+    let first = true;
+    return async (onProgress, signal) => {
+      if (!first) {
+        return uploadChatPhoto(
+          channelId,
+          photo,
+          requestUploadUrls,
+          onProgress,
+          {
+            forThread,
+            signal,
+          },
+        );
+      }
+      first = false;
+      const ready = await prepared;
+      if (ready.status !== "ready") return ready;
+      return sendChatPhoto(ready, () => abortable(ticket, signal), onProgress);
+    };
+  });
 }

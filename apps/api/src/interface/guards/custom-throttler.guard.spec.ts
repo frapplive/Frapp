@@ -1344,6 +1344,12 @@ describe('CustomThrottlerGuard', () => {
         10,
       ),
       route(
+        'POST /channels/:id/upload-urls',
+        ChatController,
+        CT.requestUploadUrls,
+        10,
+      ),
+      route(
         'POST /chapters/current/logo-url',
         ChapterController,
         CP.requestLogoUploadUrl,

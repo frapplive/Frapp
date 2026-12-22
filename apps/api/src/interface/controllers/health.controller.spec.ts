@@ -14,6 +14,9 @@ import { StripePriceAccountMismatchError } from '../../infrastructure/billing/st
 jest.mock('@sentry/nestjs', () => ({
   captureException: jest.fn(),
   captureMessage: jest.fn(),
+  // Runs the probe; that it leaves no span is checked against the real SDK in
+  // `health.controller.sentry.spec.ts`.
+  suppressTracing: jest.fn(<T>(callback: () => T): T => callback()),
 }));
 
 describe('HealthController', () => {

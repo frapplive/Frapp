@@ -216,20 +216,19 @@ function calendarTaskState(
 } | null {
   const served = str(row, "status");
   const stored = str(row, "stored_status");
-  // Overdue by the member's own day (#5774): the server calls a task with
-  // only a date overdue once that date ends in UTC, the evening here.
-  const status =
-    served === "OVERDUE"
-      ? localTaskStatus(
-          {
-            status: "OVERDUE",
-            stored_status: isTaskStatus(stored) ? stored : undefined,
-            due_date: str(row, "due_date"),
-            due_at: str(row, "due_at"),
-          },
-          now,
-        )
-      : served;
+  // Overdue by the member's own day (#5774): the server ends the day where
+  // the assignee is (#8008), which can be before or after it ends here.
+  const status = isTaskStatus(served)
+    ? localTaskStatus(
+        {
+          status: served,
+          stored_status: isTaskStatus(stored) ? stored : undefined,
+          due_date: str(row, "due_date"),
+          due_at: str(row, "due_at"),
+        },
+        now,
+      )
+    : served;
   if (status === "COMPLETED") {
     const confirmed =
       row.points_awarded === true || str(row, "confirmed_at") !== null;

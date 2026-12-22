@@ -45,7 +45,7 @@ import {
  * The caller's own scheduled chat messages (#4956;
  * `spec/behavior/chat/README.md` § Scheduled messages).
  *
- * A root of its own, like bookmarks, so nothing here depends on route order
+ * A root of its own, so nothing here depends on route order
  * under `@Controller('channels')`. The guard chain matches `ChatController`,
  * `@FreeTier()` included. Every route reads or changes only the caller's own
  * rows, and none takes a user id; whether they may post in the channel is

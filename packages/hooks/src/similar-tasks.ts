@@ -1,6 +1,11 @@
 import { useMemo, useState } from "react";
 import { similarTask } from "@repo/validation";
-import { isTaskStatus, taskDueLine, taskStatusLabel } from "./task-card";
+import {
+  isTaskStatus,
+  localTaskStatus,
+  taskDueLine,
+  taskStatusLabel,
+} from "./task-card";
 import { useTasks, type TaskStatus } from "./use-tasks";
 
 /**
@@ -15,8 +20,11 @@ export interface ExistingTask {
   id: string;
   title: string;
   status: TaskStatus;
+  stored_status?: TaskStatus;
   /** When it is due: the moment when there is one, else the day. */
   due: string | null;
+  /** Whether `due` is a moment rather than a day. */
+  timed?: boolean;
   points_awarded: boolean;
   sent_back_at: string | null;
 }
@@ -44,7 +52,11 @@ export function readExistingTasks(rows: unknown): ExistingTask[] {
       id: r.id,
       title: r.title,
       status: r.status,
+      stored_status: isTaskStatus(r.stored_status)
+        ? r.stored_status
+        : undefined,
       due,
+      timed: typeof r.due_at === "string" && !!r.due_at,
       points_awarded: r.points_awarded === true,
       sent_back_at:
         typeof r.sent_back_at === "string" && r.sent_back_at
@@ -63,7 +75,20 @@ export function existingTaskLine(
   task: ExistingTask,
   now: Date = new Date(),
 ): string {
-  return [taskStatusLabel(task), taskDueLine(task.due, task.status, now)?.text]
+  // By this device's day, as the due's words are.
+  const status = localTaskStatus(
+    {
+      status: task.status,
+      stored_status: task.stored_status,
+      due_date: task.due,
+      due_at: task.timed ? task.due : null,
+    },
+    now,
+  );
+  return [
+    taskStatusLabel({ ...task, status }),
+    taskDueLine(task.due, status, now)?.text,
+  ]
     .filter(Boolean)
     .join(" · ");
 }

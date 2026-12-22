@@ -89,7 +89,6 @@ const CALLS = new Set([
   'rbac.findByChapter',
   'rbac.getEffectivePermissions',
   'retrieval.retrieve',
-  'roles.findByChapterAndSystemKey',
   'tasks.findById',
   'tasks.list',
   'users.findDisplayIdentitiesByIds',
@@ -129,11 +128,8 @@ const CALLS = new Set([
   'store.keepPhotos',
   'store.photoPathsOf',
   'store.photoPathsStillKept',
-  // The officer's diagnostics routes, and the opening examples (in the
-  // route, `suggestions` is `AskSuggestionsService`, which reads).
-  'diagnostics.start',
-  'diagnostics.stop',
-  'diagnostics.view',
+  // The opening examples (in the route, `suggestions` is
+  // `AskSuggestionsService`, which reads).
   'suggestions.suggest',
   'people.resolve',
   // The roles, groups and tiers a proposed task may say it is from (#5473).
@@ -198,16 +194,8 @@ const CALLS = new Set([
   'gateway.generateObject',
   'gateway.streamAgentRound',
   // What asking writes: a proposal card for the asker (nobody is notified),
-  // the diagnostics window's own rows, its audit entries, and the count.
+  // and the count.
   'analytics.track',
-  'auditLog.record',
-  'diagnostics.keep',
-  'store.deleteExchangesByUser',
-  'store.deleteExpiredWindows',
-  'store.deleteWindow',
-  'store.findWindow',
-  'store.insertExchange',
-  'store.openWindow',
   'suggestions.proposeBatch',
   'suggestions.withdrawSource',
   // Ask History (#7363, `ask-history.service.ts`): the asker's own kept
@@ -255,6 +243,7 @@ const CALLS = new Set([
   'act.chatHintOffer',
   'act.draftChatHint',
   'act.proposeChatHint',
+  'channelAccess.assertChannelAccess',
   'channelAccess.assertMessageAccess',
   'suggestions.findRequestKeyed',
   // Logging.

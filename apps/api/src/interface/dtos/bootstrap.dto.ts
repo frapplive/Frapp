@@ -226,7 +226,9 @@ export class BootstrapDto {
     type: BookmarkDto,
     isArray: true,
     nullable: true,
-    description: 'As `GET /v1/bookmarks`.',
+    deprecated: true,
+    description:
+      'Always empty: saved messages were taken out (#8308). Kept for phone builds already in stores.',
   })
   bookmarks?: BookmarkDto[] | null;
 

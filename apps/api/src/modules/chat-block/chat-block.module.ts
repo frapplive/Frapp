@@ -16,8 +16,6 @@ import { ChapterModule } from '../chapter/chapter.module';
  * - `SearchModule` — full-text message search is a message read surface.
  * - `PollModule` — the poll list and detail serve the author's question and
  *   options (#2495).
- * - `ChatBookmarkService` (in `ChatModule`) — the bookmarks panel re-reads
- *   `chat_messages` on every request.
  * - `ChatPushWorkerModule` — the push audience, which is the severe one: a
  *   notification is content delivered to a lock screen and a persisted row,
  *   past every client-side list.

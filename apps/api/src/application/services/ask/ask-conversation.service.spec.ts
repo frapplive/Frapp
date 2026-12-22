@@ -51,7 +51,6 @@ const input = (
   question: 'Make a task for Jordan to book the bus',
   enabledModules: { tasks: true },
   timeZone: 'America/New_York',
-  savedNoticeShown: false,
   actions: true,
   ...over,
 });

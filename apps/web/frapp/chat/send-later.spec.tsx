@@ -44,10 +44,14 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useRecordMentionOptions: () => ({ options: [], isLoading: false }),
   useRecordMentionLabelFor: () => taskLabelForStub,
   useRefreshTaskMentionsAfterSend: () => refreshTaskMentionsStub,
-  useRequestChatUploadUrl: () => ({
+  useRequestChatUploadUrls: () => ({
     mutateAsync: async () => ({
-      upload_url: "https://storage.test/put/1",
-      storage_path: "chat/c1/1.png",
+      tickets: [
+        {
+          upload_url: "https://storage.test/put/1",
+          storage_path: "chat/c1/1.png",
+        },
+      ],
     }),
   }),
   useUploadSignedUrl: () => ({ mutateAsync: async () => undefined }),

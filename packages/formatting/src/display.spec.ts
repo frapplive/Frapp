@@ -17,6 +17,8 @@ import {
   formatPointsChip,
   formatChangedDay,
   formatConversationTime,
+  formatLastReplyWhen,
+  formatMessageTime,
   formatRelativeDayTime,
   formatSentLabel,
   formatActedLabel,
@@ -511,5 +513,44 @@ describe("formatConversationTime", () => {
     );
     expect(formatConversationTime(undefined, NOW)).toBeNull();
     expect(formatConversationTime("not a date", NOW)).toBeNull();
+  });
+});
+
+describe("formatMessageTime (#8536)", () => {
+  // Monday, September 28, 2026, at noon, local.
+  const now = new Date(2026, 8, 28, 12, 0);
+  const at = (day: number, hour: number, minute = 0) =>
+    new Date(2026, 8, day, hour, minute).toISOString();
+
+  it("keeps the minutes on the hour: 2:00, never a bare 2", () => {
+    expect(formatMessageTime(at(28, 14), now)).toMatch(/^2:00\sPM$/);
+    expect(formatMessageTime(at(28, 0, 0), now)).toMatch(/^12:00\sAM$/);
+  });
+
+  it("names a day before today in the past-day words", () => {
+    expect(formatMessageTime(at(27, 23, 59), now)).toMatch(
+      /^Yesterday at 11:59\sPM$/,
+    );
+    expect(formatMessageTime(at(25, 14), now)).toMatch(/^Friday at 2:00\sPM$/);
+    // A week back is the date, written out.
+    expect(formatMessageTime(at(21, 14), now)).toMatch(
+      /^September 21 at 2:00\sPM$/,
+    );
+    expect(
+      formatMessageTime(new Date(2025, 2, 3, 9, 30).toISOString(), now),
+    ).toMatch(/^March 3, 2025 at 9:30\sAM$/);
+  });
+
+  it("reads a time ahead of the device clock as a clock, and nothing as nothing", () => {
+    expect(formatMessageTime(at(29, 9), now)).toMatch(/^9:00\sAM$/);
+    expect(formatMessageTime("nope", now)).toBe("");
+  });
+
+  it("says a last reply's day alone before today, mid-sentence", () => {
+    expect(formatLastReplyWhen(at(28, 14), now)).toMatch(/^at 2:00\sPM$/);
+    expect(formatLastReplyWhen(at(27, 14), now)).toBe("yesterday");
+    expect(formatLastReplyWhen(at(25, 14), now)).toBe("Friday");
+    expect(formatLastReplyWhen(at(21, 14), now)).toBe("September 21");
+    expect(formatLastReplyWhen("nope", now)).toBe("");
   });
 });

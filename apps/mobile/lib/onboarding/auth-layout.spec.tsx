@@ -15,9 +15,18 @@ const gate = vi.hoisted(() => ({ destination: "tabs" as string }));
 vi.mock("@/lib/onboarding/use-auth-gate", () => ({
   useAuthGateDestination: () => gate.destination,
 }));
-vi.mock("@/frapp/onboarding/join/join-layout", () => ({
-  JoinLayout: "JoinLayout",
-}));
+const mounts = vi.hoisted(() => ({ count: 0 }));
+vi.mock("@/frapp/onboarding/join/join-layout", async () => {
+  const { createElement, useEffect } = await import("react");
+  return {
+    JoinLayout: ({ covered = false }: { covered?: boolean }) => {
+      useEffect(() => {
+        mounts.count += 1;
+      }, []);
+      return createElement("JoinLayout", { covered });
+    },
+  };
+});
 
 import AuthLayout, { unstable_settings } from "@/app/(auth)/_layout";
 
@@ -55,10 +64,35 @@ describe("(auth) layout", () => {
     expect(unstable_settings).toEqual({ anchor: "sign-in" });
   });
 
-  it("draws nothing while the gate is read", () => {
+  it("covers the open screen while the gate is read", () => {
     gate.destination = "hold";
     const tree = render("/sign-in");
-    expect(tree.toJSON()).toBeNull();
+    expect(tree.toJSON()).toMatchObject({
+      type: "JoinLayout",
+      props: { covered: true },
+    });
+    act(() => tree.unmount());
+  });
+
+  // Unmounting drops the route and its params, so the bid was lost (#8621).
+  it.each([
+    ["/bid", "join"],
+    ["/found", "join"],
+    ["/chapters", "tabs"],
+    ["/welcome-back", "tabs"],
+  ])("keeps %s mounted through a sign-in on it", (path, answer) => {
+    mounts.count = 0;
+    gate.destination = "sign-in";
+    const tree = render(path);
+    for (const next of ["hold", answer]) {
+      gate.destination = next;
+      act(() => tree.update(<AuthLayout />));
+    }
+    expect(tree.toJSON()).toMatchObject({
+      type: "JoinLayout",
+      props: { covered: false },
+    });
+    expect(mounts.count).toBe(1);
     act(() => tree.unmount());
   });
 

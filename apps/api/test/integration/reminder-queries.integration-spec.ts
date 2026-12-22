@@ -1,6 +1,6 @@
 // Reminder queries (#4957) against a real PostgREST, for what the unit specs
 // can't see: that Activity's read (`activity_member_reads`, #6061) returns each
-// reminder's message in a bookmark's column list,
+// reminder's message in its narrow column list,
 // that the (user_id, message_id) upsert moves a reminder and clears its
 // fired_at against the live constraint, and that the sweep's claim is a real
 // compare-and-set: it wins once, and loses when the time moved after the read.

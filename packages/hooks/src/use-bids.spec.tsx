@@ -203,7 +203,7 @@ describe("useAcceptedBidHouse", () => {
     });
     await waitFor(() => expect(result.current).not.toBeNull());
     expect(GET).toHaveBeenCalledWith("/v1/house", expect.anything());
-    expect(result.current?.residents.map((r) => r.id)).toEqual(["m1"]);
+    expect(result.current).toMatchObject({ home: 1, yours: "home" });
   });
 
   it("reads nothing signed out, in another chapter, or for an open bid", () => {

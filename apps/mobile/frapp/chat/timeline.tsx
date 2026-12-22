@@ -40,6 +40,7 @@ import {
 import { useFloatingDay } from "@/lib/chat/floating-day";
 import { useThreadPlace } from "@/lib/chat/swipe-to-last";
 import { FOLLOW_ARRIVALS_WITHIN } from "@/lib/chat/use-jump-to-latest";
+import { useKeyboardDrag } from "@/lib/keyboard";
 import {
   type JumpPlacement,
   useJumpToMessage,
@@ -545,11 +546,15 @@ export function Timeline({
   // and a jump's wait to be placed from the drawn rows.
   const { userScrolled } = unread;
   const { onScrollBeginDrag: placeScrollBeginDrag } = place;
+  // A drag here is what may pull the keyboard down (`useKeyboardDrag`).
+  const keyboardDrag = useKeyboardDrag();
+  const { onScrollBeginDrag: keyboardDragBegins } = keyboardDrag;
   const onScrollBeginDrag = useCallback(() => {
+    keyboardDragBegins();
     letGo();
     userScrolled();
     placeScrollBeginDrag();
-  }, [letGo, userScrolled, placeScrollBeginDrag]);
+  }, [keyboardDragBegins, letGo, userScrolled, placeScrollBeginDrag]);
 
   const onEndReached = useCallback(() => {
     if (hasOlder && !isLoadingOlder && !olderError) loadOlder();
@@ -623,6 +628,7 @@ export function Timeline({
           onEndReached={onEndReached}
           onEndReachedThreshold={0.5}
           onScrollBeginDrag={onScrollBeginDrag}
+          onScrollEndDrag={keyboardDrag.onScrollEndDrag}
           onScrollToIndexFailed={onScrollToIndexFailed}
           maintainVisibleContentPosition={MAINTAIN_POSITION}
           viewabilityConfigCallbackPairs={viewabilityPairs}

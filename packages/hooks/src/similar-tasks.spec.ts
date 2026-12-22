@@ -24,12 +24,33 @@ describe("existing tasks a suggestion may duplicate (#5562)", () => {
         id: "a",
         title: "Order shirts",
         status: "TODO",
+        stored_status: undefined,
         due: "2026-11-21",
+        timed: false,
         points_awarded: false,
         sent_back_at: null,
       },
     ]);
     expect(readExistingTasks(undefined)).toEqual([]);
+  });
+
+  it("never says Overdue beside a due that is still to come here (#8008)", () => {
+    const [task] = readExistingTasks([
+      {
+        id: "a",
+        title: "Book the hall",
+        status: "OVERDUE",
+        stored_status: "IN_PROGRESS",
+        due_date: "2026-11-19",
+      },
+    ]);
+    // Over for its assignee further east, still the day here; then over here.
+    expect(existingTaskLine(task!, new Date(2026, 10, 19, 21, 30))).toBe(
+      "In progress · Due today",
+    );
+    expect(existingTaskLine(task!, new Date(2026, 10, 20, 0, 30))).toBe(
+      "Overdue · Overdue by 1 day",
+    );
   });
 
   it("says where it stands as its own row does, sent back included", () => {

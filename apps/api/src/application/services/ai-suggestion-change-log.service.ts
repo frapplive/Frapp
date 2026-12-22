@@ -438,8 +438,7 @@ export class AiSuggestionChangeLogService {
 /**
  * Whether other members' chat may be in this card's words: the Ask turn read
  * channel messages before proposing it, or it was drawn from a channel.
- * Their authors never said yes to having their words kept, so none are
- * (as the beta diagnostics never keep an answer that drew on chat).
+ * Their authors never said yes to having their words kept, so none are.
  */
 function drewOnChat(row: AiSuggestion): boolean {
   return row.drew_on_chat === true || row.source_type === 'channel';

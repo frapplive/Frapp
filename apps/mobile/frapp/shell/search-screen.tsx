@@ -37,7 +37,7 @@ import {
 } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { readRecentChannels } from "@/lib/chat/last-channel";
-import { useAskAccess, useKeptAskDraft } from "../ask/ask-access";
+import { useMayAsk, useKeptAskDraft } from "../ask/ask-access";
 import { openNewSetting } from "../settings/settings-list";
 import { color, size, space, text, timing } from "../theme";
 import { Chip } from "../ui/chip";
@@ -108,7 +108,7 @@ export function SearchScreen() {
   const [typed, setTyped] = useState("");
   const [filter, setFilter] = useState<FindFilter>("All");
   const { chapter, permissions, access, council } = useShellAccess();
-  const askAccess = useAskAccess();
+  const askAccess = useMayAsk();
   const { keepDraft: keepAskDraft } = useKeptAskDraft();
   const { chapterId } = useAuthSession();
   const userId = (useCurrentUser().data as { id?: string } | undefined)?.id;

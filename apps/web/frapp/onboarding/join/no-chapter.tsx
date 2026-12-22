@@ -114,7 +114,7 @@ export function NoChapter() {
       <JoinFrame
         label={JOIN_WORDS.noChapterEyebrow}
         heading={null}
-        house={(width) => <House state="outline" width={width} />}
+        house={(width) => <House state="empty" width={width} />}
         panel={<ErrorCard onRetry={session.recheck} />}
       />
     );
@@ -157,7 +157,7 @@ export function NoChapter() {
           line={current ? JOIN_WORDS.anotherLine(current) : null}
         />
       }
-      house={(width) => <House state="outline" width={width} />}
+      house={(width) => <House state="empty" width={width} />}
       panel={
         <>
           {waiting.length > 0 ? (
@@ -299,7 +299,7 @@ function RelayAccount({
           line={SIGN_IN_WORDS.signedInAs(email)}
         />
       }
-      house={(width) => <House state="outline" width={width} />}
+      house={(width) => <House state="empty" width={width} />}
       panel={
         <>
           <section

@@ -33,7 +33,10 @@ case "$*" in
     case " $* " in *" --format=none "*) ;; *) cat "$LOG.flags" ;; esac ;;
 esac
 `;
+// Reads its stdin, as real curl does for `-H @-`: an exit before the script has
+// written the header breaks the pipe, and `pipefail` reads that as no answer.
 const CURL = `#!/usr/bin/env bash
+cat >/dev/null
 printf '%s\\n' "$*" >> "$LOG.curl"
 [ "$STUB_HTTP" = fail ] && { echo "curl: (6) Could not resolve host: api.github.com" >&2; exit 6; }
 printf '%s' "$STUB_HTTP"

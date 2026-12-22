@@ -7,6 +7,7 @@ import {
   useChapterLinks,
   useCreateChapterLink,
   useEmailInvites,
+  useInviteLink,
   useInviteRoleChoices,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
@@ -18,14 +19,15 @@ import {
 } from "@repo/validation";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { color, size, space, text } from "../theme";
-import { Button, IconButton } from "../ui/button";
+import { IconButton } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { TextField } from "../ui/field";
 import { PickerList, PickerPill } from "../ui/picker";
 import { LinkButton } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { toast, toastLine } from "../ui/toast";
-import { copyText } from "../ui/copy";
+import { useCopying } from "../ui/copy";
+import { CopyWordsButton } from "../ui/copy-button";
 
 /**
  * Inviting, on the phone (R15Directory's "Inviting"; the Invited list's
@@ -36,8 +38,9 @@ import { copyText } from "../ui/copy";
  * roles the viewer may invite into: pressed, the sheet shows the roles in
  * its place and a pick comes back. Under it, the other way in: the
  * chapter's link for that role, with when it stops working and Copy link,
- * or Make a link when the role has none. Nobody is ever handed a token
- * (rulebook § 4).
+ * or Make a link when the role has none, which copies the link it makes. The
+ * button itself says Copied or Couldn't copy (#8554). Nobody is ever handed a
+ * token (rulebook § 4).
  */
 export function InviteSheet({
   open,
@@ -60,11 +63,16 @@ export function InviteSheet({
   const send = useEmailInvites();
   const linksRead = useChapterLinks({ enabled: open });
   const links = useChapterLinkPicker(linksRead.data, roles);
-  const makeLink = useCreateChapterLink();
-  const link =
-    links.links.find(
-      (entry) => entry.role === picked && entry.status === "pending",
-    ) ?? null;
+  const { link, failed, button } = useInviteLink({
+    open,
+    role: picked,
+    read: linksRead,
+    create: useCreateChapterLink(),
+    copying: useCopying(open),
+    mint: webJoinUrl,
+    onMakeFailed: (error) =>
+      toast({ line: toastLine(WORDS.makeLinkFailed, errorCopy(error)) }),
+  });
 
   const take = (words: string) => {
     const parts = splitAddresses(words);
@@ -137,15 +145,6 @@ export function InviteSheet({
     if (!link) return;
     void Share.share({ message: webJoinUrl(link.token) }).catch(
       () => undefined,
-    );
-  };
-  const copyLink = () => {
-    if (!link) return;
-    copyText(
-      webJoinUrl(link.token),
-      WORDS.linkCopied,
-      "Copy link",
-      WORDS.copyLinkFailed,
     );
   };
 
@@ -258,43 +257,31 @@ export function InviteSheet({
             <View style={styles.fill}>
               <Text style={styles.linkTitle}>{WORDS.linkTitle}</Text>
               {link ? (
-                <Text style={styles.linkLine} numberOfLines={1}>
+                <Text style={styles.linkLine} numberOfLines={2}>
                   {WORDS.linkLine(roleLabel, chapterLinkExpiryLabel(link))}
+                </Text>
+              ) : failed ? (
+                <Text style={styles.bad} accessibilityRole="alert">
+                  {WORDS.linkLoadFailed}
                 </Text>
               ) : null}
             </View>
+            <CopyWordsButton
+              label={button.label}
+              track={button.label}
+              shown={button.shown}
+              pending={button.pending}
+              unmet={button.unmet}
+              onCopy={button.press}
+            />
             {link ? (
-              <>
-                <Button
-                  size="base"
-                  variant="quiet"
-                  label={WORDS.copyLink}
-                  onPress={copyLink}
-                />
-                <IconButton
-                  size="base"
-                  symbol="share"
-                  label={WORDS.share}
-                  onPress={shareLink}
-                />
-              </>
-            ) : (
-              <Button
+              <IconButton
                 size="base"
-                variant="quiet"
-                label={WORDS.makeLink}
-                pending={makeLink.isPending}
-                unmet={picked ? null : WORDS.addAddressFirst}
-                onPress={() =>
-                  makeLink.mutate(picked ? { role: picked } : undefined, {
-                    onError: (error) =>
-                      toast({
-                        line: toastLine(WORDS.makeLinkFailed, errorCopy(error)),
-                      }),
-                  })
-                }
+                symbol="share"
+                label={WORDS.share}
+                onPress={shareLink}
               />
-            )}
+            ) : null}
           </View>
         </View>
       )}

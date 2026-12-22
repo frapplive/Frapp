@@ -164,7 +164,7 @@ describe("replyPreviewText", () => {
     );
   });
 
-  it("names a bookmark-shaped row with no kind as Message, not a blank", () => {
+  it("names a narrow row with no kind as Message, not a blank", () => {
     expect(replyPreviewText({ content: "", is_deleted: false })).toBe(
       "Message",
     );

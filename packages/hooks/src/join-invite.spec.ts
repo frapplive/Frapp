@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { faceInitials } from "@repo/validation";
 import {
   MONTHS_LATER_DAYS,
   arrivedHouse,
@@ -71,35 +70,26 @@ function card(
 }
 
 describe("joinInviteFrom", () => {
-  it("live: the sharer, the lit house with faces, and a seat by the door", () => {
+  it("live: the sharer, the lit house, and a window by the door", () => {
     const invite = joinInviteFrom(card(), { now: NOW });
 
     expect(invite.case).toBe("live");
     expect(invite.sharerName).toBe("Marcus H.");
     expect(invite.houseState).toBe("lit");
-    expect(invite.home).toEqual({ home: 3, of: 5 });
-    expect(invite.house.viewer).toEqual({ seatClassId: null });
-    expect(invite.house.invitedPending).toBe(2);
-    expect(invite.house.classes).toEqual(house().classes);
-    expect(invite.house.residents.map((r) => r.id)).toEqual([
-      "m-1",
-      "m-2",
-      "m-3",
-    ]);
-    expect(invite.house.residents[0]).toMatchObject({
-      photo: "https://storage.example/signed/eb?token=short",
-      classId: "class-fall",
-      joinedAt: RECENT,
-    });
+    expect(invite.house).toEqual({ home: 3, total: 5, yours: "seat" });
+    expect(invite.mine).toBeNull();
   });
 
-  it("draws each room's initials back as the same letters", () => {
-    const invite = joinInviteFrom(card(), { now: NOW });
-    expect(invite.house.residents.map((r) => faceInitials(r.name))).toEqual([
-      "EB",
-      "JS",
-      "TW",
-    ]);
+  it("counts the visitor when no invite is waiting, so joining never makes 4 of 3", () => {
+    const invite = joinInviteFrom(
+      card({ house: { ...house(), invited_pending: 0 } }),
+      { now: NOW },
+    );
+    expect(invite.house).toMatchObject({ home: 3, total: 4 });
+    expect(arrivedHouse(invite, true).counts).toMatchObject({
+      home: 4,
+      total: 4,
+    });
   });
 
   it("no-sharer: a live link nobody shared", () => {
@@ -110,28 +100,26 @@ describe("joinInviteFrom", () => {
   });
 
   it.each(["expired", "used", "off", "locked"] as const)(
-    "expired: a %s link is grey, with no counts and no faces",
+    "expired: a %s link is grey, with no counts",
     (state) => {
       // Even if a house came, a dead link never draws it.
       const invite = joinInviteFrom(card({ state }), { now: NOW });
       expect(invite.case).toBe("expired");
       expect(invite.state).toBe(state);
       expect(invite.houseState).toBe("greyed");
-      expect(invite.home).toBeNull();
+      expect(invite.house).toBeNull();
       expect(invite.newestClass).toBeNull();
-      expect(invite.house.residents.every((r) => r.photo === null)).toBe(true);
-      expect(invite.house.residents.every((r) => r.name === null)).toBe(true);
       // The sharer's name stays, for "Text Marcus".
       expect(invite.sharerName).toBe("Marcus H.");
     },
   );
 
-  it("already-member: their own room lit on a live link's house", () => {
+  it("already-member: their own window lit on a live link's house", () => {
     const live = joinInviteFrom(card(), { viewerMemberId: "m-2", now: NOW });
     expect(live.case).toBe("already-member");
     expect(live.houseState).toBe("lit");
-    expect(live.house.viewer).toEqual({ memberId: "m-2" });
-    expect(live.home).toEqual({ home: 3, of: 5 });
+    expect(live.house).toEqual({ home: 3, total: 5, yours: "home" });
+    expect(live.mine).toEqual({ joinedAt: RECENT, className: "Spring 2027" });
   });
 
   /** The member's own house, as `GET /v1/house` answers them. */
@@ -166,7 +154,7 @@ describe("joinInviteFrom", () => {
   } as House;
 
   it.each(["live", "expired", "used"] as const)(
-    "already-member on a %s link draws their own house: their room lit, with counts",
+    "already-member on a %s link draws their own house: their window lit, with counts",
     (state) => {
       const invite = joinInviteFrom(
         card({ state, house: state === "live" ? house() : null }),
@@ -175,27 +163,19 @@ describe("joinInviteFrom", () => {
       expect(invite.case).toBe("already-member");
       expect(invite.state).toBe(state);
       expect(invite.houseState).toBe("lit");
-      expect(invite.house.viewer).toEqual({ memberId: "m-2" });
-      expect(invite.house.classes).toEqual(OWN_HOUSE.classes);
-      expect(invite.house.invitedPending).toBe(1);
-      // Their own house, in fraternal order: Brandt before Reyes.
-      expect(invite.house.residents.map((r) => r.id)).toEqual(["m-1", "m-2"]);
-      expect(invite.house.residents[1]).toMatchObject({
-        name: "Jordan Reyes",
-        photo: "https://storage.example/signed/jr?token=short",
-      });
-      expect(invite.home).toEqual({ home: 2, of: 3 });
+      expect(invite.house).toMatchObject({ home: 2, total: 3, yours: "home" });
+      expect(invite.mine).toEqual({ joinedAt: RECENT, className: "Fall 2026" });
     },
   );
 
-  it("already-member on a dead link without their house falls back to the outline", () => {
+  it("already-member on a dead link without their house is grey", () => {
     const dead = joinInviteFrom(card({ state: "expired", house: null }), {
       viewerMemberId: "m-2",
       now: NOW,
     });
     expect(dead.case).toBe("already-member");
     expect(dead.houseState).toBe("greyed");
-    expect(dead.home).toBeNull();
+    expect(dead.house).toBeNull();
   });
 
   it("months-later: the newest class moved in long ago, with its line", () => {
@@ -220,11 +200,11 @@ describe("joinInviteFrom", () => {
     expect(invitePanelLine(invite)).toMatch(/ are home\./);
   });
 
-  it("a live link whose house could not be read draws the outline", () => {
+  it("a live link whose house could not be read draws the empty house", () => {
     const invite = joinInviteFrom(card({ house: null }), { now: NOW });
     expect(invite.case).toBe("live");
-    expect(invite.houseState).toBe("outline");
-    expect(invite.home).toBeNull();
+    expect(invite.houseState).toBe("empty");
+    expect(invite.house).toBeNull();
   });
 });
 
@@ -239,36 +219,34 @@ describe("inviteSharerName", () => {
 
 describe("arrivedHouse", () => {
   const now = new Date("2026-11-30T20:00:00Z");
-  it("draws the house building until the join lands, and your face once it has", () => {
+  it("keeps your window until you join, then lights it", () => {
     const joinInvite = joinInviteFrom(card(), { now });
-    expect(arrivedHouse(joinInvite, null).state).toBe("building");
-    const arrived = arrivedHouse(
-      joinInvite,
-      { id: "u-jordan", display_name: "Jordan Reyes", avatar_url: null },
-      now,
-    );
-    expect(arrived.state).toBe("arriving");
-    expect(arrived.input.viewer).toEqual({ memberId: "you" });
-    expect(arrived.input.residents.at(-1)).toMatchObject({
-      id: "you",
-      name: "Jordan Reyes",
-      userId: "u-jordan",
-      joinedAt: now.toISOString(),
+    expect(arrivedHouse(joinInvite, false)).toEqual({
+      counts: { home: 3, total: 5, yours: "seat" },
+      state: "lit",
+    });
+    expect(arrivedHouse(joinInvite, true)).toEqual({
+      counts: { home: 4, total: 5, yours: "home" },
+      state: "arriving",
     });
   });
 
   it("keeps a dead link grey, and a member's own house lit", () => {
-    const dead = joinInviteFrom(card({ state: "expired", house: null }), { now });
-    expect(arrivedHouse(dead, { id: "u" }).state).toBe("greyed");
+    const dead = joinInviteFrom(card({ state: "expired", house: null }), {
+      now,
+    });
+    expect(arrivedHouse(dead, true).state).toBe("greyed");
     const member = joinInviteFrom(card(), { now, viewerMemberId: "m-1" });
-    expect(arrivedHouse(member, null).state).toBe("lit");
+    expect(arrivedHouse(member, true).state).toBe("lit");
   });
 });
 
 describe("invitePanelLine", () => {
   it("counts who is home on a live link, and says nothing on a dead one", () => {
     const live = joinInviteFrom(card(), {});
-    expect(invitePanelLine(live)).toMatch(/ are home\. Your room is by the door\.$/);
+    expect(invitePanelLine(live)).toMatch(
+      / are home\. Your room is by the door\.$/,
+    );
     const dead = joinInviteFrom(card({ state: "expired", house: null }), {});
     expect(invitePanelLine(dead)).toBeNull();
   });

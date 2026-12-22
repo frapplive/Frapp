@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { statusOf } from "@repo/api-sdk";
 import { useRouter } from "next/navigation";
 import {
-  bidHouseInput,
+  bidHouseCounts,
   useConfirmRushBidByToken,
   useDisownBidConfirmation,
   usePendingInvites,
@@ -291,15 +291,15 @@ function BidCard({
 
 /**
  * The house, at the width a stacked join screen draws it (`JoinFrame`): the
- * chapter's with the class's floor and your seat (`bidHouseInput`, as the
- * bid page draws it), or Frapp's outline when none was sent.
+ * chapter's with your window kept for you (`bidHouseCounts`, as the bid page
+ * draws it), or an empty one when none was sent.
  */
 function confirmHouse(bid: RushBidConfirmationPreview, width: number) {
-  if (!bid.house) return <House state="outline" width={width} />;
+  if (!bid.house) return <House state="empty" width={width} />;
   const yes = bid.class_yes ?? 0;
   return (
     <House
-      input={bidHouseInput({
+      counts={bidHouseCounts({
         house: bid.house,
         class: bid.class ?? null,
         class_yes: yes,

@@ -320,9 +320,11 @@ Added 2026-11-19 after Activity took 15 seconds on production because two reads 
 
 | Monitor | Warning | Critical | Resolves at |
 | --- | --- | --- | --- |
-| *Frapp prod: database call p95 latency* (`11011244`): p95 of production `http.client` spans to PostgREST (`/rest/v1/`), 15-minute window | > 1,500 ms | > 3,000 ms | ≤ 1,000 ms |
+| *Frapp prod: slow database calls* (`11011244`): estimated number of production `http.client` spans to PostgREST (`/rest/v1/`) that took over 1,500 ms, 15-minute window | > 20 | > 50 | ≤ 10 |
 
-It feeds the email rule *Frapp prod alert: database got slow* (`6376393`, at most every 6 hours, to the owner). The p95 of those calls was about 1,000 ms over the day it was set, including the slow hour.
+It feeds the email rule *Frapp prod alert: database got slow* (`6376393`, at most every 6 hours, to the owner). 1 request in 10 is recorded, and Sentry counts each recorded call as 10, so the lines are 3 and 6 recorded slow calls. Lowering `SENTRY_TRACES_SAMPLE_RATE` below 0.05 makes one recorded call count for more than 20, and a lone slow call would alert again.
+
+Until 2026-12-21 it was the p95 of all those calls (warning > 1,500 ms, critical > 3,000 ms, resolves at ≤ 1,000 ms). At a quiet hour one slow call was the p95, so a lone health probe or an account deletion emailed the owner, while at a busy hour several calls of up to 11 s left the p95 under 200 ms ([#8177](https://github.com/frapplive/Frapp/issues/8177)). The API's health probes are not in this data: they run untraced (`HealthController.probe`). An outage where calls fail rather than slow down reaches the owner through [§ API error spike](#api-error-spike) and [§ API uptime](#api-uptime).
 
 The email rule *Frapp prod alert: N+1 or slow query pattern* (`6376394`, at most once a day, to the owner) mails a new or regressed `frapp-api` issue of Sentry's own performance types: N+1 API calls, N+1 database queries, slow database query, consecutive HTTP or database calls, and p95 endpoint regression. Sentry had raised none of those on the API by 2026-11-19, the per-message attachment reads of [#5667](https://github.com/pdcarlson/Frapp/issues/5667) included, so the daily [Beta Watch](../../.claude/skills/beta-watch/SKILL.md#repeated-requests-n1) N+1 read stays the check that finds them.
 

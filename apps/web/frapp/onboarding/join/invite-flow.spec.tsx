@@ -239,6 +239,23 @@ describe("a live link someone shared", () => {
     expect(state.replace).toHaveBeenCalledWith("/welcome");
   });
 
+  it("counts you in when your membership is read before the join is done", async () => {
+    state.session = { state: "signed-in", user: { id: "u1" } };
+    state.me = { id: "u1", display_name: "Jordan Reyes", avatar_url: null };
+    state.select.mockImplementationOnce(async () => {
+      state.memberships = [{ chapter_id: "ch1", member_id: "m-new" }];
+      state.activeChapter = "ch1";
+      return true;
+    });
+    render(<InviteFlow token="tok-1" />);
+    await userEvent.click(
+      screen.getByRole("button", { name: JOIN_WORDS.join("Northfield") }),
+    );
+    await waitFor(() =>
+      expect(screen.getByText(JOIN_WORDS.homeCount(3, 4))).toBeInTheDocument(),
+    );
+  });
+
   it("joins by itself when a sign-in this browser started comes back", async () => {
     rememberJoinMark("tok-1", "join");
     state.params = new URLSearchParams("token=tok-1&then=join");

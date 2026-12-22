@@ -25,6 +25,7 @@ const WEB_PRESS_NAME_RULES: PressNameRules = {
     Switch: ["label"],
     Checkbox: ["children"],
     CopyButton: ["word", "label"],
+    CopyWordsButton: ["label"],
     ViewSwitch: ["label"],
     Choice: ["label"],
     Tabs: ["label"],
