@@ -42,8 +42,11 @@ vi.mock("@/frapp/ui/copy-image", async () => {
       },
   };
 });
-vi.mock("@/frapp/ui/toast", () => ({
-  toast: (message: { line: string }) => state.toasts.push(message.line),
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(
+    (message: { line: string }) => state.toasts.push(message.line),
+  ),
 }));
 vi.mock("@repo/hooks", async () => {
   const tasks = await vi.importActual<
@@ -373,7 +376,7 @@ describe("a message's photos and files on the phone (#7570)", () => {
         sentAt: "2026-12-04T18:00:00Z",
       },
     ]);
-    expect(screenText(drawn)).toContain("Saved to Photos");
+    expect(state.toasts).toContain("Saved to Photos");
   });
 
   it("says why a save from the viewer failed", async () => {
@@ -382,7 +385,7 @@ describe("a message's photos and files on the phone (#7570)", () => {
     const drawn = draw(message({ attachment_count: 1 }));
     act(() => byTestId(drawn, "message-photo")[0]!.props.onPress());
     await act(async () => saveButtons(drawn)[0]!.props.onPress());
-    expect(screenText(drawn)).toContain("Couldn't save. Try again.");
+    expect(state.toasts).toContain("Couldn't save.");
   });
 
   it("draws no Save in the viewer on a build without the media library", () => {

@@ -19,6 +19,7 @@ import {
 } from "./use-council-chapters";
 import { useAffiliationStepRunner } from "./council-chapter-steps";
 import { useMyPermissions } from "./use-user";
+import type { Tell } from "./use-failure-line";
 
 /**
  * A chapter's School and council (#5974, #7712; `school-layer.md` § 2.4) in
@@ -117,7 +118,7 @@ export function affiliationAskingWords(asking: AffiliationAsking): {
  * The page's read, its access and its steps. `say` hears a failed step's
  * words (the screen's toast). One step runs at a time per row (`isBusy`).
  */
-export function useSchoolAndCouncil(say: (line: string) => void) {
+export function useSchoolAndCouncil(say: Tell) {
   const granted = useMyPermissions().data?.permissions as string[] | undefined;
   const reads = can("chapter-config:view", granted ?? []);
   const manages = can("chapter-config:manage", granted ?? []);

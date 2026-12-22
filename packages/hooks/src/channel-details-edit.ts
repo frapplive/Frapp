@@ -30,6 +30,7 @@ import {
   useChannelAccessOptions,
   useUpdateChannel,
 } from "./use-chat";
+import type { Notice } from "./use-failure-line";
 
 /**
  * A channel's Details, changed in place (#7833; Paul, 2026-12-13: "the
@@ -67,12 +68,6 @@ export interface EditableChannel {
   default_notification_level?: ChatNotificationLevel | null;
   is_default?: boolean | null;
   activity_excluded?: boolean | null;
-}
-
-/** What a toast is handed: the line, and at most one action. */
-export interface ChannelEditNotice {
-  line: string;
-  action?: { label: string; onAction: () => void };
 }
 
 /** The words Details uses when it changes a channel. */
@@ -156,7 +151,7 @@ export function channelEditValues(channel: EditableChannel): ChannelEditValues {
  */
 export function useChannelDetailsEdit(
   channel: EditableChannel,
-  notify: (notice: ChannelEditNotice) => void,
+  notify: (notice: Notice) => void,
 ) {
   const update = useUpdateChannel();
   const live = channelEditValues(channel);
@@ -175,7 +170,8 @@ export function useChannelDetailsEdit(
         >[0]["body"],
       }),
     );
-    if (error && !quiet) notify({ line: CHANNEL_EDIT_WORDS.failed });
+    if (error && !quiet)
+      notify({ failed: true, line: CHANNEL_EDIT_WORDS.failed });
     return !error;
   }
 
@@ -196,7 +192,8 @@ export function useChannelDetailsEdit(
     const before = shown(field);
     if (sameValue(before, value)) return true;
     if (field === "name" && !(value as string).trim()) {
-      if (!quiet) notify({ line: CHANNEL_EDIT_WORDS.nameRequired });
+      if (!quiet)
+        notify({ failed: true, line: CHANNEL_EDIT_WORDS.nameRequired });
       return false;
     }
     // A description never set stays unset when it's left blank: a blank
@@ -247,7 +244,7 @@ export function useChannelDetailsEdit(
         }),
     );
     if (error) {
-      notify({ line: CHANNEL_EDIT_WORDS.failed });
+      notify({ failed: true, line: CHANNEL_EDIT_WORDS.failed });
       return false;
     }
     notify({
@@ -261,6 +258,7 @@ export function useChannelDetailsEdit(
             )
             .then((undoError) => {
               notify({
+                failed: undoError !== null,
                 line: undoError
                   ? CHANNEL_EDIT_WORDS.failed
                   : CHANNEL_EDIT_WORDS.undone,

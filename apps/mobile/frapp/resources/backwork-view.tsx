@@ -15,7 +15,7 @@ import {
   type BackworkViewer,
   type LibraryRow,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { useKeptView } from "@repo/hooks/kept-view";
 import { color, size, space, text } from "../theme";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
@@ -30,7 +30,7 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import type { SymbolName } from "../ui/symbol";
-import { toast, toastLine } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { useShareOneSheet } from "./share-one-sheet";
 
 /** Each menu row's symbol (R4Phones2's, as Documents' are). */
@@ -328,11 +328,8 @@ function useBackworkMenu(
                     setDeleting(null);
                   },
                   onError: (error) =>
-                    toast({
-                      line: toastLine(
-                        BACKWORK_WORDS.cantDelete,
-                        errorCopy(error),
-                      ),
+                    errorToast({
+                      line: failureLine(error, BACKWORK_WORDS.cantDelete),
                     }),
                 });
               }}

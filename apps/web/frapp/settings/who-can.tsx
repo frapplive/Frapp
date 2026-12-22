@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import { useCallback } from "react";
 import {
   WHO_CAN_WORDS,
@@ -16,7 +17,7 @@ import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 
 /**
@@ -29,9 +30,9 @@ import { RowValue } from "./notifications-page";
  */
 export function useWhoCanHere() {
   const onError = useCallback(
-    (holder: { name: string }) =>
-      toast({
-        line: permissionToggleFailed(holder),
+    (holder: { name: string }, error: unknown) =>
+      errorToast({
+        line: failureLine(error, permissionToggleFailed(holder)),
         track: "who-can: permission toggle failed",
       }),
     [],

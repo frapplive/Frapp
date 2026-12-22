@@ -151,6 +151,7 @@ vi.mock("@/frapp/ui/toast", async () => ({
   ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
     "@/frapp/ui/toast",
   )),
+  errorToast: (message: { line: string }) => state.toasts.push(message.line),
   toast: (message: { line: string }) => state.toasts.push(message.line),
 }));
 

@@ -7,7 +7,7 @@ import {
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { timing } from "@repo/theme/tokens";
 import { MESSAGE_MENU_WORDS } from "@repo/validation";
-import { toast } from "./toast";
+import { errorToast, toast } from "./toast";
 
 const TEXT = "text/plain";
 
@@ -65,7 +65,7 @@ export function copyText(
 ): void {
   writeClipboard(text, target).then(
     () => toast({ line: done, track: "copy: done" }),
-    () => toast({ line: failed, track: "copy: failed" }),
+    () => errorToast({ line: failed, track: "copy: failed" }),
   );
 }
 

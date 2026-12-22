@@ -78,7 +78,10 @@ vi.mock("@/lib/address/address", () => ({
   replaceAddress: vi.fn(),
   pushAddressHref: vi.fn(),
 }));
-vi.mock("../ui/toast", () => ({ toast: state.toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+}));
 vi.mock("../calendar/calendar-page", () => ({
   CalendarPage: () => <p>Calendar page</p>,
 }));
@@ -575,6 +578,7 @@ describe("writing minutes by hand", () => {
       () =>
         expect(state.toast).toHaveBeenCalledWith({
           line: MINUTES_EDITOR_COPY.saveFailedTitle,
+          tone: "error",
         }),
       { timeout: 3000 },
     );

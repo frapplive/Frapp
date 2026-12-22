@@ -57,6 +57,11 @@ import { HOME_PATH } from "../../routes";
 import { useConfirmDropUploads } from "../../shell/confirm-drop-uploads";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
+import {
+  actionFailure,
+  type ActionFailure,
+  useFailureToast,
+} from "../../ui/failure-toast";
 import { ErrorCard, Skeleton, SkeletonLine } from "../../ui/states";
 import { House } from "../house";
 import { JoinFrame, JoinHeading } from "./join-frame";
@@ -111,7 +116,9 @@ export function InviteFlow({ token }: { token: string }) {
   const [localThen, setLocalThen] = useState<JoinThen | null>(null);
   const then = localThen ?? arrivedThen;
   const [busy, setBusy] = useState(() => then === "join");
-  const [joinError, setJoinError] = useState<string | null>(null);
+  const [joinFailure, setJoinFailure] = useState<
+    (ActionFailure & { asNew: boolean }) | null
+  >(null);
   const [existingLine, setExistingLine] = useState<string | null>(null);
   const [arrived, setArrived] = useState(false);
   // Set while this screen's own join runs. The new membership can be read
@@ -119,7 +126,7 @@ export function InviteFlow({ token }: { token: string }) {
   const [moving, setMoving] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
   const [asked, setAsked] = useState(false);
-  const [askError, setAskError] = useState<string | null>(null);
+  const [askFailed, setAskFailed] = useState<string | null>(null);
   const [pasteOpen, setPasteOpen] = useState(false);
   const acted = useRef(false);
 
@@ -190,7 +197,7 @@ export function InviteFlow({ token }: { token: string }) {
   const join = useCallback(
     async (card: InviteDetails, { asNew = false } = {}) => {
       setBusy(true);
-      setJoinError(null);
+      setJoinFailure(null);
       try {
         // Joining switches chapter, which ends this tab's bulk upload.
         if (!(await confirmDrop("switch"))) {
@@ -223,7 +230,10 @@ export function InviteFlow({ token }: { token: string }) {
           step: "join-failed",
           reason: inviteJoinFailureReason(statusOf(error), isOffline),
         });
-        setJoinError(joinErrorCopy(error));
+        setJoinFailure({
+          ...actionFailure(error, joinErrorCopy(error)),
+          asNew,
+        });
         setBusy(false);
         if (statusOf(error) === 410) void details.refetch();
       }
@@ -250,7 +260,7 @@ export function InviteFlow({ token }: { token: string }) {
   }, [arrived, goOn]);
 
   const askForLink = useCallback(async () => {
-    setAskError(null);
+    setAskFailed(null);
     try {
       await ask.mutateAsync(token);
       record({ step: "new-link-asked" });
@@ -262,13 +272,24 @@ export function InviteFlow({ token }: { token: string }) {
         void chapters.refetch();
         return;
       }
-      setAskError(
+      setAskFailed(
         isOffline
           ? "You're offline. Reconnect, then ask again."
-          : "Couldn't send that. Try again in a moment.",
+          : "Couldn't send that.",
       );
     }
   }, [ask, chapters, isOffline, record, token]);
+
+  useFailureToast(joinFailure, {
+    track: "invite-flow: join failed",
+    retry: () => {
+      if (invite) void join(invite, { asNew: joinFailure?.asNew });
+    },
+  });
+  useFailureToast(askFailed ? { line: askFailed, retry: true } : null, {
+    track: "invite-flow: ask failed",
+    retry: () => void askForLink(),
+  });
 
   // What a sign-in from this page came back to do, done once.
   useEffect(() => {
@@ -442,7 +463,6 @@ export function InviteFlow({ token }: { token: string }) {
         signedIn={signedIn}
         asked={asked}
         asking={ask.isPending}
-        askError={askError}
         askOpen={askOpen}
         onAskOpen={() => setAskOpen(true)}
         onAsk={() => void askForLink()}
@@ -498,7 +518,6 @@ export function InviteFlow({ token }: { token: string }) {
         >
           {EXISTING_MEMBER_COPY.joinAsNew}
         </Button>
-        <JoinErrorLine error={joinError} />
         <TermsLine />
       </>
     );
@@ -520,7 +539,6 @@ export function InviteFlow({ token }: { token: string }) {
                 ? JOIN_WORDS.joining(invite.chapter_name)
                 : JOIN_WORDS.join(invite.chapter_name)}
             </Button>
-            <JoinErrorLine error={joinError} />
             <TermsLine />
           </>
         ) : (
@@ -636,7 +654,6 @@ function DeadPanel({
   signedIn,
   asked,
   asking,
-  askError,
   askOpen,
   onAskOpen,
   onAsk,
@@ -650,7 +667,6 @@ function DeadPanel({
   signedIn: boolean;
   asked: boolean;
   asking: boolean;
-  askError: string | null;
   askOpen: boolean;
   onAskOpen: () => void;
   onAsk: () => void;
@@ -736,29 +752,12 @@ function DeadPanel({
       >
         {copy.ask}
       </Button>
-      {askError ? (
-        <p
-          role="alert"
-          className="fr:m-0 fr:text-center fr:text-meta fr:text-bad"
-        >
-          {askError}
-        </p>
-      ) : (
-        <p className="fr:m-0 fr:text-center fr:text-caption fr:text-text-faint">
-          {askCopy.hint}
-        </p>
-      )}
+      <p className="fr:m-0 fr:text-center fr:text-caption fr:text-text-faint">
+        {askCopy.hint}
+      </p>
       {haveLink}
     </>
   );
-}
-
-function JoinErrorLine({ error }: { error: string | null }) {
-  return error ? (
-    <p role="alert" className="fr:m-0 fr:text-center fr:text-meta fr:text-bad">
-      {error}
-    </p>
-  ) : null;
 }
 
 /**

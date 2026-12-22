@@ -177,7 +177,7 @@ describe("School email step", () => {
     await toCode();
     await userEvent.keyboard("111111");
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't check the code. Check your connection and try again.",
+      "Couldn't check the code.",
     );
     expect(
       screen.queryByText("You're verified at Rensselaer Polytechnic Institute"),

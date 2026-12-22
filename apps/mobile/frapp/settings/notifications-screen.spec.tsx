@@ -30,6 +30,9 @@ const state = vi.hoisted(() => ({
   push: { granted: true } as object | null,
   hydrated: true,
   levelPending: false,
+  says: {} as { onNotSaved?: (failed: object) => void },
+  quietHoursSync: "idle",
+  toast: vi.fn(),
 }));
 
 // The chapter's word for points (#7551): "points" unless a test sets its own.
@@ -41,6 +44,10 @@ vi.mock("@repo/hooks/use-point-words", () => ({
   pointWordsOf: () => pointWords.current,
 }));
 
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+}));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -89,23 +96,30 @@ vi.mock("@repo/hooks", async () => {
 });
 vi.mock("@/lib/use-notification-preferences-sync", () => ({
   deviceTimeZone: () => "America/New_York",
-  useNotificationPreferencesSync: () => ({
-    quietHoursEnabled: state.quietOn,
-    setQuietHoursEnabled: state.setQuietOn,
-    quietHoursWindow: { start: "23:00", end: "08:00", tz: "America/New_York" },
-    setQuietHoursWindow: state.setWindow,
-    categories: state.categories,
-    setCategory: state.setCategory,
-    categoriesEditable: true,
-    isHydrated: state.hydrated,
-    hydrationRecovered: false,
-    isAuthenticated: true,
-    chapterId: state.chapterId,
-    quietHoursSync: "idle",
-    categorySync: "idle",
-    persistenceFailed: false,
-    storedZoneMissing: false,
-  }),
+  useNotificationPreferencesSync: (says: typeof state.says) => {
+    state.says = says;
+    return {
+      quietHoursEnabled: state.quietOn,
+      setQuietHoursEnabled: state.setQuietOn,
+      quietHoursWindow: {
+        start: "23:00",
+        end: "08:00",
+        tz: "America/New_York",
+      },
+      setQuietHoursWindow: state.setWindow,
+      categories: state.categories,
+      setCategory: state.setCategory,
+      categoriesEditable: true,
+      isHydrated: state.hydrated,
+      hydrationRecovered: false,
+      isAuthenticated: true,
+      chapterId: state.chapterId,
+      quietHoursSync: state.quietHoursSync,
+      categorySync: "idle",
+      persistenceFailed: false,
+      storedZoneMissing: false,
+    };
+  },
 }));
 vi.mock("@/lib/tenant-kind", () => ({
   COUNCIL_NOTIFICATION_CATEGORIES: new Set(["members"]),
@@ -136,6 +150,7 @@ import {
 } from "@/frapp/settings/notifications-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
+import { NOTIFICATION_PAGE_WORDS } from "@repo/hooks/settings-notifications";
 
 /** Settings › Notifications on the phone (3F2, #7444; R12Phones). */
 describe("the phone's Notifications", () => {
@@ -147,6 +162,8 @@ describe("the phone's Notifications", () => {
     state.council = false;
     state.chapterId = "ch-1";
     state.quietOn = true;
+    state.says = {};
+    state.quietHoursSync = "idle";
     state.channelPrefs = [
       { channel_id: "a", level: "off", set_on_channel: true },
     ];
@@ -230,6 +247,46 @@ describe("the phone's Notifications", () => {
       switchNamed("Quiet hours").props.onValueChange(false),
     );
     expect(state.setQuietOn).toHaveBeenCalledWith(false);
+  });
+
+  it("says a switch that didn't save in the error toast, with Try again", async () => {
+    const again = vi.fn();
+    await draw(<NotificationsScreen />);
+    state.says.onNotSaved?.({
+      category: { key: "points", on: true },
+      error: new TypeError("Network request failed"),
+      again,
+    });
+    expect(state.toast).toHaveBeenCalledOnce();
+    const said = state.toast.mock.calls[0]![0];
+    expect(said).toMatchObject({
+      tone: "error",
+      line: "Couldn't turn on points you earn or lose. No connection.",
+    });
+    said.retry();
+    expect(again).toHaveBeenCalledOnce();
+    // Said once: nothing about it on the page.
+    expect(screenText(tree!)).not.toContain("Couldn't turn on");
+  });
+
+  it("says quiet hours that didn't save the same way", async () => {
+    await draw(<NotificationsScreen />);
+    state.says.onNotSaved?.({ error: { statusCode: 403 }, again: vi.fn() });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't save quiet hours. Your role can't do this.",
+        retry: undefined,
+      }),
+    );
+  });
+
+  it("keeps settings that couldn't be read on the page", async () => {
+    state.quietHoursSync = "unread";
+    await draw(<NotificationsScreen />);
+    expect(state.toast).not.toHaveBeenCalled();
+    expect(screenText(tree!)).toContain(
+      `${NOTIFICATION_PAGE_WORDS.loadFailed}.`,
+    );
   });
 
   it("gives a council only the switch it has (#5933)", async () => {

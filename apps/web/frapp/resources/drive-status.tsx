@@ -12,17 +12,16 @@ import {
   useMyPermissions,
 } from "@repo/hooks";
 import { can } from "@repo/validation";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { featurePage } from "@repo/hooks/settings-feature-page";
 import { settingsPagePath } from "@repo/hooks/settings-pages";
-import { toastLine } from "../root/toast-bridge";
 import { S } from "../ui/symbol";
 import { drivePanelPath } from "./resource-paths";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { IconButton } from "../ui/icon-button";
 import { Popover } from "../ui/popover";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 
 /** Drive's settings in the new Settings (3F8, #7450). */
 const DRIVE_SETTINGS_PATH = `${settingsPagePath(featurePage("resources"))}?tab=documents&view=drive`;
@@ -77,11 +76,10 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
     sync.mutate(undefined, {
       onSuccess: () => toast({ line: DRIVE_STATUS_WORDS.asked }),
       onError: (error) =>
-        toast({
-          line: toastLine(
-            DRIVE_STATUS_WORDS.cantAsk,
-            errorCopy(error, undefined, { serverWritesForMembers: true }),
-          ),
+        errorToast({
+          line: failureLine(error, DRIVE_STATUS_WORDS.cantAsk, {
+            serverWritesForMembers: true,
+          }),
         }),
     });
 

@@ -10,14 +10,14 @@ import {
   FIND_TIME_LINK_FAILED_TITLE,
   findTimeNotLinkedLine,
 } from "@repo/chat-core/find-times";
-import { errorCopy, MemberFacingError } from "@repo/hooks/error-copy";
+import { MemberFacingError, failureLine } from "@repo/hooks/error-copy";
 import {
   SCHEDULE_FIND_TIME_FAILURE,
   withFailureMessage,
 } from "@/lib/chat/use-chat-channel";
 import { useChatActionContext } from "@/lib/chat/use-chat-runtime";
 import { NewEventScreen } from "../events/event-form-screen";
-import { toast, toastLine } from "../ui/toast";
+import { errorToast, toastLine } from "../ui/toast";
 
 /**
  * New event as a Schedule opens it (#7590): the card's draft under the
@@ -58,8 +58,8 @@ export function ScheduledNewEventScreen({
 
   const link = (eventId: string) => {
     const failed = (error: unknown) =>
-      toast({
-        line: toastLine(FIND_TIME_LINK_FAILED_TITLE, errorCopy(error)),
+      errorToast({
+        line: failureLine(error, FIND_TIME_LINK_FAILED_TITLE),
       });
     if (!ctx) {
       failed(new MemberFacingError(SCHEDULE_FIND_TIME_FAILURE));
@@ -86,7 +86,7 @@ export function ScheduledNewEventScreen({
           // Made, but the answer that carried its id was lost: the card
           // can't point at it, so say where it is.
           if (name) {
-            toast({
+            errorToast({
               line: toastLine(
                 FIND_TIME_LINK_FAILED_TITLE,
                 findTimeNotLinkedLine(name),

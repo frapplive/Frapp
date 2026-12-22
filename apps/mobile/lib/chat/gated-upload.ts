@@ -41,7 +41,13 @@ export type GatedUploadResult =
    * Nothing landed. `final` is a gate only an officer can lift: the sheet
    * withdraws its action rather than invite a retry that cannot win.
    */
-  | { status: "refused"; reason: string; final: boolean };
+  | {
+      status: "refused";
+      reason: string;
+      final: boolean;
+      /** The same file may go up on another try (`canRetryUpload`). */
+      retryable: boolean;
+    };
 
 /**
  * Mint a signed URL and PUT the picked photo to it, telling a gate refusal
@@ -72,6 +78,11 @@ export async function uploadPickedImageGated(
   );
   if (put.status === "uploaded") return put;
   return gated !== null
-    ? { status: "refused", reason: gated, final: true }
-    : { status: "refused", reason: put.reason, final: false };
+    ? { status: "refused", reason: gated, final: true, retryable: false }
+    : {
+        status: "refused",
+        reason: put.reason,
+        final: false,
+        retryable: put.retryable,
+      };
 }

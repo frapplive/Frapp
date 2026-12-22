@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { codeOf } from "@repo/api-sdk";
 import { localDateTimeToIso } from "@repo/chat-core/dispatch";
 import {
@@ -12,6 +12,7 @@ import {
   type EventFormDraft,
 } from "@repo/chat-core/event-form";
 import { can, MINUTES_LINK_COPY } from "@repo/validation";
+import { canTryAgain, failureLine } from "./error-copy";
 import { useWhoChoices, type WhoChoice } from "./event-who-choices";
 import type { MinutesEditor } from "./minutes-editor";
 import {
@@ -45,6 +46,10 @@ export interface LinkMinutesNotice {
   /** Names the toast in the record: `line` can carry a meeting's name. */
   track: string;
   undo?: () => void;
+  /** It didn't happen: the error toast (#8544) says it. */
+  failed?: boolean;
+  /** Does it again, on a failure trying again can fix (`canTryAgain`). */
+  again?: () => void;
 }
 
 /** The Add it to the calendar step. */
@@ -155,6 +160,8 @@ export function useLinkMinutes({
   const [linking, setLinking] = useState(false);
   // The latch a second press reads before the first one's render lands.
   const busy = useRef(false);
+  // Try again sends the form as it stands then, not as it was when it failed.
+  const submitAsItStands = useRef(() => {});
   const [draft, setDraft] = useState(() => newMeetingDraftOf(meeting));
   const [roleIds, setRoleIds] = useState<readonly string[]>([]);
   const list = useNewMinutes(open);
@@ -169,10 +176,12 @@ export function useLinkMinutes({
     try {
       await (editor ? editor.unlinkEvent() : unlink.mutateAsync(meeting.id));
       onUndone?.();
-    } catch {
+    } catch (error) {
       say({
-        line: MINUTES_LINK_COPY.undoFailed,
+        line: failureLine(error, MINUTES_LINK_COPY.undoFailed),
         track: "link-minutes: undo failed",
+        failed: true,
+        again: canTryAgain(error) ? () => void undo() : undefined,
       });
     }
   };
@@ -204,14 +213,26 @@ export function useLinkMinutes({
         say({
           line: MINUTES_LINK_COPY.taken(name),
           track: "link-minutes: taken",
+          failed: true,
         });
       } else if (codeOf(error) === "meeting.link_leaves_you_out") {
         say({
           line: MINUTES_LINK_COPY.leavesYouOut,
           track: "link-minutes: leaves you out",
+          failed: true,
         });
       } else {
-        say({ line: MINUTES_LINK_COPY.failed, track: "link-minutes: failed" });
+        say({
+          line: failureLine(error, MINUTES_LINK_COPY.failed),
+          track: "link-minutes: failed",
+          failed: true,
+          again: canTryAgain(error)
+            ? () =>
+                eventId
+                  ? void send(body, name, eventId)
+                  : submitAsItStands.current()
+            : undefined,
+        });
       }
     } finally {
       busy.current = false;
@@ -220,6 +241,12 @@ export function useLinkMinutes({
   };
 
   const body = newMeetingBodyOf(draft, roleIds);
+  const submit = () => {
+    if (body) void send(body, draft.name.trim(), null);
+  };
+  useEffect(() => {
+    submitAsItStands.current = submit;
+  });
   // Only roles: the server invites by role, not by tier or by person.
   const choices = who.choices.filter(
     (choice) => choice.kind === "role" && !choice.id.startsWith("tier:"),
@@ -279,9 +306,7 @@ export function useLinkMinutes({
         },
       },
       unmet: body ? null : MINUTES_LINK_COPY.nameNeeded,
-      submit: () => {
-        if (body) void send(body, draft.name.trim(), null);
-      },
+      submit,
     },
   };
 }

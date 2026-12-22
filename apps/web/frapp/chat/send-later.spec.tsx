@@ -57,8 +57,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useUploadSignedUrl: () => ({ mutateAsync: async () => undefined }),
 }));
 vi.mock("../ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ui/toast")>()),
-  toast,
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
 
 beforeEach(() => {
@@ -229,7 +229,11 @@ describe("Send later (R15Messages)", () => {
     await user.click(
       screen.getByRole("menuitem", { name: SCHEDULE_COPY.inAnHour }),
     );
-    expect(await screen.findByText(SCHEDULE_COPY.offline)).toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({ tone: "error", line: SCHEDULE_COPY.offline }),
+      ),
+    );
     expect(schedule).not.toHaveBeenCalled();
     expect(field()).toHaveValue("dues close friday");
   });
@@ -246,9 +250,12 @@ describe("Send later (R15Messages)", () => {
       screen.getByRole("menuitem", { name: SCHEDULE_COPY.inAnHour }),
     );
     await waitFor(() => expect(field()).toHaveValue("dues close friday"));
-    expect(
-      screen.getByText(new RegExp(`^${SCHEDULE_COPY.failed}\\.`)),
-    ).toBeInTheDocument();
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: expect.stringContaining(`${SCHEDULE_COPY.failed}.`),
+      }),
+    );
   });
 
   it("schedules a reply, and lets the reply go once it is scheduled", async () => {
@@ -381,7 +388,7 @@ describe("Send later (R15Messages)", () => {
     expect(send()).toHaveAttribute("aria-disabled", "false");
   });
 
-  it("keeps the day and time open with why inside it when scheduling fails", async () => {
+  it("keeps the day and time open when scheduling fails, and says why in an error toast", async () => {
     const user = userEvent.setup();
     const { schedule, settle } = heldSchedule();
     render(<Harness sendLater={{ offline: false, schedule }} />);
@@ -401,13 +408,18 @@ describe("Send later (R15Messages)", () => {
     expect(clock()).toBeNull();
     expect(dialog).toBeInTheDocument();
     await act(async () => settle().fail(new Error("The server is busy.")));
-    const alert = await screen.findByRole("alert");
-    expect(dialog).toContainElement(alert);
-    expect(alert).toHaveTextContent(new RegExp(`^${SCHEDULE_COPY.failed}\\.`));
+    await vi.waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tone: "error",
+          line: expect.stringContaining(`${SCHEDULE_COPY.failed}.`),
+        }),
+      ),
+    );
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
-  it("says a refusal inside the day and time, too", async () => {
+  it("keeps the day and time open on a refusal, too", async () => {
     const user = userEvent.setup();
     const schedule = vi.fn();
     const view = render(<Harness sendLater={{ offline: false, schedule }} />);
@@ -421,10 +433,12 @@ describe("Send later (R15Messages)", () => {
     await user.click(
       screen.getByRole("button", { name: SCHEDULE_COPY.schedule }),
     );
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      SCHEDULE_COPY.offline,
+    await vi.waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({ tone: "error", line: SCHEDULE_COPY.offline }),
+      ),
     );
-    expect(dialog).toContainElement(screen.getByRole("alert"));
+    expect(dialog).toBeInTheDocument();
     expect(schedule).not.toHaveBeenCalled();
   });
 
@@ -443,7 +457,7 @@ describe("Send later (R15Messages)", () => {
           errorCopy(new Error("The server is busy.")),
           "dues close friday",
         ),
-        lasting: true,
+        tone: "error",
       }),
     );
   });

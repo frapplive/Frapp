@@ -8,9 +8,10 @@ import {
   useUpdateInterestForm,
   type RushPipelineCandidate,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { errorCopy, failureLine } from "@repo/hooks/error-copy";
 import { featurePage } from "@repo/hooks/settings-feature-page";
 import { settingsPagePath } from "@repo/hooks/settings-pages";
+import { useFieldFailure } from "@repo/hooks/use-failure-line";
 import {
   RUSH_SIGNUPS_WORDS as WORDS,
   rushSignupCodes,
@@ -27,6 +28,7 @@ import {
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
+import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -34,7 +36,7 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /** How many of today's sign-ups show before "Show all". */
 const TODAY_SHOWN = 3;
@@ -136,8 +138,11 @@ export function RecruitmentSignups({
                       { is_open: open },
                       {
                         onError: (error) =>
-                          toast({
-                            line: `${open ? WORDS.failed.open : WORDS.failed.close}. ${errorCopy(error)}`,
+                          errorToast({
+                            line: failureLine(
+                              error,
+                              open ? WORDS.failed.open : WORDS.failed.close,
+                            ),
                           }),
                       },
                     )
@@ -254,15 +259,36 @@ function NewCodeDialog({
 }) {
   const add = useAddInterestFormLabel();
   const [label, setLabel] = useState("");
-  const [problem, setProblem] = useState<string | null>(null);
+  const { error: problem, failure, say, clear } = useFieldFailure();
   const typed = label.trim();
+
+  const submit = () => {
+    if (!typed || add.isPending) return;
+    clear();
+    add.mutate(typed, {
+      onSuccess: () => {
+        setLabel("");
+        onOpenChange(false);
+      },
+      onError: (error) =>
+        say(
+          error,
+          errorCopy(error, WORDS.failed.addCode),
+          WORDS.failed.addCode,
+        ),
+    });
+  };
+  useFailureToast(failure, {
+    track: "signups: add code failed",
+    retry: submit,
+  });
 
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
         if (!next && add.isPending) return;
-        setProblem(null);
+        clear();
         onOpenChange(next);
       }}
       title={WORDS.newCode}
@@ -288,16 +314,7 @@ function NewCodeDialog({
         id="recruitment-new-code"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!typed || add.isPending) return;
-          setProblem(null);
-          add.mutate(typed, {
-            onSuccess: () => {
-              setLabel("");
-              onOpenChange(false);
-            },
-            onError: (error) =>
-              setProblem(`${WORDS.failed.addCode}. ${errorCopy(error)}`),
-          });
+          submit();
         }}
       >
         <Field label={WORDS.newCodeField} error={problem}>
@@ -308,7 +325,7 @@ function NewCodeDialog({
             maxLength={INTEREST_FORM_LABEL_MAX_LENGTH}
             onChange={(event) => {
               setLabel(event.target.value);
-              if (problem) setProblem(null);
+              clear();
             }}
           />
         </Field>

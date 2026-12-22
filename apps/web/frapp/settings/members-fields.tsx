@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import { useState } from "react";
 import {
   MEMBERS_PAGE_WORDS as WORDS,
@@ -45,7 +46,7 @@ import { AddLine, Sortable } from "../ui/sortable";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import {
   BackLink,
@@ -86,7 +87,12 @@ export function MemberFieldsView({
   onBack: () => void;
 }) {
   const [open, setOpen] = useState<string | null>(item ?? null);
-  const order = useMemberFieldOrder(() => toast({ line: WORDS.orderFailed }));
+  const order = useMemberFieldOrder((error: unknown) =>
+    errorToast({
+      line: failureLine(error, WORDS.orderFailed),
+      track: "members-fields: order failed",
+    }),
+  );
   const remove = useDeleteField(() => setOpen(null));
 
   if (!allowed) {
@@ -246,9 +252,9 @@ function useDeleteField(onDeleted: () => void) {
     del
       .mutateAsync(field.id)
       .then(onDeleted)
-      .catch(() =>
-        toast({
-          line: WORDS.deleteFailed(field.label),
+      .catch((error: unknown) =>
+        errorToast({
+          line: failureLine(error, WORDS.deleteFailed(field.label)),
           track: "members-fields: delete failed",
         }),
       );
@@ -311,9 +317,12 @@ function FieldEditor({
   const { isOffline } = useNetwork();
   const save = (body: UpdateCustomFieldInput, failed: string) => {
     if (refuseOffline()) return;
-    update
-      .mutateAsync({ id: field.id, body })
-      .catch(() => toast({ line: failed, track: "members-fields: failed" }));
+    update.mutateAsync({ id: field.id, body }).catch((error: unknown) =>
+      errorToast({
+        line: failureLine(error, failed),
+        track: "members-fields: failed",
+      }),
+    );
   };
   // What a field that saves on its own sends: it says its own failure.
   const saveText = (body: UpdateCustomFieldInput, failed: string) =>
@@ -575,7 +584,12 @@ function NewField({
         if (id) onCreated(id);
         else onBack();
       })
-      .catch(() => toast({ line: WORDS.addFieldFailed }));
+      .catch((error: unknown) =>
+        errorToast({
+          line: failureLine(error, WORDS.addFieldFailed),
+          track: "members-fields: add field failed",
+        }),
+      );
   };
   return (
     <section className="fr:flex fr:flex-col fr:gap-1">

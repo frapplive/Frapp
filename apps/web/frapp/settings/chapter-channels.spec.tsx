@@ -21,7 +21,10 @@ const state = vi.hoisted(() => ({
   offline: false,
 }));
 
-vi.mock("../ui/toast", () => ({ toast: vi.fn() }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(vi.fn()),
+}));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
 }));

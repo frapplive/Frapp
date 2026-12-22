@@ -26,7 +26,7 @@ import {
   useUpdateScheduledMessage,
   type ScheduledMessage,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   editMentionPicks,
   mentionPicksIn,
@@ -43,13 +43,18 @@ import {
   useDialogBusy,
   useDialogChanged,
 } from "../ui/dialog";
+import {
+  actionFailure,
+  useFailureToast,
+  type ActionFailure,
+} from "../ui/failure-toast";
 import { Field, TextArea } from "../ui/field";
 import { FOCUS_CLASS } from "../ui/focus";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Popover } from "../ui/popover";
 import { S } from "../ui/symbol";
 import { TimeField } from "../ui/time-field";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { useComposerMentions } from "./composer-mentions";
 import { FieldChips, fieldChipsStyle } from "./field-chips";
 import { MentionList, mentionOptionId, useMentionList } from "./mention-list";
@@ -80,11 +85,33 @@ export function ScheduledLine({
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ScheduledMessage | null>(null);
   const [deleting, setDeleting] = useState<ScheduledMessage | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [failure, setFailure] = useState<
+    (ActionFailure & { id: string }) | null
+  >(null);
   const sendNow = useSendScheduledMessageNow();
   const remove = useDeleteScheduledMessage();
   const now = new Date();
   const line = scheduledLine(rows, now);
+  const sendAtOnce = (id: string) => {
+    setFailure(null);
+    sendNow.mutate(id, {
+      onSuccess: () => toast({ line: SCHEDULE_COPY.sent }),
+      onError: (error) =>
+        setFailure({
+          ...actionFailure(
+            error,
+            failureLine(error, SCHEDULE_COPY.couldntSend),
+          ),
+          id,
+        }),
+    });
+  };
+  useFailureToast(failure, {
+    track: "Scheduled messages: send now failed",
+    retry: () => {
+      if (failure) sendAtOnce(failure.id);
+    },
+  });
 
   const entriesFor = (row: ScheduledMessage): MenuEntry[] => [
     {
@@ -104,16 +131,7 @@ export function ScheduledLine({
             label: SCHEDULE_COPY.sendNow,
             icon: <S.messages />,
             disabled: sendNow.isPending,
-            onSelect: () => {
-              setProblem(null);
-              sendNow.mutate(row.id, {
-                onSuccess: () => toast({ line: SCHEDULE_COPY.sent }),
-                onError: (error) =>
-                  setProblem(
-                    `${SCHEDULE_COPY.couldntSend}. ${errorCopy(error)}`,
-                  ),
-              });
-            },
+            onSelect: () => sendAtOnce(row.id),
           },
         ]),
     "separator",
@@ -133,10 +151,7 @@ export function ScheduledLine({
       {line ? (
         <Popover
           open={open}
-          onOpenChange={(next) => {
-            setOpen(next);
-            if (!next) setProblem(null);
-          }}
+          onOpenChange={setOpen}
           side="top"
           align="start"
           label={SCHEDULE_COPY.list}
@@ -163,11 +178,6 @@ export function ScheduledLine({
           <p className="fr:m-0 fr:text-title fr:font-semibold">
             {SCHEDULE_COPY.list}
           </p>
-          {problem ? (
-            <p role="alert" className="fr:m-0 fr:mt-1 fr:text-meta fr:text-bad">
-              {problem}
-            </p>
-          ) : null}
           <ul className="fr:m-0 fr:mt-2 fr:flex fr:max-h-picker-list fr:list-none fr:flex-col fr:overflow-y-auto fr:p-0">
             {rows.map((row) => (
               <ScheduledRow
@@ -212,9 +222,8 @@ export function ScheduledLine({
                   onSuccess: () => setDeleting(null),
                   onError: (error) => {
                     setDeleting(null);
-                    toast({
-                      line: `${SCHEDULE_COPY.couldntDelete}. ${errorCopy(error)}`,
-                      lasting: true,
+                    errorToast({
+                      line: failureLine(error, SCHEDULE_COPY.couldntDelete),
                     });
                   },
                 });
@@ -307,7 +316,7 @@ function EditScheduled({
   const [text, setText] = useState(opened.text);
   const [date, setDate] = useState(opened.parts.date);
   const [time, setTime] = useState(opened.parts.time);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
   const field = useRef<HTMLTextAreaElement | null>(null);
   const listId = useMemo(() => `scheduled-${row.id}-mentions`, [row.id]);
   const mentions = useComposerMentions(row.channel_id);
@@ -337,7 +346,7 @@ function EditScheduled({
     field,
     text,
     write: (next) => {
-      setError(null);
+      setFailure(null);
       setText(next);
     },
     mentions,
@@ -359,6 +368,7 @@ function EditScheduled({
 
   const save = () => {
     if (problem || empty || update.isPending) return;
+    setFailure(null);
     const changedText = text !== opened.text;
     update.mutate(
       {
@@ -380,11 +390,17 @@ function EditScheduled({
           mention.clearPicks();
           onClose();
         },
-        onError: (failure) =>
-          setError(`${SCHEDULE_COPY.couldntSave}. ${errorCopy(failure)}`),
+        onError: (error) =>
+          setFailure(
+            actionFailure(error, failureLine(error, SCHEDULE_COPY.couldntSave)),
+          ),
       },
     );
   };
+  useFailureToast(failure, {
+    track: "Scheduled messages: edit failed",
+    retry: save,
+  });
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (mention.onKeyDown(event)) return;
@@ -415,7 +431,7 @@ function EditScheduled({
             readOnly={update.isPending}
             onChange={(event: ChangeEvent<HTMLTextAreaElement>) => {
               mention.typed(event.target.value, event.target.selectionEnd);
-              setError(null);
+              setFailure(null);
               setText(event.target.value);
             }}
             {...mention.fieldProps}
@@ -471,11 +487,6 @@ function EditScheduled({
       {failed ? (
         <p className="fr:m-0 fr:text-meta fr:text-text-muted">
           {SCHEDULE_COPY.sendAtOnce}
-        </p>
-      ) : null}
-      {error ? (
-        <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-          {error}
         </p>
       ) : null}
       <div className="fr:flex fr:justify-end fr:gap-2">

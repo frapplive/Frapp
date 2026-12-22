@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
 import { CHAPTER_PROFILE_WORDS } from "@repo/hooks/settings-chapter-profile";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { LOCKED_WORDS } from "@repo/validation";
 import { color, space } from "../theme";
+import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField, type TextFieldProps } from "../ui/field";
 import { LockedValue } from "../ui/locked";
 import { NumberField } from "../ui/number-field";
@@ -39,6 +40,8 @@ function useSavedText({
     null,
   );
   const [problem, setProblem] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  useFailureToast(failure, { track: "saved-field: not saved" });
   const [saved, setSaved] = useState(false);
   const stored = landed && landed.over === value ? landed.text : value;
   // Read after a save's await, when this render's values may be old.
@@ -85,6 +88,7 @@ function useSavedText({
       return;
     }
     setProblem(null);
+    setFailure(null);
     setSaved(false);
     sending.current = true;
     const result = await onSave(next);
@@ -99,7 +103,7 @@ function useSavedText({
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => setSaved(false), 2000);
     } else {
-      setProblem(result);
+      setFailure(result);
       if (untouched) setDraft(null);
     }
     if (again.current) {
@@ -139,7 +143,7 @@ function SavedMark() {
  * - Done on the keyboard or leaving the field saves it, once: the press of
  *   Done also blurs the field, and the second call finds nothing new.
  * - Once it is stored, a quiet check says Saved beside it.
- * - A save that fails says why under the field and puts the stored text
+ * - A save that fails says why in an error toast and puts the stored text
  *   back. A problem `check` finds is said before anything is sent, and what
  *   was typed stays to be corrected.
  * - What is typed while a save is out is kept, and sent when it lands, so
@@ -330,7 +334,7 @@ const SAVED = CHAPTER_PROFILE_WORDS.saved;
 
 /**
  * What a save on its own resolves to: `true` once it lands, or the failure
- * in plain words, its own reason when it has one, else `failed`.
+ * in plain words: `failed`, then why (`failureLine`).
  */
 export async function savedOrSaid(
   send: () => Promise<unknown>,
@@ -340,7 +344,7 @@ export async function savedOrSaid(
     await send();
     return true;
   } catch (error) {
-    return errorCopy(error, failed);
+    return failureLine(error, failed);
   }
 }
 

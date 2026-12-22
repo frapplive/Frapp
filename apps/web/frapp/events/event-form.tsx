@@ -56,6 +56,7 @@ import {
 } from "@repo/validation";
 import { RepeatPicker } from "../calendar/repeat-picker";
 import { EventWhenControls } from "./event-when";
+import type { ActionFailure } from "../ui/failure-toast";
 import { IconButton } from "../ui/icon-button";
 import { Menu } from "../ui/menu";
 import { Picker } from "../ui/picker";
@@ -368,7 +369,7 @@ function EventFormFrame({
   width?: "side" | "fill";
   restored: boolean;
   onDiscard: () => void;
-  failure: string | null;
+  failure: ActionFailure | null;
   changed: boolean;
   /** Why the main button waits beyond the form's own rows. */
   hold?: string | null;

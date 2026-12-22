@@ -92,6 +92,6 @@ export const SETUP_CHECKLIST_WORDS = {
   hide: "Hide setup",
   hidden: "Setup hidden",
   failed: "Setup didn't load",
-  hideFailed: "Couldn't save that. Try again.",
-  openFailed: "Couldn't open Frapp on the web",
+  hideFailed: "Couldn't save that.",
+  openFailed: "Couldn't open Frapp on the web.",
 } as const;

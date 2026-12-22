@@ -45,11 +45,8 @@ const KIND_OPTIONS: readonly PickerOption<string>[] = Object.values(
  */
 export function FindStep({
   previous,
-  notice = null,
   onChoose,
 }: {
-  /** Why the founder is back here: the chapter opened while they picked. */
-  notice?: string | null;
   /** The choice before this one, so a row picked over it undoes what it set. */
   previous: FoundingChoice | null;
   onChoose: (choice: FoundingChoice) => void;
@@ -84,11 +81,6 @@ export function FindStep({
       house={(width) => <House state="empty" width={width} />}
       panel={
         <>
-          {notice ? (
-            <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-              {notice}
-            </p>
-          ) : null}
           <SearchResults
             query={query}
             onQuery={setQuery}

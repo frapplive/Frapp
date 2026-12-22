@@ -12,6 +12,7 @@ import {
   type CouncilChapterRow,
   type InviteCandidate,
 } from "./use-council-chapters";
+import type { Tell } from "./use-failure-line";
 
 /** A step on the council's Chapters waiting on the officer's answer. */
 export type CouncilChapterAsking = {
@@ -28,7 +29,7 @@ export type CouncilChapterAsking = {
  * council's Chapters and a chapter's School and council both run their
  * steps through this.
  */
-export function useAffiliationStepRunner(say: (line: string) => void) {
+export function useAffiliationStepRunner(say: Tell) {
   const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set());
   // The keys running now, read synchronously so a double press is refused
   // before React has drawn the first one's busy look.
@@ -44,7 +45,7 @@ export function useAffiliationStepRunner(say: (line: string) => void) {
     try {
       await step();
     } catch (error) {
-      say(affiliationErrorCopy(error, fallback));
+      say(affiliationErrorCopy(error, fallback), "failed");
     } finally {
       running.current.delete(key);
       setBusy(new Set(running.current));

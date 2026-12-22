@@ -53,4 +53,4 @@ export function askSourceIsMessage(source: AskSource): boolean {
 }
 
 /** Said under an answer whose source didn't open. */
-export const ASK_SOURCE_OPEN_FAILED = "That source didn't open. Try again.";
+export const ASK_SOURCE_OPEN_FAILED = "That source didn't open.";

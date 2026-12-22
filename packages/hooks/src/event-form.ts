@@ -34,10 +34,12 @@ import {
   type EventEditPatch,
   type EventEditScope,
   type EventEditTarget,
+  toastLine,
 } from "@repo/validation";
 import { eventFormComposerCard } from "./composer-form-cards";
 import { useCreateDraft } from "./create-drafts";
-import { errorCopy } from "./error-copy";
+import { canTryAgain, errorCopy, failureLine } from "./error-copy";
+import { actionFailure, type ActionFailure } from "./use-failure-line";
 import type { EditableEvent } from "./event-edit-target";
 import { useEventTypes } from "./use-event-types";
 import {
@@ -58,8 +60,8 @@ export type EventFormCreateBody = EventFormBody & {
 
 /** How a New event create ended. */
 export interface EventFormCreateOutcome {
-  /** The words under Create when it stays open, or `null` when it closes. */
-  problem: string | null;
+  /** What failed when the form stays open, or `null` when it closes. */
+  problem: ActionFailure | null;
   /** The new event's id, when the server answered with one. */
   eventId: string | null;
 }
@@ -176,7 +178,10 @@ export async function createEventFromForm(
       return { problem: null, eventId: null };
     }
     return {
-      problem: errorCopy(error, CREATE_CARD_WORDS.postFailed),
+      problem: actionFailure(
+        error,
+        failureLine(error, CREATE_CARD_WORDS.postFailed),
+      ),
       eventId: null,
     };
   }
@@ -187,6 +192,20 @@ type UpdateEventMutation = {
     args: Parameters<ReturnType<typeof useUpdateEvent>["mutateAsync"]>[0],
   ) => Promise<unknown>;
 };
+
+/**
+ * Why an event's edit failed. `refused` names what to change, so it is only
+ * for an edit the server refused; one that failed on the way says to try
+ * again.
+ */
+export function eventEditErrorCopy(error: unknown, refused: string): string {
+  if (canTryAgain(error)) return failureLine(error, EVENT_FORM_LABELS.notSaved);
+  // `refused` says both what failed and why, so a known reason replaces it.
+  const reason = errorCopy(error, refused);
+  return reason === refused
+    ? refused
+    : toastLine(EVENT_FORM_LABELS.notSaved, reason);
+}
 
 /**
  * Shared save sequence for editing an event (#8141), used by Edit event's
@@ -448,11 +467,14 @@ export function useEditEventForm({
         after.current = () => onSaved(leave);
         return null;
       } catch (error) {
-        return errorCopy(
+        return actionFailure(
           error,
-          scope === "series" && outcome.scope === "ask"
-            ? EVENT_FORM_LABELS.seriesRefused
-            : EVENT_FORM_LABELS.cantSave,
+          eventEditErrorCopy(
+            error,
+            scope === "series" && outcome.scope === "ask"
+              ? EVENT_FORM_LABELS.seriesRefused
+              : EVENT_FORM_LABELS.cantSave,
+          ),
         );
       }
     });

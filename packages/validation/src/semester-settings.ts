@@ -174,7 +174,6 @@ export const SEMESTER_SETTINGS_COPY = {
   loadFailed: "Couldn't load past semesters",
   /** The new page's dimmed button while the archives are unread. */
   waitingForArchives: "Loading past semesters",
-  failedFallback: "A chapter can start one new semester a month.",
 } as const;
 
 /** Chapter settings → Privacy, on web and the phone. */

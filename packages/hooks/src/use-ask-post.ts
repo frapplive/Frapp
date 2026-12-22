@@ -10,7 +10,8 @@ import {
   type AskPostOutcome,
   type AskPostRestricted,
 } from "@repo/validation";
-import { errorCopy } from "./error-copy";
+import { failureLine } from "./error-copy";
+import { actionFailure, type ActionFailure } from "./use-failure-line";
 import type { AskExchange } from "./use-ask";
 import { useFrappClient } from "./use-frapp-client";
 
@@ -116,8 +117,12 @@ export interface AskPostFlow {
   restricted: readonly AskPostRestricted[];
   /** The list changed between the check and the post; it is shown again. */
   changed: boolean;
-  /** Why the last try stopped, in words to show. */
-  error: string | null;
+  /**
+   * Why the last try stopped, for an error toast. Trying again is offered
+   * for the check alone: a post that failed waits in the composer's strip,
+   * where Send posts it with the words as they are by then.
+   */
+  failure: ActionFailure | null;
   start: () => void;
   confirm: () => void;
   cancel: () => void;
@@ -136,7 +141,7 @@ export function useAskPostFlow(input: {
   const { channelId, answer, onPosted } = input;
   const { mutateAsync } = usePostAskAnswer();
   const [state, setState] =
-    useState<Pick<AskPostFlow, "stage" | "restricted" | "changed" | "error">>(
+    useState<Pick<AskPostFlow, "stage" | "restricted" | "changed" | "failure">>(
       IDLE,
     );
   // A reply that lands after Cancel, or after the row is gone, changes
@@ -157,7 +162,10 @@ export function useAskPostFlow(input: {
         // Known without asking: the server refuses these the same way.
         setState({
           ...IDLE,
-          error: ASK_POST_REFUSALS["ai.ask.post.read_chat"],
+          failure: {
+            line: ASK_POST_REFUSALS["ai.ask.post.read_chat"],
+            retry: false,
+          },
         });
         return;
       }
@@ -166,7 +174,7 @@ export function useAskPostFlow(input: {
         stage: confirm ? "posting" : "checking",
         restricted: acknowledged,
         changed: false,
-        error: null,
+        failure: null,
       });
       mutateAsync({
         channelId,
@@ -185,7 +193,7 @@ export function useAskPostFlow(input: {
             stage: "confirm",
             restricted: outcome.restricted,
             changed: confirm,
-            error: null,
+            failure: null,
           });
         },
         (error: unknown) => {
@@ -196,7 +204,9 @@ export function useAskPostFlow(input: {
             stage: confirm ? "confirm" : "idle",
             restricted: confirm ? acknowledged : [],
             changed: false,
-            error: errorCopy(error, ASK_POST_COPY.failed),
+            failure: confirm
+              ? { line: failureLine(error, ASK_POST_COPY.failed), retry: false }
+              : actionFailure(error, failureLine(error, ASK_POST_COPY.failed)),
           });
         },
       );
@@ -220,8 +230,8 @@ const IDLE = {
   stage: "idle",
   restricted: [],
   changed: false,
-  error: null,
+  failure: null,
 } as const satisfies Pick<
   AskPostFlow,
-  "stage" | "restricted" | "changed" | "error"
+  "stage" | "restricted" | "changed" | "failure"
 >;

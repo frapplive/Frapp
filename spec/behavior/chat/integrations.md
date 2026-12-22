@@ -312,7 +312,7 @@ Comparable apps: Google Forms, Microsoft Forms, Typeform and Slack Workflow form
 - **Answering one (web).**
   The card's button opens the full page over chat: a full-height panel (full screen on a phone-width window), as Slack's workflow forms open over the conversation, holding every question in order on one scrolling page, as Google Forms and Microsoft Forms do, with required ones starred.
   A short answer is a line, a paragraph a box, multiple choice and yes or no are radio rows (with **Clear selection** on one that isn't required), checkboxes are checkbox rows, and a dropdown is a select.
-  **Send** checks first (`formAnswerProblems`) and names each blank required question under it; a server refusal shows above Send and keeps the page open.
+  **Send** checks first (`formAnswerProblems`) and names each blank required question under it; a send that fails says so in an error toast and keeps the page open.
   Once answered, the button reads **Update answers** and the card's **Edit your answers**.
   A closed form opens read-only with the viewer's answers, or says they didn't answer.
   The page is hosted above the chat shell, not by the card, so a timeline that scrolls the card away can't close it mid-answer.

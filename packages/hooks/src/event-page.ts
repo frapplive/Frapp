@@ -112,6 +112,7 @@ export const EVENT_PAGE_WORDS = {
     minutes === 1 ? "1 minute early" : `${minutes} minutes early`,
   startNowConfirm: "Start",
   startNowCancel: "Not yet",
+  startNowFailed: "Couldn't start it.",
   /**
    * The member's own mark while the event is on: the mark's own word, never
    * a sentence about it (Paul, 2026-12-14: no narrating labels).
@@ -130,7 +131,7 @@ export const EVENT_PAGE_WORDS = {
   approvedBy: (name: string) => `Approved by ${name}`,
   declinedBy: (name: string) => `Declined by ${name}`,
   you: "you",
-  decideFailed: "Couldn't save that. Try again.",
+  decideFailed: "Couldn't save that.",
   people: "People",
   required: (count: number) => `${count} required`,
   whosComing: "Who's coming",
@@ -153,7 +154,7 @@ export const EVENT_PAGE_WORDS = {
   askUnmet: "Say why first",
   send: "Send",
   save: "Save",
-  sendFailed: "Couldn't send that. Try again.",
+  sendFailed: "Couldn't send that.",
   mine: {
     PENDING: "You asked to be excused",
     APPROVED: "You're excused",
@@ -163,7 +164,7 @@ export const EVENT_PAGE_WORDS = {
     name ? `Waiting on ${name}` : "Waiting on the officers",
   editExcuse: "Edit",
   withdraw: "Withdraw",
-  withdrawFailed: "Couldn't withdraw it. Try again.",
+  withdrawFailed: "Couldn't withdraw it.",
   /**
    * The head's facts' words (#7897), on hover or a tap of each symbol. Hover
    * words: each names the fact and never explains the rule behind it (Paul,

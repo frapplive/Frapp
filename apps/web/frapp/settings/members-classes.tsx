@@ -14,7 +14,7 @@ import {
   type PledgeClass,
 } from "@repo/hooks";
 import { usePledgeClassMentions } from "@repo/hooks/members-classes-model";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   CLASS_MENTION_COPY,
   PLEDGE_CLASS_NAME_MAX_LENGTH,
@@ -29,7 +29,7 @@ import { SectionHeader } from "../ui/section-header";
 import { AddLine } from "../ui/sortable";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { toast } from "../ui/toast";
+import { errorToast, tellAs } from "../ui/toast";
 import { BackLink, Footnote, opens, useRefuseOffline } from "./members-parts";
 
 /** This page's own words, until the phone's page says the same. */
@@ -161,7 +161,7 @@ function ClassSwitches({
     members,
     groups: groups.data,
     setMentionable: useSetGroupMentionable(),
-    say: (line) => toast({ line, track: "members-classes: line" }),
+    say: tellAs("members-classes: line"),
   });
   return (
     <Group>
@@ -212,8 +212,8 @@ function FirstClassLine({ classTerm }: { classTerm: string }) {
             const name = typed.trim();
             if (!name || refuseOffline()) return false;
             create.mutateAsync(name).catch((error: unknown) =>
-              toast({
-                line: errorCopy(error, WORDS.addFailed(name)),
+              errorToast({
+                line: failureLine(error, WORDS.addFailed(name)),
                 track: "members-classes: error copy",
               }),
             );

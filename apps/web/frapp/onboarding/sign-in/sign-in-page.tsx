@@ -18,7 +18,7 @@ import {
   SESSION_ENDED_VALUE,
 } from "@/lib/auth/rejected-session";
 import { clearShellCache } from "@/lib/shell-cache/shell-cache-clear";
-import { toast } from "../../ui/toast";
+import { errorToast, toast } from "../../ui/toast";
 import { House } from "../house";
 import { FrappMark, JoinFrame, JoinHeading } from "../join/join-frame";
 import { SignInWays, type SignInStage } from "../join/sign-in-ways";
@@ -75,7 +75,7 @@ function SignInFromAddress() {
   // once on arrival (`/auth/callback` reported it).
   useEffect(() => {
     if (!authError) return;
-    toast({
+    errorToast({
       line: `${AUTH_ERROR_TITLE}. ${describeAuthError(authError)}`,
       track: "sign-in-page: auth error title",
     });

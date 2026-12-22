@@ -35,7 +35,7 @@ import {
   SkeletonLine,
   SkeletonRow,
 } from "../ui/states";
-import { toast } from "../ui/toast";
+import { tellAs, toast } from "../ui/toast";
 import { ConfirmStep } from "./task-sheets";
 import { TaskHeadView } from "./task-head";
 
@@ -61,7 +61,7 @@ export function PostingScreen({ postingId }: { postingId: string }) {
   };
   // A posting that became a task opens that task in the posting's place.
   const moves = usePostingMoves({
-    say: (line) => toast({ line, track: "posting-screen: line" }),
+    say: tellAs("posting-screen: line"),
     openTask: (taskId) => {
       if (taskId) router.replace(asRoute(taskPath(taskId)));
       else leave();

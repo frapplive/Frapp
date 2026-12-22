@@ -19,6 +19,11 @@ import {
 } from "./ask-attach";
 import { filesFromClipboard } from "@/lib/chat/clipboard-files";
 import { imageFilesOf, useAskPhotoUpload } from "./ask-photo-upload";
+import { clearFailure, errorToast } from "../ui/toast";
+import { useFailureToast } from "../ui/failure-toast";
+
+/** A pick or paste that held a file Ask can't take. */
+const PHOTO_REFUSED = "ask-field: photo refused";
 
 /**
  * Frapp Intelligence's one field (R11Start, R11Answer): a question or a
@@ -70,9 +75,11 @@ export function AskField({
   const [picking, setPicking] = useState<AskAttachedKind | null>(null);
   const filePicker = useRef<HTMLInputElement>(null);
   const uploadOf = useAskPhotoUpload();
-  // A pick or paste that held a file Ask can't take says so, under the photos.
-  const [refused, setRefused] = useState(false);
   const photos = attach.photos;
+  useFailureToast(photos.failure, {
+    track: "ask-field: photo not uploaded",
+    retry: photos.retryFailed,
+  });
   const waiting = unmet ?? photos.unmet;
   const blocked = waiting !== null || value.trim().length === 0;
   const addPhotos = (files: readonly File[]) => {
@@ -82,7 +89,9 @@ export function AskField({
       if (upload) photos.add(URL.createObjectURL(file), upload);
       else refusedOne = true;
     }
-    setRefused(refusedOne);
+    if (refusedOne) {
+      errorToast({ line: ASK_ATTACH_COPY.photoRefused, track: PHOTO_REFUSED });
+    } else clearFailure(PHOTO_REFUSED);
   };
 
   const send = (
@@ -147,18 +156,10 @@ export function AskField({
       onPhoto={() => filePicker.current?.click()}
     />
   );
-  const note = refused
-    ? ASK_ATTACH_COPY.photoRefused
-    : photos.unmet === ASK_ATTACH_COPY.photoNotUp
-      ? ASK_ATTACH_COPY.photoFailed
-      : null;
   const chips = (
     <>
       <AskAttachedChips chips={attach.chips} onRemove={attach.remove} />
       <AskFieldPhotos photos={photos} />
-      {note ? (
-        <p className="fr:m-0 fr:text-meta fr:text-text-muted">{note}</p>
-      ) : null}
     </>
   );
   const hasChips = attach.chips.length > 0 || photos.chips.length > 0;
@@ -194,7 +195,7 @@ export function AskField({
         </>
       ) : (
         <>
-          {hasChips || note ? (
+          {hasChips ? (
             <div className="fr:flex fr:flex-col fr:gap-1.5 fr:px-1.5 fr:pt-1">
               {chips}
             </div>

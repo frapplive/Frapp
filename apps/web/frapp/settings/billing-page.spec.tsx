@@ -43,7 +43,10 @@ vi.mock("@repo/validation/beta-off-modules", () => ({
   BETA_OFF_MODULES: [],
   isBetaOffModule: () => false,
 }));
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(state.search),
   usePathname: () => "/settings/chapter/billing",

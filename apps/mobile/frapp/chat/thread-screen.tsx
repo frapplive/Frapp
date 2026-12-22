@@ -1,3 +1,4 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useIsFocused } from "expo-router";
@@ -48,7 +49,7 @@ import { Button } from "../ui/button";
 import { Header, TitleMark } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import {
   ChannelMissing,
   ConversationFrame,
@@ -192,7 +193,7 @@ function Thread({
   const { reactionError, clearReactionError } = writes;
   useEffect(() => {
     if (!reactionError) return;
-    toast({ line: reactionError, track: "thread-screen: reaction error" });
+    errorToast({ line: reactionError, track: "thread-screen: reaction error" });
     clearReactionError();
   }, [reactionError, clearReactionError]);
 
@@ -201,7 +202,7 @@ function Thread({
   const { actionError, clearActionError } = writes;
   useEffect(() => {
     if (!actionError) return;
-    toast({ line: actionError, track: "thread-screen: action error" });
+    errorToast({ line: actionError, track: "thread-screen: action error" });
     clearActionError();
   }, [actionError, clearActionError]);
 
@@ -238,7 +239,7 @@ function Thread({
   // A reply that didn't send stays as a row with Retry; the toast says why.
   const notSent = useCallback((error: string | null) => {
     if (error)
-      toast({
+      errorToast({
         line: `${SIDE_PANE_WORDS.replyNotSent} ${error}`,
         track: "thread-screen: reply not sent",
       });
@@ -492,8 +493,12 @@ function Thread({
       icon: following ? "unfollow" : "follow",
       checked: following,
       onSelect: () =>
-        void setFollow(following ? "none" : "following").catch(() =>
-          toast({ line: SIDE_PANE_WORDS.followFailed }),
+        void setFollow(following ? "none" : "following").catch(
+          (error: unknown) =>
+            errorToast({
+              line: failureLine(error, SIDE_PANE_WORDS.followFailed),
+              track: "thread-screen: follow failed",
+            }),
         ),
     },
   ];

@@ -15,7 +15,10 @@ export function useReopenConversation(
   {
     onOpen,
     onFailed,
-  }: { onOpen: (channelId: string) => void; onFailed: () => void },
+  }: {
+    onOpen: (channelId: string) => void;
+    onFailed: (error: unknown) => void;
+  },
 ): (channel: { id: string; member_ids?: readonly string[] | null }) => void {
   // The list already observes the channels, so it is answered as soon as
   // the conversation exists (`GetOrCreateDmOptions`).

@@ -4,7 +4,7 @@ import { useCallback, useMemo } from "react";
 import type { TaskFormEdit } from "@repo/chat-core/task-form";
 import { can, TOAST_UNDO_WORD } from "@repo/validation";
 import { TASK_VIEW_WORDS } from "./calendar-task-view";
-import { errorCopy } from "./error-copy";
+import { failureLine } from "./error-copy";
 import { taskEditWrites } from "./task-form-submit";
 import {
   groupCopies,
@@ -18,10 +18,10 @@ import {
   TASK_MENU_WORDS,
   type TaskActionKey,
 } from "./task-row-menu";
-import type { TaskTickNotice } from "./task-ticks";
 import { useTaskStatusMoves } from "./use-task-page";
 import { useTasks, type useUpdateTask } from "./use-tasks";
 import { useMyPermissions, useViewerUserId } from "./use-user";
+import type { Notice } from "./use-failure-line";
 
 /** A task row's menu, worked out: the task it acts on and its rows. */
 export interface TaskRowMenuModel {
@@ -43,8 +43,7 @@ export function useTaskRowMenuModel(): (
   const tasksQuery = useTasks();
   const viewerId = useViewerUserId();
   const permissions = useMyPermissions().data?.permissions as
-    | readonly string[]
-    | undefined;
+    readonly string[] | undefined;
   const canManage = can("tasks:manage", permissions);
   const byId = useMemo(
     () => new Map(readTaskRows(tasksQuery.data).map((row) => [row.id, row])),
@@ -75,13 +74,16 @@ export function useTaskRowMenuModel(): (
  * `notify` is the app's `toast`.
  */
 export function useMarkDoneWithUndo(
-  notify: (notice: TaskTickNotice) => void,
+  notify: (notice: Notice) => void,
 ): (task: TaskRowModel) => void {
   const moves = useTaskStatusMoves();
   return useCallback(
     (task) => {
       const failed = (error: unknown) =>
-        notify({ line: `${TASK_VIEW_WORDS.failed} ${errorCopy(error)}` });
+        notify({
+          failed: true,
+          line: failureLine(error, TASK_VIEW_WORDS.failed),
+        });
       moves.markDone(task, { photoPaths: [] }).then(() => {
         let undone = false;
         notify({
@@ -118,7 +120,7 @@ export function useMarkDoneWithUndo(
  * `update` is the app's `useUpdateTask()`, `tasksQuery` its `useTasks()`.
  */
 export function useQuickDueMove(
-  notify: (notice: TaskTickNotice) => void,
+  notify: (notice: Notice) => void,
   update: ReturnType<typeof useUpdateTask>,
   tasksQuery: Pick<ReturnType<typeof useTasks>, "data">,
 ): (
@@ -134,13 +136,16 @@ export function useQuickDueMove(
       const saved = taskQuickDueSave(task, day, now);
       if (saved.kind === "unchanged") return undefined;
       if (saved.kind === "refused") {
-        notify({ line: saved.problem });
+        notify({ failed: true, line: saved.problem });
         return undefined;
       }
       const chosen = scope ?? saved.scope;
       if (chosen === "ask") return "ask";
       const failed = (error: unknown) =>
-        notify({ line: `${TASK_VIEW_WORDS.failed} ${errorCopy(error)}` });
+        notify({
+          failed: true,
+          line: failureLine(error, TASK_VIEW_WORDS.failed),
+        });
       // A due move never hands the task over, so it is always one write.
       const send = (due: TaskFormEdit, after: () => void) => {
         for (const body of taskEditWrites(task, due, chosen)) {

@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 let search = "";
 vi.mock("next/navigation", () => ({
+  // The Window's Toaster reads it.
+  usePathname: () => null,
   useSearchParams: () => new URLSearchParams(search),
 }));
 

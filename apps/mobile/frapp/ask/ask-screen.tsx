@@ -36,7 +36,6 @@ import {
 import {
   ASK_COPY,
   ASK_HISTORY_COPY,
-  ASK_SOURCE_OPEN_FAILED,
   SHELL_WORDS,
   can,
   askSourceOpenTarget,
@@ -53,11 +52,14 @@ import { IconButton } from "../ui/button";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
 import { Skeleton, SkeletonLine } from "../ui/states";
-import { toast } from "../ui/toast";
 import { Wash } from "../ui/wash";
 import { useMayAsk, useKeptAskDraft } from "./ask-access";
 import { AskTurn } from "./ask-answer";
-import { AskOpenersProvider, type AskOpeners } from "./ask-sources";
+import {
+  AskOpenersProvider,
+  type AskOpeners,
+  sayCantOpenSource,
+} from "./ask-sources";
 import { AskCardFormsProvider } from "./ask-card";
 import { AskField } from "./ask-field";
 import { AskGreeting, AskStart } from "./ask-start";
@@ -213,14 +215,7 @@ function AskConversation({
     },
     [navigate, minutes],
   );
-  const sources = useAskSourceOpener(undefined, openHere);
-  const { failedOwner, clearNotice } = sources;
-  // A source that didn't open says so, as web's toast does.
-  useEffect(() => {
-    if (!failedOwner) return;
-    toast({ line: ASK_SOURCE_OPEN_FAILED });
-    clearNotice();
-  }, [failedOwner, clearNotice]);
+  const sources = useAskSourceOpener(sayCantOpenSource, undefined, openHere);
   const openSource = sources.open;
   const openers = useMemo<AskOpeners>(
     () => ({

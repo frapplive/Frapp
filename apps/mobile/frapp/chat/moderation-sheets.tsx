@@ -26,22 +26,23 @@ import { CONTROL_WORDS } from "@repo/validation";
 import { color, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { useFailureToast } from "../ui/failure-toast";
 import { Field } from "../ui/field";
 import { Choice } from "../ui/segments";
 import { Sheet } from "../ui/sheet";
-import { toast, toastLine } from "../ui/toast";
+import { errorToast, tellAs, toastLine } from "../ui/toast";
 
 const TOASTS: ModerationToasts = {
-  say: (line) => toast({ line, track: "moderation-sheets: line" }),
+  say: tellAs("moderation-sheets: line"),
   sayFailed: (title, reason) =>
-    toast({
+    errorToast({
       line: toastLine(title, reason),
       track: "moderation-sheets: toast line",
     }),
 };
 
 const BLOCK_TOASTS: ModerationToasts = {
-  say: (line) => toast({ line, track: "moderation-sheets: blocked line" }),
+  say: tellAs("moderation-sheets: blocked line"),
   sayFailed: TOASTS.sayFailed,
 };
 
@@ -70,6 +71,11 @@ export function TimeOutSheet({
     timeOut,
     lift,
     toasts: TOASTS,
+  });
+  useFailureToast(form.failure, {
+    track: "Time out: failed",
+    retry: () =>
+      form.failure?.of === "undo" ? form.liftTimeout() : form.submit(),
   });
 
   return (
@@ -116,11 +122,6 @@ export function TimeOutSheet({
             />
           </Field>
         )}
-        {form.failure ? (
-          <Text accessibilityRole="alert" style={styles.failure}>
-            {form.failure}
-          </Text>
-        ) : null}
       </View>
     </Sheet>
   );
@@ -148,6 +149,11 @@ export function MuteSheet({
     mute,
     unmute,
     toasts: TOASTS,
+  });
+  useFailureToast(form.failure, {
+    track: "Mute: failed",
+    retry: () =>
+      form.failure?.of === "undo" ? form.unmuteMember() : form.submit(),
   });
 
   return (
@@ -194,11 +200,6 @@ export function MuteSheet({
               label={CHAT_MUTE_COPY.where}
             />
           </Field>
-        ) : null}
-        {form.failure ? (
-          <Text accessibilityRole="alert" style={styles.failure}>
-            {form.failure}
-          </Text>
         ) : null}
       </View>
     </Sheet>
@@ -284,11 +285,7 @@ export function AskFirst({
   const ask = useAskFirst({
     ...write,
     onClose,
-    say: (title, why) =>
-      toast({
-        line: why ? toastLine(title, why) : title,
-        track: "moderation-sheets: toast line",
-      }),
+    tell: tellAs("moderation-sheets: ask first"),
   });
   return (
     <Dialog
@@ -323,5 +320,4 @@ const styles = StyleSheet.create({
   body: { gap: space[3], paddingBottom: space[2] },
   line: { ...text("body"), color: color.textMuted },
   strong: { ...text("body", "semibold"), color: color.text },
-  failure: { ...text("meta"), color: color.bad },
 });

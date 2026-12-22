@@ -17,7 +17,9 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("expo-web-browser", () => ({ openBrowserAsync: h.browser }));
-vi.mock("@/frapp/ui/toast", () => ({ toast: h.toast }));
+vi.mock("@/frapp/ui/toast", async () => ({
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(h.toast),
+}));
 vi.mock("@/lib/onboarding/chapter-wizard/invite-link", () => ({
   webAppOrigin: () => "https://app.example.com",
 }));
@@ -172,7 +174,7 @@ describe("the setup page", () => {
     await draw(<SetupScreen />);
     await press(/^Add a study zone/);
     expect(h.toast).toHaveBeenCalledWith(
-      expect.objectContaining({ line: WORDS.openFailed }),
+      expect.objectContaining({ line: WORDS.openFailed, tone: "error" }),
     );
   });
 

@@ -28,9 +28,10 @@ import { db, miss } from "../harness.mjs";
 //   - a source that is not indexed at its current revision is not read, and
 //     passages from another embedding model stay out of the nearest list;
 //   - the question is parsed once per search, not once per passage (#8551);
-//   - a search compares `corpus_chunk_search`, which holds one small row per
-//     passage, and reads a full vector only for the nearest of those; the
-//     full vectors decide the order (#8551).
+//   - a search compares `corpus_search_rows`, which holds one small row per
+//     passage and is split by chapter, reads its chapter's part once and in
+//     order, and reads a full vector only for the nearest of those; the full
+//     vectors decide the order (#8551).
 //
 //   FOLLOWING THE SOURCES
 //   - a new document waits to be indexed; a changed one loses its passages
@@ -349,6 +350,9 @@ console.log("\n=== Functional: the AI corpus (20261112165050, #720) ===");
     // Steps that work out a distance from a full vector, and whether each is
     // fed by a limit, which is the short list of the nearest.
     const fullVector = [];
+    // Steps that read the table a search compares, one part of which holds the
+    // chapter's passages.
+    const scans = [];
     const limited = ({ "Node Type": type, Plans: children = [] }) =>
       type === "Limit" || children.some(limited);
     const visit = ({ Plans: children = [], ...step }) => {
@@ -358,6 +362,9 @@ console.log("\n=== Functional: the AI corpus (20261112165050, #720) ===");
       }
       if (/\.embedding (<=>|OPERATOR)/.test(text)) {
         fullVector.push({ step: step["Node Type"], short: children.some(limited) });
+      }
+      if (step["Relation Name"]?.startsWith("corpus_search_rows")) {
+        scans.push(step["Node Type"]);
       }
       children.forEach(visit);
     };
@@ -374,11 +381,19 @@ console.log("\n=== Functional: the AI corpus (20261112165050, #720) ===");
       fullVector.length > 0 && fullVector.every((s) => s.short),
       { fullVector },
     );
+    // Reading through an index fetches the table a page at a time, which took
+    // most of the time a cold search has.
+    check(
+      "a search reads its chapter's part of the search table once, in order",
+      JSON.stringify(scans) === JSON.stringify(["Seq Scan"]),
+      { scans },
+    );
     const outside = await rows(
-      `select attname from pg_attribute
-        where attrelid = 'public.corpus_chunk_search'::regclass
-          and attnum > 0 and not attisdropped
-          and attstorage not in ('p', 'm')`,
+      `select c.relname || '.' || a.attname as attname
+         from pg_class c join pg_attribute a on a.attrelid = c.oid
+        where c.relkind in ('r', 'p') and c.relname like 'corpus\\_search\\_rows%'
+          and a.attnum > 0 and not a.attisdropped
+          and a.attstorage not in ('p', 'm')`,
     );
     check(
       "what a search compares is stored in the row it scans",
@@ -416,7 +431,7 @@ console.log("\n=== Functional: the AI corpus (20261112165050, #720) ===");
         await rows(
           `select count(*)::int as n
              from corpus_chunks c
-             full join corpus_chunk_search k on k.chunk_id = c.id
+             full join corpus_search_rows k on k.chunk_id = c.id
             where (k.chapter_id, k.corpus_source_id, k.embedding_model, k.author_ids,
                    k.anchor_at, k.embedding_head::text, k.words)
                   is distinct from
@@ -693,7 +708,7 @@ console.log("\n=== Functional: the AI corpus (20261112165050, #720) ===");
     const [left] = await rows(
       `select (select count(*) from corpus_sources where chapter_id = $1)::int as sources,
               (select count(*) from corpus_chunks where chapter_id = $1)::int as chunks,
-              (select count(*) from corpus_chunk_search where chapter_id = $1)::int as searched`,
+              (select count(*) from corpus_search_rows where chapter_id = $1)::int as searched`,
       [CH_B],
     );
     check(

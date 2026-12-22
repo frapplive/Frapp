@@ -14,7 +14,7 @@ import { IconButton } from "../ui/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { Viewer, ViewerClose } from "../ui/viewer";
 
 /** Where the public form lives: this app's own origin. */
@@ -44,7 +44,7 @@ function useQr(url: string): { data: string | null; failed: boolean } {
       .catch(() => {
         if (!live) return;
         setDrawn({ url, data: null });
-        toast({ line: WORDS.qrFailed });
+        errorToast({ line: WORDS.qrFailed });
       });
     return () => {
       live = false;

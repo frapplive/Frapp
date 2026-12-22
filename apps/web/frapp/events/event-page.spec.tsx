@@ -35,6 +35,8 @@ const state = vi.hoisted(() => ({
   /** The head's in-place saves (`useEventHeadEdit`, its own spec in hooks). */
   headSave: vi.fn(),
   headProblem: null as null | { field: string; text: string },
+  headFailure: null as string | null,
+  toast: vi.fn(),
   headDraft: null as unknown,
   /** The chapter's paid-write hold, or `null`. */
   hold: null as string | null,
@@ -47,6 +49,10 @@ vi.mock("./minutes-start", () => ({
 // Attachments are `event-attachments.spec.tsx`'s.
 vi.mock("./event-attachments", () => ({ EventAttachments: () => null }));
 
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+}));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/events",
   useRouter: () => ({ push: state.push, replace: state.routerReplace }),
@@ -123,6 +129,7 @@ vi.mock("@repo/hooks/event-head-edit", async (importOriginal) => ({
     ready: true,
     draft: state.headDraft,
     problem: state.headProblem,
+    failure: state.headFailure,
     pending: null,
     asking: null,
     save: state.headSave,
@@ -233,6 +240,8 @@ beforeEach(() => {
   eventMenuState.permissions = [];
   state.minutes = { status: "none" };
   state.headProblem = null;
+  state.headFailure = null;
+  state.toast.mockReset();
   state.headDraft = null;
   state.headSave.mockReset();
   state.headSave.mockResolvedValue(true);
@@ -1047,10 +1056,10 @@ describe("changing the head in place (Paul, 2026-12-16)", () => {
     });
   });
 
-  it("keeps a refused field open without pulling focus back from where the person went", async () => {
+  it("keeps a field whose save failed open, says so in an error toast, and leaves focus where the person went", async () => {
     state.page = editable();
     state.headSave.mockResolvedValue(false);
-    state.headProblem = { field: "where", text: "That change wasn't saved. Try again." };
+    state.headFailure = "That change wasn't saved.";
     const user = userEvent.setup();
     render(<EventPage eventId="e1" />);
     await user.click(
@@ -1062,6 +1071,9 @@ describe("changing the head in place (Paul, 2026-12-16)", () => {
     const where = screen.getByRole("textbox", { name: "Change where" });
     expect(where).toHaveProperty("value", "Third Floor Lounge B");
     expect(document.activeElement).not.toBe(where);
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ tone: "error", line: state.headFailure }),
+    );
   });
 
   it("reads as a member's while writes are held, with a greyed Edit that says why", () => {

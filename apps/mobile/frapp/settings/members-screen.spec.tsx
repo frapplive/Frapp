@@ -43,7 +43,11 @@ vi.mock("@/frapp/ui/toast", async () => {
     await vi.importActual<typeof import("@/frapp/ui/toast")>(
       "@/frapp/ui/toast",
     );
-  return { ...actual, toast };
+  return {
+    ...actual,
+    toast,
+    errorToast: (said: object) => toast({ ...said, tone: "error" }),
+  };
 });
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),

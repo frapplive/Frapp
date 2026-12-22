@@ -28,6 +28,7 @@ import {
 } from "@repo/validation";
 import { useDocumentsOn, useMeetingsOn } from "./chapter-gates";
 import { fileKind, type FileKind } from "./document-library";
+import { canTryAgain, failureLine } from "./error-copy";
 import type { EventAgenda } from "./event-agenda";
 import { EVENT_ATTACHMENT_WORDS } from "./event-attachment-words";
 import type { EventPage } from "./event-page";
@@ -111,8 +112,11 @@ export type SendAttachment<F> = (
 ) => Promise<{ documentId: string } | { again: F; reason: string | null }>;
 
 export interface AttachmentSay {
-  /** A plain line. `track` is its recorded name when built at runtime. */
-  line: (line: string, track: string) => void;
+  /**
+   * What didn't happen, for the error toast (#8544). `track` is its recorded
+   * name; `again` does it again, when trying again can fix it.
+   */
+  failed: (line: string, track: string, again?: () => void) => void;
   /** "Removed Bylaws", with Undo. */
   undo: (line: string, track: string, onUndo: () => void) => void;
 }
@@ -206,10 +210,28 @@ export function useEventAttachments<F>(
   });
 
   const cantAttach = (name: string) =>
-    latest.current.say.line(
+    latest.current.say.failed(
       EVENT_ATTACHMENT_WORDS.attachFailed(name),
       "event-attachments: attach failed",
     );
+
+  /** Puts one on the event once its page was left. */
+  const attachAfterLeaving = async (
+    name: string,
+    change: (stored: readonly FrappLink[]) => FrappLink[],
+  ): Promise<void> => {
+    try {
+      await saveAfterLeaving(eventId, change);
+    } catch (error) {
+      latest.current.say.failed(
+        failureLine(error, EVENT_ATTACHMENT_WORDS.attachFailed(name)),
+        "event-attachments: attach failed",
+        canTryAgain(error)
+          ? () => void attachAfterLeaving(name, change)
+          : undefined,
+      );
+    }
+  };
 
   const know = (target: FrappLinkTarget, facts: Partial<FrappLinkResolved>) => {
     const key = frappLinkKey(target);
@@ -265,9 +287,9 @@ export function useEventAttachments<F>(
         document_id: sent.documentId,
       } as const;
       if (!open.current) {
-        await saveAfterLeaving(eventId, (stored) =>
+        await attachAfterLeaving(name, (stored) =>
           withFrappLink(stored, target, randomClientId),
-        ).catch(() => cantAttach(name));
+        );
         return;
       }
       setUploads((all) => all.filter((one) => one.key !== key));
@@ -295,9 +317,9 @@ export function useEventAttachments<F>(
     );
     // The row says it didn't upload; the server's own reason, or a page left
     // before the answer, says it here.
-    if (sent.reason) now.say.line(sent.reason, "event-attachments: refused");
+    if (sent.reason) now.say.failed(sent.reason, "event-attachments: refused");
     else if (!open.current) {
-      now.say.line(
+      now.say.failed(
         `${name}: ${EVENT_ATTACHMENT_WORDS.uploadFailed}`,
         "event-attachments: upload failed",
       );
@@ -356,9 +378,7 @@ export function useEventAttachments<F>(
             ? [...current]
             : [...current.slice(0, at), row.link, ...current.slice(at)];
         if (!open.current) {
-          void saveAfterLeaving(eventId, putBack).catch(() =>
-            cantAttach(row.name),
-          );
+          void attachAfterLeaving(row.name, putBack);
           return;
         }
         const back = latest.current;

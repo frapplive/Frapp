@@ -34,6 +34,7 @@ import { Button, IconButton } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
 import { Face } from "../ui/face";
+import { useFailureToast } from "../ui/failure-toast";
 import { SearchField, TextField } from "../ui/field";
 import { Picker, type PickerOption } from "../ui/picker";
 import { Row } from "../ui/row";
@@ -175,14 +176,6 @@ function Value({
   );
 }
 
-function Problem({ children }: { children: ReactNode }) {
-  return (
-    <Text accessibilityLiveRegion="polite" style={styles.problem}>
-      {children}
-    </Text>
-  );
-}
-
 /**
  * The owner (`useRushProspectOwner`): `rush:manage` picks any member or
  * nobody; `rush:add` claims an unowned prospect or lets go of their own.
@@ -190,6 +183,10 @@ function Problem({ children }: { children: ReactNode }) {
 function OwnerValue(props: RushProspectOwnerProps) {
   const { candidate } = props;
   const owner = useRushProspectOwner(props);
+  useFailureToast(owner.failure, {
+    track: "prospect-details-sheet: owner failed",
+    retry: owner.retry,
+  });
 
   const faceOf = (id: string, name: string) => (
     <Face
@@ -236,12 +233,7 @@ function OwnerValue(props: RushProspectOwnerProps) {
       </View>
     );
   }
-  return (
-    <>
-      {control}
-      {owner.problem ? <Problem>{owner.problem}</Problem> : null}
-    </>
-  );
+  return control;
 }
 
 /**
@@ -251,6 +243,10 @@ function OwnerValue(props: RushProspectOwnerProps) {
 function FollowUpValue(props: RushProspectFollowUpProps) {
   const { candidate, canEdit, stale, today } = props;
   const followUp = useRushProspectFollowUp({ ...props, failed });
+  useFailureToast(followUp.failure, {
+    track: "prospect-details-sheet: follow-up failed",
+    retry: followUp.retry,
+  });
   const { on, forWhom } = followUp;
 
   if (!canEdit) {
@@ -299,7 +295,6 @@ function FollowUpValue(props: RushProspectFollowUpProps) {
         />
       ) : null}
       {forWhom && on ? <Value muted>{forWhom}</Value> : null}
-      {followUp.problem ? <Problem>{followUp.problem}</Problem> : null}
     </>
   );
 }
@@ -698,7 +693,6 @@ const styles = StyleSheet.create({
   },
   referrerName: { flexShrink: 1 },
   typed: { ...text("meta"), color: color.textMuted },
-  problem: { ...text("meta"), color: color.bad },
   inline: {
     flexDirection: "row",
     flexWrap: "wrap",

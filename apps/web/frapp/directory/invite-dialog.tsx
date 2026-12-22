@@ -11,7 +11,7 @@ import {
   useInviteLink,
   useInviteRoleChoices,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   dedupeEmails,
   isInviteEmail,
@@ -31,7 +31,7 @@ import {
   FILLED_HOVER_WITHIN_CLASS,
 } from "../ui/filled-field";
 import { Picker } from "../ui/picker";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 
 /**
  * Inviting (R15Directory's "Inviting"; R8Exec's Invite in the header): a
@@ -70,7 +70,7 @@ export function InviteDialog({
     copying: useCopying(open),
     mint: (token) => mintJoinUrl(window.location.origin, token),
     onMakeFailed: (error) =>
-      toast({ line: `${WORDS.makeLinkFailed}. ${errorCopy(error)}` }),
+      errorToast({ line: failureLine(error, WORDS.makeLinkFailed) }),
   });
 
   const take = (text: string) => {
@@ -139,7 +139,7 @@ export function InviteDialog({
           close(false);
         },
         onError: (error) =>
-          toast({ line: `${WORDS.sendFailed}. ${errorCopy(error)}` }),
+          errorToast({ line: failureLine(error, WORDS.sendFailed) }),
       },
     );
   };

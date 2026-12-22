@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   useContext,
   useEffect,
@@ -79,7 +80,7 @@ import { IconButton } from "../ui/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { ChatBackground } from "./chat-background";
 import { ConversationSkeleton } from "./conversation-skeleton";
@@ -283,7 +284,11 @@ export function MessagesPage() {
   // Opening a hidden conversation is what brings it back to the list.
   const reopen = useReopenConversation(viewerId, {
     onOpen: (channelId) => go(chatAddress(channelId, "direct")),
-    onFailed: () => toast({ line: CONVERSATION_MENU_WORDS.reopenFailed }),
+    onFailed: (error) =>
+      errorToast({
+        line: failureLine(error, CONVERSATION_MENU_WORDS.reopenFailed),
+        track: "chat-pages: reopen failed",
+      }),
   });
   const row = (channel: ChatChannel, onOpen: () => void, folded = false) => {
     // A hidden conversation's last line isn't read: only its name.

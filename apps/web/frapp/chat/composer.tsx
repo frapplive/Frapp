@@ -57,7 +57,7 @@ import {
   type ComposerSendLater,
   type GifToSend,
 } from "@repo/hooks";
-import { forwardFailureBody } from "@repo/hooks/forward-destinations";
+import { forwardFailure } from "@repo/hooks/forward-destinations";
 import {
   acceptAttribute,
   apiTextLength,
@@ -88,7 +88,12 @@ import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { growField } from "../ui/grow-field";
-import { toast } from "../ui/toast";
+import { dismissToast, errorToast } from "../ui/toast";
+import {
+  composerSendFailure,
+  failedSendNotice,
+  type FailedSendNotice,
+} from "@repo/chat-core/failed-send-notice";
 import { IconButton } from "../ui/icon-button";
 import { COMPOSER_GLYPH } from "../ui/composer-glyphs";
 import { SendButton } from "../ui/send-button";
@@ -115,9 +120,7 @@ import {
   composerCardKey,
   composerCardFailure,
   composerCardThing,
-  type ComposerCardFailure,
 } from "@repo/chat-core/composer-card";
-import { LinkButton } from "../ui/section-header";
 import { useStagedFiles, type StagedFile } from "./staged-files";
 import { ownOrigins } from "./own-link";
 import { SendLater } from "./send-later";
@@ -457,16 +460,26 @@ export function Composer({
   const carrying = forwarding;
   // The words go as a note with what waits: never a command or a question.
   const noting = carrying !== null || cardWaiting !== null;
-  // Why the card didn't go, in red over the box with Retry (#8187), or
-  // Remove when it was refused and would be again (#8279).
-  // It is about the card that was sent, so another in its place starts clean.
-  const [cardFailed, setCardFailed] = useState<
-    (ComposerCardFailure & { of: string }) | null
-  >(null);
-  const cardKey = cardWaiting ? composerCardKey(cardWaiting) : null;
-  if (cardFailed && cardFailed.of !== cardKey) setCardFailed(null);
+  // An edit, card or forward that didn't go says so once in an error toast
+  // (#8544), with Try again where trying again can work: the card's own
+  // Retry (#8187), none when it was refused and would be again (#8279).
+  // Try again presses Send, and only while the same thing still waits.
+  const sendNow = useRef<() => void>(() => undefined);
+  const failedSend = useRef<FailedSendNotice | null>(null);
+  useEffect(() => {
+    const notice = failedSendNotice(
+      {
+        show: (line, track, retry) => errorToast({ line, track, retry }),
+        dismiss: dismissToast,
+      },
+      () => sendNow.current(),
+    );
+    // Kept after it closes: an answer may still come, to be said without
+    // Try again.
+    failedSend.current = notice;
+    return () => notice.close();
+  }, []);
   const removeCard = () => {
-    setCardFailed(null);
     card?.onRemove();
     field.current?.focus();
   };
@@ -578,8 +591,7 @@ export function Composer({
     text,
     files: staged.files.length,
     uploading: staged.uploading,
-    // A file that didn't upload leaves the box with a toast.
-    failed: 0,
+    failed: staged.failed,
     target: target?.kind ?? null,
     cardEditing: card?.editing ?? false,
     hold,
@@ -602,7 +614,6 @@ export function Composer({
     warned: Boolean(answer && askPost?.warned),
     held,
     said,
-    error: cardFailed?.line ?? null,
     dragging,
     adds: {
       photos: Boolean(uploadTo),
@@ -653,6 +664,7 @@ export function Composer({
   const waitingKey = useRef(targetKey);
   useEffect(() => {
     waitingKey.current = targetKey;
+    failedSend.current?.waiting(targetKey);
   }, [targetKey]);
 
   // Grows with its lines, up to its cap, then scrolls.
@@ -749,8 +761,8 @@ export function Composer({
     runSlash(choosing.command, choice.args);
   };
 
-  // A command on its way: the box cleared as it went, and comes back with
-  // why if it didn't run while the box is still empty.
+  // A command on its way: the box cleared as it went, and its words come
+  // back if it didn't run while the box is still empty.
   const slashOut = useRef(false);
   const runSlash = (command: SlashCommand, args: string) => {
     if (!slash || slashOut.current) return;
@@ -770,20 +782,20 @@ export function Composer({
         if (mounted.current && draftNow.current === "") {
           onDraftChange(words);
           mention.restorePicks(picks);
-          setHeld(answer.failure);
           if (answer.choices) {
+            setHeld(answer.failure);
             setChoosing({ command, choices: answer.choices, at: 0 });
+            return;
           }
-        } else {
-          // Gone on (new words, another conversation): the choices can't
-          // open over a box that isn't theirs, so it says to send it again.
-          toast({
-            line: answer.choices
-              ? SLASH_WORDS.pickAgain(answer.choices.title)
-              : answer.failure,
-            track: "composer: failure",
-          });
         }
+        // Gone on (new words, another conversation), the choices can't open
+        // over a box that isn't theirs, so it says to send it again.
+        errorToast({
+          line: answer.choices
+            ? SLASH_WORDS.pickAgain(answer.choices.title)
+            : answer.failure,
+          track: "composer: failure",
+        });
       })
       .finally(() => {
         slashOut.current = false;
@@ -806,6 +818,7 @@ export function Composer({
       case "send":
         break;
     }
+    failedSend.current?.clear();
     if (editing) {
       // Nothing changed: it closes without a request, as the phone's does.
       if (editUnchanged(editOpened, editText)) {
@@ -813,6 +826,7 @@ export function Composer({
         onCancelTarget();
         return;
       }
+      const of = targetKey;
       setSaving(true);
       const shown = editText.trim();
       const saved = mention.bodyFor(shown);
@@ -827,7 +841,14 @@ export function Composer({
           mention.clearPicks();
           onCancelTarget();
         })
-        .catch(() => undefined)
+        // Still open, with why it didn't save.
+        .catch((error: unknown) =>
+          failedSend.current?.fail({
+            of,
+            ...composerSendFailure(COMPOSER_WORDS.editFailed, error),
+            track: "composer: edit failed",
+          }),
+        )
         .finally(() => setSaving(false));
       return;
     }
@@ -941,9 +962,9 @@ export function Composer({
         );
         return;
       }
+      const of = targetKey;
       setSaving(true);
       setHeld(null);
-      setCardFailed(null);
       void card
         .onSend(sent, mention.picksFor(words))
         .then(() => {
@@ -953,12 +974,13 @@ export function Composer({
           mention.clearPicks();
         })
         // Both stay, with why, and nothing was made (#8187).
-        .catch((error: unknown) =>
-          setCardFailed({
+        .catch((error: unknown) => {
+          failedSend.current?.fail({
+            of,
             ...composerCardFailure(error),
-            of: composerCardKey(cardWaiting),
-          }),
-        )
+            track: "composer: card failed",
+          });
+        })
         .finally(() => setSaving(false));
       return;
     }
@@ -986,7 +1008,13 @@ export function Composer({
         })
         // Still waiting, with why it didn't go, in the words today's
         // Forward says it in.
-        .catch((error: unknown) => setHeld(forwardFailureBody(error)))
+        .catch((error: unknown) =>
+          failedSend.current?.fail({
+            of,
+            ...forwardFailure(error),
+            track: "composer: forward failed",
+          }),
+        )
         .finally(() => setSaving(false));
       return;
     }
@@ -1006,6 +1034,9 @@ export function Composer({
       mention.clearPicks();
     }
   };
+  useEffect(() => {
+    sendNow.current = submit;
+  });
 
   // Send later, for a new message or a reply once there is something to
   // send: never an edit, a forward, a card or an answer to post.
@@ -1049,8 +1080,8 @@ export function Composer({
       },
       at,
       words: shown,
-      say: setHeld,
       clear: () => {
+        setHeld(null);
         setSaid(null);
         onDraftChange("");
         mention.clearPicks();
@@ -1066,7 +1097,8 @@ export function Composer({
       },
       discard: () => staged.drop(taken),
       shown: () => mounted.current,
-      report: (line) => toast({ line, track: "composer: line", lasting: true }),
+      report: (line, { lasting }) =>
+        errorToast({ line, track: "composer: schedule failed", lasting }),
       scheduled: () => {
         staged.drop(taken);
         refreshTaskMentions(sent);
@@ -1396,6 +1428,7 @@ export function Composer({
             staged.remove(key);
             field.current?.focus();
           }}
+          onRetry={staged.retry}
         />
       ) : null}
       <div data-part="row" className="fr:flex fr:items-end fr:gap-composer-gap">
@@ -1514,24 +1547,6 @@ export function Composer({
         {COMPOSER_WORDS.dropHere}
       </p>
     ),
-    error: cardFailed ? (
-      <p
-        key="error"
-        data-part="error"
-        role="alert"
-        className="fr:m-0 fr:mb-composer-lines fr:flex fr:items-baseline fr:gap-2 fr:pl-5 fr:text-meta fr:text-bad"
-      >
-        {cardFailed.line}
-        {cardFailed.retry || !cardWaiting ? (
-          <LinkButton onClick={submit}>{COMPOSER_CARD_WORDS.retry}</LinkButton>
-        ) : (
-          // Refused: sending it again would be refused again (#8279).
-          <LinkButton track="composer: remove" onClick={removeCard}>
-            {COMPOSER_CARD_WORDS.remove(composerCardThing(cardWaiting))}
-          </LinkButton>
-        )}
-      </p>
-    ) : null,
     // Web has no mic (#5276; Paul, 2026-11-21), so nothing is dictated here.
     dictated: null,
     target:
@@ -1657,7 +1672,12 @@ export function Composer({
   };
 
   return (
-    <div ref={root} className={cn("fr:shrink-0", className)}>
+    <div
+      ref={root}
+      // A toast sits above it (the kit's `Toaster`).
+      data-toast-clears=""
+      className={cn("fr:shrink-0", className)}
+    >
       {model.parts.map((part) => parts[part])}
     </div>
   );

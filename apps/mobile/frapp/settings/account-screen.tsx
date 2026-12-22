@@ -1,3 +1,4 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
@@ -27,7 +28,7 @@ import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { useDeleteAccountDialog } from "./delete-account-dialog";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
@@ -47,7 +48,12 @@ export function AccountScreen() {
   const { signOut } = useAuthSession();
 
   const out = () =>
-    signOut().catch(() => toast({ line: TERMS_PROMPT_COPY.signOutFailed }));
+    signOut().catch((error: unknown) =>
+      errorToast({
+        line: failureLine(error, TERMS_PROMPT_COPY.signOutFailed),
+        track: "account-screen: sign out failed",
+      }),
+    );
 
   const deleting = useDeleteAccountDialog({ onDeleted: out });
 

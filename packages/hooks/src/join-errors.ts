@@ -1,9 +1,12 @@
+import { failureLine } from "./error-copy";
 import { serverMessageOf, statusOf } from "@repo/api-sdk";
 import {
   ACCOUNT_DELETED_MESSAGE,
   JOIN_TERMS_REQUIRED_COPY,
 } from "@repo/validation";
 import { isTermsRequiredError } from "./legal-acceptance";
+
+const JOIN_FAILED_COPY = "Couldn't join that chapter.";
 
 /**
  * Copy for a failed invite redemption, shared by web `/join` and mobile s02 so
@@ -41,10 +44,9 @@ export function joinErrorCopy(error: unknown): string {
   if (status === 409) {
     return "You're already a member of this chapter. Open it from your chapter list.";
   }
-  return (
-    serverMessageOf(error) ??
-    "Couldn't join that chapter. Check the invite and try again."
-  );
+  // No answer at all: the thrown error's own words are the browser's.
+  if (status === undefined) return failureLine(error, JOIN_FAILED_COPY);
+  return serverMessageOf(error) ?? JOIN_FAILED_COPY;
 }
 
 /**

@@ -158,18 +158,27 @@ describe("a press", () => {
     const { result, said } = open();
     await act(async () => result.current.pick(row(1)));
     expect(state.markTaken).toHaveBeenCalledWith("e1");
-    expect(said[0]?.line).toBe("Meeting 1 already has minutes");
+    expect(said[0]).toMatchObject({
+      line: "Meeting 1 already has minutes",
+      failed: true,
+    });
+    expect(said[0]?.again).toBeUndefined();
     expect(result.current.open).toBe(true);
   });
 
   it("says when it or its Undo didn't land", async () => {
-    state.link = vi.fn(async () => {
-      throw new Error("offline");
-    });
+    state.link = vi.fn(async () => ({}));
+    state.link.mockRejectedValueOnce({ statusCode: 500 });
     const failed = open();
     await act(async () => failed.result.current.pick(row(1)));
-    expect(failed.said[0]?.line).toBe("Couldn't link the meeting");
+    expect(failed.said[0]).toMatchObject({
+      line: "Couldn't link the meeting.",
+      failed: true,
+    });
     expect(failed.result.current.linking).toBe(false);
+    await act(async () => failed.said[0]?.again?.());
+    expect(state.link).toHaveBeenCalledTimes(2);
+    expect(failed.said[1]?.line).toBe("Linked to Meeting 1");
 
     state.link = vi.fn(async () => ({}));
     state.unlink = vi.fn(async () => {
@@ -178,7 +187,22 @@ describe("a press", () => {
     const late = open();
     await act(async () => late.result.current.pick(row(1)));
     await act(async () => late.said[0]?.undo?.());
-    expect(late.said[1]?.line).toBe("Couldn't undo the link");
+    expect(late.said[1]?.line).toBe("Couldn't undo the link.");
+    expect(late.said[1]?.failed).toBe(true);
+  });
+
+  it("tries a new meeting again as the form stands then", async () => {
+    state.link = vi.fn(async () => ({}));
+    state.link.mockRejectedValueOnce({ statusCode: 500 });
+    const { result, said } = open();
+    act(() => result.current.form.setName("Exec"));
+    await act(async () => result.current.form.submit());
+    act(() => result.current.form.setName("Exec board"));
+    await act(async () => said[0]?.again?.());
+    expect(state.link).toHaveBeenLastCalledWith({
+      id: "m1",
+      body: { new_event: expect.objectContaining({ name: "Exec board" }) },
+    });
   });
 });
 

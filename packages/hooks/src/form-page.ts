@@ -42,6 +42,7 @@ import { MORE_CARD_WORDS } from "@repo/validation";
 import { actorLabel } from "./display-names";
 import { readKeptDraft, useKeptDraftKeys, writeKeptDraft } from "./kept-drafts";
 import { useOwnFormResponse } from "./own-form-response";
+import { actionFailure, type ActionFailure } from "./use-failure-line";
 import { useFrappClient } from "./use-frapp-client";
 import { useMemberDisplayNames } from "./use-members";
 import { useNow } from "./use-now";
@@ -168,7 +169,7 @@ export function useFormFill(
   );
   const editsRef = useRef(edits);
   const [showProblems, setShowProblems] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
   const [sending, setSending] = useState(false);
   // A closed form shows what was sent, never edits that didn't go out.
   const current = useMemo(
@@ -252,9 +253,12 @@ export function useFormFill(
       }
       if (!mounted.current) return;
       setFailure(
-        cause instanceof Error && cause.message
-          ? cause.message
-          : FORM_PAGE_WORDS.sendFailed,
+        actionFailure(
+          cause,
+          cause instanceof Error && cause.message
+            ? cause.message
+            : FORM_PAGE_WORDS.sendFailed,
+        ),
       );
     } finally {
       if (mounted.current) setSending(false);
@@ -284,12 +288,13 @@ export function useFormFill(
     /** A question's problem, once Send was pressed with problems. */
     problemOf: (questionId: string): string | undefined =>
       showProblems ? problems[questionId] : undefined,
-    /** Above the commit: what went wrong, or how many still need an answer. */
+    /** Beside the commit: how many still need an answer, once pressed. */
     problemLine:
-      failure ??
-      (showProblems && problemCount > 0
+      showProblems && problemCount > 0
         ? formProblemCountLine(problemCount)
-        : null),
+        : null,
+    /** Why the last send failed, for the error toast; `send` tries again. */
+    failure,
     /** The questions can't be changed: closed, sending, or still reading. */
     readOnly: closed || sending || !ready,
     sending,

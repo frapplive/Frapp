@@ -24,9 +24,10 @@ import { JOIN_FLOW_PATH } from "../onboarding/join/join-paths";
 import { HOME_PATH } from "../shell/places";
 import { accent as houseAccent, color, radius, space, text } from "../theme";
 import { Button } from "../ui/button";
+import { useFailureToast, type ActionFailure } from "../ui/failure-toast";
 import { AccentPreview, useAccent } from "../ui/provider";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /** Today's sign-in, for a visit here with no account. */
 const SIGN_IN_PATH = "/sign-in";
@@ -65,7 +66,9 @@ export function ChooseChapterScreen() {
   const selectChapter = useSelectChapter();
   const [chosen, setChosen] = useState<string | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
-  const [failed, setFailed] = useState<"failed" | "refused" | null>(null);
+  const [failure, setFailure] = useState<
+    (ActionFailure & { id: string }) | null
+  >(null);
   const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
@@ -84,7 +87,7 @@ export function ChooseChapterScreen() {
 
   async function open(id: string) {
     if (opening) return;
-    setFailed(null);
+    setFailure(null);
     setOpening(id);
     // Set by `onRefused`: the server said no, rather than not answering.
     const outcome = { refused: false };
@@ -101,18 +104,24 @@ export function ChooseChapterScreen() {
     if (outcome.refused) {
       // A retry can't take: read the list again, without that chapter.
       void chapters.refetch();
-      setFailed("refused");
+      setFailure({ line: CHOOSE_CHAPTER_WORDS.refused, retry: false, id });
       return;
     }
-    setFailed("failed");
+    setFailure({ line: CHOOSE_CHAPTER_WORDS.failed, retry: true, id });
   }
+  useFailureToast(failure, {
+    track: "choose-chapter-screen: open failed",
+    retry: () => {
+      if (failure) void open(failure.id);
+    },
+  });
 
   async function out() {
     setLeaving(true);
     try {
       await signOut();
     } catch {
-      toast({ line: TERMS_PROMPT_COPY.signOutFailed });
+      errorToast({ line: TERMS_PROMPT_COPY.signOutFailed });
     } finally {
       setLeaving(false);
     }
@@ -162,13 +171,6 @@ export function ChooseChapterScreen() {
       }
       panel={
         <>
-          {failed ? (
-            <Text accessibilityRole="alert" style={styles.failed}>
-              {failed === "refused"
-                ? CHOOSE_CHAPTER_WORDS.refused
-                : CHOOSE_CHAPTER_WORDS.failed}
-            </Text>
-          ) : null}
           {selectedRow ? (
             <Button
               track="choose-chapter-screen: open"
@@ -294,5 +296,4 @@ const styles = StyleSheet.create({
     borderRadius: radius.chip,
   },
   badgeWords: { ...text("caption", "semibold") },
-  failed: { ...text("label"), color: color.bad },
 });

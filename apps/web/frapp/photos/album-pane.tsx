@@ -9,14 +9,13 @@ import {
   type PhotoAlbum,
 } from "@repo/hooks";
 import { statusOf } from "@repo/api-sdk";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   CONTROL_WORDS,
   MESSAGE_WORDS,
   PHOTOS_COPY,
   PHOTOS_WRITE_FAILED,
   photoCountLabel,
-  photosFailure,
   removeAlbumPhotoConfirm,
 } from "@repo/validation";
 import { downloadPhotos } from "../chat/message-menu";
@@ -31,7 +30,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { ConfirmDialog } from "./album-dialogs";
 import { ALBUM_TILE_ATTRIBUTE, AlbumViewer } from "./album-viewer";
 import { SquaresSkeleton } from "./add-photos";
@@ -43,12 +42,9 @@ import {
 import { TileMenu } from "./tile-menu";
 
 const failed = (what: string, error: unknown) =>
-  toast({
+  errorToast({
     line: toastLine(
-      photosFailure(
-        what,
-        errorCopy(error, undefined, { serverWritesForMembers: true }),
-      ),
+      failureLine(error, what, { serverWritesForMembers: true }),
       null,
     ),
     track: "album-pane: toast line",

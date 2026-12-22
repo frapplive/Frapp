@@ -28,7 +28,7 @@ vi.mock("@/frapp/face-paint", () => ({
 }));
 vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  toast,
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
 const shareNamedFile = vi.hoisted(() => vi.fn(async () => true));
 vi.mock("@/lib/more/document-file", () => ({ shareNamedFile }));
@@ -119,7 +119,7 @@ describe("the phone's Chapter › Chat", () => {
     state.categories = [];
     state.reportsAsked = [];
     state.permissionsLoaded = true;
-    state.setModule.mockResolvedValue(true);
+    state.setModule.mockResolvedValue(null);
     state.resolve.mockResolvedValue({});
   });
   afterEach(() => {
@@ -192,13 +192,13 @@ describe("the phone's Chapter › Chat", () => {
   });
 
   it("turns Polls off at once and says only a failure", async () => {
-    state.setModule.mockResolvedValue(false);
+    state.setModule.mockResolvedValue(new TypeError("Network request failed"));
     await draw(<ChapterChatScreen tab="polls" />);
     await act(async () => switchNamed("Polls").props.onValueChange(false));
     expect(state.setModule).toHaveBeenCalledWith(false);
     expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({
-        line: "Couldn't turn Polls off. Try again in a moment.",
+        line: "Couldn't turn Polls off. No connection.",
       }),
     );
   });

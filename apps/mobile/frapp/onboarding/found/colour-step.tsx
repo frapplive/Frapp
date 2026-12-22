@@ -11,7 +11,7 @@ import { color, radius, size, space } from "../../theme";
 import { Button } from "../../ui/button";
 import { Symbol } from "../../ui/symbol";
 import { House } from "../house";
-import { JoinFrame, JoinHeading, PanelLine } from "../join/join-frame";
+import { JoinFrame, JoinHeading } from "../join/join-frame";
 import { TermsLine } from "../join/sign-in-ways";
 
 /**
@@ -26,7 +26,6 @@ export function ColourStep({
   choice,
   logoUri,
   opening,
-  error,
   onPick,
   onLogo,
   onRemoveLogo,
@@ -37,7 +36,6 @@ export function ColourStep({
   /** The logo picked on the device, not yet sent. */
   logoUri: string | null;
   opening: boolean;
-  error: string | null;
   onPick: (hex: string) => void;
   onLogo: () => void;
   onRemoveLogo: () => void;
@@ -113,7 +111,6 @@ export function ColourStep({
       }
       panel={
         <>
-          {error ? <PanelLine tone="bad">{error}</PanelLine> : null}
           <Button
             track="colour-step: opening"
             wide

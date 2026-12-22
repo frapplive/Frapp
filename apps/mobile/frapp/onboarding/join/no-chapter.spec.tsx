@@ -148,9 +148,7 @@ describe("the phone's join with no invite in hand", () => {
   it("Start a council sits beside Start a chapter, and opens the web's (#5933)", async () => {
     draw();
     await press.press(START_COUNCIL_ENTRY.action);
-    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(
-      startCouncilUrl(),
-    );
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(startCouncilUrl());
     expect(router.push).not.toHaveBeenCalled();
   });
   it("the web's Start a council is on the build's own origin", () => {

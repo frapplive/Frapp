@@ -9,11 +9,13 @@ import { ProgressRing } from "../ui/progress";
 import { useUi } from "../ui/provider";
 import { Group, Row } from "../ui/row";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellNoticeAs } from "../ui/toast";
+
+const sayHide = tellNoticeAs("setup-row: line");
 
 /** Hide setup: the row's long press, and the page's dots. */
 export function useHideSetupEntry(): MenuEntry {
-  const hide = useHideSetup(toast);
+  const hide = useHideSetup(sayHide);
   return { label: SETUP_CHECKLIST_WORDS.hide, icon: "hide", onSelect: hide };
 }
 

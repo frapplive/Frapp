@@ -31,6 +31,11 @@ import { HOME_PATH, JOIN_PATH } from "../routes";
 import { useConfirmDropUploads } from "../shell/confirm-drop-uploads";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
+import {
+  actionFailure,
+  type ActionFailure,
+  useFailureToast,
+} from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
@@ -83,11 +88,16 @@ export function StartCouncilPage() {
   const { confirmDrop, dialog: dropDialog } = useConfirmDropUploads();
   const [draft, setDraft] = useState<CouncilDraft>(EMPTY_COUNCIL_DRAFT);
   const [checked, setChecked] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
   const [unopened, setUnopened] = useState<{ id: string; name: string } | null>(
     null,
   );
   const [opening, setOpening] = useState(false);
+
+  useFailureToast(failure, {
+    track: "start-council-page: failed",
+    retry: () => void submit(),
+  });
 
   const hasSpace =
     Array.isArray(memberships.data) && memberships.data.length > 0;
@@ -167,7 +177,7 @@ export function StartCouncilPage() {
 
   function update(patch: Partial<CouncilDraft>) {
     setDraft((current) => ({ ...current, ...patch }));
-    setSubmitError(null);
+    setFailure(null);
   }
 
   async function openCouncil(council: { id: string; name: string }) {
@@ -182,18 +192,19 @@ export function StartCouncilPage() {
     }
     setOpening(false);
     setUnopened(council);
-    setSubmitError(COPY.openFailed(council.name));
+    setFailure({ line: COPY.openFailed(council.name), retry: true });
   }
 
   async function submit(event?: FormEvent) {
     event?.preventDefault();
     if (busy) return;
     if (unopened) {
-      setSubmitError(null);
+      setFailure(null);
       await openCouncil(unopened);
       return;
     }
     setChecked(true);
+    setFailure(null);
     if (problem) return;
     // Bulk upload's batch ends with the space: ask first (#3499).
     if (!(await confirmDrop("switch"))) return;
@@ -209,7 +220,9 @@ export function StartCouncilPage() {
       });
       await openCouncil({ id: council.id, name: council.name });
     } catch (error) {
-      setSubmitError(councilStepErrorCopy(error, COPY.createFailed));
+      setFailure(
+        actionFailure(error, councilStepErrorCopy(error, COPY.createFailed)),
+      );
     }
   }
 
@@ -318,11 +331,6 @@ export function StartCouncilPage() {
       >
         <AcceptanceLabel />
       </Checkbox>
-      {submitError ? (
-        <p role="alert" className="fr:m-0 fr:text-label fr:text-bad">
-          {submitError}
-        </p>
-      ) : null}
     </form>,
     action,
   );

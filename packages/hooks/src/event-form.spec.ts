@@ -113,8 +113,8 @@ describe("createEventFromForm (#7590)", () => {
     });
     expect(track.failed).toHaveBeenCalledTimes(1);
     expect(outcome.eventId).toBeNull();
-    expect(outcome.problem).toEqual(expect.any(String));
-    expect(outcome.problem).not.toBe("");
+    expect(outcome.problem?.line).toEqual(expect.any(String));
+    expect(outcome.problem?.line).not.toBe("");
     expect(toast).not.toHaveBeenCalled();
   });
 

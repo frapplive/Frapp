@@ -6,12 +6,12 @@ import {
   useInviteToEvent,
   type EventChannelReach,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { EVENT_INVITE_WORDS } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Choice } from "../ui/segments";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 
 type InviteAs = "optional" | "required";
 
@@ -72,7 +72,7 @@ export function EventInviteDialog({
           onClose();
         },
         onError: (error) =>
-          toast({ line: errorCopy(error, EVENT_INVITE_WORDS.failed) }),
+          errorToast({ line: failureLine(error, EVENT_INVITE_WORDS.failed) }),
       },
     );
   return (

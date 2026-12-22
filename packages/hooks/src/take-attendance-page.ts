@@ -31,6 +31,7 @@ import {
   type AttendanceRosterRow,
 } from "./use-take-attendance";
 import { useViewerUserId } from "./use-user";
+import type { Tell } from "./use-failure-line";
 
 export { rollCallComparator } from "./fraternal-order";
 
@@ -103,10 +104,9 @@ export const TAKE_ATTENDANCE_WORDS = {
     notMarked: (count: number) => `${count} not marked`,
     absent: (count: number) => `${count} absent`,
   },
-  markFailed: "Couldn't save that mark. Try again.",
-  markAllFailed: "Couldn't mark everyone here. Try again.",
-  alreadyMarked: (count: number) =>
-    `${count} already had a mark, so kept it`,
+  markFailed: "Couldn't save that mark.",
+  markAllFailed: "Couldn't mark everyone here.",
+  alreadyMarked: (count: number) => `${count} already had a mark, so kept it`,
   notInvited: (count: number) =>
     `${count} ${count === 1 ? "isn't" : "aren't"} on this event's list`,
 } as const;
@@ -499,7 +499,7 @@ function usePendingMarks(eventId: string) {
  */
 export function useTakeAttendancePage(
   eventId: string,
-  report: (line: string) => void,
+  report: Tell,
 ): TakeAttendancePage {
   const page = useEventPage(eventId);
   const viewerId = useViewerUserId();
@@ -609,7 +609,10 @@ export function useTakeAttendancePage(
       .then((row) => marks.succeed(token, new Map([[userId, row]])))
       .catch((error: unknown) => {
         marks.fail(token);
-        report(takeAttendanceRefusal(error) ?? TAKE_ATTENDANCE_WORDS.markFailed);
+        report(
+          takeAttendanceRefusal(error) ?? TAKE_ATTENDANCE_WORDS.markFailed,
+          "failed",
+        );
       });
   };
 
@@ -645,6 +648,7 @@ export function useTakeAttendancePage(
         marks.fail(token);
         report(
           takeAttendanceRefusal(error) ?? TAKE_ATTENDANCE_WORDS.markAllFailed,
+          "failed",
         );
       })
       .finally(() => setMarkingAll(false));

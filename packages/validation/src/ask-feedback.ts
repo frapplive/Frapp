@@ -113,7 +113,7 @@ export const ASK_FEEDBACK_COPY = {
     action: "Send this answer to the Frapp team",
     dismiss: "Not now",
   },
-  failed: "Your feedback didn't send. Check your connection and try again.",
+  failed: "Your feedback didn't send.",
 } as const;
 
 /** A reason's label, with a fallback for one this build does not know. */

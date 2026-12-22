@@ -22,7 +22,10 @@ const mutation = (fn: ReturnType<typeof vi.fn>) => ({
   isPending: false,
 });
 
-vi.mock("../../ui/toast", () => ({ toast }));
+vi.mock("../../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@repo/hooks/discord-import/use-bot-usable", () => ({
   useBotUsable: () => state.botUsable,
 }));

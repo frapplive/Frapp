@@ -198,7 +198,7 @@ export const BID_WORDS = {
   disownedTitle: "Thanks for telling us.",
   disownedLine: (chapter: string) =>
     `${chapter} will see that this wasn't you. Nothing was accepted.`,
-  disownFailed: "Couldn't send that. Try again in a moment.",
+  disownFailed: "Couldn't send that.",
   /**
    * The chair's side (#6561): a recorded yes the prospect disowned, as a
    * quiet line on the prospect's bid ("Leo said it wasn't them"), and the
@@ -250,9 +250,8 @@ export const BID_WORDS = {
     "Open the newest email from the chapter, or ask them to send it again.",
   /** Wrong account's way out. */
   signInRush: "Sign in with your rush email",
-  acceptFailed: "Couldn't accept. Try again in a moment.",
-  declineFailed: "Couldn't send your answer. Try again in a moment.",
-  offline: "You're offline. Reconnect, then try again.",
+  acceptFailed: "Couldn't accept.",
+  declineFailed: "Couldn't send your answer.",
 
   /** Signed in as someone other than the bid's rush email. */
   wrongAccountTitle: "Wrong account",

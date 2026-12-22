@@ -71,7 +71,13 @@ export type ProofUploadResult =
    * subscription, or the hours module switched off): the mint sits under the
    * same gates as the create, and the sheet withdraws Submit for it.
    */
-  | { status: "refused"; reason: string; final: boolean };
+  | {
+      status: "refused";
+      reason: string;
+      final: boolean;
+      /** The same photo may go up on another try. */
+      retryable: boolean;
+    };
 
 /**
  * The member's sentences for a gate refusal: the mint route sits under the

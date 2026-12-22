@@ -14,7 +14,7 @@ const data = vi.hoisted(() => ({
   moduleStatus: "ready",
   rushOn: true,
   hold: null as string | null,
-  toast: vi.fn(),
+  errorToast: vi.fn(),
 }));
 vi.mock("react-native", async () => {
   const { reactNativeStub } = await import("@/test/react-native-stub");
@@ -34,7 +34,7 @@ vi.mock("./chapter-modules", () => ({
   }),
   usePaidWriteHold: () => ({ hold: data.hold, loading: false }),
 }));
-vi.mock("../ui/toast", () => ({ toast: data.toast }));
+vi.mock("../ui/toast", () => ({ errorToast: data.errorToast }));
 
 import { STATUS_WORDS } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
@@ -203,7 +203,7 @@ describe("the day's sign-ups card", () => {
     draw();
     expect(data.options?.recruitmentOff).toBe(true);
     data.options?.onRefused("Someone else claimed them first.");
-    expect(data.toast).toHaveBeenCalledWith(
+    expect(data.errorToast).toHaveBeenCalledWith(
       expect.objectContaining({ line: "Someone else claimed them first." }),
     );
   });

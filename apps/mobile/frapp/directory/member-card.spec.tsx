@@ -109,8 +109,8 @@ vi.mock("@repo/hooks/use-chat-timeout", async (importOriginal) => ({
   useUnmuteMember: () => ({ mutateAsync: state.unmute, isPending: false }),
 }));
 vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/frapp/ui/toast")>()),
-  toast: state.toast,
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));
 // The page's Message reads these at their own paths (`useMemberMessage`).
 vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({

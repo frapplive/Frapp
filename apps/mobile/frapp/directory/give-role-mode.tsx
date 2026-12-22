@@ -11,7 +11,7 @@ import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { PickerList } from "../ui/picker";
 import { Sheet } from "../ui/sheet";
-import { toast, toastLine } from "../ui/toast";
+import { tellAs, toastLine } from "../ui/toast";
 
 export type GiveRoleMode = ReturnType<typeof useGiveRoleMode>;
 
@@ -22,7 +22,7 @@ export type GiveRoleMode = ReturnType<typeof useGiveRoleMode>;
  */
 export function useGiveRoleMode(dir: Directory) {
   const mode = useSharedGiveRoleMode(dir, {
-    toast: (line) => toast({ line, track: "give-role-mode: line" }),
+    toast: tellAs("give-role-mode: line"),
     failedLine: (error) => toastLine(WORDS.failed, errorCopy(error)),
   });
   return {

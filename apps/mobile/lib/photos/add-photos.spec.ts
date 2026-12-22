@@ -145,6 +145,7 @@ describe("sending photos to an album", () => {
         ? {
             status: "refused" as const,
             reason: "Couldn't upload that photo. Try again in a moment.",
+            retryable: true,
           }
         : {
             status: "uploaded" as const,
@@ -178,6 +179,7 @@ describe("sending photos to an album", () => {
       count: 1,
       failed: [picked("bad.jpg")],
       reason: "Couldn't upload that photo. Try again in a moment.",
+      retryable: true,
     });
   });
 
@@ -188,7 +190,11 @@ describe("sending photos to an album", () => {
       {
         requestTickets: async () => [ticket(0)],
         add,
-        upload: async () => ({ status: "refused", reason: "No." }),
+        upload: async () => ({
+          status: "refused",
+          reason: "No.",
+          retryable: false,
+        }),
         describe: describePhoto,
       },
     );

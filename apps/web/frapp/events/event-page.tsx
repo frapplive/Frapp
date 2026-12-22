@@ -41,6 +41,7 @@ import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { Button } from "../ui/button";
 import { EventDot, eventColorOf } from "../ui/chip";
 import { FactSymbol } from "../ui/fact-symbol";
+import { useFailureToast } from "../ui/failure-toast";
 import { InPlaceLine, InPlaceText } from "../ui/in-place";
 import type { MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
@@ -615,6 +616,7 @@ function EventHead({
   readersMeeting: Pick<MeetingMinutes, "id"> | null;
   side: ReactNode;
 }) {
+  useFailureToast(editing?.failure, { track: "event-page: edit failed" });
   const color = eventColorOf(page.type?.color ?? null);
   // Where has a line of its own, with its pin, for everyone (Paul,
   // 2026-12-16: a clock by the time and a pin by the place "will give better

@@ -17,7 +17,8 @@ const RemoveGlyph = COMPOSER_GLYPH[composerAnatomy.glyph.remove];
  * What a tile draws: a photo or file staged in a chat's composer, or a
  * photo on Ask's field (#8327), which goes up the same way. `attachment` is
  * set once it is in; `failed` marks one that didn't go up, which stays grey
- * with no ring until its X takes it off.
+ * with no ring until its X takes it off, or with the retry symbol in the
+ * ring's place where `onRetry` is given (the chat composer, #8544).
  */
 export type UploadTileFile = Pick<
   StagedFile,
@@ -51,10 +52,13 @@ export const pictureRowClass = (under: UnderPictures): string =>
 export function ComposerUploads({
   files,
   onRemove,
+  onRetry,
   under,
 }: {
   files: readonly UploadTileFile[];
   onRemove: (key: string) => void;
+  /** Tries one that didn't upload again: a click on its retry symbol. */
+  onRetry?: (key: string) => void;
   under: UnderPictures;
 }) {
   return (
@@ -70,6 +74,7 @@ export function ComposerUploads({
           key={file.key}
           file={file}
           onRemove={() => onRemove(file.key)}
+          onRetry={onRetry ? () => onRetry(file.key) : undefined}
         />
       ))}
     </ul>
@@ -80,9 +85,11 @@ export function ComposerUploads({
 function UploadTile({
   file,
   onRemove,
+  onRetry,
 }: {
   file: UploadTileFile;
   onRemove: () => void;
+  onRetry?: () => void;
 }) {
   const waiting = !file.attachment;
   const uploading = waiting && !file.failed;
@@ -121,7 +128,7 @@ function UploadTile({
         {/* Grey until it is in: the scrim over it and the ring in its
             middle, fading as it lands. */}
         <span
-          aria-hidden={!uploading || undefined}
+          aria-hidden={(!uploading && !(file.failed && onRetry)) || undefined}
           className={cn(
             "fr:absolute fr:inset-0 fr:grid fr:place-items-center fr:bg-scrim fr:transition-opacity fr:duration-standard fr:motion-reduce:transition-none",
             waiting
@@ -131,6 +138,19 @@ function UploadTile({
         >
           {uploading ? (
             <UploadRing progress={file.progress} percent={percent} />
+          ) : file.failed && onRetry ? (
+            <button
+              type="button"
+              aria-label={COMPOSER_WORDS.uploadFailed(file.filename)}
+              data-part="upload-retry"
+              onClick={onRetry}
+              className={cn(
+                "fr:grid fr:size-full fr:cursor-pointer fr:place-items-center fr:border-0 fr:bg-transparent fr:p-0 fr:text-bad",
+                FOCUS_CLASS,
+              )}
+            >
+              <S.retry aria-hidden="true" className="fr:size-icon" />
+            </button>
           ) : null}
         </span>
         {length ? (

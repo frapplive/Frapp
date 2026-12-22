@@ -10,7 +10,7 @@ import {
   meetingLocalDay,
   notesWithTranscript,
 } from "@repo/validation";
-import { errorCopy } from "./error-copy";
+import { errorCopy, failureLine } from "./error-copy";
 import { useFrappClient } from "./use-frapp-client";
 import { useRequestMeetingDraft, useSaveMeetingNotes } from "./use-meetings";
 
@@ -26,7 +26,7 @@ export function meetingDraftRefusal(error: unknown): string {
       ? MEETING_DRAFT_FAILURE_COPY.consent_required
       : code === "ai.chapter_off"
         ? MEETING_DRAFT_FAILURE_COPY.chapter_off
-        : errorCopy(error, MEETING_NOTES_COPY.startFailed);
+        : failureLine(error, MEETING_NOTES_COPY.startFailed);
 }
 
 export type TranscriptSent = { ok: true } | { ok: false; problem: string };

@@ -14,7 +14,7 @@ import { handedFindTimeSchedule } from "@repo/chat-core/find-time-schedule";
 import { ScheduledNewEventScreen } from "@/frapp/chat/find-time-schedule-screen";
 import { NewEventScreen } from "@/frapp/events/event-form-screen";
 import { LastYearEventScreen } from "@/frapp/calendar/last-year";
-import { toast } from "@/frapp/ui/toast";
+import { errorToast } from "@/frapp/ui/toast";
 import {
   EVENT_DAY_PARAM,
   EVENT_DUPLICATE_PARAM,
@@ -93,7 +93,7 @@ export default function NewFrappEventNew() {
   });
   useEffect(() => {
     if (!failed) return;
-    toast({ line: EVENT_FORM_LABELS.cantOpen });
+    errorToast({ line: EVENT_FORM_LABELS.cantOpen });
     leaveRef.current();
   }, [failed]);
   return (

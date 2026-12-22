@@ -55,7 +55,7 @@ import { Popover } from "../ui/popover";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /**
  * A council's Chapters in the new Frapp (3H step 3, #7695; board
@@ -117,7 +117,7 @@ export function ChaptersPage() {
   // What each press does is the phone's too (`useCouncilChapterSteps`).
   const steps = useCouncilChapterSteps({
     report: (line) =>
-      toast({ line, track: "chapters-page: affiliation error copy" }),
+      errorToast({ line, track: "chapters-page: affiliation error copy" }),
   });
   const { asking } = steps;
   const [invitingDelegates, setInvitingDelegates] = useState(false);

@@ -27,21 +27,22 @@ import { CONTROL_WORDS } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
 import { Button } from "../ui/button";
 import { Dialog, DialogCancel } from "../ui/dialog";
+import { useFailureToast } from "../ui/failure-toast";
 import { Field } from "../ui/field";
 import { Choice } from "../ui/segments";
-import { toast } from "../ui/toast";
+import { errorToast, tellAs } from "../ui/toast";
 
 const TOASTS: ModerationToasts = {
-  say: (line) => toast({ line, track: "moderation-dialogs: line" }),
+  say: tellAs("moderation-dialogs: line"),
   sayFailed: (title, reason) =>
-    toast({
+    errorToast({
       line: toastLine(title, reason),
       track: "moderation-dialogs: toast line",
     }),
 };
 
 const BLOCK_TOASTS: ModerationToasts = {
-  say: (line) => toast({ line, track: "moderation-dialogs: blocked line" }),
+  say: tellAs("moderation-dialogs: blocked line"),
   sayFailed: TOASTS.sayFailed,
 };
 
@@ -71,6 +72,11 @@ export function TimeOutDialog({
     timeOut,
     lift,
     toasts: TOASTS,
+  });
+  useFailureToast(form.failure, {
+    track: "Time out: failed",
+    retry: () =>
+      form.failure?.of === "undo" ? form.liftTimeout() : form.submit(),
   });
 
   return (
@@ -123,11 +129,6 @@ export function TimeOutDialog({
             />
           </Field>
         )}
-        {form.failure ? (
-          <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-            {form.failure}
-          </p>
-        ) : null}
       </div>
     </Dialog>
   );
@@ -158,6 +159,11 @@ export function MuteDialog({
     mute,
     unmute,
     toasts: TOASTS,
+  });
+  useFailureToast(form.failure, {
+    track: "Mute: failed",
+    retry: () =>
+      form.failure?.of === "undo" ? form.unmuteMember() : form.submit(),
   });
 
   return (
@@ -210,11 +216,6 @@ export function MuteDialog({
               label={CHAT_MUTE_COPY.where}
             />
           </Field>
-        ) : null}
-        {form.failure ? (
-          <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-            {form.failure}
-          </p>
         ) : null}
       </div>
     </Dialog>
@@ -296,11 +297,7 @@ export function AskFirst({
   const ask = useAskFirst({
     ...write,
     onClose,
-    say: (title, why) =>
-      toast({
-        line: why ? toastLine(title, why) : title,
-        track: "moderation-dialogs: toast line",
-      }),
+    tell: tellAs("moderation-dialogs: ask first"),
   });
   return (
     <Dialog

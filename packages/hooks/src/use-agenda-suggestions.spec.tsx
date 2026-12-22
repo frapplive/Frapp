@@ -75,6 +75,37 @@ describe("useAgendaSuggestions (#5534)", () => {
   });
 });
 
+describe("a refresh that fails (#8544)", () => {
+  const list = (generated_at: string | null) =>
+    vi.fn().mockResolvedValue({
+      data: { suggestions: [ROW], generated_at, ai_available: true },
+    });
+  const POST = () => vi.fn().mockResolvedValue({ error: { statusCode: 503 } });
+
+  it("reads as failed in place when the screen asked by itself", async () => {
+    const { Wrapper } = wrapper({ GET: list(null), POST: POST() });
+    const { result } = renderHook(() => useAgendaSuggestions("evt-1"), {
+      wrapper: Wrapper,
+    });
+    await waitFor(() => expect(result.current.refreshFailed).toBe(true));
+  });
+
+  it("tells the press that asked again, and not the page", async () => {
+    const { Wrapper } = wrapper({
+      GET: list("2026-11-18T20:00:00.000Z"),
+      POST: POST(),
+    });
+    const { result } = renderHook(() => useAgendaSuggestions("evt-1"), {
+      wrapper: Wrapper,
+    });
+    await waitFor(() => expect(result.current.suggestions).toHaveLength(1));
+    await act(() =>
+      expect(result.current.refresh()).rejects.toEqual({ statusCode: 503 }),
+    );
+    expect(result.current.refreshFailed).toBe(false);
+  });
+});
+
 describe("useAgendaSuggestionActions (#5534)", () => {
   it("sends waiting agenda edits first, then puts the saved agenda in the event's read", async () => {
     const order: string[] = [];

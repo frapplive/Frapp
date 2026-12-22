@@ -1,3 +1,4 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   Fragment,
   useCallback,
@@ -60,7 +61,7 @@ import { Group, type SpokenAction } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { channelPath, channelPinnedPath, SHELL_PATHS } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { useChannelRowMenus } from "./channel-row-menu";
@@ -290,7 +291,11 @@ export function MessagesList({
   // Opening a hidden conversation is what brings it back to the list.
   const reopen = useReopenConversation(viewerId, {
     onOpen,
-    onFailed: () => toast({ line: CONVERSATION_MENU_WORDS.reopenFailed }),
+    onFailed: (error) =>
+      errorToast({
+        line: failureLine(error, CONVERSATION_MENU_WORDS.reopenFailed),
+        track: "messages-list: reopen failed",
+      }),
   });
 
   const row = (channel: ListedConversation, kept: boolean) => {

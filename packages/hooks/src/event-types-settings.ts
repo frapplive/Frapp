@@ -17,7 +17,7 @@ import {
   type PointWords,
 } from "@repo/validation";
 import { CHAPTER_CHANNELS_WORDS } from "./chapter-channels";
-import { errorCopy } from "./error-copy";
+import { failureLine } from "./error-copy";
 import {
   useCreateEventType,
   useDeleteEventType,
@@ -27,6 +27,7 @@ import {
 } from "./use-event-types";
 import { usePointWords } from "./use-point-words";
 import { useMyPermissions } from "./use-user";
+import type { Tell } from "./use-failure-line";
 
 /**
  * Settings › Chapter › Calendar › Events › Event types (3F8, #7450;
@@ -144,7 +145,7 @@ export function useEventTypeForm({
 }: {
   type: EventType | null;
   types: readonly EventType[];
-  tell: (line: string) => void;
+  tell: Tell;
 }) {
   const [opened] = useState<EventTypeFormDraft>(() => draftOf(type));
   const [draft, setDraft] = useState<EventTypeFormDraft>(opened);
@@ -178,7 +179,7 @@ export function useEventTypeForm({
         else await create.mutateAsync(body);
         return true;
       } catch (error) {
-        tell(errorCopy(error, EVENT_TYPES_WORDS.saveFailed));
+        tell(failureLine(error, EVENT_TYPES_WORDS.saveFailed), "failed");
         return false;
       }
     },
@@ -188,7 +189,7 @@ export function useEventTypeForm({
         await remove.mutateAsync(type.id);
         return true;
       } catch (error) {
-        tell(errorCopy(error, EVENT_TYPES_WORDS.deleteFailed));
+        tell(failureLine(error, EVENT_TYPES_WORDS.deleteFailed), "failed");
         return false;
       }
     },

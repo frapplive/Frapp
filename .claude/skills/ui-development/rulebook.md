@@ -175,6 +175,8 @@ These cause most of the iterations, so they come first.
 - **One connection indicator.** Never draw your own offline notice.
 - **Plain-words errors:** what happened and what to do, never a permission key, status code or raw
   provider error (P2.3).
+- **A failed action is an error toast, never a line on the page**
+  ([`frapp-ui.md` § Toast](../../../spec/ui/design-system/frapp-ui.md#toast), which has what stays in place).
 - **No fake or placeholder identity:** real names and faces; a photo shows as the photo (P2.4).
 - **A failed load is never a zero.** A count or total that couldn't be read shows a dash and says
   so, and a part that couldn't be read is never drawn as empty.

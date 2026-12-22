@@ -24,7 +24,7 @@ import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
 import { TimeField } from "../ui/time-field";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 
 const C = MINUTES_LINK_COPY;
 
@@ -49,18 +49,20 @@ export function LinkMeeting({
     meeting,
     editor,
     onUndone,
-    say: ({ line, track, undo }) =>
-      toast({
-        line,
-        track,
-        action: undo
-          ? {
-              label: TOAST_UNDO_WORD,
-              track: "link-minutes: undo",
-              onAction: undo,
-            }
-          : undefined,
-      }),
+    say: ({ line, track, undo, failed, again }) =>
+      failed
+        ? errorToast({ line, track, retry: again })
+        : toast({
+            line,
+            track,
+            action: undo
+              ? {
+                  label: TOAST_UNDO_WORD,
+                  track: "link-minutes: undo",
+                  onAction: undo,
+                }
+              : undefined,
+          }),
   });
   return (
     <Popover

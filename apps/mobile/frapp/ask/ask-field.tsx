@@ -30,6 +30,16 @@ import {
   type AskAttachments,
 } from "./ask-attach";
 import { useAskPhotoPick } from "./ask-photos";
+import { clearFailure, errorToast } from "../ui/toast";
+import { useFailureToast } from "../ui/failure-toast";
+
+const PHOTO_REFUSED = "ask-field: photo refused";
+
+/** Why the library or camera refused a pick, or `null` for one it took. */
+function sayRefused(line: string | null) {
+  if (line) errorToast({ line, track: PHOTO_REFUSED });
+  else clearFailure(PHOTO_REFUSED);
+}
 
 /**
  * Frapp Intelligence's one field on the phone (R11Start, R11Answer): a
@@ -83,9 +93,11 @@ export function AskField({
   const [picking, setPicking] = useState<AskAttachedKind | null>(null);
   const { anchor, show: say, node: reason } = useHoverWord();
   const photos = attach.photos;
-  // A pick the library or camera refused says why, over the box.
-  const [refused, setRefused] = useState<string | null>(null);
-  const photoPick = useAskPhotoPick(photos, setRefused);
+  useFailureToast(photos.failure, {
+    track: "ask-field: photo not uploaded",
+    retry: photos.retryFailed,
+  });
+  const photoPick = useAskPhotoPick(photos, sayRefused);
   // Send waits on a photo still going up, or one that didn't (#8327), and
   // on photos still coming from the library or camera.
   const waiting =
@@ -156,20 +168,17 @@ export function AskField({
             photosFull={photos.full}
             onChoose={setPicking}
             onPhoto={(source) => {
-              setRefused(null);
-              void photoPick.pick(source).then(setRefused);
+              void photoPick.pick(source).then(sayRefused);
             }}
           />
         }
         top={
           attach.chips.length > 0 ||
           photos.chips.length > 0 ||
-          photoPick.pending ||
-          refused ? (
+          photoPick.pending ? (
             <View style={styles.top}>
               <AskAttachedChips chips={attach.chips} onRemove={attach.remove} />
               <AskFieldPhotos photos={photos} pending={photoPick.pending} />
-              {refused ? <Text style={styles.note}>{refused}</Text> : null}
             </View>
           ) : null
         }

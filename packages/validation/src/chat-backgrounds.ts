@@ -208,7 +208,7 @@ export const HOLIDAY_SEASON_COPY = {
    */
   description: "December 1–26 and Hanukkah, where the default is Plain",
   /** In place of the description when a flip didn't save (it flips back). */
-  saveFailed: "Couldn't save. Try again.",
+  saveFailed: "Couldn't save.",
 } as const;
 
 /**

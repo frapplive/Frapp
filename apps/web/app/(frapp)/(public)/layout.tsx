@@ -5,6 +5,7 @@ import { FrappRoot } from "@/frapp/root/frapp-root";
 import { MoveTiming } from "@/frapp/shell/content-marker";
 import { HoverWords } from "@/frapp/ui/hover-word";
 import { LayerHost } from "@/frapp/ui/layer-host";
+import { Toaster } from "@/frapp/ui/toast";
 
 /**
  * The new Frapp's pages anyone opens with no account (3G9, #7422; ADR-27):
@@ -29,7 +30,7 @@ export default function NewFrappPublicLayout({
       {/* Click to content (#7604). */}
       <MoveTiming />
       {/* What the shell's window gives its pages: a layer for the picker's
-          list and the hover words. */}
+          list, the hover words and the toasts. */}
       <LayerHost>
         <HoverWords>
           <div className="fr:flex fr:min-h-dvh fr:flex-col fr:bg-ground fr:font-sans fr:text-body fr:text-text fr:antialiased">
@@ -56,6 +57,7 @@ export default function NewFrappPublicLayout({
               </a>
             </footer>
           </div>
+          <Toaster />
         </HoverWords>
       </LayerHost>
     </FrappRoot>

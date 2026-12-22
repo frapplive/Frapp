@@ -38,7 +38,7 @@ import { Sheet } from "../ui/sheet";
 import { AddLine, Sortable } from "../ui/sortable";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
 
 /**
@@ -52,9 +52,7 @@ import { ReadOnlyLine } from "./chapter-profile-field";
 /** The page's title, which its screens go back to. */
 export const RECRUITMENT_TITLE = featurePage("recruitment").title;
 
-function tell(line: string) {
-  toast({ line, track: "recruitment-lists: line" });
-}
+const tell = tellAs("recruitment-lists: line");
 
 export function StagesScreen() {
   const { isOffline } = useConnection();

@@ -21,8 +21,11 @@ const state = vi.hoisted(() => ({
   modules: { events: true } as Record<string, boolean>,
 }));
 
-vi.mock("../ui/toast", () => ({
-  toast: (...args: unknown[]) => state.toast(...args),
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(
+    (...args: unknown[]) => state.toast(...args),
+  ),
 }));
 
 // The chapter's word for points (#7551): "points" unless a test sets its own.
@@ -216,7 +219,7 @@ describe("the bell", () => {
     expect(state.markAll).toHaveBeenCalledTimes(1);
   });
 
-  it("shows a plain toast when Mark all read fails (#8376)", async () => {
+  it("shows an error toast when Mark all read fails (#8376)", async () => {
     state.rows = [row("1", null)];
     state.markAll.mockImplementationOnce(
       (_vars: unknown, options?: { onError?: (error: unknown) => void }) => {
@@ -229,9 +232,12 @@ describe("the bell", () => {
         name: NOTIFICATIONS_WORDS.markAllRead,
       }),
     );
-    expect(state.toast).toHaveBeenCalledWith({
-      line: expect.stringContaining(NOTIFICATIONS_WORDS.markAllReadFailed),
-    });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: expect.stringContaining(NOTIFICATIONS_WORDS.markAllReadFailed),
+      }),
+    );
   });
 
   it("opens a new member's notice on their page when the roster holds them (3D7)", async () => {

@@ -69,7 +69,7 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { IconButton } from "../ui/icon-button";
 import { toastLine } from "../root/toast-bridge";
 import { Chip } from "../ui/chip";
@@ -886,10 +886,13 @@ function MakeableTaskRow({
     if (!outcome) return;
     // A refusal keeps the picks, so trying again needs no picking again.
     if (outcome.ok) setWho({ kind: "nobody" });
-    toast({
-      line: outcome.ok ? outcome.line : toastLine(outcome.line, outcome.detail),
-      track: "minutes-tabs: outcome line",
-    });
+    if (outcome.ok)
+      toast({ line: outcome.line, track: "minutes-tabs: outcome line" });
+    else
+      errorToast({
+        line: toastLine(outcome.line, outcome.detail),
+        track: "minutes-tabs: outcome line",
+      });
   };
   return (
     <Row

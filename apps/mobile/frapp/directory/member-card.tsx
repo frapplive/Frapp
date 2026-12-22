@@ -66,7 +66,7 @@ import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol, type SymbolName } from "../ui/symbol";
-import { toast, toastLine } from "../ui/toast";
+import { tellAs, toastLine } from "../ui/toast";
 import { MemberRoleLine } from "./member-role-line";
 import { MemberRolesSheet } from "./member-roles-sheet";
 import { copyText } from "../ui/copy";
@@ -280,7 +280,7 @@ export const MEMBER_MENU_ICONS = {
 
 /** The phone's toasts: the title, then why (`toastLine`). */
 export const MEMBER_SAY: MemberPageSay = {
-  toast: (line) => toast({ line, track: "member-card: line" }),
+  toast: tellAs("member-card: line"),
   failedLine: (title, error) => toastLine(title, errorCopy(error)),
 };
 

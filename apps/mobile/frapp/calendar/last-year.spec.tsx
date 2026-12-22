@@ -59,6 +59,7 @@ vi.mock("@/frapp/events/event-form-screen", async () => {
   };
 });
 vi.mock("@/frapp/ui/toast", () => ({
+  errorToast: (message: { line: string }) => state.toasts.push(message),
   toast: (message: { line: string }) => state.toasts.push(message),
 }));
 

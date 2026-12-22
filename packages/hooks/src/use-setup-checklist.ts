@@ -16,7 +16,9 @@ import {
   type SetupLineKey,
 } from "@repo/validation";
 import { createChapterQueryKeys } from "./chapter-query-keys";
+import { canTryAgain, failureLine } from "./error-copy";
 import { useCurrentChapter, useListChapters } from "./use-chapters";
+import type { Notice } from "./use-failure-line";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { useDismissOpsNudge } from "./use-members";
 import { useNowDate } from "./use-now";
@@ -254,34 +256,39 @@ export function useSetupRow({
   return list === null || list.total === 0 || over ? null : { title, list };
 }
 
-/** What Hide says: the shape of both apps' `toast`. */
-type SetupNotice = {
-  line: string;
-  track?: string;
-  action?: { label: string; onAction: () => void };
-};
-
-/** Hide setup, with one Undo. `notify` is the app's `toast`. */
-export function useHideSetup(notify: (notice: SetupNotice) => void) {
+/** Hide setup, with one Undo. `notify` is the app's `tellNoticeAs`. */
+export function useHideSetup(notify: (notice: Notice) => void) {
   const write = useDismissOpsNudge().mutateAsync;
   return useCallback(() => {
-    const failed = () => notify({ line: SETUP_CHECKLIST_WORDS.hideFailed });
-    void write({ module_key: SETUP_CHECKLIST_DISMISS_KEY }).then(() => {
-      let undone = false;
+    const failed = (error: unknown, again: () => void) =>
       notify({
-        line: SETUP_CHECKLIST_WORDS.hidden,
-        action: {
-          label: TOAST_UNDO_WORD,
-          onAction: () => {
-            if (undone) return;
-            undone = true;
-            void write({
-              module_key: SETUP_CHECKLIST_DISMISS_KEY,
-              dismissed: false,
-            }).catch(failed);
-          },
-        },
+        line: failureLine(error, SETUP_CHECKLIST_WORDS.hideFailed),
+        failed: true,
+        again: canTryAgain(error) ? again : undefined,
       });
-    }, failed);
+    const bringBack = () =>
+      void write({
+        module_key: SETUP_CHECKLIST_DISMISS_KEY,
+        dismissed: false,
+      }).catch((error: unknown) => failed(error, bringBack));
+    const hide = () =>
+      void write({ module_key: SETUP_CHECKLIST_DISMISS_KEY }).then(
+        () => {
+          let undone = false;
+          notify({
+            line: SETUP_CHECKLIST_WORDS.hidden,
+            action: {
+              label: TOAST_UNDO_WORD,
+              onAction: () => {
+                if (undone) return;
+                undone = true;
+                bringBack();
+              },
+            },
+          });
+        },
+        (error: unknown) => failed(error, hide),
+      );
+    hide();
   }, [notify, write]);
 }
