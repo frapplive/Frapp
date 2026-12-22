@@ -507,18 +507,13 @@ Without a screen reader the phone shows no Dismiss; on Android a toast with an a
 
 ### House
 
-The house of rooms (#6559; boards `L-House2`, `M-Found`, `N-InviteStates`, `N-PhoneStates`, `N-WebDesktop`, `O-Paths`): the chapter as a house, carried on every onboarding screen and the officer checklist.
-One floor per class with the oldest at the top and the newest on the ground floor by the door; a lit room with a face (initials without a photo) for each member, a dark room for each personal invite still waiting, your room by the door in the chapter's colour, the chapter's mark in the gable.
-Alumni are never drawn, a class with no one active has no floor, and a member with no class (and, until an invite carries a class, everyone invited) sits on an unlabelled floor above the ground floor.
-Who lives where is `layoutHouse` in `@repo/validation/house-layout`, so web (`apps/web/frapp/onboarding/house.tsx`), the phone (`apps/mobile/frapp/onboarding/house.tsx`) and the bid email's picture (`apps/api/src/infrastructure/email/house/house-picture.ts`, #6566) draw one house; the apps read `GET /v1/house` through `useHouse` and `houseInputFrom`.
+The chapter house (#8609; [the drawing Paul picked, 2026-12-22](https://claude.ai/artifact/H1zMtPPGetfSiXHMkeLoq4)): the front of a house at dusk, on sign-in and every onboarding screen, in the bid email and in a shared link's picture. It replaced the house of rooms (#6559), which grew a room per member and overlapped.
+It never changes shape: fifteen windows, two attic windows among them, a door in the chapter's colour and the chapter's mark over it. Up to fifteen people, each one home lights a window. Past that, the share of windows lit is the share of the chapter that is home. Yours is always the one beside the door.
+One drawing, `drawHouse` in `@repo/validation/house`, is painted by web (`apps/web/frapp/onboarding/house.tsx`), the phone (`apps/mobile/frapp/onboarding/house.tsx`), the bid email (`apps/api/src/infrastructure/email/house/house-picture.ts`, #6566) and the link picture (`apps/web/app/join-card/`). It needs only counts (`houseCountsFrom`, `seatCounts`, `bidHouseCounts`), so no member's face or name is in it.
 
-Its seven states are one value: `blueprint` (the founder's empty outline), `building` (the lights come on, one by one), `lit`, `arriving` (your room, with a ring and one ripple through the house), `greyed` (an expired invite: the lights go grey and your room loses its colour), `outline` (the gold outline, Frapp speaking before it knows you) and `newFaces` (back after time away, the members who joined since ringed).
+Its states are `HOUSE_STATES`: what each lights is documented there.
 It is decoration that tells a count: a screen reader hears "30 of 47 are home", nothing waits on its motion, and Reduce Motion shows the still house.
-Its motion is opacity and transform only, from one clock: the Web Animations API on web, one Reanimated clock on the UI thread on the phone.
-
-**Frame budget:** 60 frames a second while 47 rooms light (Northfield's house, the gallery's last House sample), with no frame over 16.7ms once the lights start; the one frame that mounts the house comes before the first light.
-Web was measured on a production build at 4× CPU throttle (#6559): the light-up held 16.7ms at the median and the 95th percentile, with at most one 33ms frame in three runs, and the mount took one frame of 50 to 100ms.
-The phone's is timed by hand on the slowest phone in the chapter, from the gallery's House view.
+Its motion is opacity only: the Web Animations API on web, Reanimated on the UI thread on the phone. A house already lit turns on only what is new.
 
 ## On the phone
 

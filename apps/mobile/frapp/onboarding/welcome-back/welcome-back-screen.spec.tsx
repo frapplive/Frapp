@@ -8,7 +8,7 @@ vi.mock("@repo/hooks", async () => {
   return { ...actual, useChapterAccent: () => null };
 });
 
-import { houseInputFrom, type House as HouseRead } from "@repo/hooks";
+import type { HouseCounts } from "@repo/validation/house";
 import type { CatchUpRow } from "@repo/hooks/welcome-back";
 import { WELCOME_BACK_WORDS } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
@@ -16,30 +16,7 @@ import { screenText } from "@/test/screen-text";
 import { FrappUi } from "../../ui/provider";
 import { WelcomeBackScreen } from "./welcome-back-screen";
 
-/** Made up: Jordan Reyes of Northfield, and two brothers. */
-const house = {
-  viewer_member_id: "m-me",
-  classes: [{ id: "fall", name: "Fall 2026" }],
-  members: [
-    {
-      id: "m-me",
-      user_id: "u-jordan",
-      display_name: "Jordan Reyes",
-      avatar_url: null,
-      pledge_class_id: "fall",
-      joined_at: "2025-09-01T12:00:00.000Z",
-    },
-    {
-      id: "m-sam",
-      user_id: "u-sam",
-      display_name: "Sam Ortiz",
-      avatar_url: null,
-      pledge_class_id: "fall",
-      joined_at: "2026-12-01T12:00:00.000Z",
-    },
-  ],
-  invited_pending: 0,
-} as unknown as HouseRead;
+const house: HouseCounts = { home: 2, total: 2, yours: "home", arrived: 1 };
 
 const rows: CatchUpRow[] = [
   { kind: "announcements", count: 6, latest: "Formal tickets" },
@@ -67,16 +44,14 @@ describe("Welcome back on the phone (#6564)", () => {
     vi.useRealTimers();
   });
 
-  function draw(
-    over: Partial<Parameters<typeof WelcomeBackScreen>[0]> = {},
-  ) {
+  function draw(over: Partial<Parameters<typeof WelcomeBackScreen>[0]> = {}) {
     act(() => {
       tree = create(
         <FrappUi>
           <WelcomeBackScreen
             chapter={{ name: "Northfield", university: "State University" }}
             name="Jordan Reyes"
-            houseInput={houseInputFrom(house)}
+            houseCounts={house}
             cameWithYou={["profile", "channels", "settings"]}
             away={null}
             rows={[]}
@@ -89,14 +64,12 @@ describe("Welcome back on the phone (#6564)", () => {
     return screenText(tree!);
   }
   const houseState = () =>
-    tree!.root
-      .findAll(
-        (node) =>
-          typeof node.props.testID === "string" &&
-          node.props.testID.startsWith("house-") &&
-          typeof node.type === "string",
-      )[0]
-      ?.props.testID as string | undefined;
+    tree!.root.findAll(
+      (node) =>
+        typeof node.props.testID === "string" &&
+        node.props.testID.startsWith("house-") &&
+        typeof node.type === "string",
+    )[0]?.props.testID as string | undefined;
 
   it("greets the member in the chapter's house, with what came with them", async () => {
     const words = draw();
@@ -117,17 +90,7 @@ describe("Welcome back on the phone (#6564)", () => {
     expect(words).not.toContain("channels");
   });
 
-  it("lights the rooms, then your room last with its ring", () => {
-    draw();
-    expect(houseState()).toBe("house-building");
-    act(() => {
-      vi.advanceTimersByTime(60_000);
-    });
-    expect(houseState()).toBe("house-arriving");
-  });
-
-  it("Reduce Motion: the last beat, still", () => {
-    vi.mocked(useReducedMotion).mockReturnValue(true);
+  it("lights the house, then your window last", () => {
     draw();
     expect(houseState()).toBe("house-arriving");
   });
@@ -142,9 +105,6 @@ describe("Welcome back on the phone (#6564)", () => {
     expect(words).toContain("task for you");
     expect(words).toContain("Due Friday");
     expect(words).not.toContain("came with you");
-    act(() => {
-      vi.advanceTimersByTime(60_000);
-    });
     expect(houseState()).toBe("house-newFaces");
 
     await press.press(WELCOME_BACK_WORDS.catchUp);

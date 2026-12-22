@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import type { BidAcceptedPayload } from "@repo/chat-core/bid-accepted";
-import { HOUSE_FLOOR_ROOMS_MAX } from "@repo/validation/house-layout";
 import { BID_WORDS } from "@repo/validation";
 import { CHAT_PATH } from "../shell/pages";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { CardLine, CardShell, CardTitle } from "../ui/message-card";
+
+/** The most rooms the card draws, so a big class stays on its row. */
+const MOST_ROOMS = 12;
 
 /** Where Say welcome goes: the class's own channel, else Chat. */
 export function sayWelcomeHref(payload: BidAcceptedPayload): string {
@@ -24,12 +26,12 @@ export function sayWelcomeHref(payload: BidAcceptedPayload): string {
  * class's own channel at its composer.
  *
  * The floor: one lit room per yes, the newest (the last) ringed in the
- * chapter's colour, then one dashed room per bid still out, at most one
- * floor's width (`HOUSE_FLOOR_ROOMS_MAX`).
+ * chapter's colour, then one dashed room per bid still out, at most
+ * `MOST_ROOMS`.
  */
 export function BidAcceptedCard({ payload }: { payload: BidAcceptedPayload }) {
   const size = Math.min(
-    HOUSE_FLOOR_ROOMS_MAX,
+    MOST_ROOMS,
     Math.max(payload.class_size, payload.class_yes),
   );
   const lit = Math.min(size, payload.class_yes);

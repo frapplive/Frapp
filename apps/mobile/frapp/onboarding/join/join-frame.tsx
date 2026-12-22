@@ -11,7 +11,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SIGN_IN_WORDS } from "@repo/hooks/sign-in";
 import { JOIN_WORDS } from "@repo/validation";
-import { HOUSE_SMALLEST } from "@repo/validation/house-layout";
+import { HOUSE_SMALLEST } from "@repo/validation/house";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { useKeyboardUp } from "@/lib/use-keyboard-up";
 import { color, opacity, radius, size, space, text } from "../../theme";
@@ -78,7 +78,9 @@ export function JoinFrame({
     (part: keyof typeof parts) =>
     ({ nativeEvent }: LayoutChangeEvent) => {
       const height = Math.round(nativeEvent.layout.height);
-      setParts((now) => (now[part] === height ? now : { ...now, [part]: height }));
+      setParts((now) =>
+        now[part] === height ? now : { ...now, [part]: height },
+      );
     };
 
   const top = insets.top + space[6];
@@ -112,8 +114,7 @@ export function JoinFrame({
       );
   const houseWidth = Math.max(0, width - size.screenInset * 2);
   const drawHouse =
-    keepHouse ||
-    ((!keyboardUp || dimmed) && houseHeight >= HOUSE_SMALLEST);
+    keepHouse || ((!keyboardUp || dimmed) && houseHeight >= HOUSE_SMALLEST);
   const overflows = content > view + 1;
 
   return (
@@ -157,7 +158,10 @@ export function JoinFrame({
           ) : null}
           {panel ? (
             <View
-              style={[styles.panel, { paddingBottom: insets.bottom + space[5] }]}
+              style={[
+                styles.panel,
+                { paddingBottom: insets.bottom + space[5] },
+              ]}
               onLayout={measure("panel")}
             >
               {panel}
@@ -198,7 +202,11 @@ export function JoinHeading({
       {mark ? <View style={styles.mark}>{mark}</View> : null}
       {eyebrow ? (
         <Text
-          style={[styles.eyebrow, gold && styles.gold, centred && styles.centred]}
+          style={[
+            styles.eyebrow,
+            gold && styles.gold,
+            centred && styles.centred,
+          ]}
         >
           {eyebrow}
         </Text>
@@ -275,7 +283,7 @@ export function JoinHolding() {
         </Skeleton>
       }
       house={(width, height) => (
-        <House state="outline" width={width} height={height} />
+        <House state="empty" width={width} height={height} />
       )}
       panel={
         <View

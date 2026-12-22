@@ -43,7 +43,9 @@ export const DESKTOP_SIGN_IN_WORDS = {
  */
 export function DesktopSignInPage() {
   return (
-    <Suspense fallback={<DesktopSignInFrame link={undefined} appName="Frapp" />}>
+    <Suspense
+      fallback={<DesktopSignInFrame link={undefined} appName="Frapp" />}
+    >
       <DesktopSignInFromAddress />
     </Suspense>
   );
@@ -106,8 +108,10 @@ export function DesktopSignInFrame({
   return (
     <JoinFrame
       label={title}
-      heading={<JoinHeading gold eyebrow={SIGN_IN_WORDS.eyebrow} title={title} />}
-      house={(width) => <House state="outline" width={width} />}
+      heading={
+        <JoinHeading gold eyebrow={SIGN_IN_WORDS.eyebrow} title={title} />
+      }
+      house={(width) => <House state="empty" width={width} />}
       panel={
         link === undefined ? null : link ? (
           <>

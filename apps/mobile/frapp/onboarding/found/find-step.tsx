@@ -36,7 +36,7 @@ const KINDS = Object.values(ARCHETYPES).map((archetype) => ({
 
 /**
  * Find your chapter, on the phone (`M-Found`): Frapp speaking (the gold
- * eyebrow) over the house's dashed blueprint, the search, then one row per
+ * eyebrow) over the empty house, the search, then one row per
  * directory match with whether it's on Frapp. A row already on Frapp opens a
  * small panel that leads to joining, never to founding a second copy (#6562).
  * Not listed turns to the form for describing it by hand, which goes on the
@@ -87,7 +87,9 @@ export function FindStep({
           title={FOUND_WORDS.findTitle}
         />
       }
-      house={(width, height) => <House state="blueprint" width={width} height={height} />}
+      house={(width, height) => (
+        <House state="empty" width={width} height={height} />
+      )}
       body={
         <>
           {notice ? <PanelLine tone="bad">{notice}</PanelLine> : null}
@@ -209,7 +211,9 @@ function OnFrappPanel({
           title={FOUND_WORDS.findTitle}
         />
       }
-      house={(width, height) => <House state="blueprint" width={width} height={height} />}
+      house={(width, height) => (
+        <House state="empty" width={width} height={height} />
+      )}
       body={
         <View style={styles.panel}>
           <View style={styles.panelHead}>
@@ -276,7 +280,9 @@ function ByHand({
           line={FOUND_WORDS.byHandLine}
         />
       }
-      house={(width, height) => <House state="blueprint" width={width} height={height} />}
+      house={(width, height) => (
+        <House state="empty" width={width} height={height} />
+      )}
       body={
         <>
           <Field label={FOUND_WORDS.orgLabel}>

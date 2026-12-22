@@ -26,7 +26,7 @@ import {
   nameParts,
   preferredFirstName,
 } from '@repo/validation';
-import { bidHouseInput } from '@repo/validation/bid-house';
+import { bidHouseCounts } from '@repo/validation/bid-house';
 import { readChapterAccent } from '@repo/chapter-theme';
 import { RUSH_BID_REPOSITORY } from '#domain/repositories/rush-bid.repository.interface';
 import type {
@@ -840,8 +840,8 @@ export class RushBidService {
   /**
    * The house for the bid email's picture (#6566), read as the bid goes
    * out so it is the chapter as it stands: the bid page's house (the
-   * invite card's, names taken off) with the class's floor, the yeses lit
-   * and the bids still out dashed, this one the room waiting by the door.
+   * invite card's, names taken off) with the yeses home and this bid's
+   * window kept beside the door.
    * Null when it can't be read; the email then goes without the picture.
    */
   private async bidEmailHouse(
@@ -854,14 +854,13 @@ export class RushBidService {
         this.inviteCard.anonymousHouse(chapterId, now),
         this.welcome.tally(chapterId, klass?.id ?? null, now),
       ]);
-      return {
-        input: bidHouseInput({
-          house,
-          class: klass ? { id: klass.id, name: klass.name } : null,
-          class_yes: tally.counts.yes,
-          class_out: tally.counts.out,
-        }),
-      };
+      const counts = bidHouseCounts({
+        house,
+        class: klass ? { id: klass.id, name: klass.name } : null,
+        class_yes: tally.counts.yes,
+        class_out: tally.counts.out,
+      });
+      return counts && { counts };
     } catch (error) {
       logThrowable(
         this.logger,
