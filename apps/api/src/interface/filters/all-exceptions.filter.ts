@@ -307,6 +307,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
       );
 
       if (kind !== 'auth_failure') return;
+      // One phone reopened after its sign-in lapsed asks for its whole screen
+      // at once: 20 of these from one member emailed a false spike on
+      // 2026-12-22. An expired token gets nobody in, so it isn't counted; each
+      // is still a security record above.
+      if (authFailure?.tokenExpired) return;
 
       // Key the window the same way the throttler keys its buckets
       // (`custom-throttler.guard.ts`): authenticated subject when there is one,

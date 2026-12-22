@@ -367,7 +367,7 @@ describe('AllExceptionsFilter', () => {
         filter.catch(
           authRejected('Invalid or expired token', 'token_rejected', {
             authErrorCode: 'bad_jwt',
-            tokenExpired: true,
+            tokenExpired: false,
           }),
           host(mobile),
         );
@@ -382,7 +382,7 @@ describe('AllExceptionsFilter', () => {
         auth_failure_reason: 'mixed',
         auth_failure_reasons: 'token_rejected:3,no_bearer:1',
         auth_error_code: 'bad_jwt',
-        token_expired: 'true',
+        token_expired: 'false',
         client_app: 'mobile',
         client_version: 'ios/0.10.3+15',
       });
@@ -393,12 +393,32 @@ describe('AllExceptionsFilter', () => {
       // Flat: the tripping request's fields, plus the mix as one string.
       expect(spike).toMatchObject({
         reason: 'token_rejected',
-        tokenExpired: true,
+        tokenExpired: false,
         reasons: 'token_rejected:3,no_bearer:1',
         clientApp: 'mobile',
         clientVersion: 'ios/0.10.3+15',
       });
       expect(context.tags).not.toHaveProperty('reason');
+    });
+
+    it("counts no sign-in that lapsed: one phone's whole screen is not a spike (#8725)", () => {
+      const filter = new AllExceptionsFilter(
+        new AuthFailureSpikeDetector({ threshold: 2, windowMs: 60_000 }),
+      );
+      for (let i = 0; i < 5; i++) {
+        filter.catch(
+          authRejected('Invalid or expired token', 'token_rejected', {
+            authErrorCode: 'bad_jwt',
+            tokenExpired: true,
+          }),
+          host(mobile),
+        );
+      }
+
+      expect(Sentry.captureMessage).not.toHaveBeenCalled();
+      expect(
+        securityEvents().filter((e) => e.kind === 'auth_failure'),
+      ).toHaveLength(5);
     });
 
     it('names one reason when the whole window shared it', () => {
