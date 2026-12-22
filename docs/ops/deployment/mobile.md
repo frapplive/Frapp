@@ -647,7 +647,7 @@ can reach the older builds until the new version's store builds ship (§ 6.6): a
 #### Published by Deploy production
 
 **The app is opened first.** Whenever a run can publish an update, its `walk` job signs in, opens
-channels and sends a message in the shipped commit's app on an Android emulator, beside the deploy
+channels and sends a message and two photos in the shipped commit's app on an Android emulator, beside the deploy
 ([`testing.md`](../../mobile/testing.md#the-emulator-proof-on-githubs-runners-8066)). `ota` publishes
 only if it passed. A failed walk was tried twice; it leaves production live and phones on the update
 they have, and emails the owner. The run's `emulator-proof` artifact has the screen it stopped on.

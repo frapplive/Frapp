@@ -2,7 +2,8 @@ name: Mobile emulator proof
 
 # The phone app's walk before an update (#8687): a free GitHub runner puts the
 # commit's JS into the compiled app, boots an Android emulator, and signs in,
-# opens channels and sends a message the way a member does.
+# opens channels and sends a message and two photos the way a member does,
+# then asks the server whether it has them.
 #
 # Deploy production calls this for the commit it ships (its `walk` job), and
 # publishes the phone update only when it passed. That call tries once more
@@ -57,6 +58,8 @@ on:
       - "scripts/ci/emulator-open-times.mjs"
       - "scripts/ci/emulator-base-apk.sh"
       - "scripts/ci/emulator-repack.mjs"
+      - "scripts/ci/walk-photo.mjs"
+      - "scripts/ci/walk-arrived.mjs"
   workflow_dispatch:
     # The workflow and its local actions load from the dispatch's "Use
     # workflow from" branch; `ref` (any branch, tag or commit) is checked out
