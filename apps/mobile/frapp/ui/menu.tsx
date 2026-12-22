@@ -114,7 +114,11 @@ export function menuPosition(
   );
   if (at.thing) {
     const floor = frame.height - inset.bottom;
-    return { left, top: besideTop(at.thing, menu.height, inset.top, floor) };
+    const over = side === "above";
+    return {
+      left,
+      top: besideTop(at.thing, menu.height, inset.top, floor, over),
+    };
   }
   const y = side === "above" ? at.y - menu.height : at.y;
   const top = Math.min(

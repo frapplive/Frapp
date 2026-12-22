@@ -328,6 +328,13 @@ describe("the menu", () => {
       left: 100,
       top: 700 - 8 - 200,
     });
+    // Dots low on the screen ask for over it, and get it while it fits.
+    expect(menuPosition(row(400), menu, frame, inset, "above").top).toBe(
+      400 - 8 - 200,
+    );
+    expect(menuPosition(row(120), menu, frame, inset, "above").top).toBe(
+      120 + 54 + 8,
+    );
 
     // A held row hands its own box over.
     const measured = (

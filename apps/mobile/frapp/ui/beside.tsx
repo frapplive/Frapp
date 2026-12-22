@@ -25,14 +25,16 @@ const BESIDE_GAP = space[2];
 
 /**
  * How far down something `height` tall opens beside `thing`, off it by the
- * gap: under it by default, over it when only that fits, otherwise on the
- * side with more room, pulled back between `ceiling` and `floor`.
+ * gap: under it by default, over it when only that fits (`over` asks for
+ * over it first), otherwise on the side with more room, pulled back between
+ * `ceiling` and `floor`.
  */
 export function besideTop(
   thing: Pick<Box, "y" | "height">,
   height: number,
   ceiling: number,
   floor: number,
+  over = false,
 ): number {
   const below = thing.y + thing.height + BESIDE_GAP;
   const above = thing.y - BESIDE_GAP - height;
@@ -40,7 +42,11 @@ export function besideTop(
   const fitsAbove = above >= ceiling;
   const roomBelow = floor - below;
   const roomAbove = thing.y - BESIDE_GAP - ceiling;
-  const y = fitsBelow || (!fitsAbove && roomBelow >= roomAbove) ? below : above;
+  const under =
+    fitsAbove && (over || !fitsBelow)
+      ? false
+      : fitsBelow || roomBelow >= roomAbove;
+  const y = under ? below : above;
   return Math.min(Math.max(y, ceiling), Math.max(ceiling, floor - height));
 }
 
