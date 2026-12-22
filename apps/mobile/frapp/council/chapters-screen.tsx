@@ -24,6 +24,7 @@ import {
   COUNCIL_HOME_COPY,
   CONTROL_WORDS,
   can,
+  councilPending,
   hasCouncilChapters,
   moreLabel,
 } from "@repo/validation";
@@ -234,7 +235,14 @@ export function ChaptersScreen() {
 
         {view.invited && sets.invited.length > 0 ? (
           <View>
-            <SectionHeader title={COPY.invited} count={sets.invited.length} />
+            <SectionHeader
+              title={
+                councilPending(council?.review)
+                  ? COPY.invitedHeld
+                  : COPY.invited
+              }
+              count={sets.invited.length}
+            />
             <Group>
               {sets.invited.map((row) => (
                 <ChapterRow

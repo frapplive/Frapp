@@ -6,6 +6,7 @@ import type {
   ClaimedCouncilReviewMail,
   CouncilReviewFacts,
   DecideCouncilReviewResult,
+  OpenCouncilReviewResult,
 } from '../entities/council-review.entity';
 
 export const COUNCIL_REVIEW_REPOSITORY = 'COUNCIL_REVIEW_REPOSITORY';
@@ -24,8 +25,8 @@ export interface ICouncilReviewRepository {
     decided_at: string | null;
   } | null>;
   findFacts(councilId: string): Promise<CouncilReviewFacts | null>;
-  /** The council a live link names, or null once it's replaced or expired. */
-  findCouncilByLink(linkHash: string): Promise<string | null>;
+  /** What a live link is about, for someone who isn't in that council. */
+  openLink(linkHash: string, actor: string): Promise<OpenCouncilReviewResult>;
   decide(
     linkHash: string,
     actor: string,
@@ -39,21 +40,21 @@ export interface ICouncilReviewRepository {
 
   /**
    * Claims the emails that are due, one try each; with `councilId`, that
-   * council's alone, due or not.
+   * council's alone, due or not, unless a try is already under way.
    */
   claimMail(
     limit: number,
     councilId?: string,
   ): Promise<ClaimedCouncilReviewMail[]>;
-  /** The link the next Review email carries. An older one stops working. */
-  setLink(councilId: string, linkHash: string, expiresAt: Date): Promise<void>;
   /**
    * The email `status` owed went, or can't. Nothing changes when the review
-   * has moved on since: the new status owes its own.
+   * has moved on since: the new status owes its own. `link` is the one the
+   * email carried, which replaces the last email's.
    */
   settleMail(
     councilId: string,
     status: CouncilReviewStatus,
     nextDueAt: Date | null,
+    link?: { hash: string; expiresAt: Date },
   ): Promise<void>;
 }

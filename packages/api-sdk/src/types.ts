@@ -9228,7 +9228,7 @@ export interface paths {
         put?: never;
         /**
          * What there is to check a council by
-         * @description 404 `council_review.link_gone` once a newer email replaced the link, or after 30 days.
+         * @description 404 `council_review.link_gone` once a newer email replaced the link, or after 30 days. 403 `council_review.own_council` for someone in the council.
          */
         post: operations["CouncilReviewsController_open_v1"];
         delete?: never;

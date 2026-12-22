@@ -887,11 +887,12 @@ _(Built 2026-11-24, #5933.)_ `POST /v1/councils` (`CouncilService`) does this, t
 
 Frapp staff do, by hand, one council at a time (Paul, 2026-12-22, which settles Q4). _(Built 2026-12-22, #8756.)_
 
-- **Starting one** writes a `council_reviews` row in the same call and emails the Frapp team who started it, their title and school email, and the website or Instagram they gave. A mail that doesn't go out stays owed, and a sweep sends it again.
-- **The link in that email** opens `/council-review`. It works for 30 days, only for someone signed in, and never for a member of that council. The database keeps the token's hash, never the token. A new email replaces the last one's link.
-- **Approve** sets `council_verified_at` and `council_verified_by` in one transaction, emails the founder, and pushes up the form PNMs of every chapter whose link is already accepted.
+- **Starting one** writes a `council_reviews` row in the same call and emails the Frapp team who started it, their title and school email, and the website or Instagram they gave. A mail that doesn't go out stays owed and a sweep sends it again: the team's until it goes, the founder's up to six times. A council nobody has answered is mailed to the team again every three days.
+- **The link in that email** opens `/council-review`. It works for 30 days, only for someone signed in, and never for a member of that council, who can't open it or answer it. The database keeps the token's hash, never the token. A new email that goes out replaces the last one's link.
+- **Approve** sets `council_verified_at` and `council_verified_by` in one transaction. After it, the form PNMs of every chapter whose link is already accepted are pushed up, then the founder is emailed; the sweep finishes either if it was cut short.
 - **Ask for more** emails the founder. Their answer (the council's page, or an advisor's email) sends the team a fresh link.
-- **While it waits,** the council sets itself up as usual and every officer sees that it is pending. An invite it sends is held: the chapter sees it once the council is approved.
+- **While it waits,** the council sets itself up as usual and every member sees that it is pending. An invite it sends is held, listed there as Waiting to go out: the chapter sees the council with no invite until it is approved. A chapter that asks to join a council holding an invite for it joins.
+- **In PostHog,** keyed by the council: `council-started`, `council-review-emailed` (which status, whether it went, which try), `council-review-decided` and `council-review-answered`.
 - **Not built:** turning a council down.
 
 ## 6. Risks

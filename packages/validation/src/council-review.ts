@@ -61,6 +61,13 @@ export function councilNotice(
   return now - decided < APPROVED_NOTICE_MS ? "approved" : null;
 }
 
+/** Whether the council still waits on approval, so its invites wait too. */
+export function councilPending(
+  review: Pick<CouncilReviewState, "status"> | null | undefined,
+): boolean {
+  return !!review && review.status !== "approved";
+}
+
 export const COUNCIL_NOTICE_WORDS = {
   label: "Council approval",
   pending: "Your council is pending approval.",
@@ -99,6 +106,8 @@ export const COUNCIL_REVIEW_WORDS = {
   signInLine: "Sign in to review this council.",
   goneTitle: "This link doesn't work any more",
   goneLine: "The newest email about this council has the one that does.",
+  ownTitle: "You're in this council",
+  ownLine: "Someone outside it has to approve it.",
   failed: "Couldn't save your answer.",
 } as const;
 

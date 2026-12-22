@@ -52,6 +52,10 @@ export interface ClaimedCouncilReviewMail extends CouncilReviewFacts {
   attempts: number;
 }
 
+export type OpenCouncilReviewResult =
+  | { ok: true; review: CouncilReviewFacts }
+  | { ok: false; reason: 'not_found' | 'own_council' };
+
 export type DecideCouncilReviewResult =
   | { ok: true; council_id: string }
   | {

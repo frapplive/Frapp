@@ -6,6 +6,7 @@ import {
   COUNCIL_REVIEW_LINK_GONE_CODE,
   COUNCIL_REVIEW_OWN_COUNCIL_CODE,
   COUNCIL_REVIEW_PATH,
+  type AnalyticsProperties,
   type CouncilReviewDecision,
   type CouncilReviewState,
 } from '@repo/validation';
@@ -34,6 +35,8 @@ import {
 import { sha256Hex } from '#domain/utils/token-hash';
 import { resolveAppOrigin } from '../../infrastructure/email/invite-link.util';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import { AnalyticsService } from './analytics.service';
+import { pushUpAcceptedChapters } from './council-push-up';
 import { EMAIL_SEND_CONCURRENCY, mapWithConcurrency } from './email-send-pool';
 import { InterestFormService } from './interest-form.service';
 
@@ -72,6 +75,7 @@ export class CouncilReviewService {
     private readonly affiliations: IAffiliationRepository,
     @Inject(EMAIL_PROVIDER) private readonly email: IEmailProvider,
     private readonly interestForms: InterestFormService,
+    private readonly analytics: AnalyticsService,
     config: ConfigService,
   ) {
     this.appOrigin = resolveAppOrigin(config);
@@ -86,6 +90,9 @@ export class CouncilReviewService {
     councilId: string,
     start: { title: string; reference: string | null },
   ): Promise<void> {
+    this.record('council-started', councilId, {
+      has_reference: start.reference !== null,
+    });
     try {
       await this.reviews.saveStart(councilId, {
         started_title: start.title,
@@ -122,18 +129,18 @@ export class CouncilReviewService {
     };
   }
 
-  /** The page the Review email opens. */
-  async open(token: string): Promise<CouncilReviewPage> {
-    const councilId = await this.reviews.findCouncilByLink(sha256Hex(token));
-    const facts = councilId ? await this.reviews.findFacts(councilId) : null;
-    if (!facts) throw linkGone();
-    return pageOf(facts);
+  /** The page the Review email opens, for someone who isn't in the council. */
+  async open(token: string, userId: string): Promise<CouncilReviewPage> {
+    const result = await this.reviews.openLink(sha256Hex(token), userId);
+    if (!result.ok) throw refusal(result.reason);
+    return pageOf(result.review);
   }
 
   /**
    * Approve, or Ask for more. Approving releases the invites the council set
-   * up (a chapter sees none before) and pushes each accepted chapter's form
-   * candidates up to its list (#5985, item 5).
+   * up (a chapter sees none before). What follows an answer (`sendOne`) runs
+   * after it: the person approving doesn't wait on every candidate's email,
+   * and the sweep finishes what a restart cuts short.
    */
   async decide(
     token: string,
@@ -146,11 +153,14 @@ export class CouncilReviewService {
       decision,
     );
     if (!result.ok) throw refusal(result.reason);
-    const councilId = result.council_id;
-    if (decision === 'approve') await this.pushUpChapters(councilId);
-    await this.sendOwedQuietly(councilId);
-    const facts = await this.reviews.findFacts(councilId);
-    if (!facts) throw linkGone();
+    const facts = await this.reviews.findFacts(result.council_id);
+    this.record('council-review-decided', result.council_id, {
+      decision,
+      invites_released:
+        decision === 'approve' ? (facts?.invites_waiting ?? 0) : 0,
+    });
+    void this.sendOwedQuietly(result.council_id);
+    if (!facts) throw refusal('not_found');
     return pageOf(facts);
   }
 
@@ -162,6 +172,7 @@ export class CouncilReviewService {
         message: "Your council's approval changed. Refresh to see it.",
       });
     }
+    this.record('council-review-answered', councilId);
     await this.sendOwedQuietly(councilId);
   }
 
@@ -194,41 +205,64 @@ export class CouncilReviewService {
 
   private sendClaimed(claimed: ClaimedCouncilReviewMail[]): Promise<boolean[]> {
     return mapWithConcurrency(claimed, EMAIL_SEND_CONCURRENCY, async (mail) => {
-      const sent = await this.sendOne(mail);
-      if (!sent && mail.attempts >= REPORT_AFTER_TRIES) {
+      let failure: unknown;
+      const sent = await this.sendOne(mail).catch((error: unknown) => {
+        failure = error;
+        return false;
+      });
+      this.record('council-review-emailed', mail.council_id, {
+        status: mail.status,
+        sent,
+        attempt: mail.attempts,
+      });
+      if (failure || (!sent && mail.attempts >= REPORT_AFTER_TRIES)) {
         reportCaughtFailure(this.logger, {
           level: 'warning',
           site: 'council-review-email',
           message: `Council ${mail.council_id}'s ${mail.status} email failed ${mail.attempts} times`,
+          error: failure,
         });
       }
       return sent;
     });
   }
 
-  /** The email the review's status owes, and what is owed after it. */
+  /**
+   * What the review's status owes, and what is owed after it. False leaves
+   * it owed, for the sweep to do again.
+   */
   private async sendOne(mail: ClaimedCouncilReviewMail): Promise<boolean> {
     if (mail.status === 'waiting') {
       const token = randomBytes(32).toString('base64url');
-      await this.reviews.setLink(
-        mail.council_id,
-        sha256Hex(token),
-        new Date(Date.now() + LINK_DAYS * DAY_MS),
-      );
       const sent = await this.email.sendCouncilWaitingEmail({
         review: mail,
         reviewUrl: `${this.appOrigin}${COUNCIL_REVIEW_PATH}#${token}`,
       });
+      // The new link replaces the last email's only once this one has gone,
+      // so a failed reminder leaves the team the link it already has.
       if (sent) {
         await this.reviews.settleMail(
           mail.council_id,
           'waiting',
           new Date(Date.now() + REMIND_DAYS * DAY_MS),
+          {
+            hash: sha256Hex(token),
+            expiresAt: new Date(Date.now() + LINK_DAYS * DAY_MS),
+          },
         );
       }
       return sent;
     }
     const approved = mail.status === 'approved';
+    // Its chapters' form candidates join its list (#5985, item 5) before its
+    // founder is told, so the list is there when they look.
+    if (approved) {
+      await pushUpAcceptedChapters(
+        this.affiliations,
+        this.interestForms,
+        mail.council_id,
+      );
+    }
     // Nobody left to tell once they left the school or deleted their account.
     const sent =
       mail.started_by_email === null ||
@@ -246,22 +280,13 @@ export class CouncilReviewService {
     return sent;
   }
 
-  /** `pushUpChapter` never throws; a failed read here must not either. */
-  private async pushUpChapters(councilId: string): Promise<void> {
-    try {
-      const links = await this.affiliations.findLiveLinksForCouncil(councilId);
-      for (const link of links) {
-        if (link.status !== 'accepted') continue;
-        await this.interestForms.pushUpChapter(link.chapter_id);
-      }
-    } catch (error) {
-      reportCaughtFailure(this.logger, {
-        level: 'error',
-        site: 'council-review-push-up',
-        message: `Council ${councilId} is approved, but its chapters' candidates were not pushed up`,
-        error,
-      });
-    }
+  /** Each step in PostHog. `trackForChapter` never fails the step itself. */
+  private record(
+    name: string,
+    councilId: string,
+    properties?: AnalyticsProperties,
+  ): void {
+    void this.analytics.trackForChapter(name, councilId, properties);
   }
 }
 
@@ -269,13 +294,6 @@ function pageOf(facts: CouncilReviewFacts): CouncilReviewPage {
   const page: CouncilReviewPage & { council_id?: string } = { ...facts };
   delete page.council_id;
   return page;
-}
-
-function linkGone(): NotFoundError {
-  return new NotFoundError({
-    code: COUNCIL_REVIEW_LINK_GONE_CODE,
-    message: "This link doesn't work any more.",
-  });
 }
 
 function refusal(
@@ -298,6 +316,9 @@ function refusal(
         message: "This council was asked for more and hasn't answered yet.",
       });
     default:
-      return linkGone();
+      return new NotFoundError({
+        code: COUNCIL_REVIEW_LINK_GONE_CODE,
+        message: "This link doesn't work any more.",
+      });
   }
 }

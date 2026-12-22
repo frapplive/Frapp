@@ -12,6 +12,7 @@ import {
   COUNCIL_CUSTOM_TITLE_KEY,
   COUNCIL_DRAFT_WORDS,
   COUNCIL_NAME_MAX,
+  COUNCIL_REFERENCE_MAX,
   COUNCIL_PROFILES,
   COUNCIL_TITLE_MAX,
   COUNCIL_TYPES,
@@ -63,7 +64,8 @@ const TYPE_OPTIONS: readonly PickerOption<CouncilType>[] = COUNCIL_TYPES.map(
  * the name (offered as "RPI IFC" and following the type until it is typed
  * over), the school (the founder's verified one, or a pick when they have
  * several), the type, the founder's own title (the type's titles, or
- * Something else and their own words) and the Terms. Start council waits
+ * Something else and their own words), its website or Instagram, which the
+ * Frapp team checks it by (#8756), and the Terms. Start council waits
  * on the first thing missing and says what it is (`councilDraftProblem`,
  * the rule today's page reads too).
  *
@@ -209,6 +211,7 @@ export function StartCouncilPage() {
     // Bulk upload's batch ends with the space: ask first (#3499).
     if (!(await confirmDrop("switch"))) return;
     const custom = effective.titleKey === COUNCIL_CUSTOM_TITLE_KEY;
+    const reference = effective.reference.trim();
     try {
       const council = await createCouncil.mutateAsync({
         school_id: effective.schoolId!,
@@ -216,6 +219,7 @@ export function StartCouncilPage() {
         name: name.trim(),
         title_key: effective.titleKey!,
         ...(custom ? { custom_title: effective.customTitle.trim() } : {}),
+        ...(reference ? { reference } : {}),
         accept_terms_privacy: true,
       });
       await openCouncil({ id: council.id, name: council.name });
@@ -245,6 +249,9 @@ export function StartCouncilPage() {
       className="fr:flex fr:flex-col fr:gap-5"
       onSubmit={(event) => void submit(event)}
     >
+      {/* Start sits in the header, outside the form. With two fields, Enter
+          sends a form only when it holds a submit of its own. */}
+      <input type="submit" hidden />
       <Field label={COPY.nameLabel} error={errorFor("name")}>
         <TextField
           value={name}
@@ -324,6 +331,16 @@ export function StartCouncilPage() {
           />
         </Field>
       ) : null}
+      <Field label={COPY.referenceLabel}>
+        <TextField
+          value={effective.reference}
+          placeholder={COPY.referencePlaceholder}
+          maxLength={COUNCIL_REFERENCE_MAX}
+          autoComplete="off"
+          disabled={busy}
+          onChange={(event) => update({ reference: event.target.value })}
+        />
+      </Field>
       <Checkbox
         checked={effective.accepted}
         disabled={busy}

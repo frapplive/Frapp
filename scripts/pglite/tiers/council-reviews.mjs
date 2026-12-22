@@ -9,8 +9,8 @@ import { db, miss } from "../harness.mjs";
 //   - `claim_council_review_mail` hands an owed email out once a try, five
 //     minutes after a start at the earliest unless the council is named, and
 //     stops trying the founder, never the team, after six;
-//   - `decide_council_review` refuses a dead link, someone in the council
-//     and a second answer; approving sets the council's own columns with who
+//   - `open_council_review_link` and `decide_council_review` refuse a dead
+//     link and someone in the council, and deciding refuses a second answer; approving sets the council's own columns with who
 //     did it, and asking doesn't;
 //   - `council_review_facts` names the school address, never the account's.
 //
@@ -35,6 +35,8 @@ try {
       actor,
       decision,
     ]);
+  const open = (hash, actor) =>
+    one("select public.open_council_review_link($1, $2)", [hash, actor]);
   const review = async (council) =>
     (
       await db.query(
@@ -74,6 +76,7 @@ try {
   const ours = (list) => list.filter((m) => m.council_id === IFC).length;
   const sweptEarly = ours(await claim());
   const [first] = await claim(IFC);
+  const claimedTwice = ours(await claim(IFC));
   const sweptAgain = ours(await claim());
   await db.exec(
     `update council_reviews set mail_attempts = 9, mail_due_at = now() where council_id = '${IFC}'`,
@@ -84,12 +87,16 @@ try {
     `update council_reviews set link_hash = 'old', link_expires_at = now() - interval '1 minute' where council_id = '${IFC}'`,
   );
   const expired = await decide("old", STAFF, "approve");
+  const openedExpired = await open("old", STAFF);
   await db.exec(
     `update council_reviews set link_hash = 'live', link_expires_at = now() + interval '1 day' where council_id = '${IFC}'`,
   );
   const wrongLink = await decide("nope", STAFF, "approve");
   const byFounder = await decide("live", FOUNDER, "approve");
   const byOfficer = await decide("live", OFFICER, "approve");
+  const openedByFounder = await open("live", FOUNDER);
+  const openedByOfficer = await open("live", OFFICER);
+  const openedByStaff = await open("live", STAFF);
   const asked = await decide("live", STAFF, "ask");
   const askedTwice = await decide("live", STAFF, "ask");
   const verifiedAfterAsk = await one(
@@ -151,7 +158,21 @@ try {
         [{ name: "Tier Panhellenic", approved: true }],
       ],
     },
-    { name: "a claimed email isn't due again yet", got: sweptAgain, want: 0 },
+    {
+      name: "a claimed email isn't due again yet, to the sweep or by name",
+      got: [sweptAgain, claimedTwice],
+      want: [0, 0],
+    },
+    {
+      name: "a live link opens for staff, not for the council or once expired",
+      got: [
+        openedByStaff.review?.council_name,
+        openedByFounder.reason,
+        openedByOfficer.reason,
+        openedExpired.reason,
+      ],
+      want: ["Tier IFC", "own_council", "own_council", "not_found"],
+    },
     { name: "the team is tried past six", got: teamNeverStops, want: 1 },
     { name: "the founder isn't", got: founderStops, want: 0 },
     {

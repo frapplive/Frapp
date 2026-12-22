@@ -16,7 +16,13 @@ vi.mock("@repo/hooks/place-reads", () => ({
   useWarmRecord: () => () => {},
 }));
 // A council's notice has its own reads (`../council/chapters-screen.spec.tsx`).
-vi.mock("../council/council-notice", () => ({ CouncilNotice: () => null }));
+const councilNotice = vi.hoisted(() => ({ drawn: vi.fn() }));
+vi.mock("../council/council-notice", () => ({
+  CouncilNotice: () => {
+    councilNotice.drawn();
+    return null;
+  },
+}));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -111,6 +117,17 @@ describe("Chat home, drawn with its real channel list", () => {
   beforeEach(() => {
     resetChatList();
     reminder.show = false;
+  });
+
+  it("carries a council's approval (#8756)", async () => {
+    claimLaunchJump();
+    councilNotice.drawn.mockClear();
+    let tree: ReactTestRenderer | undefined;
+    await act(async () => {
+      tree = create(home);
+    });
+    expect(councilNotice.drawn).toHaveBeenCalled();
+    act(() => tree!.unmount());
   });
 
   it("opens with the notifications card while push is off, above Needs you (#8306)", async () => {

@@ -7,6 +7,7 @@ import type {
   ClaimedCouncilReviewMail,
   CouncilReviewFacts,
   DecideCouncilReviewResult,
+  OpenCouncilReviewResult,
 } from '#domain/entities/council-review.entity';
 import type { ICouncilReviewRepository } from '#domain/repositories/council-review.repository.interface';
 import { SUPABASE_CLIENT } from '../supabase.provider';
@@ -58,15 +59,16 @@ export class SupabaseCouncilReviewRepository implements ICouncilReviewRepository
     return data;
   }
 
-  async findCouncilByLink(linkHash: string): Promise<string | null> {
-    const { data, error } = await this.supabase
-      .from('council_reviews')
-      .select('council_id')
-      .eq('link_hash', linkHash)
-      .gt('link_expires_at', new Date().toISOString())
-      .maybeSingle();
+  async openLink(
+    linkHash: string,
+    actor: string,
+  ): Promise<OpenCouncilReviewResult> {
+    const { data, error } = await this.supabase.rpc(
+      'open_council_review_link',
+      { p_link_hash: linkHash, p_actor: actor },
+    );
     if (error) throw new SupabaseQueryError(error);
-    return data?.council_id ?? null;
+    return data;
   }
 
   async decide(
@@ -111,31 +113,23 @@ export class SupabaseCouncilReviewRepository implements ICouncilReviewRepository
     return data ?? [];
   }
 
-  async setLink(
-    councilId: string,
-    linkHash: string,
-    expiresAt: Date,
-  ): Promise<void> {
-    const { error } = await this.supabase
-      .from('council_reviews')
-      .update({
-        link_hash: linkHash,
-        link_expires_at: expiresAt.toISOString(),
-      })
-      .eq('council_id', councilId);
-    if (error) throw new SupabaseQueryError(error);
-  }
-
   async settleMail(
     councilId: string,
     status: CouncilReviewStatus,
     nextDueAt: Date | null,
+    link?: { hash: string; expiresAt: Date },
   ): Promise<void> {
     const { error } = await this.supabase
       .from('council_reviews')
       .update({
         mail_due_at: nextDueAt?.toISOString() ?? null,
         mail_attempts: 0,
+        ...(link
+          ? {
+              link_hash: link.hash,
+              link_expires_at: link.expiresAt.toISOString(),
+            }
+          : {}),
       })
       .eq('council_id', councilId)
       .eq('status', status);

@@ -18,9 +18,9 @@
 --   mailed to the team again every three days until someone answers.
 -- * The Review email's link carries a token; the row holds its hash
 --   (`link_hash`), the newest email's only.
--- * `decide_council_review` approves or asks for more, in one transaction
---   with the council's own columns, and refuses someone who is in the
---   council.
+-- * `open_council_review_link` reads what the link is about, and
+--   `decide_council_review` approves or asks for more, in one transaction
+--   with the council's own columns. Both refuse someone who is in the council.
 --
 -- Posture: RLS on with no policy and no client grant; the API reaches the
 -- table and the functions through the service role.
@@ -31,9 +31,10 @@
 --   select status, count(*) from council_reviews group by status;
 -- Rollback: a forward migration that drops trigger
 -- chapters_open_council_review on public.chapters, then functions
--- open_council_review(), council_review_facts(uuid),
--- claim_council_review_mail(integer, uuid) and
--- decide_council_review(text, uuid, text), then the table, once no deployed
+-- open_council_review(), claim_council_review_mail(integer, uuid),
+-- open_council_review_link(text, uuid),
+-- decide_council_review(text, uuid, text), council_review_insider(uuid, uuid)
+-- and council_review_facts(uuid), then the table, once no deployed
 -- API reads them. `chapters.council_verified_at` keeps what was decided.
 
 create table if not exists public.council_reviews (
@@ -114,11 +115,12 @@ create trigger chapters_open_council_review
   for each row when (new.kind = 'council')
   execute function public.open_council_review();
 
-insert into public.council_reviews (council_id, status, started_by, mail_due_at)
+insert into public.council_reviews (council_id, status, started_by, mail_due_at, created_at)
 select c.id,
        case when c.council_verified_at is null then 'waiting' else 'approved' end,
        c.legal_accepted_by,
-       case when c.council_verified_at is null then now() end
+       case when c.council_verified_at is null then now() end,
+       c.created_at
   from public.chapters c
  where c.kind = 'council'
 on conflict (council_id) do nothing;
@@ -186,8 +188,9 @@ grant execute on function public.council_review_facts(uuid) to service_role;
 
 -- The emails that are due, each claimed for one try ----------------------------------
 
--- With `p_council_id`, that council's, whatever its time: the API's own send
--- right after a step. Otherwise every one that is due. A claim pushes the
+-- With `p_council_id`, that council's first try, whatever its time: the API's
+-- own send right after a step, unless the sweep already has it. Otherwise
+-- every one that is due. A claim pushes the
 -- next try back (30 minutes, doubling, a day at most), so a replica that
 -- dies mid-send leaves the email owed. The person who started the council is
 -- tried six times; the team until it goes, since a council nobody heard of
@@ -211,7 +214,7 @@ begin
        and (r.status = 'waiting' or r.mail_attempts < 6)
        and case
              when p_council_id is null then r.mail_due_at <= now()
-             else r.council_id = p_council_id
+             else r.council_id = p_council_id and r.mail_attempts = 0
            end
      order by r.mail_due_at
      limit greatest(p_limit, 0)
@@ -240,7 +243,59 @@ $$;
 revoke all on function public.claim_council_review_mail(integer, uuid) from public, anon, authenticated;
 grant execute on function public.claim_council_review_mail(integer, uuid) to service_role;
 
--- The team's answer --------------------------------------------------------------------
+-- The team's page and its answer --------------------------------------------------------
+
+-- Whether someone is in the council, or started it, and so can't vouch for it.
+create or replace function public.council_review_insider(
+  p_council_id uuid,
+  p_actor      uuid
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1 from public.council_reviews r
+     where r.council_id = p_council_id and r.started_by = p_actor
+  ) or exists (
+    select 1 from public.members m
+     where m.chapter_id = p_council_id and m.user_id = p_actor
+  );
+$$;
+
+revoke all on function public.council_review_insider(uuid, uuid) from public, anon, authenticated;
+
+-- What a live link is about. Reasons: `not_found` and `own_council`, as below.
+create or replace function public.open_council_review_link(
+  p_link_hash text,
+  p_actor     uuid
+)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_council uuid;
+begin
+  select council_id into v_council
+    from public.council_reviews
+   where link_hash = p_link_hash and link_expires_at > now();
+  if v_council is null then
+    return jsonb_build_object('ok', false, 'reason', 'not_found');
+  end if;
+  if public.council_review_insider(v_council, p_actor) then
+    return jsonb_build_object('ok', false, 'reason', 'own_council');
+  end if;
+  return jsonb_build_object('ok', true, 'review', public.council_review_facts(v_council));
+end;
+$$;
+
+revoke all on function public.open_council_review_link(text, uuid) from public, anon, authenticated;
+grant execute on function public.open_council_review_link(text, uuid) to service_role;
 
 -- `approve` or `ask`. Reasons: `not_found` (no such link, or it expired),
 -- `own_council` (the person is in the council, so they can't vouch for it),
@@ -270,10 +325,7 @@ begin
   if v_review.council_id is null then
     return jsonb_build_object('ok', false, 'reason', 'not_found');
   end if;
-  if v_review.started_by = p_actor or exists (
-    select 1 from public.members m
-     where m.chapter_id = v_review.council_id and m.user_id = p_actor
-  ) then
+  if public.council_review_insider(v_review.council_id, p_actor) then
     return jsonb_build_object('ok', false, 'reason', 'own_council');
   end if;
   if v_review.status = 'approved' then

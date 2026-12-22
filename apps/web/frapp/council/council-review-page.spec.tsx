@@ -6,7 +6,10 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { COUNCIL_REVIEW_WORDS as WORDS } from "@repo/validation";
+import {
+  COUNCIL_REVIEW_OWN_COUNCIL_CODE,
+  COUNCIL_REVIEW_WORDS as WORDS,
+} from "@repo/validation";
 
 const state = vi.hoisted(() => ({
   session: "signed-in",
@@ -119,6 +122,17 @@ describe("the Frapp team's check of a council (#8756)", () => {
     state.error = Object.assign(new Error("gone"), { status: 404 });
     render(<CouncilReviewPage />);
     expect(await screen.findByText(WORDS.goneTitle)).toBeInTheDocument();
+  });
+
+  it("tells someone in the council it isn't theirs to approve", async () => {
+    state.review = undefined;
+    state.error = Object.assign(new Error("no"), {
+      status: 403,
+      code: COUNCIL_REVIEW_OWN_COUNCIL_CODE,
+    });
+    render(<CouncilReviewPage />);
+    expect(await screen.findByText(WORDS.ownTitle)).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("signed out, asks for the sign-in and keeps the link through it", async () => {

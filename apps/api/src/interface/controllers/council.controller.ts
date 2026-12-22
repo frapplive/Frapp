@@ -141,11 +141,14 @@ export class CouncilReviewsController {
   @ApiOperation({
     summary: 'What there is to check a council by',
     description:
-      '404 `council_review.link_gone` once a newer email replaced the link, or after 30 days.',
+      '404 `council_review.link_gone` once a newer email replaced the link, or after 30 days. 403 `council_review.own_council` for someone in the council.',
   })
   @ApiOkResponse({ type: CouncilReviewDto })
-  open(@Body() dto: OpenCouncilReviewDto): Promise<CouncilReviewDto> {
-    return this.reviews.open(dto.token);
+  open(
+    @CurrentUser('id') userId: string,
+    @Body() dto: OpenCouncilReviewDto,
+  ): Promise<CouncilReviewDto> {
+    return this.reviews.open(dto.token, userId);
   }
 
   @Post('decide')

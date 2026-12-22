@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import { statusOf } from "@repo/api-sdk";
+import type { ReactNode } from "react";
+import { codeOf, statusOf } from "@repo/api-sdk";
 import { failureLine } from "@repo/hooks/error-copy";
 import {
   useCouncilReview,
@@ -10,6 +10,7 @@ import {
 } from "@repo/hooks/use-council-review";
 import {
   chapterInviteCount,
+  COUNCIL_REVIEW_OWN_COUNCIL_CODE,
   COUNCIL_REVIEW_PATH,
   COUNCIL_REVIEW_WORDS as WORDS,
   councilReferenceHref,
@@ -19,7 +20,10 @@ import {
 import { FrappMark, JoinHeading } from "../onboarding/join/join-frame";
 import { useJoinSession } from "../onboarding/join/join-session";
 import { SignInWays } from "../onboarding/join/sign-in-ways";
-import { useFragmentToken } from "../recruitment/public/fragment-token";
+import {
+  keepTokenForReturn,
+  useReturnedToken,
+} from "../recruitment/public/fragment-token";
 import { Button } from "../ui/button";
 import { Group } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
@@ -29,24 +33,6 @@ import { Window } from "../ui/window";
 
 /** Where the link's token waits while a sign-in leaves the page and comes back. */
 const RETURN_KEY = "frapp.council-review.return";
-
-function remember(token: string) {
-  try {
-    window.sessionStorage.setItem(RETURN_KEY, token);
-  } catch {
-    // Storage refused (a private window): they open the email's link again.
-  }
-}
-
-function takeRemembered(): string | null {
-  try {
-    const token = window.sessionStorage.getItem(RETURN_KEY);
-    window.sessionStorage.removeItem(RETURN_KEY);
-    return token;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * The Frapp team's check of a new council (#8756), at
@@ -59,18 +45,8 @@ function takeRemembered(): string | null {
  * trip to sign-in would drop it; who answered is on record.
  */
 export function CouncilReviewPage() {
-  const fragment = useFragmentToken({ drop: false });
+  const token = useReturnedToken(RETURN_KEY);
   const session = useJoinSession();
-  const [token, setToken] = useState<string | null | undefined>(undefined);
-  useEffect(() => {
-    if (fragment === undefined) return;
-    const remembered = fragment ?? takeRemembered();
-    if (!fragment && remembered) {
-      window.history.replaceState(null, "", `#${remembered}`);
-    }
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the fragment is read after the first paint
-    setToken(remembered);
-  }, [fragment]);
 
   if (token === undefined || session.state === "checking") {
     return (
@@ -104,7 +80,7 @@ export function CouncilReviewPage() {
         <div className="fr:flex fr:flex-col fr:gap-3">
           <SignInWays
             returnTo={COUNCIL_REVIEW_PATH}
-            onStart={() => remember(token)}
+            onStart={() => keepTokenForReturn(RETURN_KEY, token)}
             onSignedIn={session.recheck}
             screen={COUNCIL_REVIEW_PATH}
           />
@@ -145,23 +121,26 @@ function Reading() {
   );
 }
 
-function LinkGone() {
+/** Nothing to answer here, and why: the link is dead, or it's their council. */
+function Refused({ title, line }: { title: string; line: string }) {
   return (
     <div className="fr:flex fr:flex-col fr:gap-2">
-      <JoinHeading
-        gold
-        eyebrow={WORDS.team}
-        title={WORDS.goneTitle}
-        line={WORDS.goneLine}
-      />
+      <JoinHeading gold eyebrow={WORDS.team} title={title} line={line} />
     </div>
   );
+}
+
+function LinkGone() {
+  return <Refused title={WORDS.goneTitle} line={WORDS.goneLine} />;
 }
 
 function Review({ token }: { token: string }) {
   const review = useCouncilReview(token, { enabled: true });
   if (review.isPending) return <Reading />;
   if (!review.data) {
+    if (codeOf(review.error) === COUNCIL_REVIEW_OWN_COUNCIL_CODE) {
+      return <Refused title={WORDS.ownTitle} line={WORDS.ownLine} />;
+    }
     return statusOf(review.error) === 404 ? (
       <LinkGone />
     ) : (
@@ -226,7 +205,7 @@ function Facts({ token, review }: { token: string; review: CouncilReview }) {
               role="listitem"
               className="fr:flex fr:min-h-row-compact fr:items-baseline fr:gap-4 fr:border-t fr:border-line fr:px-control-inset fr:py-2.5 fr:first:border-t-0"
             >
-              <span className="fr:w-36 fr:shrink-0 fr:text-meta fr:text-text-muted">
+              <span className="fr:w-1/3 fr:shrink-0 fr:text-meta fr:text-text-muted">
                 {label}
               </span>
               <span className="fr:min-w-0 fr:flex-1 fr:wrap-anywhere fr:text-body fr:text-text">

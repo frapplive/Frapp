@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import {
@@ -36,6 +37,8 @@ import type {
   PnmSource,
   RecruitmentSeasonStatus,
 } from '#domain/entities/pnm.entity';
+import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import { pushUpAcceptedChapters } from './council-push-up';
 import { InterestFormService } from './interest-form.service';
 
 /** The fields a master-list row shows, as logged (`council_pnm_access_log.fields`). */
@@ -112,6 +115,8 @@ export interface SeasonInput {
  */
 @Injectable()
 export class PnmService {
+  private readonly logger = new Logger(PnmService.name);
+
   constructor(
     @Inject(PNM_REPOSITORY) private readonly pnms: IPnmRepository,
     @Inject(AFFILIATION_REPOSITORY)
@@ -459,9 +464,19 @@ export class PnmService {
    * link is accepted). Never throws.
    */
   private async pushUpChapters(councilId: string): Promise<void> {
-    const chapters = await this.acceptedChapters(councilId).catch(() => []);
-    for (const chapter of chapters) {
-      await this.interestForms.pushUpChapter(chapter.id);
+    try {
+      await pushUpAcceptedChapters(
+        this.affiliations,
+        this.interestForms,
+        councilId,
+      );
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'error',
+        site: 'pnm-season-push-up',
+        message: `Council ${councilId}'s season opened, but its chapters' candidates were not pushed up`,
+        error,
+      });
     }
   }
 

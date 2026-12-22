@@ -165,6 +165,17 @@ describe("a council's Chapters", () => {
     expect(within(section(/^Invited$/)).getByText("Omega Pi")).toBeTruthy();
   });
 
+  it("says a pending council's invites haven't gone out (#8756)", () => {
+    state.council = {
+      ...state.council,
+      review: { status: "waiting", decided_at: null, notify_email: null },
+    } as typeof state.council;
+    render(<ChaptersPage />);
+    expect(
+      within(section(/^Waiting to go out$/)).getByText("Omega Pi"),
+    ).toBeTruthy();
+  });
+
   it("leads each chapter with its own letters on a neutral tile, else its initials (#6071)", () => {
     state.chapters.data = [
       {

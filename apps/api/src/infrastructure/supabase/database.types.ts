@@ -130,6 +130,7 @@ import type {
   NewFrappPreview,
   Notification,
   NotificationPreference,
+  OpenCouncilReviewResult,
   OpenTask,
   PhotoAlbum,
   PhotoAlbumPhoto,
@@ -1553,6 +1554,14 @@ export interface Database {
           p_actor: string;
         };
         Returns: Json;
+      };
+      /**
+       * `20261222210842` (#8756) — `returns jsonb`. What a council review
+       * link is about, refused to someone in the council.
+       */
+      open_council_review_link: {
+        Args: { p_link_hash: string; p_actor: string };
+        Returns: OpenCouncilReviewResult;
       };
       /** `20261116135639` (#5133) — pays a settled market, or re-pays a paid one whose winner changed. */
       pay_prediction_market: {

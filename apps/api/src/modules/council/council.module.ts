@@ -12,6 +12,7 @@ import {
 import { AuthSyncInterceptor } from '../../interface/interceptors/auth-sync.interceptor';
 import { AFFILIATION_REPOSITORY } from '#domain/repositories/affiliation.repository.interface';
 import { COUNCIL_REVIEW_REPOSITORY } from '#domain/repositories/council-review.repository.interface';
+import { AnalyticsModule } from '../analytics/analytics.module';
 import { AuthModule } from '../auth/auth.module';
 import { ChapterModule } from '../chapter/chapter.module';
 import { EmailModule } from '../email/email.module';
@@ -28,6 +29,7 @@ import { SchoolModule } from '../school/school.module';
  */
 @Module({
   imports: [
+    AnalyticsModule,
     AuthModule,
     ChapterModule,
     EmailModule,

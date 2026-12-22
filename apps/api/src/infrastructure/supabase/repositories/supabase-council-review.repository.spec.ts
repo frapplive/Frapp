@@ -8,7 +8,7 @@ import {
 /**
  * Tenant scope for council reviews (#8756). A review is its council's, keyed
  * by `council_id`; the twins collide on every other column, so only that
- * filter tells them apart. `findCouncilByLink`, `decide` and a sweep's
+ * filter tells them apart. `openLink`, `decide` and a sweep's
  * `claimMail` name no council by design: the first two take the link's hash,
  * and the sweep serves them all.
  */
@@ -60,7 +60,14 @@ describe('SupabaseCouncilReviewRepository tenant scope', () => {
           reference: null,
         }),
     ],
-    ['setLink', (repo) => repo.setLink(COUNCIL_A, 'hash', new Date())],
+    [
+      'settleMail with a new link',
+      (repo) =>
+        repo.settleMail(COUNCIL_A, 'asked', new Date(), {
+          hash: 'hash',
+          expiresAt: new Date(),
+        }),
+    ],
     ['settleMail', (repo) => repo.settleMail(COUNCIL_A, 'asked', null)],
     ['claimMail for one council', (repo) => repo.claimMail(1, COUNCIL_A)],
   ])('%s names its council', async (_, call) => {

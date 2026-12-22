@@ -137,6 +137,8 @@ export const COUNCIL_CHAPTERS_COPY = {
   requests: "Waiting on you",
   members: "Member chapters",
   invited: "Invited",
+  /** The same list while the council is pending approval (#8756). */
+  invitedHeld: "Waiting to go out",
   invite: "Invite a chapter",
   inviteHint:
     "Chapters that confirmed your school. A chapter joins once its officers accept.",

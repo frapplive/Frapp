@@ -1,5 +1,6 @@
 import type { ConfigService } from '@nestjs/config';
 import {
+  assertContentFreeProperties,
   COUNCIL_REVIEW_DECIDED_CODE,
   COUNCIL_REVIEW_LINK_GONE_CODE,
   COUNCIL_REVIEW_OWN_COUNCIL_CODE,
@@ -10,6 +11,7 @@ import type { IAffiliationRepository } from '#domain/repositories/affiliation.re
 import type { ICouncilReviewRepository } from '#domain/repositories/council-review.repository.interface';
 import { sha256Hex } from '#domain/utils/token-hash';
 import { CouncilReviewService } from './council-review.service';
+import type { AnalyticsService } from './analytics.service';
 import type { InterestFormService } from './interest-form.service';
 
 const COUNCIL = 'council-1';
@@ -50,11 +52,10 @@ function setup(claimed: ClaimedCouncilReviewMail[] = [mail()]) {
       decided_at: null,
     }),
     findFacts: jest.fn().mockResolvedValue(facts),
-    findCouncilByLink: jest.fn().mockResolvedValue(COUNCIL),
+    openLink: jest.fn().mockResolvedValue({ ok: true, review: facts }),
     decide: jest.fn().mockResolvedValue({ ok: true, council_id: COUNCIL }),
     answer: jest.fn().mockResolvedValue(true),
     claimMail: jest.fn().mockResolvedValue(claimed),
-    setLink: jest.fn().mockResolvedValue(undefined),
     settleMail: jest.fn().mockResolvedValue(undefined),
   };
   const affiliations = {
@@ -68,15 +69,22 @@ function setup(claimed: ClaimedCouncilReviewMail[] = [mail()]) {
     sendCouncilDecisionEmail: jest.fn().mockResolvedValue(true),
   };
   const interestForms = { pushUpChapter: jest.fn().mockResolvedValue(0) };
+  const analytics = {
+    trackForChapter: jest.fn().mockResolvedValue(undefined),
+  };
   const service = new CouncilReviewService(
     reviews,
     affiliations as unknown as IAffiliationRepository,
     email as unknown as IEmailProvider,
     interestForms as unknown as InterestFormService,
+    analytics as unknown as AnalyticsService,
     { get: () => undefined } as unknown as ConfigService,
   );
-  return { service, reviews, affiliations, email, interestForms };
+  return { service, reviews, affiliations, email, interestForms, analytics };
 }
+
+/** What follows an answer runs after it. */
+const afterAnswer = () => new Promise((resolve) => setImmediate(resolve));
 
 const codeFrom = (refused: Promise<unknown>) =>
   refused.then(
@@ -102,10 +110,11 @@ describe('CouncilReviewService', () => {
       const { reviewUrl } = email.sendCouncilWaitingEmail.mock.calls[0][0];
       const [path, token] = reviewUrl.split('#');
       expect(path).toMatch(/\/council-review$/);
-      expect(reviews.setLink).toHaveBeenCalledWith(
+      expect(reviews.settleMail).toHaveBeenCalledWith(
         COUNCIL,
-        sha256Hex(token),
+        'waiting',
         expect.any(Date),
+        { hash: sha256Hex(token), expiresAt: expect.any(Date) },
       );
     });
 
@@ -118,7 +127,7 @@ describe('CouncilReviewService', () => {
       expect(next.getTime() - before).toBeGreaterThanOrEqual(3 * 86_400_000);
     });
 
-    it('leaves a failed email owed, and never fails the council', async () => {
+    it('leaves a failed email owed with the last link still good, and never fails the council', async () => {
       const { service, reviews, email } = setup();
       email.sendCouncilWaitingEmail.mockResolvedValue(false);
       await service.started(COUNCIL, { title: 'President', reference: null });
@@ -150,20 +159,21 @@ describe('CouncilReviewService', () => {
   });
 
   describe('the team answers', () => {
-    it('opens a link by its hash, without the council id', async () => {
+    it('opens a link by its hash, for the person asking, without the council id', async () => {
       const { service, reviews } = setup();
-      const page = await service.open(TOKEN);
-      expect(reviews.findCouncilByLink).toHaveBeenCalledWith(sha256Hex(TOKEN));
+      const page = await service.open(TOKEN, STAFF);
+      expect(reviews.openLink).toHaveBeenCalledWith(sha256Hex(TOKEN), STAFF);
       expect(page).not.toHaveProperty('council_id');
       expect(page.council_name).toBe('Interfraternity Council');
     });
 
-    it('answers link_gone for a link that was replaced', async () => {
+    it.each([
+      ['not_found', COUNCIL_REVIEW_LINK_GONE_CODE],
+      ['own_council', COUNCIL_REVIEW_OWN_COUNCIL_CODE],
+    ])("doesn't open a link answered %s", async (reason, code) => {
       const { service, reviews } = setup();
-      reviews.findCouncilByLink.mockResolvedValue(null);
-      expect(await codeFrom(service.open(TOKEN))).toBe(
-        COUNCIL_REVIEW_LINK_GONE_CODE,
-      );
+      reviews.openLink.mockResolvedValue({ ok: false, reason });
+      expect(await codeFrom(service.open(TOKEN, FOUNDER))).toBe(code);
     });
 
     it("approving pushes up each joined chapter's candidates, then tells the founder", async () => {
@@ -172,6 +182,7 @@ describe('CouncilReviewService', () => {
       ]);
 
       await service.decide(TOKEN, STAFF, 'approve');
+      await afterAnswer();
 
       expect(reviews.decide).toHaveBeenCalledWith(
         sha256Hex(TOKEN),
@@ -193,13 +204,32 @@ describe('CouncilReviewService', () => {
       );
     });
 
-    it('stays approved when the push-up or the email fails', async () => {
-      const { service, reviews, affiliations } = setup();
+    it("doesn't make the person approving wait for the candidates' emails", async () => {
+      const { service, interestForms } = setup([mail({ status: 'approved' })]);
+      interestForms.pushUpChapter.mockReturnValue(new Promise(() => {}));
+      await expect(
+        service.decide(TOKEN, STAFF, 'approve'),
+      ).resolves.toMatchObject({ council_name: 'Interfraternity Council' });
+    });
+
+    it('leaves the push-up owed to the sweep when it fails', async () => {
+      const { service, reviews, affiliations, email } = setup([
+        mail({ status: 'approved' }),
+      ]);
       affiliations.findLiveLinksForCouncil.mockRejectedValue(new Error('down'));
+      await service.decide(TOKEN, STAFF, 'approve');
+      await afterAnswer();
+      expect(email.sendCouncilDecisionEmail).not.toHaveBeenCalled();
+      expect(reviews.settleMail).not.toHaveBeenCalled();
+    });
+
+    it('stays approved when nothing can be claimed', async () => {
+      const { service, reviews } = setup();
       reviews.claimMail.mockRejectedValue(new Error('down'));
       await expect(
         service.decide(TOKEN, STAFF, 'approve'),
       ).resolves.toMatchObject({ council_name: 'Interfraternity Council' });
+      await afterAnswer();
     });
 
     it('asking for more pushes nothing up', async () => {
@@ -207,6 +237,7 @@ describe('CouncilReviewService', () => {
         mail({ status: 'asked' }),
       ]);
       await service.decide(TOKEN, STAFF, 'ask');
+      await afterAnswer();
       expect(interestForms.pushUpChapter).not.toHaveBeenCalled();
       expect(email.sendCouncilDecisionEmail).toHaveBeenCalledWith(
         expect.objectContaining({ decision: 'ask', invitesSent: 0 }),
@@ -232,6 +263,7 @@ describe('CouncilReviewService', () => {
         mail({ status: 'approved', started_by_email: null }),
       ]);
       await service.decide(TOKEN, STAFF, 'approve');
+      await afterAnswer();
       expect(email.sendCouncilDecisionEmail).not.toHaveBeenCalled();
       expect(reviews.settleMail).toHaveBeenCalledWith(
         COUNCIL,
@@ -267,5 +299,48 @@ describe('CouncilReviewService', () => {
       .mockResolvedValueOnce(true)
       .mockResolvedValueOnce(false);
     expect(await service.sendDue()).toEqual({ sent: 1, failed: 1 });
+  });
+
+  it('one council that fails does not stop the others in a sweep', async () => {
+    const { service, email } = setup([mail(), mail({ council_id: 'c2' })]);
+    email.sendCouncilWaitingEmail
+      .mockRejectedValueOnce(new Error('down'))
+      .mockResolvedValueOnce(true);
+    expect(await service.sendDue()).toEqual({ sent: 1, failed: 1 });
+  });
+
+  it('records each step in PostHog, with nothing anyone typed', async () => {
+    const { service, email, analytics } = setup();
+    await service.started(COUNCIL, {
+      title: 'President',
+      reference: '@northfieldifc',
+    });
+    email.sendCouncilWaitingEmail.mockResolvedValue(false);
+    await service.answer(COUNCIL, 'advisor@northfield.edu');
+    await service.decide(TOKEN, STAFF, 'approve');
+    expect(analytics.trackForChapter.mock.calls.slice(0, 5)).toEqual([
+      ['council-started', COUNCIL, { has_reference: true }],
+      [
+        'council-review-emailed',
+        COUNCIL,
+        { status: 'waiting', sent: true, attempt: 1 },
+      ],
+      ['council-review-answered', COUNCIL, undefined],
+      [
+        'council-review-emailed',
+        COUNCIL,
+        { status: 'waiting', sent: false, attempt: 1 },
+      ],
+      [
+        'council-review-decided',
+        COUNCIL,
+        { decision: 'approve', invites_released: 21 },
+      ],
+    ]);
+    for (const [name, , properties] of analytics.trackForChapter.mock.calls) {
+      expect(() =>
+        assertContentFreeProperties({ name, properties }),
+      ).not.toThrow();
+    }
   });
 });

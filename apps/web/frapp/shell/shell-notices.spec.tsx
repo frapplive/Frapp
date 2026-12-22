@@ -56,9 +56,11 @@ vi.mock("@repo/hooks", () => ({
   useUserSettings: () => state.settings,
 }));
 
+const councilNotice = vi.hoisted(() => ({ due: false }));
 // The council's own notice has its own spec (`../council/council-notice-bar.spec.tsx`).
 vi.mock("../council/council-notice-bar", () => ({
-  CouncilNoticeBar: () => null,
+  CouncilNoticeBar: () =>
+    councilNotice.due ? <div role="note">Pending approval</div> : null,
 }));
 
 import { resetGetTheAppForTests } from "@/lib/get-the-app";
@@ -91,6 +93,7 @@ beforeEach(() => {
   presidency.eligible = false;
   presidency.line = null;
   presidency.claim.mockReset();
+  councilNotice.due = false;
   toast.mockReset();
   useChapterStore.setState({ activeChapterId: "c1" });
   useRolePreviewStore.setState({ preview: null });
@@ -108,6 +111,13 @@ describe("ShellNotices", () => {
     state.downloads = { windows: null, mac: null, linux: null };
     const { container } = render(<ShellNotices />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("carries a council's approval over every page (#8756)", () => {
+    onComputer(MAC);
+    councilNotice.due = true;
+    render(<ShellNotices />);
+    expect(screen.getByRole("note")).toHaveTextContent("Pending approval");
   });
 
   it("offers the desktop app in a computer's browser, and Download closes it", () => {

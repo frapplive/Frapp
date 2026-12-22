@@ -23,6 +23,7 @@ const h = vi.hoisted(() => ({
     name: "RPI IFC",
   } as Record<string, unknown> | undefined,
   toast: vi.fn(),
+  answer: vi.fn(),
   inviteSheet: vi.fn(),
   decide: vi.fn<(input: unknown) => Promise<unknown>>(),
   invite: vi.fn<(id: string) => Promise<unknown>>(),
@@ -33,7 +34,15 @@ vi.mock("react-native", async () => {
     await import("@/test/react-native-stub");
   return { ...reactNativeStub, FlatList: RenderingFlatList };
 });
-vi.mock("@/frapp/ui/toast", () => ({ toast: h.toast }));
+vi.mock("@repo/hooks/use-council-review", async (original) => ({
+  ...(await original<typeof import("@repo/hooks/use-council-review")>()),
+  useAnswerCouncilReview: () => ({ mutate: h.answer, isPending: false }),
+}));
+vi.mock("@/frapp/ui/toast", () => ({
+  toast: h.toast,
+  errorToast: vi.fn(),
+  dismissToast: vi.fn(),
+}));
 // The Directory's invite has its own spec; here it says whether it's open.
 vi.mock("@/frapp/directory/invite-sheet", () => ({
   InviteSheet: (props: { open: boolean; chapterName: string | null }) => {
@@ -174,10 +183,41 @@ describe("a council's Chapters on the phone", () => {
     expect(shown).toContain("Sigma Tau");
     expect(shown).toContain(COPY.members);
     expect(shown).toContain("Northfield");
-    expect(shown).toContain(COPY.invited);
+    // Pending approval: its invites haven't gone out (#8756).
+    expect(shown).toContain(COPY.invitedHeld);
     expect(shown).toContain("Omega Pi");
     // Pending approval is the notice's to say (#8756).
     expect(shown).toContain(COUNCIL_NOTICE_WORDS.pending);
+  });
+
+  it("calls them Invited once the council is approved (#8756)", async () => {
+    h.council = {
+      ...h.council,
+      review: {
+        status: "approved",
+        decided_at: "2026-11-01T00:00:00Z",
+        notify_email: null,
+      },
+    };
+    await draw();
+    expect(text()).toContain(COPY.invited);
+    expect(text()).not.toContain(COPY.invitedHeld);
+    expect(text()).not.toContain(COUNCIL_NOTICE_WORDS.pending);
+  });
+
+  it("sends the Frapp team what it asked for (#8756)", async () => {
+    h.council = {
+      ...h.council,
+      review: { status: "asked", decided_at: null, notify_email: null },
+    };
+    await draw();
+    await press(COUNCIL_NOTICE_WORDS.answer);
+    const field = tree!.root.findAll(
+      (node) => typeof node.props.onChangeText === "function",
+    )[0]!;
+    await act(async () => field.props.onChangeText(" advisor@northfield.edu "));
+    await press(COUNCIL_NOTICE_WORDS.send);
+    expect(h.answer.mock.calls[0]?.[0]).toBe("advisor@northfield.edu");
   });
 
   it("marks a suspended member alone, in the warning colour, and says it (#8570)", async () => {

@@ -29795,7 +29795,7 @@
     },
     "/v1/council-reviews/open": {
       "post": {
-        "description": "404 `council_review.link_gone` once a newer email replaced the link, or after 30 days.",
+        "description": "404 `council_review.link_gone` once a newer email replaced the link, or after 30 days. 403 `council_review.own_council` for someone in the council.",
         "operationId": "CouncilReviewsController_open_v1",
         "parameters": [],
         "requestBody": {
