@@ -214,6 +214,7 @@ function NudgeAll({ nudge }: { nudge: TaskNudgeAll }) {
   return (
     <>
       <LinkButton
+        track={all.label}
         disabled={all.disabled}
         className="fr:disabled:cursor-default fr:disabled:text-text-muted fr:disabled:no-underline"
         onClick={all.ask}

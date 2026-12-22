@@ -97,7 +97,10 @@ export function taskRowLead(
  */
 export function useNudgeAll(
   nudge: TaskNudgeAll,
-  { held, toasts }: { held: boolean; toasts: SaysToasts },
+  {
+    held,
+    toasts: { toast, errorToast },
+  }: { held: boolean; toasts: SaysToasts },
 ) {
   const send = useNudgeTasks();
   // What the confirm names is what it sends: kept as it was when it opened,
@@ -122,14 +125,14 @@ export function useNudgeAll(
         send.mutate(asked.byPerson, {
           onSuccess: (done) => {
             setAsked(null);
-            toasts.toast({
+            toast({
               line: TASK_NUDGE_WORDS.sentMany(done.people),
               track: "tasks-view: sent many",
             });
           },
           onError: (error) => {
             setAsked(null);
-            toasts.errorToast({
+            errorToast({
               line: failureLine(error, TASK_NUDGE_WORDS.failed),
             });
           },
@@ -144,7 +147,7 @@ export function useNudgeAll(
  * a claim that lost says why.
  */
 export function useTaskRowClaim({
-  toasts,
+  toasts: { toast, errorToast },
   openTask,
 }: {
   toasts: SaysToasts;
@@ -153,8 +156,12 @@ export function useTaskRowClaim({
   return useClaimPosting({
     say: (line, outcome) => {
       if (outcome === "failed") {
-        toasts.errorToast({ line, track: "tasks-view: claim problem" });
-      } else toasts.toast({ line });
+        errorToast({ line, track: "tasks-view: claim problem" });
+        return;
+      }
+      // All it says of a claim that worked, in fixed words, so the words are
+      // the name it is recorded under.
+      toast({ line: TASK_VIEW_WORDS.claimed });
     },
     openTask: (taskId) => {
       if (taskId) openTask(taskId);

@@ -136,7 +136,12 @@ function NudgeAll({ nudge }: { nudge: TaskNudgeAll }) {
   const all = useNudgeAll(nudge, { held: hold.hold !== null, toasts: TOASTS });
   return (
     <>
-      <LinkButton label={all.label} disabled={all.disabled} onPress={all.ask} />
+      <LinkButton
+        track={all.label}
+        label={all.label}
+        disabled={all.disabled}
+        onPress={all.ask}
+      />
       <ConfirmStep open={all.asking} onClose={all.cancel} {...all.confirm} />
     </>
   );

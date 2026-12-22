@@ -44,6 +44,7 @@ export function useScheduledLine(
   threadRootId: string | null,
   toasts: SaysToasts,
 ) {
+  const { toast, errorToast } = toasts;
   const { data } = useScheduledMessages(channelId, threadRootId);
   const rows = useMemo(() => scheduledSoonestFirst(data ?? []), [data]);
   const [failure, setFailure] = useState<
@@ -56,7 +57,7 @@ export function useScheduledLine(
     setFailure(null);
     send.mutate(id, {
       onSuccess: () => {
-        toasts.toast({ line: SCHEDULE_COPY.sent });
+        toast({ line: SCHEDULE_COPY.sent });
       },
       onError: (error) =>
         setFailure({
@@ -88,7 +89,7 @@ export function useScheduledLine(
         onSuccess: settled,
         onError: (error) => {
           settled();
-          toasts.errorToast({
+          errorToast({
             line: failureLine(error, SCHEDULE_COPY.couldntDelete),
           });
         },
