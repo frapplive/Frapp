@@ -1,3 +1,4 @@
+import { abortReason } from "./abort";
 import type { ChatUploadFileBody } from "./use-chat";
 
 /**
@@ -58,14 +59,14 @@ export function pickUploadLinks<Body, Ticket>(
     // A file removed before the request goes is left out of it.
     const waiting = asked.filter(([, ask]) => ask.signal?.aborted !== true);
     for (const [, ask] of asked) {
-      if (ask.signal?.aborted === true) ask.reject(ask.signal.reason);
+      if (ask.signal?.aborted === true) ask.reject(abortReason(ask.signal));
     }
     if (waiting.length === 0) return;
     for (const [, ask] of waiting) {
       ask.signal?.addEventListener(
         "abort",
         () => {
-          if (allRemoved()) request.abort(ask.signal!.reason);
+          if (allRemoved()) request.abort(abortReason(ask.signal));
         },
         { once: true },
       );
@@ -120,12 +121,12 @@ export function abortable<T>(
   if (!signal) return promise;
   if (signal.aborted) {
     promise.catch(() => undefined);
-    return Promise.reject(signal.reason);
+    return Promise.reject(abortReason(signal));
   }
   return new Promise<T>((resolve, reject) => {
     const stop = () => {
       promise.catch(() => undefined);
-      reject(signal.reason);
+      reject(abortReason(signal));
     };
     signal.addEventListener("abort", stop, { once: true });
     promise.then(

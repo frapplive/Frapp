@@ -34,6 +34,7 @@ import {
   markChannelGone,
   type GoneQuery,
 } from "./gone-record";
+import { abortReason } from "./abort";
 import { useChapterScope } from "./chapter-scope";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import { putSignedUpload } from "./put-signed-upload";
@@ -1527,7 +1528,7 @@ function createMessageBatcher<T>(
     ): Promise<T> {
       return new Promise((resolve, reject) => {
         if (signal?.aborted) {
-          reject(signal.reason);
+          reject(abortReason(signal));
           return;
         }
         let forChannel = pending.get(channelId);
@@ -1557,7 +1558,7 @@ function createMessageBatcher<T>(
           ) {
             channelWaiters.delete(messageId);
           }
-          reject(signal!.reason);
+          reject(abortReason(signal));
         }
         signal?.addEventListener("abort", onAbort, { once: true });
         waiters.push(waiter);
