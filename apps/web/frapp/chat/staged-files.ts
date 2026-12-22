@@ -7,7 +7,11 @@ import {
   nextUploadProgress,
 } from "@repo/chat-core/attachments";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
-import { useRequestChatUploadUrl, useUploadSignedUrl } from "@repo/hooks";
+import {
+  chatPickLinks,
+  useRequestChatUploadUrls,
+  useUploadSignedUrl,
+} from "@repo/hooks";
 import {
   COMPOSER_WORDS,
   MAX_UPLOAD_LABEL,
@@ -18,9 +22,12 @@ import {
   isAllowedUploadMime,
 } from "@repo/validation";
 import {
+  mintInPick,
+  mintOne,
   uploadChatFile,
   uploadChatVideo,
   uploadFailureDescription,
+  type MintChatUpload,
 } from "@/lib/chat/chat-upload";
 import { toast } from "../ui/toast";
 import { prepareChatVideo, VideoRefusedError } from "./video-prepare";
@@ -115,14 +122,14 @@ export function useStagedFiles(
 ) {
   const scope = scopeKey(channelId, threadRootId);
   const forThread = Boolean(threadRootId);
-  const requestUploadUrl = useRequestChatUploadUrl();
+  const requestUploadUrls = useRequestChatUploadUrls();
   const uploadSignedUrl = useUploadSignedUrl();
   const files = useSyncExternalStore(
     subscribe,
     () => rowsOf(scope),
     () => NONE,
   );
-  const mint = requestUploadUrl.mutateAsync;
+  const mintAll = requestUploadUrls.mutateAsync;
   const put = uploadSignedUrl.mutateAsync;
 
   const add = useCallback(
@@ -134,6 +141,9 @@ export function useStagedFiles(
       let refusedType = false;
       let allowed = 0;
       const taken: StagedFile[] = [];
+      // The photos and files of this pick ask for their links together, in
+      // one request once the pick is read (#8530); a video asks on its own.
+      const pickUploads: Array<(mint: MintChatUpload) => Promise<void>> = [];
       for (const file of picked) {
         const isVideo =
           isAllowedUploadMime("video", file.type) ||
@@ -200,7 +210,7 @@ export function useStagedFiles(
                 prepared,
                 contentType: inspected.contentType,
                 channelId,
-                mint,
+                mint: mintOne(mintAll),
                 put,
                 supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
                 forThread,
@@ -279,52 +289,69 @@ export function useStagedFiles(
         // Removing it aborts a mint still waiting out the upload limit.
         const controller = new AbortController();
         controllers.set(key, controller);
-        void uploadChatFile({
-          file,
-          contentType: inspected.contentType,
-          channelId,
-          mint,
-          put,
-          forThread,
-          signal: controller.signal,
-          onProgress: (sent) => {
-            if (removed.has(key)) return;
-            const now = nextUploadProgress(shown, sent);
-            if (now === null) return;
-            shown = now;
-            change(scope, (rows) =>
-              rows.map((row) =>
-                row.key === key && !row.attachment
-                  ? { ...row, progress: now }
-                  : row,
-              ),
-            );
-          },
-        }).then(
-          (attachment) => {
-            controllers.delete(key);
-            if (removed.delete(key)) return;
-            change(scope, (rows) =>
-              rows.map((row) =>
-                row.key === key ? { ...row, progress: 1, attachment } : row,
-              ),
-            );
-          },
-          (error: unknown) => {
-            controllers.delete(key);
-            if (removed.delete(key) || controller.signal.aborted) return;
-            change(scope, (rows) => {
-              release(rows.find((row) => row.key === key)?.previewUrl ?? null);
-              return rows.filter((row) => row.key !== key);
-            });
-            toast({
-              line: `${COMPOSER_WORDS.uploadFailed(file.name)}. ${uploadFailureDescription(error)}`,
-              track: "staged-files: upload failed",
-            });
-          },
+        pickUploads.push((mint) =>
+          uploadChatFile({
+            file,
+            contentType: inspected.contentType,
+            channelId,
+            mint,
+            put,
+            forThread,
+            signal: controller.signal,
+            onProgress: (sent) => {
+              if (removed.has(key)) return;
+              const now = nextUploadProgress(shown, sent);
+              if (now === null) return;
+              shown = now;
+              change(scope, (rows) =>
+                rows.map((row) =>
+                  row.key === key && !row.attachment
+                    ? { ...row, progress: now }
+                    : row,
+                ),
+              );
+            },
+          }).then(
+            (attachment) => {
+              controllers.delete(key);
+              if (removed.delete(key)) return;
+              change(scope, (rows) =>
+                rows.map((row) =>
+                  row.key === key ? { ...row, progress: 1, attachment } : row,
+                ),
+              );
+            },
+            (error: unknown) => {
+              controllers.delete(key);
+              if (removed.delete(key) || controller.signal.aborted) return;
+              change(scope, (rows) => {
+                release(
+                  rows.find((row) => row.key === key)?.previewUrl ?? null,
+                );
+                return rows.filter((row) => row.key !== key);
+              });
+              toast({
+                line: `${COMPOSER_WORDS.uploadFailed(file.name)}. ${uploadFailureDescription(error)}`,
+                track: "staged-files: upload failed",
+              });
+            },
+          ),
         );
       }
       if (taken.length > 0) change(scope, (rows) => [...rows, ...taken]);
+      if (pickUploads.length > 0) {
+        const pick = chatPickLinks(
+          pickUploads.length,
+          channelId,
+          forThread,
+          mintAll,
+        );
+        // A file that settles without asking (it failed first) lets the
+        // rest go without it.
+        pickUploads.forEach((start, index) => {
+          void start(mintInPick(pick, index)).finally(() => pick.drop(index));
+        });
+      }
       // Everything left out is said, in one line: a refusal, and the files
       // past the limit, which a refusal in the same pick would otherwise hide.
       const said = [
@@ -338,7 +365,7 @@ export function useStagedFiles(
       if (said.length > 0)
         toast({ line: said.join(". "), track: "staged-files: join" });
     },
-    [channelId, scope, forThread, mint, put],
+    [channelId, scope, forThread, mintAll, put],
   );
 
   const remove = useCallback(

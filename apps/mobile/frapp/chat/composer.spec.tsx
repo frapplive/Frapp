@@ -101,7 +101,7 @@ vi.mock("@repo/hooks", () => ({
     retry: vi.fn(),
   }),
   paidWriteHold: () => ({ hold: null, loading: false }),
-  useRequestChatUploadUrl: () => ({ mutateAsync: vi.fn() }),
+  useRequestChatUploadUrls: () => ({ mutateAsync: vi.fn() }),
   useGifAvailability: () => ({
     available: state.gifsAvailable,
     provider: "KLIPY",
@@ -172,13 +172,20 @@ vi.mock("@/lib/chat/attachment-upload", () => ({
     state.picks.push(limit);
     return state.pick;
   },
-  uploadChatPhoto: async (
+  // A pick's uploads, one per photo: each records itself when it runs.
+  uploadChatPick: (
     channelId: string,
-    photo: { previewUri: string; fileName?: string },
-    _requestUploadUrl?: unknown,
-    _onProgress?: unknown,
+    picked: readonly { previewUri: string; fileName?: string }[],
+    _requestUploadUrls?: unknown,
     options?: { forThread?: boolean },
-  ) => {
+  ) => picked.map((photo) => async () => uploadOne(channelId, photo, options)),
+}));
+async function uploadOne(
+  channelId: string,
+  photo: { previewUri: string; fileName?: string },
+  options?: { forThread?: boolean },
+) {
+  {
     state.uploads.push({
       channelId,
       uri: photo.previewUri,
@@ -196,8 +203,8 @@ vi.mock("@/lib/chat/attachment-upload", () => ({
       };
     }
     return { status: "cancelled" };
-  },
-}));
+  }
+}
 vi.mock("@/frapp/ui/toast", async () => ({
   ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
     "@/frapp/ui/toast",

@@ -17,7 +17,7 @@ import {
   useChannelNotificationPreferences,
   useSetChannelNotificationLevel,
   useUploadSignedUrl,
-  useRequestChatUploadUrl,
+  useRequestChatUploadUrls,
   useForwardMessage,
   channelSetFingerprint,
   CHANNEL_NOTIFICATION_PREFERENCES_KEY,
@@ -1534,41 +1534,50 @@ describe("a channel seen to go (#5936)", () => {
   });
 });
 
-describe("useRequestChatUploadUrl", () => {
+describe("useRequestChatUploadUrls", () => {
   afterEach(() => {
     vi.useRealTimers();
   });
 
   it("waits out the chat upload limit's 429 and returns the next link (Paul, 2026-12-21)", async () => {
     vi.useFakeTimers();
-    const ticket = { signed_url: "https://storage/up", storage_path: "c/p" };
+    const tickets = {
+      tickets: [{ upload_url: "https://storage/up", storage_path: "c/p" }],
+    };
     const POST = vi
       .fn()
       .mockResolvedValueOnce({ data: undefined, error: { statusCode: 429 } })
-      .mockResolvedValueOnce({ data: ticket, error: undefined });
-    const { result } = renderHook(() => useRequestChatUploadUrl(), {
+      .mockResolvedValueOnce({ data: tickets, error: undefined });
+    const { result } = renderHook(() => useRequestChatUploadUrls(), {
       wrapper: createWrapper(createTestQueryClient(), { POST }),
     });
     const pending = result.current.mutateAsync({
       id: "chan-1",
-      body: { filename: "a.jpg", content_type: "image/jpeg" },
+      body: { files: [{ filename: "a.jpg", content_type: "image/jpeg" }] },
     });
     await vi.advanceTimersByTimeAsync(15_000);
-    await expect(pending).resolves.toEqual(ticket);
+    await expect(pending).resolves.toEqual(tickets);
     expect(POST).toHaveBeenCalledTimes(2);
+    expect(POST).toHaveBeenLastCalledWith(
+      "/v1/channels/{id}/upload-urls",
+      expect.objectContaining({
+        params: { path: { id: "chan-1" } },
+        body: { files: [{ filename: "a.jpg", content_type: "image/jpeg" }] },
+      }),
+    );
   });
 
   it("fails at once on a refusal that isn't the limit", async () => {
     const POST = vi
       .fn()
       .mockResolvedValue({ data: undefined, error: { statusCode: 403 } });
-    const { result } = renderHook(() => useRequestChatUploadUrl(), {
+    const { result } = renderHook(() => useRequestChatUploadUrls(), {
       wrapper: createWrapper(createTestQueryClient(), { POST }),
     });
     await expect(
       result.current.mutateAsync({
         id: "chan-1",
-        body: { filename: "a.jpg", content_type: "image/jpeg" },
+        body: { files: [{ filename: "a.jpg", content_type: "image/jpeg" }] },
       }),
     ).rejects.toEqual({ statusCode: 403 });
     expect(POST).toHaveBeenCalledTimes(1);

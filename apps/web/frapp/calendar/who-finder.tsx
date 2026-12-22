@@ -7,6 +7,7 @@ import {
   whoChoiceSymbol,
   whoChoicesMatching,
   type WhoChoice,
+  type WhoSubmit,
 } from "@repo/hooks/event-who-choices";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
@@ -43,11 +44,13 @@ export function WhoFinder({
   choices,
   loading,
   picked,
+  held,
   onToggle,
   peopleOnly = false,
   words,
   everyone,
   disabled = false,
+  submit,
   align = "end",
   defaultOpen = false,
   onDone,
@@ -60,6 +63,8 @@ export function WhoFinder({
   loading: boolean;
   /** Whether a line is on the form now. */
   picked: (choice: WhoChoice) => boolean;
+  /** Lines that can't change: someone already on the task (#8303). */
+  held?: (choice: WhoChoice) => boolean;
   onToggle: (choice: WhoChoice, on: boolean) => void;
   peopleOnly?: boolean;
   /**
@@ -71,6 +76,8 @@ export function WhoFinder({
   everyone?: { label: string; on: boolean; onToggle: (on: boolean) => void };
   /** Hold ticks while a save is in flight (draws lines as waiting). */
   disabled?: boolean;
+  /** Sends the picks together, in Done's place ("Add 2"). */
+  submit?: WhoSubmit;
   /** Which edge the popover aligns to. */
   align?: "start" | "end";
   /** Opens with the form, as a task's Reassign does (#8003). */
@@ -122,6 +129,7 @@ export function WhoFinder({
         return;
       }
       const line = found[active - offset]!;
+      if (held?.(line)) return;
       onToggle(line, !picked(line));
       if (query.trim()) typed("");
     } else if (
@@ -173,6 +181,7 @@ export function WhoFinder({
       >
         <SearchField
           size="base"
+          className="fr:shrink-0"
           autoFocus
           label={search}
           placeholder={search}
@@ -234,6 +243,7 @@ export function WhoFinder({
                     on={on}
                     lit={index + offset === active}
                     disabled={disabled}
+                    held={held?.(choice)}
                     onPress={() => {
                       if (!disabled) onToggle(choice, !on);
                     }}
@@ -243,18 +253,45 @@ export function WhoFinder({
             })}
           </ul>
         )}
-        <Button
-          variant="main"
-          size="small"
-          className="fr:self-end"
-          onClick={() => {
-            setOpen(false);
-            typed("");
-            onDone?.();
-          }}
-        >
-          {WHO_FINDER_WORDS.done}
-        </Button>
+        {submit ? (
+          <div className="fr:flex fr:items-center fr:justify-end fr:gap-3">
+            {submit.problem ? (
+              <p
+                role="alert"
+                className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-meta fr:text-bad"
+              >
+                {submit.problem}
+              </p>
+            ) : null}
+            <Button
+              variant="main"
+              size="small"
+              track={submit.track}
+              unmet={submit.unmet}
+              pending={submit.pending}
+              onClick={async () => {
+                if (!(await submit.onPress())) return;
+                setOpen(false);
+                typed("");
+              }}
+            >
+              {submit.label}
+            </Button>
+          </div>
+        ) : (
+          <Button
+            variant="main"
+            size="small"
+            className="fr:shrink-0 fr:self-end"
+            onClick={() => {
+              setOpen(false);
+              typed("");
+              onDone?.();
+            }}
+          >
+            {WHO_FINDER_WORDS.done}
+          </Button>
+        )}
       </div>
     </Popover>
   );
@@ -271,6 +308,7 @@ function WhoLine({
   on,
   lit,
   disabled = false,
+  held = false,
   onPress,
 }: {
   id: string;
@@ -279,6 +317,8 @@ function WhoLine({
   /** The line Enter takes now. */
   lit: boolean;
   disabled?: boolean;
+  /** Ticked for good: greyed, and a press does nothing. */
+  held?: boolean;
   onPress: () => void;
 }) {
   const look = choice.kind === "person" ? choice.look : undefined;
@@ -289,8 +329,8 @@ function WhoLine({
       type="button"
       role="checkbox"
       aria-checked={on}
-      aria-disabled={disabled || undefined}
-      disabled={disabled}
+      aria-disabled={disabled || held || undefined}
+      disabled={disabled || held}
       tabIndex={-1}
       data-who-line=""
       // A press picks without taking the focus from the search.
@@ -301,9 +341,12 @@ function WhoLine({
         "fr:w-full fr:border-0 fr:text-left fr:text-text",
         // A picked line keeps its fill under the pointer; an unpicked one
         // lights on it.
-        on ? "fr:bg-fill-active" : "fr:bg-transparent fr:hover:bg-fill-hover",
+        on && !held
+          ? "fr:bg-fill-active"
+          : cn("fr:bg-transparent", !held && "fr:hover:bg-fill-hover"),
         lit && "fr:ring-2 fr:ring-inset fr:ring-focus",
         disabled && "fr:cursor-wait fr:opacity-disabled",
+        held && "fr:cursor-default fr:opacity-disabled",
       )}
     >
       <span aria-hidden="true" className="fr:flex fr:shrink-0">
