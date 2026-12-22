@@ -80,10 +80,16 @@ export function InPlaceLine({
   icon,
   textClassName,
   children,
+  soon = false,
 }: {
   icon?: LucideIcon;
   textClassName: string;
   children: ReactNode;
+  /**
+   * For someone who may change it once its reads land: the pencil's room is
+   * held, so the words break where they will then.
+   */
+  soon?: boolean;
 }) {
   return (
     <p
@@ -95,6 +101,9 @@ export function InPlaceLine({
     >
       {icon ? <Lead icon={icon} /> : null}
       <span className="fr:min-w-0">{children}</span>
+      {soon ? (
+        <span aria-hidden="true" className="fr:size-icon fr:shrink-0" />
+      ) : null}
     </p>
   );
 }

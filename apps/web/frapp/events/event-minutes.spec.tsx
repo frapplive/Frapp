@@ -322,6 +322,8 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
 
 const page: Ready = {
   status: "ready",
+  answered: true,
+  unread: null,
   event: { id: "e1", name: "Chapter" } as Ready["event"],
   phase: "past",
   type: { name: "Chapter meeting", color: null },
@@ -340,6 +342,7 @@ const page: Ready = {
   cameLine: "43 of 50 came",
   startNow: null,
   live: null,
+  liveReading: false,
   excuses: null,
   myExcuse: { kind: "none" },
   peopleFailed: null,

@@ -30,6 +30,8 @@ type Ready = Extract<EventPage, { status: "ready" }>;
 export function useMinutesStartButton(page: Ready | null): {
   /** Whether it shows: the start card waits for the meeting to end. */
   shown: boolean;
+  /** Whose minutes these are is on its way: no button yet, its place held. */
+  reading: boolean;
   node: ReactNode;
 } {
   const bar = useMinutesBar(page);
@@ -81,7 +83,8 @@ export function useMinutesStartButton(page: Ready | null): {
   }
   const picker = useTranscriptPicker((text) => void sendTranscript(text));
 
-  if (!page || !bar) return { shown: false, node: null };
+  if (!page || !bar) return { shown: false, reading: false, node: null };
+  if (bar.reading) return { shown: true, reading: true, node: null };
 
   const entries: MenuEntry[] = [
     {
@@ -105,6 +108,7 @@ export function useMinutesStartButton(page: Ready | null): {
 
   return {
     shown: true,
+    reading: false,
     node: (
       <>
         <Menu

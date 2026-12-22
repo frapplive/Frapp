@@ -1,9 +1,4 @@
-import type {
-  FetchInfiniteQueryOptions,
-  FetchQueryOptions,
-  QueryClient,
-  QueryKey,
-} from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 import { can } from "@repo/validation";
 import { chatToolAccess } from "./chapter-chat-model";
 import { chapterIntelligenceAccess } from "./chapter-intelligence-settings";
@@ -49,6 +44,13 @@ import { rolesQuery } from "./use-roles";
 import { rushPipelineQuery, rushSettingsQuery } from "./use-rush-pipeline";
 import { semestersQuery } from "./use-semesters";
 import { signedInDevicesQuery } from "./signed-in-devices";
+import {
+  firstPage,
+  one,
+  startReads,
+  type ConnectionHint,
+  type WarmRead,
+} from "./warm-reads";
 
 /**
  * The reads each Settings page makes when it opens, so the window (web) and
@@ -79,32 +81,6 @@ export type SettingsReadContext = SettingsPagesContext & {
   chapterId: string;
 };
 
-/** One read to start: under the key the page reads, and how to start it. */
-export type SettingsRead = {
-  queryKey: QueryKey;
-  start: (queryClient: QueryClient) => Promise<void>;
-};
-
-/** A single query to start. */
-function one<TData, TError, TSelected, TKey extends QueryKey>(
-  options: FetchQueryOptions<TData, TError, TSelected, TKey>,
-): SettingsRead {
-  return {
-    queryKey: options.queryKey,
-    start: (queryClient) => queryClient.prefetchQuery(options),
-  };
-}
-
-/** A list's first page to start. */
-function firstPage<TData, TError, TSelected, TKey extends QueryKey, TPage>(
-  options: FetchInfiniteQueryOptions<TData, TError, TSelected, TKey, TPage>,
-): SettingsRead {
-  return {
-    queryKey: options.queryKey,
-    start: (queryClient) => queryClient.prefetchInfiniteQuery(options),
-  };
-}
-
 /** Each page's grants, read through the page's own access rule. */
 function grants(ctx: SettingsReadContext): readonly string[] {
   return ctx.permissions ?? [];
@@ -114,7 +90,7 @@ function grants(ctx: SettingsReadContext): readonly string[] {
  * Roles, tiers and members: Who can on a feature page (`useWhoCan`), which
  * the roles routes serve only with `members:view`.
  */
-function whoCanReads(ctx: SettingsReadContext): SettingsRead[] {
+function whoCanReads(ctx: SettingsReadContext): WarmRead[] {
   if (!can("members:view", grants(ctx))) return [];
   return [
     one(rolesQuery(ctx.client, ctx.chapterId)),
@@ -133,7 +109,7 @@ function moduleOn(ctx: SettingsReadContext, key: string): boolean {
  * for a viewer the page draws that row for, so a chair with only the
  * pledge-class row isn't sent to the invite or field routes they'd be refused.
  */
-function membersReads(ctx: SettingsReadContext): SettingsRead[] {
+function membersReads(ctx: SettingsReadContext): WarmRead[] {
   const rows = membersPageRows(ctx);
   // The join link's role picker and the default role's row read the roles
   // a new invite may get, and the chapter's configured default.
@@ -159,7 +135,7 @@ function membersReads(ctx: SettingsReadContext): SettingsRead[] {
 }
 
 export const SETTINGS_PAGE_READS: Readonly<
-  Record<SettingsPageId, (ctx: SettingsReadContext) => SettingsRead[]>
+  Record<SettingsPageId, (ctx: SettingsReadContext) => WarmRead[]>
 > = {
   notifications: (ctx) => [
     one(notificationPreferencesQuery(ctx.client, ctx.chapterId)),
@@ -283,25 +259,6 @@ export const SETTINGS_PAGE_READS: Readonly<
       : [],
 };
 
-/** What the device says about its connection, where it says anything. */
-export type ConnectionHint = {
-  saveData?: boolean;
-  effectiveType?: string;
-};
-
-/**
- * Whether to fetch ahead on this connection: not when the member asked to
- * save data, nor on a 2G-class link where a guess would slow what they did
- * ask for. A device that says nothing is warmed.
- */
-export function mayWarm(
-  connection: ConnectionHint | null | undefined,
-): boolean {
-  if (!connection) return true;
-  if (connection.saveData) return false;
-  return !["slow-2g", "2g"].includes(connection.effectiveType ?? "");
-}
-
 /**
  * Starts a page's reads, each kept fresh for its own `staleTime`, so one
  * already in the cache is not asked again. Errors are dropped: the page asks
@@ -313,8 +270,5 @@ export function warmSettingsPage(
   id: SettingsPageId,
   connection?: ConnectionHint | null,
 ): void {
-  if (!mayWarm(connection)) return;
-  for (const read of SETTINGS_PAGE_READS[id](ctx)) {
-    void read.start(queryClient);
-  }
+  startReads(queryClient, SETTINGS_PAGE_READS[id](ctx), connection);
 }

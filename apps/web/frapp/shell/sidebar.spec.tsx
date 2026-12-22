@@ -14,6 +14,8 @@ const data = vi.hoisted(() => ({
   eventOn: false,
 }));
 
+const prefetch = vi.hoisted(() => vi.fn());
+vi.mock("./use-prefetch-pages", () => ({ usePrefetchPages: () => prefetch }));
 vi.mock("next/link", () => ({
   default: ({
     href,

@@ -112,7 +112,7 @@ describe("a meeting with no posted minutes", () => {
   });
 
   it("holds the row's place while it loads", () => {
-    show({ status: "loading" });
+    show({ status: "loading", own: false });
     expect(
       screen
         .getByLabelText(MINUTES_NOT_YET_COPY.loading)

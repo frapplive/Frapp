@@ -1,10 +1,14 @@
 "use client";
 
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import { birthdayDateInYear } from "@repo/validation";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 
 /**
  * Birthdays on Events (#4959): every birthday a member shares with the
@@ -75,11 +79,12 @@ export function calendarBirthdayLabel(
   return `${item.title}'s birthday`;
 }
 
-/** The chapter's shared birthdays, from `GET /v1/members/birthdays`. */
-export function useMemberBirthdays() {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  return useQuery({
+/** The read useMemberBirthdays makes, for a screen that loads it ahead (#7607). */
+export function memberBirthdaysQuery(
+  client: FrappClient,
+  chapterId: string | null,
+) {
+  return queryOptions({
     // Under `["members", …]`, so a profile save (`PROFILE_QUERY_FILTERS`)
     // refreshes it with the directory.
     queryKey: ["members", chapterId, "birthdays"],
@@ -91,6 +96,15 @@ export function useMemberBirthdays() {
       return data;
     },
     staleTime: 5 * 60_000,
+  });
+}
+
+/** The chapter's shared birthdays, from `GET /v1/members/birthdays`. */
+export function useMemberBirthdays() {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    ...memberBirthdaysQuery(client, chapterId),
     enabled: !!chapterId,
   });
 }

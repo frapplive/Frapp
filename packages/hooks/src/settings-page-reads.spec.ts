@@ -2,10 +2,10 @@ import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import {
   SETTINGS_PAGE_READS,
-  mayWarm,
   warmSettingsPage,
   type SettingsReadContext,
 } from "./settings-page-reads";
+import { mayWarm } from "./warm-reads";
 import { BUILT_SETTINGS_PAGES, SETTINGS_PAGES } from "./settings-pages";
 import type { FrappClient } from "./use-frapp-client";
 

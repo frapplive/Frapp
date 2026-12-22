@@ -7,6 +7,7 @@ import {
   type PhotoAlbumSummary,
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
+import { useWarmRecord } from "@repo/hooks/place-reads";
 import {
   deleteAlbumConfirm,
   photoCountLabel,
@@ -53,6 +54,7 @@ export const ALBUM_COLUMNS = 2;
  */
 export function PhotosScreen() {
   const open = useShellNav();
+  const warm = useWarmRecord();
   const { chapter } = useShellAccess();
   const albums = usePhotoAlbums();
   const remove = useDeletePhotoAlbum();
@@ -136,6 +138,7 @@ export function PhotosScreen() {
                 album={album}
                 entries={entriesFor(album)}
                 onOpen={() => open(albumPath(album.id))}
+                onPressIn={() => warm({ kind: "album", id: album.id })}
               />
             ))}
             {row.length < ALBUM_COLUMNS ? <View style={styles.cell} /> : null}
@@ -181,16 +184,19 @@ function AlbumTile({
   album,
   entries,
   onOpen,
+  onPressIn,
 }: {
   album: PhotoAlbumSummary;
   entries: readonly MenuEntry[];
   onOpen: () => void;
+  onPressIn: () => void;
 }) {
   const count = photoCountLabel(album.photo_count);
   return (
     <LongPress
       entries={entries}
       onPress={onOpen}
+      onPressIn={onPressIn}
       label={`${album.title}, ${count}`}
       head={<Text style={styles.head}>{album.title}</Text>}
       style={styles.cell}

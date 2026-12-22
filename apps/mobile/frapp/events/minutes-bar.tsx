@@ -29,6 +29,8 @@ export interface MinutesStart {
   menu: ReactNode;
   /** The viewer's own minutes on this meeting, once there are any. */
   draftId: string | null;
+  /** Whose minutes these are is still being read: the bar waits for it. */
+  reading: boolean;
 }
 
 /**
@@ -123,6 +125,7 @@ export function useMinutesStart(
     onPress: menu.openAt,
     records: !!onRecord,
     draftId: bar.draftId,
+    reading: bar.reading,
     menu: (
       <Menu
         at={menu.at}

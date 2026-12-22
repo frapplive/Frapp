@@ -114,7 +114,7 @@ describe("useMinutesNotYet", () => {
 
   it("holds a recorder's place while the list loads, and nobody else's", () => {
     state.list = undefined;
-    expect(status()).toEqual({ status: "loading" });
+    expect(status()).toEqual({ status: "loading", own: false });
     state.permissions = [];
     expect(status()).toEqual({ status: "hidden" });
   });
@@ -162,10 +162,10 @@ describe("useMinutesNotYet", () => {
 
   it("holds the row while the member's own draft or the other reads load", () => {
     state.list = [{ id: "m1", status: "draft", created_by: "me" }];
-    expect(status()).toEqual({ status: "loading" });
+    expect(status()).toEqual({ status: "loading", own: true });
     state.list = [];
     state.taking = undefined;
-    expect(status()).toEqual({ status: "loading" });
+    expect(status()).toEqual({ status: "loading", own: false });
     state.permissions = [];
     expect(status()).toEqual({ status: "hidden" });
   });
