@@ -73,6 +73,7 @@ describe('ChapterDocumentController', () => {
           contentType: dto.content_type,
         },
         'user-1',
+        undefined,
       );
       expect(result).toEqual({
         upload_url: 'https://storage.example/put',

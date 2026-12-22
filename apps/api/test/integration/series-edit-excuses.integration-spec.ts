@@ -158,6 +158,22 @@ describeIntegration(
         ).error,
       );
 
+      // A file uploaded to the old meeting (#7974) follows it too: its event's
+      // invite is who can open it.
+      assertOk(
+        'chapter_documents',
+        (
+          await supabase.from('chapter_documents').insert({
+            chapter_id: chapterId,
+            title: 'Budget',
+            folder: 'Event files',
+            storage_path: `chapters/${chapterId}/documents/${randomUUID()}/budget.pdf`,
+            uploaded_by: officerId,
+            event_id: oldKept,
+          } as never)
+        ).error,
+      );
+
       for (const [eventId, userId] of [
         [oldKept, pendingId],
         [oldKept, approvedId],
@@ -198,6 +214,10 @@ describeIntegration(
       await supabase.from('event_excuses').delete().in('event_id', eventIds);
       await supabase.from('event_attendance').delete().in('event_id', eventIds);
       await supabase.from('events').delete().in('id', eventIds);
+      await supabase
+        .from('chapter_documents')
+        .delete()
+        .eq('chapter_id', chapterId);
       await supabase.from('users').delete().in('id', userIds);
       await supabase
         .from('chapters')
@@ -288,6 +308,11 @@ describeIntegration(
         .select('event_id')
         .eq('chapter_id', chapterId);
       expect(runs).toEqual([{ event_id: rebuilt }]);
+      const { data: files } = await supabase
+        .from('chapter_documents')
+        .select('event_id')
+        .eq('chapter_id', chapterId);
+      expect(files).toEqual([{ event_id: rebuilt }]);
 
       const { data: left } = await supabase
         .from('events')

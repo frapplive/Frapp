@@ -31,6 +31,7 @@ import type {
 } from '#domain/entities/chapter-document.entity';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import { RbacService } from './rbac.service';
+import { EventService } from './event.service';
 import { MeetingService } from './meeting.service';
 import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
 import { ChannelAccessListService } from './channel-access-list.service';
@@ -67,6 +68,13 @@ describe('ChapterDocumentService', () => {
   };
   let mockAccessLists: { normalize: jest.Mock; listOptions: jest.Mock };
   let mockMeetings: { readablePosted: jest.Mock };
+  let mockEvents: {
+    findById: jest.Mock;
+    assertMayUpdate: jest.Mock;
+    findVisibleByIds: jest.Mock;
+    visibleToAll: jest.Mock;
+    visibleToEach: jest.Mock;
+  };
   let mockChapterRepo: { findById: jest.Mock };
 
   /** What the caller holds for lists: nothing, unless a test says so. */
@@ -104,6 +112,7 @@ describe('ChapterDocumentService', () => {
     who_can_see: null,
     also_seen_by: null,
     meeting_id: null,
+    event_id: null,
   } satisfies ChapterDocument;
 
   const baseFolder: ChapterDocumentFolder = {
@@ -147,7 +156,7 @@ describe('ChapterDocumentService', () => {
       setWhoCanSee: jest.fn(),
       setAlsoSeenBy: jest.fn(),
       findMinutesLists: jest.fn().mockResolvedValue([]),
-      findWithAddedReaders: jest.fn().mockResolvedValue([]),
+      findOpenPastFolder: jest.fn().mockResolvedValue([]),
       updateFiling: jest.fn(),
       replaceFile: jest.fn(),
       moveMany: jest.fn(),
@@ -157,6 +166,14 @@ describe('ChapterDocumentService', () => {
       fileUnfiledMinutes: jest.fn(),
     };
     mockMeetings = { readablePosted: jest.fn().mockResolvedValue(new Map()) };
+    // Sees no event and may change none, unless a test says otherwise.
+    mockEvents = {
+      findById: jest.fn().mockRejectedValue(new NotFoundException()),
+      assertMayUpdate: jest.fn().mockRejectedValue(new ForbiddenException()),
+      findVisibleByIds: jest.fn().mockResolvedValue([]),
+      visibleToAll: jest.fn().mockResolvedValue(new Set()),
+      visibleToEach: jest.fn().mockResolvedValue(new Map()),
+    };
 
     mockRbac = {
       getChannelAccessHolder: jest.fn().mockResolvedValue(holder()),
@@ -252,6 +269,7 @@ describe('ChapterDocumentService', () => {
         { provide: RbacService, useValue: mockRbac },
         { provide: ChannelAccessListService, useValue: mockAccessLists },
         { provide: MeetingService, useValue: mockMeetings },
+        { provide: EventService, useValue: mockEvents },
         { provide: CHAPTER_REPOSITORY, useValue: mockChapterRepo },
       ],
     }).compile();
@@ -1009,6 +1027,7 @@ describe('ChapterDocumentService', () => {
       drive_file_id: null,
       drive_link_status: null,
       meeting_id: null,
+      event_id: null,
       ...over,
     });
     const EXEC_ONLY = ['role:exec'];
@@ -2640,7 +2659,14 @@ describe('ChapterDocumentService', () => {
         service.visibleToAll(
           'ch-1',
           ['doc-minutes'],
-          [{ user_id: 'user-1', channel_access: holder([], true) }],
+          [
+            {
+              user_id: 'user-1',
+              permissions: new Set(['*']),
+              role_ids: [],
+              channel_access: holder([], true),
+            },
+          ],
         ),
       ).resolves.toEqual(new Set());
     });
@@ -2732,6 +2758,210 @@ describe('ChapterDocumentService', () => {
     });
   });
 
+  describe('a file uploaded to an event (#7974)', () => {
+    /** Files uploaded to an event live here, closed to all but the top tier. */
+    const eventFolder: ChapterDocumentFolder = {
+      ...baseFolder,
+      id: 'folder-events',
+      name: 'Event files',
+      who_can_see: ['tier:president'],
+    };
+    const budget: ChapterDocument = {
+      ...baseDocument,
+      id: 'doc-budget',
+      title: 'Retreat budget',
+      folder: 'Event files',
+      uploaded_by: 'user-9',
+      event_id: 'event-1',
+    };
+    const sees = (yes: boolean) =>
+      mockEvents.findVisibleByIds.mockResolvedValue(
+        yes ? [{ id: 'event-1' }] : [],
+      );
+
+    beforeEach(() => {
+      mockFolderRepo.findByChapter.mockResolvedValue([baseFolder, eventFolder]);
+      mockDocumentRepo.findOpenPastFolder.mockResolvedValue([budget]);
+      mockDocumentRepo.findById.mockResolvedValue(budget);
+    });
+
+    it("is listed, with its folder, only to a member the event's invite reaches", async () => {
+      mockDocumentRepo.findByChapter.mockResolvedValue([baseDocument, budget]);
+      sees(false);
+      const hidden = await service.findByChapter('ch-1', 'user-1');
+      expect(hidden.map((doc) => doc.id)).toEqual(['doc-1']);
+      expect(
+        (await service.listFolders('ch-1', 'user-1')).map((f) => f.name),
+      ).toEqual(['Governance']);
+      await expect(
+        service.findById('doc-budget', 'ch-1', 'user-1'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      sees(true);
+      const shown = await service.findByChapter('ch-1', 'user-1');
+      expect(shown.map((doc) => doc.id)).toEqual(['doc-1', 'doc-budget']);
+      expect(
+        (await service.listFolders('ch-1', 'user-1')).map((f) => f.name),
+      ).toEqual(['Governance', 'Event files']);
+      expect(mockEvents.findVisibleByIds).toHaveBeenLastCalledWith(
+        ['event-1'],
+        'ch-1',
+        'user-1',
+      );
+    });
+
+    it('is held to the event when no list is in play at all', async () => {
+      mockFolderRepo.findByChapter.mockResolvedValue([
+        { ...eventFolder, who_can_see: null },
+      ]);
+      await expect(
+        service.visibleTo('ch-1', 'user-1', [budget]),
+      ).resolves.toEqual([]);
+    });
+
+    it('asks no event for a chapter whose files belong to none', async () => {
+      mockDocumentRepo.findByChapter.mockResolvedValue([baseDocument]);
+      await service.findByChapter('ch-1', 'user-1');
+      expect(mockEvents.findVisibleByIds).not.toHaveBeenCalled();
+    });
+
+    it('counts toward having any file only when the event is seen', async () => {
+      const facts = {
+        id: 'doc-budget',
+        folder: null,
+        who_can_see: null,
+        also_seen_by: null,
+        uploaded_by: 'user-9',
+        drive_file_id: null,
+        drive_link_status: null,
+        meeting_id: null,
+        event_id: 'event-1',
+      };
+      mockDocumentRepo.findFilePage
+        .mockResolvedValueOnce([facts])
+        .mockResolvedValueOnce([]);
+      await expect(service.hasVisible('ch-1', 'user-1')).resolves.toBe(false);
+      sees(true);
+      mockDocumentRepo.findFilePage.mockResolvedValueOnce([facts]);
+      await expect(service.hasVisible('ch-1', 'user-1')).resolves.toBe(true);
+    });
+
+    it("takes readers, never a list of its own in place of the event's invite", async () => {
+      sees(true);
+      mockRbac.getEffectivePermissions.mockResolvedValue(MANAGES);
+      await expect(
+        service.setDocumentAccess('doc-budget', 'ch-1', 'user-1', [
+          'tier:exec',
+        ]),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(mockDocumentRepo.setWhoCanSee).not.toHaveBeenCalled();
+    });
+
+    describe('uploading one', () => {
+      const upload = {
+        chapter_id: 'ch-1',
+        title: 'Retreat budget',
+        storage_path: 'chapters/ch-1/documents/doc-1/budget.pdf',
+        uploaded_by: 'user-1',
+        event_id: 'event-1',
+      };
+      const mayEdit = () => {
+        mockEvents.findById.mockResolvedValue({ id: 'event-1' });
+        mockEvents.assertMayUpdate.mockResolvedValue(undefined);
+      };
+
+      beforeEach(() => {
+        // Whoever edits the event uploads, with no Documents permission.
+        mockRbac.getEffectivePermissions.mockResolvedValue(new Set());
+        mockDocumentRepo.create.mockResolvedValue({
+          ...budget,
+          uploaded_by: 'user-1',
+        });
+      });
+
+      it('files it under the event, in a folder made for the top tier alone', async () => {
+        mayEdit();
+        mockRbac.getRankContext.mockResolvedValue({
+          reach: { rank: 3, wildcard: false },
+          roles: [{ id: 'actives', tier_id: null, system_key: 'MEMBER' }],
+          tiers: [
+            { id: 'exec', position: 1 },
+            { id: 'president', position: 0 },
+          ],
+          positions: new Map(),
+        });
+
+        await service.requestUploadUrl(
+          {
+            chapterId: 'ch-1',
+            filename: 'budget.pdf',
+            contentType: 'application/pdf',
+          },
+          'user-1',
+          'event-1',
+        );
+        await service.confirmUpload(upload);
+
+        expect(mockEvents.assertMayUpdate).toHaveBeenCalledWith(
+          'event-1',
+          'ch-1',
+          'user-1',
+          { attachments: [] },
+        );
+        expect(mockFolderRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            name: 'Event files',
+            who_can_see: ['tier:president'],
+          }),
+        );
+        expect(mockDocumentRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            event_id: 'event-1',
+            folder: 'Event files',
+            who_can_see: null,
+          }),
+        );
+      });
+
+      it("is a 404 for an event the uploader can't see and a 403 for one they can't change, filing nothing", async () => {
+        await expect(service.confirmUpload(upload)).rejects.toBeInstanceOf(
+          NotFoundException,
+        );
+        mockEvents.findById.mockResolvedValue({ id: 'event-1' });
+        await expect(service.confirmUpload(upload)).rejects.toBeInstanceOf(
+          ForbiddenException,
+        );
+        await expect(
+          service.requestUploadUrl(
+            {
+              chapterId: 'ch-1',
+              filename: 'budget.pdf',
+              contentType: 'application/pdf',
+            },
+            'user-1',
+            'event-1',
+          ),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+        expect(mockDocumentRepo.create).not.toHaveBeenCalled();
+        expect(mockFolderRepo.create).not.toHaveBeenCalled();
+        expect(mockStorageProvider.getSignedUploadUrl).not.toHaveBeenCalled();
+      });
+
+      it('takes no folder and no list with an event', async () => {
+        mayEdit();
+        for (const extra of [
+          { folder: 'Governance' },
+          { who_can_see: ['tier:exec'] },
+        ]) {
+          await expect(
+            service.confirmUpload({ ...upload, ...extra }),
+          ).rejects.toBeInstanceOf(BadRequestException);
+        }
+        expect(mockDocumentRepo.create).not.toHaveBeenCalled();
+      });
+    });
+  });
+
   describe('readers a file adds past its folder (#7890)', () => {
     const exec = {
       ...baseFolder,
@@ -2749,7 +2979,7 @@ describe('ChapterDocumentService', () => {
 
     beforeEach(() => {
       mockFolderRepo.findByChapter.mockResolvedValue([baseFolder, exec]);
-      mockDocumentRepo.findWithAddedReaders.mockResolvedValue([packet]);
+      mockDocumentRepo.findOpenPastFolder.mockResolvedValue([packet]);
     });
 
     it('opens the file to them, and shows its folder to find it, at Can view with nothing to add', async () => {

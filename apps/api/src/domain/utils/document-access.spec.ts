@@ -33,6 +33,15 @@ const holder = (
   holdsMembersView: true,
 });
 
+/** `canSeeDocument` for a viewer who may see `events` (none unless said). */
+const sees = (
+  document: Parameters<typeof canSeeDocument>[0],
+  lists: Parameters<typeof canSeeDocument>[1],
+  viewer: Parameters<typeof canSeeDocument>[2],
+  minutes: Parameters<typeof canSeeDocument>[3],
+  events: string[] = [],
+) => canSeeDocument(document, lists, viewer, minutes, new Set(events));
+
 describe('document-access (#3642 piece 1)', () => {
   describe('documentListAdmits', () => {
     it('admits everyone to a null list', () => {
@@ -74,19 +83,15 @@ describe('document-access (#3642 piece 1)', () => {
       drive_file_id,
       drive_link_status,
       meeting_id: null,
+      event_id: null,
     });
 
     it('follows its folder while its own list is null', () => {
       expect(
-        canSeeDocument(
-          file('Exec', null),
-          lists,
-          viewer([]),
-          NO_READABLE_MINUTES,
-        ),
+        sees(file('Exec', null), lists, viewer([]), NO_READABLE_MINUTES),
       ).toBe(false);
       expect(
-        canSeeDocument(
+        sees(
           file('Exec', null),
           lists,
           viewer(['tier:exec']),
@@ -98,23 +103,13 @@ describe('document-access (#3642 piece 1)', () => {
     it('narrows its folder with its own list: a member passes both', () => {
       const budget = file('Exec', ['role:treasurer']);
       expect(
-        canSeeDocument(
-          budget,
-          lists,
-          viewer(['tier:exec']),
-          NO_READABLE_MINUTES,
-        ),
+        sees(budget, lists, viewer(['tier:exec']), NO_READABLE_MINUTES),
       ).toBe(false);
       expect(
-        canSeeDocument(
-          budget,
-          lists,
-          viewer(['role:treasurer']),
-          NO_READABLE_MINUTES,
-        ),
+        sees(budget, lists, viewer(['role:treasurer']), NO_READABLE_MINUTES),
       ).toBe(false);
       expect(
-        canSeeDocument(
+        sees(
           budget,
           lists,
           viewer(['tier:exec', 'role:treasurer']),
@@ -125,7 +120,7 @@ describe('document-access (#3642 piece 1)', () => {
 
     it('lets the uploader see their file whatever the lists say', () => {
       expect(
-        canSeeDocument(
+        sees(
           file('Exec', ['role:x'], 'u-1'),
           lists,
           viewer([]),
@@ -137,7 +132,7 @@ describe('document-access (#3642 piece 1)', () => {
     it("gives whoever connected Google Drive no way past a copy's lists", () => {
       // Copies are filed as uploaded by the connecting officer.
       expect(
-        canSeeDocument(
+        sees(
           file('Exec', null, 'u-1', 'drive-file-1'),
           lists,
           viewer([]),
@@ -148,7 +143,7 @@ describe('document-access (#3642 piece 1)', () => {
 
     it('lets a member who added a Drive file by its link see it, as an upload (#5434)', () => {
       expect(
-        canSeeDocument(
+        sees(
           file('Exec', null, 'u-1', 'drive-file-1', 'active'),
           lists,
           viewer([]),
@@ -172,15 +167,16 @@ describe('document-access (#3642 piece 1)', () => {
         drive_file_id: null,
         drive_link_status: null,
         meeting_id: 'mtg-1',
+        event_id: null,
       });
       const invited = new Set(['mtg-1']);
 
       it('is hidden from a member the meeting leaves out, whatever its lists say', () => {
         expect(
-          canSeeDocument(minutes(null), lists, viewer([]), NO_READABLE_MINUTES),
+          sees(minutes(null), lists, viewer([]), NO_READABLE_MINUTES),
         ).toBe(false);
         expect(
-          canSeeDocument(
+          sees(
             minutes('Open'),
             lists,
             viewer(['tier:exec']),
@@ -191,7 +187,7 @@ describe('document-access (#3642 piece 1)', () => {
 
       it('is hidden from * too when the meeting rule leaves them out of the set', () => {
         expect(
-          canSeeDocument(
+          sees(
             minutes(null),
             lists,
             { userId: 'u-1', holder: holder([], true) },
@@ -201,52 +197,34 @@ describe('document-access (#3642 piece 1)', () => {
       });
 
       it('shows to a member the meeting invites', () => {
-        expect(canSeeDocument(minutes(null), lists, viewer([]), invited)).toBe(
-          true,
-        );
-        expect(
-          canSeeDocument(minutes('Open'), lists, viewer([]), invited),
-        ).toBe(true);
+        expect(sees(minutes(null), lists, viewer([]), invited)).toBe(true);
+        expect(sees(minutes('Open'), lists, viewer([]), invited)).toBe(true);
       });
 
       it('is never open to more people than its folder or its own list', () => {
+        expect(sees(minutes('Exec'), lists, viewer([]), invited)).toBe(false);
         expect(
-          canSeeDocument(minutes('Exec'), lists, viewer([]), invited),
-        ).toBe(false);
-        expect(
-          canSeeDocument(
-            minutes('Exec'),
-            lists,
-            viewer(['tier:exec']),
-            invited,
-          ),
+          sees(minutes('Exec'), lists, viewer(['tier:exec']), invited),
         ).toBe(true);
         expect(
-          canSeeDocument(minutes(null, ['role:x']), lists, viewer([]), invited),
+          sees(minutes(null, ['role:x']), lists, viewer([]), invited),
         ).toBe(false);
       });
 
       it('opens to the readers it adds, but only within the invite (#7889)', () => {
         const widened = minutes('Exec', null, ['role:new']);
+        expect(sees(widened, lists, viewer(['role:new']), invited)).toBe(true);
         expect(
-          canSeeDocument(widened, lists, viewer(['role:new']), invited),
-        ).toBe(true);
-        expect(
-          canSeeDocument(
-            widened,
-            lists,
-            viewer(['role:new']),
-            NO_READABLE_MINUTES,
-          ),
+          sees(widened, lists, viewer(['role:new']), NO_READABLE_MINUTES),
         ).toBe(false);
-        expect(
-          canSeeDocument(widened, lists, viewer(['role:alumni']), invited),
-        ).toBe(false);
+        expect(sees(widened, lists, viewer(['role:alumni']), invited)).toBe(
+          false,
+        );
       });
 
       it('gives nobody an uploader’s pass: the row has no uploader', () => {
         expect(
-          canSeeDocument(
+          sees(
             { ...minutes(null), uploaded_by: 'u-1' },
             lists,
             viewer([]),
@@ -256,30 +234,69 @@ describe('document-access (#3642 piece 1)', () => {
       });
     });
 
+    describe('a file uploaded to an event (#7974)', () => {
+      const eventFile = {
+        ...file('Exec', null),
+        event_id: 'event-1' as string | null,
+      };
+
+      it("is opened by whoever sees the event, past its folder's list", () => {
+        expect(
+          sees(eventFile, lists, viewer([]), NO_READABLE_MINUTES, ['event-1']),
+        ).toBe(true);
+      });
+
+      it("is hidden from a member the event leaves out, one its folder's list admits included", () => {
+        for (const entries of [[], ['tier:exec']]) {
+          expect(
+            sees(eventFile, lists, viewer(entries), NO_READABLE_MINUTES, [
+              'event-2',
+            ]),
+          ).toBe(false);
+        }
+        expect(
+          sees(
+            { ...eventFile, folder: null },
+            lists,
+            viewer([]),
+            NO_READABLE_MINUTES,
+          ),
+        ).toBe(false);
+      });
+
+      it('stays open to its uploader, its added readers and *, once the event is gone', () => {
+        expect(
+          sees(
+            { ...eventFile, uploaded_by: 'u-1' },
+            lists,
+            viewer([]),
+            NO_READABLE_MINUTES,
+          ),
+        ).toBe(true);
+        const widened = { ...eventFile, also_seen_by: ['role:new'] };
+        expect(
+          sees(widened, lists, viewer(['role:new']), NO_READABLE_MINUTES),
+        ).toBe(true);
+        expect(
+          sees(
+            eventFile,
+            lists,
+            { userId: 'u-1', holder: holder([], true) },
+            NO_READABLE_MINUTES,
+          ),
+        ).toBe(true);
+      });
+    });
+
     it('reads a top-level file, or one under a name no folder claims, by its own list alone', () => {
       expect(
-        canSeeDocument(
-          file(null, null),
-          lists,
-          viewer([]),
-          NO_READABLE_MINUTES,
-        ),
+        sees(file(null, null), lists, viewer([]), NO_READABLE_MINUTES),
       ).toBe(true);
       expect(
-        canSeeDocument(
-          file('Gone', null),
-          lists,
-          viewer([]),
-          NO_READABLE_MINUTES,
-        ),
+        sees(file('Gone', null), lists, viewer([]), NO_READABLE_MINUTES),
       ).toBe(true);
       expect(
-        canSeeDocument(
-          file(null, ['role:x']),
-          lists,
-          viewer([]),
-          NO_READABLE_MINUTES,
-        ),
+        sees(file(null, ['role:x']), lists, viewer([]), NO_READABLE_MINUTES),
       ).toBe(false);
     });
   });

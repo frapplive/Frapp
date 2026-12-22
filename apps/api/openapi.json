@@ -50856,6 +50856,11 @@
           "size_bytes": {
             "type": "number",
             "description": "File size in bytes, if known. Rejected server-side against the upload size ceiling when present."
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The event the file is for (#7974). Whoever can edit the event may upload to it, with no Documents permission."
           }
         },
         "required": [
@@ -50959,6 +50964,11 @@
             "items": {
               "type": "string"
             }
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The event the file is uploaded to (#7974). It is filed in Event files and opened by whoever the event invites, as the event stands; `folder` and `who_can_see` are refused with it. Attaching it to the event is a separate write (`PATCH /v1/events/{id}`)."
           }
         },
         "required": [
@@ -51147,6 +51157,11 @@
             "nullable": true,
             "description": "Set on the row that files a meeting's posted minutes (#5949): the minutes' id, which the row opens instead of a file. Seen only by members the meeting invites who also pass the row's lists (#7889)."
           },
+          "event_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The event this file was uploaded to (#7974), or null. Whoever the event invites opens it in place of its folder's list; the event may since have been deleted."
+          },
           "minutes": {
             "nullable": true,
             "description": "On the list and a single read: what a minutes row shows of its minutes. Null on a file.",
@@ -51180,7 +51195,8 @@
           "drive_synced_at",
           "who_can_see",
           "also_seen_by",
-          "meeting_id"
+          "meeting_id",
+          "event_id"
         ]
       },
       "DocumentConfirmResultDto": {

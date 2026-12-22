@@ -60,7 +60,7 @@ describeIntegration(
       supabase = createServiceRoleClient();
       // With no folder, no type and no who-can-see list, `confirmUpload`
       // reads neither the folder nor the type repository, nor the member,
-      // meeting and access-list services. It asks two things besides the
+      // meeting, event and access-list services. It asks two things besides the
       // document repository: what the uploader holds (the route's own
       // permission, which both members here have), and storage for the
       // photo, to take its place off it. No object is stored here, which
@@ -78,6 +78,7 @@ describeIntegration(
           getEffectivePermissions: () =>
             Promise.resolve([SystemPermissions.CHAPTER_DOCS_UPLOAD]),
         } as never,
+        unused,
         unused,
         unused,
         unused,

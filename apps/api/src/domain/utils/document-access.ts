@@ -30,6 +30,13 @@
  * is hidden whatever its lists say. It has no uploader, so nobody passes as
  * one. The set is a required argument on purpose: a read path that forgets
  * the meeting's rule doesn't compile.
+ *
+ * A file uploaded to an event (`event_id`, #7974; Paul, 2026-12-22) is opened
+ * by whoever that event invites, by the event's own rule and live, in place
+ * of its folder's list: the event is why the file is there, so the invite is
+ * its list. Its uploader opens it, its added readers do, and `*` does, since
+ * a deleted event invites nobody and its file must not be lost. The events
+ * the viewer may see are a required argument too, for the same reason.
  */
 import { channelAccessEntry } from '@repo/validation';
 import { listAdmits, type ChannelAccessHolder } from './channel-access';
@@ -173,6 +180,20 @@ export type ReadableMinutes = { has(meetingId: string): boolean };
 /** No minutes at all: for a read that may never show a minutes row. */
 export const NO_READABLE_MINUTES: ReadableMinutes = { has: () => false };
 
+/** The events a viewer may see, by id (`EventService.findVisibleByIds`). */
+export type SeenEvents = { has(eventId: string): boolean };
+
+/** The ids of the events `documents` were uploaded to, once each. */
+export function eventIdsOf(
+  documents: readonly Pick<ChapterDocument, 'event_id'>[],
+): string[] {
+  return [
+    ...new Set(
+      documents.flatMap((doc) => (doc.event_id ? [doc.event_id] : [])),
+    ),
+  ];
+}
+
 /**
  * A copy from the chapter's connected Drive folder (#5157): Drive owns its
  * name, folder and existence, and whoever connected the folder is filed as
@@ -190,6 +211,8 @@ export function isDriveFolderCopy(
  * has no uploader in that sense); anyone else passes its folder's list and
  * its own, or its added readers (`documentListsAdmit`). A meeting's minutes
  * row needs the meeting among `readableMinutes` first, then the same lists.
+ * A file uploaded to an event needs the event among `seenEvents` instead of
+ * its folder's list (#7974).
  * A file filed under a name no folder row claims has no folder list to pass;
  * renaming and deleting a folder move its files in one transaction so that
  * never happens to a restricted one.
@@ -204,16 +227,25 @@ export function canSeeDocument(
     | 'drive_file_id'
     | 'drive_link_status'
     | 'meeting_id'
+    | 'event_id'
   >,
   folderLists: ReadonlyMap<string, readonly string[] | null>,
   viewer: DocumentViewer,
   readableMinutes: ReadableMinutes,
+  seenEvents: SeenEvents,
 ): boolean {
   if (document.meeting_id !== null) {
     // The meeting's rule first, and no uploader's pass after it.
     if (!readableMinutes.has(document.meeting_id)) return false;
   } else if (isOwnUpload(document, viewer.userId)) {
     return true;
+  }
+  if (document.event_id !== null) {
+    return (
+      viewer.holder.wildcard ||
+      seenEvents.has(document.event_id) ||
+      addedReadersAdmit(document.also_seen_by, viewer.holder)
+    );
   }
   const folderList =
     document.folder !== null

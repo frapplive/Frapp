@@ -249,12 +249,17 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       [
         'a category and a blank folder',
         { body: { document_type: 'Minutes', folder: ' ' } },
-        { has_document_type: true, has_folder: false },
+        { has_document_type: true, has_folder: false, to_event: false },
       ],
       [
         'a number the pipe will convert, without throwing',
         { body: { document_type: 5 } },
-        { has_document_type: true, has_folder: false },
+        { has_document_type: true, has_folder: false, to_event: false },
+      ],
+      [
+        "an event's file",
+        { body: { event_id: 'event-1' } },
+        { has_document_type: false, has_folder: false, to_event: true },
       ],
     ],
   },
