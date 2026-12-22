@@ -116,11 +116,11 @@ describe("every text colour a component uses is measured", () => {
  */
 describe("the sidebar's section headings are measured where they sit", () => {
   const source = readFileSync(
-    path.resolve(__dirname, "../shell/channel-list.tsx"),
+    path.resolve(__dirname, "../shell/list-heading.tsx"),
     "utf8",
   );
   const classes =
-    /const SECTION_BUTTON_CLASS =\s*"([^"]+)"/.exec(source)?.[1] ?? "";
+    /const LIST_HEADING_CLASS =\s*"([^"]+)"/.exec(source)?.[1] ?? "";
   // Its resting colour: a bare `fr:text-<name>` that is neither a type role
   // nor alignment (the hover colour carries a variant prefix).
   const drawn = classes

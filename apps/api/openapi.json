@@ -24234,6 +24234,44 @@
         ]
       }
     },
+    "/v1/activity/needs-you": {
+      "get": {
+        "description": "The chat half of Needs you on Channels (`spec/behavior/activity.md` § Needs you on Channels). `asks`: open polls, sign-up sheets, headcounts and forms from others, in channels the caller can read, that they haven’t answered; soonest to close first, those with no closing time last, at most 25. A card with no closing time is left out once it is 14 days old, and one the caller hid (`PUT /v1/activity/snoozes`) while that lasts. Polls are left out while the chapter has Polls off. `reminders`: the caller’s own message reminders, due ones newest first, then waiting ones soonest first. The caller’s tasks are not here; `GET /v1/tasks` serves them.",
+        "operationId": "ActivityController_getNeedsYou_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NeedsYouDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get what waits on the caller in chat",
+        "tags": [
+          "Activity"
+        ]
+      }
+    },
     "/v1/activity/archive": {
       "get": {
         "deprecated": true,
@@ -27020,7 +27058,7 @@
     },
     "/v1/ai/ask": {
       "get": {
-        "description": "Whether questions and answers are being kept by the beta diagnostics window, which a client must show before it sends a question.",
+        "description": "Phones already in the stores ask this when Ask opens and show a line when `saved_until` is set. Nothing keeps a question or an answer that way any more, so it is always null.",
         "operationId": "AskController_status_v1",
         "parameters": [],
         "responses": {
@@ -27255,95 +27293,6 @@
           }
         ],
         "summary": "Tidy up words dictated into Ask",
-        "tags": [
-          "AI"
-        ]
-      }
-    },
-    "/v1/ai/ask/diagnostics": {
-      "post": {
-        "description": "The president’s yes: for 14 days from now, questions asked in Ask and their answers are kept, encrypted, for the Frapp team. Offered to one chapter only. The end date is fixed; the window turns itself off and deletes what it kept. Recorded in the audit log.",
-        "operationId": "AskController_startDiagnostics_v1",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AskDiagnosticsDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller is not the chapter’s president (`ai.ask.diagnostics.president_only`)."
-          },
-          "404": {
-            "description": "AI is off (`ai.not_available`), or the window is not offered to this chapter (`ai.ask.diagnostics.not_offered`)."
-          },
-          "409": {
-            "description": "A window is already on (`ai.ask.diagnostics.already_on`)."
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Turn on the beta diagnostics window (president only)",
-        "tags": [
-          "AI"
-        ]
-      },
-      "delete": {
-        "description": "Ends the window now and deletes everything it kept. Recorded in the audit log.",
-        "operationId": "AskDiagnosticsStopController_stopDiagnostics_v1",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AskDiagnosticsDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller is not the chapter’s president (`ai.ask.diagnostics.president_only`)."
-          },
-          "404": {
-            "description": "No window is open and none is offered to this chapter (`ai.ask.diagnostics.not_offered`). Answers the same whether or not AI is on."
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Turn off the beta diagnostics window (president only)",
         "tags": [
           "AI"
         ]
@@ -29483,6 +29432,53 @@
           }
         ],
         "summary": "Add one Google Drive file by its link. It is copied into Documents now and kept matching Drive.",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
+    "/v1/google-drive-links/filing": {
+      "post": {
+        "operationId": "GoogleDriveLinkController_filingOf_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleDriveLinkFilingRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleDriveLinkFilingDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Where the caller could file a Google Drive link found in an answer, and which folder to start on. Changes nothing.",
         "tags": [
           "Documents"
         ]
@@ -54252,6 +54248,98 @@
           "events"
         ]
       },
+      "NeedsYouAskDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "poll",
+              "signup",
+              "headcount",
+              "form"
+            ],
+            "description": "`signup` for a sign-up sheet of slots, `headcount` for a Going / Can’t make it sign-up. Hidden as `poll`, `signup` (the two sign-ups) or `form` on `PUT /v1/activity/snoozes`."
+          },
+          "message_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The chat message that is the card, where it is answered."
+          },
+          "thread_root_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Set when the card is a thread reply, which the channel’s timeline doesn’t show: opening the row opens this thread."
+          },
+          "channel_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "channel_name": {
+            "type": "string",
+            "description": "The channel’s name. A direct message’s is server-generated, so label those from `channel_type`."
+          },
+          "channel_type": {
+            "type": "string",
+            "enum": [
+              "PUBLIC",
+              "PRIVATE",
+              "ROLE_GATED",
+              "DM",
+              "GROUP_DM"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "description": "The poll’s question, or the card’s title."
+          },
+          "closes_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When it stops taking answers. Null for a card with no end time."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "kind",
+          "message_id",
+          "thread_root_id",
+          "channel_id",
+          "channel_name",
+          "channel_type",
+          "title",
+          "closes_at",
+          "created_at"
+        ]
+      },
+      "NeedsYouDto": {
+        "type": "object",
+        "properties": {
+          "asks": {
+            "description": "The chat cards waiting on the caller’s answer, soonest to close first and those with no closing time last, at most 25.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NeedsYouAskDto"
+            }
+          },
+          "reminders": {
+            "description": "The caller’s message reminders: due ones newest first, then waiting ones soonest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityReminderDto"
+            }
+          }
+        },
+        "required": [
+          "asks",
+          "reminders"
+        ]
+      },
       "ActivityArchiveDto": {
         "type": "object",
         "properties": {
@@ -56626,30 +56714,6 @@
           }
         }
       },
-      "AskDiagnosticsDto": {
-        "type": "object",
-        "properties": {
-          "offered": {
-            "type": "boolean",
-            "description": "Whether this chapter is the one the beta diagnostics window may be turned on for."
-          },
-          "can_change": {
-            "type": "boolean",
-            "description": "Whether the caller may turn it on or off: the chapter’s president."
-          },
-          "ends_at": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true,
-            "description": "When the open window ends, or null when nothing is being kept."
-          }
-        },
-        "required": [
-          "offered",
-          "can_change",
-          "ends_at"
-        ]
-      },
       "AskStatusDto": {
         "type": "object",
         "properties": {
@@ -56657,15 +56721,11 @@
             "type": "string",
             "format": "date-time",
             "nullable": true,
-            "description": "While the beta diagnostics window is on for this chapter: questions and answers in Ask are kept until this time, and the client must say so before a question is sent. Null when nothing is kept."
-          },
-          "diagnostics": {
-            "$ref": "#/components/schemas/AskDiagnosticsDto"
+            "description": "Always null. Kept because phones already in the stores read it when Ask opens."
           }
         },
         "required": [
-          "saved_until",
-          "diagnostics"
+          "saved_until"
         ]
       },
       "AskSuggestionDto": {
@@ -56788,10 +56848,6 @@
             "example": "What do the bylaws say about quorum?",
             "maxLength": 1000
           },
-          "saved_notice_shown": {
-            "type": "boolean",
-            "description": "True when the client showed the \"answers are being saved\" line before sending. An exchange is kept by the beta diagnostics window only when this is true."
-          },
           "history": {
             "maxItems": 6,
             "description": "The conversation before this question, oldest first, so a follow-up is understood. The client holds the conversation and sends it; the server does not read a saved chat (`conversation_id`) back as history.",
@@ -56822,7 +56878,7 @@
               "ask",
               "chat_private"
             ],
-            "description": "Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer. A question from `chat_private` is never kept in the beta diagnostics window, whatever `saved_notice_shown` says, because a channel shows no notice. No door writes to a channel: this route never posts a message."
+            "description": "Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer. No door writes to a channel: this route never posts a message."
           },
           "save_history": {
             "type": "boolean",
@@ -58992,6 +59048,154 @@
         },
         "required": [
           "link"
+        ]
+      },
+      "GoogleDriveLinkFilingRequestDto": {
+        "type": "object",
+        "properties": {
+          "link": {
+            "type": "string",
+            "description": "The Google Docs, Sheets, Slides or Drive file link",
+            "example": "https://docs.google.com/document/d/1AbC.../edit"
+          },
+          "channel_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The channel it was posted in"
+          },
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The document it was written in"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "description": "What its page is called, for finding files like it"
+          }
+        },
+        "required": [
+          "link"
+        ]
+      },
+      "GoogleDriveLinkDocumentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ]
+      },
+      "DriveLinkReach": {
+        "type": "string",
+        "enum": [
+          "wider",
+          "same",
+          "narrower"
+        ],
+        "description": "Who a file there shows to, against who reads the channel the link was posted in, or the document it was written in: someone more, the same people, or only some of them. Null with neither."
+      },
+      "GoogleDriveLinkPlaceDto": {
+        "type": "object",
+        "properties": {
+          "folder_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The folder, or null for the top of Documents"
+          },
+          "reach": {
+            "nullable": true,
+            "description": "Who a file there shows to, against who reads the channel the link was posted in, or the document it was written in: someone more, the same people, or only some of them. Null with neither.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DriveLinkReach"
+              }
+            ]
+          }
+        },
+        "required": [
+          "folder_id",
+          "reach"
+        ]
+      },
+      "GoogleDriveLinkChannelDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "who_can_see": {
+            "nullable": true,
+            "description": "The `who_can_see` that shows a file to the people who read this channel and nobody else. Null when no list does.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "who_can_see"
+        ]
+      },
+      "GoogleDriveLinkFilingDto": {
+        "type": "object",
+        "properties": {
+          "document": {
+            "nullable": true,
+            "description": "The document it already is, when the caller sees that one",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GoogleDriveLinkDocumentDto"
+              }
+            ]
+          },
+          "places": {
+            "description": "Everywhere the caller may add it. Empty when they can’t.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoogleDriveLinkPlaceDto"
+            }
+          },
+          "suggested_folder_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The folder to start on, never one more people can see than read the channel. Null when nothing fits."
+          },
+          "channel": {
+            "nullable": true,
+            "description": "The channel it was posted in, when the caller reads it",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GoogleDriveLinkChannelDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "document",
+          "places",
+          "suggested_folder_id",
+          "channel"
         ]
       },
       "MeetingRecordingUploadDto": {

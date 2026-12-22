@@ -101,6 +101,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useConfirmTask: () => ({ mutate: vi.fn(), isPending: false }),
   useReleaseTask: () => ({ mutate: vi.fn(), isPending: false }),
   useDeleteTask: () => ({ mutate: vi.fn(), isPending: false }),
+  useTasks: () => ({ data: [] }),
   useUpdateTask: () => ({ mutate: vi.fn(), isPending: false }),
   useClaimOpenTask: () => ({ mutate: vi.fn(), isPending: false }),
   useDeleteEvent: () => ({ mutate: vi.fn(), isPending: false }),

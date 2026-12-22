@@ -104,6 +104,15 @@ export interface IChatLinkPreviewRepository {
     messageIds: string[],
   ): Promise<LinkPreviewImageRow[]>;
   /**
+   * The cards these messages show, by message id, for the links in a Frapp
+   * Intelligence answer that cites them (#8555). A message with no card, or
+   * deleted, is not in it.
+   */
+  findCards(
+    chapterId: string,
+    messageIds: string[],
+  ): Promise<ReadonlyMap<string, ChatLinkPreview>>;
+  /**
    * The sender's "Remove preview": clears the card and marks the row `gone`.
    * True when a card was cleared.
    */

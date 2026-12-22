@@ -221,11 +221,31 @@ export async function submitSeededTaskForm(
 }
 
 /**
- * Saves a task edit (`PATCH /v1/tasks/:id`), wrapping the body in
- * `taskSeriesBody` when saving all upcoming copies.
+ * The writes one edit makes (`PATCH /v1/tasks/:id`), in order. A task given
+ * to several people changes on everyone's copy (`scope: "group"`; a
+ * confirmed copy keeps what it was paid on), except who has it, which hands
+ * over this copy alone. The group's write goes first: saving again after a
+ * refused hand-over finds nothing left to change in it.
  */
+export function taskEditWrites(
+  task: { groupId: string | null },
+  body: TaskFormEdit,
+  scope: "instance" | "series",
+): TaskEdit[] {
+  if (scope === "series") return [taskSeriesBody(body) as TaskEdit];
+  if (task.groupId === null) return [body as TaskEdit];
+  const { assignee_id, ...shared } = body;
+  const writes: TaskEdit[] = [];
+  if (Object.keys(shared).length > 0) {
+    writes.push({ ...shared, scope: "group" } as TaskEdit);
+  }
+  if (assignee_id !== undefined) writes.push({ assignee_id });
+  return writes;
+}
+
+/** Saves a task's Edit, as {@link taskEditWrites} splits it. */
 export async function saveTaskEdit(
-  taskId: string,
+  task: { id: string; groupId: string | null },
   body: TaskFormEdit,
   scope: "instance" | "series",
   {
@@ -237,10 +257,9 @@ export async function saveTaskEdit(
   },
 ): Promise<string | null> {
   try {
-    await update({
-      id: taskId,
-      body: (scope === "series" ? taskSeriesBody(body) : body) as TaskEdit,
-    });
+    for (const write of taskEditWrites(task, body, scope)) {
+      await update({ id: task.id, body: write });
+    }
     toast({ line: TASK_FORM_LABELS.saved });
     return null;
   } catch (error) {

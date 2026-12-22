@@ -123,6 +123,23 @@ export function releaseNoteLineCount(note: ReleaseNote): number {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2026-12-22",
+    title: "New in this update",
+    changes: [
+      "A task due today no longer counts as overdue in the evening in Ask or on meeting minutes.",
+      "Making an invite link now copies it too, and the button tells you it copied.",
+      "Photos added to a chat message in quick succession now finish uploading instead of failing.",
+      "Frapp Intelligence answers sooner in chapters with a lot of documents.",
+      "A council's Chapters is a shorter list, and a suspended chapter stands out in it.",
+      "In chat, a GIF you pick now waits in the message box the way a photo does.",
+      "Channels stay connected when you leave one and come back to it.",
+      "Direct messages no longer get event or task suggestions.",
+    ],
+    phone: [
+      "Photos waiting to send stay inside the chat message box as you scroll them.",
+    ],
+  },
+  {
     date: "2026-12-21",
     title: "New in this update",
     changes: [

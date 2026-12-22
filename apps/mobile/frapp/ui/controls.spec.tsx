@@ -309,6 +309,54 @@ describe("the menu", () => {
     });
   });
 
+  it("opens beside the thing held, never over it", async () => {
+    const menu = { width: 236, height: 200 };
+    const frame = { width: 402, height: 874 };
+    const inset = { top: 60, bottom: 40, side: 14 };
+    const row = (y: number) => ({
+      x: 100,
+      y: y + 20,
+      thing: { x: 14, y, width: 374, height: 54 },
+    });
+    // Under it, with a gap.
+    expect(menuPosition(row(300), menu, frame, inset)).toEqual({
+      left: 100,
+      top: 300 + 54 + 8,
+    });
+    // Near the foot there is no room under it, so over it.
+    expect(menuPosition(row(700), menu, frame, inset)).toEqual({
+      left: 100,
+      top: 700 - 8 - 200,
+    });
+
+    // A held row hands its own box over.
+    const measured = (
+      done: (x: number, y: number, width: number, height: number) => void,
+    ) => done(14, 300, 374, 54);
+    await act(async () => {
+      tree = create(
+        <LongPress
+          label="A message"
+          entries={[{ label: "Reply", icon: "reply", onSelect: vi.fn() }]}
+        >
+          <Text>A message</Text>
+        </LongPress>,
+        { createNodeMock: () => ({ measureInWindow: measured }) },
+      );
+    });
+    act(() =>
+      pressable("A message").props.onLongPress({
+        nativeEvent: { pageX: 120, pageY: 320 },
+      }),
+    );
+    const drawn = tree!.root.find(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityRole === "menu",
+    );
+    expect(flat(drawn.props.style)).toMatchObject({ left: 120, top: 362 });
+  });
+
   it("stands on the point when it opens above, still inside the window", () => {
     const menu = { width: 236, height: 200 };
     const frame = { width: 402, height: 874 };

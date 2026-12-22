@@ -380,6 +380,9 @@ describe('conversation and record tools', () => {
       const first = fitSources(five);
       expect(first.sources.map((kept) => kept.id)).toEqual(['a', 'b', 'c']);
       expect(first.sources[2].text).toHaveLength(2000);
+      // Marked, so half an address at the cut is never taken for a whole one.
+      expect(first.sources[2].text.endsWith('…')).toBe(true);
+      expect(first.sources[1].text.endsWith('…')).toBe(false);
       expect(first).toMatchObject({ dropped: 2, shortened: true, cut: true });
       const last = fitSources(five, { keep: 'last', whole: true });
       expect(last.sources.map((kept) => kept.id)).toEqual(['d', 'e']);

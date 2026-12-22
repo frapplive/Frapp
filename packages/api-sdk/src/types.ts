@@ -7363,6 +7363,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/activity/needs-you": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get what waits on the caller in chat
+         * @description The chat half of Needs you on Channels (`spec/behavior/activity.md` § Needs you on Channels). `asks`: open polls, sign-up sheets, headcounts and forms from others, in channels the caller can read, that they haven’t answered; soonest to close first, those with no closing time last, at most 25. A card with no closing time is left out once it is 14 days old, and one the caller hid (`PUT /v1/activity/snoozes`) while that lasts. Polls are left out while the chapter has Polls off. `reminders`: the caller’s own message reminders, due ones newest first, then waiting ones soonest first. The caller’s tasks are not here; `GET /v1/tasks` serves them.
+         */
+        get: operations["ActivityController_getNeedsYou_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/activity/archive": {
         parameters: {
             query?: never;
@@ -8349,7 +8369,7 @@ export interface paths {
         };
         /**
          * What Ask needs to know before the first question
-         * @description Whether questions and answers are being kept by the beta diagnostics window, which a client must show before it sends a question.
+         * @description Phones already in the stores ask this when Ask opens and show a line when `saved_until` is set. Nothing keeps a question or an answer that way any more, so it is always null.
          */
         get: operations["AskController_status_v1"];
         put?: never;
@@ -8419,30 +8439,6 @@ export interface paths {
          */
         post: operations["AskController_cleanDictation_v1"];
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/ai/ask/diagnostics": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Turn on the beta diagnostics window (president only)
-         * @description The president’s yes: for 14 days from now, questions asked in Ask and their answers are kept, encrypted, for the Frapp team. Offered to one chapter only. The end date is fixed; the window turns itself off and deletes what it kept. Recorded in the audit log.
-         */
-        post: operations["AskController_startDiagnostics_v1"];
-        /**
-         * Turn off the beta diagnostics window (president only)
-         * @description Ends the window now and deletes everything it kept. Recorded in the audit log.
-         */
-        delete: operations["AskDiagnosticsStopController_stopDiagnostics_v1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -9061,6 +9057,23 @@ export interface paths {
         put?: never;
         /** Add one Google Drive file by its link. It is copied into Documents now and kept matching Drive. */
         post: operations["GoogleDriveLinkController_add_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/google-drive-links/filing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Where the caller could file a Google Drive link found in an answer, and which folder to start on. Changes nothing. */
+        post: operations["GoogleDriveLinkController_filingOf_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -18057,6 +18070,44 @@ export interface components {
             /** @description Events on right now (from when check-in opens until the end, whether or not the caller checked in) that are the caller’s to see as on: invited and required of them, checked in to, or made by them, and every event on for a holder of `events:update`; never one the caller is excused from. `checked_in` and `checked_in_at` come from their attendance row: present or late counts as checked in. The one they checked in to first, then the latest start, at most 5. Empty while the chapter has Events off. */
             events: components["schemas"]["ActivityEventDto"][];
         };
+        NeedsYouAskDto: {
+            /**
+             * @description `signup` for a sign-up sheet of slots, `headcount` for a Going / Can’t make it sign-up. Hidden as `poll`, `signup` (the two sign-ups) or `form` on `PUT /v1/activity/snoozes`.
+             * @enum {string}
+             */
+            kind: "poll" | "signup" | "headcount" | "form";
+            /**
+             * Format: uuid
+             * @description The chat message that is the card, where it is answered.
+             */
+            message_id: string;
+            /**
+             * Format: uuid
+             * @description Set when the card is a thread reply, which the channel’s timeline doesn’t show: opening the row opens this thread.
+             */
+            thread_root_id: string | null;
+            /** Format: uuid */
+            channel_id: string;
+            /** @description The channel’s name. A direct message’s is server-generated, so label those from `channel_type`. */
+            channel_name: string;
+            /** @enum {string} */
+            channel_type: "PUBLIC" | "PRIVATE" | "ROLE_GATED" | "DM" | "GROUP_DM";
+            /** @description The poll’s question, or the card’s title. */
+            title: string;
+            /**
+             * Format: date-time
+             * @description When it stops taking answers. Null for a card with no end time.
+             */
+            closes_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        NeedsYouDto: {
+            /** @description The chat cards waiting on the caller’s answer, soonest to close first and those with no closing time last, at most 25. */
+            asks: components["schemas"]["NeedsYouAskDto"][];
+            /** @description The caller’s message reminders: due ones newest first, then waiting ones soonest first. */
+            reminders: components["schemas"]["ActivityReminderDto"][];
+        };
         ActivityArchiveDto: {
             /** @description Events that invited the caller whose check-in has closed (15 minutes after the end), ending in the last 30 days and starting after the caller joined, newest first, at most 25. Each meeting of a series is its own row. `checked_in` says whether the caller was marked present or late; `check_in_open` is always false. */
             events: components["schemas"]["ActivityEventDto"][];
@@ -18950,24 +19001,12 @@ export interface components {
              */
             announcement_seen?: true;
         };
-        AskDiagnosticsDto: {
-            /** @description Whether this chapter is the one the beta diagnostics window may be turned on for. */
-            offered: boolean;
-            /** @description Whether the caller may turn it on or off: the chapter’s president. */
-            can_change: boolean;
-            /**
-             * Format: date-time
-             * @description When the open window ends, or null when nothing is being kept.
-             */
-            ends_at: string | null;
-        };
         AskStatusDto: {
             /**
              * Format: date-time
-             * @description While the beta diagnostics window is on for this chapter: questions and answers in Ask are kept until this time, and the client must say so before a question is sent. Null when nothing is kept.
+             * @description Always null. Kept because phones already in the stores read it when Ask opens.
              */
             saved_until: string | null;
-            diagnostics: components["schemas"]["AskDiagnosticsDto"];
         };
         AskSuggestionDto: {
             /**
@@ -19032,8 +19071,6 @@ export interface components {
              * @example What do the bylaws say about quorum?
              */
             question: string;
-            /** @description True when the client showed the "answers are being saved" line before sending. An exchange is kept by the beta diagnostics window only when this is true. */
-            saved_notice_shown?: boolean;
             /** @description The conversation before this question, oldest first, so a follow-up is understood. The client holds the conversation and sends it; the server does not read a saved chat (`conversation_id`) back as history. */
             history?: components["schemas"]["AskHistoryTurnDto"][];
             /** @description True when the client can show a proposal card. Then, for a caller who also holds `ai:act` and `members:view`, words that ask for something to be done end the stream with a `proposal` event in place of `done`. Nothing is changed by it: the card is confirmed with `POST /v1/ai/suggestions/{id}/accept`. */
@@ -19045,7 +19082,7 @@ export interface components {
             /** @description True when the client, with `card_shapes`, draws the cards that change an existing event (`agenda_items` and `event_change`, #7997). Without it Ask is not offered them. */
             card_edits?: boolean;
             /**
-             * @description Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer. A question from `chat_private` is never kept in the beta diagnostics window, whatever `saved_notice_shown` says, because a channel shows no notice. No door writes to a channel: this route never posts a message.
+             * @description Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer. No door writes to a channel: this route never posts a message.
              * @enum {string}
              */
             door?: "ask" | "chat_private";
@@ -19866,6 +19903,64 @@ export interface components {
             folder?: string | null;
             /** @description Who can see the file (#3642): null or left out for the same as its folder, or the tiers, roles and groups named, which narrow the folder's (a member passes both). Not empty. The caller's own tier and every tier above it are always kept. */
             who_can_see?: string[] | null;
+        };
+        GoogleDriveLinkFilingRequestDto: {
+            /**
+             * @description The Google Docs, Sheets, Slides or Drive file link
+             * @example https://docs.google.com/document/d/1AbC.../edit
+             */
+            link: string;
+            /**
+             * Format: uuid
+             * @description The channel it was posted in
+             */
+            channel_id?: string | null;
+            /**
+             * Format: uuid
+             * @description The document it was written in
+             */
+            document_id?: string | null;
+            /** @description What its page is called, for finding files like it */
+            title?: string | null;
+        };
+        GoogleDriveLinkDocumentDto: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+        };
+        /**
+         * @description Who a file there shows to, against who reads the channel the link was posted in, or the document it was written in: someone more, the same people, or only some of them. Null with neither.
+         * @enum {string}
+         */
+        DriveLinkReach: "wider" | "same" | "narrower";
+        GoogleDriveLinkPlaceDto: {
+            /**
+             * Format: uuid
+             * @description The folder, or null for the top of Documents
+             */
+            folder_id: string | null;
+            /** @description Who a file there shows to, against who reads the channel the link was posted in, or the document it was written in: someone more, the same people, or only some of them. Null with neither. */
+            reach: components["schemas"]["DriveLinkReach"] | null;
+        };
+        GoogleDriveLinkChannelDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description The `who_can_see` that shows a file to the people who read this channel and nobody else. Null when no list does. */
+            who_can_see: string[] | null;
+        };
+        GoogleDriveLinkFilingDto: {
+            /** @description The document it already is, when the caller sees that one */
+            document: components["schemas"]["GoogleDriveLinkDocumentDto"] | null;
+            /** @description Everywhere the caller may add it. Empty when they can’t. */
+            places: components["schemas"]["GoogleDriveLinkPlaceDto"][];
+            /**
+             * Format: uuid
+             * @description The folder to start on, never one more people can see than read the channel. Null when nothing fits.
+             */
+            suggested_folder_id: string | null;
+            /** @description The channel it was posted in, when the caller reads it */
+            channel: components["schemas"]["GoogleDriveLinkChannelDto"] | null;
         };
         MeetingRecordingUploadDto: {
             /** Format: uuid */
@@ -36570,6 +36665,34 @@ export interface operations {
             };
         };
     };
+    ActivityController_getNeedsYou_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NeedsYouDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     ActivityController_getArchive_v1: {
         parameters: {
             query?: never;
@@ -38708,97 +38831,6 @@ export interface operations {
             };
         };
     };
-    AskController_startDiagnostics_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AskDiagnosticsDto"];
-                };
-            };
-            /** @description The caller is not the chapter’s president (`ai.ask.diagnostics.president_only`). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description AI is off (`ai.not_available`), or the window is not offered to this chapter (`ai.ask.diagnostics.not_offered`). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description A window is already on (`ai.ask.diagnostics.already_on`). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    AskDiagnosticsStopController_stopDiagnostics_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AskDiagnosticsDto"];
-                };
-            };
-            /** @description The caller is not the chapter’s president (`ai.ask.diagnostics.president_only`). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description No window is open and none is offered to this chapter (`ai.ask.diagnostics.not_offered`). Answers the same whether or not AI is on. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
     AskHistoryController_list_v1: {
         parameters: {
             query?: never;
@@ -40381,6 +40413,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChapterDocumentDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GoogleDriveLinkController_filingOf_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleDriveLinkFilingRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleDriveLinkFilingDto"];
                 };
             };
             /** @description Error */

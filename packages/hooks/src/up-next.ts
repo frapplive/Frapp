@@ -4,7 +4,6 @@ import {
   formatDayHeading,
   parseInstant,
   parseInstantOrBareLocalNoon,
-  isDueOverdue,
 } from "@repo/formatting";
 import {
   eventDatedPhase,
@@ -15,10 +14,8 @@ import {
 import { records } from "./narrow";
 
 /**
- * Chat home's Up next (s04; #7872 brings it to the new look): the viewer's
- * next event and nearest owed task, the rules both the phone's chat homes
- * read. Moved here from today's `components/chat/up-next-strip.tsx` so the
- * new look draws the same two rows.
+ * The viewer's next event (Up next over the channel list, `now-or-next.ts`)
+ * and nearest owed task (the Welcome card, `welcome-back.ts`).
  */
 
 /**
@@ -93,7 +90,7 @@ export function selectNextEvent(
  * not — an overdue task is the most urgent thing the strip can say.
  *
  * Sort keys go through {@link parseInstantOrBareLocalNoon}, the same parse as
- * {@link formatDueDate} / {@link isDueUrgent}. `new Date("YYYY-MM-DD")` is UTC
+ * {@link formatDueDate}. `new Date("YYYY-MM-DD")` is UTC
  * midnight; mixing that with the noon parse would pick a different "nearest"
  * task if a chat card ever handed a full timestamp beside a bare due date.
  */
@@ -192,13 +189,4 @@ export function formatDueDate(dueDate: string, now: Date): string {
     return timed ? `Due at ${formatClockShort(due)}` : "Due today";
   if (days === 1) return "Due tomorrow";
   return `Due ${formatDayWord(due, now)}`;
-}
-
-/**
- * Past due — the one state drawn in red. Due today or tomorrow stays plain,
- * as on web (Shawn's pick, #4133, 2026-11-12; until then today and tomorrow
- * were red too). The rule is `@repo/formatting`'s `isDueOverdue`.
- */
-export function isDueUrgent(dueDate: string, now: Date): boolean {
-  return isDueOverdue(dueDate, now);
 }

@@ -2,9 +2,12 @@
 
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
+import { useNowOrNext } from "@repo/hooks/now-or-next";
 import { useChatTabCounts, useDueTaskCount } from "@repo/hooks/tab-counts";
 import {
   CHANNEL_LIST_WORDS,
+  CHANNELS_HOME_WORDS,
+  channelsHomeReads,
   COUNCIL_CHAPTERS_COPY,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
@@ -27,6 +30,7 @@ import { ChannelList } from "./channel-list";
 import { ChapterButton } from "./chapter-button";
 import { ConnectionMark } from "./connection-mark";
 import { Count } from "./count";
+import { OnDot } from "./home-sections";
 import { RestartToUpdate } from "./restart-to-update";
 import { useShellAccess } from "./use-shell-access";
 import { PAGE_PATHS, PLACE_PATHS, type ShellRowId } from "./pages";
@@ -180,6 +184,10 @@ export function Sidebar({
   }
   const more = MORE_PLACES.filter((place) => places.has(place));
   const rail = form === "rail";
+  // The rail keeps the list behind its #, so that wears Now's green dot.
+  const eventOn =
+    useNowOrNext({ enabled: rail && channelsHomeReads(access).events })
+      ?.kind === "now";
   const moreState = currentRow === "more" ? "current" : "rest";
 
   const goToPlace = useGoToPlace();
@@ -373,8 +381,19 @@ export function Sidebar({
             label={CHANNEL_LIST_WORDS.list}
             className="fr:flex fr:max-h-dvh fr:w-sidebar fr:flex-col fr:overflow-hidden"
             trigger={
-              <IconButton label={CHANNEL_LIST_WORDS.list}>
+              <IconButton
+                label={
+                  eventOn
+                    ? `${CHANNEL_LIST_WORDS.list}, ${CHANNELS_HOME_WORDS.eventOn}`
+                    : CHANNEL_LIST_WORDS.list
+                }
+                word={CHANNEL_LIST_WORDS.list}
+                className="fr:relative"
+              >
                 <S.channel aria-hidden="true" />
+                {eventOn ? (
+                  <OnDot className="fr:absolute fr:top-1 fr:right-1" />
+                ) : null}
               </IconButton>
             }
           >
@@ -382,7 +401,6 @@ export function Sidebar({
               <ChannelList
                 openChannelId={openChannelId}
                 onOpen={onOpenChannel}
-                rule={false}
               />
             </div>
           </Popover>

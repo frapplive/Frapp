@@ -99,6 +99,20 @@ export type AgentSourceAudience =
   | { type: 'asker' }
   | { type: 'events'; limited: string[] };
 
+/**
+ * One of the asker's open tasks in a list a tool read, so an answer that
+ * cites its line can be tied back to the task (`citedTask`, #8555). The model
+ * never sees the id.
+ */
+export interface AgentSourceTask {
+  id: string;
+  title: string;
+  /** The title as the source's `text` writes it, quotation marks included. */
+  named: string;
+  /** The task's whole line in `text`. */
+  line: string;
+}
+
 /** One thing a tool read, as the model reads it and as a citation shows it. */
 export interface AgentSource {
   /**
@@ -131,6 +145,8 @@ export interface AgentSource {
   authorIds: readonly string[];
   /** {@link AgentSourceAudience}. Left out: only the asker. */
   audience?: AgentSourceAudience;
+  /** A list of the asker's open tasks: which ones its lines are. */
+  tasks?: readonly AgentSourceTask[];
 }
 
 /** A member or channel a result mentions, by the name the result uses. */

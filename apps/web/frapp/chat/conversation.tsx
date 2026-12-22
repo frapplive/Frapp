@@ -58,13 +58,12 @@ import {
   resolveAuthorLabel,
   useHouse,
   useChannelMembers,
-  reminderSetDescription,
   useChannels,
   useChapterRoster,
   useMemberDisplayNames,
   useMyPermissions,
+  useRemindMe,
   useRosterCatchUp,
-  useSetMessageReminder,
   useViewerUserId,
   useImportantMessages,
   canSetChannelBackground,
@@ -93,6 +92,7 @@ import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import { useReplyQuotes } from "@repo/hooks/reply-quotes";
 import { useAlbumOffer } from "@repo/hooks/use-photo-burst-offer";
+import { useStagedWords } from "@repo/hooks/use-staged-words";
 import {
   CONTROL_WORDS,
   backLabel,
@@ -707,22 +707,7 @@ export function Conversation({
     else go(chatDeepLink(hit));
   };
 
-  const setReminder = useSetMessageReminder().mutate;
-  const remind = useCallback(
-    (messageId: string, at: Date) =>
-      setReminder(
-        { messageId, remindAt: at },
-        {
-          onSuccess: () =>
-            toast({
-              line: reminderSetDescription(at),
-              track: "conversation: reminder set description",
-            }),
-          onError: (error) => toast({ line: errorCopy(error) }),
-        },
-      ),
-    [setReminder],
-  );
+  const remind = useRemindMe(toast);
 
   // The header's ⋯ (#7899): the same rows, order and questions as the
   // conversation's own right click in the sidebar and on Messages
@@ -761,7 +746,7 @@ export function Conversation({
   // its pick, the body the `@` list would have written (today's Mention).
   // The draft is read when Mention is picked, not as the menu is built, so
   // typing doesn't rebuild every row's menu.
-  const { draft, setDraft, draftPicks, setDraftPicks } = chat;
+  const { draft, draftReady, setDraft, draftPicks, setDraftPicks } = chat;
   const draftNow = useRef({ draft, draftPicks });
   useEffect(() => {
     draftNow.current = { draft, draftPicks };
@@ -900,6 +885,12 @@ export function Conversation({
     const card = takeStagedCard(channelId);
     if (card) takeCard.current(card);
   }, [channelId]);
+  useStagedWords(channelId, draftReady, {
+    canPost,
+    draft: () => draftNow.current.draft,
+    setDraft,
+    refuse: () => toast({ line: COMPOSER_CARD_WORDS.unavailable }),
+  });
   // What a sent item's Open goes to: its own page, which already exists.
   const openSentItem = (card: ComposerCard) => {
     if (!card.recordId) return;

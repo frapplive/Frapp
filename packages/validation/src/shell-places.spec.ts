@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   askAboutLabel,
+  channelsHomeReads,
   chapterPageLabel,
   hasShellPlace,
   mayOpenChapterSettings,
@@ -120,6 +121,27 @@ describe("mayOpenChapterSettings", () => {
     expect(mayOpenChapterSettings([])).toBe(false);
     expect(mayOpenChapterSettings(undefined)).toBe(false);
     expect(mayOpenChapterSettings(null)).toBe(false);
+  });
+});
+
+describe("channelsHomeReads (#8304, #8301)", () => {
+  it("follows each part's own module, and gives a council neither", () => {
+    expect(
+      channelsHomeReads({ permissions: [], enabledModules: null }),
+    ).toEqual({ events: true, tasks: true });
+    expect(
+      channelsHomeReads({ permissions: [], enabledModules: { events: false } }),
+    ).toEqual({ events: false, tasks: true });
+    expect(
+      channelsHomeReads({ permissions: [], enabledModules: { tasks: false } }),
+    ).toEqual({ events: true, tasks: false });
+    expect(
+      channelsHomeReads({
+        permissions: [],
+        enabledModules: null,
+        kind: "council",
+      }),
+    ).toEqual({ events: false, tasks: false });
   });
 });
 

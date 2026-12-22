@@ -4,11 +4,11 @@ import {
   CHAT_LINK_MESSAGE_PARAM,
   CHAT_LINK_PATH,
 } from "./message-link";
+import { linkHost } from "./message-urls";
 import { appLinkParams, isOnOneOfOrigins } from "./native-app";
 import {
   LINK_NOT_WORKING_CAPTION,
   normalizeProofLink,
-  proofLinkDomain,
   proofLinkOpens,
   TASK_PROOF_LINK_MAX,
 } from "./task-proof";
@@ -171,7 +171,7 @@ export function frappLinkTitle(title: string): string {
  * ("docs.google.com"), the way a pasted link reads in chat.
  */
 export function frappWebLinkTitle(title: string, url: string): string {
-  return frappLinkTitle(title) || frappLinkTitle(proofLinkDomain(url));
+  return frappLinkTitle(title) || frappLinkTitle(linkHost(url));
 }
 
 /**
@@ -212,7 +212,7 @@ export function readFrappLink(entry: unknown): FrappLink | null {
     case "link": {
       const url = normalizeFrappLinkUrl(text(entry, "url") ?? "");
       if (!url) return null;
-      const title = text(entry, "title") ?? proofLinkDomain(url);
+      const title = text(entry, "title") ?? linkHost(url);
       return { id, kind: "link", url, title };
     }
     case "document": {
@@ -618,8 +618,8 @@ export function frappLinkRow(
     return {
       name: link.title,
       detail: opens
-        ? proofLinkDomain(link.url)
-        : `${proofLinkDomain(link.url)} · ${LINK_NOT_WORKING_CAPTION}`,
+        ? linkHost(link.url)
+        : `${linkHost(link.url)} · ${LINK_NOT_WORKING_CAPTION}`,
       opens,
       pending: false,
     };

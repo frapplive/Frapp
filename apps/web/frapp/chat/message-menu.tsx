@@ -11,10 +11,6 @@ import {
   type MessageMenuRowId,
 } from "@repo/chat-core/message-menu";
 import {
-  MESSAGE_REMINDER_PRESETS,
-  messageReminderPresetTime,
-} from "@repo/hooks/use-message-reminders";
-import {
   captureDateToDate,
   jpegExif,
   MESSAGE_MENU_WORDS,
@@ -24,6 +20,7 @@ import { timing } from "@repo/theme/tokens";
 import { desktopBridge, type DesktopBridge } from "@/lib/desktop/bridge";
 import { moreEntry, type MenuEntry } from "../ui/menu";
 import { S } from "../ui/symbol";
+import { remindEntry } from "./remind-entry";
 
 /** What the menu on one message may offer, and what each row does. */
 export type MessageMenuInput = {
@@ -236,25 +233,11 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
       case "unpin":
         return { label, icon: <S.unpin />, onSelect: on.togglePinned };
       case "remindMe":
-        return {
+        return remindEntry({
           label,
-          icon: <S.remind />,
-          onSelect: () => undefined,
-          submenu: [
-            ...MESSAGE_REMINDER_PRESETS.map((preset): MenuEntry => ({
-              label: preset.label,
-              track: "message-menu: preset label",
-              icon: <S.remind />,
-              onSelect: () => on.remind(messageReminderPresetTime(preset.id)),
-            })),
-            "separator",
-            {
-              label: MESSAGE_MENU_WORDS.remindPick,
-              icon: <S.remindAt />,
-              onSelect: on.remindPick,
-            },
-          ],
-        };
+          onRemind: on.remind,
+          onPick: on.remindPick,
+        });
       case "addToAgenda":
         return {
           label,

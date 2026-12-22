@@ -27,10 +27,24 @@ export type SignUpLinkKind =
   | "SignUpGenius"
   | "Calendly";
 
-/** The `docs.google.com` file types gathered, after an optional Workspace `/a/<domain>` prefix. */
-const GOOGLE_DOCS_PATH = /^(?:\/a\/[^/]+)?\/(forms|spreadsheets|document)\//i;
+const GOOGLE_DOCS_PATH =
+  /^(?:\/a\/[^/]+)?\/(forms|spreadsheets|document|presentation)\//i;
 
-const GOOGLE_DOCS_KIND: Record<string, SignUpLinkKind> = {
+/** Google's file types on `docs.google.com`, as its paths name them. */
+export type GoogleDocsType =
+  "forms" | "spreadsheets" | "document" | "presentation";
+
+/**
+ * Which of Google's file types a `docs.google.com` path opens, after an
+ * optional Workspace `/a/<domain>` prefix.
+ */
+export function googleDocsType(path: string): GoogleDocsType | null {
+  const type = GOOGLE_DOCS_PATH.exec(path)?.[1]?.toLowerCase();
+  return (type as GoogleDocsType | undefined) ?? null;
+}
+
+/** The ones gathered: a deck is no sign-up. */
+const GOOGLE_DOCS_KIND: Partial<Record<GoogleDocsType, SignUpLinkKind>> = {
   forms: "Google Form",
   spreadsheets: "Google Sheet",
   document: "Google Doc",
@@ -47,7 +61,7 @@ export function signUpLinkKind(
 ): SignUpLinkKind | null {
   const h = host.toLowerCase().replace(/^www\./, "");
   if (h === "docs.google.com") {
-    const type = GOOGLE_DOCS_PATH.exec(path)?.[1]?.toLowerCase();
+    const type = googleDocsType(path);
     return type ? (GOOGLE_DOCS_KIND[type] ?? null) : null;
   }
   if (h === "forms.gle") return "Google Form";
