@@ -32,7 +32,6 @@ export interface IChatMuteRepository {
     chapterId: string;
     channelId: string | null;
     memberId: string;
-    reason: string | null;
     mutedBy: string;
   }): Promise<{ mute: ChatMute; created: boolean }>;
 

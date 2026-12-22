@@ -114,8 +114,6 @@ export class ChatTimeoutService {
     ).toISOString();
     const updated = await this.memberRepo.update(member.id, {
       chat_timeout_until: until,
-      // No reason since #8299; this clears one an older timeout left.
-      chat_timeout_reason: null,
       chat_timeout_by: input.actorUserId,
     });
 
@@ -280,15 +278,11 @@ export function stateOf(
  */
 export function withoutChatTimeout<T extends Partial<Member>>(
   member: T,
-): Omit<T, 'chat_timeout_until' | 'chat_timeout_reason' | 'chat_timeout_by'> {
+): Omit<T, 'chat_timeout_until' | 'chat_timeout_by'> {
   const rest: Partial<Member> = { ...member };
   delete rest.chat_timeout_until;
-  delete rest.chat_timeout_reason;
   delete rest.chat_timeout_by;
   delete rest.extension_requests_blocked_at;
   delete rest.extension_requests_restored_at;
-  return rest as Omit<
-    T,
-    'chat_timeout_until' | 'chat_timeout_reason' | 'chat_timeout_by'
-  >;
+  return rest as Omit<T, 'chat_timeout_until' | 'chat_timeout_by'>;
 }
