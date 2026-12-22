@@ -26,6 +26,7 @@ import { CHAT_DETAILS_PANE } from "@repo/validation/web-addresses";
 import nextConfig from "../next.config.js";
 import { CREATE_CHAPTER_PATH } from "@/lib/auth/join-visit";
 import { rootTarget } from "@/lib/auth/root-redirect";
+import { answeredHere } from "@/lib/release-ring.js";
 import {
   CHAT_SETTINGS_PATH,
   REPORTS_SETTINGS_PATH,
@@ -385,7 +386,7 @@ describe("every old web address lands on a page of the new tree", () => {
   });
 
   it("serves next.config.js the map's own redirects", () => {
-    expect(RULES).toEqual(flipRedirects());
+    expect(RULES).toEqual(answeredHere(flipRedirects()));
   });
 });
 

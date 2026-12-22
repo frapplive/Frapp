@@ -283,6 +283,7 @@ const MENU_ICONS: Record<MemberMenuIcon, ReactNode> = {
   role: <S.tag />,
   adjust: <S.adjustPoints />,
   restore: <S.retry />,
+  ring: <S.phoneApp />,
   message: <S.thread />,
   copy: <S.copy />,
   remove: <S.delete />,

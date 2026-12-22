@@ -58,14 +58,13 @@
 // of the native inputs (`stagingRuntimeVersion` below, #4917), which the guard computes and sets,
 // so a staging update never reaches a staging binary built from other native code.
 //
-// RING CHANNELS (#7638, for #7339). A ring is a second channel the same binary can be switched to
-// at runtime (`Updates.setUpdateRequestHeadersOverride({ 'expo-channel-name': ... })`), so a beta
-// tester runs newer JS from the one store app. EAS refuses an unknown key in eas.json, so the rings
-// live in `apps/mobile/store/ring-channels.json`: each names the build profile its binaries come
-// from. `--channel <ring>` then publishes with that profile in every respect (environment, env,
-// `FRAPP_EAS_UPDATE_PROFILE`, the production or staging checks), because the binaries reading it are
-// that profile's, and adds `EXPO_PUBLIC_FRAPP_RING=<ring>` so the bundle knows which ring it is.
-// A channel that is neither a profile's nor a ring's is refused, as before.
+// RING CHANNELS (#7340). The store app can be told at runtime to ask for another channel's updates
+// (`apps/mobile/lib/updates/follow-ring.ts`), so a beta member runs newer JS from the same binary.
+// EAS refuses an unknown key in eas.json, so `RING_CHANNELS` below names the build profile a ring's
+// binaries come from. `--channel beta` then publishes with that profile in every respect
+// (environment, env, `FRAPP_EAS_UPDATE_PROFILE`, the production checks). A bundle never knows its
+// ring at build time, since the same update is copied from one ring to the next: the app reads the
+// channel it runs. A channel that is neither a profile's nor a ring's is refused.
 //
 // NOT HERE (#2511): `update:republish` promotion (a republish copies a group that was guarded when
 // it was published, but nothing checks where it is copied to), staged rollout gates, OTA code
@@ -98,11 +97,8 @@ export const APP_CONFIG = "apps/mobile/app.config.js";
  */
 export const NATIVE_SOURCE_DIRS = ["apps/mobile/targets", "apps/mobile/modules"];
 export const SHIPPED_BUILDS = REGISTRY_PATH;
-/** The ring channels: each a channel of its own that a build profile's binaries can switch to (#7638). */
-export const RING_CHANNELS = "apps/mobile/store/ring-channels.json";
-/** The variable a ring channel's bundle carries its ring's name in; unset on every other channel. */
-export const RING_ENV = "EXPO_PUBLIC_FRAPP_RING";
-const RING_NAME = /^[a-z][a-z0-9-]{0,30}$/;
+/** Each release ring's own channel, and the build profile whose binaries can ask for it. */
+export const RING_CHANNELS = { beta: "production" };
 export const GUARD_PATH = "scripts/eas-update.mjs";
 export const LOCKFILE = "package-lock.json";
 const DIST = "dist";
@@ -165,52 +161,6 @@ export function profileForChannel(easJson, channel) {
     return { error: `${matches.length} build profiles in ${EAS_JSON} use channel ${channel}; it must be exactly one.` };
   }
   return { error: `No build profile in ${EAS_JSON} uses channel "${channel}". Channels: ${known.join(", ")}.` };
-}
-
-/**
- * The ring channel `channel` names in `rings` (the parsed {@link RING_CHANNELS}), as
- * `{ name, profile, ring }` with its base build profile, `undefined` when it names none, or
- * `{ error }` when the entry is malformed. A ring may not reuse a profile's own channel, and its
- * profile must be one `profileForChannel` would accept.
- */
-export function ringChannel(easJson, rings, channel) {
-  if (!rings?.channels || !Object.hasOwn(rings.channels, channel)) return undefined;
-  const entry = rings.channels[channel];
-  const where = `${RING_CHANNELS} channels["${channel}"]`;
-  if (!RING_NAME.test(channel)) return { error: `${where}: a ring channel's name is lower-case letters, digits and dashes.` };
-  const ring = entry?.ring;
-  if (typeof ring !== "string" || !RING_NAME.test(ring)) {
-    return { error: `${where} needs a "ring": lower-case letters, digits and dashes.` };
-  }
-  const profileName = entry?.profile;
-  const profile = typeof profileName === "string" ? easJson?.build?.[profileName] : undefined;
-  if (!profile?.channel) {
-    return { error: `${where} names build profile "${profileName}", which ${EAS_JSON} has no channel for.` };
-  }
-  const owner = Object.entries(easJson.build).find(([, p]) => p?.channel === channel);
-  if (owner) return { error: `${where}: channel ${channel} is already build.${owner[0]}'s own channel in ${EAS_JSON}.` };
-  const base = profileForChannel(easJson, profile.channel);
-  if (base.error) return base;
-  return { name: base.name, profile: base.profile, ring };
-}
-
-/** The parsed ring file, `{ channels: {} }` when there is none, or `{ error }`. */
-export function readRings(readFile) {
-  let text;
-  try {
-    text = readFile(RING_CHANNELS);
-  } catch {
-    return { channels: {} };
-  }
-  try {
-    const parsed = JSON.parse(text);
-    if (!parsed || typeof parsed.channels !== "object" || parsed.channels === null || Array.isArray(parsed.channels)) {
-      return { error: `${RING_CHANNELS} must be an object with "channels".` };
-    }
-    return parsed;
-  } catch (error) {
-    return { error: `${RING_CHANNELS} is malformed: ${error.message}` };
-  }
 }
 
 /**
@@ -599,11 +549,10 @@ export function prepareUpdate(
     return { ok: false, errors };
   }
   const easJson = JSON.parse(readFile(EAS_JSON));
-  const rings = readRings(readFile);
-  if (rings.error) return { ok: false, errors: [...errors, rings.error] };
-  const match = ringChannel(easJson, rings, parsed.channel) ?? profileForChannel(easJson, parsed.channel);
+  const ringProfile = Object.hasOwn(RING_CHANNELS, parsed.channel) ? RING_CHANNELS[parsed.channel] : undefined;
+  const match = profileForChannel(easJson, ringProfile ? easJson.build?.[ringProfile]?.channel : parsed.channel);
   if (match.error) return { ok: false, errors: [...errors, match.error] };
-  const { name: profileName, profile, ring } = match;
+  const { name: profileName, profile } = match;
   let outArgs = args;
   if (parsed.environment === undefined) {
     outArgs = [...args, "--environment", profile.environment];
@@ -614,11 +563,8 @@ export function prepareUpdate(
     );
   }
   const notes = [];
-  if (ring) {
-    notes.push(
-      `Channel ${parsed.channel} is the ${ring} ring of build.${profileName}: it publishes with that profile's env and checks, ` +
-        `and ${RING_ENV}=${ring}. Only a ${profileName} binary switched to it reads it.`,
-    );
+  if (ringProfile) {
+    notes.push(`Channel ${parsed.channel} is a release ring of build.${profileName}: only a ${profileName} binary that asked for it reads it.`);
   }
   let stagingRuntimeValue;
   if (profileName === "production") {
@@ -654,16 +600,6 @@ export function prepareUpdate(
       ],
     };
   }
-  // Stored in EAS, the ring's name would reach every channel of that environment, not just the ring.
-  if ((pulled.names ?? Object.keys(pulled.vars)).includes(RING_ENV)) {
-    return {
-      ok: false,
-      errors: [
-        `${RING_ENV} is stored in the ${profile.environment} EAS environment, so every channel's bundle would claim a ring. ` +
-          `The guard sets it for a ring channel from ${RING_CHANNELS}: delete the EAS variable.`,
-      ],
-    };
-  }
   // A build takes eas.json's value when both set a name (eas-cli build/evaluateConfigWithEnvVarsAsync)
   // and an update's export takes EAS's, so a difference would make the bundle disagree with its binary.
   const conflicts = Object.entries(profile.env ?? {}).filter(([k, v]) => k in pulled.vars && pulled.vars[k] !== v);
@@ -687,13 +623,11 @@ export function prepareUpdate(
   // Always the computed value: one inherited from the shell could name another commit's natives.
   if (stagingRuntimeValue) outEnv[STAGING_RUNTIME_ENV] = stagingRuntimeValue;
   else delete outEnv[STAGING_RUNTIME_ENV];
-  if (ring) outEnv[RING_ENV] = ring;
-  else delete outEnv[RING_ENV];
   if (stripped.length) notes.push(`Dropped from your shell for this run: ${stripped.join(", ")}.`);
   for (const [k, v] of Object.entries(profile.env ?? {})) notes.push(`${k}=${v} (from ${EAS_JSON} build.${profileName}.env)`);
   const fromEas = Object.keys(pulled.vars);
   notes.push(`From the ${profile.environment} EAS environment: ${fromEas.length ? fromEas.join(", ") : "nothing"}.`);
-  return { ok: true, args: outArgs, env: outEnv, notes, profileName, ring };
+  return { ok: true, args: outArgs, env: outEnv, notes, profileName };
 }
 
 /**

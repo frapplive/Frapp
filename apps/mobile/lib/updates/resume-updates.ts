@@ -57,7 +57,7 @@ export interface UpdatesPort {
   /** Is a downloaded update waiting to run? Read live, never cached. */
   isUpdatePending(): boolean;
   /** Ask the server for a newer update and download it when there is one. */
-  checkAndFetch(): Promise<void>;
+  checkAndFetch(): Promise<unknown>;
   /** Restart the JS into the downloaded update. */
   reload(): Promise<void>;
 }

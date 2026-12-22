@@ -174,7 +174,7 @@ export function expectedDeploymentTarget(target) {
  * `GET /v13/deployments/{idOrUrl}` accepts a hostname, which is what
  * `vercel deploy` gives us. Resolving it to an id immediately is worth the one
  * extra call: the id is what the poll loop, the run log and
- * `ensure-vercel-staging-alias.mjs` all key on, and a hostname is not stable
+ * `assign-vercel-alias.mjs` all key on, and a hostname is not stable
  * vocabulary for any of them.
  */
 export async function resolveDeploymentByHost({

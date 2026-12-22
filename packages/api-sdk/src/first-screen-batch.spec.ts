@@ -743,9 +743,9 @@ describe("first-screen batching", () => {
   });
 
   it("batches /v1/users/me/new-frapp in the shell layer with gate and shell reads", async () => {
-    expect(bootstrapSectionFor("GET", "/v1/users/me/new-frapp", undefined)).toBe(
-      "new_frapp_preview",
-    );
+    expect(
+      bootstrapSectionFor("GET", "/v1/users/me/new-frapp", undefined),
+    ).toBe("new_frapp_preview");
     const fetchMock = stubFetch((include) =>
       json(
         Object.fromEntries(include.map((section) => [section, { section }])),
@@ -816,5 +816,27 @@ describe("first-screen batching", () => {
       "/v1/bootstrap?include=new_frapp_preview,chapters",
       "/v1/users/me/new-frapp",
     ]);
+  });
+
+  it("batches /v1/users/me/release-ring in the shell layer", async () => {
+    const fetchMock = stubFetch((include) =>
+      json(
+        Object.fromEntries(include.map((section) => [section, { section }])),
+      ),
+    );
+    const api = client({ token: "token-release-ring" });
+
+    const [ring] = await Promise.all([
+      api.GET("/v1/users/me/release-ring"),
+      api.GET("/v1/chapters/current"),
+      api.GET("/v1/channels"),
+      api.GET("/v1/channels/unread"),
+    ]);
+
+    expect(urlsOf(fetchMock)).toEqual([
+      "/v1/bootstrap?include=release_ring,current_chapter",
+      "/v1/bootstrap?include=channels,channel_unread",
+    ]);
+    expect(ring.data).toEqual({ section: "release_ring" });
   });
 });

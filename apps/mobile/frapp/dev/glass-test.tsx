@@ -44,8 +44,7 @@ import { touchReach } from "../ui/touch";
  * The numbers stay on screen and can be copied.
  *
  * A developer's screen: Profile's gear lists it, and its route opens it, only
- * on a build for development or for the ring proof's tester
- * (`TestScreenGate`, #8191). Deleted once #3545 has its answer
+ * on a build for development (`TestScreenGate`, #8191). Deleted once #3545 has its answer
  * and the Glass primitive (#6446) draws whichever mode won.
  */
 

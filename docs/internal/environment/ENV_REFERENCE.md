@@ -281,8 +281,6 @@ A hosted build takes these from its profile in `apps/mobile/eas.json` and from t
 | `EXPO_PUBLIC_SENTRY_DSN` | EAS; `eas.json` for staging | The `frapp-mobile` project's DSN. Give it Plain text or Sensitive visibility: publishing a production update needs to read it |
 | `EXPO_PUBLIC_SENTRY_ENVIRONMENT` | `eas.json` | Sentry's environment tag |
 | `EXPO_PUBLIC_POSTHOG_KEY`, `EXPO_PUBLIC_POSTHOG_HOST` | EAS | Unset key, no analytics |
-| `EXPO_PUBLIC_FRAPP_RING` | set by `npm run eas -- update` for a ring | Which ring an update is for. Never store it in EAS: the update refuses if you do |
-| `EXPO_PUBLIC_RING_PROOF_USER_ID` | EAS `preview` only | The one account that sees the ring test screen. Temporary ([#7638](https://github.com/frapplive/Frapp/issues/7638)) |
 | `EXPO_PUBLIC_WEB_SECURE_STORE` | laptop only | `1` stores the session in the browser for the local web demo. Never in a hosted build |
 | `GOOGLE_SERVICES_JSON` | EAS File variable, `production` and `preview` | Firebase's Android config; a production Android build stops without it. Give it Plain text or Sensitive visibility: GitHub's runners can't read a Secret one. A laptop uses `apps/mobile/google-services.json`, which is never committed |
 | `SENTRY_AUTH_TOKEN` | EAS, Secret; GitHub `automation` | See below |

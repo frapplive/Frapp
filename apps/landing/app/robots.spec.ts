@@ -28,7 +28,10 @@ describe("search indexing switches", () => {
   it("lists the landing and hides the web app", () => {
     expect(SEARCH_INDEXING).toEqual({ landing: true, web: false });
     expect(searchRobotsMetadata("landing")).toBeUndefined();
-    expect(searchRobotsMetadata("web")).toEqual({ index: false, follow: false });
+    expect(searchRobotsMetadata("web")).toEqual({
+      index: false,
+      follow: false,
+    });
     expect(searchIndexingHeaders("landing")).toEqual([]);
     expect(searchIndexingHeaders("web")).toEqual(HIDDEN_HEADERS);
   });
@@ -45,9 +48,18 @@ describe("search indexing switches", () => {
 
   it("the web app still sends noindex, nofollow on every path", async () => {
     // Among the app's headers: it also sends its Content-Security-Policy
-    // (apps/web/lib/content-security-policy.js).
+    // (apps/web/lib/content-security-policy.js). Each rule comes in two, which
+    // cover every request a build answers: a browser not on beta, and the
+    // beta build's own address (apps/web/lib/release-ring.js).
+    const beta = { type: "cookie", key: "frapp_ring", value: "beta" };
+    const betaHost = { type: "host", value: "beta.app.frapp.live" };
     expect(await (await nextConfig("web")).headers()).toEqual(
-      expect.arrayContaining(HIDDEN_HEADERS),
+      expect.arrayContaining(
+        HIDDEN_HEADERS.flatMap((rule) => [
+          { ...rule, missing: [beta] },
+          { ...rule, has: [betaHost] },
+        ]),
+      ),
     );
   });
 
@@ -78,6 +90,7 @@ describe("robots.txt", () => {
   });
 
   it("lists every sitemap URL on the served host", () => {
-    for (const { url } of sitemap()) expect(url.startsWith("https://www.frapp.live/")).toBe(true);
+    for (const { url } of sitemap())
+      expect(url.startsWith("https://www.frapp.live/")).toBe(true);
   });
 });

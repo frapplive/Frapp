@@ -7,8 +7,7 @@ import { color } from "@/frapp/theme";
 /**
  * The glass test (#3545): measures on a real phone whether the new Frapp's
  * glass bars can blur what scrolls under them, deleted once it has its
- * answer. For a build for development or the ring proof's tester; any other
- * member is sent home (#8191). It draws its own bars, so it keeps clear of
+ * answer. For a build for development; anyone else is sent home (#8191). It draws its own bars, so it keeps clear of
  * the status bar and the home indicator here; every other new screen is a
  * `Screen`.
  */
