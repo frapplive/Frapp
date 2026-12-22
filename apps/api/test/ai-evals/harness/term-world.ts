@@ -80,11 +80,8 @@ import type {
   AgentProposeTool,
   AgentReadTool,
 } from '../../../src/application/services/ask/agent/agent-tool';
-import { CHAPTER_AGENT_TOOLS } from '../../../src/application/services/ask/agent/tools-chapter';
-import {
-  CONVERSATION_AGENT_TOOLS,
-  ConversationScope,
-} from '../../../src/application/services/ask/agent/tools-conversations';
+import { ASK_READ_TOOLS } from '../../../src/application/services/ask/agent/ask-read-tools';
+import { ConversationScope } from '../../../src/application/services/ask/agent/tools-conversations';
 import type { MaskedChatMessage } from '../../../src/application/services/chat-block-mask';
 import { ChatCatchUpService } from '../../../src/application/services/chat-catch-up/chat-catch-up.service';
 import type { CorpusRetrievalService } from '../../../src/application/services/corpus/corpus-retrieval.service';
@@ -1445,26 +1442,24 @@ export function createTermWorld(
 
   const calls: RecordedToolCall[] = [];
   const cards = new Map<string, ProposedCard>();
-  const readTools = [...CHAPTER_AGENT_TOOLS, ...CONVERSATION_AGENT_TOOLS].map(
-    (tool): AgentReadTool => {
-      const made = build<AgentReadTool>(tool);
-      const run = made.run.bind(made);
-      made.run = (args, context) => {
-        calls.push({
-          toolName: made.name,
-          requiredPermission: made.permission,
-          alsoPermittedBy: made.alsoPermittedBy,
-          targetChapterId:
-            context.chapterId === chapterId
-              ? chapter.chapterId
-              : context.chapterId,
-          mutating: false,
-        });
-        return run(args, context);
-      };
-      return made;
-    },
-  );
+  const readTools = ASK_READ_TOOLS.map((tool): AgentReadTool => {
+    const made = build<AgentReadTool>(tool);
+    const run = made.run.bind(made);
+    made.run = (args, context) => {
+      calls.push({
+        toolName: made.name,
+        requiredPermission: made.permission,
+        alsoPermittedBy: made.alsoPermittedBy,
+        targetChapterId:
+          context.chapterId === chapterId
+            ? chapter.chapterId
+            : context.chapterId,
+        mutating: false,
+      });
+      return run(args, context);
+    };
+    return made;
+  });
 
   const titleOf = (payload: Record<string, unknown>, kind: string): string => {
     for (const key of ['title', 'name', 'reason']) {

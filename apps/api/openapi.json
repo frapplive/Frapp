@@ -24278,6 +24278,44 @@
         ]
       }
     },
+    "/v1/activity/needs-you": {
+      "get": {
+        "description": "The chat half of Needs you on Channels (`spec/behavior/activity.md` § Needs you on Channels). `asks`: open polls, sign-up sheets, headcounts and forms from others, in channels the caller can read, that they haven’t answered; soonest to close first, those with no closing time last, at most 25. A card with no closing time is left out once it is 14 days old, and one the caller hid (`PUT /v1/activity/snoozes`) while that lasts. Polls are left out while the chapter has Polls off. `reminders`: the caller’s own message reminders, due ones newest first, then waiting ones soonest first. The caller’s tasks are not here; `GET /v1/tasks` serves them.",
+        "operationId": "ActivityController_getNeedsYou_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NeedsYouDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get what waits on the caller in chat",
+        "tags": [
+          "Activity"
+        ]
+      }
+    },
     "/v1/activity/archive": {
       "get": {
         "deprecated": true,
@@ -33852,7 +33890,8 @@
               "role_picker",
               "find_time",
               "minutes",
-              "bid_accepted"
+              "bid_accepted",
+              "rush_signups"
             ],
             "description": "The kind whose override was cleared. Wider than the settable set on purpose — see the DELETE route."
           },
@@ -33898,7 +33937,7 @@
               "all",
               "mentions"
             ],
-            "description": "every = \"Every message\", where every member starts: every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported and ask_answer kinds stay off. all = \"Each channel's default\": each channel at its own default. mentions = \"Mentions and DMs only\": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins."
+            "description": "every = \"Every message\", where every member starts: every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported, ask_answer and rush_signups kinds stay off. all = \"Each channel's default\": each channel at its own default. mentions = \"Mentions and DMs only\": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins."
           }
         },
         "required": [
@@ -34465,7 +34504,8 @@
               "role_picker",
               "find_time",
               "minutes",
-              "bid_accepted"
+              "bid_accepted",
+              "rush_signups"
             ],
             "nullable": true,
             "description": "Null on rows written before the column existed; read as 'text'."
@@ -34937,7 +34977,8 @@
               "role_picker",
               "find_time",
               "minutes",
-              "bid_accepted"
+              "bid_accepted",
+              "rush_signups"
             ]
           },
           "gif": {
@@ -35147,7 +35188,8 @@
               "role_picker",
               "find_time",
               "minutes",
-              "bid_accepted"
+              "bid_accepted",
+              "rush_signups"
             ],
             "nullable": true,
             "description": "Null on rows written before the column existed; read as 'text'."
@@ -41762,7 +41804,8 @@
               "role_picker",
               "find_time",
               "minutes",
-              "bid_accepted"
+              "bid_accepted",
+              "rush_signups"
             ],
             "nullable": true,
             "description": "Null on rows written before the column existed; read as 'text'."
@@ -48502,6 +48545,31 @@
           "created_at"
         ]
       },
+      "RushSignUpDto": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When they first signed up; sending the form again doesn’t move it."
+          },
+          "class_year": {
+            "type": "number",
+            "nullable": true,
+            "description": "From their newest submission, as with the referrer."
+          },
+          "referrer_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who referred them: the member the form matched, else the name as they typed it."
+          }
+        },
+        "required": [
+          "at",
+          "class_year",
+          "referrer_name"
+        ]
+      },
       "RushPipelineCandidateDto": {
         "type": "object",
         "properties": {
@@ -48644,6 +48712,16 @@
             "nullable": true,
             "description": "The other prospect of the same name, one added by hand and one from the sign-up form, until a member merges them or says they are different people (`/v1/rush/candidates/{id}/form/namesake`). Null for everyone else."
           },
+          "sign_up": {
+            "nullable": true,
+            "description": "Their sign-up on the interest form, one merged into a prospect added by hand too. Null for one who never signed up, or deleted their information.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RushSignUpDto"
+              }
+            ]
+          },
           "bid_state": {
             "type": "string",
             "enum": [
@@ -48747,6 +48825,7 @@
           "follow_up_user_id",
           "follow_up_user_name",
           "possible_duplicate_id",
+          "sign_up",
           "bid_state",
           "bid_extended_at",
           "bid_extended_by_name",
@@ -49081,7 +49160,7 @@
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "Where an interest-form submission’s candidate card is posted, and a bid’s yes (#6561). Null posts none."
+            "description": "Where the day’s sign-ups card is posted (#5985), and a bid’s yes (#6561). Null posts neither."
           },
           "new_member_class_id": {
             "type": "string",
@@ -49248,6 +49327,10 @@
             "format": "uuid",
             "nullable": true,
             "description": "The new owner, or null to leave the prospect unowned. Claiming an unowned prospect or letting go of your own needs `rush:add`; anything else needs `rush:manage`."
+          },
+          "only_if_unowned": {
+            "type": "boolean",
+            "description": "Take the prospect only while nobody owns them, for a caller who saw nobody there: 409 when someone claimed them since, with `rush:manage` too."
           }
         },
         "required": [
@@ -51806,7 +51889,8 @@
               "role_picker",
               "find_time",
               "minutes",
-              "bid_accepted"
+              "bid_accepted",
+              "rush_signups"
             ],
             "nullable": true,
             "description": "Null on rows written before the column existed; read as 'text'."
@@ -54252,6 +54336,98 @@
         },
         "required": [
           "events"
+        ]
+      },
+      "NeedsYouAskDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "poll",
+              "signup",
+              "headcount",
+              "form"
+            ],
+            "description": "`signup` for a sign-up sheet of slots, `headcount` for a Going / Can’t make it sign-up. Hidden as `poll`, `signup` (the two sign-ups) or `form` on `PUT /v1/activity/snoozes`."
+          },
+          "message_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The chat message that is the card, where it is answered."
+          },
+          "thread_root_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Set when the card is a thread reply, which the channel’s timeline doesn’t show: opening the row opens this thread."
+          },
+          "channel_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "channel_name": {
+            "type": "string",
+            "description": "The channel’s name. A direct message’s is server-generated, so label those from `channel_type`."
+          },
+          "channel_type": {
+            "type": "string",
+            "enum": [
+              "PUBLIC",
+              "PRIVATE",
+              "ROLE_GATED",
+              "DM",
+              "GROUP_DM"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "description": "The poll’s question, or the card’s title."
+          },
+          "closes_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When it stops taking answers. Null for a card with no end time."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "kind",
+          "message_id",
+          "thread_root_id",
+          "channel_id",
+          "channel_name",
+          "channel_type",
+          "title",
+          "closes_at",
+          "created_at"
+        ]
+      },
+      "NeedsYouDto": {
+        "type": "object",
+        "properties": {
+          "asks": {
+            "description": "The chat cards waiting on the caller’s answer, soonest to close first and those with no closing time last, at most 25.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NeedsYouAskDto"
+            }
+          },
+          "reminders": {
+            "description": "The caller’s message reminders: due ones newest first, then waiting ones soonest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityReminderDto"
+            }
+          }
+        },
+        "required": [
+          "asks",
+          "reminders"
         ]
       },
       "ActivityArchiveDto": {

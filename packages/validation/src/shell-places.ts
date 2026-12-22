@@ -159,6 +159,20 @@ export function mayOpenChapterSettings(
   );
 }
 
+/**
+ * What the sections over the channel list may read (#8304, #8301): events
+ * for Now and Up next, and the member's tasks for Needs you. Each needs its
+ * own module on, and a council has neither.
+ */
+export function channelsHomeReads({ enabledModules, kind }: ShellAccess): {
+  events: boolean;
+  tasks: boolean;
+} {
+  const has = (key: string) =>
+    kind !== "council" && isModuleEnabled(enabledModules, key);
+  return { events: has("events"), tasks: has("tasks") };
+}
+
 /** Whether this member has this place, in this space. */
 export function hasShellPlace(place: ShellPlace, access: ShellAccess): boolean {
   const { permissions, enabledModules } = access;

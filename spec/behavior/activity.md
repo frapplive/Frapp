@@ -8,7 +8,8 @@ This file owns the reads behind the page, `GET /v1/activity`, its
 [standing](#standing), `GET /v1/activity/standing`, the standing's list of
 [required events](#required-events), `GET /v1/activity/required-events`, its [recap](#recap),
 `GET /v1/activity/recap`, what is [on now](#now),
-`GET /v1/activity/now`, and what the caller
+`GET /v1/activity/now`, what [needs the member](#needs-you-on-channels) over the channel list,
+`GET /v1/activity/needs-you`, and what the caller
 [gave out](#given-by-you), `GET /v1/activity/given`. The page itself (where it sits, how
 a row opens chat's own card to act in place) is
 [`../ui/web-dashboard/README.md` § Activity](../ui/web-dashboard/README.md#activity) on web, and
@@ -191,45 +192,43 @@ page on both clients. See [Week](#week).
 
 ## Now
 
-`GET /v1/activity/now` is the events on right now for the member, the Now card at the top of Chat
-home and Activity on the phone, and of the chat rail and Activity on the web
-([#5777](https://github.com/pdcarlson/Frapp/issues/5777)). Paul sat in Recruitment Meetings on
-2026-11-19, checked in, and no screen said it was on: Chat's Up next had moved on to the next start,
-and Activity counted his check-in as the event done. Now is the one answer to "what's on right now",
-the way Teams puts a bar over a meeting's chat and Discord keeps a live voice channel at the top of
-the sidebar. It is a separate, small read, so Chat home doesn't load the whole of `GET /v1/activity`.
+`GET /v1/activity/now` is what is on right now for the member. Both apps show it over the channel
+list, in the place of Up next, a row for each event. It exists because Paul sat in a meeting on
+2026-11-19 with no screen saying it was on
+([#5777](https://github.com/pdcarlson/Frapp/issues/5777),
+[#8304](https://github.com/frapplive/Frapp/issues/8304)).
 
-- **An event is on** from when its check-in opens (its start less `check_in_opens_minutes`, or the
-  default lead) until its end, not at the end and not in check-in's grace after it (`eventOnAt` in
-  `@repo/validation`). Checking in doesn't end it.
-- **Which events**: those the member is invited to that are required for them, that they checked
-  in to, or that they made, and for a holder of `events:update` every event on, invited or not,
-  since they are the ones asked where the meeting is (one that doesn't invite them offers no
-  check-in). Never one the member is excused from. An optional event a member hasn't touched stays
-  in To do with its Check in.
-- **Checked in** is an attendance row marked present or late, read once for the events on, with its
-  time (`checked_in_at`). The read makes no per-event reads, since every open Chat makes it.
-- **Order and size**: checked in first, then the latest start, at most 5
-  (`EVENTS_NOW_LIMIT`). The card shows the first and says "+N more on now" under it.
-- **Each row is an Activity event row** (`ActivityEventDto`), read through the events module under
-  its own rule for who may see an event. The read requires `members:view`, and returns nothing
-  while the chapter has the events module off.
-- **The clients re-read it every minute**, drop a row at its end between reads, and re-read it
-  after the member checks in (`useCheckIn`), so the card says "Checked in" at once.
-- **No row twice**: while an event leads the Now card, Activity's To do and the phone's Frapp card
-  leave it out (`nowCardEventIds`). The week ring still counts it. (The week strip and the week
-  card's Next, which also left it out, went in #5779.)
-  One under "+N more on now" keeps its row and its Check in, since the card doesn't open it.
-- **Happening now** on Activity means the same window: an event in check-in's grace after its end
-  still offers Check in, under its day, but no longer says it is happening.
-- **Activity shows Now while its own read loads or fails**, since Now has its own read.
-- **The card indicates rather than narrates**: "Now · until 10:25 PM", the name, then the member's
-  own state ("Checked in 9:24 PM" from the row's `checked_in_at`, or "Check-in is open") and where. It opens the event. With nothing on, it
-  draws nothing.
-- **The event's own page** carries the same words as a pill under its title: "Now · until 10:25 PM"
-  while on, "Ended 10:25 PM" for the rest of that day (`eventNowPill` in `@repo/hooks`).
-  Its when line stops saying "Tonight" once the event has ended, and says "Today" instead
-  (`formatEventWindow` in `@repo/formatting`).
+- **The read starts early, the row does not.** The read serves an event from when its check-in
+  opens, because the store builds already out offer Check in from it. The apps wait for the start,
+  so nothing says an event is on before it is.
+- **An event ends at its end**, not after check-in's grace, and checking in doesn't end it.
+- **Which events**: those the member is invited to that are required for them, that they checked in
+  to, or that they made; and for a holder of `events:update` every event on, since they are the ones
+  asked where the meeting is. Never one the member is excused from.
+- **No Check in here.** Taking attendance is the organizer's job, so the row only shows the
+  member's own mark once it is taken (Paul, 2026-12-21).
+- **Up next waits until what is on is known**, so it never shows for a moment over an event that
+  is on.
+
+## Needs you on Channels
+
+What waits on the member, over the channel list on both apps
+([#8301](https://github.com/frapplive/Frapp/issues/8301)): their own tasks overdue or due today,
+the polls, sign-ups, headcounts and forms they haven't answered, and their due reminders.
+
+- `GET /v1/activity/needs-you` serves the chat half. Tasks are left out of it because both apps
+  already hold them. Which card waits on whom is the rule under
+  [Polls and channel access](#polls-and-channel-access) and [Sign-ups and forms](#sign-ups-and-forms),
+  so the list never becomes a way around a channel's access.
+- **A card with no closing time asks for 14 days.** Nothing ends such a card, so without this every
+  old poll a member skipped would stay for good.
+- **Hide is a [snooze](#snooze) at its longest, 90 days.** The card stays open in its channel, so
+  hiding answers nothing.
+- **A failed read fails whole**, unlike the page's sections: a client keeps the list it has, where
+  half a list would read as answered.
+- Reminders still to come are not counted, because nothing is asked of the member yet.
+- Folding it is kept with the sidebar's folds, under the key `needs-you`.
+- A council has no tasks or events, so it shows only what its chat asks.
 
 ## Cards
 

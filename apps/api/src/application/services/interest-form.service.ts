@@ -84,6 +84,7 @@ import { EMAIL_SEND_CONCURRENCY, mapWithConcurrency } from './email-send-pool';
 import { NotificationService } from './notification.service';
 import { hashCodeIp, hashSchoolCode } from './school.service';
 import { RbacService } from './rbac.service';
+import { RushSignupsCardService } from './rush-signups-card.service';
 
 /** The officer's view of the form on the Recruitment module page. */
 export interface InterestFormSettingsView {
@@ -302,6 +303,7 @@ export class InterestFormService {
     private readonly rbac: RbacService,
     private readonly notifications: NotificationService,
     private readonly config: ConfigService,
+    private readonly signupsCard: RushSignupsCardService,
   ) {}
 
   // The chapter's side ---------------------------------------------------------
@@ -933,6 +935,11 @@ export class InterestFormService {
       displayName: result.display_name ?? input.first_name,
       created: result.candidate_created === true,
     });
+    await this.cardSignUp(
+      chapter.id,
+      result.candidate_id,
+      result.submission_id,
+    );
     const council = result.council_id
       ? await this.chapters.findById(result.council_id).catch(() => null)
       : null;
@@ -1015,6 +1022,36 @@ export class InterestFormService {
         level: 'warning',
         site: 'interest-form-notify',
         message: `Could not tell chapter ${chapter.id} about a form submission`,
+        error,
+      });
+    }
+  }
+
+  /**
+   * Puts a sign-up on its day's card (#5985), at the time the database
+   * stored it, so one made just before midnight goes on the day both apps
+   * list it under. Only a prospect's first stored submission is a sign-up:
+   * sending the form again changes answers, not who signed up, while one
+   * who withdrew, whose submissions are deleted, signs up anew. Never
+   * throws: the submission stands without the card.
+   */
+  private async cardSignUp(
+    chapterId: string,
+    candidateId: string,
+    submissionId: string | undefined,
+  ): Promise<void> {
+    try {
+      const first = await this.forms.findFirstSubmission(
+        chapterId,
+        candidateId,
+      );
+      if (!first || first.id !== submissionId) return;
+      await this.signupsCard.addSignUp(chapterId, new Date(first.created_at));
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'interest-form-signups-card',
+        message: `Could not read chapter ${chapterId}'s new sign-up for its card`,
         error,
       });
     }

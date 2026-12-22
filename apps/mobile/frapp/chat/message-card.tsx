@@ -14,6 +14,7 @@ import type { RowKit } from "./row-kit";
 import { PollCard } from "./poll-card";
 import { RolePickerCard } from "./role-picker-card";
 import { RushCard } from "./rush-card";
+import { RushSignupsCard } from "./rush-signups-card";
 import { SharedEventCard } from "./shared-event-card";
 import { SignupCard } from "./signup-card";
 import { TaskCard } from "./task-card";
@@ -25,8 +26,8 @@ import { TaskCard } from "./task-card";
  * Frapp answer, a points change, logged hours, a role picker, a rush
  * candidate and an announcement (`readDrawnCard`); a document sent with Send
  * in chat (#8187); and an event that leaves people out, drawn from each
- * reader's own read (#8279). Every other kind, and one
- * of these whose payload doesn't read, keeps its one line. Minutes are the
+ * reader's own read (#8279), as the day's sign-ups are (#5985). Every other
+ * kind, and one of these whose payload doesn't read, keeps its one line. Minutes are the
  * one card that draws the sender's note above it (`minutesCardNote`, in the
  * row).
  */
@@ -35,6 +36,7 @@ export function MessageCard({
   card,
   kit,
   onChip = null,
+  onHold,
 }: {
   message: ChatMessage;
   card: DrawnCard;
@@ -44,6 +46,11 @@ export function MessageCard({
    * hold), for the cards that draw a message's words: an announcement.
    */
   onChip?: ChipPress | null;
+  /**
+   * The row's press and hold, for a card that is rows its reader presses: a
+   * hold on one still opens the message's sheet.
+   */
+  onHold?: () => void;
 }) {
   const confirmed = message._status === "confirmed";
   switch (card.kind) {
@@ -77,6 +84,14 @@ export function MessageCard({
       return <RolePickerCard payload={card.payload} confirmed={confirmed} />;
     case "rush":
       return <RushCard payload={card.payload} confirmed={confirmed} />;
+    case "rush_signups":
+      return (
+        <RushSignupsCard
+          messageId={message.id}
+          payload={card.payload}
+          onHold={onHold}
+        />
+      );
     case "announcement":
       return (
         <AnnouncementCard

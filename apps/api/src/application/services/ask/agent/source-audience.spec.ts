@@ -49,13 +49,16 @@ const AUDIENCES: Record<string, string[]> = {
   'tools-conversations/read-channel.tool.ts': [],
   'tools-conversations/read-document.tool.ts': [],
   'tools-conversations/search-messages.tool.ts': [],
+  // Public pages, the same for everyone.
+  'tools-help/search-help.tool.ts': ['chapter'],
 };
 
 describe('who a tool says may open its sources', () => {
-  const files = ['tools-chapter', 'tools-conversations'].flatMap((folder) =>
-    readdirSync(join(__dirname, folder))
-      .filter((file) => file.endsWith('.tool.ts'))
-      .map((file) => `${folder}/${file}`),
+  const files = ['tools-chapter', 'tools-conversations', 'tools-help'].flatMap(
+    (folder) =>
+      readdirSync(join(__dirname, folder))
+        .filter((file) => file.endsWith('.tool.ts'))
+        .map((file) => `${folder}/${file}`),
   );
 
   it('lists every tool file', () => {

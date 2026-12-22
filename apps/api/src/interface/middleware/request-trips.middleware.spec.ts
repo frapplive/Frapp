@@ -37,8 +37,8 @@ class ReadingGuard implements CanActivate {
   }
 }
 
-/** The slow route: told when a request arrives, answering only when let go. */
-const slow = { arrived: () => {}, letGo: () => {} };
+/** The held request: `begun` once its handler runs, which ends on `release`. */
+const held = { begun: () => {}, release: () => {} };
 
 @Controller('things')
 class ThingsController {
@@ -54,9 +54,10 @@ class ThingsController {
 
   @Get('slow/:thingId')
   async slow(): Promise<{ ok: true }> {
-    const answer = new Promise<void>((resolve) => (slow.letGo = resolve));
-    slow.arrived();
-    await answer;
+    await new Promise<void>((resolve) => {
+      held.release = resolve;
+      held.begun();
+    });
     return { ok: true };
   }
 }
@@ -185,19 +186,19 @@ describe('requestTripsMiddleware feeding the speed recorder (#7512)', () => {
     const server = app.getHttpServer() as http.Server;
     if (!server.listening) await new Promise<void>((r) => server.listen(0, r));
     const { port } = server.address() as AddressInfo;
-    // In order, never by the clock: a busy machine can take longer than any
-    // fixed wait to receive the request, and then counts it as answered.
-    const arrived = new Promise<void>((resolve) => (slow.arrived = resolve));
+    // Hang up only once the handler is running, and look until the server has
+    // noticed: on a busy machine either can take longer than any fixed wait.
+    const begun = new Promise<void>((resolve) => (held.begun = resolve));
     const req = http.get({ port, path: '/v1/things/slow/1' });
-    req.on('error', () => {});
-    await arrived;
+    req.on('error', () => undefined);
+    await begun;
     req.destroy();
     let route: RouteMinute | undefined;
-    for (let tries = 0; !route && tries < 400; tries += 1) {
-      await wait(10);
+    for (let tries = 0; !route && tries < 200; tries += 1) {
+      await wait(20);
       route = routes().get('GET /v1/things/slow/:thingId');
     }
-    slow.letGo();
+    held.release();
     expect(route?.calls).toEqual([0, 0, 1, 0]);
   });
 

@@ -1,7 +1,8 @@
 import { sortRushStages } from "@repo/validation";
 import type { RushPipelineAccess, RushStageView } from "./rush-pipeline";
 import type { RushPipelineCandidate } from "./use-rush-pipeline";
-import { rushRowMark, RUSH_FIELD_WORDS } from "./rush-work";
+import { rushOwnerProblem, rushRowMark, RUSH_FIELD_WORDS } from "./rush-work";
+import { errorCopy } from "./error-copy";
 
 /**
  * Recruitment's List (#5924, R14List, step 3G2 of #6457): its sort, who a
@@ -198,6 +199,11 @@ export const RUSH_LIST_WORDS = {
   giveTo: "Give to",
   /** A member's row in Give to when it is the viewer. */
   you: (name: string) => `${name} (you)`,
-  /** The toast's lead when Give to is refused. */
-  giveFailed: (prospect: string) => `Couldn't change ${prospect}'s owner`,
 } as const;
+
+/** The toast when an owner change made away from their page is refused. */
+export function rushGiveFailedLine(prospect: string, error: unknown): string {
+  return `Couldn't change ${prospect}'s owner. ${
+    rushOwnerProblem(error) ?? errorCopy(error)
+  }`;
+}

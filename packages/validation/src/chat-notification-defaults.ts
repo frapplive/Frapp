@@ -32,8 +32,8 @@ export type ChatNotificationLevel = (typeof CHAT_NOTIFICATION_LEVELS)[number];
  *   the announcements channel keep notifying.
  *
  * In all three, a level the member set on one channel still wins, and the
- * kinds that are off by design (`system_audit`, `imported`, `ask_answer`)
- * stay off.
+ * kinds that are off by design (`system_audit`, `imported`, `ask_answer`,
+ * `rush_signups`) stay off.
  *
  * No `off`: the owner dropped the switch that silenced all of chat on
  * 2026-11-06 (`notification-categories.ts` says why), and quiet hours are how

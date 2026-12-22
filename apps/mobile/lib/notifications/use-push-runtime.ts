@@ -334,8 +334,8 @@ export function usePushRuntime(): void {
     configureForegroundPresentation();
     // The Android channel is created here, not only inside
     // `requestPushPermission()`. Its other callers are onboarding's "Turn on
-    // notifications" (`components/notifications/push-ask.tsx`), the chat
-    // home's reminder, and Settings' push switch, which a member may never tap — so relying on that alone would leave the
+    // notifications" (`frapp/onboarding/join/notifications-step.tsx`), Chat's
+    // card, and Settings' push switch, which a member may never tap — so relying on that alone would leave the
     // `"default"` channel uncreated for them, while `app.json`'s plugin
     // config points FCM's `default_notification_channel_id` at it: a push
     // that names no channel, drawn by FCM while the app is in the background,

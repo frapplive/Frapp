@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MESSAGE_MENU_WORDS } from "@repo/validation";
+import { MESSAGE_MENU_WORDS, PHOTOS_COPY } from "@repo/validation";
 import type { BlockState } from "./blocks";
 import { CLOSE_FIND_TIME_CONFIRM_TITLE } from "./find-times";
 import { CLOSE_FORM_LABEL } from "./forms";
@@ -152,6 +152,25 @@ describe("messageMenuRows", () => {
       "savePhotos",
     ]);
     expect(messageMenuRows(everything(false)).main).not.toContain("savePhotos");
+  });
+
+  it("puts Copy Image between Copy text and the photo row (#8634)", () => {
+    expect(
+      messageMenuRows({
+        ...everything(false),
+        canCopyImage: true,
+        canSavePhotos: true,
+      }).main,
+    ).toEqual([
+      "reply",
+      "replyInThread",
+      "copyText",
+      "copyImage",
+      "savePhotos",
+    ]);
+    expect(messageMenuRows(everything(false)).main).not.toContain("copyImage");
+    expect(MESSAGE_MENU_ROW_LABELS.copyImage).toBe(PHOTOS_COPY.copyImage);
+    expect(PHOTOS_COPY.copyImage).toBe("Copy Image");
   });
 
   it("words the photo row for each app (#7567)", () => {

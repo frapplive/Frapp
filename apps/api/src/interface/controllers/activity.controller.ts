@@ -25,6 +25,8 @@ import {
 import { ActivityService } from '../../application/services/activity.service';
 import { ActivityGivenService } from '../../application/services/activity-given.service';
 import type { ActivityGiven } from '../../application/services/activity-given.service';
+import { ActivityNeedsYouService } from '../../application/services/activity-needs-you.service';
+import type { NeedsYou } from '../../application/services/activity-needs-you.service';
 import { ActivityLinkService } from '../../application/services/activity-link.service';
 import type { ChannelLink } from '../../application/services/activity-link.service';
 import type {
@@ -67,10 +69,13 @@ import {
   ChannelLinkDto,
   ChannelLinksQueryDto,
   MarkActivityReadDto,
+  NeedsYouDto,
   SetActivityLinkStateDto,
   SnoozeActivityItemDto,
 } from '../dtos/activity.dto';
 import { VerifySessionLocally } from '../decorators/session-check.decorator';
+import { TenantKinds } from '../decorators/tenant-kinds.decorator';
+import { FreeTier } from '../decorators/subscription.decorator';
 
 /**
  * The week a client named for the standing, refused when it names anything
@@ -104,6 +109,7 @@ export class ActivityController {
     private readonly standingService: ActivityStandingService,
     private readonly recapService: ActivityRecapService,
     private readonly givenService: ActivityGivenService,
+    private readonly needsYouService: ActivityNeedsYouService,
   ) {}
 
   @Get()
@@ -152,6 +158,31 @@ export class ActivityController {
     return this.activityService.getNow(chapterId, userId, enabledModules, {
       now: new Date(),
     });
+  }
+
+  // Both kinds of tenant, and the free tier, as chat's own reminder routes: a
+  // council's channels hold polls and reminders too.
+  @Get('needs-you')
+  @TenantKinds('chapter', 'council')
+  @FreeTier()
+  @VerifySessionLocally()
+  @ApiOperation({
+    summary: 'Get what waits on the caller in chat',
+    description:
+      'The chat half of Needs you on Channels (`spec/behavior/activity.md` § Needs you on Channels). `asks`: open polls, sign-up sheets, headcounts and forms from others, in channels the caller can read, that they haven’t answered; soonest to close first, those with no closing time last, at most 25. A card with no closing time is left out once it is 14 days old, and one the caller hid (`PUT /v1/activity/snoozes`) while that lasts. Polls are left out while the chapter has Polls off. `reminders`: the caller’s own message reminders, due ones newest first, then waiting ones soonest first. The caller’s tasks are not here; `GET /v1/tasks` serves them.',
+  })
+  @ApiOkResponse({ type: NeedsYouDto })
+  async getNeedsYou(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @CurrentEnabledModules() enabledModules: Record<string, boolean> | null,
+  ): Promise<NeedsYou> {
+    return this.needsYouService.getNeedsYou(
+      chapterId,
+      userId,
+      enabledModules,
+      new Date(),
+    );
   }
 
   /**
@@ -297,7 +328,10 @@ export class ActivityController {
     await this.activityService.markRead(chapterId, userId, dto.items);
   }
 
+  // Hide in Needs you, so open to everyone `needs-you` is.
   @Put('snoozes')
+  @TenantKinds('chapter', 'council')
+  @FreeTier()
   @HttpCode(204)
   @ApiOperation({
     summary: 'Snooze an item on the caller’s Activity until a time',
@@ -322,6 +356,8 @@ export class ActivityController {
   }
 
   @Delete('snoozes')
+  @TenantKinds('chapter', 'council')
+  @FreeTier()
   @HttpCode(204)
   @ApiOperation({
     summary: 'Bring a snoozed item back on the caller’s Activity now',

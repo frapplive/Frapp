@@ -58,13 +58,12 @@ import {
   resolveAuthorLabel,
   useHouse,
   useChannelMembers,
-  reminderSetDescription,
   useChannels,
   useChapterRoster,
   useMemberDisplayNames,
   useMyPermissions,
+  useRemindMe,
   useRosterCatchUp,
-  useSetMessageReminder,
   useViewerUserId,
   useImportantMessages,
   canSetChannelBackground,
@@ -708,22 +707,7 @@ export function Conversation({
     else go(chatDeepLink(hit));
   };
 
-  const setReminder = useSetMessageReminder().mutate;
-  const remind = useCallback(
-    (messageId: string, at: Date) =>
-      setReminder(
-        { messageId, remindAt: at },
-        {
-          onSuccess: () =>
-            toast({
-              line: reminderSetDescription(at),
-              track: "conversation: reminder set description",
-            }),
-          onError: (error) => toast({ line: errorCopy(error) }),
-        },
-      ),
-    [setReminder],
-  );
+  const remind = useRemindMe(toast);
 
   // The header's ⋯ (#7899): the same rows, order and questions as the
   // conversation's own right click in the sidebar and on Messages
@@ -946,7 +930,11 @@ export function Conversation({
   );
 
   const menuOf = useCallback(
-    (message: ChatMessage, photos?: readonly ViewerImage[]) => {
+    (
+      message: ChatMessage,
+      photos?: readonly ViewerImage[],
+      pressedFileId?: string | null,
+    ) => {
       // The rules both apps share (#6997), Copy text's masking among them.
       const { actions, copyText, rows } = messageMenuInputFor(
         message,
@@ -980,6 +968,7 @@ export function Conversation({
         copyText,
         // Download (#7567): the photos of a message that is still there.
         photos: message.is_deleted ? [] : photos,
+        pressedFileId,
         sentAt: message.created_at,
         canClosePoll:
           !isAuditLog &&

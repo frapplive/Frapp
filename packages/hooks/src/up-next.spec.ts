@@ -4,14 +4,13 @@ import {
   formatDayWord,
   formatDueDate,
   formatEventTime,
-  isDueUrgent,
   selectNextEvent,
   selectNextTask,
 } from "./up-next";
 
 /**
- * Up next's whole job (today's strip, and the new chat home's card) is picking the *one* right event and the *one* right
- * task out of two unfiltered lists, so the selectors carry all of the risk.
+ * Each selector picks the *one* right event or task out of an unfiltered
+ * list, so the selectors carry all of the risk.
  *
  * Times are built from explicit local-time constructor args rather than ISO
  * strings, because the relative labels are calendar-day comparisons and an ISO
@@ -305,23 +304,6 @@ describe("formatDueDate", () => {
 
   it("returns an empty string on an unparseable date", () => {
     expect(formatDueDate("", NOW)).toBe("");
-  });
-});
-
-describe("isDueUrgent", () => {
-  it("is true only once the due time has passed (#4133)", () => {
-    expect(isDueUrgent(at(2026, 6, 1), NOW)).toBe(true);
-    expect(isDueUrgent(at(2026, 7, 16, 11), NOW)).toBe(true);
-  });
-
-  it("is false later today, tomorrow and further out", () => {
-    expect(isDueUrgent(at(2026, 7, 16, 23), NOW)).toBe(false);
-    expect(isDueUrgent(at(2026, 7, 17, 1), NOW)).toBe(false);
-    expect(isDueUrgent(at(2026, 7, 18), NOW)).toBe(false);
-  });
-
-  it("is false on an unparseable date rather than defaulting to alarm", () => {
-    expect(isDueUrgent("banana", NOW)).toBe(false);
   });
 });
 

@@ -15,6 +15,7 @@ import type { ActivityMemberReads } from '#domain/repositories/activity-item-rea
 import type { Event } from '#domain/entities/event.entity';
 import type { EventAttendance } from '#domain/entities/event-attendance.entity';
 import { SystemPermissions } from '#domain/constants/permissions';
+import { EVENTS_NOW_LIMIT } from '@repo/validation';
 
 const CHAPTER = 'chapter-1';
 const ME = 'user-me';
@@ -4110,6 +4111,26 @@ describe('ActivityService', () => {
         'late',
         'early',
       ]);
+    });
+
+    it('keeps an event under way ahead of any still to start, whatever the limit cuts', async () => {
+      const { service, eventService } = build();
+      eventService.findByChapter.mockResolvedValue([
+        on({ id: 'under-way', start_time: iso(-HOUR) }),
+        ...Array.from({ length: EVENTS_NOW_LIMIT }, (_, slot) =>
+          on({
+            id: `soon-${slot}`,
+            start_time: iso(HOUR / 4),
+            end_time: iso(2 * HOUR),
+            check_in_opens_minutes: 60,
+          }),
+        ),
+      ]);
+
+      const now = await service.getNow(CHAPTER, ME, null);
+
+      expect(now.events).toHaveLength(EVENTS_NOW_LIMIT);
+      expect(now.events[0]?.id).toBe('under-way');
     });
 
     it('reads nothing while the Events module is off', async () => {

@@ -275,7 +275,12 @@ describe("Recruitment's List (R14List)", () => {
       within(members).getByRole("menuitem", { name: "Brandon Yee" }),
     );
     expect(state.setOwner).toHaveBeenCalledWith(
-      { candidateId: "blake", ownerId: "u3", ownerName: "Brandon Yee" },
+      {
+        candidateId: "blake",
+        ownerId: "u3",
+        ownerName: "Brandon Yee",
+        onlyIfUnowned: false,
+      },
       expect.anything(),
     );
   });
@@ -296,7 +301,12 @@ describe("Recruitment's List (R14List)", () => {
       }),
     );
     expect(state.setOwner).toHaveBeenCalledWith(
-      { candidateId: "ada", ownerId: "u2", ownerName: "Adrian Soto" },
+      {
+        candidateId: "ada",
+        ownerId: "u2",
+        ownerName: "Adrian Soto",
+        onlyIfUnowned: true,
+      },
       expect.anything(),
     );
   });

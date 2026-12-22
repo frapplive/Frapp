@@ -12,6 +12,7 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { PlayMark } from "../ui/play-mark";
 import { S } from "../ui/symbol";
 import {
+  FILE_ROW_ATTRIBUTE,
   PHOTO_TILE_ATTRIBUTE,
   PhotoViewer,
   type PhotoSender,
@@ -97,7 +98,9 @@ export function MessageFiles({
             photos={media}
             refresh={async (id) => {
               const read = await refetch();
-              return read.data?.find((file) => file.id === id)?.download_url ?? null;
+              return (
+                read.data?.find((file) => file.id === id)?.download_url ?? null
+              );
             }}
             openId={openId}
             onShow={setOpenId}
@@ -112,6 +115,7 @@ export function MessageFiles({
       {files.map((file) => (
         <a
           key={file.id}
+          {...{ [FILE_ROW_ATTRIBUTE]: file.id }}
           href={file.download_url}
           target="_blank"
           rel="noreferrer"
@@ -150,7 +154,9 @@ function Photo({
 }) {
   const video = isPlayableVideo(photo.content_type);
   // A video's tile is its first frame, never the video itself.
-  const src = video ? photo.preview_url : photo.preview_url || photo.download_url;
+  const src = video
+    ? photo.preview_url
+    : photo.preview_url || photo.download_url;
   const length =
     video && photo.duration_seconds != null
       ? formatTimer(photo.duration_seconds)

@@ -74,6 +74,7 @@ describe('RushSettingsService', () => {
           new_member_role_id: null,
           contacts_role_id: null,
           card_channel_id: null,
+          card_channel_warned_at: null,
           new_member_class_id: null,
           bid_night_screen: true,
           ...row,
@@ -367,6 +368,7 @@ describe('RushSettingsService', () => {
         new_member_role_id: null,
         contacts_role_id: null,
         card_channel_id: 'recruitment',
+        card_channel_warned_at: null,
         new_member_class_id: null,
         bid_night_screen: true,
         updated_at: 'now',
@@ -379,6 +381,40 @@ describe('RushSettingsService', () => {
       await expect(service.postableCardChannel(CHAPTER)).resolves.toBeNull();
       row = { ...row, card_channel_id: null };
       await expect(service.postableCardChannel(CHAPTER)).resolves.toBeNull();
+    });
+
+    it('tells a channel that opened up apart from none (#5985)', async () => {
+      await expect(service.cardChannelCheck(CHAPTER)).resolves.toEqual({
+        status: 'none',
+      });
+      await service.save(CHAPTER, { card_channel_id: 'recruitment' }, ACTOR);
+      await expect(service.cardChannelCheck(CHAPTER)).resolves.toMatchObject({
+        status: 'postable',
+        channel: { id: 'recruitment' },
+        readerIds: [ACTOR, 'p'],
+      });
+      row = { ...row!, card_channel_id: 'open' };
+      await expect(service.cardChannelCheck(CHAPTER)).resolves.toMatchObject({
+        status: 'not_private',
+        channel: { id: 'open' },
+      });
+      // A channel since deleted is no channel, not a privacy failure.
+      row = { ...row, card_channel_id: 'missing' };
+      await expect(service.cardChannelCheck(CHAPTER)).resolves.toEqual({
+        status: 'none',
+      });
+    });
+
+    it('clears the once-only warning when the channel is picked again (#5985)', async () => {
+      await service.save(CHAPTER, { card_channel_id: 'recruitment' }, ACTOR);
+      expect(pipelineRepo.saveSettings).toHaveBeenLastCalledWith(CHAPTER, {
+        card_channel_id: 'recruitment',
+        card_channel_warned_at: null,
+      });
+      await service.save(CHAPTER, { stale_days: 5 }, ACTOR);
+      expect(pipelineRepo.saveSettings).toHaveBeenLastCalledWith(CHAPTER, {
+        stale_days: 5,
+      });
     });
   });
 });

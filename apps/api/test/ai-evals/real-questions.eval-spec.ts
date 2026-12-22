@@ -378,7 +378,7 @@ describe('the code checks', () => {
     expect(
       rules(closed, {
         ...referenceAnswer(closed),
-        text: "I couldn't find that in your chapter's documents, minutes or records.",
+        text: "I couldn't find that in your chapter's documents, minutes or records, or in Frapp's help pages.",
         refused: true,
       }),
     ).toEqual(['decline']);

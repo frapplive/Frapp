@@ -370,6 +370,8 @@ export const ASK_SOURCE_KINDS = [
    * professor, never the file's contents. A tap downloads the file.
    */
   "backwork",
+  /** One of Frapp's public help pages: how the app works, not the chapter. */
+  "help",
 ] as const;
 export type AskSourceKind = (typeof ASK_SOURCE_KINDS)[number];
 
@@ -903,9 +905,7 @@ export const ASK_COPY = {
     proposing: "Working out what that would change",
   } satisfies Record<AskStep, string>,
   not_found:
-    "I couldn't find that in your chapter's documents, minutes or records.",
-  not_found_hint:
-    "Frapp Intelligence can only answer from what your chapter has uploaded or posted in Frapp.",
+    "I couldn't find that in your chapter's documents, minutes or records, or in Frapp's help pages.",
   /** Under an answer in Frapp's own words (`AskAnswer.own_words`). */
   own_words: "Frapp's own words, not from your chapter's records.",
   refused: "Frapp Intelligence can't help with that question.",
@@ -946,6 +946,7 @@ export const ASK_COPY = {
     dues: "Dues",
     tasks: "Tasks",
     backwork: "Backwork",
+    help: "Frapp help",
   } satisfies Record<AskSourceKind, string>,
   send: "Send",
   try_again: "Try again",
@@ -1192,7 +1193,12 @@ export function askSourceMetaLine(
     // Live data's title is already its kind ("Events"), so it is said once.
     kind === source.title ? null : kind,
     source.detail,
-    source.date ? formatAiAnswerDate(source.date) : ASK_COPY.live,
+    source.date
+      ? formatAiAnswerDate(source.date)
+      : // A help page is neither dated nor live.
+        source.kind === "help"
+        ? null
+        : ASK_COPY.live,
   ]
     .filter((part): part is string => !!part)
     .join(" · ");
