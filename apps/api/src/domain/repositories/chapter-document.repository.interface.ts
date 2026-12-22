@@ -31,6 +31,7 @@ export type ChapterDocumentAccessFacts = Pick<
   | 'drive_file_id'
   | 'drive_link_status'
   | 'meeting_id'
+  | 'event_id'
 >;
 
 export interface IChapterDocumentRepository {
@@ -173,8 +174,11 @@ export interface IChapterDocumentRepository {
     chapterId: string,
     meetingIds: readonly string[],
   ): Promise<MinutesRowLists[]>;
-  /** The chapter's rows that add readers past their lists (#7890). */
-  findWithAddedReaders(chapterId: string): Promise<ChapterDocument[]>;
+  /**
+   * The chapter's rows a member may open without passing their folder's list:
+   * those that add readers (#7890), and files uploaded to an event (#7974).
+   */
+  findOpenPastFolder(chapterId: string): Promise<ChapterDocument[]>;
   /** Sets one file's own who can see (`null`: the same as its folder). */
   setWhoCanSee(
     id: string,

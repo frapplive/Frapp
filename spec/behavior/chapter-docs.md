@@ -65,6 +65,16 @@ What someone changing Documents has to know and cannot get from the code or the 
 - An uploader who has lost `chapter_docs:upload` can't replace even their own file, unless they can edit its folder.
 - When two versions race, the first to land wins and the other is refused.
 
+## Event files
+
+*(Added 2026-12-22, [#7974](https://github.com/frapplive/Frapp/issues/7974); Paul picked the drawing.)* A file uploaded from an event's page belongs to that event (`chapter_documents.event_id`).
+
+- **Who can open it** is whoever the event invites, read from the event each time ([`events.md`](events.md)), so a changed invite changes the file at once. It has no list of its own (`PUT /v1/documents/{id}/access` with a list answers 409), and its folder's list doesn't apply to it. As with any file, its uploader and `*` always see it, and readers can be added (`also_seen_by`).
+- **Who can upload one** is whoever can change the event's attachments. It takes no Documents permission. Both steps of the upload name the event (`event_id` on `POST /v1/documents/upload-url` and `POST /v1/documents`).
+- **Where it lives.** In Resources, in the folder **Event files**, made by the first upload and open to the top tier alone. Anyone else sees the folder once it holds a file they can open. Renaming the folder or moving the file changes nobody's access to it.
+- **When the event goes.** A deleted event's file stays with its uploader, the President and any added readers. It never falls back to its folder's list, which could be more people than the event invited. A meeting rebuilt by a series edit takes over the files of the one it replaces (`delete_replaced_occurrences`).
+- **A file already in Resources** that is attached to an event keeps its own access, so an invited member who can't open it reads "You don't have access".
+
 ## Document types
 
 - Two type names that differ only in case or punctuation are the same type. The API and the database each work this out, and must agree.

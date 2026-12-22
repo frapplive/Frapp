@@ -6,6 +6,7 @@ import { color } from "../theme";
 import { Toaster } from "../ui/toast";
 import { ChannelAskBridge } from "../ask/ask-in-channel";
 import { useRecorderToasts } from "../minutes/recorder-toasts";
+import { AwayHostProvider } from "./away-host";
 
 /**
  * The new Frapp's phone shell: the ground under every new screen, and the
@@ -24,8 +25,11 @@ export function FrappShell({ children }: { children: ReactNode }) {
     <View style={styles.root}>
       {/* `@Frapp` in a channel (#7370): held once above every screen. */}
       <ChannelAskBridge>
-        {/* Click to content (#7604): every move is timed. */}
-        <MoveTiming>{children}</MoveTiming>
+        {/* While you were away (#8298): the whole app is being here. */}
+        <AwayHostProvider>
+          {/* Click to content (#7604): every move is timed. */}
+          <MoveTiming>{children}</MoveTiming>
+        </AwayHostProvider>
       </ChannelAskBridge>
       <Toaster />
     </View>

@@ -37,6 +37,7 @@ What someone changing events, the calendar or attendance has to know and can't g
 - Checking off before the start is stopped by the apps only, because a check-off is part of saving the whole list.
 - Who added an item, where it was tabled from and which message it came from are kept by the server under the item's id. Never take them from a client.
 - An installed build saves the whole agenda and attachment list without the fields it doesn't know. The server keeps what the save left out. A release that adds an agenda field or an attachment kind must do the same for the builds before it.
+- A file uploaded from an event is opened by whoever the event invites ([`chapter-docs.md` § Event files](chapter-docs.md#event-files), #7974).
 - An agenda and its attachments belong to one meeting. A series save never copies them to the others, and a rebuilt meeting takes over the ones it replaces.
 - Each save names the agenda version it was edited from, and a stale one is refused. Saves from builds that send no version are written as sent. Accepted: an officer on an old build can still drop an item a member just added.
 - Anyone invited adds to the agenda directly (Paul, 2026-12-11). A direct message can't be put on an agenda, because everyone invited would read it.

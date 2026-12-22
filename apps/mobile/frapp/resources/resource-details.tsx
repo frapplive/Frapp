@@ -1,59 +1,110 @@
-import { StyleSheet, Text, View } from "react-native";
+import type { ReactNode } from "react";
+import { StyleSheet, View } from "react-native";
 import {
   RESOURCES_WORDS,
-  resourceDetails,
-  useNow,
+  useResourcesData,
   type ResourceDocumentRow,
-  type ResourcesData,
   type ResourcesIndex,
 } from "@repo/hooks";
-import { color, space, text } from "../theme";
+import { space } from "../theme";
 import { Sheet } from "../ui/sheet";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
+import { FileFacts } from "./file-facts";
 
 /**
  * A file's Details (R4Menus' row; no board draws it): web's
  * `resources/resource-details.tsx` as a short sheet, its facts one to a
- * line, as Google Drive's and Dropbox's phone apps list them.
+ * line, as Google Drive's and Dropbox's phone apps list them. The open file
+ * says the same under its name.
  */
 export function ResourceDetails({
   doc,
   index,
-  audience,
   onClose,
 }: {
   doc: ResourceDocumentRow | null;
   index: ResourcesIndex | null;
-  audience: ResourcesData["audience"];
   onClose: () => void;
 }) {
-  const now = new Date(useNow());
-  const lines =
-    doc && index ? resourceDetails(doc, index, { now, audience }) : [];
+  return (
+    <DetailsSheet
+      open={doc !== null}
+      title={doc?.title ?? RESOURCES_WORDS.details}
+      onClose={onClose}
+    >
+      {doc && index ? (
+        <FileFacts doc={doc} index={index} onLeave={onClose} />
+      ) : null}
+    </DetailsSheet>
+  );
+}
+
+/**
+ * The same Details for a file named somewhere else (an event's attachment):
+ * the library is read once it is open, never with the screen.
+ */
+export function FileDetails({
+  id,
+  title,
+  onClose,
+}: {
+  id: string;
+  title: string;
+  onClose: () => void;
+}) {
+  const data = useResourcesData();
+  const doc = data.index?.documents.find((row) => row.id === id) ?? null;
+  return (
+    <DetailsSheet open title={doc?.title ?? title} onClose={onClose}>
+      {data.failed ? (
+        <ErrorCard
+          title={RESOURCES_WORDS.cantLoad}
+          error={data.error}
+          retrying={data.retrying}
+          onRetry={data.retry}
+        />
+      ) : !data.index ? (
+        <Skeleton label={RESOURCES_WORDS.loadingDetails}>
+          <View style={styles.waiting}>
+            <SkeletonLine />
+            <SkeletonLine />
+            <SkeletonLine />
+          </View>
+        </Skeleton>
+      ) : doc ? (
+        <FileFacts doc={doc} index={data.index} onLeave={onClose} />
+      ) : (
+        <EmptyLine line={RESOURCES_WORDS.noSuchFile} />
+      )}
+    </DetailsSheet>
+  );
+}
+
+function DetailsSheet({
+  open,
+  title,
+  onClose,
+  children,
+}: {
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
   return (
     <Sheet
       track="resource-details: doc title"
-      open={doc !== null}
+      open={open}
       onClose={onClose}
-      title={doc?.title ?? RESOURCES_WORDS.details}
+      title={title}
       height="fit"
     >
-      <View style={styles.lines}>
-        {lines.map((line) => (
-          <View key={line.label} style={styles.line}>
-            <Text style={styles.label}>{line.label}</Text>
-            <Text numberOfLines={1} style={styles.value}>
-              {line.value}
-            </Text>
-          </View>
-        ))}
-      </View>
+      <View style={styles.body}>{children}</View>
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  lines: { gap: space[3], paddingBottom: space[4] },
-  line: { flexDirection: "row", alignItems: "baseline", gap: space[5] },
-  label: { ...text("body"), color: color.textMuted },
-  value: { ...text("body"), color: color.text, flex: 1, textAlign: "right" },
+  body: { paddingBottom: space[4] },
+  waiting: { gap: space[4] },
 });

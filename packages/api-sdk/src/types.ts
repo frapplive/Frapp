@@ -3397,7 +3397,8 @@ export interface paths {
         put?: never;
         /** Link minutes that have no event (started with no meeting, or whose event was deleted) to one, or make one after the fact (new_event). 409 `meeting.event_linked` when they have one, `meeting.already_started` when that event has minutes */
         post: operations["MeetingController_linkEvent_v1"];
-        delete?: never;
+        /** Undo linking these minutes to an event, just after linking them: they go back to no event, and an event the link made is deleted. 409 `meeting.link_settled` once it is too late */
+        delete: operations["MeetingController_unlinkEvent_v1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -8564,8 +8565,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Summarize a channel's new messages, or one thread
-         * @description Runs only when a member asks, for that member, and is not stored. Reads only messages whose authors agreed to AI reading their messages while the chapter has channel messages turned on as a source; `left_out_messages` counts the rest. Every point names the message it rests on with a quote the server found in it. Never reads a direct message or a group DM.
+         * Deprecated: always unavailable (see `POST /v1/ai/away-summary`)
+         * @deprecated
          */
         post: operations["ChatCatchUpController_catchUp_v1"];
         delete?: never;
@@ -8632,6 +8633,26 @@ export interface paths {
          * @description The answer comes from the receipt the server sealed into it for the caller, so only an answer Frapp sent can be posted, and only by the member it was sent to. Before anything is written, everything the answer drew on is checked against everyone who can read the channel; `restricted` lists what not all of them could open. With `confirm` false nothing is written. With `confirm` true the answer is posted, by the Frapp sender, only when `acknowledged` names every entry of `restricted`; otherwise `posted` is false and the current list comes back. A posted answer notifies nobody. Posting the same answer to the same channel twice writes one row; the second call is refused.
          */
         post: operations["AskPostController_post_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai/away-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Summarize what the member missed while they were away
+         * @description Reads the member's unread channels since `since`, never a direct message or a group DM, and a muted channel only when it names them. Reads only messages whose authors agreed to AI reading their messages while the chapter has channel messages turned on as a source. Every line names the message it rests on. Not stored.
+         */
+        post: operations["AwaySummaryController_summarize_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16883,6 +16904,11 @@ export interface components {
             content_type: string;
             /** @description File size in bytes, if known. Rejected server-side against the upload size ceiling when present. */
             size_bytes?: number;
+            /**
+             * Format: uuid
+             * @description The event the file is for (#7974). Whoever can edit the event may upload to it, with no Documents permission.
+             */
+            event_id?: string;
         };
         DocumentUploadUrlResponseDto: {
             /** @description Short-lived signed URL; PUT the bytes to it. */
@@ -16919,6 +16945,11 @@ export interface components {
             effective_date?: string;
             /** @description Who can see the file (#3642): null or left out for the same as its folder, or the tiers, roles and groups named, which narrow the folder's (a member passes both). Not empty. The caller's own tier and every tier above it are always kept. */
             who_can_see?: string[] | null;
+            /**
+             * Format: uuid
+             * @description The event the file is uploaded to (#7974). It is filed in Event files and opened by whoever the event invites, as the event stands; `folder` and `who_can_see` are refused with it. Attaching it to the event is a separate write (`PATCH /v1/events/{id}`).
+             */
+            event_id?: string;
         };
         ConfirmDocumentUploadsDto: {
             /** @description One to 25 uploads to file, each as the single confirm route takes it */
@@ -16981,6 +17012,8 @@ export interface components {
             also_seen_by: string[] | null;
             /** @description Set on the row that files a meeting's posted minutes (#5949): the minutes' id, which the row opens instead of a file. Seen only by members the meeting invites who also pass the row's lists (#7889). */
             meeting_id: string | null;
+            /** @description The event this file was uploaded to (#7974), or null. Whoever the event invites opens it in place of its folder's list; the event may since have been deleted. */
+            event_id: string | null;
             /** @description On the list and a single read: what a minutes row shows of its minutes. Null on a file. */
             minutes?: components["schemas"]["DocumentMinutesDto"] | null;
         };
@@ -17260,6 +17293,8 @@ export interface components {
             author: string | null;
             /** @description A document's folder, for its card in a conversation (#8187). Only on an `ok` document; absent on every other kind. */
             folder?: string | null;
+            /** @description The type a document's file is grouped by, for its row's kind word (#7974). Only on an `ok` document; absent on every other kind. */
+            content_type?: string | null;
         };
         ResolveFrappLinksResponseDto: {
             links: components["schemas"]["FrappLinkResolvedDto"][];
@@ -19508,6 +19543,57 @@ export interface components {
             posted: boolean;
             /** @description What the answer drew on that not everyone who can read the channel could open, as of this call. */
             restricted: components["schemas"]["AskPostRestrictedDto"][];
+        };
+        AwaySummaryRequestDto: {
+            /**
+             * Format: date-time
+             * @description When the member was last in Frapp. Nothing older is read, and nothing older than 30 days.
+             */
+            since: string;
+        };
+        AwaySummaryPointDto: {
+            /**
+             * @description What the line is. One of for_you, decision, date, topic today; a client shows a kind it does not know as a topic.
+             * @example decision
+             */
+            kind: string;
+            /** @description One sentence, plain text. */
+            text: string;
+            /**
+             * Format: uuid
+             * @description The channel it was said in.
+             */
+            channel_id: string;
+            /**
+             * Format: uuid
+             * @description The message the line rests on, which it opens. The server found the words it was drawn from in that message.
+             */
+            message_id: string;
+            /**
+             * Format: uuid
+             * @description Set when that message is a thread reply: the thread to open.
+             */
+            thread_root_id: string | null;
+            /** @description Who wrote the message. */
+            author_name: string | null;
+        };
+        AwaySummaryDto: {
+            /**
+             * @description How the request ended: summarized, too_little, not_found, refused, unavailable. `summarized` carries points; every other status carries none, and a client then shows each channel's last message.
+             * @example summarized
+             */
+            status: string;
+            /** @description Why nothing was attempted, when `status` is `unavailable`: consent_required, chapter_off, chat_off, chapter_limit, member_limit, not_available. */
+            reason: string | null;
+            /** @description The lines, the reader's own first. */
+            points: components["schemas"]["AwaySummaryPointDto"][];
+            /**
+             * Format: uuid
+             * @description This summary's id, for `POST /v1/ai/reports` (subject `chat_summary`). Set only when `status` is `summarized`. Nothing is stored under it unless the member reports the summary.
+             */
+            summary_id: string | null;
+            /** @description The exchange, sealed by the server and opaque to clients, to hand back unchanged with a report. Null when the server cannot keep reported text. */
+            report_receipt: string | null;
         };
         BackworkDraftFillResponseDto: {
             /**
@@ -27891,6 +27977,36 @@ export interface operations {
             };
         };
     };
+    MeetingController_unlinkEvent_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     MeetingController_markLiveRecording_v1: {
         parameters: {
             query?: never;
@@ -34897,7 +35013,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ChapterDocumentDto"];
+                };
             };
             /** @description Error */
             default: {
@@ -39265,27 +39383,6 @@ export interface operations {
                     "application/json": components["schemas"]["ChatCatchUpDto"];
                 };
             };
-            /** @description Not exactly one of `thread_root_id`, `since` and `unread`, or the channel is a direct message (`ai.catch_up.not_a_channel`). */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The caller cannot open the channel, has not said yes on the AI sheet (`ai.consent.required`), or the president has summaries turned off (`ai.chapter_off`). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description AI is off on this server (`ai.not_available`), or the channel or thread does not exist in this chapter. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
             /** @description Error */
             default: {
                 headers: {
@@ -39455,6 +39552,52 @@ export interface operations {
                 content?: never;
             };
             /** @description AI is off on this server (`ai.not_available`), or the channel does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AwaySummaryController_summarize_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AwaySummaryRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AwaySummaryDto"];
+                };
+            };
+            /** @description The caller has not said yes on the AI sheet (`ai.consent.required`), or the president has summaries turned off (`ai.chapter_off`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description AI is off on this server (`ai.not_available`). */
             404: {
                 headers: {
                     [name: string]: unknown;

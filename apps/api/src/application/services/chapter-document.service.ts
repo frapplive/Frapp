@@ -28,6 +28,7 @@ import {
   defaultFolderList,
   documentListAdmits,
   entriesOutranking,
+  eventIdsOf,
   folderListsByName,
   isDriveFolderCopy,
   isOwnUpload,
@@ -42,6 +43,7 @@ import {
   type DocumentPermissionsHeld,
   type DocumentViewer,
   type FolderLevel,
+  type SeenEvents,
 } from '#domain/utils/document-access';
 import type { ChannelAccessHolder } from '#domain/utils/channel-access';
 import {
@@ -60,6 +62,7 @@ import {
   type IChapterDocumentStarRepository,
 } from '#domain/repositories/chapter-document-star.repository.interface';
 import {
+  EVENT_FILES_FOLDER,
   isDocumentFile,
   isMinutesSeriesFolder,
   type ChapterDocument,
@@ -95,6 +98,8 @@ import {
   postedMinutesFacts,
   type PostedMinutesFacts,
 } from './meeting.service';
+import { EventService } from './event.service';
+import type { EventViewer } from './event-role-targeting';
 import {
   RESOURCES_ONE_TRIP_READER,
   type IResourcesOneTripReader,
@@ -106,6 +111,7 @@ import {
 } from './chapter-upload';
 import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
 import { isRefusal } from '#domain/errors/domain-error';
+import { chunkIds } from '#domain/utils/chunk-ids';
 
 /**
  * `hasVisible`'s pages (#7112): a small first page, since a chapter whose
@@ -144,7 +150,18 @@ export interface ConfirmUploadInput {
    * folder; a list narrows the folder's.
    */
   who_can_see?: string[] | null;
+  /**
+   * The event the file is uploaded to (#7974): filed in Event files and opened
+   * by whoever the event invites, so it takes no folder and no list.
+   */
+  event_id?: string | null;
 }
+
+/** A member already resolved, for a check over many (`seersOf`). */
+export type DocumentReader = EventViewer & {
+  user_id: string;
+  channel_access: ChannelAccessHolder;
+};
 
 /** What a who-can-see picker offers the caller (`GET /documents/access-options`). */
 export interface DocumentAccessOptions {
@@ -250,6 +267,7 @@ export class ChapterDocumentService {
     private readonly rbac: RbacService,
     private readonly accessLists: ChannelAccessListService,
     private readonly meetings: MeetingService,
+    private readonly events: EventService,
     @Inject(CHAPTER_REPOSITORY)
     private readonly chapterRepo: IChapterRepository,
     /**
@@ -327,6 +345,30 @@ export class ChapterDocumentService {
   }
 
   /**
+   * The events `documents` were uploaded to that `userId` may see (#7974),
+   * read only when one of them was.
+   */
+  private async seenEvents(
+    chapterId: string,
+    userId: string,
+    documents: readonly Pick<ChapterDocument, 'event_id'>[],
+  ): Promise<SeenEvents> {
+    const ids = eventIdsOf(documents);
+    if (ids.length === 0) return new Set<string>();
+    const seen = new Set<string>();
+    for (const chunk of chunkIds(ids)) {
+      for (const event of await this.events.findVisibleByIds(
+        chunk,
+        chapterId,
+        userId,
+      )) {
+        seen.add(event.id);
+      }
+    }
+    return seen;
+  }
+
+  /**
    * `visibleTo`, with the minutes it read to decide: for each minutes row
    * kept, what its row shows.
    */
@@ -360,13 +402,17 @@ export class ChapterDocumentService {
       ),
       ...candidates.map((doc) => heldIn(doc)?.who_can_see),
     ]);
-    if (!inPlay.any) return { documents: candidates, minutes };
-    const viewer = await this.viewerFor(chapterId, userId, inPlay.groups);
+    const fromEvents = candidates.some((doc) => doc.event_id !== null);
+    if (!inPlay.any && !fromEvents) return { documents: candidates, minutes };
+    const [viewer, events] = await Promise.all([
+      this.viewerFor(chapterId, userId, inPlay.groups),
+      this.seenEvents(chapterId, userId, candidates),
+    ]);
     // A held Drive copy names the folder Drive put it in (#5220); a reader
     // who can't see that folder gets no hint it exists.
     return {
       documents: candidates
-        .filter((doc) => canSeeDocument(doc, lists, viewer, minutes))
+        .filter((doc) => canSeeDocument(doc, lists, viewer, minutes, events))
         .map((doc) => {
           const held = heldIn(doc);
           return held && !canSeeFolder(held, viewer)
@@ -387,10 +433,7 @@ export class ChapterDocumentService {
   async visibleToAll(
     chapterId: string,
     documentIds: readonly string[],
-    viewers: readonly {
-      user_id: string;
-      channel_access: ChannelAccessHolder;
-    }[],
+    viewers: readonly DocumentReader[],
   ): Promise<Set<string>> {
     const ids = [...new Set(documentIds)];
     if (ids.length === 0) return new Set();
@@ -399,6 +442,11 @@ export class ChapterDocumentService {
       this.folderRepo.findByChapter(chapterId),
     ]);
     const lists = folderListsByName(folders);
+    const events = await this.events.visibleToAll(
+      eventIdsOf(documents),
+      chapterId,
+      viewers,
+    );
     return new Set(
       documents
         .filter((doc) =>
@@ -408,40 +456,11 @@ export class ChapterDocumentService {
               lists,
               { userId: viewer.user_id, holder: viewer.channel_access },
               NO_READABLE_MINUTES,
+              events,
             ),
           ),
         )
         .map((doc) => doc.id),
-    );
-  }
-
-  /**
-   * Which of `viewers` see one file, by user id: who a link written in it has
-   * been shown to (`GoogleDriveLinkFilingService`). Not for a row that files
-   * minutes, whose readers are the meeting's.
-   */
-  async viewersOf(
-    chapterId: string,
-    document: ChapterDocument,
-    viewers: readonly {
-      user_id: string;
-      channel_access: ChannelAccessHolder;
-    }[],
-  ): Promise<Set<string>> {
-    const lists = folderListsByName(
-      await this.folderRepo.findByChapter(chapterId),
-    );
-    return new Set(
-      viewers
-        .filter((viewer) =>
-          canSeeDocument(
-            document,
-            lists,
-            { userId: viewer.user_id, holder: viewer.channel_access },
-            NO_READABLE_MINUTES,
-          ),
-        )
-        .map((viewer) => viewer.user_id),
     );
   }
 
@@ -475,19 +494,23 @@ export class ChapterDocumentService {
    * already resolved for the whole chapter at once
    * (`RbacService.getChapterMemberAccess`), with their groups when either
    * list names one. The per-member form of {@link visibleToAll}, for how
-   * many in a channel can open a file sent there (#8187).
+   * many in a channel can open a file sent there (#8187), and for who a link
+   * written in the file has been shown to (`GoogleDriveLinkFilingService`).
+   * Not for a row that files minutes, whose readers are the meeting's.
    */
   async seersOf(
     chapterId: string,
-    file: ChapterDocumentFile,
-    viewers: readonly {
-      user_id: string;
-      channel_access: ChannelAccessHolder;
-    }[],
+    file: ChapterDocument,
+    viewers: readonly DocumentReader[],
   ): Promise<Set<string>> {
     if (viewers.length === 0) return new Set();
     const lists = folderListsByName(
       await this.folderRepo.findByChapter(chapterId),
+    );
+    const events = await this.events.visibleToEach(
+      eventIdsOf([file]),
+      chapterId,
+      viewers,
     );
     return new Set(
       viewers
@@ -497,6 +520,7 @@ export class ChapterDocumentService {
             lists,
             { userId: viewer.user_id, holder: viewer.channel_access },
             NO_READABLE_MINUTES,
+            events.get(viewer.user_id) ?? new Set<string>(),
           ),
         )
         .map((viewer) => viewer.user_id),
@@ -557,7 +581,9 @@ export class ChapterDocumentService {
       const open = page.find(
         (doc) =>
           isOwnUpload(doc, userId) ||
-          (doc.folder === null && doc.who_can_see === null),
+          (doc.folder === null &&
+            doc.who_can_see === null &&
+            doc.event_id === null),
       );
       if (open) return open.id;
 
@@ -572,7 +598,10 @@ export class ChapterDocumentService {
           doc.folder !== null ? known.get(doc.folder) : null,
         ),
       ]);
-      if (!inPlay.any) return page[0].id;
+      // An event's file is its event's to open (#7974), lists or no lists.
+      const free = page.find((doc) => doc.event_id === null);
+      if (!inPlay.any && free) return free.id;
+      const events = await this.seenEvents(chapterId, userId, page);
       if (viewer === null || (inPlay.groups && !viewer.groups)) {
         viewer = {
           value: await this.viewerFor(chapterId, userId, inPlay.groups),
@@ -581,7 +610,7 @@ export class ChapterDocumentService {
       }
       const seer = viewer.value;
       const seen = page.find((doc) =>
-        canSeeDocument(doc, known, seer, NO_READABLE_MINUTES),
+        canSeeDocument(doc, known, seer, NO_READABLE_MINUTES, events),
       );
       if (seen) return seen.id;
       after = page[page.length - 1].id;
@@ -762,21 +791,24 @@ export class ChapterDocumentService {
   ): Promise<Set<string>> {
     const widened = documents.filter((doc) => doc.also_seen_by !== null);
     if (widened.length === 0) return new Set();
-    const [folders, viewer] = await Promise.all([
+    const [folders, viewer, events] = await Promise.all([
       this.folderRepo.findByChapter(chapterId),
       this.viewerFor(chapterId, userId),
+      this.seenEvents(chapterId, userId, widened),
     ]);
     const lists = folderListsByName(folders);
     return new Set(
       widened
-        .filter(
-          (doc) =>
-            !(
-              documentListAdmits(
-                doc.folder !== null ? (lists.get(doc.folder) ?? null) : null,
-                viewer.holder,
-              ) && documentListAdmits(doc.who_can_see, viewer.holder)
-            ),
+        .filter((doc) =>
+          // An event's file has its event's invite for a list (#7974).
+          doc.event_id !== null
+            ? !viewer.holder.wildcard && !events.has(doc.event_id)
+            : !(
+                documentListAdmits(
+                  doc.folder !== null ? (lists.get(doc.folder) ?? null) : null,
+                  viewer.holder,
+                ) && documentListAdmits(doc.who_can_see, viewer.holder)
+              ),
         )
         .map((doc) => doc.id),
     );
@@ -1126,6 +1158,12 @@ export class ChapterDocumentService {
         'Minutes are read by those the meeting invites whom their folder lets in. Add readers to these minutes, or change the folder.',
       );
     }
+    // An event's file is opened by whoever the event invites (#7974).
+    if (document.event_id !== null && whoCanSee !== null) {
+      throw new ConflictException(
+        'This file was added to an event, so whoever the event invites can open it. Add readers to the file, or change who the event invites.',
+      );
+    }
     await this.assertOwnOrLevel(
       [document],
       chapterId,
@@ -1310,8 +1348,11 @@ export class ChapterDocumentService {
     target: string | null,
     mover: { held: DocumentPermissionsHeld; ownsAll: boolean },
   ): Promise<void> {
+    // An event's file is opened by the event's invite wherever it is filed
+    // (#7974), so taking it out of a folder opens it to nobody new.
     const leaving = new Set(
       documents
+        .filter((doc) => doc.event_id === null)
         .map((doc) => doc.folder)
         .filter((name): name is string => name !== null && name !== target),
     );
@@ -1436,9 +1477,34 @@ export class ChapterDocumentService {
    * A signed upload link, for a member who may add a file somewhere
    * (`mayAddSomewhere`); filing it asks the folder.
    */
-  async requestUploadUrl(input: RequestUploadUrlInput, userId: string) {
-    await this.assertMayAddSomewhere(input.chapterId, userId);
+  async requestUploadUrl(
+    input: RequestUploadUrlInput,
+    userId: string,
+    /** The event the file is for, when it is uploaded to one (#7974). */
+    eventId?: string,
+  ) {
+    if (eventId !== undefined) {
+      await this.assertMayAttachTo(eventId, input.chapterId, userId);
+    } else {
+      await this.assertMayAddSomewhere(input.chapterId, userId);
+    }
     return this.mintUpload(input);
+  }
+
+  /**
+   * Whether `userId` may upload a file to `eventId` (#7974): whoever can
+   * change the event's attachments, which needs no Documents permission. A
+   * 404 for an event they can't see, as its own read answers.
+   */
+  private async assertMayAttachTo(
+    eventId: string,
+    chapterId: string,
+    userId: string,
+  ): Promise<void> {
+    await this.events.findById(eventId, chapterId, userId);
+    await this.events.assertMayUpdate(eventId, chapterId, userId, {
+      attachments: [],
+    });
   }
 
   /** Refuses a member who may add a file nowhere (`mayAddSomewhere`). */
@@ -1548,15 +1614,33 @@ export class ChapterDocumentService {
     assertMintedDocumentPath(input.chapter_id, input.storage_path);
     assertDocumentContentType(input.content_type);
 
-    const folder = normalizeFolderName(input.folder);
+    const eventId = input.event_id ?? null;
+    if (
+      eventId !== null &&
+      (input.folder != null || input.who_can_see != null)
+    ) {
+      throw new BadRequestException(
+        "An event's file goes in Event files, and whoever the event invites can open it",
+      );
+    }
+    const folder =
+      eventId !== null ? EVENT_FILES_FOLDER : normalizeFolderName(input.folder);
     // First, as the route's permission was until folders had levels (#6449).
-    await this.assertMayAddTo(
-      input.chapter_id,
-      input.uploaded_by,
-      folder,
-      batch?.held ?? (await this.held(input.chapter_id, input.uploaded_by)),
-      batch?.mayAdd,
-    );
+    if (eventId !== null) {
+      await this.assertMayAttachTo(
+        eventId,
+        input.chapter_id,
+        input.uploaded_by,
+      );
+    } else {
+      await this.assertMayAddTo(
+        input.chapter_id,
+        input.uploaded_by,
+        folder,
+        batch?.held ?? (await this.held(input.chapter_id, input.uploaded_by)),
+        batch?.mayAdd,
+      );
+    }
 
     // Idempotent on the stored object (#3399): confirming a path that is
     // already filed answers with that row, unchanged, instead of filing it
@@ -1572,12 +1656,16 @@ export class ChapterDocumentService {
     );
     if (filed) return this.filedFor(filed, input.uploaded_by);
 
-    const whoCanSee = await this.checkedFiling(
-      input.chapter_id,
-      input.uploaded_by,
-      folder,
-      input.who_can_see,
-    );
+    // An event's file is filed in a folder its uploader need not see.
+    const whoCanSee =
+      eventId !== null
+        ? null
+        : await this.checkedFiling(
+            input.chapter_id,
+            input.uploaded_by,
+            folder,
+            input.who_can_see,
+          );
 
     // Uploading into a folder that was never explicitly created is still
     // allowed — it is how every folder came into being before folders were
@@ -1592,7 +1680,9 @@ export class ChapterDocumentService {
       input.document_type,
     );
 
-    if (folder !== null) {
+    if (eventId !== null) {
+      await this.ensureEventFilesFolder(input.chapter_id, input.uploaded_by);
+    } else if (folder !== null) {
       await this.ensureFolder(folder, input.chapter_id, input.uploaded_by);
     }
 
@@ -1615,6 +1705,7 @@ export class ChapterDocumentService {
       document_type: documentType,
       effective_date: input.effective_date ?? null,
       who_can_see: whoCanSee,
+      event_id: eventId,
     });
     return this.filedFor(document, input.uploaded_by);
   }
@@ -1953,7 +2044,8 @@ export class ChapterDocumentService {
 
   /**
    * The names among `hidden` (folders whose list leaves the member out) that
-   * hold a file the member opens through its added readers (#7890).
+   * hold a file the member opens through its added readers (#7890) or as one
+   * uploaded to an event they can see (#7974).
    */
   private async widenedFolders(
     chapterId: string,
@@ -1965,12 +2057,13 @@ export class ChapterDocumentService {
     // Only a file whose added readers name the member opens its folder this
     // way, as `document_folders_for` decides: an uploader's own pass doesn't.
     const inHidden = (
-      await this.documentRepo.findWithAddedReaders(chapterId)
+      await this.documentRepo.findOpenPastFolder(chapterId)
     ).filter(
       (doc) =>
         doc.folder !== null &&
         names.has(doc.folder) &&
-        addedReadersAdmit(doc.also_seen_by, viewer.holder),
+        (doc.event_id !== null ||
+          addedReadersAdmit(doc.also_seen_by, viewer.holder)),
     );
     if (inHidden.length === 0) return new Set();
     return new Set(
@@ -2518,6 +2611,8 @@ export class ChapterDocumentService {
     name: string,
     chapterId: string,
     actorId: string,
+    /** The list a new top-level folder starts with, in place of the default. */
+    startsWith?: string[],
   ): Promise<ChapterDocumentFolder> {
     const existing = await this.folderRepo.findByName(chapterId, name);
     if (existing) return existing;
@@ -2542,7 +2637,10 @@ export class ChapterDocumentService {
               can_edit: above.can_edit,
               can_manage: above.can_manage,
             }
-          : { who_can_see: await this.defaultListFor(chapterId, actorId) }),
+          : {
+              who_can_see:
+                startsWith ?? (await this.defaultListFor(chapterId, actorId)),
+            }),
       });
     } catch (error) {
       // Two uploads naming the same new folder at once both read "absent" and
@@ -2555,6 +2653,27 @@ export class ChapterDocumentService {
       }
       throw error;
     }
+  }
+
+  /**
+   * The folder files uploaded to an event are filed in (#7974), made on first
+   * use and open to the top tier alone: a member the list leaves out finds
+   * the folder once it holds a file of an event they can see
+   * (`widenedFolders`), so it never shows anyone an empty one. A folder of
+   * that name the chapter already has is used as it is, since its list is no
+   * part of who opens an event's file.
+   */
+  private async ensureEventFilesFolder(
+    chapterId: string,
+    actorId: string,
+  ): Promise<ChapterDocumentFolder> {
+    const { tiers } = await this.rbac.getRankContext(chapterId, actorId);
+    return this.ensureFolder(
+      EVENT_FILES_FOLDER,
+      chapterId,
+      actorId,
+      defaultFolderList(null, { rank: 0, wildcard: true }, tiers) ?? undefined,
+    );
   }
 
   /**

@@ -120,6 +120,8 @@ describe("useEventListsEditor (#4934)", () => {
       await vi.runAllTimersAsync();
     });
     expect(onFailed).toHaveBeenCalledTimes(1);
+    // What went back, so the line says which list it was (#7974).
+    expect(onFailed.mock.calls[0]![1]).toEqual(new Set(["agenda"]));
     expect(result.current.agenda).toEqual(SERVER.agenda);
     // Nothing retries it.
     await act(async () => {

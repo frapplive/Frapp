@@ -111,6 +111,7 @@ export class ChapterDocumentController {
           sizeBytes: dto.size_bytes,
         },
         userId,
+        dto.event_id,
       ),
     );
   }
@@ -194,6 +195,7 @@ export class ChapterDocumentController {
         document_type: doc.document_type,
         effective_date: doc.effective_date,
         who_can_see: doc.who_can_see,
+        event_id: doc.event_id,
       })),
     );
     return { results };
@@ -201,12 +203,14 @@ export class ChapterDocumentController {
 
   @Post()
   @ApiOperation({ summary: 'Confirm upload with metadata' })
+  @ApiCreatedResponse({ type: ChapterDocumentDto })
   @FeatureEvent(
     'document-uploaded',
     ({ body }: FeatureEventInput<ConfirmDocumentUploadDto>) => ({
       // Both are free text, so only their presence is sent.
       has_document_type: hasText(body.document_type),
       has_folder: hasText(body.folder),
+      to_event: body.event_id !== undefined,
     }),
   )
   async confirmUpload(
@@ -226,6 +230,7 @@ export class ChapterDocumentController {
       document_type: dto.document_type,
       effective_date: dto.effective_date,
       who_can_see: dto.who_can_see,
+      event_id: dto.event_id,
     });
   }
 

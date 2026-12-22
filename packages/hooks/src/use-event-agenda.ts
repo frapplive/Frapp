@@ -106,7 +106,10 @@ export const EVENT_LISTS_SAVE_DELAY_MS = 700;
 export function useEventListsEditor(
   eventId: string,
   server: EventListsRead,
-  options: { onFailed?: (error: unknown) => void } = {},
+  options: {
+    /** `lost` is the lists whose unsaved changes went with the refusal. */
+    onFailed?: (error: unknown, lost: ReadonlySet<EventListField>) => void;
+  } = {},
 ) {
   const client = useFrappClient();
   const queryClient = useQueryClient();
@@ -227,13 +230,14 @@ export function useEventListsEditor(
         staleRetries.current < EVENT_AGENDA_STALE_RETRIES &&
         (await rebaseAgenda(sentFields).catch(() => false));
       if (!rebased) {
+        const lost = new Set([...sentFields, ...dirty.current]);
         dirty.current.clear();
         editedRef.current = {};
         agendaBase.current = undefined;
         agendaUpdates.current = [];
         staleRetries.current = 0;
         if (mounted.current) setEdited({});
-        onFailed.current?.(failure);
+        onFailed.current?.(failure, lost);
       }
     } finally {
       inFlight.current = false;

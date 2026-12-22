@@ -23,7 +23,10 @@ What someone changing meetings or minutes has to know and cannot get from the co
 
 ### Linking a meeting later
 
-- Minutes can be started with no meeting (Paul, 2026-11-20) but not posted, because the event is what says who reads them. Note-takers can't be added until a meeting is linked, for the same reason, and a waiting recording notice goes out on linking.
+- Minutes can be started with no meeting (Paul, 2026-11-20) but not posted, because the event is what says who reads them. Note-takers can't be added until a meeting is linked, for the same reason.
+- A link to a meeting can be undone for two minutes and then stands, because moving minutes to another meeting would change who can read them. A waiting recording notice goes out after those two minutes, or before the Minutes posted push if that comes first, because it can't be taken back (#8302).
+- Whoever made a link can undo it, and so can any `meetings:edit` holder. A draft's author can't undo an editor's link, which may be to a meeting they aren't invited to.
+- Whoever links minutes to a new event must be able to read it afterwards, so the server refuses roles that leave the writer out, unless they hold `meetings:edit`.
 
 ### Where a draft stands
 

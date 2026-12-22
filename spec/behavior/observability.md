@@ -174,6 +174,11 @@ The decision and its rejected alternatives are [ADR-22](../architecture/adr/adr-
 ## AI question events
 - An AI event never carries a question, an answer, a source's name, or a tool's arguments or result. This holds for every new one.
 
+## Away summary telemetry
+
+- "While you were away" never tells the member why it shows last messages instead of a summary ([`ai.md` § Catch me up](ai.md#catch-me-up)), so `away-summary-settled` is the only place the reason shows. Watch `failed` and `not_found` against `summarized`.
+- It never carries a line, a channel or a name.
+
 ## Member Onboarding Funnel
 - It follows a member, and the activation funnel follows a chapter. Both are read from events recorded elsewhere, so renaming one of those events breaks a funnel.
 - `sign_in_method` is a closed set the server works out. It never holds the email.
@@ -285,7 +290,7 @@ Properties are listed without `feature`, which every event carries. "Counts requ
 
 | Event                       | Recorded when                                                                                                                                                                            | Properties                                    |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `document-uploaded`         | A document upload is confirmed. Its category and folder are free text, so only whether they were set                                                                                     | `has_document_type`, `has_folder`             |
+| `document-uploaded`         | A document upload is confirmed. Its category and folder are free text, so only whether they were set. `to_event` is a file uploaded to an event (#7974)                                  | `has_document_type`, `has_folder`, `to_event` |
 | `documents-imported`        | A folder import's batch call files documents (#2242), counted from the response, so a document the API refused isn't counted. Types and folders are chapter-chosen names, so only counts | `count`, `typed_count`, `filed_count`         |
 | `document-viewed`           | A document is fetched, to view or download. Each fetch counts, a refetch included                                                                                                        | —                                             |
 | `document-version-uploaded` | An uploaded file gets a new version in place (#6055); a retry of one already in place counts again                                                                                       | —                                             |

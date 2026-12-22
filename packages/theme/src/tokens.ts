@@ -1344,6 +1344,8 @@ export const timing = {
    * never strands a joiner on a blank step (today's welcome waits as long).
    */
   pushAskWait: 4000,
+  /** One turn of the small ring on a row whose file is going up (#7974). */
+  spin: 900,
   /**
    * The phone: how long a sheet opening and the keyboard closing under it
    * take to come to rest, before what it stands over is measured (#5479,

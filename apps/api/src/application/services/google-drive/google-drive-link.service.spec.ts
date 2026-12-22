@@ -73,6 +73,7 @@ const doc = (over: Partial<ChapterDocument> = {}): ChapterDocument => ({
   also_seen_by: null,
   who_can_see: null,
   meeting_id: null,
+  event_id: null,
   ...over,
 });
 

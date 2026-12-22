@@ -337,6 +337,17 @@ describe("every push lands on a screen", () => {
     expect(arrival.under).toMatch(/^\/channel\?/);
   });
 
+  it("opens a thread reply's push at that reply (#8577)", () => {
+    const arrival = landing(
+      resolveNotificationTarget({
+        target: { screen: "chat", channelId: "c-1", threadRootId: "r-1" },
+        messageId: "m-9",
+      }),
+    );
+    expect(arrival.path).toMatch(/^\/thread\?.*thread=r-1.*message=m-9/);
+    expect(arrival.under).toMatch(/^\/channel\?/);
+  });
+
   it("opens an event push on the event", () => {
     expect(
       landing(

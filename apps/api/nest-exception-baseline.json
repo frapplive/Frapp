@@ -145,7 +145,6 @@
     "src/interface/controllers/chapter-document.controller.ts",
     "src/interface/controllers/chapter-group.controller.ts",
     "src/interface/controllers/chapter.controller.ts",
-    "src/interface/controllers/chat-catch-up.controller.ts",
     "src/interface/controllers/chat.controller.ts",
     "src/interface/controllers/desktop-download.controller.ts",
     "src/interface/controllers/desktop-update.controller.ts",

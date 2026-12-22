@@ -13,11 +13,7 @@ import {
   type ResourcesData,
   type ResourcesIndex,
 } from "@repo/hooks";
-import {
-  classifyFile,
-  driveLink,
-  isDriveCopy,
-} from "@repo/hooks/document-library";
+import { driveLink, isDriveCopy } from "@repo/hooks/document-library";
 import {
   CONTROL_WORDS,
   WEB_ADDRESS_PARAMS,
@@ -28,18 +24,22 @@ import {
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useOpenedFrom } from "../shell/place-address";
 import { Button } from "../ui/button";
+import { cn } from "../ui/cn";
+import { FOCUS_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu } from "../ui/menu";
 import { Pane } from "../ui/pane";
+import { Popover } from "../ui/popover";
+import { pressAttributes } from "../ui/press-name";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
+import { FileFacts } from "./file-facts";
 import { FileSkeleton, ImageFile, PdfFile } from "./file-view";
 import { previewKind, previewLabel } from "@repo/hooks/preview-kind";
 import { S } from "../ui/symbol";
 import { BACKWORK_VIEW } from "./backwork/backwork-paths";
 import type { useResourceMenu } from "./resource-menu";
 import { folderPath } from "./resource-paths";
-import { DriveMark } from "./resource-rows";
 
 type ResourceMenu = ReturnType<typeof useResourceMenu>;
 
@@ -63,10 +63,11 @@ function placeLabelAt(
  * A file opened (3C7, #7299; boards R4File, R4FileWide), at
  * `/documents?document=<id>`, so a shared link, a reload and Back all land
  * on it. The file takes the whole pane: one 56 row holds Back to where it
- * was opened from, the name with the Drive mark and the kind, Open in Google Drive
- * on a Drive copy, Download, More (the file's one menu, Details in it) and
- * Close; a control floats over the file with the page, the zoom, Fit to
- * width and Full width (`file-view.tsx`).
+ * was opened from, the name in a pill that opens what Details says (its
+ * event or folder, who added it, who can see it), More (the file's one menu,
+ * with Download and Open in Google Drive) and Close; a control floats over
+ * the file with the page, the zoom, Fit to width and Full width
+ * (`file-view.tsx`).
  *
  * PDFs and photos are drawn in the browser from their bytes, never loaded
  * as a page (`chapter-docs.md` § Two links). A file that can't be previewed
@@ -159,7 +160,6 @@ export function ResourceFile({
     doc && index && !minutes
       ? menu.fileEntries(index, doc, { opened: true })
       : [];
-  const drive = doc ? driveLink(doc) : null;
 
   return (
     <Pane aria-label={title}>
@@ -171,32 +171,13 @@ export function ResourceFile({
         >
           <S.back aria-hidden="true" />
         </IconButton>
-        <div className="fr:flex fr:min-w-16 fr:flex-1 fr:items-center fr:gap-2">
-          <h1 className="fr:m-0 fr:min-w-0 fr:truncate fr:text-title">
-            {title}
-          </h1>
-          {doc && isDriveCopy(doc) ? <DriveMark /> : null}
-          {doc && !minutes ? (
-            <span className="fr:shrink-0 fr:text-meta fr:text-text-muted">
-              {classifyFile(doc).label}
-            </span>
-          ) : null}
-        </div>
-        {drive ? (
-          <Button asChild size="small">
-            <a href={drive} target="_blank" rel="noopener noreferrer">
-              {RESOURCE_MENU_LABELS["open-in-drive"]}
-            </a>
-          </Button>
-        ) : null}
-        {doc && !minutes ? (
-          <IconButton
-            label={RESOURCE_MENU_LABELS.download}
-            onClick={() => menu.download(doc)}
-          >
-            <S.download aria-hidden="true" />
-          </IconButton>
-        ) : null}
+        <h1 className="fr:m-0 fr:flex fr:min-w-16 fr:flex-1 fr:text-title">
+          {doc && index && !minutes ? (
+            <FileTitle key={doc.id} doc={doc} index={index} />
+          ) : (
+            <span className="fr:min-w-0 fr:truncate">{title}</span>
+          )}
+        </h1>
         <MoreMenu label={moreLabel(title)} entries={entries} />
         {close ? (
           <IconButton
@@ -211,6 +192,55 @@ export function ResourceFile({
       {body}
       {menu.dialogs}
     </Pane>
+  );
+}
+
+/**
+ * The open file's name in a pill, as a channel's is on the phone (Paul,
+ * 2026-12-21): pressed, it says what Details does.
+ */
+function FileTitle({
+  doc,
+  index,
+}: {
+  doc: ResourceDocumentRow;
+  index: ResourcesIndex;
+}) {
+  const [open, setOpen] = useState(false);
+  const Mark = isDriveCopy(doc) ? S.drive : S.document;
+  return (
+    <Popover
+      track="resource-file: title"
+      label={RESOURCES_WORDS.details}
+      open={open}
+      onOpenChange={setOpen}
+      trigger={
+        <button
+          {...pressAttributes("File title")}
+          type="button"
+          className={cn(
+            "fr:flex fr:h-control-small fr:max-w-full fr:min-w-0 fr:cursor-pointer fr:items-center fr:gap-2 fr:rounded-button fr:border-0 fr:bg-fill-hover fr:px-3 fr:text-title fr:text-text fr:transition-colors fr:hover:bg-fill-active fr:data-[state=open]:bg-fill-active",
+            FOCUS_CLASS,
+          )}
+        >
+          <Mark
+            role={isDriveCopy(doc) ? "img" : undefined}
+            aria-label={
+              isDriveCopy(doc) ? RESOURCES_WORDS.fromDriveMark : undefined
+            }
+            aria-hidden={isDriveCopy(doc) ? undefined : true}
+            className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
+          />
+          <span className="fr:min-w-0 fr:truncate">{doc.title}</span>
+          <S.expand
+            aria-hidden="true"
+            className="fr:size-icon-small fr:shrink-0 fr:text-text-faint"
+          />
+        </button>
+      }
+    >
+      <FileFacts doc={doc} index={index} onLeave={() => setOpen(false)} />
+    </Popover>
   );
 }
 
