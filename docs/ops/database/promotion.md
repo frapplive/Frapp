@@ -65,11 +65,11 @@ without applying anything, under either scope.
 | `sha`  | What ships |
 | ------ | ---------- |
 | pasted | Exactly that commit, once it passes the ancestry and CI checks |
-| empty  | The newest commit on `main`, above production's latest release tag, whose required checks passed **and** whose newest **Deploy staging** run verified that staging's API carries it. It then passes the same checks a pasted SHA does |
+| empty  | The newest commit on `main`, above production's latest release tag, whose required checks passed. It then passes the same checks a pasted SHA does |
 
 An empty `sha` titles the run `<scope> (newest green main)`, because the title
 is set at dispatch, before the commit is chosen. The `validate` job's summary
-names the commit it picked, its subject and Deploy staging run, and every newer
+names the commit it picked, its subject, and every newer
 commit it skipped with the reason. That summary exists before GitHub asks for
 the approval, so read it before you approve. What that means for you:
 
@@ -85,21 +85,10 @@ the approval, so read it before you approve. What that means for you:
   `main` until a revert merges. While any release on `main` is newer than
   production's, an empty `sha` refuses and you paste the SHA. It clears once a
   ship past that release is tagged.
-- **Staging counts a commit when the newest Deploy staging run naming it
-  verified staging's API carries it:** the run's `deploy` job succeeded and its
-  "Verify staging serves the commit" step passed. That step checks staging
-  serves, ready, either this commit or the one staging already served with the
-  same API image. A run's own conclusion isn't the test: a `stale` run that
-  verified nothing still concludes `success`, and a run reddened only by
-  `prune-vercel-staging` still counts. The exact rule, including replaced and
-  re-run runs and why run titles carry the SHA: the header of
-  [`resolve-deploy-sha.mjs`](../../../scripts/ci/resolve-deploy-sha.mjs).
-  Runs from before #3114 have no SHA in their title, so their commits never
-  qualify.
-- **Web and landing aren't checked** (#3120). A run can verify the API and
-  skip the frontend upload, when it can't read what a staging host serves,
-  say. The staging run's own summary says whether it uploaded; open it from
-  the `validate` summary when the commit changes web or landing.
+- **It doesn't ask staging anything** (since #8663). What staging used to prove,
+  production's own run proves before it writes: the pending migrations are
+  rehearsed on production's applied state, and the new API build is booted on the
+  result. Nothing has served the commit's web and landing before production does.
 
 `main` can move between a dry run and the real one, and an empty `sha` picks
 again. To ship exactly what you rehearsed, paste the SHA the dry run's summary
@@ -171,8 +160,8 @@ re-run.
 > them. Paul, 2026-12-10 (#7333): they apply with no click from him once the
 > automated checks pass. Before anything is applied, every deploy that carries
 > a migration now boots the new API build (when it ships one) and the build
-> serving today on the rehearsed database, and takes a backup just before a
-> migration that removes data
+> serving today on the rehearsed database, and takes a backup just before the
+> apply
 > ([`ci-cd.md` § Deploy verification](../deployment/ci-cd.md#deploy-verification)).
 > The Required reviewers click above still gates a production run as a whole;
 > removing it is #7341's._
@@ -197,24 +186,13 @@ The hand reads taken from 2026-08-29 to 2026-09-07 are a dated entry in the
       the template; [`migrations/`](migrations/README.md)). Older migrations are ledgered in the [promotion log](promotion-log.md)
       and the rollback playbook instead
 - [ ] Query/index/policy changes reviewed by at least one backend reviewer
-- [ ] A migration that removes or rewrites data (drops a table or column,
-      truncates, deletes or updates rows, changes a column's type, runs a
-      function) is backed up by the deploy itself,
-      in both environments: a fresh offsite dump before the apply, which the
-      run's summary names, and the deploy stops if the dump fails
-      ([`ci-cd.md` § Deploy verification](../deployment/ci-cd.md#deploy-verification)).
-      For anything else, the newest backup is the nightly one: `db-backup.yml`
-      dumps `frapp-prod` nightly since 2026-09-06 (the most recent
-      `production/<label>/` in the bucket may be up to a day old, and the job is
-      only as real as its last green run). Supabase's own daily backup, which
-      the org has on Pro since 2026-09-28, can be up to a day old too, and point-in-time
-      recovery is not enabled
+- [ ] Nothing to do for a backup: the deploy takes one itself before every
+      migration, in both environments. It is a fresh offsite dump right before
+      the apply, which the run's summary names, and the deploy stops if the dump
+      fails ([`ci-cd.md` § Deploy verification](../deployment/ci-cd.md#deploy-verification)).
+      Behind it are the nightly `db-backup.yml` dump and Supabase's own daily
+      backup, each up to a day old; point-in-time recovery is not enabled
       ([`db-rollback-playbook.md`](../db-rollback-playbook.md#backup-reality) § Backup reality).
-      _Changed 2026-12-11 (#7639): this item asked for a production backup
-      **taken by you**, with the dump path recorded on the PR, because nothing
-      took one at promotion time. The deploy now takes one when a migration
-      removes data. It replaced, in turn, an item that asked you to confirm
-      Supabase backups, when there were none to confirm._
       `scripts/db-backup.sh` can dump any project by hand. It always needs a reachable
       Docker daemon (`supabase db dump` runs pg_dump in a container). Prefer
       `--db-url` for a one-off — nothing is left behind **in the tree**, unlike
@@ -390,15 +368,10 @@ Post-apply production checks:
 
 ## Promotion guardrails
 
-- Do not apply production migrations before staging validation. Staging applies
-  itself on merge to `main`, so in practice this means: let the merge land, let
-  its **Deploy staging** run go green, then deploy that commit to production.
-- Deploy the commit you validated on staging. `Deploy production` takes a SHA
-  rather than a branch precisely so "what we tested" and "what shipped" are the
-  same object — `main` may have moved on since. An empty `sha` picks only a
-  commit whose staging API was verified, as defined above, and names it
-  before the approval. That verification covers the API, not web and landing,
-  so read the summary's staging run when the frontends matter.
+- `Deploy production` takes a SHA rather than a branch precisely so "what we
+  tested" and "what shipped" are the same object: `main` may have moved on since
+  a dry run. An empty `sha` picks the newest green commit and names it before
+  the approval.
 - Do not merge migration PRs without rollback instructions.
 - If any post-apply check fails, stop and execute `db-rollback-playbook.md`.
 - **Reference data reaches a hosted project only by migration.** `chapter_directory`'s

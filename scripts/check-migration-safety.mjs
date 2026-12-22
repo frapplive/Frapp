@@ -200,8 +200,7 @@ export const EDITED_MIGRATION_EXCEPTIONS = Object.freeze([
   },
 ]);
 
-// Lives in scripts/ci/lib so the deploy job's trusted copy of scripts/ci can
-// use it (classify-migration-risk.mjs); re-exported for this file's callers.
+// Re-exported for this file's callers.
 export { executableSql };
 
 /** sha256 of a file's executable SQL, as EDITED_MIGRATION_EXCEPTIONS records it. */

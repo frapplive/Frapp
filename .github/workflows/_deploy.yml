@@ -304,7 +304,7 @@ jobs:
           client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
           client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
 
-      # ── What this run would apply, and whether any of it removes data (#7639) ──
+      # ── What this run would apply (#7639) ────────────────────────────────────
       # Read-only: the Management API's applied list against the deployed
       # commit's migrations, read from git's object store, so it runs here in
       # the trusted window. Every run, both environments. It decides the
@@ -316,14 +316,14 @@ jobs:
           TARGET_ENVIRONMENT: ${{ inputs.environment }}
           MIGRATIONS_REF: ${{ inputs.sha }}
           TRUSTED_CI: ${{ runner.temp }}/trusted-ci
-        run: node "$TRUSTED_CI/classify-migration-risk.mjs"
+        run: node "$TRUSTED_CI/list-pending-migrations.mjs"
 
       # Production's offsite destination (`BACKUP_S3_*`) lives only in Infisical
       # `staging` (db-backup.yml's header says why). Read into a file, never the
       # job environment: injected, staging's whole store would reach
       # production's builds. Dry runs too, so a dry run proves the read works.
       - name: Read the offsite backup destination from Infisical staging (production)
-        if: inputs.environment == 'production' && steps.pending.outputs.removes_data == 'true'
+        if: inputs.environment == 'production' && steps.pending.outputs.count != '0'
         uses: ./.github/actions/infisical-secrets
         with:
           env-slug: "staging"
@@ -334,7 +334,7 @@ jobs:
       # The four names only, masked, in a file outside the workspace that the
       # backup step reads; the rest of staging's store is deleted unread.
       - name: Keep only the offsite backup destination (production)
-        if: inputs.environment == 'production' && steps.pending.outputs.removes_data == 'true'
+        if: inputs.environment == 'production' && steps.pending.outputs.count != '0'
         env:
           DESTINATION_FILE: ${{ runner.temp }}/offsite-backup-destination.env
         run: |
@@ -732,7 +732,7 @@ jobs:
             echo "build that was booted on the rehearsed database has its own section of this"
             echo "summary: the build serving today always, and the new API build only when this"
             echo "run built one (not under \`migrations-only\`). A real run takes a fresh offsite"
-            echo "backup just before the apply if a pending migration removes data; a dry run takes"
+            echo "backup just before the apply whenever a migration is pending; a dry run takes"
             echo "none, though it reads production's backup destination to prove it can."
             echo ""
             echo "The config check passed. Its section of this summary lists what it checked in"
@@ -768,17 +768,17 @@ jobs:
             echo "Re-run with the dry-run box (\`dry_run_only\`) unchecked to deploy it."
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # ── A fresh offsite backup before a migration that removes data (#7639) ──
-      # Migrations apply with no click from the owner (#7333), so one that drops,
-      # truncates, deletes or rewrites data is preceded by a dump, right here:
-      # after the approval and the lock, so it is as fresh as the apply, and on
-      # every attempt, a re-run included. Same sequence as the nightly job
+      # ── A fresh offsite backup before every migration (#7639, #8663) ─────────
+      # Migrations apply with no click from the owner (#7333), so each is
+      # preceded by a dump, whatever its SQL does, right here: after the approval
+      # and the lock, so it is as fresh as the apply, and on every attempt, a
+      # re-run included. Same sequence as the nightly job
       # (db-offsite-backup.sh), same bucket and prefix, named by the time, so
       # the restore playbook finds it as the newest dump. A failed dump stops
       # the run before anything is applied. The project is linked: the dry-run
       # step linked it. From the trusted copy.
-      - name: Back up before a migration that removes data
-        if: ${{ !inputs.dry_run && steps.pending.outputs.removes_data == 'true' }}
+      - name: Back up before the migration
+        if: ${{ !inputs.dry_run && steps.pending.outputs.count != '0' }}
         timeout-minutes: 20
         env:
           TARGET_ENVIRONMENT: ${{ inputs.environment }}
@@ -797,7 +797,7 @@ jobs:
           DB_BACKUP_SH="$TRUSTED_CI/db-backup.sh" ENVIRONMENTS_JSON="$TRUSTED_CI/environments.json" \
             bash "$TRUSTED_CI/db-offsite-backup.sh" dump "$TARGET_ENVIRONMENT" "$LABEL"
           {
-            echo "### Backup before a migration that removes data"
+            echo "### Backup before the migration"
             echo ""
             echo "Dumped just before the apply: \`$TARGET_ENVIRONMENT/$LABEL/\` in the offsite bucket, read back. Restore: docs/ops/db-rollback-playbook.md."
           } | tee -a "$GITHUB_STEP_SUMMARY"

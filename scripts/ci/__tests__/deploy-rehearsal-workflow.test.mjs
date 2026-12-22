@@ -28,7 +28,7 @@ const READ_DESTINATION = "Read the offsite backup destination from Infisical sta
 const KEEP_DESTINATION = "Keep only the offsite backup destination (production)";
 const BOOT_NEW = "Boot the new API on the rehearsed database";
 const BOOT_PREVIOUS = "Boot the build serving today on the rehearsed database";
-const BACKUP = "Back up before a migration that removes data";
+const BACKUP = "Back up before the migration";
 const MIRROR_STEP = "Send this job's Docker Hub pulls through mirror.gcr.io";
 const BUILD_API_IMAGE = "Build the API image";
 const NEW_SHA = "1111111111111111111111111111111111111111";
@@ -112,7 +112,7 @@ describe("where the deploy job rehearses, boots and backs up", () => {
     const list = step(LIST);
     assert.equal(list.if ?? null, null);
     assert.equal(list.env.get("MIGRATIONS_REF"), "${{ inputs.sha }}");
-    assert.match(list.body, /run: node "\$TRUSTED_CI\/classify-migration-risk\.mjs"/);
+    assert.match(list.body, /run: node "\$TRUSTED_CI\/list-pending-migrations\.mjs"/);
   });
 
   it("boots whenever something is pending, both environments, dry runs included", () => {
@@ -133,9 +133,9 @@ describe("where the deploy job rehearses, boots and backs up", () => {
     assert.match(replay.body, /check-migration-replay\.mjs --label "\$TARGET_ENVIRONMENT"/);
   });
 
-  it("reads production's destination into a file, never the job env, only when something removes data", () => {
+  it("reads production's destination into a file, never the job env, only when something is pending", () => {
     const read = step(READ_DESTINATION);
-    const cond = "inputs.environment == 'production' && steps.pending.outputs.removes_data == 'true'";
+    const cond = "inputs.environment == 'production' && steps.pending.outputs.count != '0'";
     assert.equal(read.if, cond);
     assert.equal(step(KEEP_DESTINATION).if, cond);
     assert.match(read.body, /uses: \.\/\.github\/actions\/infisical-secrets/);
@@ -143,9 +143,9 @@ describe("where the deploy job rehearses, boots and backs up", () => {
     assert.match(read.body, /export-file: "\/\.offsite-backup-destination\.env"/);
   });
 
-  it("backs up on every real run with a migration that removes data, never on a dry run", () => {
+  it("backs up on every real run with a migration pending, never on a dry run", () => {
     const backup = step(BACKUP);
-    assert.equal(backup.if, "${{ !inputs.dry_run && steps.pending.outputs.removes_data == 'true' }}");
+    assert.equal(backup.if, "${{ !inputs.dry_run && steps.pending.outputs.count != '0' }}");
     assert.match(backup.body, /bash "\$TRUSTED_CI\/db-offsite-backup\.sh" dump "\$TARGET_ENVIRONMENT" "\$LABEL"/);
   });
 });
