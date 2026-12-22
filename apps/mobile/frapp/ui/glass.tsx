@@ -187,10 +187,10 @@ function androidBlurProps(backdrop: RefObject<View | null> | null) {
  * one that shows. Both read as one blur that thins out.
  */
 const EDGE_LAYERS = [
-  { reach: 1, intensity: 3 },
-  { reach: 0.9, intensity: 5 },
-  { reach: 0.78, intensity: 8 },
-  { reach: 0.64, intensity: 13 },
+  { reach: 1, intensity: 1.5 },
+  { reach: 0.9, intensity: 3 },
+  { reach: 0.78, intensity: 6 },
+  { reach: 0.64, intensity: 12 },
   { reach: 0.48, intensity: 20 },
 ] as const;
 
