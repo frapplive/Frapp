@@ -41,7 +41,7 @@ export const ATTACHED_ANSWERS = new Map([
   }),
   answer("minutes:m1", {
     title: "Chapter meeting",
-    date: "2026-12-13T19:00:00.000Z",
+    date: "2026-12-13T12:00:00.000Z",
   }),
   answer("document:d2", { state: "hidden" }),
 ]);
@@ -59,7 +59,7 @@ export const ATTACH_CANDIDATES: FrappLinkCandidate[] = [
     target: { kind: "event", event_id: "e9" },
     name: "Spring formal",
     kind: "event",
-    date: "2027-02-20T19:00:00.000Z",
+    date: "2027-02-20T12:00:00.000Z",
   },
 ];
 
