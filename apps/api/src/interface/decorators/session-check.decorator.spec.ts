@@ -55,6 +55,8 @@ import { ChapterGuard } from '../guards/chapter.guard';
  */
 const ROSTER = [
   'GET activity',
+  // The caller's own due tasks, unanswered polls and sign-ups in channels they can read, and reminders: titles and times, a narrower read than `GET activity`; no credentials, signed URLs, account data, or admin records.
+  'GET activity/needs-you',
   'GET activity/now',
   'GET ai/suggestions',
   // Caller's own bookmarked chat message projections (inaccessible channels redacted, blocked senders masked); no credentials, signed URLs, account data, or admin records.
