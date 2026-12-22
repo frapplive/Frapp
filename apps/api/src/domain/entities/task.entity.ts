@@ -305,7 +305,8 @@ export interface TaskSeriesSummary {
  * A task as the read paths return it.
  *
  * `status` is the **display** status: `toDisplayStatus` rewrites it to
- * `OVERDUE` for a `TODO` or `IN_PROGRESS` task past its due date. `OVERDUE` is
+ * `OVERDUE` for a `TODO` or `IN_PROGRESS` task past its due, a day ending where
+ * its assignee is (#8008, `readTaskClock`). `OVERDUE` is
  * never persisted, so that rewrite is lossy — `TODO`+past-due and
  * `IN_PROGRESS`+past-due render identically, with `completed_at: null` on both.
  *

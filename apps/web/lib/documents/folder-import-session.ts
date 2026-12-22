@@ -21,6 +21,7 @@
 import { serverMessageOf, statusOf } from "@repo/api-sdk";
 import { errorCopy, MemberFacingError } from "@repo/hooks/error-copy";
 import { signedUploadTimeoutMs } from "@repo/hooks/put-signed-upload";
+import { waitOutRateLimit } from "@repo/hooks/rate-limit-waits";
 import {
   BulkUploadQueue,
   type QueueItem,
@@ -147,11 +148,6 @@ const MAX_HASHING = 2;
  */
 const BATCH_MAX = 25;
 const CONFIRM_WAIT_MS = 6_000;
-/** Waits before retrying a batch the API refused with 429, as backwork's. */
-const RATE_LIMIT_WAITS_MS = [15_000, 30_000, 45_000];
-
-const realSleep = (ms: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /**
  * What one file's upload has done so far. A retry picks up from here: it
@@ -177,25 +173,15 @@ export class FolderImport {
   readonly queue: BulkUploadQueue<Prepared, Submission>;
 
   constructor(private readonly deps: ImportDeps) {
-    const sleep = deps.sleep ?? realSleep;
+    // A batch the API refused with 429 waits and is sent again.
     const patiently =
       <In, Out>(run: (items: In[]) => Promise<Out[]>) =>
-      async (items: In[]) => {
-        for (let attempt = 0; ; attempt += 1) {
-          await deps.assertChapter();
-          try {
-            return await run(items);
-          } catch (error) {
-            if (statusOf(error) !== 429) throw error;
-            const wait = RATE_LIMIT_WAITS_MS[attempt];
-            if (wait === undefined) {
-              deps.onRateLimitGaveUp?.(error);
-              throw error;
-            }
-            await sleep(wait);
-          }
-        }
-      };
+      (items: In[]) =>
+        waitOutRateLimit(() => run(items), {
+          sleep: deps.sleep,
+          beforeEach: deps.assertChapter,
+          onGaveUp: deps.onRateLimitGaveUp,
+        });
     this.mintBatch = patiently(deps.mint);
     // A retry whose link was lost mints it alone; Import mints the rest ahead.
     this.mintOne = createBatcher(this.mintBatch, { max: BATCH_MAX });

@@ -21,7 +21,7 @@ import { ID_CHUNK_SIZE } from '#domain/utils/chunk-ids';
  * blocking someone in one chapter says nothing about another they may both also
  * belong to (`spec/behavior/multi-tenancy.md`).
  *
- * Like the bookmarks spec, this table has a *second* scope the harness knows
+ * This table has a *second* scope the harness knows
  * nothing about — `blocker_user_id` — and that one is the safety guarantee: a
  * query that filtered chapter but not blocker would sail through a tenancy check
  * and still answer "who has blocked me", which is exactly what the feature must

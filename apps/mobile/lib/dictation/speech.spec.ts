@@ -23,7 +23,6 @@ vi.mock("expo-constants", () => ({
 import {
   isDictationAvailable,
   levelOf,
-  pinDictationAvailable,
   requestDictationPermission,
   setSpeechLoaderForTests,
   startDictation,
@@ -99,7 +98,6 @@ beforeEach(() => {
 
 afterEach(() => {
   setSpeechLoaderForTests(null);
-  pinDictationAvailable(null);
   platform.OS = "ios";
   delete platform.Version;
 });
@@ -134,21 +132,6 @@ describe("availability", () => {
   it("is on in a store build whose recogniser runs", () => {
     setSpeechLoaderForTests(() => fakeSpeech().module);
     expect(isDictationAvailable()).toBe(true);
-  });
-
-  it("gives the pinned answer without asking the recogniser (#8446)", () => {
-    const isRecognitionAvailable = vi.fn(() => false);
-    const load = vi.fn(() => fakeSpeech({ isRecognitionAvailable }).module);
-    setSpeechLoaderForTests(load);
-
-    pinDictationAvailable(true);
-    expect(isDictationAvailable()).toBe(true);
-    expect(load).not.toHaveBeenCalled();
-    expect(isRecognitionAvailable).not.toHaveBeenCalled();
-
-    pinDictationAvailable(null);
-    expect(isDictationAvailable()).toBe(false);
-    expect(isRecognitionAvailable).toHaveBeenCalledTimes(1);
   });
 });
 

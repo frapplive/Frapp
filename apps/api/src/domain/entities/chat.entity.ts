@@ -275,7 +275,7 @@ export type ChatChannelView = ChatChannel & { can_post: boolean };
  * The row is still returned when hidden, and clients leave it out of the list
  * they render. Dropping it server-side would break every jump that resolves a
  * channel id against this list (a `?channel=` deep link, a search hit, a
- * bookmark), which would then read a readable DM as "not found".
+ * reminder), which would then read a readable DM as "not found".
  */
 export type ChatChannelListItem = ChatChannelView & { hidden: boolean };
 
@@ -823,40 +823,6 @@ export interface ChannelReadReceipt {
 }
 
 /**
- * A member's private bookmark on one message (#462), as the row exists in the
- * database.
- *
- * The row is the whole of the fact: there is no state on the message, because
- * a bookmark is a property of the (viewer, message) pair rather than of the
- * message. Unique on `(user_id, message_id)`.
- *
- * `chapter_id` is denormalized so the per-chapter list is one indexed read
- * rather than a two-hop join through `chat_channels`. It is written from the
- * request's chapter, and what keeps it honest is that the write path authorizes
- * the message through a chapter-scoped channel lookup first — so a message
- * belonging to another chapter is rejected before the insert. It is not read
- * off the channel row itself; a second write path that authorizes differently
- * would have to re-establish that.
- */
-export interface ChatMessageBookmark {
-  id: string;
-  user_id: string;
-  message_id: string;
-  chapter_id: string;
-  created_at: string;
-}
-
-/**
- * What actually leaves the repository: the row **without** `user_id`.
- *
- * A separate type rather than reusing {@link ChatMessageBookmark}, because
- * `stripBookmarkRow` removes the field on every exit and a return type that
- * still promised it would be a lie the compiler enforced — callers would
- * autocomplete `user_id` and read `undefined`. Matches `BookmarkRefDto`.
- */
-export type ChatMessageBookmarkRef = Omit<ChatMessageBookmark, 'user_id'>;
-
-/**
  * A member's private reminder on a chat message (#4957), as stored in
  * `chat_message_reminders`.
  */
@@ -873,21 +839,16 @@ export interface ChatMessageReminder {
 }
 
 /**
- * The message as the bookmarks endpoint serves it — a narrow projection, not a
- * whole {@link ChatMessage}.
+ * A reminder's message, masked for the member who set it: a narrow
+ * projection, not a whole {@link ChatMessage}.
  *
- * Narrow deliberately, and the narrowing is a disclosure control rather than a
- * size optimization: `ChatService.deleteMessage` blanked `content` and
- * `metadata` but, until #1575, not `payload`, so serving the full row meant a
- * bookmarked poll or event card that had since been deleted shipped its
- * payload on an endpoint whose declared type says the message reads
- * `[message deleted]`. The
- * repository's `BOOKMARK_MESSAGE_COLUMNS` and `BookmarkedMessageDto` are the
- * other two copies of this list; all three must stay in step. The reminder
- * message (`REMINDER_MESSAGE_COLUMNS`, this list plus `metadata`) is spelled
- * a fourth time in SQL by `activity_member_reads`, and changes with it.
+ * Narrow as a disclosure control, not a size optimization: a full row once
+ * served a deleted poll's or event card's `payload` beside
+ * `[message deleted]`. `REMINDER_MESSAGE_COLUMNS` in the repository is this
+ * list plus `metadata`, and the SQL of `activity_member_reads` spells it
+ * again; all three change together.
  */
-export interface BookmarkedMessage {
+export interface ReminderMessage {
   id: string;
   channel_id: string;
   sender_id: string | null;
@@ -899,89 +860,27 @@ export interface BookmarkedMessage {
   created_at: string;
   /**
    * The thread a reply belongs to (#3785), or `null` for a channel message,
-   * so a client opening a saved reply opens its thread (#3723): a reply is
-   * never in the channel's timeline.
+   * so the reminder opens a reply in its thread: a reply is never in the
+   * channel's timeline.
    */
   thread_root_id: string | null;
   /**
-   * A forward's copy of its original (#4864), so a saved forward with no
-   * comment previews as "Forwarded: ..." (#4875). Null on every other row.
-   * Masked like the timeline's copy when the caller blocked the original's
-   * author, and dropped from a row whose channel access was lost.
+   * A forward's copy of its original (#4864), so a forward with no comment
+   * previews as "Forwarded: ..." (#4875). Null on every other row. Masked
+   * like the timeline's copy when the caller blocked the original's author.
    */
   forwarded_from: ChatForwardedMessage | null;
   /**
-   * The message is a GIF (#4657), which has no text, so the Bookmarks panel
-   * reads "GIF" rather than "Message". False once withheld (a block, lost
-   * channel access, a delete).
-   */
-  has_gif: boolean;
-  /**
    * Whether the caller has blocked this message's sender (#2257).
    *
-   * **Computed per viewer by `ChatBookmarkService`, not a column** — which is
-   * why `BOOKMARK_MESSAGE_COLUMNS` does not list it and the three-way
-   * correspondence above still holds. It follows `message_available` exactly:
-   * the repository's cast does not produce either field and the service sets
-   * both on every row before they leave.
-   *
-   * Present on every row rather than only the masked ones, for the reason
-   * `chat-block-mask.ts` gives: an absent-means-false flag cannot distinguish
-   * "this surface does not mask" from "this message is fine". A blocked row's
-   * `content` reads `BLOCKED_MESSAGE_CONTENT`, and nothing may key off that
-   * string.
-   *
-   * Distinct from `message_available`, which is about channel access. A member
-   * who blocked someone has not lost access to the channel, so the jump
-   * affordance stays live and lands on a tombstone; conflating the two would
-   * tell a member they had lost a permission they still hold.
+   * Computed per viewer (`maskBlockedReminderMessage`), not a column, and
+   * present on every row: an absent-means-false flag cannot distinguish "this
+   * surface does not mask" from "this message is fine". Nothing may key off
+   * the masked `content` instead. A block is not lost channel access: the
+   * reminder still opens, and lands on a tombstone.
    */
   sender_blocked: boolean;
 }
-
-/**
- * A bookmark joined to the message it points at, which is what the Bookmarks
- * view renders.
- *
- * `message` is deliberately non-optional and NOT filtered on `is_deleted`: the
- * spec requires a bookmark whose message was deleted to surface the
- * "[message deleted]" placeholder rather than disappear, and `deleteMessage`
- * already rewrites `content` to exactly that string while keeping the row. So
- * the placeholder is the message's own content, and the only way to break that
- * guarantee is to filter deleted rows out of this query.
- */
-export interface ChatMessageBookmarkWithMessage extends ChatMessageBookmarkRef {
-  message: BookmarkedMessage;
-  /**
-   * Whether the caller can still read the channel this message lives in.
-   *
-   * `false` means `message` has been redacted by `ChatBookmarkService` — the
-   * member saved it while they had access and has since lost it (removed from a
-   * PRIVATE channel, rotated off a ROLE_GATED one). The row is kept so they can
-   * see and remove their own bookmark; the content is not theirs to read any
-   * more.
-   *
-   * An explicit flag rather than letting clients sniff the sentinel content:
-   * the UI has to render such a row non-interactively (jumping would land the
-   * member in a channel they cannot open), and keying that off a magic string
-   * is the kind of coupling that breaks the first time the copy is reworded.
-   */
-  message_available: boolean;
-}
-
-/** A bookmarked message as the repository reads it, before any viewer's block list. */
-export type StoredBookmarkedMessage = Omit<BookmarkedMessage, 'sender_blocked'>;
-
-/**
- * A bookmark and its message as the repository reads them: without the two
- * per-viewer fields `ChatBookmarkService` sets on every row before it leaves,
- * `message_available` (the caller's current channel access) and
- * `message.sender_blocked` (the caller's block list).
- */
-export type StoredChatMessageBookmark = Omit<
-  ChatMessageBookmarkWithMessage,
-  'message_available' | 'message'
-> & { message: StoredBookmarkedMessage };
 
 /**
  * A sign-up link posted in chat (#3897), as the `chat_messages` trigger

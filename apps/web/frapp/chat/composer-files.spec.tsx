@@ -8,7 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useRef, useState } from "react";
+import { useRef, useState, type ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GifResult } from "@repo/hooks";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
@@ -21,7 +21,10 @@ import {
   type ComposerState,
 } from "@repo/chat-core/composer-states";
 import { composerAnatomy, size } from "@repo/theme/tokens";
-import { composerCardSendError } from "@repo/chat-core/composer-card";
+import {
+  composerCardSendError,
+  gifComposerCard,
+} from "@repo/chat-core/composer-card";
 import {
   acceptAttribute,
   ASK_COPY,
@@ -1296,6 +1299,87 @@ describe("asking Frapp from a channel's composer", () => {
     await user.click(screen.getByRole("button", { name: COMPOSER_WORDS.send }));
     expect(onSend).not.toHaveBeenCalled();
     expect(screen.getByRole("status")).toHaveTextContent(ASK_COPY.not_in_new);
+  });
+});
+
+describe("a GIF waiting in the box", () => {
+  const waiting = (
+    name: string,
+    card: Partial<NonNullable<ComponentProps<typeof Composer>["card"]>> = {},
+  ) => (
+    <Composer
+      placeholder="Message # general"
+      draft=""
+      onDraftChange={() => undefined}
+      target={{
+        kind: "card",
+        card: gifComposerCard({
+          id: name,
+          url: `https://static.klipy.com/${name}.gif`,
+          width: 320,
+          height: 180,
+          title: name,
+        } as Parameters<typeof gifComposerCard>[0]),
+      }}
+      onCancelTarget={() => undefined}
+      onSaveEdit={() => Promise.resolve()}
+      onTyping={() => undefined}
+      onSend={vi.fn()}
+      onSendGif={vi.fn()}
+      card={{
+        editing: false,
+        onEdit: vi.fn(),
+        onRemove: vi.fn(),
+        onSend: async () => undefined,
+        onStageGif: vi.fn(),
+        ...card,
+      }}
+    />
+  );
+
+  it("is the picture with one remove; a press on it opens the picker again", async () => {
+    const onRemove = vi.fn();
+    render(waiting("wave", { onRemove }));
+    const user = userEvent.setup();
+    const change = screen.getByRole("button", {
+      name: COMPOSER_CARD_WORDS.changeGif,
+    });
+    await user.click(change);
+    expect(
+      await screen.findByRole("searchbox", {
+        name: GIF_PICKER_WORDS.field("KLIPY"),
+      }),
+    ).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await user.click(
+      screen.getByRole("button", { name: COMPOSER_CARD_WORDS.remove("GIF") }),
+    );
+    expect(onRemove).toHaveBeenCalledOnce();
+  });
+
+  it("starts clean when another takes its place: no old picture, no old refusal", async () => {
+    const onSend = () =>
+      Promise.reject(
+        composerCardSendError({ error: "", cause: { statusCode: 503 } }),
+      );
+    const { rerender } = render(waiting("wave", { onSend }));
+    const picture = () =>
+      screen
+        .getByRole("button", { name: COMPOSER_CARD_WORDS.changeGif })
+        .querySelector("img");
+    const first = picture();
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: COMPOSER_WORDS.send }));
+    await screen.findByRole("alert");
+    rerender(waiting("clap", { onSend }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    // A new element: a reused one shows the last GIF until this one loads.
+    expect(picture()).not.toBe(first);
+    expect(picture()).toHaveAttribute(
+      "src",
+      "https://static.klipy.com/clap.gif",
+    );
   });
 });
 

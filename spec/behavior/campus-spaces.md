@@ -100,7 +100,7 @@ What else changes:
 
 - **Access.** `canAccessChannel` (`apps/api/src/domain/utils/channel-access.ts`) gains a school branch beside the chapter one: a school-scoped channel admits a caller with an active `school_members` row at that school whose status the channel allows, and who has joined the channel. The rule "every chat read is authorized from a trusted DB lookup" ([`chat/README.md` § Channels](chat/README.md#channels)) stays exactly as it is; only the lookup gains a second shape.
 - **Realtime.** Through the school branch of `can_read_chat_channel` above. (`realtime_can_read_chapter_scope` gates only the `events:` and `presence:chapter:` topics, not chat.)
-- **Every other chat query that assumes a chapter** must say which scope it means: search, the push worker's audience, the bookmark list, and anything the table above missed. Like school-layer's tenant-kind filter, each gets a scope filter or a recorded reason (derived; the full list is the build PR's first step).
+- **Every other chat query that assumes a chapter** must say which scope it means: search, the push worker's audience, the reminder list, and anything the table above missed. Like school-layer's tenant-kind filter, each gets a scope filter or a recorded reason (derived; the full list is the build PR's first step).
 
 **Rules.**
 - **Who can join `#campus`:** verified school members with status `member`. PNMs and alumni can't, by default.

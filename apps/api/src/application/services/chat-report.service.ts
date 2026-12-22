@@ -177,7 +177,7 @@ export class ChatReportService {
    * the member could already render — a message in a private channel or a DM
    * they are not in is a 403, and one outside their chapter is normalized to a
    * 404 so the two cannot be told apart. `'read'` rather than `'post'` is
-   * deliberate for the same reason bookmarks use it: reporting is not authoring
+   * deliberate: reporting is not authoring
    * channel content, and a member must be able to report in a read-only channel
    * (`#announcements`) they can read but cannot write to.
    *

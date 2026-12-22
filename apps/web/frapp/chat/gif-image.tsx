@@ -159,6 +159,19 @@ export function GifStill({
   );
 }
 
+/** The "GIF" mark on a still GIF's corner, while it isn't playing. */
+export function GifBadge() {
+  return (
+    <span
+      aria-hidden="true"
+      data-slot="gif-badge"
+      className="fr:absolute fr:bottom-1.5 fr:left-1.5 fr:rounded-control fr:border fr:border-line-strong fr:bg-float fr:px-1.5 fr:py-0.5 fr:text-caption fr:text-text"
+    >
+      {MESSAGE_WORDS.gifBadge}
+    </span>
+  );
+}
+
 /**
  * A GIF message's GIF (#4631), at its own shape inside the lone photo's box
  * so the list doesn't jump as it loads. It plays on sight unless Play GIFs
@@ -223,15 +236,7 @@ function StillMessageGif({
         playing={playing}
         className="fr:block fr:size-full"
       />
-      {playing ? null : (
-        <span
-          aria-hidden="true"
-          data-slot="gif-badge"
-          className="fr:absolute fr:bottom-1.5 fr:left-1.5 fr:rounded-control fr:border fr:border-line-strong fr:bg-float fr:px-1.5 fr:py-0.5 fr:text-caption fr:text-text"
-        >
-          {MESSAGE_WORDS.gifBadge}
-        </span>
-      )}
+      {playing ? null : <GifBadge />}
     </button>
   );
 }

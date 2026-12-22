@@ -105,6 +105,7 @@ import { useFieldChips } from "./field-chips";
 import { useFootFloat } from "./screen-channel";
 import { ComposerUploads } from "./composer-uploads";
 import { WaitingCard } from "./composer-card";
+import { WaitingGif } from "./composer-gif";
 import type { WaitingCardWarn } from "@repo/hooks/use-event-reach";
 import {
   composerCardKey,
@@ -230,9 +231,8 @@ export type ComposerSend = {
  *
  * The mic (#7628) is today's app's dictation, on the same hook
  * (`useFieldDictation`): while it listens the box is cancel, the words as
- * heard and Done; Done lands them in the field, tidied where the screen
- * allows (never in a direct conversation), with an Original chip over the
- * box that puts back what was said. The camera (#6503) sits beside it while
+ * heard and Done; Done puts them in the field where the cursor was, tidied
+ * where the screen allows (never in a direct conversation). The camera (#6503) sits beside it while
  * nothing is written and takes one photo into the box, which waits there
  * to be sent like a picked one.
  *
@@ -370,10 +370,12 @@ export function Composer({
   const noting = passing !== null || cardWaiting !== null;
   // Why the card didn't go, in red over the box with Retry (#8187), or
   // Remove when it was refused and would be again (#8279).
-  const [cardFailed, setCardFailed] = useState<ComposerCardFailure | null>(
-    null,
-  );
-  if (!cardWaiting && cardFailed) setCardFailed(null);
+  // It is about the card that was sent, so another in its place starts clean.
+  const [cardFailed, setCardFailed] = useState<
+    (ComposerCardFailure & { of: string }) | null
+  >(null);
+  const cardKey = cardWaiting ? composerCardKey(cardWaiting) : null;
+  if (cardFailed && cardFailed.of !== cardKey) setCardFailed(null);
   const removeCard = () => {
     setCardFailed(null);
     card?.onRemove();
@@ -623,7 +625,7 @@ export function Composer({
           ? "tidying"
           : "idle",
     roomLeft: voice.roomLeft,
-    dictated: voice.dictation.notice !== null || voice.original !== null,
+    dictated: voice.dictation.notice !== null,
   });
   // The picks the words still write, drawn as the chips the message will;
   // a locked field draws its own words, muted as it always is.
@@ -803,7 +805,12 @@ export function Composer({
           list.clearPicks();
         })
         // Both stay, with why, and nothing was made (#8187).
-        .catch((error: unknown) => setCardFailed(composerCardFailure(error)))
+        .catch((error: unknown) =>
+          setCardFailed({
+            ...composerCardFailure(error),
+            of: composerCardKey(cardWaiting),
+          }),
+        )
         .finally(() => setSending(null));
       return;
     }
@@ -1045,6 +1052,10 @@ export function Composer({
             list.fieldProps.onChangeText(body);
             if (body && !editing) onTyping?.();
           }}
+          onSelectionChange={(event) => {
+            list.fieldProps.onSelectionChange(event);
+            voice.noteSelection(event.nativeEvent.selection);
+          }}
           onFocus={() => {
             list.fieldProps.onFocus();
             setFocused(true);
@@ -1121,7 +1132,8 @@ export function Composer({
       <DictationHeard
         key="heard"
         live={voice.dictation.live}
-        before={text}
+        before={voice.around.before}
+        after={voice.around.after}
         tidying={phase === "cleaning"}
       />
     ),
@@ -1134,7 +1146,12 @@ export function Composer({
       />
     ),
     send: (
-      <View key="send" ref={sendBox} collapsable={false}>
+      <View
+        key="send"
+        ref={sendBox}
+        collapsable={false}
+        testID="composer-send"
+      >
         <SendButton
           track="composer: send label"
           label={model.send.label}
@@ -1171,22 +1188,35 @@ export function Composer({
   // The photos waiting sit at the top of the box, over the words (#8179),
   // in their own keyed row, so the words row never remounts as they come
   // and go.
+  const waitingPicture = cardWaiting?.face.picture;
   const waitingCard =
     model.card && cardWaiting ? (
-      <WaitingCard
-        key="card"
-        card={cardWaiting}
-        popKey={composerCardKey(cardWaiting)}
-        sending={sending === "forward"}
-        // As on web, the words field is ready for its message.
-        onLand={() => field.current?.focus()}
-        warn={card?.warn ?? null}
-        onEdit={() =>
-          // Change GIF picks another in place of this one.
-          cardWaiting.kind === "gif" ? setPickingGif(true) : card?.onEdit()
-        }
-        onRemove={removeCard}
-      />
+      waitingPicture ? (
+        <WaitingGif
+          key="card"
+          card={cardWaiting}
+          picture={waitingPicture}
+          popKey={composerCardKey(cardWaiting)}
+          sending={sending === "forward"}
+          onLand={() => field.current?.focus()}
+          onChange={
+            gifAdds && gif?.off === null ? () => setPickingGif(true) : null
+          }
+          onRemove={removeCard}
+        />
+      ) : (
+        <WaitingCard
+          key="card"
+          card={cardWaiting}
+          popKey={composerCardKey(cardWaiting)}
+          sending={sending === "forward"}
+          // As on web, the words field is ready for its message.
+          onLand={() => field.current?.focus()}
+          warn={card?.warn ?? null}
+          onEdit={() => card?.onEdit()}
+          onRemove={removeCard}
+        />
+      )
     ) : null;
   const uploads =
     model.uploads && attach ? (
@@ -1194,6 +1224,7 @@ export function Composer({
         key="uploads"
         photos={photos}
         pending={picking && !model.wordsOnly}
+        edge={waitingCard ? "box" : "box-top"}
         onRemove={attach.removePhoto}
         onRetry={attach.retryPhoto}
       />
@@ -1360,8 +1391,6 @@ export function Composer({
             : DICTATION_COPY.notice.fullMessage
         }
         onDismiss={voice.dictation.dismiss}
-        original={!dictating && voice.original !== null}
-        onOriginal={voice.restoreOriginal}
       />
     ),
     status: (

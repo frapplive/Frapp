@@ -37,9 +37,9 @@ describe("taskDueBucket (#4295 step 5)", () => {
     ).toBe("overdue");
   });
 
-  // Paul, 2026-12-15: the server calls a task with only a date overdue once
-  // that date ends in UTC, the evening west of Greenwich, so today's tasks sat
-  // under Overdue on Calendar's Tasks.
+  // The server ends a day's task where its assignee is (#8008), which can be
+  // before it ends here; until then it was UTC, so today's tasks sat under
+  // Overdue on Calendar's Tasks in the evening (Paul, 2026-12-15).
   it("keeps a task with only a date under Today when the server already says OVERDUE", () => {
     const evening = new Date(2026, 10, 12, 21, 30);
     expect(
@@ -106,7 +106,6 @@ describe("a task with no due date (#5761)", () => {
     expect(compareTasksByDue(dated, undated)).toBe(-1);
   });
 });
-
 
 describe("compareTasksByDue", () => {
   const task = (

@@ -276,6 +276,9 @@ export function useStagedFiles(
           attachment: null,
         });
         let shown = 0;
+        // Removing it aborts a mint still waiting out the upload limit.
+        const controller = new AbortController();
+        controllers.set(key, controller);
         void uploadChatFile({
           file,
           contentType: inspected.contentType,
@@ -283,6 +286,7 @@ export function useStagedFiles(
           mint,
           put,
           forThread,
+          signal: controller.signal,
           onProgress: (sent) => {
             if (removed.has(key)) return;
             const now = nextUploadProgress(shown, sent);
@@ -298,6 +302,7 @@ export function useStagedFiles(
           },
         }).then(
           (attachment) => {
+            controllers.delete(key);
             if (removed.delete(key)) return;
             change(scope, (rows) =>
               rows.map((row) =>
@@ -306,7 +311,8 @@ export function useStagedFiles(
             );
           },
           (error: unknown) => {
-            if (removed.delete(key)) return;
+            controllers.delete(key);
+            if (removed.delete(key) || controller.signal.aborted) return;
             change(scope, (rows) => {
               release(rows.find((row) => row.key === key)?.previewUrl ?? null);
               return rows.filter((row) => row.key !== key);

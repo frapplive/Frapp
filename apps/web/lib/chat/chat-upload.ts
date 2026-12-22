@@ -26,6 +26,7 @@ export type MintChatUpload = (input: {
     duration_seconds?: number;
     for_thread?: boolean;
   };
+  signal?: AbortSignal;
 }) => Promise<unknown>;
 
 /**
@@ -48,6 +49,7 @@ export async function uploadChatFile({
   put,
   onProgress,
   forThread = false,
+  signal,
 }: {
   file: File;
   contentType: string;
@@ -58,9 +60,12 @@ export async function uploadChatFile({
   onProgress?: (sent: number) => void;
   /** True when uploading for a thread reply (authorizes under thread permissions). */
   forThread?: boolean;
+  /** Aborted when the file is removed, so a mint waiting out a 429 stops. */
+  signal?: AbortSignal;
 }): Promise<OutboxAttachment> {
   const described = await describeChatPhoto(file, contentType);
   const signed = await mint({
+    signal,
     id: channelId,
     body: {
       filename: file.name,
@@ -132,6 +137,7 @@ export async function uploadChatVideo({
   forThread?: boolean;
 }): Promise<OutboxAttachment> {
   const signed = await mint({
+    signal,
     id: channelId,
     body: {
       filename: file.name,

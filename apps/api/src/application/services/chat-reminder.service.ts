@@ -10,7 +10,7 @@ import type { IUserRepository } from '#domain/repositories/user.repository.inter
 import type { ChannelType } from '#domain/entities/chat.entity';
 import type { ChatReads } from './activity-link.service';
 import { ChannelAccessService } from './channel-access.service';
-import { maskBlockedBookmarkMessage } from './chat-block-mask';
+import { maskBlockedReminderMessage } from './chat-block-mask';
 import { chatPushPreview } from './chat-push-preview';
 import { displayNamesById } from './display-names';
 import { assertReminderWindow } from './reminder-window';
@@ -59,10 +59,8 @@ export interface ActivityReminder {
  * "Remind me about this" on a chat message (#4957,
  * `spec/behavior/chat/README.md` § Reminders (personal)).
  *
- * Shaped like {@link ChatBookmarkService}, and private on the same three legs:
- * no route takes a user id, every query filters on the caller, and the table
- * has RLS on with no policies. A reminder is not a bookmark with a due time
- * (the decision is the migration's header): un-Save must never cancel one.
+ * Private on three legs: no route takes a user id, every query filters on the
+ * caller, and the table has RLS on with no policies.
  */
 @Injectable()
 export class ChatReminderService {
@@ -76,8 +74,8 @@ export class ChatReminderService {
 
   /**
    * Sets the caller's reminder on a message they can read, or moves the one
-   * there is (Activity's snooze is this same call). Authorized at `'read'`,
-   * as a bookmark is: a note to self is not channel content, so it is right
+   * there is (Activity's snooze is this same call). Authorized at `'read'`:
+   * a note to self is not channel content, so it is right
    * in a channel the member can read but not post to.
    */
   async setReminder(
@@ -104,8 +102,8 @@ export class ChatReminderService {
   }
 
   /**
-   * Clears the caller's reminder: Done on Activity, or cancel. Like
-   * unbookmarking, it does not authorize the message, so a member who lost
+   * Clears the caller's reminder: Done on Activity, or cancel.
+   * It does not authorize the message, so a member who lost
    * the channel can still clear their own row, and every outcome is the same
    * 204 whether there was a reminder or not.
    */
@@ -122,7 +120,7 @@ export class ChatReminderService {
    * member read returned (`activity_member_reads`, #6061 step 2): due ones
    * newest first, then waiting ones soonest first (see
    * {@link REMINDER_LIST_LIMIT}). Channel access and
-   * the block list are applied on every read, as for bookmarks, because the
+   * the block list are applied on every read, because the
    * embed reads the message as it is now: a channel the member lost redacts
    * the row (it stays, so they can clear it), and a blocked author's message
    * reads as the timeline's tombstone. A channel left out of Activity still
@@ -166,7 +164,7 @@ export class ChatReminderService {
           message_available: false,
         };
       }
-      const message = maskBlockedBookmarkMessage(row.message, blocked);
+      const message = maskBlockedReminderMessage(row.message, blocked);
       return {
         ...shared,
         thread_root_id: message.thread_root_id ?? null,

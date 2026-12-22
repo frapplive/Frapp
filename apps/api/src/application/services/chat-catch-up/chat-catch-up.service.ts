@@ -11,6 +11,7 @@ import {
   CHAT_CATCH_UP_MAX_DAYS,
   CHAT_CATCH_UP_MAX_MESSAGES,
   CHAT_CATCH_UP_MIN_MESSAGES,
+  isDirectChannel,
   type ChatCatchUp,
   type ChatCatchUpStatus,
   type ChatCatchUpUnavailableReason,
@@ -238,11 +239,7 @@ export class ChatCatchUpService {
       input.userId,
       'read',
     );
-    if (
-      channel.type === 'DM' ||
-      channel.type === 'GROUP_DM' ||
-      channel.is_audit_log
-    ) {
+    if (isDirectChannel(channel) || channel.is_audit_log) {
       throw new BadRequestException({
         code: 'ai.catch_up.not_a_channel',
         message: 'Summaries are for chapter channels, never direct messages.',
@@ -635,11 +632,7 @@ export class ChatCatchUpService {
       }
       throw error;
     }
-    return channel.type === 'DM' ||
-      channel.type === 'GROUP_DM' ||
-      channel.is_audit_log
-      ? null
-      : channel;
+    return isDirectChannel(channel) || channel.is_audit_log ? null : channel;
   }
 
   /**

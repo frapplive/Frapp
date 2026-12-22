@@ -99,7 +99,13 @@ function setup(
       options.blocked ? [] : ids,
     ),
   };
-  const notifications = { notifyUser: jest.fn(async () => undefined) };
+  const notifications = {
+    notifyUser: jest.fn(async () => undefined),
+    timeZonesFor: jest.fn(
+      async (ids: string[]) =>
+        new Map(ids.map((id) => [id, 'America/New_York'])),
+    ),
+  };
   const service = new TaskMentionService(
     tasks as never,
     users as never,
@@ -178,6 +184,20 @@ describe('TaskMentionService.resolve', () => {
     ]);
     expect(overdue?.status).toBe(TaskStatus.OVERDUE);
     expect(done?.done).toBe(true);
+  });
+
+  it("isn't overdue on the evening of its due day where the assignee is (#8008)", async () => {
+    // 7:30 PM November 16 in New York, already the 17th in UTC.
+    jest.useFakeTimers({ now: new Date('2026-11-17T00:30:00.000Z') });
+    try {
+      const { service } = setup({
+        tasks: [task({ due_date: '2026-11-16', due_at: null })],
+      });
+      const [chip] = await service.resolve(CHAPTER, ASSIGNEE, [TASK]);
+      expect(chip?.status).toBe(TaskStatus.TODO);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
 
