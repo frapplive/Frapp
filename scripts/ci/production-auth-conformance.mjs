@@ -389,7 +389,9 @@ export async function runProductionAuthConformance({
   token,
   repo,
   env = process.env,
-  fetchImpl = fetch,
+  // Left out, each side uses its own: the checks retry (`resilientFetch`), and
+  // `ghRequest` must not be handed that one.
+  fetchImpl,
   checks,
   writeSummary = defaultWriteSummary,
   logger = console,

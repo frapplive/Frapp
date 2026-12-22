@@ -150,11 +150,9 @@ A preflight result of `reachable` with `http_code: 302` is this redirect.
 
 ### Staging smoke credentials
 
-An authenticated probe needs `STAGING_SMOKE_USER_EMAIL` / `STAGING_SMOKE_USER_PASSWORD`, plus a
-staging project URL and anon key. In a sandbox, none of these are set. You can get the staging URL from the manifest. You can't get
-the anon key or the smoke credentials. The smoke user is still an open human task,
-[#893](https://github.com/pdcarlson/Frapp/issues/893). `[human]` is a title prefix there, not a
-label. Report an authenticated staging check as `blocked` until you're told otherwise.
+There is no account to sign in to staging with. The task to make one,
+[#893](https://github.com/pdcarlson/Frapp/issues/893), was closed as not planned on 2026-12-17.
+Report an authenticated staging check as `blocked`.
 
 Never read staging values from bare `SUPABASE_URL` / `SUPABASE_ANON_KEY` in a sandbox, and never ask
 for them to be set as sandbox env vars. Those names belong to the local stack there. Bringup writes
@@ -265,5 +263,5 @@ run. Blurring the tiers is how staging drift goes unnoticed. For example:
 
 ```text
 RLS on chat_messages: verified locally (check:pglite-migrations).
-Hook claim via real JWT: blocked — no staging smoke credential in the sandbox (#893).
+Hook claim via real JWT: blocked — staging has no smoke account (#893).
 ```

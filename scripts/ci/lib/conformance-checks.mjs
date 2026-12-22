@@ -10,11 +10,16 @@
 // with every workflow green (#805, #696, #834), so a check that can't run must
 // not look like one that passed.
 //
+// Each reads through `resilientFetch`, so one 5xx or dropped connection is
+// retried rather than raised as an incident on a healthy environment.
+//
 // Unit tests: `scripts/ci/__tests__/conformance-checks.test.mjs`.
 
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { resilientFetch } from "./http.mjs";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
@@ -35,18 +40,6 @@ export function readWorkspaceId({ path = join(REPO_ROOT, ".infisical.json"), rea
     return null;
   }
 }
-
-/**
- * Every provider call is bounded. `fetch` has no default timeout, and the job
- * has one only at ten minutes, so one unresponsive socket — the exact condition
- * `checkProjectStatus` exists to detect — could hang the run until
- * it is killed, writing no summary and raising no alert.
- */
-const FETCH_TIMEOUT_MS = 20_000;
-const withTimeout = (init = {}) => ({
-  ...init,
-  signal: init.signal ?? AbortSignal.timeout(FETCH_TIMEOUT_MS),
-});
 
 /**
  * Scrubs provider-supplied text — Infisical sync messages, thrown-assertion
@@ -98,14 +91,14 @@ export const FAILING_SYNC_STATUSES = new Set(["failed"]);
  * errors that read like network flakes, so asserting the status directly is
  * what turns "the app is weird today" into a named cause.
  */
-export async function checkProjectStatus({ accessToken, projectRef, fetchImpl = fetch }) {
+export async function checkProjectStatus({ accessToken, projectRef, fetchImpl = resilientFetch }) {
   const label = "Supabase project is ACTIVE_HEALTHY";
   if (!accessToken || !projectRef) {
     return result("project-status", label, SKIPPED, "SUPABASE_ACCESS_TOKEN / SUPABASE_PROJECT_REF not set");
   }
   const response = await fetchImpl(
     `https://api.supabase.com/v1/projects/${projectRef}`,
-    withTimeout({ headers: { Authorization: `Bearer ${accessToken}` } }),
+    { headers: { Authorization: `Bearer ${accessToken}` } },
   );
   if (!response.ok) {
     return result("project-status", label, FAIL, `Management API returned HTTP ${response.status}`);
@@ -130,7 +123,7 @@ async function readAuthConfig({ id, label, accessToken, projectRef, fetchImpl })
   }
   const response = await fetchImpl(
     `https://api.supabase.com/v1/projects/${projectRef}/config/auth`,
-    withTimeout({ headers: { Authorization: `Bearer ${accessToken}` } }),
+    { headers: { Authorization: `Bearer ${accessToken}` } },
   );
   if (!response.ok) {
     return { result: result(id, label, FAIL, `Management API returned HTTP ${response.status}`) };
@@ -146,7 +139,7 @@ async function readAuthConfig({ id, label, accessToken, projectRef, fetchImpl })
  * never be set) while every workflow stays green — and when it is off,
  * ChapterGuard falls back to trusting a client-supplied header.
  */
-export async function checkAuthHook({ accessToken, projectRef, fetchImpl = fetch }) {
+export async function checkAuthHook({ accessToken, projectRef, fetchImpl = resilientFetch }) {
   const label = "custom_access_token_hook is enabled";
   const read = await readAuthConfig({ id: "auth-hook", label, accessToken, projectRef, fetchImpl });
   if (read.result) return read.result;
@@ -197,7 +190,7 @@ export async function checkAuthHook({ accessToken, projectRef, fetchImpl = fetch
 export async function checkAuthRedirects({
   accessToken,
   projectRef,
-  fetchImpl = fetch,
+  fetchImpl = resilientFetch,
   expectedSiteUrl,
 }) {
   const label = "Redirect allow list covers the web app's paths and the mobile scheme";
@@ -279,7 +272,7 @@ export function emailsPerHourFromRateLimit(value) {
 export async function checkAuthSmtp({
   accessToken,
   projectRef,
-  fetchImpl = fetch,
+  fetchImpl = resilientFetch,
   expectedAdminEmail,
 }) {
   const label =
@@ -496,7 +489,7 @@ function templateSubject(data, field) {
 export async function checkAuthEmailCode({
   accessToken,
   projectRef,
-  fetchImpl = fetch,
+  fetchImpl = resilientFetch,
 }) {
   const label = "Auth emails carry a 6-digit code and no link";
   const fail = (detail) => result("auth-email-code", label, FAIL, detail);
@@ -555,7 +548,7 @@ export async function checkAuthEmailCode({
  *
  * Read-only: the same GET the other Auth checks make ({@link readAuthConfig}).
  */
-export async function checkAuthEmailConfirm({ accessToken, projectRef, fetchImpl = fetch }) {
+export async function checkAuthEmailConfirm({ accessToken, projectRef, fetchImpl = resilientFetch }) {
   const id = "auth-email-confirm";
   const label = "Email confirmations are required";
   const read = await readAuthConfig({ id, label, accessToken, projectRef, fetchImpl });
@@ -607,7 +600,7 @@ export async function checkAuthEmailConfirm({ accessToken, projectRef, fetchImpl
  *
  * Read-only: the same GET the other Auth checks make ({@link readAuthConfig}).
  */
-export async function checkAuthLeakedPassword({ accessToken, projectRef, fetchImpl = fetch }) {
+export async function checkAuthLeakedPassword({ accessToken, projectRef, fetchImpl = resilientFetch }) {
   const id = "auth-leaked-password";
   const label = "Leaked-password protection is on";
   const read = await readAuthConfig({ id, label, accessToken, projectRef, fetchImpl });
@@ -655,7 +648,7 @@ export async function checkInfisicalSyncs({
   clientSecret,
   projectId,
   envSlug,
-  fetchImpl = fetch,
+  fetchImpl = resilientFetch,
   redact = redactSecrets,
 }) {
   const label = "Every Infisical secret sync reports succeeded";
@@ -665,11 +658,11 @@ export async function checkInfisicalSyncs({
 
   const loginResponse = await fetchImpl(
     "https://app.infisical.com/api/v1/auth/universal-auth/login",
-    withTimeout({
+    {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ clientId, clientSecret }),
-    }),
+    },
   );
   if (!loginResponse.ok) {
     // 401 here is the #696 signature. Say which of the two causes it is not,
@@ -688,7 +681,7 @@ export async function checkInfisicalSyncs({
 
   const syncResponse = await fetchImpl(
     `https://app.infisical.com/api/v1/secret-syncs?projectId=${encodeURIComponent(projectId)}`,
-    withTimeout({ headers: { Authorization: `Bearer ${accessToken}` } }),
+    { headers: { Authorization: `Bearer ${accessToken}` } },
   );
   if (!syncResponse.ok) {
     return result("infisical-syncs", label, FAIL, `secret-syncs returned HTTP ${syncResponse.status}`);

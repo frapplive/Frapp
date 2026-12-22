@@ -30,7 +30,7 @@ A changed value reaches the API at its next deploy and a web or landing build at
 | --- | --- | --- | --- | --- |
 | `SUPABASE_URL` | `http://127.0.0.1:54321` | set | set | The project's origin: Supabase dashboard → Settings → API → Project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | set | set | set | A secret key (`sb_secret_…`) or the legacy `service_role` key: Settings → API Keys. It bypasses RLS, so it never goes under a public prefix. The API refuses to boot on a client key or an unresolved `${…}` |
-| `SUPABASE_ANON_KEY` | set | set | set | The publishable key (`sb_publishable_…`) or the legacy anon key, from the same screen. The API doesn't read it: web takes it through `NEXT_PUBLIC_SUPABASE_ANON_KEY`, staging's conformance check reads it, and the App Review seed reads `prod`'s |
+| `SUPABASE_ANON_KEY` | set | set | set | The publishable key (`sb_publishable_…`) or the legacy anon key, from the same screen. The API doesn't read it: web takes it through `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and the App Review seed reads `prod`'s |
 | `STRIPE_SECRET_KEY` | staging's | set, test mode | set, live mode | Stripe dashboard → Developers → API keys. It must be from the account and mode that hold `STRIPE_PRICE_ID` |
 | `STRIPE_WEBHOOK_SECRET` | staging's, or the one `stripe listen` prints | set | set | Stripe dashboard → Developers → Webhooks → the environment's endpoint → Signing secret |
 | `STRIPE_PRICE_ID` | staging's | set | set | The subscription's Price. One from another account or mode passes the "is it set" check and fails the boot check below |

@@ -162,19 +162,19 @@ each since [#2583](https://github.com/pdcarlson/Frapp/issues/2583)). Write in th
 Authentication → URL Configuration / SMTP Settings, or with `PATCH` on the same path using a
 personal token that can write; no stored CI token can.
 
-| Setting | `frapp-prod` | `frapp-staging` |
+| Setting | `frapp-prod` (the daily run checks these) | `frapp-staging` (nothing checks these since 2026-12-22, #7643) |
 | --- | --- | --- |
 | Site URL | `https://app.frapp.live` (read 2026-09-07) | `https://app.staging.frapp.live` (read 2026-09-07) |
 | Redirect allow list | `https://app.frapp.live`, `https://api.frapp.live`, **`frapp://**`**, **`https://app.frapp.live/**`** (read 2026-09-07) | `https://app.staging.frapp.live`, `https://api-staging.frapp.live`, `exp://localhost:8081`, **`frapp://**`**, **`https://app.staging.frapp.live/**`** (read 2026-09-07) |
-| Email confirmations | required (`mailer_autoconfirm: false`; asserted daily as `auth-email-confirm` since #3776, which hands an invite's token to an account whose address is confirmed) | required (asserted daily as `auth-email-confirm`) |
+| Email confirmations | required (`mailer_autoconfirm: false`; asserted daily as `auth-email-confirm` since #3776, which hands an invite's token to an account whose address is confirmed) | required (last checked 2026-12-22) |
 | Custom SMTP | **on** — Resend `smtp.resend.com:465`, user `resend`, From `Signet <no-reply@mail.frapp.live>` (owner send proof 2026-09-09 ~23:07Z from `https://app.frapp.live`). Target sender name `Frapp`: [ADR-25 step 3](#adr-25-step-3-the-sender-becomes-frapp) | **on** — Resend `smtp.resend.com:465`, From `Signet <no-reply@mail.staging.frapp.live>` (owner send proof 2026-09-09 from `https://app.staging.frapp.live`). Target sender name `Frapp`: [ADR-25 step 3](#adr-25-step-3-the-sender-becomes-frapp) |
-| Auth email rate limit | **300 per hour** (owner dashboard toast 2026-09-09) | **300 per hour** (owner dashboard 2026-09-09; asserted daily as `auth-smtp`) |
+| Auth email rate limit | **300 per hour** (owner dashboard toast 2026-09-09) | **300 per hour** (owner dashboard 2026-09-09) |
 | Sign-ups and sign-ins (`rate_limit_otp`, per 5 min per IP) | **150** (owner dashboard 2026-11-06, raised from the default 30 for migration day, [#925](https://github.com/pdcarlson/Frapp/issues/925)) | unread |
 | Token verifications (`rate_limit_verify`, per 5 min per IP) | **150** (owner dashboard 2026-11-06, raised from the default 30, #925) | unread |
 | Token refreshes (`rate_limit_token_refresh`, per 5 min per IP) | **300** (owner dashboard 2026-11-06, raised from the default 150, #925) | unread |
 | Password minimum length | 6 | 6 |
-| Emailed code length ("Email OTP Length", Authentication → Sign In / Providers → Email; `mailer_otp_length`) | **6**, the length the apps' code boxes take. It was **8** until 2026-12-18: the owner's first sign-up on a store build got an 8-digit code the app could not take, so no emailed code had ever worked on production. He set 6 that day, and the first run to assert the length passed (22:24Z). Asserted daily as `auth-email-code` | **must be 6**. Read as **8** on 2026-12-18 by the first run to assert it (alert [#2106](https://github.com/frapplive/Frapp/issues/2106)), so emailed codes could not be entered there either; password, Apple and Google sign-in were unaffected. Asserted daily as `auth-email-code` |
-| Leaked password protection ("Prevent use of leaked passwords", Authentication → Sign In / Providers → Email; Pro plan and up) | **on** (owner 2026-09-29; security advisor clear at 21:14Z; asserted daily as `auth-leaked-password`) | **on** (owner 2026-09-29; security advisor clear at 21:31Z; asserted daily as `auth-leaked-password`) |
+| Emailed code length ("Email OTP Length", Authentication → Sign In / Providers → Email; `mailer_otp_length`) | **6**, the length the apps' code boxes take. It was **8** until 2026-12-18: the owner's first sign-up on a store build got an 8-digit code the app could not take, so no emailed code had ever worked on production. He set 6 that day, and the first run to assert the length passed (22:24Z). Asserted daily as `auth-email-code` | **must be 6**. Read as **8** on 2026-12-18 by the first run to assert it (alert [#2106](https://github.com/frapplive/Frapp/issues/2106)), so emailed codes could not be entered there either; password, Apple and Google sign-in were unaffected. Still 8 on 2026-12-22, the last run that checked it |
+| Leaked password protection ("Prevent use of leaked passwords", Authentication → Sign In / Providers → Email; Pro plan and up) | **on** (owner 2026-09-29; security advisor clear at 21:14Z; asserted daily as `auth-leaked-password`) | **on** (owner 2026-09-29; security advisor clear at 21:31Z) |
 | Custom access-token hook | `public.custom_access_token_hook` (enabled) | same |
 
 **The per-IP Auth limits were raised on `frapp-prod` on 2026-11-06 ([#925](https://github.com/pdcarlson/Frapp/issues/925)).** About 100 members sign in at once on migration day ([#2776](https://github.com/pdcarlson/Frapp/issues/2776)), many from one campus IP, and at the default 30 per 5 minutes the sign-in and verification buckets would refuse part of the chapter. The web email-link `verifyOtp` (gone since #6136) and the PKCE `exchangeCodeForSession` run server-side in `apps/web/app/auth/callback/route.ts`, so GoTrue counts those against the web host's egress IPs, shared by every web member, not the member's own IP. *2026-11-26: a code typed on web is verified from the member's browser (#6134), so it counts against the member's own IP. 2026-12-17: the emails carry no link at all (#6136), so only Google and Apple returns go through the callback.* The values were set in the dashboard, not read through the Management API (agent sandboxes can't reach `api.supabase.com`), and nothing asserts them daily yet. Staging still has whatever it had; match it before the migration-day rehearsal.
@@ -380,8 +380,9 @@ migration merged and not yet shipped reads as unreleased
    commit (unset, the new API default is already Frapp). After that deploy, the same three
    Auth settings on `frapp-prod`. Renaming Auth before the deploy would send Frapp sign-in
    mail beside Signet invite mail from the older build.
-3. **Confirm.** Dispatch Staging conformance and Production Auth conformance, then update
-   the table above with the values read and the date.
+3. **Confirm.** Dispatch Production Auth conformance, then update the table above with
+   the values read and the date. *2026-12-22 (#7643): staging's own conformance run is
+   gone, so nothing confirms step 1.*
 
 ### <a id="invite-mail-api-render"></a>Invite mail (API, Cloud Run)
 
@@ -512,7 +513,7 @@ machine that downloaded it.
    2026-09-13, so it must be regenerated by 2027-03-13**, after which web Apple
    sign-in breaks with no deploy to correlate against. That date is derived from
    Apple's 6-month cap, not read off the issued token; decode the JWT's own `exp`
-   to confirm it. Nothing asserts this expiry — neither conformance script checks
+   to confirm it. Nothing asserts this expiry — the conformance run doesn't check
    the Apple provider — so it is tracked only by **#2192**, and by nothing that
    will surface on the day. A correct value starts
    `eyJ`; one starting `-----BEGIN PRIVATE KEY-----` is the `.p8` pasted by
@@ -603,8 +604,7 @@ Apple on web, and Google by the owner's report. So a staging check of their
 config can be written ([#2949](https://github.com/pdcarlson/Frapp/issues/2949)),
 though the native-only Apple client ids (the bundle id and `host.exp.Exponent`)
 are config no sign-in has exercised yet. `frapp-prod` has an observed Google
-sign-in and no Apple one. Neither conformance script checks either provider
-today.
+sign-in and no Apple one. The conformance run checks neither provider today.
 
 *2026-09-30 ([#2945](https://github.com/pdcarlson/Frapp/issues/2945)): this
 paragraph was headed "Not proven — and not only for Apple". It said no live

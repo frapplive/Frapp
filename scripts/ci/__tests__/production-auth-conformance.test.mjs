@@ -177,6 +177,33 @@ describe("default assertions", () => {
     );
   });
 
+  // Left to its default, as the workflow runs it. A single bad response would
+  // otherwise file an incident against a healthy production.
+  it("asks a provider again after one 502, rather than raising an alert", async (t) => {
+    const { fetchImpl, calls } = combinedFetch({
+      githubRoutes: [{ method: "GET", path: "/issues?state=all", body: [] }],
+    });
+    const failedOnce = new Set();
+    t.mock.method(globalThis, "fetch", async (url, init) => {
+      const key = String(url).includes("secret-syncs") ? "syncs" : /\/v1\/projects\/[^/]+$/.test(String(url)) ? "project" : null;
+      if (key && !failedOnce.has(key)) {
+        failedOnce.add(key);
+        return jsonErr(502);
+      }
+      return fetchImpl(url, init);
+    });
+    const { outcome, results } = await runProductionAuthConformance({
+      token: "t",
+      repo: "o/r",
+      env: ENV,
+      writeSummary: () => {},
+      logger: quiet,
+    });
+    assert.deepEqual([...failedOnce].sort(), ["project", "syncs"]);
+    assert.equal(outcome, "healthy", JSON.stringify(results.filter((r) => r.status !== PASS)));
+    assert.ok(calls.every((c) => c.method === "GET"), "nothing was written to GitHub");
+  });
+
   // Production SMTP is on (#1824), so a switched-off mailer is a regression.
   // It used to SKIP here and the run still read healthy (#2349).
   it("fails the run when production SMTP is switched off, and still asserts the Auth email templates", async () => {
