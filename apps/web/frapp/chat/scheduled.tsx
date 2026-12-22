@@ -10,27 +10,16 @@ import {
 import {
   formatScheduledFor,
   SCHEDULE_COPY,
-  scheduleAtParts,
-  scheduleDayRange,
   scheduledFailureCopy,
-  scheduledLine,
   scheduledMessageExtras,
-  scheduledSoonestFirst,
-  scheduleParts,
-  scheduleTimeProblem,
-  scheduleTimeWord,
-  useDeleteScheduledMessage,
-  useRecordMentionLabelFor,
-  useScheduledMessages,
-  useSendScheduledMessageNow,
-  useUpdateScheduledMessage,
   type ScheduledMessage,
 } from "@repo/hooks";
-import { failureLine } from "@repo/hooks/error-copy";
+import {
+  useScheduledEdit,
+  useScheduledLine,
+} from "@repo/hooks/use-scheduled-line";
 import {
   editMentionPicks,
-  mentionPicksIn,
-  recordTokensAsLabels,
   type MentionPick,
   type MentionRolePick,
 } from "@repo/validation";
@@ -43,22 +32,20 @@ import {
   useDialogBusy,
   useDialogChanged,
 } from "../ui/dialog";
-import {
-  actionFailure,
-  useFailureToast,
-  type ActionFailure,
-} from "../ui/failure-toast";
+import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextArea } from "../ui/field";
 import { FOCUS_CLASS } from "../ui/focus";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Popover } from "../ui/popover";
 import { S } from "../ui/symbol";
 import { TimeField } from "../ui/time-field";
-import { errorToast, toast } from "../ui/toast";
+import { dismissToast, errorToast, toast } from "../ui/toast";
 import { useComposerMentions } from "./composer-mentions";
 import { FieldChips, fieldChipsStyle } from "./field-chips";
 import { MentionList, mentionOptionId, useMentionList } from "./mention-list";
 import { ownOrigins } from "./own-link";
+
+const TOASTS = { toast, errorToast, dismissToast };
 
 /**
  * What the member has scheduled here (R15Messages, #4956): a line above the
@@ -80,38 +67,11 @@ export function ScheduledLine({
   channelId: string;
   threadRootId?: string | null;
 }) {
-  const { data } = useScheduledMessages(channelId, threadRootId);
-  const rows = useMemo(() => scheduledSoonestFirst(data ?? []), [data]);
+  const { rows, now, line, sendNow, sending, remove, removing } =
+    useScheduledLine(channelId, threadRootId, TOASTS);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ScheduledMessage | null>(null);
   const [deleting, setDeleting] = useState<ScheduledMessage | null>(null);
-  const [failure, setFailure] = useState<
-    (ActionFailure & { id: string }) | null
-  >(null);
-  const sendNow = useSendScheduledMessageNow();
-  const remove = useDeleteScheduledMessage();
-  const now = new Date();
-  const line = scheduledLine(rows, now);
-  const sendAtOnce = (id: string) => {
-    setFailure(null);
-    sendNow.mutate(id, {
-      onSuccess: () => toast({ line: SCHEDULE_COPY.sent }),
-      onError: (error) =>
-        setFailure({
-          ...actionFailure(
-            error,
-            failureLine(error, SCHEDULE_COPY.couldntSend),
-          ),
-          id,
-        }),
-    });
-  };
-  useFailureToast(failure, {
-    track: "Scheduled messages: send now failed",
-    retry: () => {
-      if (failure) sendAtOnce(failure.id);
-    },
-  });
 
   const entriesFor = (row: ScheduledMessage): MenuEntry[] => [
     {
@@ -130,8 +90,8 @@ export function ScheduledLine({
           {
             label: SCHEDULE_COPY.sendNow,
             icon: <S.messages />,
-            disabled: sendNow.isPending,
-            onSelect: () => sendAtOnce(row.id),
+            disabled: sending,
+            onSelect: () => sendNow(row.id),
           },
         ]),
     "separator",
@@ -215,18 +175,9 @@ export function ScheduledLine({
             </Button>
             <Button
               variant="danger"
-              pending={remove.isPending}
+              pending={removing}
               onClick={() => {
-                if (!deleting) return;
-                remove.mutate(deleting.id, {
-                  onSuccess: () => setDeleting(null),
-                  onError: (error) => {
-                    setDeleting(null);
-                    errorToast({
-                      line: failureLine(error, SCHEDULE_COPY.couldntDelete),
-                    });
-                  },
-                });
+                if (deleting) remove(deleting.id, () => setDeleting(null));
               }}
             >
               {SCHEDULE_COPY.delete}
@@ -281,11 +232,7 @@ function ScheduledRow({
 
 /**
  * A scheduled message's words and time, changed in a dialog. The field has
- * the composer's `@` list, and the picks ride the save (#3835): this edit's
- * own first, then the stored ones, so a typo fix keeps its mentions reaching
- * the members picked; a role picked here goes by its id (#7614). One that
- * didn't send opens with its time empty, and left empty it goes as soon as
- * it is saved.
+ * the composer's `@` list; what it saves is `useScheduledEdit`.
  */
 function EditScheduled({
   row,
@@ -294,47 +241,30 @@ function EditScheduled({
   row: ScheduledMessage;
   onClose: () => void;
 }) {
-  const update = useUpdateScheduledMessage();
-  const failed = row.status === "failed";
-  const linkLabelFor = useRecordMentionLabelFor();
-  const [opened] = useState(() => {
-    const shown = recordTokensAsLabels(
-      row.content,
-      linkLabelFor,
-      undefined,
-      ownOrigins(),
-    );
-    return {
-      text: shown.text,
-      seed: { scope: scope(row.id), tasks: shown.picks },
-      parts: failed
-        ? { date: "", time: "" }
-        : scheduleParts(new Date(row.send_at)),
-      days: scheduleDayRange(new Date()),
-    };
-  });
-  const [text, setText] = useState(opened.text);
-  const [date, setDate] = useState(opened.parts.date);
-  const [time, setTime] = useState(opened.parts.time);
-  const [failure, setFailure] = useState<ActionFailure | null>(null);
+  const edit = useScheduledEdit(row, ownOrigins());
+  const { opened, text, saving } = edit;
   const field = useRef<HTMLTextAreaElement | null>(null);
   const listId = useMemo(() => `scheduled-${row.id}-mentions`, [row.id]);
   const mentions = useComposerMentions(row.channel_id);
   // The people and roles it already reaches stay picks, drawn as chips and
   // kept on save (#8371): read once the chapter's names are here.
+  const [links] = useState(() => ({
+    scope: scope(row.id),
+    tasks: opened.links,
+  }));
   const [seed, setSeed] = useState<
-    typeof opened.seed & {
+    typeof links & {
       people?: readonly MentionPick[];
       roles?: readonly MentionRolePick[];
     }
-  >(opened.seed);
+  >(links);
   if (
-    seed === opened.seed &&
+    seed === links &&
     mentions &&
     (mentions.members.length > 0 || mentions.roles.length > 0)
   ) {
     setSeed({
-      ...opened.seed,
+      ...links,
       ...editMentionPicks(
         opened.text,
         { people: row.mention_picks },
@@ -345,59 +275,23 @@ function EditScheduled({
   const mention = useMentionList({
     field,
     text,
-    write: (next) => {
-      setFailure(null);
-      setText(next);
-    },
+    write: edit.write,
     mentions,
     scope: scope(row.id),
     seed,
   });
   // Its picked @s drawn as the chips the message draws, as in the composer;
   // while it saves, the field draws its own words, muted.
-  const chips = update.isPending ? [] : mention.chipsIn(text);
-  // Only both empty: a failed message sends as soon as it is saved.
-  const sendAtOnce = failed && !date && !time;
-  const at = scheduleAtParts(date, time);
-  const problem = sendAtOnce ? null : scheduleTimeProblem(at, new Date());
-  const timeChanged = date !== opened.parts.date || time !== opened.parts.time;
-  useDialogChanged(text !== opened.text || timeChanged);
-  useDialogBusy(update.isPending);
-  // Files go with or without words; the words are all a text message has.
-  const empty = text.trim() === "" && row.attachments.length === 0;
+  const chips = saving ? [] : mention.chipsIn(text);
+  useDialogChanged(edit.changed);
+  useDialogBusy(saving);
 
-  const save = () => {
-    if (problem || empty || update.isPending) return;
-    setFailure(null);
-    const changedText = text !== opened.text;
-    update.mutate(
-      {
-        id: row.id,
-        ...(changedText
-          ? {
-              content: mention.bodyFor(text),
-              mentionPicks: mentionPicksIn(text, [
-                ...mention.picksFor(text),
-                ...(row.mention_picks ?? []),
-              ]),
-              rolePicks: mention.rolePicksFor(text),
-            }
-          : {}),
-        ...(timeChanged && !sendAtOnce ? { sendAt: at } : {}),
-      },
-      {
-        onSuccess: () => {
-          mention.clearPicks();
-          onClose();
-        },
-        onError: (error) =>
-          setFailure(
-            actionFailure(error, failureLine(error, SCHEDULE_COPY.couldntSave)),
-          ),
-      },
-    );
-  };
-  useFailureToast(failure, {
+  const save = () =>
+    edit.save(mention, () => {
+      mention.clearPicks();
+      onClose();
+    });
+  useFailureToast(edit.failure, {
     track: "Scheduled messages: edit failed",
     retry: save,
   });
@@ -428,11 +322,10 @@ function EditScheduled({
           <TextArea
             ref={field}
             value={text}
-            readOnly={update.isPending}
+            readOnly={saving}
             onChange={(event: ChangeEvent<HTMLTextAreaElement>) => {
               mention.typed(event.target.value, event.target.selectionEnd);
-              setFailure(null);
-              setText(event.target.value);
+              edit.write(event.target.value);
             }}
             {...mention.fieldProps}
             aria-autocomplete="list"
@@ -466,25 +359,25 @@ function EditScheduled({
       <div className="fr:flex fr:gap-3">
         <Field label={SCHEDULE_COPY.date} className="fr:flex-1">
           <DateField
-            value={date || null}
+            value={edit.date || null}
             min={opened.days.first}
             max={opened.days.last}
-            onChange={setDate}
+            onChange={edit.setDate}
           />
         </Field>
         <Field
           label={SCHEDULE_COPY.time}
           className="fr:flex-1"
-          error={date && time ? problem : null}
+          error={edit.date && edit.time ? edit.problem : null}
         >
           <TimeField
-            value={time || null}
-            onChange={setTime}
+            value={edit.time || null}
+            onChange={edit.setTime}
             anchor={opened.parts.time || "09:00"}
           />
         </Field>
       </div>
-      {failed ? (
+      {edit.failed ? (
         <p className="fr:m-0 fr:text-meta fr:text-text-muted">
           {SCHEDULE_COPY.sendAtOnce}
         </p>
@@ -494,14 +387,8 @@ function EditScheduled({
         <Button
           type="submit"
           variant="main"
-          pending={update.isPending}
-          unmet={
-            empty
-              ? SCHEDULE_COPY.emptyWord
-              : problem
-                ? scheduleTimeWord(at, new Date())
-                : null
-          }
+          pending={saving}
+          unmet={edit.unmet}
         >
           {SCHEDULE_COPY.save}
         </Button>
