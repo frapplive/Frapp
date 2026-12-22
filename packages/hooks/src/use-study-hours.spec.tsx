@@ -379,17 +379,16 @@ describe("useNextStudySessions", () => {
         return ok(reads[path]);
       }),
     };
-    const page = () => ({
-      list: useNextStudySessions(NOW),
-      reading: useIsFetching(),
-    });
-    const { result } = renderHook(page, {
-      wrapper: createHookWrapper({
-        client,
-        chapterId: CHAPTER,
-        userId: VIEWER,
-      }),
-    });
+    const { result } = renderHook(
+      () => ({ list: useNextStudySessions(NOW), reading: useIsFetching() }),
+      {
+        wrapper: createHookWrapper({
+          client,
+          chapterId: CHAPTER,
+          userId: VIEWER,
+        }),
+      },
+    );
     await waitFor(() => expect(client.GET).toHaveBeenCalledTimes(5));
     await waitFor(() => expect(result.current.reading).toBe(0));
     return result.current.list;
