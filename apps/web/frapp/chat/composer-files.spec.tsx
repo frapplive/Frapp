@@ -1016,6 +1016,13 @@ describe("web's composer against the shared composer states", () => {
           .filter((node) => !node.parentElement?.closest('[data-part="box"]'))
           .map((node) => node.getAttribute("data-part"));
       expect(parts()).toEqual(s.expect.parts);
+      // What is replied to or changed sits inside the box, first in it, never
+      // as a strip over it (Paul, 2026-12-22, #8755).
+      const quote = view.container.querySelector(
+        '[data-part="box"] [data-part="quote"]',
+      );
+      expect(quote !== null).toBe(s.expect.quote ?? false);
+      if (quote) expect(quote.previousElementSibling).toBeNull();
       // Photos waiting sit inside the box, never over it (#8179).
       expect(
         view.container.querySelector(
@@ -1248,7 +1255,7 @@ describe("asking Frapp from a channel's composer", () => {
     ).toBe(false);
   });
 
-  it("posts an answer waiting in the strip, warned, with Post anyway", async () => {
+  it("posts an answer waiting in the box, warned, with Post anyway", async () => {
     const user = userEvent.setup();
     const post = vi.fn();
     const [draft, setDraft] = ["for the trip", vi.fn()];

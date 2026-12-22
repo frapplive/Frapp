@@ -63,6 +63,8 @@ export type ComposerState = {
   only?: ComposerSurface;
   expect: {
     parts: readonly ComposerPart[];
+    /** What is replied to, changed, forwarded or posted sits at the box's top. */
+    quote?: true;
     /** The photos waiting sit in a row at the top of the box. */
     uploads?: true;
     /** A card waits inside the box, over the words. */
@@ -303,10 +305,44 @@ export const COMPOSER_STATES: readonly ComposerState[] = [
     },
   ),
   state(
+    "replying",
+    { text: W.typed, target: "reply" },
+    {
+      parts: ["box"],
+      quote: true,
+      box: {
+        web: ["plus", "field", "send"],
+        phone: ["field", "plus", "mic", "send"],
+      },
+      shape: "stacked",
+      send: "ready",
+      press: "send",
+      glyph: "send",
+    },
+  ),
+  state(
+    "replying with a photo",
+    { text: W.typed, target: "reply", files: 1, uploading: true },
+    {
+      parts: ["box"],
+      quote: true,
+      uploads: true,
+      box: {
+        web: ["plus", "field", "send"],
+        phone: ["field", "plus", "mic", "send"],
+      },
+      shape: "stacked",
+      send: "off",
+      press: "say",
+      glyph: "send",
+    },
+  ),
+  state(
     "editing",
     { text: W.edited, target: "edit" },
     {
-      parts: ["target", "box"],
+      parts: ["box"],
+      quote: true,
       box: { web: ["field", "send"], phone: ["field", "mic", "send"] },
       shape: "stacked",
       send: "ready",
@@ -318,7 +354,8 @@ export const COMPOSER_STATES: readonly ComposerState[] = [
     "forward waiting",
     { target: "forward" },
     {
-      parts: ["target", "box"],
+      parts: ["box"],
+      quote: true,
       box: { web: ["field", "send"], phone: ["field", "send"] },
       shape: "stacked",
       send: "ready",
@@ -330,7 +367,8 @@ export const COMPOSER_STATES: readonly ComposerState[] = [
     "answer waiting to post",
     { target: "ask" },
     {
-      parts: ["target", "box"],
+      parts: ["box"],
+      quote: true,
       box: { web: ["field", "send"], phone: ["field", "send"] },
       shape: "stacked",
       send: "ready",

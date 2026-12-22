@@ -121,7 +121,7 @@ export type ComposerInput = {
  * The parts drawn around the box, top to bottom, and the box itself. The
  * `@` and `+` list floats over the box and is not one of them.
  */
-export type ComposerPart = "drop" | "target" | "status" | "dictated" | "box";
+export type ComposerPart = "drop" | "status" | "dictated" | "box";
 
 /**
  * The parts inside the box, start to end. Web adds its emoji button before
@@ -189,6 +189,13 @@ export type ComposerModel = {
    */
   status: readonly string[];
   parts: readonly ComposerPart[];
+  /**
+   * The message being replied to, changed or forwarded, or the answer being
+   * posted, sits inside the box, at its top (Paul, 2026-12-22, #8755), as
+   * Telegram's and X's do: never a strip of its own over it. `composerQuote`
+   * says what it reads.
+   */
+  quote: boolean;
   /**
    * The photos and files waiting for this send sit inside the box, in a
    * row over the words (Paul, 2026-12-17, after ChatGPT's, Gemini's and X's
@@ -290,9 +297,6 @@ export function composerModel(input: ComposerInput): ComposerModel {
 
   const parts: ComposerPart[] = [];
   if (input.dragging && addsPhotos && input.adds.photos) parts.push("drop");
-  // A card waits inside the box, over the words, like photos (#8187):
-  // never a strip of its own over it.
-  if (input.target && !card) parts.push("target");
   if (status.length > 0) parts.push("status");
   if (input.dictated && !dictating) parts.push("dictated");
   parts.push("box");
@@ -370,6 +374,7 @@ export function composerModel(input: ComposerInput): ComposerModel {
     },
     status,
     parts,
+    quote: input.target !== null && !card,
     uploads: files > 0,
     card,
     shape: stacked ? "stacked" : "row",
