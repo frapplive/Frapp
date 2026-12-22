@@ -52,6 +52,15 @@ inputs:
 runs:
   using: composite
   steps:
+    # First, so a queue job nobody is waiting for gives its machine back before
+    # it restores or installs anything. The script says when that is.
+    - name: Stop if the merge queue threw this group out
+      if: github.event_name == 'merge_group'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: bash scripts/ci/queue-group-live.sh
+
     # The runner does not enforce `required: true` on a composite action's
     # input, and a misspelt value would otherwise match no `if:` below and skip
     # the install with the step green.
