@@ -83,6 +83,13 @@ vi.mock("@repo/hooks", async () => {
     useUpdateUserSettings: () => ({ mutateAsync: vi.fn() }),
   };
 });
+vi.mock("@repo/hooks/shell-look", async (original) => {
+  const { shellLook } =
+    await original<typeof import("@repo/hooks/shell-look")>();
+  return {
+    useShellLook: () => shellLook(state.chapter as never, state.permissions),
+  };
+});
 vi.mock("@repo/hooks/tab-counts", () => ({
   useChatTabCounts: () => state.counts,
   useDueTaskCount: ({ enabled = true }: { enabled?: boolean } = {}) => {

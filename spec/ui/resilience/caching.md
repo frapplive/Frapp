@@ -27,15 +27,21 @@ The old text is in Git history at `d12b766`.
 
 ## Shell cache
 
-- Web and the phone keep a few answers so a return visit can draw before the network answers (Paul, 2026-11-26: "some of this should be cached and queried in layers"). Today only the roster is drawn from, for members' names.
+- Web and the phone keep a few answers so a return visit can draw before the network answers (Paul, 2026-11-26: "some of this should be cached and queried in layers"). The answers are one list for both apps, `KEPT_SHELL_PARTS` in `@repo/hooks`: the roster, the chapter's name and look, its events, the channel categories, and the member's own permissions, roles and channel-list arrangement.
+- They are drawn before the access check finishes, for a member the check let in on the last visit to this device (Paul, 2026-12-22, [#8691](https://github.com/frapplive/Frapp/issues/8691)). The member sees only what they already saw there. Someone just removed can see their old copy for a moment.
+- Until the check finishes:
+  - no other request leaves. The API client holds every read and write but the check's own (`accessHoldFor`), and drops them if the check refuses;
+  - only the shell, the open channel, the phone's channel list and the Calendar are drawn. Any other page keeps its loading shape;
+  - nothing starts by itself: no Realtime of web's shell, no What's new, no presence.
+- When the check says the member has lost the chapter, everything kept is deleted, chat's copy included. A check that couldn't be made deletes nothing.
 - A kept row is read by the screen that draws it, and only while its live read is out. It is never put into the query cache, because a redirect, a module gate or an editor would act on a week-old answer as if it were live.
 - It never covers a failed read, and no menu or editor opens from it.
 - What is left out, and why:
   - the member's whole profile, because the profile form would start from it;
-  - messages, and anything from Activity that carries chat text or another member's own words about themselves;
+  - messages (chat keeps its own first screen), and anything from Activity that carries chat text or another member's own words about themselves;
   - an event's notes, agenda, description, attachments and check-in zone, because no list draws them;
+  - who may see or post in a category, because that decides something;
   - money, and anyone else's contact details.
-- `keptActivity` names the sections it keeps, but keeps each row in them whole. A free-text field added to one of those rows is kept too, so whoever adds it decides here whether it may be.
 - A row from another build is dropped unread, so an old shape is never drawn after a deploy.
 - Sign-out closes web's store before it starts, so an answer that lands during the sign-out isn't written back.
 - Accepted: a session revoked from another device still draws its member's rows on this one until a live read is refused.

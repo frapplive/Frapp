@@ -44,6 +44,7 @@ import {
   type CalendarTask,
 } from "./calendar-tasks";
 import { useMeetingsOn } from "./chapter-gates";
+import { useKeptShell, whileOut } from "./kept-shell";
 import { useKeptView } from "./kept-view";
 import {
   useRequiredEvents,
@@ -917,21 +918,23 @@ export function useCalendarData(
     [meetingsQuery.data, tasksQuery.data, viewerUserId],
   );
   const birthdays = useCalendarBirthdays(anchor);
-  const attendance = useAttendanceOfViewer();
+  // Until the events answer, the ones this device kept (#8691), drawn as
+  // theirs by the roles it kept with them.
+  const kept = useKeptShell();
+  const keptEvents = whileOut(eventsQuery, kept?.events);
+  const eventRows = eventsQuery.data ?? keptEvents;
+  const attendance = useAttendanceOfViewer(kept);
   // The chapter's word for points (#7551), held while it is the same words.
   const { point, points } = usePointWords();
   const words = useMemo(() => ({ point, points }), [point, points]);
   const requiredQuery = useRequiredEvents({ enabled: current.required });
-  const events = useMemo(
-    () => readCalendarEvents(eventsQuery.data),
-    [eventsQuery.data],
-  );
+  const events = useMemo(() => readCalendarEvents(eventRows), [eventRows]);
   const types = useMemo(
     () => readCalendarTypes(typesQuery.data),
     [typesQuery.data],
   );
   const loading =
-    eventsQuery.data === undefined ||
+    eventRows === undefined ||
     (current.required && requiredQuery.data === undefined);
   const failed =
     (eventsQuery.data === undefined && eventsQuery.isError) ||

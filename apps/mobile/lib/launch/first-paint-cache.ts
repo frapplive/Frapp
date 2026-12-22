@@ -15,6 +15,10 @@ import {
 } from "@repo/chat-core/types";
 import { CHANNEL_LIST_KEY } from "@repo/hooks";
 import {
+  type KEPT_OPEN_PART,
+  type KeptShellPartName,
+} from "@repo/hooks/kept-shell";
+import {
   forgetKeptChatBackgrounds,
   keptChatBackgroundEntries,
   type KeptChatBackground,
@@ -93,12 +97,17 @@ export const ME_KEY = "frapp.firstpaint.me";
 export const FIRST_PAINT_FORMAT = 2;
 
 /**
- * The parts kept under a member and chapter. `roster` and `events` are the
- * shell's rows (`kept-shell.ts`): read, never seeded, but filed under this
- * prefix so `forgetFirstPaint` drops them with the rest.
+ * The parts kept under a member and chapter. The shell's rows
+ * (`kept-shell.ts`) are read, never seeded, but filed under this prefix so
+ * `forgetFirstPaint` drops them with the rest.
  */
 type ScopedPart =
-  "channels" | "blocks" | "tails" | "backgrounds" | "roster" | "events";
+  | "channels"
+  | "blocks"
+  | "tails"
+  | "backgrounds"
+  | KeptShellPartName
+  | typeof KEPT_OPEN_PART;
 
 export interface KeptAnswer<T> {
   cachedAt: number;

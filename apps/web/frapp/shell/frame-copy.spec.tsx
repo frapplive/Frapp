@@ -16,10 +16,15 @@ vi.mock("next/navigation", () => ({
 }));
 
 const access = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
+vi.mock("@repo/hooks/shell-look", async (original) => {
+  const { shellLook } =
+    await original<typeof import("@repo/hooks/shell-look")>();
+  return {
+    useShellLook: () => shellLook(access.current as never, ["members:view"]),
+  };
+});
 vi.mock("@repo/hooks", async (actual) => ({
   ...(await actual<typeof import("@repo/hooks")>()),
-  useCurrentChapter: () => ({ data: access.current }),
-  useMyPermissions: () => ({ data: { permissions: ["members:view"] } }),
   useUserSettings: () => ({ data: { shape: "crisp" } }),
   useUpdateUserSettings: () => ({ mutateAsync: vi.fn() }),
 }));

@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { QueryClient, QueryKey, Query } from "@tanstack/react-query";
-import { eventsQueryKey, keptEventList, rosterQueryKey } from "@repo/hooks";
+import type { QueryClient, Query } from "@tanstack/react-query";
+import { KEPT_OPEN_PART, type KeptShellPartName } from "@repo/hooks/kept-shell";
+import { KEPT_SHELL_PARTS } from "@repo/hooks/kept-shell-parts";
 import {
   KEPT_ROW_MAX_CHARS,
   createKeptRowRewriteGate,
@@ -15,24 +16,29 @@ import {
 } from "./first-paint-cache";
 
 /**
- * The phone's shell rows: the last roster and Calendar events a member's
- * phone read, kept per member and per chapter so a cold launch names people
- * and draws the Calendar before the network answers (#6061 step 4, the
- * phone's half; web's is `apps/web/lib/shell-cache/`, #5049).
+ * The phone's shell rows: what a member's phone last read of the chapter,
+ * its people, its Calendar and their own places in it, kept per member and
+ * per chapter so a cold launch draws them before the network answers (#6061
+ * step 4 and #8691, the phone's half; web's is `apps/web/lib/shell-cache/`,
+ * #5049). The parts are one list for both apps (`kept-shell-parts.ts`
+ * in `@repo/hooks`).
  *
  * **Read, never seeded**, as web's are and unlike chat's first paint
  * (`first-paint-cache.ts`). `KeptShellProvider` reads them once per scope and
  * offers them to the surfaces that draw from them while their live read is
  * out: members' names wherever `useMemberDisplayNames` reads them
- * (`CachedRosterProvider` in `@repo/hooks`), and the Calendar's month. Nothing
- * goes into the query cache, so nothing that decides (a module gate, a
+ * (`CachedRosterProvider` in `@repo/hooks`), and the chapter's name and
+ * colour, the tabs, the channel list's sections and the Calendar
+ * (`useKeptShell`). Nothing goes into the query cache, so nothing that decides (a module gate, a
  * permission check, an editor that saves what it was handed) can act on a
  * kept answer.
  *
  * **What is kept:** the roster (names, photos, role colours; no contact
- * details), and the events list cut to what a calendar list draws
+ * details), the events list cut to what a calendar list draws
  * (`keptEventList`): no notes, agenda, description, attachments or check-in
- * zone.
+ * zone; the chapter's name, look and modules, nothing about billing; the
+ * member's own permissions, roles and channel-list arrangement; the channel
+ * categories' names and order; and whether the gate opened the app.
  *
  * **Keying is the boundary.** Rows are filed under the Supabase auth uid and
  * the chapter they were fetched for (`firstPaintKey`), so there is no key
@@ -55,30 +61,16 @@ import {
  * Every entry point swallows: a failure costs one ordinary launch.
  */
 
-export type KeptShellPartName = "roster" | "events";
+/** Every row kept: the shared parts, and whether the gate opened the app. */
+type KeptRowName = KeptShellPartName | typeof KEPT_OPEN_PART;
 
-interface KeptShellPart {
-  name: KeptShellPartName;
-  /** The key the reading hook uses, for this chapter. */
-  key: (chapterId: string) => QueryKey;
-  /** The part of the answer worth keeping. */
-  keep: (data: unknown) => unknown[] | undefined;
-}
-
-export const KEPT_SHELL_PARTS: readonly KeptShellPart[] = [
-  {
-    name: "roster",
-    key: (chapterId) => rosterQueryKey(chapterId),
-    keep: (data) => (Array.isArray(data) ? data : undefined),
-  },
-  {
-    name: "events",
-    key: (chapterId) => eventsQueryKey(chapterId),
-    keep: (data) => keptEventList(data),
-  },
+const ROW_NAMES: readonly KeptRowName[] = [
+  ...KEPT_SHELL_PARTS.map((part) => part.name),
+  KEPT_OPEN_PART,
 ];
 
-export type KeptShell = Partial<Record<KeptShellPartName, unknown[]>>;
+/** What was kept, by part. */
+export type KeptShellRows = Partial<Record<KeptRowName, unknown>>;
 
 /** Who and where a row belongs to, and which build is reading or writing. */
 export interface KeptShellScope {
@@ -91,7 +83,7 @@ export interface KeptShellScope {
 function isShellKey(key: string): boolean {
   return (
     key.startsWith(FIRST_PAINT_PREFIX) &&
-    KEPT_SHELL_PARTS.some((part) => key.endsWith(`.${part.name}`))
+    ROW_NAMES.some((name) => key.endsWith(`.${name}`))
   );
 }
 
@@ -105,28 +97,25 @@ function isShellKey(key: string): boolean {
 export async function readKeptShell(
   scope: KeptShellScope,
   now: number = Date.now(),
-): Promise<KeptShell> {
-  const kept: KeptShell = {};
-  const mine = KEPT_SHELL_PARTS.map((part) =>
-    firstPaintKey(scope.authUserId, scope.chapterId, part.name),
+): Promise<KeptShellRows> {
+  const kept: KeptShellRows = {};
+  const mine = ROW_NAMES.map((name) =>
+    firstPaintKey(scope.authUserId, scope.chapterId, name),
   );
   const drop: string[] = [];
   try {
     const rows = await AsyncStorage.multiGet(mine);
     rows.forEach(([key, raw], index) => {
-      const part = KEPT_SHELL_PARTS[index];
-      if (!part || !raw) return;
+      const name = ROW_NAMES[index];
+      if (!name || !raw) return;
       let row: unknown = null;
       try {
         row = JSON.parse(raw);
       } catch {
         // A broken row reads as none, and goes.
       }
-      if (
-        usableKeptRow(row, scope.build, now) &&
-        Array.isArray((row as KeptRow).data)
-      ) {
-        kept[part.name] = (row as KeptRow).data as unknown[];
+      if (usableKeptRow(row, scope.build, now)) {
+        kept[name] = row.data;
       } else {
         drop.push(key);
       }
@@ -152,8 +141,8 @@ export async function readKeptShell(
 export function writeKeptShellRow(
   writeGeneration: number,
   scope: KeptShellScope,
-  part: KeptShellPartName,
-  data: unknown[],
+  part: KeptRowName,
+  data: unknown,
   at: number,
 ): void {
   if (writeGeneration !== firstPaintGeneration()) return;
@@ -209,8 +198,8 @@ export function keepShellAnswers(
     if (!part) return;
     const answer = query.state.data;
     const now = Date.now();
-    const data = part.keep(answer);
-    if (!data || !rewrite(part.name, answer, now)) return;
+    const data = part.keep(answer, scope.chapterId);
+    if (data === undefined || !rewrite(part.name, answer, now)) return;
     writeKeptShellRow(
       generation,
       scope,

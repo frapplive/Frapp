@@ -1,0 +1,43 @@
+"use client";
+
+import { useMemo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { KEPT_OPEN_PART } from "@repo/hooks/kept-shell";
+import { useAuthUserId } from "@/lib/auth/use-auth-user-id";
+import { wipeFirstChunkCache } from "@/lib/chat/first-chunk-wipe";
+import { useChapterStore } from "@/lib/stores/chapter-store";
+import { writeShellRow } from "./shell-cache";
+import { closeShellCache, reopenShellCache } from "./shell-cache-clear";
+
+/**
+ * The gate's two hands on what this browser keeps (#8691).
+ *
+ * `keepOpen` records whether the gate opened the app for this member and
+ * chapter, which is what lets the next visit draw from the kept copy.
+ * `forget` deletes everything kept, chat's copy included, and drops from
+ * memory what nothing on screen reads: for a member the check says has lost
+ * the chapter. It also stops this tab keeping more, until the gate opens.
+ */
+export function useKeptCopy(): {
+  keepOpen: (open: boolean) => void;
+  forget: () => void;
+} {
+  const authUserId = useAuthUserId();
+  const chapterId = useChapterStore((s) => s.activeChapterId);
+  const queryClient = useQueryClient();
+  return useMemo(
+    () => ({
+      keepOpen: (open) => {
+        if (!authUserId || !chapterId) return;
+        if (open) reopenShellCache();
+        writeShellRow({ authUserId, chapterId }, KEPT_OPEN_PART, open);
+      },
+      forget: () => {
+        closeShellCache();
+        void wipeFirstChunkCache();
+        queryClient.removeQueries({ type: "inactive" });
+      },
+    }),
+    [authUserId, chapterId, queryClient],
+  );
+}

@@ -20,6 +20,7 @@ import {
   rosterQueryKey,
   useMemberDisplayNames,
 } from "@repo/hooks";
+import { useKeptShell } from "@repo/hooks/kept-shell";
 import { KEPT_ROW_MAX_AGE_MS } from "@repo/hooks/kept-rows";
 
 const session = vi.hoisted(() => ({
@@ -56,7 +57,7 @@ import {
 } from "./kept-shell";
 import {
   KeptShellProvider,
-  useKeptEvents,
+  useKeptCopy,
   useKeptShellRuntime,
 } from "./kept-shell-provider";
 
@@ -316,7 +317,7 @@ function Names() {
 }
 
 function Events() {
-  const events = useKeptEvents();
+  const events = useKeptShell()?.events;
   return <p>{events ? `${events.length} kept` : "none kept"}</p>;
 }
 
@@ -439,5 +440,37 @@ describe("useKeptShellRuntime", () => {
     unsubscribe();
 
     expect(stored("roster")?.data).toEqual([SAM]);
+  });
+});
+
+/** The gate's two hands on what this phone keeps (#8691), as web's. */
+describe("useKeptCopy", () => {
+  const hook = (client: QueryClient) =>
+    renderHook(() => useKeptCopy(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    }).result.current;
+
+  it("records whether the gate opened, for this member and chapter", async () => {
+    hook(new QueryClient()).keepOpen(true);
+    await settled();
+    expect((await readKeptShell(SCOPE)).open).toBe(true);
+    expect(
+      (await readKeptShell({ ...SCOPE, chapterId: "chapter-2" })).open,
+    ).toBeUndefined();
+  });
+
+  it("deletes everything kept and drops a write still pending", async () => {
+    const client = new QueryClient();
+    client.setQueryData(eventsQueryKey("chapter-1"), []);
+    put("roster", [SAM]);
+    const copy = hook(client);
+    copy.keepOpen(true);
+    copy.forget();
+    await settled();
+    expect(stored("roster")).toBeNull();
+    expect((await readKeptShell(SCOPE)).open).toBeUndefined();
+    expect(client.getQueryData(eventsQueryKey("chapter-1"))).toBeUndefined();
   });
 });

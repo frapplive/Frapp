@@ -10,6 +10,7 @@ import {
   useSidebarPreferencesRefetch,
   type ChatSidebar,
 } from "./use-chat-sidebar";
+import { KeptShellContextProvider, keptShellFrom } from "./kept-shell";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
 const CHAPTER = "chapter-1";
@@ -118,6 +119,30 @@ describe("useSidebarPreferences", () => {
       unreadOnly: false,
       hideMuted: false,
     });
+  });
+
+  it("is the one this device kept while the read is out, and the live one after (#8691)", async () => {
+    const answer = deferred<{ data: ChatSidebar; error: null }>();
+    const { Wrapper } = setup({ GET: () => answer.promise });
+    const kept = keptShellFrom(
+      (part) =>
+        part === "arrangement"
+          ? { ...stored, collapsed_sections: ["kept"] }
+          : undefined,
+      null,
+    );
+    const { result } = renderHook(() => useSidebarPreferences(), {
+      wrapper: ({ children }) => (
+        <KeptShellContextProvider value={kept}>
+          <Wrapper>{children}</Wrapper>
+        </KeptShellContextProvider>
+      ),
+    });
+    expect([...result.current.collapsed]).toEqual(["kept"]);
+    await act(async () => answer.resolve({ data: stored, error: null }));
+    await waitFor(() =>
+      expect([...result.current.collapsed]).toEqual(["direct"]),
+    );
   });
 
   it("maps the stored arrangement", async () => {

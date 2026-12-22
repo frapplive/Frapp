@@ -34,6 +34,7 @@ import {
   type ChapterCategoryRow,
   useSidebarThreads,
 } from "@repo/hooks";
+import { useKeptShell, whileOut } from "@repo/hooks/kept-shell";
 import {
   unreadJumpRowKey,
   unreadJumpTargets,
@@ -153,6 +154,10 @@ export function ChannelList({
 }) {
   const channelsQuery = useChannels();
   const categoriesQuery = useCategories();
+  // The kept headings while the live ones are out (#8691), so the sections
+  // stand in place from the first draw.
+  const keptCategories = whileOut(categoriesQuery, useKeptShell()?.categories);
+  const sectionHeads = categoriesQuery.data ?? keptCategories;
   // The chapter's chat background, read with the list (in the app's first
   // batch where the list opens first), so a channel that follows it opens
   // on it rather than plain while its messages load (#8028).
@@ -221,11 +226,11 @@ export function ChannelList({
       sidebarSections(
         groupChannelsByCategory(
           listed,
-          (categoriesQuery.data ?? []) as { id: string; name: string }[],
+          (sectionHeads ?? []) as readonly { id: string; name: string }[],
         ),
         { channels: CHANNEL_LIST_WORDS.channels, direct: "" },
       ).filter((section) => section.key !== "direct"),
-    [listed, categoriesQuery.data],
+    [listed, sectionHeads],
   );
 
   // A channel's active threads sit under it (#5277). Their replies never

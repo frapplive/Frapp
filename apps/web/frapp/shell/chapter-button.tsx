@@ -8,6 +8,7 @@ import {
   useCurrentChapter,
   useSettingsPages,
 } from "@repo/hooks";
+import { useShellLook } from "@repo/hooks/shell-look";
 import {
   COUNCIL_HOME_COPY,
   SHELL_PLACE_NAMES,
@@ -115,12 +116,11 @@ export function ChapterButton({
   const chapter = useCurrentChapter().data as
     | {
         id?: string;
-        name?: string;
-        logo_url?: string | null;
-        branding?: Record<string, unknown>;
         kind?: unknown;
       }
     | undefined;
+  // Its name and mark, as this browser last saw them until the read answers.
+  const look = useShellLook().chapter;
   const router = useRouter();
   // Chapter settings for someone who can change something there: the
   // window's own rule (3F, #6456), so the door never opens on an empty group.
@@ -162,12 +162,12 @@ export function ChapterButton({
     },
   });
 
-  const name = chapter?.name ?? "";
+  const name = look?.name ?? "";
   const mark = (
     <ChapterMark
       name={name}
-      branding={chapter?.branding}
-      logoUrl={chapter?.logo_url}
+      branding={look?.branding}
+      logoUrl={look?.logo_url}
     />
   );
   const rail = form === "rail";

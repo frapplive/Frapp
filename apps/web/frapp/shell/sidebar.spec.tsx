@@ -32,6 +32,13 @@ vi.mock("@repo/hooks", () => ({
   useCurrentChapter: () => ({ data: data.chapter }),
   useMyPermissions: () => ({ data: { permissions: data.permissions } }),
 }));
+vi.mock("@repo/hooks/shell-look", async (original) => {
+  const { shellLook } =
+    await original<typeof import("@repo/hooks/shell-look")>();
+  return {
+    useShellLook: () => shellLook(data.chapter as never, data.permissions),
+  };
+});
 vi.mock("@repo/hooks/tab-counts", () => ({
   useChatTabCounts: () => ({ pings: 0, conversations: data.conversations }),
   useDueTaskCount: () => data.due,

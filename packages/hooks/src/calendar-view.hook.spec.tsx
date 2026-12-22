@@ -7,13 +7,11 @@
  * this is the wiring between the reads and the rows.
  */
 import { renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createElement, type ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { localIsoDate } from "@repo/formatting";
-import {
-  calendarDay,
-  useCalendarData,
-  useCalendarDay,
-} from "./calendar-view";
+import { calendarDay, useCalendarData, useCalendarDay } from "./calendar-view";
+import { KeptShellContextProvider, keptShellFrom } from "./kept-shell";
 
 const ME = "user-me";
 // Built from local parts, so the days hold in any time zone.
@@ -24,7 +22,8 @@ const reads = vi.hoisted(() => ({
   meetingsOn: true,
   meetings: [] as unknown[],
   tasks: [] as unknown[],
-  events: [] as unknown[],
+  events: [] as unknown[] | undefined,
+  eventsFailed: false,
 }));
 
 const answered = (data: unknown) => ({
@@ -45,7 +44,10 @@ vi.mock("@repo/hooks/use-point-words", () => ({
 
 vi.mock("./use-events", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./use-events")>()),
-  useEvents: () => answered(reads.events),
+  useEvents: () => ({
+    ...answered(reads.events),
+    isError: reads.eventsFailed,
+  }),
 }));
 vi.mock("./use-event-types", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./use-event-types")>()),
@@ -118,6 +120,57 @@ function render() {
     meta: row?.kind === "event" ? row.meta : undefined,
   };
 }
+
+/** The Calendar drawn while its events are still being read (#8691). */
+describe("the events this device kept", () => {
+  const KEPT = keptShellFrom(
+    (part) =>
+      part === "events"
+        ? [
+            {
+              id: "ev-kept",
+              name: "Kept meeting",
+              start_time: new Date(2026, 11, 1, 18, 0).toISOString(),
+              end_time: new Date(2026, 11, 1, 19, 0).toISOString(),
+            },
+          ]
+        : undefined,
+    null,
+  );
+  const names = () => {
+    const { result } = renderHook(() => useCalendarData(NOW), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(KeptShellContextProvider, { value: KEPT }, children),
+    });
+    const { events, loading, failed } = result.current;
+    return { names: events.map((event) => event.name), loading, failed };
+  };
+  beforeEach(() => {
+    reads.events = undefined;
+    reads.eventsFailed = false;
+  });
+  afterEach(() => {
+    reads.eventsFailed = false;
+  });
+
+  it("are drawn while the read is out, with no loading shape", () => {
+    expect(names()).toEqual({
+      names: ["Kept meeting"],
+      loading: false,
+      failed: false,
+    });
+  });
+
+  it("give way to the answer, an empty one too", () => {
+    reads.events = [];
+    expect(names().names).toEqual([]);
+  });
+
+  it("never cover a read that failed", () => {
+    reads.eventsFailed = true;
+    expect(names()).toMatchObject({ names: [], failed: true });
+  });
+});
 
 describe("posted minutes on Schedule, through the hooks (3B12, #7290)", () => {
   beforeEach(() => {

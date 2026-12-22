@@ -5,6 +5,7 @@ import { usePathname, type ErrorBoundaryProps } from "expo-router";
 import { createReportOnce } from "@repo/observability";
 import { FRAPP_ERROR_WORDS } from "@repo/validation";
 import { GateFrame } from "../gate/gate-frame";
+import { UntilChecked } from "../gate/until-checked";
 import { size } from "../theme";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
@@ -25,6 +26,9 @@ import { ErrorCard } from "../ui/states";
  * route; the fallback clears when the screen is opened for something else
  * or the member leaves it. `FrappLayoutError` is the stack's layout itself
  * failing, drawn in place of the layout.
+ *
+ * The same layouts hold a screen with no kept copy to its still shape until
+ * the access check passes (`UntilChecked`, #8691).
  */
 /** Which boundary caught it, as the `error_boundary` tag. */
 type FrappBoundaryKind = "frapp-layout" | "frapp-screen" | "frapp-tab";
@@ -125,7 +129,7 @@ function boundaryFor(
       kind={kind}
       navigation={navigation}
     >
-      {children}
+      <UntilChecked route={route.name}>{children}</UntilChecked>
     </FrappScreenBoundary>
   );
 }

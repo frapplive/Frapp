@@ -32,6 +32,9 @@ const state = vi.hoisted(() => ({
   routerReplace: vi.fn(),
   welcomeBack: "not-due" as "deciding" | "due" | "not-due",
   createdAt: [] as unknown[],
+  kept: null as unknown,
+  keepOpen: vi.fn(),
+  forget: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -56,6 +59,12 @@ vi.mock("@repo/hooks", async () => {
     useCurrentChapter: () => state.current,
   };
 });
+vi.mock("@repo/hooks/kept-shell", () => ({ useKeptShell: () => state.kept }));
+const keptCopy = vi.hoisted(() => ({ value: null as unknown }));
+vi.mock("@/lib/shell-cache/use-kept-copy", () => ({
+  useKeptCopy: () =>
+    (keptCopy.value ??= { keepOpen: state.keepOpen, forget: state.forget }),
+}));
 vi.mock("@/lib/auth/select-chapter", () => ({
   useSelectChapter: () => state.selectChapter,
 }));
@@ -111,7 +120,23 @@ vi.mock("../onboarding/welcome-back/welcome-back-page", () => ({
   WelcomeBackPage: () => <p>Welcome back</p>,
 }));
 
+import { accessHoldFor, endAccessHold } from "@repo/hooks/access-hold";
+import { useGateOpen } from "@repo/hooks/kept-gate";
+import type { KeptShell } from "@repo/hooks/kept-shell";
 import { AppGate } from "./app-gate";
+
+/** What a device keeps for a member it opened the app for before (#8691). */
+const KEPT: KeptShell = {
+  open: true,
+  me: null,
+  permissions: ["members:view"],
+  chapter: { name: "Alpha", kind: "chapter" },
+  events: null,
+  roleIds: null,
+  alumniRoleId: null,
+  categories: null,
+  arrangement: null,
+};
 
 const member = { chapter_id: "c1", has_completed_onboarding: true };
 
@@ -128,6 +153,7 @@ function settle() {
   state.me = read({ id: "u1", name_confirmed_at: "2026-12-17T12:00:00Z" });
   state.welcomeBack = "not-due";
   state.createdAt = [];
+  state.kept = null;
 }
 
 const PAGE = "a page of the new Frapp";
@@ -374,5 +400,130 @@ describe("AppGate", () => {
     state.welcomeBack = "due";
     drawGate();
     expect(screen.getByText("choose among 2")).toBeTruthy();
+  });
+});
+
+/**
+ * A returning member's own app while the check is out (#8691; Paul,
+ * 2026-12-22): "Nothing new loads until the check passes", and someone who has
+ * lost the chapter has the copy deleted.
+ */
+describe("AppGate drawing from the kept copy", () => {
+  const gate = () => (
+    <AppGate>
+      <Page />
+    </AppGate>
+  );
+  function Page() {
+    return <p>{useGateOpen() ? "checked page" : "kept page"}</p>;
+  }
+  const shows = (text: string) => screen.queryByText(text) !== null;
+  const held = () => accessHoldFor("/v1/channels") !== null;
+
+  beforeEach(() => {
+    settle();
+    endAccessHold(true);
+    state.kept = KEPT;
+    state.permissions = read(undefined);
+    state.keepOpen.mockReset();
+    state.forget.mockReset();
+    vi.stubGlobal("location", { ...window.location, replace: vi.fn() });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("draws the app from the copy, holding every other read, then opens it in place", () => {
+    const view = render(gate());
+    expect(shows("kept page")).toBe(true);
+    expect(held()).toBe(true);
+    expect(accessHoldFor("/v1/users/me/permissions")).toBeNull();
+    const drawn = screen.getByText("kept page");
+
+    state.permissions = read({ permissions: ["members:view"] });
+    view.rerender(gate());
+    expect(shows("checked page")).toBe(true);
+    expect(held()).toBe(false);
+    // The same page, not a second one: nothing on it starts over.
+    expect(screen.getByText("checked page")).toBe(drawn);
+    expect(state.keepOpen).toHaveBeenLastCalledWith(true);
+    expect(state.forget).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["nothing kept", () => (state.kept = null)],
+    [
+      "a last visit that never opened",
+      () => (state.kept = { ...KEPT, open: false }),
+    ],
+    ["an officer viewing as a role", () => (state.previewing = true)],
+    [
+      "a page the kept space doesn't serve",
+      () => {
+        state.current = read(undefined);
+        state.kept = { ...KEPT, chapter: { name: "C", kind: "council" } };
+        state.pathname = "/events";
+      },
+    ],
+  ])("draws the empty frame for %s", (_name, arrange) => {
+    arrange();
+    render(gate());
+    expect(frameShows()).toBe(true);
+    expect(held()).toBe(false);
+  });
+
+  it("deletes the copy and stops drawing it for a member with no access left", () => {
+    const view = render(gate());
+    expect(shows("kept page")).toBe(true);
+    state.permissions = read({ permissions: [] });
+    view.rerender(gate());
+    expect(shows("kept page")).toBe(false);
+    expect(shows("No access yet")).toBe(true);
+    expect(state.forget).toHaveBeenCalledTimes(1);
+    expect(state.keepOpen).toHaveBeenLastCalledWith(false);
+  });
+
+  it("deletes the copy as soon as the memberships leave the chapter out", () => {
+    const view = render(gate());
+    state.chapters = read([{ ...member, chapter_id: "c2" }]);
+    view.rerender(gate());
+    expect(shows("kept page")).toBe(false);
+    expect(state.forget).toHaveBeenCalledTimes(1);
+  });
+
+  it("deletes the copy when the chapter refuses the member", () => {
+    const view = render(gate());
+    state.permissions = {
+      ...read(undefined, true),
+      error: { statusCode: 403, message: "no" },
+    };
+    view.rerender(gate());
+    expect(shows("kept page")).toBe(false);
+    expect(state.forget).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the copy, and shows the error, when the check itself fails", () => {
+    const view = render(gate());
+    state.permissions = read(undefined, true);
+    view.rerender(gate());
+    expect(shows("Frapp didn't load")).toBe(true);
+    expect(state.forget).not.toHaveBeenCalled();
+    expect(state.keepOpen).not.toHaveBeenCalled();
+  });
+
+  it("fails what waited when the member may not come in", async () => {
+    const view = render(gate());
+    const waiting = accessHoldFor("/v1/channels");
+    state.permissions = read({ permissions: [] });
+    view.rerender(gate());
+    await expect(waiting).rejects.toMatchObject({ name: "AbortError" });
+  });
+
+  it("draws the copy once a load: a later hold is the empty frame", () => {
+    const view = render(gate());
+    state.permissions = read({ permissions: ["members:view"] });
+    view.rerender(gate());
+    state.permissions = read(undefined);
+    view.rerender(gate());
+    expect(frameShows()).toBe(true);
+    expect(held()).toBe(false);
   });
 });

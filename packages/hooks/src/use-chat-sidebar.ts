@@ -12,6 +12,7 @@ import type { SidebarSectionKey } from "@repo/validation";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import type { SidebarFilters } from "./channel-sidebar";
+import { useKeptShell, whileOut } from "./kept-shell";
 
 /**
  * The member's own sidebar arrangement (#2877), from `/v1/chat-sidebar`. The
@@ -66,14 +67,17 @@ const NO_PREFERENCES: SidebarPreferences = {
 };
 
 /**
- * The member's arrangement, or the defaults while it loads or if it failed.
+ * The member's arrangement: while it loads, the one this device kept from the
+ * last visit (#8691), else the defaults, as when it failed.
  *
  * The defaults are the sidebar as it was before #2877: nothing pinned, nothing
  * folded, no filter. So a failed read costs the member their arrangement for
  * now and never hides a channel.
  */
 export function useSidebarPreferences(): SidebarPreferences {
-  const { data } = useChatSidebar();
+  const query = useChatSidebar();
+  const kept = whileOut(query, useKeptShell()?.arrangement);
+  const data = query.data ?? kept;
   return useMemo(
     () =>
       data

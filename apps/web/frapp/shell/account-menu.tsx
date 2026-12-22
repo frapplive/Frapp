@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useCurrentUser, useMemberAvatarPaint } from "@repo/hooks";
+import { useKeptShell, whileOut } from "@repo/hooks/kept-shell";
 import { MEMBER_STATUS_LABEL } from "@repo/hooks/member-status";
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
 import { SHELL_WORDS, TERMS_PROMPT_COPY } from "@repo/validation";
@@ -53,7 +54,10 @@ export function AccountMenu({
 }) {
   const { confirmDrop, dialog: dropDialog } = useConfirmDropUploads();
   const whatsNewUnread = useWhatsNewUnread();
-  const user = useCurrentUser().data as
+  const me = useCurrentUser();
+  // Your name and face, as this browser last saw them until the read answers.
+  const kept = whileOut(me, useKeptShell()?.me);
+  const user = (me.data ?? kept) as
     | {
         id?: string;
         display_name?: string | null;
