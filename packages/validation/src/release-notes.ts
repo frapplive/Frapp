@@ -155,6 +155,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     ],
     web: [
       "Closing an event, task or file you opened from a chat takes you back to that chat.",
+      "Chat, Calendar and every other page show their layout right away instead of a blank window while they load.",
     ],
     phone: [
       "Photos waiting to send stay inside the chat message box as you scroll them.",
@@ -163,6 +164,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "If notifications are off, Chat shows a card to turn them on.",
       "Tap an open file's name to see where it is and who can see it.",
       "Search lists the channels you opened recently again.",
+      "Photos you pick in a chat message send again.",
     ],
   },
   {
