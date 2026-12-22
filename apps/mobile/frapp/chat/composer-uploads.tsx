@@ -42,10 +42,17 @@ export const uploadName = (index: number) =>
 export function ComposerUploads({
   photos,
   pending = false,
+  edge = "own",
   onRemove,
   onRetry,
 }: {
   photos: readonly StagedPhoto[];
+  /**
+   * Where the strip clips. `box`: out to the chat box's edges, over its inset
+   * (`top` as well when it is the box's first part, in the box's own top
+   * corners). `own`: at its own edges, for a box laid out otherwise (Ask's).
+   */
+  edge?: "box" | "box-top" | "own";
   /** Photos are on their way from the library or the camera. */
   pending?: boolean;
   onRemove: (key: string) => void;
@@ -57,9 +64,18 @@ export function ComposerUploads({
       horizontal
       showsHorizontalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={styles.row}
-      // The corner's remove reaches past the tile; the row must not clip it.
-      style={styles.unclipped}
+      contentContainerStyle={[
+        styles.row,
+        edge !== "own" && styles.rowBox,
+        edge === "box-top" && styles.rowBoxTop,
+      ]}
+      // The photos scroll inside the box, never past its rounded edge (Paul,
+      // 2026-12-21). The row's padding holds each corner's remove.
+      style={[
+        styles.strip,
+        edge !== "own" && styles.stripBox,
+        edge === "box-top" && styles.stripBoxTop,
+      ]}
       testID="composer-uploads"
     >
       {photos.map((photo, index) => {
@@ -196,7 +212,14 @@ function UploadRing({ progress }: { progress: number }) {
 }
 
 const styles = StyleSheet.create({
-  unclipped: { overflow: "visible", flexGrow: 0 },
+  strip: { flexGrow: 0, overflow: "hidden" },
+  // Out over the chat box's inset to its edges, and its top corners.
+  stripBox: { marginHorizontal: -anatomy.inset },
+  stripBoxTop: {
+    marginTop: -anatomy.inset,
+    borderTopLeftRadius: radius[anatomy.corner],
+    borderTopRightRadius: radius[anatomy.corner],
+  },
   row: {
     gap: anatomy.uploadGap,
     // Room for the corner's remove, which stands half outside the tile, and
@@ -205,6 +228,11 @@ const styles = StyleSheet.create({
     paddingRight: space[1.5],
     paddingLeft: anatomy.fieldStart - anatomy.inset,
   },
+  rowBox: {
+    paddingRight: anatomy.inset + space[1.5],
+    paddingLeft: anatomy.fieldStart,
+  },
+  rowBoxTop: { paddingTop: anatomy.inset + space[1.5] },
   slot: { width: anatomy.uploadTile, height: anatomy.uploadTile },
   tile: {
     width: anatomy.uploadTile,
