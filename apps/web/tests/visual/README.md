@@ -14,6 +14,7 @@ walk, in the **required** `web-app-walk` job (`signed-in.ts`), and skip in
 | `responsive-floor.spec.ts` | every `DASHBOARD_ROUTES` entry at 375px, and a page header keeps its title at 375 and 390: the conversation, Recruitment and the Directory each show at least 64px of title (or all of it) and no header item overlaps another or runs past the edge (#6763). Signed in, `web-app-walk` |
 | `document-fit.spec.ts` | no `DASHBOARD_ROUTES` entry scrolls the document, or the window that holds the shell, at 1280×420 (#4000). Signed in, `web-app-walk` |
 | `nav-fit.spec.ts` | the sidebar's channel list keeps room for eight rows at 1024×768 (#5946). Signed in, `web-app-walk` |
+| `composer-width.spec.ts` | the chat message box leaves the words at least 160px at 375 and in a thread's pane (#8151), and no line is cut off as the window changes width (#8605). Signed in, `web-app-walk` |
 | `menu-floor.spec.ts` | a submenu opens inside a 375px screen: the Filter menu on Directory (#6350) and the account menu's Status (#6363); a right-click menu does too, and still opens at the pointer at 1440 (#6398); signed in only, so CI skips it, and its header says how to run it against the demo seed |
 | `picker-scroll.spec.ts` | a picker's list takes the wheel in New event's pane and inside a dialog, where it opens above the dialog's scrim (#7685); signed in only, so CI skips it, and its header says how to run it against the demo seed |
 | `settings-switch.spec.ts` | a switch between Settings pages makes no document or `_rsc` request, across the nine pages #7605 timed, and Back, Forward, a reload, a deep link and an unknown page still work (#7605); signed in only, so CI skips it, and its header says how to run it against the demo seed |
@@ -30,9 +31,9 @@ the old app's chat side panel at the flip.
 
 The floor suites and `document-fit.spec.ts` read `routes.ts`. Add a screen
 there and those specs pick it up. `nav-fit.spec.ts` measures one route, because the sidebar is the
-same on every route. Run the signed-in ones by hand on the cloud sandbox's stack
+same on every route, and `composer-width.spec.ts` measures one channel. Run the signed-in ones by hand on the cloud sandbox's stack
 (the demo seeded, the API and the web app up, as either walk's header says) with
-`PLAYWRIGHT_BASE_URL=http://localhost:3000 FLOOR_SIGN_IN=1 npx playwright test responsive-floor document-fit nav-fit`.
+`PLAYWRIGHT_BASE_URL=http://localhost:3000 FLOOR_SIGN_IN=1 npx playwright test responsive-floor document-fit nav-fit composer-width`.
 
 **Why a separate pre-auth floor suite and not one list.** The dashboard suite asserts each route did
 *not* end up on `/sign-in` — the guard that stops a regressed
