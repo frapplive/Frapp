@@ -71,6 +71,7 @@ export * from "./invite-role-choices";
 export * from "./join-errors";
 export * from "./join-invite";
 export * from "./join-steps";
+export * from "./kept-view";
 export * from "./landing-channel";
 export * from "./legal-acceptance";
 // Add to Documents on a link in an Ask answer (#8555).

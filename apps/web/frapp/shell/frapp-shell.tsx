@@ -25,6 +25,7 @@ import {
   useOpenChannel,
 } from "./open-channel";
 import { CHAT_PATH, PAGE_PATHS, shellPageFor } from "./pages";
+import { RememberAddress } from "./place-address";
 import { AwayHostProvider } from "./away-host";
 import { ShellLive } from "./shell-live";
 import { ShellNotices } from "./shell-notices";
@@ -117,6 +118,11 @@ function ShellBody({ children }: { children: ReactNode }) {
 
   return (
     <>
+      {/* Where each place was left, and where a form was opened from
+          (#8644): its own boundary, since it reads the query. */}
+      <Suspense fallback={null}>
+        <RememberAddress />
+      </Suspense>
       <Sidebar
         form={form === "rail" || wide ? "rail" : "full"}
         currentRow={page?.row ?? null}

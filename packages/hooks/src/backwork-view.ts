@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import {
   backworkCourseCode,
   backworkCourseNumber,
@@ -28,6 +28,7 @@ import {
   type LibraryRow,
 } from "./backwork-library";
 import { anyFilterRow, filtersOn, type FilterRow } from "./filter-rows";
+import { useKeptShowAll, useKeptView } from "./kept-view";
 import {
   useBackworkCourses,
   useBackworkDrafts,
@@ -630,6 +631,9 @@ export type BackworkSearch = {
   narrowed: boolean;
   setFilter: (key: keyof LibraryFilters, value: string | null) => void;
   clearFilters: () => void;
+  /** The whole list shows, not only its start; for this search alone. */
+  all: boolean;
+  showAll: () => void;
 };
 
 /**
@@ -642,14 +646,20 @@ export function useBackworkSearch(
   rows: readonly LibraryRow[] | null,
   query: string,
 ): BackworkSearch {
-  const [filters, setFilters] = useState<LibraryFilters>(NO_FILTERS);
+  // Kept with the search over it, so the list is as it was left.
+  const [filters, setFilters] = useKeptView<LibraryFilters>(
+    "backwork:filters",
+    NO_FILTERS,
+  );
   const options = useMemo(() => filterOptions(rows ?? []), [rows]);
   const applied = useMemo(
     () => (rows ? liveFilters(filters, options) : filters),
     [rows, filters, options],
   );
-  // Written back during render, so the stale value never paints.
-  if (applied !== filters) setFilters(applied);
+  // Only `applied` is drawn, so the stale value never paints.
+  useEffect(() => {
+    if (applied !== filters) setFilters(applied);
+  }, [applied, filters, setFilters]);
   const results = useMemo(
     () => (rows ? queryLibrary(rows, query, applied) : []),
     [rows, query, applied],
@@ -669,8 +679,14 @@ export function useBackworkSearch(
       onChange: (value) => setFilter(filter.key, value),
     }),
   );
+  const [all, showAll] = useKeptShowAll(
+    "backwork:all",
+    [query, ...filterRows.map((row) => row.value)].join("\u0000"),
+  );
   return {
     results,
+    all,
+    showAll,
     filterRows,
     filterCount: filtersOn(filterRows).length,
     narrowed: query.trim() !== "" || hasActiveFilters(applied),

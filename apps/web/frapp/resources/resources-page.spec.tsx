@@ -426,6 +426,16 @@ describe("Documents and Backwork (3C12)", () => {
     render(<ResourcesPage />);
     await userEvent.click(screen.getByRole("tab", { name: "Backwork" }));
     expect(state.push).toHaveBeenCalledWith("/documents?view=backwork");
+    cleanup();
+    // Pressed again while it is open, it goes nowhere: Documents is never
+    // remembered as Backwork's address (#8644).
+    state.push.mockClear();
+    state.params = new URLSearchParams("view=backwork");
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("tab", { name: "Backwork" }));
+    expect(state.push).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("tab", { name: "Documents" }));
+    expect(state.push).toHaveBeenCalledWith("/documents");
   });
 
   it("opens Backwork from its address, with bulk upload as its Upload", async () => {

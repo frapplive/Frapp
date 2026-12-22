@@ -12,8 +12,7 @@ import type { ActTool } from './application/services/act/act-tool';
 import { ACT_TOOL_CLASSES } from './application/services/act/act-tools';
 import { toModelTool } from './application/services/ask/agent/agent-loop.service';
 import type { AgentReadTool } from './application/services/ask/agent/agent-tool';
-import { CHAPTER_AGENT_TOOLS } from './application/services/ask/agent/tools-chapter';
-import { CONVERSATION_AGENT_TOOLS } from './application/services/ask/agent/tools-conversations';
+import { ASK_READ_TOOLS } from './application/services/ask/agent/ask-read-tools';
 import { AskDictationOutputSchema } from './application/services/ask/ask-dictation-prompt';
 import { TaskExtensionReasonOutputSchema } from './application/services/task-extension/task-extension-reason-prompt';
 import { AgendaSuggestOutputSchema } from '#domain/utils/agenda-suggestions';
@@ -81,13 +80,8 @@ export function structuredModels(): string[] {
   return [...models].sort();
 }
 
-const AGENT_READ_TOOL_CLASSES = [
-  ...CHAPTER_AGENT_TOOLS,
-  ...CONVERSATION_AGENT_TOOLS,
-] as const;
-
 function collectAgentModelTools(): Readonly<Record<string, LanguageModelTool>> {
-  const readTools = AGENT_READ_TOOL_CLASSES.map(
+  const readTools = ASK_READ_TOOLS.map(
     (Tool) =>
       new (Tool as unknown as new (...services: never[]) => AgentReadTool)(),
   );

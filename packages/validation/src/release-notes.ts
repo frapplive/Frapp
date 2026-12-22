@@ -134,9 +134,17 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "In chat, a GIF you pick now waits in the message box the way a photo does.",
       "Channels stay connected when you leave one and come back to it.",
       "Direct messages no longer get event or task suggestions.",
+      "Officers can add people to a task that already went out to a group.",
+      "Links in Frapp Intelligence answers open by name, and a Drive file goes straight into Documents.",
+      "A new house on sign-in, invites and bids: its windows light up as more of your chapter is home.",
+      "Chat message times show the day before today, and keep their minutes on the hour.",
+      "Chat names someone who just joined above their first message, instead of showing a code.",
+      "Rush now flags a possible duplicate, so you can compare a sign-up with someone already added and merge them.",
     ],
     phone: [
       "Photos waiting to send stay inside the chat message box as you scroll them.",
+      "Signing in from a bid or invite link on the phone keeps you on that bid or invite.",
+      "The chat message box stays above the keyboard and goes back to one line after you send.",
     ],
   },
   {
