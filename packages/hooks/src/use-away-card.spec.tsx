@@ -5,7 +5,11 @@ import { AWAY_AFTER_MS } from "@repo/validation";
 import { AWAY_SUMMARY_EVENT } from "./away-updates";
 import { createHookWrapper } from "./test-utils";
 import { useAwayCard } from "./use-away-card";
-import { useAwayStretch, type AwayHost } from "./use-away-stretch";
+import {
+  forgetAwayStretches,
+  useAwayStretch,
+  type AwayHost,
+} from "./use-away-stretch";
 
 const NOW = Date.now();
 const SINCE = NOW - AWAY_AFTER_MS - 60_000;
@@ -134,6 +138,7 @@ const unread = (counts: Record<string, number>) =>
   }));
 
 beforeEach(() => {
+  forgetAwayStretches();
   data.unread = unread({ social: 8, exec: 4, rush: 2, house: 1, dm: 30 });
   data.unreadAt = Date.now();
   data.surfaces = { ready: true, catchUp: true };
@@ -247,7 +252,7 @@ describe("useAwayCard", () => {
     });
     expect(lines(result.current)).toEqual(["About m2", "About m3"]);
 
-    data.unread = unread({ social: 8, rush: 2 });
+    data.unread = unread({ social: 8, exec: 0, rush: 2 });
     rerender();
     expect(lines(result.current)).toEqual(["About m3"]);
     // A new message there is no part of the time away.
@@ -255,9 +260,27 @@ describe("useAwayCard", () => {
     rerender();
     expect(lines(result.current)).toEqual(["About m3"]);
 
-    data.unread = [];
+    data.unread = unread({ social: 0, rush: 0, exec: 0 });
     rerender();
     await waitFor(() => expect(result.current).toBeNull());
+  });
+
+  it("keeps a thread reply's line while its mention waits, and through another chapter's counts", async () => {
+    post.mockResolvedValue(summarized());
+    const { result, rerender } = open();
+    await waitFor(() => expect(lines(result.current)).toHaveLength(2));
+    data.unread = [
+      { channel_id: "social", unread_count: 0, mention_count: 1 },
+      ...unread({ exec: 4 }),
+    ];
+    rerender();
+    expect(lines(result.current)).toHaveLength(2);
+    data.unread = unread({ elsewhere: 3 });
+    rerender();
+    expect(lines(result.current)).toHaveLength(2);
+    data.unread = unread({ social: 0, exec: 4 });
+    rerender();
+    expect(lines(result.current)).toEqual(["About m2"]);
   });
 
   it("offers a report until one is sent, and leaves on its close mark", async () => {

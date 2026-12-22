@@ -294,6 +294,7 @@ import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
 import * as expoRouter from "expo-router";
 import { takeStagedForward } from "@repo/chat-core/staged-forward";
 import { ThreadScreen } from "@/frapp/chat/thread-screen";
+import { JumpLine } from "@/frapp/chat/timeline";
 import { channelPath } from "@/frapp/shell/places";
 import { Header } from "@/frapp/ui/header";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -441,6 +442,7 @@ describe("a thread on the phone", () => {
       followState: null,
       metaError: null,
       isLoading: false,
+      isReadingReplies: false,
       repliesError: null,
       retryLoad: vi.fn(),
       refreshRoot: vi.fn(),
@@ -462,13 +464,30 @@ describe("a thread on the phone", () => {
     tree = undefined;
   });
 
-  const draw = async (rootId = "m1") => {
+  const settled = vi.fn();
+  const scrolls: { y?: number }[] = [];
+  const screen = (rootId: string, messageId: string | null) => (
+    <FrappUi>
+      <ThreadScreen
+        channelId="ch1"
+        rootId={rootId}
+        messageId={messageId}
+        onMessageSettled={settled}
+      />
+    </FrappUi>
+  );
+  const draw = async (rootId = "m1", messageId: string | null = null) => {
+    scrolls.length = 0;
     await act(async () => {
-      tree = create(
-        <FrappUi>
-          <ThreadScreen channelId="ch1" rootId={rootId} />
-        </FrappUi>,
-      );
+      tree = create(screen(rootId, messageId), {
+        createNodeMock: (element) =>
+          element.type === "ScrollView"
+            ? {
+                scrollTo: (to: { y?: number }) => scrolls.push(to),
+                scrollToEnd: () => undefined,
+              }
+            : null,
+      });
     });
     return tree!;
   };
@@ -868,6 +887,71 @@ describe("a thread on the phone", () => {
     };
     await draw();
     expect(screenText(tree!)).toContain(SIDE_PANE_WORDS.noReplies);
+  });
+
+  describe("opened at a reply (#8577)", () => {
+    const rowOf = (id: string) =>
+      tree!.root.findAll((node) => node.props.message?.id === id)[0]!;
+    /** The phone measuring: the list, and a reply at 900 in it. */
+    const measure = async (id: string) =>
+      act(async () => {
+        tree!.root
+          .find((node) => (node.type as unknown) === "ScrollView")
+          .props.onLayout({
+            nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 600 } },
+          });
+        rowOf(id).parent!.props.onLayout({
+          nativeEvent: { layout: { x: 0, y: 900, width: 390, height: 60 } },
+        });
+      });
+
+    it("goes to the reply once, lights it, and takes it off the route", async () => {
+      await draw("m1", "m2");
+      await measure("m2");
+      expect(rowOf("m2").props.lit).toBe(true);
+      expect(rowOf("m3").props.lit).toBe(false);
+      expect(scrolls).toHaveLength(1);
+      // In view: under the top of the list, not past it.
+      expect(scrolls[0]!.y).toBeGreaterThan(300);
+      expect(scrolls[0]!.y).toBeLessThan(900);
+      expect(settled).toHaveBeenCalled();
+      await measure("m2");
+      expect(scrolls).toHaveLength(1);
+    });
+
+    it("pages back for an older one, then goes to it", async () => {
+      const older = reply("u1", "From last week");
+      state.thread.hasOlder = true;
+      state.thread.loadOlder = vi.fn(async () => {
+        state.thread = {
+          ...state.thread,
+          hasOlder: false,
+          messages: [older, ...(state.thread.messages as ChatMessage[])],
+        };
+        return { error: null };
+      });
+      await draw("m1", older.id);
+      await act(async () => tree!.update(screen("m1", older.id)));
+      await measure(older.id);
+      expect(state.thread.loadOlder).toHaveBeenCalledTimes(1);
+      expect(scrolls).toHaveLength(1);
+      expect(rowOf(older.id).props.lit).toBe(true);
+    });
+
+    it("says why when the reply is gone", async () => {
+      await draw("m1", "deleted-long-ago");
+      expect(tree!.root.findByType(JumpLine).props.notice).toMatchObject({
+        seeking: false,
+      });
+      expect(scrolls).toHaveLength(0);
+    });
+
+    it("opens at the newest reply with none named", async () => {
+      await draw();
+      await measure("m2");
+      expect(scrolls).toHaveLength(0);
+      expect(settled).not.toHaveBeenCalled();
+    });
   });
 
   it("reacts through the thread's writes, which name the row's home", async () => {

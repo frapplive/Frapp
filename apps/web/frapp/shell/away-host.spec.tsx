@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { forgetAwayStretches } from "@repo/hooks";
 import { AWAY_AFTER_MS } from "@repo/validation";
 
 /**
@@ -44,7 +45,10 @@ const open = () =>
     </AwayHostProvider>,
   );
 
-beforeEach(() => window.localStorage.clear());
+beforeEach(() => {
+  forgetAwayStretches();
+  window.localStorage.clear();
+});
 afterEach(() => vi.restoreAllMocks());
 
 it("finds the time away when a tab left overnight comes back", async () => {

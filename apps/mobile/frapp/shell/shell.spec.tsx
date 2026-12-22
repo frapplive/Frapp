@@ -47,6 +47,10 @@ vi.mock("../setup/setup-row", () => ({ SetupRow: () => null }));
 vi.mock("../chat/home-cards", () => ({ NowOrNext: () => null }));
 vi.mock("../chat/away-card", () => ({ AwayCard: () => null }));
 vi.mock("../chat/needs-you", () => ({ NeedsYou: () => null }));
+// So has the time away the shell holds (`away-host`).
+vi.mock("./away-host", () => ({
+  AwayHostProvider: ({ children }: { children: unknown }) => children,
+}));
 // The unread pills' measuring has its own spec (`lib/chat/use-unread-jump`).
 vi.mock("@/lib/chat/use-unread-jump", () => ({
   useUnreadJump: () => ({

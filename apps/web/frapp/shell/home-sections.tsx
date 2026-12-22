@@ -104,7 +104,7 @@ function NowOrNext() {
             onClick={() => router.push(eventWebHref(row.eventId))}
             className={cn(
               HOME_ROW_CLASS,
-              "fr:py-1.5 fr:hover:bg-fill-hover",
+              "fr:px-3 fr:py-1.5 fr:hover:bg-fill-hover",
               FOCUS_CLASS,
             )}
           >
@@ -262,6 +262,7 @@ function NeedsYou() {
               icon={all ? S.collapse : S.expand}
               expanded={all}
               onClick={() => setAll(!all)}
+              className="fr:px-3"
             >
               {all
                 ? CHANNELS_HOME_WORDS.showLess
@@ -274,6 +275,7 @@ function NeedsYou() {
               icon={S.remind}
               expanded={ahead}
               onClick={() => setAhead(!ahead)}
+              className="fr:px-3"
             >
               {CHANNELS_HOME_WORDS.remindersSet(list.reminders.length)}
             </QuietLine>
@@ -315,7 +317,7 @@ function NeedsYouLine({
         onClick={onOpen}
         className={cn(
           HOME_ROW_CLASS,
-          "fr:h-full fr:aria-disabled:cursor-default",
+          "fr:h-full fr:px-3 fr:aria-disabled:cursor-default",
           reminder && !due && "fr:pr-1",
           FOCUS_CLASS,
         )}

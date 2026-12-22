@@ -11,6 +11,7 @@ const data = vi.hoisted(() => ({
   stretch: { at: 1 } as { at: number } | null,
   card: null as AwayCardModel | null,
   asked: vi.fn(),
+  report: vi.fn(),
   previewing: null as unknown,
 }));
 
@@ -18,28 +19,23 @@ vi.mock("react-native", async () => {
   const { reactNativeStub } = await import("@/test/react-native-stub");
   return reactNativeStub;
 });
-vi.mock("expo-router", () => ({ useIsFocused: () => true }));
-vi.mock("@/lib/chat/away-host", () => ({ awayHost: {} }));
+// The time away is the shell's (`shell/away-host.spec.tsx`).
+vi.mock("../shell/away-host", () => ({
+  useAway: () => ({ hold: { stretch: data.stretch }, report: data.report }),
+}));
 vi.mock("@/lib/role-preview-store", () => ({
   useRolePreview: () => data.previewing,
 }));
 vi.mock("@/lib/tenant-kind", () => ({ useIsCouncil: () => false }));
 vi.mock("@/lib/use-latest-track", () => ({ useLatestTrack: () => vi.fn() }));
-vi.mock("../ask/report-answer-sheet", () => ({
-  ReportAnswerSheet: () => null,
-}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
-  useViewerUserId: () => "me",
-  useActiveChapterId: () => "chapter-1",
-  useAwayStretch: () => ({ stretch: data.stretch }),
   useAwayCard: (input: unknown) => {
     data.asked(input);
     return data.card;
   },
 }));
 
-import { ReportAnswerSheet } from "../ask/report-answer-sheet";
 import { LongPress, type MenuEntry } from "../ui/menu";
 import { AwayCard } from "./away-card";
 
@@ -144,33 +140,22 @@ describe("While you were away on the phone", () => {
     act(() => rows[0]!.props.onPress());
     act(() => rows[1]!.props.onPress());
     expect(paths[0]).toContain("message=a");
-    expect(paths[1]).toContain("thread=root");
+    expect(paths[1]).toContain("thread=root&message=b");
     expect(opened).toHaveBeenLastCalledWith(threaded);
   });
 
-  it("reports the summary under its own subject, open past the card", () => {
+  it("hands the summary to the shell to report", () => {
     shows({
       kind: "lines",
       lines: [line("a")],
       report: { summaryId: "s1", receipt: "sealed" },
     });
-    const tree = draw();
-    choose(tree, AWAY_CARD_WORDS.report);
-    // Everything was read elsewhere while the report was being written.
-    data.stretch = null;
-    act(() =>
-      tree.update(<AwayCard onOpenPath={(path) => paths.push(path)} />),
-    );
-    const sheet = tree.root.findByType(ReportAnswerSheet);
-    expect(sheet.props).toMatchObject({
-      subject: "chat_summary",
-      askId: "s1",
+    choose(draw(), AWAY_CARD_WORDS.report);
+    expect(data.report).toHaveBeenCalledWith({
+      summaryId: "s1",
       receipt: "sealed",
+      onReported: reported,
     });
-    act(() => sheet.props.onReported());
-    expect(reported).toHaveBeenCalled();
-    act(() => sheet.props.onClose());
-    expect(tree.root.findAllByType(ReportAnswerSheet)).toHaveLength(0);
   });
 
   it("offers no report once one is sent", () => {

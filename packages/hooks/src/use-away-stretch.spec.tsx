@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AWAY_AFTER_MS } from "@repo/validation";
 import {
   AWAY_HEARTBEAT_MS,
+  forgetAwayStretches,
   useAwayStretch,
   type AwayHost,
 } from "./use-away-stretch";
@@ -42,6 +43,7 @@ const watch = (chapterId = "chA") =>
   );
 
 beforeEach(() => {
+  forgetAwayStretches();
   store.clear();
   listeners = [];
   showing = true;
@@ -85,6 +87,69 @@ describe("useAwayStretch", () => {
     expect(result.current.stretch?.since).toBe(left);
   });
 
+  it("finds it too when that device is left again before the next check", async () => {
+    vi.useFakeTimers();
+    const { result } = watch();
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    const left = Number(store.get(KEY_A));
+    vi.setSystemTime(left + AWAY_AFTER_MS);
+    await act(async () => show(false));
+    await act(async () => show(true));
+    expect(result.current.stretch?.since).toBe(left);
+  });
+
+  it("records when it left, however long the phone froze it for", async () => {
+    vi.useFakeTimers();
+    let answer: (value: string | null) => void = () => undefined;
+    watch();
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    const left = Number(store.get(KEY_A));
+    const read = vi
+      .spyOn(host, "read")
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    act(() => show(false));
+    vi.setSystemTime(left + AWAY_AFTER_MS);
+    await act(async () => answer(String(left)));
+    expect(Number(store.get(KEY_A))).toBe(left);
+    read.mockRestore();
+  });
+
+  it("is still there after its chapter was left and opened again, its summary too", async () => {
+    store.set(KEY_A, String(Date.now() - AWAY_AFTER_MS - 60_000));
+    const first = watch();
+    await waitFor(() => expect(first.result.current.stretch).not.toBeNull());
+    const { at } = first.result.current.stretch!;
+    const { change, claimSummary } = first.result.current;
+    act(() => void claimSummary(at));
+    first.unmount();
+    // The summary lands while the other chapter is open.
+    act(() => change(at, (now) => ({ ...now, summary: { state: "none" } })));
+    const again = watch();
+    expect(again.result.current.stretch).toMatchObject({
+      at,
+      summary: { state: "none" },
+    });
+    expect(again.result.current.claimSummary(at)).toBe(false);
+  });
+
+  it("drops what another member was shown", async () => {
+    store.set(KEY_A, String(Date.now() - AWAY_AFTER_MS - 60_000));
+    const first = watch();
+    await waitFor(() => expect(first.result.current.stretch).not.toBeNull());
+    first.unmount();
+    const other = renderHook(() =>
+      useAwayStretch({
+        viewerId: "u2",
+        chapterId: "chA",
+        watching: false,
+        host,
+      }),
+    );
+    other.unmount();
+    showing = false;
+    expect(watch().result.current.stretch).toBeNull();
+  });
+
   it("records nothing from behind another window", async () => {
     showing = false;
     const { unmount } = watch();
@@ -123,8 +188,9 @@ describe("useAwayStretch", () => {
     const { result } = watch();
     await waitFor(() => expect(result.current.stretch).not.toBeNull());
     const { at } = result.current.stretch!;
-    expect(result.current.claimSummary(at)).toBe(true);
+    act(() => expect(result.current.claimSummary(at)).toBe(true));
     expect(result.current.claimSummary(at)).toBe(false);
+    expect(result.current.stretch?.summary.state).toBe("asking");
     act(() =>
       result.current.change(at - 1, (now) => ({ ...now, reported: true })),
     );

@@ -67,9 +67,11 @@ import { useThreadAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
 import { MessageRow, type RowKit } from "./message-row";
 import { useMessageActions } from "./message-actions";
+import { useMessageJump } from "./message-jump";
 import { useForwardFromThread } from "./use-forward";
 import { useReaderCount } from "./reader-count";
 import { useRosterLookups } from "./roster-lookups";
+import { JumpLine } from "./timeline";
 import { TypingRow } from "./typing-row";
 import { useReactorsSheet } from "./reactors-sheet";
 import { reactionToggle, useMentionTargets, useRowPeople } from "./row-people";
@@ -83,6 +85,9 @@ import { reactionToggle, useMentionTargets, useRowPeople } from "./row-people";
  * Cleared when sent.
  */
 const threadDrafts = new Map<string, string>();
+
+/** A thread's first read is of its newest replies: none come after them. */
+const nothingNewer = async () => 0;
 
 /** Within this of the foot, a new reply keeps the list at its end. */
 const AT_END_WITHIN = 80;
@@ -109,9 +114,15 @@ const AT_END_WITHIN = 80;
 export function ThreadScreen({
   channelId,
   rootId,
+  messageId = null,
+  onMessageSettled,
 }: {
   channelId: string;
   rootId: string;
+  /** The reply to open at (#8577): scrolled to and lit for a moment. */
+  messageId?: string | null;
+  /** Takes `message=` off the route once its jump is over. */
+  onMessageSettled?: () => void;
 }) {
   const { channel, channels } = useScreenChannel(channelId);
   if (!channel) {
@@ -130,15 +141,27 @@ export function ThreadScreen({
       </ConversationFrame>
     );
   }
-  return <Thread key={rootId} channel={channel} rootId={rootId} />;
+  return (
+    <Thread
+      key={rootId}
+      channel={channel}
+      rootId={rootId}
+      messageId={messageId}
+      onMessageSettled={onMessageSettled}
+    />
+  );
 }
 
 function Thread({
   channel,
   rootId,
+  messageId,
+  onMessageSettled,
 }: {
   channel: ScreenChannel;
   rootId: string;
+  messageId: string | null;
+  onMessageSettled?: () => void;
 }) {
   const focused = useIsFocused();
   const channelId = channel.id;
@@ -397,6 +420,64 @@ function Thread({
   const atEnd = useRef(true);
   const [olderFailed, setOlderFailed] = useState(false);
 
+  // A reply the route names (#8577), by the conversation's own jump rules, as
+  // web's pane opens one (`useMessageJump`): once its row is drawn, scroll to
+  // it and light it. One older than the loaded replies is paged back for, and
+  // one out of reach says why. A thread reads its newest replies as it opens,
+  // so there is nothing newer to look for.
+  const { loadOlder } = thread;
+  const pageOlder = useCallback(async () => {
+    const result = await loadOlder();
+    setOlderFailed(Boolean(result.error));
+    return result;
+  }, [loadOlder]);
+  const drawnIds = useMemo(
+    () => new Set(rows.map(({ row }) => row.message.id)),
+    [rows],
+  );
+  const consumeNamed = useCallback(
+    () => onMessageSettled?.(),
+    [onMessageSettled],
+  );
+  const rootFailed = !root && Boolean(thread.metaError);
+  const jumping = useMessageJump({
+    named: messageId === rootId ? null : messageId,
+    ready: !!root || rootFailed,
+    messages: thread.messages,
+    drawnIds,
+    isLoading: !rootFailed && (thread.isLoading || thread.isReadingReplies),
+    loadError:
+      rootFailed || (Boolean(thread.repliesError) && rows.length === 0),
+    hasOlder: thread.hasOlder,
+    isLoadingOlder: thread.isLoadingOlder,
+    olderError: olderFailed,
+    loadOlder: pageOlder,
+    loadNewer: nothingNewer,
+    consumeNamed,
+  });
+  const { landing } = jumping;
+  // Where each reply sits in the list, for a landing to scroll to: its row
+  // may be measured before or after the jump reaches it, so both ask.
+  const places = useRef(new Map<string, { y: number; height: number }>());
+  const view = useRef({ height: 0, top: 0, bottom: 0 });
+  const landed = useRef<number | null>(null);
+  const goToLanding = useCallback(() => {
+    if (!landing || landed.current === landing.key) return;
+    const place = places.current.get(landing.id);
+    if (!place || view.current.height === 0) return;
+    landed.current = landing.key;
+    // The reader is where the row put them, not at the newest.
+    atEnd.current = false;
+    // In the middle of what shows between the header and the composer.
+    const { height, top, bottom } = view.current;
+    const shown = height - top - bottom;
+    list.current?.scrollTo({
+      y: Math.max(0, place.y - top - Math.max(0, shown - place.height) / 2),
+      animated: false,
+    });
+  }, [landing]);
+  useEffect(goToLanding, [goToLanding]);
+
   // The line under the first message: the thread's own count while older
   // replies aren't loaded yet, else the replies held. Unsent ones never
   // count, as web's reads it.
@@ -510,6 +591,14 @@ function Thread({
                         layoutMeasurement.height <
                       AT_END_WITHIN;
                   }}
+                  onLayout={({ nativeEvent }) => {
+                    view.current = {
+                      height: nativeEvent.layout.height,
+                      top: room.top,
+                      bottom: room.bottom,
+                    };
+                    goToLanding();
+                  }}
                   onContentSizeChange={() => {
                     if (atEnd.current)
                       list.current?.scrollToEnd({ animated: false });
@@ -532,11 +621,7 @@ function Thread({
                         pending={thread.isLoadingOlder}
                         onPress={() => {
                           atEnd.current = false;
-                          void thread
-                            .loadOlder()
-                            .then(({ error }) =>
-                              setOlderFailed(Boolean(error)),
-                            );
+                          void pageOlder();
                         }}
                       />
                       {olderFailed ? (
@@ -567,14 +652,22 @@ function Thread({
                     </Text>
                   ) : null}
                   {rows.map(({ row, startsRun, endsRun }) => (
-                    <MessageRow
+                    <View
                       key={row.message.client_message_id}
-                      message={row.message}
-                      startsRun={startsRun}
-                      endsRun={endsRun}
-                      tombstone={row.visibility === "tombstone"}
-                      kit={kit}
-                    />
+                      onLayout={({ nativeEvent: { layout } }) => {
+                        places.current.set(row.message.id, layout);
+                        if (row.message.id === landing?.id) goToLanding();
+                      }}
+                    >
+                      <MessageRow
+                        message={row.message}
+                        startsRun={startsRun}
+                        endsRun={endsRun}
+                        tombstone={row.visibility === "tombstone"}
+                        kit={kit}
+                        lit={row.message.id === landing?.id}
+                      />
+                    </View>
                   ))}
                   <TypingRow
                     typingUsers={thread.typingUsers}
@@ -646,6 +739,7 @@ function Thread({
           }
         >
           {body}
+          <JumpLine notice={jumping.notice} onDismiss={jumping.dismiss} />
         </ConversationStage>
       </KeyboardAvoidingArea>
       {reactors.sheet}

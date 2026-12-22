@@ -826,13 +826,14 @@ They are the inside of **While you were away**, the card at the top of the chann
 A summary is made only on a server with an AI provider configured, once the chapter's president has turned on both Ask and "Include channel messages", for a member who has Frapp Intelligence on.
 
 - **When.**
-  Eight hours or more since the member was last in Frapp on that device.
+  Eight hours or more since the member was last in Frapp, on any screen of it, on that device.
   The last visit is kept on the device, per member and chapter, so a phone and a computer can each show the card.
-  The app asks for one summary per return, by itself, and only when at least 10 new messages are waiting.
+  The app asks for one summary per return, by itself, and only when at least 10 unread messages are waiting in the channels with something new.
   Nothing runs on a schedule or while the member is away.
 - **Chapter channels only.**
   Never a direct message, a group DM or the audit log.
-  The channels are the member's own unread ones, so only channels they can open (`members:view` included, #5643).
+  The channels are the member's own unread ones where something was said since their last visit, so only channels they can open (`members:view` included, #5643).
+  One where only a thread reply named them counts too.
   A muted channel is read only when it names the member.
 - **What it reads.**
   In each channel, what came after both the last visit and the member's own place in it, no further back than 30 days.
@@ -857,8 +858,8 @@ A summary is made only on a server with an AI provider configured, once the chap
 - **The card.**
   It holds its full height while the summary is made.
   Three lines show, and "Show 2 more" opens the rest.
-  Pressing a line opens its message, in its thread when it is a reply; that line leaves, and so do the lines of a channel once it is read.
-  Nothing new joins. The card goes when its last line does, or at its ×, and doesn't return until the member has been away again.
+  Pressing a line opens its message, in its thread when it is a reply; that line leaves, and so do the lines of a channel once it is read, a mention in its threads included.
+  Nothing new joins. It is still there after a switch to another chapter and back. The card goes when its last line does, or at its ×, and doesn't return until the member has been away again.
 - **Without a summary the card still helps.**
   When AI is off, the member hasn't turned it on, there is too little to shorten, or the request fails, the same card lists up to three channels with the last message of each: one that names the member first, then announcements, then the busiest.
   It doesn't say why.

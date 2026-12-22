@@ -56,6 +56,8 @@ interface Channel {
   mentions?: number;
   lastRead?: string | null;
   muted?: boolean;
+  /** When its latest message, thread replies aside, was sent. */
+  latest?: string;
 }
 
 function build(options: {
@@ -85,6 +87,12 @@ function build(options: {
         mention_count: channel.mentions ?? 0,
         last_read_at: channel.lastRead ?? null,
         first_unread_at: null,
+      })),
+    ),
+    getLatestMessages: jest.fn(async () =>
+      channels.map((channel) => ({
+        channel_id: channel.id,
+        created_at: channel.latest ?? '2026-11-12T15:00:00.000Z',
       })),
     ),
     getChannelList: jest.fn(async () =>
@@ -268,6 +276,40 @@ describe('AwaySummaryService', () => {
       const ids = askedChannels(reader).map(({ id }) => id);
       expect(ids).toHaveLength(12);
       expect(ids.slice(0, 3)).toEqual(['named', 'announcements', 'busy-0']);
+    });
+
+    it('never one unread from before, however many there are', async () => {
+      const before = '2026-11-11T12:00:00.000Z';
+      const { service, reader } = build({
+        channels: [
+          ...Array.from({ length: 14 }, (_, i) => ({
+            id: `old-${i}`,
+            unread: 100,
+            latest: before,
+          })),
+          { id: 'social', unread: 12 },
+        ],
+      });
+      await service.summarize(input(), NOW);
+      expect(askedChannels(reader).map(({ id }) => id)).toEqual(['social']);
+    });
+
+    it('one where only a thread reply names them, ahead of old mentions nobody can date', async () => {
+      const before = '2026-11-11T12:00:00.000Z';
+      const { service, reader } = build({
+        channels: [
+          { id: 'old-mention', unread: 9, mentions: 4, latest: before },
+          { id: 'social', unread: 12 },
+          { id: 'thread', unread: 0, mentions: 1, latest: before },
+          { id: 'read', unread: 0, mentions: 0 },
+        ],
+      });
+      await service.summarize(input(), NOW);
+      expect(askedChannels(reader).map(({ id }) => id)).toEqual([
+        'thread',
+        'social',
+        'old-mention',
+      ]);
     });
 
     it('from the later of their last visit and the last message they saw, never past thirty days', async () => {

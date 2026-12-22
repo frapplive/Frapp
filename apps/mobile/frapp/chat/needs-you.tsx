@@ -44,7 +44,7 @@ function pathOf(row: NeedsYouRow): string | null {
   if (row.kind === "task") return taskPath(row.taskId);
   if (row.kind === "reminder" && !row.opens) return null;
   return row.threadRootId
-    ? threadPath(row.channelId, row.threadRootId)
+    ? threadPath(row.channelId, row.threadRootId, row.messageId)
     : channelPath(row.channelId, row.messageId);
 }
 

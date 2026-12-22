@@ -21,7 +21,11 @@ import {
   type AwayRow,
   type AwaySummaryRead,
 } from "./away-updates";
-import { sidebarMutedChannelIds, sidebarUnreadCounts } from "./channel-sidebar";
+import {
+  countsLookUnread,
+  sidebarMutedChannelIds,
+  sidebarUnreadCounts,
+} from "./channel-sidebar";
 import { resolveAuthorLabel, resolveAuthorName } from "./display-names";
 import { useAiConsent } from "./use-ai";
 import { useAiSurfaces } from "./use-ai-surfaces";
@@ -255,14 +259,20 @@ export function useAwayCard(input: {
   ]);
 
   // A channel that was read takes its lines with it, for good: a message
-  // that comes in afterwards is no part of the time away.
+  // that comes in afterwards is no part of the time away. Read is nothing
+  // unread and no mention, which a thread's reply can leave on its own; a
+  // channel the counts don't have says nothing (another chapter's counts,
+  // for the moment a switch takes).
   useEffect(() => {
     if (summary.state !== "lines" || !unread) return;
-    const read = summary.lines.filter(
-      (line) =>
+    const read = summary.lines.filter((line) => {
+      const counts = unread.get(line.channelId);
+      return (
         !gone.has(line.key) &&
-        (unread.get(line.channelId)?.unreadCount ?? 0) === 0,
-    );
+        counts !== undefined &&
+        !countsLookUnread(false, counts, false)
+      );
+    });
     if (read.length === 0) return;
     change(at, (current) => ({
       ...current,

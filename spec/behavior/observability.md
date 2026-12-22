@@ -605,7 +605,7 @@ Both apps send one client event, `away-summary-settled`, through `AnalyticsConte
 | `outcome`      | `summarized`, `too_little`, `not_found`, `refused`, `unavailable`, `failed` (the request itself), or `not_asked`             |
 | `reason`       | For `not_asked`: `ai_off`, `not_turned_on` or `few_messages`. For `unavailable`: the server's reason. Otherwise `null`       |
 | `line_count`   | Lines shown, before any leaves                                                                                              |
-| `unread_count` | New messages waiting                                                                                                        |
+| `unread_count` | Unread messages in the channels with something new, any from before the absence included                               |
 
 Never a line, a channel or a name. `failed` and `not_found` against `summarized` is the number to watch.
 

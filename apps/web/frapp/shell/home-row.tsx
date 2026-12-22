@@ -6,9 +6,12 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { pressAttributes } from "../ui/press-name";
 import type { SymbolIcon } from "../ui/symbol";
 
-/** A row over the sidebar's channels: the press is its whole width. */
+/**
+ * A row over the sidebar's channels: the press is its whole width. Each
+ * caller gives its side padding, which differs inside a card.
+ */
 export const HOME_ROW_CLASS =
-  "fr:flex fr:w-full fr:min-w-0 fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-control fr:border-0 fr:bg-transparent fr:px-3 fr:text-left";
+  "fr:flex fr:w-full fr:min-w-0 fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-control fr:border-0 fr:bg-transparent fr:text-left";
 export const HOME_ROW_SYMBOL_CLASS =
   "fr:size-icon-small fr:shrink-0 fr:text-text-faint";
 
@@ -25,7 +28,8 @@ export function QuietLine({
   icon: SymbolIcon;
   expanded: boolean;
   onClick: () => void;
-  className?: string;
+  /** Its side padding, and a flex share. */
+  className: string;
   children: ReactNode;
 }) {
   return (

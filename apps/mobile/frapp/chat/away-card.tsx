@@ -1,12 +1,8 @@
 import { type ReactNode, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useIsFocused } from "expo-router";
 import {
   shownAwayLines,
-  useActiveChapterId,
   useAwayCard,
-  useAwayStretch,
-  useViewerUserId,
   type AwayCardShows,
   type AwayLine,
   type AwayRow,
@@ -19,11 +15,10 @@ import {
   CHANNELS_HOME_WORDS,
   type AwaySummaryPointKind,
 } from "@repo/validation";
-import { awayHost } from "@/lib/chat/away-host";
 import { useRolePreview } from "@/lib/role-preview-store";
 import { useIsCouncil } from "@/lib/tenant-kind";
 import { useLatestTrack } from "@/lib/use-latest-track";
-import { ReportAnswerSheet } from "../ask/report-answer-sheet";
+import { useAway, type Reporting } from "../shell/away-host";
 import { channelPath, threadPath } from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
 import { IconButton } from "../ui/button";
@@ -52,9 +47,6 @@ const LINE_SYMBOL: Record<AwaySummaryPointKind, SymbolName> = {
 const LINE = text("body").lineHeight ?? 0;
 const LOADING_LINE = 2 * LINE + (text("meta").lineHeight ?? 0) + 2 * space[1.5];
 
-/** A summary being reported: its id, and the text the report may carry. */
-type Reporting = { summaryId: string; receipt: string | null };
-
 /**
  * "While you were away" at the top of chat home (#5464, #8298;
  * `useAwayCard`, one rule with web): after hours away, a few lines on what
@@ -67,39 +59,16 @@ export function AwayCard({
 }: {
   onOpenPath: (path: string) => void;
 }) {
-  const hold = useAwayStretch({
-    viewerId: useViewerUserId(),
-    chapterId: useActiveChapterId(),
-    watching: useIsFocused(),
-    host: awayHost,
-  });
-  // Held over the card, which may be read away under an open report.
-  const [reporting, setReporting] = useState<
-    (Reporting & { onReported: () => void }) | null
-  >(null);
+  const away = useAway();
+  if (!away?.hold.stretch) return null;
   return (
-    <>
-      {hold.stretch ? (
-        <StretchCard
-          key={hold.stretch.at}
-          stretch={hold.stretch}
-          hold={hold}
-          onOpenPath={onOpenPath}
-          onReport={(summary, onReported) =>
-            setReporting({ ...summary, onReported })
-          }
-        />
-      ) : null}
-      {reporting ? (
-        <ReportAnswerSheet
-          subject="chat_summary"
-          askId={reporting.summaryId}
-          receipt={reporting.receipt}
-          onClose={() => setReporting(null)}
-          onReported={reporting.onReported}
-        />
-      ) : null}
-    </>
+    <StretchCard
+      key={away.hold.stretch.at}
+      stretch={away.hold.stretch}
+      hold={away.hold}
+      onOpenPath={onOpenPath}
+      onReport={away.report}
+    />
   );
 }
 
@@ -112,7 +81,7 @@ function StretchCard({
   stretch: AwayStretch;
   hold: AwayStretchHold;
   onOpenPath: (path: string) => void;
-  onReport: (summary: Reporting, onReported: () => void) => void;
+  onReport: (reporting: Reporting) => void;
 }) {
   const card = useAwayCard({
     stretch,
@@ -145,11 +114,13 @@ function StretchCard({
             card.opened(line);
             onOpenPath(
               line.threadRootId
-                ? threadPath(line.channelId, line.threadRootId)
+                ? threadPath(line.channelId, line.threadRootId, line.messageId)
                 : channelPath(line.channelId, line.messageId),
             );
           }}
-          onReport={(summary) => onReport(summary, card.reported)}
+          onReport={(summary) =>
+            onReport({ ...summary, onReported: card.reported })
+          }
         />
       ) : (
         shows.rows.map((row) => (
@@ -190,7 +161,7 @@ function Lines({
 }: {
   shows: Extract<AwayCardShows, { kind: "lines" }>;
   onOpen: (line: AwayLine) => void;
-  onReport: (summary: Reporting) => void;
+  onReport: (summary: Omit<Reporting, "onReported">) => void;
 }) {
   const [all, setAll] = useState(false);
   const { lines, more } = shownAwayLines(shows.lines, all);
@@ -328,6 +299,7 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     gap: space[2],
     paddingTop: space[2],
+    paddingBottom: space[1.5],
     paddingLeft: size.controlInset,
     paddingRight: space[1],
   },

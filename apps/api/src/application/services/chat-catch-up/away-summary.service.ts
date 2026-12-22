@@ -248,14 +248,22 @@ export class AwaySummaryService {
    * The channels with something new, the ones that matter most first:
    * where the reader was named, then announcements, then the busiest. Each
    * is read from the later of their last visit and their place in it.
+   *
+   * New is a latest message since that visit: a channel left unread for
+   * weeks with nothing said in it since would take the place of one with
+   * news. A thread's replies are in neither the unread count nor the latest
+   * message, so a mention can also be a reply the two don't show. A channel
+   * whose only news may be one is kept: with its place when everything else
+   * in it is read, so the mention is all that is left, else after the rest.
    */
   private async unreadChannels(
     { chapterId, userId }: ChatReader,
     since: number,
     now: Date,
   ): Promise<{ id: string; name: string; from: string }[]> {
-    const [counts, list, preferences] = await Promise.all([
+    const [counts, latest, list, preferences] = await Promise.all([
       this.chat.getUnreadCounts(chapterId, userId),
+      this.chat.getLatestMessages(chapterId, userId),
       this.chat.getChannelList(chapterId, userId),
       this.preferences.getChannelNotificationPreferences(chapterId, userId),
     ]);
@@ -269,12 +277,18 @@ export class AwaySummaryService {
       since,
       now.getTime() - AWAY_SUMMARY_MAX_DAYS * DAY_MS,
     );
+    const spokenIn = new Set(
+      latest.flatMap(({ channel_id, created_at }) =>
+        Date.parse(created_at) > floor ? [channel_id] : [],
+      ),
+    );
     return counts
       .flatMap((count) => {
         const channel = byId.get(count.channel_id);
+        const isNew = count.unread_count > 0 && spokenIn.has(count.channel_id);
         if (
           !channel ||
-          count.unread_count <= 0 ||
+          (!isNew && count.mention_count === 0) ||
           !CHANNEL_TYPES.includes(channel.type) ||
           channel.is_audit_log ||
           (muted.has(channel.id) && count.mention_count === 0)
@@ -290,9 +304,10 @@ export class AwaySummaryService {
             id: channel.id,
             name: channel.name,
             from: new Date(Math.max(floor, read)).toISOString(),
-            mentions: count.mention_count,
-            announcements: isAnnouncementChannel(channel),
-            unread: count.unread_count,
+            mentions:
+              isNew || count.unread_count === 0 ? count.mention_count : 0,
+            announcements: isNew && isAnnouncementChannel(channel),
+            unread: isNew ? count.unread_count : 0,
           },
         ];
       })
