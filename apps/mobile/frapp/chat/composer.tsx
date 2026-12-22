@@ -43,7 +43,7 @@ import {
   COMPOSER_WORDS,
 } from "@repo/validation";
 import { composerAnatomy as anatomy } from "../theme";
-import { dismissToast, errorToast, toast } from "../ui/toast";
+import { dismissToast, errorToast } from "../ui/toast";
 import type { Box } from "../ui/beside";
 import { WhenMenu, type WhenStep } from "../ui/when-menu";
 import { SEND_LATER_TIMES } from "./when-times";
