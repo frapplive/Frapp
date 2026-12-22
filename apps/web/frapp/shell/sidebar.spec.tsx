@@ -36,6 +36,7 @@ vi.mock("@repo/hooks/shell-look", async (original) => {
   const { shellLook } =
     await original<typeof import("@repo/hooks/shell-look")>();
   return {
+    shellLook,
     useShellLook: () => shellLook(data.chapter as never, data.permissions),
   };
 });

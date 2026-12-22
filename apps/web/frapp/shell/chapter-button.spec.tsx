@@ -20,7 +20,12 @@ vi.mock("@repo/hooks/shell-look", async (original) => {
   const { shellLook } =
     await original<typeof import("@repo/hooks/shell-look")>();
   return {
-    useShellLook: () => shellLook({ name: "Northfield" }, state.permissions),
+    shellLook,
+    useShellLook: () =>
+      shellLook(
+        { name: "Northfield", kind: state.council ? "council" : "chapter" },
+        state.permissions,
+      ),
   };
 });
 vi.mock("@repo/hooks", async () => {
@@ -29,6 +34,7 @@ vi.mock("@repo/hooks", async () => {
   >("@repo/hooks/settings-pages");
   return {
     chapterSettingsPages: pages.chapterSettingsPages,
+    settingsPagesFor: pages.settingsPagesFor,
     useAccessibleChapters: () => ({ data: [] }),
     useCurrentChapter: () => ({
       data: {

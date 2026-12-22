@@ -12,7 +12,7 @@
  * One per running app, as the session is: both clients ask it per request.
  */
 
-/** What the gate itself asks, which never waits for the gate. */
+/** What never waits for the gate: its own reads, and the release ring's. */
 const CHECK_ROUTES: ReadonlySet<string> = new Set([
   "/v1/chapters",
   "/v1/chapters/current",
@@ -21,6 +21,10 @@ const CHECK_ROUTES: ReadonlySet<string> = new Set([
   "/v1/users/me/permissions",
   "/v1/users/me/legal-acceptance",
   "/v1/users/me/devices",
+  // Which build this browser or phone runs, not anything of the chapter's:
+  // web moves to its ring only in the shell's first moments
+  // (`follow-release-ring.ts`), so this can't wait for the check.
+  "/v1/users/me/release-ring",
 ]);
 
 type Hold = {
@@ -31,6 +35,23 @@ type Hold = {
 
 let hold: Hold | null = null;
 
+/** What a held request fails with when the check refuses. */
+class AccessRefusedError extends Error {
+  // The name the client reads as "the app cancelled this itself".
+  override name = "AbortError";
+  constructor() {
+    super("The access check refused this");
+  }
+}
+
+/**
+ * Whether a call failed because the check refused it. Never retried: the hold
+ * is over by then, so a retry would go out past the refusal.
+ */
+export function isAccessRefusal(error: unknown): boolean {
+  return error instanceof AccessRefusedError;
+}
+
 /** Starts holding; does nothing when it already is. */
 export function startAccessHold(): void {
   if (hold) return;
@@ -38,11 +59,7 @@ export function startAccessHold(): void {
   let refuse = () => undefined as void;
   const over = new Promise<void>((resolve, reject) => {
     allow = resolve;
-    refuse = () => {
-      const error = new Error("The access check refused this");
-      error.name = "AbortError";
-      reject(error);
-    };
+    refuse = () => reject(new AccessRefusedError());
   });
   // Nothing may be waiting when it is refused.
   over.catch(() => undefined);
@@ -55,6 +72,11 @@ export function endAccessHold(allowed: boolean): void {
   hold = null;
   if (allowed) ending?.allow();
   else ending?.refuse();
+}
+
+/** What a write that bypasses the API client waits for, or null to go now. */
+export function accessHold(): Promise<void> | null {
+  return hold?.over ?? null;
 }
 
 /** What a request for `route` waits for, or null when it may go now. */

@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import { useGateOpen } from "./kept-gate";
 
 /**
  * What a device keeps of the shell between visits, so a return visit draws
@@ -99,19 +100,23 @@ export const KeptShellContextProvider = KeptShellContext.Provider;
 /**
  * What this device kept for the signed-in member's chapter, or null. For
  * drawing only, and only while the live read is out: a caller shows it in
- * place of a skeleton and drops it the moment its own query has data or has
- * failed.
+ * place of a skeleton and drops it by `useWhileOut`.
  */
 export function useKeptShell(): KeptShell | null {
   return useContext(KeptShellContext);
 }
 
-/** `kept` while `query` is still out, and nothing once it answered or failed. */
-export function whileOut<T>(
+/**
+ * `kept` while `query` is still out, and nothing once it answered or failed.
+ * While the gate still draws the app from its saved copy, a failed read is
+ * still out: the gate says the failure and asks again, and the rows stay.
+ */
+export function useWhileOut<T>(
   query: { data: unknown; isError: boolean },
   kept: T | null | undefined,
 ): T | undefined {
-  return query.data === undefined && !query.isError
+  const gateOpen = useGateOpen();
+  return query.data === undefined && !(query.isError && gateOpen)
     ? (kept ?? undefined)
     : undefined;
 }

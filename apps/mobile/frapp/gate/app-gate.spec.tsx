@@ -374,6 +374,15 @@ describe("the new Frapp's gate on the phone", () => {
       expect(screenText(tree!)).toBe("kept app");
     });
 
+    it("keeps the app up, and the copy, when the check itself fails", () => {
+      start();
+      state.permissions = read(undefined, true);
+      redraw();
+      expect(screenText(tree!)).toBe("kept app");
+      expect(held()).toBe(true);
+      expect(state.forget).not.toHaveBeenCalled();
+    });
+
     it("deletes the copy for a member with no access left", () => {
       start();
       state.permissions = read({ permissions: [] });

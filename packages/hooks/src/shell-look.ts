@@ -7,7 +7,7 @@ import {
   type ShellAccess,
   type ShellPlace,
 } from "@repo/validation";
-import { useKeptShell, whileOut, type KeptChapter } from "./kept-shell";
+import { useKeptShell, useWhileOut, type KeptChapter } from "./kept-shell";
 import { useCurrentChapter } from "./use-chapters";
 import { useMyPermissions } from "./use-user";
 
@@ -44,11 +44,10 @@ export function useShellLook(): ShellLook {
   const kept = useKeptShell();
   const chapterQuery = useCurrentChapter();
   const permissionsQuery = useMyPermissions();
-  const chapter =
-    (chapterQuery.data as KeptChapter | undefined) ??
-    whileOut(chapterQuery, kept?.chapter);
+  const keptChapter = useWhileOut(chapterQuery, kept?.chapter);
+  const keptPermissions = useWhileOut(permissionsQuery, kept?.permissions);
+  const chapter = (chapterQuery.data as KeptChapter | undefined) ?? keptChapter;
   const permissions: unknown =
-    permissionsQuery.data?.permissions ??
-    whileOut(permissionsQuery, kept?.permissions);
+    permissionsQuery.data?.permissions ?? keptPermissions;
   return useMemo(() => shellLook(chapter, permissions), [chapter, permissions]);
 }

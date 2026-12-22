@@ -5,7 +5,7 @@ import {
   readChapterAccent,
   type ChapterAccentRoles,
 } from "@repo/chapter-theme/accent-vars";
-import { useKeptShell, whileOut } from "./kept-shell";
+import { useKeptShell, useWhileOut } from "./kept-shell";
 import { useCurrentChapter } from "./use-chapters";
 
 /**
@@ -28,7 +28,7 @@ import { useCurrentChapter } from "./use-chapters";
  */
 export function useChapterAccent(): ChapterAccentRoles | null {
   const chapter = useCurrentChapter();
-  const kept = whileOut(chapter, useKeptShell()?.chapter);
+  const kept = useWhileOut(chapter, useKeptShell()?.chapter);
   const palette = chapter.data
     ? chapter.data.theme_palette
     : kept?.theme_palette;

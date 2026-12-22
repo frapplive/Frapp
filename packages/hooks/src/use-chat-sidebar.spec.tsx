@@ -208,6 +208,42 @@ describe("sidebar writes", () => {
     expect(GET).not.toHaveBeenCalled();
   });
 
+  it("folds the kept arrangement at once while the read is out (#8691)", async () => {
+    const answer = deferred<{ data: ChatSidebar; error: null }>();
+    const { Wrapper } = setup({
+      GET: () => new Promise(() => {}),
+      PUT: () => answer.promise,
+    });
+    const kept = keptShellFrom(
+      (part) => (part === "arrangement" ? stored : undefined),
+      null,
+    );
+    const { result } = renderHook(
+      () => ({
+        shown: useSidebarPreferences(),
+        fold: useSetSidebarSectionCollapsed(),
+      }),
+      {
+        wrapper: ({ children }) => (
+          <KeptShellContextProvider value={kept}>
+            <Wrapper>{children}</Wrapper>
+          </KeptShellContextProvider>
+        ),
+      },
+    );
+    act(() =>
+      result.current.fold.mutate({ sectionKey: "channels", collapsed: true }),
+    );
+    await waitFor(() =>
+      expect([...result.current.shown.collapsed]).toEqual([
+        "direct",
+        "channels",
+      ]),
+    );
+    expect(result.current.shown.pinnedIds.has("general")).toBe(true);
+    expect(result.current.fold.isPending).toBe(true);
+  });
+
   it("unpins with DELETE", async () => {
     const DELETE = vi.fn().mockResolvedValue({
       data: { ...stored, pinned_channel_ids: [] },

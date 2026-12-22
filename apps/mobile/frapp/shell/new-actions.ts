@@ -1,3 +1,4 @@
+import { useShellLook } from "@repo/hooks/shell-look";
 import { availableNewActions } from "@repo/validation";
 import {
   DIRECTORY_INVITE_PATH,
@@ -7,7 +8,6 @@ import {
   resourceUploadPath,
   type PlusSheetActionKey,
 } from "./places";
-import { useShellAccess } from "./use-shell-access";
 
 /**
  * What New starts on the phone, for the two places that list it: the plus
@@ -17,15 +17,17 @@ import { useShellAccess } from "./use-shell-access";
  *
  * The actions are the app's one New list (`availableNewActions`, which web's
  * New reads too) less Host check-in (`plusSheetActions`), in the shared
- * order and behind the one rule for who may use each.
+ * order and behind the one rule for who may use each. From the permissions
+ * this phone kept while the live ones are out (#8691), so the sheet never
+ * opens empty: each action opens a screen, which waits for the check.
  */
 export function useNewActionKeys(): PlusSheetActionKey[] {
-  const { chapter, permissions, council } = useShellAccess();
+  const { access } = useShellLook();
   return plusSheetActions(
     availableNewActions({
-      permissions,
-      enabledModules: chapter?.enabled_modules,
-      council,
+      permissions: access.permissions,
+      enabledModules: access.enabledModules,
+      council: access.kind === "council",
     }),
   );
 }

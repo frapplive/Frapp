@@ -16,6 +16,7 @@ vi.mock("./use-user", async (original) => ({
   useMyPermissions: () => state.permissions,
 }));
 
+import { GateOpenProvider } from "./kept-gate";
 import { KeptShellContextProvider, keptShellFrom } from "./kept-shell";
 import { useShellLook } from "./shell-look";
 
@@ -33,11 +34,11 @@ const KEPT = keptShellFrom(
   null,
 );
 
-const look = () =>
+const look = ({ gateOpen = true } = {}) =>
   renderHook(() => useShellLook(), {
     wrapper: ({ children }: { children: ReactNode }) => (
       <KeptShellContextProvider value={KEPT}>
-        {children}
+        <GateOpenProvider value={gateOpen}>{children}</GateOpenProvider>
       </KeptShellContextProvider>
     ),
   }).result.current;
@@ -72,5 +73,15 @@ describe("useShellLook", () => {
     const { chapter, access } = look();
     expect(chapter).toBeUndefined();
     expect(access.permissions).toBeUndefined();
+  });
+
+  // The check itself failed: the gate says so and asks again, and a row that
+  // went would move the ones under it.
+  it("keeps the kept rows while the gate is still asking after a failure", () => {
+    state.chapter = { data: undefined, isError: true };
+    state.permissions = { data: undefined, isError: true };
+    const { chapter, places } = look({ gateOpen: false });
+    expect(chapter?.name).toBe("Kept Chapter");
+    expect(places).toContain("directory");
   });
 });

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useCurrentUser, useMemberAvatarPaint } from "@repo/hooks";
-import { useKeptShell, whileOut } from "@repo/hooks/kept-shell";
+import { useKeptShell, useWhileOut } from "@repo/hooks/kept-shell";
 import { MEMBER_STATUS_LABEL } from "@repo/hooks/member-status";
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
 import { SHELL_WORDS, TERMS_PROMPT_COPY } from "@repo/validation";
@@ -56,7 +56,7 @@ export function AccountMenu({
   const whatsNewUnread = useWhatsNewUnread();
   const me = useCurrentUser();
   // Your name and face, as this browser last saw them until the read answers.
-  const kept = whileOut(me, useKeptShell()?.me);
+  const kept = useWhileOut(me, useKeptShell()?.me);
   const user = (me.data ?? kept) as
     | {
         id?: string;
@@ -198,7 +198,9 @@ export function AccountMenu({
                   {name}
                 </span>
                 <span className="fr:block fr:truncate fr:text-meta fr:text-text-muted">
-                  {statusLine}
+                  {/* Its line stands before the status is known, so the
+                      name above it doesn't move. */}
+                  {statusLine || "\u00a0"}
                 </span>
               </span>
             </button>

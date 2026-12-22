@@ -15,7 +15,8 @@ import {
   type KeptShell,
 } from "@repo/hooks/kept-shell";
 import { useAuthSession } from "@/lib/auth-session";
-import { firstPaintGeneration, forgetFirstPaint } from "./first-paint-cache";
+import { forgetKeptOnPhone } from "@/lib/query-client";
+import { firstPaintGeneration } from "./first-paint-cache";
 import {
   keepShellAnswers,
   readKeptShell,
@@ -136,8 +137,8 @@ export function useKeptShellRuntime(): void {
  *
  * `keepOpen` records whether the gate opened the app for this member and
  * chapter, which is what lets the next launch draw from the kept copy.
- * `forget` deletes everything kept, chat's copy included, and drops from
- * memory what nothing on screen reads: for a member the check says has lost
+ * `forget` deletes everything kept, chat's copy and photos included, and
+ * drops from memory what nothing on screen reads: for a member the check says has lost
  * the chapter.
  */
 export function useKeptCopy(): {
@@ -160,7 +161,7 @@ export function useKeptCopy(): {
     [authUserId, chapterId],
   );
   const forget = useCallback(() => {
-    forgetFirstPaint();
+    forgetKeptOnPhone();
     queryClient.removeQueries({ type: "inactive" });
   }, [queryClient]);
   return useMemo(() => ({ keepOpen, forget }), [keepOpen, forget]);

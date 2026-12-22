@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { statusOf } from "@repo/api-sdk";
+import { APP_GATE_WORDS } from "@repo/validation";
 import { endAccessHold, startAccessHold } from "./access-hold";
 import type { AppGateMembership, AppGateVerdict } from "./app-gate";
 
@@ -30,53 +31,123 @@ export function lostTheChapter({
   );
 }
 
+/** How long after a check that failed the gate asks again by itself. */
+export const KEPT_RETRY_MS = 15_000;
+
+/** The gate's two hands on what a device keeps, from each app's `useKeptCopy`. */
+export interface KeptCopy {
+  /** Records whether the next visit may draw from the copy. */
+  keepOpen: (open: boolean) => void;
+  /** Deletes the copy from this device. */
+  forget: () => void;
+}
+
+/** The app's own toast, which says a failed check without covering the page. */
+export interface GateToasts {
+  errorToast: (message: {
+    line: string;
+    retry: () => void;
+    lasting: boolean;
+  }) => number;
+  dismissToast: (id: number) => unknown;
+}
+
+/** The verdicts that say nothing about whether the next visit may draw. */
+const UNSETTLED: ReadonlySet<AppGateVerdict> = new Set([
+  "hold",
+  "failed",
+  "elsewhere",
+]);
+
 /**
  * Drawing the app from its saved copy while the gate's reads are out, for
  * both apps' gates (#8691). True while the app should be drawn that way:
  * this device opened it here before (`mayDraw`), and the gate hasn't answered
  * once yet. From the first answer on, the gate's own verdict draws.
  *
+ * A check that fails (a server error, a timeout) isn't an answer: what is on
+ * screen stays, still held, an error toast says so with Try again, and the
+ * gate also asks again by itself every `KEPT_RETRY_MS`. A failure never starts
+ * a drawing.
+ *
  * Requests are held for as long (`access-hold.ts`), from before the app is
- * drawn, so the first thing a screen asks already waits.
+ * drawn, so the first thing a screen asks already waits. When the drawing
+ * stops for any reason but the check passing, a move to another chapter
+ * included, what waited is refused: it was asked for the space that was on
+ * screen.
  */
 export function useKeptGate({
   verdict,
   mayDraw,
+  previewingRole,
   lost,
-  forget,
+  copy,
+  retry,
+  toasts,
 }: {
   verdict: AppGateVerdict;
+  /** This device kept a copy that opened, and it serves the page asked for. */
   mayDraw: boolean;
+  /** An officer viewing as a role neither draws the copy nor writes to it. */
+  previewingRole: boolean;
   /** `lostTheChapter`'s answer. */
   lost: boolean;
-  /** Deletes the saved copy from this device. */
-  forget: () => void;
+  copy: KeptCopy;
+  /** Asks the gate's failed reads again. */
+  retry: () => void;
+  toasts: GateToasts;
 }): boolean {
+  const out = verdict === "hold" || verdict === "failed";
+  const may = mayDraw && !previewingRole && !lost;
   const [drawing, setDrawing] = useState(false);
   const answered = useRef(false);
   useEffect(() => {
-    if (verdict !== "hold") {
-      answered.current = true;
+    if (!out) answered.current = true;
+    if (!out || !may) {
       endAccessHold(verdict === "open" || verdict === "elsewhere");
       // eslint-disable-next-line react-hooks/set-state-in-effect -- the hold on requests must start before the app is drawn and end with it
       setDrawing(false);
-    } else if (mayDraw && !answered.current) {
+    } else if (verdict === "hold" && !answered.current) {
       startAccessHold();
       setDrawing(true);
     }
-  }, [verdict, mayDraw]);
+  }, [verdict, out, may]);
   // Leaving the gate's pages: nothing is left waiting.
   useEffect(() => () => endAccessHold(true), []);
 
-  const forgetRef = useRef(forget);
+  const hands = useRef({ copy, retry, toasts });
   useEffect(() => {
-    forgetRef.current = forget;
+    hands.current = { copy, retry, toasts };
   });
   useEffect(() => {
-    if (lost) forgetRef.current();
+    if (lost) hands.current.copy.forget();
   }, [lost]);
+  // Whether the next visit may draw: the answer this one got. A check that
+  // failed or is still out leaves the last one.
+  useEffect(() => {
+    if (!UNSETTLED.has(verdict) && !previewingRole)
+      copy.keepOpen(verdict === "open");
+  }, [verdict, previewingRole, copy]);
 
-  return drawing && verdict === "hold" && !lost;
+  const drawn = drawing && out && may;
+  const failing = drawn && verdict === "failed";
+  useEffect(() => {
+    if (!failing) return;
+    const again = () => hands.current.retry();
+    const { errorToast, dismissToast } = hands.current.toasts;
+    const said = errorToast({
+      line: APP_GATE_WORDS.failedTitle,
+      retry: again,
+      lasting: true,
+    });
+    const timer = setInterval(again, KEPT_RETRY_MS);
+    return () => {
+      clearInterval(timer);
+      dismissToast(said);
+    };
+  }, [failing]);
+
+  return drawn;
 }
 
 const GateOpenContext = createContext(true);

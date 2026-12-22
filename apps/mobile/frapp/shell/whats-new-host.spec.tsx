@@ -62,6 +62,7 @@ import {
   formatReleaseNoteDate,
   releaseNoteVersion,
 } from "@repo/validation";
+import { GateOpenProvider } from "@repo/hooks/kept-gate";
 import { FrappUi } from "@/frapp/ui/provider";
 import {
   WHATS_NEW_QUIET_STORAGE_KEY,
@@ -158,6 +159,25 @@ describe("the new Frapp's What's new host on the phone", () => {
     expect(drawn.indexOf(formatReleaseNoteDate("2026-12-03"))).toBeLessThan(
       drawn.indexOf(formatReleaseNoteDate("2026-12-02")),
     );
+  });
+
+  it("waits for the access check before it opens over the kept app (#8691)", async () => {
+    values.set(WHATS_NEW_SEEN_STORAGE_KEY, "2000-01-01#1");
+    const at = (checked: boolean) => (
+      <GateOpenProvider value={checked}>{ui()}</GateOpenProvider>
+    );
+    await act(async () => {
+      tree = create(at(false));
+    });
+    const pass = () =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(WHATS_NEW_OPEN_DELAY_MS + 10);
+      });
+    await pass();
+    expect(sheetOpen()).toBe(false);
+    act(() => tree!.update(at(true)));
+    await pass();
+    expect(sheetOpen()).toBe(true);
   });
 
   it("records it as seen on the phone and on the account once shown", async () => {

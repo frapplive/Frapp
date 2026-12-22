@@ -15,10 +15,18 @@ vi.mock("@/lib/stores/chapter-store", () => ({
   useChapterStore: (pick: (s: { activeChapterId: string }) => unknown) =>
     pick({ activeChapterId: "chapter-1" }),
 }));
+const session = vi.hoisted(() => ({ signingOut: false }));
+vi.mock("@/lib/auth/session", () => ({
+  signingOutHere: () => session.signingOut,
+}));
+const clearBackgrounds = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/chat/kept-chat-backgrounds", () => ({
+  clearKeptChatBackgrounds: clearBackgrounds,
+}));
 vi.mock("@/lib/chat/first-chunk-wipe", () => ({ wipeFirstChunkCache: wipe }));
 
 import { readShellRows, writeShellRow } from "./shell-cache";
-import { reopenShellCache } from "./shell-cache-clear";
+import { closeShellCache, reopenShellCache } from "./shell-cache-clear";
 import { useKeptCopy } from "./use-kept-copy";
 
 const SCOPE = { authUserId: "auth-1", chapterId: "chapter-1" };
@@ -29,6 +37,8 @@ describe("useKeptCopy", () => {
     localStorage.clear();
     reopenShellCache();
     wipe.mockClear();
+    clearBackgrounds.mockClear();
+    session.signingOut = false;
   });
 
   const hook = (client = new QueryClient()) =>
@@ -65,12 +75,21 @@ describe("useKeptCopy", () => {
 
     expect(readShellRows(SCOPE).size).toBe(0);
     expect(wipe).toHaveBeenCalledTimes(1);
+    expect(clearBackgrounds).toHaveBeenCalledTimes(1);
     expect(client.getQueryData(["events", "chapter-1"])).toBeUndefined();
     expect(client.getQueryData(["chapters", "accessible"])).toEqual([]);
     // A read that lands after it is not written back.
     writeShellRow(SCOPE, "roster", [{ user_id: "u1" }]);
     expect(readShellRows(SCOPE).size).toBe(0);
     stop();
+  });
+
+  it("stays closed when the check answers during this tab's sign-out", () => {
+    closeShellCache();
+    session.signingOut = true;
+    hook().keepOpen(true);
+    writeShellRow(SCOPE, "roster", [{ user_id: "u1" }]);
+    expect(readShellRows(SCOPE).size).toBe(0);
   });
 
   it("keeps again once the gate opens", () => {

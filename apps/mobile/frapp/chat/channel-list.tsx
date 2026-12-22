@@ -9,6 +9,7 @@ import {
   UNREAD_ONLY_LABEL,
   addressedCount,
   arrangeChannelSidebar,
+  filtersWait,
   channelsWithUnreadThreads,
   channelListFilterMenu,
   countsLookUnread,
@@ -34,7 +35,7 @@ import {
   type ChapterCategoryRow,
   useSidebarThreads,
 } from "@repo/hooks";
-import { useKeptShell, whileOut } from "@repo/hooks/kept-shell";
+import { useKeptShell, useWhileOut } from "@repo/hooks/kept-shell";
 import {
   unreadJumpRowKey,
   unreadJumpTargets,
@@ -156,7 +157,10 @@ export function ChannelList({
   const categoriesQuery = useCategories();
   // The kept headings while the live ones are out (#8691), so the sections
   // stand in place from the first draw.
-  const keptCategories = whileOut(categoriesQuery, useKeptShell()?.categories);
+  const keptCategories = useWhileOut(
+    categoriesQuery,
+    useKeptShell()?.categories,
+  );
   const sectionHeads = categoriesQuery.data ?? keptCategories;
   // The chapter's chat background, read with the list (in the app's first
   // batch where the list opens first), so a channel that follows it opens
@@ -345,7 +349,11 @@ export function ChannelList({
     </View>
   );
 
-  if (channelsQuery.data === undefined || holding) {
+  if (
+    channelsQuery.data === undefined ||
+    holding ||
+    filtersWait(preferences.filters, { counts: unreadCounts, levels })
+  ) {
     const body = channelsQuery.isError ? (
       <View style={styles.inset}>
         <ErrorCard

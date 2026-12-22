@@ -29,8 +29,8 @@ vi.mock("next/navigation", () => ({
 }));
 // A new chapter's setup, over these, has its own spec.
 vi.mock("./setup-row", () => ({ SetupRow: () => null }));
-vi.mock("./use-shell-access", () => ({
-  useShellAccess: () => ({ access: { kind: data.kind } }),
+vi.mock("@repo/hooks/shell-look", () => ({
+  useShellLook: () => ({ access: { kind: data.kind } }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),

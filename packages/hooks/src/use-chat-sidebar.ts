@@ -12,7 +12,7 @@ import type { SidebarSectionKey } from "@repo/validation";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import type { SidebarFilters } from "./channel-sidebar";
-import { useKeptShell, whileOut } from "./kept-shell";
+import { useKeptShell, useWhileOut } from "./kept-shell";
 
 /**
  * The member's own sidebar arrangement (#2877), from `/v1/chat-sidebar`. The
@@ -76,7 +76,7 @@ const NO_PREFERENCES: SidebarPreferences = {
  */
 export function useSidebarPreferences(): SidebarPreferences {
   const query = useChatSidebar();
-  const kept = whileOut(query, useKeptShell()?.arrangement);
+  const kept = useWhileOut(query, useKeptShell()?.arrangement);
   const data = query.data ?? kept;
   return useMemo(
     () =>
@@ -167,6 +167,9 @@ function useSidebarWrite<TVars>(
 ) {
   const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
+  // Until the read lands, a change is made to the arrangement on screen: the
+  // kept one (#8691). The write's own answer, or a re-read, replaces it.
+  const kept = useKeptShell()?.arrangement;
   const isCurrentEntry = (context: {
     chapterId: string;
     entry: unknown;
@@ -186,9 +189,13 @@ function useSidebarWrite<TVars>(
       if (tracker.pending > 1) tracker.overlapped = true;
       const key = chatSidebarKeys.chapter(chapterId);
       await queryClient.cancelQueries({ queryKey: key });
-      queryClient.setQueryData<ChatSidebar>(key, (current) =>
-        current ? optimistic(current, vars) : current,
-      );
+      const out = queryClient.getQueryState(key)?.status !== "error";
+      queryClient.setQueryData<ChatSidebar>(key, (current) => {
+        const drawn =
+          current ??
+          (out && kept ? { sort: "chapter" as const, ...kept } : null);
+        return drawn ? optimistic(drawn, vars) : current;
+      });
       return {
         chapterId,
         entry: queryClient.getQueryCache().find({ queryKey: key, exact: true }),

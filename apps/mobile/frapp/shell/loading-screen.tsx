@@ -10,11 +10,25 @@ import { Skeleton, SkeletonLine, SkeletonRow } from "../ui/states";
  * The new Frapp on its way (3H, #7693; board P3HPhoneLoading): while the
  * preview switch or the gate's reads have not answered, the screen is the
  * still shape of rows, never a blank ground or a spinner. A screen
- * that knows its name passes it, so its header is drawn at once.
+ * that knows its name passes it, so its header is drawn at once,
+ * and one that was pushed keeps its way back.
  */
-export function LoadingScreen({ title }: { title?: string }) {
+export function LoadingScreen({
+  title,
+  back = false,
+}: {
+  title?: string;
+  back?: boolean;
+}) {
   return (
-    <Screen refreshable header={title ? <Header title={title} /> : undefined}>
+    <Screen
+      refreshable
+      header={
+        title || back ? (
+          <Header title={title} lead={back ? "back" : "none"} />
+        ) : undefined
+      }
+    >
       <Skeleton label={title ? LOADING_WORDS.page(title) : LOADING_WORDS.label}>
         <View style={styles.body}>
           <View style={styles.inset}>

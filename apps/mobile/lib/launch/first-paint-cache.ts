@@ -273,6 +273,29 @@ export async function readFirstPaint(
   }
 }
 
+/**
+ * Deletes every row kept on this phone for another member or another chapter,
+ * the shell's rows with chat's: after a switch, and for a member whose sign-in
+ * no longer names the chapter they lost, which the gate's own check can't see
+ * (#8691). Best effort: none of them could be drawn here anyway.
+ */
+export function sweepOtherScopes(
+  userId: string,
+  chapterId: string | null,
+): void {
+  const mine = `${PREFIX}${userId}.${chapterId ?? "sole"}.`;
+  void Promise.resolve()
+    .then(() => AsyncStorage.getAllKeys())
+    .then((keys) =>
+      Promise.all(
+        keys
+          .filter((key) => key.startsWith(PREFIX) && !key.startsWith(mine))
+          .map((key) => AsyncStorage.removeItem(key)),
+      ),
+    )
+    .catch(() => undefined);
+}
+
 /** One write of the scope that captured `writeGeneration`, or nothing. */
 function write(writeGeneration: number, run: () => Promise<void>): void {
   if (writeGeneration !== generation) return;

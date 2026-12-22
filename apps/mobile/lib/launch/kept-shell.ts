@@ -9,11 +9,7 @@ import {
   usableKeptRow,
   type KeptRow,
 } from "@repo/hooks/kept-rows";
-import {
-  FIRST_PAINT_PREFIX,
-  firstPaintGeneration,
-  firstPaintKey,
-} from "./first-paint-cache";
+import { firstPaintGeneration, firstPaintKey } from "./first-paint-cache";
 
 /**
  * The phone's shell rows: what a member's phone last read of the chapter,
@@ -47,9 +43,9 @@ import {
  * **Clearing is hygiene on top.** Sign-out and an account swap delete them
  * with the rest of the first-paint rows (`clearProductQueryCache` →
  * `forgetFirstPaint`) and drop any write still pending (the shared
- * generation). Each read also deletes every shell row that isn't this
- * scope's (another chapter's, after a switch) and this scope's own rows that
- * are stale or from another build, as web's read does.
+ * generation). Another chapter's rows go when a scope starts
+ * (`sweepOtherScopes`), and each read deletes this scope's own rows that are
+ * stale or from another build, as web's read does.
  *
  * **Versioned per build.** A row records the build that wrote it
  * ({@link keptShellBuild}: the native version and build, and the over-the-air
@@ -79,20 +75,9 @@ export interface KeptShellScope {
   build: string;
 }
 
-/** Whether `key` is a shell row of any scope (`<prefix><uid>.<chapter>.<part>`). */
-function isShellKey(key: string): boolean {
-  return (
-    key.startsWith(FIRST_PAINT_PREFIX) &&
-    ROW_NAMES.some((name) => key.endsWith(`.${name}`))
-  );
-}
-
 /**
- * This scope's rows, with stale, foreign-build and broken ones dropped. Then
- * the hygiene sweep: every shell row that isn't this scope's is deleted, and
- * so is each of this scope's that couldn't be drawn. The read can't reach the
- * others (it looks up this scope's keys), so the sweep runs after it and its
- * failure costs nothing.
+ * This scope's rows. Stale, foreign-build and broken ones are dropped unread
+ * and deleted after the read, where a failure costs nothing.
  */
 export async function readKeptShell(
   scope: KeptShellScope,
@@ -124,15 +109,7 @@ export async function readKeptShell(
     return {};
   }
   void Promise.resolve()
-    .then(() => AsyncStorage.getAllKeys())
-    .then((keys) =>
-      Promise.all(
-        [
-          ...drop,
-          ...keys.filter((key) => isShellKey(key) && !mine.includes(key)),
-        ].map((key) => AsyncStorage.removeItem(key)),
-      ),
-    )
+    .then(() => Promise.all(drop.map((key) => AsyncStorage.removeItem(key))))
     .catch(() => undefined);
   return kept;
 }

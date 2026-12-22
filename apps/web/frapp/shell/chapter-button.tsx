@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import {
   chapterSettingsPages,
+  settingsPagesFor,
   useAccessibleChapters,
   useCurrentChapter,
   useSettingsPages,
@@ -11,6 +12,7 @@ import {
 import { useShellLook } from "@repo/hooks/shell-look";
 import {
   COUNCIL_HOME_COPY,
+  isModuleEnabled,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
   START_COUNCIL_ENTRY,
@@ -113,18 +115,23 @@ export function ChapterButton({
   onOpenSettings: () => void;
 }) {
   const { confirmDrop, dialog: dropDialog } = useConfirmDropUploads();
-  const chapter = useCurrentChapter().data as
-    | {
-        id?: string;
-        kind?: unknown;
-      }
-    | undefined;
+  const chapter = useCurrentChapter().data as { id?: string } | undefined;
   // Its name and mark, as this browser last saw them until the read answers.
-  const look = useShellLook().chapter;
+  const { chapter: look, access } = useShellLook();
   const router = useRouter();
   // Chapter settings for someone who can change something there: the
   // window's own rule (3F, #6456), so the door never opens on an empty group.
-  const { pages } = useSettingsPages("web");
+  // By the kept permissions while the live ones are out (#8691), so the menu
+  // doesn't gain a row above the pointer; the window waits for the live ones.
+  const { context } = useSettingsPages("web");
+  const pages = settingsPagesFor({
+    ...context,
+    permissions: access.permissions ?? undefined,
+    council: access.kind === "council",
+    isModuleEnabled: access.enabledModules
+      ? (key) => isModuleEnabled(access.enabledModules, key)
+      : undefined,
+  });
   const memberships = useAccessibleChapters().data;
   const selectChapter = useSelectChapter();
   const prefetch = usePrefetchPages();
@@ -145,7 +152,7 @@ export function ChapterButton({
   const mayOpenSettings = chapterSettingsPages(pages).length > 0;
   const entries = chapterMenuEntries({
     mayOpenSettings,
-    council: chapter?.kind === "council",
+    council: access.kind === "council",
     others,
     onOpenSettings,
     onStartCouncil: () => router.push(START_COUNCIL_PATH),

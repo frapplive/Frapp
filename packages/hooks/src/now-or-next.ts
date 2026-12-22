@@ -16,7 +16,7 @@ import { records } from "./narrow";
 import { formatEventTime, selectNextEvent } from "./up-next";
 import { useEvents } from "./use-events";
 import { eventsOnNow, useEventsNow, type EventNow } from "./use-events-now";
-import { useKeptShell, whileOut } from "./kept-shell";
+import { useKeptShell, useWhileOut } from "./kept-shell";
 import { useNowDate } from "./use-now";
 
 /** An event that is on, as its row in Now says it. */
@@ -111,13 +111,19 @@ export function useNowOrNext({
 }: { enabled?: boolean } = {}): NowOrNext | null {
   const onNow = useEventsNow({ enabled });
   const eventsQuery = useEvents({ enabled });
-  const kept = whileOut(eventsQuery, useKeptShell()?.events);
-  const events = eventsQuery.data ?? kept;
+  const keptEvents = useKeptShell()?.events;
+  const drawable = useWhileOut(eventsQuery, keptEvents);
+  const events = eventsQuery.data ?? drawable;
+  // Kept events drew it, so the live ones go on drawing it when they land
+  // before what is on now does.
+  const drawsAhead = Boolean(keptEvents);
   const now = useNowDate();
   const answered = onNow.data !== undefined || onNow.isError;
   return useMemo(() => {
     if (!enabled) return null;
     if (answered) return nowOrNext(onNow.data, events, now);
-    return kept && !anyOnNow(kept, now) ? nowOrNext([], kept, now) : null;
-  }, [enabled, answered, onNow.data, events, kept, now]);
+    return drawsAhead && Array.isArray(events) && !anyOnNow(events, now)
+      ? nowOrNext([], events, now)
+      : null;
+  }, [enabled, answered, onNow.data, events, drawsAhead, now]);
 }

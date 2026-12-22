@@ -129,7 +129,9 @@ function boundaryFor(
       kind={kind}
       navigation={navigation}
     >
-      <UntilChecked route={route.name}>{children}</UntilChecked>
+      <UntilChecked route={route.name} pushed={kind === "frapp-screen"}>
+        {children}
+      </UntilChecked>
     </FrappScreenBoundary>
   );
 }
@@ -157,7 +159,10 @@ type BoundaryState = { failed: boolean };
  * A class because only a class catches a render error. `failed` stands on
  * its own so a thrown `undefined` still shows the fallback.
  */
-export class FrappScreenBoundary extends Component<BoundaryProps, BoundaryState> {
+export class FrappScreenBoundary extends Component<
+  BoundaryProps,
+  BoundaryState
+> {
   state: BoundaryState = { failed: false };
 
   private unsubscribe: (() => void) | null = null;
@@ -190,7 +195,11 @@ export class FrappScreenBoundary extends Component<BoundaryProps, BoundaryState>
   componentDidUpdate(prev: BoundaryProps, prevState: BoundaryState): void {
     // Only a fallback already showing resets: the commit that caught a throw
     // from new params would otherwise render the failure straight back.
-    if (prevState.failed && this.state.failed && prev.resetKey !== this.props.resetKey) {
+    if (
+      prevState.failed &&
+      this.state.failed &&
+      prev.resetKey !== this.props.resetKey
+    ) {
       this.retry();
     }
   }

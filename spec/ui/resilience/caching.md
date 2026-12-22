@@ -30,12 +30,13 @@ The old text is in Git history at `d12b766`.
 - Web and the phone keep a few answers so a return visit can draw before the network answers (Paul, 2026-11-26: "some of this should be cached and queried in layers"). The answers are one list for both apps, `KEPT_SHELL_PARTS` in `@repo/hooks`: the roster, the chapter's name and look, its events, the channel categories, and the member's own permissions, roles and channel-list arrangement.
 - They are drawn before the access check finishes, for a member the check let in on the last visit to this device (Paul, 2026-12-22, [#8691](https://github.com/frapplive/Frapp/issues/8691)). The member sees only what they already saw there. Someone just removed can see their old copy for a moment.
 - Until the check finishes:
-  - no other request leaves. The API client holds every read and write but the check's own (`accessHoldFor`), and drops them if the check refuses;
+  - nothing new reaches the screen, and no write leaves. The API client holds every request but the check's own and the release ring's (`accessHoldFor`), and drops them if the check refuses or the open chapter changes. A read sent in the instant before the copy was read off the device does leave, and its answer is held;
   - only the shell, the open channel, the phone's channel list and the Calendar are drawn. Any other page keeps its loading shape;
-  - nothing starts by itself: no Realtime of web's shell, no What's new, no presence.
-- When the check says the member has lost the chapter, everything kept is deleted, chat's copy included. A check that couldn't be made deletes nothing.
+  - nothing starts by itself: no open channel takes live messages, no What's new, and on web no other Realtime or presence. The phone's own connection and presence start with the app, above the gate.
+- When the check says the member has lost the chapter, everything kept is deleted, chat's copy included. On the phone, whatever was kept of another chapter or member also goes each time a chapter opens, because a renewed sign-in no longer names the chapter that was lost.
+- A check that failed (a server error, a timeout) deletes nothing and takes nothing off the screen. A toast says so with Try again, and the check runs again by itself.
 - A kept row is read by the screen that draws it, and only while its live read is out. It is never put into the query cache, because a redirect, a module gate or an editor would act on a week-old answer as if it were live.
-- It never covers a failed read, and no menu or editor opens from it.
+- It never covers a failed read once the check has passed, and no editor opens from it. A menu may list what the kept permissions allow, because what it opens waits for the check.
 - What is left out, and why:
   - the member's whole profile, because the profile form would start from it;
   - messages (chat keeps its own first screen), and anything from Activity that carries chat text or another member's own words about themselves;

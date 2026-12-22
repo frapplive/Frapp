@@ -38,6 +38,7 @@ import { WelcomeBackPage } from "../onboarding/welcome-back/welcome-back-page";
 import { useWelcomeBackGate } from "../onboarding/welcome-back/use-welcome-back-gate";
 import { AppFrame } from "../shell/app-frame";
 import { ErrorCard } from "../ui/states";
+import { dismissToast, errorToast } from "../ui/toast";
 import { ChooseChapterPage } from "./choose-chapter-page";
 import { GateFrame } from "./gate-frame";
 import { NoAccessPage } from "./no-access-page";
@@ -159,24 +160,26 @@ export function AppGate({ children }: { children: ReactNode }) {
     ? kept.chapter.kind
     : undefined;
   const copy = useKeptCopy();
+  const failedReads = [chapters, legal, permissions].filter(
+    (read) => read.isError,
+  );
+  const retry = () => {
+    for (const read of failedReads) void read.refetch();
+  };
   const drawKept = useKeptGate({
     verdict,
-    mayDraw:
-      kept?.open === true && !previewingRole && !outsideFor(kind ?? keptKind),
+    mayDraw: kept?.open === true && !outsideFor(kind ?? keptKind),
+    previewingRole,
     lost: lostTheChapter({
       verdict,
       memberships,
       activeChapterId,
       permissionsError: permissions.error,
     }),
-    forget: copy.forget,
+    copy,
+    retry,
+    toasts: { errorToast, dismissToast },
   });
-  // Whether the next load may draw from the kept copy: the answer this one
-  // got. A check that failed or is still out leaves the last one.
-  const settled = !["hold", "failed", "elsewhere"].includes(verdict);
-  useEffect(() => {
-    if (settled && !previewingRole) copy.keepOpen(verdict === "open");
-  }, [settled, previewingRole, verdict, copy]);
 
   // Out to the current app by a full page load: it has its own root, and
   // the two never swap under a mounted page (`app/current-app-root.tsx`).
@@ -212,18 +215,13 @@ export function AppGate({ children }: { children: ReactNode }) {
     return <ChooseChapterPage memberships={memberships ?? []} />;
   }
   if (verdict === "failed") {
-    const failed = [chapters, legal, permissions].filter(
-      (read) => read.isError,
-    );
     return (
       <GateFrame label={APP_GATE_WORDS.failedLabel}>
         <ErrorCard
           title={APP_GATE_WORDS.failedTitle}
-          error={failed[0]?.error}
-          retrying={failed.some((read) => read.isFetching)}
-          onRetry={() => {
-            for (const read of failed) void read.refetch();
-          }}
+          error={failedReads[0]?.error}
+          retrying={failedReads.some((read) => read.isFetching)}
+          onRetry={retry}
         />
       </GateFrame>
     );

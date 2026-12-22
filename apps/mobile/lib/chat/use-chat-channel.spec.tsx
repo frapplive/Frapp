@@ -131,6 +131,8 @@ const mocks = vi.hoisted(() => {
   };
 });
 
+const gate = vi.hoisted(() => ({ open: true }));
+vi.mock("@repo/hooks/kept-gate", () => ({ useGateOpen: () => gate.open }));
 vi.mock("@repo/chat-core/chat-client", () => ({
   sendMessage: mocks.sendMessage,
   flushOutbox: mocks.flushOutbox,
@@ -978,6 +980,19 @@ describe("realtime attach", () => {
       mocks.runtime.ctx,
       CHANNEL,
     );
+  });
+
+  it("takes no live message while the access check is out (#8691)", async () => {
+    gate.open = false;
+    const { rerender } = renderChannel();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(mocks.subscribe).not.toHaveBeenCalled();
+
+    gate.open = true;
+    rerender();
+    await waitFor(() => expect(mocks.subscribe).toHaveBeenCalledWith(CHANNEL));
   });
 
   it("releases only a refcount it actually took when unmount races boot", async () => {

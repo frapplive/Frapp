@@ -13,6 +13,7 @@ import {
   useSidebarPreferences,
   type NeedsYouRow,
 } from "@repo/hooks";
+import { useShellLook } from "@repo/hooks/shell-look";
 import {
   CHANNELS_HOME_WORDS,
   channelsHomeReads,
@@ -35,7 +36,6 @@ import { HOME_ROW_CLASS, HOME_ROW_SYMBOL_CLASS, QuietLine } from "./home-row";
 import { LIST_HEADING_CLASS, ListHeading } from "./list-heading";
 import { useGoToConversation } from "./open-channel";
 import { SetupRow } from "./setup-row";
-import { useShellAccess } from "./use-shell-access";
 
 /** Each kind of row's symbol, and the name its press is recorded under. */
 const KIND: Record<NeedsYouRow["kind"], { icon: SymbolIcon; track: string }> = {
@@ -90,7 +90,7 @@ export function HomeSections() {
 /** Now with a row for each event that is on, or Up next with the one ahead. */
 function NowOrNext() {
   const router = useRouter();
-  const { events } = channelsHomeReads(useShellAccess().access);
+  const { events } = channelsHomeReads(useShellLook().access);
   const shown = useNowOrNext({ enabled: events });
   if (!shown) return null;
   const on = shown.kind === "now";
@@ -168,7 +168,7 @@ export function OnDot({ className }: { className?: string }) {
 function NeedsYou() {
   const router = useRouter();
   const go = useGoToConversation();
-  const { tasks } = channelsHomeReads(useShellAccess().access);
+  const { tasks } = channelsHomeReads(useShellLook().access);
   const list = useNeedsYou({ tasks });
   const folded = useSidebarPreferences().collapsed.has("needs-you");
   const fold = useSetSidebarSectionCollapsed(SAVE_FAILED);

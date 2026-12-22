@@ -1,17 +1,21 @@
 import { render, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import { accessHoldFor } from "@repo/hooks/access-hold";
 
 // The token reader and client version the provider hands the SDK, captured
 // for the wiring tests.
 let lastGetAuthToken: (() => Promise<string | null>) | undefined;
 let lastClientVersion: string | undefined;
+let lastHoldFor: unknown;
 vi.mock("@repo/api-sdk", () => ({
   createFrappClient: (config: {
     getChapterId: () => string | null;
     getAuthToken: () => Promise<string | null>;
     clientVersion?: string;
+    holdFor?: unknown;
   }) => {
+    lastHoldFor = config.holdFor;
     lastGetAuthToken = config.getAuthToken;
     lastClientVersion = config.clientVersion;
     return { use: () => undefined, __chapterId: config.getChapterId };
@@ -316,6 +320,14 @@ describe("FrappProvider token reader", () => {
     await expect(lastGetAuthToken!()).rejects.toBeInstanceOf(TypeError);
     sessionAnswer = { data: { session: null }, error: null };
     await expect(lastGetAuthToken!()).resolves.toBeNull();
+  });
+});
+
+// #8691: nothing new loads while the app is drawn from its kept copy.
+describe("FrappProvider access hold", () => {
+  it("holds the client's requests while the access check is out", () => {
+    setup(makeClient());
+    expect(lastHoldFor).toBe(accessHoldFor);
   });
 });
 

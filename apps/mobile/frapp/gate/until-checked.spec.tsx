@@ -1,6 +1,7 @@
 import { Text } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { CONTROL_WORDS } from "@repo/validation";
 import { GateOpenProvider } from "@repo/hooks/kept-gate";
 
 vi.mock("@/frapp/face-paint", () => ({
@@ -63,5 +64,20 @@ describe("a screen while the access check is out", () => {
   ])("holds %s to its still shape, then draws it", (_, layout, name) => {
     expect(draw(layout, name, false)).not.toContain("the screen");
     expect(draw(layout, name, true)).toContain("the screen");
+  });
+
+  it("keeps the way back on a pushed screen, and none on a tab", () => {
+    const backs = () =>
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel === CONTROL_WORDS.back &&
+          typeof node.props.onPress === "function",
+      ).length;
+    draw(frappStackScreenLayout, "event", false);
+    expect(backs()).toBeGreaterThan(0);
+    act(() => tree?.unmount());
+    tree = undefined;
+    draw(frappTabScreenLayout, "profile", false);
+    expect(backs()).toBe(0);
   });
 });

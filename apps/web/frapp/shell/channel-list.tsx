@@ -45,8 +45,9 @@ import {
   type ChannelListFilterKind,
   type ChapterCategoryRow,
   useSidebarThreads,
+  filtersWait,
 } from "@repo/hooks";
-import { useKeptShell, whileOut } from "@repo/hooks/kept-shell";
+import { useKeptShell, useWhileOut } from "@repo/hooks/kept-shell";
 import {
   CHANNEL_LIST_WORDS,
   can,
@@ -168,13 +169,17 @@ export function ChannelList({
   const categoriesQuery = useCategories();
   // The kept headings while the live ones are out (#8691), so the sections
   // stand in place from the first draw.
-  const keptCategories = whileOut(categoriesQuery, useKeptShell()?.categories);
+  const keptCategories = useWhileOut(
+    categoriesQuery,
+    useKeptShell()?.categories,
+  );
   const sectionHeads = categoriesQuery.data ?? keptCategories;
   // The chapter's chat background, read with the list (in the app's first
   // batch where the list opens first), so a channel that follows it opens
   // on it rather than plain while its messages load (#8028).
   useChapterChatBackgroundWhile(true);
-  const unread = sidebarUnreadCounts(useChannelUnreadCounts());
+  const unreadCounts = useChannelUnreadCounts();
+  const unread = sidebarUnreadCounts(unreadCounts);
   const threadsByChannel = useSidebarThreads();
   const levels = useChannelNotificationPreferences();
   // Hide muted reads `muted` (nothing hidden on missing levels); unread
@@ -321,7 +326,10 @@ export function ChannelList({
     </div>
   );
 
-  if (channelsQuery.data === undefined) {
+  if (
+    channelsQuery.data === undefined ||
+    filtersWait(preferences.filters, { counts: unreadCounts, levels })
+  ) {
     const body = channelsQuery.isError ? (
       <ErrorCard
         title={CHANNEL_LIST_WORDS.failed}

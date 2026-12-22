@@ -3,7 +3,9 @@
 import { useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { KEPT_OPEN_PART } from "@repo/hooks/kept-shell";
+import { signingOutHere } from "@/lib/auth/session";
 import { useAuthUserId } from "@/lib/auth/use-auth-user-id";
+import { clearKeptChatBackgrounds } from "@/lib/chat/kept-chat-backgrounds";
 import { wipeFirstChunkCache } from "@/lib/chat/first-chunk-wipe";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import { writeShellRow } from "./shell-cache";
@@ -29,11 +31,14 @@ export function useKeptCopy(): {
     () => ({
       keepOpen: (open) => {
         if (!authUserId || !chapterId) return;
-        if (open) reopenShellCache();
+        // Not while this tab is signing itself out: the check can still
+        // answer during that round trip, and the store was closed for it.
+        if (open && !signingOutHere()) reopenShellCache();
         writeShellRow({ authUserId, chapterId }, KEPT_OPEN_PART, open);
       },
       forget: () => {
         closeShellCache();
+        clearKeptChatBackgrounds();
         void wipeFirstChunkCache();
         queryClient.removeQueries({ type: "inactive" });
       },

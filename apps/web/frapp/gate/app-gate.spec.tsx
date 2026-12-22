@@ -500,11 +500,13 @@ describe("AppGate drawing from the kept copy", () => {
     expect(state.forget).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps the copy, and shows the error, when the check itself fails", () => {
+  it("keeps the app up, and the copy, when the check itself fails", () => {
     const view = render(gate());
     state.permissions = read(undefined, true);
     view.rerender(gate());
-    expect(shows("Frapp didn't load")).toBe(true);
+    expect(shows("kept page")).toBe(true);
+    expect(shows("Frapp didn't load")).toBe(false);
+    expect(held()).toBe(true);
     expect(state.forget).not.toHaveBeenCalled();
     expect(state.keepOpen).not.toHaveBeenCalled();
   });

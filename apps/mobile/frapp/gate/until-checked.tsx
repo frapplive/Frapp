@@ -23,14 +23,17 @@ const DRAWS_BEFORE_CHECK: ReadonlySet<string> = new Set([
  */
 export function UntilChecked({
   route,
+  pushed,
   children,
 }: {
   route: string;
+  /** Over another screen, so what stands in for it draws the way back. */
+  pushed: boolean;
   children: ReactNode;
 }) {
   return useGateOpen() || DRAWS_BEFORE_CHECK.has(route) ? (
     children
   ) : (
-    <LoadingScreen />
+    <LoadingScreen back={pushed} />
   );
 }

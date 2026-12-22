@@ -8,6 +8,7 @@ import {
   isServerBusy,
   readRetryDelayMs,
 } from "@repo/api-sdk";
+import { isAccessRefusal } from "@repo/hooks/access-hold";
 import { createReportingCaches } from "@/lib/sentry/query-errors";
 
 /** How many times a failed query is retried, when it is worth retrying. */
@@ -41,6 +42,7 @@ const MUTATION_RETRIES = 2;
  * `spec/ui/resilience/api-retry.md` § Reads, § Server busy.
  */
 export function retryQuery(failureCount: number, error: unknown): boolean {
+  if (isAccessRefusal(error)) return false;
   if (isServerBusy(error)) return failureCount < BUSY_READ_RETRIES;
   if (failureCount >= QUERY_RETRIES) return false;
   return isRetryableFailure(error);
@@ -57,7 +59,11 @@ export function retryQuery(failureCount: number, error: unknown): boolean {
  * (a compare-and-set) still sets `retry: false` itself (`docs/hooks/README.md`).
  */
 function retryMutation(failureCount: number, error: unknown): boolean {
-  return failureCount < MUTATION_RETRIES && isRetryableFailure(error);
+  return (
+    failureCount < MUTATION_RETRIES &&
+    !isAccessRefusal(error) &&
+    isRetryableFailure(error)
+  );
 }
 
 /**

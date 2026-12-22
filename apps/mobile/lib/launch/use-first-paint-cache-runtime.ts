@@ -18,6 +18,7 @@ import {
   firstPaintGeneration,
   readFirstPaint,
   seedFirstPaint,
+  sweepOtherScopes,
   withTail,
   withoutTail,
   writeKeptBackgrounds,
@@ -94,6 +95,7 @@ export function useFirstPaintCacheRuntime(): void {
     const answered = new WeakSet<Query>();
     const lastWritten = new Map<string, string>();
 
+    sweepOtherScopes(user, chapter);
     void readFirstPaint(user, chapter).then((kept) => {
       if (cancelled) return;
       tails = kept.tails;

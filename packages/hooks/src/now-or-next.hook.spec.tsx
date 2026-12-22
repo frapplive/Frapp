@@ -66,6 +66,13 @@ describe("useNowOrNext from the kept events", () => {
     expect(shown(null)).toBeNull();
   });
 
+  it("goes on drawing when the live events land before what is on now", () => {
+    state.events = { data: [event("Exec", 15, 16)], isError: false };
+    expect(shown([event("Rush", 17, 18)])).toMatchObject({ eventId: "Exec" });
+    // With nothing kept it never drew, so it waits for both.
+    expect(shown(null)).toBeNull();
+  });
+
   it("draws the live answers once they land", () => {
     state.events = { data: [event("Exec", 15, 16)], isError: false };
     state.onNow = { data: [], isError: false };

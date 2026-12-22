@@ -162,21 +162,15 @@ describe("readKeptShell", () => {
     expect(await readKeptShell(SCOPE, now)).toEqual({});
   });
 
-  it("deletes every other scope's shell rows, and its own that can't be drawn, after the read", async () => {
+  it("deletes its own rows that can't be drawn, after the read", async () => {
     put("roster", [SAM]);
     put("events", [{ id: "e1" }], {}, "ios/0.9.0+7|embedded");
-    put("roster", [SAM], { chapter: "chapter-2" });
-    put("events", [{ id: "e2" }], { user: "auth-2" });
-    // Chat's first-paint rows aren't the shell's to sweep.
-    const channels = firstPaintKey("auth-1", "chapter-2", "channels");
-    store.set(channels, "{}");
-
     expect(await readKeptShell(SCOPE)).toEqual({ roster: [SAM] });
     await settled();
 
-    expect([...store.keys()].sort()).toEqual(
-      [channels, firstPaintKey("auth-1", "chapter-1", "roster")].sort(),
-    );
+    expect([...store.keys()]).toEqual([
+      firstPaintKey("auth-1", "chapter-1", "roster"),
+    ]);
   });
 
   it("reads as nothing when the store throws", async () => {
