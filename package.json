@@ -99,6 +99,12 @@
     "mammoth": {
       "@xmldom/xmldom": "^0.8.15"
     },
+    "react-native-svg": {
+      "css-select": "^7.0.0"
+    },
+    "@expo/cli": {
+      "zod": "^4.6.6"
+    },
     "@nestjs/swagger": {
       "js-yaml": "^5.4.1"
     },
