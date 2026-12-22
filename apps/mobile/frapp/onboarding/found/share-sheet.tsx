@@ -6,11 +6,11 @@ import { FOUND_WORDS } from "@repo/validation";
 import { seatCounts } from "@repo/validation/house";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { color, radius, size, space, text } from "../../theme";
+import { useFailureToast } from "../../ui/failure-toast";
 import { Field, TextField } from "../../ui/field";
 import { Sheet } from "../../ui/sheet";
-import { toast } from "../../ui/toast";
+import { errorToast } from "../../ui/toast";
 import { House } from "../house";
-import { PanelLine } from "../join/join-frame";
 import { useCopying } from "../../ui/copy";
 import { CopyWordsButton } from "../../ui/copy-button";
 
@@ -22,7 +22,7 @@ const PREVIEW_HOUSE_SHARE = 0.6;
  * the founder's own copy of the chapter link (making it, once, when the new
  * chapter has none), and `webJoinUrl` writes it on the web app's origin. A
  * build whose origin can't carry a link (a public `http:` one) is a link
- * that failed, said under the buttons, never a screen that throws.
+ * that failed, said in an error toast, never a screen that throws.
  */
 function useFounderLinkUrl(enabled: boolean): {
   url: string | null;
@@ -82,6 +82,11 @@ export function ShareSheet({
   const [cardWidth, setCardWidth] = useState(0);
   const link = useFounderLinkUrl(open);
   const copying = useCopying(open);
+  // The buttons stay grey, with the same words, once it is closed.
+  useFailureToast(
+    open && link.failed && !link.url ? FOUND_WORDS.linkFailed : null,
+    { track: "share-sheet: link failed" },
+  );
 
   const share = async () => {
     if (!link.url || sharing) return;
@@ -94,7 +99,7 @@ export function ShareSheet({
       // answers shared, which is as much as it knows.
       if (result.action !== Share.dismissedAction) onShared();
     } catch {
-      toast({ line: FOUND_WORDS.shareFailed });
+      errorToast({ line: FOUND_WORDS.shareFailed });
     } finally {
       setSharing(false);
     }
@@ -160,9 +165,6 @@ export function ShareSheet({
         <Field label={FOUND_WORDS.messageLabel}>
           <TextField value={message} onChangeText={setMessage} />
         </Field>
-        {link.failed && !link.url ? (
-          <PanelLine tone="bad">{FOUND_WORDS.linkFailed}</PanelLine>
-        ) : null}
       </View>
     </Sheet>
   );

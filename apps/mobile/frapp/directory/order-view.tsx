@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { fraternalOrderErrorCopy } from "@repo/hooks/error-copy";
+import { fraternalOrderErrorCopy, failureLine } from "@repo/hooks/error-copy";
 import {
   MEMBERS_PAGE_WORDS,
   classMemberCounts,
@@ -37,7 +37,7 @@ import { TextField } from "../ui/field";
 import type { MenuEntry } from "../ui/menu";
 import { AddLine, Sortable, type SortableRow } from "../ui/sortable";
 import { Skeleton, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 
 /**
  * The Directory's fraternal order, edited on the phone (#6529, Paul's
@@ -84,8 +84,11 @@ const asDropLine = (line: Line): OrderViewLine =>
     : { heading: false };
 
 export function OrderEditor({ dir }: { dir: Directory }) {
-  const classOrder = usePledgeClassOrder({ enabled: true }, () =>
-    toast({ line: MEMBERS_PAGE_WORDS.orderFailed }),
+  const classOrder = usePledgeClassOrder({ enabled: true }, (error) =>
+    errorToast({
+      line: failureLine(error, MEMBERS_PAGE_WORDS.orderFailed),
+      track: "order-view: order failed",
+    }),
   );
   const create = useCreatePledgeClass();
   const faces = useMemberDisplayNames();
@@ -139,7 +142,7 @@ export function OrderEditor({ dir }: { dir: Directory }) {
   const lines = pending ?? drawn;
 
   const refuseOffline = () => {
-    if (isOffline) toast({ line: MEMBERS_PAGE_WORDS.offline });
+    if (isOffline) errorToast({ line: MEMBERS_PAGE_WORDS.offline });
     return isOffline;
   };
 
@@ -169,7 +172,7 @@ export function OrderEditor({ dir }: { dir: Directory }) {
             label: TOAST_UNDO_WORD,
             onAction: () =>
               void undo().catch((error: unknown) =>
-                toast({
+                errorToast({
                   line: failLine(error, ORDER_WORDS.undoFailed),
                   track: "order-view: fail line",
                 }),
@@ -178,7 +181,7 @@ export function OrderEditor({ dir }: { dir: Directory }) {
         });
       })
       .catch((error: unknown) =>
-        toast({
+        errorToast({
           line: failLine(error, ORDER_WORDS.moveFailed(row.name)),
           track: "order-view: fail line",
         }),
@@ -336,9 +339,9 @@ export function OrderEditor({ dir }: { dir: Directory }) {
             onAdd={(typed) => {
               const name = typed.trim();
               if (!name || refuseOffline()) return false;
-              create.mutateAsync(name).catch(() =>
-                toast({
-                  line: MEMBERS_PAGE_WORDS.addFailed(name),
+              create.mutateAsync(name).catch((error: unknown) =>
+                errorToast({
+                  line: failureLine(error, MEMBERS_PAGE_WORDS.addFailed(name)),
                   track: "order-view: add failed",
                 }),
               );
@@ -382,9 +385,9 @@ function RenameDialog({
     const name = value.trim();
     close();
     if (!name || name === entry.name) return;
-    rename.mutateAsync({ id: entry.id, name }).catch(() =>
-      toast({
-        line: MEMBERS_PAGE_WORDS.renameFailed(entry.name),
+    rename.mutateAsync({ id: entry.id, name }).catch((error: unknown) =>
+      errorToast({
+        line: failureLine(error, MEMBERS_PAGE_WORDS.renameFailed(entry.name)),
         track: "order-view: rename failed",
       }),
     );
@@ -444,12 +447,12 @@ function DeleteClassDialog({
     if (!entry) return;
     onClose();
     if (isOffline) {
-      toast({ line: MEMBERS_PAGE_WORDS.offline });
+      errorToast({ line: MEMBERS_PAGE_WORDS.offline });
       return;
     }
-    del.mutateAsync(entry.id).catch(() =>
-      toast({
-        line: MEMBERS_PAGE_WORDS.deleteFailed(entry.name),
+    del.mutateAsync(entry.id).catch((error: unknown) =>
+      errorToast({
+        line: failureLine(error, MEMBERS_PAGE_WORDS.deleteFailed(entry.name)),
         track: "order-view: delete failed",
       }),
     );
@@ -509,15 +512,15 @@ export function AddClassDialog({
     if (!name) return;
     close();
     if (isOffline) {
-      toast({ line: MEMBERS_PAGE_WORDS.offline });
+      errorToast({ line: MEMBERS_PAGE_WORDS.offline });
       return;
     }
     create
       .mutateAsync(name)
       .then(onAdded)
-      .catch(() =>
-        toast({
-          line: MEMBERS_PAGE_WORDS.addFailed(name),
+      .catch((error: unknown) =>
+        errorToast({
+          line: failureLine(error, MEMBERS_PAGE_WORDS.addFailed(name)),
           track: "order-view: add failed",
         }),
       );

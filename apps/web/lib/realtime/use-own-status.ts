@@ -163,7 +163,7 @@ export function useSaveOwnStatus() {
       } catch {
         toast({
           variant: "destructive",
-          description: "Couldn't save your status. Try again.",
+          description: "Couldn't save your status.",
         });
         return false;
       }

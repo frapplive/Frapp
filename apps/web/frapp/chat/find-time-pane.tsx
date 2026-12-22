@@ -9,6 +9,7 @@ import {
   FIND_TIME_FORM_WORDS,
   type FindTimeFormDraft,
 } from "@repo/chat-core/find-time-draft";
+import { canSendAgain } from "@repo/chat-core/failed-send-notice";
 import {
   buildFindTimeMessage,
   FIND_TIME_CLOSE_CHOICES,
@@ -43,7 +44,9 @@ import { useUnsavedGuard } from "../ui/unsaved-guard";
 export type PostFindTime = (card: {
   content: string;
   payload: FindTimePayload;
-}) => Promise<{ ok: true; warning?: string } | { ok: false; error: string }>;
+}) => Promise<
+  { ok: true; warning?: string } | { ok: false; error: string; cause?: unknown }
+>;
 
 /**
  * Find a time, inside New event (Paul, 12-07: it stays there, never its
@@ -104,9 +107,17 @@ export function FindTimePane({
         Sentry.captureException(error, {
           tags: { plus_menu_form: "find_time" },
         });
-        return { ok: false as const, error: FIND_TIME_FORM_WORDS.failed };
+        return {
+          ok: false as const,
+          error: FIND_TIME_FORM_WORDS.failed,
+          cause: error,
+        };
       });
-      if (!result.ok) return result.error || FIND_TIME_FORM_WORDS.failed;
+      if (!result.ok)
+        return {
+          line: result.error || FIND_TIME_FORM_WORDS.failed,
+          retry: canSendAgain(result.cause),
+        };
       if (result.warning)
         toast({
           line: result.warning,

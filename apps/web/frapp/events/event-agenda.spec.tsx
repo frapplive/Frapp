@@ -58,7 +58,10 @@ vi.mock("@repo/hooks/use-now", async () => {
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
 }));
-vi.mock("../ui/toast", () => ({ toast: state.toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+}));
 
 const ITEMS: EventAgendaItem[] = [
   {

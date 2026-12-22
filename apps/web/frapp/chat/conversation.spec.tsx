@@ -352,6 +352,7 @@ vi.mock("./category-access-dialog", () => ({
 const askWire = vi.hoisted(() => ({
   setTarget: null as ((target: unknown) => void) | null,
   askPost: null as object | null,
+  failure: null as { line: string; retry: boolean } | null,
   cancel: vi.fn(),
 }));
 // The background reads the API (`@repo/hooks/conversation-background`);
@@ -449,7 +450,13 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useAskPostStage: () => ({
       turnId: null,
       turn: null,
-      flow: { stage: "idle", restricted: [], changed: false, error: null },
+      flow: {
+        stage: "idle",
+        restricted: [],
+        changed: false,
+        failure: askWire.failure,
+        start: () => undefined,
+      },
       stage: () => undefined,
       cancel: () => undefined,
     }),
@@ -654,8 +661,11 @@ vi.mock("./read-cursor", () => ({
   useOpenMark: () => page.mark,
   useReceipt: () => null,
 }));
-vi.mock("../ui/toast", () => ({
-  toast: (said: unknown) => page.toast(said),
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts((said: unknown) =>
+    page.toast(said),
+  ),
 }));
 vi.mock("./report-dialog", () => ({ ReportDialog: () => null }));
 vi.mock("./composer-mentions", () => ({
@@ -1512,9 +1522,12 @@ describe("a direct conversation's three dots (R15Messages)", () => {
       onError: (error: unknown) => void;
     };
     failGroup.onError(new Error("no"));
-    expect(page.toast).toHaveBeenLastCalledWith({
-      line: CONVERSATION_MENU_WORDS.leaveFailed,
-    });
+    expect(page.toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: CONVERSATION_MENU_WORDS.leaveFailed,
+      }),
+    );
     cleanup();
     page.leave = vi.fn();
     render(<Conversation channel={DIRECT} />);
@@ -1530,9 +1543,12 @@ describe("a direct conversation's three dots (R15Messages)", () => {
       onError: (error: unknown) => void;
     };
     failHide.onError(new Error("no"));
-    expect(page.toast).toHaveBeenLastCalledWith({
-      line: HIDE_CONVERSATION_FAILED_TITLE,
-    });
+    expect(page.toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: `${HIDE_CONVERSATION_FAILED_TITLE}.`,
+      }),
+    );
   });
 
   it("hides a one-to-one, which has no people row and can't be left", async () => {
@@ -2768,9 +2784,12 @@ describe("Forward is pick, then go (#6524)", () => {
       hidden: null,
     });
     render(<Conversation channel={{ ...CHANNEL, is_read_only: true }} />);
-    expect(page.toast).toHaveBeenCalledWith({
-      line: FORWARD_UNAVAILABLE_BODY,
-    });
+    expect(page.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: FORWARD_UNAVAILABLE_BODY,
+      }),
+    );
   });
 
   it("doesn't name the author of a copy the member's block list hides", () => {
@@ -2921,9 +2940,12 @@ describe("a task, event or document sent here from its own menu (#8187)", () => 
       sharedDocumentCard({ id: "doc-1", name: "Bylaws", folder: null }),
     );
     render(<Conversation channel={{ ...CHANNEL, is_read_only: true }} />);
-    expect(page.toast).toHaveBeenCalledWith({
-      line: COMPOSER_CARD_WORDS.unavailable,
-    });
+    expect(page.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: COMPOSER_CARD_WORDS.unavailable,
+      }),
+    );
   });
 
   it("says how many here can't open a document, and nothing when all can", () => {
@@ -3578,7 +3600,20 @@ describe("closing a card early and Find a time's Schedule (#7590)", () => {
 describe("an answer waiting to be posted here (#7370)", () => {
   afterEach(() => {
     askWire.askPost = null;
+    askWire.failure = null;
     askWire.cancel.mockReset();
+  });
+
+  it("says in an error toast that it couldn't be posted, whose Try again checks again", () => {
+    askWire.failure = { line: "Couldn't check who can see it", retry: true };
+    render(<Conversation channel={CHANNEL} />);
+    expect(page.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: "Couldn't check who can see it",
+        retry: expect.any(Function),
+      }),
+    );
   });
 
   it("hands the composer the strip, its post, and a remove that gives the post up", () => {

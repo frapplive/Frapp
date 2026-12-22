@@ -7,9 +7,10 @@ import {
   type TaskViewRow,
   type TaskViewSection,
 } from "./calendar-task-view";
-import { errorCopy } from "./error-copy";
+import { failureLine } from "./error-copy";
 import type { TaskRowModel } from "./task-page";
 import { useTaskStatusMoves } from "./use-task-page";
+import type { Notice } from "./use-failure-line";
 
 /**
  * The Tasks view's circle on one's own task, on web
@@ -35,12 +36,6 @@ import { useTaskStatusMoves } from "./use-task-page";
 
 /** How long a ticked row stays in place before it leaves. */
 export const TASK_TICK_LINGER_MS = 2000;
-
-/** A toast, as each app's `toast` takes it. */
-export interface TaskTickNotice {
-  line: string;
-  action?: { label: string; onAction: () => void };
-}
 
 type TaskRowView = Extract<TaskViewRow, { kind: "task" }>;
 
@@ -111,7 +106,7 @@ export function lingerInView(
  * `toast`. Mount it once per Tasks view, above the sections, so a row that
  * leaves doesn't take its timer or its Undo with it.
  */
-export function useTaskTicks(notify: (notice: TaskTickNotice) => void) {
+export function useTaskTicks(notify: (notice: Notice) => void) {
   const moves = useTaskStatusMoves();
   const [lingering, setLingering] = useState<Record<string, LingeringRow>>({});
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
@@ -150,7 +145,10 @@ export function useTaskTicks(notify: (notice: TaskTickNotice) => void) {
       try {
         await moves.reopen(task);
       } catch (error) {
-        notify({ line: `${TASK_VIEW_WORDS.failed} ${errorCopy(error)}` });
+        notify({
+          failed: true,
+          line: failureLine(error, TASK_VIEW_WORDS.failed),
+        });
         return;
       } finally {
         reopening.current.delete(key);
@@ -168,7 +166,8 @@ export function useTaskTicks(notify: (notice: TaskTickNotice) => void) {
               () => notify({ line: TASK_VIEW_WORDS.markedDone }),
               (error: unknown) =>
                 notify({
-                  line: `${TASK_VIEW_WORDS.failed} ${errorCopy(error)}`,
+                  failed: true,
+                  line: failureLine(error, TASK_VIEW_WORDS.failed),
                 }),
             );
           },
@@ -213,7 +212,10 @@ export function useTaskTicks(notify: (notice: TaskTickNotice) => void) {
         await moves.markDone(task, { photoPaths: [] });
       } catch (error) {
         drop(key);
-        notify({ line: `${TASK_VIEW_WORDS.failed} ${errorCopy(error)}` });
+        notify({
+          failed: true,
+          line: failureLine(error, TASK_VIEW_WORDS.failed),
+        });
         return;
       }
       setLingering((prev) =>

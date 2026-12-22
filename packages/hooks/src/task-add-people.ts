@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from "react";
+import { failureLine } from "./error-copy";
 import type { WhoChoice, WhoSubmit } from "./event-who-choices";
 import { useTaskWhoChoices } from "./task-who-finder";
+import { type ActionFailure, actionFailure } from "./use-failure-line";
 import type { TaskPage } from "./use-task-page";
 import { useAddToTaskGroup } from "./use-tasks";
 
@@ -18,7 +20,7 @@ export const TASK_ADD_PEOPLE_WORDS = {
   add: (count: number) => (count > 0 ? `Add ${count}` : "Add"),
   /** Add's hover word before anyone is picked. */
   unmet: "Nobody picked",
-  failed: "Couldn't add them. Try again.",
+  failed: "Couldn't add them",
   added: (count: number) =>
     // Every pick was given it meanwhile, from another phone or the web.
     count === 0
@@ -61,6 +63,10 @@ export interface TaskAddPeople {
   submit: WhoSubmit;
   /** The finder closed without Add: the picks go. */
   dismiss: () => void;
+  /** Why the last Add didn't go, for the error toast (#8544). */
+  failure: ActionFailure | null;
+  /** Sends the people it failed for again, the finder open or not. */
+  tryAgain: () => void;
 }
 
 export function useTaskAddPeople(
@@ -71,10 +77,7 @@ export function useTaskAddPeople(
   }: {
     /** Why a paid write can't be made right now, or null (`paidWriteHold`). */
     hold: string | null;
-    /**
-     * Says what was added, once the page's People has them; or that it
-     * failed, when the finder was closed before the answer.
-     */
+    /** Says what was added, once the page's People has them. */
     say: (line: string) => void;
   },
 ): TaskAddPeople {
@@ -98,20 +101,21 @@ export function useTaskAddPeople(
   const add = useAddToTaskGroup();
   const { mutateAsync, isPending } = add;
   const [picks, setPicks] = useState<ReadonlySet<string>>(new Set());
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
+  const lastSent = useRef<readonly string[]>([]);
   // Which opening of the finder is on screen, so an Add knows if its own went.
   const opening = useRef(0);
   // A pick given the task meanwhile, or no longer active, neither counts nor
   // goes: the API turns away the whole list for one person who left.
   const active = new Set(who.directory.activeIds);
-  const adding = [...picks].filter(
-    (userId) => !onTask.has(userId) && active.has(userId),
-  );
+  const canGo = (userIds: Iterable<string>) =>
+    [...userIds].filter((userId) => !onTask.has(userId) && active.has(userId));
+  const adding = canGo(picks);
 
   const toggle = useCallback(
     (choice: WhoChoice, on: boolean) => {
       if (isPending || onTask.has(choice.id)) return;
-      setFailed(false);
+      setFailure(null);
       setPicks((now) => {
         const next = new Set(now);
         if (on) next.add(choice.id);
@@ -124,7 +128,23 @@ export function useTaskAddPeople(
   const dismiss = () => {
     opening.current += 1;
     setPicks(new Set());
-    setFailed(false);
+    setFailure(null);
+  };
+  const send = async (assigneeIds: string[]) => {
+    setFailure(null);
+    lastSent.current = assigneeIds;
+    const mine = opening.current;
+    try {
+      const { added } = await mutateAsync({ id, assigneeIds });
+      if (mine === opening.current) setPicks(new Set());
+      say(TASK_ADD_PEOPLE_WORDS.added(added.length));
+      return true;
+    } catch (error) {
+      setFailure(
+        actionFailure(error, failureLine(error, TASK_ADD_PEOPLE_WORDS.failed)),
+      );
+      return false;
+    }
   };
 
   return {
@@ -141,22 +161,15 @@ export function useTaskAddPeople(
       track: "task-add-people: add",
       unmet: hold ?? (adding.length === 0 ? TASK_ADD_PEOPLE_WORDS.unmet : null),
       pending: isPending,
-      problem: failed ? TASK_ADD_PEOPLE_WORDS.failed : null,
-      onPress: async () => {
-        setFailed(false);
-        const mine = opening.current;
-        try {
-          const { added } = await mutateAsync({ id, assigneeIds: adding });
-          if (mine === opening.current) setPicks(new Set());
-          say(TASK_ADD_PEOPLE_WORDS.added(added.length));
-          return true;
-        } catch {
-          if (mine === opening.current) setFailed(true);
-          else say(TASK_ADD_PEOPLE_WORDS.failed);
-          return false;
-        }
-      },
+      onPress: () => send(adding),
     },
     dismiss,
+    failure,
+    tryAgain: () => {
+      // Gone from the chapter or given it meanwhile: nobody is left to add.
+      const again = canGo(lastSent.current);
+      if (again.length > 0) void send(again);
+      else setFailure(null);
+    },
   };
 }

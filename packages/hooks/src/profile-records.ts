@@ -73,7 +73,7 @@ export const PROFILE_RECORDS_WORDS = {
   withdrawLine: "They come off the list waiting for approval.",
   withdrawn: "Hours withdrawn",
   withdrawFailed: "Your hours weren't withdrawn",
-  proofFailed: "The proof didn't open. Try again in a moment.",
+  proofFailed: "The proof didn't open.",
   entryGone: "This entry isn't here anymore.",
   // Log hours (R15Profile, "Logging hours").
   logTitle: "Log service hours",

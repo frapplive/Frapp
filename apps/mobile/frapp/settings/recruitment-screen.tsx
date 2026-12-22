@@ -23,7 +23,7 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { FeaturePageScreen } from "./feature-page-screen";
 import { InterestFormScreen } from "./recruitment-form";
 import { StagesScreen, TagsScreen } from "./recruitment-lists";
@@ -69,9 +69,7 @@ export function RecruitmentViewScreen({
   return <TagsScreen />;
 }
 
-function tell(line: string) {
-  toast({ line, track: "recruitment-screen: line" });
-}
+const tell = tellAs("recruitment-screen: line");
 
 /** Each days rule's Settings entry (`Row`'s `setting`). */
 const DAYS_MARK: Readonly<Record<RecruitmentDays, string>> = {

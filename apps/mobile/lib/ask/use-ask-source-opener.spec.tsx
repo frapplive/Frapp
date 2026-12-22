@@ -27,13 +27,15 @@ type Opener = ReturnType<typeof useAskSourceOpener>;
 const source = (target: AskSource["target"]): AskSource =>
   ({ id: "s1", kind: "x", title: "t", detail: null, date: null, target }) as AskSource;
 
+const failed = vi.fn();
+
 function draw(
   leave?: () => void,
   openHere?: (source: AskSource) => boolean,
 ): { current: Opener } {
   const held = { current: undefined as unknown as Opener };
   function Probe() {
-    held.current = useAskSourceOpener(leave, openHere);
+    held.current = useAskSourceOpener(failed, leave, openHere);
     return null;
   }
   act(() => {
@@ -120,10 +122,10 @@ describe("useAskSourceOpener", () => {
     expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(
       "https://files.example/doc",
     );
-    expect(opener.current.failedOwner).toBeNull();
+    expect(failed).not.toHaveBeenCalled();
   });
 
-  it("names the owner whose file didn't open", async () => {
+  it("says a file that didn't open", async () => {
     const opener = draw();
     await act(() =>
       opener.current.open(
@@ -132,8 +134,7 @@ describe("useAskSourceOpener", () => {
       ),
     );
     expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
-    expect(opener.current.failedOwner).toBe("t1");
-    act(() => opener.current.clearNotice());
-    expect(opener.current.failedOwner).toBeNull();
+    expect(failed).toHaveBeenCalledOnce();
+    expect(opener.current.openingKey).toBeNull();
   });
 });

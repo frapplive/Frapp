@@ -28,7 +28,7 @@ import { space } from "../theme";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { SectionHeader } from "../ui/section-header";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { SchoolAndCouncil } from "./chapter-profile-affiliations";
 import { Choices, ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
 import { SavedField, savedOrSaid } from "./saved-field";
@@ -122,7 +122,7 @@ export function TypeScreen({ settings }: { settings: ChapterProfileSettings }) {
   const typeSwitch = useChapterTypeSwitch({
     settings,
     patch,
-    say: (line) => toast({ line, track: "chapter-profile-about: line" }),
+    say: tellAs("chapter-profile-about: line"),
     keepWhileClosing: false,
   });
   const { next } = typeSwitch;

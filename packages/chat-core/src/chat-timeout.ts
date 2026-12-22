@@ -38,8 +38,8 @@ export const CHAT_TIMEOUT_COPY = {
   outOfReach: "You can only time out members ranked below you.",
   /** The same, as the greyed button's hover word. */
   outOfReachWord: "Your rank or higher",
-  failed: "Couldn't time them out. Try again.",
-  liftFailed: "Couldn't lift the timeout. Try again.",
+  failed: "Couldn't time them out.",
+  liftFailed: "Couldn't lift the timeout.",
   /** What a toast says once a timeout or its lift has gone through. */
   done: (name: string) => `${name} is timed out`,
   lifted: (name: string) => `${name}'s timeout is lifted`,

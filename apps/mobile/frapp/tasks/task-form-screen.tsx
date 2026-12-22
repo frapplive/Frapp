@@ -116,6 +116,7 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { calendarFormKey } from "@repo/chat-core/event-form";
 import { color, entryText, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
+import { useFailureToast, type ActionFailure } from "../ui/failure-toast";
 import { Header } from "../ui/header";
 import { useAccent } from "../ui/provider";
 import { Group, Row } from "../ui/row";
@@ -402,7 +403,7 @@ function SeededTaskScreen({
   const [draft, setDraft] = useState(start);
   const [problem, setProblem] = useState<TaskFormProblem>(null);
   const [pending, setPending] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
 
   const submit = async (sent: TaskFormDraft = draft) => {
     const checked = checkSeededTaskForm(sent, start, new Date());
@@ -775,7 +776,7 @@ function TaskFormFrame({
   onClose: () => void;
   restored: boolean;
   onDiscard: () => void;
-  failure: string | null;
+  failure: ActionFailure | null;
   changed: boolean;
   /** A one-off task starts no series on an edit. */
   repeatEditable?: boolean;
@@ -832,6 +833,12 @@ function TaskFormFrame({
     setStepTyped("");
     onAction(sent);
   };
+  useFailureToast(failure, {
+    track: "task-form-screen: failed",
+    retry: () => {
+      if (!unmet && !pending) act();
+    },
+  });
 
   return (
     <Screen
@@ -868,11 +875,6 @@ function TaskFormFrame({
           {problemOf("title") ? (
             <Text accessibilityRole="alert" style={styles.failure}>
               {problemOf("title")}
-            </Text>
-          ) : null}
-          {failure ? (
-            <Text accessibilityRole="alert" style={styles.failure}>
-              {failure}
             </Text>
           ) : null}
         </View>

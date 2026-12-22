@@ -46,13 +46,10 @@ const KINDS = Object.values(ARCHETYPES).map((archetype) => ({
  */
 export function FindStep({
   previous,
-  notice,
   onChoose,
 }: {
   /** The choice before this one, so a row picked over another undoes it. */
   previous: FoundingChoice | null;
-  /** A sentence from the step after, shown over the search (the 409). */
-  notice: string | null;
   onChoose: (choice: FoundingChoice) => void;
 }) {
   const [query, setQuery] = useState("");
@@ -92,7 +89,6 @@ export function FindStep({
       )}
       body={
         <>
-          {notice ? <PanelLine tone="bad">{notice}</PanelLine> : null}
           <SearchField
             value={query}
             onChange={setQuery}

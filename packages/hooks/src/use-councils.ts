@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "./error-copy";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import {
@@ -9,7 +10,6 @@ import {
   COUNCIL_TYPE_TAKEN_CODE,
   isCouncilType,
 } from "@repo/validation";
-import { errorCopy } from "./error-copy";
 import { markLegalAcceptanceRecorded } from "./legal-acceptance";
 import { useFrappClient } from "./use-frapp-client";
 
@@ -99,5 +99,5 @@ export function councilStepErrorCopy(error: unknown, fallback: string): string {
       return message;
     }
   }
-  return errorCopy(error, fallback);
+  return failureLine(error, fallback);
 }

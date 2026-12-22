@@ -2,7 +2,7 @@ import { type ReactElement, type ReactNode, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { formatCustomFieldValue } from "@repo/formatting";
 import { usePermissionList } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { canTryAgain, errorCopy, failureLine } from "@repo/hooks/error-copy";
 import {
   ownCustomFieldFormChanges,
   ownCustomFieldOffersNotSet,
@@ -31,8 +31,13 @@ import { Field, TextField } from "../ui/field";
 import { PickerList } from "../ui/picker";
 import { Sheet } from "../ui/sheet";
 import { Switch } from "../ui/switch";
-import { toast, toastLine } from "../ui/toast";
+import { clearFailure, errorToast, toast } from "../ui/toast";
 import { OwnFactRow } from "./fact-row";
+import { useFailureToast } from "../ui/failure-toast";
+import { useFieldFailure } from "@repo/hooks/use-failure-line";
+
+/** The name its error toast goes by: a new save takes the last one down. */
+const SAVE_FAILED = "own-details: save failed";
 
 /**
  * Your chapter's own fields (#7898 row 3: T-shirt size, allergies, an
@@ -66,17 +71,18 @@ export function useOwnDetailRows(): {
       return { rows: [], editors: null };
     }
 
-    const save = (fieldId: string, value: string | null) =>
-      update.mutate([{ field_id: fieldId, value }], {
-        onSuccess: () => toast({ line: OWN_CUSTOM_FIELDS_COPY.saved }),
-        onError: (error) =>
-          toast({
-            line: toastLine(
-              OWN_CUSTOM_FIELDS_COPY.saveFailed,
-              errorCopy(error),
-            ),
+    const save = (fieldId: string, value: string | null) => {
+      clearFailure(SAVE_FAILED);
+      update.mutateAsync([{ field_id: fieldId, value }]).then(
+        () => toast({ line: OWN_CUSTOM_FIELDS_COPY.saved }),
+        (error: unknown) =>
+          errorToast({
+            line: failureLine(error, OWN_CUSTOM_FIELDS_COPY.saveFailed),
+            track: SAVE_FAILED,
+            retry: canTryAgain(error) ? () => save(fieldId, value) : undefined,
           }),
-      });
+      );
+    };
 
     return {
       rows: fields.map((field) =>
@@ -299,23 +305,24 @@ function TypeDialog({
 }) {
   const update = useUpdateOwnCustomFields();
   const [draft, setDraft] = useState("");
-  const [problem, setProblem] = useState<string | null>(null);
+  const refused = useFieldFailure();
   const [shownFor, setShownFor] = useState<string | null>(null);
   // Opened on another field (or again): start from what is saved.
   const id = field?.field_id ?? null;
   if (id !== shownFor) {
     setShownFor(id);
     setDraft(field ? ownCustomFieldShownValue(field) : "");
-    setProblem(null);
+    refused.clear();
   }
   const commit = () => {
     if (!field) return;
     const { values, problems } = ownCustomFieldFormChanges([field], {
       [field.field_id]: draft,
     });
-    const refused = problems[field.field_id];
-    if (refused) {
-      setProblem(refused);
+    refused.clear();
+    const problem = problems[field.field_id];
+    if (problem) {
+      refused.refuse(problem);
       return;
     }
     if (values.length === 0) {
@@ -327,9 +334,18 @@ function TypeDialog({
         toast({ line: OWN_CUSTOM_FIELDS_COPY.saved });
         onClose();
       },
-      onError: (error) => setProblem(errorCopy(error)),
+      onError: (error) =>
+        refused.say(
+          error,
+          errorCopy(error, OWN_CUSTOM_FIELDS_COPY.saveFailed),
+          OWN_CUSTOM_FIELDS_COPY.saveFailed,
+        ),
     });
   };
+  useFailureToast(refused.failure, {
+    track: "own-details: not saved",
+    retry: commit,
+  });
   return (
     <Dialog
       track="own-details: field label"
@@ -355,7 +371,7 @@ function TypeDialog({
       }
     >
       {field ? (
-        <Field label={field.label} error={problem}>
+        <Field label={field.label} error={refused.error}>
           <TextField
             size="base"
             autoFocus
@@ -368,7 +384,7 @@ function TypeDialog({
                 : customFieldTextMaxLength(ownCustomFieldRule(field))
             }
             onChangeText={(next) => {
-              setProblem(null);
+              refused.clear();
               setDraft(next);
             }}
             onBlur={() => setDraft(ownCustomFieldTidied(field, draft))}

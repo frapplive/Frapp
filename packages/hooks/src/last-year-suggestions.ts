@@ -17,7 +17,7 @@ import {
   lastYearTaskLine,
   taskWhoOf,
 } from "@repo/validation";
-import { errorCopy } from "./error-copy";
+import { failureLine } from "./error-copy";
 import { editableEventOf } from "./event-edit-target";
 import { useEvent } from "./use-events";
 import { useMyPermissions } from "./use-user";
@@ -241,7 +241,7 @@ export function useLastYearDecide(): {
       const refused = aiSuggestionRefusalLine(codeOf(error));
       return {
         ok: false,
-        line: refused ?? errorCopy(error, LAST_YEAR_COPY.decideFailed),
+        line: refused ?? failureLine(error, LAST_YEAR_COPY.decideFailed),
       };
     }
   };

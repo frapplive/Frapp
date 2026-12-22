@@ -1,5 +1,7 @@
 "use client";
 
+import { MESSAGE_MENU_WORDS } from "@repo/validation";
+import { failureLine } from "@repo/hooks/error-copy";
 import { useMemo } from "react";
 import {
   conversationReadStatus,
@@ -11,9 +13,8 @@ import {
   useConversationOpenMark,
   useConversationReadCursor,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /**
  * The read cursor of the open conversation: `@repo/hooks`'
@@ -26,7 +27,7 @@ export function useReadCursor(channelId: string) {
 }
 
 function reportUnreadError(error: unknown): void {
-  toast({ line: errorCopy(error) });
+  errorToast({ line: failureLine(error, MESSAGE_MENU_WORDS.markUnreadFailed) });
 }
 
 /** Your last message in a one-to-one conversation, and whether it was read. */

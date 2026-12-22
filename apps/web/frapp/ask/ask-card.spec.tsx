@@ -49,6 +49,11 @@ const state = vi.hoisted(() => ({
 const pointWords = vi.hoisted(() => ({
   current: { point: "point", points: "points" },
 }));
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("@repo/hooks/use-point-words", () => ({
   usePointWords: () => pointWords.current,
   pointWordsOf: () => pointWords.current,
@@ -709,8 +714,11 @@ describe("how a card ends", () => {
     state.accept.mockRejectedValue({ code: "ai.suggestion.incomplete" });
     render(<Turn proposal={proposed({ task: TASK })} />);
     await userEvent.click(named(ACT_COPY.create_task));
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      ACT_COPY.refused_confirm["ai.suggestion.incomplete"],
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: ACT_COPY.refused_confirm["ai.suggestion.incomplete"],
+      }),
     );
     expect(named(ACT_COPY.create_task)).toBeInTheDocument();
   });

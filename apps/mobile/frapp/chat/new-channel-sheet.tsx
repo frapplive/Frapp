@@ -22,13 +22,11 @@ import { Field, TextArea, TextField } from "../ui/field";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { Fact } from "./fact";
 import { RolePills } from "./role-pills";
 
-function tell(line: string) {
-  toast({ line, track: "new-channel-sheet: line" });
-}
+const tell = tellAs("new-channel-sheet: line");
 
 /**
  * New channel on the phone (#7449, #7833, #7899 row 12, #8451), as web's

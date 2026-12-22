@@ -92,7 +92,7 @@ describe("useAutoplayGifsSetting", () => {
     await waitFor(() => expect(result.current.ready).toBe(true));
 
     act(() => result.current.setEnabled(false));
-    await waitFor(() => expect(result.current.failed).toBe(true));
+    await waitFor(() => expect(result.current.failed).toBeInstanceOf(Error));
     expect(result.current.enabled).toBe(true);
   });
 
@@ -130,7 +130,9 @@ describe("useAutoplayGifsSetting", () => {
     await waitFor(() => expect(result.current.receipts.enabled).toBe(false));
 
     await act(async () => failGifs());
-    await waitFor(() => expect(result.current.gifs.failed).toBe(true));
+    await waitFor(() =>
+      expect(result.current.gifs.failed).toBeInstanceOf(Error),
+    );
     const cached = queryClient.getQueryData(userSettingsKey) as typeof SETTINGS;
     expect(cached.autoplay_gifs).toBe(true);
     expect(cached.read_receipts).toBe(false);

@@ -7,13 +7,23 @@ const LOST = "Your task may have been made. Check the board first.";
 describe("createFormOutcome", () => {
   it("keeps the form open on a refusal, with its reason", () => {
     expect(createFormOutcome({ ok: false, error: "No seats" }, LOST)).toEqual({
-      failure: "No seats",
+      failure: { line: "No seats", retry: false },
     });
+  });
+
+  it("offers another try only where the server's answer allows one", () => {
+    const answered = (statusCode: number) =>
+      createFormOutcome(
+        { ok: false, error: "No", cause: { statusCode } },
+        LOST,
+      );
+    expect(answered(503)).toEqual({ failure: { line: "No", retry: true } });
+    expect(answered(403)).toEqual({ failure: { line: "No", retry: false } });
   });
 
   it("falls back to the shared words when a refusal says nothing", () => {
     expect(createFormOutcome({ ok: false }, LOST)).toEqual({
-      failure: CREATE_CARD_WORDS.postFailed,
+      failure: { line: CREATE_CARD_WORDS.postFailed, retry: false },
     });
   });
 
@@ -52,7 +62,7 @@ describe("postFromForm", () => {
     const out = sinks();
     await expect(
       postFromForm(async () => ({ ok: false, error: "No seats" }), LOST, out),
-    ).resolves.toBe("No seats");
+    ).resolves.toEqual({ line: "No seats", retry: false });
     expect(out.lasting).not.toHaveBeenCalled();
   });
 

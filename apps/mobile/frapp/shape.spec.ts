@@ -75,7 +75,7 @@ describe("the phone's copy of the member's set", () => {
       const save = vi.fn(async () => {
         throw new Error("offline");
       });
-      await expect(chooseShape("crisp", save)).resolves.toBe("notSaved");
+      await expect(chooseShape("crisp", save)).rejects.toThrow("offline");
       expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
       expect(reload).not.toHaveBeenCalled();
     });

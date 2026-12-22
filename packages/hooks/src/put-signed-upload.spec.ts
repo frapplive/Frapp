@@ -93,6 +93,24 @@ describe("putSignedUpload", () => {
     });
   });
 
+  it.each([
+    ["the status named in the body", '{"statusCode":"415"}', 415],
+    ["its own status for a lapsed link", '{"statusCode":"400"}', 400],
+    ["its own status for a body that isn't Storage's", "<html>", 400],
+  ])("reads Storage's HTTP 400 as %s (#8544)", async (_, body, status) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(body, { status: 400 })),
+    );
+    await expect(
+      putSignedUpload({
+        signedUrl: SIGNED_URL,
+        body: new Blob(["bytes"]),
+        contentType: "image/png",
+      }),
+    ).rejects.toMatchObject({ status });
+  });
+
   it("uses the caller's wording for the rejection, since members read it", async () => {
     stubFetch({ ok: false, status: 400 });
 

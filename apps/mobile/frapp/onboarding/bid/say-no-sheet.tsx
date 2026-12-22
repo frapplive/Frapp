@@ -26,7 +26,6 @@ export function SayNoSheet({
   chapter,
   extender,
   pending,
-  error,
   onSayNo,
   onClose,
 }: {
@@ -34,7 +33,6 @@ export function SayNoSheet({
   chapter: string;
   extender: string | null;
   pending: boolean;
-  error: string | null;
   onSayNo: (note: string | null) => void;
   onClose: () => void;
 }) {
@@ -57,7 +55,7 @@ export function SayNoSheet({
     >
       <View style={styles.body}>
         <Text style={styles.line}>{BID_WORDS.sayNoLine(extender)}</Text>
-        <Field label={BID_WORDS.noteLabel(extender)} error={error}>
+        <Field label={BID_WORDS.noteLabel(extender)}>
           <TextArea
             value={note}
             maxLength={RUSH_BID_DECLINE_NOTE_MAX}

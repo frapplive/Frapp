@@ -335,16 +335,16 @@ describe("an answer asked from a channel", () => {
     expect(clearDraft).not.toHaveBeenCalled();
   });
 
-  it("puts the action back, with why, when the check fails", async () => {
+  it("puts the action back when the check fails: the conversation says why in an error toast", async () => {
     state.post.mockRejectedValueOnce(new Error("down"));
     const user = userEvent.setup();
     draw();
     await user.click(
       screen.getByRole("button", { name: ASK_POST_COPY.action }),
     );
-    expect(await screen.findByRole("alert")).toBeVisible();
+    await waitFor(() => expect(state.post).toHaveBeenCalled());
     expect(
-      screen.getByRole("button", { name: ASK_POST_COPY.action }),
+      await screen.findByRole("button", { name: ASK_POST_COPY.action }),
     ).toBeVisible();
   });
 });

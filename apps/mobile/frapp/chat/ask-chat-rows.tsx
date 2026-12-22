@@ -16,7 +16,7 @@ import {
 import { SHELL_PATHS } from "../shell/places";
 import { emojiText } from "../ui/emoji";
 import { Group, Row } from "../ui/row";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { Wordmark } from "../ui/wordmark";
 import { IndentedRow } from "./thread-rows";
 
@@ -40,20 +40,21 @@ function AskChatRowsBody() {
   const openThread = useOpenAskThread();
   const { conversationId, threadWorking } = useAskThreadState();
   const list = useAskConversations({ enabled: true });
-  const opener = useOpenAskConversation((chat) => {
+  const { failure, start, clearFailure } = useOpenAskConversation((chat) => {
     openThread?.(chat);
     router.push(asRoute(SHELL_PATHS.ask));
   });
-  const failure = opener.failure;
   useEffect(() => {
     if (!failure) return;
-    toast({
-      line: failure.gone
-        ? ASK_HISTORY_COPY.gone
-        : ASK_HISTORY_COPY.openFailed,
+    const { id, gone } = failure;
+    errorToast({
+      line: gone ? ASK_HISTORY_COPY.gone : ASK_HISTORY_COPY.openFailed,
+      track: "ask-chat-rows: thread didn't open",
+      // A deleted thread can't open on a second try.
+      retry: gone ? undefined : () => void start(id),
     });
-    opener.clearFailure();
-  }, [failure, opener]);
+    clearFailure();
+  }, [failure, start, clearFailure]);
 
   const rows = list.isError ? [] : (list.data ?? []).slice(0, MAX_THREADS);
 
@@ -64,7 +65,7 @@ function AskChatRowsBody() {
       router.push(asRoute(SHELL_PATHS.ask));
       return;
     }
-    void opener.start(id);
+    void start(id);
   };
 
   return (

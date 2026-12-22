@@ -64,6 +64,7 @@ vi.mock("@/frapp/ui/toast", async () => ({
     "@/frapp/ui/toast",
   )),
   toast,
+  errorToast: (said: object) => toast({ ...said, tone: "error" }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),

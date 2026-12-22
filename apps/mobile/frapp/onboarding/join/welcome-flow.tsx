@@ -82,7 +82,6 @@ export function WelcomeFlow({
     if (status === "unauthenticated") router.replace(SIGN_IN_PATH);
   }, [status, router]);
 
-
   // Decided once the account has answered; a door already walked through
   // is never shown again (on any device, in any chapter).
   const steps = useMemo(

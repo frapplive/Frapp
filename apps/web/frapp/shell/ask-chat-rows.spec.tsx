@@ -26,7 +26,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => state.pathname,
   useRouter: () => ({ push: vi.fn() }),
 }));
-vi.mock("../ui/toast", () => ({ toast: state.toast }));
+vi.mock("../ui/toast", () => ({ errorToast: state.toast }));
 vi.mock("../ask/ask-host", () => ({
   useAskHost: () => ({
     access: state.access,
@@ -148,6 +148,23 @@ describe("AskChatRows atop web chat list (#8548)", () => {
   it("toasts ASK_HISTORY_COPY.gone when an opened thread was deleted elsewhere", () => {
     state.openerFailure = { id: "t1", gone: true };
     render(<AskChatRows />);
-    expect(state.toast).toHaveBeenCalledWith({ line: ASK_HISTORY_COPY.gone });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: ASK_HISTORY_COPY.gone,
+        retry: undefined,
+      }),
+    );
+  });
+
+  it("offers Try again when a thread couldn't open", () => {
+    state.openerFailure = { id: "t1", gone: false };
+    render(<AskChatRows />);
+    const said = state.toast.mock.calls[0]![0] as {
+      line: string;
+      retry: () => void;
+    };
+    expect(said.line).toBe(ASK_HISTORY_COPY.openFailed);
+    said.retry();
+    expect(state.openerStart).toHaveBeenCalledWith("t1");
   });
 });

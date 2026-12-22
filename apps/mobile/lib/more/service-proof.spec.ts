@@ -146,6 +146,7 @@ describe("uploadProofPhoto", () => {
       status: "refused",
       reason: copy,
       final: true,
+      retryable: false,
     });
     expect(fs.uploadAsync).not.toHaveBeenCalled();
   });

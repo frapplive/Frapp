@@ -10,7 +10,7 @@ import {
   useDiscordImports,
   useStartDiscordImport,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   currentImport,
   importStage,
@@ -30,7 +30,7 @@ import { Dialog } from "../../ui/dialog";
 import { Group } from "../../ui/row";
 import { LinkButton, SectionHeader } from "../../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../../ui/states";
-import { toast } from "../../ui/toast";
+import { errorToast, toast } from "../../ui/toast";
 import { ImportWizard, type WizardStep } from "./import-wizard";
 import {
   ImportDeleting,
@@ -116,7 +116,13 @@ export function useDiscordReturn(): DiscordReturn {
         ? DISCORD_CONNECT_MESSAGES[outcome]
         : undefined;
     if (known)
-      toast({ line: known.message, track: "discord-import-view: message" });
+      // Cancelling at Discord is the officer's own choice, not a failure.
+      (known.variant === "success" || outcome === "declined"
+        ? toast
+        : errorToast)({
+        line: known.message,
+        track: "discord-import-view: message",
+      });
     url.searchParams.delete("discord");
     url.searchParams.delete("wizard");
     url.searchParams.delete("handshake");
@@ -208,8 +214,8 @@ function ImportState({
   } | null>(null);
 
   function failed(error: unknown, fallback: string) {
-    toast({
-      line: errorCopy(error, fallback, DISCORD_ROUTES_WRITE_FOR_MEMBERS),
+    errorToast({
+      line: failureLine(error, fallback, DISCORD_ROUTES_WRITE_FOR_MEMBERS),
       track: "discord-import-view: error copy",
     });
   }

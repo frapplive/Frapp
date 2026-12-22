@@ -262,9 +262,9 @@ export const INTEREST_FORM_COPY = {
   submitting: "Sending…",
   notAnEmail: "Enter your email address.",
   codeIncomplete: `Enter the ${SCHOOL_CODE_LENGTH}-digit code from the email.`,
-  sendFailed: "Couldn't send the code. Check your connection and try again.",
-  verifyFailed: "Couldn't check the code. Check your connection and try again.",
-  submitFailed: "Couldn't send the form. Check your connection and try again.",
+  sendFailed: "Couldn't send the code.",
+  verifyFailed: "Couldn't check the code.",
+  submitFailed: "Couldn't send the form.",
   nameRequired: "Enter your first and last name.",
   classYearInvalid: "Enter a four-digit class year.",
   phoneInvalid: `Enter a phone number with at least ${INTEREST_FORM_PHONE_MIN_LENGTH} digits.`,
@@ -278,7 +278,7 @@ export const INTEREST_FORM_REFUSAL_COPY = {
   expired: "That code has expired. Send a new one.",
   wrongCode: "That code isn't right. Check the email and try again.",
   tooManyAttempts: "Too many wrong tries. Send a new code.",
-  sendFailed: "Couldn't send the code right now. Try again in a moment.",
+  sendFailed: "Couldn't send the code right now.",
   badProof: "Your check timed out. Enter your email again to get a new code.",
   unavailable:
     "This chapter's school isn't set up to check email addresses yet.",
@@ -317,7 +317,7 @@ export const INTEREST_FORM_WITHDRAW_COPY = {
   invalidBody:
     "It may have expired or been used already. Write to team@frapp.live and we'll remove your information.",
   loadFailedTitle: "Couldn't open this link",
-  failed: "Couldn't do that. Check your connection and try again.",
+  failed: "Couldn't do that.",
 } as const;
 
 /** The Recruitment module page's words for the form's settings. */
@@ -355,7 +355,7 @@ export const INTEREST_FORM_SETTINGS_COPY = {
   readOnlyWord: "Recruitment managers only",
   nphc: "Interest forms aren't offered for NPHC chapters, whose intake works differently.",
   loadFailed: "Couldn't load the interest form.",
-  saveFailed: "Couldn't save. Try again.",
+  saveFailed: "Couldn't save.",
 } as const;
 
 /**

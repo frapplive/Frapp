@@ -7,6 +7,7 @@ import type { TaskViewRow } from "@repo/hooks/calendar-task-view";
 import {
   lastYearTaskSeed,
   useLastYearDecide,
+  type LastYearOutcome,
   useLastYearEventForm,
   useLastYearSuggestion,
 } from "@repo/hooks/last-year-suggestions";
@@ -23,7 +24,7 @@ import { Pane, PaneBody } from "../ui/pane";
 import { Row } from "../ui/row";
 import { Skeleton, SkeletonLine, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 
 /**
  * A row of This time last year (#7811) in Calendar's Tasks view: last
@@ -45,8 +46,10 @@ export function LastYearRowView({
   const opens =
     row.what === "task" || canAll(EVENT_CREATE_PERMISSIONS, granted);
   const form = opens ? lastYearFormPath(row.what, row.suggestionId) : null;
-  const say = async (outcome: Promise<{ line: string }>) =>
-    toast({ line: (await outcome).line, track: "last-year: line" });
+  const say = async (outcome: Promise<LastYearOutcome>) => {
+    const { ok, line } = await outcome;
+    (ok ? toast : errorToast)({ line, track: "last-year: line" });
+  };
   const entries: MenuEntry[] = [
     ...(form
       ? [
@@ -120,7 +123,7 @@ function useLeaveOnFailure(line: string | null, onLeave: () => void) {
   });
   useEffect(() => {
     if (!line) return;
-    toast({ line, track: "last-year: line" });
+    errorToast({ line, track: "last-year: line" });
     leave.current();
   }, [line]);
 }

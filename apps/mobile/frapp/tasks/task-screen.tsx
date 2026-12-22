@@ -22,7 +22,7 @@ import {
   useTaskPhotoUrl,
   type LiveTaskPhoto,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { loneMenuRow } from "@repo/hooks/event-menu";
 import {
   markDoneProblem,
@@ -91,7 +91,8 @@ import {
 } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import type { SymbolName } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { useFailureToast } from "../ui/failure-toast";
+import { errorToast, toast, clearFailure } from "../ui/toast";
 import {
   AskMoreTimeSheet,
   ConfirmStep,
@@ -100,6 +101,8 @@ import {
 } from "./task-sheets";
 import { useTaskMenu } from "./task-menu";
 import { TaskPhotoViewer } from "./task-photo-viewer";
+
+const PHOTOS_REFUSED = "task-screen: photos refused";
 
 type Ready = Extract<TaskPageData, { status: "ready" }>;
 
@@ -148,7 +151,7 @@ export function TaskScreen({ taskId }: { taskId: string }) {
     else router.replace(asRoute(CALENDAR_TASKS_PATH));
   };
   const failed = (error: unknown) =>
-    toast({ line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}` });
+    errorToast({ line: failureLine(error, TASK_PAGE_WORDS.failed) });
 
   const ready = page.status === "ready" ? page : null;
   // The ⋯ (#7897), web's: `taskPageMenuKeys`' rows, in its order and words.
@@ -459,7 +462,7 @@ function TaskSteps({
   const hold = usePaidWriteHold();
   const writable = !hold.hold;
   const failed = (error: unknown) =>
-    toast({ line: `${TASK_PAGE_WORDS.stepFailed} ${errorCopy(error)}` });
+    errorToast({ line: failureLine(error, TASK_PAGE_WORDS.stepFailed) });
   return (
     <View accessibilityLabel={TASK_PAGE_WORDS.steps}>
       <SectionHeader
@@ -603,12 +606,12 @@ function ProofFields({
   onChange: (draft: ProofDraft) => void;
 }) {
   const [picking, setPicking] = useState(false);
-  const [pickProblem, setPickProblem] = useState<string | null>(null);
   const sentBack = page.sentBack !== null;
   const asksLink = page.task.proofKind === "link" || sentBack;
   const asksPhotos = page.task.proofKind === "photo" || sentBack;
   if (!asksLink && !asksPhotos) return null;
   const room = photoRoom(draft.photos.length);
+  const refused = (line: string) => errorToast({ line, track: PHOTOS_REFUSED });
   const pick = async () => {
     setPicking(true);
     try {
@@ -621,9 +624,10 @@ function ProofFields({
             ...result.images.slice(0, room).map((image) => ({ image })),
           ],
         });
-        setPickProblem(result.refused);
+        if (result.refused) refused(result.refused);
+        else clearFailure(PHOTOS_REFUSED);
       } else if (result.status === "refused") {
-        setPickProblem(result.reason);
+        refused(result.reason);
       }
     } finally {
       setPicking(false);
@@ -669,11 +673,6 @@ function ProofFields({
               />
             ) : null}
           </View>
-        ) : null}
-        {pickProblem ? (
-          <Text accessibilityLiveRegion="polite" style={styles.problem}>
-            {pickProblem}
-          </Text>
         ) : null}
         {sentBack ? (
           <TextArea
@@ -721,10 +720,9 @@ function TaskBar({
   const nowMs = useNow();
   const [sending, setSending] = useState(false);
   const failed = (error: unknown) =>
-    toast({
+    errorToast({
       line:
-        taskProofRefusal(error) ??
-        `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`,
+        taskProofRefusal(error) ?? failureLine(error, TASK_PAGE_WORDS.failed),
       track: "task-screen: task proof refusal",
     });
   const sentBack = page.sentBack !== null;
@@ -750,7 +748,7 @@ function TaskBar({
           TASK_PHOTO_GATE_COPY.proof,
         );
         if (up.status !== "uploaded") {
-          toast({ line: up.reason, track: "task-screen: up reason" });
+          errorToast({ line: up.reason, track: "task-screen: up reason" });
           return;
         }
         photoPaths = up.paths;
@@ -901,7 +899,7 @@ function People({
   const hold = usePaidWriteHold();
   const [acting, setActing] = useState<string | null>(null);
   const failed = (error: unknown) =>
-    toast({ line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}` });
+    errorToast({ line: failureLine(error, TASK_PAGE_WORDS.failed) });
   // Nudge a person about their part (#8003), from their row's menu.
   const { nameFor } = useMemberDisplayNames();
   const nudge = useNudgePress(useNudgeTask(), toast, (userId) =>
@@ -912,6 +910,10 @@ function People({
   const add = useTaskAddPeople(page, {
     hold: hold.hold,
     say: (line) => toast({ line, track: "task-screen: add people" }),
+  });
+  useFailureToast(add.failure, {
+    track: "task-screen: add people failed",
+    retry: add.tryAgain,
   });
   const header = useRef<View>(null);
   const [addAt, setAddAt] = useState<Box | null>(null);

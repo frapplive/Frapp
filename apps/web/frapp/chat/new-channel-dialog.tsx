@@ -28,13 +28,11 @@ import {
 import { Field, TextArea, TextField } from "../ui/field";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { Fact } from "./fact";
 import { RolePills } from "./role-pills";
 
-function tell(line: string) {
-  toast({ line, track: "new-channel-dialog: line" });
-}
+const tell = tellAs("new-channel-dialog: line");
 
 /**
  * New channel (#7449, #7833, #7899 row 12, #8451): a name, what it's for,

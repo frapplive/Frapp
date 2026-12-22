@@ -89,7 +89,11 @@ vi.mock("@/frapp/ui/toast", async () => {
     await vi.importActual<typeof import("@/frapp/ui/toast")>(
       "@/frapp/ui/toast",
     );
-  return { ...actual, toast: state.toast };
+  return {
+    ...actual,
+    toast: state.toast,
+    errorToast: (said: object) => state.toast({ ...said, tone: "error" }),
+  };
 });
 
 import { IntelligenceScreen } from "@/frapp/settings/intelligence-screen";
@@ -171,7 +175,8 @@ describe("the phone's Frapp Intelligence settings", () => {
     await draw();
     await act(async () => toggle().props.onValueChange(false));
     expect(state.toast).toHaveBeenCalledWith({
-      line: expect.stringMatching(/^Couldn't turn off Frapp Intelligence\. /),
+      line: "Couldn't turn off Frapp Intelligence.",
+      tone: "error",
     });
   });
 
@@ -195,9 +200,12 @@ describe("the phone's Frapp Intelligence settings", () => {
     await draw();
     await press("Delete your History");
     await confirmDelete();
-    expect(state.toast).toHaveBeenCalledWith({
-      line: "Couldn't delete your History. Try again.",
-    });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't delete your History.",
+        tone: "error",
+      }),
+    );
   });
 
   it("gives the president the door to the chapter's switches, with how many are on", async () => {

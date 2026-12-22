@@ -210,6 +210,27 @@ describe("useAskPhotos", () => {
     expect(result.current.unmet).toBeNull();
   });
 
+  it("offers every photo that didn't go up as one failure, and one retry", async () => {
+    const upload = (path: string) =>
+      vi
+        .fn<() => Promise<string>>()
+        .mockRejectedValueOnce(new Error("no"))
+        .mockResolvedValueOnce(path);
+    const { result } = renderHook(() => useAskPhotos());
+    expect(result.current.failure).toBeNull();
+    act(() => result.current.add("file:one", upload("c/u/one.jpg")));
+    act(() => result.current.add("file:two", upload("c/u/two.jpg")));
+    await settled();
+    expect(result.current.failure).toEqual({
+      line: ASK_ATTACH_COPY.photoFailed,
+      retry: true,
+    });
+    act(() => result.current.retryFailed());
+    expect(result.current.failure).toBeNull();
+    await settled();
+    expect(result.current.ready()).toHaveLength(2);
+  });
+
   it("tries a photo that didn't go up again", async () => {
     const upload = vi
       .fn<() => Promise<string>>()

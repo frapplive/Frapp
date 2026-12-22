@@ -29,7 +29,7 @@ import {
   SkeletonRow,
 } from "../ui/states";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { ConfirmDialog } from "./task-dialogs";
 import {
   PANEL_MARK,
@@ -71,7 +71,7 @@ export function PostingPage({
   // A posting that became a task opens that task in the posting's place,
   // beside the same list: Back skips the posting, which is gone.
   const moves = usePostingMoves({
-    say: (line) => toast({ line, track: "posting-page: line" }),
+    say: tellAs("posting-page: line"),
     openTask: (taskId) => {
       if (taskId)
         router.replace(panelAddress(params, { kind: "task", id: taskId }));

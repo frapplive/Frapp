@@ -1,13 +1,18 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { errorCopy, useFrappAiChoice } from "@repo/hooks";
+import { useFrappAiChoice, failureLine } from "@repo/hooks";
 import { useAiConsentPrompt } from "@repo/hooks/ai-consent-prompt";
 import { FRAPP_AI_COPY, joinNames } from "@repo/validation";
 import { PRIVACY_URL } from "../legal-links";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
+import {
+  actionFailure,
+  useFailureToast,
+  type ActionFailure,
+} from "../ui/failure-toast";
 import { FOCUS_CLASS } from "../ui/focus";
 
 /**
@@ -31,29 +36,40 @@ function MeetDialog({
   onDismiss: () => void;
 }) {
   const choice = useFrappAiChoice();
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<
+    (ActionFailure & { on: boolean }) | null
+  >(null);
   const [pending, setPending] = useState<"on" | "off" | null>(null);
   // Each opening starts clean: a save that failed last time isn't news now.
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) setError(null);
+    setFailure(null);
   }
 
   async function submit(on: boolean) {
     if (pending !== null) return;
-    setError(null);
+    setFailure(null);
     setPending(on ? "on" : "off");
     try {
       if (on) await choice.turnOn();
       else await choice.notNow();
       onAnswered(on);
-    } catch (failure) {
-      setError(errorCopy(failure, FRAPP_AI_COPY.saveFailed));
+    } catch (error) {
+      setFailure({
+        ...actionFailure(error, failureLine(error, FRAPP_AI_COPY.saveFailed)),
+        on,
+      });
     } finally {
       setPending(null);
     }
   }
+  useFailureToast(failure, {
+    track: "Meet Frapp Intelligence: save failed",
+    retry: () => {
+      if (failure) void submit(failure.on);
+    },
+  });
 
   return (
     <Dialog
@@ -107,11 +123,6 @@ function MeetDialog({
         <p className="fr:m-0 fr:text-meta fr:text-text-muted">
           {FRAPP_AI_COPY.history}
         </p>
-        {error ? (
-          <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-            {error}
-          </p>
-        ) : null}
       </div>
     </Dialog>
   );

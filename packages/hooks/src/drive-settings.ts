@@ -2,7 +2,7 @@
 
 import { can } from "@repo/validation";
 import { CHAPTER_CHANNELS_WORDS } from "./chapter-channels";
-import { errorCopy } from "./error-copy";
+import { failureLine } from "./error-copy";
 import { DRIVE_STATUS_WORDS, driveFolderLine } from "./google-drive-line";
 import {
   useDisconnectGoogleDrive,
@@ -10,6 +10,7 @@ import {
 } from "./use-google-drive";
 import { useDocumentFolders } from "./use-documents";
 import { useMyPermissions } from "./use-user";
+import type { Tell } from "./use-failure-line";
 
 /**
  * Settings › Chapter › Resources › Documents › Google Drive (3F8, #7450;
@@ -80,7 +81,7 @@ export function useDriveSettings({
    * Drive view's, not the Settings row's, which shows only the name.
    */
   withRootFolder?: boolean;
-  tell: (line: string) => void;
+  tell: Tell;
 }) {
   const granted = useMyPermissions().data?.permissions;
   const manages = canManageDrive(granted as string[] | undefined);
@@ -110,7 +111,10 @@ export function useDriveSettings({
         tell(DRIVE_SETTINGS_WORDS.disconnected);
         return true;
       } catch (error) {
-        tell(`${DRIVE_SETTINGS_WORDS.disconnectFailed}. ${errorCopy(error)}`);
+        tell(
+          failureLine(error, DRIVE_SETTINGS_WORDS.disconnectFailed),
+          "failed",
+        );
         return false;
       }
     },

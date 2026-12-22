@@ -23,7 +23,7 @@ import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, tellAs } from "../ui/toast";
 import { DocumentTypesScreen } from "./document-types";
 import { FeaturePageScreen, type FeatureTabParts } from "./feature-page-screen";
 
@@ -59,9 +59,7 @@ export function ResourcesScreen({
 
 const RESOURCES_TITLE = featurePage("resources").title;
 
-function tell(line: string) {
-  toast({ line, track: "resources-screen: line" });
-}
+const tell = tellAs("resources-screen: line");
 
 function resourcesParts(tab: FeatureTab): FeatureTabParts {
   if (tab.id !== "documents") return {};
@@ -161,7 +159,7 @@ export function DriveScreen() {
     const root = drive.rootFolder;
     const openFolder = () =>
       void WebBrowser.openBrowserAsync(connection.folder_url).catch(() =>
-        toast({ line: RESOURCES_WORDS.cantOpen }),
+        errorToast({ line: RESOURCES_WORDS.cantOpen }),
       );
     body = (
       <View style={styles.stack}>

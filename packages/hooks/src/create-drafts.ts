@@ -7,6 +7,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import type { ActionFailure } from "@repo/chat-core/failed-send-notice";
 import {
   dropAllKeptDrafts,
   hasKeptDraft,
@@ -214,7 +215,7 @@ export function useCreateDraft<T>(
   };
   const drop = useCallback(() => keep(undefined), [keep]);
   const [posting, setPosting] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
   // Whether this form is still showing when its post answers.
   const mounted = useRef(true);
   useEffect(() => {
@@ -230,7 +231,7 @@ export function useCreateDraft<T>(
    * is refused. `onDone` runs only while this form is still showing: a post
    * answering after the member moved on leaves what they opened alone.
    */
-  const send = async (run: () => Promise<string | null>) => {
+  const send = async (run: () => Promise<ActionFailure | null>) => {
     if (posting) return;
     setPosting(true);
     setFailure(null);

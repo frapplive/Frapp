@@ -13,12 +13,14 @@ import {
   SERVER_BUSY_COPY,
   STATUS_ERROR_COPY,
   TRY_AGAIN,
+  toastLine,
 } from "@repo/validation";
 import {
   SignedUploadError,
   SignedUploadTimeoutError,
   UPLOAD_TIMED_OUT_COPY,
 } from "./put-signed-upload";
+import { ResumableUploadError } from "./resumable-upload";
 
 /**
  * The one map from a failed call to what a member reads, shared by web and
@@ -35,8 +37,8 @@ import {
  *
  * 1. An error the client wrote for members ({@link MemberFacingError}, and a
  *    refused upload's {@link SignedUploadError}, whose message each surface
- *    writes) shows its own message; a refused upload that was too large says
- *    so, and an upload that stopped answering
+ *    writes) shows its own message; a refused upload that was too large, or
+ *    of a type the bucket bars, says so, and an upload that stopped answering
  *    ({@link SignedUploadTimeoutError}) says that.
  * 2. A refusal the API names with a code, or with one of the guard sentences
  *    the shared matchers already read (module off, subscription lapsed).
@@ -58,7 +60,13 @@ export function errorCopy(
   if (error instanceof MemberFacingError) return error.message;
   if (error instanceof SignedUploadTimeoutError) return UPLOAD_TIMED_OUT_COPY;
   if (error instanceof SignedUploadError) {
-    return error.status === 413 ? STATUS_ERROR_COPY[413]! : error.message;
+    return error.status === 413 || error.status === 415
+      ? STATUS_ERROR_COPY[error.status]!
+      : error.message;
+  }
+
+  if (error instanceof ResumableUploadError && error.failure === "too_large") {
+    return STATUS_ERROR_COPY[413]!;
   }
 
   if (isServerBusy(error)) return SERVER_BUSY_COPY;
@@ -82,6 +90,20 @@ export function errorCopy(
     return isNetworkFailure(error) ? OFFLINE_COPY : fallback;
   }
   return STATUS_ERROR_COPY[status] ?? fallback;
+}
+
+/**
+ * One line for an error toast (#8544): what failed, then why, in `errorCopy`'s
+ * words: "Couldn't save the event. No connection." With no reason a member
+ * could use (a 5xx), it is what failed alone.
+ */
+export function failureLine(
+  error: unknown,
+  what: string,
+  options?: ErrorCopyOptions,
+): string {
+  const line = toastLine(what, errorCopy(error, what, options));
+  return /[.!?]$/.test(line) ? line : `${line}.`;
 }
 
 /**
@@ -188,6 +210,30 @@ export function canTryAgain(error: unknown): boolean {
   return isDeadRequest(error);
 }
 
+/**
+ * Whether a file that didn't upload is worth trying again: `canTryAgain` for
+ * an upload, which asks for a fresh link and sends the bytes again each time
+ * (#8544). So it is also true for the throttler's 429 (the next try waits
+ * the minute out, `waitOutRateLimit`), for a PUT the bucket refused for
+ * anything but the file itself (a spent or lapsed link), and for a failure
+ * with no status (the phone's upload rejects in the platform's words, which
+ * no message check can list). False when the file or the member was refused.
+ */
+export function canRetryUpload(error: unknown): boolean {
+  if (error instanceof MemberFacingError) return false;
+  if (error instanceof SignedUploadError) {
+    return error.status !== 413 && error.status !== 415;
+  }
+  // A video's: too large stays too large. `rejected` may be a lapsed link.
+  if (error instanceof ResumableUploadError) {
+    return error.failure !== "too_large";
+  }
+  const status = statusOf(error) ?? responseStatusOf(error);
+  return (
+    status === undefined || status === 429 || !isDefinitiveClientError(status)
+  );
+}
+
 /** `expo/fetch`'s rejection when no answer came: `fetch failed: <native>`. */
 const EXPO_FETCH_FAILED = /^fetch failed: /;
 
@@ -241,7 +287,7 @@ export function describeLoadFailure(error: unknown): string {
 /**
  * What a refused fraternal order write says (#6529), on web and the phone: a
  * 409 is someone else's change to the class since it was read, and anything
- * else reads as `errorCopy` reads it.
+ * else reads as `failureLine` says it: every caller is a toast.
  */
 export function fraternalOrderErrorCopy(
   error: unknown,
@@ -249,5 +295,5 @@ export function fraternalOrderErrorCopy(
 ): string {
   return statusOf(error) === 409
     ? FRATERNAL_ORDER_WORDS.conflict
-    : errorCopy(error, fallback);
+    : failureLine(error, fallback);
 }

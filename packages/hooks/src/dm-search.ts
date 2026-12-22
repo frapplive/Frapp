@@ -35,9 +35,9 @@
  * only contains it; within a rank a 1:1 DM leads a group DM, then the order
  * the conversations came in holds.
  */
+import { failureLine } from "./error-copy";
 import { responseStatusOf, statusOf } from "@repo/api-sdk";
 import { MAX_GROUP_DM_MEMBERS, SYSTEM_SENDER_ID } from "@repo/validation";
-import { errorCopy } from "./error-copy";
 import { foldForSearch, NAME_SEPARATORS } from "./channel-members";
 import { resolveDisplayName, type DisplayNameMap } from "./display-names";
 
@@ -308,7 +308,7 @@ export function newGroupFailedBody(error: unknown, fallback: string): string {
   if ((statusOf(error) ?? responseStatusOf(error)) === 404) {
     return NEW_GROUP_NOT_MEMBERS;
   }
-  return errorCopy(error, fallback);
+  return failureLine(error, fallback);
 }
 
 /**

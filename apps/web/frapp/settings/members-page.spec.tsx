@@ -55,7 +55,10 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
 }));
@@ -329,7 +332,7 @@ describe("Members and invites", () => {
     await vi.waitFor(() =>
       expect(toast).toHaveBeenCalledWith(
         expect.objectContaining({
-          line: "Couldn't turn the join link on",
+          line: "Couldn't turn the join link on.",
         }),
       ),
     );
@@ -405,9 +408,14 @@ describe("Members and invites", () => {
       const name = screen.getByRole("textbox", { name: "Name" });
       await userEvent.clear(name);
       await userEvent.type(name, "Home town{Enter}");
-      expect(
-        await screen.findByText("Couldn't rename Hometown"),
-      ).toBeInTheDocument();
+      await vi.waitFor(() =>
+        expect(toast).toHaveBeenCalledWith(
+          expect.objectContaining({
+            tone: "error",
+            line: "Couldn't rename Hometown.",
+          }),
+        ),
+      );
       expect(name).toHaveValue("Hometown");
     });
 

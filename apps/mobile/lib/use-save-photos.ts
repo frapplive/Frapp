@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import type { Tell } from "@repo/hooks/use-failure-line";
 import { offerSettings } from "./camera-settings";
 import {
   CAMERA_ROLL_NAME,
@@ -8,15 +9,6 @@ import {
   type SaveOutcome,
 } from "./save-photos";
 import { appAlert } from "@/lib/ask";
-
-/** Where a save stands, for the control that started it. */
-export interface SaveState {
-  /** What was saved: a photo's id, or an album's. */
-  key: string;
-  status: "saving" | "saved" | "failed";
-  /** The line under the photo, or `null` while it saves. */
-  message: string | null;
-}
 
 /** The line a finished save leaves, or `null` for one that says nothing. */
 export function saveMessage(
@@ -31,10 +23,19 @@ export function saveMessage(
     case "partial":
       return `Saved ${outcome.saved} of ${outcome.total} photos. Try again for the rest.`;
     case "failed":
-      return "Couldn't save. Try again.";
+      return "Couldn't save.";
     default:
       return null;
   }
+}
+
+/**
+ * Says how a save went, in the app's toasts: "Saved 12 photos to Photos", or
+ * the error toast for one that failed or stopped partway.
+ */
+export function tellSave(outcome: SaveOutcome, tell: Tell): void {
+  const line = saveMessage(outcome);
+  if (line) tell(line, outcome.kind === "saved" ? undefined : "failed");
 }
 
 /**
@@ -52,64 +53,34 @@ export function offerPhotosSettings(
 }
 
 /**
- * Save to the camera roll for one surface (a photo viewer, an album). Each
- * save's state is keyed by what it saves, so paging to another photo doesn't
- * show this one's line, and saves of different things run side by side: a
- * photo saved while the whole album saves gets its own spinner and line. A
- * second tap on something already saving does nothing. Nothing is set after
- * unmount. `available` is false on a build without the media library, where
- * the surface draws no Save control at all.
+ * Save to the camera roll for one surface (a photo viewer, an album). Saves
+ * of different things run side by side, each known by what it saves (a
+ * photo's id, an album's key), and a second tap on something already saving
+ * does nothing. How each went is told once it ends (`tellSave`), also after
+ * the surface has gone. `available` is false on a build without the media
+ * library, where the surface draws no Save control at all.
  */
-export function useSavePhotos(offerBlocked: () => void = offerPhotosSettings) {
-  const [states, setStates] = useState<Readonly<Record<string, SaveState>>>({});
-  const saving = useRef(new Set<string>());
-  const mounted = useRef(true);
-  useEffect(() => {
-    // Set here as well as at first render: Fast Refresh runs the cleanup and
-    // then this again on a component that stays mounted.
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+export function useSavePhotos(
+  tell: Tell,
+  offerBlocked: () => void = offerPhotosSettings,
+) {
+  const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
+  // Read by a second tap that comes before the first has redrawn.
+  const running = useRef(new Set<string>());
 
   const save = useCallback(
     async (key: string, photos: readonly SavablePhoto[]) => {
-      if (saving.current.has(key)) return;
-      saving.current.add(key);
-      setStates((all) => ({
-        ...all,
-        [key]: { key, status: "saving", message: null },
-      }));
+      if (running.current.has(key)) return;
+      running.current.add(key);
+      setSaving(new Set(running.current));
       const outcome = await savePhotos(photos);
-      saving.current.delete(key);
-      if (!mounted.current) return;
+      running.current.delete(key);
+      setSaving(new Set(running.current));
       if (outcome.kind === "blocked") offerBlocked();
-      const message = saveMessage(outcome);
-      setStates((all) => {
-        const rest = { ...all };
-        delete rest[key];
-        if (message === null) return rest;
-        return {
-          ...rest,
-          [key]: {
-            key,
-            status:
-              outcome.kind === "saved" || outcome.kind === "partial"
-                ? "saved"
-                : "failed",
-            message,
-          },
-        };
-      });
+      tellSave(outcome, tell);
     },
-    [offerBlocked],
+    [offerBlocked, tell],
   );
 
-  const stateFor = useCallback(
-    (key: string): SaveState | null => states[key] ?? null,
-    [states],
-  );
-
-  return { available: canSavePhotos(), save, stateFor };
+  return { available: canSavePhotos(), save, saving };
 }

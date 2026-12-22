@@ -21,7 +21,7 @@ import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { ModuleSwitchGroup } from "./feature-page-screen";
 import { ReportScreen } from "./reports-report";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
@@ -31,9 +31,7 @@ const REPORTS_MODULE = MODULE_SETTINGS.find(
   (module) => module.key === "reports",
 );
 
-function tell(line: string) {
-  toast({ line, track: "reports-screen: line" });
-}
+const tell = tellAs("reports-screen: line");
 
 /**
  * Settings › Chapter › Reports and data on the phone (3F10, #7452;

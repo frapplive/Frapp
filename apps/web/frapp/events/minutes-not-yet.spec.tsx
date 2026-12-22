@@ -38,7 +38,10 @@ const state = vi.hoisted(() => ({
 vi.mock("@/lib/address/address", () => ({
   pushAddressHref: state.pushHref,
 }));
-vi.mock("../ui/toast", () => ({ toast: state.toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+}));
 vi.mock("@repo/hooks/minutes-not-yet", () => ({
   useMinutesNotYet: () => state.notYet,
   useMinutesStartCard: () => state.card,
@@ -81,6 +84,8 @@ function card(overrides: Partial<MinutesStartCard> = {}): MinutesStartCard {
     meetingId: null,
     starting: false,
     problem: null,
+    failure: null,
+    retry: vi.fn(),
     clearProblem: vi.fn(),
     ...overrides,
   };
@@ -163,9 +168,12 @@ describe("a meeting with no posted minutes", () => {
       },
     });
     await userEvent.click(screen.getByRole("button", { name: "Ask for them" }));
-    expect(state.toast).toHaveBeenCalledWith({
-      line: MINUTES_NOT_YET_COPY.askFailed,
-    });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: `${MINUTES_NOT_YET_COPY.askFailed}.`,
+        tone: "error",
+      }),
+    );
     expect(screen.getByRole("button", { name: "Ask for them" })).toBeTruthy();
   });
 
@@ -223,6 +231,23 @@ describe("the start card", () => {
     );
     return shown;
   }
+
+  it("says in an error toast what the start card couldn't do, whose Try again does it", () => {
+    const retry = vi.fn();
+    state.card = card({
+      failure: { line: "Couldn't start the minutes", retry: true, of: "start" },
+      retry,
+    });
+    showOpened(start);
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: "Couldn't start the minutes",
+      }),
+    );
+    state.toast.mock.calls[0]![0].retry();
+    expect(retry).toHaveBeenCalledOnce();
+  });
 
   it("is one quiet line until pressed, then the card with its box ready (Paul, 2026-12-16)", () => {
     show(start);

@@ -9,7 +9,7 @@ import {
   type PhotoAlbumSummary,
 } from "@repo/hooks";
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { matchesWordStarts } from "@repo/hooks/fuzzy-match";
 import { useKeptView } from "@repo/hooks/kept-view";
 import {
@@ -20,7 +20,6 @@ import {
   deleteAlbumConfirm,
   nothingForLine,
   photoCountLabel,
-  photosFailure,
   searchAlbumsLabel,
 } from "@repo/validation";
 import {
@@ -38,7 +37,7 @@ import { Pane, PaneBody } from "../ui/pane";
 import { NewButton, PaneHeader } from "../ui/pane-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { AddPhotosPane } from "./add-photos";
 import {
   AlbumTitleDialog,
@@ -138,12 +137,11 @@ export function PhotosPage() {
       await deleteAlbum.mutateAsync(album.id);
       if (openId === album.id) albumBack.onBack();
     } catch (error) {
-      toast({
+      errorToast({
         line: toastLine(
-          photosFailure(
-            PHOTOS_WRITE_FAILED.delete,
-            errorCopy(error, undefined, { serverWritesForMembers: true }),
-          ),
+          failureLine(error, PHOTOS_WRITE_FAILED.delete, {
+            serverWritesForMembers: true,
+          }),
           null,
         ),
         track: "photos-page: toast line",

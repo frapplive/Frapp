@@ -43,7 +43,7 @@ import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
 import { useElementWidth } from "../ui/element-width";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 export type ProspectListProps = {
   stages: readonly RushStage[];
@@ -162,7 +162,7 @@ export function ProspectList({
       },
       {
         onError: (error) =>
-          toast({
+          errorToast({
             line: rushGiveFailedLine(candidate.display_name, error),
             track: "list: give failed",
           }),

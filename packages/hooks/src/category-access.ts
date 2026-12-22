@@ -4,11 +4,7 @@ import {
   selectChannelAccessOptions,
   type ChannelAccessQuestion,
 } from "./channel-access";
-import {
-  CHANNEL_EDIT_WORDS,
-  channelAccessPills,
-  type ChannelEditNotice,
-} from "./channel-details-edit";
+import { CHANNEL_EDIT_WORDS, channelAccessPills } from "./channel-details-edit";
 import { CATEGORY_MENU_WORDS } from "./channel-row-menu";
 import { asRows, type ChapterCategoryRow } from "./chapter-channels";
 import { useHeldRowSaves } from "./held-row-saves";
@@ -18,6 +14,7 @@ import {
   useChannelAccessOptions,
   useUpdateCategory,
 } from "./use-chat";
+import type { Notice } from "./use-failure-line";
 
 /**
  * A category's who can see and who can post (#7899 row 11), from its
@@ -94,7 +91,7 @@ export function categoryFollowersLine(followers: CategoryFollowers): string {
  */
 export function useCategoryAccessEdit(
   category: ChapterCategoryRow,
-  notify: (notice: ChannelEditNotice) => void,
+  notify: (notice: Notice) => void,
 ) {
   const categoriesQuery = useCategories();
   const followersQuery = useCategoryFollowers(category.id);
@@ -130,7 +127,7 @@ export function useCategoryAccessEdit(
     const error = await rows.save({ [field]: value }, () =>
       update.mutateAsync({ id: category.id, body: { [field]: value } }),
     );
-    if (error) notify({ line: CHANNEL_EDIT_WORDS.failed });
+    if (error) notify({ failed: true, line: CHANNEL_EDIT_WORDS.failed });
     return !error;
   }
 

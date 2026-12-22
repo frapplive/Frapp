@@ -26,6 +26,7 @@ import {
   type ChatErrorFn,
   type ToastFn,
 } from "./chat-client";
+import { composerSendFailure } from "./failed-send-notice";
 import type { OutboxRow, OutboxStore } from "./adapters";
 import {
   DURABLE_NOTICE_MARGIN_MS,
@@ -185,12 +186,12 @@ describe("react", () => {
     expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({
         title: "Couldn't react",
-        description: "Your role can't do this. Ask an officer if you need it.",
+        description: "Your role can't do this.",
       }),
     );
     expect(onError).toHaveBeenCalledWith({
       title: "Couldn't react",
-      description: "Your role can't do this. Ask an officer if you need it.",
+      description: "Your role can't do this.",
     });
   });
 
@@ -281,13 +282,12 @@ describe("unreact", () => {
     expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({
         title: "Couldn't remove reaction",
-        description:
-          "Couldn't reach Frapp. Check your connection and try again.",
+        description: "No connection.",
       }),
     );
     expect(onError).toHaveBeenCalledWith({
       title: "Couldn't remove reaction",
-      description: "Couldn't reach Frapp. Check your connection and try again.",
+      description: "No connection.",
     });
   });
 
@@ -451,81 +451,63 @@ describe("editMessage", () => {
       }),
     ).rejects.toThrow();
 
-    expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "Couldn't edit message" }),
-    );
+    expect(toast).not.toHaveBeenCalled();
   });
 
-  it("fires both toast and onError, with the same message, and rejects on a denied edit", async () => {
-    const apiClient = {
-      PATCH: vi.fn().mockResolvedValue({
-        data: null,
-        error: { message: "You can only edit your own messages" },
-        response: { status: 403 },
-      }),
-    };
-    const ctx = buildCtx({
-      apiClient: apiClient as unknown as ChatActionContext["apiClient"],
-      toast,
-      onError,
-    });
-
-    await expect(
-      editMessage(ctx, {
+  // The composer says it, with Try again where it can work (#8544); the
+  // error it rejects with is what `composerSendFailure` reads.
+  it.each([
+    [
+      "a denied edit",
+      { message: "You can only edit your own messages" },
+      403,
+      "You can only edit your own messages.",
+      false,
+    ],
+    // A ValidationPipe 400 carries `message` as an array of field-named
+    // lines, written for a developer: the member reads the shared map's
+    // words instead (principles.md P2.3).
+    [
+      "a validation refusal, without its field names",
+      {
+        statusCode: 400,
+        error: "Bad Request",
+        message: ["content must be shorter than or equal to 4000 characters"],
+      },
+      400,
+      "Try again in a moment.",
+      false,
+    ],
+    ["a server failure", { message: "x" }, 503, "Try again in a moment.", true],
+  ])(
+    "says nothing itself and rejects with the answer on %s",
+    async (_, error, status, why, retry) => {
+      const apiClient = {
+        PATCH: vi
+          .fn()
+          .mockResolvedValue({ data: null, error, response: { status } }),
+      };
+      const ctx = buildCtx({
+        apiClient: apiClient as unknown as ChatActionContext["apiClient"],
+        toast,
+        onError,
+      });
+      const refused = await editMessage(ctx, {
         channelId: "chan-1",
         messageId: "msg-1",
         content: "edited body",
-      }),
-    ).rejects.toThrow();
-
-    expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        title: "Couldn't edit message",
-        description: "You can only edit your own messages.",
-      }),
-    );
-    expect(onError).toHaveBeenCalledWith({
-      title: "Couldn't edit message",
-      description: "You can only edit your own messages.",
-    });
-  });
-
-  // A ValidationPipe 400 carries `message` as an array of field-named lines,
-  // written for a developer: the member reads the shared map's words instead
-  // (principles.md P2.3).
-  it("never shows a validation refusal's field-named reasons", async () => {
-    const apiClient = {
-      PATCH: vi.fn().mockResolvedValue({
-        data: null,
-        error: {
-          statusCode: 400,
-          error: "Bad Request",
-          message: ["content must be shorter than or equal to 4000 characters"],
-        },
-        response: { status: 400 },
-      }),
-    };
-    const ctx = buildCtx({
-      apiClient: apiClient as unknown as ChatActionContext["apiClient"],
-      toast,
-      onError,
-    });
-
-    await expect(
-      editMessage(ctx, {
-        channelId: "chan-1",
-        messageId: "msg-1",
-        content: "edited body",
-      }),
-    ).rejects.toThrow();
-
-    expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        title: "Couldn't edit message",
-        description: "Try again in a moment.",
-      }),
-    );
-  });
+      }).then(
+        () => null,
+        (reason: unknown) => reason,
+      );
+      expect(composerSendFailure("Couldn't save your edit", refused)).toEqual({
+        line: `Couldn't save your edit. ${why}`,
+        retry,
+      });
+      expect(toast).not.toHaveBeenCalled();
+      expect(onError).not.toHaveBeenCalled();
+    },
+  );
 
   it("is a no-op with no userId, and never calls onError", async () => {
     const apiClient = { PATCH: vi.fn() };
@@ -2423,7 +2405,7 @@ describe("classifyChatError", () => {
     expect(classifyChatError(wrapped)).toEqual({
       terminal: true,
       status: 404,
-      message: "It may have been deleted. Refresh and try again.",
+      message: "It may have been deleted.",
       busy: false,
       final: false,
     });
@@ -2486,7 +2468,7 @@ describe("classifyChatError", () => {
     expect(classifyChatError(new TypeError("Failed to fetch"))).toEqual({
       terminal: false,
       status: undefined,
-      message: "Couldn't reach Frapp. Check your connection and try again.",
+      message: "No connection.",
       busy: false,
       final: false,
     });

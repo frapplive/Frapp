@@ -1,3 +1,4 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import { Fragment, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import {
@@ -51,7 +52,7 @@ import { Group, Row, type SpokenAction } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { channelPinnedPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { AskChatRows } from "./ask-chat-rows";
@@ -64,7 +65,11 @@ import { UnreadCount, UnreadDot } from "../ui/unread-marks";
  * and this says so, in web's words.
  */
 const SAVE_FAILED = {
-  onError: () => toast({ line: SIDEBAR_SAVE_FAILED_LINE }),
+  onError: (error: unknown) =>
+    errorToast({
+      line: failureLine(error, SIDEBAR_SAVE_FAILED_LINE),
+      track: "channel-list: sidebar save failed line",
+    }),
 };
 
 /** Each filter entry's glyph (the entries are `channelListFilterMenu`'s). */

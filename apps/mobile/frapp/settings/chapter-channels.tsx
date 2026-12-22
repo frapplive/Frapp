@@ -24,7 +24,7 @@ import { SectionHeader } from "../ui/section-header";
 import { AddLine, Sortable } from "../ui/sortable";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { CategoryDialogs } from "../chat/category-dialogs";
 import { NewChannelSheet } from "../chat/new-channel-sheet";
 
@@ -146,9 +146,7 @@ export function ChannelsView({
   );
 }
 
-function tell(line: string) {
-  toast({ line, track: "chapter-channels: line" });
-}
+const tell = tellAs("chapter-channels: line");
 
 function Categories({
   categories,

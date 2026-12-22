@@ -269,7 +269,7 @@ export const SETTINGS_SEARCH_COPY = {
   none: "No settings match. Try another word.",
   /** Under a phone match that only the web dashboard changes. */
   onWeb: "Changed on the web dashboard.",
-  browserFailed: "The web dashboard couldn't be opened. Try again in a moment.",
+  browserFailed: "The web dashboard couldn't be opened.",
 } as const;
 
 /** Area names, as each page's title says them. */

@@ -22,12 +22,15 @@ import { CONTROL_WORDS, EVENT_EXCUSE_REASON_MAX } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
+import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextArea } from "../ui/field";
 import { Group, Row } from "../ui/row";
 import { StatusSymbol } from "../ui/status-symbol";
 import { SectionHeader } from "../ui/section-header";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { DraftRestored } from "../ui/unsaved-guard";
+
+const tell = tellAs("event-excuses: line");
 
 /**
  * The organizer's excuses (R3Event): "Excuses · 1 to decide", each with its
@@ -45,7 +48,7 @@ export function EventExcuses({
   const { busy, pending, decide } = useEventExcuseDecisions(
     useDecideEventExcuse(),
     eventId,
-    (line) => toast({ line, track: "event-excuses: line" }),
+    tell,
   );
   const { avatarFor, avatarTintFor } = useMemberDisplayNames();
 
@@ -120,9 +123,7 @@ export function MyExcuse({
   mine: EventPageMyExcuse;
   onAsk: () => void;
 }) {
-  const withdraw = withdrawMyExcuse(useWithdrawEventExcuse(), eventId, (line) =>
-    toast({ line, track: "event-excuses: line" }),
-  );
+  const withdraw = withdrawMyExcuse(useWithdrawEventExcuse(), eventId, tell);
   if (mine.kind === "none") return null;
   if (mine.kind === "offer") {
     return (
@@ -201,7 +202,7 @@ export function AskExcuseDialog({
 
   async function submit() {
     if (!trimmed || write.isPending) return;
-    ask.clearProblem();
+    ask.clearFailure();
     try {
       await write.mutateAsync({ eventId, reason: trimmed });
       ask.sent();
@@ -210,6 +211,10 @@ export function AskExcuseDialog({
       ask.failed(error);
     }
   }
+  useFailureToast(ask.failure, {
+    track: "event-excuses: send failed",
+    retry: () => void submit(),
+  });
 
   return (
     <Dialog
@@ -218,7 +223,7 @@ export function AskExcuseDialog({
       busy={write.isPending}
       onOpenChange={(next) => {
         if (!next && write.isPending) return;
-        ask.clearProblem();
+        ask.clearFailure();
         onOpenChange(next);
       }}
       title={ask.title}
@@ -229,7 +234,7 @@ export function AskExcuseDialog({
             variant="quiet"
             disabled={write.isPending}
             onClick={() => {
-              ask.clearProblem();
+              ask.clearFailure();
               onOpenChange(false);
             }}
           >
@@ -257,7 +262,7 @@ export function AskExcuseDialog({
         }}
       >
         {ask.restored ? <DraftRestored onDiscard={ask.discard} /> : null}
-        <Field label={EVENT_PAGE_WORDS.askPlaceholder} error={ask.problem}>
+        <Field label={EVENT_PAGE_WORDS.askPlaceholder}>
           <TextArea
             value={ask.reason}
             autoFocus

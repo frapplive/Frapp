@@ -5,7 +5,7 @@ import {
   MEETING_TRANSCRIPT_ACCEPT,
   readMeetingTranscriptFile,
 } from "@repo/validation";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /**
  * Upload a meeting transcript on the web (#8045 step 5): a hidden file input
@@ -45,7 +45,7 @@ export function useTranscriptPicker(onText: (text: string) => void): {
           });
           if (read.ok) onText(read.text);
           else
-            toast({
+            errorToast({
               line: read.problem,
               track: "transcript-upload: read problem",
             });

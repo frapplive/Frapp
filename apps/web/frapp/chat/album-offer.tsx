@@ -15,6 +15,7 @@ import {
 } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { IconButton } from "../ui/icon-button";
 import { S } from "../ui/symbol";
@@ -117,6 +118,10 @@ function MakeAlbumForm({
     tilesShown: TILES_SHOWN,
     onMade,
   });
+  useFailureToast(form.failure, {
+    track: "Album from chat photos: failed",
+    retry: () => void form.submit(),
+  });
 
   return (
     <form
@@ -144,11 +149,6 @@ function MakeAlbumForm({
           onChange={(event) => form.setTitle(event.target.value)}
         />
       </Field>
-      {form.problem ? (
-        <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-          {form.problem}
-        </p>
-      ) : null}
       <div className="fr:flex fr:justify-end fr:gap-2">
         <Button variant="quiet" onClick={onClose}>
           {CONTROL_WORDS.cancel}

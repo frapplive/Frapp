@@ -1,7 +1,9 @@
+import { failureLine } from "./error-copy";
 import { useMemo } from "react";
 import { CLASS_MENTION_COPY, memberCountLabel } from "@repo/validation";
 import { classMemberCounts, type ClassMember } from "./pledge-class-roster";
-import type { Mutation, Say } from "./screen-model-deps";
+import type { Mutation } from "./screen-model-deps";
+import type { Tell } from "./use-failure-line";
 import { pledgeClassGroup } from "./use-groups";
 
 /*
@@ -35,7 +37,7 @@ export function usePledgeClassMentions<
   members: readonly ClassMember[] | undefined;
   groups: readonly G[] | null | undefined;
   setMentionable: Mutation<{ id: string; mentionable: boolean }>;
-  say: Say;
+  say: Tell;
 }) {
   const counts = useMemo(() => classMemberCounts(members ?? []), [members]);
   return {
@@ -48,7 +50,9 @@ export function usePledgeClassMentions<
     setMention: (groupId: string, on: boolean) => {
       setMentionable
         .mutateAsync({ id: groupId, mentionable: on })
-        .catch(() => say(CLASS_MENTION_COPY.saveFailed));
+        .catch((error: unknown) =>
+          say(failureLine(error, CLASS_MENTION_COPY.saveFailed), "failed"),
+        );
     },
   };
 }

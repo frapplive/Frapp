@@ -12,7 +12,7 @@ import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { PHOTO_MAX_EDGE, PHOTOS_COPY } from "@repo/validation";
 import { downloadRemoteFile, headerValue } from "@/lib/share-remote-file";
 import type { PhotoAction } from "./photo-pages";
-import { toast } from "./toast";
+import { errorToast, toast } from "./toast";
 
 /** A photo to copy: a chat photo, an album's, a task's. */
 export type CopyablePhoto = {
@@ -104,7 +104,12 @@ export function copyImage(photo: CopyablePhoto): Promise<void> {
   return runImageCopy(photo.id, (isLatest) => writeImage(photo, isLatest), {
     copying: () => void toast({ line: PHOTOS_COPY.copyingImage }),
     copied: () => void toast({ line: PHOTOS_COPY.imageCopied }),
-    failed: () => void toast({ line: PHOTOS_COPY.copyImageFailed }),
+    failed: () =>
+      void errorToast({
+        line: PHOTOS_COPY.copyImageFailed,
+        track: "copy-image: failed",
+        retry: () => void copyImage(photo),
+      }),
     record: (result) =>
       captureUiEvent("copied", { target: PHOTOS_COPY.copyImage, ...result }),
   });

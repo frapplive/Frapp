@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { TYPES_LIST_WORDS as SHARED } from "@repo/hooks";
+import type { Tell } from "@repo/hooks/use-failure-line";
 import { CONTROL_WORDS, OFFLINE_WORD } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
@@ -15,7 +16,7 @@ import { Field, TextField } from "../ui/field";
 import { Group, Row } from "../ui/row";
 import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
 import { RowValue } from "./notifications-page";
 
@@ -84,7 +85,7 @@ export type TypeFormView = {
 export type UseTypeForm<T extends ListedType> = (args: {
   type: T | null;
   types: readonly T[];
-  tell: (line: string) => void;
+  tell: Tell;
 }) => TypeFormView;
 
 /** The row that opens a kind's list: how many types, opening it. */
@@ -118,9 +119,7 @@ export function TypesRow({
   );
 }
 
-function tell(line: string) {
-  toast({ line, track: "types-list: line" });
-}
+const tell = tellAs("types-list: line");
 
 /** The list, opened as a view inside the window. */
 export function TypesListView<T extends ListedType>({

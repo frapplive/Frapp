@@ -33,7 +33,7 @@ import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import {
   FeaturePage,
   type FeatureTabParts,
@@ -320,7 +320,10 @@ function ServiceRulesGroup() {
                   // The switch is the confirmation; only a failure is said.
                   void rules.saveProof(next).then((landed) => {
                     if (landed !== true)
-                      toast({ line: landed, track: "points-page: landed" });
+                      errorToast({
+                        line: landed,
+                        track: "points-page: landed",
+                      });
                   })
                 }
               />

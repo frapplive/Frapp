@@ -38,7 +38,7 @@ import { Glass } from "../ui/glass";
 import { IconButton } from "../ui/icon-button";
 import { Group, Row } from "../ui/row";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 
 /**
  * The shell's notices (3H, #7693; boards P3HShellNotices and
@@ -242,8 +242,8 @@ function PresidencyClaimBar() {
   const words = PRESIDENCY_CLAIM_WORDS;
   const claim = async () => {
     setAsking(false);
-    const { line } = await presidency.claim();
-    toast({ line, track: "shell-notices: line" });
+    const { ok, line } = await presidency.claim();
+    (ok ? toast : errorToast)({ line, track: "shell-notices: line" });
   };
   return (
     <>

@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { codeOf } from "@repo/api-sdk";
-import { useAiReportPolicy, useReportAi } from "@repo/hooks/use-ai-report";
+import {
+  aiReportProblem,
+  useAiReportPolicy,
+  useReportAi,
+} from "@repo/hooks/use-ai-report";
 import {
   AI_REPORT_COPY,
   AI_REPORT_NOTE_MAX_LENGTH,
@@ -13,7 +16,7 @@ import { color, size, space, text } from "../theme";
 import { TextArea } from "../ui/field";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
-import { toast, toastLine } from "../ui/toast";
+import { errorToast, toast, toastLine } from "../ui/toast";
 
 /**
  * Report this, for a suggested task on posted minutes (cutover 3B7, #7289;
@@ -69,11 +72,9 @@ export function ReportSuggestionSheet({
           onClose();
         },
         onError: (error) =>
-          toast({
-            line:
-              codeOf(error) === "ai.report.not_found"
-                ? AI_REPORT_COPY.gone
-                : AI_REPORT_COPY.failed,
+          errorToast({
+            line: aiReportProblem(error, "ai_suggestion"),
+            track: "report-suggestion-sheet: failed",
           }),
       },
     );

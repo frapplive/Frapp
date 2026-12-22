@@ -14,6 +14,10 @@ import { CopyImageButton } from "./copy-image-button";
  */
 const events = vi.hoisted(() => [] as [string, Record<string, unknown>][]);
 const toasts = vi.hoisted(() => [] as string[]);
+/** The last error toast's Try again. */
+const retry = vi.hoisted(() => ({
+  now: undefined as (() => void) | undefined,
+}));
 vi.mock("@repo/observability/identified-posthog", async (importOriginal) => ({
   ...(await importOriginal<
     typeof import("@repo/observability/identified-posthog")
@@ -23,6 +27,10 @@ vi.mock("@repo/observability/identified-posthog", async (importOriginal) => ({
 }));
 vi.mock("./toast", () => ({
   toast: (message: { line: string }) => toasts.push(message.line),
+  errorToast: (message: { line: string; retry?: () => void }) => {
+    toasts.push(message.line);
+    retry.now = message.retry;
+  },
 }));
 
 const LINK = "https://storage.example.test/signed/p1?token=secret";
@@ -130,15 +138,19 @@ describe("copyImage", () => {
         write.mockRejectedValueOnce(new Error("NotAllowedError"));
       },
     ],
-  ])("says so and records why when it fails: %s", async (why, breaks) => {
-    breaks();
-    await copyImage(LINK);
-    expect(toasts).toEqual([PHOTOS_COPY.copyImageFailed]);
-    expect(events).toEqual([
-      ["copied", { target: "Copy Image", ok: false, why }],
-    ]);
-    expect(JSON.stringify(events)).not.toContain("token");
-  });
+  ])(
+    "says so, with Try again, and records why when it fails: %s",
+    async (why, breaks) => {
+      breaks();
+      await copyImage(LINK);
+      expect(toasts).toEqual([PHOTOS_COPY.copyImageFailed]);
+      expect(retry.now).toBeTypeOf("function");
+      expect(events).toEqual([
+        ["copied", { target: "Copy Image", ok: false, why }],
+      ]);
+      expect(JSON.stringify(events)).not.toContain("token");
+    },
+  );
 });
 
 describe("a copy with something newer after it", () => {

@@ -60,5 +60,5 @@ export const CHANNELS_HOME_WORDS = {
   doneWith: (title: string) => `Done: ${title}`,
   clearReminder: "Clear reminder",
   clearReminderOf: (title: string) => `Clear reminder: ${title}`,
-  failed: "Couldn't save that. Try again.",
+  failed: "Couldn't save that.",
 } as const;

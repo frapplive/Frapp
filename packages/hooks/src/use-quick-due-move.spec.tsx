@@ -1,7 +1,7 @@
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toTaskRow } from "./task-page";
-import type { TaskTickNotice } from "./task-ticks";
+import type { Notice } from "./use-failure-line";
 import { useQuickDueMove } from "./use-task-row-menu";
 import type { useTasks, useUpdateTask } from "./use-tasks";
 
@@ -29,7 +29,7 @@ function move() {
   const mutate = vi.fn(
     (_write: unknown, { onSuccess }: { onSuccess: () => void }) => onSuccess(),
   );
-  const said: TaskTickNotice[] = [];
+  const said: Notice[] = [];
   const { result } = renderHook(() =>
     useQuickDueMove(
       (notice) => said.push(notice),

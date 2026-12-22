@@ -34,7 +34,7 @@ vi.mock("@/frapp/ask/ask-open-context", () => ({
   useOpenAskThread: () => state.open,
   useKeepAskDraftFromBridge: () => vi.fn(),
 }));
-vi.mock("@/frapp/ui/toast", () => ({ toast: state.toast }));
+vi.mock("@/frapp/ui/toast", () => ({ errorToast: state.toast }));
 vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
   useAskConversations: () => ({
@@ -172,7 +172,24 @@ describe("AskChatRows atop phone chat list (#8548)", () => {
   it("toasts ASK_HISTORY_COPY.gone when an opened thread was deleted elsewhere", async () => {
     state.openerFailure = { id: "t1", gone: true };
     await draw();
-    expect(state.toast).toHaveBeenCalledWith({ line: ASK_HISTORY_COPY.gone });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: ASK_HISTORY_COPY.gone,
+        retry: undefined,
+      }),
+    );
+  });
+
+  it("offers Try again when a thread couldn't open", async () => {
+    state.openerFailure = { id: "t1", gone: false };
+    await draw();
+    const said = state.toast.mock.calls[0]![0] as {
+      line: string;
+      retry: () => void;
+    };
+    expect(said.line).toBe(ASK_HISTORY_COPY.openFailed);
+    said.retry();
+    expect(state.openerStart).toHaveBeenCalledWith("t1");
   });
 
   it("shows the already open thread without re-reading it from the server", async () => {

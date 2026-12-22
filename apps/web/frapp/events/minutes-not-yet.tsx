@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import { HoldContent } from "../ui/content-ready";
 import {
   useEffect,
@@ -28,6 +29,7 @@ import {
 } from "@repo/validation";
 import { pushAddressHref } from "@/lib/address/address";
 import { Button } from "../ui/button";
+import { useFailureToast } from "../ui/failure-toast";
 import { TextArea } from "../ui/field";
 import { growField } from "../ui/grow-field";
 import { LinkButton } from "../ui/section-header";
@@ -35,7 +37,7 @@ import { Picker, type PickerOption } from "../ui/picker";
 import { S } from "../ui/symbol";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS, REACH_CLASS } from "../ui/focus";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { useTranscriptPicker } from "./transcript-upload";
 
 const COPY = MINUTES_NOT_YET_COPY;
@@ -231,9 +233,12 @@ function AskRow({ state }: { state: Extract<MinutesNotYetState, { status: "ask" 
                     ? MINUTES_REQUEST_COPY.sentBody
                     : MINUTES_REQUEST_COPY.heldBody,
                 });
-              } catch {
+              } catch (error) {
                 setAskedHere(false);
-                toast({ line: COPY.askFailed });
+                errorToast({
+                  line: failureLine(error, COPY.askFailed),
+                  track: "minutes-not-yet: ask failed",
+                });
               }
             }}
           >
@@ -300,6 +305,10 @@ function StartCard({
     eventStart: event.start,
     meetingId,
     role,
+  });
+  useFailureToast(card.failure, {
+    track: "minutes-not-yet: failed",
+    retry: card.retry,
   });
   const author = role === "author";
   const transcript = useTranscriptPicker((text) => void card.addTranscript(text));

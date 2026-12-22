@@ -26,7 +26,7 @@ import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { useHideSetupEntry } from "./setup-row";
 
 /** The real screen each line's work is done on. */
@@ -138,7 +138,10 @@ function SetupLine({ row, onBack }: { row: SetupRow; onBack: () => void }) {
         void WebBrowser.openBrowserAsync(
           `${webAppOrigin()}${studyZonesAddress()}`,
         ).then(onBack, () =>
-          toast({ line: words.openFailed, track: "Open on the web failed" }),
+          errorToast({
+            line: words.openFailed,
+            track: "Open on the web failed",
+          }),
         );
       }}
     />

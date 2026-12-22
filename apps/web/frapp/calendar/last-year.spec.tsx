@@ -47,8 +47,11 @@ vi.mock("../tasks/task-form", () => ({
     return <p>New task</p>;
   },
 }));
-vi.mock("../ui/toast", () => ({
-  toast: (message: { line: string }) => state.toasts.push(message),
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(
+    (message: { line: string }) => state.toasts.push(message),
+  ),
 }));
 
 import {

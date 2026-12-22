@@ -86,7 +86,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useBlockMember: () => ({ mutate: state.block, isPending: false }),
   useUnblockMember: () => ({ mutateAsync: state.unblock, isPending: false }),
 }));
-vi.mock("../ui/toast", () => ({ toast: state.toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+}));
 // The ask-first forms read these at their own paths (`@repo/hooks/ask-first`).
 vi.mock("@repo/hooks/use-chat-timeout", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat-timeout")>()),

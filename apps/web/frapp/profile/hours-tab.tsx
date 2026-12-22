@@ -12,7 +12,7 @@ import {
   useStudySessions,
   useViewerUserId,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   hoursHeadlines,
   logAgainDraft,
@@ -43,7 +43,7 @@ import { Group, Row } from "../ui/row";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { useLogHours } from "./log-hours-dialog";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { S } from "../ui/symbol";
@@ -322,10 +322,14 @@ function useEntryActions(
         if (typeof url === "string" && url) {
           window.open(url, "_blank", "noopener,noreferrer");
         } else {
-          toast({ line: WORDS.proofFailed });
+          errorToast({ line: WORDS.proofFailed });
         }
       },
-      onError: () => toast({ line: WORDS.proofFailed }),
+      onError: (error) =>
+        errorToast({
+          line: failureLine(error, WORDS.proofFailed),
+          track: "hours-tab: proof failed",
+        }),
     });
   };
   const entries: MenuEntry[] = [];
@@ -375,8 +379,8 @@ function useEntryActions(
                 },
                 onError: (error) => {
                   setAsking(false);
-                  toast({
-                    line: `${WORDS.withdrawFailed}. ${errorCopy(error)}`,
+                  errorToast({
+                    line: failureLine(error, WORDS.withdrawFailed),
                   });
                 },
               })

@@ -1,3 +1,4 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import { useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
@@ -48,7 +49,7 @@ import { AddLine, Sortable } from "../ui/sortable";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { color } from "../theme";
 import {
@@ -100,7 +101,12 @@ export function MemberFieldsScreen({
 
 function FieldListScreen() {
   const open = useShellNav();
-  const order = useMemberFieldOrder(() => toast({ line: WORDS.orderFailed }));
+  const order = useMemberFieldOrder((error: unknown) =>
+    errorToast({
+      line: failureLine(error, WORDS.orderFailed),
+      track: "members-fields: order failed",
+    }),
+  );
   const remove = useDeleteField(() => undefined);
   const { isOffline } = useConnection();
   const read = order.read;
@@ -193,9 +199,9 @@ function useDeleteField(onDeleted: () => void) {
     del
       .mutateAsync(field.id)
       .then(onDeleted)
-      .catch(() =>
-        toast({
-          line: WORDS.deleteFailed(field.label),
+      .catch((error: unknown) =>
+        errorToast({
+          line: failureLine(error, WORDS.deleteFailed(field.label)),
           track: "members-fields: delete failed",
         }),
       );
@@ -253,9 +259,12 @@ function FieldScreen({ id }: { id: string }) {
   const field = read.data?.find((entry) => entry.id === id);
   const save = (body: UpdateCustomFieldInput, failed: string) => {
     if (!field || refuseOffline()) return;
-    update
-      .mutateAsync({ id: field.id, body })
-      .catch(() => toast({ line: failed, track: "members-fields: failed" }));
+    update.mutateAsync({ id: field.id, body }).catch((error: unknown) =>
+      errorToast({
+        line: failureLine(error, failed),
+        track: "members-fields: failed",
+      }),
+    );
   };
   /** A typed field's save: its failure is said under the field. */
   const saveTyped = (
@@ -530,7 +539,12 @@ function NewFieldScreen() {
         if (id) router.replace(fieldRoute(id));
         else router.back();
       })
-      .catch(() => toast({ line: WORDS.addFieldFailed }));
+      .catch((error: unknown) =>
+        errorToast({
+          line: failureLine(error, WORDS.addFieldFailed),
+          track: "members-fields: add field failed",
+        }),
+      );
   };
   return (
     <Screen

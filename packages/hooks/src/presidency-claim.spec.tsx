@@ -104,7 +104,7 @@ describe("usePresidencyClaim", () => {
     });
     expect(outcome).toEqual({
       ok: false,
-      line: "Couldn't claim presidency. Your role can't do this. Ask an officer if you need it.",
+      line: "Couldn't claim presidency. Your role can't do this.",
     });
   });
 });

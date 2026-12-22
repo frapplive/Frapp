@@ -330,8 +330,7 @@ export const NO_ACCESS_WORDS = {
 } as const;
 
 /** Said when Switch chapter couldn't open the chapter picked. */
-export const SWITCH_CHAPTER_FAILED =
-  "That chapter didn't open. Check your connection, then try again.";
+export const SWITCH_CHAPTER_FAILED = "That chapter didn't open.";
 
 /** The words after the wordmark on search's last row: `about "banquet"`. */
 export function askAboutSuffix(query: string): string {
@@ -381,7 +380,7 @@ export const SHAPE_WORDS = {
   /** The phone saved the pick but couldn't start itself again. */
   restartYourself: "Saved. Close Frapp and open it again to see it.",
   /** The pick didn't reach the account. */
-  notSaved: "That didn't save. Try again.",
+  notSaved: "That didn't save.",
 } as const;
 
 /**

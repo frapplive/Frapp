@@ -24,7 +24,8 @@ import {
   type TaskProofKind,
   type TaskWho,
 } from "@repo/validation";
-import { errorCopy } from "./error-copy";
+import { failureLine } from "./error-copy";
+import { actionFailure, type ActionFailure } from "./use-failure-line";
 import { useActEventAudience, type ActResponse } from "./use-act";
 import {
   settleProposedEvent,
@@ -67,7 +68,7 @@ export function askCardRefusal(
 ): string {
   return (
     actConfirmRefusalLine(codeOf(error) ?? null, words) ??
-    errorCopy(error, ACT_COPY.failed)
+    failureLine(error, ACT_COPY.failed)
   );
 }
 
@@ -444,11 +445,14 @@ export interface AskCardEnds {
   onGone: (shown: AiSuggestion) => void;
 }
 
+/** A press the card refused, and which: what Try again presses. */
+export type AskCardFailure = ActionFailure & { of: "confirm" | "dismiss" };
+
 /**
  * One waiting card's decisions (#7367): Confirm with the edits its fields
  * hold, Dismiss, and recording an event its Edit made in the event form.
- * `problem` is the line the card shows under its details when a press was
- * refused; a card that stopped waiting ends as gone instead.
+ * `failure` is why a press was refused, for the card to say in an error
+ * toast; a card that stopped waiting ends as gone instead.
  */
 export function useAskProposalCard(
   suggestion: AiSuggestion,
@@ -474,7 +478,7 @@ export function useAskProposalCard(
   };
   const accept = useAcceptAiSuggestion();
   const dismiss = useDismissAiSuggestion();
-  const [problem, setProblem] = useState<string | null>(null);
+  const [failure, setFailure] = useState<AskCardFailure | null>(null);
   // Held from the press to the card's end, past the mutation itself, so a
   // second press can't land while the card is ending.
   const [deciding, setDeciding] = useState(false);
@@ -486,7 +490,7 @@ export function useAskProposalCard(
     edits: AskCardEdits,
     targets?: readonly string[],
   ): Promise<void> {
-    setProblem(null);
+    setFailure(null);
     setDeciding(true);
     setConfirming(true);
     try {
@@ -535,7 +539,12 @@ export function useAskProposalCard(
     } catch (error) {
       // A card that stopped waiting says so in its place, with no buttons.
       if (askCardGone(error)) ends.onGone(suggestion);
-      else setProblem(askCardRefusal(error, words));
+      else {
+        setFailure({
+          ...actionFailure(error, askCardRefusal(error, words)),
+          of: "confirm",
+        });
+      }
     } finally {
       setDeciding(false);
       setConfirming(false);
@@ -543,7 +552,7 @@ export function useAskProposalCard(
   }
 
   async function dismissCard(): Promise<void> {
-    setProblem(null);
+    setFailure(null);
     setDeciding(true);
     try {
       await dismiss.mutateAsync(suggestion.id);
@@ -556,7 +565,10 @@ export function useAskProposalCard(
       }
       // Already gone is what Dismiss wanted.
       if (!askCardGone(error)) {
-        setProblem(askCardRefusal(error, words));
+        setFailure({
+          ...actionFailure(error, askCardRefusal(error, words)),
+          of: "dismiss",
+        });
         return;
       }
     } finally {
@@ -599,8 +611,7 @@ export function useAskProposalCard(
     busy,
     /** Confirm is on its way: only the named action dims (P4). */
     accepting: confirming || accept.isPending,
-    problem,
-    setProblem,
+    failure,
     confirm,
     dismiss: dismissCard,
     recordMadeEvent,
@@ -618,11 +629,13 @@ export function useAskEventPick(
   onProposal: (proposal: ActResponse) => void,
 ) {
   const audience = useActEventAudience();
-  const [problem, setProblem] = useState<string | null>(null);
+  const [failure, setFailure] = useState<
+    (ActionFailure & { eventId: string }) | null
+  >(null);
   async function pick(eventId: string): Promise<void> {
     const choice = proposal.event_choice;
     if (!choice || audience.isPending) return;
-    setProblem(null);
+    setFailure(null);
     try {
       onProposal(
         await audience.mutateAsync({
@@ -633,10 +646,21 @@ export function useAskEventPick(
         }),
       );
     } catch (error) {
-      setProblem(errorCopy(error, ACT_COPY.failed));
+      setFailure({
+        ...actionFailure(error, failureLine(error, ACT_COPY.failed)),
+        eventId,
+      });
     }
   }
-  return { busy: audience.isPending, problem, pick };
+  return {
+    busy: audience.isPending,
+    failure,
+    /** The same event, picked again after it failed. */
+    retry: () => {
+      if (failure) void pick(failure.eventId);
+    },
+    pick,
+  };
 }
 
 /** Who an event card invites, as its Invited row draws it (R11Card, #6626). */

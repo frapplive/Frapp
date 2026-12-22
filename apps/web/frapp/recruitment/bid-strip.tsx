@@ -24,10 +24,10 @@ import { Field, TextArea, TextField } from "../ui/field";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { failed } from "./failed";
 
-const say = (line: string) => toast({ line, track: "bid-strip: line" });
+const say = tellAs("bid-strip: line");
 
 /** Each bid row's symbol on the web. */
 const ICONS: Record<RushBidRowKind, ReactNode> = {

@@ -13,7 +13,7 @@ import {
   useRemoveStepWithUndo,
   useSetSubtaskDone,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { loneMenuRow } from "@repo/hooks/event-menu";
 import {
   TASK_ADD_PEOPLE_WORDS,
@@ -74,7 +74,8 @@ import {
 } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { useFailureToast } from "../ui/failure-toast";
+import { errorToast, toast } from "../ui/toast";
 import {
   AskMoreTimeDialog,
   ConfirmDialog,
@@ -196,11 +197,7 @@ export function TaskPage({
               ? TASK_PAGE_WORDS.eyebrow
               : calendar.title
         }
-        back={
-          docked
-            ? dayBack
-            : dayBack ?? panelBack
-        }
+        back={docked ? dayBack : (dayBack ?? panelBack)}
         action={
           lone || ready?.controls.edit || docked ? (
             <>
@@ -302,8 +299,8 @@ export function TaskPage({
                     if (copyId === taskId) back();
                   },
                   onError: (error) =>
-                    toast({
-                      line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`,
+                    errorToast({
+                      line: failureLine(error, TASK_PAGE_WORDS.failed),
                     }),
                 },
               );
@@ -429,7 +426,7 @@ function TaskSteps({
   const hold = usePaidWriteHold();
   const writable = !hold.hold;
   const failed = (error: unknown) =>
-    toast({ line: `${TASK_PAGE_WORDS.stepFailed} ${errorCopy(error)}` });
+    errorToast({ line: failureLine(error, TASK_PAGE_WORDS.stepFailed) });
   const rows: SortableRow[] = steps.rows.map((step) => ({
     key: step.id,
     label: step.title,
@@ -652,10 +649,9 @@ function MyMoves({ page, onAskMore }: { page: Ready; onAskMore: () => void }) {
       });
       setDraft(EMPTY_PROOF);
     } catch (error) {
-      toast({
+      errorToast({
         line:
-          taskProofRefusal(error) ??
-          `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`,
+          taskProofRefusal(error) ?? failureLine(error, TASK_PAGE_WORDS.failed),
         track: "task-page: task proof refusal",
       });
     } finally {
@@ -700,8 +696,8 @@ function MyMoves({ page, onAskMore }: { page: Ready; onAskMore: () => void }) {
             unmet={hold.hold}
             onClick={() =>
               void moves.reopen(task).catch((error: unknown) =>
-                toast({
-                  line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`,
+                errorToast({
+                  line: failureLine(error, TASK_PAGE_WORDS.failed),
                 }),
               )
             }
@@ -769,7 +765,7 @@ function People({
   const hold = usePaidWriteHold();
   const [acting, setActing] = useState<string | null>(null);
   const failed = (error: unknown) =>
-    toast({ line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}` });
+    errorToast({ line: failureLine(error, TASK_PAGE_WORDS.failed) });
   // Beside Calendar's list (#8003) a row keeps its name readable: the one
   // button waiting on the officer stands for the status, and the proof's
   // thumbnail is a tap away on that person's own part.
@@ -781,6 +777,10 @@ function People({
   const add = useTaskAddPeople(page, {
     hold: hold.hold,
     say: (line) => toast({ line, track: "task-page: add people" }),
+  });
+  useFailureToast(add.failure, {
+    track: "task-page: add people failed",
+    retry: add.tryAgain,
   });
 
   return (

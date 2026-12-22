@@ -22,23 +22,17 @@ import { Face } from "../ui/face";
 import { menuParts } from "../ui/menu";
 import { COMPOSER_QUIET_INK } from "../ui/on-wash";
 
-/** Why the last send didn't go, and the press that puts it right. */
-type ComposerError = {
-  line: string;
-  fix: { words: string; onPress: () => void } | null;
-};
-
 /** What waits over the field. A card waits inside the box instead (#8187). */
 type StripTarget = Exclude<ComposerTarget, { kind: "card" }>;
 
 /**
- * What is read over the box: why a send failed, the message replied to,
- * changed or forwarded, and why Send waits, in the model's order. On a solid
- * card, since the messages pass under the composer (the glass rule, #6445).
+ * What is read over the box: the message replied to, changed or forwarded,
+ * and why Send waits, in the model's order. A send that failed is said in an
+ * error toast instead (#8544). It sits on a solid card, since the messages
+ * pass under the composer (the glass rule, #6445).
  */
 export function ComposerOver({
   model,
-  error,
   target,
   askLines,
   targetWaits,
@@ -46,7 +40,6 @@ export function ComposerOver({
   dictated,
 }: {
   model: ComposerModel;
-  error: ComposerError | null;
   target: ComposerTarget | null;
   /** Under an answer waiting to be posted: who will see what. */
   askLines: readonly string[];
@@ -59,26 +52,6 @@ export function ComposerOver({
   if (over.length === 0) return null;
   const parts = {
     drop: null,
-    error: error ? (
-      <Text
-        key="error"
-        testID="composer-error"
-        accessibilityRole="alert"
-        style={styles.error}
-      >
-        {error.line}
-        {error.fix ? (
-          <Text
-            accessibilityRole="button"
-            onPress={error.fix.onPress}
-            style={styles.retry}
-          >
-            {"  "}
-            {error.fix.words}
-          </Text>
-        ) : null}
-      </Text>
-    ) : null,
     target:
       target && target.kind !== "card" ? (
         <TargetStrip
@@ -217,8 +190,6 @@ function TargetStrip({
 // (`composerAnatomy`), the same values web's stylesheet is written from.
 const styles = StyleSheet.create({
   over: { gap: anatomy.lines, paddingHorizontal: space[2.5] },
-  error: { ...text("small"), color: color.bad },
-  retry: { ...text("small", "semibold"), color: color.text },
   hold: { ...text("small"), color: color.textMuted },
   // The waiting message: a line down its side, as a quote (web's strip).
   target: {

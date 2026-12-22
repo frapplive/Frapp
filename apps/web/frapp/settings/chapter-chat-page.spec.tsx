@@ -23,7 +23,10 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
 }));
@@ -130,7 +133,7 @@ describe("Chapter › Chat", () => {
     ]) {
       fn.mockReset();
     }
-    state.setModule.mockResolvedValue(true);
+    state.setModule.mockResolvedValue(null);
     state.resolve.mockResolvedValue({});
     state.patch.mockResolvedValue({});
   });
@@ -185,13 +188,13 @@ describe("Chapter › Chat", () => {
 
   it("turns Polls off at once, and says so only when it fails", async () => {
     state.tab = "polls";
-    state.setModule.mockResolvedValue(false);
+    state.setModule.mockResolvedValue(new TypeError("Failed to fetch"));
     render(<ChapterChatPage />);
     await userEvent.click(screen.getByRole("switch", { name: "Polls" }));
     expect(state.setModule).toHaveBeenCalledWith(false);
     expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({
-        line: "Couldn't turn Polls off. Try again in a moment.",
+        line: "Couldn't turn Polls off. No connection.",
       }),
     );
   });

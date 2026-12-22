@@ -84,6 +84,11 @@ const state = vi.hoisted(() => ({
 
 // Who has which view, and whether a paid write can be made: the shell's
 // read and the chapter's plan, held here so each case says what it needs.
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("../shell/use-shell-access", () => ({
   useShellAccess: () => ({
     access: {
@@ -740,9 +745,14 @@ describe("the one menu (R4Menus)", () => {
     render(<ResourcesPage />);
     fireEvent.contextMenu(screen.getByRole("button", { name: "Rush budget" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Move" }));
-    await userEvent.click(screen.getByRole("button", { name: "Top of Documents" }));
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "This file is a copy from Google Drive.",
+    await userEvent.click(
+      screen.getByRole("button", { name: "Top of Documents" }),
+    );
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: "Couldn't move it. This file is a copy from Google Drive.",
+      }),
     );
   });
 
@@ -1057,7 +1067,14 @@ describe("Who can see and edit (3C9)", () => {
     await userEvent.click(screen.getByRole("button", { name: /^Everyone else/ }));
     await userEvent.click(screen.getByRole("option", { name: /No access/ }));
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(screen.getByRole("alert")).toHaveTextContent(/changed these lists/);
+    await vi.waitFor(() =>
+      expect(said.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tone: "error",
+          line: expect.stringMatching(/changed these lists/),
+        }),
+      ),
+    );
     // The re-read lands with someone else's lists: the rows follow them and
     // the message stays.
     const changed = library.folders.map((row) =>
@@ -1065,10 +1082,17 @@ describe("Who can see and edit (3C9)", () => {
     );
     state.data = resources({ folders: changed, documents: library.documents });
     view.rerender(<ResourcesPage />);
-    expect(screen.getByRole("alert")).toHaveTextContent(/changed these lists/);
-    expect(screen.getByRole("button", { name: /^Everyone else/ })).toHaveTextContent(
-      "No access",
+    await vi.waitFor(() =>
+      expect(said.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tone: "error",
+          line: expect.stringMatching(/changed these lists/),
+        }),
+      ),
     );
+    expect(
+      screen.getByRole("button", { name: /^Everyone else/ }),
+    ).toHaveTextContent("No access");
   });
 
   it("saves nothing over lists someone changed since they were opened", async () => {
@@ -1087,7 +1111,14 @@ describe("Who can see and edit (3C9)", () => {
     await userEvent.click(screen.getByRole("option", { name: /No access/ }));
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(state.setLevels).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveTextContent(/changed these lists/);
+    await vi.waitFor(() =>
+      expect(said.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tone: "error",
+          line: expect.stringMatching(/changed these lists/),
+        }),
+      ),
+    );
   });
 
   it("sets a file's own list, keeping the tiers it can't leave off", async () => {

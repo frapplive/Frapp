@@ -276,7 +276,10 @@ describe("useMinutesStartCard, starting the minutes", () => {
     act(() => card.result.current.change("For"));
     expect(state.start).toHaveBeenCalledTimes(1);
     expect(state.invalidate).toHaveBeenCalledWith({ queryKey: ["meetings", "c1"] });
-    expect(card.result.current.problem).toMatch(/Someone else started minutes/);
+    expect(card.result.current.failure).toMatchObject({
+      line: expect.stringMatching(/Someone else started minutes/),
+      retry: false,
+    });
   });
 });
 

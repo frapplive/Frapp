@@ -19,7 +19,6 @@ import { forgetCreateDrafts } from "@repo/hooks/create-drafts";
 import { EVENT_CREATE_UNCONFIRMED } from "@repo/hooks/use-events";
 import { EditEventPane, NewEventPane } from "./event-form";
 import { NewTaskPane } from "../tasks/task-form";
-import { toast } from "../ui/toast";
 
 /**
  * New event, Edit and New task in Calendar (R15Calendar, cutover 3A9,
@@ -28,6 +27,7 @@ import { toast } from "../ui/toast";
  * edit of a repeating event asks "Change which events?", and a task for
  * several people can't repeat.
  */
+const toast = vi.hoisted(() => vi.fn());
 const state = vi.hoisted(() => ({
   createEvent: vi.fn<(body: unknown) => Promise<{ id: string }>>(async () => ({
     id: "e-new",
@@ -181,8 +181,8 @@ vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
 }));
 vi.mock("../ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ui/toast")>()),
-  toast: vi.fn(),
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
 
 function main(name: string) {

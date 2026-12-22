@@ -113,7 +113,7 @@ describe("useReadReceiptsSetting", () => {
     await waitFor(() => expect(result.current.ready).toBe(true));
 
     act(() => result.current.setEnabled(false));
-    await waitFor(() => expect(result.current.failed).toBe(true));
+    await waitFor(() => expect(result.current.failed).toBeInstanceOf(Error));
     // Rolled back to what the server last said.
     expect(result.current.enabled).toBe(true);
   });

@@ -32,7 +32,7 @@ export const BACKWORK_UPLOAD_WORDS = {
   needsDetails: "Needs its details",
   uploading: "Uploading",
   saving: "Saving",
-  couldntUpload: "Couldn't upload. Try it again.",
+  couldntUpload: "Couldn't upload.",
   /** A failed file's status mark; the reason stays on its line. */
   uploadFailed: "Upload failed",
   /** A file that isn't a PDF failed after Upload closed, so its row is gone (#7835). */

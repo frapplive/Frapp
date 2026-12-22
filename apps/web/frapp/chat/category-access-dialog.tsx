@@ -10,9 +10,11 @@ import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Group } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
-import { toast } from "../ui/toast";
+import { tellNoticeAs } from "../ui/toast";
 import { RolePills } from "./role-pills";
 import { Fact } from "./fact";
+
+const TELL_SAVED = tellNoticeAs("category-access-dialog: list");
 
 /**
  * A category's who can see and who can post (#7899 row 11), from its
@@ -54,7 +56,7 @@ export function CategoryAccessDialog({
 }
 
 function CategoryAccess({ category }: { category: ChapterCategoryRow }) {
-  const edit = useCategoryAccessEdit(category, toast);
+  const edit = useCategoryAccessEdit(category, TELL_SAVED);
   if (edit.failed) {
     return <ErrorCard title={WORDS.loadFailed} onRetry={edit.retry} />;
   }

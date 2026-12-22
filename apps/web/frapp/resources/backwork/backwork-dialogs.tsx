@@ -19,18 +19,17 @@ import {
   type BackworkProfessor,
   type LibraryRow,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   MAX_COURSE_NAME_LENGTH,
   MAX_COURSE_NICKNAME_LENGTH,
 } from "@repo/validation";
-import { toastLine } from "../../root/toast-bridge";
 import { Button } from "../../ui/button";
 import { Chip } from "../../ui/chip";
 import { Dialog } from "../../ui/dialog";
 import { Field, TextField } from "../../ui/field";
 import { Picker } from "../../ui/picker";
-import { toast } from "../../ui/toast";
+import { errorToast, toast } from "../../ui/toast";
 
 /**
  * The Backwork view's dialogs on web (3C12, #7304): Details, Delete, a
@@ -125,11 +124,8 @@ export function DeleteBackworkDialog({
                   onClose();
                 },
                 onError: (error) =>
-                  toast({
-                    line: toastLine(
-                      BACKWORK_WORDS.cantDelete,
-                      errorCopy(error),
-                    ),
+                  errorToast({
+                    line: failureLine(error, BACKWORK_WORDS.cantDelete),
                   }),
               });
             }}
@@ -176,8 +172,8 @@ export function useCourseNameDialog(
         edit.close();
       },
       onError: (error) =>
-        toast({
-          line: toastLine(BACKWORK_WORDS.cantSaveCourse, errorCopy(error)),
+        errorToast({
+          line: failureLine(error, BACKWORK_WORDS.cantSaveCourse),
         }),
       onSettled: () => edit.setSaving(false),
     });
@@ -354,7 +350,9 @@ function RenameForm({
         onClose();
       },
       onError: (error: unknown) =>
-        toast({ line: toastLine(BACKWORK_WORDS.cantRename, errorCopy(error)) }),
+        errorToast({
+          line: failureLine(error, BACKWORK_WORDS.cantRename),
+        }),
     };
     if (department) {
       updateDepartment.mutate({ id: target.id, body: { name: trimmed } }, done);
@@ -451,7 +449,9 @@ export function TaxonomyMergeDialog({
         onClose();
       },
       onError: (error: unknown) =>
-        toast({ line: toastLine(BACKWORK_WORDS.cantMerge, errorCopy(error)) }),
+        errorToast({
+          line: failureLine(error, BACKWORK_WORDS.cantMerge),
+        }),
     };
     if (target.entity === "department") {
       mergeDepartments.mutate({ id: target.id, targetId: into }, done);
@@ -546,7 +546,9 @@ export function TaxonomyDeleteDialog({
         onClose();
       },
       onError: (error: unknown) =>
-        toast({ line: toastLine(BACKWORK_WORDS.cantDelete, errorCopy(error)) }),
+        errorToast({
+          line: failureLine(error, BACKWORK_WORDS.cantDelete),
+        }),
     };
     if (target.entity === "department")
       deleteDepartment.mutate(target.id, done);

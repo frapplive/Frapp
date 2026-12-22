@@ -84,7 +84,9 @@ vi.mock("../chat/send-in-chat-picker", () => ({
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
 }));
-vi.mock("../ui/toast", () => ({ toast: state.toast }));
+vi.mock("../ui/toast", async () => ({
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+}));
 
 const keepLinks = (links: FrappLink[]) => {
   state.links = links;

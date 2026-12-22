@@ -20,7 +20,7 @@ import { COMPOSER_WORDS, type MentionPick } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { asRoute } from "@/lib/href";
 import { channelPath } from "../shell/places";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
 
 /**
@@ -80,7 +80,7 @@ export function useForward({
 
   const waitToForward = (waiting: ForwardTarget) => {
     if (!canWait) {
-      toast({ line: FORWARD_UNAVAILABLE_BODY });
+      errorToast({ line: FORWARD_UNAVAILABLE_BODY });
       return;
     }
     const { sender_id, author_name } = waiting.preview;

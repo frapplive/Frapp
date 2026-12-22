@@ -15,7 +15,7 @@ import { Screen } from "../ui/screen";
 import { ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { FeaturePageScreen } from "./feature-page-screen";
 
 /**
@@ -44,9 +44,7 @@ export function MeetingsScreen({
 
 const MEETINGS_TITLE = featurePage("meetings").title;
 
-function tell(line: string) {
-  toast({ line, track: "meetings-screen: line" });
-}
+const tell = tellAs("meetings-screen: line");
 
 function SectionsRow() {
   const open = useShellNav();

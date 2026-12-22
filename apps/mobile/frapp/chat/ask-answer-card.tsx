@@ -4,7 +4,6 @@ import type { AskMarker } from "@repo/chat-core/ask-markdown";
 import type { ChatMessage } from "@repo/chat-core/types";
 import {
   ASK_POST_COPY,
-  ASK_SOURCE_OPEN_FAILED,
   askPostedView,
   type AskPostedAnswer,
 } from "@repo/validation";
@@ -16,6 +15,7 @@ import {
   AskSourcesFold,
   CitationMarker,
   type AskOpeners,
+  sayCantOpenSource,
 } from "../ask/ask-sources";
 import { color, space, text } from "../theme";
 import { CardQuote } from "./card-quote";
@@ -50,7 +50,7 @@ export function AskAnswerCard({
   posted: AskPostedAnswer;
   kit: RowKit;
 }) {
-  const opener = useAskSourceOpener();
+  const opener = useAskSourceOpener(sayCantOpenSource);
   const asker = kit.nameOf(posted.asked_by) || null;
   const { sources, notes } = useMemo(
     () => askPostedView(posted, asker),
@@ -73,10 +73,6 @@ export function AskAnswerCard({
     ),
     [sources],
   );
-  const shownNotes =
-    opener.failedOwner === message.id
-      ? [...notes, ASK_SOURCE_OPEN_FAILED]
-      : notes;
 
   return (
     <AskOpenersProvider value={openers}>
@@ -93,7 +89,7 @@ export function AskAnswerCard({
             entities={NO_ENTITIES}
             marker={marker}
           />
-          {shownNotes.map((note) => (
+          {notes.map((note) => (
             <Text key={note} style={styles.caption}>
               {note}
             </Text>

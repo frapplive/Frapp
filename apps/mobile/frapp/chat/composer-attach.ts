@@ -35,7 +35,7 @@ import {
 } from "@/lib/chat/use-staged-photos";
 import type { UseChatChannelResult } from "@/lib/chat/use-chat-channel";
 import { useConnection } from "@/lib/connection/use-connection";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { useChapterModules } from "./chapter-modules";
 
 /**
@@ -182,7 +182,10 @@ function usePhotoAttach({
       if (room < 1 || isOffline) return;
       void runPick(source, choose, stage).then((refused) => {
         if (refused) {
-          toast({ line: refused, track: "composer-attach: result reason" });
+          errorToast({
+            line: refused,
+            track: "composer-attach: result reason",
+          });
         }
       });
     },
@@ -294,7 +297,10 @@ export function useComposerAttach(
       }).then((result) => {
         if (result.ok) return;
         reply?.giveBack();
-        toast({ line: result.error, track: "composer-attach: result error" });
+        errorToast({
+          line: result.error,
+          track: "composer-attach: result error",
+        });
       });
     },
     [sendGif, provider, onSent, takeReply, stageGif],

@@ -59,7 +59,7 @@ export const REAL_NAME_COPY = {
   /** The API's 400 when setup's confirmation comes without a last name. */
   lastNameRequired: "Add your last name.",
   /** Under the boxes when Continue's save fails. */
-  saveFailed: "Couldn't save your name. Check your connection and try again.",
+  saveFailed: "Couldn't save your name.",
 } as const;
 
 /** The line under a box, or null when the part is fine or still empty. */

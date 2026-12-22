@@ -61,7 +61,7 @@ export const FEATURE_PAGE_WORDS = {
   offLine: (offNote: string) =>
     `${offNote} Turning it on brings everything back; nothing was deleted.`,
   switchFailed: (label: string, on: boolean) =>
-    `Couldn't turn ${label} ${on ? "on" : "off"}. Try again in a moment.`,
+    `Couldn't turn ${label} ${on ? "on" : "off"}.`,
   back: "Back",
 } as const;
 

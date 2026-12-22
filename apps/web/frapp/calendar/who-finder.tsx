@@ -255,14 +255,6 @@ export function WhoFinder({
         )}
         {submit ? (
           <div className="fr:flex fr:items-center fr:justify-end fr:gap-3">
-            {submit.problem ? (
-              <p
-                role="alert"
-                className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-meta fr:text-bad"
-              >
-                {submit.problem}
-              </p>
-            ) : null}
             <Button
               variant="main"
               size="small"

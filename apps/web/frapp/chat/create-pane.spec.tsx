@@ -142,8 +142,8 @@ vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
 
 const toast = vi.hoisted(() => vi.fn());
 vi.mock("../ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ui/toast")>()),
-  toast,
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
 
 function posts(): CreatePosts {
@@ -258,8 +258,13 @@ describe("New poll", () => {
       "pizza",
     );
     await user.click(main(CREATE_CARD_WORDS.createPoll));
-    expect((await screen.findByRole("alert")).textContent).toBe(
-      "Offline queue is full",
+    await vi.waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tone: "error",
+          line: "Offline queue is full",
+        }),
+      ),
     );
     expect(props.onClose).not.toHaveBeenCalled();
     expect(keptCreateDraft("u1", "c1", "poll")).toBeDefined();

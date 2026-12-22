@@ -1,10 +1,10 @@
 "use client";
 
+import { messageReportProblem } from "@repo/hooks/moderation-forms";
 import { useState } from "react";
 import {
   REPORT_ALREADY_BODY,
   REPORT_ALREADY_TITLE,
-  REPORT_FAILED_TITLE,
   REPORT_FORM_PROMPT,
   REPORT_FORM_TITLE,
   REPORT_REASON_NEEDED,
@@ -12,7 +12,6 @@ import {
   REPORT_SEND_LABEL,
   REPORT_SENT_BODY,
   REPORT_SENT_TITLE,
-  reportFailureBody,
 } from "@repo/chat-core/report-copy";
 import { CHAT_REPORT_DETAILS_MAX_LENGTH, useReportMessage } from "@repo/hooks";
 import { toastLine } from "../root/toast-bridge";
@@ -20,7 +19,7 @@ import { Button } from "../ui/button";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { Field, TextArea } from "../ui/field";
 import { Picker } from "../ui/picker";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 
 type ChatReportReason = (typeof REPORT_REASON_OPTIONS)[number]["reason"];
 
@@ -64,8 +63,8 @@ export function ReportDialog({
           close();
         },
         onError: (error) =>
-          toast({
-            line: toastLine(REPORT_FAILED_TITLE, reportFailureBody(error)),
+          errorToast({
+            line: messageReportProblem(error),
             track: "report-dialog: toast line",
           }),
       },

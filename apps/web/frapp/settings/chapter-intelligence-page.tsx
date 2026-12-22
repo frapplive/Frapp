@@ -10,7 +10,7 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { Group, Row } from "../ui/row";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 
 /**
  * Settings › Chapter › Frapp Intelligence (3F9, #7451; R15Settings): the
@@ -96,9 +96,7 @@ export function ChapterIntelligencePage() {
   );
 }
 
-function tell(line: string) {
-  toast({ line, track: "chapter-intelligence-page: line" });
-}
+const tell = tellAs("chapter-intelligence-page: line");
 
 function Footnote({ children }: { children: string }) {
   return (

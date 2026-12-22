@@ -10,9 +10,10 @@ import {
   normalizeMeetingSections,
   type MeetingSectionKey,
 } from "@repo/validation";
-import { errorCopy } from "./error-copy";
+import { failureLine } from "./error-copy";
 import { useMeetingTemplate, useSetMeetingTemplate } from "./use-meetings";
 import { useMyPermissions } from "./use-user";
+import type { Tell } from "./use-failure-line";
 
 /**
  * Settings › Chapter › Meetings (3F8, #7450): its Rules are the sections
@@ -70,7 +71,7 @@ export function useMeetingSectionsSettings({
   tell,
 }: {
   enabled?: boolean;
-  tell: (line: string) => void;
+  tell: Tell;
 }) {
   const granted = useMyPermissions().data?.permissions;
   const access = meetingSectionsAccess(granted as string[] | undefined);
@@ -98,7 +99,7 @@ export function useMeetingSectionsSettings({
         await set.mutateAsync(meetingSectionsAfter(shown, key, next));
         return true;
       } catch (error) {
-        tell(`${MEETING_SECTIONS_WORDS.failed}. ${errorCopy(error)}`);
+        tell(failureLine(error, MEETING_SECTIONS_WORDS.failed), "failed");
         return false;
       }
     },

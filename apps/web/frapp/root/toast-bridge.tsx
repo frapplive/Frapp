@@ -1,8 +1,12 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { toastLine } from "@repo/validation";
 import { useToast } from "@/lib/hooks/use-toast";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
+
+/** What failed and why, as one line, beside the bridge that joins them. */
+export { toastLine };
 
 /**
  * Draws the plumbing's toasts in the new look (#6450).
@@ -13,7 +17,8 @@ import { toast } from "../ui/toast";
  * draws. The new tree has its own root and never mounts that `Toaster`, so
  * without this a failed edit or a status that didn't save would say
  * nothing. This reads the same store and shows each new toast through the
- * new tree's own `toast`: one line, a title and its description joined.
+ * new tree's own `toast`: one line, a title and its description joined. One
+ * that says something failed (`destructive`) is an error toast (#8544).
  *
  * A toast's action (an Undo element built for today's look) is not carried
  * over; none of the plumbing the new tree opens sends one.
@@ -29,18 +34,10 @@ export function ToastBridge() {
     }
     shown.current = newest.id;
     const line = toastLine(newest.title, newest.description);
-    if (line) toast({ line, track: "toast-bridge: line" });
+    if (!line) return;
+    if (newest.variant === "destructive") {
+      errorToast({ line, track: "toast-bridge: failure" });
+    } else toast({ line, track: "toast-bridge: line" });
   }, [toasts]);
   return null;
-}
-
-/** "Copy failed. Open the channel and copy the address bar." */
-export function toastLine(title: unknown, description: unknown): string {
-  const parts = [title, description]
-    .filter((part): part is string => typeof part === "string")
-    .map((part) => part.trim())
-    .filter(Boolean);
-  const [first = "", second] = parts;
-  if (second === undefined) return first;
-  return /[.!?]$/.test(first) ? `${first} ${second}` : `${first}. ${second}`;
 }

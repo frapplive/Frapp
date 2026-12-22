@@ -38,7 +38,9 @@ vi.mock("@repo/chat-core/chat-client", () => ({
   react: dispatcher("react"),
   unreact: dispatcher("unreact"),
   actOnCard: dispatcher("act"),
-  editMessage: dispatcher("edit"),
+  // It says nothing itself: it rejects with the API's answer (#8544).
+  editMessage: (ctx: object, args: Record<string, unknown>) =>
+    dispatcher("edit")({ ...ctx, onError: () => undefined } as never, args),
   deleteMessage: dispatcher("delete"),
   closePoll: dispatcher("closePoll"),
   closeCard: dispatcher("closeCard"),
@@ -227,12 +229,12 @@ describe("useThreadRowWrites", () => {
     });
   });
 
-  it("rejects a refused edit with the member-facing reason, so the edit keeps its text", async () => {
+  it("rejects a refused edit with the API's answer, so the composer keeps its text and says why", async () => {
     const { hook } = setup(true);
     outcome = "reject";
     await act(async () => {
       await expect(hook.result.current.edit("r1", "late")).rejects.toThrow(
-        "Too late to edit",
+        "refused",
       );
     });
   });

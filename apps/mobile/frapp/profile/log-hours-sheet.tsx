@@ -6,7 +6,7 @@ import {
   usePermissionList,
   useRequestServiceProofUploadUrl,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   emptyLogDraft,
   LOG_HOURS_CHOICES,
@@ -29,6 +29,11 @@ import { color, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
+import {
+  actionFailure,
+  type ActionFailure,
+  useFailureToast,
+} from "../ui/failure-toast";
 import { TextField } from "../ui/field";
 import { Picker } from "../ui/picker";
 import { Sheet } from "../ui/sheet";
@@ -123,7 +128,7 @@ function LogHoursSheet({
   const requestUpload = useRequestServiceProofUploadUrl();
   const create = useCreateServiceEntry();
   const [refusedForProof, setRefusedForProof] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | string | null>(null);
   const [sending, setSending] = useState(false);
 
   const required = proofRequired({
@@ -132,24 +137,24 @@ function LogHoursSheet({
   });
   const unmet = logHoursUnmet(draft, { required, added: proof !== null });
   const edit = (patch: Partial<LogHoursDraft>) => {
-    setProblem(null);
+    setFailure(null);
     onDraft({ ...draft, ...patch });
   };
 
   const pick = async () => {
     const picked = await pickProofPhoto();
     if (picked.status === "picked") {
-      setProblem(null);
+      setFailure(null);
       onProof({ image: picked.image, path: null });
     } else if (picked.status === "refused") {
-      setProblem(picked.reason);
+      setFailure(picked.reason);
     }
   };
 
   const send = async () => {
     if (unmet || sending) return;
     setSending(true);
-    setProblem(null);
+    setFailure(null);
     try {
       let path = proof?.path ?? null;
       if (proof && !path) {
@@ -157,7 +162,7 @@ function LogHoursSheet({
           requestUpload.mutateAsync(body),
         );
         if (uploaded.status === "refused") {
-          setProblem(uploaded.reason);
+          setFailure({ line: uploaded.reason, retry: uploaded.retryable });
           return;
         }
         path = uploaded.storagePath;
@@ -168,24 +173,35 @@ function LogHoursSheet({
       onDone();
     } catch (error) {
       if (receiptRequiredOf(error)) {
+        // The sheet asks for the photo from here on, and Send waits for it.
         setRefusedForProof(true);
-        setProblem(WORDS.unmetProof);
+        setFailure(`${WORDS.sendFailed}. ${WORDS.unmetProof}.`);
       } else {
         // A path the API turned down can't win again: the next Send
         // uploads the photo afresh.
         if (proof && proofPathRefusedOf(error))
           onProof({ ...proof, path: null });
-        setProblem(`${WORDS.sendFailed}. ${errorCopy(error)}`);
+        setFailure(actionFailure(error, failureLine(error, WORDS.sendFailed)));
       }
     } finally {
       setSending(false);
     }
   };
+  useFailureToast(failure, {
+    track: "log-hours: not sent",
+    retry: () => void send(),
+  });
 
   return (
     <Sheet
       open={open}
-      onClose={() => (sending ? undefined : onClose())}
+      onClose={() => {
+        if (sending) return;
+        // The sheet stays mounted while it is closed, so its failure goes
+        // with it.
+        setFailure(null);
+        onClose();
+      }}
       title={WORDS.logTitle}
       // The draft lives in `useLogHoursSheet` and survives a close, so a
       // close loses nothing and asks nothing.
@@ -261,11 +277,6 @@ function LogHoursSheet({
             {required ? <Chip label={WORDS.required} /> : null}
           </View>
         </View>
-        {problem ? (
-          <Text accessibilityLiveRegion="polite" style={styles.problem}>
-            {problem}
-          </Text>
-        ) : null}
       </View>
     </Sheet>
   );
@@ -288,5 +299,4 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space[2],
   },
-  problem: { ...text("meta"), color: color.bad },
 });

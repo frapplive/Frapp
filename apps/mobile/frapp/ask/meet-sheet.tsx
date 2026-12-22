@@ -1,12 +1,17 @@
 import { useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
-import { errorCopy, useFrappAiChoice } from "@repo/hooks";
+import { useFrappAiChoice, failureLine } from "@repo/hooks";
 import { useAiConsentPrompt } from "@repo/hooks/ai-consent-prompt";
 import { FRAPP_AI_COPY, joinNames } from "@repo/validation";
 import { PRIVACY_LINK } from "@/lib/more/legal";
 import { color, font, space, text } from "../theme";
 import { Button } from "../ui/button";
+import {
+  actionFailure,
+  useFailureToast,
+  type ActionFailure,
+} from "../ui/failure-toast";
 import { Sheet } from "../ui/sheet";
 
 /**
@@ -32,29 +37,40 @@ function MeetSheet({
   onDismiss: () => void;
 }) {
   const choice = useFrappAiChoice();
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<
+    (ActionFailure & { on: boolean }) | null
+  >(null);
   const [pending, setPending] = useState<"on" | "off" | null>(null);
   // Each opening starts clean: a save that failed last time isn't news now.
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) setError(null);
+    setFailure(null);
   }
 
   async function submit(on: boolean) {
     if (pending !== null) return;
-    setError(null);
+    setFailure(null);
     setPending(on ? "on" : "off");
     try {
       if (on) await choice.turnOn();
       else await choice.notNow();
       onAnswered(on);
-    } catch (failure) {
-      setError(errorCopy(failure, FRAPP_AI_COPY.saveFailed));
+    } catch (error) {
+      setFailure({
+        ...actionFailure(error, failureLine(error, FRAPP_AI_COPY.saveFailed)),
+        on,
+      });
     } finally {
       setPending(null);
     }
   }
+  useFailureToast(failure, {
+    track: "Meet Frapp Intelligence: save failed",
+    retry: () => {
+      if (failure) void submit(failure.on);
+    },
+  });
 
   return (
     <Sheet
@@ -106,11 +122,6 @@ function MeetSheet({
         </Text>
         {/* Ask's own page keeps its chats (#7369), so it says so here. */}
         <Text style={styles.disclosure}>{FRAPP_AI_COPY.history}</Text>
-        {error ? (
-          <Text accessibilityRole="alert" style={styles.error}>
-            {error}
-          </Text>
-        ) : null}
       </View>
     </Sheet>
   );
@@ -155,5 +166,4 @@ const styles = StyleSheet.create({
     color: color.text,
     textDecorationLine: "underline",
   },
-  error: { ...text("meta"), color: color.bad },
 });

@@ -217,25 +217,19 @@ export function useThreadRowWrites({
       mentionPicks?: readonly MentionPick[],
       rolePicks?: readonly MentionRolePick[],
     ) => {
-      const failure = "Couldn't edit message. Try again.";
+      const failure = "Couldn't edit message.";
       if (!ctx) throw new MemberFacingError(failure);
       await settle(
         messageId,
-        withFailureMessage(
-          (onError) =>
-            editMessage(
-              { ...ctx, onError },
-              {
-                channelId,
-                messageId,
-                content,
-                threadRootId: targetOf(messageId),
-                mentionPicks,
-                rolePicks,
-              },
-            ),
-          failure,
-        ),
+        // Rejects with the API's answer, as the channel's edit does.
+        editMessage(ctx, {
+          channelId,
+          messageId,
+          content,
+          threadRootId: targetOf(messageId),
+          mentionPicks,
+          rolePicks,
+        }),
       );
     },
     [ctx, channelId, targetOf, settle],
@@ -243,7 +237,7 @@ export function useThreadRowWrites({
 
   const remove = useCallback(
     async (messageId: string) => {
-      const failure = "Couldn't delete message. Try again.";
+      const failure = "Couldn't delete message.";
       if (!ctx) throw new MemberFacingError(failure);
       await settle(
         messageId,
@@ -262,7 +256,7 @@ export function useThreadRowWrites({
 
   const removePreview = useCallback(
     async (messageId: string) => {
-      const failure = "Couldn't remove preview. Try again.";
+      const failure = "Couldn't remove preview.";
       if (!ctx) throw new MemberFacingError(failure);
       await settle(
         messageId,
@@ -282,9 +276,7 @@ export function useThreadRowWrites({
   const flag = useCallback(
     async (messageId: string, next: ChatMessageFlag | null) => {
       // The channel's words (`useChatChannel().flag`).
-      const failure = next
-        ? "Couldn't flag message. Try again."
-        : "Couldn't remove flag. Try again.";
+      const failure = next ? "Couldn't flag message." : "Couldn't remove flag.";
       if (!ctx) throw new MemberFacingError(failure);
       await settle(
         messageId,
@@ -308,7 +300,7 @@ export function useThreadRowWrites({
 
   const closePoll = useCallback(
     async (messageId: string) => {
-      const failure = "Couldn't close poll. Try again.";
+      const failure = "Couldn't close poll.";
       if (!ctx) throw new MemberFacingError(failure);
       await settle(
         messageId,

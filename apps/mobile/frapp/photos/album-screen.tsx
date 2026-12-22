@@ -11,7 +11,7 @@ import {
   type AlbumPhoto,
   type PhotoAlbum,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   MESSAGE_WORDS,
   CONTROL_WORDS,
@@ -19,24 +19,22 @@ import {
   photoCountLabel,
   PHOTOS_COPY,
   PHOTOS_WRITE_FAILED,
-  photosFailure,
   removeAlbumPhotoConfirm,
   type PhotosWrite,
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { CAMERA_ROLL_NAME } from "@/lib/save-photos";
-import { useSavePhotos, type SaveState } from "@/lib/use-save-photos";
 import { color, opacity, radius, size, space, text } from "../theme";
 import { ActionBar } from "../ui/action-bar";
 import { copyImage, useCopyImageAction } from "../ui/copy-image";
 import { Header } from "../ui/header";
 import { LongPress, type MenuEntry } from "../ui/menu";
 import { PhotoPages, type PhotoPage } from "../ui/photo-pages";
-import { PhotoSaveLine, savePhotoAction } from "../ui/photo-save";
+import { savePhotoAction, usePhotoSaver } from "../ui/photo-save";
 import { Screen } from "../ui/screen";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { AddPhotosSheet } from "./add-photos-sheet";
 import {
   AlbumTitleDialog,
@@ -140,7 +138,7 @@ function AlbumPage({
   const removePhoto = useRemoveAlbumPhoto();
   const deleteAlbum = useDeletePhotoAlbum();
   const { writeBlockedReason } = useConnection();
-  const saver = useSavePhotos();
+  const saver = usePhotoSaver();
   const [adding, setAdding] = useState(false);
   const [asking, setAsking] = useState<AlbumTitleAsk | null>(null);
   const [confirming, setConfirming] = useState<ConfirmAsk | null>(null);
@@ -164,17 +162,12 @@ function AlbumPage({
   const saveAllKey = `album:${album.id}`;
   // One key per photo, so saving one never waits on, or drops, another.
   const saveOneKey = (photo: AlbumPhoto) => `album-photo:${photo.id}`;
-  useSaveToasts([
-    saver.stateFor(saveAllKey),
-    ...photos.map((photo) => saver.stateFor(saveOneKey(photo))),
-  ]);
 
   const failed = (what: PhotosWrite, error: unknown) =>
-    toast({
-      line: photosFailure(
-        PHOTOS_WRITE_FAILED[what],
-        errorCopy(error, undefined, { serverWritesForMembers: true }),
-      ),
+    errorToast({
+      line: failureLine(error, PHOTOS_WRITE_FAILED[what], {
+        serverWritesForMembers: true,
+      }),
       track: "album-screen: photos failure",
     });
 
@@ -411,7 +404,6 @@ function AlbumPage({
           copy,
           savePhotoAction(saver, shown?.id ?? null, shown ? [shown] : []),
         ].filter((action) => action !== null)}
-        note={<PhotoSaveLine state={shown ? saver.stateFor(shown.id) : null} />}
       />
       <AddPhotosSheet
         open={adding}
@@ -426,35 +418,6 @@ function AlbumPage({
       <ConfirmDialog ask={confirming} onClose={() => setConfirming(null)} />
     </Screen>
   );
-}
-
-/**
- * How a save from the grid went, said once per save as a toast: "Saved 12
- * photos to Photos", or why it didn't (`saveMessage`). A save that starts
- * again under the same key is said again when it ends, even in the same
- * words.
- */
-function useSaveToasts(states: readonly (SaveState | null)[]) {
-  // What was last said for each key; a key that is saving again is cleared.
-  const said = useRef(new Map<string, string>());
-  const entries = states
-    .filter((state): state is SaveState => state !== null)
-    .map((state) => `${state.key}\n${state.message ?? ""}`);
-  const key = entries.join("\u0000");
-  useEffect(() => {
-    for (const entry of key ? key.split("\u0000") : []) {
-      const at = entry.indexOf("\n");
-      const saveKey = entry.slice(0, at);
-      const message = entry.slice(at + 1);
-      if (!message) {
-        said.current.delete(saveKey);
-        continue;
-      }
-      if (said.current.get(saveKey) === message) continue;
-      said.current.set(saveKey, message);
-      toast({ line: message, track: "album-screen: message" });
-    }
-  }, [key]);
 }
 
 /** An album loading: three lines of grey squares in the grid's own places. */

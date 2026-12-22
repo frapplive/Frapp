@@ -15,6 +15,8 @@ import type { PhotoAction } from "./photo-pages";
  */
 const h = vi.hoisted(() => ({
   toasts: [] as string[],
+  /** The last error toast's Try again. */
+  retry: undefined as (() => void) | undefined,
   events: [] as [string, Record<string, unknown>][],
 }));
 vi.mock("react-native", async () => {
@@ -23,6 +25,10 @@ vi.mock("react-native", async () => {
 });
 vi.mock("./toast", () => ({
   toast: (message: { line: string }) => h.toasts.push(message.line),
+  errorToast: (message: { line: string; retry?: () => void }) => {
+    h.toasts.push(message.line);
+    h.retry = message.retry;
+  },
 }));
 vi.mock("@repo/observability/identified-posthog", () => ({
   captureUiEvent: (event: string, properties: Record<string, unknown>) =>
@@ -144,6 +150,18 @@ describe("copyImage", () => {
       ["copied", { target: "Copy Image", ok: false, why }],
     ]);
     expect(JSON.stringify(h.events)).not.toContain("token");
+  });
+
+  it("copies the photo again from the failure's Try again", async () => {
+    setImage.mockRejectedValueOnce(new Error("no"));
+    await copyImage(PHOTO);
+    h.retry!();
+    await vi.waitFor(() =>
+      expect(h.toasts).toEqual([
+        PHOTOS_COPY.copyImageFailed,
+        PHOTOS_COPY.imageCopied,
+      ]),
+    );
   });
 
   it("copies once for two presses while the photo is on its way", async () => {

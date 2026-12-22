@@ -40,7 +40,7 @@ import { SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { PledgeClassesScreen } from "./members-classes";
 import { MemberFieldsScreen } from "./members-fields";
 import {
@@ -50,9 +50,7 @@ import {
 } from "./members-parts";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
-function say(line: string) {
-  toast({ line, track: "members-screen: line" });
-}
+const say = tellAs("members-screen: line");
 
 /**
  * Settings › Chapter › Members and invites on the phone (3F6, #7448;

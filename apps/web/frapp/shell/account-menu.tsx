@@ -14,7 +14,7 @@ import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { useConfirmDropUploads } from "./confirm-drop-uploads";
 import { UnreadDot } from "./count";
 import { ownStatusEntries, useOwnStatus } from "./own-status";
@@ -74,7 +74,7 @@ export function AccountMenu({
       if (!agreed) return;
       void signOutCurrentSession().then(
         () => window.location.assign(SIGN_IN_PATH),
-        () => toast({ line: TERMS_PROMPT_COPY.signOutFailed }),
+        () => errorToast({ line: TERMS_PROMPT_COPY.signOutFailed }),
       );
     });
   };

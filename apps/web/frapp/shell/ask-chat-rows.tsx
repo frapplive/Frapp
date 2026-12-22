@@ -14,7 +14,7 @@ import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
 import { FOCUS_CLASS } from "../ui/focus";
 import { pressAttributes } from "../ui/press-name";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { Wordmark } from "../ui/wordmark";
 import { PAGE_PATHS } from "./pages";
 import { IndentedRow } from "./thread-rows";
@@ -49,7 +49,7 @@ function AskChatRowsInner() {
     host?.showChat();
     if (pathname !== PAGE_PATHS.ask) host?.setPanel(true);
   };
-  const opener = useOpenAskConversation((chat) => {
+  const { failure, start } = useOpenAskConversation((chat) => {
     open(chat);
     showAsk();
   });
@@ -61,17 +61,19 @@ function AskChatRowsInner() {
       showAsk();
       return;
     }
-    void opener.start(id);
+    void start(id);
   };
 
   useEffect(() => {
-    if (!opener.failure) return;
-    toast({
-      line: opener.failure.gone
-        ? ASK_HISTORY_COPY.gone
-        : ASK_HISTORY_COPY.openFailed,
+    if (!failure) return;
+    const { id, gone } = failure;
+    errorToast({
+      line: gone ? ASK_HISTORY_COPY.gone : ASK_HISTORY_COPY.openFailed,
+      track: "ask-chat-rows: thread didn't open",
+      // A deleted thread can't open on a second try.
+      retry: gone ? undefined : () => void start(id),
     });
-  }, [opener.failure]);
+  }, [failure, start]);
 
   const fiOpen = pathname === PAGE_PATHS.ask || !!host?.panel;
   const openThreadListed =

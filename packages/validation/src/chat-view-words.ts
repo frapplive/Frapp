@@ -38,6 +38,7 @@ export const MESSAGE_MENU_WORDS = {
   pin: "Pin to the channel",
   unpin: "Unpin",
   markUnread: "Mark unread from here",
+  markUnreadFailed: "Couldn't mark it unread.",
   copyLink: "Copy link",
   /** Asks where, then opens that conversation with the message waiting (#6524). */
   forward: "Forward",
@@ -67,6 +68,7 @@ export const MESSAGE_MENU_WORDS = {
 
 /** Remind me's own day and time: a short dialog (R6Menu). */
 export const REMINDER_WORDS = {
+  failed: "Couldn't set the reminder.",
   title: "Remind me",
   day: "Day",
   time: "Time",
@@ -150,7 +152,7 @@ export const MESSAGE_WORDS = {
   photoGoTo: "Go to message",
   /** The phone viewer's Share (#8280): the system's share sheet, with the photo. */
   photoShare: "Share",
-  photoShareFailed: "Couldn't share the photo. Try again.",
+  photoShareFailed: "Couldn't share the photo.",
   /** A thumbnail under the photo viewer: "Photo 2 of 3". */
   showPhoto: (place: number, total: number) => `Photo ${place} of ${total}`,
   /** The same, for a video's thumbnail (#8280). */
@@ -193,7 +195,7 @@ export const MESSAGE_WORDS = {
   playGifAction: "Play GIF",
   pauseGifAction: "Pause GIF",
   /** A message's file whose link wouldn't open. */
-  fileOpenFailed: "Couldn't open that file. Try again.",
+  fileOpenFailed: "Couldn't open that file.",
   /** The row that holds back messages from a member you blocked. */
   hiddenCount: (count: number) =>
     count === 1
@@ -397,7 +399,7 @@ export const EVENT_INVITE_WORDS = {
   done: "Done",
   /** After the write; the line under the card clears on its own. */
   invited: (who: string) => `Invited ${who}`,
-  failed: "Couldn't invite them. Try again.",
+  failed: "Couldn't invite them.",
 } as const;
 
 /** The emoji picker, for a reaction or the composer. */
@@ -512,7 +514,7 @@ export const SLASH_WORDS = {
   writeAs: (token: string, usage: string) => `Write it as /${token} ${usage}`,
   /** A role that can't make the thing a form would open for. */
   cantMake: (token: string) => `Your role can't use /${token}`,
-  didntRun: (token: string) => `/${token} didn't run. Try again.`,
+  didntRun: (token: string) => `/${token} didn't run.`,
   /** The answer was lost, so it may or may not have run. */
   unconfirmed: (token: string) =>
     `Couldn't confirm /${token} ran. Check before you send it again.`,
@@ -570,16 +572,26 @@ export const COMPOSER_WORDS = {
   /** Send, greyed while a photo is still on its way up. */
   stillUploading: "Photos uploading",
   /**
-   * Over the box, and Send's reason, while a photo that didn't upload waits
-   * in it (the phone keeps one to try again, #8179).
+   * The error toast, and Send's reason, while photos or files that didn't
+   * upload wait in the box with their retry marks (#8179, #8544).
    */
   photosFailed: (count: number) =>
-    count === 1
-      ? "A photo didn't upload. Tap it to try again, or remove it."
-      : "Some photos didn't upload. Tap them to try again, or remove them.",
+    count === 1 ? "A photo didn't upload" : `${count} photos didn't upload`,
+  /** An edit that didn't save, and a forward that didn't go (#8544). */
+  editFailed: "Couldn't save your edit",
+  /** A message or a GIF the app couldn't hand to its outbox. */
+  sendFailed: "Your message didn't send.",
+  gifFailed: "Your GIF didn't send.",
+  forwardFailed: "Couldn't forward",
+  /** The same, on web, where a document can wait beside the photos. */
+  filesFailed: (count: number) =>
+    count === 1 ? "A file didn't upload" : `${count} files didn't upload`,
   /** Over the conversation while files are held above it. */
   dropHere: "Drop to add to the message",
   uploadFailed: (name: string) => `${name} didn't upload`,
+  /** Beside one that was refused, in the same toast (#8544). */
+  moreFailed: (count: number) =>
+    count === 1 ? "Another didn't upload" : `${count} more didn't upload`,
   tooLarge: (limit: string) => `Photos and files can be up to ${limit}`,
   videoTooLarge: (limit: string) => `Videos can be up to ${limit}`,
   videoUnplayable: "This browser can't play this video, so it can't be sent",
@@ -656,7 +668,7 @@ export const CREATE_CARD_WORDS = {
   needsOptions: "Add two options first",
   /** Beside a plus row whose form holds a kept draft. */
   draft: "Draft",
-  postFailed: "That didn't post. Try again.",
+  postFailed: "That didn't post.",
   /** The answer was lost, so it may or may not have been made. */
   eventUnconfirmed:
     "Couldn't confirm the event was created. Check the calendar before you create it again.",
@@ -703,7 +715,7 @@ export const NEW_MESSAGE_WORDS = {
   /** Starting a conversation needs the connection: nothing waits offline. */
   offline:
     "You're offline. You can start a conversation once you're back online.",
-  startFailed: "Couldn't start the conversation. Try again.",
+  startFailed: "Couldn't start the conversation.",
   /** The pencil while a message started earlier is still kept. */
   draftKept: "New message, draft kept",
   /** For a screen reader, as the list under the field changes. */
@@ -745,9 +757,9 @@ export const CONVERSATION_MENU_WORDS = {
   leaveTitle: "Leave this conversation?",
   leaveLine:
     "It leaves your list and you stop getting its messages. Nobody can add you back.",
-  leaveFailed: "Couldn't leave the conversation. Try again.",
+  leaveFailed: "Couldn't leave the conversation.",
   /** Opening a hidden conversation again brings it back to the list. */
-  reopenFailed: "Couldn't open the conversation. Try again.",
+  reopenFailed: "Couldn't open the conversation.",
   /**
    * A group's first row (R15Messages, "A group conversation"; #7220), as
    * iMessage's and WhatsApp's group info open with the group's name. Any
@@ -773,7 +785,7 @@ export const CONVERSATION_MENU_WORDS = {
     "Everyone else has left, so this conversation can't be renamed.",
   /** The viewer left it on another device since opening it. */
   nameLeft: "You're no longer in this conversation, so you can't rename it.",
-  nameFailed: "Couldn't rename the conversation. Try again.",
+  nameFailed: "Couldn't rename the conversation.",
 } as const;
 
 /**
@@ -814,7 +826,7 @@ export const SIDE_PANE_WORDS = {
   /** The thread's "...": whether its replies notify you. */
   follow: "Follow the thread",
   unfollow: "Stop following the thread",
-  followFailed: "Couldn't change the thread. Try again.",
+  followFailed: "Couldn't change the thread.",
   /** A reply that didn't send, with its reason after (today's thread). */
   replyNotSent: "Your reply didn't send.",
   /** Thread replies have no outbox, so the box waits for the connection. */
@@ -874,13 +886,13 @@ export const SIDE_PANE_WORDS = {
     count === 1
       ? "1 pinned message from a member you blocked is hidden."
       : `${count} pinned messages from members you blocked are hidden.`,
-  unpinFailed: "Couldn't unpin the message. Try again.",
+  unpinFailed: "Couldn't unpin the message.",
   /** The pinned list's toast after Unpin, which offers Undo. */
   unpinned: "Unpinned",
   /** Unpin's Undo, once it lands (pressed, or Ctrl+Z on another screen). */
   repinned: "Pinned again",
   /** Its Undo, when the pin couldn't go back. */
-  repinFailed: "Couldn't pin the message again. Try again.",
+  repinFailed: "Couldn't pin the message again.",
 
   /**
    * A channel's details (R15Messages), from the three dots in its header:
@@ -890,9 +902,9 @@ export const SIDE_PANE_WORDS = {
   /** The three dots, named for their channel: "Details of # Brothers". */
   detailsOf: (title: string) => `Details of ${title}`,
   notifications: "Notifications",
-  notificationsFailed: "Couldn't change the notifications. Try again.",
+  notificationsFailed: "Couldn't change the notifications.",
   pinToTop: "Pinned to the top of your list",
-  pinToTopFailed: "Couldn't change your list. Try again.",
+  pinToTopFailed: "Couldn't change your list.",
   theChannel: "The channel",
   whoCanSee: "Who can see",
   whoCanPost: "Who can post",
@@ -943,7 +955,7 @@ export const MORE_CARD_WORDS = {
   exporting: "Exporting…",
   exportHint: "Shares who signed up as a spreadsheet file.",
   exportTitle: "Export sign-ups",
-  exportFailed: "Couldn't export. Try again in a moment.",
+  exportFailed: "Couldn't export.",
   /** A sign-up holder the roster can't name. */
   aMember: "A member",
   /** The service-hours sentence: "Maya logged 2h on Dec 3, 2026". */
@@ -954,8 +966,8 @@ export const MORE_CARD_WORDS = {
   leave: "Leave",
   joinRole: (name: string) => `Join ${name}`,
   leaveRole: (name: string) => `Leave ${name}`,
-  joinFailed: (name: string) => `Couldn't join ${name}. Try again.`,
-  leaveFailed: (name: string) => `Couldn't leave ${name}. Try again.`,
+  joinFailed: (name: string) => `Couldn't join ${name}.`,
+  leaveFailed: (name: string) => `Couldn't leave ${name}.`,
   rolesLoading: "Loading roles…",
   rolesFailed: "Couldn't load these roles.",
   rolesGone: "These roles are gone.",

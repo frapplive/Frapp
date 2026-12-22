@@ -18,7 +18,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { RadioGroup, RadioRow } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /**
  * New minutes over Resources' Minutes folder (#7713), at
@@ -42,7 +42,7 @@ export function NewMinutesPane({ onBack }: { onBack: () => void }) {
   const actions = useNewMinutesActions(choices, {
     onStarted: (id) => router.replace(minutesEditorWebHref(id)),
     onOpen: (opening) => router.replace(minutesOpeningWebHref(opening)),
-    onFailed: (line) => toast({ line, track: "new-minutes: line" }),
+    onFailed: (line) => errorToast({ line, track: "new-minutes: line" }),
   });
 
   let body;

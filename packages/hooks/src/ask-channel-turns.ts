@@ -225,7 +225,9 @@ export function useAskPostStage({
     setStaged(null);
   }, [cancelFlow]);
   const shownTurn = staged ? turn : null;
-  const { stage: phase, restricted, changed, error } = flow;
+  const { stage: phase, restricted, changed } = flow;
+  // A check that failed is about the turn it was for: no turn, no failure.
+  const failure = staged ? flow.failure : null;
   return useMemo(
     () => ({
       turnId: stagedId,
@@ -234,7 +236,7 @@ export function useAskPostStage({
         stage: phase,
         restricted,
         changed,
-        error,
+        failure,
         start,
         confirm,
         cancel: cancelFlow,
@@ -249,7 +251,7 @@ export function useAskPostStage({
       phase,
       restricted,
       changed,
-      error,
+      failure,
       start,
       confirm,
       cancelFlow,
@@ -271,7 +273,7 @@ export function useAskPostStage({
  * - `none`: nothing to post.
  */
 export type AskTurnPostState =
-  | { kind: "post"; error: string | null }
+  | { kind: "post" }
   | { kind: "checking" }
   | { kind: "waiting" }
   | { kind: "stays"; reason: string }
@@ -284,7 +286,7 @@ export function askTurnPostState(
   const offer = askChannelPostOffer(exchange);
   if (offer.kind === "stays") return offer;
   if (offer.kind === "none" || !stage) return { kind: "none" };
-  if (stage.turnId !== exchange.id) return { kind: "post", error: null };
+  if (stage.turnId !== exchange.id) return { kind: "post" };
   switch (stage.flow.stage) {
     case "checking":
       return { kind: "checking" };
@@ -292,8 +294,8 @@ export function askTurnPostState(
     case "posting":
       return { kind: "waiting" };
     case "idle":
-      // The check failed (or hasn't started): the action is back, with why.
-      return { kind: "post", error: stage.flow.error };
+      // The check failed (or hasn't started): the action is back.
+      return { kind: "post" };
   }
 }
 
@@ -310,7 +312,7 @@ export function askStagedLine(answer: AskAnswer | null | undefined): string {
 
 /** What a composer draws and does for an answer waiting in its strip. */
 export interface AskPostInComposer {
-  /** Under the answer's line: what posting does, what not everyone can open, why it stopped. */
+  /** Under the answer's line: what posting does and what not everyone can open. */
   lines: readonly string[];
   warned: boolean;
   posting: boolean;
@@ -421,7 +423,6 @@ export function useAskPostInComposer({
     warned
       ? `${ASK_POST_COPY.warning}: ${askPostRestrictedList(flow.restricted)}.`
       : null,
-    flow.error,
   ].filter((line): line is string => Boolean(line));
   return {
     askPost: { lines, warned, posting: flow.stage === "posting", post },

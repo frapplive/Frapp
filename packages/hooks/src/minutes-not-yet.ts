@@ -18,6 +18,8 @@ import {
   readMeetingContent,
 } from "@repo/validation";
 import { useMeetingsOn } from "./chapter-gates";
+import { canTryAgain, failureLine } from "./error-copy";
+import { actionFailure, type ActionFailure } from "./use-failure-line";
 import { meetingDraftRefusal } from "./meeting-transcript";
 import { useActiveChapterId } from "./use-frapp-client";
 import { useNotesAutosave } from "./notes-autosave";
@@ -181,6 +183,10 @@ export function useMinutesNotYet(eventId: string): MinutesNotYet {
   return { status: "hidden" };
 }
 
+/** A press on the start card that failed, and which one, to do it again. */
+export type MinutesStartFailure = ActionFailure &
+  ({ of: "start" | "draft" } | { of: "note-taker"; userId: string });
+
 /** What the start card draws and does, for one event. */
 export interface MinutesStartCard {
   /** The notes as typed, saved as typing rests. */
@@ -219,8 +225,15 @@ export interface MinutesStartCard {
   /** Started minutes' id, once there are some. */
   meetingId: string | null;
   starting: boolean;
-  /** The line to show when something failed; the notes stay. */
+  /**
+   * What stops Draft the minutes, said on the card: the notes as they stand,
+   * or why the last draft came to nothing. The notes stay.
+   */
   problem: string | null;
+  /** The press that failed, for the error toast. */
+  failure: MinutesStartFailure | null;
+  /** Does what failed again. */
+  retry: () => void;
   clearProblem: () => void;
 }
 
@@ -281,6 +294,7 @@ export function useMinutesStartCard({
   const addTaker = useAddMeetingNoteTaker();
   const names = useMemberDisplayNames();
   const [problem, setProblem] = useState<string | null>(null);
+  const [failed, setFailed] = useState<MinutesStartFailure | null>(null);
   const [addingTranscript, setAddingTranscript] = useState(false);
   const [startPromise, setStartPromise] = useState<Promise<string | null> | null>(
     null,
@@ -292,9 +306,15 @@ export function useMinutesStartCard({
   const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
 
-  function ensureStarted(): Promise<string | null> {
+  /** `of` is the press it is for, which Try again repeats. */
+  function ensureStarted(
+    of: { of: "start" | "draft" } | { of: "note-taker"; userId: string } = {
+      of: "start",
+    },
+  ): Promise<string | null> {
     if (meetingId) return Promise.resolve(meetingId);
     if (startPromise) return startPromise;
+    setFailed(null);
     const run = start({ kind: "event", event: { id: eventId, name: eventName } })
       .then(async (started) => {
         setStartedId(started.id);
@@ -314,13 +334,17 @@ export function useMinutesStartCard({
             queryKey: ["meetings", chapterId],
           });
         }
-        setProblem(
-          already
+        setFailed({
+          ...of,
+          line: already
             ? MINUTES_NOT_YET_COPY.alreadyStarted
             : error instanceof MinutesStartError
               ? error.message
               : MINUTES_NOT_YET_COPY.startFailed,
-        );
+          retry:
+            !already &&
+            canTryAgain(error instanceof MinutesStartError ? error.cause : error),
+        });
         return null;
       });
     setStartPromise(run);
@@ -334,7 +358,7 @@ export function useMinutesStartCard({
     .map((taker) => names.nameFor(taker.user_id) ?? taker.display_name);
   const draftState = draftRead.data;
   const drafting = draftState?.status === "drafting" || requestDraft.isPending;
-  const failure =
+  const draftFailure =
     draftState?.status === "failed" && isMeetingDraftFailure(draftState.failure)
       ? (draftState.failure_message ??
         MEETING_DRAFT_FAILURE_COPY[draftState.failure])
@@ -359,15 +383,20 @@ export function useMinutesStartCard({
         setProblem(MEETING_NOTES_COPY.tooLong(MEETING_NOTES_MAX_LENGTH, text.length));
         return;
       }
-      const id = await ensureStarted();
+      setProblem(null);
+      setFailed(null);
+      const id = await ensureStarted({ of: "draft" });
       if (!id) return;
       if (!(await autosave.flush(id))) return;
       const fresh = (await meetingRead.refetch()).data;
       if (!fresh) {
-        setProblem(MEETING_NOTES_COPY.startFailed);
+        setFailed({
+          of: "draft",
+          line: MEETING_NOTES_COPY.startFailed,
+          retry: true,
+        });
         return;
       }
-      setProblem(null);
       try {
         await requestDraft.mutateAsync({
           id,
@@ -378,8 +407,31 @@ export function useMinutesStartCard({
           },
         });
       } catch (error) {
-        setProblem(meetingDraftRefusal(error));
+        setFailed({
+          of: "draft",
+          ...actionFailure(error, meetingDraftRefusal(error)),
+        });
       }
+  }
+
+  async function addNoteTaker(userId: string): Promise<boolean> {
+    setFailed(null);
+    const id = await ensureStarted({ of: "note-taker", userId });
+    if (!id) return false;
+    try {
+      await addTaker.mutateAsync({ id, userId });
+      return true;
+    } catch (error) {
+      setFailed({
+        of: "note-taker",
+        userId,
+        ...actionFailure(
+          error,
+          failureLine(error, MINUTES_NOT_YET_COPY.addNoteTakerFailed),
+        ),
+      });
+      return false;
+    }
   }
 
   return {
@@ -426,21 +478,20 @@ export function useMinutesStartCard({
     others,
     noteTakersLine: MINUTES_NOT_YET_COPY.noteTakersLine(others),
     canAddNoteTaker: role === "author" && (notesRead.data?.can_add ?? !givenId),
-    addNoteTaker: async (userId) => {
-      const id = await ensureStarted();
-      if (!id) return false;
-      try {
-        await addTaker.mutateAsync({ id, userId });
-        return true;
-      } catch {
-        setProblem(MINUTES_NOT_YET_COPY.addNoteTakerFailed);
-        return false;
-      }
-    },
+    addNoteTaker,
     takerIds: takers.map((taker) => taker.user_id),
     meetingId,
     starting,
-    problem: problem ?? failure,
-    clearProblem: () => setProblem(null),
+    problem: problem ?? draftFailure,
+    failure: failed,
+    retry: () => {
+      if (failed?.of === "note-taker") void addNoteTaker(failed.userId);
+      else if (failed?.of === "draft") void draftFrom(autosave.text);
+      else void ensureStarted();
+    },
+    clearProblem: () => {
+      setProblem(null);
+      setFailed(null);
+    },
   };
 }

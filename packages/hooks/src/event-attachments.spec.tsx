@@ -74,7 +74,7 @@ function setup({
   send?: SendAttachment<string>;
   client?: unknown;
 } = {}) {
-  const say = { line: vi.fn(), undo: vi.fn() };
+  const say = { failed: vi.fn(), undo: vi.fn() };
   const held = { links, flush: vi.fn(async () => undefined) };
   const view = renderHook(
     () =>
@@ -170,7 +170,7 @@ describe("useEventAttachments: the rows", () => {
     expect(result.current.full).toBe(true);
     act(() => say.undo.mock.calls[0]![2]());
     expect(held.links).toHaveLength(10);
-    expect(say.line.mock.calls[0]![0]).toBe("Couldn't attach Venues");
+    expect(say.failed.mock.calls[0]![0]).toBe("Couldn't attach Venues.");
   });
 
   it("takes no files in a chapter without Documents", () => {
@@ -217,7 +217,7 @@ describe("useEventAttachments: a file on its way up", () => {
     await waitFor(() =>
       expect(result.current.uploads[0]?.state).toBe("failed"),
     );
-    expect(say.line).toHaveBeenCalledWith(
+    expect(say.failed).toHaveBeenCalledWith(
       "The event is over",
       "event-attachments: refused",
     );
@@ -317,6 +317,24 @@ describe("useEventAttachments: a file on its way up", () => {
     );
   });
 
+  it("tries an Undo again after leaving, when the save got no answer", async () => {
+    const client = server([WEB]);
+    const { result, say, unmount } = setup({ links: [DOC, WEB], client });
+    act(() => result.current.remove(result.current.rows[0]!));
+    unmount();
+    client.PATCH.mockResolvedValueOnce({
+      error: { statusCode: 500 },
+    } as never);
+    say.undo.mock.calls[0]![2]();
+    await waitFor(() => expect(say.failed).toHaveBeenCalledOnce());
+    const [line, , again] = say.failed.mock.calls[0]!;
+    expect(line).toMatch(/^Couldn't attach .+\.$/);
+    again();
+    await waitFor(() =>
+      expect(client.kept.links).toMatchObject([{ id: "l1" }, { id: "l2" }]),
+    );
+  });
+
   it("says so when the event filled up after the page was left", async () => {
     const full = Array.from({ length: 10 }, (_, at): FrappLink => ({
       ...WEB,
@@ -333,8 +351,10 @@ describe("useEventAttachments: a file on its way up", () => {
     unmount();
     land({ documentId: "d1" });
     await waitFor(() =>
-      expect(say.line.mock.calls[0]?.[0]).toBe("Couldn't attach One"),
+      expect(say.failed.mock.calls[0]?.[0]).toBe("Couldn't attach One."),
     );
+    // Trying again can't make room.
+    expect(say.failed.mock.calls[0]?.[2]).toBeUndefined();
     expect(client.PATCH).not.toHaveBeenCalled();
   });
 });

@@ -33,7 +33,7 @@ import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 
 /**
@@ -82,7 +82,7 @@ const MARKS: Readonly<Record<SignInMethodKey, ReactNode>> = {
 function SignInMethods() {
   // How a Link round trip ended, said once (`lib/linked-apps/returns.ts`).
   useSignInLinkReturn(({ label, failure }) =>
-    toast({
+    (failure ? errorToast : toast)({
       line: failure
         ? `${SIGN_IN_LINK_COPY.linkFailedTitle(label)}. ${describeIdentityLinkError({ code: failure }, label)}`
         : SIGN_IN_LINK_COPY.linked(label),
@@ -120,7 +120,7 @@ function SignInMethods() {
       failure = error;
     }
     setBusy(null);
-    toast({
+    errorToast({
       line: `${SIGN_IN_LINK_COPY.linkFailedTitle(label)}. ${describeIdentityLinkError(failure, label)}`,
       track: "account-page: link failed title",
     });
@@ -139,7 +139,7 @@ function SignInMethods() {
         track: "account-page: unlinked",
       });
     } catch (error) {
-      toast({
+      errorToast({
         line: `${SIGN_IN_LINK_COPY.unlinkFailedTitle(method.label)}. ${describeIdentityLinkError(error, method.label)}`,
         track: "account-page: unlink failed title",
       });
@@ -268,7 +268,7 @@ function SessionRows() {
   const { confirmDrop, dialog: dropDialog } = useConfirmDropUploads();
   const leave = useLeaveAccount({
     onFailed: (line, signOutFailed) =>
-      toast({
+      errorToast({
         line: signOutFailed ? TERMS_PROMPT_COPY.signOutFailed : line,
         track: "account-page: sign out failed",
       }),

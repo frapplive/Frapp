@@ -86,9 +86,11 @@ describe("startErrorCopy", () => {
     expect(startErrorCopy({ statusCode: 404 })).toContain("Pick another");
   });
 
-  it("falls back to actionable copy when the server says nothing", () => {
-    expect(startErrorCopy({})).toContain("try again");
-    expect(startErrorCopy({ statusCode: 400 })).toContain("inside the study zone");
+  it("says what failed when the server says nothing", () => {
+    expect(startErrorCopy({})).toBe("Couldn't start your session.");
+    expect(startErrorCopy({ statusCode: 400 })).toContain(
+      "inside the study zone",
+    );
   });
 });
 

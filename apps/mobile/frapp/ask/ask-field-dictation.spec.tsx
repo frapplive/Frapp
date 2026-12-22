@@ -60,6 +60,8 @@ const NO_ATTACHMENTS = {
     chips: [],
     full: false,
     room: 4,
+    failure: null,
+    retryFailed: () => undefined,
     unmet: null,
     add: () => null,
     retry: () => undefined,

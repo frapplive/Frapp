@@ -16,7 +16,10 @@ vi.mock("react-native", async () => {
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@/frapp/ui/toast", () => ({ toast }));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 // The claim's own rules are `@repo/hooks/presidency-claim.spec.tsx`'s.
 const presidency = vi.hoisted(() => ({ line: null as string | null }));
 vi.mock("@repo/hooks/presidency-claim", () => ({

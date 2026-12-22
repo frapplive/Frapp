@@ -142,7 +142,7 @@ export const DRIVE_STATUS_WORDS = {
   chooseFolder: "Choose a folder in Google Drive",
   untitledFolder: "Untitled folder",
   pickAgain: "Choose another folder",
-  cantPick: "Couldn't open Google's folder picker. Try again.",
+  cantPick: "Couldn't open Google's folder picker.",
   useLink: "Paste a folder link instead",
   usePicker: "Choose it in Google Drive instead",
   /** The one step Google leaves to the officer: share it with Frapp. */

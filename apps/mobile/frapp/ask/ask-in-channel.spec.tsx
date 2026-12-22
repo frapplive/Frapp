@@ -162,7 +162,7 @@ function stageStub(over: Partial<AskPostStage> = {}): AskPostStage {
       stage: "idle",
       restricted: [],
       changed: false,
-      error: null,
+      failure: null,
       start: vi.fn(),
       confirm: vi.fn(),
       cancel: vi.fn(),

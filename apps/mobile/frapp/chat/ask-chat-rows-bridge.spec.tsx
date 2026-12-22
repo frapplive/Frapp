@@ -33,7 +33,10 @@ vi.mock("@/lib/ask/use-ask-source-opener", () => ({
     clearNotice: () => undefined,
   }),
 }));
-vi.mock("@/frapp/ui/toast", () => ({ toast: state.toast }));
+vi.mock("@/frapp/ui/toast", () => ({
+  toast: state.toast,
+  errorToast: state.toast,
+}));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   useMyPermissions: () => ({ data: { permissions: ["ai:use"] } }),
