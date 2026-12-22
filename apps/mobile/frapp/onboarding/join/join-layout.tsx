@@ -1,6 +1,8 @@
+import { StyleSheet, View } from "react-native";
 import { Stack } from "expo-router";
 import { FrappFonts } from "../../fonts";
 import { frappStackScreenLayout } from "../../root/frapp-error";
+import { color } from "../../theme";
 import { AskHost } from "../../ui/ask-host";
 import { FrappUi } from "../../ui/provider";
 
@@ -11,17 +13,38 @@ import { FrappUi } from "../../ui/provider";
  * tree's fonts and provider, but not the shell or its gate, which would
  * send a joiner with no chapter straight back here. Under `(auth)`, so a
  * signed-out invite visit reaches it.
+ *
+ * `covered` hides the open screen without unmounting it, so it keeps its
+ * route and what was typed, and a signed-in member never sees sign-in flash.
  */
-export function JoinLayout() {
+export function JoinLayout({ covered = false }: { covered?: boolean }) {
   return (
     <FrappFonts>
       <FrappUi>
-        <Stack
-          screenOptions={{ headerShown: false, animation: "fade" }}
-          screenLayout={frappStackScreenLayout}
-        />
+        <View
+          style={styles.fill}
+          accessibilityElementsHidden={covered}
+          importantForAccessibility={covered ? "no-hide-descendants" : "auto"}
+          aria-hidden={covered}
+        >
+          <Stack
+            screenOptions={{ headerShown: false, animation: "fade" }}
+            screenLayout={frappStackScreenLayout}
+          />
+        </View>
+        {covered ? (
+          <View
+            testID="join-cover"
+            style={[StyleSheet.absoluteFill, styles.cover]}
+          />
+        ) : null}
         <AskHost />
       </FrappUi>
     </FrappFonts>
   );
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  cover: { backgroundColor: color.ground },
+});
