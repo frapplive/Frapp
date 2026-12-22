@@ -1,0 +1,67 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "Frapp help",
+  "description": "How to use Frapp: join your chapter, chat, find events, do tasks and run a chapter.",
+  "colors": { "primary": "#8A6D1B", "light": "#F4CB63", "dark": "#8A6D1B" },
+  "favicon": "/images/frapp.png",
+  "logo": {
+    "light": "/images/frapp.png",
+    "dark": "/images/frapp.png",
+    "href": "https://www.frapp.live"
+  },
+  "navbar": {
+    "links": [{ "label": "Contact us", "href": "/trust/contact" }],
+    "primary": { "type": "button", "label": "Open Frapp", "href": "https://app.frapp.live" }
+  },
+  "search": { "prompt": "Search help" },
+  "navigation": {
+    "groups": [
+      {
+        "group": "Get started",
+        "pages": ["index", "start/join", "start/sign-in", "start/apps", "start/notifications", "start/account"]
+      },
+      {
+        "group": "Using Frapp",
+        "pages": [
+          "members/chat",
+          "members/plus-menu",
+          "members/mentions",
+          "members/calendar",
+          "members/check-in",
+          "members/tasks",
+          "members/points",
+          "members/documents",
+          "members/photos",
+          "members/minutes",
+          "members/search",
+          "members/frapp-intelligence"
+        ]
+      },
+      {
+        "group": "Running a chapter",
+        "pages": [
+          "officers/start-a-chapter",
+          "officers/chapter-profile",
+          "officers/invite",
+          "officers/roles",
+          "officers/channel-access",
+          "officers/events",
+          "officers/attendance",
+          "officers/meetings",
+          "officers/tasks",
+          "officers/points",
+          "officers/documents",
+          "officers/linked-apps",
+          "officers/discord",
+          "officers/frapp-intelligence"
+        ]
+      },
+      { "group": "Grads", "pages": ["grads/access", "grads/join", "grads/stay-in-touch"] },
+      {
+        "group": "Privacy and support",
+        "pages": ["trust/privacy", "trust/what-frapp-intelligence-reads", "trust/contact"]
+      }
+    ]
+  }
+}

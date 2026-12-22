@@ -7,7 +7,7 @@ import { CI, REPO, changesStep, filterList, relativeReads, sourceFiles } from ".
 import { workflowJobs } from "./helpers/workflow-yaml.mjs";
 import { CI_CHECKS } from "../lib/required-checks.mjs";
 
-// A PR or merge queue entry that changes only docs/ and spec/ skips the CI
+// A PR or merge queue entry that changes only docs/, spec/ and help/ skips the CI
 // suite (#5141): ci.yml's `changes` sets `skip_suite`, and every job but a few
 // skips on it. A skipped required job reports Success, so each way a docs-only
 // change could still break a check has to be closed here:
@@ -35,18 +35,18 @@ const NOT_GATED = ["changes", "packages-build", "main-caches"];
 const jobs = workflowJobs(CI);
 const byId = new Map(jobs.map((job) => [job.jobId, job]));
 
-const IN_DOCS = /^(?:docs|spec)\//;
+const IN_DOCS = /^(?:docs|spec|help)\//;
 
-/** Every docs/ or spec/ path a source file names as a file to read. */
+/** Every docs/, spec/ or help/ path a source file names as a file to read. */
 function docReadsOf(file, text) {
   const out = relativeReads(file, text).filter((path) => IN_DOCS.test(path));
   // Only plain quotes: a backticked `spec/…` is how comments cite a doc.
-  for (const m of text.matchAll(/["']((?:docs|spec)\/[^"'\s$]*)["']/g)) out.push(m[1]);
+  for (const m of text.matchAll(/["']((?:docs|spec|help)\/[^"'\s$]*)["']/g)) out.push(m[1]);
   return out;
 }
 
 describe("docs-only changes skip the CI suite (#5141)", () => {
-  it("skip_suite is queue_tested, or every file under docs/ or spec/ with none a skipped job reads", () => {
+  it("skip_suite is queue_tested, or every file under docs/, spec/ or help/ with none a skipped job reads", () => {
     const outputs = byId.get("changes").keys.get("outputs");
     assert.equal(
       outputs.get("skip_suite"),
@@ -56,11 +56,11 @@ describe("docs-only changes skip the CI suite (#5141)", () => {
     assert.equal(outputs.get("queue_tested"), "${{ steps.queue.outputs.tested == 'true' }}");
   });
 
-  it("outside_docs matches any file outside docs/ and spec/", () => {
+  it("outside_docs matches any file outside docs/, spec/ and help/", () => {
     const apps = changesStep("apps");
     // Every pattern must hold for a file to count, which only `every` gives.
     assert.match(apps, /^\s+predicate-quantifier: every$/m);
-    assert.deepEqual(filterList(apps, "outside_docs"), ["**", "!docs/**", "!spec/**"]);
+    assert.deepEqual(filterList(apps, "outside_docs"), ["**", "!docs/**", "!help/**", "!spec/**"]);
   });
 
   it("docs_reads lists every doc that app and package sources read", () => {
