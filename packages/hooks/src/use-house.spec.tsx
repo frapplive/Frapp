@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { houseInputFrom, useHouse, type House } from "./use-house";
+import { houseCountsFrom, useHouse, type House } from "./use-house";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
 const HOUSE: House = {
@@ -43,73 +43,26 @@ describe("useHouse", () => {
   });
 });
 
-describe("houseInputFrom", () => {
-  it("hands the layout every member, the invites and the viewer's own room", () => {
-    expect(
-      houseInputFrom(HOUSE, { seenAt: "2026-11-01T00:00:00.000Z" }),
-    ).toEqual({
-      classes: HOUSE.classes,
-      residents: [
-        {
-          id: "m1",
-          userId: "u1",
-          name: "Jordan Reyes",
-          photo: null,
-          classId: "c1",
-          joinedAt: "2026-11-30T00:00:00.000Z",
-        },
-      ],
-      invitedPending: 3,
-      viewer: { memberId: "m1" },
-      seenAt: "2026-11-01T00:00:00.000Z",
+describe("houseCountsFrom", () => {
+  it("counts the members home, the invites out and the viewer's own window", () => {
+    expect(houseCountsFrom(HOUSE)).toEqual({
+      home: 1,
+      total: 4,
+      yours: "home",
+      arrived: 0,
     });
-  });
-
-  it("orders each floor as the Directory does: place, then last name, never a blank name first", () => {
-    const member = (id: string, extra: Partial<House["members"][number]>) => ({
-      ...HOUSE.members[0]!,
-      id,
-      user_id: `u-${id}`,
-      ...extra,
-    });
-    const input = houseInputFrom({
-      ...HOUSE,
-      members: [
-        member("zane", {
-          first_name: "Zed",
-          last_name: "Zane",
-          display_name: "Zed Zane",
-        }),
-        member("blank", {
-          first_name: null,
-          last_name: null,
-          display_name: "",
-        }),
-        member("placed", {
-          last_name: "Young",
-          display_name: "Ty Young",
-          fraternal_position: 1,
-        }),
-        member("abbot", {
-          first_name: "Abe",
-          last_name: "Abbot",
-          display_name: "Abe Abbot",
-        }),
-      ],
-    });
-    const order = input.residents.map((resident) => resident.id);
-    expect(order.slice(0, 2)).toEqual(["placed", "abbot"]);
-    expect(order.indexOf("blank")).toBeGreaterThan(order.indexOf("abbot"));
-  });
-
-  it("takes a viewer the caller names, such as a seat kept for an invite", () => {
-    const input = houseInputFrom(
-      { ...HOUSE, viewer_member_id: null },
-      { viewer: { seatClassId: "c1" } },
+    expect(houseCountsFrom({ ...HOUSE, viewer_member_id: null }).yours).toBe(
+      null,
     );
-    expect(input.viewer).toEqual({ seatClassId: "c1" });
+  });
+
+  it("counts who joined since you last looked, never you", () => {
+    const riley = { ...HOUSE.members[0]!, id: "m2", user_id: "u2" };
     expect(
-      houseInputFrom({ ...HOUSE, viewer_member_id: null }).viewer,
-    ).toBeNull();
+      houseCountsFrom(
+        { ...HOUSE, members: [...HOUSE.members, riley] },
+        { seenAt: "2026-11-01T00:00:00.000Z" },
+      ).arrived,
+    ).toBe(1);
   });
 });
