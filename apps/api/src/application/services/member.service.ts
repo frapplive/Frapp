@@ -222,6 +222,17 @@ export type MemberSummary = MemberProfile;
 const IN_ANOTHER_CHAPTER_REFUSAL =
   'This member is also in another chapter, so only they can change their name and graduation year.';
 
+/** Why an officer can't change what follows a member outside this chapter. */
+export type ProfileEditRefusal =
+  NonNullable<ReturnType<typeof rankBlock>> | 'in-another-chapter';
+
+const CORRECTION_REFUSALS: Readonly<Record<ProfileEditRefusal, string>> = {
+  self: 'Change your own name and graduation year from your profile.',
+  'out-of-reach':
+    'You can only edit the profiles of members ranked below you or at your own rank.',
+  'in-another-chapter': IN_ANOTHER_CHAPTER_REFUSAL,
+};
+
 /**
  * One roster row: enough to render a name, its title and an avatar, and
  * nothing else.
@@ -1160,19 +1171,34 @@ export class MemberService {
       member,
       actorUserId,
     ),
-  ): Promise<string | null> {
+  ): Promise<ProfileEditRefusal | null> {
     const [context, inAnotherChapter] = await Promise.all([
       rankContextOrSkip(member, actorUserId, rankContext),
       this.isInAnotherChapter(member),
     ]);
-    switch (rankBlock(member, actorUserId, context, 'peer')) {
-      case 'self':
-        return 'Change your own name and graduation year from your profile.';
-      case 'out-of-reach':
-        return 'You can only edit the profiles of members ranked below you or at your own rank.';
+    const block = rankBlock(member, actorUserId, context, 'peer');
+    return block ?? (inAnotherChapter ? 'in-another-chapter' : null);
+  }
+
+  /**
+   * The member, when the actor may change what follows them outside this
+   * chapter: their name and year, or their release ring (#7336). 403 with
+   * the caller's words for each refusal.
+   */
+  async memberInProfileReach(
+    memberId: string,
+    chapterId: string,
+    actorUserId: string,
+    refusals: Readonly<Record<ProfileEditRefusal, string>>,
+  ): Promise<Member> {
+    const member = await this.memberRepo.findById(memberId);
+    if (!member) throw new NotFoundException('Member not found');
+    if (member.chapter_id !== chapterId) {
+      throw new ForbiddenException('Member not in current chapter');
     }
-    if (inAnotherChapter) return IN_ANOTHER_CHAPTER_REFUSAL;
-    return null;
+    const refusal = await this.profileEditRefusal(member, actorUserId);
+    if (refusal) throw new ForbiddenException(refusals[refusal]);
+    return member;
   }
 
   /** Whether `member`'s person also belongs to a chapter other than this one. */
@@ -1231,13 +1257,12 @@ export class MemberService {
     actorUserId: string,
     changes: MemberProfileCorrection,
   ): Promise<MemberProfile> {
-    const member = await this.memberRepo.findById(memberId);
-    if (!member) throw new NotFoundException('Member not found');
-    if (member.chapter_id !== chapterId) {
-      throw new ForbiddenException('Member not in current chapter');
-    }
-    const refusal = await this.profileEditRefusal(member, actorUserId);
-    if (refusal) throw new ForbiddenException(refusal);
+    const member = await this.memberInProfileReach(
+      memberId,
+      chapterId,
+      actorUserId,
+      CORRECTION_REFUSALS,
+    );
 
     const user = await this.userRepo.findById(member.user_id);
     if (!user || user.deleted_at) {

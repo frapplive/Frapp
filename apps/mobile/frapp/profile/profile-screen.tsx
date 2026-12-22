@@ -30,7 +30,6 @@ import { formatPhone } from "@repo/formatting";
 import { PREVIEW_WORDS, SHELL_WORDS, pointsTitle } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { useChapterModules } from "../chat/chapter-modules";
-import { useTestScreensAllowed } from "../dev/ring-proof";
 import { MemberRolesSheet } from "../directory/member-roles-sheet";
 import {
   SHELL_PATHS,
@@ -184,10 +183,6 @@ export function ProfileScreen({
   const pickable = usePickableRoles();
   const [picking, setPicking] = useState(false);
   const [givingSelf, setGivingSelf] = useState(false);
-  // The preview's test screens, on a build for development or the tester's
-  // account the ring proof names (#7638), never anyone else's.
-  const tests = useTestScreensAllowed() === true;
-
   const settingsMenu: MenuEntry[] = [
     { label: WORDS.editProfile, icon: "edit", onSelect: () => edit() },
     {
@@ -222,7 +217,7 @@ export function ProfileScreen({
       icon: "news",
       onSelect: () => open(SHELL_PATHS.whatsNew),
     },
-    ...testScreenEntries(tests, open),
+    ...testScreenEntries(__DEV__, open),
     "separator",
     {
       label: SHELL_WORDS.signOut,
@@ -453,8 +448,8 @@ function RolesRow({
 
 /**
  * The preview's test screens in Profile's gear, in their own group: the
- * gallery, the glass test and the ring switch test, only where `shown`
- * (a build for development, or the ring proof's tester, #7898 row 9).
+ * gallery and the glass test, only where `shown` (a build for development,
+ * #7898 row 9).
  */
 export function testScreenEntries(
   shown: boolean,
@@ -472,11 +467,6 @@ export function testScreenEntries(
       label: PREVIEW_WORDS.glassTest,
       icon: "filter",
       onSelect: () => open(SHELL_PATHS.glassTest),
-    },
-    {
-      label: "Ring switch test",
-      icon: "filter",
-      onSelect: () => open(SHELL_PATHS.ringProof),
     },
   ];
 }

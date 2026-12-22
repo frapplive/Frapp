@@ -325,18 +325,17 @@ describe("your Profile tab", () => {
       "What's new",
       "Gallery",
       "Glass test",
-      "Ring switch test",
       "Sign out",
     ]);
   });
 
-  it("keeps the test screens off a release build for anyone but the ring proof's tester", () => {
+  it("keeps the test screens off a release build", () => {
     expect(testScreenEntries(false, vi.fn())).toEqual([]);
     const shown = testScreenEntries(true, vi.fn());
     expect(shown[0]).toBe("separator");
     expect(
       shown.flatMap((entry) => (entry === "separator" ? [] : [entry.label])),
-    ).toEqual(["Gallery", "Glass test", "Ring switch test"]);
+    ).toEqual(["Gallery", "Glass test"]);
   });
 
   it("offers Pick your roles while there is one to pick, and joins or leaves it (#7898 row 2)", async () => {

@@ -11,6 +11,7 @@ import { useMeetingRecorderRuntime } from "@/lib/minutes/recorder/use-recorder-r
 import { useOnboardingRedirect } from "@/lib/onboarding/use-onboarding-redirect";
 import { useMemberInviteHandoff } from "@/lib/onboarding/use-member-invite-handoff";
 import { useChapterPresenceRuntime } from "@/lib/presence/chapter-presence";
+import { useFollowRing } from "@/lib/updates/use-follow-ring";
 import { useResumeUpdates } from "@/lib/updates/use-resume-updates";
 
 /**
@@ -74,7 +75,8 @@ import { useResumeUpdates } from "@/lib/updates/use-resume-updates";
  * foreground, and a downloaded one runs when the member returns after ten
  * minutes or more away, never mid-recording (`lib/updates/resume-updates.ts`).
  * Without it an update waits for two cold launches, which iOS can put off
- * for days.
+ * for days. **The release ring** decides which updates the app asks for
+ * (`lib/updates/follow-ring.ts`), so it is read here, not on a screen.
  */
 export function AppRuntime(): null {
   // Chat as the member last saw it, so launch paints before the network
@@ -102,5 +104,6 @@ export function AppRuntime(): null {
   useChapterPresenceRuntime();
   useMeetingRecorderRuntime();
   useResumeUpdates();
+  useFollowRing();
   return null;
 }

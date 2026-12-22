@@ -6,15 +6,17 @@ name: Roll back the app update
 #
 # ── What it publishes ──────────────────────────────────────────────────────
 # No new bundle. Either:
-#   * `store_build`: a roll-back-to-embedded directive on the `production`
-#     channel for one runtime (`expo.version`), so phones on that version go
-#     back to the JavaScript inside their store build; or
+#   * `store_build`: a roll-back-to-embedded directive for one runtime
+#     (`expo.version`), so phones on that version go back to the JavaScript
+#     inside their store build; or
 #   * `update_group`: a republish of an earlier update group, copied from the
-#     Expo dashboard (Updates, the `production` branch), so phones go back to
-#     that update. The job first reads the group (`update:view --json`) and
-#     refuses one that isn't on the `production` branch or wasn't built for
-#     `runtime_version`, because `update:republish` puts a copy on the group's
-#     own branch and runtime, whatever this form says.
+#     Expo dashboard (Updates, the `production` or `beta` branch), so phones
+#     go back to that update. The job first reads the group (`update:view
+#     --json`) and refuses one from any other branch, or one that wasn't built
+#     for `runtime_version`, because a copy keeps the group's own runtime,
+#     whatever this form says.
+# Either goes to the channel of each release ring `ring` names: `production`
+# for stable, `beta` for beta (spec/behavior/release-rings.md § On the phone).
 # Phones pick either up like an update: a launch, or a return to the app,
 # downloads it, and the next launch, or the next return after ten minutes
 # away, runs it (`apps/mobile/lib/updates`). The next Deploy production
@@ -52,10 +54,16 @@ on:
         type: choice
         options: [store_build, update_group]
       group:
-        description: "For 'update_group' only: the update group ID to go back to, from the Expo dashboard (Updates, production branch)."
+        description: "For 'update_group' only: the update group ID to go back to, from the Expo dashboard (Updates, production or beta branch)."
         required: false
         default: ""
         type: string
+      ring:
+        description: "Whose phones: everyone's, only beta members', or only stable's"
+        required: true
+        default: everyone
+        type: choice
+        options: [everyone, beta, stable]
       platform:
         description: "Which phones"
         required: true
@@ -72,7 +80,7 @@ concurrency:
 
 jobs:
   roll-back:
-    name: Roll back the production app update
+    name: Roll back the app update on phones
     runs-on: ubuntu-latest
     environment:
       name: automation
@@ -81,11 +89,13 @@ jobs:
     steps:
       # Before any checkout. Names only for the token: the check is `!= ''`.
       - name: Check the inputs, and that EXPO_TOKEN reached this job
+        id: inputs
         env:
           REF: ${{ github.ref }}
           RUNTIME: ${{ inputs.runtime_version }}
           TO: ${{ inputs.to }}
           GROUP: ${{ inputs.group }}
+          RING: ${{ inputs.ring }}
           PLATFORM: ${{ inputs.platform }}
           HAS_EXPO_TOKEN: ${{ secrets.EXPO_TOKEN != '' }}
           AUTO_DEPLOY: ${{ vars.PRODUCTION_AUTO_DEPLOY }}
@@ -107,6 +117,12 @@ jobs:
           case "$PLATFORM" in
             ios|android|all) ;;
             *) echo "::error::platform must be ios, android or all; got '$PLATFORM'."; exit 1 ;;
+          esac
+          case "$RING" in
+            everyone) echo "channels=production beta" >> "$GITHUB_OUTPUT" ;;
+            beta) echo "channels=beta" >> "$GITHUB_OUTPUT" ;;
+            stable) echo "channels=production" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::ring must be everyone, beta or stable; got '$RING'."; exit 1 ;;
           esac
           case "$TO" in
             store_build)
@@ -190,12 +206,12 @@ jobs:
       - name: Install the pinned EAS CLI
         run: node scripts/eas.mjs --version
 
-      # `update:republish --group` copies the group onto its own branch and
-      # runtime, so a group from `preview`, or from another version, would
-      # "succeed" and leave the bad update on these phones. eas-cli 24.8.0's
+      # `update:republish --group` keeps the group's own runtime, so a group for
+      # another version would "succeed" and leave the bad update on these
+      # phones, and one from `staging` would put staging's API in them. eas-cli 24.8.0's
       # `update:view --json` prints one entry per platform, each with `branch`
       # and `runtimeVersion` (`getUpdateJsonInfosForUpdates`).
-      - name: Check the update group is production's, for this version
+      - name: Check the update group is a release ring's, for this version
         if: ${{ inputs.to == 'update_group' }}
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -215,12 +231,12 @@ jobs:
               console.error("::error::eas-cli returned no updates for that group.");
               process.exit(1);
             }
-            const wrong = updates.filter((u) => u.branch !== "production" || u.runtimeVersion !== runtime);
+            const wrong = updates.filter((u) => !["production", "beta"].includes(u.branch) || u.runtimeVersion !== runtime);
             for (const u of wrong) {
-              console.error(`::error::The ${u.platform} update in that group is on branch "${u.branch}" for version ${u.runtimeVersion}; this rollback is for production, version ${runtime}.`);
+              console.error(`::error::The ${u.platform} update in that group is on branch "${u.branch}" for version ${u.runtimeVersion}; this rollback takes one from production or beta, version ${runtime}.`);
             }
             if (wrong.length > 0) process.exit(1);
-            console.log(`Group is on production for ${runtime}: ${updates.map((u) => u.platform).join(", ")}.`);
+            console.log(`Group is on ${updates[0].branch} for ${runtime}: ${updates.map((u) => u.platform).join(", ")}.`);
           ' "$RUNNER_TEMP/group.json" "$RUNTIME"
 
       - name: Roll back
@@ -230,6 +246,7 @@ jobs:
           RUNTIME: ${{ inputs.runtime_version }}
           TO: ${{ inputs.to }}
           GROUP: ${{ inputs.group }}
+          CHANNELS: ${{ steps.inputs.outputs.channels }}
           PLATFORM: ${{ inputs.platform }}
           ACTOR: ${{ github.actor }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -238,19 +255,32 @@ jobs:
         run: |
           set -euo pipefail
           MESSAGE="Rolled back by $ACTOR $RUN_URL"
-          if [ "$TO" = "store_build" ]; then
-            npm run eas -- update:roll-back-to-embedded --channel production \
-              --runtime-version "$RUNTIME" --platform "$PLATFORM" \
-              --message "$MESSAGE" --non-interactive
-          else
-            npm run eas -- update:republish --group "$GROUP" \
-              --platform "$PLATFORM" --message "$MESSAGE" --non-interactive
+          DONE=""
+          FAILED=""
+          # One ring's failure must not stop the other's rollback.
+          for CHANNEL in $CHANNELS; do
+            if [ "$TO" = "store_build" ]; then
+              set -- update:roll-back-to-embedded --channel "$CHANNEL" --runtime-version "$RUNTIME"
+            else
+              set -- update:republish --group "$GROUP" --destination-channel "$CHANNEL"
+            fi
+            if npm run eas -- "$@" --platform "$PLATFORM" --message "$MESSAGE" --non-interactive; then
+              DONE="$DONE $CHANNEL"
+            else
+              FAILED="$FAILED $CHANNEL"
+            fi
+          done
+          echo "done=${DONE# }" >> "$GITHUB_OUTPUT"
+          if [ -n "$FAILED" ]; then
+            echo "::error::Not rolled back on:$FAILED. The log above says why."
+            exit 1
           fi
 
       - name: Summarise the rollback
         if: ${{ always() }}
         env:
           OUTCOME: ${{ steps.roll-back.outcome }}
+          DONE: ${{ steps.roll-back.outputs.done }}
           RUNTIME: ${{ inputs.runtime_version }}
           TO: ${{ inputs.to }}
           GROUP: ${{ inputs.group }}
@@ -262,9 +292,9 @@ jobs:
             case "$OUTCOME" in
               success)
                 if [ "$TO" = "store_build" ]; then
-                  echo "Phones on $RUNTIME go back to their store build's own JavaScript."
+                  echo "Phones on $RUNTIME go back to their store build's own JavaScript (channels: $DONE)."
                 else
-                  echo "Update group \`$GROUP\` (production, version $RUNTIME) republished, so phones on $RUNTIME go back to it."
+                  echo "Update group \`$GROUP\` (version $RUNTIME) republished, so phones on $RUNTIME go back to it (channels: $DONE)."
                 fi
                 echo "A launch, or a return to the app, downloads it; the next launch, or the next return after ten minutes away, runs it."
                 echo ""
@@ -274,7 +304,7 @@ jobs:
                 echo "Not rolled back: a step before it failed (the log says which). No phone was affected."
                 ;;
               *)
-                echo "Not rolled back (\`$OUTCOME\`): eas-cli refused, and the log above says why. No phone was affected."
+                echo "Not finished (\`$OUTCOME\`): eas-cli refused, and the log above says why. Channels rolled back: ${DONE:-none}."
                 ;;
             esac
           } >> "$GITHUB_STEP_SUMMARY"

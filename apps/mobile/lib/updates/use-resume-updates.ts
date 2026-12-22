@@ -5,7 +5,11 @@ import { onlineManager } from "@tanstack/react-query";
 import * as Updates from "expo-updates";
 import { isMeetingRecorderBusy } from "@/lib/minutes/recorder/session";
 import { addNotificationResponseListener } from "@/lib/notifications/push";
-import { reloadIntoUpdate, updatesEnabled } from "./reload";
+import {
+  checkAndFetchUpdate,
+  reloadIntoUpdate,
+  updatesEnabled,
+} from "./reload";
 import { createResumeUpdates, type UpdatesPort } from "./resume-updates";
 
 /** expo-updates as {@link createResumeUpdates} needs it. */
@@ -13,14 +17,7 @@ export function expoUpdatesPort(): UpdatesPort {
   return {
     enabled: updatesEnabled(),
     isUpdatePending: () => Updates.latestContext.isUpdatePending,
-    // A roll-back-to-embedded directive (the "Roll back the app update"
-    // workflow) reports `isAvailable: false`, and is fetched like an update.
-    async checkAndFetch() {
-      const check = await Updates.checkForUpdateAsync();
-      if (check.isAvailable || check.isRollBackToEmbedded) {
-        await Updates.fetchUpdateAsync();
-      }
-    },
+    checkAndFetch: checkAndFetchUpdate,
     reload: reloadIntoUpdate,
   };
 }

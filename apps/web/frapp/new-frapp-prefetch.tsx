@@ -11,6 +11,7 @@ import {
   currentUserQuery,
   legalAcceptanceQuery,
   myPermissionsQuery,
+  myReleaseRingQuery,
   notificationsQuery,
   useFrappClient,
   useFrappClientIfAny,
@@ -52,6 +53,10 @@ function NewFrappPrefetchActive() {
     void queryClient.prefetchQuery(legalAcceptanceQuery(client));
     // The gate's real-name question (#8209), and the shell's `user` section.
     void queryClient.prefetchQuery(currentUserQuery(client));
+
+    // Before the shell opens, so a move to the other build reloads nothing
+    // the member has started (`lib/follow-release-ring.ts`).
+    void queryClient.prefetchQuery(myReleaseRingQuery(client));
 
     // No chapter-scoped gate or shell prefetches without an active chapter.
     if (!activeChapterId) return;

@@ -267,6 +267,7 @@ export const MEMBER_MENU_ICONS = {
   role: "people",
   adjust: "points",
   restore: "retry",
+  ring: "phoneApp",
   edit: "edit",
   message: "message",
   copy: "copy",
