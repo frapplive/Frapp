@@ -70,10 +70,11 @@ layers are that job's steps named `inputs.environment == 'production'`:
    decides per platform ([`mobile.md` § 6.6](mobile.md#66-store-submission)). A store build:
    `_mobile-build.yml` builds the same commit on GitHub's runners with `eas build --local` (#5162), uploads it without releasing it, and opens
    the `shipped-builds.json` PR. An OTA update (`auto` or `update` only, where the native inputs still match
-   the recorded store build): `_mobile-update.yml` publishes the same commit through the guard
+   the recorded store build): `_mobile-update.yml` publishes the same commit through the guard,
+   once the `walk` job has opened that commit's app on an emulator
    ([`mobile.md` § 6.7](mobile.md#67-ota-updates)). A failure there leaves production and the tag
-   as they are and opens no alert issue: the *Deploy production failed* alert above covers the
-   ship, not the app.
+   as they are and raises *Deploy production's app release failed*
+   ([`alert-routing.md`](../alert-routing.md#automated-github-issue-alerts)).
 
 > **Corrected 2026-09-28 (#2805):** until #2805 production had its own copy of these steps in
 > `deploy-production.yml`, with three differences that were accidents: `npm ci` and the Vercel CLI

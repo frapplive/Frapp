@@ -15,8 +15,7 @@ import { normalizeClosesAt } from './card-closing';
  * names and a label, a deadline or `null`, and `choice_mode: 'multi'` on a
  * poll that takes several choices. It was stored as sent, so a card could
  * carry fields nobody reads, options no vote could match, or labels longer
- * than either New poll form allows. The lengths are the forms' and the REST
- * route's (`CreatePollDto`).
+ * than either New poll form allows. The lengths are the forms'.
  *
  * `closed_at` / `closed_by` are written only by `PollService.close`, so a
  * client's are dropped with every other key the card doesn't define.

@@ -46,11 +46,6 @@ export interface IChatNotificationPreferenceRepository {
     userId: string,
     chapterId: string,
   ): Promise<ChatNotificationPreferenceRow[]>;
-  /** Kind-scoped rows for the caller's settings UI. Throws on a query error. */
-  findKindPreferencesForUser(
-    userId: string,
-    chapterId: string,
-  ): Promise<ChatNotificationPreferenceRow[]>;
   /**
    * The caller's chapter-wide chat level row (#3840), as a zero- or one-row
    * list, for the chapter level setting. Throws on a query error.
@@ -74,18 +69,6 @@ export interface IChatNotificationPreferenceRepository {
     chapterId: string,
     channelId: string,
   ): Promise<void>;
-  /** Return one kind to its default. Deleting a missing row succeeds. */
-  deleteKindLevel(
-    userId: string,
-    chapterId: string,
-    kind: string,
-  ): Promise<void>;
-  upsertKindLevel(
-    userId: string,
-    chapterId: string,
-    kind: string,
-    level: ChatNotificationLevel,
-  ): Promise<PushLevelPreferenceRow>;
   upsertChannelLevel(
     userId: string,
     chapterId: string,

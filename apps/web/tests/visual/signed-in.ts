@@ -8,9 +8,10 @@ import { dismissNewAppDialogs, signInAsDemoPresident } from "./demo-sign-in";
  * `APP_WALK=1`), or the same stack run by hand with `FLOOR_SIGN_IN=1`.
  *
  * Since the flip (#6460) every page past sign-in is the new Frapp, whose
- * gate draws nothing until the account's reads answer, so the floor
- * suites measure their pages signed in, on that stack, and skip in the
- * sessionless `web-responsive-floor` job.
+ * gate draws only an empty frame until the account's reads answer, so wait
+ * on `window.__frappScreen` (`openScreen`), never on `main` or a heading.
+ * The floor suites measure their pages signed in, on that stack, and skip in
+ * the sessionless `web-responsive-floor` job.
  */
 export const SIGNED_IN =
   process.env.APP_WALK === "1" || process.env.FLOOR_SIGN_IN === "1";

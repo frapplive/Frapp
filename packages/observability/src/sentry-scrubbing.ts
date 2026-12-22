@@ -1751,6 +1751,11 @@ const SPAN_FIELD_ALLOWLIST = new Set([
  * integrations write prompts and answers under (`gen_ai.input.messages`,
  * `gen_ai.output.messages`, `gen_ai.system_instructions`), so every span
  * they emit arrives here with its attributes dropped (#3280).
+ *
+ * The `move.*` keys are a finished move between screens (#7604): two screen
+ * names from the app's own list (`isMoveScreenName`, never an id), two
+ * waits, two counts and whether the content was already there. Without them
+ * a move reaches Sentry as a bare duration (#2735).
  */
 const SPAN_DATA_KEY_ALLOWLIST = new Set([
   'http.request.method',
@@ -1766,6 +1771,13 @@ const SPAN_DATA_KEY_ALLOWLIST = new Set([
   'ai.outcome',
   'ai.input_tokens',
   'ai.output_tokens',
+  'move.from',
+  'move.to',
+  'move.response_ms',
+  'move.content_ms',
+  'move.seen_before',
+  'move.page_requests',
+  'move.api_reads',
 ]);
 
 /**

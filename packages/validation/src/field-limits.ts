@@ -249,9 +249,8 @@ export const POLL_OPTIONS_MAX = 10;
 export const POLL_OPTIONS_MIN = 2;
 
 /**
- * A poll's question and each option's label, as `CreatePollDto` bounds them
- * on the REST route (`POST /v1/channels/:id/polls`). Both New poll forms and
- * web's `/poll` stop at the same lengths, and the chat send route holds every
+ * A poll's question and each option's label. Both New poll forms and web's
+ * `/poll` stop at these lengths, and the chat send route holds every
  * `kind: 'poll'` card to them (`normalizePollCard` in the API).
  */
 export const POLL_QUESTION_MAX_LENGTH = 500;

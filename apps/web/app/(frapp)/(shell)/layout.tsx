@@ -5,6 +5,7 @@ import { NewFrappPrefetch } from "@/frapp/new-frapp-prefetch";
 import { FrappRoot } from "@/frapp/root/frapp-root";
 import { entryAddress } from "@/frapp/shell/bell";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
+import { frameCopyScript } from "@/lib/shell-cache/frame-copy";
 import { DesktopRuntime } from "@/lib/desktop/desktop-runtime";
 
 /**
@@ -21,8 +22,8 @@ import { DesktopRuntime } from "@/lib/desktop/desktop-runtime";
  *
  * `NewFrappPrefetch` mounts beside the gate so the account-gate reads and
  * (when a chapter is active) the shell reads all enter the first 12 ms
- * bootstrap batch window together, without rendering any DOM before the
- * gate opens.
+ * bootstrap batch window together. Until the gate opens, the server and the
+ * browser both draw the app's empty frame (`AppFrame`).
  *
  * The desktop app's runtime (#6723: the icon's count and dot, system
  * notifications, update reports, the install record) sits beside the
@@ -35,6 +36,9 @@ import { DesktopRuntime } from "@/lib/desktop/desktop-runtime";
 export default function NewFrappLayout({ children }: { children: ReactNode }) {
   return (
     <FrappRoot>
+      {/* First, so the frame below it is painted with this browser's own
+          rows, colour and density (`frame-copy.ts`). */}
+      <script dangerouslySetInnerHTML={{ __html: frameCopyScript() }} />
       <NewFrappPrefetch />
       <DesktopRuntime linkFor={entryAddress} />
       <AppGate>
