@@ -3,7 +3,7 @@ name: Mobile update
 # Publish the commit production serves as an OTA update to the `production`
 # channel (#2511's first slice). A reusable workflow: `on: workflow_call` only,
 # and its one caller is `deploy-production.yml`'s `ota` job, which runs only
-# when the operator chose `mobile_build: auto`, only after a `full`,
+# when `mobile_build` is `auto` or `update`, only after a `full`,
 # non-dry-run ship whose deploy and tag both succeeded, and only for the
 # platforms its `mobile-plan` job found an update can reach safely
 # (`scripts/ci/plan-mobile-release.mjs`).

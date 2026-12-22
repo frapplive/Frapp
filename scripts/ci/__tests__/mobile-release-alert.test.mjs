@@ -237,3 +237,11 @@ test("the desktop alert configs name the jobs their workflows' alert jobs wait o
   assert.match(readFileSync(join(ROOT, ".github/workflows/deploy-production.yml"), "utf8"), /ALERT_CONFIG: production-desktop$/m);
   assert.notEqual(release.alert.title, production.alert.title);
 });
+
+test("phones waiting for a store build raise the production alert, and a run that leaves none closes it", () => {
+  const green = { "mobile-plan": { result: "success" }, mobile: { result: "skipped" }, ota: { result: "success" } };
+  const held = classify(PRODUCTION_MOBILE_CONFIG, green, "update", "ios");
+  assert.deepEqual([held.verdict, held.failed], ["failed", ["held"]]);
+  assert.match(buildIssueBody(PRODUCTION_MOBILE_CONFIG, held), /could not reach every phone: native code changed/);
+  for (const none of ["none", ""]) assert.equal(classify(PRODUCTION_MOBILE_CONFIG, green, "update", none).verdict, "recovered");
+});

@@ -32,6 +32,8 @@
 //   BUILD              — the run's build choice (`auto`, `ios`, ...). Staging:
 //                        `inputs.build || 'auto'`; production: `inputs.mobile_build`;
 //                        its desktop app: `late` while a build is being signed
+//   HELD               — production's phone app only: the platforms `mobile_build:
+//                        update` left without a store build they need
 //   RUNTIME            — staging only, the plan's runtime
 //   SHA                — the commit the run released
 //   RUN_URL, RUN_ID, RUN_ATTEMPT — this run, to link it and to name the
@@ -110,6 +112,8 @@ export const PRODUCTION_MOBILE_CONFIG = {
     mobile: "build the shipped commit for the stores and upload it",
     ota: "publish the shipped commit as an OTA update to the `production` channel",
   },
+  // Not a job: `HELD` raises it. Every later merge would stop short of those phones in silence.
+  held: "reach every phone: native code changed, so phones get no updates until a store build is out. To make it, dispatch Deploy production with `mobile_build: auto`",
   alert: defineAlert({
     title: "Deploy production's app release failed — phones may not have what production serves",
     labels: ["area:ci", "P1"],
@@ -122,7 +126,7 @@ export const PRODUCTION_MOBILE_CONFIG = {
     `Retry a store upload; an iOS build that fails on a provisioning profile capability needs the ` +
     `owner's interactive \`npm run eas -- credentials --platform ios\` on the \`production\` profile ` +
     `(${MOBILE_DOC} § 6.6).`,
-  closesOn: "the next Deploy production with `mobile_build: auto` whose app release jobs all succeed",
+  closesOn: "the next Deploy production with `mobile_build: auto` or `update` whose app release jobs all succeed and that leaves no phone waiting for a store build",
 };
 
 const DESKTOP_DOC = "docs/ops/deployment/desktop-releases.md";
@@ -194,18 +198,19 @@ const MARKER_PREFIX = "<!-- mobile-release-failing:";
 
 /**
  * What this run proves: `no-run` (the gate job didn't run, so nothing was
- * released), `failed` (a job did not do its work: `FAILED_RESULTS`), `recovered`
- * (an `auto` run in which every job that ran succeeded) or `unproven` (green, but
+ * released), `failed` (a job did not do its work: `FAILED_RESULTS`, or phones are `held`), `recovered`
+ * (an `auto` or `update` run in which every job that ran succeeded) or `unproven` (green, but
  * a choice other than `auto` may have skipped a platform that still can't build,
  * or a desktop build was `late`: scripts/ci/desktop-production.mjs).
  */
-export function classify(config, needs, build) {
+export function classify(config, needs, build, held = "") {
   const results = Object.fromEntries(Object.keys(config.jobs).map((job) => [job, needs?.[job]?.result ?? "skipped"]));
   const failed = Object.keys(config.jobs).filter((job) => FAILED_RESULTS.has(results[job]));
   if (results[config.gateJob] === "skipped") return { verdict: "no-run", results, failed };
+  if (config.held && held && held !== "none") failed.push("held");
   if (failed.length > 0) return { verdict: "failed", results, failed };
   const allDone = Object.values(results).every((result) => result === "success" || result === "skipped");
-  if (allDone && build === "auto") return { verdict: "recovered", results, failed };
+  if (allDone && (build === "auto" || build === "update")) return { verdict: "recovered", results, failed };
   return { verdict: "unproven", results, failed };
 }
 
@@ -235,7 +240,7 @@ export async function readFailedSteps({ token, repo, runId, attempt, fetchImpl =
 }
 
 function describeFailure(config, classified, failedSteps) {
-  const lines = classified.failed.map((job) => `- \`${job}\`: could not ${config.jobs[job]}.`);
+  const lines = classified.failed.map((job) => `- \`${job}\`: could not ${config.jobs[job] ?? config[job]}.`);
   if (failedSteps.length > 0) {
     lines.push("", "Failed steps:");
     for (const job of failedSteps) {
@@ -299,6 +304,7 @@ export async function runAlert({
   config,
   needs,
   build = "",
+  held = "",
   runtime = "",
   sha = "",
   runUrl = "",
@@ -308,7 +314,7 @@ export async function runAlert({
   writeSummary = defaultWriteSummary,
   logger = console,
 }) {
-  const classified = classify(config, needs, build);
+  const classified = classify(config, needs, build, held);
   const { verdict } = classified;
   let alert = { action: "none", issueNumber: null };
 
@@ -378,6 +384,7 @@ export async function main({ env = process.env, alert = runAlert } = {}) {
       config,
       needs,
       build: env.BUILD ?? "",
+      held: env.HELD ?? "",
       runtime: env.RUNTIME ?? "",
       sha: env.SHA ?? "",
       runUrl: env.RUN_URL ?? "",

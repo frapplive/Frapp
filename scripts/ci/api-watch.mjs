@@ -36,16 +36,17 @@
 // is read with SENTRY_AUTH_TOKEN, the org:ci token the builds upload with.
 // Whether that token reads this endpoint could not be checked where this was
 // written (sentry.io is outside the agent sandbox), so any answer it can't
-// judge is `unverifiable`, logged, and never rolls back. A 404 is a release
-// with no event yet: zero.
+// judge is `unverifiable`, logged, and never rolls back. The count is this
+// environment's: staging and production run the same commits and report to one
+// project, and an error only staging hit must not roll production back. No
+// release in the answer is one with no event in this environment yet: zero.
 //
 // What it cannot see, by construction: member routes the probes don't call
 // (only real traffic reaching Sentry covers them), reminders, pushes and
 // nightly jobs that don't run in the window, realtime (Supabase's, not the
 // API's), a wrong answer with a 200, and issues first seen between the traffic
-// move and the watch's first Sentry read. Sentry's release counts are not per
-// environment, so on production an issue staging first saw on the same commit
-// during the watch counts too (until staging is retired, #7643). A refactor
+// move and the watch's first Sentry read. An issue staging saw first isn't new
+// when production hits it (until staging is retired, #7643). A refactor
 // that moves an old error to a new grouping is a new issue to Sentry.
 //
 // ── Rollback, and never fighting anyone ─────────────────────────────────────
@@ -192,34 +193,36 @@ export function retagTraffic(service, tag, revision) {
 
 // ── Sentry ───────────────────────────────────────────────────────────────────
 
-export function sentryReleaseUrl({ baseUrl = DEFAULT_SENTRY_URL, org = SENTRY_ORG, project = SENTRY_PROJECT, release }) {
-  return (
-    `${baseUrl.replace(/\/+$/, "")}/api/0/projects/${encodeURIComponent(org)}/${encodeURIComponent(project)}` +
-    `/releases/${encodeURIComponent(release)}/`
-  );
+/** The release list, filtered to one: Sentry's own page for a release ignores `environment`. */
+export function sentryReleaseUrl({ baseUrl = DEFAULT_SENTRY_URL, org = SENTRY_ORG, project = SENTRY_PROJECT, release, environment }) {
+  const query = new URLSearchParams({ projectSlug: project, environment, query: release });
+  return `${baseUrl.replace(/\/+$/, "")}/api/0/organizations/${encodeURIComponent(org)}/releases/?${query}`;
 }
 
 /**
- * Issues first seen on the release: `{ count }`, or `{ count: null, note }`
+ * Issues first seen on the release in `environment`: `{ count }`, or `{ count: null, note }`
  * when there is no answer to judge. Never throws.
  */
-export async function readNewIssues({ token, sha, baseUrl = DEFAULT_SENTRY_URL, fetchImpl = fetch }) {
+export async function readNewIssues({ token, sha, environment, baseUrl = DEFAULT_SENTRY_URL, fetchImpl = fetch }) {
   if (!token) return { count: null, note: "not asked: this job has no SENTRY_AUTH_TOKEN" };
   let response;
   try {
     response = await fetchWithRetry(
-      sentryReleaseUrl({ baseUrl, release: sha }),
+      sentryReleaseUrl({ baseUrl, release: sha, environment }),
       { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } },
       { fetchImpl, attempts: 2, timeoutMs: 10_000 },
     );
   } catch (error) {
     return { count: null, note: `unverifiable: no answer (${error?.message ?? error})` };
   }
-  if (response.status === 404) return { count: 0, note: "no release yet, so no issue first seen on it" };
   const body = await response.json().catch(() => null);
   if (!response.ok) return { count: null, note: `unverifiable: HTTP ${response.status}` };
-  if (!Number.isInteger(body?.newGroups)) return { count: null, note: "unverifiable: the answer has no newGroups count" };
-  return { count: body.newGroups };
+  if (!Array.isArray(body)) return { count: null, note: "unverifiable: the answer is not a list of releases" };
+  const release = body.find((entry) => entry?.version === sha);
+  if (!release) return { count: 0, note: "no release yet, so no issue first seen on it" };
+  const count = release.projects?.find((entry) => entry?.slug === SENTRY_PROJECT)?.newGroups;
+  if (!Number.isInteger(count)) return { count: null, note: "unverifiable: the answer has no newGroups count" };
+  return { count };
 }
 
 // ── One round's verdict ──────────────────────────────────────────────────────
@@ -537,7 +540,7 @@ async function main() {
         minutes,
         readService,
         probe: makeProbe({ healthUrl, sha, env: { ...process.env, TARGET_ENVIRONMENT: environment }, label }),
-        readSentry: () => readNewIssues({ token: process.env.SENTRY_AUTH_TOKEN, sha, baseUrl: process.env.SENTRY_URL || DEFAULT_SENTRY_URL }),
+        readSentry: () => readNewIssues({ token: process.env.SENTRY_AUTH_TOKEN, sha, environment, baseUrl: process.env.SENTRY_URL || DEFAULT_SENTRY_URL }),
         writeTraffic: ({ traffic, etag, what }) =>
           writeService({ name, body: { traffic, etag }, token, what, updateMask: "traffic", fetchImpl: fetch, clock: createClock(), logger: console }),
       });

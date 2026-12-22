@@ -302,7 +302,8 @@ Dispatch **Deploy production** as usual. **`mobile_build`** defaults to `auto` (
 it was `none` from 2026-10-01), so every ship reaches phones: an OTA update where it can, a store
 build where it can't. `ios`, `android` and `all` force a store build. `none` does nothing for the
 app, and the run is exactly what it was without the input; pick it for a ship that must not
-publish, such as the next one after a rollback. Anything for the app runs only on a `full`, non-dry-run ship, after the deploy **and**
+publish, such as the next one after a rollback. `update` publishes the updates `auto` would and never builds;
+a platform that needs a store build is named in the alert instead. Deploy on merge uses it. Anything for the app runs only on a `full`, non-dry-run ship, after the deploy **and**
 the version tag succeed. A dry run or a `migrations-only` run never builds or publishes, whatever
 the input says.
 
@@ -645,7 +646,7 @@ can reach the older builds until the new version's store builds ship (§ 6.6): a
 
 #### Published by Deploy production
 
-Set **`mobile_build`** to **`auto`**. When `mobile-plan` (§ 6.6) finds a platform's store build
+Set **`mobile_build`** to **`auto`** or **`update`**. When `mobile-plan` (§ 6.6) finds a platform's store build
 can take the shipped commit, the `ota` job calls
 [`_mobile-update.yml`](../../../.github/workflows/_mobile-update.yml). Its one job, `publish`,
 checks out the shipped commit, runs `npm ci`, installs the pinned eas-cli (`node scripts/eas.mjs
