@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "type": "module",
   "private": true,
+  "sideEffects": [
+    "**/*.css"
+  ],
   "exports": {
     "./tailwind": "./src/tailwind.config.ts",
     "./tokens": "./src/tokens.ts",

@@ -41,8 +41,7 @@ describe("WhatsNewPage", () => {
   });
 
   const total = allReleaseNoteChanges().length;
-  const search = () =>
-    screen.getByPlaceholderText(`Search ${total} changes`);
+  const search = () => screen.getByPlaceholderText(`Search ${total} changes`);
 
   it("lists every change under its day, newest day first", () => {
     render(<WhatsNewPage />);
@@ -50,7 +49,9 @@ describe("WhatsNewPage", () => {
     const day = screen.getByRole("region", {
       name: formatReleaseNoteDate(newest.date),
     });
-    expect(within(day).getByText(newest.changes[0] ?? newest.web![0]!)).toBeInTheDocument();
+    expect(
+      within(day).getByText(newest.changes[0] ?? newest.web![0]!),
+    ).toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toHaveLength(total);
   });
 
@@ -70,7 +71,9 @@ describe("WhatsNewPage", () => {
 
     fireEvent.change(search(), { target: { value: "zzqx no such change" } });
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
-    expect(screen.getByText('Nothing for "zzqx no such change"')).toBeInTheDocument();
+    expect(
+      screen.getByText('Nothing for "zzqx no such change"'),
+    ).toBeInTheDocument();
   });
 
   it("closes to chat, as every page that closes does", () => {
