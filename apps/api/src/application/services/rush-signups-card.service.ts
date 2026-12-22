@@ -42,7 +42,7 @@ export function rushSignupsCardKey(day: string): string {
  * lists change after the pick (`RushSettingsService.cardChannelCheck`); when
  * it no longer holds nothing is posted, and `rush:manage` holders are told
  * once. Written straight to the table as Frapp's (`SYSTEM_SENDER_ID`), as the
- * poll and Ask notices are: `ChatService.sendMessage` refuses the system as a
+ * poll and Ask notices are: `ChatSendService.sendMessage` refuses the system as a
  * poster.
  */
 @Injectable()

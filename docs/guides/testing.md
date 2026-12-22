@@ -68,7 +68,7 @@ An API lint warning about a missing response type is a known backlog ([`quality-
 ## 5a. Chat hot-path tests (ADR-11 / #416)
 
 - `chat-realtime-carrier.spec.ts` fails if the API starts to broadcast chat messages. Clients get messages from database changes. Broadcasting them is a new design decision, not a fix.
-- The "mint and send agree" tests in `chat.service.spec.ts` hold that the check that issues a send token and the check that accepts the message have the same rules. Change both sides together.
+- The "mint and send agree" tests in `chat-send.service.spec.ts` hold that the check that issues a send token and the check that accepts the message have the same rules. Change both sides together.
 
 ## 6. E2E scaffolding
 

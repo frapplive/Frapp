@@ -51,6 +51,7 @@ function build() {
   };
   const service = new MinutesMessagesService(
     chat as never,
+    chat as never,
     sent as never,
     members as never,
   );

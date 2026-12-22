@@ -14,7 +14,7 @@ import type { ChatCategoryService } from './chat-category.service';
 import type { ChatMentionService } from './chat-mention.service';
 import type { ChatNotificationPreferenceService } from './chat-notification-preference.service';
 import type { ChatSidebarService } from './chat-sidebar.service';
-import type { ChatService } from './chat.service';
+import type { ChatChannelListService } from './chat-channel-list.service';
 import type { EventService } from './event.service';
 import type { GifService } from './gif.service';
 import type { LegalAcceptanceService } from './legal-acceptance.service';
@@ -128,7 +128,7 @@ function build() {
     chapters as unknown as ChapterService,
     notifications as unknown as NotificationService,
     notificationActions as unknown as NotificationActionService,
-    chat as unknown as ChatService,
+    chat as unknown as ChatChannelListService,
     categories as unknown as ChatCategoryService,
     chatPreferences as unknown as ChatNotificationPreferenceService,
     sidebar as unknown as ChatSidebarService,

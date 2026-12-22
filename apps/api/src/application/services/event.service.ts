@@ -850,7 +850,7 @@ export class EventService {
 
     // The `/event` slash command asks us to surface an interactive event card
     // in chat. The card is server-originated (a client cannot forge
-    // `kind:"event"` — see ChatService.SERVER_ONLY_KINDS) and best-effort: the
+    // `kind:"event"` — see `SERVER_ONLY_KINDS` in chat-send.service.ts) and best-effort: the
     // event row is the source of truth, so a failed post is logged and never
     // rolls the event back — but the outcome is now REPORTED rather than
     // swallowed (#1717). `undefined` means no card was attempted (a dashboard

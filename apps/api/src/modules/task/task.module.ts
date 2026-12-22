@@ -35,7 +35,7 @@ import { TASK_EXTENSION_REQUEST_REPOSITORY } from '#domain/repositories/task-ext
 import { SupabaseTaskExtensionRequestRepository } from '../../infrastructure/supabase/repositories/supabase-task-extension-request.repository';
 
 @Module({
-  // ChatModule → ChatService (posts the /task card); AuthModule → USER_REPOSITORY
+  // ChatModule → ChatSendService (posts the /task card); AuthModule → USER_REPOSITORY
   // (resolves assigner/assignee display names embedded in the card payload).
   // ChapterModule → ROLE_REPOSITORY and CHAPTER_GROUP_REPOSITORY: who a task
   // for a role or group reaches (TaskAudienceService, 2026-11-18).

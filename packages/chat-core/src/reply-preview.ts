@@ -13,7 +13,7 @@ import type { ChatMessageKind, ForwardedFrom, MessageGif } from "./types";
  *
  * One string because a quote of a deleted parent and the parent's own row
  * sit in the same viewport — two wordings would put two tombstones on
- * screen at once. It matches the server rewrite in `ChatService` (`content:
+ * screen at once. It matches the server rewrite in `ChatEditService` (`content:
  * '[message deleted]'`) as a display choice, not a wire contract: the
  * server value travels in the row; this is what a client draws when it has
  * no body left to quote.

@@ -107,7 +107,7 @@ function cardActionOperation(actionType: string): 'answer' | 'react' | 'read' {
  * A member's responses to a message: the `chat_message_actions`
  * hot path that carries reactions, card-poll votes and RSVPs.
  *
- * Split out of `ChatService` (#1380). It shares only the message-access check
+ * It shares only the message-access check
  * and the block list with the send path, and never writes a message.
  */
 @Injectable()

@@ -14,7 +14,7 @@
  * (`spec/behavior/chat/README.md` § Read Receipts: clients MUST NOT
  * re-derive it). The notification half reuses `selectUnreadNonChatCount`,
  * which counts `read_at === null` rows but excludes
- * chat-targeted rows — see that function's own comment for why: `ChatService`
+ * chat-targeted rows — see that function's own comment for why: the API
  * writes a `notifications` row for every DM/group-DM/announcement message on
  * top of the read-receipt count `useChannelUnreadCounts` already includes it
  * in, so summing both totals unfiltered would double-count those messages.

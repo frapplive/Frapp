@@ -9,7 +9,7 @@
 // them, and that the release deletes them once the report resolves. So this
 // drives the real `ChatAttachmentService` evidence methods over the real repositories
 // and `SupabaseStorageService`, and applies the same soft-delete write
-// `ChatService.softDeleteMessage` makes.
+// `ChatEditService.softDeleteMessage` makes.
 //
 // Run: `npm run test:integration -w apps/api` (needs a local Supabase stack;
 // skips cleanly without one). CI runs it in the advisory `api-integration-tests` job (docs/guides/testing.md §6a).
@@ -80,7 +80,7 @@ describeIntegration('Reported attachments against live storage', () => {
     );
   }
 
-  /** The write `ChatService.softDeleteMessage` makes, then its purge. */
+  /** The write `ChatEditService.softDeleteMessage` makes, then its purge. */
   async function senderDeletes(id: string): Promise<void> {
     await messages.update(id, {
       content: '[message deleted]',

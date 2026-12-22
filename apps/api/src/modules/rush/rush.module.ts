@@ -38,7 +38,7 @@ import { InviteCardModule } from '../invite-card/invite-card.module';
 import { NotificationModule } from '../notification/notification.module';
 
 @Module({
-  // ChatModule → ChatService (posts the /rush card); AuthModule → USER_REPOSITORY
+  // ChatModule → ChatSendService (posts the /rush card); AuthModule → USER_REPOSITORY
   // (resolves the adder's display name embedded in the card payload).
   // ChapterModule → the role, tier and group repositories, and
   // ChannelAccessModule → who can read a channel, for the Recruitment

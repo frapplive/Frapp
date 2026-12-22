@@ -21,7 +21,8 @@ import type { IChatMessageRepository } from '#domain/repositories/chat.repositor
 import type { RushCandidateRow } from '#domain/entities/rush-candidate.entity';
 import type { PledgeClass } from '#domain/entities/pledge-class.entity';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
-import { ChatService } from './chat.service';
+import { ChatChannelService } from './chat-channel.service';
+import { ChatSendService } from './chat-send.service';
 import { RbacService } from './rbac.service';
 import { RushSettingsService } from './rush-settings.service';
 
@@ -78,7 +79,8 @@ export class BidWelcomeService {
     @Inject(ROLE_REPOSITORY) private readonly roleRepo: IRoleRepository,
     @Inject(CHAT_MESSAGE_REPOSITORY)
     private readonly messageRepo: IChatMessageRepository,
-    private readonly chatService: ChatService,
+    private readonly chatChannels: ChatChannelService,
+    private readonly chatSends: ChatSendService,
     private readonly rbac: RbacService,
     private readonly settings: RushSettingsService,
   ) {}
@@ -164,7 +166,7 @@ export class BidWelcomeService {
         class_size: size,
         class_channel_id: classChannelId,
       };
-      await this.chatService.sendMessage({
+      await this.chatSends.sendMessage({
         chapter_id: chapterId,
         channel_id: target.channel.id,
         sender_id: sender,
@@ -243,7 +245,7 @@ export class BidWelcomeService {
           )
           .map((role) => `role:${role.id}`),
       ];
-      const channel = await this.chatService.createChannel(
+      const channel = await this.chatChannels.createChannel(
         {
           chapter_id: chapterId,
           name: classChannelName(klass.name),
@@ -261,7 +263,7 @@ export class BidWelcomeService {
       );
       if (!stored) {
         // Another first join made one at the same moment: keep theirs.
-        await this.chatService
+        await this.chatChannels
           .deleteChannel(channel.id, chapterId)
           .catch((error: unknown) =>
             logThrowable(
@@ -293,7 +295,7 @@ export class BidWelcomeService {
     chair: string,
   ): Promise<void> {
     try {
-      const { message } = await this.chatService.sendMessage({
+      const { message } = await this.chatSends.sendMessage({
         chapter_id: chapterId,
         channel_id: channelId,
         sender_id: chair,

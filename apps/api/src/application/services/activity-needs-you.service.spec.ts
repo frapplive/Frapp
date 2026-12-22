@@ -7,7 +7,7 @@ import type { IActivityItemReadRepository } from '#domain/repositories/activity-
 import type { IChatMessageRepository } from '#domain/repositories/chat.repository.interface';
 import type { ChatBlockService } from './chat-block.service';
 import type { ChatReminderService } from './chat-reminder.service';
-import type { ChatService } from './chat.service';
+import type { ChatChannelListService } from './chat-channel-list.service';
 import {
   ActivityNeedsYouService,
   NEEDS_YOU_ASK_LIMIT,
@@ -94,7 +94,7 @@ function setup(
         .mockResolvedValue([
           { id: 'social', name: 'social', type: 'PUBLIC' } as ChatChannelView,
         ]),
-    } as unknown as ChatService,
+    } as unknown as ChatChannelListService,
     {
       listBlockedUserIds: jest.fn().mockResolvedValue(['blocked']),
     } as unknown as ChatBlockService,

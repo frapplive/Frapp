@@ -86,7 +86,7 @@ function followsCategory(
 /**
  * A chapter's channel categories: the sidebar's officer-managed groupings.
  *
- * Split out of `ChatService` (#1380). It reads and writes only
+ * It reads and writes only
  * `chat_channel_categories`, and nothing on the chat hot path calls it. The
  * routes' `channels:manage` gate lives on the controller; the chapter scoping
  * lives here, in every lookup.

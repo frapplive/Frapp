@@ -16,7 +16,7 @@ export interface OrganizerCardCopy {
 
 /**
  * The checks every organizer action on a chat card shares: Close on a
- * sign-up, form or Find a time card (`ChatService.closeCard`) and Schedule on
+ * sign-up, form or Find a time card (`ChatCardService.closeCard`) and Schedule on
  * a Find a time card (`ChatFindTimeService.schedule`, #6335). The message is
  * in a channel the caller can `close` in (read access, with archive and the
  * audit log refusing it, but not who can post, so an organizer who lost post
@@ -67,7 +67,7 @@ export async function loadOrganizedCard(
 /**
  * Stamp a chat card closed early (`closed_at` / `closed_by` on its payload):
  * a poll card (`PollService`, #3794), or a sign-up, form or Find a time card
- * (`ChatService`, #3926, #6335). Each caller has already decided who may
+ * (`ChatCardService`, #3926, #6335). Each caller has already decided who may
  * close it and that it is still open; this is the write they share. `write`
  * is the repository update to use: `updateIfLive`, or for a Find a time card
  * `updateIfLiveAndUnscheduled`, so a close read before a Schedule landed

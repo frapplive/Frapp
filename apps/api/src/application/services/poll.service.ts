@@ -287,7 +287,7 @@ export class PollService {
       { allowCard: true },
     );
 
-    // Mirrors `editMessage`'s guard (chat.service.ts) — deletion is soft, so
+    // Mirrors `editMessage`'s guard (chat-edit.service.ts) — deletion is soft, so
     // the row is still reachable by id, and a close must not resurrect a
     // deleted poll's question/options into `metadata` (deleteMessage wipes
     // `metadata` to `{}`; this method would otherwise spread the pre-delete
@@ -326,7 +326,7 @@ export class PollService {
    * its poll in `payload`, not `metadata`, so the close is stamped there:
    * `payload.closed_at` / `closed_by`, the same pair the REST shape keeps in
    * `metadata`. The API is the only writer — a client can't update a message's
-   * payload, and `ChatService.sendMessage` strips the pair from a card a
+   * payload, and `ChatSendService.sendMessage` strips the pair from a card a
    * client posts. The row update reaches every open client as a Realtime
    * UPDATE, which is how both cards draw it closed live, and the card vote
    * path (`ChatReactionService`) refuses a vote once `closed_at` is set.
@@ -362,7 +362,7 @@ export class PollService {
   /**
    * Post a `system_audit` notice into the poll's channel announcing that it
    * expired (#404). Uses `messageRepo.create` directly rather than
-   * `ChatService.sendMessage` — the same reason `postWelcomeMessage`
+   * `ChatSendService.sendMessage` — the same reason `postWelcomeMessage`
    * bypasses it: that path would reject
    * `SYSTEM_SENDER_ID` as a poster. `push-rules.ts` already suppresses push
    * for `system_audit`, so this is visible in the channel without paging
@@ -384,7 +384,7 @@ export class PollService {
    * the quote, and a quote of a blocked member's message is already masked
    * (§ What a block does and does not hide, "quoted in someone else's reply").
    * It replies in a channel with a who-can-post list too, where
-   * `ChatService.sendMessage` refuses a member not on the list; the chat spec
+   * `ChatSendService.sendMessage` refuses a member not on the list; the chat spec
    * records this notice as the one server-written exception.
    */
   async announceExpiry(pollId: string, channelId: string): Promise<void> {

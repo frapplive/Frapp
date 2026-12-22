@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { CHAT_WRITER_IMPORTS } from '#test/helpers/chat-writers';
 import type { CatchUpMessage } from '#domain/utils/chat-catch-up';
 import {
   AGENT_RESULT_MAX_CHARS,
@@ -245,9 +246,9 @@ describe('conversation and record tools', () => {
 
   describe('writes nothing, notifies nobody, marks nothing read', () => {
     // The same two checks `../../ask-posts-nothing.spec.ts` makes on Ask's
-    // own files, on this folder. `ChatService` sends messages and marks
-    // channels read, so no tool imports it: the channel list comes through
-    // `ChatChannelReadsService`, which holds its two reads. The services a
+    // own files, on this folder. No tool imports a chat service that writes
+    // (`CHAT_WRITER_IMPORTS`): the channel list comes through
+    // `ChatChannelReadsService`, which holds two reads. The services a
     // tool does hold can grow a method that writes, so the import alone
     // proves nothing: every call a tool makes on something
     // it holds is on this list, and a new one fails until it is read.
@@ -274,10 +275,7 @@ describe('conversation and record tools', () => {
       'search.searchMessagesIn',
     ]);
     const WRITERS = [
-      /\/chat\.service'/,
-      /\/chat-thread\.service'/,
-      /\/chat-form\.service'/,
-      /\/chat-reaction\.service'/,
+      ...CHAT_WRITER_IMPORTS,
       /repository\.interface'/,
       /\/system-message/,
       /\/notification\.service'/,

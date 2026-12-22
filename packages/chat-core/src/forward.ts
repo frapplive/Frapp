@@ -11,7 +11,7 @@ import type { ChatMessage, ForwardedFrom } from "./types";
 
 /**
  * The copy a forward of `message` will carry, for the picker's preview: what
- * the server snapshots (`ChatService.forwardMessage`). A forward with no
+ * the server snapshots (`ChatForwardService.forwardMessage`). A forward with no
  * comment passes its own copy on, so cards never nest; anything else is
  * copied as itself.
  */

@@ -6,7 +6,8 @@ import type { IRoleRepository } from '#domain/repositories/role.repository.inter
 import type { IChatMessageRepository } from '#domain/repositories/chat.repository.interface';
 import { CHAPTER, MEMBER, row } from '#test/helpers/fake-rush-bids';
 import { BidWelcomeService } from './bid-welcome.service';
-import type { ChatService } from './chat.service';
+import type { ChatChannelService } from './chat-channel.service';
+import type { ChatSendService } from './chat-send.service';
 import type { RbacService } from './rbac.service';
 import type { RushSettingsService } from './rush-settings.service';
 
@@ -96,7 +97,8 @@ describe('BidWelcomeService (#6561)', () => {
       groups as unknown as IChapterGroupRepository,
       roles as unknown as IRoleRepository,
       messages as unknown as IChatMessageRepository,
-      chat as unknown as ChatService,
+      chat as unknown as ChatChannelService,
+      chat as unknown as ChatSendService,
       rbac as unknown as RbacService,
       settings as unknown as RushSettingsService,
     );

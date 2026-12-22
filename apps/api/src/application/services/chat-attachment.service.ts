@@ -245,10 +245,10 @@ function assertChatUploadAllowed({
  * attachments, an imported author's avatar, and the attachments a report holds
  * as evidence (#2481).
  *
- * Split out of `ChatService` (#1380). Everything that reads or writes the
+ * Everything that reads or writes the
  * `chat` and `chat-archive` buckets lives here, so the trust-boundary rules
  * for those bytes (the minted prefix, the forced download, the reference and
- * hold checks before a delete) sit in one class. `ChatService.sendMessage`
+ * hold checks before a delete) sit in one class. `ChatSendService.sendMessage`
  * still decides when attachments are validated and written; this decides how.
  */
 @Injectable()
@@ -331,7 +331,7 @@ export class ChatAttachmentService {
     // is the general form of the bug (#2186); the rule is that every step of a
     // two-step write authorizes as the write, never as the read that precedes
     // it. The mint is the first step and `sendMessage` is the second, so the
-    // two must agree — `chat.service.spec.ts` § "mint and send agree" is the
+    // two must agree — `chat-send.service.spec.ts` § "mint and send agree" is the
     // test that keeps them agreeing.
     //
     // A file for a thread reply authorizes as `thread`, as its send does
@@ -987,14 +987,14 @@ export class ChatAttachmentService {
    * uploads live in `chat`, and each bucket is attempted independently: one
    * bucket's outage must not strand the other's objects.
    *
-   * Two callers. `ChatService` runs it right after a soft delete lands, and
+   * Two callers. `ChatEditService` runs it right after a soft delete lands, and
    * `ChatReportService` runs it to finish a reported message's removal whose
    * soft delete committed but whose answer was lost, so the purge after the
    * tombstone never ran. A no-op for objects already gone or still referenced
    * by another message.
    *
    * Callers confirm the message is deleted first
-   * (`ChatService.reportedMessageState` on the report path) — this neither
+   * (`ChatEditService.reportedMessageState` on the report path) — this neither
    * authorizes nor checks, and on a message still in place it would delete
    * files that message still shows.
    */

@@ -296,14 +296,14 @@ export const SERVER_MESSAGE_COPY: Readonly<Record<string, string>> = {
   // An archived group DM (#348, #5388, `ChannelAccessService`): a post, a
   // thread reply, a card's answer or its Close from the member still reading.
   [ARCHIVED_CHANNEL_REFUSAL]: ARCHIVED_CHANNEL_REFUSAL,
-  // A card over its length bound (`ChatService.sendMessage`). Every app's
+  // A card over its length bound (`ChatSendService.sendMessage`). Every app's
   // builder stays well under it, so this reaches a member only from a card
   // built some other way.
   "This card is too long to post. Shorten it and try again.":
     "This card is too long to post. Shorten it and try again.",
   "This form is too long to post. Shorten some questions or options and try again.":
     "This form is too long to post. Shorten some questions or options and try again.",
-  // Starting a DM or a group DM (`ChatService.getOrCreateDm` /
+  // Starting a DM or a group DM (`ChatConversationService.getOrCreateDm` /
   // `createGroupDm`).
   "Only members of your chapter can be in a direct message. Check who you picked and try again.":
     "Only members of your chapter can be in a direct message. Check who you picked and try again.",

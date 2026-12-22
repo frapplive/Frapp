@@ -19,7 +19,7 @@ import { normalizeClosesAt } from './card-closing';
  * form.
  *
  * The card is a chat message a member composes, so it is checked and rebuilt
- * on send (`ChatService.sendMessage`), the way a sign-up card is: the answer
+ * on send (`ChatSendService.sendMessage`), the way a sign-up card is: the answer
  * route reads its questions to check every answer, so a question without a
  * usable id or type would otherwise be stored and trusted.
  *
@@ -30,7 +30,7 @@ import { normalizeClosesAt } from './card-closing';
  * (`ChatFormService.getResponses`, #3926 step 4).
  *
  * A form shares a sign-up's end time (`closes_at`) and early close
- * (`closed_at` / `closed_by`, written only by `ChatService.closeCard`). A
+ * (`closed_at` / `closed_by`, written only by `ChatCardService.closeCard`). A
  * member may change their answers until then.
  */
 
@@ -70,7 +70,7 @@ export interface FormCard {
   questions: FormQuestion[];
   /** When the form stops taking answers on its own (ISO), or absent. */
   closes_at?: string;
-  /** Set only by `ChatService.closeCard`; never taken from a client. */
+  /** Set only by `ChatCardService.closeCard`; never taken from a client. */
   closed_at?: string;
   closed_by?: string;
 }

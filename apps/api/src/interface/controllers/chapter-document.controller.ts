@@ -24,7 +24,7 @@ import {
 import { ChapterDocumentService } from '../../application/services/chapter-document.service';
 import { ChapterDocumentTypeService } from '../../application/services/chapter-document-type.service';
 import { DocumentChannelService } from '../../application/services/document-channel.service';
-import { ChatService } from '../../application/services/chat.service';
+import { ChatCardService } from '../../application/services/chat-card.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
@@ -91,7 +91,7 @@ export class ChapterDocumentController {
     private readonly chapterDocumentService: ChapterDocumentService,
     private readonly chapterDocumentTypeService: ChapterDocumentTypeService,
     private readonly documentChannels: DocumentChannelService,
-    private readonly chat: ChatService,
+    private readonly chatCards: ChatCardService,
   ) {}
 
   // Adding a file (#6449): `chapter_docs:upload`, or Can edit in the folder it
@@ -612,7 +612,7 @@ export class ChapterDocumentController {
       chapterId,
       userId,
     );
-    return this.chat.sendRecordMention({
+    return this.chatCards.sendRecordMention({
       record: { kind: 'document', id: file.id },
       chapter_id: chapterId,
       sender_id: userId,
