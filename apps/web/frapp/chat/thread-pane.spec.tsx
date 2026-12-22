@@ -40,6 +40,7 @@ import { scrollWithin } from "../ui/scroll-within";
 import { Composer } from "./composer";
 import { ThreadPane, type ThreadTools } from "./thread-pane";
 import type { ComposerMentions } from "./mention-list";
+import { messageMenuButton } from "./test-rows";
 import { resetStagedFilesForTests, useStagedFiles } from "./staged-files";
 import { emojiSources, notoPath } from "@/tests/emoji";
 
@@ -524,9 +525,7 @@ describe("the thread pane", () => {
     const own = screen
       .getAllByRole("listitem")
       .find((item) => item.dataset.messageId === "r2")!;
-    await userEvent.click(
-      within(own).getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
-    );
+    await userEvent.click(messageMenuButton(own));
     await userEvent.click(
       screen.getByRole("menuitem", { name: MESSAGE_MENU_WORDS.edit }),
     );
@@ -547,9 +546,7 @@ describe("the thread pane", () => {
     const other = screen
       .getAllByRole("listitem")
       .find((item) => item.dataset.messageId === "r1")!;
-    await userEvent.click(
-      within(other).getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
-    );
+    await userEvent.click(messageMenuButton(other));
     expect(
       screen.queryByRole("menuitem", { name: MESSAGE_MENU_WORDS.reply }),
     ).toBeNull();
@@ -676,9 +673,7 @@ describe("the thread pane", () => {
     const reply = screen
       .getAllByRole("listitem")
       .find((item) => item.dataset.messageId === "r1")!;
-    await userEvent.click(
-      within(reply).getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
-    );
+    await userEvent.click(messageMenuButton(reply));
     await userEvent.click(
       screen.getByRole("menuitem", { name: CONTROL_WORDS.more }),
     );
@@ -697,9 +692,7 @@ describe("the thread pane", () => {
     const own = screen
       .getAllByRole("listitem")
       .find((item) => item.dataset.messageId === "r2")!;
-    await userEvent.click(
-      within(own).getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
-    );
+    await userEvent.click(messageMenuButton(own));
     await userEvent.click(
       screen.getByRole("menuitem", { name: CONTROL_WORDS.more }),
     );
@@ -734,9 +727,7 @@ describe("the thread pane", () => {
     const own = screen
       .getAllByRole("listitem")
       .find((item) => item.dataset.messageId === "r1")!;
-    await userEvent.click(
-      within(own).getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
-    );
+    await userEvent.click(messageMenuButton(own));
     await userEvent.click(
       screen.getByRole("menuitem", { name: CONTROL_WORDS.more }),
     );
@@ -762,9 +753,7 @@ describe("the thread pane", () => {
     const first = screen
       .getAllByRole("listitem")
       .find((item) => item.dataset.messageId === "root")!;
-    await userEvent.click(
-      within(first).getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
-    );
+    await userEvent.click(messageMenuButton(first));
     await userEvent.click(
       screen.getByRole("menuitem", { name: MESSAGE_MENU_WORDS.edit }),
     );
@@ -953,9 +942,7 @@ describe("the thread pane", () => {
     const own = screen
       .getAllByRole("listitem")
       .find((item) => item.dataset.messageId === "r2")!;
-    await userEvent.click(
-      within(own).getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
-    );
+    await userEvent.click(messageMenuButton(own));
     await userEvent.click(
       screen.getByRole("menuitem", { name: MESSAGE_MENU_WORDS.edit }),
     );
@@ -1289,11 +1276,7 @@ describe("files and photos in a thread's reply", () => {
     const editRow = screen
       .getByText("yes")
       .closest<HTMLElement>("[data-message-id]")!;
-    await user.click(
-      within(editRow).getByRole("button", {
-        name: MESSAGE_MENU_WORDS.menuLabel,
-      }),
-    );
+    await user.click(messageMenuButton(editRow));
     await user.click(
       screen.getByRole("menuitem", { name: MESSAGE_MENU_WORDS.edit }),
     );

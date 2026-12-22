@@ -61,6 +61,10 @@ import {
   trimOlderThan,
 } from "@repo/chat-core/cache";
 import {
+  CHANNEL_MESSAGES_GC_TIME,
+  isKeptChannelDue,
+} from "@repo/chat-core/channel-cache-life";
+import {
   createHistoryPageFetcher,
   createHistoryPager,
   OLDER_PAGE_LIMIT,
@@ -499,6 +503,9 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     queryKey: channelId ? chatMessagesKey(channelId) : ["chat", "none"],
     enabled: !!channelId,
     staleTime: Infinity,
+    // Kept for hours after the member leaves, as the phone keeps it, so a
+    // channel read earlier opens on its messages and not on a skeleton.
+    gcTime: CHANNEL_MESSAGES_GC_TIME,
     queryFn: async () => {
       if (!channelId) return emptyCache();
       const read = chatRealtime.beginNewestRead(channelId);
@@ -522,6 +529,23 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       });
     },
   });
+
+  /*
+    A copy kept from an earlier visit paints at once, and an old one is then
+    read again behind its rows (`isKeptChannelDue`): the join's backfill adds
+    what arrived since, but not the votes, reactions, reply counts and pins
+    that changed on rows already kept. It joins a read already out rather than
+    restarting it.
+  */
+  const { refetch } = query;
+  const hasData = query.data !== undefined;
+  useEffect(() => {
+    if (!channelId || !hasData) return;
+    const kept = queryClient.getQueryState(chatMessagesKey(channelId));
+    if (isKeptChannelDue(kept?.dataUpdatedAt)) {
+      void refetch({ cancelRefetch: false });
+    }
+  }, [channelId, hasData, refetch, queryClient]);
 
   /*
     Older history (#1571), one page per call, merged into the live cache by

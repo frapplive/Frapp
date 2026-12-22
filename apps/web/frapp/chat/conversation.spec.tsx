@@ -97,7 +97,7 @@ import type { DispatchResult } from "@repo/chat-core/dispatch";
 import { getSlashCommand } from "@repo/chat-core/integrations";
 import { emptyPollDraft } from "@repo/chat-core/poll-draft";
 import { Conversation } from "./conversation";
-import { OpenChannelProvider, useOpenChannel } from "../shell/open-channel";
+import { OpenChannelProvider, useOpenChannelDesk } from "../shell/open-channel";
 import {
   hasNewMessageDraft,
   keepNewMessageDraft,
@@ -1238,7 +1238,7 @@ describe("a pane the sidebar asks for (#7833, #7899)", () => {
     channelId: string;
     pane: "details" | "pinned";
   }) {
-    const { askPane } = useOpenChannel();
+    const { askPane } = useOpenChannelDesk();
     return (
       <button type="button" onClick={() => askPane(channelId, kind)}>
         ask {kind}

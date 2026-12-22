@@ -492,6 +492,46 @@ describe("useChatChannel — a refetch keeps the member's unsent rows (#2486)", 
   });
 });
 
+describe("useChatChannel — a channel kept from an earlier visit (#7607)", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    onlineManager.setOnline(true);
+    mocks.GET.mockReset();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    client?.clear();
+  });
+
+  /** Opens the channel, leaves it, and comes back `ms` later. */
+  async function comeBackAfter(ms: number) {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    mocks.GET.mockResolvedValue(historyPage(1, 3));
+    const { unmount } = await mountChannel();
+    unmount();
+    await act(() => vi.advanceTimersByTimeAsync(ms));
+    mocks.GET.mockClear();
+    mocks.GET.mockResolvedValue(historyPage(1, 4));
+    return renderHook(() => useChatChannel(CHANNEL_ID), { wrapper });
+  }
+
+  it("draws its messages at once an hour later, and reads them again behind", async () => {
+    const { result } = await comeBackAfter(60 * 60_000);
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.messages).toHaveLength(3);
+    await waitFor(() => expect(result.current.messages).toHaveLength(4));
+    expect(mocks.GET).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads nothing again when it was left a moment ago", async () => {
+    const { result } = await comeBackAfter(60_000);
+    expect(result.current.messages).toHaveLength(3);
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(mocks.GET).not.toHaveBeenCalled();
+  });
+});
+
 describe("useChatChannel — a refetch returns to the newest page (#1571 review)", () => {
   beforeEach(() => {
     window.localStorage.clear();

@@ -12,6 +12,7 @@ import { opensThread } from "@repo/chat-core/message-actions";
 import { normalizeRow } from "@repo/chat-core/types";
 import { MESSAGE_MENU_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { MessageRow, type RowKit } from "./message-row";
+import { pointAtRows } from "./test-rows";
 import {
   sidePaneFor,
   useMembersShown,
@@ -278,6 +279,7 @@ describe("a message's reply count", () => {
         kit={{ ...KIT, openThread }}
       />,
     );
+    pointAtRows();
     await userEvent.click(
       screen.getByRole("button", { name: MESSAGE_MENU_WORDS.replyInThread }),
     );
@@ -288,6 +290,7 @@ describe("a message's reply count", () => {
     render(
       <MessageRow message={THREADED} startsRun tombstone={false} kit={KIT} />,
     );
+    pointAtRows();
     expect(screen.queryByText(MESSAGE_WORDS.replies(4))).toBeNull();
     expect(
       screen.queryByRole("button", { name: MESSAGE_MENU_WORDS.replyInThread }),

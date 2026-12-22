@@ -24,6 +24,7 @@ import { CHAT_PICKER_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import type { MenuEntry } from "../ui/menu";
 import { resetEmojiChoicesForTests } from "./emoji-choices";
 import { MessageRow, type RowKit } from "./message-row";
+import { pointAtRows } from "./test-rows";
 import { emojiSources, notoPath } from "@/tests/emoji";
 
 /**
@@ -132,6 +133,7 @@ function draw(
       | "endsRun"
     >
   > = {},
+  { pointed = true }: { pointed?: boolean } = {},
 ) {
   const toggleReaction = vi.fn();
   const kit: RowKit = {
@@ -170,6 +172,7 @@ function draw(
       </div>
     </VirtuosoMockContext.Provider>,
   );
+  if (pointed) pointAtRows();
   return { toggleReaction };
 }
 
@@ -239,6 +242,30 @@ describe("an imported message's reactions (#7870)", () => {
     expect(
       document.querySelectorAll("[data-slot=imported-reaction]"),
     ).toHaveLength(0);
+  });
+});
+
+describe("the toolbar (#7607)", () => {
+  const openProfile = vi.fn();
+
+  it("draws no button until the row is pointed at", () => {
+    draw(message(), {}, {}, { pointed: false });
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    pointAtRows();
+    expect(quickButtons()).toHaveLength(QUICK_REACTIONS.length);
+  });
+
+  it("draws them for the keyboard too, once the focus is in the row", async () => {
+    const authorOf = () => ({
+      name: "Jordan Hale",
+      src: null,
+      tint: null,
+      profileId: "member-2",
+    });
+    draw(message(), { openProfile, authorOf }, {}, { pointed: false });
+    expect(screen.queryByRole("button", { name: /^React with/ })).toBeNull();
+    await userEvent.tab();
+    expect(quickButtons()).toHaveLength(QUICK_REACTIONS.length);
   });
 });
 

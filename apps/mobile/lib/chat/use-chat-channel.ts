@@ -161,8 +161,8 @@ import { dismissDeletedMessagePushes } from "@/lib/notifications/push";
 import { getSupabaseClient } from "@/lib/supabase";
 import {
   CHANNEL_MESSAGES_GC_TIME,
-  CHANNEL_REREAD_AFTER_MS,
-} from "./channel-cache-life";
+  isKeptChannelDue,
+} from "@repo/chat-core/channel-cache-life";
 import { takeReadAhead } from "./prefetch-channel";
 import { bootChatAdapters, useChatRuntime } from "./use-chat-runtime";
 
@@ -595,7 +595,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   // that records where a short channel's history starts.
   //
   // The same for a copy kept from an earlier visit once it is older than
-  // `CHANNEL_REREAD_AFTER_MS`: the join's backfill adds the rows that arrived
+  // half an hour (`isKeptChannelDue`): the join's backfill adds the rows that arrived
   // since, but not the votes, reactions, reply counts and pins that changed
   // on rows already kept, and a channel is now kept for hours. Behind the
   // rows, never in place of them, so a member opening it during a network
@@ -607,13 +607,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       void refetch();
       return;
     }
-    const keptSince = queryClient.getQueryState(
-      chatMessagesKey(channelId),
-    )?.dataUpdatedAt;
-    if (
-      keptSince !== undefined &&
-      Date.now() - keptSince > CHANNEL_REREAD_AFTER_MS
-    ) {
+    const kept = queryClient.getQueryState(chatMessagesKey(channelId));
+    if (isKeptChannelDue(kept?.dataUpdatedAt)) {
       // Joins a read already out (a seeded copy's own refresh) rather than
       // restarting it.
       void refetch({ cancelRefetch: false });

@@ -145,7 +145,8 @@ vi.mock("@/lib/address/address", () => ({
 }));
 vi.mock("../shell/open-channel", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../shell/open-channel")>()),
-  useOpenChannel: () => ({ show: vi.fn(), askPane: page.askPane }),
+  useOpenChannel: () => ({ channelId: null, threadId: null }),
+  useOpenChannelDesk: () => ({ show: vi.fn(), askPane: page.askPane }),
 }));
 vi.mock("../shell/use-window-form", () => ({
   useWindowForm: () => page.form,

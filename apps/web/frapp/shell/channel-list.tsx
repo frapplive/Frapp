@@ -72,7 +72,11 @@ import {
 } from "./channel-list-skeleton";
 import { HomeSections } from "./home-sections";
 import { ListHeading } from "./list-heading";
-import { chatAddress, useOpenChannel } from "./open-channel";
+import {
+  chatAddress,
+  useOpenChannel,
+  useOpenChannelDesk,
+} from "./open-channel";
 import { warmsAddress } from "./warms-address";
 import { listsThread, ThreadRows } from "./thread-rows";
 import { Count, UnreadDot } from "./count";
@@ -247,7 +251,8 @@ export function ChannelList({
     const counts = unread?.get(channelId);
     return counts ? countsLookUnread(false, counts, quiets(channelId)) : false;
   };
-  const { askPane, threadId: openThreadId } = useOpenChannel();
+  const { threadId: openThreadId } = useOpenChannel();
+  const { askPane } = useOpenChannelDesk();
   const menus = useChannelRowMenus({
     onOpen,
     categories: (categoriesQuery.data ?? []) as ChapterCategoryRow[],
