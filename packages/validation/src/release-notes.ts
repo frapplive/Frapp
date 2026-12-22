@@ -140,11 +140,17 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Chat message times show the day before today, and keep their minutes on the hour.",
       "Chat names someone who just joined above their first message, instead of showing a code.",
       "Rush now flags a possible duplicate, so you can compare a sign-up with someone already added and merge them.",
+      "You can ask Frapp Intelligence how to do something in Frapp.",
+      "Photos in chat, albums and tasks have Copy Image, so you can paste one into another app.",
+      "Editing a task you gave to several people now changes it for all of them.",
+      "Rush posts one channel card a day with everyone who signed up, and you can claim them right there.",
+      "Your channel list now opens with the event that's on and what needs you: due tasks, polls, sign-ups and reminders.",
     ],
     phone: [
       "Photos waiting to send stay inside the chat message box as you scroll them.",
       "Signing in from a bid or invite link on the phone keeps you on that bid or invite.",
       "The chat message box stays above the keyboard and goes back to one line after you send.",
+      "If notifications are off, Chat shows a card to turn them on.",
     ],
   },
   {
