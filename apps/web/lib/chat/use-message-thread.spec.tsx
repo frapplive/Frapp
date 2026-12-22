@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 /**
  * The open thread is `@repo/hooks/use-message-thread`, tested there. What this
  * app owns is the client it hands it: without one every reply opens without
- * the reactions it already has (#4297), and a new one each render would start
- * the reads again.
+ * the reactions it already has (#4297), and a new one each render would remake
+ * the callbacks that hold it.
  */
 
 const shared = vi.hoisted(() => vi.fn(() => ({ messages: [] })));

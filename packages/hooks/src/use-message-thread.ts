@@ -33,6 +33,7 @@ import {
 import {
   cacheFromPage,
   emptyCache,
+  oldestConfirmed,
   selectMessages,
 } from "@repo/chat-core/cache";
 import { memberThreadKeys } from "./member-threads";
@@ -53,8 +54,8 @@ export type ThreadActionsClient = Parameters<typeof fetchThread>[3];
  * again and merged, the timeline's backfill rule for this cache.
  *
  * Both apps' open thread runs on this (#8783). Each passes its own Supabase
- * client from its `lib/chat/use-message-thread.ts`; it must be the same
- * object on every render, because it is a dependency of the reads below.
+ * client from its `lib/chat/use-message-thread.ts`. The client is not part of
+ * any read's key: handing over a different one reads nothing again.
  */
 export function useMessageThread(
   channelId: string,
@@ -125,14 +126,12 @@ export function useMessageThread(
           supabase,
         );
         // Reopened over a cache this mount didn't page: older replies may
-        // remain. One read of them settles it now, rather than leaving the
-        // timeline to page them in, which it does only once the list has
-        // scrolled, and a short thread never scrolls (#4034).
+        // remain. One read of them settles it now, rather than offering "Load
+        // earlier replies" that may load nothing (#4034).
         if (first) {
-          const cache = queryClient.getQueryData<ChannelCache>(repliesKey);
-          const oldest = cache?.order
-            .map((key) => cache.byId[key])
-            .find((message) => message?._status === "confirmed");
+          const oldest = oldestConfirmed(
+            queryClient.getQueryData<ChannelCache>(repliesKey),
+          );
           if (oldest) {
             try {
               const page = await loadThreadReplies(
@@ -145,8 +144,7 @@ export function useMessageThread(
               );
               setHasOlder(page.hasMore);
             } catch {
-              // The held replies still show; the timeline offers the rest
-              // once the member scrolls to the top.
+              // The held replies still show; the control offers the rest.
               setHasOlder(true);
             }
           }
