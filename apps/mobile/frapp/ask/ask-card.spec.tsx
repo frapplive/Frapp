@@ -95,30 +95,37 @@ vi.mock("@repo/hooks/use-who-directory", async () => {
     }),
   };
 });
-vi.mock("@repo/hooks", async (importOriginal) => {
+vi.mock("@repo/hooks/use-ask-cards", () => ({
+  useAskCards: () => ({
+    ends: new Map(),
+    retry: state.retry,
+    ...state.cards,
+  }),
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+  useViewerUserId: () => ME,
+}));
+vi.mock("@repo/hooks/use-event-types", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-event-types")>()),
+  useEventTypes: () => ({
+    data: [{ id: "type-cab", name: "Cabinet meeting", color_key: "blue" }],
+  }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => {
   const names: Record<string, string> = {
     [ME]: "Elias Brandt",
     [JORDAN]: "Jordan Ellis",
     [SAM]: "Sam Lee",
   };
   return {
-    ...(await importOriginal<typeof import("@repo/hooks")>()),
-    useChapterAccent: () => null,
-    useAskCards: () => ({
-      ends: new Map(),
-      retry: state.retry,
-      ...state.cards,
-    }),
-    useMyPermissions: () => ({ data: { permissions: state.permissions } }),
-    useViewerUserId: () => ME,
+    ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
     useChapterRoster: () => ({
       data: Object.keys(names).map((user_id) => ({
         user_id,
         display_name: names[user_id],
       })),
-    }),
-    useEventTypes: () => ({
-      data: [{ id: "type-cab", name: "Cabinet meeting", color_key: "blue" }],
     }),
     useMembers: () => ({
       data: [
@@ -135,6 +142,10 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     }),
   };
 });
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useChapterAccent: () => null,
+}));
 vi.mock("../shell/use-shell-nav", () => ({
   useShellNav: () => state.navigate,
 }));
