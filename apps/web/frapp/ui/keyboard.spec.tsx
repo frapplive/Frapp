@@ -1022,8 +1022,7 @@ describe("words and names", () => {
       screen.getByRole("button", { name: word }).querySelector("path")?.getAttribute("d");
     expect(glyph(STATUS_WORDS.late)).toBe(glyph(STATUS_WORDS.waiting));
     const glyphs = new Set(STATUS_SYMBOLS.map((status) => glyph(STATUS_WORDS[status])));
-    expect(STATUS_SYMBOLS).toHaveLength(5);
-    expect(glyphs.size).toBe(4);
+    expect(glyphs.size).toBe(STATUS_SYMBOLS.length - 1);
   });
 
   it("a status takes its screen's word and a second line", () => {

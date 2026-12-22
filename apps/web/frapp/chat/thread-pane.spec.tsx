@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import {
   CLOSE_POLL_CONFIRM_LABEL,
   CLOSE_POLL_LABEL,
@@ -19,7 +19,13 @@ import {
   UNREACHABLE_COPY,
 } from "@repo/chat-core/jump";
 import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
-import { SCHEDULE_COPY } from "@repo/hooks";
+import {
+  FrappClientProvider,
+  resolveAuthorLabel,
+  SCHEDULE_COPY,
+  useMemberDisplayNames,
+} from "@repo/hooks";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   COMPOSER_WORDS,
   CONTROL_WORDS,
@@ -101,16 +107,26 @@ vi.mock("@repo/hooks/use-scheduled-messages", async (importOriginal) => ({
   }),
 }));
 // Who is typing reads the roster's names and faces (`useTypingRow`).
-vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
-  useMemberDisplayNames: () => ({
-    typistLabelFor: (id: string) => `Person ${id}`,
-    nicknameFor: () => null,
-    avatarFor: () => null,
-    avatarTintFor: () => null,
-  }),
-  useRosterCatchUp: () => undefined,
-}));
+/** On, the names and the roster catch-up are the real hooks (#8288). */
+const liveRoster = vi.hoisted(() => ({ on: false }));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@repo/hooks/use-members")>();
+  return {
+    ...real,
+    useMemberDisplayNames: () =>
+      liveRoster.on
+        ? real.useMemberDisplayNames()
+        : {
+            typistLabelFor: (id: string) => `Person ${id}`,
+            nicknameFor: () => null,
+            avatarFor: () => null,
+            avatarTintFor: () => null,
+          },
+    useRosterCatchUp: (...args: Parameters<typeof real.useRosterCatchUp>) => {
+      if (liveRoster.on) real.useRosterCatchUp(...args);
+    },
+  };
+});
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useGifAvailability: () => ({ available: gifs.available, provider: "KLIPY" }),
@@ -290,6 +306,97 @@ function pane(
     />,
   );
 }
+
+const ROSTER = [{ user_id: "u2", display_name: "Maya Kim", avatar_url: null }];
+const JOINED = {
+  user_id: "new-joiner",
+  display_name: "Alex Kim",
+  avatar_url: null,
+};
+/** The chapter's real roster read, answered by `get`. */
+function withRoster(get: ReturnType<typeof vi.fn>, chapterId: string) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const client = { GET: get } as unknown as Parameters<
+    typeof FrappClientProvider
+  >[0]["client"];
+  return function Roster({ children }: { children: ReactNode }) {
+    return (
+      <FrappClientProvider client={client} chapterId={chapterId} userId="u1">
+        <QueryClientProvider client={queryClient}>
+          {children}
+        </QueryClientProvider>
+      </FrappClientProvider>
+    );
+  };
+}
+
+describe("someone who joined after the roster loaded (#8288)", () => {
+  beforeEach(() => {
+    liveRoster.on = true;
+  });
+  afterEach(() => {
+    liveRoster.on = false;
+  });
+
+  /** The pane as its conversation hands it names: read off the roster. */
+  function Named() {
+    const { nameFor } = useMemberDisplayNames();
+    return (
+      <ThreadPane
+        channelId="c1"
+        name="Brothers"
+        direct={false}
+        rootId="root"
+        heldRoot={null}
+        tools={tools({
+          authorOf: (m) => ({
+            name: resolveAuthorLabel(m, nameFor, null),
+            src: null,
+            tint: null,
+          }),
+        })}
+        onClose={vi.fn()}
+      />
+    );
+  }
+
+  it("is named above their reply a moment after they post", async () => {
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce({ data: ROSTER, error: null })
+      .mockResolvedValue({ data: [...ROSTER, JOINED], error: null });
+    thread.current = { ...thread.current, messages: [] };
+    const { rerender } = render(<Named />, {
+      wrapper: withRoster(get, "pane-reply"),
+    });
+    await screen.findByText("Maya Kim");
+    expect(get).toHaveBeenCalledTimes(1);
+
+    thread.current = {
+      ...thread.current,
+      messages: [message("r1", "new-joiner", "hi all")],
+    };
+    rerender(<Named />);
+    expect(await screen.findByText("Alex Kim")).toBeInTheDocument();
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it("is named above a first message the channel doesn't hold", async () => {
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce({ data: ROSTER, error: null })
+      .mockResolvedValue({ data: [...ROSTER, JOINED], error: null });
+    thread.current = {
+      ...thread.current,
+      root: message("root", "new-joiner", ROOT_TITLE),
+      messages: [],
+    };
+    render(<Named />, { wrapper: withRoster(get, "pane-root") });
+    expect(await screen.findByText("Alex Kim")).toBeInTheDocument();
+  });
+});
 
 describe("the thread pane", () => {
   it("draws its title, the conversation, the first message, how many replied, and the replies", () => {

@@ -175,6 +175,15 @@ export interface IInterestFormRepository {
     candidateId: string,
   ): Promise<InterestFormNamesake | null>;
 
+  /**
+   * A candidate and the hand-added one its form offers, with the member
+   * each is linked to, if any.
+   */
+  findProspectPair(
+    chapterId: string,
+    candidateId: string,
+  ): Promise<{ id: string; user_id: string | null }[]>;
+
   /** Folds the form-created candidate into its offered namesake. */
   linkNamesake(
     chapterId: string,

@@ -65,7 +65,7 @@ import {
   rushStageFixture,
 } from "@repo/hooks/rush-fixtures";
 import { rushPipelineAccess } from "@repo/hooks/rush-pipeline";
-import { RUSH_CLOSED_REASON_LABELS } from "@repo/validation";
+import { RUSH_CLOSED_REASON_LABELS, STATUS_WORDS } from "@repo/validation";
 import {
   RecruitmentListScreen,
   resetRecruitmentViewForTests,
@@ -219,6 +219,23 @@ describe("Recruitment's list on the phone", () => {
     expect(shown).toContain("Felix Arnold");
     expect(shown).toContain("Added by Finn Gallagher");
     expect(shown).not.toContain("Miles Cortez");
+  });
+
+  it("says who may be a duplicate on their row, after a follow-up that is due", async () => {
+    state.pipeline = pipeline(
+      PROSPECTS.map((each) =>
+        each.id === "p1" || each.id === "p3"
+          ? { ...each, possible_duplicate_id: "p4" }
+          : each,
+      ),
+    );
+    await draw();
+    expect(
+      find(new RegExp(`^Isaac Byrne, .*, ${STATUS_WORDS.duplicate}$`)),
+    ).not.toHaveLength(0);
+    expect(
+      find(new RegExp(`^Owen Bradley, .*${STATUS_WORDS.duplicate}`)),
+    ).toHaveLength(0);
   });
 
   it("keeps the view picked on this phone for the next visit", async () => {

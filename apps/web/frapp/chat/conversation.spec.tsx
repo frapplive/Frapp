@@ -8,6 +8,8 @@ import {
   within,
 } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { FrappClientProvider } from "@repo/hooks";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHANNEL_MEETING_WORDS } from "@repo/hooks/channel-meeting";
@@ -278,12 +280,16 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: page.push, replace: page.replace }),
   useSearchParams: () => page.params,
 }));
-vi.mock("@tanstack/react-query", () => ({
-  useQueryClient: () => ({
-    refetchQueries: vi.fn(),
-    setQueryData: page.setQueryData,
-  }),
-}));
+vi.mock("@tanstack/react-query", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@tanstack/react-query")>();
+  return {
+    ...real,
+    useQueryClient: () =>
+      liveRoster.on
+        ? real.useQueryClient()
+        : { refetchQueries: vi.fn(), setQueryData: page.setQueryData },
+  };
+});
 // `useNotificationLevel` and the rename form (`useNameConversationForm`) read
 // these inside `@repo/hooks`, so they are mocked where they import them from.
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
@@ -404,85 +410,101 @@ const typistNames = vi.hoisted<Record<string, string>>(() => ({
   u3: "Sam Whitlock",
   u4: "Big Mike",
 }));
-vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
-  useMemberDisplayNames: () => ({
-    typistLabelFor: (id: string) => typistNames[id] ?? `Person ${id}`,
-    nicknameFor: (id: string) => (id === "u4" ? "Big Mike" : null),
-    avatarFor: () => null,
-    avatarTintFor: () => null,
-  }),
-  useRosterCatchUp: () => undefined,
-}));
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
-  // The season's flair reads the chapter (`row-people.spec.tsx`).
-  useHolidayFlair: () => false,
-  useHanukkahCandles: () => null,
-  // The Important line reads the API; `important-line.spec.tsx` draws it.
-  useImportantMessages: () => page.important,
-  // Send later's hook schedules through the API (`scheduled.spec.tsx`).
-  useComposerSendLater: () => ({ offline: false, schedule: async () => {} }),
-  // Asking Frapp from a channel has its own spec (`ask-in-channel.spec`).
-  useAskPostStage: () => ({
-    turnId: null,
-    turn: null,
-    flow: { stage: "idle", restricted: [], changed: false, error: null },
-    stage: () => undefined,
-    cancel: () => undefined,
-  }),
-  // What the post wiring is handed, and hands back (#7370).
-  useAskPostInComposer: (input: { setTarget: (target: unknown) => void }) => {
-    askWire.setTarget = input.setTarget;
-    return { askPost: askWire.askPost, cancel: askWire.cancel };
-  },
-  useSetMessageReminder: () => ({ mutate: vi.fn() }),
-  useChannelMembers: () => ({ data: [{ user_id: "u1" }, { user_id: "u2" }] }),
-  useMemberDisplayNames: () => ({
-    byId: { u1: "Elias Brandt", u2: "Maya Kim", u3: "Sam Whitlock" },
-    isPending: false,
-    isError: false,
-    nameFor: (id: string) => `Person ${id}`,
-    chatNameFor: (id: string) => `Person ${id}`,
-    avatarFor: () => null,
-    avatarTintFor: () => null,
-    roleColorFor: () => null,
-  }),
-  useAuthorAvatars: () => ({ data: undefined }),
-  useHouse: (options?: { enabled?: boolean }) => {
-    page.houseAsked.push(options?.enabled !== false);
-    return { data: options?.enabled === false ? undefined : page.house };
-  },
-  useChannels: () => ({ data: page.channels }),
-  useCategories: () => ({ data: [] }),
-  useChannelUnreadCounts: () => ({ data: page.unread, isError: false }),
-  useComposerHold: () => page.hold,
-  useChapterRoster: () => ({ data: page.roster }),
-  useMentionRoles: () => ({ data: page.mentionRoles }),
-  useMyPermissions: () => ({ data: { permissions: page.permissions } }),
-  useCurrentChapter: () => ({
-    data: { enabled_modules: page.modules },
-    fetchStatus: "idle",
-    isError: false,
-    refetch: vi.fn(),
-  }),
-  useSidebarPreferences: () => ({ pinnedIds: page.pinnedIds }),
-  useSidebarPinsKnown: () => true,
-  useSetChannelPinned: () => ({ mutate: page.pinToTop }),
-  useLeaveChannel: () => ({ mutate: page.leave }),
-  useViewerUserId: () => "u1",
-  // Today's rows the new menu gained (#7590): the GIF star's reads and the
-  // three moderation forms' hooks, which a closed form still calls.
-  useGifAvailability: () => ({ available: true, provider: "Klipy" }),
-  useGifFavorites: () => ({ isStarred: (id: string) => id === "starred" }),
-  useToggleMessageGifFavorite: () => ({ mutate: page.toggleGif }),
-  useMemberByUserId: () => ({ data: undefined }),
-  useTimeOutMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
-  useLiftChatTimeout: () => ({ isPending: false, mutateAsync: vi.fn() }),
-  useMuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
-  useUnmuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
-  useBlockMember: () => ({ isPending: false, mutate: vi.fn() }),
-}));
+/** On, the names and the roster catch-up are the real hooks (#8288). */
+const liveRoster = vi.hoisted(() => ({ on: false }));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@repo/hooks/use-members")>();
+  return {
+    ...real,
+    useMemberDisplayNames: () =>
+      liveRoster.on
+        ? real.useMemberDisplayNames()
+        : {
+            typistLabelFor: (id: string) => typistNames[id] ?? `Person ${id}`,
+            nicknameFor: (id: string) => (id === "u4" ? "Big Mike" : null),
+            avatarFor: () => null,
+            avatarTintFor: () => null,
+          },
+    useRosterCatchUp: (...args: Parameters<typeof real.useRosterCatchUp>) => {
+      if (liveRoster.on) real.useRosterCatchUp(...args);
+    },
+  };
+});
+vi.mock("@repo/hooks", async (importOriginal) => {
+  const names = await import("@repo/hooks/use-members");
+  return {
+    ...(await importOriginal<typeof import("@repo/hooks")>()),
+    // The season's flair reads the chapter (`row-people.spec.tsx`).
+    useHolidayFlair: () => false,
+    useHanukkahCandles: () => null,
+    // The Important line reads the API; `important-line.spec.tsx` draws it.
+    useImportantMessages: () => page.important,
+    // Send later's hook schedules through the API (`scheduled.spec.tsx`).
+    useComposerSendLater: () => ({ offline: false, schedule: async () => {} }),
+    // Asking Frapp from a channel has its own spec (`ask-in-channel.spec`).
+    useAskPostStage: () => ({
+      turnId: null,
+      turn: null,
+      flow: { stage: "idle", restricted: [], changed: false, error: null },
+      stage: () => undefined,
+      cancel: () => undefined,
+    }),
+    // What the post wiring is handed, and hands back (#7370).
+    useAskPostInComposer: (input: { setTarget: (target: unknown) => void }) => {
+      askWire.setTarget = input.setTarget;
+      return { askPost: askWire.askPost, cancel: askWire.cancel };
+    },
+    useSetMessageReminder: () => ({ mutate: vi.fn() }),
+    useChannelMembers: () => ({ data: [{ user_id: "u1" }, { user_id: "u2" }] }),
+    useMemberDisplayNames: () =>
+      liveRoster.on
+        ? names.useMemberDisplayNames()
+        : {
+            byId: { u1: "Elias Brandt", u2: "Maya Kim", u3: "Sam Whitlock" },
+            isPending: false,
+            isError: false,
+            nameFor: (id: string) => `Person ${id}`,
+            chatNameFor: (id: string) => `Person ${id}`,
+            avatarFor: () => null,
+            avatarTintFor: () => null,
+            roleColorFor: () => null,
+          },
+    useAuthorAvatars: () => ({ data: undefined }),
+    useHouse: (options?: { enabled?: boolean }) => {
+      page.houseAsked.push(options?.enabled !== false);
+      return { data: options?.enabled === false ? undefined : page.house };
+    },
+    useChannels: () => ({ data: page.channels }),
+    useCategories: () => ({ data: [] }),
+    useChannelUnreadCounts: () => ({ data: page.unread, isError: false }),
+    useComposerHold: () => page.hold,
+    useChapterRoster: () => ({ data: page.roster }),
+    useMentionRoles: () => ({ data: page.mentionRoles }),
+    useMyPermissions: () => ({ data: { permissions: page.permissions } }),
+    useCurrentChapter: () => ({
+      data: { enabled_modules: page.modules },
+      fetchStatus: "idle",
+      isError: false,
+      refetch: vi.fn(),
+    }),
+    useSidebarPreferences: () => ({ pinnedIds: page.pinnedIds }),
+    useSidebarPinsKnown: () => true,
+    useSetChannelPinned: () => ({ mutate: page.pinToTop }),
+    useLeaveChannel: () => ({ mutate: page.leave }),
+    useViewerUserId: () => "u1",
+    // Today's rows the new menu gained (#7590): the GIF star's reads and the
+    // three moderation forms' hooks, which a closed form still calls.
+    useGifAvailability: () => ({ available: true, provider: "Klipy" }),
+    useGifFavorites: () => ({ isStarred: (id: string) => id === "starred" }),
+    useToggleMessageGifFavorite: () => ({ mutate: page.toggleGif }),
+    useMemberByUserId: () => ({ data: undefined }),
+    useTimeOutMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
+    useLiftChatTimeout: () => ({ isPending: false, mutateAsync: vi.fn() }),
+    useMuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
+    useUnmuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
+    useBlockMember: () => ({ isPending: false, mutate: vi.fn() }),
+  };
+});
 vi.mock("@/lib/providers/network-provider", async (importOriginal) => ({
   ...(await importOriginal<
     typeof import("@/lib/providers/network-provider")
@@ -937,6 +959,92 @@ beforeEach(() => {
   presence.status = "online";
 });
 afterEach(cleanup);
+
+const ROSTER = [{ user_id: "u2", display_name: "Maya Kim", avatar_url: null }];
+const JOINED = {
+  user_id: "new-joiner",
+  display_name: "Alex Kim",
+  avatar_url: null,
+};
+/** The chapter's real roster read, answered by `get`. */
+function withRoster(get: ReturnType<typeof vi.fn>, chapterId: string) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const client = { GET: get } as unknown as Parameters<
+    typeof FrappClientProvider
+  >[0]["client"];
+  return function Roster({ children }: { children: ReactNode }) {
+    return (
+      <FrappClientProvider client={client} chapterId={chapterId} userId="u1">
+        <QueryClientProvider client={queryClient}>
+          {children}
+        </QueryClientProvider>
+      </FrappClientProvider>
+    );
+  };
+}
+
+describe("someone who joined after the roster loaded (#8288)", () => {
+  const by = (id: string, sender: string): ChatMessage => ({
+    ...message(id),
+    sender_id: sender,
+  });
+  const nameAbove = (id: string) => {
+    const kit = page.kit as { authorOf: (m: ChatMessage) => { name: string } };
+    return kit.authorOf(
+      (page.messages as ChatMessage[]).find((each) => each.id === id)!,
+    ).name;
+  };
+  beforeEach(() => {
+    liveRoster.on = true;
+  });
+  afterEach(() => {
+    liveRoster.on = false;
+  });
+
+  it("is named above their message a moment after they post", async () => {
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce({ data: ROSTER, error: null })
+      .mockResolvedValue({ data: [...ROSTER, JOINED], error: null });
+    const { rerender } = render(<Conversation channel={CHANNEL} />, {
+      wrapper: withRoster(get, "ch-joined"),
+    });
+    await waitFor(() => expect(nameAbove("m1")).toBe("Maya Kim"));
+    expect(get).toHaveBeenCalledTimes(1);
+
+    page.messages = [...page.messages, by("m3", "new-joiner")];
+    rerender(<Conversation channel={CHANNEL} />);
+    await waitFor(() => expect(nameAbove("m3")).toBe("Alex Kim"));
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["removed", []],
+    ["removed and blocked", ["gone-member"]],
+  ])(
+    "re-reads the roster once for a %s member, however busy the channel is",
+    async (_who, blocked: string[]) => {
+      page.blockedIds = blocked;
+      const get = vi.fn().mockResolvedValue({ data: ROSTER, error: null });
+      page.messages = [message("m1"), by("m2", "gone-member")];
+      const { rerender } = render(<Conversation channel={CHANNEL} />, {
+        wrapper: withRoster(get, `ch-busy-${blocked.length}`),
+      });
+      await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+      for (let n = 3; n < 15; n += 1) {
+        page.messages = [
+          ...page.messages,
+          by(`m${n}`, n % 2 ? "gone-member" : "u2"),
+        ];
+        rerender(<Conversation channel={CHANNEL} />);
+        await act(() => new Promise((resolve) => setTimeout(resolve, 2)));
+      }
+      expect(get).toHaveBeenCalledTimes(2);
+    },
+  );
+});
 
 describe("the block list line (#7870)", () => {
   it("says why new messages are held while the list can't load, and retries", async () => {

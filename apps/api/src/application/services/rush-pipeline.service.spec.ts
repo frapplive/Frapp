@@ -154,6 +154,7 @@ describe('RushPipelineService', () => {
       listRatings: jest.fn().mockResolvedValue([]),
       upsertRating: jest.fn().mockResolvedValue(undefined),
       listVotes: jest.fn().mockResolvedValue([]),
+      listNamesakeOffers: jest.fn().mockResolvedValue([]),
       listNotes: jest.fn().mockResolvedValue([]),
       findNote: jest.fn().mockResolvedValue(null),
       createNote: jest
@@ -567,6 +568,75 @@ describe('RushPipelineService', () => {
         vote_count: 0,
         viewer_rating: null,
         viewer_has_voted: false,
+      });
+    });
+
+    describe('possible duplicates (#5985)', () => {
+      const read = async () => {
+        const pipeline = await service.getPipeline(CHAPTER, {
+          id: VIEWER,
+          canViewResults: Promise.resolve(false),
+        });
+        return Object.fromEntries(
+          pipeline.candidates.map((c) => [c.id, c.possible_duplicate_id]),
+        );
+      };
+      const formRow = (id: string) => ({
+        ...baseRow,
+        id,
+        pnm_id: `pnm-${id}`,
+        origin: 'pnm' as const,
+        created_by: null,
+      });
+
+      it('points an offered pair at each other, and nobody else', async () => {
+        pipelineRepo.listNamesakeOffers.mockResolvedValue([
+          { candidate_id: 'cand-2', link_candidate_id: 'cand-1' },
+        ]);
+        pipelineRepo.listCandidates.mockResolvedValue([
+          baseRow,
+          formRow('cand-2'),
+          formRow('cand-3'),
+        ]);
+        expect(await read()).toEqual({
+          'cand-1': 'cand-2',
+          'cand-2': 'cand-1',
+          'cand-3': null,
+        });
+      });
+
+      it('pairs a hand-added one with the newest of several sign-ups', async () => {
+        pipelineRepo.listNamesakeOffers.mockResolvedValue([
+          { candidate_id: 'cand-3', link_candidate_id: 'cand-1' },
+          { candidate_id: 'cand-2', link_candidate_id: 'cand-1' },
+        ]);
+        pipelineRepo.listCandidates.mockResolvedValue([
+          baseRow,
+          formRow('cand-2'),
+          formRow('cand-3'),
+        ]);
+        expect(await read()).toEqual({
+          'cand-1': 'cand-3',
+          'cand-2': 'cand-1',
+          'cand-3': 'cand-1',
+        });
+      });
+
+      it('drops an offer whose hand-added one is linked or gone', async () => {
+        pipelineRepo.listNamesakeOffers.mockResolvedValue([
+          { candidate_id: 'cand-2', link_candidate_id: 'cand-1' },
+          { candidate_id: 'cand-3', link_candidate_id: 'gone' },
+        ]);
+        pipelineRepo.listCandidates.mockResolvedValue([
+          { ...baseRow, pnm_id: 'pnm-9' },
+          formRow('cand-2'),
+          formRow('cand-3'),
+        ]);
+        expect(await read()).toEqual({
+          'cand-1': null,
+          'cand-2': null,
+          'cand-3': null,
+        });
       });
     });
 
