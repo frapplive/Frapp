@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { isDirectChannel } from '@repo/validation';
 import {
   CHAT_CATCH_UP_REPOSITORY,
   type CatchUpMessagePlace,
@@ -445,11 +446,7 @@ export class ChatCatchUpService {
       }
       throw error;
     }
-    return channel.type === 'DM' ||
-      channel.type === 'GROUP_DM' ||
-      channel.is_audit_log
-      ? null
-      : channel;
+    return isDirectChannel(channel) || channel.is_audit_log ? null : channel;
   }
 
   /** Whose of these messages a model may read, and how many it may not. */

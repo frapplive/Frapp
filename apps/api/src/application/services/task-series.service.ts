@@ -22,7 +22,6 @@ import {
   readFrappLinks,
   sameFrappLinks,
 } from '@repo/validation';
-import { taskDueInstant } from '#domain/utils/task-read';
 import { TaskService, type UpdateTaskInput } from './task.service';
 import {
   copyDueInstant,
@@ -90,7 +89,7 @@ export class TaskSeriesService {
       chapterId,
       series.id,
     );
-    const open = latest && this.isOpenForEdit(latest) ? latest : null;
+    const open = latest && (await this.isOpenForEdit(latest)) ? latest : null;
     if (input.due_date === null) {
       // A repeating task counts from its day (#5761).
       throw new BadRequestException(TASK_REPEAT_NEEDS_DUE_DATE);
@@ -316,7 +315,7 @@ export class TaskSeriesService {
     );
     if (
       !open ||
-      !this.isOpenForEdit(open) ||
+      !(await this.isOpenForEdit(open)) ||
       !(await this.isUntouched(chapterId, open))
     ) {
       return { deleted_task_id: null };
@@ -360,11 +359,11 @@ export class TaskSeriesService {
    * its due) and not marked done. An overdue copy is a missed record, which
    * the series never changes or deletes.
    */
-  private isOpenForEdit(copy: Task): boolean {
+  private async isOpenForEdit(copy: Task): Promise<boolean> {
     return (
       copy.status !== TaskStatus.COMPLETED &&
       !copy.points_awarded &&
-      taskDueInstant(copy) > Date.now()
+      !(await this.taskService.isPastDue(copy))
     );
   }
 

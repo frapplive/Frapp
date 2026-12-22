@@ -109,6 +109,7 @@ import { S } from "../ui/symbol";
 import type { ComposerHold } from "@repo/chat-core/composer-hold";
 import { ComposerUploads } from "./composer-uploads";
 import { WaitingCard } from "./composer-card";
+import { WaitingGif } from "./composer-gif";
 import type { WaitingCardWarn } from "@repo/hooks/use-event-reach";
 import {
   composerCardKey,
@@ -458,10 +459,12 @@ export function Composer({
   const noting = carrying !== null || cardWaiting !== null;
   // Why the card didn't go, in red over the box with Retry (#8187), or
   // Remove when it was refused and would be again (#8279).
-  const [cardFailed, setCardFailed] = useState<ComposerCardFailure | null>(
-    null,
-  );
-  if (!cardWaiting && cardFailed) setCardFailed(null);
+  // It is about the card that was sent, so another in its place starts clean.
+  const [cardFailed, setCardFailed] = useState<
+    (ComposerCardFailure & { of: string }) | null
+  >(null);
+  const cardKey = cardWaiting ? composerCardKey(cardWaiting) : null;
+  if (cardFailed && cardFailed.of !== cardKey) setCardFailed(null);
   const removeCard = () => {
     setCardFailed(null);
     card?.onRemove();
@@ -950,7 +953,12 @@ export function Composer({
           mention.clearPicks();
         })
         // Both stay, with why, and nothing was made (#8187).
-        .catch((error: unknown) => setCardFailed(composerCardFailure(error)))
+        .catch((error: unknown) =>
+          setCardFailed({
+            ...composerCardFailure(error),
+            of: composerCardKey(cardWaiting),
+          }),
+        )
         .finally(() => setSaving(false));
       return;
     }
@@ -1357,18 +1365,28 @@ export function Composer({
         />
       ) : null}
       {model.card && cardWaiting ? (
-        <WaitingCard
-          card={cardWaiting}
-          popKey={composerCardKey(cardWaiting)}
-          editing={card?.editing ?? false}
-          sending={saving}
-          warn={card?.warn ?? null}
-          onEdit={() =>
-            // Change GIF picks another in place of this one.
-            cardWaiting.kind === "gif" ? setPickingGif(true) : card?.onEdit()
-          }
-          onRemove={removeCard}
-        />
+        cardWaiting.face.picture ? (
+          <WaitingGif
+            card={cardWaiting}
+            picture={cardWaiting.face.picture}
+            popKey={composerCardKey(cardWaiting)}
+            picking={pickingGif}
+            sending={saving}
+            under={plus ? "plus" : "words"}
+            onChange={takesGif ? () => setPickingGif(true) : null}
+            onRemove={removeCard}
+          />
+        ) : (
+          <WaitingCard
+            card={cardWaiting}
+            popKey={composerCardKey(cardWaiting)}
+            editing={card?.editing ?? false}
+            sending={saving}
+            warn={card?.warn ?? null}
+            onEdit={() => card?.onEdit()}
+            onRemove={removeCard}
+          />
+        )
       ) : null}
       {model.uploads ? (
         <ComposerUploads

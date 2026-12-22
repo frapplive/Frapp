@@ -57,6 +57,29 @@ describe("useChapterLinks / useCreateChapterLink (#5633)", () => {
       body: { role: "Pledge" },
     });
   });
+
+  it("puts the new link in its role's place at once, before the read answers (#8554)", async () => {
+    const brother = { ...LINK, id: "link-2", token: "token-2" };
+    const pledge = { ...LINK, id: "link-3", role: "Pledge" };
+    const GET = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: { link: LINK, links: [LINK, pledge], default_role: "Brother" },
+        error: undefined,
+      })
+      // The read after the write never answers.
+      .mockReturnValue(new Promise(() => undefined));
+    const POST = vi.fn().mockResolvedValue({ data: brother, error: undefined });
+    const { result } = renderHook(
+      () => ({ read: useChapterLinks(), make: useCreateChapterLink() }),
+      { wrapper: wrapperFor({ GET, POST }) },
+    );
+    await waitFor(() => expect(result.current.read.isSuccess).toBe(true));
+    await act(() => result.current.make.mutateAsync({ role: "Brother" }));
+    await waitFor(() =>
+      expect(result.current.read.data?.links).toEqual([brother, pledge]),
+    );
+  });
 });
 
 describe("useChapterLinkPicker (#5633)", () => {

@@ -255,7 +255,7 @@ that do exist) lets every member who can read the channel read every action row 
 blocked its author in that chapter. And both clients already hold a global Realtime subscription on
 the table, so each dismissal broadcasts live. "Who dismissed the chapter-health card" would become chapter-public and
 attributable by name. That is the opposite of the posture [`README.md`](./README.md) takes for
-personal gestures, where bookmarks are private to the bookmarker, not visible even to admins.
+personal gestures, where a reminder is private to the member who set it, not visible even to admins.
 
 By this document's own rule — the row is the payload, and renderer-side hiding is not a control —
 that has to be decided, not assumed. See open question 4.
@@ -297,7 +297,7 @@ it lands with the surface it measures, not before.
    `useChatChannel` — so mobile pulse parity is a renderer question, not a blocked one. Ship web-only
    first, or hold?
 4. **Is a dismissal private?** `chat_message_actions` makes every dismissal readable by the whole
-   channel (see above), which conflicts with how bookmarks are treated. Options: accept it as public
+   channel (see above), which conflicts with how reminders are treated. Options: accept it as public
    (dismissing a digest is low-stakes); add a private store; or drop dismissal from v1 and rely on
    the metrics to tell us whether it is needed. Dropping it is the cheapest and loses least.
 

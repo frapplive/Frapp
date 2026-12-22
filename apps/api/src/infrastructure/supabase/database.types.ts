@@ -67,7 +67,6 @@ import type {
   ChatMessage,
   ChatMessageAction,
   ChatMessageAttachment,
-  ChatMessageBookmark,
   ChatMessageImportantSeen,
   ChatMessageLink,
   ChatMessageReminder,
@@ -303,7 +302,6 @@ export interface Database {
       chat_member_blocks: TableDefinition<ChatMemberBlock>;
       chat_message_actions: TableDefinition<ChatMessageAction>;
       chat_message_attachments: TableDefinition<ChatMessageAttachment>;
-      chat_message_bookmarks: TableDefinition<ChatMessageBookmark>;
       chat_message_important_seen: TableDefinition<ChatMessageImportantSeen>;
       chat_message_links: TableDefinition<ChatMessageLink>;
       chat_message_reminders: TableDefinition<ChatMessageReminder>;

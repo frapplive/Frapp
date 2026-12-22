@@ -2351,7 +2351,6 @@ describe('MemberService', () => {
     const timedOutBrother = {
       ...members.find((m) => m.id === TIERED_MEMBER.brother)!,
       chat_timeout_until: '2999-01-01T00:00:00.000Z',
-      chat_timeout_reason: 'spamming',
       chat_timeout_by: USER.vicePresident,
     };
     const profileAs = (
@@ -2514,14 +2513,12 @@ describe('MemberService', () => {
       {
         ...row,
         chat_timeout_until: '2999-01-01T00:00:00.000Z',
-        chat_timeout_reason: 'x',
       },
     ]);
     mockUserRepo.findByIds.mockResolvedValue([
       { ...userFixture(), id: row.user_id },
     ]);
     const [listed] = await service.findByChapter(CHAPTER_ID);
-    expect(listed).not.toHaveProperty('chat_timeout_reason');
     expect(listed).not.toHaveProperty('chat_timeout_until');
   });
 

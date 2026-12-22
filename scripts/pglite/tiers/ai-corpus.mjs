@@ -26,7 +26,8 @@ import { db, miss } from "../harness.mjs";
 //   - a passage found by both halves carries both ranks; an exact word the
 //     vector knows nothing about is found by the word half alone;
 //   - a source that is not indexed at its current revision is not read, and
-//     passages from another embedding model stay out of the nearest list.
+//     passages from another embedding model stay out of the nearest list;
+//   - the question is parsed once per search, not once per passage (#8551).
 //
 //   FOLLOWING THE SOURCES
 //   - a new document waits to be indexed; a changed one loses its passages
@@ -306,6 +307,51 @@ console.log("\n=== Functional: the AI corpus (20261112165050, #720) ===");
       (await match(CH_A, U_A, "the of and")).every((r) => r.sparse_rank == null) &&
         (await match(CH_A, U_A, "")).length === 2,
       {},
+    );
+
+    // The question's vector and words come in as text. Read from that text
+    // inside the scan, they are parsed again for every passage, which took a
+    // search of 22,000 passages to the statement timeout (#8551). Postgres
+    // plans a SQL function's body without its arguments' values, so the same
+    // plan is asked for here, and it says which steps read the text.
+    const [search] = await rows(
+      `select prosrc as body, proargnames[1:pronargs] as names,
+              array(select format_type(a.t, null)
+                      from unnest(proargtypes) with ordinality as a(t, n)
+                     order by a.n) as types
+         from pg_proc where oid = $1::regprocedure`,
+      [fns[0]],
+    );
+    const numbered = search.names.reduce(
+      (sql, name, i) =>
+        sql.replaceAll(new RegExp(`\\b${name}\\b`, "g"), `$${i + 1}`),
+      search.body,
+    );
+    await db.exec("savepoint search_plan");
+    await db.exec("set local search_path = public, extensions, pg_temp");
+    await db.exec("set local plan_cache_mode = force_generic_plan");
+    await db.exec(
+      `prepare corpus_search (${search.types.join(", ")}) as ${numbered}`,
+    );
+    const [explained] = await rows(
+      `explain (verbose, format json) execute corpus_search
+         ('${CH_A}', '${U_A}', 'dues', '${SAME}', '${MODEL}', 40,
+          null, null, null, null, null)`,
+    );
+    await db.exec("deallocate corpus_search");
+    await db.exec("rollback to savepoint search_plan");
+    const parsers = [];
+    const visit = ({ Plans: children = [], ...step }) => {
+      if (/::(extensions\.)?vector|plainto_tsquery/.test(JSON.stringify(step))) {
+        parsers.push(step["Subplan Name"] ?? step["Node Type"]);
+      }
+      children.forEach(visit);
+    };
+    visit(explained["QUERY PLAN"][0].Plan);
+    check(
+      "a search parses its question once, not once for every passage",
+      parsers.length === 1 && parsers[0] === "CTE asked",
+      { parsers },
     );
 
     // ── Following the sources: change and delete ─────────────────────────

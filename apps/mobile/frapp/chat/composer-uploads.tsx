@@ -11,6 +11,7 @@ import {
   size,
   space,
 } from "../theme";
+import { pressTag } from "../ui/press-name";
 import { ProgressRing } from "../ui/progress";
 import { useUi } from "../ui/provider";
 import { Symbol } from "../ui/symbol";
@@ -42,10 +43,17 @@ export const uploadName = (index: number) =>
 export function ComposerUploads({
   photos,
   pending = false,
+  edge = "own",
   onRemove,
   onRetry,
 }: {
   photos: readonly StagedPhoto[];
+  /**
+   * Where the strip clips. `box`: out to the chat box's edges, over its inset
+   * (`top` as well when it is the box's first part, in the box's own top
+   * corners). `own`: at its own edges, for a box laid out otherwise (Ask's).
+   */
+  edge?: "box" | "box-top" | "own";
   /** Photos are on their way from the library or the camera. */
   pending?: boolean;
   onRemove: (key: string) => void;
@@ -57,9 +65,18 @@ export function ComposerUploads({
       horizontal
       showsHorizontalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={styles.row}
-      // The corner's remove reaches past the tile; the row must not clip it.
-      style={styles.unclipped}
+      contentContainerStyle={[
+        styles.row,
+        edge !== "own" && styles.rowBox,
+        edge === "box-top" && styles.rowBoxTop,
+      ]}
+      // The photos scroll inside the box, never past its rounded edge (Paul,
+      // 2026-12-21). The row's padding holds each corner's remove.
+      style={[
+        styles.strip,
+        edge !== "own" && styles.stripBox,
+        edge === "box-top" && styles.stripBoxTop,
+      ]}
       testID="composer-uploads"
     >
       {photos.map((photo, index) => {
@@ -87,7 +104,7 @@ export function ComposerUploads({
               }
               disabled={!failed}
               onPress={() => onRetry(photo.key)}
-              style={styles.tile}
+              style={[styles.slot, styles.frame]}
             >
               <Image
                 source={{ uri: photo.previewUri }}
@@ -115,19 +132,11 @@ export function ComposerUploads({
                 </Animated.View>
               ) : null}
             </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={COMPOSER_WORDS.removeFile(name)}
-              hitSlop={REMOVE_REACH}
+            <PictureRemove
+              label={COMPOSER_WORDS.removeFile(name)}
+              track="composer-uploads: remove"
               onPress={() => onRemove(photo.key)}
-              style={({ pressed }) => [styles.remove, pressed && styles.held]}
-            >
-              <Symbol
-                name={anatomy.glyph.remove}
-                size="small"
-                tint={color.text}
-              />
-            </Pressable>
+            />
           </View>
         );
       })}
@@ -140,7 +149,7 @@ export function ComposerUploads({
           accessibilityRole="image"
           accessibilityLabel={COMPOSER_WORDS.photosComing}
           accessibilityState={{ busy: true }}
-          style={[styles.slot, styles.tile]}
+          style={[styles.slot, styles.frame]}
           testID="composer-upload-pending"
         >
           <View style={styles.grey}>
@@ -149,6 +158,35 @@ export function ComposerUploads({
         </Animated.View>
       ) : null}
     </ScrollView>
+  );
+}
+
+/** The remove on the corner of a picture waiting in the box: a photo, a GIF. */
+export function PictureRemove({
+  label,
+  track,
+  disabled = false,
+  onPress,
+}: {
+  label: string;
+  /** Its recorded name (`press-name.ts`): the label names the picture. */
+  track: string;
+  /** While it is on its way with Send. */
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      {...pressTag(track)}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={disabled}
+      hitSlop={REMOVE_REACH}
+      onPress={onPress}
+      style={({ pressed }) => [styles.remove, pressed && styles.held]}
+    >
+      <Symbol name={anatomy.glyph.remove} size="small" tint={color.text} />
+    </Pressable>
   );
 }
 
@@ -167,7 +205,14 @@ function UploadRing({ progress }: { progress: number }) {
 }
 
 const styles = StyleSheet.create({
-  unclipped: { overflow: "visible", flexGrow: 0 },
+  strip: { flexGrow: 0, overflow: "hidden" },
+  // Out over the chat box's inset to its edges, and its top corners.
+  stripBox: { marginHorizontal: -anatomy.inset },
+  stripBoxTop: {
+    marginTop: -anatomy.inset,
+    borderTopLeftRadius: radius[anatomy.corner],
+    borderTopRightRadius: radius[anatomy.corner],
+  },
   row: {
     gap: anatomy.uploadGap,
     // Room for the corner's remove, which stands half outside the tile, and
@@ -176,10 +221,13 @@ const styles = StyleSheet.create({
     paddingRight: space[1.5],
     paddingLeft: anatomy.fieldStart - anatomy.inset,
   },
+  rowBox: {
+    paddingRight: anatomy.inset + space[1.5],
+    paddingLeft: anatomy.fieldStart,
+  },
+  rowBoxTop: { paddingTop: anatomy.inset + space[1.5] },
   slot: { width: anatomy.uploadTile, height: anatomy.uploadTile },
-  tile: {
-    width: anatomy.uploadTile,
-    height: anatomy.uploadTile,
+  frame: {
     borderRadius: radius.tile,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: color.lineStrong,
@@ -210,3 +258,6 @@ const styles = StyleSheet.create({
   },
   held: { backgroundColor: color.fillActive },
 });
+
+/** The room round a picture waiting in the box, and its frame: a GIF's too. */
+export const waitingPicture = { room: styles.row, frame: styles.frame };
