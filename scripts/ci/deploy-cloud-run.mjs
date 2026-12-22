@@ -532,29 +532,39 @@ export async function deployCloudRun({
 
 // ── CLI entry ───────────────────────────────────────────────────────────────
 
-function wholeNumber(name) {
-  const value = Number(requireEnv(name));
-  if (!Number.isInteger(value) || value < 0) throw new Error(`${name} must be a whole number.`);
-  return value;
-}
-
-async function main() {
-  const image = assertDigestRef(requireEnv("IMAGE_REF"));
-  const result = await deployCloudRun({
-    project: requireEnv("GCP_PROJECT_ID"),
-    region: requireEnv("GCP_REGION"),
-    service: requireEnv("CLOUD_RUN_SERVICE"),
-    runtimeAccount: requireEnv("CLOUD_RUN_RUNTIME"),
-    deployerAccount: requireEnv("CLOUD_RUN_DEPLOYER"),
-    provider: requireEnv("CLOUD_RUN_PROVIDER"),
+/**
+ * `deployCloudRun`'s arguments from the step's environment. Exported for the
+ * tests: a slip here fails no other one, and reading `watched` wrong would
+ * strip production's `known-good` tag, which is what a rollback returns to.
+ */
+export function deployOptions(env = process.env) {
+  const text = (name) => requireEnv(name, { env });
+  const wholeNumber = (name) => {
+    const value = Number(text(name));
+    if (!Number.isInteger(value) || value < 0) throw new Error(`${name} must be a whole number.`);
+    return value;
+  };
+  return {
+    project: text("GCP_PROJECT_ID"),
+    region: text("GCP_REGION"),
+    service: text("CLOUD_RUN_SERVICE"),
+    runtimeAccount: text("CLOUD_RUN_RUNTIME"),
+    deployerAccount: text("CLOUD_RUN_DEPLOYER"),
+    provider: text("CLOUD_RUN_PROVIDER"),
     minInstances: wholeNumber("CLOUD_RUN_MIN_INSTANCES"),
     maxInstances: wholeNumber("CLOUD_RUN_MAX_INSTANCES"),
     watched: wholeNumber("API_WATCH_MINUTES") > 0,
-    image,
-    sha: requireEnv("DEPLOY_SHA"),
-    healthUrl: requireEnv("API_HEALTHCHECK_URL"),
+    image: assertDigestRef(text("IMAGE_REF")),
+    sha: text("DEPLOY_SHA"),
+    healthUrl: text("API_HEALTHCHECK_URL"),
+    label: env.SERVICE_LABEL ?? "Cloud Run",
+  };
+}
+
+async function main() {
+  const result = await deployCloudRun({
+    ...deployOptions(),
     infisicalKeys: injectedNames(process.env, readFileSync(requireEnv("ENV_BASELINE"), "utf8")),
-    label: process.env.SERVICE_LABEL ?? "Cloud Run",
   });
   if (process.env.GITHUB_OUTPUT) {
     appendFileSync(process.env.GITHUB_OUTPUT, `url=${result.url}\nrevision=${result.revision}\n`);

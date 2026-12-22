@@ -12,6 +12,7 @@ import {
   candidateHealthUrl,
   injectedNames,
   deployCloudRun,
+  deployOptions,
   pinnedSecrets,
   revisionName,
   servingTargets,
@@ -467,6 +468,29 @@ describe("deployCloudRun", () => {
     await deployCloudRun(baseArgs({ fetchImpl, verify, resolveHost }));
     assert.deepEqual(checked, []);
     assert.equal(calls.filter((c) => c.method === "PATCH").length, 1);
+  });
+});
+
+describe("deployOptions", () => {
+  const STEP_ENV = {
+    GCP_PROJECT_ID: "nonprod-1",
+    GCP_REGION: "us-east4",
+    CLOUD_RUN_SERVICE: "frapp-api",
+    CLOUD_RUN_RUNTIME: "runtime@example",
+    CLOUD_RUN_DEPLOYER: DEPLOYER,
+    CLOUD_RUN_PROVIDER: PROVIDER,
+    CLOUD_RUN_MIN_INSTANCES: "0",
+    CLOUD_RUN_MAX_INSTANCES: "1",
+    API_WATCH_MINUTES: "10",
+    IMAGE_REF: baseArgs().image,
+    DEPLOY_SHA: SHA,
+    API_HEALTHCHECK_URL: "https://api.frapp.live/health",
+  };
+
+  it("a deploy is watched, and so keeps known-good, exactly when its environment sets minutes", () => {
+    assert.equal(deployOptions(STEP_ENV).watched, true);
+    assert.equal(deployOptions({ ...STEP_ENV, API_WATCH_MINUTES: "0" }).watched, false);
+    assert.throws(() => deployOptions({ ...STEP_ENV, API_WATCH_MINUTES: "ten" }), /API_WATCH_MINUTES must be a whole number/);
   });
 });
 
