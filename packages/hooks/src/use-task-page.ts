@@ -579,10 +579,16 @@ export function taskPageSteps(
   };
 }
 
-export function useTaskPage(taskId: string): TaskPage {
+export function useTaskPage(
+  taskId: string,
+  options?: {
+    /** Start from the task list's row for it (`useTask`): the task's own page. */
+    fromList?: boolean;
+  },
+): TaskPage {
   const words = usePointWords();
   const now = new Date(useNow());
-  const read = useTask(taskId);
+  const read = useTask(taskId, options);
   const viewerId = useViewerUserId();
   const permissions = useMyPermissions().data?.permissions as
     readonly string[] | undefined;

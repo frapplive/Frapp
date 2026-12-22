@@ -92,7 +92,7 @@ export type MinutesNotYet =
 export function useMinutesNotYet(eventId: string): MinutesNotYet {
   const on = useMeetingsOn();
   const enabled = on && !!eventId;
-  const list = useMeetings({ enabled, eventId });
+  const list = useMeetings({ enabled, eventId, fromList: true });
   const own = list.data?.[0] ?? null;
   const ownDraft = own && own.status === "draft" ? own : null;
   const viewerId = useViewerUserId();

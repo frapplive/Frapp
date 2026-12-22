@@ -140,7 +140,7 @@ export function EventScreen({
   openOnPeople?: boolean;
 }) {
   const router = useRouter();
-  const page = useEventPage(eventId);
+  const page = useEventPage(eventId, { fromList: true });
   const minutes = useEventMinutes(eventId);
   const minutesPeople = useMinutesPeople(
     page,

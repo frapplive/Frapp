@@ -2,6 +2,7 @@
 
 import { failureLine } from "@repo/hooks/error-copy";
 import { HoldContent } from "../ui/content-ready";
+import { SkeletonLine } from "../ui/states";
 import {
   useEffect,
   useLayoutEffect,
@@ -105,11 +106,15 @@ export function MinutesNotYet({
       return null;
     case "loading":
       return (
+        // As tall as the line most events get here (`TakeNotesLine`), so
+        // nothing under it moves when it lands.
         <div
+          role="status"
           aria-busy="true"
           aria-label={COPY.loading}
-          className="fr:min-h-row fr:rounded-group fr:border fr:border-line fr:bg-raised"
+          className="fr:flex fr:h-lh fr:box-content fr:items-center fr:py-1 fr:text-label"
         >
+          <SkeletonLine width="short" />
           {/* The event's page isn't all there yet (#7604). */}
           <HoldContent />
         </div>

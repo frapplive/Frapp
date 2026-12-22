@@ -726,7 +726,7 @@ export function useEventMinutes(
   // Nothing at all while the chapter has meetings switched off
   // (`useMeetingsOn`): the API still answers reads then.
   const on = useMeetingsOn();
-  const list = useMeetings({ eventId, enabled: on });
+  const list = useMeetings({ eventId, enabled: on, fromList: true });
   const rows = on ? (list.data ?? []) : [];
   const postedRow = rows.find((row) => row.status === "posted");
   // The reader's own draft (3B7): someone else's is theirs until it posts.

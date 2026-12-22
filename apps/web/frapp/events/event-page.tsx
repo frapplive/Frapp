@@ -158,7 +158,7 @@ export function EventPage({
   const leave = panelBack.onBack;
   const dayBack = usePanelDayBack();
   const params = useSearchParams();
-  const page = useEventPage(eventId);
+  const page = useEventPage(eventId, { fromList: true });
   const minutes = useEventMinutes(eventId);
   const minutesPeople = useMinutesPeople(
     page,
@@ -315,11 +315,7 @@ export function EventPage({
               ? EVENT_PAGE_WORDS.eyebrow
               : title
         }
-        back={
-          docked
-            ? dayBack
-            : dayBack ?? panelBack
-        }
+        back={docked ? dayBack : (dayBack ?? panelBack)}
         action={
           page.status === "ready" && draft ? (
             <div className="fr:flex fr:items-center fr:gap-2">

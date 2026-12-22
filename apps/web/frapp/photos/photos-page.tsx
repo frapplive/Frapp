@@ -31,6 +31,7 @@ import { toastLine } from "../root/toast-bridge";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useRecordBack } from "../shell/place-address";
 import { useShellAccess } from "../shell/use-shell-access";
+import { warmsAddress } from "../shell/warms-address";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 import { Pane, PaneBody } from "../ui/pane";
@@ -336,6 +337,9 @@ function AlbumTile({
     >
       <button
         type="button"
+        {...warmsAddress(
+          `${PLACE_PATHS.photos}?${A.album}=${encodeURIComponent(album.id)}`,
+        )}
         onClick={onOpen}
         className={cn(
           "fr:flex fr:w-full fr:min-w-0 fr:cursor-pointer fr:flex-col fr:gap-2 fr:border-0 fr:bg-transparent fr:p-0 fr:text-left",

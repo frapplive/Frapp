@@ -140,7 +140,7 @@ export function TaskPage({
   narrow?: boolean;
 }) {
   const router = useRouter();
-  const page = useTaskPage(taskId);
+  const page = useTaskPage(taskId, { fromList: true });
   const nowMs = useNow();
   const calendar = shellPage(PLACE_PATHS.calendar);
   const [open, setOpen] = useState<Open>(null);

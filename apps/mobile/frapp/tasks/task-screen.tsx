@@ -139,7 +139,7 @@ const EMPTY_PROOF: ProofDraft = { link: "", note: "", photos: [] };
  */
 export function TaskScreen({ taskId }: { taskId: string }) {
   const router = useRouter();
-  const page = useTaskPage(taskId);
+  const page = useTaskPage(taskId, { fromList: true });
   const nowMs = useNow();
   const [open, setOpen] = useState<Open>(null);
   const [draft, setDraft] = useState<ProofDraft>(EMPTY_PROOF);

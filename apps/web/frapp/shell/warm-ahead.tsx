@@ -1,0 +1,152 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useFrappClient } from "@repo/hooks";
+import { useWarmPlace, useWarmRecord } from "@repo/hooks/place-reads";
+import { useViewerUserId } from "@repo/hooks/use-user";
+import { timing } from "@repo/theme/tokens";
+import { WEB_ADDRESS_PARAMS, type ShellPlace } from "@repo/validation";
+import {
+  isCandidateChannelId,
+  prefetchConversationMessages,
+} from "../chat/prefetch-conversation";
+import { CHAT_PATH, PLACE_PATHS } from "./pages";
+import { usePrefetchPages } from "./use-prefetch-pages";
+
+/** What an address opens, as far as starting its reads goes. */
+export type WarmTarget = {
+  path: string;
+  /** What is fetched whole, so the move asks the web server nothing. Next
+   * keeps a page by its whole address, the query included. */
+  address: string;
+  /** The place it belongs to, `null` for one with no reads of its own. */
+  place: ShellPlace | null;
+  record: { kind: "event" | "task" | "album"; id: string } | null;
+  channelId: string | null;
+};
+
+const PLACE_OF = new Map(
+  Object.entries(PLACE_PATHS).map(([place, path]) => [
+    path as string,
+    place as ShellPlace,
+  ]),
+);
+
+/** Reads an address of one of the shell's places, or `null` for any other. */
+export function warmTargetOf(address: string): WarmTarget | null {
+  const url = new URL(address, window.location.origin);
+  if (url.origin !== window.location.origin) return null;
+  const place = PLACE_OF.get(url.pathname) ?? null;
+  if (!place && url.pathname !== CHAT_PATH) return null;
+  const id = (param: string) => url.searchParams.get(param);
+  const { events, photos, chat } = WEB_ADDRESS_PARAMS;
+  let record: WarmTarget["record"] = null;
+  if (place === "calendar") {
+    const event = id(events.event);
+    const task = id(events.task);
+    if (event) record = { kind: "event", id: event };
+    else if (task) record = { kind: "task", id: task };
+  } else if (place === "photos") {
+    const album = id(photos.album);
+    if (album) record = { kind: "album", id: album };
+  }
+  const channelId =
+    place === "messages" || url.pathname === CHAT_PATH
+      ? id(chat.channel)
+      : null;
+  return {
+    path: url.pathname,
+    address: url.pathname + url.search,
+    place,
+    record,
+    channelId,
+  };
+}
+
+/**
+ * Starts what a row opens before it is pressed (#7607), wherever the row is:
+ * the sidebar, a Calendar line, the bell, a link in a message. A link says
+ * where it goes, and a button that opens an address carries it
+ * (`warmsAddress`, or a menu row's `opens`), so one listener here covers every list and no row wires
+ * its own. The pointer or the focus resting on it for `timing.warmRest`
+ * starts the reads, so a sweep across a list starts nothing; a press starts
+ * them at once, ahead of the click.
+ *
+ * On the place already open only the row's own record is read: the place's
+ * lists keep themselves current. Settings' rows warm in their own window
+ * (`useWarmSettingsPages`), which has no address per row to read.
+ */
+export function WarmAhead() {
+  const pathname = usePathname();
+  const queryClient = useQueryClient();
+  const client = useFrappClient();
+  const viewerId = useViewerUserId();
+  const warmPlace = useWarmPlace();
+  const warmRecord = useWarmRecord();
+  const prefetch = usePrefetchPages();
+
+  const warm = useRef<(address: string) => void>(() => {});
+  useEffect(() => {
+    warm.current = (address) => {
+      const target = warmTargetOf(address);
+      if (!target) return;
+      if (target.path !== pathname) {
+        prefetch([target.address]);
+        if (target.place) warmPlace(target.place);
+      }
+      if (target.record) warmRecord(target.record);
+      if (viewerId && isCandidateChannelId(target.channelId)) {
+        prefetchConversationMessages(
+          queryClient,
+          client,
+          target.channelId,
+          viewerId,
+        );
+      }
+    };
+  });
+
+  // Chat opens from any page by a channel's row, which is a button.
+  useEffect(() => {
+    if (pathname !== CHAT_PATH) prefetch([CHAT_PATH]);
+  }, [pathname, prefetch]);
+
+  useEffect(() => {
+    let timer: number | undefined;
+    let resting: string | null = null;
+    const addressAt = (event: Event) => {
+      const at = (event.target as Element | null)?.closest?.(
+        "a[href], [data-warm]",
+      );
+      return at?.getAttribute("data-warm") ?? at?.getAttribute("href") ?? null;
+    };
+    const rest = (event: Event) => {
+      const address = addressAt(event);
+      if (address === resting) return;
+      resting = address;
+      window.clearTimeout(timer);
+      if (address) {
+        timer = window.setTimeout(() => warm.current(address), timing.warmRest);
+      }
+    };
+    const press = (event: Event) => {
+      const address = addressAt(event);
+      window.clearTimeout(timer);
+      if (address) warm.current(address);
+    };
+    const options = { passive: true, capture: true };
+    document.addEventListener("pointerover", rest, options);
+    document.addEventListener("focusin", rest, options);
+    document.addEventListener("pointerdown", press, options);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("pointerover", rest, options);
+      document.removeEventListener("focusin", rest, options);
+      document.removeEventListener("pointerdown", press, options);
+    };
+  }, []);
+
+  return null;
+}

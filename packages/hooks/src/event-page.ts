@@ -587,10 +587,21 @@ function liveDetail(end: unknown, excused: number): string {
  * excuse. The writes are the excuse and attendance hooks', called by the
  * page.
  */
-export function useEventPage(eventId: string): EventPage {
+export function useEventPage(
+  eventId: string,
+  options: {
+    /**
+     * Start from Calendar's row for it (`useEvent`'s `fromList`): the event's
+     * own page and the meeting pane. What rests on the server's answers
+     * (who takes attendance, who decides excuses) waits for them.
+     */
+    fromList?: boolean;
+  } = {},
+): EventPage {
   const words = usePointWords();
   const now = new Date(useNow());
-  const read = useEvent(eventId);
+  const read = useEvent(eventId, options);
+  const answered = !read.isPlaceholderData;
   const event = read.data as EventDetail | undefined;
   const types = useEventTypes({ enabled: !!event?.event_type_id });
   const series = useEvents({
@@ -620,6 +631,7 @@ export function useEventPage(eventId: string): EventPage {
   // `can_take_attendance` is false too on an event that takes none
   // (calendar only, time to be decided), where there is no one to list.
   const viewsRoster =
+    answered &&
     !takes &&
     phase !== "upcoming" &&
     !!event &&
@@ -741,7 +753,7 @@ export function useEventPage(eventId: string): EventPage {
   // its `end_time` is the saver's midnight.
   const endShown = eventTiming(event) === "timed" ? event.end_time : null;
   let live: { title: string; detail: string } | null = null;
-  if (phase === "live") {
+  if (phase === "live" && answered) {
     if (takes) {
       live = rosterPeople ? eventLiveLines(rosterPeople, endShown) : null;
     } else {
@@ -830,7 +842,7 @@ export function useEventPage(eventId: string): EventPage {
           count: EVENT_PAGE_WORDS.peopleCount(viewedPeople.length),
         }
       : null;
-  } else if (invitees) {
+  } else if (invitees && (answered || phase === "upcoming")) {
     people = {
       kind: "invitees",
       rows: invitees

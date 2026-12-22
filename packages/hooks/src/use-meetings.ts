@@ -7,7 +7,7 @@ import {
   queryOptions,
 } from "@tanstack/react-query";
 import { throwUnlessOk, type components } from "@repo/api-sdk";
-import { can, isModuleEnabled } from "@repo/validation";
+import { can, isModuleEnabled, MEETING_LIST_LIMIT } from "@repo/validation";
 import {
   useActiveChapterId,
   useFrappClient,
@@ -47,17 +47,13 @@ const meetingKey = (chapterId: string | null | undefined, id: string) =>
 const templateKey = (chapterId: string | null | undefined) =>
   ["meetings", chapterId, "template"] as const;
 
-/**
- * The minutes the viewer may read, newest meeting first
- * (`spec/behavior/meetings.md` § Who can read minutes): posted minutes whose
- * event invites them, and drafts they started. With `eventId`, only that
- * event's minutes, which the event sheet uses to offer "Open minutes".
- */
-export function useMeetings(options?: { enabled?: boolean; eventId?: string }) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  const eventId = options?.eventId;
-  return useQuery({
+/** The read useMeetings makes, for a screen that loads it ahead (#7607). */
+export function meetingsQuery(
+  client: FrappClient,
+  chapterId: string | null,
+  eventId?: string,
+) {
+  return queryOptions({
     queryKey: eventId
       ? ([...meetingsKey(chapterId), "event", eventId] as const)
       : meetingsKey(chapterId),
@@ -69,8 +65,58 @@ export function useMeetings(options?: { enabled?: boolean; eventId?: string }) {
       if (error) throw error;
       return data;
     },
-    enabled: (options?.enabled ?? true) && !!chapterId,
   });
+}
+
+/**
+ * The minutes the viewer may read, newest meeting first
+ * (`spec/behavior/meetings.md` § Who can read minutes): posted minutes whose
+ * event invites them, and drafts they started. With `eventId`, only that
+ * event's minutes, which the event sheet uses to offer "Open minutes".
+ */
+export function useMeetings(options?: {
+  enabled?: boolean;
+  eventId?: string;
+  /**
+   * With `eventId`, start from the whole list when this app holds it (#7607),
+   * so the event's page knows at once whether it has minutes. Only for a
+   * page that shows them, never one that decides on them (the recorder); a
+   * start from it that turns out late is refused by the API (409).
+   */
+  fromList?: boolean;
+}) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  const queryClient = useQueryClient();
+  const eventId = options?.eventId;
+  return useQuery({
+    ...meetingsQuery(client, chapterId, eventId),
+    enabled: (options?.enabled ?? true) && !!chapterId,
+    placeholderData:
+      options?.fromList && eventId
+        ? () =>
+            heldEventMinutes(
+              queryClient.getQueryData<MeetingSummary[]>(
+                meetingsKey(chapterId),
+              ),
+              eventId,
+            )
+        : undefined,
+  });
+}
+
+/**
+ * An event's minutes out of the whole list, or `undefined` when the list
+ * can't say: it isn't held, or it is as long as the API makes it, so an
+ * event missing from it may still have minutes.
+ */
+export function heldEventMinutes(
+  list: readonly MeetingSummary[] | undefined,
+  eventId: string,
+): MeetingSummary[] | undefined {
+  const rows = list?.filter((row) => row.event_id === eventId);
+  if (!list || !rows) return undefined;
+  return rows.length > 0 || list.length < MEETING_LIST_LIMIT ? rows : undefined;
 }
 
 /** The key of the chapter's live recordings read. */

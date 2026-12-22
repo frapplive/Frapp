@@ -12,6 +12,7 @@ import { useEventPage } from "./event-page";
 const state = vi.hoisted(() => ({
   event: undefined as Record<string, unknown> | undefined,
   eventError: null as unknown,
+  fromList: false,
   roster: { data: undefined, isError: false } as Record<string, unknown>,
   excuses: undefined as unknown,
   members: { data: [] as unknown[], isError: false } as Record<string, unknown>,
@@ -47,6 +48,7 @@ vi.mock("./use-events", () => ({
     query(state.event, {
       error: state.eventError,
       isError: state.eventError !== null,
+      isPlaceholderData: state.fromList,
     }),
   useEvents: () => query([]),
 }));
@@ -121,6 +123,7 @@ const rosterRow = (id: string, status: string | null, required = true) => ({
 beforeEach(() => {
   state.event = event();
   state.eventError = null;
+  state.fromList = false;
   state.attendance = undefined;
   state.roster = { data: undefined, isError: false };
   state.excuses = [];
@@ -213,6 +216,31 @@ describe("useEventPage", () => {
     expect(ready().attendanceComplete).toBe(false);
     state.roster = { data: { rows: [] }, isError: false };
     expect(ready().attendanceComplete).toBe(false);
+  });
+
+  it("draws a listed event, and says nothing of attendance until its own read answers (#7607)", () => {
+    // Calendar's row has no `can_take_attendance`, which is not a no.
+    const { can_take_attendance, can_decide_excuses, ...listed } = event();
+    void can_take_attendance;
+    void can_decide_excuses;
+    state.event = listed;
+    state.fromList = true;
+    state.permissions = ["events:view_attendance"];
+    // Before check-in opens the list is Who's coming for everyone.
+    expect(ready().people?.kind).toBe("invitees");
+
+    for (const now of [DURING, END.getTime() + 60 * 60_000]) {
+      state.now = now;
+      const page = ready();
+      expect(page.event.name).toBe("Chapter");
+      expect(state.enabled).toEqual({
+        roster: false,
+        excuses: false,
+        attendance: false,
+      });
+      expect(page.people).toBeNull();
+      expect(page.live).toBeNull();
+    }
   });
 
   it("gives the organizer Edit attendance after it, beside who came", () => {
