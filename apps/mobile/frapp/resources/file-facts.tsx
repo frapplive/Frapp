@@ -75,7 +75,7 @@ export function FileFacts({
                     name={reader.name}
                     src={reader.look.src}
                     tint={reader.look.tint}
-                    size="tiny"
+                    size="small"
                   />
                 ) : undefined
               }
