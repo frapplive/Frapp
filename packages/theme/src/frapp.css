@@ -31,7 +31,7 @@
   --color-control-mark: rgba(255, 255, 255, 0.46);
   --color-fill-field: rgba(255, 255, 255, 0.04);
   --color-fill-control: rgba(255, 255, 255, 0.09);
-  --color-clear: transparent;
+  --color-clear: rgba(0, 0, 0, 0);
   --color-fill-control-hover: rgba(255, 255, 255, 0.12);
   --color-fill-control-pressed: rgba(255, 255, 255, 0.15);
   --color-fill-thumb: rgba(255, 255, 255, 0.14);

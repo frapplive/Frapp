@@ -111,7 +111,7 @@ export const color = {
    * No colour: the edge a phone control keeps, clear, so a focus or an error
    * draws one without moving its words, and a `plain` button's fill (#8315).
    */
-  clear: "transparent",
+  clear: "rgba(0, 0, 0, 0)",
   /** A control of `fillControl` under the pointer, on web. */
   fillControlHover: "rgba(255, 255, 255, 0.12)",
   /** A control of `fillControl` while pressed or open. */

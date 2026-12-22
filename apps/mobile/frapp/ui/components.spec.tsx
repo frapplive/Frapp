@@ -724,7 +724,7 @@ describe("a chip", () => {
     await draw(<Chip label="Following" pressed onPress={onPress} />);
     // A chip that toggles is a control (#8315): the tint, with no edge.
     expect(drawnStyle(pressable("Following"))).toMatchObject({
-      borderColor: "transparent",
+      borderColor: color.clear,
       backgroundColor: accent.subtleBg,
     });
     expect(inkOf("Following")).toBe(accent.text);
@@ -1025,12 +1025,12 @@ describe("a field", () => {
     );
     const input = () => tree!.root.findByType("TextInput" as never);
     // Filled with no edge at rest (#8315): focus draws the edge.
-    expect(flat(input().props.style).borderColor).toBe("transparent");
+    expect(flat(input().props.style).borderColor).toBe(color.clear);
     expect(flat(input().props.style).backgroundColor).toBe(color.fillControl);
     act(() => input().props.onFocus({}));
     expect(flat(input().props.style).borderColor).toBe(accent.text);
     act(() => input().props.onBlur({}));
-    expect(flat(input().props.style).borderColor).toBe("transparent");
+    expect(flat(input().props.style).borderColor).toBe(color.clear);
     expect(onBlur).toHaveBeenCalledTimes(1);
   });
 
@@ -1070,11 +1070,11 @@ describe("a field", () => {
       return node!;
     };
     // Filled with no edge (#8315), holding text or not: the X says it holds some.
-    expect(flat(box().props.style).borderColor).toBe("transparent");
+    expect(flat(box().props.style).borderColor).toBe(color.clear);
     await draw(
       <SearchField value="mar" onChange={onChange} placeholder="Find a name" />,
     );
-    expect(flat(box().props.style).borderColor).toBe("transparent");
+    expect(flat(box().props.style).borderColor).toBe(color.clear);
     act(() => pressable(CONTROL_WORDS.clearSearch).props.onPress());
     expect(onChange).toHaveBeenCalledWith("");
   });
