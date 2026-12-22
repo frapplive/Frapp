@@ -7,20 +7,18 @@
  *
  * It reads `POST /v1/invites/details` (`useInviteDetails`): the card's facts,
  * who saved the visitor a seat (`sharer`, a first name and an initial), and,
- * for a live link only, the house with its members' faces (`house`). A dead
- * link has no house, so it draws the greyed outline with no counts and no
- * faces.
+ * for a live link only, who is in the house (`house`). A dead link has none,
+ * so its house is drawn grey, with no counts.
  */
 import type { components } from "@repo/api-sdk";
 import { JOIN_WORDS } from "@repo/validation";
 import {
-  blueprintHouseInput,
-  inviteResidentOf,
-  type HouseInput,
+  seatCounts,
+  type HouseCounts,
   type HouseState,
-} from "@repo/validation/house-layout";
+} from "@repo/validation/house";
 import type { InviteDetails, InviteLinkState } from "./invite-card";
-import { houseInputFrom, type House } from "./use-house";
+import { houseCountsFrom, type House } from "./use-house";
 
 /** Who saved the visitor a seat: never a full name before sign-in. */
 export type InviteSharer = components["schemas"]["InviteSharerDto"];
@@ -36,17 +34,13 @@ export type InviteHouse = components["schemas"]["InviteHouseDto"];
  * - `months-later`: a live link into a house whose newest class moved in
  *   long ago: that class's line ("Spring 2027 class · 3 of 5 have moved in").
  * - `expired`: any link that doesn't work (`state` says which), drawn grey
- *   with no counts and no faces; "Text <sharer>" asks for a new one.
+ *   with no counts; "Text <sharer>" asks for a new one.
  * - `already-member`: the signed-in visitor is already in the chapter: their
- *   room lit, "Open <chapter>", never a second sign-in. Drawn from their own
+ *   window lit, "Open <chapter>", never a second sign-in. Drawn from their own
  *   house (`ownHouse`) when the caller has it, so a dead link still shows it.
  */
 export type JoinInviteCase =
-  | "live"
-  | "no-sharer"
-  | "months-later"
-  | "expired"
-  | "already-member";
+  "live" | "no-sharer" | "months-later" | "expired" | "already-member";
 
 /**
  * How long ago the newest class's first member moved in before a joiner
@@ -64,16 +58,14 @@ export type JoinInvite = {
   sharer: InviteSharer | null;
   /** "Marcus H.", or "Marcus" for a one-word name; null with no sharer. */
   sharerName: string | null;
-  /** What the House component takes (`layoutHouse`). */
-  house: HouseInput;
-  /** How the house rests once it has drawn itself. */
-  houseState: HouseState;
   /**
-   * "N of M are home": who has moved in, of everyone the house holds (the
-   * members, and one dark room per invite still waiting). Null on a dead
-   * link, which shows no counts.
+   * Who is home, of everyone there is a place for: what the house is lit
+   * from, and "30 of 47 are home". Null on a dead link, which shows no counts.
    */
-  home: { home: number; of: number } | null;
+  house: HouseCounts | null;
+  houseState: HouseState;
+  /** When the visitor moved in and with which class, once they have. */
+  mine: { joinedAt: string; className: string | null } | null;
   /**
    * The newest class with anyone in it, for `months-later`'s line: how many
    * of it have moved in, of those plus the invites still waiting. Null on a
@@ -93,7 +85,11 @@ export function inviteSharerName(sharer: InviteSharer | null): string | null {
 /** What the class reads need of a house: the card's, or the member's own. */
 type ClassedHouse = {
   classes: readonly { id: string; name: string }[];
-  members: readonly { pledge_class_id: string | null; joined_at: string }[];
+  members: readonly {
+    id: string;
+    pledge_class_id: string | null;
+    joined_at: string;
+  }[];
   invited_pending: number;
 };
 
@@ -137,16 +133,22 @@ function filledLongAgo(house: ClassedHouse, now: Date): boolean {
   return now.getTime() - Math.min(...times) >= MONTHS_LATER_DAYS * DAY_MS;
 }
 
+/** When a member moved in, and with which class. */
+function moveInOf(house: ClassedHouse, memberId: string): JoinInvite["mine"] {
+  const room = house.members.find(({ id }) => id === memberId);
+  if (!room) return null;
+  const klass = house.classes.find(({ id }) => id === room.pledge_class_id);
+  return { joinedAt: room.joined_at, className: klass?.name ?? null };
+}
+
 /**
  * The join flow's invite case from the card (`useInviteDetails`), plus the
  * house to draw. `viewerMemberId` is the signed-in visitor's membership in
  * the card's chapter (`details.chapter_id`), when they already have one:
- * that is the already-member case, with their own room lit. `ownHouse` is
+ * that is the already-member case, with their own window lit. `ownHouse` is
  * that member's own house (`useHouse`, `GET /v1/house`): given, the
- * already-member case draws from it, lit with their room and its counts,
- * whatever the link's state; without it, from the card. Everyone else gets
- * a seat by the door on the unlabelled floor, since an invite carries no
- * class.
+ * already-member case draws from it, whatever the link's state; without it,
+ * from the card. Everyone else has the window by the door kept for them.
  */
 export function joinInviteFrom(
   details: Pick<InviteDetails, "state" | "sharer" | "house">,
@@ -167,34 +169,22 @@ export function joinInviteFrom(
       state: details.state,
       sharer,
       sharerName: inviteSharerName(sharer),
-      house: houseInputFrom(ownHouse, {
-        viewer: { memberId: viewerMemberId },
-      }),
+      house: { ...houseCountsFrom(ownHouse), yours: "home" },
       houseState: "lit",
-      home: {
-        home: ownHouse.members.length,
-        of: ownHouse.members.length + ownHouse.invited_pending,
-      },
+      mine: moveInOf(ownHouse, viewerMemberId),
       newestClass: newestClassOf(ownHouse),
     };
   }
   const house = live ? details.house : null;
-
-  const input: HouseInput = house
-    ? {
-        classes: house.classes,
-        residents: house.members.map(inviteResidentOf),
-        invitedPending: house.invited_pending,
-        viewer: viewerMemberId
-          ? { memberId: viewerMemberId }
-          : { seatClassId: null },
-        seenAt: null,
-      }
-    : // No faces and no counts: the outline alone.
-      {
-        ...blueprintHouseInput(),
-        viewer: viewerMemberId ? null : { seatClassId: null },
-      };
+  const counts: HouseCounts | null =
+    house &&
+    (viewerMemberId
+      ? {
+          home: house.members.length,
+          total: house.members.length + house.invited_pending,
+          yours: "home",
+        }
+      : seatCounts(house));
 
   const kind: JoinInviteCase = viewerMemberId
     ? "already-member"
@@ -211,63 +201,29 @@ export function joinInviteFrom(
     state: details.state,
     sharer,
     sharerName: inviteSharerName(sharer),
-    house: input,
-    houseState: house ? "lit" : live ? "outline" : "greyed",
-    home: house
-      ? {
-          home: house.members.length,
-          of: house.members.length + house.invited_pending,
-        }
-      : null,
+    house: counts,
+    houseState: house ? "lit" : live ? "empty" : "greyed",
+    mine: house && viewerMemberId ? moveInOf(house, viewerMemberId) : null,
     newestClass: house ? newestClassOf(house) : null,
   };
 }
 
 /**
- * The house the invite draws, or, once joined, with your face in your room
- * (`arriving`: the ring and the count turning over). Web's and the phone's
- * join flows both draw it from here. `me` is `GET /v1/users/me` once the
- * join has landed, else null.
+ * The house the invite draws, or, once `joined`, the same house with your
+ * window lit (`arriving`). Web's and the phone's join flows both draw it
+ * from here.
  */
 export function arrivedHouse(
   joinInvite: JoinInvite,
-  me: unknown,
-  now: Date = new Date(),
-): { input: HouseInput; state: HouseState } {
-  const live = joinInvite.houseState === "lit";
-  if (!me || !live) {
-    return {
-      input: joinInvite.house,
-      state:
-        joinInvite.case === "already-member" || !live
-          ? joinInvite.houseState
-          : "building",
-    };
-  }
-  const user = me as {
-    id?: string;
-    display_name?: string | null;
-    avatar_url?: string | null;
-  };
-  const you = "you";
-  return {
-    input: {
-      ...joinInvite.house,
-      residents: [
-        ...joinInvite.house.residents,
-        {
-          id: you,
-          name: user.display_name ?? null,
-          photo: user.avatar_url ?? null,
-          classId: null,
-          joinedAt: now.toISOString(),
-          userId: user.id ?? null,
-        },
-      ],
-      viewer: { memberId: you },
-    },
-    state: "arriving",
-  };
+  joined: boolean,
+): { counts: HouseCounts | null; state: HouseState } {
+  const { house, houseState } = joinInvite;
+  return joined && house?.yours === "seat"
+    ? {
+        counts: { ...house, home: house.home + 1, yours: "home" },
+        state: "arriving",
+      }
+    : { counts: house, state: houseState };
 }
 
 /** The line over the ways in, by case: the newest class months later, else the count. */
@@ -276,6 +232,6 @@ export function invitePanelLine(joinInvite: JoinInvite): string | null {
     const { name, movedIn, of } = joinInvite.newestClass;
     return JOIN_WORDS.classLine(name, movedIn, of);
   }
-  const counts = joinInvite.home;
-  return counts ? JOIN_WORDS.homeLine(counts.home, counts.of) : null;
+  const counts = joinInvite.house;
+  return counts ? JOIN_WORDS.homeLine(counts.home, counts.total) : null;
 }

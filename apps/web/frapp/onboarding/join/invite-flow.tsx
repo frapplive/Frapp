@@ -77,12 +77,12 @@ import { SignInWays, TermsLine } from "./sign-in-ways";
  *   never joins anyone. The mark is read once on arrival and taken off the
  *   address. The only gate above this page is the preview switch, which
  *   hands the same address, mark included, to today's page if it refuses.
- * - Joined, your room lights with your face and a ring (`arriving`), the
+ * - Joined, your window lights with a ring (`arriving`), the
  *   count turns over, and after a beat the flow goes on to Your room.
  * - Already in the chapter: your room lit, "Open <chapter>", never a second
  *   sign-in. Someone who looks like a member under another account is asked
  *   first (#5775).
- * - A dead link: the house greyed, no counts and no faces. On a phone,
+ * - A dead link: the house greyed, no counts. On a phone,
  *   "Text <sharer>" opens Messages with the ask typed; on a laptop the ask
  *   goes to them as a notification, as today.
  * - On a phone's browser the app is the only way in (2026-11-21): Open in
@@ -334,7 +334,7 @@ export function InviteFlow({ token }: { token: string }) {
               line={JOIN_WORDS.unknownLine}
             />
           }
-          house={(width) => <House state="outline" width={width} />}
+          house={(width) => <House state="empty" width={width} />}
           panel={<OtherLinkForm />}
         />
       );
@@ -343,7 +343,7 @@ export function InviteFlow({ token }: { token: string }) {
       <JoinFrame
         label={JOIN_WORDS.noChapterEyebrow}
         heading={null}
-        house={(width) => <House state="outline" width={width} />}
+        house={(width) => <House state="empty" width={width} />}
         panel={
           <ErrorCard
             error={details.error}
@@ -360,7 +360,7 @@ export function InviteFlow({ token }: { token: string }) {
       <JoinFrame
         label={JOIN_WORDS.noChapterEyebrow}
         heading={null}
-        house={(width) => <House state="outline" width={width} />}
+        house={(width) => <House state="empty" width={width} />}
         panel={<ErrorCard onRetry={session.recheck} />}
       />
     );
@@ -384,18 +384,21 @@ export function InviteFlow({ token }: { token: string }) {
     />
   );
 
-  // The house as it stands: your room lit with your face once you're in.
-  const house = arrivedHouse(joinInvite, arrived ? me.data : null);
+  // The house as it stands: your window lit once you're in.
+  const house = arrivedHouse(joinInvite, arrived);
   const drawHouse = (width: number) => (
     <House
-      input={house.input}
+      counts={house.counts}
       state={house.state}
-      chapter={{ name: invite.mark_text ?? invite.chapter_name }}
+      chapter={{
+        name: invite.mark_text ?? invite.chapter_name,
+        accent: invite.accent_color,
+      }}
       width={width}
     />
   );
 
-  const counts = joinInvite.home;
+  const { counts } = house;
   const countLine = (text: string) => (
     <p className="fr:m-0 fr:text-center fr:text-meta fr:text-text-muted">
       {text}
@@ -405,13 +408,13 @@ export function InviteFlow({ token }: { token: string }) {
   let panel: React.ReactNode;
   if (arrived) {
     panel = counts
-      ? countLine(JOIN_WORDS.homeCount(counts.home + 1, counts.of))
+      ? countLine(JOIN_WORDS.homeCount(counts.home, counts.total))
       : null;
   } else if (memberCase) {
     panel = (
       <>
         {counts
-          ? countLine(JOIN_WORDS.homeCount(counts.home, counts.of))
+          ? countLine(JOIN_WORDS.homeCount(counts.home, counts.total))
           : null}
         <Button
           track="invite-flow: open"
@@ -562,24 +565,14 @@ function InviteHeading({
   );
   switch (joinInvite.case) {
     case "already-member": {
-      // Your own room in the card's house: when you moved in, and your floor.
-      const viewer = joinInvite.house.viewer;
-      const mine =
-        viewer && "memberId" in viewer
-          ? joinInvite.house.residents.find(
-              (room) => room.id === viewer.memberId,
-            )
-          : undefined;
-      const floor = joinInvite.house.classes.find(
-        (klass) => klass.id === mine?.classId,
-      );
+      const { mine } = joinInvite;
       return (
         <JoinHeading
           eyebrow={eyebrow}
           title={JOIN_WORDS.memberTitle(firstName)}
           line={
             mine
-              ? JOIN_WORDS.memberLine(mine.joinedAt, floor?.name ?? null)
+              ? JOIN_WORDS.memberLine(mine.joinedAt, mine.className)
               : invite.chapter_name
           }
         />
@@ -774,7 +767,7 @@ export function JoinHolding() {
     <JoinFrame
       label={JOIN_WORDS.noChapterEyebrow}
       heading={null}
-      house={(width) => <House state="outline" width={width} />}
+      house={(width) => <House state="empty" width={width} />}
       panel={
         <Skeleton
           label={LOADING_WORDS.label}

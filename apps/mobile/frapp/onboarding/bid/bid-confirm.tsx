@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useGlobalSearchParams, useRouter } from "expo-router";
 import { statusOf } from "@repo/api-sdk";
 import {
-  bidHouseInput,
+  bidHouseCounts,
   joinErrorCopy,
   useConfirmRushBidByToken,
   useDisownBidConfirmation,
@@ -42,7 +42,9 @@ export function BidConfirmScreen() {
             line={BID_WORDS.goneLine}
           />
         }
-        house={(width, height) => <House state="greyed" width={width} height={height} />}
+        house={(width, height) => (
+          <House state="greyed" width={width} height={height} />
+        )}
         panel={null}
       />
     );
@@ -152,7 +154,9 @@ export function BidConfirm({ token }: { token: string }) {
               line={BID_WORDS.goneLine}
             />
           }
-          house={(width, height) => <House state="greyed" width={width} height={height} />}
+          house={(width, height) => (
+            <House state="greyed" width={width} height={height} />
+          )}
           panel={null}
         />
       );
@@ -161,7 +165,9 @@ export function BidConfirm({ token }: { token: string }) {
       <JoinFrame
         label={JOIN_WORDS.noChapterEyebrow}
         heading={null}
-        house={(width, height) => <House state="outline" width={width} height={height} />}
+        house={(width, height) => (
+          <House state="empty" width={width} height={height} />
+        )}
         panel={
           <ErrorCard
             error={preview.error}
@@ -182,11 +188,9 @@ export function BidConfirm({ token }: { token: string }) {
     card?.recorded_by_name ?? null,
     card?.recorded_at ?? null,
   );
-  // The house with the class's floor and your seat while the confirm waits
-  // (`N-BidStates`, "Paper bid, confirm it"); Frapp's outline without one.
-  let houseState: "outline" | "greyed" | "lit" = card?.house
-    ? "lit"
-    : "outline";
+  // The house with your window kept while the confirm waits (`N-BidStates`,
+  // "Paper bid, confirm it"); an empty one when none was sent.
+  let houseState: "empty" | "greyed" | "lit" = card?.house ? "lit" : "empty";
 
   if (answer === "disowned") {
     title = BID_WORDS.disownedTitle;
@@ -255,9 +259,9 @@ export function BidConfirm({ token }: { token: string }) {
       label={chapter}
       heading={<JoinHeading eyebrow={chapter} title={title} line={line} />}
       house={(width, height) =>
-        card?.house && houseState !== "outline" ? (
+        card?.house && houseState !== "empty" ? (
           <House
-            input={bidHouseInput({
+            counts={bidHouseCounts({
               house: card.house,
               class: card.class ?? null,
               class_yes: card.class_yes ?? 0,
@@ -268,7 +272,8 @@ export function BidConfirm({ token }: { token: string }) {
             })}
             state={houseState}
             chapter={{ name: chapter }}
-            width={width} height={height}
+            width={width}
+            height={height}
           />
         ) : (
           <House state={houseState} width={width} height={height} />

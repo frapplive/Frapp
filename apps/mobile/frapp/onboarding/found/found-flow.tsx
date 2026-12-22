@@ -211,7 +211,7 @@ export function FoundFlow() {
 
   const name = foundingChapterName(choice.identity);
   const school = choice.identity.university.trim();
-  // The gable's chapter: named as `chapters.name` will be, not the heading.
+  // The mark's chapter: named as `chapters.name` will be, not the heading.
   const mark = foundingMarkChapter(choice);
 
   if (step === "colour") {

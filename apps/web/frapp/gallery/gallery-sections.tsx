@@ -1539,7 +1539,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Message card", body: <MessageCards /> },
   { name: "Status symbol", body: <StatusSymbols /> },
   { name: "Face", body: <Faces /> },
-  { name: "House of rooms", body: <HouseSection /> },
+  { name: "Chapter house", body: <HouseSection /> },
   { name: "Empty line, Error card and Skeleton", body: <States /> },
   { name: "Toast", body: <Toasts /> },
   { name: "Unsaved-changes guard", body: <UnsavedGuard /> },

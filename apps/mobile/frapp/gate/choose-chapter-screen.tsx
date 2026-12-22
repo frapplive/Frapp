@@ -1,15 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
   firstOnStreet,
-  houseInputFrom,
+  houseCountsFrom,
   useChapterStreet,
   useCurrentUser,
   useListChapters,
   type ChapterMembershipSummary,
   type ChapterOnStreet,
 } from "@repo/hooks";
+import { readChapterAccent } from "@repo/hooks/use-chapter-accent";
 import {
   CHAPTER_STREET_WORDS,
   CHOOSE_CHAPTER_WORDS,
@@ -21,9 +22,9 @@ import { House } from "../onboarding/house";
 import { JoinFrame, JoinHeading } from "../onboarding/join/join-frame";
 import { JOIN_FLOW_PATH } from "../onboarding/join/join-paths";
 import { HOME_PATH } from "../shell/places";
-import { color, radius, space, text } from "../theme";
+import { accent as houseAccent, color, radius, space, text } from "../theme";
 import { Button } from "../ui/button";
-import { useAccent } from "../ui/provider";
+import { AccentPreview, useAccent } from "../ui/provider";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { toast } from "../ui/toast";
 
@@ -213,6 +214,11 @@ function ChapterHouse({
 }) {
   const accent = useAccent();
   const chapter = membership.chapter;
+  // Each house in its own chapter's colour, not the current one's.
+  const palette = useMemo(
+    () => readChapterAccent(chapter.theme_palette),
+    [chapter.theme_palette],
+  );
   const house = onStreet?.house;
   const unread = onStreet?.unread ?? 0;
   const members = onStreet?.members ?? null;
@@ -228,16 +234,18 @@ function ChapterHouse({
         .filter(Boolean)
         .join(", ")}
       onPress={onPress}
-      style={[styles.lot, { width }]}
+      style={[styles.lot, { width }, selected && styles.lotSelected]}
       testID={`street-${membership.chapter_id}`}
     >
-      <House
-        input={house ? houseInputFrom(house) : null}
-        state={house ? "lit" : "blueprint"}
-        chapter={{ name: chapter.name, branding: chapter.branding ?? null }}
-        width={width - space[2] * 2}
-      />
-      <View style={[styles.sign, selected && styles.signSelected]}>
+      <AccentPreview accent={palette ?? houseAccent}>
+        <House
+          counts={house ? houseCountsFrom(house) : null}
+          state={house ? "lit" : "empty"}
+          chapter={{ name: chapter.name, branding: chapter.branding ?? null }}
+          width={width - space[3] * 2}
+        />
+      </AccentPreview>
+      <View style={styles.sign}>
         <Text style={styles.name} numberOfLines={2}>
           {chapter.name}
         </Text>
@@ -262,20 +270,20 @@ const styles = StyleSheet.create({
   street: {
     flexDirection: "row",
     flexWrap: "wrap",
-    alignItems: "flex-end",
+    alignItems: "stretch",
     gap: space[3],
   },
-  lot: { alignItems: "center", gap: space[2] },
-  sign: {
-    alignSelf: "stretch",
-    gap: space[1],
+  lot: {
+    alignItems: "center",
+    gap: space[3],
     padding: space[3],
     borderRadius: radius.group,
     borderWidth: 1,
     borderColor: color.line,
     backgroundColor: color.raised,
   },
-  signSelected: { borderColor: color.textMuted },
+  lotSelected: { borderColor: color.textMuted },
+  sign: { alignSelf: "stretch", gap: space[1] },
   name: { ...text("label", "semibold"), color: color.text },
   members: { ...text("meta"), color: color.textMuted },
   badge: {
