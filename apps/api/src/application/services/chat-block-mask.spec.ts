@@ -2,11 +2,13 @@ import {
   BLOCKED_MESSAGE_CONTENT,
   DELETED_MESSAGE_CONTENT,
   maskBlockedMessages,
+  maskBlockedReminderMessage,
 } from './chat-block-mask';
 import {
   CHAT_MESSAGE_KINDS,
   type ChatMessage,
 } from '#domain/entities/chat.entity';
+import type { StoredReminderMessage } from '#domain/repositories/chat-message-reminder.repository.interface';
 
 /**
  * `spec/behavior/chat/README.md` § What a block does and does not hide, and
@@ -591,5 +593,54 @@ describe('maskBlockedMessages over a deleted message', () => {
     });
     const [served] = maskBlockedMessages([live], []);
     expect(served.payload).toEqual(live.payload);
+  });
+});
+
+describe('maskBlockedReminderMessage', () => {
+  const BLOCKED = 'user-blocked';
+  const copy = {
+    message_id: 'msg-original',
+    sender_id: BLOCKED,
+    author_name: 'Original author',
+    content: 'the original words',
+  } as unknown as StoredReminderMessage['forwarded_from'];
+  const row = (
+    overrides: Partial<StoredReminderMessage> = {},
+  ): StoredReminderMessage => ({
+    id: 'msg-1',
+    channel_id: 'chan-1',
+    sender_id: 'user-friend',
+    author_name: null,
+    author_avatar_path: null,
+    author_external_id: null,
+    content: 'hello',
+    is_deleted: false,
+    created_at: '2026-03-01T00:00:00.000Z',
+    thread_root_id: null,
+    forwarded_from: null,
+    metadata: { attachment_count: 2 },
+    ...overrides,
+  });
+
+  it('withholds everything a blocked sender wrote, metadata included', () => {
+    const masked = maskBlockedReminderMessage(
+      row({ sender_id: BLOCKED, forwarded_from: copy }),
+      new Set([BLOCKED]),
+    );
+    expect(masked).toEqual({
+      ...row({ sender_id: BLOCKED }),
+      content: BLOCKED_MESSAGE_CONTENT,
+      metadata: undefined,
+      sender_blocked: true,
+    });
+  });
+
+  it("withholds a forward's copy when its original author is blocked", () => {
+    const masked = maskBlockedReminderMessage(
+      row({ forwarded_from: copy }),
+      new Set([BLOCKED]),
+    );
+    expect(masked.sender_blocked).toBe(false);
+    expect(JSON.stringify(masked)).not.toContain('the original words');
   });
 });

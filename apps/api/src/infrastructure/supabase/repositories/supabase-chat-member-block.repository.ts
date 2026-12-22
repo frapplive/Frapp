@@ -163,7 +163,7 @@ export class SupabaseChatMemberBlockRepository implements IChatMemberBlockReposi
 }
 
 /**
- * Drops `blocker_user_id` on every exit, mirroring `stripBookmarkRow`.
+ * Drops `blocker_user_id` on every exit.
  *
  * Nothing serializes to the declared DTO in this app, so the strip — not
  * `ChatBlockDto` — is what keeps the field off the wire. It is the caller's own

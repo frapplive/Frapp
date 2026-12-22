@@ -153,23 +153,34 @@ afterEach(() => {
 });
 
 describe("a council's Chapters on the phone", () => {
-  it("names the council and lists requests, members and invites", async () => {
+  it("says the school once and lists requests, members and invites", async () => {
     await draw();
     const shown = text();
     expect(shown).toContain(COPY.title);
-    expect(shown).toContain(
-      "RPI IFC · Interfraternity Council · Rensselaer Polytechnic Institute",
-    );
+    // The council's school is every chapter's: once, over the list (#8570).
+    expect(shown.split("Rensselaer Polytechnic Institute")).toHaveLength(2);
+    expect(shown).not.toContain("IFC Fraternity");
     expect(shown).toContain(COPY.requests);
     expect(shown).toContain("Sigma Tau");
     expect(shown).toContain(COPY.members);
     expect(shown).toContain("Northfield");
-    expect(shown).toContain(
-      "IFC Fraternity · Rensselaer Polytechnic Institute · Suspended",
-    );
     expect(shown).toContain(COPY.invited);
     expect(shown).toContain("Omega Pi");
     expect(shown).toContain(COPY.unverified);
+  });
+
+  it("marks a suspended member alone, in the warning colour, and says it (#8570)", async () => {
+    await draw();
+    const [word, ...more] = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" && node.props.children === "Suspended",
+    );
+    expect(more).toHaveLength(0);
+    expect(Object.assign({}, ...word!.props.style.flat()).color).toBe(
+      color.warn,
+    );
+    expect(find("Theta Xi, Suspended", "onLongPress")).not.toHaveLength(0);
+    expect(find("Northfield", "onLongPress")).not.toHaveLength(0);
   });
 
   it("accepts a request in one press, and asks before declining it", async () => {

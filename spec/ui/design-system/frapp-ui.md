@@ -150,6 +150,13 @@ A section that folds shows a chevron after its name.
 - **Pending** dims the button where it is. No spinner, and nothing moves (P4.2).
 - **A main action that can't be done yet is greyed, not hidden** (principle 13): it stays focusable, a press does nothing, and it gives its reason ("Add a title first") under the pointer, on keyboard focus and on a click or tap on web, on a tap on the phone, and to a screen reader as its description whether or not the reason is showing (#6678).
 
+### CopyWordsButton
+
+A copy button with words ("Copy the link"), where the button is still on screen after the press: the invite's link, a join link in Settings, the founder's share sheet on the phone.
+The button itself says how the copy went, with no toast (P4.7): **Copied** with a check for two seconds, or **Couldn't copy** in red until it is pressed again (#8554). A press that makes a link copies it too, on the same button (`useInviteLink`). Making a link turns off the role's link before it, so the button waits until the links are read, and offers **Try again** when they can't be.
+On web the copy starts inside the press and the clipboard waits for the link, since Safari refuses one that starts after a request answers.
+A copy from a menu keeps its toast, since the menu closes on the press. `CopyButton` is the icon alone, beside a value that shows or as a header's one button; it turns into the check, and a refusal is a toast, since an icon has no room for the words.
+
 ### IconButton
 
 A button that is only a symbol, for the symbols people already know (principle 18).

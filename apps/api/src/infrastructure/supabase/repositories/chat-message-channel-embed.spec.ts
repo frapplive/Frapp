@@ -165,7 +165,7 @@ describe('embeds between tables with more than one relationship', () => {
   it('flags an embed nested under a chat_messages embed from another table', () => {
     expect(
       check(
-        `this.supabase.from('chat_message_bookmarks').select('id, message:chat_messages!inner(id, chat_channels(chapter_id))');`,
+        `this.supabase.from('chat_message_reminders').select('id, message:chat_messages!inner(id, chat_channels(chapter_id))');`,
       ),
     ).toEqual(['chat_channels(']);
   });

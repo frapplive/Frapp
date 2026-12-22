@@ -28,8 +28,8 @@ import { SYSTEM_SENDER_ID } from '#domain/constants/chat';
  * blocker. The masking half of that lives in
  * `maskBlockedMessages` in `chat-block-mask.ts`.
  *
- * Its own service rather than more of `ChatService`, for the reason
- * `ChatBookmarkService`'s docblock gives: `ChatService` is already several
+ * Its own service rather than more of `ChatService`, because
+ * `ChatService` is already several
  * concerns deep and #1380 is open to split it. What it shares with the rest of
  * chat is two reads, and they are injections rather than a merge — which is why
  * it is exported from `ChatBlockModule` and not owned by `ChatModule`:
@@ -71,8 +71,7 @@ export class ChatBlockService {
    *
    * **Never takes a user id from the caller.** The owner is always
    * `@CurrentUser('id')`, so there is no parameter through which one member
-   * could read another's list — which is the same structural argument that
-   * keeps bookmarks private, and here it is a safety property rather than a
+   * could read another's list — and here that is a safety property rather than a
    * courtesy.
    *
    * Errors propagate. A failed read must not degrade to an empty list: "a block

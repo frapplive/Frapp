@@ -19,7 +19,7 @@ import { RbacModule } from '../rbac/rbac.module';
  *
  * The message repository is here because `assertMessageAccess` moved into this
  * service (#462) — message-level authorization is now shared by the chat hot
- * path and the bookmark surface, so it resolves the message here rather than in
+ * path, reminders and reports, so it resolves the message here rather than in
  * each caller.
  */
 @Module({
