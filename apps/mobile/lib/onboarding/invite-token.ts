@@ -9,6 +9,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import type { JoinThen } from "@repo/hooks/use-invite-join";
 import {
   extractInviteToken,
   extractInviteTokenFromQuery,
@@ -18,14 +19,6 @@ export {
   extractInviteToken,
   extractInviteTokenFromQuery,
 } from "@repo/validation";
-
-/**
- * What a sign-in started from the invite card came back to do (#5625): join,
- * or ask the sender for a new link. Web carries the same mark as `then=` on
- * the `/join` URL (`apps/web/lib/auth/join-visit.ts`); here it rides with the
- * remembered invite, since a sign-in leaves the screen.
- */
-export type JoinThen = "join" | "ask";
 
 /** The route params an invite can arrive in: `?token=`, `?invite=`, `?code=`. */
 export type InviteParams = {
@@ -61,6 +54,12 @@ export function inviteFromParams(params: InviteParams): string | null {
   );
 }
 
+/**
+ * `then` is what a sign-in started from the invite card came back to do
+ * (#5625). Web carries the same mark as `then=` on the `/join` URL
+ * (`apps/web/lib/auth/join-visit.ts`); here it rides with the remembered
+ * invite, since a sign-in leaves the screen.
+ */
 type RememberedInvite = { token: string; then: JoinThen | null; at: number };
 
 const STORAGE_KEY = "frapp.mobile.pending-invite";

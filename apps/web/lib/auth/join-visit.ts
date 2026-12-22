@@ -1,3 +1,5 @@
+import type { JoinThen } from "@repo/hooks/use-invite-join";
+
 /**
  * When `/join` steps aside for a member who is already in a chapter (#3850).
  *
@@ -80,7 +82,6 @@ export function shouldSkipJoinForMember({
  * (`apps/mobile/lib/onboarding/invite-token.ts`).
  */
 export const JOIN_THEN_KEY = "then";
-export type JoinThen = "join" | "ask";
 
 export const JOIN_MARK_STORAGE_KEY = "frapp.join-then";
 /** How long a tap on the card stays good for: a sign-in round trip, not a day. */

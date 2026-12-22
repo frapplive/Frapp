@@ -50,15 +50,27 @@ vi.mock("@repo/hooks", async () => {
     useInviteDetails: () => state.details,
     useCurrentUser: () => state.me,
     useListChapters: () => state.chapters,
-    useRedeemInvite: () => ({ mutateAsync: state.redeem }),
     useInviteFunnel: () => state.record,
     useInviteCardViewed: () => undefined,
-    useActiveChapterId: () => state.activeChapter,
-    useHouse: (options?: { enabled?: boolean }) => ({
-      data: options?.enabled === false ? undefined : state.ownHouse,
-    }),
   };
 });
+vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRedeemInvite: () => ({ mutateAsync: state.redeem }),
+}));
+vi.mock(
+  "../../../../../packages/hooks/src/use-frapp-client",
+  async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    useActiveChapterId: () => state.activeChapter,
+  }),
+);
+vi.mock("@repo/hooks/use-house", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useHouse: (options?: { enabled?: boolean }) => ({
+    data: options?.enabled === false ? undefined : state.ownHouse,
+  }),
+}));
 vi.mock("../../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),

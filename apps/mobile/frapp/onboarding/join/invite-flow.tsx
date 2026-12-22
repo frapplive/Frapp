@@ -1,31 +1,24 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Linking } from "react-native";
 import * as ExpoLinking from "expo-linking";
 import { useRouter } from "expo-router";
 import { statusOf } from "@repo/api-sdk";
 import {
-  arrivedHouse,
   askForLinkHref,
   EXISTING_MEMBER_COPY,
+  inviteHeadingWords,
   invitePanelLine,
-  joinErrorCopy,
   joinFirstName,
-  joinInviteFrom,
-  joinRedeemBody,
-  possibleExistingMemberLine,
-  redeemChapterId,
-  useActiveChapterId,
   useCurrentUser,
-  useHouse,
   useInviteCardViewed,
   useInviteDetails,
   useInviteFunnel,
   useListChapters,
-  useRedeemInvite,
   type InviteDetails,
   type JoinInvite,
 } from "@repo/hooks";
-import { inviteJoinFailureReason, JOIN_WORDS } from "@repo/validation";
+import { useInviteJoin, type JoinThen } from "@repo/hooks/use-invite-join";
+import { JOIN_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { useConnection } from "@/lib/connection/use-connection";
 import { successHaptic } from "@/lib/haptics";
@@ -39,7 +32,6 @@ import {
   peekRememberedInviteToken,
   rememberInviteToken,
   takeInviteTokenFromLink,
-  type JoinThen,
 } from "@/lib/onboarding/invite-token";
 import { inviteVisitId } from "@/lib/onboarding/invite-visit";
 import { useSelectChapter } from "@/lib/select-chapter";
@@ -47,11 +39,7 @@ import { timing } from "../../theme";
 import { HOME_PATH } from "../../shell/places";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
-import {
-  actionFailure,
-  type ActionFailure,
-  useFailureToast,
-} from "../../ui/failure-toast";
+import { useFailureToast } from "../../ui/failure-toast";
 import { ErrorCard } from "../../ui/states";
 import { House } from "../house";
 import { JoinFrame, JoinHeading, JoinHolding, PanelLine } from "./join-frame";
@@ -87,10 +75,9 @@ import { SignInWays, TermsLine } from "./sign-in-ways";
  */
 export function InviteFlow({ token }: { token: string }) {
   const router = useRouter();
-  const { status, signOut, callbackError } = useAuthSession();
+  const { status, signOut } = useAuthSession();
   const { isOffline } = useConnection();
   const selectChapter = useSelectChapter();
-  const redeem = useRedeemInvite();
   const details = useInviteDetails(token);
   const signedIn = status === "authenticated";
   const me = useCurrentUser({ enabled: signedIn });
@@ -98,50 +85,39 @@ export function InviteFlow({ token }: { token: string }) {
   const [visitId] = useState(() => inviteVisitId(token));
   const record = useInviteFunnel(token, visitId);
 
-  // What a sign-in from this screen came back to do, read once on arrival.
-  const [arrivedThen] = useState<JoinThen | null>(() =>
-    peekRememberedInviteToken() === token ? peekRememberedInviteThen() : null,
-  );
-  const [localThen, setLocalThen] = useState<JoinThen | null>(null);
-  const then = localThen ?? arrivedThen;
-  const [busy, setBusy] = useState(() => then === "join");
-  const [joinFailure, setJoinFailure] = useState<
-    (ActionFailure & { asNew: boolean }) | null
-  >(null);
-  const [existingLine, setExistingLine] = useState<string | null>(null);
-  const [arrived, setArrived] = useState(false);
-  // Set while this screen's own join runs. The new membership can be read
-  // before the join is done, and the card would turn into "already a member".
-  const [moving, setMoving] = useState(false);
   const [pasteOpen, setPasteOpen] = useState(false);
-  const acted = useRef(false);
-  const joining = useRef(false);
-
   const invite = details.data;
-  const memberships = Array.isArray(chapters.data) ? chapters.data : [];
-  const membership = invite
-    ? (memberships.find((each) => each.chapter_id === invite.chapter_id) ??
-      null)
-    : null;
-  const viewerMemberId = moving ? null : membership?.member_id;
-  // Already a member: your own house, lit, even on a dead link. The house
-  // read is the active chapter's, so it stands in only when that is the
-  // invite's chapter.
-  const activeChapterId = useActiveChapterId();
-  const ownHouseHere =
-    !!membership && !!invite && activeChapterId === invite.chapter_id;
-  const ownHouse = useHouse({ enabled: ownHouseHere });
-  const ownHouseData = ownHouseHere ? (ownHouse.data ?? null) : null;
-  const joinInvite = useMemo(
-    () =>
-      invite
-        ? joinInviteFrom(invite, {
-            viewerMemberId,
-            ownHouse: ownHouseData,
-          })
-        : null,
-    [invite, viewerMemberId, ownHouseData],
-  );
+
+  const flow = useInviteJoin({
+    token,
+    details,
+    memberships: chapters.data,
+    membershipsPending: chapters.isPending,
+    signedIn,
+    isOffline,
+    record,
+    arrivedThen: () =>
+      peekRememberedInviteToken() === token ? peekRememberedInviteThen() : null,
+    mark: {
+      clear: clearRememberedInviteThen,
+      take: (then) => {
+        const marked =
+          peekRememberedInviteToken() === token &&
+          peekRememberedInviteThen() === then;
+        if (marked) clearRememberedInviteThen();
+        return marked;
+      },
+    },
+    selectChapter,
+    onDone: consumeRememberedInviteToken,
+    onJoined: successHaptic,
+    goHome: () => router.replace(HOME_PATH),
+    goToRoom: () => router.replace(WELCOME_FLOW_PATH),
+    arrivedBeat: timing.arrivedBeat,
+    joinsAfterSignOut: true,
+  });
+  const { joinInvite, house, busy, arrived, existingLine } = flow;
+  const { startedHere, release } = flow;
 
   // The link that opened the app, once it has landed here: marked handled,
   // as today's join screen marks it, so `useURL` (which keeps answering
@@ -179,149 +155,28 @@ export function InviteFlow({ token }: { token: string }) {
       : null,
   );
 
-  const openChapter = useCallback(
-    async (chapterId: string) => {
-      setBusy(true);
-      consumeRememberedInviteToken();
-      await selectChapter(chapterId);
-      router.replace(HOME_PATH);
-    },
-    [router, selectChapter],
-  );
-
-  const join = useCallback(
-    async (card: InviteDetails, { asNew = false } = {}) => {
-      // A second tap can land before the button holds.
-      if (joining.current) return;
-      joining.current = true;
-      setBusy(true);
-      setJoinFailure(null);
-      try {
-        setMoving(true);
-        const result = await redeem.mutateAsync(
-          joinRedeemBody(token, { checkExistingMember: !asNew }),
-        );
-        record({ step: "joined" });
-        consumeRememberedInviteToken();
-        successHaptic();
-        await selectChapter(redeemChapterId(result) ?? card.chapter_id);
-        // Your room lights; the flow goes on after a beat.
-        setArrived(true);
-      } catch (error) {
-        joining.current = false;
-        setMoving(false);
-        const existing = possibleExistingMemberLine(error);
-        if (existing) {
-          setExistingLine(existing);
-          setBusy(false);
-          return;
-        }
-        // Already in, from another device or an earlier visit: open it.
-        if (statusOf(error) === 409) {
-          await openChapter(card.chapter_id);
-          return;
-        }
-        record({
-          step: "join-failed",
-          reason: inviteJoinFailureReason(statusOf(error), isOffline),
-        });
-        setJoinFailure({
-          ...actionFailure(error, joinErrorCopy(error)),
-          asNew,
-        });
-        setBusy(false);
-        // A link that died since the card was read gets the dead card.
-        if (statusOf(error) === 410) void details.refetch();
-      }
-    },
-    [details, isOffline, openChapter, record, redeem, selectChapter, token],
-  );
-  // A Google or Apple return that couldn't become a session, as sign-in says it.
-  useFailureToast(callbackError, { track: "invite-flow: return failed" });
-  useFailureToast(joinFailure, {
+  useFailureToast(flow.failure, {
     track: "invite-flow: join failed",
-    retry: () => {
-      if (invite) void join(invite, { asNew: joinFailure?.asNew });
-    },
+    retry: flow.retry,
   });
 
+  const startSignIn = (next: JoinThen) => {
+    rememberInviteToken(token, next);
+    flow.carryOn(next);
+  };
+
+  // A sign-in from here that was abandoned leaves the visitor signed out:
+  // nothing is held for it.
   useEffect(() => {
-    if (!arrived) return;
-    const timer = setTimeout(
-      () => router.replace(WELCOME_FLOW_PATH),
-      timing.arrivedBeat,
-    );
-    return () => clearTimeout(timer);
-  }, [arrived, router]);
+    if (status === "unauthenticated" && startedHere && busy) release();
+  }, [busy, release, startedHere, status]);
 
-  // What a sign-in from this screen came back to do, done once. The mark
-  // comes off the remembered invite first, so a relaunch never repeats it.
-  useEffect(() => {
-    if (acted.current || then === null) return;
-    if (details.isError) {
-      acted.current = true;
-      clearRememberedInviteThen();
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- acts once on the sign-in's return; each branch starts or releases the hold
-      setBusy(false);
-      return;
-    }
-    if (!signedIn || !invite || chapters.isPending) return;
-    acted.current = true;
-    const stillMarked =
-      peekRememberedInviteToken() === token &&
-      peekRememberedInviteThen() === then;
-    if (stillMarked) clearRememberedInviteThen();
-    if (!stillMarked || membership) {
-      setBusy(false);
-    } else if (then === "join" && invite.state === "live") {
-      void join(invite);
-    } else {
-      setBusy(false);
-    }
-  }, [
-    chapters.isPending,
-    details.isError,
-    invite,
-    join,
-    membership,
-    signedIn,
-    then,
-    token,
-  ]);
-
-  const startSignIn = useCallback(
-    (next: JoinThen) => {
-      rememberInviteToken(token, next);
-      // Each way in taken carries on, even after an earlier one did (#8793).
-      acted.current = false;
-      setLocalThen(next);
-      if (next === "join") setBusy(true);
-    },
-    [token],
-  );
-
-  // A sign-in that was abandoned leaves the visitor signed out: nothing is
-  // held for it, whether it began here or before the app was closed (#8794).
-  useEffect(() => {
-    if (status === "unauthenticated" && busy) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- the sign-in ended with no session: let go of the hold
-      setBusy(false);
-    }
-  }, [busy, status]);
-
-  const signInAnotherWay = useCallback(async () => {
-    setBusy(true);
-    // The invite waits through the sign-out for the next way in (#5775).
-    keepInviteThroughSignOut(token);
-    try {
-      await signOut();
-    } finally {
-      acted.current = false;
-      setLocalThen(null);
-      setExistingLine(null);
-      setBusy(false);
-    }
-  }, [signOut, token]);
+  const signInAnotherWay = () =>
+    flow.signInAnotherWay(() => {
+      // The invite waits through the sign-out for the next way in (#5775).
+      keepInviteThroughSignOut(token);
+      return signOut();
+    });
 
   // ── Reading the invite, the session and, signed in, the account ────────
   const accountPending = signedIn && (chapters.isPending || me.isPending);
@@ -367,14 +222,13 @@ export function InviteFlow({ token }: { token: string }) {
     );
   }
 
-  if (!invite || !joinInvite) return <JoinHolding />;
+  if (!invite || !joinInvite || !house) return <JoinHolding />;
 
   const firstName = joinFirstName(
     (me.data as { display_name?: string | null } | undefined)?.display_name,
   );
   const memberCase = joinInvite.case === "already-member";
   const live = invite.state === "live";
-  const house = arrivedHouse(joinInvite, arrived);
   const { counts } = house;
 
   let panel: React.ReactNode;
@@ -396,7 +250,7 @@ export function InviteFlow({ token }: { token: string }) {
           variant="main"
           label={JOIN_WORDS.open(invite.chapter_name)}
           pending={busy}
-          onPress={() => void openChapter(invite.chapter_id)}
+          onPress={flow.open}
         />
       </>
     );
@@ -445,7 +299,7 @@ export function InviteFlow({ token }: { token: string }) {
           variant="quiet"
           label={EXISTING_MEMBER_COPY.joinAsNew}
           pending={busy}
-          onPress={() => void join(invite, { asNew: true })}
+          onPress={() => flow.join({ asNew: true })}
         />
         <TermsLine />
       </>
@@ -467,7 +321,7 @@ export function InviteFlow({ token }: { token: string }) {
                   : JOIN_WORDS.join(invite.chapter_name)
               }
               pending={busy}
-              onPress={() => void join(invite)}
+              onPress={() => flow.join()}
             />
             <TermsLine />
           </>
@@ -518,69 +372,24 @@ function InviteHeading({
   joinInvite: JoinInvite;
   firstName: string | null;
 }) {
-  const eyebrow = JOIN_WORDS.eyebrow(invite.chapter_name, invite.university);
+  const words = inviteHeadingWords(invite, joinInvite, firstName);
   const sharer = joinInvite.sharerName;
-  const sharerFace = sharer ? (
-    <Face
-      name={sharer}
-      src={joinInvite.sharer?.avatar_url ?? null}
-      size="small"
+  return (
+    <JoinHeading
+      eyebrow={words.eyebrow}
+      title={words.title}
+      lead={
+        !words.faced ? undefined : sharer ? (
+          <Face
+            name={sharer}
+            src={joinInvite.sharer?.avatar_url ?? null}
+            size="small"
+          />
+        ) : (
+          <Face name={invite.chapter_name} shape="thing" size="small" />
+        )
+      }
+      line={words.line}
     />
-  ) : (
-    <Face name={invite.chapter_name} shape="thing" size="small" />
   );
-  switch (joinInvite.case) {
-    case "already-member": {
-      const { mine } = joinInvite;
-      return (
-        <JoinHeading
-          eyebrow={eyebrow}
-          title={JOIN_WORDS.memberTitle(firstName)}
-          line={
-            mine
-              ? JOIN_WORDS.memberLine(mine.joinedAt, mine.className)
-              : invite.chapter_name
-          }
-        />
-      );
-    }
-    case "expired":
-      return (
-        <JoinHeading
-          eyebrow={eyebrow}
-          title={JOIN_WORDS.expiredTitle}
-          lead={sharerFace}
-          line={
-            sharer
-              ? JOIN_WORDS.expiredSharerLine(sharer, invite.sent_at)
-              : JOIN_WORDS.chapterLine(invite.chapter_name, invite.member_count)
-          }
-        />
-      );
-    case "no-sharer":
-      return (
-        <JoinHeading
-          eyebrow={eyebrow}
-          title={JOIN_WORDS.noSharerTitle}
-          lead={sharerFace}
-          line={JOIN_WORDS.chapterLine(
-            invite.chapter_name,
-            invite.member_count,
-          )}
-        />
-      );
-    default:
-      return (
-        <JoinHeading
-          eyebrow={eyebrow}
-          title={JOIN_WORDS.liveTitle(sharer ?? invite.chapter_name)}
-          lead={sharerFace}
-          line={JOIN_WORDS.sharerLine(
-            sharer ?? invite.chapter_name,
-            joinInvite.sharer?.role_title ?? null,
-            invite.sent_at,
-          )}
-        />
-      );
-  }
 }
