@@ -167,14 +167,14 @@ describe("the mobile_build input", () => {
     assert.equal(value("type"), "choice");
     assert.equal(value("default"), "auto");
     assert.equal(value("required"), "false");
-    assert.equal(value("options"), "[none, ios, android, all, auto]");
+    assert.equal(value("options"), "[none, ios, android, all, auto, update]");
   });
 });
 
 // Three jobs read the input: `mobile-plan` decides once, from the trusted
 // ref, and `mobile` (store build) and `ota` (update) act on its two outputs.
 describe("the app jobs run only after a live, tagged full ship, for a value named in full", () => {
-  const MODES = ["none", "ios", "android", "all", "auto", "", "bogus"];
+  const MODES = ["none", "ios", "android", "all", "auto", "update", "", "bogus"];
   const RESULTS = ["success", "failure", "skipped", "cancelled"];
   const PLAN_VALUES = ["none", "ios", "android", "all", "", "bogus"];
   const live = (dry_run_only, scope, deploy, release) =>
@@ -193,13 +193,13 @@ describe("the app jobs run only after a live, tagged full ship, for a value name
                 inputs: { mobile_build, dry_run_only, scope },
                 needs: { deploy: { result: deploy }, release: { result: release } },
               });
-              const expected = ["ios", "android", "all", "auto"].includes(mobile_build) && live(dry_run_only, scope, deploy, release);
+              const expected = ["ios", "android", "all", "auto", "update"].includes(mobile_build) && live(dry_run_only, scope, deploy, release);
               assert.equal(runs, expected, JSON.stringify({ mobile_build, dry_run_only, scope, deploy, release }));
               if (runs) planned += 1;
             }
-    // Four modes, two scopes that ship (`full`, and an empty scope that ships
+    // Five modes, two scopes that ship (`full`, and an empty scope that ships
     // like `full`): the table above was not vacuous.
-    assert.equal(planned, 8);
+    assert.equal(planned, 10);
   });
 
   it("builds and publishes only what a successful plan names, after a live ship", () => {
@@ -224,12 +224,22 @@ describe("the app jobs run only after a live, tagged full ship, for a value name
                 const ok = live(dry_run_only, scope, deploy, "success") && plan === "success" && ["ios", "android", "all"].includes(out);
                 const key = JSON.stringify({ mobile_build, dry_run_only, scope, deploy, plan, out });
                 assert.equal(evaluate(build, ctx), ok, `mobile ${key}`);
-                // An update only ever comes from `auto`, whatever the plan says.
-                assert.equal(evaluate(ota, ctx), ok && mobile_build === "auto", `ota ${key}`);
+                // An update only ever comes from `auto` or `update`, whatever the plan says.
+                const updates = ["auto", "update"].includes(mobile_build);
+                assert.equal(evaluate(ota, ctx), ok && updates, `ota ${key}`);
                 if (ok) builds += 1;
-                if (ok && mobile_build === "auto") publishes += 1;
+                if (ok && updates) publishes += 1;
               }
     assert.ok(builds > 0 && publishes > 0, "the tables above were vacuous");
+  });
+
+  it("tells the alert which phones `update` left waiting, and seeds App Review only for a run that can build for iOS", () => {
+    const text = readFileSync(CALLER, "utf8");
+    assert.match(text, /^ {6}held: \$\{\{ steps\.plan\.outputs\.held \}\}$/m);
+    assert.match(text, /^ {10}HELD: \$\{\{ needs\.mobile-plan\.outputs\.held \}\}$/m);
+    const seeds = (mobile_build) =>
+      evaluate(jobOf(CALLER, "app-review-seed").if, { inputs: { mobile_build, dry_run_only: false, scope: "full" } });
+    assert.deepEqual(["none", "android", "update", "ios", "all", "auto"].map(seeds), [false, false, false, true, true, true]);
   });
 
   it("waits for the deploy, the tag and the plan, and acts on the validated SHA", () => {

@@ -82,6 +82,7 @@ export const WATCHED_WORKFLOWS = [
   "check-migration-drift.yml",
   "clock-ahead-tests.yml",
   "db-backup.yml",
+  "deploy-on-merge.yml",
   "migration-snapshot.yml",
   "npm-audit-watch.yml",
   "production-auth-conformance.yml",
