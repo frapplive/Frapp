@@ -178,49 +178,103 @@ function androidBlurProps(backdrop: RefObject<View | null> | null) {
 }
 
 /**
- * The strength of the edge's blur, strip by strip: full over the header,
- * then three strips of falling strength over its fade, so the blur thins
- * out rather than stopping at a line.
+ * The edge's blur, as layers: how far each reaches from the screen's edge,
+ * as a share of the part that thins, and how strong it is (expo-blur's
+ * intensity). Each ends at a straight line, so what matters is how much the
+ * blur changes across it: a jump of twice or more slices a letter or an
+ * emoji in two (seen 2026-12-22, with five layers), so they are many and
+ * each adds a little. The last is the full blur, which no message rests
+ * under: behind the clock, soft; around and under the composer, as strong
+ * as the composer's own glass (#8185).
  */
-const EDGE_STEPS = [1, 0.6, 0.35, 0.15] as const;
+const EDGE_THINS = [
+  { reach: 1, intensity: 1 },
+  { reach: 0.9, intensity: 2 },
+  { reach: 0.8, intensity: 2.8 },
+  { reach: 0.7, intensity: 3.4 },
+  { reach: 0.6, intensity: 4.4 },
+  { reach: 0.5, intensity: 6.5 },
+  { reach: 0.4, intensity: 11 },
+];
+const HEADER_LAYERS = [...EDGE_THINS, { reach: 0.28, intensity: 20 }];
+const FOOT_LAYERS = [...EDGE_THINS, { reach: 0.28, intensity: glass.blur * 2 }];
 
 /**
- * The ground's tint over the edge: how much of it shows at the top, and
- * where the header ends, when the edge blurs, and when nothing blurs.
- * Under a blur the tint only quiets the messages; with no blur it has to
- * hide them, so it is near solid.
+ * How strong a layer reads with the ones under it. On iOS and in a browser
+ * a layer also blurs those, and blurs add up as the root of their squares;
+ * Android blurs only the messages, so there the top layer over a spot is
+ * the one that shows, and has to be this strong by itself.
+ */
+const together = (layers: typeof EDGE_THINS, index: number) =>
+  Math.hypot(...layers.slice(0, index + 1).map((layer) => layer.intensity));
+
+/**
+ * The ground's tint over the edge, as `[how far, how much]` over the part
+ * that thins. Under the clock it dims the messages as they go, so the clock
+ * reads over them and they are still part readable by the end of the header;
+ * under the composer, which is glass of its own, it only quiets them. With
+ * no blur it has to hide them by itself; with Reduce Transparency on, under
+ * the whole header.
  */
 const EDGE_TINT = {
-  blur: { atTop: 0.55, atHeader: 0.35 },
-  plain: { atTop: 0.94, atHeader: 0.88 },
+  top: [
+    [0, 0.82],
+    [0.4, 0.7],
+    [0.65, 0.46],
+    [0.85, 0.18],
+    [1, 0],
+  ],
+  bottom: [
+    [0, 0.5],
+    [0.4, 0.43],
+    [0.65, 0.28],
+    [0.85, 0.11],
+    [1, 0],
+  ],
+  plain: [
+    [0, 0.96],
+    [0.45, 0.94],
+    [0.7, 0.8],
+    [0.87, 0.4],
+    [1, 0],
+  ],
+  solid: [
+    [0, 1],
+    [0.87, 1],
+    [1, 0],
+  ],
 } as const;
 
 /**
- * The soft blur under a floating header (#7834; Paul's device test,
- * 2026-12-14): from the screen's top, under the clock and the header, to
- * `height`, then fading out over `fade`, as iOS blurs what scrolls under
- * its own bars. Without it the messages read sharp behind the clock and
- * through the glass, which is mostly clear.
+ * The soft blur under a floating header (#7834): strongest at the screen's
+ * top, under the clock, thinning all the way down the header and gone at
+ * `height`, as Messages, Slack and Telegram fade what scrolls under theirs.
+ * Without it the messages read sharp behind the clock and through the
+ * glass, which is mostly clear.
  *
- * expo-blur can't fade one blur out (that takes a mask view, a native
- * module the installed builds lack), so the fade is strips of falling
- * strength (`EDGE_STEPS`) under a tint of the ground that fades to nothing.
- * Where nothing blurs (Android before 12, Reduce Transparency) the tint is
- * near solid instead, so nothing shows sharp under the clock there either.
+ * It thins over its whole height, never full strength to a line and then
+ * out: that drew a band with a hard edge under the header (Paul,
+ * 2026-12-22). expo-blur can't fade one blur out (that takes a mask view, a
+ * native module the installed builds lack), so it is faint layers of
+ * falling reach (`EDGE_THINS`) under a tint of the ground (`EDGE_TINT`).
  * Like glass on Android, it blurs the target it is given
  * (`GlassBackdrop`), from outside it.
  *
  * `side` "bottom" draws the same blur mirrored, from the screen's foot up
- * under the composer, fading out above it (#8185; Paul, 2026-12-17: the
- * messages read sharp around and under the box, as no other app lets them).
+ * under the composer (#8185; Paul, 2026-12-17: the messages read sharp
+ * around and under the box, as no other app lets them). The foot is as tall
+ * as the box, so there it thins over its last part only (`thins`): over the
+ * whole of it, the messages would read sharp beside the box again.
  */
 export function EdgeBlur({
   height,
-  fade,
+  thins = height,
   side = "top",
 }: {
+  /** From the screen's edge to where the blur is gone. */
   height: number;
-  fade: number;
+  /** How much of that, from where it is gone, it thins over: all of it. */
+  thins?: number;
   side?: "top" | "bottom";
 }) {
   const mode = useGlassMode();
@@ -228,14 +282,16 @@ export function EdgeBlur({
   const blurs =
     (mode === "system" || mode === "blur") &&
     (Platform.OS !== "android" || androidCanBlur(backdrop));
-  const total = height + fade;
   const tint =
     mode === "solid"
-      ? { atTop: 1, atHeader: 1 }
+      ? EDGE_TINT.solid
       : blurs
-        ? EDGE_TINT.blur
+        ? EDGE_TINT[side]
         : EDGE_TINT.plain;
-  const strip = fade / (EDGE_STEPS.length - 1);
+  const layers = side === "top" ? HEADER_LAYERS : FOOT_LAYERS;
+  // A share of the part that thins, in points from the screen's edge.
+  const over = Math.min(thins, height);
+  const reaches = (share: number) => height - over * (1 - share);
   // Measured from the edge it hangs off: the top, or the foot.
   const from = side === "top" ? "top" : "bottom";
   return (
@@ -246,26 +302,35 @@ export function EdgeBlur({
       style={[
         styles.edge,
         side === "top" ? styles.edgeTop : styles.edgeBottom,
-        { height: total },
+        { height },
       ]}
       testID={side === "top" ? "edge-blur" : "edge-blur-bottom"}
     >
       {blurs
-        ? EDGE_STEPS.map((step, index) => (
-            <BlurView
-              key={step}
-              pointerEvents="none"
-              tint="dark"
-              intensity={glass.blur * 2 * step}
-              {...androidBlurProps(backdrop)}
-              style={[
-                styles.edgeStrip,
-                index === 0
-                  ? { [from]: 0, height }
-                  : { [from]: height + strip * index - strip, height: strip },
-              ]}
-            />
-          ))
+        ? layers.map(({ reach, intensity }, index) => {
+            // Past the part that thins only the full blur runs on to the
+            // screen's edge: the foot is tall over the keyboard, and each
+            // layer there costs a blur of all of it.
+            const last = index === layers.length - 1;
+            const start = last ? 0 : height - over;
+            return (
+              <BlurView
+                key={reach}
+                pointerEvents="none"
+                tint="dark"
+                intensity={
+                  Platform.OS === "android"
+                    ? together(layers, index)
+                    : intensity
+                }
+                {...androidBlurProps(backdrop)}
+                style={[
+                  styles.edgeLayer,
+                  { [from]: start, height: reaches(reach) - start },
+                ]}
+              />
+            );
+          })
         : null}
       <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
         <Defs>
@@ -276,17 +341,14 @@ export function EdgeBlur({
             x2="0"
             y2={side === "top" ? "1" : "0"}
           >
-            <Stop
-              offset="0"
-              stopColor={color.ground}
-              stopOpacity={tint.atTop}
-            />
-            <Stop
-              offset={String(total > 0 ? height / total : 1)}
-              stopColor={color.ground}
-              stopOpacity={tint.atHeader}
-            />
-            <Stop offset="1" stopColor={color.ground} stopOpacity={0} />
+            {tint.map(([far, much]) => (
+              <Stop
+                key={far}
+                offset={String(height > 0 ? reaches(far) / height : far)}
+                stopColor={color.ground}
+                stopOpacity={much}
+              />
+            ))}
           </LinearGradient>
         </Defs>
         <Rect
@@ -407,6 +469,6 @@ const styles = StyleSheet.create({
   edge: { position: "absolute", left: 0, right: 0, zIndex: 1 },
   edgeTop: { top: 0 },
   edgeBottom: { bottom: 0 },
-  edgeStrip: { position: "absolute", left: 0, right: 0 },
+  edgeLayer: { position: "absolute", left: 0, right: 0 },
   solid: { backgroundColor: color.float, borderColor: color.lineStrong },
 });

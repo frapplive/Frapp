@@ -294,6 +294,9 @@ function DraftingCard() {
   );
 }
 
+const selectionOf = (field: HTMLTextAreaElement) =>
+  [field.selectionStart, field.selectionEnd] as const;
+
 /**
  * The start card (R15Meetings, "The same meeting, for whoever takes the
  * minutes"): the notes box, saved as typing rests; Draft the minutes, grey
@@ -337,7 +340,19 @@ function StartCard({
   const recordingRead = useMeetingRecording(card.meetingId, { enabled: author });
   const recordingLine = recordingStatusLine(recordingRead.data ?? null);
   const box = useRef<HTMLTextAreaElement | null>(null);
-  useLayoutEffect(() => growField(box.current), [card.notes]);
+  // Notes written elsewhere can arrive under the words being typed (#8475).
+  // The browser puts the caret at the end of a value it is handed, so it goes
+  // back to where the typing was.
+  const caret = useRef<readonly [number, number]>([0, 0]);
+  useLayoutEffect(() => {
+    const field = box.current;
+    growField(field);
+    if (!field || field !== document.activeElement) return;
+    const [from, to] = caret.current;
+    if (field.selectionStart !== from || field.selectionEnd !== to) {
+      field.setSelectionRange(from, to);
+    }
+  }, [card.notes]);
 
   // The card made the minutes: the slot keeps this card for them.
   const started = card.meetingId;
@@ -372,7 +387,13 @@ function StartCard({
           placeholder={COPY.notesPlaceholder}
           value={card.notes}
           aria-busy={card.loadingNotes ? true : undefined}
+          // Words typed before the saved notes arrive would be saved over them.
+          disabled={card.loadingNotes}
+          onSelect={(event) => {
+            caret.current = selectionOf(event.currentTarget);
+          }}
           onChange={(change) => {
+            caret.current = selectionOf(change.target);
             card.clearProblem();
             card.change(change.target.value);
           }}
