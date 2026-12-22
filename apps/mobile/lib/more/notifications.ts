@@ -42,8 +42,7 @@ export function selectReadNonChatIds(data: unknown): Set<string> {
  * Count of unread rows whose target is **not** chat, for the app-icon badge
  * (`use-badge-sync.ts`) and the header's bell. The rule, and why chat rows
  * are left out, is `unreadNonChatNotificationCount`, shared with the desktop
- * app's icon. "Mark all read" must still clear chat-sourced rows, so this is
- * a separate selector rather than a change to `selectUnreadIds`.
+ * app's icon.
  */
 export function selectUnreadNonChatCount(data: unknown): number {
   return unreadNonChatNotificationCount(data);

@@ -3,8 +3,7 @@
  *
  * Production chat injects `createMonitorNetworkState(connectionMonitor)` —
  * one `expo-network` subscription (the monitor's) plus the `/health` poll.
- * `createExpoNetworkState` remains the documented RN trap and the pin in
- * `adapters.spec.ts`: omitting `net` silently falls back to
+ * The trap `adapters.spec.ts` pins: omitting `net` silently falls back to
  * `browserNetworkState`, whose probe is:
  *
  * ```ts
@@ -17,7 +16,7 @@
  * reads through this port, so the failure is not a missing signal but an
  * actively wrong one.
  *
- * The port is synchronous; both adapters cache. Unknown counts as **online** —
+ * The port is synchronous; the adapter caches. Unknown counts as **online** —
  * a false "offline" would strand sends in the outbox.
  */
 

@@ -70,8 +70,6 @@ const PULSE_HALF_MS = 600;
  * {@link SkeletonBlock} reads one opacity, so a skeleton of twenty blocks
  * makes one reduced-motion subscription, one pair of focus and blur
  * listeners and one animation, and its blocks are in step by construction.
- * {@link SkeletonLines} wraps its blocks in one, and {@link SkeletonRegion},
- * which every screen's own skeleton draws in, brings one.
  *
  * The pulse runs on the UI thread. It holds still at full opacity, as the
  * blocks drew before there was a pulse:
@@ -118,16 +116,6 @@ export function SkeletonPulse({ children }: { children: ReactNode }) {
 /** The opacity of the {@link SkeletonPulse} a block sits in, if any. */
 const SkeletonPulseContext = createContext<SharedValue<number> | null>(null);
 
-/**
- * Whether the blocks inside sit straight on their ground, a screen's page or
- * a sheet's own fill (`true`), rather than on a card (`false`, the default).
- * A block can't tell which from where it is drawn, so its caller says:
- * {@link SkeletonRegion}'s `flush`, {@link SkeletonOnCard} for a card frame
- * inside a flush region, or {@link SkeletonLines} in a sheet, where its card
- * drops its fill.
- */
-const SkeletonGroundContext = createContext(false);
-
 type SkeletonBlockProps = {
   width: DimensionValue;
   height: number;
@@ -138,10 +126,7 @@ type SkeletonBlockProps = {
 };
 
 /**
- * One skeleton block, unframed. {@link SkeletonLines} draws its tile and lines
- * with it, and a list whose loading shape is its own rows places them
- * directly, so the block's look lives here once for both, and so will the
- * shimmer when it lands.
+ * One skeleton block, unframed.
  *
  * It takes its opacity from the {@link SkeletonPulse} around it. A block
  * placed with none brings its own, so it still pulses, at the cost of its own
@@ -168,7 +153,6 @@ function PulsedBlock({
 }: SkeletonBlockProps & { opacity: SharedValue<number> }) {
   const { tokens } = useFrappTheme();
   const surfaces = useRaisedSurfaces();
-  const flush = useContext(SkeletonGroundContext);
   const styles = createStyles(tokens);
   const pulse = useAnimatedStyle(() => ({ opacity: opacity.get() }));
 
@@ -178,12 +162,8 @@ function PulsedBlock({
         style,
         styles.skeletonBlock,
         {
-          // A bar is one step above what it sits on: the card's own step
-          // above a card, the card step straight on its ground. A sheet's
-          // `raised` is its own fill, so a flush bar taking it was invisible
-          // (#4690); on a page `raised` is two steps up, louder than the
-          // content it stands for (#5109).
-          backgroundColor: flush ? surfaces.card : surfaces.raised,
+          // A bar is one step above the card it sits on.
+          backgroundColor: surfaces.raised,
           width,
           height,
         },
@@ -329,11 +309,6 @@ function createStyles(tokens: SignetTokens) {
       gap: tokens.spacing.sm,
       alignItems: "center",
     },
-    // A skeleton that turns into a `ListSection` takes its tone
-    // (`SkeletonLines`'s `tone="list"`).
-    listCard: {
-      borderRadius: tokens.radius.card,
-    },
     errorCard: {
       // The sanctioned semantic border, and the only one in the family.
       borderColor: tint(tokens.color.semantic.destructive, 0.28),
@@ -385,19 +360,13 @@ function createStyles(tokens: SignetTokens) {
     pressed: {
       opacity: 0.7,
     },
-    skeletonStack: {
-      alignSelf: "stretch",
-      alignItems: "flex-start",
-      gap: tokens.spacing.sm,
-    },
     skeletonBlock: {
       // TODO-DESIGN: the design is radius 6 for skeleton text lines. `chip` (8)
       // is the nearest token; a raw 6 would be a hard-coded value, which
       // foundations.md bans.
       // Its fill is the step above a card where it is drawn
       // (`useRaisedSurfaces`), so a loading screen is as quiet as a loaded
-      // one. Bars drawn straight on a page or a sheet's own fill take the
-      // card step instead (`SkeletonGroundContext`, #4690, #5109).
+      // one.
       borderRadius: tokens.radius.chip,
     },
   });

@@ -48,9 +48,7 @@
  * `TabsTrigger` the bottom border IS the selected indicator — so swapping it on
  * focus either loses the state or, worse, paints the exact visual that means
  * "selected", leaving a keyboard user unable to tell focus from selection.
- * Those controls take `FOCUS_RING_OFFSET`, which puts the same accent-11 in an
- * offset ring *around* the control and leaves its border alone — see that
- * constant.
+ * Such a control needs an offset ring *around* it that leaves its border alone.
  *
  * The swap only draws where there is a border to swap. A host with no border
  * class (`border-0`) gets the diluted ring alone, which is no indicator — give
