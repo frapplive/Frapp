@@ -221,7 +221,7 @@ export default tseslint.config(
   },
   // Errors (#7760, plan 353; `spec/engineering.md` § 3). A service refuses
   // with a domain error from `domain/errors/domain-error.ts`, and a broken
-  // assumption is an `InvariantError`, so a bare `Error` says nothing a
+  // assumption is a `ServerError`, so a bare `Error` says nothing a
   // reader can act on. Guards, pipes, middleware and the filter are Nest's
   // HTTP edge and keep Nest's exceptions; everything inside it throws domain
   // errors, which the filter maps to a status in one table.
@@ -237,7 +237,7 @@ export default tseslint.config(
         ].map((selector) => ({
           selector,
           message:
-            "Don't throw a bare Error here (#7760): refuse with a domain error from #domain/errors/domain-error (NotFoundError, InvalidInputError, …), or throw InvariantError for a broken assumption in our own code.",
+            "Don't throw a bare Error here (#7760): refuse with a domain error from #domain/errors/domain-error (NotFoundError, InvalidInputError, …), or throw ServerError for a broken assumption in our own code.",
         })),
       ],
     },

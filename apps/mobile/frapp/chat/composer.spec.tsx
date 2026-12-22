@@ -226,9 +226,12 @@ import type { ComposerSendLater } from "@repo/hooks/composer-send-later";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { flatStyle } from "@/test/flat-style";
 import { Composer } from "./composer";
-import { composerCardSendError } from "@repo/chat-core/composer-card";
+import {
+  composerCardSendError,
+  gifComposerCard,
+} from "@repo/chat-core/composer-card";
 import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
-import { type ReactElement, useState } from "react";
+import { type ComponentProps, type ReactElement, useState } from "react";
 import { Symbol } from "@/frapp/ui/symbol";
 import {
   COMPOSER_SIZED_PARTS,
@@ -2230,7 +2233,6 @@ describe("the phone composer's mic, camera and two rows", () => {
       composerAnatomy.maxLines * 22 + 2 * composerAnatomy.fieldPad,
     );
   });
-
 });
 
 /**
@@ -2690,6 +2692,95 @@ describe("the card waiting in the phone's box", () => {
       button(COMPOSER_CARD_WORDS.remove("poll")).props.onPress(),
     );
     expect(onRemove).toHaveBeenCalledOnce();
+  });
+
+  const gifWaiting = (
+    name: string,
+    over: Partial<NonNullable<ComponentProps<typeof Composer>["card"]>> = {},
+    attach: ComposerAttach = attachOf(),
+  ) => (
+    <FrappUi>
+      <Composer
+        placeholder="Message # Brothers"
+        draft=""
+        onDraft={vi.fn()}
+        onSend={vi.fn()}
+        canSend
+        error={null}
+        mentions={null}
+        attach={attach}
+        target={{
+          kind: "card",
+          card: gifComposerCard({
+            id: name,
+            url: `https://static.klipy.com/${name}.gif`,
+            width: 320,
+            height: 180,
+            title: name,
+          } as Parameters<typeof gifComposerCard>[0]),
+        }}
+        card={{
+          onEdit: vi.fn(),
+          onRemove: vi.fn(),
+          onSend: async () => undefined,
+          ...over,
+        }}
+      />
+    </FrappUi>
+  );
+
+  it("draws a GIF as a photo waits: a press picks another, its X takes it off", async () => {
+    const onRemove = vi.fn();
+    await act(async () => {
+      tree = create(gifWaiting("wave", { onRemove }));
+    });
+    // `button` finds one of each: no pencil beside the picture.
+    await act(async () =>
+      button(COMPOSER_CARD_WORDS.changeGif).props.onPress(),
+    );
+    expect(
+      tree!.root.findAll(
+        (node) => node.props.accessibilityLabel === GIF_PICKER_WORDS.label,
+      ),
+    ).not.toHaveLength(0);
+    await act(async () =>
+      button(COMPOSER_CARD_WORDS.remove("GIF")).props.onPress(),
+    );
+    expect(onRemove).toHaveBeenCalledOnce();
+  });
+
+  it("holds the GIF it has while the plus's GIF row waits for the network", async () => {
+    await act(async () => {
+      tree = create(
+        gifWaiting(
+          "wave",
+          {},
+          attachOf({
+            gif: { provider: "KLIPY", send: vi.fn(), off: "Reconnect first" },
+          }),
+        ),
+      );
+    });
+    const change = tree!.root.findAll(
+      (node) =>
+        node.props.accessibilityLabel === COMPOSER_CARD_WORDS.changeGif &&
+        node.props.accessibilityRole === "button",
+    );
+    expect(change).not.toHaveLength(0);
+    for (const each of change) expect(each.props.onPress ?? null).toBeNull();
+    // It can still be taken off.
+    expect(button(COMPOSER_CARD_WORDS.remove("GIF"))).toBeTruthy();
+  });
+
+  it("drops a failed Send's line when another GIF takes its place", async () => {
+    const onSend = () => Promise.reject(new Error("down"));
+    await act(async () => {
+      tree = create(gifWaiting("wave", { onSend }));
+    });
+    await act(async () => sendButton().props.onPress());
+    expect(screenText(tree!)).toContain(COMPOSER_CARD_WORDS.couldntSend);
+    await act(async () => tree!.update(gifWaiting("clap", { onSend })));
+    expect(screenText(tree!)).not.toContain(COMPOSER_CARD_WORDS.couldntSend);
   });
 
   it("sends the card with the words as its note, then clears the words", async () => {

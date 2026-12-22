@@ -6,6 +6,7 @@ import {
   chatHintNamesWhen,
   chatHintTodo,
   extractMentionTokens,
+  isDirectChannel,
   taskWhoSuggestionFields,
   type TaskWho,
   type TaskWhoTarget,
@@ -92,9 +93,9 @@ const NONE: ChatHintResult = { status: 'none' };
  * answer is for them alone, and nothing is made until they confirm:
  *
  * 1. **Their own message, just sent.** The caller wrote it, it is plain text
- *    in a channel they can read in this chapter, it was sent in the last few
- *    minutes, and it passes the shared gate. Anything else is "none", with
- *    no model call.
+ *    in a channel they can read in this chapter and not a direct message, it
+ *    was sent in the last few minutes, and it passes the shared gate. Anything
+ *    else is "none", with no model call.
  * 2. **Read once.** A message already read returns what it made; one whose
  *    proposal was decided has no hint left.
  * 3. **Only what they could make by hand.** An event only for a member
@@ -144,6 +145,16 @@ export class ChatHintService {
       member.userId,
     );
     if (!this.isReadable(message, member.userId, now)) return NONE;
+
+    // Never a direct message (#8576): the Privacy Policy says the AI doesn't
+    // get them. Checked here, not in the apps, so every shipped build is held
+    // to it.
+    const channel = await this.channelAccess.assertChannelAccess(
+      message.channel_id,
+      member.chapterId,
+      member.userId,
+    );
+    if (isDirectChannel(channel)) return NONE;
 
     const key = chatHintKey(message.id);
     const earlier = await this.earlierCard(member, key);

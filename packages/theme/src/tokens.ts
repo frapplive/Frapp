@@ -593,6 +593,14 @@ export const size = {
   cardBand: 56,
   /** The chapter's mark in the sidebar. */
   mark: 30,
+  /**
+   * How wide another chapter's mark is in a list (a council's Chapters,
+   * #8570), at `mark`'s height: three Greek letters or a short name of four
+   * read in full, which the square cuts, and the names beside them start on
+   * one edge. The least it is: a longer short name (six letters at most)
+   * widens its own tile rather than being cut.
+   */
+  markWide: 44,
 
   /** A menu, a popover, and a hover word at its widest. */
   menu: 236,
@@ -1018,6 +1026,17 @@ export const composerAnatomy = {
   uploadTile: space[16],
   /** Between two waiting photos, and from the row to the words under it. */
   uploadGap: space[2],
+  /**
+   * A GIF waiting in the box, whole and at its own shape: the tallest and the
+   * widest it stands, and the least either side is, so it can still be
+   * pressed (`waitingGifSize`).
+   */
+  gif: { height: 96, width: 240, least: space[12] },
+  /**
+   * How a card or a GIF lands in the box: up from `from` past `past` to rest,
+   * each step this share of the signature beat (`card-landing.tsx`).
+   */
+  landing: { from: 0.9, past: 1.03, step: 0.29 },
   /**
    * The ring over a waiting photo that fills with what has gone up, across,
    * and its line: grey photo, filling ring, then the photo at full
