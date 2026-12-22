@@ -534,6 +534,11 @@ export interface FrappLinkResolved {
    * document the caller may open; absent on every other kind.
    */
   folder?: string | null;
+  /**
+   * The type a document's file is grouped by (`documentFileType`), for its
+   * row's kind word (#7974). Only on a document the caller may open.
+   */
+  content_type?: string | null;
 }
 
 /** The words both apps show on a link row. */
@@ -545,11 +550,8 @@ export const FRAPP_LINK_COPY = {
   removed: "Removed",
   hidden: "You don't have access",
   chapterFiles: "Chapter Files",
-  full: `Holds ${FRAPP_LINKS_MAX} attachments.`,
-  remove: (name: string) => `Remove "${name}"`,
-  /** A row whose name can't be read: its kind and place in the list. */
-  removeUnnamed: (kind: string, position: number) =>
-    `Remove ${kind.toLowerCase()} ${position}`,
+  /** When a file the picker offers was added: "added September 4". */
+  added: (day: string) => `added ${day}`,
   loadFailed: "Couldn't load. Try again in a moment.",
   /** The picker's one field: it searches files, minutes and events, and takes a pasted address. */
   pickerPlaceholder: "Search or paste a link",
@@ -601,15 +603,18 @@ export interface FrappLinkRow {
 
 /**
  * One row's words, the same on both apps: a web link's title and domain;
- * a record's live name and what it is ("Chapter Files", the meeting's or
+ * a record's live name and what it is (a file's kind, the meeting's or
  * event's date, "#channel · who"). Before the resolve answers, a record shows
  * its kind's word, as pending: never a stored title, which may be a name a
- * reader can't open.
+ * reader can't open. A record the reader can't open keeps its kind's word
+ * for a name, and says why under it.
  */
 export function frappLinkRow(
   link: FrappLink,
   resolved: FrappLinkResolved | undefined,
   now: Date = new Date(),
+  /** A document's kind in a word ("PDF"), which `@repo/hooks` names. */
+  fileKind?: string | null,
 ): FrappLinkRow {
   if (link.kind === "link") {
     // A web link stored before #5883's rule is kept, and drawn as text that
@@ -643,8 +648,8 @@ export function frappLinkRow(
   }
   if (resolved.state === "hidden") {
     return {
-      name: FRAPP_LINK_COPY.hidden,
-      detail: kindName,
+      name: kindName,
+      detail: FRAPP_LINK_COPY.hidden,
       opens: false,
       pending: false,
     };
@@ -655,7 +660,7 @@ export function frappLinkRow(
     case "document":
       return {
         name,
-        detail: FRAPP_LINK_COPY.chapterFiles,
+        detail: fileKind ?? kindName,
         opens: true,
         pending: false,
       };
@@ -685,17 +690,34 @@ export function frappLinkRow(
 }
 
 /**
- * The quiet line under a record the picker offers: "Chapter Files" for a
- * document, else its kind and date ("Minutes · November 16"), as its row will read
- * once attached.
+ * The quiet line under a record the picker offers: a file's folder and when
+ * it was added ("Finance · added September 4"), minutes and their day, an
+ * event's day.
  */
 export function frappLinkCandidateDetail(
-  kind: "document" | "minutes" | "event",
-  date: string | null,
+  record: {
+    kind: "document" | "minutes" | "event";
+    date: string | null;
+    folder?: string | null;
+  },
   now: Date = new Date(),
 ): string {
-  if (kind === "document") return FRAPP_LINK_COPY.chapterFiles;
-  const word = FRAPP_LINK_COPY.kindNames[kind];
-  const day = date ? rowDate(date, now) : "";
-  return day ? `${word} · ${day}` : word;
+  const day = record.date ? rowDate(record.date, now) : "";
+  const word = FRAPP_LINK_COPY.kindNames[record.kind];
+  switch (record.kind) {
+    case "document": {
+      const folder = record.folder?.trim();
+      const added = day ? FRAPP_LINK_COPY.added(day) : null;
+      if (!folder) return added ? capitalized(added) : word;
+      return added ? `${folder} · ${added}` : folder;
+    }
+    case "minutes":
+      return day ? `${word} · ${day}` : word;
+    case "event":
+      return day || word;
+  }
+}
+
+function capitalized(words: string): string {
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }

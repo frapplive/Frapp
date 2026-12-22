@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
+  documentFileType,
   frappLinkKey,
   frappLinkTarget,
   isFrappRecordLink,
@@ -54,98 +55,161 @@ export function useFrappLinks(links: readonly FrappLink[]): {
     },
     staleTime: 60_000,
     enabled: !!chapterId && targets.length > 0,
+    // Attaching or removing one asks about a new set: the rest keep their
+    // names meanwhile, rather than all going back to "Document". Answers are
+    // looked up by record, so an earlier set's can't name another's row.
+    placeholderData: keepPreviousData,
   });
   const resolved = useMemo(
     () => new Map((query.data ?? []).map((answer) => [answer.key, answer])),
     [query.data],
   );
-  return { resolved, isLoading: query.isLoading && targets.length > 0 };
+  return {
+    resolved,
+    isLoading:
+      targets.length > 0 && (query.isLoading || query.isPlaceholderData),
+  };
 }
 
-/** One record the attach menu offers. */
+/** One record the Attach picker offers. */
 export interface FrappLinkCandidate {
   target: FrappLinkTarget;
   /** The record's name, as the member sees it in its own list. */
   name: string;
-  /** "Chapter Files", the meeting's or event's start (ISO), for the row's quiet line. */
   kind: "document" | "minutes" | "event";
+  /** When a file was added, or the meeting's or event's start (ISO). */
   date: string | null;
+  /** A file's folder, for its quiet line. */
+  folder?: string | null;
+  /** A file's type, for its row's kind word once attached. */
+  contentType?: string | null;
 }
 
+/** How many the picker lists before anything is typed. */
+const RECENT_SHOWN = 5;
+/** Of those, how many each kind has first, so a busy calendar can't fill it. */
+const RECENT_OF_KIND: Record<FrappLinkCandidate["kind"], number> = {
+  document: 3,
+  minutes: 1,
+  event: 1,
+};
+/** How many of each kind a search lists. */
+const MATCHES_SHOWN = 6;
+
 /**
- * What the attach menu offers, both apps: the member's own reads of Chapter
- * Files, the minutes they may read and the calendar, so it never offers a
- * record they can't open. Filtered by `search` (a name's words, any case),
- * newest first within each kind, at most `limit` of each. Read only while
- * the menu is open.
+ * What the Attach picker offers, both apps: the member's own reads of the
+ * chapter's files, the minutes they may read and the calendar, so it never
+ * offers a record they can't open. With nothing typed, a few of each that
+ * are nearest to today ("Recent", {@link recentCandidates}). A search matches
+ * a name's words in any case, newest first within each kind. Read only while
+ * the picker is open.
  */
 export function useFrappLinkCandidates(
   search: string,
   options: {
     enabled: boolean;
-    limit?: number;
-    /** False when Chapter Files is off: no file is offered or read. */
-    documents?: boolean;
+    /** False when the chapter has documents off: no file is offered or read. */
+    documents: boolean;
+    /** False when it has minutes off. */
+    minutes: boolean;
+    /** What the list already holds, or the event it is on: never offered. */
+    leaveOut: (target: FrappLinkTarget) => boolean;
+    now: Date;
   },
 ): { candidates: FrappLinkCandidate[]; isLoading: boolean; isError: boolean } {
-  const limit = options.limit ?? 6;
-  const withDocuments = options.documents !== false;
-  const documents = useDocuments({
-    enabled: options.enabled && withDocuments,
-  });
-  const meetings = useMeetings({ enabled: options.enabled });
-  const events = useEvents({ enabled: options.enabled });
-  const candidates = useMemo(() => {
-    const matches = (name: string) => nameHoldsEveryWord(name, search);
-    const docs: FrappLinkCandidate[] = (
-      withDocuments ? (documents.data ?? []) : []
-    )
-      .filter((doc) => matches(doc.title))
-      .slice(0, limit)
-      .map((doc) => ({
+  const { enabled, leaveOut, now } = options;
+  const withDocuments = enabled && options.documents;
+  const withMinutes = enabled && options.minutes;
+  const documents = useDocuments({ enabled: withDocuments });
+  const meetings = useMeetings({ enabled: withMinutes });
+  const events = useEvents({ enabled });
+  const records = useMemo(() => {
+    const docs = (withDocuments ? (documents.data ?? []) : []).map(
+      (doc): FrappLinkCandidate => ({
         target: { kind: "document", document_id: doc.id },
         name: doc.title,
         kind: "document",
-        date: null,
-      }));
-    const minutes: FrappLinkCandidate[] = (meetings.data ?? [])
-      .filter((row) => matches(row.event_name))
-      .slice(0, limit)
-      .map((row) => ({
+        date: doc.created_at,
+        folder: doc.folder,
+        contentType: documentFileType(doc).groupBy,
+      }),
+    );
+    const minutes = (withMinutes ? (meetings.data ?? []) : []).map(
+      (row): FrappLinkCandidate => ({
         target: { kind: "minutes", meeting_id: row.id },
         name: row.event_name,
         kind: "minutes",
         date: row.event_start_time,
-      }));
-    const calendar: FrappLinkCandidate[] = [...(events.data ?? [])]
-      .filter((row) => matches(row.name))
-      .sort((a, b) => b.start_time.localeCompare(a.start_time))
-      .slice(0, limit)
-      .map((row) => ({
-        target: { kind: "event", event_id: row.id },
-        name: row.name,
-        kind: "event",
-        date: row.start_time,
-      }));
-    return [...docs, ...minutes, ...calendar];
-  }, [
-    documents.data,
-    meetings.data,
-    events.data,
-    search,
-    limit,
-    withDocuments,
-  ]);
+      }),
+    );
+    const calendar = (events.data ?? []).map((row): FrappLinkCandidate => ({
+      target: { kind: "event", event_id: row.id },
+      name: row.name,
+      kind: "event",
+      date: row.start_time,
+    }));
+    return [docs, minutes, calendar].map((kind) => kind.sort(newestFirst));
+  }, [documents.data, meetings.data, events.data, withDocuments, withMinutes]);
+  const typed = search.trim();
+  const offered = records.map((kind) =>
+    kind.filter((one) => !leaveOut(one.target)),
+  );
+  const candidates = typed
+    ? offered.flatMap((kind) =>
+        kind
+          .filter((one) => nameHoldsEveryWord(one.name, typed))
+          .slice(0, MATCHES_SHOWN),
+      )
+    : recentCandidates(offered.flat(), now);
   return {
     candidates,
     isLoading:
       (withDocuments && documents.isLoading) ||
-      meetings.isLoading ||
+      (withMinutes && meetings.isLoading) ||
       events.isLoading,
     /** A read failed, so what's offered may be missing records. */
     isError:
       (withDocuments && documents.isError) ||
-      meetings.isError ||
+      (withMinutes && meetings.isError) ||
       events.isError,
   };
+}
+
+function newestFirst(a: FrappLinkCandidate, b: FrappLinkCandidate): number {
+  return (Date.parse(b.date ?? "") || 0) - (Date.parse(a.date ?? "") || 0);
+}
+
+/**
+ * What the picker opens with: the records nearest to today, whichever side,
+ * by when a file was added and the day of a meeting or event. Files lead
+ * three to one with minutes and events, and what a kind doesn't fill goes to
+ * the others. A weekly meeting is offered once, at its nearest.
+ */
+export function recentCandidates(
+  records: readonly FrappLinkCandidate[],
+  now: Date,
+): FrappLinkCandidate[] {
+  const away = (one: FrappLinkCandidate) =>
+    Math.abs(Date.parse(one.date ?? "") - +now);
+  const nearest = records
+    .filter((one) => Number.isFinite(away(one)))
+    .sort((a, b) => away(a) - away(b));
+  const events = new Set<string>();
+  const once = nearest.filter((one) => {
+    if (one.kind !== "event") return true;
+    if (events.has(one.name)) return false;
+    events.add(one.name);
+    return true;
+  });
+  const taken = { document: 0, minutes: 0, event: 0 };
+  const first: FrappLinkCandidate[] = [];
+  const rest: FrappLinkCandidate[] = [];
+  for (const one of once) {
+    const room = taken[one.kind] < RECENT_OF_KIND[one.kind];
+    taken[one.kind] += 1;
+    (room ? first : rest).push(one);
+  }
+  return [...first, ...rest.slice(0, RECENT_SHOWN - first.length)].sort(
+    (a, b) => away(a) - away(b),
+  );
 }

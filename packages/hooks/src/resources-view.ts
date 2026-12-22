@@ -4,11 +4,10 @@ import { useMemo } from "react";
 import type { components } from "@repo/api-sdk";
 import { formatChangedDay } from "@repo/formatting";
 import { CONTROL_WORDS, can } from "@repo/validation";
-import { fileKind, type FileKind } from "./document-library";
+import type { FileKind } from "./document-library";
 import { fileMenu, type ResourceViewer } from "./resource-menu";
 import {
   buildResourceIndex,
-  documentChangedAt,
   FILE_KIND_WORD,
   prepareResourceSearch,
   RESOURCE_AUDIENCE_LIMITED,
@@ -126,14 +125,14 @@ export const RESOURCES_WORDS = {
   deleted: "Deleted",
   cantDelete: "Couldn't delete it",
   details: "Details",
-  detailsKind: "Kind",
+  detailsEvent: "Event",
   detailsWhere: "Folder",
+  detailsAddedBy: "Added by",
   detailsChanged: "Changed",
   detailsAdded: "Added",
   detailsWho: "Who can see",
   detailsFrom: "From",
   fromDrive: "Google Drive",
-  fromUpload: "Uploaded to Frapp",
   top: "Top of Documents",
   close: "Close",
   /** The Drive mark after a synced file's title, for a screen reader. */
@@ -476,66 +475,6 @@ export function renamedFolderName(place: ResourcesPlace, label: string): string 
   return name.endsWith(place.label)
     ? name.slice(0, name.length - place.label.length) + label
     : label;
-}
-
-/**
- * Who sees a file. A member must pass its folder's list and its own
- * (`chapter-docs.md` § Who can see), so one list is named as it reads, and
- * two lists, or a folder this member can't see, say "Limited" rather than
- * name people the other list may leave out.
- */
-function fileAudience(
-  doc: ResourceDocumentRow,
-  folder: ResourceFolderRow | null,
-  audience: (whoCanSee: readonly string[] | null | undefined) => string,
-): string {
-  if (doc.folder && !folder) return RESOURCE_AUDIENCE_LIMITED;
-  const own = doc.who_can_see ?? null;
-  const folders = folder?.who_can_see ?? null;
-  if (own !== null && folders !== null) return RESOURCE_AUDIENCE_LIMITED;
-  return audience(own ?? folders);
-}
-
-/** One line of a file's Details: what it says, and its answer. */
-export type ResourceDetail = { label: string; value: string };
-
-/**
- * A file's Details (no board; drawn as Google Drive's, Dropbox's and
- * Notion's details read): its kind, where it lives, when it changed and was
- * added, where it came from, and who sees it.
- */
-export function resourceDetails(
-  doc: ResourceDocumentRow,
-  index: ResourcesIndex,
-  {
-    now,
-    audience,
-  }: {
-    now: Date;
-    audience: (whoCanSee: readonly string[] | null | undefined) => string;
-  },
-): ResourceDetail[] {
-  const folder = menuFolderOf(index, doc);
-  const changed = formatChangedDay(documentChangedAt(doc), now);
-  const added = formatChangedDay(doc.created_at, now);
-  const lines: ResourceDetail[] = [
-    { label: RESOURCES_WORDS.detailsKind, value: FILE_KIND_WORD[fileKind(doc)] },
-    {
-      label: RESOURCES_WORDS.detailsWhere,
-      value: resourceWhere(index, doc) ?? RESOURCES_WORDS.top,
-    },
-  ];
-  if (changed) lines.push({ label: RESOURCES_WORDS.detailsChanged, value: changed });
-  if (added) lines.push({ label: RESOURCES_WORDS.detailsAdded, value: added });
-  lines.push({
-    label: RESOURCES_WORDS.detailsFrom,
-    value: doc.drive_file_id ? RESOURCES_WORDS.fromDrive : RESOURCES_WORDS.fromUpload,
-  });
-  lines.push({
-    label: RESOURCES_WORDS.detailsWho,
-    value: fileAudience(doc, folder, audience),
-  });
-  return lines;
 }
 
 /**

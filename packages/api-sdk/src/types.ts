@@ -17169,6 +17169,8 @@ export interface components {
             author: string | null;
             /** @description A document's folder, for its card in a conversation (#8187). Only on an `ok` document; absent on every other kind. */
             folder?: string | null;
+            /** @description The type a document's file is grouped by, for its row's kind word (#7974). Only on an `ok` document; absent on every other kind. */
+            content_type?: string | null;
         };
         ResolveFrappLinksResponseDto: {
             links: components["schemas"]["FrappLinkResolvedDto"][];

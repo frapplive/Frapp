@@ -58,9 +58,16 @@ export function agendaEditorMock(state: {
     useEventListsEditor: (
       _id: string,
       _server: unknown,
-      options?: { onFailed?: (error: unknown) => void },
+      options?: {
+        onFailed?: (error: unknown, lost: ReadonlySet<"agenda">) => void;
+      },
     ) => {
-      if ("onFailed" in state) state.onFailed = options?.onFailed ?? null;
+      const onFailed = options?.onFailed;
+      if ("onFailed" in state) {
+        state.onFailed = onFailed
+          ? (error) => onFailed(error, new Set(["agenda"]))
+          : null;
+      }
       return {
         agenda: state.agenda,
         attachments: [],
