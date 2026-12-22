@@ -207,9 +207,8 @@ function buildProtectionPayload(branch) {
       contexts: ALL_REQUIRED_CHECKS,
     },
     enforce_admins: true,
-    // No required approving review on `main`, which is unchanged from before
-    // #1340 — this repo's human gate is the production deploy approval, not the
-    // merge. See docs/ops/github-branch-protection-runbook.md.
+    // No required approving review on `main`, the
+    // owner merges. See docs/ops/github-branch-protection-runbook.md.
     required_pull_request_reviews: null,
     restrictions: null,
     required_linear_history: true,

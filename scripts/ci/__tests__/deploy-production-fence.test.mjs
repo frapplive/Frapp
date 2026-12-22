@@ -33,7 +33,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "nod
 import { tmpdir } from "node:os";
 
 import { ALERT_CONFIGS } from "../deploy-alert.mjs";
-import { workflowFiles, workflowJobs, workflowKeys, workflowSteps } from "./helpers/workflow-yaml.mjs";
+import { evaluate, workflowFiles, workflowJobs, workflowKeys, workflowSteps } from "./helpers/workflow-yaml.mjs";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 // The dispatch: confirmation, validation, the call, the tag and the report.
@@ -249,7 +249,7 @@ describe("the confirmation-phrase step", () => {
       const output = execFileSync("bash", [path], {
         encoding: "utf8",
         stdio: "pipe",
-        env: { ...process.env, CONFIRM: confirm },
+        env: { ...process.env, CONFIRM: confirm, GITHUB_RUN_ATTEMPT: "1" },
       });
       return { code: 0, output };
     } catch (error) {
@@ -434,7 +434,7 @@ describe("an empty sha resolves inside validate (#3114)", () => {
   // be restated, and nothing here may write.
   it("reads the checks with a named read scope, and writes nothing", () => {
     const permissions = callerJob("validate").keys.get("permissions");
-    assert.deepEqual(Object.fromEntries(permissions), { contents: "read", checks: "read" });
+    assert.deepEqual(Object.fromEntries(permissions), { contents: "read", checks: "read", actions: "read" });
   });
 
   // The summary a dry run leaves is what the real run pastes from. Run, not
@@ -1105,7 +1105,7 @@ describe("SHA validation runs before the production environment (run 34234768094
     assert.equal(approve.keys.has("if"), false, "a skipped approve would skip the deploy, or let it through");
     assert.equal(
       approve.keys.get("environment").get("name"),
-      "${{ github.triggering_actor == 'github-actions[bot]' && 'production' || 'promote' }}",
+      "${{ needs.validate.outputs.automatic == 'true' && 'production' || 'promote' }}",
     );
     const deploy = callerJob("deploy");
     assert.equal(deploy.keys.get("needs"), "[validate, approve]");
@@ -1113,8 +1113,8 @@ describe("SHA validation runs before the production environment (run 34234768094
     // Without it the called job reads production's secrets empty (#2804,
     // run 36479856561 on staging); workflow-secrets-scope rule E pins it too.
     assert.equal(deploy.keys.get("secrets"), "inherit", "the call passes secrets: inherit");
-    assert.equal(callerJob("desktop").keys.get("needs"), "[validate, deploy]");
-    assert.equal(callerJob("app-review-seed").keys.get("needs"), "[validate, deploy, release, mobile-plan]");
+    assert.equal(callerJob("desktop").keys.get("needs"), "[validate, approve, deploy]");
+    assert.equal(callerJob("app-review-seed").keys.get("needs"), "[validate, approve, deploy, release, mobile-plan]");
     // The environment's secrets without a deployment record, which Console
     // Health would read as the commit production runs.
     for (const job of ["approve", "app-review-seed"]) assert.equal(callerJob(job).keys.get("environment").get("deployment"), "false", job);
@@ -1164,6 +1164,70 @@ describe("SHA validation runs before the production environment (run 34234768094
         },
       }).status;
     assert.deepEqual([attempt("production", "1"), attempt("production", "2"), attempt("staging", "2")], [0, 1, 0]);
+    // The whole run is refused in `validate`, before the owner is asked for nothing.
+    const confirm = (GITHUB_RUN_ATTEMPT) =>
+      spawnSync("bash", ["-c", extractStepScript(CALLER, "Verify confirmation phrase")], {
+        env: { PATH: process.env.PATH, CONFIRM: "DEPLOY TO PRODUCTION", GITHUB_RUN_ATTEMPT },
+      }).status;
+    assert.deepEqual([confirm("1"), confirm("2")], [0, 1]);
+  });
+
+  it("every production job refuses a re-run nobody approved, and every approve job checks somebody was asked", () => {
+    const context = (attempt, approved, environment) => ({
+      github: { run_attempt: attempt },
+      inputs: { environment },
+      needs: { approve: { outputs: { attempt: approved } }, plan: { outputs: { publish: environment } } },
+    });
+    for (const [file, jobId, staging] of [
+      ["app-review-seed.yml", "seed"],
+      ["deploy-production.yml", "app-review-seed"],
+      ["deploy-production.yml", "desktop"],
+      ["desktop-release.yml", "point", true],
+      ["desktop-release.yml", "publish", true],
+      ["ring-proof.yml", "web"],
+    ]) {
+      const path = join(REPO_ROOT, ".github", "workflows", file);
+      const steps = workflowSteps(path);
+      const first = steps.find((s) => s.jobId === jobId);
+      assert.equal(first.name, "Refuse a re-run the owner didn't approve", `${file} ${jobId}`);
+      assert.match(first.body, /\n\s+exit 1\s*$/);
+      const refuses = (...args) => evaluate(first.if, context(...args));
+      assert.deepEqual([refuses("1", "1", "production"), refuses("2", "1", "production"), refuses("2", "2", "production")], [false, true, false], `${file} ${jobId}`);
+      // Staging's approve is skipped, so it has no attempt, and its retry stays allowed.
+      if (staging) assert.equal(refuses("2", "", "staging"), false, `${file} ${jobId}`);
+
+      const approve = workflowJobs(path).find((job) => job.jobId === "approve");
+      assert.equal(approve.keys.get("outputs").get("attempt"), "${{ github.run_attempt }}", file);
+      const check = steps.filter((s) => s.jobId === "approve").at(-1);
+      assert.match(check.body, /run: node scripts\/ci\/owner-click\.mjs check/, file);
+      assert.equal(check.if ?? null, file === "deploy-production.yml" ? "needs.validate.outputs.automatic != 'true'" : null, file);
+    }
+  });
+
+  it("a desktop release reaches Frapp only with the click, and one lost signing job doesn't hold the rest back", () => {
+    const job = (id) => workflowJobs(join(REPO_ROOT, ".github", "workflows", "desktop-release.yml")).find((j) => j.jobId === id).if;
+    const publish = ({ to, approve = "skipped", sign = "success", event = "workflow_dispatch", cancelled = false }) =>
+      evaluate(job("publish"), {
+        cancelled, github: { event_name: event },
+        needs: { plan: { outputs: { publish: to } }, approve: { result: approve }, sign: { result: sign } },
+      });
+    assert.equal(publish({ to: "production", approve: "success" }), true);
+    for (const approve of ["failure", "skipped", "cancelled"]) assert.equal(publish({ to: "production", approve }), false, approve);
+    for (const sign of ["failure", "cancelled", "abandoned"]) {
+      assert.equal(publish({ to: "staging", event: "workflow_run", sign }), true, sign);
+      assert.equal(publish({ to: "production", approve: "success", sign }), false, sign);
+    }
+    assert.equal(publish({ to: "staging", event: "workflow_run", sign: "skipped" }), false);
+    assert.equal(publish({ to: "staging", event: "workflow_run", cancelled: true }), false);
+
+    const point = (environment, approve) =>
+      evaluate(job("point"), { cancelled: false, github: { ref: "refs/heads/main" }, inputs: { action: "point", environment }, needs: { approve: { result: approve } } });
+    assert.deepEqual([point("production", "success"), point("production", "failure"), point("production", "skipped"), point("staging", "skipped")], [true, false, false, true]);
+  });
+
+  it("the desktop app follows a live full deploy only", () => {
+    const runs = (result, dry_run_only, scope) => evaluate(callerJob("desktop").if, { needs: { deploy: { result } }, inputs: { dry_run_only, scope } });
+    assert.deepEqual([runs("success", false, "full"), runs("failure", false, "full"), runs("success", true, "full"), runs("success", false, "migrations-only")], [true, false, false, false]);
   });
 });
 
@@ -1321,7 +1385,7 @@ describe("the shared job is the only thing that migrates or ships production", (
     assert.ok(deploys.length > 0, "it uploads with `vc deploy`");
     for (const line of deploys) assert.match(line, /--prod --skip-domain/, `"${line.trim()}" must leave the production domain where it is`);
     assert.doesNotMatch(text, /DEPLOY_PHASE: upload/, "it must not upload through the deploy script, which moves the domain");
-    assert.match(text, /name: production\n/, "it must run in production's environment, so the owner approves it");
+    assert.match(text, /name: production\n/, "it must run in production's environment, whose secrets it reads");
     // It promotes only when production serves the tag, and promotes the original back.
     assert.match(text, /"\$ORIGINAL_SHA" != "\$TAG_SHA"/, "it must refuse to promote while production serves another commit");
     assert.match(text, /vc promote "\$ORIGINAL_ID"/, "it must promote the original deployment back");

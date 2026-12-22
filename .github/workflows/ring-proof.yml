@@ -32,7 +32,7 @@ name: Ring proof
 #   real hosts (`scripts/ci/ring-proof-cookies.mjs`), `vercel promote`,
 #   `curl -sI` again, `vercel promote <original>`, and `curl -sI` once more. A
 #   refusal is printed in Vercel's own words: that is itself the answer.
-# Production's environment holds the job, so it waits for the owner's approval.
+# It waits for the owner's approval (the `approve` job).
 #
 # Trust: as in `_deploy.yml`. The job checks the tag out and installs before
 # any secret is named, runs the local action and its own steps from the
@@ -169,9 +169,22 @@ jobs:
     environment:
       name: promote
       deployment: false
-    permissions: {}
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      attempt: ${{ github.run_attempt }}
     steps:
-      - run: echo "Cleared to run."
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/node-setup
+        with:
+          install: none
+      - name: Check that somebody was asked
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/ci/owner-click.mjs check
 
   web:
     name: Stage, alias and promote a production deployment
@@ -185,6 +198,13 @@ jobs:
     permissions:
       contents: read
     steps:
+      # Re-running one job keeps the approval of the first attempt, so nobody would be asked.
+      - name: Refuse a re-run the owner didn't approve
+        if: needs.approve.outputs.attempt != github.run_attempt
+        run: |
+          echo "::error::This job can't be re-run on its own: nobody would be asked. Use Re-run all jobs, which asks the owner again."
+          exit 1
+
       - name: Check out the workflow's commit
         uses: actions/checkout@v7
         with:

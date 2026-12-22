@@ -36,9 +36,22 @@ jobs:
     environment:
       name: promote
       deployment: false
-    permissions: {}
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      attempt: ${{ github.run_attempt }}
     steps:
-      - run: echo "Cleared to seed."
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/node-setup
+        with:
+          install: none
+      - name: Check that somebody was asked
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/ci/owner-click.mjs check
 
   seed:
     name: Seed the App Review chapter on production
@@ -58,6 +71,13 @@ jobs:
     timeout-minutes: 20
 
     steps:
+      # Re-running one job keeps the approval of the first attempt, so nobody would be asked.
+      - name: Refuse a re-run the owner didn't approve
+        if: needs.approve.outputs.attempt != github.run_attempt
+        run: |
+          echo "::error::This job can't be re-run on its own: nobody would be asked. Use Re-run all jobs, which asks the owner again."
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@v7
         with:

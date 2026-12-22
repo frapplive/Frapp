@@ -222,7 +222,7 @@ export const DEPLOY_STAGING_CONFIG = {
  * watching), a cancelled run never does, and a green `migrations-only` run
  * never does, because the code didn't ship and so it can't close the alert.
  * The one case decided here is a deploy job that ran no step, such as one
- * whose approval was declined. Its result is `failure` like a real one, and
+ * GitHub never started. Its result is `failure` like a real one, and
  * production is unchanged, so `deployNeverStarted` reads this attempt's jobs
  * and the script files nothing. Every other run that arrives
  * either raises (the deploy job failed) or closes (a real `full` release
@@ -298,7 +298,7 @@ export const OUTCOME_COPY = {
     "no-op": "⏭️ **NO-OP — nothing deployed**",
     superseded: "⏭️ **SUPERSEDED — a newer run decides**",
     "not-started":
-      "⏭️ **NOT STARTED — the deploy job ran no step (a declined approval, say); production is unchanged**",
+      "⏭️ **NOT STARTED — the deploy job ran no step; production is unchanged**",
   },
   brokenLines: (label, closesOn = DEFAULT_CLOSES_ON) => [
     `deploy path is broken: the most recent \`${label}\` run that actually tried to deploy did`,
@@ -910,7 +910,7 @@ function defaultWriteSummary(summary) {
  * Whether this attempt's deploy job never ran a step (#2805): true, false, or
  * null when that can't be read.
  *
- * A declined approval ends the job before any step, with a result a real
+ * A job GitHub never started ends before any step, with a result a real
  * failure also has. The jobs API tells them apart: a job that ran nothing
  * lists no steps. (Derived from a skipped job's shape, run 34916333773: no
  * `steps`, no `runner_id`. Any other pre-step end is quiet if it lists no

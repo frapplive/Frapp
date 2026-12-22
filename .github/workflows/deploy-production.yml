@@ -194,6 +194,11 @@ on:
         default: auto
         type: choice
         options: [none, ios, android, all, auto, update]
+      merge_run:
+        description: "Leave empty. Deploy on merge puts its own run id here."
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -209,10 +214,14 @@ jobs:
     #
     # Read-only, and named rather than inherited from the repository being
     # public: `checks` for the required checks.
+    # `actions` for the run that started this one.
     permissions:
       contents: read
       checks: read
+      actions: read
     outputs:
+      # `true` only when Deploy on merge started this run: nobody is asked.
+      automatic: ${{ steps.origin.outputs.automatic }}
       sha: ${{ steps.sha.outputs.sha }}
       # `true` when `sha` was empty and this job picked the commit.
       resolved: ${{ steps.resolve.outcome == 'success' }}
@@ -225,6 +234,11 @@ jobs:
         run: |
           if [ "$CONFIRM" != "DEPLOY TO PRODUCTION" ]; then
             echo "::error::Confirmation phrase did not match. Type exactly: DEPLOY TO PRODUCTION"
+            exit 1
+          fi
+          # Here, before anyone is asked: `_deploy.yml` refuses a re-run too.
+          if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
+            echo "::error::A production deploy can't be re-run. Dispatch Deploy production again, with this run's commit pasted to ship the same one."
             exit 1
           fi
 
@@ -272,6 +286,14 @@ jobs:
         uses: ./.github/actions/node-setup
         with:
           install: none
+
+      - name: Ask the owner, unless a merge started this
+        id: origin
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          MERGE_RUN: ${{ inputs.merge_run }}
+        run: node scripts/ci/owner-click.mjs origin
 
       # Only for an empty `sha`. Picks the commit (see the header) and writes
       # the pick and every newer commit it skipped to this job's summary. The
@@ -330,20 +352,34 @@ jobs:
 
   # The owner's click, for a run a person starts (#7341): the `promote` environment's
   # Required reviewers. Here, after `validate` and before anything ships, so one review
-  # covers the whole run. A run Deploy on merge starts names `production` instead, which
-  # asks nobody. `triggering_actor`, not `actor`: a person who re-runs a merge's deploy is
-  # asked too. Anything but the Actions bot gets `promote`, so no slip skips the click.
+  # covers the whole run. A run Deploy on merge started names `production` instead, which
+  # asks nobody. Who started it is `validate`'s answer (scripts/ci/owner-click.mjs origin);
+  # anything it can't confirm gets `promote`.
   approve:
     name: Wait for the owner if a person started this
     needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment:
-      name: ${{ github.triggering_actor == 'github-actions[bot]' && 'production' || 'promote' }}
+      name: ${{ needs.validate.outputs.automatic == 'true' && 'production' || 'promote' }}
       deployment: false
-    permissions: {}
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      attempt: ${{ github.run_attempt }}
     steps:
-      - run: echo "Cleared to ship."
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/node-setup
+        with:
+          install: none
+      - name: Check that somebody was asked
+        if: needs.validate.outputs.automatic != 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/ci/owner-click.mjs check
 
   # The shipping work is `_deploy.yml`'s one job, the job staging runs too,
   # with production's layers switched on by `environment: production`: the
@@ -596,7 +632,7 @@ jobs:
   # production's bucket.
   desktop:
     name: Release the desktop app if its wrapper changed
-    needs: [validate, deploy]
+    needs: [validate, approve, deploy]
     if: ${{ needs.deploy.result == 'success' && !inputs.dry_run_only && inputs.scope != 'migrations-only' }}
     runs-on: ubuntu-latest
     environment: production
@@ -612,6 +648,13 @@ jobs:
       # `desktop-outcome` can't call an earlier failure fixed.
       late: ${{ steps.publish.outputs.late }}
     steps:
+      # Re-running one job keeps the approval of the first attempt, so nobody would be asked.
+      - name: Refuse a re-run the owner didn't approve
+        if: needs.approve.outputs.attempt != github.run_attempt
+        run: |
+          echo "::error::This job can't be re-run: nobody would be asked. Dispatch Deploy production again, or run Desktop release by hand."
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -662,7 +705,7 @@ jobs:
   # the "App Review seed" workflow is the same script by hand.
   app-review-seed:
     name: Seed the App Review chapter if this run builds for the App Store
-    needs: [validate, deploy, release, mobile-plan]
+    needs: [validate, approve, deploy, release, mobile-plan]
     if: ${{ needs.mobile-plan.result == 'success' && (needs.mobile-plan.outputs.build == 'ios' || needs.mobile-plan.outputs.build == 'all') }}
     runs-on: ubuntu-latest
     # `deployment: false`: the environment's secrets, but no deployment record,
@@ -678,6 +721,13 @@ jobs:
     permissions:
       contents: read
     steps:
+      # Re-running one job keeps the approval of the first attempt, so nobody would be asked.
+      - name: Refuse a re-run the owner didn't approve
+        if: needs.approve.outputs.attempt != github.run_attempt
+        run: |
+          echo "::error::This job can't be re-run: nobody would be asked. Run App Review seed by hand."
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -759,8 +809,8 @@ jobs:
       # FAILED; never on a dry run (nothing was applied, and the dispatcher is
       # watching) and never on a cancelled run (a human stopped it). A green
       # migrations-only run doesn't run them either: the code didn't ship, so
-      # it can't close the alert. A `deploy` job that ran no step (a declined
-      # approval, say) fails with production unchanged; deploy-alert.mjs reads
+      # it can't close the alert. A `deploy` job that ran no step (one
+      # GitHub never started) fails with production unchanged; deploy-alert.mjs reads
       # this attempt's jobs (`actions: read`) and files nothing for it. The tag
       # is not the alert's: a failed `release` reds the summary below, and
       # `production-release-pin.yml`'s P1 alert catches hosts left untagged.
@@ -879,7 +929,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [ "$ALERT_OUTCOME" = "not-started" ]; then
-            echo "::error::Production deploy did not start ($DEPLOY_RESULT): the deploy job ran no step (a declined approval, say). Nothing ran; production is unchanged."
+            echo "::error::Production deploy did not start ($DEPLOY_RESULT): the deploy job ran no step. Nothing ran; production is unchanged."
             exit 1
           fi
           # A dry run applies nothing, so its failure never needs the rollback.

@@ -408,12 +408,14 @@ longer the only way to know. In the GitHub UI (Settings → Branches):
 Separately, in Settings → **Environments** ([#7341](https://github.com/frapplive/Frapp/issues/7341)):
 
 - [ ] `promote` has **Required reviewers** set to the owner, and deployment branches `main` only.
-      This is the owner's click on everything a person starts against production. GitHub creates a
-      missing environment by itself with no reviewer, so check it exists: dispatch **Deploy
-      production** with the dry-run box (`dry_run_only`) checked and see the `approve` job park on
-      "Waiting for approval". Decline it.
+      It is the owner's click on what a person starts against production: Deploy production, a
+      production Desktop release, App Review seed. Those runs fail when no reviewer is set.
 - [ ] `production` has deployment branches `main` only and **no** required reviewer. With one, every
-      merge's own deploy waits for a click.
+      merge's own deploy waits for a click. Remove it only once `promote` has its reviewer.
+
+A re-run uses the workflow as it was at the run's own commit, so a run from before #7341 asks
+nobody once `production` has no reviewer. GitHub allows a re-run for 30 days: delete those runs of
+the workflows above, or leave the reviewer until they have aged out.
 
 ## Emergency Override
 
