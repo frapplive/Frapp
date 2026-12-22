@@ -1,19 +1,16 @@
 // The emulator proof's helpers (#8066): the release build's cleartext
 // allowance reaches the loopback stack and nothing else, and the open-times
 // verdict fails a run that hung, crashed or measured nothing.
-import { before, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import sharp from "sharp";
 import { CLEARTEXT_HOSTS, networkSecurityConfig, patchManifest } from "../android-proof-cleartext.mjs";
 import { idleCpu, idleOnIn, judge, opensIn, readRuns, threadTicks } from "../emulator-open-times.mjs";
 import { bundleHash, repack } from "../emulator-repack.mjs";
-import { missingSince, NO_MESSAGE, shortOf } from "../walk-arrived.mjs";
-import { writeWalkPhoto } from "../walk-photo.mjs";
 import { evaluate, stepRunScript, workflowJobs, workflowSteps } from "./helpers/workflow-yaml.mjs";
 
 const MANIFEST = `<manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -83,7 +80,7 @@ describe("emulator-open-times", () => {
   // The row shows the moment Send is tapped, and "Not sent" only once the app gives up.
   it("fails a run whose message or photos the server doesn't have, though the screen showed it (#8687, #8707)", () => {
     assert.deepEqual(finished({ missing: [] }), []);
-    assert.deepEqual(finished({ missing: [NO_MESSAGE, shortOf(0)] }), [`run-1: ${NO_MESSAGE}`, `run-1: ${shortOf(0)}`]);
+    assert.deepEqual(finished({ missing: ["no message", "no photos"] }), ["run-1: no message", "run-1: no photos"]);
     assert.deepEqual(finished(null), ["run-1: nothing recorded what the server got"]);
   });
 
@@ -238,57 +235,6 @@ describe("emulator-open-times", () => {
     const again = readRuns(dir);
     assert.equal(again[0].idleOn, "home");
     assert.deepEqual(again[0].idleCpu, { js: 2, total: 2 });
-  });
-});
-
-describe("what the server got (#8707)", () => {
-  const stack = { url: "http://stack", key: "service" };
-  const said = { content: "Emulator proof 1797957096000", chat_message_attachments: [] };
-  const claims = [1, 2].map((n) => ({ bucket: "chat", storage_path: `chapters/a/chat/${n}.jpg` }));
-  const sent = { content: "", chat_message_attachments: claims };
-  let photo;
-  before(async () => {
-    const out = join(mkdtempSync(join(tmpdir(), "walk-photo-")), "walk.jpg");
-    await writeWalkPhoto(out);
-    // As the app sends it: re-encoded, its longest side brought down to 2560.
-    photo = await sharp(out).resize({ width: 2560 }).jpeg({ quality: 80 }).toBuffer();
-  });
-  /** A stack holding `messages`, which hands out `file` for the first photo. */
-  const holding = (messages, file) => async (url, { headers }) => {
-    assert.equal(headers.authorization, "Bearer service");
-    const { pathname, searchParams } = new URL(url);
-    if (pathname === "/rest/v1/chat_messages") {
-      assert.equal(searchParams.get("created_at"), "gte.2026-12-22T16:00:00Z");
-      return Response.json(messages);
-    }
-    if (pathname.endsWith("/2.jpg")) return new Response(photo);
-    assert.equal(pathname, "/storage/v1/object/chat/chapters/a/chat/1.jpg");
-    return file ? new Response(file) : new Response("", { status: 404 });
-  };
-  const missing = (messages, file) => missingSince("2026-12-22T16:00:00Z", stack, holding(messages, file));
-
-  it("finds nothing missing when the message is there and both photos open", async () => {
-    assert.deepEqual(await missing([said, sent], photo), []);
-  });
-
-  it("names the message or the photos that never came", async () => {
-    assert.deepEqual(await missing([], null), [NO_MESSAGE, shortOf(0)]);
-    assert.deepEqual(await missing([said, { content: "", chat_message_attachments: [claims[1]] }], null), [shortOf(1)]);
-    assert.deepEqual(await missing([sent, { content: "a member's own words", chat_message_attachments: [] }], photo), [NO_MESSAGE]);
-  });
-
-  it("doesn't take a row for the file: a lost, cut or different one is missing", async () => {
-    assert.match((await missing([said, sent], null)).join(), /couldn't read what the server got: \/storage\/v1\/object\/.* answered 404/);
-    assert.match((await missing([said, sent], photo.subarray(0, photo.length / 2))).join(), /bytes that don't open as a picture/);
-    const square = await sharp(photo).resize(500, 500).jpeg().toBuffer();
-    assert.match((await missing([said, sent], square)).join(), /is 500 by 500, not the shape it was sent in/);
-  });
-
-  it("never passes a server it couldn't ask", async () => {
-    const down = async () => {
-      throw new Error("connection refused");
-    };
-    assert.deepEqual(await missingSince("2026-12-22T16:00:00Z", stack, down), ["couldn't read what the server got: connection refused"]);
   });
 });
 

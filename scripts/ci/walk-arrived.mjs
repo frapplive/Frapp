@@ -11,52 +11,56 @@
 import { writeFileSync } from "node:fs";
 import sharp from "sharp";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
-import { WALK_PHOTO } from "./walk-photo.mjs";
+import { downloadObject } from "../storage-backup.mjs";
+import { WALK_GREYS, WALK_PHOTO } from "./walk-photo.mjs";
 
 export const NO_MESSAGE = "the server never got the message";
-/** The flow picks two at once: they ask for their upload links together. */
-export const PHOTOS = 2;
-export const shortOf = (count) => `the server got ${count} of the ${PHOTOS} photos`;
+export const shortOf = (count) => `the server got ${count} of the ${WALK_GREYS.length} photos`;
 
 /** What the flow writes (channel-hang.yaml's `output.stamp`). */
 const STAMP = /^Emulator proof \d+$/;
 
-async function ask(fetchFn, { url, key }, path) {
-  const response = await fetchFn(`${url}${path}`, {
-    headers: { apikey: key, authorization: `Bearer ${key}` },
-    signal: AbortSignal.timeout(30_000),
-  });
-  if (!response.ok) throw new Error(`${path.split("?")[0]} answered ${response.status}`);
-  return response;
-}
-
-/** Why `bytes` aren't one of the walk's photos, or null: every pixel must decode, in the shape it was sent. */
-async function photoFault(bytes) {
-  let info;
+/** Which of the walk's photos `bytes` is, or why it's neither: every pixel must decode, in the shape and grey it was sent in. */
+async function readPhoto(bytes) {
+  let data, info;
   try {
-    ({ info } = await sharp(bytes, { failOn: "warning" }).raw().toBuffer({ resolveWithObject: true }));
+    ({ data, info } = await sharp(bytes, { failOn: "warning" }).raw().toBuffer({ resolveWithObject: true }));
   } catch (error) {
-    return `is ${bytes.length} bytes that don't open as a picture (${error.message})`;
+    return { fault: `is ${bytes.length} bytes that don't open as a picture (${error.message})` };
   }
-  const off = Math.abs(info.width / info.height - WALK_PHOTO.width / WALK_PHOTO.height);
-  return off > 0.01 ? `is ${info.width} by ${info.height}, not the shape it was sent in` : null;
+  const { width, height, channels } = info;
+  if (Math.abs(width / height - WALK_PHOTO.width / WALK_PHOTO.height) > 0.01) {
+    return { fault: `is ${width} by ${height}, not the shape it was sent in` };
+  }
+  const { mean } = (await sharp(data, { raw: { width, height, channels } }).stats()).channels[0];
+  const grey = WALK_GREYS.find((sent) => Math.abs(sent - mean) < 20);
+  return grey === undefined ? { fault: `is a grey of ${Math.round(mean)}, which neither photo was` } : { grey };
 }
 
-export async function missingSince(since, stack, fetchFn = fetch) {
+export async function missingSince(since, { url, key }, fetchFn = fetch) {
+  const timed = (address, init) => fetchFn(address, { ...init, signal: AbortSignal.timeout(30_000) });
   try {
     const query = new URLSearchParams({
       select: "content,chat_message_attachments(bucket,storage_path)",
       created_at: `gte.${since}`,
     });
-    const messages = await (await ask(fetchFn, stack, `/rest/v1/chat_messages?${query}`)).json();
+    const response = await timed(`${url}/rest/v1/chat_messages?${query}`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+    });
+    if (!response.ok) throw new Error(`reading its messages failed: HTTP ${response.status}`);
+    const messages = await response.json();
     const missing = [];
     if (!messages.some(({ content }) => STAMP.test(content ?? ""))) missing.push(NO_MESSAGE);
     const photos = messages.flatMap((message) => message.chat_message_attachments);
-    if (photos.length < PHOTOS) missing.push(shortOf(photos.length));
-    for (const { bucket, storage_path } of photos) {
-      const file = await ask(fetchFn, stack, `/storage/v1/object/${bucket}/${storage_path}`);
-      const fault = await photoFault(Buffer.from(await file.arrayBuffer()));
+    if (photos.length < WALK_GREYS.length) missing.push(shortOf(photos.length));
+    const greys = new Set();
+    for (const { bucket, storage_path: path } of photos) {
+      const { fault, grey } = await readPhoto(
+        await downloadObject({ supabaseUrl: url, serviceKey: key, bucket, path, fetchImpl: timed }),
+      );
       if (fault) missing.push(`a photo on the server ${fault}`);
+      else if (greys.has(grey)) missing.push("the server has the same photo twice");
+      else greys.add(grey);
     }
     return missing;
   } catch (error) {

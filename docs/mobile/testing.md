@@ -190,7 +190,7 @@ over 10 s idle there; `scripts/ci/emulator-open-times.mjs` judges both. In a fou
 a message and two photos, picked at once in Android's own photo picker from the emulator's gallery
 (`scripts/ci/walk-photo.mjs` makes them). The screen shows them before the server has them, so
 `scripts/ci/walk-arrived.mjs` asks the stack: the message is in the database, and each photo's file
-downloads and opens. Before an update the flow
+downloads, opens and is the picture that was sent. Before an update the flow
 runs once, and once more on a fresh emulator if it failed. A pull request that changes the walk's own files
 runs it four times; a phone pull request runs none (why:
 [`quality-gates.md` § The emulator walk](../ci-cd/quality-gates.md#the-emulator-walk)). So walk your
