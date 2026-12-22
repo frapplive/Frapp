@@ -7,9 +7,9 @@ import { reportAuthFailure } from "./sentry/auth-failures";
  * The one owner of the member's saved sign-in, and of the profile copy kept
  * beside it (`lib/launch/first-paint-cache.ts`) (#8738).
  *
- * **Memory answers.** The keychain is read once a launch. From then on, and
- * from the moment a save or a sign-out starts, every read is answered from
- * memory, so a save in progress never reads as "no session" (#8725).
+ * **Memory answers.** Once a launch has read a value, and from the moment a
+ * save or a sign-out starts, every read is answered from memory, so a save in
+ * progress never reads as "no session" (#8725).
  *
  * **The keychain only has to survive the app.** A value is kept there as a
  * count under its key and the pieces under `<key>.0`, `<key>.1` and so on. A
@@ -24,7 +24,8 @@ import { reportAuthFailure } from "./sentry/auth-failures";
  * as every build before this one wrote it, and a phone can run older
  * JavaScript again (a rolled back update, a move to another release ring,
  * expo-updates falling back to the store build). Changing the layout signs
- * those members out.
+ * those members out. Only a save cut short while it was being put in place is
+ * unreadable to them, so the next launch here finishes it.
  */
 
 /**
@@ -112,18 +113,15 @@ async function putNextInPlace(key: string): Promise<boolean> {
   return true;
 }
 
-async function readKept(key: string): Promise<string | null> {
-  return readCopy((await isHalfReplaced(key)) ? nextKey(key) : key);
-}
-
 async function writeKept(key: string, value: string | null): Promise<void> {
   if (value === null) {
-    await deleteCopy(nextKey(key));
     await deleteCopy(key);
+    await deleteCopy(nextKey(key));
     return;
   }
-  // The only whole copy is then the one this save is about to write over.
-  if (await isHalfReplaced(key)) await putNextInPlace(key);
+  // The only whole copy is then the one this save is about to write over. An
+  // entry that can't be read at all is replaced, which is what repairs it.
+  if (await isHalfReplaced(key).catch(() => false)) await putNextInPlace(key);
   await writeCopy(nextKey(key), value);
   if (!(await putNextInPlace(key))) {
     throw new Error("The keychain didn't keep what it was given.");
@@ -131,14 +129,15 @@ async function writeKept(key: string, value: string | null): Promise<void> {
 }
 
 type Entry = {
-  /** What the app holds. `undefined` until it is read or written. */
+  /** What the app holds. `undefined` until it is written, or read and found. */
   value: string | null | undefined;
   /** What the keychain is known to hold. `undefined` when it isn't known. */
   kept: string | null | undefined;
   /** The keychain's saves of this key, one after another. Never rejects. */
   saves: Promise<void>;
-  reading: Promise<string | null> | undefined;
   retryingAtNextOpening: boolean;
+  /** An open app has already waited for this key and got no answer. */
+  unreadable: boolean;
 };
 
 const entries = new Map<string, Entry>();
@@ -150,8 +149,8 @@ function entryOf(key: string): Entry {
       value: undefined,
       kept: undefined,
       saves: Promise.resolve(),
-      reading: undefined,
       retryingAtNextOpening: false,
+      unreadable: false,
     };
     entries.set(key, entry);
   }
@@ -178,8 +177,11 @@ function report(code: string, error: unknown): void {
  * Reads the keychain until it answers. An iPhone started by a push or a
  * recording while it is locked refuses every read, and that is not "signed
  * out", so it waits for the member to open the app. An open app whose
- * keychain still won't answer goes to sign-in: signing in replaces what
- * can't be read.
+ * keychain still won't answer goes to sign-in, and signing in replaces what
+ * can't be read. It waits that long once a launch, not at every read.
+ *
+ * Each caller reads for itself: one native call that never comes back then
+ * holds up only the caller that made it.
  */
 async function readFromKeychain(
   key: string,
@@ -187,20 +189,27 @@ async function readFromKeychain(
 ): Promise<string | null> {
   for (let tries = 0; entry.value === undefined; tries += 1) {
     try {
-      const kept = await readKept(key);
+      const halfReplaced = await isHalfReplaced(key);
+      const kept = await readCopy(halfReplaced ? nextKey(key) : key);
+      entry.unreadable = false;
       // A save or a sign-out that began during the read is newer.
-      if (entry.value === undefined) {
-        entry.value = kept;
-        entry.kept = kept;
-      }
+      if (entry.value !== undefined) break;
+      // Not remembered: nothing there is quick to ask about again.
+      if (kept === null) return null;
+      entry.value = kept;
+      if (halfReplaced) save(key, entry);
+      else entry.kept = kept;
     } catch (error) {
-      if (tries === READ_RETRY_WAITS_MS.length) {
-        report("session_unreadable", error);
+      const wait = READ_RETRY_WAITS_MS[tries];
+      if (!isOpen()) {
+        await nextOpening();
+      } else if (entry.unreadable || wait === undefined) {
+        if (!entry.unreadable) report("session_unreadable", error);
+        entry.unreadable = true;
         return null;
       }
-      if (!isOpen()) await nextOpening();
       await new Promise((resolve) =>
-        setTimeout(resolve, READ_RETRY_WAITS_MS[tries]),
+        setTimeout(resolve, wait ?? READ_RETRY_WAITS_MS[0]),
       );
     }
   }
@@ -237,11 +246,9 @@ function save(key: string, entry: Entry): void {
 export const sessionStore = {
   async getItem(key) {
     const entry = entryOf(key);
-    if (entry.value !== undefined) return entry.value;
-    entry.reading ??= readFromKeychain(key, entry).finally(() => {
-      entry.reading = undefined;
-    });
-    return entry.reading;
+    return entry.value !== undefined
+      ? entry.value
+      : readFromKeychain(key, entry);
   },
 
   setItem(key, value) {

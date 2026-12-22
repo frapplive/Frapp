@@ -738,9 +738,8 @@ describe("AuthSessionProvider — chapter context", () => {
       });
     });
 
-    // Child effects run before the parent token-mirror effect. If the
-    // Bearer were only written in that parent effect, this sample would
-    // still be User A's token.
+    // Child effects run before the provider's. If the Bearer were only set in
+    // one of the provider's effects, this sample would still be User A's token.
     expect(seen).toContainEqual({
       userId: "user-2",
       token: TOKEN_2_OTHER_USER,

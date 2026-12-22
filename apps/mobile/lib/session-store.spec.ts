@@ -12,6 +12,12 @@ const phone = vi.hoisted(() => ({
   /** The app dies as it makes this call. */
   dieAtCall: Number.POSITIVE_INFINITY,
   locked: false,
+  /** An entry whose reads fail until something writes over it. */
+  damaged: null as string | null,
+  /** An entry the keychain says it wrote, and didn't. */
+  dropped: null as string | null,
+  /** The next read never comes back. */
+  hangNextRead: false,
   /** How long one call takes, when a test cares. */
   delay: null as null | (() => number),
   appState: "active",
@@ -34,9 +40,21 @@ function keychainFor(app: number) {
     return run();
   };
   return {
-    getItemAsync: (key: string) => call(() => phone.keychain.get(key) ?? null),
+    getItemAsync: (key: string) => {
+      if (phone.hangNextRead) {
+        phone.hangNextRead = false;
+        return new Promise<string | null>(() => {});
+      }
+      return call(() => {
+        if (phone.damaged === key) throw new Error("Could not decrypt.");
+        return phone.keychain.get(key) ?? null;
+      });
+    },
     setItemAsync: (key: string, value: string) =>
-      call(() => void phone.keychain.set(key, value)),
+      call(() => {
+        if (phone.damaged === key) phone.damaged = null;
+        if (phone.dropped !== key) phone.keychain.set(key, value);
+      }),
     deleteItemAsync: (key: string) =>
       call(() => void phone.keychain.delete(key)),
   };
@@ -120,6 +138,9 @@ const olderBuild = {
 beforeEach(() => {
   phone.keychain.clear();
   phone.locked = false;
+  phone.damaged = null;
+  phone.dropped = null;
+  phone.hangNextRead = false;
   phone.delay = null;
   phone.appState = "active";
   reportAuthFailure.mockClear();
@@ -217,14 +238,20 @@ describe("a save cut short", () => {
     expect(olderBuild.read()).toBe(FIRST);
   });
 
-  it("a later sign-out deletes every piece a cut save left", async () => {
+  it.each([
+    ["save", SECOND],
+    ["sign-out", null],
+  ])("a later sign-out deletes every piece a cut %s left", async (_, value) => {
     olderBuild.write(FIRST);
     const left = await killedAtEveryCall(phone.keychain, async (store) => {
-      store.setItem(KEY, SECOND);
+      if (value === null) store.removeItem(KEY);
+      else store.setItem(KEY, value);
     });
     for (const keychain of left) {
       phone.keychain = keychain;
-      (await launch()).removeItem(KEY);
+      const store = await launch();
+      await store.getItem(KEY);
+      store.removeItem(KEY);
       await settle();
       expect([...phone.keychain.keys()]).toEqual([]);
     }
@@ -232,6 +259,19 @@ describe("a save cut short", () => {
 });
 
 describe("older versions of the app", () => {
+  it("find a save cut short here once this one has launched again", async () => {
+    olderBuild.write(FIRST);
+    const left = await killedAtEveryCall(phone.keychain, async (store) => {
+      store.setItem(KEY, SECOND);
+    });
+    for (const keychain of left) {
+      phone.keychain = keychain;
+      const found = await (await launch()).getItem(KEY);
+      await settle();
+      expect(olderBuild.read()).toBe(found);
+    }
+  });
+
   it("have the last word on what they changed after a save cut short here", async () => {
     olderBuild.write(FIRST);
     const left = await killedAtEveryCall(phone.keychain, async (store) => {
@@ -316,11 +356,19 @@ describe("reads", () => {
   it("ask the keychain once a launch", async () => {
     olderBuild.write(FIRST);
     const store = await launch();
-    await Promise.all([store.getItem(KEY), store.getItem(KEY)]);
+    await store.getItem(KEY);
     const calls = phone.calls;
     phone.locked = true;
     expect(await store.getItem(KEY)).toBe(FIRST);
     expect(phone.calls).toBe(calls);
+  });
+
+  it("aren't held up by an earlier one that never comes back", async () => {
+    olderBuild.write(FIRST);
+    const store = await launch();
+    phone.hangNextRead = true;
+    void store.getItem(KEY);
+    expect(await store.getItem(KEY)).toBe(FIRST);
   });
 
   it("keep an emoji that falls where two pieces meet", async () => {
@@ -335,6 +383,46 @@ describe("reads", () => {
 });
 
 describe("a keychain that refuses", () => {
+  it.each([KEY, `${KEY}.0`])(
+    "one entry (%s) is repaired by the next sign-in",
+    async (damaged) => {
+      vi.useFakeTimers();
+      olderBuild.write(FIRST);
+      phone.damaged = damaged;
+      const store = await launch();
+      const read = store.getItem(KEY);
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect(await read).toBeNull();
+      store.setItem(KEY, SECOND);
+      await vi.runAllTimersAsync();
+      expect(await (await launch()).getItem(KEY)).toBe(SECOND);
+    },
+  );
+
+  it("a piece without saying so leaves the old session, reported", async () => {
+    olderBuild.write(FIRST);
+    const store = await launch();
+    phone.dropped = `${KEY}.next.2`;
+    store.setItem(KEY, SECOND);
+    await settle();
+    expect(reportAuthFailure).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ code: "session_save_failed" }),
+    );
+    expect(await (await launch()).getItem(KEY)).toBe(FIRST);
+  });
+
+  it("is waited on once a launch, and reported once", async () => {
+    vi.useFakeTimers();
+    phone.locked = true;
+    const store = await launch();
+    const reads = [store.getItem(KEY), store.getItem(KEY)];
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(await Promise.all(reads)).toEqual([null, null]);
+    // No timer runs now, so this one has to answer without waiting.
+    expect(await store.getItem(KEY)).toBeNull();
+    expect(reportAuthFailure).toHaveBeenCalledTimes(1);
+  });
+
   it("is not signed out: a launch on a locked phone waits for the member", async () => {
     vi.useFakeTimers();
     olderBuild.write(FIRST);
