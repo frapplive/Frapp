@@ -63,8 +63,8 @@ export function planMobileRelease({ mode, runtime, registry, compare, hasGuard =
   if (mode === "update") {
     const auto = planMobileRelease({ mode: "auto", runtime, registry, compare, hasGuard });
     if (!auto.ok || auto.build === "none") return auto;
-    const held = `Phones (\`${auto.build}\`) get no more updates until a store build of ${runtime} is out, and this run doesn't make one. Dispatch Deploy production with \`mobile_build: auto\` to build it.`;
-    return { ...auto, build: "none", held: auto.build, warnings: [held] };
+    const held = `Phones (\`${auto.build}\`) got no update: they need a store build, which \`update\` never makes. Dispatch Deploy production with \`mobile_build: auto\` to build it.`;
+    return { ...auto, build: "none", held: auto.build, warnings: [...auto.warnings, held] };
   }
   if (NAMED.has(mode)) {
     return { ok: true, build: mode, update: "none", runtime, lines: [`\`mobile_build\` is \`${mode}\`: a store build, no update.`], warnings: [] };
@@ -88,7 +88,7 @@ export function planMobileRelease({ mode, runtime, registry, compare, hasGuard =
     }
     warnings.push(
       `Native inputs changed since a store build of ${runtime} without an expo.version bump, so no update can reach ${runtime} safely. ` +
-        `Building both platforms instead. Bump expo.version in ${APP_JSON} so the next ship can update over the air again ` +
+        `Bump expo.version in ${APP_JSON} so the next ship can update over the air again ` +
         "(spec/environments/README.md § Mobile (EAS), Native changes). A store that has already approved this version refuses the upload.",
     );
     return { ok: true, build: "all", update: "none", runtime, lines, warnings };

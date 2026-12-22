@@ -810,7 +810,8 @@ It publishes no new bundle, so it skips the guard, and it needs no laptop. It ru
 the release production serves (the newest `vX.Y.Z` tag), and refuses a tag whose commit isn't on
 `main`. Phones pick it up the way they pick up an update (above). The next Deploy production publish replaces it, so fix forward
 before shipping again, or ship with `mobile_build: none`. `auto` is the default, so pick `none`
-on purpose.
+on purpose. While `PRODUCTION_AUTO_DEPLOY` is `on` the next merge would replace it too, so the
+rollback refuses to run until you set that variable to `off`; set it back once the fix has merged.
 
 From a laptop, the same two commands are `npm run eas -- update:roll-back-to-embedded --channel
 production --runtime-version <version>` and `npm run eas -- update:republish --group <id>` (eas-cli

@@ -145,13 +145,14 @@ describe("planMobileRelease", () => {
 
     const half = plan({ registry: { builds: [android] } });
     assert.deepEqual([half.build, half.update, half.held], ["none", "android", "ios"]);
-    assert.match(half.warnings[0], /until a store build of 0\.9\.2 is out/);
+    assert.match(half.warnings[0], /`ios`.*mobile_build: auto/);
 
     const native = plan({
       registry: { builds: [android, ios] },
       compare: (builds) => builds.map((build) => ({ build, label: build.platform, changed: [APP_JSON] })),
     });
     assert.deepEqual([native.build, native.update, native.held], ["none", "none", "all"]);
+    assert.match(native.warnings[0], /Bump expo\.version/);
     assert.equal(plan({ runtime: undefined, registry: { builds: [] } }).ok, false);
   });
 

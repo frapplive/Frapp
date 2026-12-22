@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { ALERT, DEPLOY_WORKFLOW, decide, deployTitle, main, shipsSomething } from "../deploy-on-merge.mjs";
+import { ALERT, DEPLOY_WORKFLOW, decide, deployTitle, main, shipsSomething, triedCommit } from "../deploy-on-merge.mjs";
 import { WORKFLOW_DIR, workflowSteps } from "./helpers/workflow-yaml.mjs";
 
 const SHA = "a".repeat(40);
@@ -16,7 +16,7 @@ const refused = (code) => async () => ({ ok: false, code, reason: `because ${cod
 const run = (over) => ({ status: "completed", conclusion: "success", display_title: deployTitle("b".repeat(40)), html_url: "https://run", ...over });
 
 describe("decide", () => {
-  const ask = (over = {}) => decide({ runs: [run()], resolve: picked, ships: () => true, ...over });
+  const ask = (over = {}) => decide({ runs: [run()], resolve: picked, ships: () => true, isAncestor: () => false, diedEarly: async () => false, ...over });
 
   it("deploys the pick when nothing is running", async () => {
     const decision = await ask();
@@ -30,6 +30,13 @@ describe("decide", () => {
     }
   });
 
+  it("is blocked, not waiting, once a run has sat unfinished for hours", async () => {
+    const now = Date.parse("2026-12-22T12:00:00Z");
+    for (const [created_at, action] of [["2026-12-22T09:00:00Z", "wait"], ["2026-12-22T07:00:00Z", "blocked"]]) {
+      assert.equal((await ask({ runs: [run({ status: "waiting", created_at })], now })).action, action);
+    }
+  });
+
   it("gives a commit one try, whatever came of it", async () => {
     for (const conclusion of ["failure", "cancelled", "success"]) {
       assert.equal((await ask({ runs: [run({ display_title: deployTitle(SHA), conclusion })] })).action, "idle", conclusion);
@@ -37,6 +44,31 @@ describe("decide", () => {
     for (const display_title of [`DRY RUN · full ${SHA}`, `migrations-only ${SHA}`]) {
       assert.equal((await ask({ runs: [run({ display_title })] })).action, "deploy", display_title);
     }
+  });
+
+  it("never picks anything older than a tried commit, whose tag may have failed after it went live", async () => {
+    const newer = "c".repeat(40);
+    const isAncestor = (a, b) => a === SHA && b === newer;
+    for (const tried of [{ display_title: deployTitle(newer) }, { display_title: "full (newest green main)", head_sha: newer }]) {
+      for (const conclusion of ["failure", "cancelled"]) {
+        assert.equal((await ask({ runs: [run({ ...tried, conclusion })], isAncestor })).action, "idle", `${tried.display_title} ${conclusion}`);
+      }
+    }
+  });
+
+  it("is blocked, not idle, when the try failed before its deploy job, which no other alert reports", async () => {
+    const runs = [run({ display_title: deployTitle(SHA), conclusion: "failure" })];
+    assert.equal((await ask({ runs, diedEarly: async () => true })).action, "blocked");
+    const cancelled = [run({ display_title: deployTitle(SHA), conclusion: "cancelled" })];
+    assert.equal((await ask({ runs: cancelled, diedEarly: () => assert.fail("asked") })).action, "idle");
+  });
+
+  it("reads a tried commit off a run, and lets the tag speak for an empty-sha deploy that worked", () => {
+    const head_sha = "d".repeat(40);
+    assert.equal(triedCommit(run({ display_title: deployTitle(SHA), head_sha })), SHA);
+    assert.equal(triedCommit(run({ display_title: "full (newest green main)", head_sha })), null);
+    assert.equal(triedCommit(run({ display_title: "full (newest green main)", head_sha, conclusion: "failure" })), head_sha);
+    assert.equal(triedCommit(run({ display_title: "DRY RUN · full (newest green main)", head_sha, conclusion: "failure" })), null);
   });
 
   it("idles when there is nothing to ship yet, and is blocked when no later merge could ship either", async () => {
@@ -47,34 +79,37 @@ describe("decide", () => {
 });
 
 describe("shipsSomething", () => {
-  const changed = (...paths) => shipsSomething({ from: "a", to: "b", run: () => `${paths.join("\n")}\n` });
+  const changed = (...paths) => shipsSomething({ from: "a", to: "b", changedPaths: () => paths });
   it("is true for anything production or an installed app runs", () => {
-    for (const path of ["apps/api/src/main.ts", "apps/web/app/page.tsx", "apps/landing/x.ts", "packages/hooks/src/a.ts", "supabase/migrations/1.sql", "apps/mobile/app.json", "apps/desktop/src/main.ts", "package-lock.json"]) {
+    for (const path of ["apps/api/src/main.ts", "apps/web/app/page.tsx", "apps/landing/x.ts", "packages/hooks/src/a.ts", "supabase/migrations/1.sql", "apps/mobile/app.json", "apps/desktop/src/main.ts", "package-lock.json", ".github/environments.json", "scripts/ci/deploy-cloud-run.mjs"]) {
       assert.equal(changed("docs/a.md", path), true, path);
     }
   });
-  it("is false for docs, specs, scripts and the store records", () => {
-    assert.equal(changed("docs/a.md", "spec/b.md", "scripts/ci/x.mjs", "AGENTS.md", "apps/mobile/store/shipped-builds.json"), false);
+  it("is false for docs, tests, scripts and the store records", () => {
+    for (const path of ["docs/a.md", "spec/b.md", "scripts/ci/x.mjs", "AGENTS.md", "apps/mobile/store/shipped-builds.json", "apps/api/src/a.spec.ts", "apps/web/e2e/a.ts", "packages/hooks/README.md", "supabase/tests/a.sql"]) {
+      assert.equal(changed(path), false, path);
+    }
   });
 });
 
 describe("main", () => {
   const env = { GITHUB_TOKEN: "t", GITHUB_REPOSITORY: "o/r" };
-  function github({ issues = [] } = {}) {
+  function github({ issues = [], pulls = [], runs = [], jobs = [] } = {}) {
     const calls = [];
-    const runs = [];
     const fetchImpl = async (url, { method = "GET", body } = {}) => {
       const path = String(url).replace("https://api.github.com", "");
       const sent = body ? JSON.parse(body) : null;
       if (method !== "GET") calls.push({ method, path, sent });
       if (path.endsWith("/dispatches")) runs.push(run({ status: "queued", display_title: `${sent.inputs.scope ?? "full"} ${sent.inputs.sha}` }));
       if (method === "GET" && path.includes("/actions/workflows/")) return Response.json({ workflow_runs: runs });
+      if (method === "GET" && path.includes("/jobs?")) return Response.json({ jobs });
+      if (method === "GET" && path.includes("/pulls?")) return Response.json(pulls);
       if (method === "GET" && path.includes("/issues?")) return Response.json(path.endsWith("page=1") ? issues : []);
       return Response.json({ number: 7 });
     };
     return { calls, fetchImpl };
   }
-  const go = (gh, over) => main({ env, fetchImpl: gh.fetchImpl, ships: () => true, sleep: async () => {}, log: () => {}, ...over });
+  const go = (gh, over) => main({ env, fetchImpl: gh.fetchImpl, ships: () => true, isAncestor: () => false, sleep: async () => {}, log: () => {}, ...over });
 
   it("dispatches the picked commit once, confirmed, with no store build", async () => {
     const gh = github();
@@ -89,6 +124,24 @@ describe("main", () => {
     // The run it started is listed, so the next pass waits for it.
     assert.equal(await go(gh, { resolve: () => assert.fail("picked twice") }), 0);
     assert.equal(gh.calls.length, 1);
+  });
+
+  it("leaves phones alone while this repository's own store-build record is an open pull request", async () => {
+    const pull = (full_name) => ({ head: { ref: "shipped-builds/run-1-1", repo: { full_name } } });
+    for (const [pulls, mode] of [[[pull("o/r")], "none"], [[pull("fork/r")], "update"], [[{ head: { ref: "shipped-builds/x", repo: null } }], "update"]]) {
+      const gh = github({ pulls });
+      await go(gh, { resolve: picked });
+      assert.equal(gh.calls[0].sent.inputs.mobile_build, mode);
+    }
+  });
+
+  it("alerts on a try that failed validation, and not on one that got past it", async () => {
+    const validate = /^ {2}validate:\n(?: {4}.*\n)*? {4}name: (.+)$/m.exec(readFileSync(join(WORKFLOW_DIR, DEPLOY_WORKFLOW), "utf8"))[1];
+    for (const [conclusion, writes] of [["failure", 1], ["success", 0]]) {
+      const gh = github({ runs: [run({ id: 5, display_title: deployTitle(SHA), conclusion: "failure" })], jobs: [{ name: validate, conclusion }] });
+      await go(gh, { resolve: picked });
+      assert.equal(gh.calls.length, writes, conclusion);
+    }
   });
 
   it("raises one alert while no commit can be picked, stays quiet while it is open, and closes it after", async () => {
@@ -119,10 +172,16 @@ describe("the two workflows it joins", () => {
     assert.match(deploy, /^ {8}default: full$/m);
   });
 
+  it("the phone rollback refuses while the switch is on, because the next merge would undo it", () => {
+    const text = read("mobile-rollback.yml");
+    assert.match(text, /AUTO_DEPLOY: \$\{\{ vars\.PRODUCTION_AUTO_DEPLOY \}\}/);
+    assert.match(text, /if \[ "\$AUTO_DEPLOY" = "on" \]; then\n.*::error::.*\n\s+exit 1/);
+  });
+
   it("runs only while the switch is on, and only the trusted main", () => {
     const text = read("deploy-on-merge.yml");
     assert.match(text, /^ {4}if: vars\.PRODUCTION_AUTO_DEPLOY == 'on' && github\.ref == 'refs\/heads\/main'$/m);
-    assert.match(text, /workflows: \["CI", "Deploy production"\]/);
+    assert.match(text, /workflows: \["CI", "Migration drift gate", "Deploy production"\]/);
     assert.doesNotMatch(text, /secrets\./);
     // No `ref:`: a workflow_run checks out the default branch, not the commit that triggered it.
     assert.doesNotMatch(workflowSteps(join(WORKFLOW_DIR, "deploy-on-merge.yml"))[0].body, /ref:/);

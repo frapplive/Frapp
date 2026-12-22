@@ -233,6 +233,15 @@ describe("the app jobs run only after a live, tagged full ship, for a value name
     assert.ok(builds > 0 && publishes > 0, "the tables above were vacuous");
   });
 
+  it("tells the alert which phones `update` left waiting, and seeds App Review only for a run that can build for iOS", () => {
+    const text = readFileSync(CALLER, "utf8");
+    assert.match(text, /^ {6}held: \$\{\{ steps\.plan\.outputs\.held \}\}$/m);
+    assert.match(text, /^ {10}HELD: \$\{\{ needs\.mobile-plan\.outputs\.held \}\}$/m);
+    const seeds = (mobile_build) =>
+      evaluate(jobOf(CALLER, "app-review-seed").if, { inputs: { mobile_build, dry_run_only: false, scope: "full" } });
+    assert.deepEqual(["none", "android", "update", "ios", "all", "auto"].map(seeds), [false, false, false, true, true, true]);
+  });
+
   it("waits for the deploy, the tag and the plan, and acts on the validated SHA", () => {
     assert.equal(jobOf(CALLER, "mobile-plan").keys.get("needs"), "[validate, deploy, release]");
     for (const [id, uses, output] of [

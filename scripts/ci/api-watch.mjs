@@ -205,6 +205,7 @@ export function sentryReleaseUrl({ baseUrl = DEFAULT_SENTRY_URL, org = SENTRY_OR
  */
 export async function readNewIssues({ token, sha, environment, baseUrl = DEFAULT_SENTRY_URL, fetchImpl = fetch }) {
   if (!token) return { count: null, note: "not asked: this job has no SENTRY_AUTH_TOKEN" };
+  if (!environment) return { count: null, note: "unverifiable: no environment to ask about" };
   let response;
   try {
     response = await fetchWithRetry(

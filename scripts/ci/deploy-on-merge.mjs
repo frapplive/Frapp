@@ -11,64 +11,100 @@
 // One deploy at a time, newest merge wins: while a Deploy production run is waiting or
 // running this does nothing, and that run's end starts it again. A commit gets one
 // automatic try. After a failed or cancelled deploy the next merge is the next try, or a
-// person dispatches; retrying the same commit would loop on whatever broke it.
+// person dispatches; retrying the same commit would loop on whatever broke it. Nothing
+// older than a tried commit is ever picked either: a deploy whose version tag failed is
+// live above the release floor, and an older pick would roll it back.
 //
 // Which commit is `resolve-deploy-sha.mjs`'s answer, the one an empty `sha` gets, floor
 // included. It ships only when something production runs changed since the release
 // (`shipsSomething`): a docs or test merge deploys nothing.
 //
-// A pick that can't be made while merges wait (no readable release tag, or production
-// rolled back behind a newer release) raises one alert, closed by the next run that can.
+// What holds merges back with no other alert (no readable release tag, production rolled
+// back behind a newer release, a try that ended before its deploy job, a run left waiting
+// for hours) raises one alert,
+// closed by the next run that isn't held back.
 //
 // Phones get `mobile_build: update`: an over-the-air update where the installed app can
-// take it, and never a store build, which stays a person's choice.
+// take it, and never a store build, which stays a person's choice. While a new store
+// build's record is still an open pull request they get `none`: the plan would read that
+// build as missing. The next merge updates them.
 //
-// Env: GITHUB_TOKEN (contents: read, checks: read, actions: write, issues: write),
+// Env: GITHUB_TOKEN (contents: read, checks: read, pull-requests: read, actions: write, issues: write),
 // GITHUB_REPOSITORY, RUN_URL, GITHUB_STEP_SUMMARY. Needs full history and the `v*` tags.
 //
 // Unit tests: scripts/ci/__tests__/deploy-on-merge.test.mjs.
 
-import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 
 import { defineAlert, findAlertIssuesDetailed, raiseAlert, resolveAlert } from "./lib/alert-issue.mjs";
 import { requireEnv } from "./lib/env.mjs";
 import { ghCaller } from "./lib/github.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
-import { API_IMAGE_PATHS, FRONTEND_BUILD_PATHS } from "./plan-staging-deploy.mjs";
+import { API_IMAGE_PATHS, FRONTEND_BUILD_PATHS, gitChangedPaths, gitIsAncestor } from "./plan-staging-deploy.mjs";
+import { BRANCH_PREFIX as RECORD_BRANCH_PREFIX } from "./record-shipped-builds.mjs";
+import { neverShipped } from "./release-notes-freshness.mjs";
 import { resolveDeploySha } from "./resolve-deploy-sha.mjs";
 
 export const DEPLOY_WORKFLOW = "deploy-production.yml";
 
-/** What Deploy production ships besides the API and the two sites: the database, the Edge Functions and the apps. */
-const OTHER_SHIPPED_PATHS = /^(supabase\/|apps\/mobile\/(?!store\/)|apps\/desktop\/)/;
+/** The name of Deploy production's `validate` job, as the jobs API lists it. */
+const VALIDATE_JOB = "Confirm and validate the SHA";
+
+/** A run unfinished for this long is waiting for someone (an approval nobody gave), not deploying: one takes about 90 minutes. */
+const STALLED_AFTER_MS = 4 * 60 * 60_000;
+
+/** What Deploy production ships besides the API and the two sites: the database, the Edge Functions, the apps and Cloud Run's settings. */
+const OTHER_SHIPPED_PATHS =
+  /^(supabase\/(migrations|functions)\/|apps\/mobile\/(?!store\/)|apps\/desktop\/|\.github\/environments\.json$|scripts\/ci\/deploy-cloud-run\.mjs$)/;
 
 export const ALERT = defineAlert({
-  title: "Merges are not deploying to production — the next commit can't be picked",
+  title: "Merges are not deploying to production by themselves",
   labels: ["area:ci", "P1"],
 });
 
 /** The resolver's refusals that hold every later merge back, rather than say there is nothing to do yet. */
 const BLOCKED = new Set(["no-floor", "rolled-back"]);
 
-const git = (args) => execFileSync("git", args, { encoding: "utf8", stdio: "pipe", maxBuffer: 64 * 1024 * 1024 });
-
 /** Whether anything Deploy production ships changed between two commits. */
-export function shipsSomething({ from, to, run = git }) {
-  return run(["diff", "--name-only", "--no-renames", from, to])
-    .split("\n")
-    .some((path) => API_IMAGE_PATHS.test(path) || FRONTEND_BUILD_PATHS.test(path) || OTHER_SHIPPED_PATHS.test(path));
+export function shipsSomething({ from, to, changedPaths = gitChangedPaths }) {
+  return changedPaths(from, to).some(
+    (path) => !neverShipped(path) && [API_IMAGE_PATHS, FRONTEND_BUILD_PATHS, OTHER_SHIPPED_PATHS].some((shipped) => shipped.test(path)),
+  );
 }
 
 /** The title Deploy production's `run-name` gives a full deploy of a named commit. */
 export const deployTitle = (sha) => `full ${sha}`;
 
 /**
- * What to do now: `{ action: "deploy" | "wait" | "idle" | "blocked", reason, sha? }`.
- * `runs` is Deploy production's newest runs. `resolve` and `ships` are injectable.
+ * The commit a finished full deploy tried, or null when it tells nothing. One started with an
+ * empty `sha` picked a commit its title doesn't name, at or below `main` as it then was, so
+ * that stands in for it. When it succeeded, the release tag says more.
  */
-export async function decide({ runs, resolve, ships = shipsSomething }) {
+export function triedCommit(run) {
+  const named = /^full ([0-9a-f]{40})$/.exec(run.display_title ?? "");
+  if (named) return named[1];
+  return run.display_title?.startsWith("full ") && run.conclusion !== "success" ? run.head_sha : null;
+}
+
+/** Whether `sha` is an ancestor of `than`. A commit git doesn't have was never on `main`, so nothing is older than it. */
+function isOlder(sha, than) {
+  try {
+    return gitIsAncestor(sha, than);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * What to do now: `{ action: "deploy" | "wait" | "idle" | "blocked", reason, sha? }`.
+ * `runs` is Deploy production's newest runs. `diedEarly(run)` is whether a failed run ended
+ * before its deploy job. `ships` and `isAncestor` read git.
+ */
+export async function decide({ runs, resolve, diedEarly, ships = shipsSomething, isAncestor = isOlder, now = Date.now() }) {
   const active = runs.find((run) => run.status !== "completed");
+  if (active && now - Date.parse(active.created_at) > STALLED_AFTER_MS) {
+    return { action: "blocked", reason: `a Deploy production run has been ${active.status} since ${active.created_at}. Approve or cancel it: ${active.html_url}` };
+  }
   if (active) return { action: "wait", reason: `Deploy production is already ${active.status}: ${active.html_url}` };
 
   const pick = await resolve();
@@ -76,18 +112,25 @@ export async function decide({ runs, resolve, ships = shipsSomething }) {
   if (!ships({ from: pick.floor.sha, to: pick.sha })) {
     return { action: "idle", reason: `Nothing production runs changed between ${pick.floor.tag} and ${pick.sha}.` };
   }
-  const tried = runs.find((run) => run.display_title === deployTitle(pick.sha));
+  const tried = runs.find((run) => {
+    const sha = triedCommit(run);
+    return sha && (sha === pick.sha || isAncestor(pick.sha, sha));
+  });
   if (tried) {
-    return { action: "idle", reason: `${pick.sha} already had its try (${tried.conclusion}): ${tried.html_url}` };
+    // A deploy job that failed has its own alert, and a cancelled or declined run was a person's choice.
+    if (tried.conclusion === "failure" && (await diedEarly(tried))) {
+      return { action: "blocked", reason: `the last try failed before its deploy job started: ${tried.html_url}` };
+    }
+    return { action: "idle", reason: `${pick.sha}, or a newer commit, already had its try (${tried.conclusion}): ${tried.html_url}` };
   }
   return { action: "deploy", sha: pick.sha, reason: `${pick.sha} (${pick.subject}) is the newest green commit above ${pick.floor.tag}.` };
 }
 
 /** Dispatches the deploy, then waits until GitHub lists it, so the next run of this script sees it. */
-export async function dispatch({ gh, repo, sha, sleep = (ms) => new Promise((done) => setTimeout(done, ms)), attempts = 12 }) {
+export async function dispatch({ gh, repo, sha, mobileBuild, sleep = (ms) => new Promise((done) => setTimeout(done, ms)), attempts = 12 }) {
   await gh("POST", `/repos/${repo}/actions/workflows/${DEPLOY_WORKFLOW}/dispatches`, {
     ref: "main",
-    inputs: { sha, confirm: "DEPLOY TO PRODUCTION", mobile_build: "update" },
+    inputs: { sha, confirm: "DEPLOY TO PRODUCTION", mobile_build: mobileBuild },
   });
   for (let i = 0; i < attempts; i += 1) {
     await sleep(5_000);
@@ -97,20 +140,39 @@ export async function dispatch({ gh, repo, sha, sleep = (ms) => new Promise((don
   throw new Error(`Dispatched Deploy production for ${sha}, but GitHub listed no such run within a minute.`);
 }
 
+/** Whether a run failed in Deploy production's `validate` job, which *Deploy production failed* never reports. */
+async function failedToValidate({ gh, repo, run }) {
+  const data = await gh("GET", `/repos/${repo}/actions/runs/${run.id}/jobs?per_page=100`);
+  return (data?.jobs ?? []).some((job) => job.name === VALIDATE_JOB && job.conclusion === "failure");
+}
+
+async function phoneMode({ gh, repo }) {
+  const pulls = await gh("GET", `/repos/${repo}/pulls?state=open&per_page=100`);
+  return pulls.some(({ head }) => head.repo?.full_name === repo && head.ref.startsWith(RECORD_BRANCH_PREFIX)) ? "none" : "update";
+}
+
 async function listRuns({ gh, repo }) {
   const data = await gh("GET", `/repos/${repo}/actions/workflows/${DEPLOY_WORKFLOW}/runs?per_page=50`);
   if (!Array.isArray(data?.workflow_runs)) throw new Error("GitHub's list of Deploy production runs has no workflow_runs.");
   return data.workflow_runs;
 }
 
-export async function main({ env = process.env, fetchImpl = fetch, resolve = resolveDeploySha, ships, sleep, log = console.log } = {}) {
+export async function main({ env = process.env, fetchImpl = fetch, resolve = resolveDeploySha, ships, isAncestor, sleep, log = console.log } = {}) {
   const token = requireEnv("GITHUB_TOKEN", { env });
   const repo = requireEnv("GITHUB_REPOSITORY", { env });
   const gh = ghCaller({ token, fetchImpl });
 
-  const decision = await decide({ runs: await listRuns({ gh, repo }), resolve: () => resolve({ repo, token }), ships });
+  const decision = await decide({
+    runs: await listRuns({ gh, repo }),
+    resolve: () => resolve({ repo, token }),
+    diedEarly: (run) => failedToValidate({ gh, repo, run }),
+    ships,
+    isAncestor,
+  });
   let line = `${decision.action}: ${decision.reason}`;
-  if (decision.action === "deploy") line += ` Started ${await dispatch({ gh, repo, sha: decision.sha, sleep })}`;
+  if (decision.action === "deploy") {
+    line += ` Started ${await dispatch({ gh, repo, sha: decision.sha, mobileBuild: await phoneMode({ gh, repo }), sleep })}`;
+  }
   log(line);
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `### Deploy on merge\n\n${line}\n`);
 
@@ -121,7 +183,7 @@ export async function main({ env = process.env, fetchImpl = fetch, resolve = res
   const result =
     decision.action === "blocked"
       ? await raiseBlocked({ ...alert, reason: decision.reason, run })
-      : await resolveAlert({ ...alert, buildRecoveryBody: () => `**Recovered.** The next commit can be picked again.${run}` });
+      : await resolveAlert({ ...alert, buildRecoveryBody: () => `**Recovered.** Merges deploy by themselves again.${run}` });
   return result.action === "failed" ? 1 : 0;
 }
 

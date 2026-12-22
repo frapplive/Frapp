@@ -192,8 +192,11 @@ export function planRecord({ jobs, platform, sha, recorded }) {
 
 const label = (e) => `${DISPLAY[e.platform]} ${e.version} (${e.build})`;
 
+/** Every record PR's branch starts with this; `deploy-on-merge.mjs` looks for one that is still open. */
+export const BRANCH_PREFIX = "shipped-builds/";
+
 export function branchName({ runId, runAttempt }) {
-  return `shipped-builds/run-${runId}-${runAttempt}`;
+  return `${BRANCH_PREFIX}run-${runId}-${runAttempt}`;
 }
 
 export function prTitle(entries) {

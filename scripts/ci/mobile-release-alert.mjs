@@ -113,7 +113,8 @@ export const PRODUCTION_MOBILE_CONFIG = {
     ota: "publish the shipped commit as an OTA update to the `production` channel",
   },
   // Not a job: `HELD` raises it. Every later merge would stop short of those phones in silence.
-  held: "reach every phone: native code changed, so phones get no updates until a store build is out. To make it, dispatch Deploy production with `mobile_build: auto`",
+  held: (platforms) =>
+    `\`${platforms}\` phones: could not get this ship's update, or any later one, until a store build is out. To make it, dispatch Deploy production with \`mobile_build: auto\``,
   alert: defineAlert({
     title: "Deploy production's app release failed — phones may not have what production serves",
     labels: ["area:ci", "P1"],
@@ -207,7 +208,7 @@ export function classify(config, needs, build, held = "") {
   const results = Object.fromEntries(Object.keys(config.jobs).map((job) => [job, needs?.[job]?.result ?? "skipped"]));
   const failed = Object.keys(config.jobs).filter((job) => FAILED_RESULTS.has(results[job]));
   if (results[config.gateJob] === "skipped") return { verdict: "no-run", results, failed };
-  if (config.held && held && held !== "none") failed.push("held");
+  if (config.held && held && held !== "none") failed.push(`held:${held}`);
   if (failed.length > 0) return { verdict: "failed", results, failed };
   const allDone = Object.values(results).every((result) => result === "success" || result === "skipped");
   if (allDone && (build === "auto" || build === "update")) return { verdict: "recovered", results, failed };
@@ -240,7 +241,9 @@ export async function readFailedSteps({ token, repo, runId, attempt, fetchImpl =
 }
 
 function describeFailure(config, classified, failedSteps) {
-  const lines = classified.failed.map((job) => `- \`${job}\`: could not ${config.jobs[job] ?? config[job]}.`);
+  const lines = classified.failed.map((job) =>
+    job.startsWith("held:") ? `- ${config.held(job.slice("held:".length))}.` : `- \`${job}\`: could not ${config.jobs[job]}.`,
+  );
   if (failedSteps.length > 0) {
     lines.push("", "Failed steps:");
     for (const job of failedSteps) {

@@ -10,8 +10,9 @@ name: Deploy on merge
 
 on:
   workflow_run:
-    # CI: a commit may have turned green. Deploy production: the next may go.
-    workflows: ["CI", "Deploy production"]
+    # CI and Migration drift gate hold the required checks: a commit may have turned
+    # green. Deploy production: the next may go.
+    workflows: ["CI", "Migration drift gate", "Deploy production"]
     types: [completed]
     branches: [main]
   schedule:
@@ -35,6 +36,8 @@ jobs:
       contents: read
       # Which commits passed their required checks.
       checks: read
+      # Whether a store build's record is still an open pull request.
+      pull-requests: read
       # Reads Deploy production's runs and dispatches one.
       actions: write
       # The alert, when no commit can be picked.
