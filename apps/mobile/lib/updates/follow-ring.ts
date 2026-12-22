@@ -15,7 +15,13 @@ import type { ReleaseRing } from "@repo/hooks";
  * would find none of its updates and fall back to the JavaScript inside the
  * store build, which can be weeks old. So a move to beta that downloads
  * nothing is undone. A move to stable that finds nothing stands: the store
- * build is then what every stable phone runs.
+ * build is then what every stable phone runs. (An app closed in the seconds
+ * the download takes does run that older JavaScript, for one launch.)
+ *
+ * One move a launch, for the same reason: going back to the channel that is
+ * running finds nothing newer than itself, which would leave expo-updates
+ * holding only the other channel's update. A ring that changes again waits
+ * for the next launch.
  *
  * Pure apart from the port, so it is tested without a phone.
  */
@@ -36,29 +42,31 @@ export interface RingPort {
 }
 
 export interface RingFollower {
-  /** Move to `ring`, after any move still running. Never rejects. */
+  /** Move to `ring`, unless this launch already moved. Never rejects. */
   follow(ring: ReleaseRing): Promise<void>;
 }
 
 export function createRingFollower(port: RingPort): RingFollower {
-  let asking = port.channel;
+  const from = port.channel;
+  let moved = false;
   let last = Promise.resolve();
 
   const move = async (ring: ReleaseRing) => {
-    const from = asking;
-    if (from !== STABLE_CHANNEL && from !== BETA_CHANNEL) return;
+    if (moved || (from !== STABLE_CHANNEL && from !== BETA_CHANNEL)) return;
     const to = ring === "beta" ? BETA_CHANNEL : STABLE_CHANNEL;
     if (to === from) return;
     try {
       port.askFor(to);
-      asking = to;
-      if ((await port.checkAndFetch()) || to === STABLE_CHANNEL) return;
     } catch (error) {
       port.report(error);
-      if (asking === from) return;
+      return;
     }
-    port.askFor(from);
-    asking = from;
+    try {
+      moved = (await port.checkAndFetch()) || to === STABLE_CHANNEL;
+    } catch (error) {
+      port.report(error);
+    }
+    if (!moved) port.askFor(from);
   };
 
   return {

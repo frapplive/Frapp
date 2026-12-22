@@ -14,6 +14,7 @@
 // Exits 0 once the hostname is on that deployment, 1 otherwise.
 
 import { requireEnv } from "./lib/env.mjs";
+import { resilientFetch } from "./lib/http.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 
 /**
@@ -25,7 +26,7 @@ import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
  * @returns {Promise<string>} What happened, for the log. Throws when the
  *   hostname isn't on the deployment.
  */
-export async function assignVercelAlias({ apiKey, deploymentId, alias, fetchImpl = fetch }) {
+export async function assignVercelAlias({ apiKey, deploymentId, alias, fetchImpl = resilientFetch }) {
   const url = `https://api.vercel.com/v2/deployments/${deploymentId}/aliases`;
   const headers = { Authorization: `Bearer ${apiKey}` };
 

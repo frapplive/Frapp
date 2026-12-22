@@ -650,8 +650,7 @@ Set **`mobile_build`** to **`auto`** or **`update`**. When `mobile-plan` (§ 6.6
 can take the shipped commit, the `ota` job calls
 [`_mobile-update.yml`](../../../.github/workflows/_mobile-update.yml). Its one job, `publish`,
 checks out the shipped commit, runs `npm ci`, installs the pinned eas-cli (`node scripts/eas.mjs
---version`), checks the tree is exactly that commit, and only then, in the one step that holds
-`EXPO_TOKEN`, runs:
+--version`), checks the tree is exactly that commit, and only then runs:
 
 ```bash
 npm run eas -- update --channel production --platform <planned> --non-interactive \
@@ -677,7 +676,8 @@ publish from the new tag:
 git fetch --tags origin
 git checkout "$(git tag --list 'v*' --sort=-version:refname | head -n 1)"
 npm ci
-npm run eas -- update --channel production --message "<what changed, for the EAS dashboard>"
+npm run eas -- update --channel production --message "$(git rev-parse HEAD) <what changed>"
+FROM=production TO=beta EXPECT=$(git rev-parse HEAD) node scripts/ci/copy-app-update.mjs   # the beta ring's phones
 git switch main   # afterwards
 ```
 

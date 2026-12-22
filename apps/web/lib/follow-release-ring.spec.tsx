@@ -3,9 +3,17 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const read = vi.hoisted(() => ({ ring: undefined as string | undefined }));
+const read = vi.hoisted(() => ({
+  ring: undefined as string | undefined,
+  isError: false,
+  dataUpdatedAt: 0,
+}));
 vi.mock("@repo/hooks", () => ({
-  useMyReleaseRing: () => ({ data: read.ring }),
+  useMyReleaseRing: () => ({
+    data: read.ring,
+    isError: read.isError,
+    dataUpdatedAt: read.dataUpdatedAt,
+  }),
 }));
 
 import { useFollowReleaseRing } from "./follow-release-ring";
@@ -13,18 +21,26 @@ import { requestReleaseRing, servedReleaseRing } from "./ring-cookie";
 
 function open(ring: string | undefined) {
   read.ring = ring;
+  read.isError = false;
   const reload = vi.fn();
   const view = renderHook(() => useFollowReleaseRing(reload));
   const answer = (next: string | undefined) => {
     read.ring = next;
+    read.isError = false;
+    read.dataUpdatedAt += 1;
     view.rerender();
   };
-  return { reload, answer };
+  const fail = () => {
+    read.isError = true;
+    view.rerender();
+  };
+  return { reload, answer, fail };
 }
 
 describe("following the member's ring (#7339)", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.useRealTimers();
     document.cookie = "frapp_ring=; Path=/; Max-Age=0";
   });
 
@@ -60,6 +76,31 @@ describe("following the member's ring (#7339)", () => {
     page.answer("beta");
     expect(page.reload).not.toHaveBeenCalled();
     expect(servedReleaseRing()).toBe("stable");
+  });
+
+  it("never reloads once the first read failed or came late", () => {
+    const failed = open(undefined);
+    failed.fail();
+    failed.answer("beta");
+    expect(failed.reload).not.toHaveBeenCalled();
+
+    vi.useFakeTimers();
+    const slow = open(undefined);
+    vi.advanceTimersByTime(3_001);
+    slow.answer("beta");
+    expect(slow.reload).not.toHaveBeenCalled();
+    expect(servedReleaseRing()).toBe("stable");
+  });
+
+  it("keeps the beta build for a week after each answer, and no longer", () => {
+    const set = vi.spyOn(document, "cookie", "set");
+    requestReleaseRing("beta");
+    const page = open("beta");
+    const before = set.mock.calls.length;
+    page.answer("beta");
+    expect(page.reload).not.toHaveBeenCalled();
+    expect(set.mock.calls.length).toBe(before + 1);
+    expect(set.mock.lastCall![0]).toContain("Max-Age=604800;");
   });
 
   it("never reloads a browser that refuses the cookie", () => {

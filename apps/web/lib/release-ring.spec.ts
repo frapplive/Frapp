@@ -12,10 +12,21 @@ import {
 type HasRequest = Parameters<typeof matchHas>[0];
 
 /** Whether Next's own matcher applies the rewrite's conditions. */
-function matches(host: string, cookies: Record<string, string>): boolean {
-  const [rule] = betaRingRewrites();
+function applies(
+  rule: { has?: unknown; missing?: unknown },
+  host: string,
+  cookies: Record<string, string>,
+): boolean {
   const request = { headers: { host }, cookies } as unknown as HasRequest;
-  return matchHas(request, {}, rule!.has) !== false;
+  const { has, missing } = rule as Record<
+    string,
+    Parameters<typeof matchHas>[2]
+  >;
+  return matchHas(request, {}, has, missing) !== false;
+}
+
+function matches(host: string, cookies: Record<string, string>): boolean {
+  return applies(betaRingRewrites()[0]!, host, cookies);
 }
 
 describe("the beta ring's web build (#7339)", () => {
@@ -43,6 +54,25 @@ describe("the beta ring's web build (#7339)", () => {
     for (const [host, cookies, expected] of cases) {
       expect(matches(host, cookies), host).toBe(expected);
       expect(isHandedToBeta(host, cookies.frapp_ring), host).toBe(expected);
+    }
+  });
+
+  it("leaves a beta browser's redirects and headers to the build that answers it", async () => {
+    const beta = { frapp_ring: "beta" };
+    const redirects = (await nextConfig.redirects!()).filter(
+      ({ source }) => source === "/x",
+    );
+    const headers = (await nextConfig.headers!()).filter((rule) =>
+      rule.headers.some(({ key }) => key === "Content-Security-Policy"),
+    );
+    for (const rules of [redirects, headers]) {
+      const answered = (host: string, cookies: Record<string, string>) =>
+        rules.some((rule) => applies(rule, host, cookies));
+      expect(answered(APP_HOST, {})).toBe(true);
+      expect(answered(APP_HOST, beta)).toBe(false);
+      expect(answered(BETA_HOST, beta)).toBe(true);
+      expect(answered("app.staging.frapp.live", {})).toBe(true);
+      expect(answered("localhost", {})).toBe(true);
     }
   });
 

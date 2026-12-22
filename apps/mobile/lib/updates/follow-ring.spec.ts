@@ -95,20 +95,24 @@ describe("createRingFollower", () => {
     expect(report).toHaveBeenCalledWith(refused);
   });
 
-  it("finishes one move before the next, so the last ring wins", async () => {
+  // Going back would find nothing newer than what runs, and the next launch
+  // would have only the other channel's update to turn down.
+  it("moves once a launch, and the next launch follows the ring as it is then", async () => {
     let release!: (found: boolean) => void;
-    const { follower, asked } = port(
+    const first = port(
       STABLE_CHANNEL,
       () => new Promise((resolve) => (release = resolve)),
     );
-    void follower.follow("beta");
-    const back = follower.follow("stable");
-    await vi.waitFor(() => expect(asked).toEqual([BETA_CHANNEL]));
-    release(true);
-    await vi.waitFor(() =>
-      expect(asked).toEqual([BETA_CHANNEL, STABLE_CHANNEL]),
-    );
+    void first.follower.follow("beta");
+    const back = first.follower.follow("stable");
+    await vi.waitFor(() => expect(first.asked).toEqual([BETA_CHANNEL]));
     release(true);
     await back;
+    expect(first.asked).toEqual([BETA_CHANNEL]);
+    expect(first.check).toHaveBeenCalledTimes(1);
+
+    const next = port(BETA_CHANNEL);
+    await next.follower.follow("stable");
+    expect(next.asked).toEqual([STABLE_CHANNEL]);
   });
 });

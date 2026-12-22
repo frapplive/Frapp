@@ -18,7 +18,8 @@ The first line that fits decides:
 ## On the web
 
 - Everyone opens `app.frapp.live`, on either ring. A beta member's browser carries a cookie, and Vercel answers it there with the newest build. Links, the sign-in, drafts and the installed desktop app therefore work the same on both rings.
-- The app reads the ring when it opens. If the browser is on the other ring's build, it sets or clears the cookie and reloads once, before the member has started anything. A ring changed while the app is open takes effect the next time it is opened.
+- The app reads the ring when it opens. If the browser is on the other ring's build, it sets or clears the cookie and reloads once, before the member has started anything. A ring changed while the app is open, or read late, takes effect the next time it is opened.
+- The cookie lasts a week, and the beta build renews it each time it reads the ring. So a browser that can't open the beta build goes back to stable by itself.
 - Sign-in and the public pages come from whichever build the browser was last given.
 - Errors in Sentry carry the tag `ring`, and usage events in PostHog the property `release_ring`: which ring's build sent them.
 
@@ -26,8 +27,9 @@ The first line that fits decides:
 
 - A ring is an update channel. The store app is built on `production`, which is stable's; a beta member's app asks for the `beta` channel's updates instead, and remembers it across launches. It is the one app from the store on either ring.
 - The app reads the ring at launch and whenever it changes. If it is on the other ring's channel, it downloads that channel's newest update, which then runs like any other: on the next launch, on a return after ten minutes away, or when the member presses Restart to update. A change of ring never restarts the app.
+- The app changes ring at most once a launch. A ring that changes again waits for the next one.
 - If beta has no update for the installed version, the app stays on stable and tries again the next time it is opened. Going back to stable always works: with no update there, the app runs the build from the store, as every stable phone does.
-- The move back works from any build on either ring, because every deploy gives both channels an update and the code that follows the ring is in both.
+- The move back works from any build on either ring, because every deploy gives both channels an update and the code that follows the ring is in both. The one exception is a phone sent back to a store build older than that code: it stays on beta's channel until beta's next update.
 - Frapp Staging, development builds and Expo Go have no ring.
 - Errors in Sentry carry the running channel as `expo.updates.channel`, and usage events in PostHog as `app_update_channel`.
 

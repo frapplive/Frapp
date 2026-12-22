@@ -399,4 +399,10 @@ describe("_mobile-update.yml", () => {
     assert.doesNotMatch(text(), /^\s+(?:run:\s*)?eas update\b/m, "a bare eas update skips the guard");
     assert.match(publish.body, /SENTRY_AUTH_TOKEN: \$\{\{ secrets\.SENTRY_AUTH_TOKEN \}\}/);
   });
+
+  it("then copies that same update to the beta channel", () => {
+    const copy = steps().find((s) => s.name === "Give the beta ring this update");
+    assert.match(copy.body, /FROM: production\n\s+TO: beta\n\s+EXPECT: \$\{\{ inputs\.sha \}\}/);
+    assert.match(copy.body, /run: node scripts\/ci\/copy-app-update\.mjs/);
+  });
 });

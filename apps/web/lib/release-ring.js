@@ -44,6 +44,25 @@ export function betaRingRewrites() {
 }
 
 /**
+ * `next.config.js` `headers()` and `redirects()` entries, held to the requests
+ * this build answers itself. Next applies both before the rewrite above, so
+ * without this a beta page would get the released build's redirects and
+ * headers too, and two builds that disagree on a redirect would loop.
+ *
+ * @param {(object & { has?: any[], missing?: any[] })[]} routes
+ */
+export function answeredHere(routes) {
+  const beta = { type: "cookie", key: RING_COOKIE, value: RING_COOKIE_BETA };
+  return routes.flatMap((route) => [
+    { ...route, missing: [...(route.missing ?? []), beta] },
+    {
+      ...route,
+      has: [...(route.has ?? []), { type: "host", value: BETA_HOST }],
+    },
+  ]);
+}
+
+/**
  * Whether `betaRingRewrites` hands this request on. The proxy runs before the
  * rewrites, so it asks this first and leaves the session check to the build
  * that answers.
