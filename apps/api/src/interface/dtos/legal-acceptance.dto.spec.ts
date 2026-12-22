@@ -4,7 +4,6 @@ import { validate } from 'class-validator';
 import { ArgumentMetadata, ValidationPipe } from '@nestjs/common';
 import { VALIDATION_PIPE_OPTIONS } from '../pipes/validation-pipe.options';
 import { ChapterOnboardingDto } from './chapter-onboarding.dto';
-import { CreateDiscordImportDto } from './discord-import.dto';
 import { RedeemInviteDto } from './invite.dto';
 import { AcceptLegalTermsDto } from './user.dto';
 
@@ -82,15 +81,6 @@ describe('the Terms checkbox takes only a real boolean (#2302)', () => {
       { name: 'Sigma Phi Epsilon', university: 'UCLA' },
     ],
   ];
-
-  it.each(['false', 'true'])(
-    "the Discord import's consent refuses the string %p too",
-    async (value) => {
-      await expect(
-        transform(CreateDiscordImportDto, { consent_acknowledged: value }),
-      ).rejects.toThrow();
-    },
-  );
 
   describe.each(cases)('%s', (_route, metatype, base) => {
     it.each(['false', 'true', 'no', '1'])(

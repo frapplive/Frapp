@@ -85,12 +85,6 @@ import type {
   CouncilPnmAccessLogRow,
   CouncilRecruitmentSeason,
   DiscordAuthorLink,
-  DiscordConnection,
-  DiscordImport,
-  DiscordImportChannel,
-  DiscordImportCreatedCategory,
-  DiscordImportCreatedChannel,
-  DiscordImportFile,
   DiscordOAuthState,
   Event,
   EventAgendaSuggestion,
@@ -320,12 +314,6 @@ export interface Database {
       council_pnm_access_log: TableDefinition<CouncilPnmAccessLogRow>;
       council_recruitment_seasons: TableDefinition<CouncilRecruitmentSeason>;
       discord_author_links: TableDefinition<DiscordAuthorLink>;
-      discord_connections: TableDefinition<DiscordConnection>;
-      discord_import_channels: TableDefinition<DiscordImportChannel>;
-      discord_import_created_categories: TableDefinition<DiscordImportCreatedCategory>;
-      discord_import_created_channels: TableDefinition<DiscordImportCreatedChannel>;
-      discord_import_files: TableDefinition<DiscordImportFile>;
-      discord_imports: TableDefinition<DiscordImport>;
       discord_oauth_states: TableDefinition<DiscordOAuthState>;
       event_agenda_suggestion_runs: TableDefinition<EventAgendaSuggestionRun>;
       event_agenda_suggestions: TableDefinition<EventAgendaSuggestion>;
@@ -1060,24 +1048,6 @@ export interface Database {
         Args: { p_chapter_id: string; p_folder_id: string };
         Returns: boolean;
       };
-      /**
-       * `20261105220000`. Deletes the channel groups a `purging` import
-       * created that now hold no channel, and returns their ids. A no-op for
-       * any other status.
-       */
-      delete_empty_discord_import_categories: {
-        Args: { p_import_id: string; p_chapter_id: string };
-        Returns: string[];
-      };
-      /**
-       * `20260930030000` (#2905). Deletes the channels a `purging` import
-       * created that now hold nothing, and returns their ids. A no-op for any
-       * other status.
-       */
-      delete_empty_discord_import_channels: {
-        Args: { p_import_id: string; p_chapter_id: string };
-        Returns: string[];
-      };
       /** `20261124223705` (#5974) — deletes a PNM and its cascade; returns the count. */
       delete_pnm: {
         Args: { p_pnm_id: string };
@@ -1119,50 +1089,6 @@ export interface Database {
       discard_school_email_verification: {
         Args: { p_user_id: string; p_verification_id: string };
         Returns: undefined;
-      };
-      /**
-       * `20261106170000`. An import's rows being imported, added up per
-       * Discord category, a thread under its parent's category.
-       */
-      discord_import_category_progress: {
-        Args: { p_import_id: string; p_chapter_id: string };
-        Returns: {
-          category: string | null;
-          channels: number;
-          threads: number;
-          done: number;
-          failed: number;
-        }[];
-      };
-      /**
-       * `20260905010000` (#1243). Registers Discord-import manifest rows and
-       * enforces the two `chat-archive` byte ceilings in one transaction,
-       * returning the rows it wrote.
-       *
-       * Raises `check_violation` with a `discord_import_archive_quota:`-prefixed
-       * message when a ceiling is crossed, in which case the whole batch is
-       * rolled back. `p_rows` carries the same shape as a
-       * `discord_import_files` insert, minus the columns the function supplies
-       * itself (`import_id`, `chapter_id`).
-       */
-      discord_import_register_files: {
-        Args: {
-          p_chapter_id: string;
-          p_import_id: string;
-          p_rows: {
-            relative_path: string;
-            kind: string;
-            part_index: number | null;
-            bucket: string;
-            storage_path: string;
-            content_type: string | null;
-            byte_size: number | null;
-          }[];
-          /** `bigint` in SQL; sent and returned as a JSON number. */
-          p_import_cap: number;
-          p_chapter_cap: number;
-        };
-        Returns: DiscordImportFile[];
       };
       /**
        * `20261211033614` (#7606, PROOF ONLY) — the folders a member sees,

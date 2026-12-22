@@ -1,13 +1,13 @@
 import { Test } from '@nestjs/testing';
 import { DiscordAuthorLinkService } from './discord-author-link.service';
 import { DiscordOAuthService } from './discord-oauth.service';
-import { DISCORD_CONNECTION_REPOSITORY } from '#domain/repositories/discord-connection.repository.interface';
+import { DISCORD_OAUTH_STATE_REPOSITORY } from '#domain/repositories/discord-oauth-state.repository.interface';
 import {
   DISCORD_AUTHOR_LINK_REPOSITORY,
   DiscordAuthorLinkConflictError,
   DiscordAuthorLinkNotMemberError,
 } from '#domain/repositories/discord-author-link.repository.interface';
-import type { DiscordOAuthState } from '#domain/entities/discord-connection.entity';
+import type { DiscordOAuthState } from '#domain/entities/discord-author-link.entity';
 
 const CHAPTER = 'chapter-1';
 const USER = 'user-1';
@@ -24,12 +24,8 @@ function parked(overrides: Partial<DiscordOAuthState> = {}): DiscordOAuthState {
     expires_at: '2026-09-29T12:15:00Z',
     consumed_at: '2026-09-29T12:01:00Z',
     created_at: '2026-09-29T12:00:00Z',
-    pending_guild_id: null,
-    pending_guild_name: null,
-    pending_guild_icon: null,
     pending_discord_user_id: DISCORD_ID,
     pending_discord_username: 'jkslayer',
-    pending_permissions: null,
     pending_scopes: 'identify',
     confirm_token: TOKEN,
     confirm_expires_at: '2026-09-29T12:06:00Z',
@@ -41,7 +37,7 @@ function parked(overrides: Partial<DiscordOAuthState> = {}): DiscordOAuthState {
 describe('DiscordAuthorLinkService (#2878)', () => {
   let service: DiscordAuthorLinkService;
   let oauth: { isAvailable: jest.Mock; beginAuthorLink: jest.Mock };
-  let connections: { consumeAuthorLinkConfirmToken: jest.Mock };
+  let states: { consumeAuthorLinkConfirmToken: jest.Mock };
   let links: {
     findByChapterAndUser: jest.Mock;
     link: jest.Mock;
@@ -50,13 +46,13 @@ describe('DiscordAuthorLinkService (#2878)', () => {
 
   beforeEach(async () => {
     oauth = {
-      isAvailable: jest.fn(async () => true),
+      isAvailable: jest.fn(() => true),
       beginAuthorLink: jest.fn(async () => ({
         authorize_url: 'https://discord.com/oauth2/authorize?x',
         expires_at: '2026-09-29T12:15:00Z',
       })),
     };
-    connections = {
+    states = {
       consumeAuthorLinkConfirmToken: jest.fn(async () => parked()),
     };
     links = {
@@ -73,7 +69,7 @@ describe('DiscordAuthorLinkService (#2878)', () => {
       providers: [
         DiscordAuthorLinkService,
         { provide: DiscordOAuthService, useValue: oauth },
-        { provide: DISCORD_CONNECTION_REPOSITORY, useValue: connections },
+        { provide: DISCORD_OAUTH_STATE_REPOSITORY, useValue: states },
         { provide: DISCORD_AUTHOR_LINK_REPOSITORY, useValue: links },
       ],
     }).compile();
@@ -84,7 +80,7 @@ describe('DiscordAuthorLinkService (#2878)', () => {
     it('links the parked account for the caller, in the caller chapter', async () => {
       const result = await service.confirm(CHAPTER, USER, TOKEN);
 
-      expect(connections.consumeAuthorLinkConfirmToken).toHaveBeenCalledWith(
+      expect(states.consumeAuthorLinkConfirmToken).toHaveBeenCalledWith(
         TOKEN,
         CHAPTER,
         USER,
@@ -111,7 +107,7 @@ describe('DiscordAuthorLinkService (#2878)', () => {
       // every one of those failures reads as no row. That is the whole
       // confused-deputy control: whoever's browser holds the token, only the
       // member who started the handshake can spend it.
-      connections.consumeAuthorLinkConfirmToken.mockResolvedValue(null);
+      states.consumeAuthorLinkConfirmToken.mockResolvedValue(null);
 
       await expect(
         service.confirm(CHAPTER, 'someone-else', TOKEN),
@@ -127,11 +123,11 @@ describe('DiscordAuthorLinkService (#2878)', () => {
       ).rejects.toMatchObject({
         status: 400,
       });
-      expect(connections.consumeAuthorLinkConfirmToken).not.toHaveBeenCalled();
+      expect(states.consumeAuthorLinkConfirmToken).not.toHaveBeenCalled();
     });
 
     it('never links a handshake that parked no account', async () => {
-      connections.consumeAuthorLinkConfirmToken.mockResolvedValue(
+      states.consumeAuthorLinkConfirmToken.mockResolvedValue(
         parked({ pending_discord_user_id: null }),
       );
       await expect(service.confirm(CHAPTER, USER, TOKEN)).rejects.toMatchObject(
@@ -169,7 +165,7 @@ describe('DiscordAuthorLinkService (#2878)', () => {
 
   describe('getMine', () => {
     it('reports no link, with availability', async () => {
-      oauth.isAvailable.mockResolvedValue(false);
+      oauth.isAvailable.mockReturnValue(false);
       await expect(service.getMine(CHAPTER, USER)).resolves.toEqual({
         available: false,
         linked: false,

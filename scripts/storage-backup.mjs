@@ -388,6 +388,7 @@ export function assertSafeObjectPath(path) {
   return path;
 }
 export const LIST_PAGE_SIZE = 100;
+const LIST_TIMEOUT_MS = 60_000;
 
 // -- Pure planning core ------------------------------------------------------
 // Split out from every network call so the decisions that matter -- what to
@@ -956,14 +957,46 @@ function encodePath(path) {
   return path.split("/").map(encodeURIComponent).join("/");
 }
 
-export async function listBuckets({ supabaseUrl, serviceKey, fetchImpl = fetch }) {
-  const res = await fetchImpl(`${supabaseUrl}/storage/v1/bucket`, {
-    headers: storageHeaders(serviceKey),
+/**
+ * One listing request, read to its end, tried again like a download: a walk is
+ * hundreds of these, and one 503 among them failed the whole backup. A listing
+ * changes nothing, so its POST is safe to repeat.
+ */
+function readListing({ url, init, what, fetchImpl, sleep }) {
+  return withRetry(
+    async () => {
+      const res = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(LIST_TIMEOUT_MS) });
+      if (!res.ok) throw Object.assign(new Error(`Listing ${what} failed: HTTP ${res.status}`), { status: res.status });
+      return res.json();
+    },
+    { sleep },
+  );
+}
+
+export async function listBuckets({ supabaseUrl, serviceKey, fetchImpl = fetch, sleep }) {
+  const buckets = await readListing({
+    url: `${supabaseUrl}/storage/v1/bucket`,
+    init: { headers: storageHeaders(serviceKey) },
+    what: "buckets",
+    fetchImpl,
+    sleep,
   });
-  if (!res.ok) {
-    throw new Error(`Listing buckets failed: HTTP ${res.status}`);
-  }
-  return (await res.json()).map((b) => b.name ?? b.id);
+  return buckets.map((b) => b.name ?? b.id);
+}
+
+/** One page of a folder. `search` narrows it to names that match. */
+function listFolderPage({ supabaseUrl, serviceKey, bucket, prefix, search, offset, fetchImpl, sleep }) {
+  return readListing({
+    url: `${supabaseUrl}/storage/v1/object/list/${bucket}`,
+    init: {
+      method: "POST",
+      headers: { ...storageHeaders(serviceKey), "Content-Type": "application/json" },
+      body: JSON.stringify({ prefix, search, limit: LIST_PAGE_SIZE, offset, sortBy: { column: "name", order: "asc" } }),
+    },
+    what: `${bucket}/${prefix}`,
+    fetchImpl,
+    sleep,
+  });
 }
 
 /**
@@ -976,7 +1009,7 @@ export async function listBuckets({ supabaseUrl, serviceKey, fetchImpl = fetch }
  * `prefix` starts the walk at one folder (no trailing slash) instead of the
  * bucket root: scripts/demo/seed-demo.mjs lists a demo chapter's folder this way.
  */
-export async function listBucketObjects({ supabaseUrl, serviceKey, bucket, prefix: start = "", fetchImpl = fetch }) {
+export async function listBucketObjects({ supabaseUrl, serviceKey, bucket, prefix: start = "", fetchImpl = fetch, sleep }) {
   const out = [];
   const queue = [start];
 
@@ -985,21 +1018,7 @@ export async function listBucketObjects({ supabaseUrl, serviceKey, bucket, prefi
     let offset = 0;
 
     for (;;) {
-      const res = await fetchImpl(`${supabaseUrl}/storage/v1/object/list/${bucket}`, {
-        method: "POST",
-        headers: { ...storageHeaders(serviceKey), "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prefix,
-          limit: LIST_PAGE_SIZE,
-          offset,
-          sortBy: { column: "name", order: "asc" },
-        }),
-      });
-      if (!res.ok) {
-        throw new Error(`Listing ${bucket}/${prefix} failed: HTTP ${res.status}`);
-      }
-
-      const rows = await res.json();
+      const rows = await listFolderPage({ supabaseUrl, serviceKey, bucket, prefix, offset, fetchImpl, sleep });
       const { files, folders } = parseObjectPage(rows, bucket, prefix);
       out.push(...files);
       queue.push(...folders);
@@ -1020,19 +1039,13 @@ export async function listBucketObjects({ supabaseUrl, serviceKey, bucket, prefi
  * mid-backup every one of its downloads fails, and a full listing per failure
  * would page through the whole import each time.
  */
-export async function stillListed({ supabaseUrl, serviceKey, bucket, path, fetchImpl = fetch }) {
+export async function stillListed({ supabaseUrl, serviceKey, bucket, path, fetchImpl = fetch, sleep }) {
   const cut = path.lastIndexOf("/");
   const folder = cut === -1 ? "" : path.slice(0, cut);
   const name = path.slice(cut + 1);
   // `search` narrows by name; it is not an exact match, so compare after.
   for (let offset = 0; ; offset += LIST_PAGE_SIZE) {
-    const res = await fetchImpl(`${supabaseUrl}/storage/v1/object/list/${bucket}`, {
-      method: "POST",
-      headers: { ...storageHeaders(serviceKey), "Content-Type": "application/json" },
-      body: JSON.stringify({ prefix: folder, search: name, limit: LIST_PAGE_SIZE, offset, sortBy: { column: "name", order: "asc" } }),
-    });
-    if (!res.ok) throw new Error(`Listing ${bucket}/${folder} failed: HTTP ${res.status}`);
-    const rows = await res.json();
+    const rows = await listFolderPage({ supabaseUrl, serviceKey, bucket, prefix: folder, search: name, offset, fetchImpl, sleep });
     if (parseObjectPage(rows, bucket, folder).files.some((f) => f.path === path)) return true;
     if (rows.length < LIST_PAGE_SIZE) return false;
   }

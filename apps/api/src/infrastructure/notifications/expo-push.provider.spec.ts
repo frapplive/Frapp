@@ -613,7 +613,7 @@ describe('ExpoPushProvider', () => {
       });
     });
 
-    it('reports a throwing chunk to Sentry once, at warning, without the provider message', async () => {
+    it('reports a throwing chunk to Sentry once, at error, without the provider message', async () => {
       mockSendPushNotificationsAsync.mockRejectedValue(
         new Error(`${VALID_A} is not a registered push notification recipient`),
       );
@@ -622,15 +622,14 @@ describe('ExpoPushProvider', () => {
         provider.sendToUser(to(VALID_A), { title: 'Hi', body: 'There' }),
       ).resolves.toEqual({ invalidTokens: [], accepted: [] });
 
-      expect(errorSpy).not.toHaveBeenCalled();
       expect(captureException).not.toHaveBeenCalled();
       expect(captureMessage).toHaveBeenCalledTimes(1);
       expect(captureMessage).toHaveBeenCalledWith(
-        'caught failure: expo-push-provider-error',
+        'caught failure: expo-push-batch-lost',
         {
-          level: 'warning',
-          tags: { error_name: 'Error', caught_at: 'expo-push-provider-error' },
-          fingerprint: ['caught-failure', 'expo-push-provider-error'],
+          level: 'error',
+          tags: { error_name: 'Error', caught_at: 'expo-push-batch-lost' },
+          fingerprint: ['caught-failure', 'expo-push-batch-lost'],
         },
       );
       expect(JSON.stringify(captureMessage.mock.calls)).not.toContain(
@@ -685,7 +684,7 @@ describe('ExpoPushProvider', () => {
 
       await provider.sendToUser(to(VALID_A), { title: 'Hi', body: 'There' });
 
-      const logged = providerErrorLines(warnSpy);
+      const logged = providerErrorLines(errorSpy);
       expect(logged).toContain('[REDACTED_PUSH_TOKEN]');
       expect(logged).not.toContain('aaaaaaaaaaaaaaaaaaaaaa');
     });
@@ -702,7 +701,7 @@ describe('ExpoPushProvider', () => {
 
       await provider.sendToUser(to(uuidToken), { title: 'Hi', body: 'There' });
 
-      const logged = providerErrorLines(warnSpy);
+      const logged = providerErrorLines(errorSpy);
       expect(logged).toContain('[REDACTED_PUSH_TOKEN]');
       expect(logged).not.toContain(uuidToken);
     });
@@ -714,7 +713,7 @@ describe('ExpoPushProvider', () => {
 
       await provider.sendToUser(to(VALID_A), { title: 'Hi', body: 'There' });
 
-      const logged = providerErrorLines(warnSpy);
+      const logged = providerErrorLines(errorSpy);
       expect(logged).not.toBe('');
       expect(logged.length).toBeLessThan(300);
     });
@@ -1025,7 +1024,7 @@ describe('ExpoPushProvider', () => {
         },
       ]);
 
-      const logged = providerErrorLines(warnSpy);
+      const logged = providerErrorLines(errorSpy);
       expect(logged).toContain('[REDACTED_PUSH_TOKEN]');
       expect(logged).not.toContain(uuidToken);
       expect(logged).not.toContain(VALID_A);

@@ -28,6 +28,7 @@ import {
   isUnchanged,
   knownGapIds,
   listBucketObjects,
+  listBuckets,
   listedByBucket,
   MAX_BEHIND_RUNS,
   MAX_TRANSFER_FAILURES,
@@ -357,9 +358,31 @@ test("a failed listing throws rather than reporting an empty bucket", async () =
   const fetchImpl = async () => ({ ok: false, status: 500, text: async () => "boom" });
 
   await assert.rejects(
-    listBucketObjects({ supabaseUrl: "https://x.supabase.co", serviceKey: "k", bucket: "documents", fetchImpl }),
+    listBucketObjects({ supabaseUrl: "https://x.supabase.co", serviceKey: "k", bucket: "documents", fetchImpl, sleep: async () => {} }),
     /HTTP 500/,
   );
+});
+
+test("every listing is asked again after a 503 or an answer cut off mid-body, and not after a 403", async () => {
+  const at = { supabaseUrl: "https://x.supabase.co", serviceKey: "k", sleep: async () => {} };
+  const rows = [{ name: "a.txt", id: "1", metadata: {} }];
+  const cutOff = async () => {
+    throw new TypeError("terminated");
+  };
+  for (const list of [
+    (fetchImpl) => listBuckets({ ...at, fetchImpl }),
+    (fetchImpl) => listBucketObjects({ ...at, bucket: "b", fetchImpl }),
+    (fetchImpl) => stillListed({ ...at, bucket: "b", path: "a.txt", fetchImpl }),
+  ]) {
+    const answers = [{ ok: false, status: 503 }, { ok: true, status: 200, json: cutOff }, { ok: true, status: 200, json: async () => rows }];
+    let calls = 0;
+    assert.ok(await list(async () => answers[calls++]));
+    assert.equal(calls, 3);
+
+    calls = 0;
+    await assert.rejects(list(async () => ((calls += 1), { ok: false, status: 403 })), /HTTP 403/);
+    assert.equal(calls, 1);
+  }
 });
 
 test("the service key never appears in a listing error message", async () => {
@@ -1846,6 +1869,18 @@ test("e2e (#3099): a download that answers 503 twice is retried and the run pass
   assert.equal(res.status, 0, res.out);
   assert.match(res.out, /Uploaded 2 object\(s\)/);
   assert.equal(readFileSync(box.offsite("storage/documents/b.txt"), "utf8"), "eventually");
+});
+
+test("e2e: a listing that answers 503 is asked again, and a Storage that stays down still fails the run", (t) => {
+  const box = e2eSandbox();
+  t.after(box.cleanup);
+  const blip = box.run("backup", TWO, { STORAGE_BACKUP_NEW_DESTINATION: "true", FAKE_LISTING_503S: "2" });
+  assert.equal(blip.status, 0, blip.out);
+  assert.match(blip.out, /Uploaded 2 object\(s\)/);
+
+  const down = box.run("backup", TWO, { FAKE_LISTING_503S: "1000" });
+  assert.equal(down.status, 1, down.out);
+  assert.match(down.out, /Listing buckets failed: HTTP 503/);
 });
 
 test("e2e (#3099): a budget stop that copied nothing fails, once, with one instruction", (t) => {

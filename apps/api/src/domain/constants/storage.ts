@@ -91,69 +91,13 @@ export function reportsFolderPrefix(chapterId: string): string {
 }
 
 /**
- * Discord-archive storage layout.
- *
- * The `chat-archive` bucket (migration `20260823124000`) holds media pulled out
- * of a Discord export: 100 MB per object, 33 MIME types, no SVG, private with
- * no storage RLS policies like every other bucket here.
- *
- * **This layout supersedes the one that migration's header declared.** It wrote
- * `chapters/{chapter}/chat-archive/{channel_id}/{message_id}/{basename}`, which
- * assumed every object would be placed once the Frapp ids existed. On the
- * upload path they are not: the admin's browser uploads the files directly,
- * before any Frapp channel or message id has been assigned, so a
- * message-derived key is unknowable at upload time. (The bot path does fetch
- * from Discord's CDN server-side, and shares this key via
- * `archiveMediaObjectPath` below.) Keying on the import
- * instead also gives the purge a single prefix to sweep — which matters more
- * than it sounds, because there is no chapter-deletion path in the product and
- * nothing else reaps this bucket, so the import is the only lifecycle it has.
+ * The `chat-archive` bucket (migration `20260823124000`): the photos, files and
+ * avatars of messages a chapter brought over from Discord, private with no
+ * storage RLS policies like every other bucket here. Read only: the import
+ * that filled it, at `chapters/{chapter}/chat-archive/imports/{import}/media/`,
+ * was removed on 2026-12-22 (#8715), and its messages stay.
  */
 export const CHAT_ARCHIVE_BUCKET = 'chat-archive';
-
-/** Everything one import owns (no trailing slash). The purge sweeps this. */
-export function archiveImportPrefix(
-  chapterId: string,
-  importId: string,
-): string {
-  return `chapters/${chapterId}/chat-archive/imports/${importId}`;
-}
-
-/** The uploaded DiscordChatExporter JSON partitions for one import. */
-export function archiveExportPrefix(
-  chapterId: string,
-  importId: string,
-): string {
-  return `${archiveImportPrefix(chapterId, importId)}/export`;
-}
-
-/** The uploaded media (attachments, avatars) for one import. */
-function archiveMediaPrefix(chapterId: string, importId: string): string {
-  return `${archiveImportPrefix(chapterId, importId)}/media`;
-}
-
-/**
- * Collapse an export-relative path into one safe storage segment.
- *
- * The media prefix is deliberately kept exactly one level deep, for two
- * independent reasons. `IStorageProvider.listFiles` does not recurse, so the
- * purge would otherwise need a directory walk to find what to delete; and a
- * client-supplied path fragment never reaches `assertSafeObjectPath` in a shape
- * it has to reason about, because every separator is gone before the key is
- * built.
- *
- * Not reversible, and it does not need to be: `discord_import_files` stores the
- * original `relative_path` alongside the derived `storage_path`, and the
- * importer joins on the stored string rather than re-deriving it.
- *
- * Two different source paths can flatten to the same segment (`a/b.png` and
- * `a_b.png`). The caller disambiguates by prefixing a short digest of the
- * ORIGINAL path (`hashSegment`, in `archiveMediaObjectPath` below), so this
- * stays a pure, testable string function with no collision policy baked in.
- */
-export function flattenArchiveRelativePath(relativePath: string): string {
-  return relativePath.replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 180);
-}
 
 /**
  * Matches each character a storage key segment may not keep. What it may keep
@@ -268,53 +212,6 @@ export function chatPreviewPathFor(storagePath: string): string {
 
 /** The one content type a chat preview copy is uploaded as. */
 export const CHAT_PREVIEW_CONTENT_TYPE = 'image/jpeg';
-
-/**
- * Short, stable, filename-safe digest of an original relative path.
- *
- * Disambiguates two source paths that flatten to the same segment
- * (`a/b.png` and `a_b.png`). Not a security control — the path is already
- * server-owned by the time it is used — so a cheap non-cryptographic hash is
- * the right tool.
- */
-function hashSegment(input: string): string {
-  let hash = 2166136261;
-  for (let i = 0; i < input.length; i += 1) {
-    hash ^= input.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return (hash >>> 0).toString(36).padStart(7, '0');
-}
-
-/**
- * The storage key one piece of imported media lives at.
- *
- * Shared by both import paths on purpose, and it is worth saying why rather
- * than treating it as tidiness: the purge sweeps `archiveImportPrefix` and
- * treats an empty prefix as success. If the DiscordChatExporter upload path and
- * the bot path derived keys differently, one of them would be writing media the
- * purge does not look for, and the purge would report success over surviving
- * chapter content. One function means that cannot drift.
- *
- * `relativePath` is whatever the source calls the file — an export-relative
- * path on the upload path, `{attachment_id}/{filename}` on the bot path. Either
- * way it is the manifest's join key, stored verbatim in
- * `discord_import_files.relative_path`, and this derivation is never reversed:
- * resolution is always a lookup on the stored string.
- */
-export function archiveMediaObjectPath(
-  chapterId: string,
-  importId: string,
-  relativePath: string,
-): string {
-  // The manifest's own uniqueness is (import_id, relative_path), and two
-  // distinct relative paths can flatten to the same segment — so the flattened
-  // name alone is not a key. The digest of the ORIGINAL path is what keeps
-  // distinct sources distinct.
-  return `${archiveMediaPrefix(chapterId, importId)}/${hashSegment(
-    relativePath,
-  )}-${flattenArchiveRelativePath(relativePath)}`;
-}
 
 /**
  * Photos' album uploads (#6263), under `chapters/{chapterId}/photos/` with a

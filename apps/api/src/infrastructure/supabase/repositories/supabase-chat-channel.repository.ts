@@ -99,34 +99,8 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
     return rows;
   }
 
-  async findRoleGates(
-    chapterId: string,
-  ): Promise<{ id: string; required_permissions: string[] }[]> {
-    // Paged over the primary key: PostgREST caps a response at 1000 rows with
-    // no error, and a gate missed here is a permission string reissued to a
-    // role that then reads a channel nobody chose for it.
-    const rows = await fetchAllPages(
-      (from, to, withCount) =>
-        this.supabase
-          .from('chat_channels')
-          .select(
-            'id, required_permissions',
-            withCount ? { count: 'exact' } : undefined,
-          )
-          .eq('chapter_id', chapterId)
-          .eq('type', 'ROLE_GATED')
-          .order('id', { ascending: true })
-          .range(from, to),
-      { pageSize: 1000 },
-    );
-    return rows.map((row) => ({
-      id: row.id,
-      required_permissions: row.required_permissions ?? [],
-    }));
-  }
-
   /**
-   * Paged over a total order, like `findRoleGates`: PostgREST caps a
+   * Paged over a total order: PostgREST caps a
    * response at 1000 rows with no error, and a channel dropped here would be
    * left out of what the category editor says a save moves.
    */

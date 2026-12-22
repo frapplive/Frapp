@@ -25,7 +25,6 @@ This page replaced a 68,621-word spec in December 2026 (#8478). A line belongs h
   - The editor sees which channels follow a category. They are named if the editor can read them and only counted if not, because `channels:manage` doesn't open a channel.
   - A category's access change has no Undo, because sending the old list back would also move channels that match it now.
 - From a role's page, add the role only to channels that already have a list, because adding it to an open channel would close that channel to everyone else.
-- Keep the old-column trigger while the Discord importer still writes those columns.
 - Every chat and poll path authorizes through the one shared predicate, from a trusted DB lookup. It never trusts a chapter or channel id that the client sent.
 - Every service-role chat write, in any chat service added later too, checks channel access before writing. Knowing who the user is (from the JWT) is not enough.
 - `members:view` is the chat floor on every channel type. The predicate checks it itself, so push and AI catch-up skip a member who lacks it.
@@ -141,7 +140,7 @@ This page replaced a 68,621-word spec in December 2026 (#8478). A line belongs h
 - An update to a message outside the loaded window is never merged in, because the next page of older messages would then skip history.
 - Edit, delete, pin and unpin use the same channel-access check as reads. Being the sender is never enough on its own, so a removed member can't edit what they wrote. `channels:manage` counts only in the message's own chapter.
 - An officer removes a message in a channel they can't read only through an open report.
-- Delete clears the content but keeps `discord_import_id`, which the import purge selects on. Every read path redacts deleted messages through the shared reader, and a deleted message accepts no further writes.
+- Delete clears the content but keeps `discord_import_id`, the only record of which import a message came from. Every read path redacts deleted messages through the shared reader, and a deleted message accepts no further writes.
 - Delete doesn't remove reactions, votes, mentions, replies, a report's snapshot, or a push already delivered. A signed URL handed out before the delete works until it expires.
 - The deleted-messages route answers only for channels the caller can read now, so it can't be used to probe other channels.
 - Deleting a message deletes the notifications that quote it, in the same statement. An edit rewrites those notifications only for members who can still read the channel.
@@ -250,7 +249,7 @@ This page replaced a 68,621-word spec in December 2026 (#8478). A line belongs h
 
 ## Announcements
 - Announcement pushes are URGENT and bypass quiet hours, so only a PUBLIC, read-only channel counts as announcements.
-- Only the poll-expiry notice and the Discord importer may store a reply where the reader could not post. The notice quotes the poll rather than reposting its author's text under the system actor.
+- Only the poll-expiry notice may store a reply where the reader could not post. The notice quotes the poll rather than reposting its author's text under the system actor.
 
 ## Message persistence
 - A message reaches clients only by Realtime replicating its Postgres row. Never add a separate publish step.
@@ -282,30 +281,17 @@ This page replaced a 68,621-word spec in December 2026 (#8478). A line belongs h
 
 ## Imported archive messages
 
+The Discord import itself was removed on 2026-12-22 ([#8715](https://github.com/frapplive/Frapp/issues/8715)). What it brought in stays, under these rules:
+
 - Imported Discord history uses the same chat tables with `kind = 'imported'`, never a parallel schema, because search, links and permission checks must stay shared.
-- The bot path stores no per-chapter credential: one global bot token, and only a `guild_id` per chapter.
-- The bot is installed read-only (View Channels + Read Message History), never Manage Threads, because one shared token reaches every chapter's server.
-- The guild id comes only from the chapter's own connection, never from a caller or job row. Every channel is re-checked against it on every slice, and a mismatch fails the import rather than skipping the channel.
-- Connecting takes the guild from the token exchange, requires Manage Server, and revokes the user token without storing it. The callback binds nothing: only a chapter-scoped confirm links the server, because otherwise one chapter's officer could read another chapter's server.
-- The OAuth callback always redirects with a code from a closed set. It says "expired" only for a spent handshake, and never in a way that shows whether a state exists.
-- The upload path is always offered, because Discord may throttle the shared bot.
-- A cutoff can't change once the import starts, because otherwise channels would follow different rules.
-- One import per chapter, because re-importing doesn't deduplicate across imports. Deduplication is per channel, on `external_message_id`.
-- Nothing private in Discord becomes readable by the whole chapter by default. A channel that is private, of unknown privacy, or exported needs an explicit choice. Same as Discord can be narrower than Discord but never wider.
-- A merge takes the target's readers, so only a channel the scan saw as public merges by default, and never into a DM.
-- `channels:read:<name>` strings are never reissued, because that would open a channel to a role nobody chose. An import creates roles but never assigns anyone to them.
-- No import exists without consent being acknowledged.
-- When a merge target is deleted, the import stops rather than skipping it, so history never goes missing without someone choosing that.
-- The scan never probes a channel it already knows it can't read, because every refusal spends a rate-limit budget shared by all chapters.
-- The purge deletes only channels and categories the import created that are now empty, never a channel or category the chapter already had. *(SQL only, untested)*
-- Only import deletion and a report's release reap `chat-archive`. Report-held objects survive an import's deletion.
-- An import reads as deleted only when its status is `purged`, never from the message count.
+- `channels:read:<name>` strings are never reissued, because that would open a channel to a role nobody chose.
 - Imported authors never become `users` rows, because those would expose non-members in the roster, the directory and mentions.
 - Avatars are signed only from message ids within a channel, never from a path the caller sends, because `chat-archive` has no storage RLS.
 - Clients can never post `imported`. *(no test covers it)* Imported messages are never edited.
 - Imported messages never push, even when they mention someone, never arrive over Realtime (enforced by the RLS policy, which a publication filter can't do), never resolve mentions, and never take pin slots.
-- Reaction counts are kept, but who reacted is never stored or invented.
-- Discord mention tokens are rewritten at import time without keeping the original, so a delete really removes the words. Private channels read `#private-channel`, and inserted names are inert text.
+- Reaction counts are kept, but who reacted was never stored and is never invented.
+- Discord mention tokens were rewritten without keeping the original, so a delete really removes the words. Private channels read `#private-channel`, and inserted names are inert text.
+- Only a report's release reaps `chat-archive`.
 - Moderating an imported message isn't live. This is deliberate.
 
 ## Linking a member's Discord history

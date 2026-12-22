@@ -145,7 +145,7 @@ What the schema doesn't tell you:
 
 - There are two poll systems. `poll_votes` belongs to the old one, and a poll card's votes are rows in `chat_message_actions`: [`polls.md`](../behavior/polls.md). Reactions are split the same way, between `message_reactions` (old) and `chat_message_actions`.
 - `chat_messages.kind` has no database check. The allowed kinds are `CHAT_MESSAGE_KINDS`, kept in three places: `@repo/validation`, `chat.entity.ts` and `@repo/chat-core`. Change all three.
-- `chat_message_attachments.external_url` is always null for messages imported from Discord. Discord's links are signed and expire, and serving one would go around our private bucket. To find a file that failed to copy, use `discord_import_files`.
+- `chat_message_attachments.external_url` is always null for messages imported from Discord. Discord's links are signed and expire, and serving one would go around our private bucket. `discord_import_files` lists the files that failed to copy.
 - `client_message_id` and `external_message_id` stay separate columns. The first stops a retry from posting twice, and the second stops an import from doing so.
 
 ## 5.1 Repository Conventions

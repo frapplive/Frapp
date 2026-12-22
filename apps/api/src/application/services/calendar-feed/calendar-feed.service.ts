@@ -31,7 +31,7 @@ import { EventService } from '../event.service';
 import { TaskService } from '../task.service';
 import { RbacService } from '../rbac.service';
 import { memberAttendance } from '../event-role-targeting';
-import { apiBaseUrl } from '../discord-oauth.service';
+import { apiBaseUrl } from '#domain/utils/api-base-url';
 import { resolveAppOrigin } from '../../../infrastructure/email/invite-link.util';
 import { buildIcsCalendar, type IcsItem, type IcsWhen } from './ics';
 import { calendarFeedTokenKeyRing } from '../../../config/calendar-feed-config';

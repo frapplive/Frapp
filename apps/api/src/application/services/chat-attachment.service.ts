@@ -982,7 +982,7 @@ export class ChatAttachmentService {
    *
    * The reference guard is not defensive programming. `chat_message_attachments`
    * is unique on `(message_id, bucket, storage_path)` — per message — so two
-   * messages may legitimately point at one object: the Discord importer maps
+   * messages may legitimately point at one object: the Discord import mapped
    * every reference to a deduplicated export file onto the same object, and
    * `validateAttachmentInputs` checks only the channel prefix, so a client can
    * claim a path another message already uses (#1622). Without the check,

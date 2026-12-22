@@ -66,14 +66,6 @@ class AiReportsEchoController {
   }
 }
 
-@Controller('discord-imports')
-class DiscordImportsEchoController {
-  @Post()
-  size(@Body() body: { text?: string }): { length: number } {
-    return { length: body.text?.length ?? 0 };
-  }
-}
-
 /** Stands in for chat's send and form-answer routes (#3926). */
 @Controller('channels')
 class ChannelsEchoController {
@@ -127,7 +119,6 @@ async function createConfiguredEchoApp(
       EchoController,
       MeetingsEchoController,
       AiReportsEchoController,
-      DiscordImportsEchoController,
       ChannelsEchoController,
       BodiesController,
     ],
@@ -156,8 +147,8 @@ describe('configureApp', () => {
       await app.close();
     });
 
-    // A two-hour transcript as notes, a sealed Ask receipt, a batch of 500
-    // Discord upload paths: each passes Express's 100 KB default.
+    // A two-hour transcript as notes, a sealed Ask receipt: each passes
+    // Express's 100 KB default.
     it.each(LARGE_JSON_BODY_PATHS.filter((path) => !path.includes(':')))(
       'takes a body over 100 KB on %s',
       async (path) => {
@@ -173,7 +164,6 @@ describe('configureApp', () => {
       expect(LARGE_JSON_BODY_PATHS).toEqual([
         '/v1/meetings',
         '/v1/ai/reports',
-        '/v1/discord-imports',
         '/v1/channels/:id/messages',
         '/v1/channels/messages/:messageId/form-response',
       ]);

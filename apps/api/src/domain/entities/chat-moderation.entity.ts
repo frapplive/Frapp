@@ -124,9 +124,8 @@ export interface ChatMessageReport {
    * none, and for every report filed before the column existed.
    *
    * The files themselves are kept rather than copied. Until the report's
-   * release finishes ({@link evidence_released_at}), every purge skips the
-   * objects named here (the message delete and the Discord import's
-   * deletion), so a sender deleting a reported photo no longer destroys the
+   * release finishes ({@link evidence_released_at}), a message
+   * delete skips the objects named here, so a sender deleting a reported photo no longer destroys the
    * evidence with it. Once the report resolves, its objects are released:
    * deleted unless an undeleted message or another report still holds them.
    */

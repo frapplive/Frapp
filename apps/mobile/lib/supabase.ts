@@ -34,6 +34,35 @@ async function readChunkCount(key: string): Promise<number> {
   }
 }
 
+async function readStoredChunks(key: string): Promise<string | null> {
+  try {
+    const count = await readChunkCount(key);
+    if (count === 0) return null;
+
+    const chunks: string[] = [];
+    for (let index = 0; index < count; index += 1) {
+      const chunk = await SecureStore.getItemAsync(chunkKey(key, index));
+      // A missing chunk means the write was interrupted. Treat the whole
+      // value as absent rather than returning a truncated JSON blob.
+      if (chunk === null) return null;
+      chunks.push(chunk);
+    }
+    return chunks.join("");
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The session as last written in this process, which answers reads from the
+ * moment a write starts. supabase-js holds no lock, so a phone reopening with
+ * an expired token has its refresh saving the new session while its screen
+ * asks for one. Read from the chunks, a save in progress looks like "no
+ * session", and those requests went out with no token: the likely cause of
+ * FRAPP-API-E on 2026-12-22 (#8725). A key not written yet reads from storage.
+ */
+const latest = new Map<string, string | null>();
+
 /**
  * Session storage for supabase-js.
  *
@@ -45,25 +74,16 @@ async function readChunkCount(key: string): Promise<number> {
  */
 export const sessionStorageAdapter: SupportedStorage = {
   async getItem(key: string): Promise<string | null> {
-    try {
-      const count = await readChunkCount(key);
-      if (count === 0) return null;
-
-      const chunks: string[] = [];
-      for (let index = 0; index < count; index += 1) {
-        const chunk = await SecureStore.getItemAsync(chunkKey(key, index));
-        // A missing chunk means the write was interrupted. Treat the whole
-        // value as absent rather than returning a truncated JSON blob.
-        if (chunk === null) return null;
-        chunks.push(chunk);
-      }
-      return chunks.join("");
-    } catch {
-      return null;
+    if (!latest.has(key)) {
+      const stored = await readStoredChunks(key);
+      // Asked again, so a write that began during the read wins.
+      if (!latest.has(key)) return stored;
     }
+    return latest.get(key) ?? null;
   },
 
   async setItem(key: string, value: string): Promise<void> {
+    latest.set(key, value);
     const previousCount = await readChunkCount(key);
 
     const chunks: string[] = [];
@@ -95,6 +115,7 @@ export const sessionStorageAdapter: SupportedStorage = {
   },
 
   async removeItem(key: string): Promise<void> {
+    latest.set(key, null);
     const count = await readChunkCount(key);
     try {
       await SecureStore.deleteItemAsync(key);

@@ -217,7 +217,7 @@ function fixture(statements: string[]): { text: string; lineOf: number[] } {
 const AS_CONTROLLER = 'src/interface/controllers/act.controller.ts';
 const AS_DOMAIN = 'src/domain/utils/csv.ts';
 const AS_INFRASTRUCTURE =
-  'src/infrastructure/storage/supabase-archive-media-copier.service.ts';
+  'src/infrastructure/discord/discord-oauth-client.service.ts';
 const AS_GUARD = 'src/interface/guards/ai-enabled.guard.ts';
 
 const NEST_NOT_FOUND =

@@ -108,8 +108,8 @@ export type FetchHistoryPage = (
 
 /**
  * What a read throws when the server holds no message by its `since` id in
- * that channel (#2807): one hard-deleted since the client stored it (the
- * Discord import purge), or another channel's message. Told apart from the
+ * that channel (#2807): one hard-deleted since the client stored it, or
+ * another channel's message. Told apart from the
  * route's other 404, a channel the viewer can't read, by its code, so a
  * caller can drop the id and read the newest page instead.
  */

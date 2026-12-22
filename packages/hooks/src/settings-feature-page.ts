@@ -127,8 +127,8 @@ export function featureTabOpen(tab: FeatureTab, on: boolean): boolean {
 
 /**
  * Settings › Chapter › Chat's own words (3F7, #7449), on web and the phone:
- * chat admin moved here (channels, the report queue), with Birthday posts and
- * Discord import beside them.
+ * chat admin moved here (channels, the report queue), with Birthday posts
+ * beside them.
  */
 export const CHAPTER_CHAT_WORDS = {
   channels: "Channels",
@@ -146,10 +146,5 @@ export const CHAPTER_CHAT_WORDS = {
   dismiss: "Dismiss",
   markActioned: "Mark actioned",
   remove: "Remove",
-  discordImport: "Discord import",
-  /** The import's view, opened from its row (P3HDiscord, #7697). */
-  discordImportTitle: "Import from Discord",
-  /** The phone's Discord import row: the import runs on the web. */
-  onWeb: "On the web",
   birthdayFailed: "Couldn't load the channels.",
 } as const;
