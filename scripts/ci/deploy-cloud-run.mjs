@@ -34,6 +34,11 @@
 // something to roll back to. The tag has no balancer route, so it opens no
 // public address, unlike `candidate`.
 //
+// A service nothing watches (`watchMinutes` 0 in .github/environments.json,
+// staging since #7643) carries no such tag, and a deploy drops one it finds:
+// no watch would ever move it, so it would hold one ageing build, which every
+// migration is rehearsed against (live-api-image.mjs), for good.
+//
 // ── Minimum instances are the service's, not the revision's (#7641) ─────────
 // A service-level minimum is divided among the revisions that take traffic,
 // so a revision kept only for its `known-good` tag runs nothing and costs
@@ -66,8 +71,9 @@
 //
 // Env inputs (all required): GCP_PROJECT_ID, GCP_REGION, CLOUD_RUN_SERVICE,
 // CLOUD_RUN_RUNTIME, CLOUD_RUN_DEPLOYER, CLOUD_RUN_PROVIDER,
-// CLOUD_RUN_MIN_INSTANCES, CLOUD_RUN_MAX_INSTANCES, API_HEALTHCHECK_URL (the
-// API's public `/health`, from Infisical), IMAGE_REF (a digest reference), DEPLOY_SHA,
+// CLOUD_RUN_MIN_INSTANCES, CLOUD_RUN_MAX_INSTANCES, API_WATCH_MINUTES (0 when
+// nothing watches the service), API_HEALTHCHECK_URL (the API's public
+// `/health`, from Infisical), IMAGE_REF (a digest reference), DEPLOY_SHA,
 // ENV_BASELINE (the names recorded before the Infisical injection), and, for
 // the walk, SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (Infisical's too). Optional: SERVICE_LABEL, GITHUB_OUTPUT (gets `url=`
 // and `revision=`).
@@ -267,12 +273,13 @@ function knownGoodTarget(knownGood, servingRevisions) {
 /**
  * Traffic for the write that creates the new revision: unchanged, with the new
  * revision tagged and at 0, or straight to it when nothing serves yet. The
- * `known-good` tag stays on (or, the first time, goes on) its revision.
+ * `known-good` tag stays on (or, the first time, goes on) its revision, and
+ * comes off a service that isn't `watched`.
  */
-export function trafficForDeploy(existing, newRevision) {
+export function trafficForDeploy(existing, newRevision, { watched }) {
   const serving = servingTargets(existing);
   if (serving.length === 0) return [{ type: LATEST, percent: 100 }];
-  const knownGood = knownGoodFor(existing);
+  const knownGood = watched ? knownGoodFor(existing) : null;
   return [
     ...serving.map(({ revision, percent }) => ({
       type: REVISION,
@@ -294,17 +301,6 @@ export function trafficForPromotion(traffic, revision) {
   ];
 }
 
-/**
- * Where the instance bounds go (#7641): the minimum on the service, so it
- * follows traffic and a revision kept only for its `known-good` tag runs no
- * instance; the maximum on each revision, the bound each one may scale to.
- * The API watch drill (api-watch-drill.mjs) writes its service through this
- * too, so its check of an idle revision tests the deploy's own split.
- */
-export function scalingFor({ minInstances, maxInstances }) {
-  return { service: { minInstanceCount: minInstances }, template: { maxInstanceCount: maxInstances } };
-}
-
 /** The service as the deploy owns it. */
 export function buildService({ runtimeAccount, image, revision, sha, minInstances, maxInstances, secrets, traffic }) {
   return {
@@ -314,12 +310,15 @@ export function buildService({ runtimeAccount, image, revision, sha, minInstance
     // The API does its own auth; this lets the balancer's callers in without
     // an allUsers binding, which the organization's sharing policy would refuse.
     invokerIamDisabled: true,
-    scaling: scalingFor({ minInstances, maxInstances }).service,
+    // The minimum is the service's, so it follows traffic and a revision kept
+    // only for its `known-good` tag runs no instance; the maximum is each
+    // revision's, the bound each one may scale to (#7641).
+    scaling: { minInstanceCount: minInstances },
     template: {
       revision,
       labels: { commit: sha.toLowerCase() },
       serviceAccount: runtimeAccount,
-      scaling: scalingFor({ minInstances, maxInstances }).template,
+      scaling: { maxInstanceCount: maxInstances },
       containers: [
         {
           name: "api",
@@ -424,6 +423,7 @@ export async function deployCloudRun({
   provider,
   minInstances,
   maxInstances,
+  watched,
   image,
   sha,
   healthUrl,
@@ -465,7 +465,7 @@ export async function deployCloudRun({
   // hasn't written yet (api-watch.mjs).
   for (let attempt = 1; ; attempt += 1) {
     existing = await getService({ name, token, fetchImpl });
-    traffic = trafficForDeploy(existing, revision);
+    traffic = trafficForDeploy(existing, revision, { watched });
     guarded = traffic.length > 1;
     if (guarded && attempt === 1) {
       const host = new URL(candidateUrl).hostname;
@@ -549,6 +549,7 @@ async function main() {
     provider: requireEnv("CLOUD_RUN_PROVIDER"),
     minInstances: wholeNumber("CLOUD_RUN_MIN_INSTANCES"),
     maxInstances: wholeNumber("CLOUD_RUN_MAX_INSTANCES"),
+    watched: wholeNumber("API_WATCH_MINUTES") > 0,
     image,
     sha: requireEnv("DEPLOY_SHA"),
     healthUrl: requireEnv("API_HEALTHCHECK_URL"),

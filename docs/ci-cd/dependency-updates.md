@@ -97,6 +97,5 @@ A green pull request proves little here. The audit doesn't cover actions, and ac
 - Read the upstream diff of a third-party action before merging, `Infisical/secrets-action` above all, because it handles secrets.
 - An `Infisical/secrets-action` bump also changes the commit SHA and version in `scripts/ci/__tests__/infisical-secrets-action.test.mjs`.
 - `actions/*` are pinned to a major tag, so their minor releases arrive with no pull request.
-- `scripts/ci/drill/Dockerfile` is built only by the API watch drill (`api-watch-drill.yml`), which a person starts, so a bad base image there shows up only then.
 - Move a Node major by hand, with `.nvmrc`.
 - Move `electron-builder` by hand in `tools/desktop-release` and in the two `dist` scripts of `apps/desktop/package.json`, in the same pull request.
