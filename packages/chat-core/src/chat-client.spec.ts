@@ -247,6 +247,30 @@ describe("unreact", () => {
     };
   }
 
+  it("waits for the apps' hold before the direct delete, and puts the reaction back when it is refused (#8691)", async () => {
+    const supabase = buildSupabase(null);
+    let refuse!: (reason: Error) => void;
+    const ctx = buildCtx({
+      supabase: supabase as unknown as ChatActionContext["supabase"],
+      holdDirectWrite: () =>
+        new Promise<void>((_, reject) => {
+          refuse = reject;
+        }),
+      onError,
+    });
+    const done = unreact(ctx, {
+      channelId: "channel-1",
+      messageId: "message-1",
+      emoji: "\u{1F44D}",
+    });
+    await Promise.resolve();
+    expect(supabase.from).not.toHaveBeenCalled();
+    refuse(new Error("refused"));
+    await done;
+    expect(supabase.from).not.toHaveBeenCalled();
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
   it("calls neither toast nor onError on success", async () => {
     const ctx = buildCtx({
       supabase: buildSupabase(null) as unknown as ChatActionContext["supabase"],

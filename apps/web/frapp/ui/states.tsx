@@ -15,15 +15,20 @@ import { S } from "./symbol";
  * Inside a Group it reads as the group's only row. Changed in #8480 by stitch,
  * 2026-12-20 (Paul's ask of 2026-12-20): the one exception is an empty day in
  * Month's side pane (`DayPane`), which draws `DayArt` above the line.
+ *
+ * `waiting`: whether there is nothing isn't known yet, so a bar stands in the
+ * line's own height instead of the words.
  */
 export function EmptyLine({
   action,
   className,
+  waiting = false,
   children,
 }: {
   /** The first action, as a `LinkButton`: "Give a task". */
   action?: ReactNode;
   className?: string;
+  waiting?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -33,8 +38,18 @@ export function EmptyLine({
         className,
       )}
     >
-      {children}
-      {action}
+      {waiting ? (
+        <>
+          <SkeletonLine />
+          {/* The words' own height, so they land without moving anything. */}
+          {"\u00a0"}
+        </>
+      ) : (
+        <>
+          {children}
+          {action}
+        </>
+      )}
     </p>
   );
 }

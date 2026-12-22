@@ -5,12 +5,13 @@ import {
   readChapterAccent,
   type ChapterAccentRoles,
 } from "@repo/chapter-theme/accent-vars";
+import { useKeptShell, useWhileOut } from "./kept-shell";
 import { useCurrentChapter } from "./use-chapters";
 
 /**
  * The active chapter's colour, as the seven roles the new UI paints with, or
  * `null` when the chapter has no whole palette stored (or none is loaded
- * yet). A caller falls back to its tokens' default, the house gold run
+ * yet, and this device kept none: `useKeptShell`). A caller falls back to its tokens' default, the house gold run
  * through the same engine.
  *
  * The phone's provider reads it (#6446), so the phone parses no
@@ -26,7 +27,11 @@ import { useCurrentChapter } from "./use-chapters";
  * colour changes.
  */
 export function useChapterAccent(): ChapterAccentRoles | null {
-  const palette = useCurrentChapter().data?.theme_palette;
+  const chapter = useCurrentChapter();
+  const kept = useWhileOut(chapter, useKeptShell()?.chapter);
+  const palette = chapter.data
+    ? chapter.data.theme_palette
+    : kept?.theme_palette;
   return useMemo(() => readChapterAccent(palette), [palette]);
 }
 

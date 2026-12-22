@@ -73,6 +73,12 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     retry: vi.fn(),
   }),
 }));
+vi.mock("@repo/hooks/shell-look", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/shell-look")>()),
+  useShellLook: () => ({
+    access: { permissions: ["events:create", "members:view", "tasks:manage"] },
+  }),
+}));
 vi.mock("@repo/hooks/calendar-task-view", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/calendar-task-view")>()),
   useCalendarTaskView: () => ({

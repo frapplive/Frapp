@@ -137,6 +137,12 @@ export interface ChatActionContext {
    * subscriptions wired elsewhere.
    */
   supabase: SupabaseClient;
+  /**
+   * What a write made straight through `supabase` waits for, or null to go
+   * now: the apps' hold while the access check is out (`access-hold.ts` in
+   * `@repo/hooks`, #8691). `apiClient` applies it to its own calls.
+   */
+  holdDirectWrite?: () => Promise<void> | null;
   /** App user id of the viewer. `null` is a hard guard: no writes without identity. */
   userId: string | null;
   /**
@@ -1233,6 +1239,7 @@ export async function unreact(
   );
 
   try {
+    await ctx.holdDirectWrite?.();
     const { error } = await ctx.supabase
       .from("chat_message_actions")
       .delete()

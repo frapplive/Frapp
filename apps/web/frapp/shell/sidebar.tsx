@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { useNowOrNext } from "@repo/hooks/now-or-next";
+import { useShellLook } from "@repo/hooks/shell-look";
 import { useChatTabCounts, useDueTaskCount } from "@repo/hooks/tab-counts";
 import {
   CHANNEL_LIST_WORDS,
@@ -110,7 +111,9 @@ export function Sidebar({
   // Direct conversations with something new, and the member's own tasks
   // overdue or due today: the phone's Messages and Calendar tabs' counts
   // (#8300).
-  const { access, places } = useShellAccess();
+  const { places } = useShellAccess();
+  // As this browser last saw them until the live answers land (#8691).
+  const { access } = useShellLook();
   const messagesCount = useChatTabCounts().conversations;
   const dueCount = useDueTaskCount({ enabled: places.has("calendar") });
   const { rows, more } = useSidebarRows();

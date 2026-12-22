@@ -5,6 +5,7 @@ import { usePathname, type ErrorBoundaryProps } from "expo-router";
 import { createReportOnce } from "@repo/observability";
 import { FRAPP_ERROR_WORDS } from "@repo/validation";
 import { GateFrame } from "../gate/gate-frame";
+import { UntilChecked } from "../gate/until-checked";
 import { size } from "../theme";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
@@ -25,6 +26,9 @@ import { ErrorCard } from "../ui/states";
  * route; the fallback clears when the screen is opened for something else
  * or the member leaves it. `FrappLayoutError` is the stack's layout itself
  * failing, drawn in place of the layout.
+ *
+ * The same layouts hold a screen with no kept copy to its still shape until
+ * the access check passes (`UntilChecked`, #8691).
  */
 /** Which boundary caught it, as the `error_boundary` tag. */
 type FrappBoundaryKind = "frapp-layout" | "frapp-screen" | "frapp-tab";
@@ -125,7 +129,9 @@ function boundaryFor(
       kind={kind}
       navigation={navigation}
     >
-      {children}
+      <UntilChecked route={route.name} pushed={kind === "frapp-screen"}>
+        {children}
+      </UntilChecked>
     </FrappScreenBoundary>
   );
 }
@@ -153,7 +159,10 @@ type BoundaryState = { failed: boolean };
  * A class because only a class catches a render error. `failed` stands on
  * its own so a thrown `undefined` still shows the fallback.
  */
-export class FrappScreenBoundary extends Component<BoundaryProps, BoundaryState> {
+export class FrappScreenBoundary extends Component<
+  BoundaryProps,
+  BoundaryState
+> {
   state: BoundaryState = { failed: false };
 
   private unsubscribe: (() => void) | null = null;
@@ -186,7 +195,11 @@ export class FrappScreenBoundary extends Component<BoundaryProps, BoundaryState>
   componentDidUpdate(prev: BoundaryProps, prevState: BoundaryState): void {
     // Only a fallback already showing resets: the commit that caught a throw
     // from new params would otherwise render the failure straight back.
-    if (prevState.failed && this.state.failed && prev.resetKey !== this.props.resetKey) {
+    if (
+      prevState.failed &&
+      this.state.failed &&
+      prev.resetKey !== this.props.resetKey
+    ) {
       this.retry();
     }
   }

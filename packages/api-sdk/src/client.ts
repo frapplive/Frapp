@@ -98,6 +98,14 @@ export interface FrappClientConfig {
    * member saw sits beside the presses that led to it.
    */
   onFailedRequest?: (failure: FailedRequest) => void;
+  /**
+   * What a call to `route` waits for, or null when it may go now: asked
+   * before it is sent, and again before its answer is handed over. The apps
+   * hold everything but the access check's own reads while they draw a saved
+   * copy (`access-hold.ts` in `@repo/hooks`, #8691). A call that waits longer
+   * than its own limit fails as timed out.
+   */
+  holdFor?: (route: string) => Promise<void> | null;
 }
 
 /** One failed call, as {@link FrappClientConfig.onFailedRequest} hears it. */
@@ -380,17 +388,36 @@ export const createFrappClient = (config: FrappClientConfig) => {
   >;
   for (const name of REQUEST_METHODS) {
     const call = methods[name];
+    const held = async (route: string, wait: Promise<void>) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timedOut = new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new RequestTimeoutError()),
+          config.requestTimeoutMs ?? requestTimeoutMs(name, route),
+        );
+      });
+      try {
+        await Promise.race([wait, timedOut]);
+      } finally {
+        clearTimeout(timer);
+      }
+    };
     methods[name] = async (...args) => {
+      const route = typeof args[0] === "string" ? args[0] : "";
       const told = (status: number | null, code: string | null) =>
         config.onFailedRequest?.({
-          route: typeof args[0] === "string" ? args[0] : "",
+          route,
           method: name.toUpperCase(),
           status,
           code,
         });
       let result: CallResult;
       try {
+        const before = config.holdFor?.(route);
+        if (before) await held(route, before);
         result = await call(...args);
+        const after = config.holdFor?.(route);
+        if (after) await held(route, after);
       } catch (error) {
         // openapi-fetch parses only a 2xx body without a guard (an error
         // body's parse is caught), so this is an answer that arrived cut off.

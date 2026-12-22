@@ -110,12 +110,15 @@ export function ScheduleDayView({
   overdue,
   onOverdue,
   empty,
+  waiting = false,
 }: {
   entry: ScheduleDay;
   overdue?: { count: number; line: string } | null;
   onOverdue?: () => void;
   /** What an empty day says, or nothing to leave it out. */
   empty?: string;
+  /** The day's tasks aren't read yet, so an empty day doesn't say it is. */
+  waiting?: boolean;
 }) {
   const names = useMemberDisplayNames();
   // An event row's long press is the event's own ⋯ (#7897), as web's right
@@ -161,7 +164,7 @@ export function ScheduleDayView({
         </Group>
       ) : birthdays.length === 0 && empty ? (
         <Group>
-          <EmptyLine line={empty} />
+          <EmptyLine line={empty} waiting={waiting} />
         </Group>
       ) : null}
     </DaySection>
@@ -178,12 +181,15 @@ export function ScheduleView({
   earlier,
   overdue,
   required,
+  waiting,
   onOverdue,
 }: {
   days: readonly ScheduleDay[];
   earlier: readonly ScheduleDay[];
   overdue: { count: number; line: string } | null;
   required: boolean;
+  /** The tasks aren't read yet (`tasksLoading`). */
+  waiting: boolean;
   onOverdue: () => void;
 }) {
   if (required && days.length === 0 && earlier.length === 0) {
@@ -198,6 +204,7 @@ export function ScheduleView({
           overdue={index === 0 ? overdue : null}
           onOverdue={onOverdue}
           empty={index === 0 ? CALENDAR_WORDS.nothingToday : undefined}
+          waiting={waiting}
         />
       ))}
       {earlier.length > 0 ? (

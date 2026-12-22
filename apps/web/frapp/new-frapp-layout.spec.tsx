@@ -1,10 +1,5 @@
 // @vitest-environment jsdom
-import {
-  createContext,
-  useEffect,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, useEffect, useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -71,6 +66,11 @@ vi.mock("@/lib/stores/role-preview-store", () => ({
 
 vi.mock("@/lib/auth/select-chapter", () => ({
   useSelectChapter: () => vi.fn(async () => true),
+}));
+
+// The member the gate files its kept copy under (#8691); this browser kept none.
+vi.mock("@/lib/auth/use-auth-user-id", () => ({
+  useAuthUserId: () => "auth-1",
 }));
 
 vi.mock("@/lib/desktop/desktop-runtime", () => ({
@@ -193,11 +193,13 @@ function makeFakeSupabase() {
         topic: `realtime:${topic}`,
         state: "closed",
         on: vi.fn(() => ch),
-        subscribe: vi.fn((handler?: (status: "SUBSCRIBED" | "CLOSED") => void) => {
-          if (handler) cb = handler;
-          ch.state = "joining";
-          return ch;
-        }),
+        subscribe: vi.fn(
+          (handler?: (status: "SUBSCRIBED" | "CLOSED") => void) => {
+            if (handler) cb = handler;
+            ch.state = "joining";
+            return ch;
+          },
+        ),
         send: vi.fn(),
         track: vi.fn(),
         untrack: vi.fn(),
@@ -326,7 +328,12 @@ function RealChatChannelHarness({
 
   useEffect(() => {
     if (!prefetchFirst) return;
-    prefetchConversationMessages(currentQueryClient, client, channelId, "user-1");
+    prefetchConversationMessages(
+      currentQueryClient,
+      client,
+      channelId,
+      "user-1",
+    );
     const timer = setTimeout(() => setMountThread(true), 20);
     return () => clearTimeout(timer);
   }, [prefetchFirst, client, channelId]);
@@ -447,16 +454,16 @@ describe("NewFrappLayout cold-load batching and fail-closed gates", () => {
 
     const urls = urlsOf(fetchMock);
     // The preview switch is gone since the flip (#6460): never read.
-    expect(urls.some((u) => u.startsWith("/v1/users/me/new-frapp"))).toBe(false);
+    expect(urls.some((u) => u.startsWith("/v1/users/me/new-frapp"))).toBe(
+      false,
+    );
     // Exactly 2 parallel GET /v1/bootstrap calls in wave 1 (shell layer + page layer).
     expect(bootstrapIncludes).toHaveLength(2);
 
     const shellLayer = bootstrapIncludes.find((inc) =>
       inc.includes("legal_acceptance"),
     );
-    const pageLayer = bootstrapIncludes.find((inc) =>
-      inc.includes("channels"),
-    );
+    const pageLayer = bootstrapIncludes.find((inc) => inc.includes("channels"));
     expect(shellLayer).toBeDefined();
     expect(pageLayer).toBeDefined();
 
@@ -574,10 +581,9 @@ describe("NewFrappLayout cold-load batching and fail-closed gates", () => {
 
   it("coordinates prefetched /open with real useChatChannel and chatRealtime: 1 /open, 0 side reads, hasOlder false, and 0 redundant backfill on live inbox", async () => {
     const { supabase, channels } = makeFakeSupabase();
-    const backfill = vi.fn(async (): Promise<RawChatMessage[]> => []) as ReturnType<
-      typeof vi.fn
-    > &
-      BackfillFetcher;
+    const backfill = vi.fn(
+      async (): Promise<RawChatMessage[]> => [],
+    ) as ReturnType<typeof vi.fn> & BackfillFetcher;
     chatRealtime.configure({
       queryClient: currentQueryClient,
       supabase,
@@ -720,12 +726,16 @@ describe("NewFrappLayout cold-load batching and fail-closed gates", () => {
       urls.filter((u) => u === "/v1/channels/chan-slow/open"),
     ).toHaveLength(1);
     expect(urls.some((u) => u === "/v1/channels/chan-slow")).toBe(false);
-    expect(urls.some((u) => u === "/v1/channels/chan-slow/members")).toBe(false);
+    expect(urls.some((u) => u === "/v1/channels/chan-slow/members")).toBe(
+      false,
+    );
   });
 
   it("garbage-collects an unobserved prefetched conversation after CHANNEL_OPEN_HOLD_MS instead of pinning it stale", async () => {
     vi.useFakeTimers();
-    const fetchMock = vi.fn(async () => json(makeChannelOpenBody("chan-ephemeral")));
+    const fetchMock = vi.fn(async () =>
+      json(makeChannelOpenBody("chan-ephemeral")),
+    );
     vi.stubGlobal("fetch", fetchMock);
 
     const client = createFrappClient({

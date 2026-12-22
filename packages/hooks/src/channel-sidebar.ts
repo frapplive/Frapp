@@ -584,6 +584,22 @@ export function foldAllWrites({
     );
 }
 
+/**
+ * Whether the list waits before it draws: a filter is on and what it reads is
+ * still on its way. Drawing first would show every channel, then take rows
+ * away under the member's pointer. A read that failed doesn't wait: the filter
+ * then hides nothing.
+ */
+export function filtersWait(
+  filters: SidebarFilters,
+  reads: { counts: { isPending: boolean }; levels: { isPending: boolean } },
+): boolean {
+  return (
+    (filters.unreadOnly && reads.counts.isPending) ||
+    (filters.hideMuted && reads.levels.isPending)
+  );
+}
+
 // ── Copy ─────────────────────────────────────────────────────────────────────
 //
 // One wording for both clients. "Pin to top" rather than a bare "Pin": the

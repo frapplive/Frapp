@@ -1,11 +1,8 @@
 import { useMemo } from "react";
 import { useCurrentChapter, useMyPermissions } from "@repo/hooks";
-import {
-  isTenantKind,
-  shellPlaces,
-  type ShellAccess,
-  type ShellPlace,
-} from "@repo/validation";
+import type { KeptChapter } from "@repo/hooks/kept-shell";
+import { shellLook } from "@repo/hooks/shell-look";
+import type { ShellAccess, ShellPlace } from "@repo/validation";
 
 /** The open chapter, as far as the shell reads it. */
 export type ShellChapter = {
@@ -32,19 +29,17 @@ export function useShellAccess(): {
 } {
   const chapter = useCurrentChapter().data as ShellChapter | undefined;
   const granted = useMyPermissions().data?.permissions;
-  const permissions = Array.isArray(granted)
-    ? (granted as readonly string[])
-    : undefined;
-  const enabledModules = chapter?.enabled_modules;
-  const kind = isTenantKind(chapter?.kind) ? chapter.kind : undefined;
   return useMemo(() => {
-    const access: ShellAccess = { permissions, enabledModules, kind };
+    const { access, places } = shellLook(
+      chapter as KeptChapter | undefined,
+      granted,
+    );
     return {
       chapter,
-      permissions,
+      permissions: access.permissions ?? undefined,
       access,
-      places: shellPlaces(access),
-      council: kind === "council",
+      places,
+      council: access.kind === "council",
     };
-  }, [chapter, permissions, enabledModules, kind]);
+  }, [chapter, granted]);
 }

@@ -1,0 +1,103 @@
+import type { QueryKey } from "@tanstack/react-query";
+import { alumniRoleIdOf } from "@repo/validation";
+import { pickFields } from "./kept-rows";
+import type { KeptShellPartName } from "./kept-shell";
+import { accessibleChaptersKey, currentChapterQueryKey } from "./use-chapters";
+import { categoriesQueryKey } from "./use-chat";
+import { chatSidebarKeys } from "./use-chat-sidebar";
+import { eventsQueryKey, keptEventList } from "./use-events";
+import { rosterQueryKey } from "./use-members";
+import { rolesQueryKey } from "./use-roles";
+import { myPermissionsQueryKey } from "./use-user";
+
+/**
+ * The reads a device keeps for its next visit (`kept-shell.ts`), one list for
+ * web's shell cache (`apps/web/lib/shell-cache/`) and the phone's kept rows
+ * (`apps/mobile/lib/launch/kept-shell.ts`), which each bring their own
+ * storage.
+ */
+
+/** One read whose last answer is kept. */
+export interface KeptShellPart {
+  name: KeptShellPartName;
+  /** The key the reading hook uses, for this chapter. */
+  key: (chapterId: string) => QueryKey;
+  /** The part of the answer worth keeping, or undefined for none. */
+  keep: (data: unknown, chapterId: string) => unknown;
+}
+
+function keptChapter(data: unknown): unknown {
+  const row = pickFields(data, [
+    "name",
+    "logo_url",
+    "branding",
+    "theme_palette",
+    "enabled_modules",
+    "kind",
+  ]);
+  return typeof row?.name === "string" ? row : undefined;
+}
+
+/** The member's own roles in this chapter, which decide what is theirs on the Calendar. */
+function keptRoles(data: unknown, chapterId: string): unknown {
+  if (!Array.isArray(data)) return undefined;
+  const membership = (
+    data as { chapter_id?: unknown; role_ids?: unknown }[]
+  ).find((row) => row?.chapter_id === chapterId);
+  return Array.isArray(membership?.role_ids) ? membership.role_ids : undefined;
+}
+
+/** Headings only: not who may see or post, which decide things. */
+function keptCategories(data: unknown): unknown {
+  if (!Array.isArray(data)) return undefined;
+  return data.map(
+    (row: unknown) => pickFields(row, ["id", "name", "display_order"]) ?? {},
+  );
+}
+
+function keptArrangement(data: unknown): unknown {
+  const row = pickFields(data, [
+    "pinned_channel_ids",
+    "collapsed_sections",
+    "unread_only",
+    "hide_muted",
+  ]);
+  return Array.isArray(row?.pinned_channel_ids) &&
+    Array.isArray(row.collapsed_sections)
+    ? row
+    : undefined;
+}
+
+export const KEPT_SHELL_PARTS: readonly KeptShellPart[] = [
+  {
+    name: "roster",
+    key: rosterQueryKey,
+    keep: (data) => (Array.isArray(data) ? data : undefined),
+  },
+  {
+    name: "permissions",
+    key: myPermissionsQueryKey,
+    keep: (data) => {
+      const list = (data as { permissions?: unknown } | null)?.permissions;
+      return Array.isArray(list) ? list : undefined;
+    },
+  },
+  { name: "chapter", key: currentChapterQueryKey, keep: keptChapter },
+  { name: "events", key: eventsQueryKey, keep: keptEventList },
+  { name: "roles", key: accessibleChaptersKey, keep: keptRoles },
+  // Which role is the alumni one: an alumnus is held to fewer events.
+  {
+    name: "alumni",
+    key: rolesQueryKey,
+    keep: (data) =>
+      Array.isArray(data) ? (alumniRoleIdOf(data) ?? null) : undefined,
+  },
+  // The channel list's headings, and the member's own pins and folds, so the
+  // kept channels stand where the live ones will.
+  { name: "categories", key: categoriesQueryKey, keep: keptCategories },
+  {
+    name: "arrangement",
+    key: (chapterId) => chatSidebarKeys.chapter(chapterId),
+    keep: keptArrangement,
+  },
+];

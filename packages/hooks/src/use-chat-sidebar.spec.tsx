@@ -10,6 +10,7 @@ import {
   useSidebarPreferencesRefetch,
   type ChatSidebar,
 } from "./use-chat-sidebar";
+import { KeptShellContextProvider, keptShellFrom } from "./kept-shell";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
 const CHAPTER = "chapter-1";
@@ -120,6 +121,30 @@ describe("useSidebarPreferences", () => {
     });
   });
 
+  it("is the one this device kept while the read is out, and the live one after (#8691)", async () => {
+    const answer = deferred<{ data: ChatSidebar; error: null }>();
+    const { Wrapper } = setup({ GET: () => answer.promise });
+    const kept = keptShellFrom(
+      (part) =>
+        part === "arrangement"
+          ? { ...stored, collapsed_sections: ["kept"] }
+          : undefined,
+      null,
+    );
+    const { result } = renderHook(() => useSidebarPreferences(), {
+      wrapper: ({ children }) => (
+        <KeptShellContextProvider value={kept}>
+          <Wrapper>{children}</Wrapper>
+        </KeptShellContextProvider>
+      ),
+    });
+    expect([...result.current.collapsed]).toEqual(["kept"]);
+    await act(async () => answer.resolve({ data: stored, error: null }));
+    await waitFor(() =>
+      expect([...result.current.collapsed]).toEqual(["direct"]),
+    );
+  });
+
   it("maps the stored arrangement", async () => {
     const GET = vi.fn().mockResolvedValue({ data: stored, error: null });
     const { Wrapper } = setup({ GET });
@@ -181,6 +206,42 @@ describe("sidebar writes", () => {
     ).toEqual(["social", "general"]);
     // A lone write's answer is the whole arrangement: no second round trip.
     expect(GET).not.toHaveBeenCalled();
+  });
+
+  it("folds the kept arrangement at once while the read is out (#8691)", async () => {
+    const answer = deferred<{ data: ChatSidebar; error: null }>();
+    const { Wrapper } = setup({
+      GET: () => new Promise(() => {}),
+      PUT: () => answer.promise,
+    });
+    const kept = keptShellFrom(
+      (part) => (part === "arrangement" ? stored : undefined),
+      null,
+    );
+    const { result } = renderHook(
+      () => ({
+        shown: useSidebarPreferences(),
+        fold: useSetSidebarSectionCollapsed(),
+      }),
+      {
+        wrapper: ({ children }) => (
+          <KeptShellContextProvider value={kept}>
+            <Wrapper>{children}</Wrapper>
+          </KeptShellContextProvider>
+        ),
+      },
+    );
+    act(() =>
+      result.current.fold.mutate({ sectionKey: "channels", collapsed: true }),
+    );
+    await waitFor(() =>
+      expect([...result.current.shown.collapsed]).toEqual([
+        "direct",
+        "channels",
+      ]),
+    );
+    expect(result.current.shown.pinnedIds.has("general")).toBe(true);
+    expect(result.current.fold.isPending).toBe(true);
   });
 
   it("unpins with DELETE", async () => {

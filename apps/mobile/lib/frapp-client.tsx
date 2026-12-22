@@ -7,6 +7,7 @@ import {
   PermissionPreviewProvider,
   memberAvatarPaintByHue,
 } from "@repo/hooks";
+import { accessHoldFor } from "@repo/hooks/access-hold";
 import {
   activePreview,
   refuseWritesWhilePreviewing,
@@ -148,6 +149,9 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
       // Every failed call is recorded beside the presses that led to it
       // (#8313): its route pattern, status and error code, never its data.
       onFailedRequest: recordFailedRequest,
+      // While a saved copy is drawn and the access check is out, only the
+      // check's own reads go (#8691).
+      holdFor: accessHoldFor,
     });
     // "View as a role" (#4072, #7552) is for looking: while it runs, a write
     // the officer starts is answered here with a refusal the error map words

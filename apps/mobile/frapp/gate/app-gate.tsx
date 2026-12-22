@@ -14,6 +14,12 @@ import {
   type AppGateVerdict,
 } from "@repo/hooks";
 import {
+  GateOpenProvider,
+  lostTheChapter,
+  useKeptGate,
+} from "@repo/hooks/kept-gate";
+import { useKeptShell } from "@repo/hooks/kept-shell";
+import {
   APP_GATE_WORDS,
   NO_ACCESS_WORDS,
   SHELL_WORDS,
@@ -21,6 +27,7 @@ import {
   owesRealName,
 } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
+import { useKeptCopy } from "@/lib/launch/kept-shell-provider";
 import {
   CHOOSE_CHAPTER_PATH,
   JOIN_FLOW_PATH,
@@ -37,6 +44,7 @@ import { LoadingScreen } from "../shell/loading-screen";
 import { size, space } from "../theme";
 import { Button } from "../ui/button";
 import { ErrorCard } from "../ui/states";
+import { dismissToast, errorToast } from "../ui/toast";
 import { GateFrame } from "./gate-frame";
 import { useRolePreview } from "@/lib/role-preview-store";
 
@@ -62,7 +70,14 @@ const LEAVES_TO: Partial<Record<AppGateVerdict, string>> = {
  * the account is known to be in a chapter, to have agreed to the current
  * Terms, to hold a role that grants something, and to have finished
  * joining. The rule is `resolveAppGate` in `@repo/hooks`, the one web's
- * gate reads, and the children mount only on `open`.
+ * gate reads.
+ *
+ * A member this phone opened the app for before gets their own app at once,
+ * drawn from what it kept (#8691; Paul, 2026-12-22), as web's gate does and
+ * by the same hook (`useKeptGate`): it shows only what they already saw
+ * here, nothing new loads until the check passes, and a member who has lost
+ * the chapter has the copy deleted. Which screens have a kept copy is asked
+ * per screen (`UntilChecked`).
  *
  * Today's phone asks three of these from its root
  * (`useOnboardingRedirect`), draws the screen first and redirects once a
@@ -103,6 +118,15 @@ export function AppGate({ children }: { children: ReactNode }) {
       : "chapter"
     : undefined;
 
+  // A council's space has no Calendar, Resources or Recruitment: each
+  // reads a chapter route that refuses a council. A chapter's has no
+  // council Chapters.
+  const outsideFor = (space: unknown) =>
+    (space === "council" &&
+      CHAPTER_ONLY_PATHS.some((route) => isUnderRoute(pathname, route))) ||
+    (space === "chapter" &&
+      COUNCIL_ONLY_PATHS.some((route) => isUnderRoute(pathname, route)));
+
   const verdict = resolveAppGate({
     memberships: {
       data: Array.isArray(chapters.data) ? chapters.data : undefined,
@@ -117,20 +141,36 @@ export function AppGate({ children }: { children: ReactNode }) {
         : undefined,
       failed: permissions.isError,
     },
-    // A council's space has no Calendar, Resources or Recruitment: each
-    // reads a chapter route that refuses a council. A chapter's has no
-    // council Chapters.
-    outsideSpace:
-      (kind === "council" &&
-        CHAPTER_ONLY_PATHS.some((route) => isUnderRoute(pathname, route))) ||
-      (kind === "chapter" &&
-        COUNCIL_ONLY_PATHS.some((route) => isUnderRoute(pathname, route))),
+    outsideSpace: outsideFor(kind),
     previewingRole,
     welcomeBack,
     realNameOwed: {
       data: me.data === undefined ? undefined : owesRealName(me.data),
       failed: me.isError,
     },
+  });
+
+  const kept = useKeptShell();
+  const copy = useKeptCopy();
+  const failedReads = [chapters, legal, permissions].filter(
+    (read) => read.isError,
+  );
+  const retry = () => {
+    for (const read of failedReads) void read.refetch();
+  };
+  const drawKept = useKeptGate({
+    verdict,
+    mayDraw: kept?.open === true && !outsideFor(kind ?? kept.chapter?.kind),
+    previewingRole,
+    lost: lostTheChapter({
+      verdict,
+      memberships: Array.isArray(chapters.data) ? chapters.data : undefined,
+      activeChapterId: chapterId,
+      permissionsError: permissions.error,
+    }),
+    copy,
+    retry,
+    toasts: { errorToast, dismissToast },
   });
 
   // Welcome back carries the route asked for, so Continue finishes there
@@ -150,20 +190,19 @@ export function AppGate({ children }: { children: ReactNode }) {
     if (verdict === "elsewhere") router.dismissTo(HOME_PATH);
   }, [verdict, router]);
 
-  if (verdict === "open") return children;
-  if (verdict === "failed") {
-    const failed = [chapters, legal, permissions].filter(
-      (read) => read.isError,
+  if (verdict === "open" || drawKept) {
+    return (
+      <GateOpenProvider value={verdict === "open"}>{children}</GateOpenProvider>
     );
+  }
+  if (verdict === "failed") {
     return (
       <GateFrame>
         <ErrorCard
           title={APP_GATE_WORDS.failedTitle}
-          error={failed[0]?.error}
-          retrying={failed.some((read) => read.isFetching)}
-          onRetry={() => {
-            for (const read of failed) void read.refetch();
-          }}
+          error={failedReads[0]?.error}
+          retrying={failedReads.some((read) => read.isFetching)}
+          onRetry={retry}
         />
       </GateFrame>
     );

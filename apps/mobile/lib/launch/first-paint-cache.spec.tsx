@@ -454,6 +454,33 @@ describe("useFirstPaintCacheRuntime", () => {
     expect(floor.result.current.size).toBe(0);
   });
 
+  it.each([
+    ["another chapter", "chapter-1"],
+    // A refreshed sign-in no longer names a chapter the member has lost, so
+    // the gate can't see which copy to delete (#8691).
+    ["no chapter at all", null],
+  ])(
+    "deletes what was kept of another chapter or member when the scope is %s",
+    async (_, chapterId) => {
+      session.value = { ...session.value, chapterId };
+      const mine = firstPaintKey("auth-1", chapterId, "channels");
+      const others = [
+        firstPaintKey("auth-1", "chapter-9", "channels"),
+        firstPaintKey("auth-1", "chapter-9", "tails"),
+        firstPaintKey("auth-1", "chapter-9", "roster"),
+        firstPaintKey("auth-2", chapterId, "channels"),
+      ];
+      for (const key of [mine, ...others]) store.set(key, "{}");
+      store.set("unrelated", "kept");
+
+      const { unmount } = mount(new QueryClient());
+      await act(settled);
+      unmount();
+
+      expect([...store.keys()].sort()).toEqual([mine, "unrelated"].sort());
+    },
+  );
+
   it("waits for a session before reading anything", async () => {
     session.value = { ...session.value, status: "hydrating", userId: null };
     put("channels", answer([{ id: "c1" }]));
