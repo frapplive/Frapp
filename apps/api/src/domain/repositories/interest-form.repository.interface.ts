@@ -204,6 +204,12 @@ export interface IInterestFormRepository {
   ): Promise<boolean>;
   dismissReferrer(chapterId: string, submissionId: string): Promise<boolean>;
 
+  /** When a candidate first signed up: their oldest submission still stored. */
+  findFirstSubmission(
+    chapterId: string,
+    candidateId: string,
+  ): Promise<{ id: string; created_at: string } | null>;
+
   /** A candidate's newest submission at the chapter, or null. */
   findLatestSubmission(
     chapterId: string,

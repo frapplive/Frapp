@@ -111,7 +111,7 @@ export const RUSH_PROSPECT_WORDS = {
   whatToDo: "What to do",
   clearFollowUp: "Clear follow-up",
   noOwner: RUSH_FIELD_WORDS.noOwner,
-  claim: "Claim",
+  claim: RUSH_FIELD_WORDS.claim,
   letGo: "Let go",
   you: RUSH_FIELD_WORDS.you,
   ownerOf: (name: string) => `Owner of ${name}`,

@@ -93,8 +93,8 @@ export type ChatLevelSource =
  *   `mentions` default included, as a member's own choice outranks an
  *   officer's (#2771). A channel whose default is `off` stays off: an
  *   officer's mute (or `#chapter-audit`'s built-in one) and the kinds that are
- *   off by design (`system_audit`, `imported`, `ask_answer`), which are not
- *   chat a member reads. Before 2026-12-02 an explicit Every message raised
+ *   off by design (`OFF_BY_DESIGN_KINDS`), which are not chat a member
+ *   reads. Before 2026-12-02 an explicit Every message raised
  *   an officer's `off` too; with it now everyone's default, that would page a
  *   whole chapter from every channel an officer muted.
  * - `default` ("Each channel's default") leaves each channel at its own
@@ -191,6 +191,14 @@ const OFF_BY_DESIGN_KINDS: ReadonlySet<string> = new Set([
   'system_audit',
   'imported',
   'ask_answer',
+  'rush_signups',
+]);
+
+/** Those of them no preference and no mention turns on ({@link decidePush}). */
+const NEVER_PUSHED_KINDS: ReadonlySet<string> = new Set([
+  'imported',
+  'ask_answer',
+  'rush_signups',
 ]);
 
 /** How much each level lets through, for comparing two of them. */
@@ -205,10 +213,11 @@ const LOUDNESS: Record<ChatNotificationLevel, number> = {
  *
  * Kind first, then the channel:
  *
- * 1. `system_audit`, `imported` and `ask_answer` (`OFF_BY_DESIGN_KINDS`) are
- *    `off` whatever the channel says. The owner's decision on #2771 left the
- *    first two as they were, so an officer's `all` on `#chapter-audit` does
- *    not start paging people with audit rows; `ask_answer` is #4713.
+ * 1. `system_audit`, `imported`, `ask_answer` and `rush_signups`
+ *    (`OFF_BY_DESIGN_KINDS`) are `off` whatever the channel says. The
+ *    owner's decision on #2771 left the first two as they were, so an
+ *    officer's `all` on `#chapter-audit` does not start paging people with audit rows; `ask_answer` is #4713 and
+ *    `rush_signups` #5985.
  * 2. A DM or group DM is `all`. Its messages are addressed to its members, as
  *    Discord's and every messenger's DMs are, and it has no officer to choose
  *    otherwise. Until #2771 this came from a second push path in `ChatService`
@@ -224,9 +233,10 @@ export function defaultLevelFor(
   messageKind: string,
 ): ChatNotificationLevel {
   // `system_audit` is a default a member can opt out of with a kind row.
-  // `imported` (archive history, not news) and `ask_answer` (a Frapp
-  // Intelligence answer posted to the channel, #4713) are absolute:
-  // `decidePush` refuses both outright before any preference is consulted.
+  // `imported` (archive history, not news), `ask_answer` (a Frapp
+  // Intelligence answer posted to the channel, #4713) and `rush_signups` (the
+  // day's sign-ups, #5985) are absolute: `decidePush` refuses all three
+  // outright before any preference is consulted.
   // Their level is still stated here so anything reading a level directly
   // agrees with the decision the chain makes.
   if (OFF_BY_DESIGN_KINDS.has(messageKind)) return 'off';
@@ -266,9 +276,13 @@ export type PushOutcome =
  * for a plainer reason: the member who asked chose to put it in the channel,
  * and nobody else asked for it (`spec/behavior/ai.md` § Posting an answer to the channel). A
  * name in the answer is not a mention; the row is written with none.
+ *
+ * The day's sign-ups card (`rush_signups`, #5985) is refused too: each
+ * sign-up already pushes, by name, to the members it concerns, so the card's
+ * own push would be a second one for the same news.
  */
 export function decidePush(input: PushDecisionInput): PushOutcome {
-  if (input.messageKind === 'imported' || input.messageKind === 'ask_answer') {
+  if (NEVER_PUSHED_KINDS.has(input.messageKind)) {
     return 'skip-level';
   }
   // Presence is published by the readers' own clients on a topic any reader

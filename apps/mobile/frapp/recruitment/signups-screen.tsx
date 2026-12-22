@@ -8,6 +8,7 @@ import { useRushEntry } from "@repo/hooks/rush-entry";
 import {
   RUSH_SIGNUPS_WORDS as WORDS,
   rushSignupCodes,
+  rushSignedUpAt,
   rushSignupsToday,
   rushSignupUrl,
   type RushSignupCode,
@@ -239,7 +240,7 @@ function TodaySignups({ onOpen }: { onOpen: (candidateId: string) => void }) {
               key={candidate.id}
               lead={<Face size="medium" name={candidate.display_name} />}
               title={candidate.display_name}
-              meta={formatTimeOfDay(candidate.created_at)}
+              meta={formatTimeOfDay(rushSignedUpAt(candidate))}
               trailing={
                 rushMayBeDuplicate(candidate) ? (
                   <StatusSymbol status="duplicate" />

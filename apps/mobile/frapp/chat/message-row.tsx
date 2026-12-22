@@ -467,7 +467,13 @@ const SentRow = memo(function SentRow({
         bubbles && sending && styles.bubbleSending,
       ]}
     >
-      <MessageCard message={message} card={card} kit={kit} onChip={onChip} />
+      <MessageCard
+        message={message}
+        card={card}
+        kit={kit}
+        onChip={onChip}
+        onHold={hold}
+      />
       {sending ? (
         <View
           accessible

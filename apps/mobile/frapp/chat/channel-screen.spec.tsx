@@ -79,6 +79,8 @@ const state = vi.hoisted(() => ({
   membersEnabled: [] as boolean[],
   /** The kit each card was drawn with (`MessageCard` is stood in for). */
   cardKits: [] as Array<Record<string, unknown>>,
+  /** What a card asks when it opens (`useShowFromTop`). */
+  showFromTop: undefined as ((messageId: string) => void) | undefined,
   /** What `useChatBackground` resolved for the channel, by channel id. */
   background: {} as Record<string, { paint: string; photo_url: null }>,
   /** The chapter default's read, while a guess asks for it. */
@@ -639,12 +641,16 @@ vi.mock("@/lib/chat/use-jump-to-message", async () => {
     },
   };
 });
-vi.mock("./message-card", () => ({
-  MessageCard: ({ kit }: { kit: Record<string, unknown> }) => {
-    state.cardKits.push(kit);
-    return null;
-  },
-}));
+vi.mock("./message-card", async () => {
+  const { useShowFromTop } = await import("./show-from-top");
+  return {
+    MessageCard: ({ kit }: { kit: Record<string, unknown> }) => {
+      state.cardKits.push(kit);
+      state.showFromTop = useShowFromTop();
+      return null;
+    },
+  };
+});
 vi.mock("@/lib/chat/use-chat-channel", async () => {
   const { useReducer } = await import("react");
   return {
@@ -1231,6 +1237,34 @@ describe("a channel on the phone", () => {
         } as Partial<ChatMessage>),
       );
     const lastKit = () => state.cardKits[state.cardKits.length - 1]!;
+
+    it("shows a card its reader opened from its top, once it has drawn taller", async () => {
+      withPoll();
+      await draw();
+      const card = (state.chat.messages as ChatMessage[]).at(-1)!;
+      const rows = tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.collapsable === false &&
+          typeof node.props.onLayout === "function",
+      );
+      const grow = (row: (typeof rows)[number], height: number) =>
+        act(() => row.props.onLayout({ nativeEvent: { layout: { height } } }));
+      for (const row of rows) grow(row, 60);
+      state.scrolledTo = [];
+      state.placements = [];
+
+      act(() => state.showFromTop!(card.id));
+      expect(state.scrolledTo).toEqual([]);
+      for (const row of rows) grow(row, 900);
+      expect(state.scrolledTo).toEqual([card.id]);
+      expect(state.placements).toEqual([
+        expect.objectContaining({ viewPosition: 1, animated: false }),
+      ]);
+      // Only the once: a later change of height is not the member's press.
+      for (const row of rows) grow(row, 960);
+      expect(state.scrolledTo).toEqual([card.id]);
+    });
 
     it("sends a vote through the channel's own act, and counts its readers", async () => {
       state.members = [{}, {}, {}];

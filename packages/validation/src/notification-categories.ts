@@ -26,9 +26,10 @@ import {
  * reaction notifications name `reactions` through
  * `REACTION_NOTIFICATION_CATEGORY` (#7559). Eight are here. The chat reminder's `reminder` answers a reminder the member
  * set themselves, so it has no switch. Recruitment's `rush` (#5934) has none
- * either: a follow-up someone set for the member, or the stale alert on a
- * prospect they own, is the work itself, not noise around it
- * (`RUSH_NOTIFICATION_CATEGORY` in `scheduled-jobs.service.ts`). Three more are deliberately absent:
+ * either: a follow-up someone set for the member, the stale alert on a
+ * prospect they own, or word that the chapter's recruitment cards stopped
+ * (#5985) is the work itself, not noise around it
+ * (`RUSH_NOTIFICATION_CATEGORY` in the API's `domain/constants/rush.ts`). Three more are deliberately absent:
  *
  * - **`chat`** — dropped as a switch on 2026-11-06 (the owner's iOS testing:
  *   "Do we really want users to be able to turn off chat?"). It silenced every

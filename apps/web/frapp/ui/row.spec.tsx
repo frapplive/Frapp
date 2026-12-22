@@ -160,3 +160,20 @@ describe("RadioGroup and RadioRow", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 });
+
+describe("Row's wrap", () => {
+  it("gives a title that opens something its second line too", () => {
+    render(
+      <Group>
+        <Row title="Long name" href="/a" wrap />
+        <Row title="Short name" href="/b" />
+      </Group>,
+    );
+    expect(screen.getByRole("link", { name: "Long name" }).className).toContain(
+      "line-clamp-2",
+    );
+    expect(
+      screen.getByRole("link", { name: "Short name" }).className,
+    ).toContain("truncate");
+  });
+});
