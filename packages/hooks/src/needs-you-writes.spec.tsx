@@ -78,9 +78,7 @@ describe("useNeedsYouWrites (#8301)", () => {
     const set = setup();
     act(() => set.writes().remind("contract", at));
     await waitFor(() =>
-      expect(set.said).toEqual([
-        { line: reminderSetDescription(at) },
-      ]),
+      expect(set.said).toEqual([{ line: reminderSetDescription(at) }]),
     );
     const error = new Error("down");
     const refused = setup({ error });
