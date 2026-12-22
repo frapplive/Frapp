@@ -151,6 +151,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Events now take files, photos and links, added right on the event's page.",
       "Minutes you start without a meeting can be linked to one later, then posted.",
     ],
+    web: [
+      "Closing an event, task or file you opened from a chat takes you back to that chat.",
+    ],
     phone: [
       "Photos waiting to send stay inside the chat message box as you scroll them.",
       "Signing in from a bid or invite link on the phone keeps you on that bid or invite.",
