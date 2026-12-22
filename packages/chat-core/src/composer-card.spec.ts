@@ -11,6 +11,7 @@ import {
   documentComposerCard,
   minutesComposerCard,
   gifComposerCard,
+  waitingGifSize,
   pollComposerCard,
   pollMessageWithNote,
   sendComposerCard,
@@ -136,6 +137,22 @@ describe("a card waiting in the composer (#8187)", () => {
     await sendComposerCard({} as ChatActionContext, "c1", card, note, vi.fn());
     expect(sent).toHaveBeenCalledWith({}, "c1", "m1", note);
     sent.mockRestore();
+  });
+
+  it("draws the whole of a waiting GIF at its own shape, and cuts only a sliver", () => {
+    const fit = { height: 100, width: 250, least: 50 };
+    const size = (width: number, height: number) =>
+      waitingGifSize({ width, height }, fit);
+    expect(size(320, 200)).toEqual({ width: 160, height: 100 });
+    // A phone's upright clip, whole.
+    expect(size(270, 480)).toEqual({ width: 56, height: 100 });
+    // A banner, whole: as wide as it may be, and shorter for it.
+    expect(size(1000, 250)).toEqual({ width: 250, height: 63 });
+    // Slivers keep a side that can be pressed.
+    expect(size(100, 400)).toEqual({ width: 50, height: 100 });
+    expect(size(900, 100)).toEqual({ width: 250, height: 50 });
+    // A provider that sent no size: square, never NaN.
+    expect(size(0, 0)).toEqual({ width: 100, height: 100 });
   });
 
   it("sends a GIF with its caption, and says so when it fails", async () => {

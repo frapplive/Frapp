@@ -369,6 +369,15 @@ function fit(width: number, height: number) {
   };
 }
 
+/** The "GIF" mark on a still GIF's corner, while it isn't playing. */
+export function GifBadge({ testID }: { testID: string }) {
+  return (
+    <View testID={testID} pointerEvents="none" style={styles.badge}>
+      <Text style={styles.badgeText}>{MESSAGE_WORDS.gifBadge}</Text>
+    </View>
+  );
+}
+
 /** A still GIF's tap, for the row to offer a screen reader. */
 export type GifControl = { playing: boolean; toggle: () => void };
 
@@ -429,15 +438,7 @@ export function MessageGifTile({
         autoplay={playing}
         accessible={false}
       />
-      {still && !played ? (
-        <View
-          testID="message-gif-still"
-          pointerEvents="none"
-          style={styles.badge}
-        >
-          <Text style={styles.badgeText}>{MESSAGE_WORDS.gifBadge}</Text>
-        </View>
-      ) : null}
+      {still && !played ? <GifBadge testID="message-gif-still" /> : null}
     </Pressable>
   );
 }
