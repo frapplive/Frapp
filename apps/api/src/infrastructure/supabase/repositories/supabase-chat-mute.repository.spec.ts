@@ -26,7 +26,6 @@ const EVERYWHERE_MEMBER = '0a000000-0000-4000-8000-000000000335';
 const mute = (channel: string | null, member = MEMBER) => ({
   channel_id: channel,
   member_id: member,
-  reason: 'Spamming',
   muted_by: USER_SHARED,
   created_at: '2026-11-01T00:00:00.000Z',
 });
@@ -87,7 +86,6 @@ describe('SupabaseChatMuteRepository — tenant scope', () => {
         chapterId: CHAPTER_B,
         channelId: ELSEWHERE,
         memberId: MEMBER,
-        reason: null,
         mutedBy: USER_SHARED,
       }),
     );
@@ -165,7 +163,6 @@ describe('SupabaseChatMuteRepository — a mute already there', () => {
       chapterId: CHAPTER_A,
       channelId: null,
       memberId: MEMBER,
-      reason: 'Spamming',
       mutedBy: USER_SHARED,
     });
     expect(result).toEqual({ mute: row, created: false });

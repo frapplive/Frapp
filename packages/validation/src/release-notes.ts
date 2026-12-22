@@ -134,6 +134,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     ],
     phone: [
       "Council officers can accept, invite, suspend and remove member chapters on the phone.",
+      "Dictated words in a chat message or Ask go in where your cursor is.",
     ],
   },
   {
