@@ -1766,7 +1766,7 @@ export interface Database {
         };
         Returns: OpenTask[];
       };
-      /** `20261222115904` (#7336), always one row; service role only. */
+      /** `20261222134832` (#7336), always one row; service role only. */
       release_ring_of: {
         Args: { p_user_id: string };
         Returns: ReleaseRingParts[];
