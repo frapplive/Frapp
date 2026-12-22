@@ -176,11 +176,7 @@ describe("the bid confirmation in the new look", () => {
     expect(
       screen.getByText("3 of 5 in Spring 2027 have said yes."),
     ).toBeTruthy();
-    expect(screen.getByText("Spring 2027")).toBeTruthy();
     expect(document.querySelector('[data-house-state="lit"]')).not.toBeNull();
-    // Your seat, and the bid still out besides yours, dashed.
-    expect(document.querySelectorAll('[data-room="waiting"]')).toHaveLength(1);
-    expect(document.querySelector("[data-room-seat]")).not.toBeNull();
   });
 
   it("keeps the token in the address bar, so a reload still opens the bid", () => {

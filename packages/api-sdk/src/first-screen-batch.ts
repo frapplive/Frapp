@@ -32,7 +32,6 @@ const SECTION_BY_PATH: Readonly<Record<string, BootstrapSection>> = {
   "/v1/chat/blocks": "chat_blocks",
   "/v1/chat-backgrounds/default": "chat_background_default",
   "/v1/gifs/availability": "gif_availability",
-  "/v1/bookmarks": "bookmarks",
   "/v1/roles": "roles",
   "/v1/events": "events",
   "/v1/geofences": "geofences",

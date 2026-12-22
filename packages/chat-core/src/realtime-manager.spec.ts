@@ -139,8 +139,13 @@ function makeFakeChannel(topic: string, onTeardown: () => void): FakeChannel {
     send: vi.fn(),
     track: vi.fn(),
     untrack: vi.fn(async () => "ok"),
+    // The leave is answered with `CLOSED` on the channel's own callback, before
+    // `unsubscribe()` resolves: same as the real client (#7971).
     unsubscribe: vi.fn(async () => {
       channel.state = "leaving";
+      await Promise.resolve();
+      channel.state = "closed";
+      captured?.("CLOSED");
       return "ok";
     }),
     // Only teardown unregisters the channel — same as the real client.
@@ -690,6 +695,64 @@ describe("ChatRealtimeManager — channel reopen (#783)", () => {
       .map((c) => c[0] as string)
       .filter((t) => t.startsWith("chat:channel:"));
     expect(new Set(topics)).toEqual(new Set(["chat:channel:channel-1"]));
+  });
+
+  describe("leaving a channel (#7971)", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function joins(channelId: string): number {
+      return (
+        supabase.channel as unknown as ReturnType<typeof vi.fn>
+      ).mock.calls.filter((c) => c[0] === `chat:channel:${channelId}`).length;
+    }
+
+    test("a channel nobody has open is not rejoined or read again", async () => {
+      chatRealtime.subscribe("channel-1");
+      const first = current("channel-1");
+      first.trigger("SUBSCRIBED");
+      await vi.advanceTimersByTimeAsync(0);
+      backfill.mockClear();
+
+      chatRealtime.unsubscribe("channel-1");
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(first.teardown).toHaveBeenCalled();
+      expect(joins("channel-1")).toBe(1);
+      expect(backfill).not.toHaveBeenCalled();
+    });
+
+    test("coming back to a channel keeps the connection it opens", async () => {
+      chatRealtime.subscribe("channel-1");
+      current("channel-1").trigger("SUBSCRIBED");
+      chatRealtime.unsubscribe("channel-1");
+      await vi.advanceTimersByTimeAsync(500);
+
+      chatRealtime.subscribe("channel-1");
+      const second = current("channel-1");
+      second.trigger("SUBSCRIBED");
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(second.teardown).not.toHaveBeenCalled();
+      expect(current("channel-1")).toBe(second);
+      expect(joins("channel-1")).toBe(2);
+    });
+
+    test("a sign-out and back in does not rejoin what was open before it", async () => {
+      chatRealtime.subscribe("channel-1");
+      current("channel-1").trigger("SUBSCRIBED");
+
+      chatRealtime.destroy();
+      chatRealtime.configure({ queryClient, supabase, backfill });
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(joins("channel-1")).toBe(1);
+    });
   });
 
   test("an attach that throws cannot escape into the caller's render pass", async () => {
@@ -3536,10 +3599,7 @@ describe("ChatRealtimeManager — channel open coordination, clean-exit witness,
   let supabase: SupabaseClient;
   let kv: KeyValueStore;
 
-  function msg(
-    n: number,
-    extra: Partial<RawChatMessage> = {},
-  ): RawChatMessage {
+  function msg(n: number, extra: Partial<RawChatMessage> = {}): RawChatMessage {
     return {
       id: `m${n}`,
       channel_id: "c1",
@@ -3564,8 +3624,7 @@ describe("ChatRealtimeManager — channel open coordination, clean-exit witness,
   const channel = (id = "c1") => channels.get(`chat:channel:${id}`)!;
   const cache = (id = "c1") =>
     queryClient.getQueryData<ChannelCache>(chatMessagesKey(id));
-  const cachedIds = (id = "c1") =>
-    selectMessages(cache(id)).map((m) => m.id);
+  const cachedIds = (id = "c1") => selectMessages(cache(id)).map((m) => m.id);
 
   beforeEach(() => {
     vi.useFakeTimers();

@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { SIGN_IN_WORDS } from "@repo/hooks/sign-in";
-import { HOUSE_SMALLEST } from "@repo/validation/house-layout";
+import { HOUSE_SMALLEST } from "@repo/validation/house";
 import { SYSTEM_AVATAR_SRC } from "../../chat/row-people";
 import { useWindowForm } from "../../shell/use-window-form";
 import { cn } from "../../ui/cn";
@@ -102,7 +102,7 @@ function HouseSlot({ children }: { children: ReactNode }) {
     const inner = drawn.current;
     if (!room || !inner || typeof ResizeObserver === "undefined") return;
     // Either can change: the window (the slot) or the house itself, as when
-    // the chapter's house replaces the blueprint drawn while it loaded. A
+    // the chapter's house replaces the empty one drawn while it loaded. A
     // scale leaves the layout height alone, so `offsetHeight` is its own.
     const observer = new ResizeObserver(() => {
       const natural = inner.offsetHeight;

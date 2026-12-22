@@ -339,6 +339,27 @@ describe("Recruitment's board (R14Board)", () => {
     expect(screen.queryByLabelText(/^Rated/)).not.toBeInTheDocument();
   });
 
+  it("marks a card whose prospect may be a duplicate", () => {
+    state.pipeline = {
+      ...bigPipeline(),
+      candidates: [
+        prospect("hand", {
+          display_name: "Owen Tran",
+          possible_duplicate_id: "form",
+        }),
+        prospect("form", { display_name: "Marcus Lin" }),
+      ],
+    };
+    render(<RecruitmentPage />);
+    const owen = screen.getByText("Owen Tran").closest("li")!;
+    expect(
+      within(owen).getByRole("button", { name: "Possible duplicate" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button", { name: "Possible duplicate" }),
+    ).toHaveLength(1);
+  });
+
   it("narrows the board by name as it is typed", async () => {
     const user = userEvent.setup();
     state.pipeline = {

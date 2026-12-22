@@ -24,6 +24,7 @@ import { claimLost, openTaskLine, selectOpenTasks } from "./open-task-lines";
 import { errorCopy } from "./error-copy";
 import {
   readTaskRows,
+  rowIsOverdue,
   rowIsSentBack,
   rowStatus,
   taskScreenControls,
@@ -345,16 +346,20 @@ function dueOf(row: TaskRowModel): string | null {
 }
 
 /** Overdue first, then by day, then by time within it (`compareTasksByDue`). */
-function byDue(a: TaskRowModel, b: TaskRowModel): number {
-  return compareTasksByDue(dueFields(a), dueFields(b));
+function byDue(
+  a: TaskRowModel,
+  b: TaskRowModel,
+  now: Date = new Date(),
+): number {
+  return compareTasksByDue(dueFields(a, now), dueFields(b, now));
 }
 
-function dueFields(row: TaskRowModel) {
+function dueFields(row: TaskRowModel, now: Date) {
   return {
     due_date: row.dueDay,
     due_at: row.dueAt,
     title: row.title,
-    status: rowStatus(row).status,
+    status: rowStatus(row, now).status,
   };
 }
 
@@ -363,7 +368,7 @@ function bucketOf(row: TaskRowModel, now: Date): TaskDueBucket {
     {
       due_date: row.dueDay,
       due_at: row.dueAt,
-      status: rowStatus(row).status,
+      status: rowStatus(row, now).status,
     },
     now,
   );
@@ -471,7 +476,7 @@ function taskRow(
     ]
       .filter((part): part is string => !!part)
       .join(" · "),
-    overdue: !row.isDone && row.isOverdue,
+    overdue: !row.isDone && rowIsOverdue(row, input.now),
     face: mine ? null : row.assigneeId,
     tick: mine ? tickOf(row) : null,
     done: row.isDone,
@@ -503,7 +508,7 @@ function foldGroups(
       out.push({ item: taskRow(copies[0]!, input), lead: copies[0]! });
       continue;
     }
-    const sorted = [...copies].sort(byDue);
+    const sorted = [...copies].sort((a, b) => byDue(a, b, input.now));
     const lead = sorted[0]!;
     const total = lead.group?.total ?? copies.length;
     const done = lead.group?.done ?? copies.filter((c) => c.isDone).length;
@@ -521,7 +526,9 @@ function foldGroups(
         ]
           .filter((part): part is string => !!part)
           .join(" · "),
-        overdue: copies.some((copy) => !copy.isDone && copy.isOverdue),
+        overdue: copies.some(
+          (copy) => !copy.isDone && rowIsOverdue(copy, input.now),
+        ),
         faces: sorted
           .flatMap((copy) => (copy.assigneeId ? [copy.assigneeId] : []))
           .slice(0, 5),
@@ -538,7 +545,10 @@ function dueSections(
   keyPrefix: string,
   { nudgeOverdue = false }: { nudgeOverdue?: boolean } = {},
 ): TaskViewSection[] {
-  const folded = foldGroups([...rows].sort(byDue), input);
+  const folded = foldGroups(
+    [...rows].sort((a, b) => byDue(a, b, input.now)),
+    input,
+  );
   return BUCKET_ORDER.flatMap((bucket) => {
     const inBucket = folded.filter(
       ({ lead }) => bucketOf(lead, input.now) === bucket,
@@ -756,7 +766,9 @@ export function calendarTaskView(input: {
         key: "handed-in",
         title: TASK_VIEW_WORDS.handedIn,
         count: String(handedIn.length),
-        rows: handedIn.sort(byDue).map((row) => taskRow(row, lines)),
+        rows: handedIn
+          .sort((a, b) => byDue(a, b, input.now))
+          .map((row) => taskRow(row, lines)),
       });
     }
     const since = now.getTime() - DONE_LIST_DAYS * 24 * 60 * 60 * 1000;
@@ -785,7 +797,10 @@ export function calendarTaskView(input: {
     const given = tasks.filter(
       (row) => row.createdBy === viewerId && !row.isDone,
     );
-    const folded = foldGroups([...given].sort(byDue), lines);
+    const folded = foldGroups(
+      [...given].sort((a, b) => byDue(a, b, input.now)),
+      lines,
+    );
     if (folded.length > 0) {
       const overdue = folded.filter(
         ({ item }) =>

@@ -30,7 +30,6 @@ const input = (over: Partial<AskInput> = {}): AskInput => ({
   question: 'What is quorum?',
   enabledModules: null,
   timeZone: 'America/New_York',
-  savedNoticeShown: false,
   ...over,
 });
 
@@ -151,7 +150,6 @@ const handed = (loop: { run: jest.Mock }) =>
 
 function build(options: {
   permissions?: string[];
-  kept?: boolean;
   /** The asker, as the roster has them. Left out, that read fails. */
   asker?: { display_name: string; role_ids: string[] };
   /** What `AskFromService` found the member had open. */
@@ -189,7 +187,6 @@ function build(options: {
         : [],
     ),
   };
-  const diagnostics = { keep: jest.fn(async () => options.kept ?? false) };
   const loop = {
     run: jest.fn(async function* (): AsyncGenerator<AgentLoopEvent> {
       await Promise.resolve();
@@ -203,7 +200,6 @@ function build(options: {
     rbac as never,
     members as never,
     users as never,
-    diagnostics as never,
     loop as never,
     options.agentTools ?? [],
     trace as never,
@@ -219,7 +215,6 @@ function build(options: {
     rbac,
     members,
     users,
-    diagnostics,
     loop,
   };
 }
@@ -447,7 +442,7 @@ describe('AskService', () => {
   describe('a member who left', () => {
     it('ends with nothing run, written or kept for a member who left while what they had open was read', async () => {
       const left = new AbortController();
-      const { service, loop, from, diagnostics, trace } = build({
+      const { service, loop, from, trace } = build({
         loop: ends(),
       });
       from.read.mockImplementation(async () => {
@@ -456,14 +451,13 @@ describe('AskService', () => {
       });
       const events: AskTurnEvent[] = [];
       for await (const event of service.ask(
-        input({ signal: left.signal, savedNoticeShown: true }),
+        input({ signal: left.signal }),
         NOW,
       )) {
         events.push(event);
       }
       expect(steps(events)).toEqual(['start', 'searching']);
       expect(loop.run).not.toHaveBeenCalled();
-      expect(diagnostics.keep).not.toHaveBeenCalled();
       expect(trace.record).not.toHaveBeenCalled();
     });
   });
@@ -658,34 +652,6 @@ describe('AskService', () => {
       const { answer } = await run(service);
       expect(answer).toEqual(
         expect.objectContaining({ status: 'not_found', left_out_messages: 2 }),
-      );
-    });
-  });
-
-  describe('the diagnostics window', () => {
-    it('keeps nothing unless the client showed the notice', async () => {
-      const { service, diagnostics } = build({ loop: ends() });
-      const { answer } = await run(service);
-      expect(diagnostics.keep).not.toHaveBeenCalled();
-      expect(answer.saved).toBe(false);
-    });
-
-    it('hands the exchange to the window when the notice was shown, and says it was kept', async () => {
-      const { service, diagnostics } = build({ loop: ends(), kept: true });
-      const { answer } = await run(service, { savedNoticeShown: true });
-      expect(answer.saved).toBe(true);
-      expect(diagnostics.keep).toHaveBeenCalledWith(
-        CHAPTER,
-        USER,
-        expect.objectContaining({
-          question: 'What is quorum?',
-          status: 'answered',
-          answer: 'Dana Reyes is the treasurer.',
-          sources: [{ kind: 'roster', title: 'Roster', detail: null }],
-          tools: ['roster'],
-          prompt_version: ASK_AGENT_PROMPT_VERSION,
-        }),
-        NOW,
       );
     });
   });
@@ -1522,7 +1488,7 @@ describe('AskService', () => {
   });
 
   it('says why when a round was not made', async () => {
-    const { service, diagnostics } = build({
+    const { service } = build({
       loop: [
         {
           type: 'end',
@@ -1538,7 +1504,7 @@ describe('AskService', () => {
         },
       ],
     });
-    const { answer } = await run(service, { savedNoticeShown: true });
+    const { answer } = await run(service);
     expect(answer).toEqual(
       expect.objectContaining({
         status: 'unavailable',
@@ -1546,12 +1512,11 @@ describe('AskService', () => {
         report_receipt: null,
       }),
     );
-    expect(diagnostics.keep).not.toHaveBeenCalled();
   });
 
   it('ends with nothing kept for a member who left while it read', async () => {
     // The loop ends without an outcome when its signal is aborted.
-    const { service, diagnostics } = build({
+    const { service } = build({
       loop: [
         {
           type: 'tool',
@@ -1563,17 +1528,13 @@ describe('AskService', () => {
       ],
     });
     const events: AskTurnEvent[] = [];
-    for await (const event of service.ask(
-      input({ savedNoticeShown: true }),
-      NOW,
-    )) {
+    for await (const event of service.ask(input(), NOW)) {
       events.push(event);
     }
     expect(events.some((event) => event.type === 'done')).toBe(false);
-    expect(diagnostics.keep).not.toHaveBeenCalled();
   });
 
-  it('labels chat as chat, flags the answer, and never keeps an exchange that read it', async () => {
+  it('labels chat as chat, and flags the answer', async () => {
     const chat = source({
       id: 'passage:c1',
       kind: 'chat',
@@ -1586,8 +1547,7 @@ describe('AskService', () => {
       authorIds: ['dana'],
     });
     const base = outcome();
-    const { service, loop, diagnostics } = build({
-      kept: true,
+    const { service, loop } = build({
       loop: [
         {
           type: 'end',
@@ -1608,7 +1568,7 @@ describe('AskService', () => {
         },
       ],
     });
-    const { answer } = await run(service, { savedNoticeShown: true });
+    const { answer } = await run(service);
     const { titleOf } = (loop.run.mock.calls as unknown[][])[0][0] as {
       titleOf: (source: AgentSource) => string;
     };
@@ -1649,7 +1609,6 @@ describe('AskService', () => {
     expect(answer.read_chat).toBe(true);
     expect(answer.left_out_messages).toBe(3);
     expect(answer.saved).toBe(false);
-    expect(diagnostics.keep).not.toHaveBeenCalled();
   });
 
   it('seals what the loop read and which reads ran into the report receipt', async () => {
@@ -1979,22 +1938,17 @@ describe('AskService', () => {
     it('ends in the card, in place of an answer, for a client that draws one at a time', async () => {
       // Even beside an answer that stands: this client can show one or
       // the other, and the card is what the member asked for.
-      const { service, trace, diagnostics } = build({
+      const { service, trace } = build({
         permissions: OFFICER,
         proposeTools: [proposeTool()],
         loop: [{ type: 'end', outcome: outcome({ cards: [proposed('s1')] }) }],
       });
       const events: AskTurnEvent[] = [];
-      for await (const event of service.ask(
-        input({ cards: 'one', savedNoticeShown: true }),
-        NOW,
-      )) {
+      for await (const event of service.ask(input({ cards: 'one' }), NOW)) {
         events.push(event);
       }
       expect(events.at(-1)).toEqual({ type: 'act', outcome: proposed('s1') });
       expect(events.some((event) => event.type === 'done')).toBe(false);
-      // Nothing is kept of a turn that became a card.
-      expect(diagnostics.keep).not.toHaveBeenCalled();
       expect(traceOf(trace)).toMatchObject({
         outcome: 'proposal',
         proposals: 1,

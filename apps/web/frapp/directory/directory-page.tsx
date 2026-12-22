@@ -39,6 +39,7 @@ import { useWindowForm } from "../shell/use-window-form";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
 import { SearchField } from "../ui/field";
+import { CopyButton } from "../ui/copy-button";
 import { IconButton } from "../ui/icon-button";
 import type { MenuEntry } from "../ui/menu";
 import { useElementWidth } from "../ui/element-width";
@@ -303,7 +304,16 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
                       {WORDS.invite}
                     </Button>
                   ) : null}
-                  {lone ? (
+                  {head.lone === "myLink" && myLink?.url ? (
+                    <CopyButton
+                      value={myLink.url}
+                      label={WORDS.copyLink}
+                      track="Copy my link"
+                      failed={WORDS.copyLinkFailed}
+                      icon={myLink.icon}
+                      size="base"
+                    />
+                  ) : lone ? (
                     <IconButton
                       track="directory-page: word"
                       label={lone.label}

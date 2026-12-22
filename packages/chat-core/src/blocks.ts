@@ -976,7 +976,7 @@ export async function refreshMaskedCopies(
 
   // Every open thread's parent, read beside the thread (`chatThreadKey`): a
   // panel draws it from there while the timeline doesn't hold it (opened from
-  // search, a bookmark, Activity, or older than the loaded pages), and the
+  // search, Activity, or older than the loaded pages), and the
   // server masks it there as anywhere else.
   const parents = queryClient
     .getQueryCache()

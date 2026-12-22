@@ -172,14 +172,12 @@ async function toOpen() {
 }
 
 describe("Find your chapter", () => {
-  it("speaks in gold over the blueprint and lists the directory's rows", async () => {
+  it("speaks in gold over the empty house and lists the directory's rows", async () => {
     render(<FoundPage />);
     expect(
       screen.getByRole("heading", { name: FOUND_WORDS.findTitle }),
     ).toBeInTheDocument();
-    expect(
-      document.querySelector('[data-house-state="blueprint"]'),
-    ).not.toBeNull();
+    expect(document.querySelector('[data-house-state="empty"]')).not.toBeNull();
     await search();
     expect(
       screen.getByText(FOUND_WORDS.rowLine("State University", false)),
@@ -384,6 +382,12 @@ describe("Bring them in, and the rooms lighting", () => {
       within(sheet).getByText(
         FOUND_WORDS.previewTitle("Marcus Hale", "Northfield"),
       ),
+    ).toBeInTheDocument();
+    // The link's own house, with a window waiting for whoever opens it.
+    expect(
+      within(sheet).getByRole("img", {
+        name: "The chapter's house: 1 of 2 are home",
+      }),
     ).toBeInTheDocument();
     expect(within(sheet).getByRole("textbox")).toHaveValue(FOUND_WORDS.message);
     await userEvent.click(

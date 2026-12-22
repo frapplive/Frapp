@@ -73,13 +73,11 @@
     "jsdom": "^31.2.0",
     "knip": "^6.56.2",
     "pg": "^8.23.1",
-    "pngjs": "^7.0.0",
     "prettier": "^3.10.3",
     "sharp": "0.35.6",
     "squawk-cli": "2.75.0",
     "turbo": "^2.11.17",
-    "typescript": "npm:@typescript/typescript6@6.0.2",
-    "ws": "^8.23.3"
+    "typescript": "npm:@typescript/typescript6@6.0.2"
   },
   "overrides": {
     "react": "19.2.3",

@@ -193,6 +193,12 @@ export interface RushPipelineCandidate {
   follow_up_note: string | null;
   follow_up_user_id: string | null;
   follow_up_user_name: string | null;
+  /**
+   * The other prospect of the same name while a member hasn't said whether
+   * the two are one person (#5985): the hand-added one's on the one a
+   * sign-up form created, and that one's, the newest, on the hand-added one.
+   */
+  possible_duplicate_id: string | null;
   /** The bid's full state and who did what when (#5973). */
   bid_state: RushBidState;
   bid_extended_at: string | null;

@@ -51,7 +51,6 @@ export {
   eventTypeColor,
   faceTint,
   glass,
-  house,
   layer,
   lift,
   motion,
@@ -215,6 +214,14 @@ export function entryPad(
  */
 export function useEntryPad(role: TypeRoleName, pad = 0) {
   return entryPad(role, pad, useWindowDimensions().fontScale);
+}
+
+/**
+ * How tall a `multiline` field with one line in it stands, at the phone's
+ * text size: its line and the `pad` on each side.
+ */
+export function useOneEntryLine(role: TypeRoleName, pad = 0) {
+  return typeRoles[role].lineHeight * useWindowDimensions().fontScale + 2 * pad;
 }
 
 /** A layer's shadow as a style. Panes cast none; only a floating layer does. */

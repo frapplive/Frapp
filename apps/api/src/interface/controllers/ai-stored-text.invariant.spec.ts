@@ -6,17 +6,15 @@
  *
  * It runs Ask, the AI feature that reads the most (a question, chapter
  * passages, a member's chat, live data, and the model's answer), through the
- * product's own gateway, spend ledger, telemetry and diagnostics window, with
- * the scripted adapter standing in for a model. Every piece of text that
+ * product's own gateway, spend ledger and telemetry, with the scripted
+ * adapter standing in for a model. Every piece of text that
  * enters or leaves the model carries a canary. Then it searches everything
  * those layers wrote for any canary:
  *
  * - **Database:** every call that reaches the Supabase client (the spend
- *   ledger's holds and settlements, the diagnostics window's reads), through
- *   a client that records each argument. The diagnostics window is the one
- *   built-in place Ask can store text; it is left off here, as it is for
- *   every chapter but one, and the server holds a sealing key, so a report
- *   could be made and none is.
+ *   ledger's holds and settlements), through a client that records each
+ *   argument. The server holds a sealing key, so a report could be made and
+ *   none is.
  * - **Logs:** everything written to stdout and stderr, and every console
  *   call, which is where Nest's logger and `reportCaughtFailure` write.
  * - **Sentry:** every call into `@sentry/nestjs` (exceptions, messages,
@@ -46,9 +44,7 @@ import type {
 import { SystemPermissions } from '#domain/constants/permissions';
 import { ScriptedLanguageModel } from '../../infrastructure/ai/scripted-language-model';
 import { SupabaseAiUsageRepository } from '../../infrastructure/supabase/repositories/supabase-ai-usage.repository';
-import { SupabaseAskDiagnosticsRepository } from '../../infrastructure/supabase/repositories/supabase-ask-diagnostics.repository';
 import { AskController } from './ask.controller';
-import { AskDiagnosticsService } from '../../application/services/ask/ask-diagnostics.service';
 import { AskConversationService } from '../../application/services/ask/ask-conversation.service';
 import { AgentLoopService } from '../../application/services/ask/agent/agent-loop.service';
 import type { AgentReadTool } from '../../application/services/ask/agent/agent-tool';
@@ -355,13 +351,6 @@ function build(model: ILanguageModel, captured: Captured) {
     ledger,
     telemetry,
   );
-  const diagnostics = new AskDiagnosticsService(
-    new SupabaseAskDiagnosticsRepository(supabase as never),
-    { findByChapterAndSystemKey: () => Promise.resolve(null) } as never,
-    { findByUserAndChapter: () => Promise.resolve(null) } as never,
-    consent as never,
-    { record: () => Promise.resolve() } as never,
-  );
   const ask = new AskService(
     consent as never,
     {
@@ -383,7 +372,6 @@ function build(model: ILanguageModel, captured: Captured) {
       findDisplayIdentitiesByIds: () =>
         Promise.resolve([{ id: USER, display_name: `Sam ${CANARY.asker}` }]),
     } as never,
-    diagnostics,
     // The tool loop reads the chapter's sources through its tools.
     new AgentLoopService(gateway),
     agentTools(),
@@ -412,7 +400,6 @@ function build(model: ILanguageModel, captured: Captured) {
     // The request lane is never reached: these asks do not send `actions`.
     // Nor is History: these asks do not send `save_history`.
     new AskConversationService(ask, {} as never),
-    diagnostics,
     // The opening suggestions call no model and store nothing.
     {} as never,
     // The door count is one more thing sent to PostHog, so it is read for
@@ -509,9 +496,8 @@ describe('Stored AI text: an AI call with no report made keeps no text (#4315)',
   const savedEnv = { ...process.env };
   beforeEach(() => {
     // A sealing key is set, so the only thing between this call and stored
-    // text is that nobody reported it and no diagnostics window is open.
+    // text is that nobody reported it.
     process.env.AI_STORED_TEXT_KEY = `k1:${Buffer.alloc(32, 3).toString('base64')}`;
-    delete process.env.AI_DIAGNOSTICS_CHAPTER_ID;
     // AI is on through the scripted switch; the model is the one `build`
     // hands the gateway.
     process.env.AI_PROVIDER = 'scripted';

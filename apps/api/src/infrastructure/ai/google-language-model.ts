@@ -43,7 +43,7 @@ export type GoogleModelsClient = {
 const EMBED_CONCURRENCY = 4;
 
 /**
- * Where embedding calls go when the configured location is `global`. Google
+ * Where embedding calls go; every other call goes to `global`. Google
  * serves `gemini-embedding-001` through its `embedContent` endpoint only at
  * a regional location: at `global` that endpoint answers 404, while the
  * older `predict` endpoint answered there. `@google/genai` moved the model
@@ -52,14 +52,9 @@ const EMBED_CONCURRENCY = 4;
  * that day against the staging project, same call and credentials: 3.6.1 at
  * `global` 404, 3.6.1 at `us-central1` OK, 3.3.0 at `global` OK, and the
  * old and new answers for one text are the same vector (cosine 1.000000),
- * so passages stored before the change still compare with new ones. A
- * regional location set in `GOOGLE_VERTEX_LOCATION` is used as it is.
+ * so passages stored before the change still compare with new ones.
  */
-const EMBEDDING_FALLBACK_LOCATION = 'us-central1';
-
-export function embeddingLocation(location: string): string {
-  return location === 'global' ? EMBEDDING_FALLBACK_LOCATION : location;
-}
+const EMBEDDING_LOCATION = 'us-central1';
 
 /**
  * Gemini embeds a passage and a question differently when told which it is,
@@ -100,7 +95,7 @@ export class GoogleLanguageModel implements ILanguageModel {
   /**
    * @param client answers generation.
    * @param embedClient answers embeddings, which need a regional location
-   *   (see `embeddingLocation`). A test passes one client for both.
+   *   (see `EMBEDDING_LOCATION`). A test passes one client for both.
    */
   constructor(
     private readonly client: GoogleModelsClient,
@@ -108,13 +103,9 @@ export class GoogleLanguageModel implements ILanguageModel {
   ) {}
 
   static fromSettings(settings: GoogleVertexEnvSettings): GoogleLanguageModel {
-    const client = googleGenAiClient(settings);
-    const location = embeddingLocation(settings.location);
     return new GoogleLanguageModel(
-      client,
-      location === settings.location
-        ? client
-        : googleGenAiClient({ ...settings, location }),
+      googleGenAiClient(settings),
+      googleGenAiClient(settings, EMBEDDING_LOCATION),
     );
   }
 

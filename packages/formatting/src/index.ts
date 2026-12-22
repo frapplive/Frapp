@@ -37,6 +37,8 @@ export {
   formatTimeRange,
   formatClockShort,
   formatConversationTime,
+  formatLastReplyWhen,
+  formatMessageTime,
   formatDueLabel,
   formatEndsLabel,
   formatDueOn,

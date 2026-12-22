@@ -1,5 +1,4 @@
 import { useCallback } from "react";
-import { useAskStatus } from "@repo/hooks";
 import type { AskAccess } from "@repo/validation";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import { useAuthSession } from "@/lib/auth-session";
@@ -19,20 +18,6 @@ import { useRolePreview } from "@/lib/role-preview-store";
  * `AskConversationHost` (`lib/ask/ask-conversation.tsx`), so the thread is
  * the same one on every visit and in a channel asked with `@Frapp`. This
  * adds no second provider.
- */
-export function useAskAccess(): AskAccess {
-  const access = useMayAsk();
-  // Read whether answers are being saved as soon as Ask is known, so the
-  // saved line is in place when the page opens, not under the field after
-  // the first question could already have gone.
-  useAskStatus({ enabled: access === "yes" });
-  return access;
-}
-
-/**
- * Who has Frapp Intelligence, without reading anything more: for a door to
- * Ask on another screen (an event's ⋯, #7997), which has no saved line to
- * show and so no reason to read Ask's status.
  */
 export function useMayAsk(): AskAccess {
   const previewing = useRolePreview() !== null;

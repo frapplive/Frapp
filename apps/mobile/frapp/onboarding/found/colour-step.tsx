@@ -1,6 +1,5 @@
-import { useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { accentSwatchGroups, blueprintHouseInput } from "@repo/hooks";
+import { accentSwatchGroups, FOUNDER_COUNTS } from "@repo/hooks";
 import type { AccentSwatch } from "@repo/hooks/chapter-identity";
 import {
   foundingChapterName,
@@ -10,19 +9,14 @@ import {
 import { FOUND_WORDS } from "@repo/validation";
 import { color, radius, size, space } from "../../theme";
 import { Button } from "../../ui/button";
-import { AccentPreview, useAccent } from "../../ui/provider";
 import { Symbol } from "../../ui/symbol";
 import { House } from "../house";
 import { JoinFrame, JoinHeading, PanelLine } from "../join/join-frame";
 import { TermsLine } from "../join/sign-in-ways";
-import { previewAccent } from "./found-accent";
-
-/** The empty house the colour is tried on: dark rooms, nobody home yet. */
-const DARK_HOUSE = blueprintHouseInput();
 
 /**
- * The chapter's colour, on the phone (`mf1`): the house with its rooms
- * dark, the chapter's mark in the gable repainting the moment a swatch is
+ * The chapter's colour, on the phone (`mf1`): the house with only
+ * the founder home, its door, window and mark repainting the moment a swatch is
  * tapped (named and branded as the chapter will be, `foundingMarkChapter`), the organization's own colours first, then the rest. Add a logo
  * picks one now and sends it once the chapter exists (the logo routes act
  * on the active chapter). Open <chapter> makes it, with today's Terms line
@@ -51,11 +45,6 @@ export function ColourStep({
   onOpen: () => void;
 }) {
   const name = foundingChapterName(choice.identity);
-  const base = useAccent();
-  const accent = useMemo(
-    () => previewAccent(choice.identity.colorAccent, base),
-    [choice.identity.colorAccent, base],
-  );
   const groups = accentSwatchGroups(
     choice.matchedOrgName ?? choice.identity.name,
   );
@@ -76,14 +65,16 @@ export function ColourStep({
         />
       }
       house={(width) => (
-        <AccentPreview accent={accent}>
-          <House
-            input={DARK_HOUSE}
-            state="lit"
-            width={width}
-            chapter={{ ...mark, logoUrl: logoUri }}
-          />
-        </AccentPreview>
+        <House
+          counts={FOUNDER_COUNTS}
+          state="lit"
+          width={width}
+          chapter={{
+            ...mark,
+            logoUrl: logoUri,
+            accent: choice.identity.colorAccent,
+          }}
+        />
       )}
       body={
         <>

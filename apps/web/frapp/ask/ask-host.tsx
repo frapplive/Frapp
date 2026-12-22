@@ -9,11 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import {
-  AskConversationProvider,
-  useActiveChapterId,
-  useAskStatus,
-} from "@repo/hooks";
+import { AskConversationProvider, useActiveChapterId } from "@repo/hooks";
 import { useAiSurfaces } from "@repo/hooks/use-ai-surfaces";
 import type { AskAccess } from "@repo/validation";
 import { useIsRolePreviewActive } from "@/lib/stores/role-preview-store";
@@ -76,10 +72,6 @@ export function AskHost({ children }: { children: ReactNode }) {
   const previewing = useIsRolePreviewActive();
   const chapterId = useActiveChapterId();
   const access: AskAccess = previewing ? "no" : surfaces.askAccess;
-  // Read whether answers are being saved as soon as Ask is known, so the
-  // saved line is in place when the page opens, not under the field after
-  // the first question could already have gone.
-  useAskStatus({ enabled: access === "yes" });
   const draft = useRef("");
   const keptDraft = useCallback(() => draft.current, []);
   const keepDraft = useCallback((text: string) => {

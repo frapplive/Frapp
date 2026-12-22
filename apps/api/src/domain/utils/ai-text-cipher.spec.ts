@@ -11,7 +11,7 @@ const key = () => randomBytes(32).toString('base64');
 
 describe('ai-text-cipher', () => {
   const ring = parseAiTextKeyRing(`k2:${key()},k1:${key()}`);
-  const context = 'ask-diagnostics:chapter-1';
+  const context = 'ai-report:chapter-1';
 
   it('opens what it sealed, and the envelope holds none of the text', () => {
     const text = 'When is formal? Formal is April 17 at the boathouse.';
@@ -45,7 +45,7 @@ describe('ai-text-cipher', () => {
       return 'opened';
     };
     expect(
-      reason(() => openAiText(ring, envelope, 'ask-diagnostics:chapter-2')),
+      reason(() => openAiText(ring, envelope, 'ai-report:chapter-2')),
     ).toBe('tampered');
     const parts = envelope.split('.');
     parts[4] = Buffer.from('other').toString('base64url');
