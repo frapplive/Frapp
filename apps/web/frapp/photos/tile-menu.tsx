@@ -10,7 +10,8 @@ import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
  * "..." in its corner, shown under the pointer, on focus, while open and
  * always on a touch screen, as a row's "..." is (`recruitment/list.tsx`).
  * The "..." sits on the pane's own surface so it reads over any photo.
- * With no entries (a member who can't change it) the tile is drawn bare.
+ * With no entries (an album a member can't change, a photo while a cover is
+ * being picked) the tile is drawn bare.
  */
 export function TileMenu({
   name,

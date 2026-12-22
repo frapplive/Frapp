@@ -22,6 +22,7 @@ const state = vi.hoisted(() => ({
   pushed: [] as string[],
   canSave: true,
   saved: [] as unknown[],
+  copied: [] as unknown[],
   tick: vi.fn(),
   addStep: vi.fn(),
   removeStep: vi.fn(),
@@ -49,6 +50,14 @@ vi.mock("expo-router", () => ({
 }));
 vi.mock("@/frapp/chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
+}));
+vi.mock("@/frapp/ui/copy-image", () => ({
+  useCopyImageAction: (photo: unknown) =>
+    photo && {
+      symbol: "copy",
+      label: "Copy Image",
+      onPress: () => state.copied.push(photo),
+    },
 }));
 vi.mock("@/lib/save-photos", () => ({
   CAMERA_ROLL_NAME: "Photos",
@@ -208,6 +217,7 @@ describe("a task's screen on the phone", () => {
     state.page = { status: "loading" };
     state.canSave = true;
     state.saved = [];
+    state.copied = [];
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -715,6 +725,11 @@ describe("a task's screen on the phone", () => {
       { id: "p-2", url: "https://fresh.example/p-2" },
     ]);
     expect(screenText(tree!)).toContain("Saved to Photos");
+    // Copy Image takes the photo shown, at the same fresh link (#8634).
+    await press("Copy Image");
+    expect(state.copied).toEqual([
+      { id: "p-2", url: "https://fresh.example/p-2" },
+    ]);
     // The line is the shown photo's own: another photo has none.
     await press(TASK_PAGE_WORDS.proofPhoto(1, 2));
     expect(screenText(tree!)).toContain("1 of 2");

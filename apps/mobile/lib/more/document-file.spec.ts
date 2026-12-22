@@ -20,6 +20,11 @@ const fs = vi.mocked(FileSystem);
 const sharing = vi.mocked(Sharing);
 const platform = Platform as { OS: string };
 
+/** The session a member waits on: iOS's default one never fails (`share-remote-file.ts`). */
+const IN_FRONT = {
+  sessionType: FileSystem.FileSystemSessionType.FOREGROUND,
+};
+
 const PDF = {
   id: "doc-1",
   title: "Chapter bylaws",
@@ -130,6 +135,7 @@ describe("shareDocumentFile", () => {
     expect(fs.downloadAsync).toHaveBeenCalledWith(
       PDF.forcedDownloadUrl,
       "file:///cache/documents/doc-1/bylaws_2026.pdf",
+      IN_FRONT,
     );
     expect(Share.share).toHaveBeenCalledWith(
       { url: "file:///cache/documents/doc-1/bylaws_2026.pdf" },
@@ -151,6 +157,7 @@ describe("shareDocumentFile", () => {
     expect(fs.downloadAsync).toHaveBeenCalledWith(
       PDF.downloadUrl,
       expect.any(String),
+      IN_FRONT,
     );
   });
 
@@ -226,6 +233,7 @@ describe("shareNamedFile (a meeting's uploaded minutes, #6313)", () => {
     expect(fs.downloadAsync).toHaveBeenCalledWith(
       "https://example.test/signed/minutes?download=x",
       "file:///cache/documents/minutes-m1/Chapter_minutes_Nov_24.pdf",
+      IN_FRONT,
     );
   });
 
@@ -242,6 +250,7 @@ describe("shareNamedFile (a meeting's uploaded minutes, #6313)", () => {
     expect(fs.downloadAsync).toHaveBeenCalledWith(
       "https://example.test/signed/minutes",
       "file:///cache/documents/minutes-m1/minutes.pdf",
+      IN_FRONT,
     );
   });
 

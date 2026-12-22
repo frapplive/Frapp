@@ -21,6 +21,7 @@ const h = vi.hoisted(() => ({
   deleteAlbum: vi.fn<(id: string) => Promise<unknown>>(),
   removePhoto: vi.fn<(input: unknown) => Promise<unknown>>(),
   save: vi.fn(),
+  copied: [] as string[],
   saveStates: {} as Record<string, unknown>,
   addSheet: vi.fn(),
 }));
@@ -71,6 +72,10 @@ vi.mock("@/lib/connection/use-connection", () => ({
     isDegraded: false,
     writeBlockedReason: h.offline,
   }),
+}));
+vi.mock("@/frapp/ui/copy-image", () => ({
+  copyImage: async (photo: { id: string }) => void h.copied.push(photo.id),
+  useCopyImageAction: () => null,
 }));
 vi.mock("@/lib/use-save-photos", () => ({
   useSavePhotos: () => ({
@@ -170,6 +175,7 @@ beforeEach(() => {
   h.offline = null;
   h.saveAvailable = true;
   h.saveStates = {};
+  h.copied = [];
   h.create.mockResolvedValue(summary({ id: "a-new", title: "Homecoming" }));
   h.update.mockResolvedValue({});
   h.deleteAlbum.mockResolvedValue({});
@@ -346,7 +352,7 @@ describe("An album on the phone", () => {
     expect(text()).not.toContain(PHOTOS_COPY.albumGone);
   });
 
-  it("gives a member Save all photos and a photo's Save, and no edits", async () => {
+  it("gives a member Save all photos, a photo's Copy Image and Save, and no edits", async () => {
     await drawAlbum();
     await press(/^More for/);
     expect(menuRows()).toEqual([PHOTOS_COPY.saveAll]);
@@ -356,7 +362,12 @@ describe("An album on the phone", () => {
       expect.arrayContaining([expect.objectContaining({ id: "p-1" })]),
     );
     await longPress("Photo 2 of 3");
-    expect(menuRows()).toEqual([expect.stringMatching(/^Save to /)]);
+    expect(menuRows()).toEqual([
+      PHOTOS_COPY.copyImage,
+      expect.stringMatching(/^Save to /),
+    ]);
+    await press(PHOTOS_COPY.copyImage);
+    expect(h.copied).toEqual(["p-2"]);
   });
 
   it("saves each photo under its own key, so a second save never waits on the first", async () => {
@@ -390,6 +401,7 @@ describe("An album on the phone", () => {
     await drawAlbum();
     await longPress("Photo 2 of 3");
     expect(menuRows()).toEqual([
+      PHOTOS_COPY.copyImage,
       expect.stringMatching(/^Save to /),
       PHOTOS_COPY.makeCover,
       PHOTOS_COPY.removeFromAlbum,
