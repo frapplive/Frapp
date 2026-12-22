@@ -104,7 +104,7 @@ function posted(canEdit = false): MeetingMinutesView {
       id: "m1",
       event_id: null,
       event_name: "Retreat planning",
-      event_start_time: "2026-11-29T18:00:00Z",
+      event_start_time: "2026-11-29T12:00:00Z",
       status: "posted",
       can_edit: canEdit,
     } as never,
