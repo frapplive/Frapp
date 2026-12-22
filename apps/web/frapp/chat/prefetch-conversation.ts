@@ -44,8 +44,8 @@ export function isCandidateChannelId(
  * - Uses `CHANNEL_OPEN_HOLD_MS` for `staleTime` and `gcTime` (never pinning
  *   with `staleTime: Infinity`), so an unobserved prefetch expires alongside
  *   the held `/open` parts rather than serving stale reaction/poll tallies for
- *   the 10-minute cache lifetime; once `useChatChannel` mounts and observes
- *   the entry, TanStack Query upgrades `gcTime` to the provider's default.
+ *   the hours a channel is kept; once `useChatChannel` mounts and observes the
+ *   entry, TanStack Query upgrades `gcTime` to `CHANNEL_MESSAGES_GC_TIME`.
  */
 export function prefetchConversationMessages(
   queryClient: QueryClient,

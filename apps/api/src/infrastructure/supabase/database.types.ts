@@ -1679,6 +1679,47 @@ export interface Database {
         }[];
       };
       /**
+       * `20261222173333` (#8721). The rows behind the first-screen sections
+       * named by `p_parts`, each part's keys present only when asked for. Null
+       * for a caller who is no member of the chapter. Rows only: the services
+       * decide who may see what.
+       */
+      read_first_screen: {
+        Args: {
+          p_auth_id: string;
+          p_chapter_id: string;
+          p_parts: string[];
+          p_files: number;
+          p_notices: number;
+        };
+        Returns:
+          | ({ user_id: string } & Partial<
+              Database['public']['Functions']['read_chapter_people']['Returns']
+            > & {
+                user?: User;
+                settings?: UserSettings | null;
+                new_frapp_preview?: NewFrappPreview | null;
+                release_ring?: ReleaseRingParts | null;
+                own_memberships?: Member[];
+                own_chapters?: Chapter[];
+                slugs?: TenantSlug[];
+                channels?: ChatChannel[];
+                hidden_channel_ids?: string[];
+                categories?: ChatChannelCategory[];
+                levels?: ChatNotificationPreference[];
+                sidebar?: ChatSidebarPreferences | null;
+                pins?: string[];
+                unread?: Database['public']['Functions']['get_channel_unread_counts']['Returns'];
+                blocked_user_ids?: string[];
+                events?: Event[];
+                files?: Partial<ChapterDocument>[];
+                restricted_folders?: Partial<ChapterDocumentFolder>[];
+                notices?: Notification[];
+                chat_notices?: Notification[];
+              })
+          | null;
+      };
+      /**
        * `20261205014255` (#6611). Records a member's use of an app today, or
        * answers false when the row already says so; service role only.
        */

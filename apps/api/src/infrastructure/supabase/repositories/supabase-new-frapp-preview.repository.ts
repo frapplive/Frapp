@@ -4,6 +4,8 @@ import type { FrappSupabaseClient } from '../database.types';
 import { SupabaseQueryError } from '../supabase-query-error';
 import type { NewFrappPreview } from '#domain/entities/new-frapp-preview.entity';
 import type { INewFrappPreviewRepository } from '#domain/repositories/new-frapp-preview.repository.interface';
+import { readOnceShared } from '../request-reads';
+import { sharedReadKeys } from '../shared-read-keys';
 
 const SELECT =
   'user_id, switched_on, added_at, switched_at, notice_seen_at, new_look, new_look_at, announcement_seen_at';
@@ -20,14 +22,16 @@ export class SupabaseNewFrappPreviewRepository implements INewFrappPreviewReposi
     @Inject(SUPABASE_CLIENT) private readonly supabase: FrappSupabaseClient,
   ) {}
 
-  async findByUser(userId: string): Promise<NewFrappPreview | null> {
-    const { data, error } = await this.supabase
-      .from('new_frapp_preview')
-      .select(SELECT)
-      .eq('user_id', userId)
-      .maybeSingle();
-    if (error) throw new SupabaseQueryError(error);
-    return data ?? null;
+  findByUser(userId: string): Promise<NewFrappPreview | null> {
+    return readOnceShared(sharedReadKeys.newFrappPreview(userId), async () => {
+      const { data, error } = await this.supabase
+        .from('new_frapp_preview')
+        .select(SELECT)
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (error) throw new SupabaseQueryError(error);
+      return data ?? null;
+    });
   }
 
   async setLook(

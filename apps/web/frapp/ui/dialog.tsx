@@ -173,6 +173,12 @@ function DialogFrame({
   // Opened by state, not by a Radix trigger, so Radix has nothing to give
   // the focus back to: remember what had it, and return it on close.
   const opener = useRef<HTMLElement | null>(null);
+  // Nothing is drawn until it is first opened: a conversation holds about
+  // twenty dialogs, and drawing them shut was a third of drawing it (#7607).
+  // Once opened it stays, so closing is still Radix's to carry out.
+  const [opened, setOpened] = useState(open);
+  if (open && !opened) setOpened(true);
+  if (!opened) return null;
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal container={host}>

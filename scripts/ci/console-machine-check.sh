@@ -52,6 +52,8 @@ fail() {
 diagnose() {
   echo "::group::What the machine says"
   sudo systemctl status console.service console-release.service console-release.timer caddy --no-pager -l || true
+  # Who holds which port: Caddy twice found 443 taken on a runner (#8683).
+  sudo ss -ltnp || true
   sudo journalctl -u console.service -u console-release.service -u caddy -n 150 --no-pager || true
   ls -la /opt/console /opt/console/releases 2>/dev/null || true
   sudo cat /opt/console/state.json 2>/dev/null || true

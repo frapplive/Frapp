@@ -134,9 +134,19 @@ export function useFrequentEmoji(): readonly string[] {
 
 let quick: { from: readonly string[]; list: readonly string[] } | null = null;
 
+function sameEmoji(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((emoji, at) => emoji === b[at]);
+}
+
 function quickSnapshot(): readonly string[] {
   const from = frequentSnapshot();
-  if (quick?.from !== from) quick = { from, list: quickReactionsFrom(from) };
+  if (quick?.from !== from) {
+    const list = quickReactionsFrom(from);
+    // The same four keep the same array: changing conversation reads storage
+    // afresh, and every message's row of reactions would draw again for it.
+    const same = quick && sameEmoji(quick.list, list);
+    quick = { from, list: same ? quick!.list : list };
+  }
   return quick.list;
 }
 

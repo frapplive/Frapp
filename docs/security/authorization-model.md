@@ -71,9 +71,10 @@ phase (and go straight to the database again once that scope ends); a handler th
 membership or a role and reads it back reads the database. The exception is a route marked
 `@KeepsGuardReads()`, whose handler changes neither and keeps the store as a `GET` does; its spec
 lists them (sending, reacting, and marking a channel or thread read, #8695). A route marked `@ReadsEarly()`
-starts its handler's rows beside the session check too, and its spec lists them: opening a channel (#8716), in
-one call that reads nothing for a caller who is no member of the chapter, and sending and marking read, which
-fetch the channel's row. The rows wait apart from every other read until the handler opens
+starts its handler's rows beside the session check too, and its spec lists them: opening a channel (#8716) and
+`GET /v1/bootstrap` (#8721), each in one call that reads nothing for a caller who is no member of the chapter,
+and sending and marking read, which fetch the channel's row. An `AuthSyncInterceptor` that waits on its sync
+drops the rows, since the sync may change one. The rows wait apart from every other read until the handler opens
 `runWithEarlyReads`, which is after the guards, and its own access rules then judge them as rows it read
 itself; a refused request drops them. The two writes open that scope around their access check alone, so the
 write still waits for the session check and for the verdict, and the channel it was judged on was read up to

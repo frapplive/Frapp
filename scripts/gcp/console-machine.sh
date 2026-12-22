@@ -272,7 +272,9 @@ done
 [[ -n "$RANGES" ]] || { echo "anthropic-outbound-ranges.txt holds no range, which would close the agent door to everyone." >&2; exit 1; }
 [[ -z "$TEST_AGENT_RANGE" ]] || RANGES="$RANGES $TEST_AGENT_RANGE"
 TLS="# The certificate is Caddy's to get and renew."
-[[ -z "$TEST_MODE" ]] || TLS="tls internal"
+# On a runner Caddy takes only the address the test calls: the runner's own
+# outbound proxy holds 127.0.0.2:443 there, which refuses it every address (#8683).
+[[ -z "$TEST_MODE" ]] || TLS='tls internal\n\tbind 127.0.0.1'
 RENDERED="$(mktemp)"
 sed -e "s|@@HOST@@|$HOST|" -e "s|@@TLS@@|$TLS|" -e "s|@@AGENT_RANGES@@|$RANGES|" "$FILES/Caddyfile.template" >"$RENDERED"
 if ! caddy validate --config "$RENDERED" --adapter caddyfile >/dev/null 2>"$RENDERED.err"; then

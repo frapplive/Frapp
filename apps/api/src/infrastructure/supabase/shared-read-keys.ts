@@ -1,3 +1,5 @@
+const idList = (ids: readonly string[]) => [...new Set(ids)].sort().join(',');
+
 /**
  * The keys a read-only scope keeps its rows under (`readOnceShared`), each
  * used by the repository that reads the rows and by the early reads that
@@ -5,12 +7,43 @@
  */
 export const sharedReadKeys = {
   chapter: (chapterId: string) => `chapters:id:${chapterId}`,
+  chapters: (chapterIds: readonly string[]) =>
+    `chapters:ids:${idList(chapterIds)}`,
+  currentSlugs: (chapterIds: readonly string[]) =>
+    `tenant_slugs:current:${idList(chapterIds)}`,
+  user: (userId: string) => `users:id:${userId}`,
+  memberships: (userId: string) => `members:user:${userId}`,
+  newFrappPreview: (userId: string) => `new_frapp_preview:${userId}`,
+  releaseRing: (userId: string) => `release_ring_of:${userId}`,
+  userSettings: (userId: string) => `user_settings:${userId}`,
+  chapterEvents: (chapterId: string) => `events:chapter:${chapterId}`,
+  firstFiles: (chapterId: string, limit: number) =>
+    `chapter_documents:files:${chapterId}:${limit}`,
+  restrictedFolders: (chapterId: string) =>
+    `chapter_document_folders:restricted:${chapterId}`,
+  newestNotices: (chapterId: string, userId: string, limit: number) =>
+    `notifications:other:${chapterId}:${userId}:${limit}`,
+  /** For a member who blocks no one; a block list filters the read itself. */
+  newestChatNotices: (chapterId: string, userId: string, limit: number) =>
+    `notifications:chat:${chapterId}:${userId}:${limit}`,
+  chatCategories: (chapterId: string) =>
+    `chat_channel_categories:chapter:${chapterId}`,
+  chatLevels: (chapterId: string, userId: string) =>
+    `chat_notification_preferences:${chapterId}:${userId}`,
+  sidebarPreferences: (chapterId: string, userId: string) =>
+    `chat_sidebar_preferences:${chapterId}:${userId}`,
+  sidebarPins: (chapterId: string, userId: string) =>
+    `chat_sidebar_pins:${chapterId}:${userId}`,
+  unreadCounts: (chapterId: string, userId: string) =>
+    `get_channel_unread_counts:${chapterId}:${userId}`,
+  hiddenChannels: (chapterId: string, userId: string) =>
+    `get_hidden_channel_ids:${chapterId}:${userId}`,
   channel: (chapterId: string, channelId: string) =>
     `chat_channels:id:${chapterId}:${channelId}`,
   chapterChannels: (chapterId: string) => `chat_channels:chapter:${chapterId}`,
   roster: (chapterId: string) => `members:chapter:${chapterId}`,
   displayIdentities: (userIds: readonly string[]) =>
-    `users:display:${[...new Set(userIds)].sort().join(',')}`,
+    `users:display:${idList(userIds)}`,
   chapterRoles: (chapterId: string) => `roles:chapter:${chapterId}`,
   chapterTiers: (chapterId: string) => `role_tiers:chapter:${chapterId}`,
   chapterGroups: (chapterId: string) => `chapter_groups:chapter:${chapterId}`,
