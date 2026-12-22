@@ -308,8 +308,9 @@ describe("a PDF", () => {
       "https://storage/inline",
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
+    // The pages draw just after the toolbar is on screen, not with it.
+    await waitFor(() => expect(pdf.drawPdfPage).toHaveBeenCalled());
     const draws = pdf.drawPdfPage.mock.calls.length;
-    expect(draws).toBeGreaterThan(0);
 
     const user = userEvent.setup();
     await user.click(within(controls).getByRole("button", { name: "Zoom in" }));

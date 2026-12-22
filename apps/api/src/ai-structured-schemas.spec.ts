@@ -10,8 +10,7 @@ import {
   structuredModels,
 } from './ai-structured-schemas';
 import { ACT_TOOL_CLASSES } from './application/services/act/act-tools';
-import { CHAPTER_AGENT_TOOLS } from './application/services/ask/agent/tools-chapter';
-import { CONVERSATION_AGENT_TOOLS } from './application/services/ask/agent/tools-conversations';
+import { ASK_READ_TOOLS } from './application/services/ask/agent/ask-read-tools';
 
 const RECHECK =
   'Run `npm run infisical -- run --env=staging --path=/ -- npm run check:ai-schemas -w apps/api` ' +
@@ -81,12 +80,9 @@ describe('ask.agent tool schemas checked against the provider', () => {
   };
   const checkedTools = checkedRecord.toolFingerprints;
 
-  it('collects every chapter, conversation, and propose tool', () => {
+  it('collects every read and propose tool', () => {
     const names = Object.keys(AI_AGENT_TOOL_SCHEMAS);
-    const expectedCount =
-      CHAPTER_AGENT_TOOLS.length +
-      CONVERSATION_AGENT_TOOLS.length +
-      ACT_TOOL_CLASSES.length;
+    const expectedCount = ASK_READ_TOOLS.length + ACT_TOOL_CLASSES.length;
     expect(names).toHaveLength(expectedCount);
     for (const tool of Object.values(AI_AGENT_TOOL_SCHEMAS)) {
       expect(tool.inputSchema.type).toBe('object');

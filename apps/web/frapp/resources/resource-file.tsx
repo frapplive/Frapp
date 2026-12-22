@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   RESOURCES_WORDS,
   RESOURCE_MENU_LABELS,
+  placeFromAddress,
   resourcePlaceOf,
   selectDownloadUrl,
   useDocument,
@@ -15,11 +16,13 @@ import {
 import { driveLink, isDriveCopy } from "@repo/hooks/document-library";
 import {
   CONTROL_WORDS,
+  WEB_ADDRESS_PARAMS,
   backLabel,
   closeLabel,
   moreLabel,
 } from "@repo/validation";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
+import { useOpenedFrom } from "../shell/place-address";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -34,19 +37,36 @@ import { FileFacts } from "./file-facts";
 import { FileSkeleton, ImageFile, PdfFile } from "./file-view";
 import { previewKind, previewLabel } from "@repo/hooks/preview-kind";
 import { S } from "../ui/symbol";
+import { BACKWORK_VIEW } from "./backwork/backwork-paths";
 import type { useResourceMenu } from "./resource-menu";
 import { folderPath } from "./resource-paths";
 
 type ResourceMenu = ReturnType<typeof useResourceMenu>;
 
 /**
+ * The name of the place in Documents an address stands in, or `undefined`
+ * for Backwork and for a folder that is gone.
+ */
+function placeLabelAt(
+  index: ResourcesIndex,
+  address: string,
+): string | undefined {
+  const params = new URLSearchParams(address.split("?")[1] ?? "");
+  const { folder, type, view } = WEB_ADDRESS_PARAMS.documents;
+  if (params.get(view) === BACKWORK_VIEW) return undefined;
+  const place = placeFromAddress(index, params.get(folder), params.get(type));
+  if (place === null) return undefined;
+  return place?.label ?? RESOURCES_WORDS.documents;
+}
+
+/**
  * A file opened (3C7, #7299; boards R4File, R4FileWide), at
  * `/documents?document=<id>`, so a shared link, a reload and Back all land
- * on it. The file takes the whole pane: one 56 row holds Back to its
- * folder, the name in a pill that opens what Details says (its event or
- * folder, who added it, who can see it), More (the file's one menu, with
- * Download and Open in Google Drive) and Close; a control floats over the
- * file with the page, the zoom, Fit to width and Full width
+ * on it. The file takes the whole pane: one 56 row holds Back to where it
+ * was opened from, the name in a pill that opens what Details says (its
+ * event or folder, who added it, who can see it), More (the file's one menu,
+ * with Download and Open in Google Drive) and Close; a control floats over
+ * the file with the page, the zoom, Fit to width and Full width
  * (`file-view.tsx`).
  *
  * PDFs and photos are drawn in the browser from their bytes, never loaded
@@ -77,12 +97,23 @@ export function ResourceFile({
     if (minutesHref) router.replace(minutesHref);
   }, [minutesHref, router]);
 
+  // Back to the place in Resources it was opened from, a search over the top
+  // of Documents included (#8644); its own folder when a link, a chat or
+  // Find opened it.
+  const from = useOpenedFrom();
+  const openedOver =
+    index && from?.path === PLACE_PATHS.resources
+      ? placeLabelAt(index, from.address)
+      : undefined;
   const place = index && doc ? resourcePlaceOf(index, doc) : null;
-  const back = {
-    to: place?.label ?? RESOURCES_WORDS.documents,
-    onBack: () =>
-      router.push(folderPath(place?.folder?.name ?? place?.key ?? null)),
-  };
+  const back =
+    from && openedOver
+      ? { to: openedOver, onBack: () => router.push(from.goBack()) }
+      : {
+          to: place?.label ?? RESOURCES_WORDS.documents,
+          onBack: () =>
+            router.push(folderPath(place?.folder?.name ?? place?.key ?? null)),
+        };
   const close = page.closes ? () => router.push(CHAT_PATH) : undefined;
 
   let body;

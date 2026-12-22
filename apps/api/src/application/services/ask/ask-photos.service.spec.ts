@@ -10,10 +10,31 @@ import { ASK_PHOTOS_BUCKET, AskPhotosService } from './ask-photos.service';
 
 const OWNER = { chapterId: 'chapter-a', userId: 'user-1' };
 const MINE = 'chapter-a/user-1/photo-1.jpg';
-const PNG = Uint8Array.from([
-  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0,
+/** One JPEG segment: its marker, its length and its body. */
+const segment = (marker: number, body: Buffer) => {
+  const head = Buffer.from([0xff, marker, 0, 0]);
+  head.writeUInt16BE(body.length + 2, 2);
+  return Buffer.concat([head, body]);
+};
+const SOI = Buffer.from([0xff, 0xd8]);
+const FRAME = Buffer.concat([
+  segment(0xdb, Buffer.alloc(65, 1)),
+  segment(0xc0, Buffer.from([8, 0, 2, 0, 2, 1, 1, 0x11, 0])),
+  segment(0xda, Buffer.from([1, 1, 0, 0, 0x3f, 0])),
+  Buffer.from([0x12, 0x34, 0xff, 0xd9]),
 ]);
-const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46]);
+const JPEG = Buffer.concat([SOI, FRAME]);
+const WHERE = 'GPS 40.7128 N 74.0060 W';
+const LOCATED = Buffer.concat([
+  SOI,
+  segment(0xe1, Buffer.from(`Exif\0\0${WHERE}`, 'latin1')),
+  FRAME,
+]);
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
+const GIF = Buffer.from('R0lGODlhAQABAAAAACwAAAAAAQABAAA=', 'base64');
 const NOW = new Date('2026-12-19T12:00:00.000Z');
 const HOUR = 60 * 60 * 1000;
 
@@ -84,6 +105,26 @@ describe('AskPhotosService (#8327)', () => {
           data: Buffer.from(JPEG).toString('base64'),
         },
         { mediaType: 'image/png', data: Buffer.from(PNG).toString('base64') },
+      ]);
+    });
+
+    it('hands the model no photo metadata, whatever the client uploaded (#8652)', async () => {
+      const { service } = build({ [MINE]: LOCATED });
+      const [image] = await service.load(OWNER, [MINE]);
+      expect(Buffer.from(image.data, 'base64')).toEqual(JPEG);
+    });
+
+    it('refuses a photo whose metadata it can’t take out, rather than send its location (#8652)', async () => {
+      const cutShort = LOCATED.subarray(0, LOCATED.length - 2);
+      const { service } = build({ [MINE]: cutShort });
+      await expect(service.load(OWNER, [MINE])).rejects.toEqual(refused);
+    });
+
+    it('sends a GIF as it is, since it has no place for a location', async () => {
+      const path = 'chapter-a/user-1/photo-3.gif';
+      const { service } = build({ [path]: GIF });
+      await expect(service.load(OWNER, [path])).resolves.toEqual([
+        { mediaType: 'image/gif', data: GIF.toString('base64') },
       ]);
     });
 

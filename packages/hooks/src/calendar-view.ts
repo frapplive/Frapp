@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useMemo } from "react";
 import {
   addIsoDays,
   addIsoMonths,
@@ -44,6 +44,7 @@ import {
   type CalendarTask,
 } from "./calendar-tasks";
 import { useMeetingsOn } from "./chapter-gates";
+import { useKeptView } from "./kept-view";
 import {
   useRequiredEvents,
   type RequiredEvent,
@@ -51,7 +52,6 @@ import {
 import { useAttendanceOfViewer } from "./use-event-excuses";
 import { useEventTypes } from "./use-event-types";
 import { useEvents } from "./use-events";
-import { useActiveChapterId } from "./use-frapp-client";
 import { useMeetings, type MeetingSummary } from "./use-meetings";
 import { useTasks } from "./use-tasks";
 import { useViewerUserId } from "./use-user";
@@ -136,6 +136,7 @@ export const CALENDAR_WORDS = {
   cantLoad: "The calendar couldn't load.",
   previousMonth: "Previous month",
   nextMonth: "Next month",
+  today: "Today",
   tasksDue: (count: number) => `${count} ${count === 1 ? "task" : "tasks"} due`,
   more: (count: number) => `+${count}`,
   filter: "Calendar filters",
@@ -266,47 +267,24 @@ export function calendarFilterCount(picks: CalendarPicks): number {
 }
 
 /**
- * Each viewer's picks in each chapter, so a chapter switch or another
- * account signing in on the same tab never carries one chapter's hidden
- * types (or one person's scope) into another.
- */
-const picksByKey = new Map<string, CalendarPicks>();
-const pickListeners = new Set<() => void>();
-
-function picksKey(viewer: string | null, chapterId: string | null): string {
-  return `${viewer ?? ""}:${chapterId ?? ""}`;
-}
-
-/**
- * The Calendar's picks, held in memory so they stay while a member leaves
- * the Calendar and comes back, on web and the phone alike. A restart opens
- * on Mine with everything shown.
+ * The Calendar's picks, kept while a member leaves the Calendar and comes
+ * back, on web and the phone alike (`kept-view.ts`). A restart opens on Mine
+ * with everything shown.
  */
 export function useCalendarPicks(): [
   CalendarPicks,
   (change: Partial<CalendarPicks>) => void,
 ] {
-  const key = picksKey(useViewerUserId(), useActiveChapterId());
-  const read = () => picksByKey.get(key) ?? DEFAULT_CALENDAR_PICKS;
-  const current = useSyncExternalStore(
-    (listener) => {
-      pickListeners.add(listener);
-      return () => pickListeners.delete(listener);
-    },
-    read,
-    read,
+  const [picks, setPicks] = useKeptView(
+    "calendar:picks",
+    DEFAULT_CALENDAR_PICKS,
   );
-  const set = useCallback(
-    (change: Partial<CalendarPicks>) => {
-      picksByKey.set(key, {
-        ...(picksByKey.get(key) ?? DEFAULT_CALENDAR_PICKS),
-        ...change,
-      });
-      for (const listener of pickListeners) listener();
-    },
-    [key],
+  const change = useCallback(
+    (next: Partial<CalendarPicks>) =>
+      setPicks((current) => ({ ...current, ...next })),
+    [setPicks],
   );
-  return [current, set];
+  return [picks, change];
 }
 
 /** A required event's mark, as its row's status symbol says it. */
@@ -905,6 +883,11 @@ export function monthTitle(month: string, now: Date): string {
 /** The first of the month `months` from `month`'s, as `YYYY-MM-DD`. */
 export function shiftMonth(month: string, months: number): string {
   return `${addIsoMonths(month, months).slice(0, 8)}01`;
+}
+
+/** Whether `month` is the one `now` is in: Today shows only on the others. */
+export function isThisMonth(month: string, now: Date): boolean {
+  return month.slice(0, 7) === localIsoDate(now).slice(0, 7);
 }
 
 /**
