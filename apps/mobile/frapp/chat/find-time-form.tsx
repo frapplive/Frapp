@@ -8,6 +8,7 @@ import {
   FIND_TIME_FORM_WORDS,
   type FindTimeFormDraft,
 } from "@repo/chat-core/find-time-draft";
+import { canSendAgain } from "@repo/chat-core/failed-send-notice";
 import {
   buildFindTimeMessage,
   FIND_TIME_CLOSE_CHOICES,
@@ -25,6 +26,7 @@ import { FormTitle, ProblemLine, TypeRow } from "../calendar/form-rows";
 import { color, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { DateField, TimeField } from "../ui/date-field";
+import { useFailureToast } from "../ui/failure-toast";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
@@ -117,7 +119,10 @@ export function FindTimeScreen({
             tags: { plus_menu_form: "find_time" },
           });
         }
-        return result.error || FIND_TIME_FORM_WORDS.failed;
+        return {
+          line: result.error || FIND_TIME_FORM_WORDS.failed,
+          retry: canSendAgain(result.cause),
+        };
       }
       // Posted, but this phone couldn't finish saving it: said until
       // closed, so nobody posts it twice.
@@ -130,6 +135,10 @@ export function FindTimeScreen({
       return null;
     });
   };
+  useFailureToast(kept.failure, {
+    track: "find-time-form: post failed",
+    retry: submit,
+  });
 
   return (
     <Screen
@@ -175,11 +184,6 @@ export function FindTimeScreen({
           {problems.title ? (
             <Text accessibilityRole="alert" style={styles.failure}>
               {problems.title}
-            </Text>
-          ) : null}
-          {kept.failure ? (
-            <Text accessibilityRole="alert" style={styles.failure}>
-              {kept.failure}
             </Text>
           ) : null}
         </View>

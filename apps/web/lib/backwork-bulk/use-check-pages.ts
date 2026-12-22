@@ -139,7 +139,7 @@ export function useCheckPages({
     } catch (error) {
       toast({
         title: "Couldn't save the check",
-        description: errorCopy(error, "Check your connection and try again."),
+        description: errorCopy(error, "Nothing changed."),
         variant: "destructive",
       });
       onSaving(false);

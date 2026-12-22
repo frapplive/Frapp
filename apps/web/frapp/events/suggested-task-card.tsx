@@ -42,7 +42,7 @@ import { S } from "../ui/symbol";
 import { ActionItemWhoChip } from "./action-item-who";
 import { NewEventPane } from "./event-form";
 import { SectionHeader } from "../ui/section-header";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 
 const COPY = AI_SUGGESTION_COPY;
 const KIND = SUGGESTION_KIND_COPY;
@@ -54,7 +54,7 @@ function say(
 ) {
   if (!outcome) return;
   if (!outcome.ok) {
-    toast({
+    errorToast({
       line: `${outcome.line}. ${outcome.detail}`,
       track: "suggested-task-card: outcome line",
     });

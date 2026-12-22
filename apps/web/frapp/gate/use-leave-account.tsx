@@ -18,7 +18,7 @@ import { Dialog } from "../ui/dialog";
 export function useLeaveAccount({
   onFailed,
 }: {
-  /** Says what failed, in the gate's own error line. */
+  /** Says what failed, for the gate's error toast. */
   onFailed: (line: string, signOutFailed?: boolean) => void;
 }) {
   const deleteAccount = useDeleteAccount();

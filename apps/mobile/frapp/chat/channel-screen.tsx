@@ -1,3 +1,4 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   useCallback,
   useContext,
@@ -66,7 +67,6 @@ import {
   channelMeetingTitleLine,
   useChannelMeeting,
 } from "@repo/hooks/channel-meeting";
-import { errorCopy } from "@repo/hooks/error-copy";
 import { useNowDate } from "@repo/hooks/use-now";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
@@ -86,6 +86,7 @@ import {
   SIDE_PANE_WORDS,
   type MentionPick,
   type MentionRolePick,
+  MESSAGE_MENU_WORDS,
 } from "@repo/validation";
 import { postRefusalHint, selectPostCapability } from "@/lib/chat/channel-list";
 import { type StackRoute, screenBelowName } from "@/lib/back-target";
@@ -120,12 +121,13 @@ import {
 } from "../shell/places";
 import { color, size, space, text } from "../theme";
 import { Face } from "../ui/face";
+import { useFailureToast } from "../ui/failure-toast";
 import { Header, TitleMark } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { useAskAboutRow } from "../ask/ask-from";
 import { useChapterModules } from "./chapter-modules";
 import { EmptyLine, ErrorCard } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast, tellAs, toast } from "../ui/toast";
 import { useConversationBackground } from "@repo/hooks/conversation-background";
 import { ChatBackground } from "./chat-background";
 import { useConnection } from "@/lib/connection/use-connection";
@@ -429,7 +431,10 @@ function Conversation({
   // so once, then clear it so the next refusal is heard too.
   useEffect(() => {
     if (!reactionError) return;
-    toast({ line: reactionError, track: "channel-screen: reaction error" });
+    errorToast({
+      line: reactionError,
+      track: "channel-screen: reaction error",
+    });
     clearReactionError();
   }, [reactionError, clearReactionError]);
 
@@ -438,7 +443,7 @@ function Conversation({
   // once, then clear it, as the reaction's refusal is.
   useEffect(() => {
     if (!actionError) return;
-    toast({ line: actionError, track: "channel-screen: action error" });
+    errorToast({ line: actionError, track: "channel-screen: action error" });
     clearActionError();
   }, [actionError, clearActionError]);
 
@@ -447,7 +452,10 @@ function Conversation({
   useReportOpenChatTransport(focused ? chat.connection : null);
 
   const onUnreadError = useCallback(
-    (error: unknown) => toast({ line: errorCopy(error) }),
+    (error: unknown) =>
+      errorToast({
+        line: failureLine(error, MESSAGE_MENU_WORDS.markUnreadFailed),
+      }),
     [],
   );
   const { markRead, markUnread, stamped } = useConversationReadCursor(
@@ -576,6 +584,10 @@ function Conversation({
     store: channelAsk.store,
     dismiss: channelAsk.dismiss,
   });
+  useFailureToast(askPostStage.flow.failure, {
+    track: "Post an Ask answer: failed",
+    retry: askPostStage.flow.start,
+  });
   const [askTarget, setAskTarget] = useState<ComposerTarget | null>(null);
   const {
     send: sendNote,
@@ -590,7 +602,8 @@ function Conversation({
     // empties (`clearDraft`) only once the answer has posted.
     sendNote: (note, mentionPicks) =>
       void sendNote(note, { mentionPicks, keepDraft: true }).catch(
-        (error: unknown) => toast({ line: errorCopy(error) }),
+        (error: unknown) =>
+          errorToast({ line: failureLine(error, COMPOSER_WORDS.sendFailed) }),
       ),
     clearDraft: () => {
       setNoteDraft("");
@@ -658,7 +671,7 @@ function Conversation({
   // Where the member can't post it says so.
   const waitWithCard = (card: ComposerCard) => {
     if (!canPost) {
-      toast({ line: COMPOSER_CARD_WORDS.unavailable });
+      errorToast({ line: COMPOSER_CARD_WORDS.unavailable });
       return;
     }
     setWaitingCard(card);
@@ -1001,7 +1014,7 @@ function Conversation({
       send,
       composerEmpty: () => !draftNow.current.trim(),
       putInComposer: setDraft,
-      toast: (line) => toast({ line, track: "channel-screen: line" }),
+      toast: tellAs("channel-screen: line"),
     });
   }, [channelId, canSend, viewerId, send, setDraft]);
   const composerMentions = useComposerMentions(channel.id);

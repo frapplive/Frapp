@@ -19,6 +19,11 @@ const form = vi.hoisted(() => ({
   submit: vi.fn(async () => undefined),
   setTitle: vi.fn(),
 }));
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("@repo/hooks/use-photo-burst-offer", async (importOriginal) => ({
   ...(await importOriginal<
     typeof import("@repo/hooks/use-photo-burst-offer")
@@ -151,13 +156,16 @@ describe("Make an album from these", () => {
       made: true,
       unmet: null,
       pressWords: ALBUM_OFFER_WORDS.tryAgain,
-      problem: ALBUM_OFFER_WORDS.addFailed,
+      failure: { line: ALBUM_OFFER_WORDS.addFailed, retry: true },
     };
     open();
     expect(screen.getByLabelText(PHOTOS_COPY.albumTitle)).toBeDisabled();
     expect(button(ALBUM_OFFER_WORDS.tryAgain)).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      ALBUM_OFFER_WORDS.addFailed,
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: ALBUM_OFFER_WORDS.addFailed,
+      }),
     );
   });
 

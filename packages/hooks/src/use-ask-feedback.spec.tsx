@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ASK_FEEDBACK_COPY } from "@repo/validation";
 
 const client = vi.hoisted(() => ({
   PUT: vi.fn(),
@@ -62,10 +63,14 @@ describe("useAskThumbs", () => {
     await act(async () => {});
     client.PUT.mockResolvedValueOnce(down);
     act(() => result.current.rate("down"));
-    await waitFor(() => expect(result.current.failed).toBe(true));
+    await waitFor(() =>
+      expect(result.current.failure?.line).toBe(ASK_FEEDBACK_COPY.failed),
+    );
     expect(result.current.state).toEqual({ rating: "up", reason: null });
-    act(() => result.current.rate("down"));
-    expect(result.current.failed).toBe(false);
+    // Try again sends the tap that failed, not the thumbs it fell back to.
+    act(() => result.current.retry());
+    expect(result.current.failure).toBeNull();
+    expect(result.current.state).toEqual({ rating: "down", reason: null });
   });
 
   it("ignores an older tap that fails after a newer one", async () => {
@@ -80,7 +85,7 @@ describe("useAskThumbs", () => {
     act(() => result.current.rate("down"));
     await act(async () => fail());
     expect(result.current.state.rating).toBe("down");
-    expect(result.current.failed).toBe(false);
+    expect(result.current.failure).toBeNull();
   });
 
   it("sends taps in order, so a failed newer tap falls back to the older one the server took", async () => {
@@ -97,7 +102,7 @@ describe("useAskThumbs", () => {
     await act(async () => {});
     expect(client.PUT).toHaveBeenCalledTimes(1);
     await act(async () => land());
-    await waitFor(() => expect(result.current.failed).toBe(true));
+    await waitFor(() => expect(result.current.failure).not.toBeNull());
     expect(client.PUT).toHaveBeenCalledTimes(2);
     expect(result.current.state).toEqual({ rating: "up", reason: null });
   });

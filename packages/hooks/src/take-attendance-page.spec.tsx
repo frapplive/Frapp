@@ -550,7 +550,10 @@ describe("useTakeAttendancePage", () => {
       if (result.current.status === "ready") result.current.tap("b", "EXCUSED");
     });
     await waitFor(() => expect(report).toHaveBeenCalled());
-    expect(report).toHaveBeenCalledWith("This member isn't on this event's list.");
+    expect(report).toHaveBeenCalledWith(
+      "This member isn't on this event's list.",
+      "failed",
+    );
     if (result.current.status !== "ready") throw new Error("not ready");
     expect(markedIds(result.current)).toEqual([]);
   });
@@ -664,7 +667,10 @@ describe("useTakeAttendancePage", () => {
     // Amy's write fails with a 500 (no refetch follows one) while Ben's waits.
     await act(async () => fake.waiting[0]!.answer(500));
     await waitFor(() =>
-      expect(report).toHaveBeenCalledWith(TAKE_ATTENDANCE_WORDS.markFailed),
+      expect(report).toHaveBeenCalledWith(
+        TAKE_ATTENDANCE_WORDS.markFailed,
+        "failed",
+      ),
     );
     expect(markedIds(result.current)).toEqual(["b"]);
 
@@ -707,7 +713,10 @@ describe("useTakeAttendancePage", () => {
     expect(markedIds(result.current)).toEqual(["a", "b"]);
     await act(async () => fake.waiting[0]!.answer(500));
     await waitFor(() =>
-      expect(report).toHaveBeenCalledWith(TAKE_ATTENDANCE_WORDS.markAllFailed),
+      expect(report).toHaveBeenCalledWith(
+        TAKE_ATTENDANCE_WORDS.markAllFailed,
+        "failed",
+      ),
     );
     expect(markedIds(result.current)).toEqual([]);
   });

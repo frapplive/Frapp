@@ -17,7 +17,7 @@ import {
 } from "@repo/hooks/own-status-controls";
 import type { MenuEntry } from "../ui/menu";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 
 export { OWN_STATUSES };
 
@@ -29,8 +29,7 @@ export { OWN_STATUSES };
 export function useOwnStatus() {
   return useOwnStatusControls(
     { useOwnStatusAt, useUpdateUserSettings, useUserSettings },
-    (line) => toast({ line, track: "own-status: line" }),
-    "caller",
+    tellAs("own-status: line"),
   );
 }
 

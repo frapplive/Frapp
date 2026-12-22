@@ -27,14 +27,15 @@ import {
 import { toastLine } from "../root/toast-bridge";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
-import { toast } from "../ui/toast";
+import { errorToast, tellAs } from "../ui/toast";
 
 /** Resources' toasts on web, for the shared dialogs and menu. */
 export const RESOURCE_TOASTS: ResourceToasts = {
-  say: (line) => toast({ line, track: "resource-dialogs: line" }),
+  say: tellAs("resource-dialogs: line"),
   sayFailed: (title, reason) =>
-    toast({
+    errorToast({
       line: toastLine(title, reason),
       track: "resource-dialogs: toast line",
     }),
@@ -78,12 +79,17 @@ function RenameForm({
   target: ResourceTarget;
   onClose: () => void;
 }) {
-  const { name, setName, error, trimmed, pending, save } = useRenameResource({
-    target,
-    onClose,
-    renameFile: useUpdateDocument(),
-    renameFolder: useUpdateDocumentFolder(),
-    toasts: RESOURCE_TOASTS,
+  const { name, setName, error, failure, trimmed, pending, save } =
+    useRenameResource({
+      target,
+      onClose,
+      renameFile: useUpdateDocument(),
+      renameFolder: useUpdateDocumentFolder(),
+      toasts: RESOURCE_TOASTS,
+    });
+  useFailureToast(failure, {
+    track: "resource-dialogs: rename failed",
+    retry: save,
   });
 
   const submit = (event: FormEvent) => {
@@ -228,12 +234,17 @@ function NewFolderForm({
   onMade?: (folder: ResourceFolderRow, openAccess: boolean) => void;
 }) {
   const create = useCreateDocumentFolder();
-  const { name, setName, error, trimmed, pending, save } = useNewFolder({
-    target,
-    onClose,
-    onMade: (_name, folder, openAccess) => onMade?.(folder, openAccess),
-    create,
-    toasts: RESOURCE_TOASTS,
+  const { name, setName, error, failure, trimmed, pending, save } =
+    useNewFolder({
+      target,
+      onClose,
+      onMade: (_name, folder, openAccess) => onMade?.(folder, openAccess),
+      create,
+      toasts: RESOURCE_TOASTS,
+    });
+  useFailureToast(failure, {
+    track: "resource-dialogs: new folder failed",
+    retry: save,
   });
 
   const submit = (event: FormEvent) => {

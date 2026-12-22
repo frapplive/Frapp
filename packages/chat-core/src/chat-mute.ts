@@ -52,8 +52,8 @@ export const CHAT_MUTE_COPY = {
   outOfReach: "You can only mute members ranked below you.",
   /** The same, as the greyed button's hover word. */
   outOfReachWord: "Your rank or higher",
-  failed: "Couldn't mute them. Try again.",
-  unmuteFailed: "Couldn't unmute them. Try again.",
+  failed: "Couldn't mute them.",
+  unmuteFailed: "Couldn't unmute them.",
   /** What a toast says once a mute or an unmute has gone through. */
   done: (name: string, channelName: string | null) =>
     `${name} is muted in ${mutePlace(channelName)}`,

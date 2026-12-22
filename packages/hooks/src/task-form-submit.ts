@@ -1,3 +1,5 @@
+import { TASK_PAGE_WORDS } from "./use-task-page";
+import type { ActionFailure } from "@repo/chat-core/failed-send-notice";
 import type { TaskInput } from "@repo/chat-core/dispatch";
 import {
   checkTaskForm,
@@ -16,9 +18,10 @@ import {
   taskFirstDue,
   taskSeriesBody,
 } from "@repo/validation";
-import { errorCopy } from "./error-copy";
+import { failureLine } from "./error-copy";
 import { claimLost } from "./open-task-lines";
 import { POSTING_PAGE_WORDS } from "./posting-page";
+import { actionFailure } from "./use-failure-line";
 import type { TaskEdit } from "./use-tasks";
 
 /** A field-level refusal shown under a task form row, or `null`. */
@@ -106,7 +109,7 @@ export function taskFormNewStep(
 
 /**
  * Posts a task up for grabs (`POST /v1/open-tasks`) from New task, toasting
- * on success and returning the failure line when refused.
+ * on success and returning the failure when refused.
  */
 export async function postOpenTaskFromForm(
   open: OpenTaskFormBody,
@@ -119,7 +122,7 @@ export async function postOpenTaskFromForm(
     toast: (note: TaskFormToast) => void;
     track: TaskFormTrackPrefix;
   },
-): Promise<string | null> {
+): Promise<ActionFailure | null> {
   try {
     await create(open);
     toast({
@@ -128,7 +131,10 @@ export async function postOpenTaskFromForm(
     });
     return null;
   } catch (error) {
-    return errorCopy(error, CREATE_CARD_WORDS.postFailed);
+    return actionFailure(
+      error,
+      failureLine(error, CREATE_CARD_WORDS.postFailed),
+    );
   }
 }
 
@@ -152,7 +158,7 @@ export async function createTaskFromForm(
     toast: (note: TaskFormToast) => void;
     track: TaskFormTrackPrefix;
   },
-): Promise<string | null> {
+): Promise<ActionFailure | null> {
   try {
     await create(body);
     madeInstead?.();
@@ -165,7 +171,10 @@ export async function createTaskFromForm(
     });
     return null;
   } catch (error) {
-    return errorCopy(error, CREATE_CARD_WORDS.postFailed);
+    return actionFailure(
+      error,
+      failureLine(error, CREATE_CARD_WORDS.postFailed),
+    );
   }
 }
 
@@ -192,7 +201,7 @@ export function checkSeededTaskForm(
 
 /**
  * Saves an already-checked seeded task form (suggested task or minutes action
- * item), toasting on success and returning the failure line when refused.
+ * item), toasting on success and returning the failure when refused.
  */
 export async function submitSeededTaskForm(
   body: TaskFormBody,
@@ -208,7 +217,7 @@ export async function submitSeededTaskForm(
     toast: (note: TaskFormToast) => void;
     track: TaskFormTrackPrefix;
   },
-): Promise<string | null> {
+): Promise<ActionFailure | null> {
   try {
     toast({
       line: await save(body, sent),
@@ -216,7 +225,7 @@ export async function submitSeededTaskForm(
     });
     return null;
   } catch (error) {
-    return refusal(error);
+    return actionFailure(error, refusal(error));
   }
 }
 
@@ -235,7 +244,7 @@ export async function saveTaskEdit(
     update: (args: { id: string; body: TaskEdit }) => Promise<unknown>;
     toast: (note: TaskFormToast) => void;
   },
-): Promise<string | null> {
+): Promise<ActionFailure | null> {
   try {
     await update({
       id: taskId,
@@ -244,14 +253,14 @@ export async function saveTaskEdit(
     toast({ line: TASK_FORM_LABELS.saved });
     return null;
   } catch (error) {
-    return errorCopy(error);
+    return actionFailure(error, failureLine(error, TASK_PAGE_WORDS.failed));
   }
 }
 
 /**
  * Saves an open-task posting edit (`PATCH /v1/open-tasks/:id`). A 409
  * claim conflict toasts `claimedFirst` and closes (`null`); any other
- * error returns its copy.
+ * error is returned as the failure to say.
  */
 export async function savePostingEdit(
   postingId: string,
@@ -263,7 +272,7 @@ export async function savePostingEdit(
     update: (args: { id: string; body: PostingFormEdit }) => Promise<unknown>;
     toast: (note: TaskFormToast) => void;
   },
-): Promise<string | null> {
+): Promise<ActionFailure | null> {
   try {
     await update({ id: postingId, body });
     toast({ line: POSTING_PAGE_WORDS.saved });
@@ -273,7 +282,7 @@ export async function savePostingEdit(
       toast({ line: POSTING_PAGE_WORDS.claimedFirst });
       return null;
     }
-    return errorCopy(error);
+    return actionFailure(error, failureLine(error, TASK_PAGE_WORDS.failed));
   }
 }
 

@@ -27,6 +27,11 @@ const state = vi.hoisted(() => ({
   removeStep: vi.fn(),
 }));
 
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("@repo/hooks/use-task-nudges", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-task-nudges")>()),
   useNudgeTask: () => ({ mutate: state.nudge, isPending: false }),
@@ -258,7 +263,9 @@ describe("a task's screen on the phone", () => {
       },
     );
     await draw();
-    expect(screenText(tree!)).toContain("Given by Tess Vaughn · Reminded 3 times");
+    expect(screenText(tree!)).toContain(
+      "Given by Tess Vaughn · Reminded 3 times",
+    );
   });
 
   it("keeps Mark done greyed until the link is in (R3Phones)", async () => {
@@ -423,7 +430,12 @@ describe("a task's screen on the phone", () => {
     await act(async () => line("drew").props.onPress());
     state.addPeople.mockRejectedValueOnce(new Error("offline"));
     await press("Add 1");
-    expect(screenText(tree!)).toContain("Couldn't add them. Try again.");
+    expect(said.toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: expect.stringContaining("Couldn't add them"),
+      }),
+    );
     state.addPeople.mockResolvedValueOnce({ added: ["drew"] });
     await press("Add 1");
     expect(state.addPeople).toHaveBeenLastCalledWith({
@@ -711,11 +723,11 @@ describe("a task's screen on the phone", () => {
     expect(state.saved).toEqual([
       { id: "p-2", url: "https://fresh.example/p-2" },
     ]);
-    expect(screenText(tree!)).toContain("Saved to Photos");
-    // The line is the shown photo's own: another photo has none.
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: "Saved to Photos" }),
+    );
     await press(TASK_PAGE_WORDS.proofPhoto(1, 2));
     expect(screenText(tree!)).toContain("1 of 2");
-    expect(screenText(tree!)).not.toContain("Saved to Photos");
     await press("Close this photo");
     expect(viewers()).toHaveLength(0);
   });

@@ -29,6 +29,7 @@ import {
   useAskEventPick,
   useAskCardKept,
   useAskProposalCard,
+  type AskCardFailure,
   useChapterRoster,
   useEventTypes,
   useMemberDisplayNames,
@@ -90,6 +91,7 @@ import { Chip, EventDot, eventColorOf } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
 import { Face, FaceStack } from "../ui/face";
+import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextArea, TextField } from "../ui/field";
 import { MoreMenu } from "../ui/menu";
 import { Picker } from "../ui/picker";
@@ -172,6 +174,10 @@ export function AskProposalCard({
 }) {
   const words = usePointWords();
   const eventPick = useAskEventPick(proposal, onProposal);
+  useFailureToast(eventPick.failure, {
+    track: "Ask card: event pick failed",
+    retry: eventPick.retry,
+  });
   if (resolution) {
     return (
       <AskCardFold
@@ -201,7 +207,6 @@ export function AskProposalCard({
       <EventPick
         events={proposal.event_choice.events}
         busy={eventPick.busy}
-        problem={eventPick.problem}
         onPick={(eventId) => void eventPick.pick(eventId)}
       />
     );
@@ -426,12 +431,10 @@ export function AskCardFold({
 function EventPick({
   events,
   busy,
-  problem,
   onPick,
 }: {
   events: NonNullable<ActResponse["event_choice"]>["events"];
   busy: boolean;
-  problem: string | null;
   onPick: (eventId: string) => void;
 }) {
   if (events.length === 0) {
@@ -462,11 +465,6 @@ function EventPick({
           </li>
         ))}
       </ul>
-      {problem ? (
-        <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-          {problem}
-        </p>
-      ) : null}
     </div>
   );
 }
@@ -690,10 +688,11 @@ function NotesStrip({ lines }: { lines: string[] }) {
   );
 }
 
-/** The quiet line, the refusal if any, and the card's two buttons. */
+/** The quiet line and the card's two buttons, and why a press failed. */
 function CardFoot({
   push,
-  problem,
+  failure,
+  onDismiss,
   action,
   unmet = null,
   accepting,
@@ -702,7 +701,9 @@ function CardFoot({
   onEdit,
 }: {
   push: string;
-  problem: string | null;
+  failure: AskCardFailure | null;
+  /** The card's Dismiss, for Try again after it failed. */
+  onDismiss: () => void;
   action: string;
   unmet?: string | null;
   accepting: boolean;
@@ -711,16 +712,15 @@ function CardFoot({
   /** Absent while the card's words are fields. */
   onEdit?: () => void;
 }) {
+  useFailureToast(failure, {
+    track: "Ask card: failed",
+    retry: failure?.of === "dismiss" ? onDismiss : onConfirm,
+  });
   return (
     <>
       <p className="fr:m-0 fr:text-meta fr:text-text-muted">
         {ACT_COPY.mine_only} {push}
       </p>
-      {problem ? (
-        <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-          {problem}
-        </p>
-      ) : null}
       <div className="fr:flex fr:items-center fr:gap-2">
         {/* Its words stay while it saves; only the button dims (P4). */}
         <Button
@@ -887,7 +887,8 @@ function PointsCard({
       />
       <CardFoot
         push={ACT_COPY.points_push}
-        problem={card.problem}
+        failure={card.failure}
+        onDismiss={() => void card.dismiss()}
         action={actPointsAction(shownAmount, words)}
         accepting={card.accepting}
         busy={card.busy}
@@ -1186,7 +1187,8 @@ function TaskCard({
       ) : null}
       <CardFoot
         push={ACT_COPY.task_push}
-        problem={card.problem}
+        failure={card.failure}
+        onDismiss={() => void card.dismiss()}
         action={ACT_COPY.create_task}
         accepting={card.accepting}
         busy={card.busy}
@@ -1420,7 +1422,8 @@ function EventCard({
       </div>
       <CardFoot
         push={ACT_COPY.event_push}
-        problem={card.problem}
+        failure={card.failure}
+        onDismiss={() => void card.dismiss()}
         action={ACT_COPY.create_event}
         unmet={noTime ? ACT_COPY.time_first : null}
         accepting={card.accepting}
@@ -1507,7 +1510,8 @@ function AgendaCard({ suggestion, card, notes }: CardState) {
       </div>
       <CardFoot
         push=""
-        problem={card.problem}
+        failure={card.failure}
+        onDismiss={() => void card.dismiss()}
         action={ACT_COPY.add_to_agenda}
         accepting={card.accepting}
         busy={card.busy}
@@ -1590,7 +1594,8 @@ function EventChangeCard({ suggestion, card, notes }: CardState) {
       </div>
       <CardFoot
         push=""
-        problem={card.problem}
+        failure={card.failure}
+        onDismiss={() => void card.dismiss()}
         action={ACT_COPY.save_change}
         accepting={card.accepting}
         busy={card.busy}

@@ -28,11 +28,9 @@ import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 
-function tell(line: string) {
-  toast({ line, track: "reports-report: line" });
-}
+const tell = tellAs("reports-report: line");
 
 /**
  * One report as its own screen on the phone (3F10, #7452;
@@ -106,7 +104,7 @@ function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
     const rows = report.exportRows();
     if (rows.length === 0) return;
     void shareCsv(rows, kind, WORDS.kinds[kind]).then((shared) => {
-      if (!shared) return tell(WORDS.shareFailed);
+      if (!shared) return tell(WORDS.shareFailed, "failed");
       const notice = report.exportedNotice(false);
       if (notice) tell(notice);
     });
@@ -126,10 +124,11 @@ function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
         () => sharing.current === key,
       )
         .then((shared) => {
-          if (!shared && sharing.current === key) tell(WORDS.shareFailed);
+          if (!shared && sharing.current === key)
+            tell(WORDS.shareFailed, "failed");
           else if (envelope.truncated) tell(WORDS.pdfReady(kind, envelope));
         })
-        .catch(() => tell(WORDS.shareFailed))
+        .catch(() => tell(WORDS.shareFailed, "failed"))
         .finally(() => {
           if (sharing.current === key) sharing.current = null;
         });

@@ -12,7 +12,13 @@ import {
 import { refreshMaskedCopies } from "@repo/chat-core/blocks";
 import { CHAT_MUTE_COPY } from "@repo/chat-core/chat-mute";
 import { CHAT_TIMEOUT_COPY } from "@repo/chat-core/chat-timeout";
-import { errorCopy } from "./error-copy";
+import { toastLine } from "@repo/validation";
+import { errorCopy, failureLine } from "./error-copy";
+import {
+  actionFailure,
+  type ActionFailure,
+  type Tell,
+} from "./use-failure-line";
 import { useUnblockMember } from "./use-chat-safety";
 import { useFrappClient } from "./use-frapp-client";
 import { useLiftChatTimeout, useUnmuteMember } from "./use-chat-timeout";
@@ -35,8 +41,7 @@ export function useHeld<T>(target: T | null): T | null {
  * One quick undo asked first (Lift timeout, Unmute, Unblock; #7529): the
  * write, then the dialog closes, then a toast says what happened or why it
  * didn't. Each app draws its own dialog around `pending` and `confirm`, and
- * says the line its own way (`say`, its toast with the title and why
- * joined).
+ * gives its own toasts (`tell`).
  */
 export function useAskFirst({
   run,
@@ -44,7 +49,7 @@ export function useAskFirst({
   failed,
   failedBody,
   onClose,
-  say,
+  tell,
 }: {
   run: () => Promise<unknown>;
   /** What the toast says once it went through. */
@@ -54,7 +59,7 @@ export function useAskFirst({
   /** Why it didn't, where the words don't come from the error. */
   failedBody?: string;
   onClose: () => void;
-  say: (title: string, why?: string) => void;
+  tell: Tell;
 }) {
   const [pending, setPending] = useState(false);
   return {
@@ -69,16 +74,15 @@ export function useAskFirst({
         () => {
           setPending(false);
           onClose();
-          say(done);
+          tell(done);
         },
         (error: unknown) => {
           setPending(false);
           onClose();
-          say(
-            failed,
+          const why =
             failedBody ??
-              errorCopy(error, failed, { serverWritesForMembers: true }),
-          );
+            errorCopy(error, failed, { serverWritesForMembers: true });
+          tell(toastLine(failed, why), "failed");
         },
       );
     },
@@ -174,7 +178,7 @@ export function useUnblockAsk(target: AskTarget | null): AskFirstWords {
  */
 export function formWrite(
   onClose: () => void,
-  setFailure: (line: string) => void,
+  setFailure: (failure: ActionFailure) => void,
   say: (line: string) => void,
 ) {
   return (work: Promise<unknown>, fallback: string, done: string) =>
@@ -185,7 +189,10 @@ export function formWrite(
       },
       (error: unknown) =>
         setFailure(
-          errorCopy(error, fallback, { serverWritesForMembers: true }),
+          actionFailure(
+            error,
+            failureLine(error, fallback, { serverWritesForMembers: true }),
+          ),
         ),
     );
 }

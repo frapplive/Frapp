@@ -43,7 +43,10 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("./open-channel", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./open-channel")>()),
   useOpenChannel: () => ({
@@ -675,9 +678,12 @@ describe("the channel list", () => {
     expect(onErrors.length).toBeGreaterThan(0);
     for (const onError of onErrors) onError();
     expect(toast).toHaveBeenCalledTimes(onErrors.length);
-    expect(toast).toHaveBeenLastCalledWith({
-      line: SIDEBAR_SAVE_FAILED_LINE,
-    });
+    expect(toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: SIDEBAR_SAVE_FAILED_LINE,
+      }),
+    );
   });
   // #7899 row 13: an officer drags channels into place in the rail, as the
   // phone's Arrange channels does; the grip's arrows move it a row.

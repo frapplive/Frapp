@@ -12,11 +12,11 @@ import { Dialog } from "../ui/dialog";
 import { SearchField } from "../ui/field";
 import { AboutMark } from "../ui/about-mark";
 import { PICKER_SEARCH_PAST } from "../ui/picker";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 
 /** Web's toasts: the title, then why. */
 const SAY = {
-  toast: (line: string) => toast({ line, track: "member-roles: line" }),
+  toast: tellAs("member-roles: line"),
   failedLine: (title: string, error: unknown) =>
     `${title}. ${errorCopy(error)}`,
 };

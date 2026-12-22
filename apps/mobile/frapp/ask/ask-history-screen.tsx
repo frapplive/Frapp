@@ -1,3 +1,4 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
@@ -31,7 +32,7 @@ import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { useAskAccess } from "./ask-access";
 
 /** The symbol each kind of thing a chat made shows on its row (R11History). */
@@ -72,7 +73,7 @@ export function AskHistoryScreen() {
   // A chat deleted on another device says so once, and leaves the list.
   useEffect(() => {
     if (!failure?.gone) return;
-    toast({ line: ASK_HISTORY_COPY.gone });
+    errorToast({ line: ASK_HISTORY_COPY.gone });
     opener.clearFailure();
   }, [failure, opener]);
 
@@ -363,9 +364,12 @@ function DeleteDialog({
                   onDeleted(row.id);
                   onClose();
                 },
-                onError: () => {
+                onError: (error) => {
                   onClose();
-                  toast({ line: ASK_HISTORY_COPY.deleteFailed });
+                  errorToast({
+                    line: failureLine(error, ASK_HISTORY_COPY.deleteFailed),
+                    track: "ask-history-screen: delete failed",
+                  });
                 },
               })
             }

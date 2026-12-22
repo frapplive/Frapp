@@ -35,6 +35,7 @@ import {
 } from "@repo/hooks/channel-access";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
+import { useFailureToast } from "../ui/failure-toast";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "../ui/picker";
@@ -168,7 +169,11 @@ function FolderAccessForm({
       onBack();
     },
   });
-  const { state, covers, failure } = form;
+  const { state, covers } = form;
+  useFailureToast(form.failure, {
+    track: "resource-access: folder save failed",
+    retry: form.submit,
+  });
   // Who the rows let in, as they stand (#7891): who Everyone else covers,
   // and how many can open the folder, counted again on every change.
   const counts = folderAudienceCounts(state, options);
@@ -230,11 +235,6 @@ function FolderAccessForm({
         </Button>
       }
     >
-      {failure ? (
-        <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-          {failure}
-        </p>
-      ) : null}
       <Group>
         <Row
           title={ACCESS_WORDS.everyoneElse}
@@ -346,7 +346,11 @@ function FileAccessForm({
       onBack();
     },
   });
-  const { mode, failure } = form;
+  const { mode } = form;
+  useFailureToast(form.failure, {
+    track: "resource-access: file save failed",
+    retry: form.submit,
+  });
 
   return (
     <AccessFrame
@@ -364,11 +368,6 @@ function FileAccessForm({
         </Button>
       }
     >
-      {failure ? (
-        <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-          {failure}
-        </p>
-      ) : null}
       <RadioGroup
         value={mode}
         onChange={form.setMode}

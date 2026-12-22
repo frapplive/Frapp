@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import Link from "next/link";
 import {
   createContext,
@@ -23,7 +24,7 @@ import {
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 import { HoverWord } from "../ui/hover-word";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { saveBackworkFile } from "../resources/backwork/backwork-file";
 import { askSourceHref } from "./source-href";
 import { usePointWords } from "@repo/hooks/use-point-words";
@@ -106,7 +107,12 @@ function SourceOpener({
           opened?.();
           setPending(true);
           void saveBackworkFile(fetchResource, backworkId)
-            .catch(() => toast({ line: ASK_SOURCE_OPEN_FAILED }))
+            .catch((error: unknown) =>
+              errorToast({
+                line: failureLine(error, ASK_SOURCE_OPEN_FAILED),
+                track: "ask-sources: ask source open failed",
+              }),
+            )
             .finally(() => setPending(false));
         }}
       >

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, type ReactNode } from "react";
 import { sharedDocumentCard } from "@repo/hooks/composer-form-cards";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   RESOURCES_WORDS,
   UPLOAD_WORDS,
@@ -44,7 +44,7 @@ import type { MenuEntry } from "../ui/menu";
 import { toastLine } from "../root/toast-bridge";
 import { copyText } from "../ui/copy";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { ResourceDetails } from "./resource-details";
 import {
   DeleteResourceDialog,
@@ -162,7 +162,7 @@ export function useResourceMenu(
     if (versioning.current) return;
     const inspected = inspectDocumentFile(file);
     if (!inspected.ok) {
-      toast({
+      errorToast({
         line: toastLine(UPLOAD_WORDS.cantNewVersion, inspected.description),
         track: "resource-menu: toast line",
       });
@@ -189,11 +189,10 @@ export function useResourceMenu(
       });
       toast({ line: UPLOAD_WORDS.newVersionDone });
     } catch (error) {
-      toast({
-        line: toastLine(
-          UPLOAD_WORDS.cantNewVersion,
-          errorCopy(error, undefined, { serverWritesForMembers: true }),
-        ),
+      errorToast({
+        line: failureLine(error, UPLOAD_WORDS.cantNewVersion, {
+          serverWritesForMembers: true,
+        }),
       });
     } finally {
       versioning.current = false;
@@ -222,7 +221,7 @@ export function useResourceMenu(
     savedUrl(doc).then(
       (url) => {
         if (!url) {
-          toast({ line: RESOURCES_WORDS.cantDownload });
+          errorToast({ line: RESOURCES_WORDS.cantDownload });
           return;
         }
         const link = document.createElement("a");
@@ -231,8 +230,8 @@ export function useResourceMenu(
         link.click();
       },
       (error: unknown) =>
-        toast({
-          line: toastLine(RESOURCES_WORDS.cantDownload, errorCopy(error)),
+        errorToast({
+          line: failureLine(error, RESOURCES_WORDS.cantDownload),
         }),
     );
   };

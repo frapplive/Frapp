@@ -32,6 +32,7 @@ import { color, radius, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { copyText } from "../ui/copy";
+import { useFailureToast } from "../ui/failure-toast";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { useAccent, useUi } from "../ui/provider";
 import { Symbol, type SymbolName } from "../ui/symbol";
@@ -610,6 +611,10 @@ function AnswerActions({
   onThinkHarder?: () => void;
 }) {
   const thumbs = useAskThumbs(answer.ask_id);
+  useFailureToast(thumbs.failure, {
+    track: "Ask thumbs: failed",
+    retry: thumbs.retry,
+  });
   const sources = answer.status === "answered" ? answer.sources : NO_SOURCES;
   const [sourcesOpen, setSourcesOpen] = useState(false);
   // Report this is open, on the reason a thumbs down already gave, if any.
@@ -695,11 +700,7 @@ function AnswerActions({
       {sourcesOpen && sources.length > 0 ? (
         <AskSourceList sources={sources} />
       ) : null}
-      {thumbs.failed ? (
-        <Text accessibilityRole="alert" style={styles.failed}>
-          {ASK_FEEDBACK_COPY.failed}
-        </Text>
-      ) : rating === "up" || (rating === "down" && offerDone) ? (
+      {rating === "up" || (rating === "down" && offerDone) ? (
         // "Not now", or a report sent from the offer, folds the reasons away.
         <Text style={styles.meta}>{ASK_FEEDBACK_COPY.thanks}</Text>
       ) : rating === "down" ? (
@@ -796,7 +797,6 @@ const styles = StyleSheet.create({
   noticeLine: { flex: 1, ...text("label"), color: color.text },
   words: { ...text("body"), color: color.text },
   meta: { ...text("meta"), color: color.textMuted },
-  failed: { ...text("meta"), color: color.bad },
   notFound: { alignItems: "flex-start", gap: space[2] },
   notes: { gap: space[1] },
   contacts: { gap: space[3] },

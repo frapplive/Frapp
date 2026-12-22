@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import { useState } from "react";
 import {
   codePointLength,
@@ -17,7 +18,11 @@ import { Button } from "../ui/button";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { Picker } from "../ui/picker";
-import { toast } from "../ui/toast";
+import {
+  actionFailure,
+  type ActionFailure,
+  useFailureToast,
+} from "../ui/failure-toast";
 
 /** "Don't clear" is `null`, which a picker value can't be. */
 const NEVER = "never";
@@ -50,18 +55,30 @@ function StatusForm({ onClose }: { onClose: () => void }) {
   // closes, and never rewrites the stored end time.
   const [touchedClearAfter, setTouchedClearAfter] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [failure, setFailure] = useState<
+    (ActionFailure & { again: () => void }) | null
+  >(null);
   const problem = lineProblem(text, CUSTOM_STATUS_MAX);
   const trimmed = text.trim();
   const changed = trimmed !== (current ?? "").trim() || touchedClearAfter;
 
   const write = (line: string | null, endsAt: string | null) => {
     setSaving(true);
+    setFailure(null);
     // A failure stays open on what was typed, so nothing is lost.
-    own.setLine(line, endsAt).then(onClose, () => {
+    own.setLine(line, endsAt).then(onClose, (error: unknown) => {
       setSaving(false);
-      toast({ line: WORDS.statusFailed });
+      setFailure({
+        ...actionFailure(error, failureLine(error, WORDS.statusFailed)),
+        again: () => write(line, endsAt),
+      });
     });
   };
+  // Try again repeats the write that failed: Done's, or Clear status's.
+  useFailureToast(failure, {
+    track: "status-dialog: not saved",
+    retry: () => failure?.again(),
+  });
 
   const submit = () => {
     if (problem || saving) return;

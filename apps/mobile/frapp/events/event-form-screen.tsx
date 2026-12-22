@@ -78,6 +78,7 @@ import { SHOWS_IN_AUTO, useShowsInOptions } from "@repo/hooks/channel-meeting";
 import { Button } from "../ui/button";
 import { Chip, EventDot } from "../ui/chip";
 import { Checkbox } from "../ui/checkbox";
+import { useFailureToast, type ActionFailure } from "../ui/failure-toast";
 import { Group, Row } from "../ui/row";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
@@ -394,7 +395,7 @@ function EventFormFrame({
   onClose: () => void;
   restored: boolean;
   onDiscard: () => void;
-  failure: string | null;
+  failure: ActionFailure | null;
   changed: boolean;
   /** Edit's "Change which events?", drawn over the form. */
   question?: ReactNode;
@@ -405,6 +406,12 @@ function EventFormFrame({
 }) {
   const words = usePointWords();
   const guard = useUnsavedGuard({ changed });
+  useFailureToast(failure, {
+    track: "event-form-screen: failed",
+    retry: () => {
+      if (!unmet && !pending) onAction();
+    },
+  });
   const showsInOptions = useShowsInOptions();
   const types = useEventTypes().data ?? [];
   const who = useWhoChoices();
@@ -497,11 +504,6 @@ function EventFormFrame({
                 );
               })}
             </View>
-          ) : null}
-          {failure ? (
-            <Text accessibilityRole="alert" style={styles.failure}>
-              {failure}
-            </Text>
           ) : null}
           {onFindTime ? (
             <View style={styles.findTime}>

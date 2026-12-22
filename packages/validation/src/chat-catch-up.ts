@@ -208,7 +208,7 @@ export const CHAT_CATCH_UP_COPY = {
   not_found:
     "The summary couldn't be matched to the messages, so it isn't shown. Try again, or read the conversation.",
   refused: "This conversation can't be summarized.",
-  failed: "That didn't go through. Try again.",
+  failed: "That didn't go through.",
   try_again: "Try again",
   unverified:
     "Part of the summary could not be matched to a message and was left out.",

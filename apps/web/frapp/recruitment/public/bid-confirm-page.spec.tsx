@@ -20,7 +20,9 @@ const {
   push,
   invites,
   signOut,
+  toast,
 } = vi.hoisted(() => ({
+  toast: vi.fn(),
   invites: {
     current: {
       data: [] as { chapter_id: string }[] | undefined,
@@ -45,6 +47,11 @@ const {
     token: null as string | null,
   },
   confirm: vi.fn(),
+}));
+
+vi.mock("../../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
@@ -110,6 +117,7 @@ function showing(data: unknown, extra: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  toast.mockReset();
   confirm.mockReset();
   disown.mutate.mockReset();
   disown.isSuccess = false;
@@ -288,7 +296,23 @@ describe("the bid confirmation in the new look", () => {
     confirmState.isError = true;
     confirmState.error = new TypeError("Failed to fetch");
     render(<BidConfirmPage />);
-    expect(screen.getByRole("alert").textContent).toContain("Couldn't confirm");
+    expect(toast).toHaveBeenCalledOnce();
+    const said = toast.mock.calls[0]![0];
+    expect(said).toMatchObject({
+      tone: "error",
+      line: "Couldn't confirm. No connection.",
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+    said.retry();
+    expect(confirm).toHaveBeenCalledOnce();
+  });
+
+  it("says a disown that failed in the error toast", () => {
+    disown.isError = true;
+    render(<BidConfirmPage />);
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ tone: "error", line: BID_WORDS.disownFailed }),
+    );
   });
 
   it("says a used or missing link doesn't work any more", () => {

@@ -141,7 +141,15 @@ export type QuietHoursWindow = {
  * (the first read, or a new chapter's preferences): the screen must not call
  * that "Saving…" (#2938). `pending` is a write.
  */
-type SyncIndicator = "synced" | "loading" | "pending" | "cached" | "retry";
+type SyncIndicator = "synced" | "loading" | "pending" | "cached" | "unread";
+
+/** A change that didn't save, with the same change again. */
+export type FailedPreferenceSave = {
+  /** The category it was for and what it was turned to; quiet hours without. */
+  category?: { key: NotificationCategoryKey; on: boolean };
+  error: unknown;
+  again: () => void;
+};
 
 /**
  * The quiet-hour fields of `GET /v1/settings`. Picked from the contract's type
@@ -290,6 +298,8 @@ export type NotificationPreferencesSync = {
   chapterId: string | null;
   quietHoursSync: SyncIndicator;
   categorySync: SyncIndicator;
+  /** The change that didn't save, until the next one goes. */
+  failedSave: FailedPreferenceSave | null;
   /**
    * The server holds a window but no zone, so it evaluates the window in UTC
    * (spec/behavior/notifications.md § Quiet Hours). `quietHoursWindow.tz`
@@ -533,26 +543,25 @@ export function useNotificationPreferencesSync(): NotificationPreferencesSync {
     [isAuthenticated, quietHoursEnabled, updateSettings],
   );
 
-  // The mutations own failure now — `isError` clears on the next `mutate`, which
-  // is exactly the "toggle again to retry" affordance the copy promises.
+  // The mutations own a failed change (`failedSave`): `isError` clears on the
+  // next `mutate`, so what it says goes as soon as the member tries again.
   const quietHoursSync = useMemo<SyncIndicator>(() => {
     if (!isAuthenticated) return "cached";
-    if (updateSettings.isError || settingsQuery.isError) return "retry";
     if (updateSettings.isPending) return "pending";
+    if (settingsQuery.isError) return "unread";
     if (settingsQuery.isSuccess) return "synced";
     return "loading";
   }, [
     isAuthenticated,
     settingsQuery.isError,
     settingsQuery.isSuccess,
-    updateSettings.isError,
     updateSettings.isPending,
   ]);
 
   const categorySync = useMemo<SyncIndicator>(() => {
     if (!isAuthenticated || !chapterId) return "cached";
-    if (updatePreference.isError || notifPrefsQuery.isError) return "retry";
     if (updatePreference.isPending) return "pending";
+    if (notifPrefsQuery.isError) return "unread";
     if (notifPrefsQuery.isSuccess) return "synced";
     return "loading";
   }, [
@@ -560,9 +569,25 @@ export function useNotificationPreferencesSync(): NotificationPreferencesSync {
     isAuthenticated,
     notifPrefsQuery.isError,
     notifPrefsQuery.isSuccess,
-    updatePreference.isError,
     updatePreference.isPending,
   ]);
+
+  const failedSave = useMemo<FailedPreferenceSave | null>(() => {
+    if (updateSettings.isError) {
+      const { error, variables, mutate } = updateSettings;
+      return { error, again: () => mutate(variables) };
+    }
+    if (updatePreference.isError) {
+      const { category, is_enabled: on } = updatePreference.variables;
+      const key = category as NotificationCategoryKey;
+      return {
+        category: { key, on },
+        error: updatePreference.error,
+        again: () => setCategory(key, on),
+      };
+    }
+    return null;
+  }, [setCategory, updatePreference, updateSettings]);
 
   return {
     quietHoursEnabled,
@@ -579,6 +604,7 @@ export function useNotificationPreferencesSync(): NotificationPreferencesSync {
     chapterId,
     quietHoursSync,
     categorySync,
+    failedSave,
     storedZoneMissing:
       quietHoursEnabled &&
       settingsQuery.isSuccess &&

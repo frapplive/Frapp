@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "./error-copy";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import {
@@ -13,7 +14,6 @@ import {
   type SchoolLinkDecision,
 } from "@repo/validation";
 import { ARCHETYPES } from "@repo/org-archetypes";
-import { errorCopy } from "./error-copy";
 import { optionMatchesSearch } from "./fuzzy-match";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
@@ -258,7 +258,7 @@ export function affiliationErrorCopy(error: unknown, fallback: string): string {
       return message;
     }
   }
-  return errorCopy(error, fallback);
+  return failureLine(error, fallback);
 }
 
 /** The live links, in the three lists both apps draw. */

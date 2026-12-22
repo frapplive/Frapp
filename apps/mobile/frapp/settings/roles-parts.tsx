@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   ROLES_PAGE_WORDS,
   permissionGroups,
@@ -29,7 +29,7 @@ import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /*
  * The pieces Settings › Roles and permissions' screens share on the phone
@@ -41,7 +41,10 @@ import { toast } from "../ui/toast";
 
 /** "What failed. Why.", one toast line. */
 export function failed(title: string, error: unknown): void {
-  toast({ line: `${title}. ${errorCopy(error)}`, track: "roles-parts: title" });
+  errorToast({
+    line: failureLine(error, title),
+    track: "roles-parts: title",
+  });
 }
 
 /** Whether the phone can reach the server now. */

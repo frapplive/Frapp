@@ -15,7 +15,7 @@ import { Picker } from "../ui/picker";
 import { Group, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { ErrorCard, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { SavedNumberRow } from "./saved-field";
 
 const PAGE_TITLE = featurePage("points-and-hours").title;
@@ -93,7 +93,10 @@ export function GoalScreen({ metric }: { metric: GoalMetric }) {
                     onPress={() =>
                       void goal.removeRole(row).then((landed) => {
                         if (landed !== true)
-                          toast({ line: landed, track: "goal-view: landed" });
+                          errorToast({
+                            line: landed,
+                            track: "goal-view: landed",
+                          });
                       })
                     }
                   />

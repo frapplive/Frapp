@@ -163,6 +163,20 @@ export const ERROR_CARD_WORDS = {
 export const TOAST_UNDO_WORD = "Undo";
 
 /**
+ * One toast line out of what failed and why: "Couldn't pin message. You
+ * can't pin here." A reason that already starts with the title isn't given
+ * it twice, and anything empty or not words is left out.
+ */
+export function toastLine(title: unknown, reason: unknown): string {
+  const [head, tail] = [title, reason].map((part) =>
+    typeof part === "string" ? part.trim() : "",
+  ) as [string, string];
+  if (!head || !tail) return head || tail;
+  if (tail.startsWith(head)) return tail;
+  return /[.!?]$/.test(head) ? `${head} ${tail}` : `${head}. ${tail}`;
+}
+
+/**
  * What a screen reader hears when a toast appears: its line, then that its
  * action is there, so nobody has to go looking to learn that Undo is on
  * offer: "Deleted. Undo available." A toast with no action is its line.

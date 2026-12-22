@@ -33,7 +33,10 @@ vi.mock("@repo/hooks", () => ({
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@/frapp/ui/toast", () => ({ toast: state.toast }));
+vi.mock("@/frapp/ui/toast", () => ({
+  toast: state.toast,
+  errorToast: (said: object) => state.toast({ ...said, tone: "error" }),
+}));
 vi.mock("@/frapp/shape", () => ({
   readShape: () => state.kept,
   get SHAPE_IN_FORCE() {

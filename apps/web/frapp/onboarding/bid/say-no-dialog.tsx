@@ -20,7 +20,6 @@ export function SayNoDialog({
   chapter,
   extender,
   pending,
-  error,
   onSayNo,
 }: {
   open: boolean;
@@ -29,8 +28,6 @@ export function SayNoDialog({
   /** The extender's first name, who reads the answer. */
   extender: string | null;
   pending: boolean;
-  /** Why the last send failed, in words. */
-  error: string | null;
   onSayNo: (note: string | null) => void;
 }) {
   const [note, setNote] = useState("");
@@ -58,7 +55,7 @@ export function SayNoDialog({
         </>
       }
     >
-      <Field label={BID_WORDS.noteLabel(extender)} error={error}>
+      <Field label={BID_WORDS.noteLabel(extender)}>
         <TextArea
           value={note}
           maxLength={RUSH_BID_DECLINE_NOTE_MAX}

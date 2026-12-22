@@ -28,7 +28,7 @@ import { Group } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 const C = MINUTES_READERS_COPY;
 
@@ -109,7 +109,8 @@ function ReadersPicker({
   const [open, setOpen] = useState(false);
   const toggle = async (entry: string) => {
     const failure = await picker.toggle(entry);
-    if (failure) toast({ line: failure, track: "minutes-readers: failure" });
+    if (failure)
+      errorToast({ line: failure, track: "minutes-readers: failure" });
   };
   return (
     <Popover

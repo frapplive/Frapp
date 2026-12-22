@@ -18,7 +18,10 @@ const state = vi.hoisted(() => ({
 const toast = vi.hoisted(() => vi.fn());
 const refreshMaskedCopies = vi.hoisted(() => vi.fn());
 
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@repo/chat-core/blocks", () => ({ refreshMaskedCopies }));
 // The Unblock ask reads these at their own paths (`@repo/hooks/ask-first`);
 // `use-frapp-client` is a .tsx module the package's `./*` export doesn't map.
@@ -157,7 +160,7 @@ describe("Chat", () => {
     render(<ChatPage />);
     expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({
-        line: "Couldn't change read receipts. Try again.",
+        line: "Couldn't change read receipts.",
       }),
     );
   });

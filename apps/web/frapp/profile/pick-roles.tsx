@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import { usePickableRoles, useSetPickedRole } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { MORE_CARD_WORDS } from "@repo/validation";
 import { RoleToggleList } from "../directory/member-roles";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /**
  * Pick your roles (#7898 row 2): the roles your chapter lets members give
@@ -65,8 +65,8 @@ function PickRolesList() {
     setPicked
       .mutateAsync({ id, join })
       .catch((error: unknown) =>
-        toast({
-          line: errorCopy(
+        errorToast({
+          line: failureLine(
             error,
             join
               ? MORE_CARD_WORDS.joinFailed(role.name)

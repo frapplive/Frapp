@@ -40,6 +40,7 @@ import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { copyText } from "../ui/copy";
+import { useFailureToast } from "../ui/failure-toast";
 import { FOCUS_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
@@ -604,6 +605,10 @@ function AnswerActions({
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const sourceListId = useId();
   const thumbs = useAskThumbs(answer.ask_id);
+  useFailureToast(thumbs.failure, {
+    track: "Ask thumbs: failed",
+    retry: thumbs.retry,
+  });
   // Report this is open, on the reason a thumbs down already gave, if any.
   const [reporting, setReporting] = useState<{
     reason: AiReportReason | null;
@@ -697,11 +702,7 @@ function AnswerActions({
       {sourcesOpen && sources.length > 0 ? (
         <AskSourceList sources={sources} id={sourceListId} />
       ) : null}
-      {thumbs.failed ? (
-        <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-          {ASK_FEEDBACK_COPY.failed}
-        </p>
-      ) : rating === "up" ? (
+      {rating === "up" ? (
         <p className="fr:m-0 fr:text-meta fr:text-text-muted">
           {ASK_FEEDBACK_COPY.thanks}
         </p>

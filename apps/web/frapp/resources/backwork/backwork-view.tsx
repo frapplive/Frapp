@@ -26,14 +26,13 @@ import {
   type BackworkViewer,
   type LibraryRow,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   ZipTooLargeError,
   buildBackworkZip,
   saveBlob,
   zipEntryNames,
 } from "@/lib/backwork-zip";
-import { toastLine } from "../../root/toast-bridge";
 import {
   ActiveFilterChips,
   FilterRowsBody,
@@ -46,7 +45,7 @@ import { Group } from "../../ui/row";
 import { LinkButton, SectionHeader } from "../../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../../ui/states";
 import { S } from "../../ui/symbol";
-import { toast } from "../../ui/toast";
+import { errorToast, toast } from "../../ui/toast";
 import { ResourceRow } from "../resource-rows";
 import { saveBackworkFile } from "./backwork-file";
 import {
@@ -401,11 +400,11 @@ function useBackworkZip() {
       }
     } catch (error) {
       if (controller.signal.aborted) return;
-      toast({
+      errorToast({
         line:
           error instanceof ZipTooLargeError
             ? BACKWORK_WORDS.zipTooLarge
-            : toastLine(BACKWORK_WORDS.cantZip, errorCopy(error)),
+            : failureLine(error, BACKWORK_WORDS.cantZip),
       });
     } finally {
       if (abort.current === controller) {
@@ -446,8 +445,8 @@ function useBackworkMenu(
     saving.current.add(id);
     saveBackworkFile(fetchResource, id)
       .catch((error: unknown) =>
-        toast({
-          line: toastLine(BACKWORK_WORDS.cantDownload, errorCopy(error)),
+        errorToast({
+          line: failureLine(error, BACKWORK_WORDS.cantDownload),
         }),
       )
       .finally(() => saving.current.delete(id));

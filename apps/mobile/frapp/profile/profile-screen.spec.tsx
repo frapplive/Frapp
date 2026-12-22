@@ -149,6 +149,7 @@ import {
   testScreenEntries,
 } from "@/frapp/profile/profile-screen";
 import { FrappUi } from "@/frapp/ui/provider";
+import { Toaster } from "@/frapp/ui/toast";
 import { screenText } from "@/test/screen-text";
 import { expectSettles } from "@/test/settles";
 
@@ -606,6 +607,30 @@ describe("a custom status's Clear after on the phone", () => {
     ).toBe(true);
     await pressDone();
     expect(state.settings).not.toHaveBeenCalled();
+  });
+
+  it("a line that didn't save stays open, and Try again sends it again", async () => {
+    state.settingsData = { status: "online" };
+    state.settings.mockRejectedValueOnce(
+      new TypeError("Network request failed"),
+    );
+    await draw(
+      <>
+        <ProfileScreen />
+        <Toaster />
+      </>,
+    );
+    await press("Status: Online");
+    await act(async () =>
+      field("Set a custom status").props.onChangeText("At the library"),
+    );
+    await pressDone();
+    expect(text()).toContain("Your status didn't change. No connection.");
+    await press("Try again");
+    expect(state.settings).toHaveBeenCalledTimes(2);
+    expect(state.settings.mock.calls[1]).toEqual(state.settings.mock.calls[0]);
+    expect(text()).not.toContain("Your status didn't change");
+    expect(() => field("Set a custom status")).toThrow();
   });
 
   it("a changed Clear after alone is written", async () => {

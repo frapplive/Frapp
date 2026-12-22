@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WithdrawPage } from "./withdraw-page";
@@ -21,7 +27,13 @@ const state = vi.hoisted(() => ({
     refetch: vi.fn(),
   },
   mutate: vi.fn(),
+  toast: vi.fn(),
   tokens: [] as (string | null)[],
+}));
+
+vi.mock("../../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
@@ -40,6 +52,7 @@ const TOKEN = "t".repeat(43);
 describe("the withdraw link's page in the new look", () => {
   beforeEach(() => {
     state.mutate.mockReset();
+    state.toast.mockReset();
     state.refetch.mockReset();
     state.tokens = [];
     state.preview.isError = false;
@@ -186,7 +199,7 @@ describe("the withdraw link's page in the new look", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 
-  it("says the link doesn't work when Confirm fails with 400, and keeps the inline error on 500", () => {
+  it("says the link doesn't work when Confirm fails with 400, and says a 500 in the error toast", () => {
     state.mutate.mockImplementation((_body, options) =>
       options.onError({ status: 500 }),
     );
@@ -194,9 +207,12 @@ describe("the withdraw link's page in the new look", () => {
     fireEvent.click(screen.getByLabelText(/Withdraw from Phi Gamma Delta/));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
-    expect(
-      screen.getByText("Couldn't do that. Check your connection and try again."),
-    ).toBeTruthy();
+    expect(state.toast).toHaveBeenCalledOnce();
+    const said = state.toast.mock.calls[0]![0];
+    expect(said).toMatchObject({ tone: "error", line: "Couldn't do that." });
+    expect(screen.queryByRole("alert")).toBeNull();
+    act(() => said.retry());
+    expect(state.mutate).toHaveBeenCalledTimes(2);
     expect(screen.getByRole("button", { name: "Confirm" })).toBeTruthy();
 
     state.mutate.mockImplementation((_body, options) =>

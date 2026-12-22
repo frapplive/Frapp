@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useGlobalSearchParams, useRouter } from "expo-router";
 import { useReducedMotion } from "react-native-reanimated";
 
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
 const state = vi.hoisted(() => ({
   status: "unauthenticated" as string,
   preview: undefined as unknown,
@@ -66,6 +67,10 @@ vi.mock("@repo/hooks", async () => {
     useRequestAvatarUploadUrl: () => ({ mutateAsync: vi.fn() }),
   };
 });
+vi.mock("../../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({
     status: state.status,
@@ -294,6 +299,22 @@ describe("the phone's bid screen", () => {
       }),
     );
     expect(state.accept).toHaveBeenCalledTimes(1);
+  });
+
+  it("says in an error toast that the yes didn't go, with no Try again: a yes is a hold", async () => {
+    state.status = "authenticated";
+    state.accept.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    draw();
+    await act(async () =>
+      hold().props.onAccessibilityAction({
+        nativeEvent: { actionName: "activate" },
+      }),
+    );
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ tone: "error" }),
+    );
+    expect(said.toast.mock.calls[0]![0].retry).toBeUndefined();
+    expect(hold()).toBeTruthy();
   });
 
   it("Reduce Motion: a plain button in the hold's place", async () => {

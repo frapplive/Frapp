@@ -9,7 +9,7 @@ import {
   usePermissionList,
   useRequestServiceProofUploadUrl,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   emptyLogDraft,
   LOG_HOURS_CHOICES,
@@ -32,6 +32,11 @@ import {
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { Dialog } from "../ui/dialog";
+import {
+  actionFailure,
+  useFailureToast,
+  type ActionFailure,
+} from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { DateField } from "../ui/date-field";
 import { Picker } from "../ui/picker";
@@ -126,7 +131,7 @@ function LogHoursDialog({
   const requestUpload = useRequestServiceProofUploadUrl();
   const create = useCreateServiceEntry();
   const [refusedForProof, setRefusedForProof] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | string | null>(null);
   const [sending, setSending] = useState(false);
   const input = useRef<HTMLInputElement | null>(null);
 
@@ -138,28 +143,28 @@ function LogHoursDialog({
   const changed = draft.description.trim() !== "" || proof !== null;
   const guard = useUnsavedGuard({ changed });
   const edit = (patch: Partial<LogHoursDraft>) => {
-    setProblem(null);
+    setFailure(null);
     onDraft({ ...draft, ...patch });
   };
 
   const pick = (file: File) => {
     const inspected = inspectUploadFile("proof", file);
     if (!inspected.ok) {
-      setProblem(
+      setFailure(
         inspected.reason === "size"
           ? `${WORDS.proofTooLarge}. Use one up to ${MAX_UPLOAD_LABEL}.`
           : WORDS.proofWrongType,
       );
       return;
     }
-    setProblem(null);
+    setFailure(null);
     onProof({ file, contentType: inspected.contentType, path: null });
   };
 
   const send = async () => {
     if (unmet || sending) return;
     setSending(true);
-    setProblem(null);
+    setFailure(null);
     try {
       let path = proof?.path ?? null;
       if (proof && !path) {
@@ -186,21 +191,30 @@ function LogHoursDialog({
         codeOf(error) === SERVICE_RECEIPT_REQUIRED_CODE
       ) {
         setRefusedForProof(true);
-        setProblem(WORDS.unmetProof);
+        setFailure(`${WORDS.sendFailed}. ${WORDS.unmetProof}.`);
       } else {
         // A path the API turned down (any other 400) can't win again: the
         // next Send uploads the file afresh, as the phone's sheet does.
         if (proof && statusOf(error) === 400) onProof({ ...proof, path: null });
-        setProblem(`${WORDS.sendFailed}. ${errorCopy(error)}`);
+        setFailure(actionFailure(error, failureLine(error, WORDS.sendFailed)));
       }
     } finally {
       setSending(false);
     }
   };
+  useFailureToast(failure, {
+    track: "log-hours: not sent",
+    retry: () => void send(),
+  });
 
+  // The form stays mounted while it is closed, so its failure goes with it.
+  const close = () => {
+    setFailure(null);
+    onOpenChange(false);
+  };
   const leave = () =>
     guard.attempt(() => {
-      onOpenChange(false);
+      close();
       onSent();
     });
 
@@ -212,7 +226,8 @@ function LogHoursDialog({
         onOpenChange={(next) => {
           // Escape and a click away keep the draft; nothing is asked.
           if (!next && sending) return;
-          onOpenChange(next);
+          if (next) onOpenChange(true);
+          else close();
         }}
         title={WORDS.logTitle}
         size="wide"
@@ -304,11 +319,6 @@ function LogHoursDialog({
               </dd>
             </div>
           </dl>
-          <div aria-live="polite">
-            {problem ? (
-              <p className="fr:m-0 fr:text-meta fr:text-bad">{problem}</p>
-            ) : null}
-          </div>
         </div>
         <input
           ref={input}

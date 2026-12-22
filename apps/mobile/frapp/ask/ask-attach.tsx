@@ -103,6 +103,7 @@ export function AskFieldPhotos({
         progress: 0,
         attachment: null,
         reason: chip.status === "failed" ? ASK_ATTACH_COPY.photoFailed : null,
+        retryable: chip.status === "failed",
       }))}
       onRemove={photos.remove}
       onRetry={photos.retry}

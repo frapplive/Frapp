@@ -57,7 +57,7 @@ import {
   SkeletonLine,
   SkeletonRow,
 } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { minutesMenuAlone } from "@repo/hooks/minutes-menu";
 import { S } from "../ui/symbol";
@@ -232,7 +232,7 @@ export function useMinutesFailureToast(failure: MinutesEditorFailure | null) {
   useEffect(() => {
     if (!failure || failure === said.current) return;
     said.current = failure;
-    toast({
+    errorToast({
       line:
         failure.kind === "save"
           ? MINUTES_EDITOR_COPY.saveFailedTitle

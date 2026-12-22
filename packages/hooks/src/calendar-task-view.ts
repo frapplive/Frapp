@@ -128,7 +128,7 @@ export const TASK_VIEW_WORDS = {
   },
   loading: "Loading tasks",
   cantLoad: "Tasks couldn't load.",
-  failed: "Couldn't save that. Try again.",
+  failed: "Couldn't save that.",
 } as const;
 
 /** How many rows a section shows before "Show all". */

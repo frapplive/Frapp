@@ -20,7 +20,7 @@ import { Button } from "../ui/button";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { Field, TextArea } from "../ui/field";
 import { Picker } from "../ui/picker";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 
 type ChatReportReason = (typeof REPORT_REASON_OPTIONS)[number]["reason"];
 
@@ -64,7 +64,7 @@ export function ReportDialog({
           close();
         },
         onError: (error) =>
-          toast({
+          errorToast({
             line: toastLine(REPORT_FAILED_TITLE, reportFailureBody(error)),
             track: "report-dialog: toast line",
           }),

@@ -2,7 +2,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import { ImageManipulator } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PHOTO_MAX_EDGE } from "@repo/validation";
+import { PHOTO_MAX_EDGE, STATUS_ERROR_COPY } from "@repo/validation";
 import {
   CHAT_PHOTO_LIMIT,
   PHOTO_JPEG_QUALITY,
@@ -458,6 +458,7 @@ describe("pickAndUploadPhoto — size accounting", () => {
     expect(result).toEqual({
       status: "refused",
       reason: "Photos can be up to 25 MB.",
+      retryable: false,
     });
     expect(requestUploadUrl).not.toHaveBeenCalled();
   });
@@ -560,6 +561,7 @@ describe("pickAndUploadPhoto", () => {
     expect(result).toEqual({
       status: "refused",
       reason: "Photos can be up to 25 MB.",
+      retryable: false,
     });
     expect(requestUploadUrl).not.toHaveBeenCalled();
     expect(fs.uploadAsync).not.toHaveBeenCalled();
@@ -899,6 +901,7 @@ describe("uploadFailureReason", () => {
     expect(result).toEqual({
       status: "refused",
       reason: "You don't have access to this channel.",
+      retryable: false,
     });
   });
 
@@ -1469,9 +1472,9 @@ describe("uploadChatPick (one request per pick, #8530)", () => {
     const failed = await Promise.all(
       uploads.map((upload) => upload(undefined, signal)),
     );
-    expect(failed.map((upload) => upload.status)).toEqual([
-      "refused",
-      "refused",
+    expect(failed).toEqual([
+      expect.objectContaining({ status: "refused", retryable: true }),
+      expect.objectContaining({ status: "refused", retryable: true }),
     ]);
 
     const retried = await uploads[1]!(undefined, signal);
@@ -1480,6 +1483,61 @@ describe("uploadChatPick (one request per pick, #8530)", () => {
     expect(requestUploadUrls).toHaveBeenLastCalledWith(
       expect.objectContaining({
         body: { files: [expect.objectContaining({ filename: "b.jpg" })] },
+      }),
+    );
+  });
+
+  it("offers another try after the upload limit or a failed PUT, never after a refusal (#8544)", async () => {
+    const result = await pickOf("a.jpg");
+    if (result.status !== "picked") throw new Error(result.status);
+    const signal = new AbortController().signal;
+    const failing = async (requestUploadUrls: RequestUploadUrls) => {
+      const [upload] = uploadChatPick("ch1", result.photos, requestUploadUrls);
+      const landed = await upload!(undefined, signal);
+      if (landed.status !== "refused") throw new Error(landed.status);
+      return landed.retryable;
+    };
+    const refusing = (statusCode: number) =>
+      vi.fn().mockRejectedValue({ statusCode, message: "No" });
+
+    expect(await failing(refusing(429))).toBe(true);
+    expect(await failing(refusing(503))).toBe(true);
+    expect(await failing(refusing(403))).toBe(false);
+    expect(await failing(refusing(400))).toBe(false);
+
+    fs.uploadAsync.mockRejectedValueOnce(
+      new Error("The network connection was lost.") as never,
+    );
+    expect(
+      await failing(
+        vi.fn(async ({ body }: { body: { files: { filename: string }[] } }) =>
+          ticketsFor(body.files),
+        ) as unknown as RequestUploadUrls,
+      ),
+    ).toBe(true);
+  });
+
+  it("reads the real answer out of Storage's 400, and offers no other try for a type it won't take (#8544)", async () => {
+    const result = await pickOf("a.jpg");
+    if (result.status !== "picked") throw new Error(result.status);
+    fs.uploadAsync.mockResolvedValueOnce({
+      status: 400,
+      body: JSON.stringify({ statusCode: "415", error: "invalid_mime_type" }),
+      headers: {},
+    } as never);
+    const [upload] = uploadChatPick(
+      "ch1",
+      result.photos,
+      vi.fn(async ({ body }: { body: { files: { filename: string }[] } }) =>
+        ticketsFor(body.files),
+      ) as unknown as RequestUploadUrls,
+    );
+
+    expect(await upload!(undefined, new AbortController().signal)).toEqual(
+      expect.objectContaining({
+        status: "refused",
+        retryable: false,
+        reason: STATUS_ERROR_COPY[415],
       }),
     );
   });

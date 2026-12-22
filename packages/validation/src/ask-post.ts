@@ -190,7 +190,7 @@ export const ASK_POST_COPY = {
   post_anyway: "Post anyway",
   posting: "Posting",
   cancel: "Cancel",
-  failed: "That didn't post. Try again.",
+  failed: "That didn't post.",
   /** A posted answer's heading: who asked. `name` null when unknown. */
   asked: (name: string | null) =>
     name ? `${name} asked Frapp` : "A member asked Frapp",

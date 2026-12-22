@@ -1408,8 +1408,11 @@ export const EVENT_FORM_LABELS = {
   cantOpen: "Couldn't open this event",
   opening: "Opening the event",
   seriesRefused: SERIES_SCOPE_COPY.seriesRefused,
+  /** An edit the server refused. */
   cantSave:
     "That change can't be saved. Check the times and try something else.",
+  /** An edit that failed on the way, or one no word here fits better. */
+  notSaved: "That change wasn't saved.",
 } as const;
 
 /**

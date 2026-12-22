@@ -21,6 +21,7 @@ import { JoinFrame, JoinHeading } from "../onboarding/join/join-frame";
 import { JOIN_PATH } from "../routes";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
+import { useFailureToast } from "../ui/failure-toast";
 import { FOCUS_CLASS } from "../ui/focus";
 
 /**
@@ -45,7 +46,8 @@ export function ChooseChapterPage({
   const street = useChapterStreet(ids, { enabled: ids.length > 0 });
   const [chosen, setChosen] = useState<string | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  // The chapter that wouldn't open, for Try again.
+  const [failed, setFailed] = useState<string | null>(null);
 
   const selected =
     chosen && ids.includes(chosen) ? chosen : firstOnStreet(ids, null);
@@ -54,14 +56,23 @@ export function ChooseChapterPage({
 
   async function open(chapterId: string) {
     if (opening) return;
-    setFailed(false);
+    setFailed(null);
     setOpening(chapterId);
     const opened = await selectChapter(chapterId);
     if (!opened) {
       setOpening(null);
-      setFailed(true);
+      setFailed(chapterId);
     }
   }
+  useFailureToast(
+    failed ? { line: CHOOSE_CHAPTER_WORDS.failed, retry: true } : null,
+    {
+      track: "choose-chapter-page: open failed",
+      retry: () => {
+        if (failed) void open(failed);
+      },
+    },
+  );
 
   const name =
     (me.data as { display_name?: string | null } | undefined)?.display_name ??
@@ -96,11 +107,6 @@ export function ChooseChapterPage({
       )}
       panel={
         <>
-          {failed ? (
-            <p role="alert" className="fr:m-0 fr:text-label fr:text-bad">
-              {CHOOSE_CHAPTER_WORDS.failed}
-            </p>
-          ) : null}
           {selectedRow ? (
             <Button
               track="choose-chapter-page: open"

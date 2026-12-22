@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import type {
-  AskFeedbackRating,
-  AskFeedbackReason,
-  AskSignal,
+import {
+  ASK_FEEDBACK_COPY,
+  type AskFeedbackRating,
+  type AskFeedbackReason,
+  type AskSignal,
 } from "@repo/validation";
 import { throwUnlessOk } from "@repo/api-sdk";
+import { actionFailure, type ActionFailure } from "./use-failure-line";
 import { useFrappClient } from "./use-frapp-client";
 
 /** A member's thumbs on one answer, as the clients draw it. */
@@ -28,7 +30,7 @@ const NONE: AskThumbsState = { rating: null, reason: null };
  * - `giveReason` says why a down, and may follow it.
  *
  * A tap shows at once and is sent after. If the send fails the thumbs go back
- * to what the server last took and `failed` is set until the next tap, so a
+ * to what the server last took and `failure` is set until the next tap, so a
  * member never reads a rating the team did not get. Taps are sent one after
  * another, in the order they were made, so the server ends on the last one
  * and "what the server last took" is never an older tap landing late. Only
@@ -40,13 +42,16 @@ const NONE: AskThumbsState = { rating: null, reason: null };
  */
 export function useAskThumbs(askId: string | null | undefined): {
   state: AskThumbsState;
-  failed: boolean;
+  failure: ActionFailure | null;
+  /** Sends the tap that failed again. */
+  retry: () => void;
   rate: (rating: AskFeedbackRating) => void;
   giveReason: (reason: AskFeedbackReason) => void;
 } {
   const client = useFrappClient();
   const [state, setState] = useState<AskThumbsState>(NONE);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
+  const refused = useRef<AskThumbsState>(NONE);
   // What the server last took, to fall back to; and which tap is newest.
   const taken = useRef<AskThumbsState>(NONE);
   const shown = useRef<AskThumbsState>(NONE);
@@ -59,7 +64,7 @@ export function useAskThumbs(askId: string | null | undefined): {
       const mine = ++tap.current;
       shown.current = next;
       setState(next);
-      setFailed(false);
+      setFailure(null);
       const path = { ask_id: askId };
       const request = () =>
         next.rating === null
@@ -78,11 +83,12 @@ export function useAskThumbs(askId: string | null | undefined): {
           () => {
             taken.current = next;
           },
-          () => {
+          (error: unknown) => {
             if (mine !== tap.current) return;
+            refused.current = next;
             shown.current = taken.current;
             setState(taken.current);
-            setFailed(true);
+            setFailure(actionFailure(error, ASK_FEEDBACK_COPY.failed));
           },
         );
     },
@@ -99,7 +105,9 @@ export function useAskThumbs(askId: string | null | undefined): {
     [send],
   );
 
-  return { state, failed, rate, giveReason };
+  const retry = useCallback(() => send(refused.current), [send]);
+
+  return { state, failure, retry, rate, giveReason };
 }
 
 /**

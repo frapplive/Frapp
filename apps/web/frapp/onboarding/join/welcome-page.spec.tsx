@@ -41,6 +41,8 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({
+  // The Window's Toaster reads it.
+  usePathname: () => null,
   useRouter: () => ({ replace: state.replace }),
   useSearchParams: () =>
     new URLSearchParams(state.only ? `only=${state.only}` : ""),

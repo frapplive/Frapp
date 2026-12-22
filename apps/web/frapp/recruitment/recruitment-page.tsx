@@ -37,7 +37,7 @@ import {
   type RushListSort,
 } from "@repo/hooks/rush-list";
 import { useListLayout } from "@repo/hooks/list-layout";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { matchesWordStarts } from "@repo/hooks/fuzzy-match";
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import type { RushSignupCode } from "@repo/hooks/rush-signups";
@@ -52,7 +52,7 @@ import { LinkButton } from "../ui/section-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { Board } from "./board";
 import { CodeCard } from "./code-card";
 import { AddProspectDialog, ClosedReasonDialog } from "./dialogs";
@@ -150,8 +150,11 @@ export function RecruitmentPage() {
   const [adding, setAdding] = useState(false);
   const mover = useRushMoveRequest<RushStage>({
     onError: (candidate, error) =>
-      toast({
-        line: `${RUSH_MOVE_WORDS.failed(candidate.display_name)}. ${errorCopy(error)}`,
+      errorToast({
+        line: failureLine(
+          error,
+          RUSH_MOVE_WORDS.failed(candidate.display_name),
+        ),
         track: "recruitment-page: failed",
       }),
   });

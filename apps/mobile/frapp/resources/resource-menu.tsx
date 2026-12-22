@@ -39,7 +39,7 @@ import { asRoute } from "@/lib/href";
 import { copyText } from "../ui/copy";
 import type { MenuEntry } from "../ui/menu";
 import type { SymbolName } from "../ui/symbol";
-import { toast, toastLine } from "../ui/toast";
+import { errorToast, toastLine, toast } from "../ui/toast";
 import {
   resourceAccessPath,
   resourceFilePath,
@@ -110,7 +110,7 @@ function copyLink(path: string) {
 
 function openPage(url: string) {
   void WebBrowser.openBrowserAsync(url).catch(() =>
-    toast({ line: RESOURCES_WORDS.cantOpen }),
+    errorToast({ line: RESOURCES_WORDS.cantOpen }),
   );
 }
 
@@ -163,7 +163,7 @@ export function useResourceMenu(
       : await pickDocumentPhoto();
     if (picked.status === "cancelled") return;
     if (picked.status === "refused") {
-      toast({
+      errorToast({
         line: toastLine(UPLOAD_WORDS.cantNewVersion, picked.reason),
         track: "resource-menu: toast line",
       });
@@ -179,13 +179,14 @@ export function useResourceMenu(
         }),
       replace: (body) => replaceFile.mutateAsync({ id: doc.id, ...body }),
     });
-    toast({
-      line:
-        result.status === "uploaded"
-          ? UPLOAD_WORDS.newVersionDone
-          : toastLine(UPLOAD_WORDS.cantNewVersion, result.reason),
-      track: "resource-menu: new version done",
-    });
+    if (result.status === "uploaded") {
+      toast({ line: UPLOAD_WORDS.newVersionDone });
+    } else {
+      errorToast({
+        line: toastLine(UPLOAD_WORDS.cantNewVersion, result.reason),
+        track: "resource-menu: new version failed",
+      });
+    }
   };
 
   // One share sheet at a time, the latest tap winning (`useShareOneSheet`).

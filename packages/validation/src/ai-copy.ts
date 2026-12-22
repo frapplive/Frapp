@@ -194,7 +194,7 @@ export const FRAPP_AI_COPY = {
     "Your chats with Frapp are saved so you can come back to them. Only you can see them, and you can delete any chat at any time.",
   continue: "Continue",
   notNow: "Not now",
-  saveFailed: "Couldn't turn on Frapp Intelligence. Try again.",
+  saveFailed: "Couldn't turn on Frapp Intelligence.",
   loadFailed: "Couldn't load your Frapp Intelligence setting",
   offlineTitle: "Frapp Intelligence setting unavailable offline",
   offlineDescription: "Reconnect to see whether Frapp Intelligence is on.",

@@ -232,8 +232,6 @@ export const ARRANGE_CHANNELS_WORDS = {
   privateChannel: (name: string) => `Private channel ${name}`,
   cantArrange: "Only officers who manage channels can arrange them.",
   loadFailed: "Couldn't load the channels.",
-  saveFailed:
-    "Couldn't save the channel order. Nothing changed. Check your connection and try again.",
-  categoryFailed:
-    "Couldn't move the category. Nothing changed. Check your connection and try again.",
+  saveFailed: "Couldn't save the channel order.",
+  categoryFailed: "Couldn't move the category.",
 } as const;

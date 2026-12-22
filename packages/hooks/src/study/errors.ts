@@ -151,10 +151,7 @@ export function startErrorCopy(
         serverMessage ?? "You already have a study session running."
       );
     default:
-      return (
-        serverMessage ??
-        "Couldn't start your session. Check your connection and try again."
-      );
+      return serverMessage ?? "Couldn't start your session.";
   }
 }
 

@@ -8,7 +8,10 @@ import { FrappClientProvider } from "@repo/hooks";
 import type { ShapeSetName } from "@repo/theme/tokens";
 
 const toast = vi.hoisted(() => vi.fn());
-vi.mock("./ui/toast", () => ({ toast }));
+vi.mock("./ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 
 import { SHAPE_STORAGE_KEY, shapeCss, ShapeStyle, useShape } from "./shape";
 
@@ -218,7 +221,7 @@ describe("the member's set on web", () => {
     act(() => choose("crisp"));
     await waitFor(() =>
       expect(toast).toHaveBeenCalledWith({
-        line: "That didn't save. Try again.",
+        line: "That didn't save.",
       }),
     );
     await waitFor(() =>

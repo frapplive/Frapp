@@ -31,6 +31,11 @@ const state = vi.hoisted(() => ({
   searched: [] as string[],
 }));
 
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("@repo/hooks", async () => {
   const actual =
     await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
@@ -483,7 +488,12 @@ describe("the phone's founder's path", () => {
     await toColour();
     await press.press(FOUND_WORDS.open("Northfield"));
     expect(words()).toContain(FOUND_WORDS.findTitle);
-    expect(words()).toContain(FOUND_WORDS.alreadyOnFrapp);
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: FOUND_WORDS.alreadyOnFrapp,
+      }),
+    );
     expect(state.select).not.toHaveBeenCalled();
   });
 
@@ -589,7 +599,9 @@ describe("the phone's founder's path", () => {
     state.house = newHouse();
     await press.press(FOUND_WORDS.open("Northfield"));
     await press.press(FOUND_WORDS.bringThemIn);
-    expect(words()).toContain(FOUND_WORDS.linkFailed);
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ tone: "error", line: FOUND_WORDS.linkFailed }),
+    );
     await press.press(FOUND_WORDS.share);
     expect(Share.share).not.toHaveBeenCalled();
   });

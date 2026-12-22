@@ -11,7 +11,7 @@ import {
   type OpenTask,
 } from "./use-open-tasks";
 
-const POSTING_FAILED = "That didn't go through. Try again.";
+const POSTING_FAILED = "That didn't go through.";
 
 /**
  * What a failed move on a posting says: a claim that got there first by

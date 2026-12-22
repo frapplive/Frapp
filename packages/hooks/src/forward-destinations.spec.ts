@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { COMPOSER_WORDS } from "@repo/validation";
 import {
   FORWARD_REFUSED_BODY,
-  FORWARD_RETRY_BODY,
   FORWARD_UNAVAILABLE_BODY,
   filterForwardDestinations,
   forwardDestinations,
-  forwardFailureBody,
+  forwardFailure,
   tellPeopleOf,
   tellRecipientOf,
 } from "./forward-destinations";
@@ -98,19 +98,23 @@ describe("forwardDestinations", () => {
   });
 });
 
-describe("forwardFailureBody", () => {
-  it("says a refusal can't be retried, and anything else can", () => {
-    expect(forwardFailureBody({ statusCode: 403 })).toBe(
-      FORWARD_UNAVAILABLE_BODY,
-    );
-    expect(forwardFailureBody({ statusCode: 404 })).toBe(
-      FORWARD_UNAVAILABLE_BODY,
-    );
-    expect(forwardFailureBody({ statusCode: 400 })).toBe(FORWARD_REFUSED_BODY);
-    expect(forwardFailureBody({ statusCode: 503 })).toBe(FORWARD_RETRY_BODY);
-    expect(forwardFailureBody(new TypeError("Network request failed"))).toBe(
-      FORWARD_RETRY_BODY,
-    );
+describe("forwardFailure", () => {
+  it.each([
+    [403, FORWARD_UNAVAILABLE_BODY],
+    [404, FORWARD_UNAVAILABLE_BODY],
+    [400, FORWARD_REFUSED_BODY],
+  ])("says a %s can't be tried again", (statusCode, line) => {
+    expect(forwardFailure({ statusCode })).toEqual({ line, retry: false });
+  });
+
+  it.each([
+    ["a 5xx", { statusCode: 503 }],
+    ["the throttler's 429", { statusCode: 429, message: "Too Many Requests" }],
+    ["a dropped connection", new TypeError("Network request failed")],
+  ])("says what went wrong after %s, and offers it again", (_, error) => {
+    const { line, retry } = forwardFailure(error);
+    expect(line).toMatch(new RegExp(`^${COMPOSER_WORDS.forwardFailed}\\. .+`));
+    expect(retry).toBe(true);
   });
 });
 

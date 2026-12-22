@@ -61,6 +61,7 @@ describe("useEventExcuseDecisions", () => {
     act(() => callbacks().onError?.(new Error("boom")));
     expect(toast).toHaveBeenCalledWith(
       expect.stringContaining(EVENT_PAGE_WORDS.decideFailed),
+      "failed",
     );
   });
 });
@@ -79,6 +80,7 @@ describe("withdrawMyExcuse", () => {
     expect(mutate).toHaveBeenCalledWith({ eventId: "e1" }, expect.anything());
     expect(toast).toHaveBeenCalledWith(
       expect.stringContaining(EVENT_PAGE_WORDS.withdrawFailed),
+      "failed",
     );
   });
 });

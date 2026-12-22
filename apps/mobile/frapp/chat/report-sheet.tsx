@@ -18,7 +18,7 @@ import { color, size, space, text } from "../theme";
 import { TextArea } from "../ui/field";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
-import { toast, toastLine } from "../ui/toast";
+import { errorToast, toast, toastLine } from "../ui/toast";
 
 type ChatReportReason = (typeof REPORT_REASON_OPTIONS)[number]["reason"];
 
@@ -58,7 +58,7 @@ export function ReportSheet({
           close();
         },
         onError: (error) =>
-          toast({
+          errorToast({
             line: toastLine(REPORT_FAILED_TITLE, reportFailureBody(error)),
             track: "report-sheet: toast line",
           }),

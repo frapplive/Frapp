@@ -10,7 +10,10 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@repo/hooks", () => ({
   useUpdateUserSettings: () => ({ mutate: state.save }),
   useUserSettings: () => ({
@@ -85,7 +88,7 @@ describe("Appearance", () => {
 
     state.save.mock.calls[0]![1]!.onError!(new Error("offline"));
     expect(toast).toHaveBeenCalledWith({
-      line: "That didn't save. Try again.",
+      line: "That didn't save.",
     });
   });
 

@@ -1,3 +1,4 @@
+import { canTryAgain, failureLine } from "./error-copy";
 import {
   ownStatusLine,
   ownStatusUntil,
@@ -9,6 +10,7 @@ import { OWN_PROFILE_WORDS } from "./own-profile";
 import { awayWordFor } from "./presence-status";
 import type { useUpdateUserSettings, useUserSettings } from "./use-notifications";
 import type { useOwnStatusAt } from "./use-own-status-at";
+import type { Tell } from "./use-failure-line";
 
 /** The statuses a member sets, in the order both apps list them. */
 export const OWN_STATUSES: readonly MemberStatus[] = [
@@ -33,21 +35,26 @@ export function ownStatusControls({
   own,
   update,
   say,
-  lineFailure,
 }: {
   own: OwnStatus | null;
   update: ReturnType<typeof useUpdateUserSettings>;
   /** Shows a line in the app's toast. */
-  say: (line: string) => void;
-  /**
-   * Who says a failed `setLine`: `"here"` says it and still rejects (the
-   * phone's sheet stays open on what was typed); `"caller"` only rejects.
-   */
-  lineFailure: "here" | "caller";
+  say: Tell;
 }) {
   const status = own?.status ?? null;
   const away = awayWordFor(status);
-  const failed = () => say(OWN_PROFILE_WORDS.statusFailed);
+  const setStatus = (next: MemberStatus, endsAt: string | null = null) =>
+    update.mutate(
+      { status: next, status_expires_at: endsAt },
+      {
+        onError: (error) =>
+          say(
+            failureLine(error, OWN_PROFILE_WORDS.statusFailed),
+            "failed",
+            canTryAgain(error) ? () => setStatus(next, endsAt) : undefined,
+          ),
+      },
+    );
   return {
     own,
     status,
@@ -62,25 +69,17 @@ export function ownStatusControls({
         : null,
     pending: update.isPending,
     /** A status until `endsAt` (ISO; Do Not Disturb's lengths), or until you change it. */
-    setStatus: (next: MemberStatus, endsAt: string | null = null) =>
-      update.mutate(
-        { status: next, status_expires_at: endsAt },
-        { onError: failed },
-      ),
-    /** Your own line, until `endsAt` (ISO) or until you clear it; `null` clears. */
-    setLine: (text: string | null, endsAt: string | null) => {
-      const saving = update.mutateAsync(
+    setStatus,
+    /**
+     * Your own line, until `endsAt` (ISO) or until you clear it; `null`
+     * clears. Whoever set it says a failure, over what was typed.
+     */
+    setLine: (text: string | null, endsAt: string | null) =>
+      update.mutateAsync(
         text === null
           ? { custom_status: null, custom_status_expires_at: null }
           : { custom_status: text, custom_status_expires_at: endsAt },
-      );
-      return lineFailure === "caller"
-        ? saving
-        : saving.catch((error: unknown) => {
-            failed();
-            throw error;
-          });
-    },
+      ),
   };
 }
 
@@ -94,14 +93,12 @@ export function useOwnStatusControls(
     useOwnStatusAt: typeof useOwnStatusAt;
     useUpdateUserSettings: typeof useUpdateUserSettings;
   },
-  say: (line: string) => void,
-  lineFailure: "here" | "caller",
+  say: Tell,
 ) {
   const settings = reads.useUserSettings();
   return ownStatusControls({
     own: reads.useOwnStatusAt(settings.data ?? null),
     update: reads.useUpdateUserSettings(),
     say,
-    lineFailure,
   });
 }

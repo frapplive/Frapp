@@ -51,6 +51,11 @@ const state = vi.hoisted(() => ({
 const pointWords = vi.hoisted(() => ({
   current: { point: "point", points: "points" },
 }));
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("@repo/hooks/use-task-nudges", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-task-nudges")>()),
   useNudgeTask: () => ({ mutate: state.nudge, isPending: false }),
@@ -563,8 +568,11 @@ describe("an officer's task given to many", () => {
     expect(add().textContent).toBe("Add 2");
     // It didn't save: the picks stay, so Add can be pressed again.
     await user.click(add());
-    expect(screen.getByRole("alert").textContent).toBe(
-      "Couldn't add them. Try again.",
+    expect(said.toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: expect.stringContaining("Couldn't add them"),
+      }),
     );
     expect(add().textContent).toBe("Add 2");
     state.addPeople.mockResolvedValueOnce({ added: ["drew", "kai"] });

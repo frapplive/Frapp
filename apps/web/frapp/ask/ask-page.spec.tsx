@@ -57,7 +57,10 @@ vi.mock("@repo/hooks/use-point-words", () => ({
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push }),
 }));
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("../ui/copy", () => ({ copyText }));
 // History's own pane is drawn by its spec; here, what the page hands it.
 vi.mock("./ask-history", () => ({
@@ -642,9 +645,12 @@ describe("New and Frapp Intelligence (3E4)", () => {
     await userEvent.click(screen.getByRole("button", { name: /1 source$/ }));
     const sources = screen.getByRole("list", { name: "Sources" });
     await userEvent.click(within(sources).getByRole("button"));
-    expect(toast).toHaveBeenCalledWith({
-      line: "That source didn't open. Try again.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: "That source didn't open.",
+      }),
+    );
     opened.mockRestore();
   });
 

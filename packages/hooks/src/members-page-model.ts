@@ -1,11 +1,12 @@
+import { failureLine } from "./error-copy";
 import { inviteRoleLabel, type InviteRoleChoice } from "./invite-role-choices";
 import {
   MEMBERS_PAGE_WORDS as WORDS,
   type useDefaultInviteRole,
   type useJoinLink,
 } from "./members-settings";
-import type { Say } from "./screen-model-deps";
 import type { CopyState } from "./use-copy-state";
+import type { Tell } from "./use-failure-line";
 import { chapterLinkExpiryLabel } from "./use-invites";
 
 /*
@@ -45,7 +46,7 @@ export function joinLinkControls({
   link: JoinLink;
   choices: readonly InviteRoleChoice[];
   refuseOffline: () => boolean;
-  say: Say;
+  say: Tell;
   mint: (token: string) => string;
   /** Each app's `useCopying`: a link's own button says how its copy went. */
   copying: CopyState;
@@ -56,7 +57,10 @@ export function joinLinkControls({
       link
         .turn(next)
         .catch(() =>
-          say(next ? WORDS.joinLinkOnFailed : WORDS.joinLinkOffFailed),
+          say(
+            next ? WORDS.joinLinkOnFailed : WORDS.joinLinkOffFailed,
+            "failed",
+          ),
         );
     },
     /** Off with no role to make one at: says why the switch is held. */
@@ -90,7 +94,7 @@ export function defaultRolePicker({
   pending: boolean;
   isOffline: boolean;
   patch: ConfigPatch;
-  say: Say;
+  say: Tell;
 }) {
   const options = [
     { value: NO_ROLE, label: WORDS.noDefaultRole },
@@ -113,6 +117,8 @@ export function defaultRolePicker({
     onChange: (next: string) =>
       patch
         .mutateAsync({ default_invite_role_id: next === NO_ROLE ? null : next })
-        .catch(() => say(WORDS.defaultRoleFailed)),
+        .catch((error: unknown) =>
+          say(failureLine(error, WORDS.defaultRoleFailed), "failed"),
+        ),
   };
 }

@@ -27,6 +27,11 @@ const state = vi.hoisted(() => ({
 const pointWords = vi.hoisted(() => ({
   current: { point: "point", points: "points" },
 }));
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("@repo/hooks/use-point-words", () => ({
   usePointWords: () => pointWords.current,
   pointWordsOf: () => pointWords.current,
@@ -343,14 +348,29 @@ describe("StudyPanel: the zone picker", () => {
 });
 
 describe("StudyPanel: a refusal", () => {
+  it("says in an error toast a failure that doesn't hold Start back", async () => {
+    state.api.start.mockRejectedValue(new TypeError("Failed to fetch"));
+    await draw();
+    await press("Start studying");
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ tone: "error" }),
+    );
+    expect(startButton().props.accessibilityState.disabled).toBe(false);
+  });
+
   it("says why, and withdraws Start", async () => {
     state.api.start.mockRejectedValue(REFUSED);
     await draw();
     expect(startButton().props.accessibilityState.disabled).toBe(false);
 
     await press("Start studying");
-    expect(text()).toContain(SUBSCRIPTION_REFUSAL_COPY.study);
+    expect(startErrorCopy(REFUSED, STUDY_REFUSALS)).toContain(
+      SUBSCRIPTION_REFUSAL_COPY.study,
+    );
+    // It holds Start back, so it stays under the button, not in a toast that
+    // can be closed (#8544).
     expect(text()).toContain(startErrorCopy(REFUSED, STUDY_REFUSALS));
+    expect(said.toast).not.toHaveBeenCalled();
     // The server's own words are a purchase instruction.
     expect(text()).not.toContain(REFUSED.message);
     expect(startButton().props.accessibilityState.disabled).toBe(true);

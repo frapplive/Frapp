@@ -201,8 +201,8 @@ export const ASK_HISTORY_COPY = {
   openFailed: "This conversation couldn't open.",
   gone: "This conversation is no longer here.",
   tryAgain: "Try again",
-  renameFailed: "Couldn't rename it. Try again.",
-  deleteFailed: "Couldn't delete it. Try again.",
+  renameFailed: "Couldn't rename it.",
+  deleteFailed: "Couldn't delete it.",
   /** A card a saved turn ended in that no longer waits or was never made. */
   cardGone: "No longer waiting",
 } as const;

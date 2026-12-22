@@ -15,19 +15,29 @@ import { AskField } from "./ask-field";
 // The upload itself is the browser's; here each one waits for the test.
 const uploads = vi.hoisted(() => ({
   finish: [] as ((path: string) => void)[],
+  fail: [] as ((error: Error) => void)[],
+}));
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
 }));
 vi.mock("./ask-photo-upload", async (load) => ({
   ...(await load<typeof import("./ask-photo-upload")>()),
   useAskPhotoUpload: () => (file: File) =>
     file.type.startsWith("image/") && file.type !== "image/heic"
       ? () =>
-          new Promise<string>((resolve) => {
+          new Promise<string>((resolve, reject) => {
             uploads.finish.push(resolve);
+            uploads.fail.push(reject);
           })
       : null,
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  said.toast.mockReset();
+});
 
 /** A field with nothing attached. */
 const NO_ATTACHMENTS = {
@@ -41,6 +51,8 @@ const NO_ATTACHMENTS = {
     chips: [],
     full: false,
     room: 4,
+    failure: null,
+    retryFailed: () => undefined,
     unmet: null,
     add: () => null,
     retry: () => undefined,
@@ -207,10 +219,37 @@ describe("Ask's field with photos", () => {
     expect(send.getAttribute("aria-disabled")).not.toBe("true");
   });
 
+  it("says in an error toast that a photo didn't upload, whose Try again sends it", async () => {
+    globalThis.URL.createObjectURL = () => "blob:pasted";
+    uploads.finish = [];
+    uploads.fail = [];
+    render(<Field />);
+    paste(new File(["x"], "flyer.png", { type: "image/png" }));
+    await act(async () => uploads.fail[0]!(new Error("no")));
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: ASK_ATTACH_COPY.photoFailed,
+      }),
+    );
+    await act(async () => said.toast.mock.calls[0]![0].retry());
+    await act(async () => uploads.finish[1]!("c/u/flyer.png"));
+    expect(
+      screen
+        .getByRole("button", { name: ASK_COPY.send })
+        .getAttribute("aria-disabled"),
+    ).not.toBe("true");
+  });
+
   it("says why a file it can't take stays off the field", () => {
     render(<Field />);
     paste(new File(["x"], "photo.heic", { type: "image/heic" }));
-    expect(screen.getByText(ASK_ATTACH_COPY.photoRefused)).toBeTruthy();
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: ASK_ATTACH_COPY.photoRefused,
+      }),
+    );
     expect(screen.queryByAltText(/photo/)).toBeNull();
   });
 });

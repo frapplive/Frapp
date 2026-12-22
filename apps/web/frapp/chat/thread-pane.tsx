@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   useCallback,
   useEffect,
@@ -48,7 +49,7 @@ import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { scrollWithin } from "../ui/scroll-within";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { threadTitle } from "@repo/hooks/chat-row-facts";
 import { useThreadMessages } from "@repo/hooks/thread-messages";
 import { useRosterCatchUp } from "@repo/hooks/use-members";
@@ -304,7 +305,7 @@ export function ThreadPane({
   // A reply that didn't send stays as a row with Retry; the toast says why.
   const notSent = useCallback((error: string | null) => {
     if (error)
-      toast({
+      errorToast({
         line: `${SIDE_PANE_WORDS.replyNotSent} ${error}`,
         track: "thread-pane: reply not sent",
       });
@@ -599,7 +600,12 @@ export function ThreadPane({
       onSelect: () =>
         void thread
           .setFollow(following ? "none" : "following")
-          .catch(() => toast({ line: SIDE_PANE_WORDS.followFailed })),
+          .catch((error: unknown) =>
+            errorToast({
+              line: failureLine(error, SIDE_PANE_WORDS.followFailed),
+              track: "thread-pane: follow failed",
+            }),
+          ),
     },
   ];
 

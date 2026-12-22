@@ -6,7 +6,7 @@ import {
   dayAfter,
   semesterRolloverOpensOn,
 } from "@repo/validation";
-import { errorCopy } from "./error-copy";
+import { failureLine } from "./error-copy";
 import {
   SEMESTER_PAGE_WORDS,
   newSemesterForm,
@@ -15,6 +15,7 @@ import {
   type SemesterArchivesStatus,
 } from "./semester-draft";
 import { useSemesterRollover, type SemesterArchive } from "./use-semesters";
+import type { Tell } from "./use-failure-line";
 
 /**
  * Settings › Semester's logic (3F4, #7446), one model for web's page
@@ -57,7 +58,7 @@ export function useNewSemester({
   };
   /** Holds `roles:manage`, which the promotion switch takes. */
   canPromote: boolean;
-  tell: (line: string) => void;
+  tell: Tell;
   onStarted: () => void;
 }) {
   const { draft, started, update, clear } = useSemesterDraft();
@@ -95,9 +96,10 @@ export function useNewSemester({
       })
       .catch((error: unknown) =>
         tell(
-          `${COPY.failed}. ${errorCopy(error, COPY.failedFallback, {
+          failureLine(error, COPY.failed, {
             serverWritesForMembers: true,
-          })}`,
+          }),
+          "failed",
         ),
       );
   };

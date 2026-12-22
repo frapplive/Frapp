@@ -3,7 +3,7 @@
 import { useCallback, useMemo } from "react";
 import { can, taskSeriesBody, TOAST_UNDO_WORD } from "@repo/validation";
 import { TASK_VIEW_WORDS } from "./calendar-task-view";
-import { errorCopy } from "./error-copy";
+import { failureLine } from "./error-copy";
 import {
   readTaskRows,
   taskScreenControls,
@@ -15,10 +15,10 @@ import {
   TASK_MENU_WORDS,
   type TaskActionKey,
 } from "./task-row-menu";
-import type { TaskTickNotice } from "./task-ticks";
 import { useTaskStatusMoves } from "./use-task-page";
 import { useTasks, type useUpdateTask } from "./use-tasks";
 import { useMyPermissions, useViewerUserId } from "./use-user";
+import type { Notice } from "./use-failure-line";
 
 /** A task row's menu, worked out: the task it acts on and its rows. */
 export interface TaskRowMenuModel {
@@ -72,13 +72,16 @@ export function useTaskRowMenuModel(): (
  * `notify` is the app's `toast`.
  */
 export function useMarkDoneWithUndo(
-  notify: (notice: TaskTickNotice) => void,
+  notify: (notice: Notice) => void,
 ): (task: TaskRowModel) => void {
   const moves = useTaskStatusMoves();
   return useCallback(
     (task) => {
       const failed = (error: unknown) =>
-        notify({ line: `${TASK_VIEW_WORDS.failed} ${errorCopy(error)}` });
+        notify({
+          failed: true,
+          line: failureLine(error, TASK_VIEW_WORDS.failed),
+        });
       moves.markDone(task, { photoPaths: [] }).then(() => {
         let undone = false;
         notify({
@@ -113,7 +116,7 @@ export function useMarkDoneWithUndo(
  * the app's `useUpdateTask()`.
  */
 export function useQuickDueMove(
-  notify: (notice: TaskTickNotice) => void,
+  notify: (notice: Notice) => void,
   update: ReturnType<typeof useUpdateTask>,
 ): (
   task: TaskRowModel,
@@ -127,14 +130,17 @@ export function useQuickDueMove(
       const saved = taskQuickDueSave(task, day, now);
       if (saved.kind === "unchanged") return undefined;
       if (saved.kind === "refused") {
-        notify({ line: saved.problem });
+        notify({ failed: true, line: saved.problem });
         return undefined;
       }
       const chosen = scope ?? saved.scope;
       if (chosen === "ask") return "ask";
       type Body = Parameters<typeof update.mutateAsync>[0]["body"];
       const failed = (error: unknown) =>
-        notify({ line: `${TASK_VIEW_WORDS.failed} ${errorCopy(error)}` });
+        notify({
+          failed: true,
+          line: failureLine(error, TASK_VIEW_WORDS.failed),
+        });
       const send = (body: Body, after: () => void) =>
         mutate(
           {

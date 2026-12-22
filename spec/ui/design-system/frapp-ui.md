@@ -413,7 +413,7 @@ A whole number typed in place, at the end of its row (`apps/web/frapp/ui/number-
 
 - Digits only, up to `max`'s length, on the number pad on the phone. On web ↑ and ↓ step it within `min` and `max` (from empty, either lands on `min`); there is no native spinner.
 - Its name carries its unit ("Needs follow-up after (days)"), since the unit beside it is hidden from a screen reader. Inside a `Field` it takes the field's label and error, as the other controls do.
-- On a settings page it is a `SavedNumberRow` (`frapp/settings/saved-field.tsx` on both apps): the row's title says what the number is, its one line what it does, and it saves on its own as `SavedField` does (Enter or leaving it, a quiet check, Escape puts it back), with what went wrong in place of the line, in the destructive tone. Its title and line may take two lines (`Row`'s `wrap`), so a sentence-length title isn't cut short beside the box.
+- On a settings page it is a `SavedNumberRow` (`frapp/settings/saved-field.tsx` on both apps): the row's title says what the number is, its one line what it does, and it saves on its own as `SavedField` does (Enter or leaving it, a quiet check, Escape puts it back), with what is wrong with the typed value in place of the line, in the destructive tone. Its title and line may take two lines (`Row`'s `wrap`), so a sentence-length title isn't cut short beside the box.
 - In a form it keeps the value until the form's own commit: Enter (Done on the phone) is the form's.
 - A number that can be negative (a points adjustment) or is a name more than a quantity (a founding year) stays a `TextField`.
 
@@ -491,7 +491,8 @@ It is still, with no shimmer, and nothing jumps when the content lands.
 
 For something that has left the screen ("Deleted"), with at most one action, usually Undo.
 A change that can show where it happened shows there, not in a toast (P4.7).
-On web it sits at the foot of the window. On the phone it comes down from the top, under the status bar, since the foot of a phone holds the keyboard, the composer and the floating bars (Paul, 2026-12-15, #8045: "a toast that maybe comes down from the top on mobile"; he picked "Everywhere on the phone").
+There is one at a time: a new toast replaces the one showing.
+On web it sits at the foot of the window, above the composer where there is one. On the phone it comes down from the top, under the status bar, since the foot of a phone holds the keyboard, the composer and the floating bars (Paul, 2026-12-15, #8045: "a toast that maybe comes down from the top on mobile"; he picked "Everywhere on the phone").
 
 It leaves by itself after five seconds.
 On web it waits while it is under the pointer or focused.
@@ -501,6 +502,19 @@ A screen reader is told its line and that its action is there, in one sentence b
 On the phone, with VoiceOver or TalkBack on, a toast that has an action does not leave by itself: it stays until its action is pressed, it is dismissed, or a new toast replaces it, and it carries a Dismiss control (and answers VoiceOver's two-finger scrub) for that.
 It stays through one move to another screen, so delete and then back to the list still offers Undo, and comes down on the second move after it appeared, so its action never runs from an unrelated screen long after (#6898). The bound is the moves, not a time limit, since a time limit is what a screen reader user can't beat (WCAG 2.2.1). A `lasting` toast stays through any number of moves.
 Without a screen reader the phone shows no Dismiss; on Android a toast with an action stays as long as the person's "Time to take action" setting asks, and never less than five seconds.
+
+**An error toast** says that something the member did failed (Paul, 2026-12-21, [#8544](https://github.com/frapplive/Frapp/issues/8544); drawn: <https://claude.ai/artifact/89f4F2Ks7GbPN2L4wJJQqP>).
+The same toast carries the problem symbol in the bad colour and one line: what failed, then why.
+It offers Try again only where trying again can work, and always a Dismiss.
+It stays until it is acted on, dismissed or the failure clears, and comes down on the second move to another screen.
+It is never also written on the page. These stay where they are:
+
+- **A field that can't be sent as typed**, by the app's check or the server's refusal of what was typed, says so beside the field.
+- **A screen or a part of one that couldn't load** keeps its error card (`ErrorCard`).
+- **A failed thing still on screen that can be retried** (a photo's tile) keeps its own mark, and the toast says why once.
+- **A message that didn't send** says so on its own row, with Retry and Discard.
+
+`useFailureToast` (`ui/failure-toast.ts` on both apps) ties the toast to the screen's own failure state, so it leaves as the state clears; `useFieldFailure` splits a one-field form's failures between the field and the toast.
 
 ## Onboarding
 

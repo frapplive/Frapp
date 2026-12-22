@@ -1307,12 +1307,17 @@ export interface EditMessageArgs extends RowTarget {
  * only into a cache that holds the row (`mergeHeldServerRow`): an edit of a
  * message the window no longer holds must not splice it back in out of
  * order, which would break older-page paging (#2775, #2871).
+ *
+ * A failure only rejects, with the API's answer: the composer keeps the edit
+ * open and says why itself, with Try again where it can work
+ * (`composerSendFailure`, #8544), so nothing is said here as well.
  */
 export async function editMessage(
   ctx: ChatActionContext,
   args: EditMessageArgs,
 ): Promise<void> {
-  await writeHeldRow(ctx, args, "Couldn't edit message", () =>
+  const quiet = { ...ctx, toast: undefined, onError: undefined };
+  await writeHeldRow(quiet, args, "Couldn't edit message", () =>
     ctx.apiClient.PATCH("/v1/channels/messages/{messageId}", {
       params: { path: { messageId: args.messageId } },
       body: {

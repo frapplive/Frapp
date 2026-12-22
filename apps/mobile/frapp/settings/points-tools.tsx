@@ -64,7 +64,7 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { ReasonSheet } from "../tasks/task-sheets";
 import type { MenuEntry } from "../ui/menu";
 
@@ -82,9 +82,7 @@ import type { MenuEntry } from "../ui/menu";
 
 const PAGE = featurePage("points-and-hours");
 
-function tell(line: string) {
-  toast({ line, track: "points-tools: line" });
-}
+const tell = tellAs("points-tools: line");
 
 function useOpenView() {
   const open = useShellNav();

@@ -24,7 +24,10 @@ vi.mock("@/lib/auth/session", () => ({
 vi.mock("@/lib/whats-new", () => ({
   useWhatsNewUnread: () => state.unread,
 }));
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@repo/hooks", () => {
   return {
     useCurrentUser: () => ({

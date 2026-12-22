@@ -65,7 +65,7 @@ export const DISCORD_LINK_RETURN_COPY: Record<
   declined: "Linking was cancelled on Discord. Nothing changed.",
   expired: "That Discord link expired. Link your account again.",
   invalid: "Discord didn't finish signing you in. Link your account again.",
-  failed: "Couldn't link your Discord account. Try again in a minute.",
+  failed: "Couldn't link your Discord account.",
 };
 
 /** The line after a link, by how many imported messages it attributed. */

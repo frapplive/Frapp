@@ -15,7 +15,7 @@ import {
   rushContactsSkippedLine,
 } from "@repo/validation";
 import { CHAPTER_CHANNELS_WORDS } from "./chapter-channels";
-import { errorCopy } from "./error-copy";
+import { errorCopy, failureLine } from "./error-copy";
 import {
   interestQuestionProblem,
   interestQuestionTypeLabel,
@@ -52,6 +52,7 @@ import {
 } from "./use-rush-pipeline";
 import { useRoles } from "./use-roles";
 import { useMyPermissions } from "./use-user";
+import type { Tell } from "./use-failure-line";
 
 /**
  * Settings › Chapter › Recruitment (3F9, #7451): today's Recruitment module
@@ -411,11 +412,7 @@ export function questionsWithout(
 }
 
 /** The form's settings, its writes, and their failures said through `tell`. */
-export function useInterestFormEditor({
-  tell,
-}: {
-  tell: (line: string) => void;
-}) {
+export function useInterestFormEditor({ tell }: { tell: Tell }) {
   const access = useRecruitmentAccess();
   const query = useInterestFormSettings({ enabled: access.view });
   const update = useUpdateInterestForm();
@@ -423,7 +420,10 @@ export function useInterestFormEditor({
   const removeLabel = useRemoveInterestFormLabel();
   const replace = useReplaceInterestForm();
   const failed = (error: unknown) =>
-    tell(interestFormErrorCopy(error, INTEREST_FORM_SETTINGS_COPY.saveFailed));
+    tell(
+      interestFormErrorCopy(error, INTEREST_FORM_SETTINGS_COPY.saveFailed),
+      "failed",
+    );
   const run = async (send: () => Promise<unknown>): Promise<boolean> => {
     try {
       await send();
@@ -496,11 +496,7 @@ function listOf<T>(data: unknown): T[] | undefined {
  * the roles and channels the picks list. Nothing is read without
  * `rush:view`.
  */
-export function useRecruitmentSettings({
-  tell,
-}: {
-  tell: (line: string) => void;
-}) {
+export function useRecruitmentSettings({ tell }: { tell: Tell }) {
   const access = useRecruitmentAccess();
   const pipeline = useRushPipeline({ enabled: access.view });
   const settings = useRushSettings({ enabled: access.view });
@@ -558,7 +554,11 @@ export function useRecruitmentSettings({
         return true;
       } catch (error) {
         tell(
-          `${RECRUITMENT_WORDS.pickFailed(RECRUITMENT_WORDS.pickWhat[which])}. ${errorCopy(error)}`,
+          failureLine(
+            error,
+            RECRUITMENT_WORDS.pickFailed(RECRUITMENT_WORDS.pickWhat[which]),
+          ),
+          "failed",
         );
         return false;
       }
@@ -569,24 +569,21 @@ export function useRecruitmentSettings({
 const NO_STAGES: readonly RushStage[] = [];
 
 /** The stages view: the list as edited, its problem and its save. */
-export function useRecruitmentStages({
-  tell,
-}: {
-  tell: (line: string) => void;
-}) {
+export function useRecruitmentStages({ tell }: { tell: Tell }) {
   const access = useRecruitmentAccess();
   const pipeline = useRushPipeline({ enabled: access.view });
   const save = useSaveRushStages();
   const editor = useRushStageEditor(
     pipeline.data?.stages ?? NO_STAGES,
     save,
-    (error) => tell(errorCopy(error, RUSH_SETTINGS_COPY.stages.failed)),
+    (error) =>
+      tell(failureLine(error, RUSH_SETTINGS_COPY.stages.failed), "failed"),
   );
   return { access, pipeline, ...editor, saving: save.isPending };
 }
 
 /** The tags view: by name, with add, rename and delete. */
-export function useRecruitmentTags({ tell }: { tell: (line: string) => void }) {
+export function useRecruitmentTags({ tell }: { tell: Tell }) {
   const access = useRecruitmentAccess();
   const pipeline = useRushPipeline({ enabled: access.view });
   const create = useCreateRushTag();
@@ -601,7 +598,7 @@ export function useRecruitmentTags({ tell }: { tell: (line: string) => void }) {
       await send();
       return true;
     } catch (error) {
-      tell(`${failed}. ${errorCopy(error)}`);
+      tell(failureLine(error, failed), "failed");
       return false;
     }
   };

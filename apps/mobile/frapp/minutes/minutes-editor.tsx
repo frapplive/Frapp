@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useMeetingRecorder } from "@/lib/minutes/recorder/session";
 import { useMemberDisplayNames, useViewerUserId } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   minutesSaveLine,
   useMinutesEditor,
@@ -51,7 +51,7 @@ import {
   SkeletonRow,
 } from "../ui/states";
 import { Symbol } from "../ui/symbol";
-import { toast, toastLine } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { loneEntry } from "../events/event-menu";
 import { minutesMenuAlone } from "@repo/hooks/minutes-menu";
@@ -140,8 +140,8 @@ export function useMinutesFailureToast(
   });
   useEffect(() => {
     if (!failure) return;
-    toast({
-      line: toastLine(failureTitle(failure.kind), errorCopy(failure.error)),
+    errorToast({
+      line: failureLine(failure.error, failureTitle(failure.kind)),
       track: "minutes-editor: toast line",
     });
     if (failure.kind !== "save") clearFailure.current?.();

@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { ViewerImage } from "@repo/chat-core/attachments";
@@ -82,7 +83,6 @@ import {
   useChannelMeeting,
   useMessageToAgenda,
 } from "@repo/hooks/channel-meeting";
-import { errorCopy } from "@repo/hooks/error-copy";
 import {
   FORWARD_DONE_ANNOUNCEMENT,
   FORWARD_UNAVAILABLE_BODY,
@@ -116,6 +116,7 @@ import {
   withMentionPick,
   moreLabel,
   TOAST_UNDO_WORD,
+  REMINDER_WORDS,
 } from "@repo/validation";
 import {
   PLUS_MENU_CREATE_ROWS,
@@ -149,6 +150,7 @@ import {
 import { useChannelRowMenus } from "../shell/channel-menu";
 import { useWindowForm } from "../shell/use-window-form";
 import { Face } from "../ui/face";
+import { useFailureToast } from "../ui/failure-toast";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu } from "../ui/menu";
 import { Pane } from "../ui/pane";
@@ -156,7 +158,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { copyText as copyWords } from "../ui/copy";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { ConversationSkeleton } from "./conversation-skeleton";
-import { toast } from "../ui/toast";
+import { errorToast, tellAs, toast } from "../ui/toast";
 import { toastLine } from "../root/toast-bridge";
 import { MakeAlbumDialog } from "./album-offer";
 import { useChapterModules } from "./chapter-modules";
@@ -574,6 +576,10 @@ export function Conversation({
     store: useChannelAskStore(),
     dismiss: useDismissChannelTurn(),
   });
+  useFailureToast(askPostStage.flow.failure, {
+    track: "Post an Ask answer: failed",
+    retry: askPostStage.flow.start,
+  });
   const { askPost, cancel: cancelAskPost } = useAskPostInComposer({
     stage: askPostStage,
     target,
@@ -583,7 +589,9 @@ export function Conversation({
     sendNote: (note, mentionPicks) =>
       void chat
         .send(note, { mentionPicks, keepDraft: true })
-        .catch((error: unknown) => toast({ line: errorCopy(error) })),
+        .catch((error: unknown) =>
+          errorToast({ line: failureLine(error, COMPOSER_WORDS.sendFailed) }),
+        ),
     clearDraft: () => {
       chat.setDraft("");
       chat.setDraftPicks(NO_DRAFT_PICKS);
@@ -718,7 +726,8 @@ export function Conversation({
               line: reminderSetDescription(at),
               track: "conversation: reminder set description",
             }),
-          onError: (error) => toast({ line: errorCopy(error) }),
+          onError: (error) =>
+            errorToast({ line: failureLine(error, REMINDER_WORDS.failed) }),
         },
       ),
     [setReminder],
@@ -782,7 +791,7 @@ export function Conversation({
       send,
       composerEmpty: () => !draftNow.current.draft.trim(),
       putInComposer: setDraft,
-      toast: (line) => toast({ line, track: "conversation: line" }),
+      toast: tellAs("conversation: line"),
     });
   }, [channelId, viewerId, send, setDraft]);
 
@@ -830,7 +839,7 @@ export function Conversation({
     // there is nowhere for the message to wait, and it says so rather than
     // dropping it unseen.
     if (!canPost) {
-      toast({ line: FORWARD_UNAVAILABLE_BODY });
+      errorToast({ line: FORWARD_UNAVAILABLE_BODY });
       return;
     }
     const { sender_id, author_name } = waiting.preview;
@@ -887,7 +896,7 @@ export function Conversation({
   // can't post, it says so.
   const waitWithCard = (card: ComposerCard) => {
     if (!canPost) {
-      toast({ line: COMPOSER_CARD_WORDS.unavailable });
+      errorToast({ line: COMPOSER_CARD_WORDS.unavailable });
       return;
     }
     setWaitingCard(card);
@@ -1397,7 +1406,7 @@ export function Conversation({
     if (eventId) {
       void chat.scheduleFindTime({ ...link, eventId }).catch(() => undefined);
     } else if (name) {
-      toast({
+      errorToast({
         line: toastLine(
           FIND_TIME_LINK_FAILED_TITLE,
           findTimeNotLinkedLine(name),
@@ -1891,7 +1900,12 @@ export function Conversation({
               setTarget(null);
               void chat
                 .send(text, { replyToId, attachments, mentionPicks, rolePicks })
-                .catch((error: unknown) => toast({ line: errorCopy(error) }));
+                .catch((error: unknown) =>
+                  errorToast({
+                    line: failureLine(error, COMPOSER_WORDS.sendFailed),
+                    track: "conversation: send refused",
+                  }),
+                );
             }}
             uploadTo={channelId}
             dropZone={pane}
@@ -1900,9 +1914,12 @@ export function Conversation({
               const replyToId =
                 target?.kind === "reply" ? target.messageId : null;
               if (replyToId) setTarget(null);
-              void chat
-                .sendGif(gif, { replyToId })
-                .catch((error: unknown) => toast({ line: errorCopy(error) }));
+              void chat.sendGif(gif, { replyToId }).catch((error: unknown) =>
+                errorToast({
+                  line: failureLine(error, COMPOSER_WORDS.gifFailed),
+                  track: "conversation: GIF refused",
+                }),
+              );
             }}
             onSaveEdit={(messageId, text, mentionPicks, rolePicks) =>
               chat.edit(messageId, text, null, mentionPicks, rolePicks)

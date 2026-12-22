@@ -17,7 +17,10 @@ vi.mock("react-native", async () => {
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@/frapp/ui/toast", () => ({ toast }));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 // The claim's own rules are `@repo/hooks/presidency-claim.spec.tsx`'s.
 const presidency = vi.hoisted(() => ({ line: null as string | null }));
 vi.mock("@repo/hooks/presidency-claim", () => ({
@@ -496,10 +499,12 @@ describe("the phone's Roles and permissions", () => {
         );
       await act(async () => name().props.onChangeText("Rush Chair"));
       await act(async () => name().props.onSubmitEditing());
-      // Said under the field, as web says it under its own.
-      const said = screenText(tree!);
-      expect(said).toMatch(/Couldn't rename /);
-      expect(said).not.toMatch(/Couldn't update /);
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tone: "error",
+          line: expect.stringMatching(/Couldn't rename /),
+        }),
+      );
     });
 
     it("saves the @mention switch at once", async () => {

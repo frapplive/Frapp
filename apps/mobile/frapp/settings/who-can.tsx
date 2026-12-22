@@ -1,3 +1,4 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import { useCallback, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
@@ -19,7 +20,7 @@ import { SectionHeader } from "../ui/section-header";
 import { ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /**
  * Who can on a feature page, on the phone (3F7, #7449; R12Phones): the
@@ -30,9 +31,9 @@ import { toast } from "../ui/toast";
  */
 function useWhoCanHere() {
   const onError = useCallback(
-    (holder: { name: string }) =>
-      toast({
-        line: permissionToggleFailed(holder),
+    (holder: { name: string }, error: unknown) =>
+      errorToast({
+        line: failureLine(error, permissionToggleFailed(holder)),
         track: "who-can: permission toggle failed",
       }),
     [],

@@ -19,6 +19,12 @@ import {
 } from "@repo/hooks/pick-upload-links";
 import { CHAT_FILE_LIMIT } from "@repo/chat-core/attachments";
 import { definitiveRefusalMessage } from "@repo/chat-core/chat-client";
+import { canRetryUpload, errorCopy } from "@repo/hooks/error-copy";
+import {
+  SignedUploadError,
+  storageRefusalStatus,
+  UPLOAD_REJECTED_COPY,
+} from "@repo/hooks/put-signed-upload";
 import {
   AVATAR_MAX_EDGE,
   MAX_UPLOAD_LABEL,
@@ -115,9 +121,10 @@ export type AttachmentPickResult =
    * Nothing was uploaded and the member needs to be told why, in one sentence
    * fit for the composer hint. Never a thrown error: the mobile composer has
    * no toast (chat-core's toasts are no-ops here), so an exception would be
-   * invisible.
+   * invisible. `retryable` when the same photo may go up on another try
+   * (`canRetryUpload`), false when it would be turned away again (#8544).
    */
-  | { status: "refused"; reason: string };
+  | { status: "refused"; reason: string; retryable: boolean };
 
 /** Type + 25 MB gate copy, kept in the words web already uses. */
 const TYPE_REFUSAL =
@@ -479,7 +486,8 @@ export interface UploadedImage {
 export type ImageUploadResult =
   | { status: "cancelled" }
   | { status: "uploaded"; image: UploadedImage }
-  | { status: "refused"; reason: string };
+  /** `retryable` when another try may go through (`canRetryUpload`). */
+  | { status: "refused"; reason: string; retryable: boolean };
 
 const UPLOAD_FAILED = "Couldn't upload that photo. Try again in a moment.";
 
@@ -816,17 +824,15 @@ async function uploadPickedImageUntracked(
 
     // Both PUTs at once: the preview is a fraction of the original's bytes,
     // so it adds next to nothing to the wait.
-    const [ok, previewOk] = await Promise.all([
+    const [, previewOk] = await Promise.all([
       putFile(signedUrl, image.uri, image.contentType, onProgress),
       previewTicket && previewUri
-        ? putFile(previewTicket.signedUrl, previewUri, "image/jpeg").catch(
+        ? putFile(previewTicket.signedUrl, previewUri, "image/jpeg").then(
+            () => true,
             () => false,
           )
         : false,
     ]);
-    if (!ok) {
-      return { status: "refused", reason: failedCopy };
-    }
 
     return {
       status: "uploaded",
@@ -841,9 +847,16 @@ async function uploadPickedImageUntracked(
       },
     };
   } catch (err) {
+    const retryable = canRetryUpload(err);
+    // A PUT the bucket will never take says why; any other failed one reads
+    // as this upload's own sentence.
+    const refusedFile = !retryable && err instanceof SignedUploadError;
     return {
       status: "refused",
-      reason: definitiveRefusalMessage(err) ?? failedCopy,
+      reason: refusedFile
+        ? errorCopy(err)
+        : (definitiveRefusalMessage(err) ?? failedCopy),
+      retryable,
     };
   }
 }
@@ -862,7 +875,8 @@ export function uploadPickedImage(
 export type UploadProgress = (sent: number) => void;
 
 /**
- * PUT the file at `uri` to a signed upload URL; true on a 2xx. With
+ * PUT the file at `uri` to a signed upload URL. Resolves on a 2xx, and
+ * throws a `SignedUploadError` for any other answer, as web's PUT does. With
  * `onProgress`, it is told the share of the bytes sent as they go (the
  * composer's ring, #8179).
  */
@@ -871,7 +885,7 @@ async function putFile(
   uri: string,
   contentType: string,
   onProgress?: UploadProgress,
-): Promise<boolean> {
+): Promise<void> {
   // `useUploadSignedUrl` in `@repo/hooks` is not reachable from here: it
   // PUTs a DOM `File`, which React Native has no equivalent of for a
   // `file://` URI. `uploadAsync` with BINARY_CONTENT is the same request
@@ -897,12 +911,14 @@ async function putFile(
         }
       }).uploadAsync()
     : await FileSystem.uploadAsync(signedUrl, uri, options);
-  return (
-    response !== null &&
-    response !== undefined &&
-    response.status >= 200 &&
-    response.status < 300
-  );
+  // No answer at all (a cancelled task) is a failure with no status.
+  if (!response) throw new Error("The upload got no answer.");
+  if (response.status < 200 || response.status >= 300) {
+    throw new SignedUploadError(
+      storageRefusalStatus(response.status, response.body),
+      UPLOAD_REJECTED_COPY,
+    );
+  }
 }
 
 /** How a pick, upload and confirm ended. */
@@ -1165,12 +1181,18 @@ export type PreparedChatPhoto = {
  */
 export async function prepareChatPhoto(
   photo: PickedChatPhoto,
-): Promise<PreparedChatPhoto | { status: "refused"; reason: string }> {
+): Promise<
+  PreparedChatPhoto | { status: "refused"; reason: string; retryable: boolean }
+> {
   const prepared = await preparePickedPhoto(photo, {
     kind: "document",
     copy: CHAT_COPY,
   });
-  if (prepared.status !== "picked") return prepared;
+  if (prepared.status !== "picked") {
+    // The gate turns the same photo away every time; a native call that
+    // threw may not throw again.
+    return { ...prepared, retryable: prepared.reason === PICK_FAILED };
+  }
   // Size, placeholder and preview copy, from the exact bytes being uploaded
   // (after any shrink or transcode). Never throws; anything it could not make
   // is simply not sent, and readers fall back to the original.

@@ -9,7 +9,8 @@ import {
   type TaskFormDraft,
 } from "@repo/chat-core/task-form";
 import { CREATE_CARD_WORDS, taskFirstDue } from "@repo/validation";
-import { errorCopy } from "./error-copy";
+import { failureLine } from "./error-copy";
+import { TASK_PAGE_WORDS } from "./use-task-page";
 import { POSTING_PAGE_WORDS } from "./posting-page";
 import {
   checkSeededTaskForm,
@@ -187,7 +188,7 @@ describe("postOpenTaskFromForm", () => {
       toast,
       track: "task-form",
     });
-    expect(failure).toBe(CREATE_CARD_WORDS.postFailed);
+    expect(failure?.line).toBe(CREATE_CARD_WORDS.postFailed);
     expect(toast).not.toHaveBeenCalled();
   });
 });
@@ -267,7 +268,7 @@ describe("createTaskFromForm", () => {
       toast,
       track: "task-form",
     });
-    expect(failure).toBe(CREATE_CARD_WORDS.postFailed);
+    expect(failure?.line).toBe(CREATE_CARD_WORDS.postFailed);
     expect(madeInstead).not.toHaveBeenCalled();
     expect(toast).not.toHaveBeenCalled();
   });
@@ -326,7 +327,7 @@ describe("submitSeededTaskForm", () => {
       track: "task-form",
     });
     expect(refusal).toHaveBeenCalledWith(err);
-    expect(result).toBe("Already made");
+    expect(result).toEqual({ line: "Already made", retry: false });
     expect(toast).not.toHaveBeenCalled();
   });
 
@@ -382,7 +383,7 @@ describe("saveTaskEdit", () => {
     expect(toast).toHaveBeenCalledWith({ line: TASK_FORM_LABELS.saved });
   });
 
-  it("returns errorCopy when update throws", async () => {
+  it("says what failed and why when update throws", async () => {
     const toast = vi.fn();
     const err = { status: 403, message: "No permission" };
     const failure = await saveTaskEdit("t1", { title: "Updated" }, "instance", {
@@ -391,7 +392,10 @@ describe("saveTaskEdit", () => {
       },
       toast,
     });
-    expect(failure).toBe(errorCopy(err));
+    expect(failure).toEqual({
+      line: failureLine(err, TASK_PAGE_WORDS.failed),
+      retry: false,
+    });
     expect(toast).not.toHaveBeenCalled();
   });
 });
@@ -431,7 +435,7 @@ describe("savePostingEdit", () => {
     });
   });
 
-  it("returns errorCopy on any other error", async () => {
+  it("says what failed on any other error", async () => {
     const toast = vi.fn();
     const err = { status: 400, message: "Bad due day" };
     const failure = await savePostingEdit(
@@ -444,7 +448,10 @@ describe("savePostingEdit", () => {
         toast,
       },
     );
-    expect(failure).toBe(errorCopy(err));
+    expect(failure).toEqual({
+      line: failureLine(err, TASK_PAGE_WORDS.failed),
+      retry: false,
+    });
     expect(toast).not.toHaveBeenCalled();
   });
 });

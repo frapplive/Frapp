@@ -1,7 +1,14 @@
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import { CLOSE_POLL_LABEL } from "@repo/chat-core/polls";
 import type { SlashRunFailure } from "@repo/chat-core/slash-step";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState, type ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -19,6 +26,24 @@ import {
 } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
 import { dismissToast } from "../ui/toast";
+
+const errorToasts = vi.hoisted(() => ({
+  errorToast: vi.fn<(message: { line: string; retry?: () => void }) => number>(
+    () => 7,
+  ),
+  dismissToast: vi.fn(),
+}));
+vi.mock("../ui/toast", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../ui/toast")>();
+  return {
+    ...actual,
+    errorToast: errorToasts.errorToast,
+    dismissToast: (id?: number) => {
+      errorToasts.dismissToast(id);
+      return actual.dismissToast(id);
+    },
+  };
+});
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
 import {
@@ -488,7 +513,7 @@ describe("a message waiting to be forwarded (#6524)", () => {
     expect(onForward).not.toHaveBeenCalled();
   });
 
-  it("stays waiting with its note when it couldn't be forwarded, and says why over the field", async () => {
+  it("stays waiting with its note when it couldn't be forwarded, and says why once in an error toast (#8544)", async () => {
     const user = userEvent.setup();
     const onForward = vi.fn(async () => {
       throw Object.assign(new Error("gone"), { status: 404 });
@@ -502,12 +527,68 @@ describe("a message waiting to be forwarded (#6524)", () => {
       />,
     );
     const box = screen.getByRole("textbox");
+    errorToasts.errorToast.mockClear();
     await user.type(box, "fyi{Enter}");
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      FORWARD_UNAVAILABLE_BODY,
+    await waitFor(() =>
+      expect(errorToasts.errorToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: FORWARD_UNAVAILABLE_BODY,
+          retry: undefined,
+        }),
+      ),
     );
+    expect(screen.queryByText(FORWARD_UNAVAILABLE_BODY)).toBeNull();
     expect(box).toHaveValue("fyi");
     expect(onCancelTarget).not.toHaveBeenCalled();
+  });
+
+  it("keeps an edit that didn't save open, and Try again saves it (#8544)", async () => {
+    const user = userEvent.setup();
+    const onSaveEdit = vi
+      .fn<(messageId: string, text: string) => Promise<void>>()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(undefined);
+    const onCancelTarget = vi.fn();
+    render(
+      <Harness
+        target={{ kind: "edit", messageId: "m2", text: "works for me" }}
+        onSaveEdit={onSaveEdit}
+        onCancelTarget={onCancelTarget}
+      />,
+    );
+    const box = screen.getByRole("textbox");
+    errorToasts.errorToast.mockClear();
+    await user.type(box, " too{Enter}");
+    await waitFor(() => expect(errorToasts.errorToast).toHaveBeenCalledOnce());
+    const said = errorToasts.errorToast.mock.calls[0]![0];
+    expect(said.line).toContain(COMPOSER_WORDS.editFailed);
+    expect(box).toHaveValue("works for me too");
+    expect(onCancelTarget).not.toHaveBeenCalled();
+
+    await act(async () => said.retry!());
+    await waitFor(() => expect(onCancelTarget).toHaveBeenCalledOnce());
+    expect(onSaveEdit).toHaveBeenCalledTimes(2);
+    expect(onSaveEdit.mock.calls[1]!.slice(0, 2)).toEqual([
+      "m2",
+      "works for me too",
+    ]);
+  });
+
+  it("offers no Try again on an edit the API refused for good", async () => {
+    const user = userEvent.setup();
+    const onSaveEdit = vi.fn(async () => {
+      throw Object.assign(new Error("Not yours"), { status: 403 });
+    });
+    render(
+      <Harness
+        target={{ kind: "edit", messageId: "m2", text: "works for me" }}
+        onSaveEdit={onSaveEdit}
+      />,
+    );
+    errorToasts.errorToast.mockClear();
+    await user.type(screen.getByRole("textbox"), " too{Enter}");
+    await waitFor(() => expect(errorToasts.errorToast).toHaveBeenCalledOnce());
+    expect(errorToasts.errorToast.mock.calls[0]![0].retry).toBeUndefined();
   });
 
   it("waits for its answer once sent: nothing can be written, and a remove pressed then removes nothing", async () => {
@@ -567,18 +648,21 @@ describe("a message waiting to be forwarded (#6524)", () => {
     expect(onCancelTarget).not.toHaveBeenCalled();
   });
 
-  it("takes its failure line with it when it is removed", async () => {
+  it("takes its failure toast down when it is removed", async () => {
     const user = userEvent.setup();
     const onForward = vi.fn(async () => {
       throw Object.assign(new Error("gone"), { status: 404 });
     });
-    render(<Harness target={WAITING} onForward={onForward} />);
-    await user.type(screen.getByRole("textbox"), "{Enter}");
-    await screen.findByRole("status");
-    await user.click(
-      screen.getByRole("button", { name: COMPOSER_WORDS.stopForwarding }),
+    const { rerender } = render(
+      <Harness target={WAITING} onForward={onForward} />,
     );
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    errorToasts.errorToast.mockClear();
+    errorToasts.dismissToast.mockClear();
+    await user.type(screen.getByRole("textbox"), "{Enter}");
+    await waitFor(() => expect(errorToasts.errorToast).toHaveBeenCalled());
+    expect(errorToasts.dismissToast).not.toHaveBeenCalledWith(7);
+    rerender(<Harness target={null} onForward={onForward} />);
+    expect(errorToasts.dismissToast).toHaveBeenCalledWith(7);
   });
 
   it("holds a note longer than a message may be, in the words a post is refused in", async () => {
@@ -836,8 +920,8 @@ describe("slash commands in a channel's own box (#7873)", () => {
     expect(box).toHaveValue("");
     await act(async () => answer({ failure: "No member matches @nobody" }));
     expect(box).toHaveValue("/points grant @nobody 5");
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "No member matches @nobody",
+    expect(errorToasts.errorToast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: "No member matches @nobody" }),
     );
   });
 

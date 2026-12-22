@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   interestFormErrorCopy,
   usePublicInterestForm,
@@ -10,6 +10,7 @@ import {
   type InterestFormVerified,
   type PublicInterestForm,
 } from "@repo/hooks";
+import { useFieldFailure } from "@repo/hooks/use-failure-line";
 import type { FormQuestion } from "@repo/chat-core/forms";
 import {
   INTEREST_FORM_CODE_LENGTH,
@@ -24,10 +25,16 @@ import {
   isPlainSchoolEmail,
   schoolCodeSentLine,
   schoolResendWaitLine,
+  toastLine,
 } from "@repo/validation";
 import { codeOf, statusOf } from "@repo/api-sdk";
 import { Button } from "../../ui/button";
 import { Checkbox } from "../../ui/checkbox";
+import {
+  actionFailure,
+  type ActionFailure,
+  useFailureToast,
+} from "../../ui/failure-toast";
 import { Field, TextField } from "../../ui/field";
 import { ErrorCard, SkeletonLine, Skeleton } from "../../ui/states";
 import { CodeBoxes } from "../../ui/code-boxes";
@@ -233,7 +240,14 @@ function VerifyStep({
   const [email, setEmail] = useState(initialEmail);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  // A wrong code or address is said beside its field; a code that couldn't go
+  // or be checked, in the error toast.
+  const { error, failure, refuse, say, clear } = useFieldFailure();
+  const again = useRef<() => void>(undefined);
+  useFailureToast(failure, {
+    track: "interest-form-page: code failed",
+    retry: () => again.current?.(),
+  });
   const [resendAt, setResendAt] = useState<number | null>(null);
   const wait = useResendWait(resendAt);
   const school = form.verify.school_name;
@@ -241,9 +255,9 @@ function VerifyStep({
 
   function send(event?: FormEvent) {
     event?.preventDefault();
-    setError(null);
+    clear();
     if (!isPlainSchoolEmail(email)) {
-      setError(COPY.notAnEmail);
+      refuse(COPY.notAnEmail);
       return;
     }
     start.mutate(email.trim(), {
@@ -256,23 +270,35 @@ function VerifyStep({
               1000,
         );
       },
-      onError: (failure) =>
-        setError(interestFormErrorCopy(failure, COPY.sendFailed)),
+      onError: (caught) => {
+        again.current = () => send();
+        say(
+          caught,
+          interestFormErrorCopy(caught, COPY.sendFailed),
+          COPY.sendFailed,
+        );
+      },
     });
   }
 
   function check(typed: string) {
-    setError(null);
+    clear();
     if (typed.length !== INTEREST_FORM_CODE_LENGTH || !sentTo) {
-      setError(COPY.codeIncomplete);
+      refuse(COPY.codeIncomplete);
       return;
     }
     verify.mutate(
       { email: sentTo, code: typed },
       {
         onSuccess: onVerified,
-        onError: (failure) =>
-          setError(interestFormErrorCopy(failure, COPY.verifyFailed)),
+        onError: (caught) => {
+          again.current = () => check(typed);
+          say(
+            caught,
+            interestFormErrorCopy(caught, COPY.verifyFailed),
+            COPY.verifyFailed,
+          );
+        },
       },
     );
   }
@@ -362,7 +388,7 @@ function VerifyStep({
           type="button"
           onClick={() => {
             setSentTo(null);
-            setError(null);
+            clear();
             setResendAt(null);
           }}
         >
@@ -403,7 +429,7 @@ function DetailsStep({
     agree,
   } = draft;
   const [problems, setProblems] = useState<Record<string, string>>({});
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
   const questions = form.questions as FormQuestion[];
 
   function patch(fields: Partial<FormDraft>) {
@@ -426,9 +452,14 @@ function DetailsStep({
     return found;
   }
 
-  function send(event: FormEvent) {
-    event.preventDefault();
-    setError(null);
+  useFailureToast(failure, {
+    track: "interest-form-page: send failed",
+    retry: () => send(),
+  });
+
+  function send(event?: FormEvent) {
+    event?.preventDefault();
+    setFailure(null);
     const found = validate();
     setProblems(found);
     if (Object.keys(found).length > 0) return;
@@ -451,12 +482,20 @@ function DetailsStep({
       },
       {
         onSuccess: onDone,
-        onError: (failure) => {
-          if (codeOf(failure) === INTEREST_FORM_REFUSAL.badProof) {
+        onError: (error) => {
+          if (codeOf(error) === INTEREST_FORM_REFUSAL.badProof) {
             onTimedOut();
             return;
           }
-          setError(interestFormErrorCopy(failure, COPY.submitFailed));
+          setFailure(
+            actionFailure(
+              error,
+              toastLine(
+                COPY.submitFailed,
+                interestFormErrorCopy(error, COPY.submitFailed),
+              ),
+            ),
+          );
         },
       },
     );
@@ -582,13 +621,6 @@ function DetailsStep({
         </div>
       </div>
 
-      <div aria-live="polite">
-        {error ? (
-          <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-            {error}
-          </p>
-        ) : null}
-      </div>
       <div>
         <Button type="submit" variant="main" pending={submit.isPending}>
           {submit.isPending ? COPY.submitting : COPY.submit}

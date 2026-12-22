@@ -69,8 +69,8 @@ vi.mock("./composer-mentions", () => ({
 
 const toast = vi.hoisted(() => vi.fn());
 vi.mock("../ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ui/toast")>()),
-  toast,
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
 
 function row(over: Partial<ScheduledMessage>): ScheduledMessage {
@@ -241,6 +241,41 @@ describe("the scheduled line and its list", () => {
       },
       expect.anything(),
     );
+  });
+
+  it("says in an error toast that an edit didn't save, and keeps it open", async () => {
+    const user = userEvent.setup();
+    hooks.rows = [row({ id: "s1" })];
+    hooks.update.mockImplementation(
+      (_input: unknown, options: { onError: (error: unknown) => void }) =>
+        options.onError(new TypeError("Failed to fetch")),
+    );
+    render(<ScheduledLine channelId="c1" />);
+    const list = await openList(user);
+    await user.click(
+      within(list).getByRole("button", { name: SCHEDULE_COPY.moreFor }),
+    );
+    await user.click(
+      screen.getByRole("menuitem", { name: SCHEDULE_COPY.edit }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: SCHEDULE_COPY.editTitle,
+    });
+    await user.type(
+      within(dialog).getByRole("textbox", { name: SCHEDULE_COPY.message }),
+      " at six",
+    );
+    await user.click(
+      within(dialog).getByRole("button", { name: SCHEDULE_COPY.save }),
+    );
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: expect.stringContaining(`${SCHEDULE_COPY.couldntSave}. `),
+        retry: expect.any(Function),
+      }),
+    );
+    expect(dialog).toBeInTheDocument();
   });
 
   it("opens a message that didn't send with its time empty, which sends it once saved", async () => {

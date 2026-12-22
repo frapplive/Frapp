@@ -149,7 +149,7 @@ export const TASK_AUDIENCE_COPY = {
       : count === 1
         ? "Added 1 person to this task."
         : `Added ${count} people to this task.`,
-  addFailed: "Couldn't add them. Try again.",
+  addFailed: "Couldn't add them.",
   /** Why a group task can't repeat or carry photos yet. */
   noRepeat: "A task for everyone can't repeat yet.",
   noPhotos: "A task for everyone can't carry photos yet.",

@@ -31,16 +31,16 @@ vi.mock("@repo/hooks/start-minutes", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/start-minutes")>()),
   useStartMinutes: () => ({ start: state.start, isPending: false }),
 }));
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
 vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/frapp/ui/toast")>()),
-  toast: vi.fn(),
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
 }));
 
 import { NEW_MINUTES_WORDS } from "@repo/hooks";
 import { MinutesStartError } from "@repo/hooks/start-minutes";
 import { NewMinutesScreen } from "@/frapp/minutes/new-minutes-screen";
 import { FrappUi } from "@/frapp/ui/provider";
-import { toast } from "@/frapp/ui/toast";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 
@@ -115,7 +115,7 @@ describe("New minutes on the phone (#8191)", () => {
     await draw();
     await press(NEW_MINUTES_WORDS.write);
     expect(state.markTaken).toHaveBeenCalledWith("e1");
-    expect(toast).toHaveBeenCalledWith(
+    expect(said.toast).toHaveBeenCalledWith(
       expect.objectContaining({
         line: "Someone already started these minutes.",
       }),

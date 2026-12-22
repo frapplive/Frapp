@@ -6,7 +6,7 @@ import {
   useMemberDisplayNames,
   useNotifications,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { canTryAgain, failureLine } from "@repo/hooks/error-copy";
 import {
   groupNotificationsBySource,
   notificationBadgeLook,
@@ -36,7 +36,7 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { CHAT_REPORTS_HOME } from "@repo/hooks/settings-old-links";
 import { minutesArrivalRoute } from "../resources/open-file";
 import {
@@ -166,6 +166,16 @@ export function NotificationsScreen() {
     }
   };
 
+  const readAll = () =>
+    markAllRead.mutate(undefined, {
+      onError: (error) =>
+        errorToast({
+          line: failureLine(error, NOTIFICATIONS_WORDS.markAllReadFailed),
+          track: "notifications: mark all read failed",
+          retry: canTryAgain(error) ? readAll : undefined,
+        }),
+    });
+
   const group = (label: string, list: NotificationEntry<NotificationRow>[]) =>
     list.length === 0 ? null : (
       <View>
@@ -282,14 +292,7 @@ export function NotificationsScreen() {
             <LinkButton
               label={NOTIFICATIONS_WORDS.markAllRead}
               disabled={unreadCount === 0 || markAllRead.isPending}
-              onPress={() =>
-                markAllRead.mutate(undefined, {
-                  onError: (error) =>
-                    toast({
-                      line: `${NOTIFICATIONS_WORDS.markAllReadFailed} ${errorCopy(error)}`,
-                    }),
-                })
-              }
+              onPress={readAll}
             />
           }
           views={

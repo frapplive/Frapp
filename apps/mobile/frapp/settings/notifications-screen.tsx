@@ -13,6 +13,7 @@ import {
   useSetChapterChatLevel,
   type ChangedConversation,
 } from "@repo/hooks";
+import { canTryAgain, failureLine } from "@repo/hooks/error-copy";
 import { settingTestId } from "@repo/hooks/settings-search";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import {
@@ -56,7 +57,8 @@ import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { actionFailure, useFailureToast } from "../ui/failure-toast";
+import { errorToast } from "../ui/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 import { appAlert } from "@/lib/ask";
 
@@ -104,11 +106,15 @@ export function NotificationsScreen() {
       disabled: setLevel.isPending,
       onSelect: () => {
         if (option.level === shownLevel || setLevel.isPending) return;
-        setLevel
-          .mutateAsync(option.level)
-          .catch(() =>
-            toast({ line: NOTIFICATION_PAGE_WORDS.chatLevelFailed }),
-          );
+        const save = () =>
+          setLevel.mutateAsync(option.level).catch((error: unknown) => {
+            errorToast({
+              line: failureLine(error, NOTIFICATION_PAGE_WORDS.chatLevelFailed),
+              track: "notifications-screen: chat level failed",
+              retry: canTryAgain(error) ? () => void save() : undefined,
+            });
+          });
+        void save();
       },
     }),
   );
@@ -126,8 +132,8 @@ export function NotificationsScreen() {
       ? "Saved preferences were unreadable and have been reset to defaults."
       : !sync.isAuthenticated
         ? "Saved on this phone only. Sign in to change the settings on your account."
-        : sync.categorySync === "retry" || sync.quietHoursSync === "retry"
-          ? "Couldn't reach the server. Change a setting again to retry."
+        : sync.categorySync === "unread" || sync.quietHoursSync === "unread"
+          ? `${NOTIFICATION_PAGE_WORDS.loadFailed}.`
           : sync.categorySync === "pending" || sync.quietHoursSync === "pending"
             ? "Saving…"
             : loading
@@ -138,8 +144,30 @@ export function NotificationsScreen() {
   const noteIsBad =
     sync.hydrationRecovered ||
     sync.persistenceFailed ||
-    sync.categorySync === "retry" ||
-    sync.quietHoursSync === "retry";
+    sync.categorySync === "unread" ||
+    sync.quietHoursSync === "unread";
+  // A change that didn't save says so in the error toast, as web's does.
+  const failed = sync.failedSave;
+  const failedRow = rows.find((row) => row.key === failed?.category?.key);
+  useFailureToast(
+    failed &&
+      actionFailure(
+        failed.error,
+        failureLine(
+          failed.error,
+          failed.category
+            ? NOTIFICATION_PAGE_WORDS.categoryFailed(
+                failedRow?.label ?? failed.category.key,
+                failed.category.on,
+              )
+            : NOTIFICATION_PAGE_WORDS.quietHoursFailed,
+        ),
+      ),
+    {
+      track: "notifications-screen: save failed",
+      retry: () => failed?.again(),
+    },
+  );
 
   return (
     <Screen
@@ -495,8 +523,11 @@ export function ConversationsYouChangedScreen() {
 
 function ConversationLevelRow({ row }: { row: ChangedConversation }) {
   const [open, setOpen] = useState(false);
-  const notify = useNotificationLevel(row.channelId, () =>
-    toast({ line: NOTIFICATION_PAGE_WORDS.conversationFailed }),
+  const notify = useNotificationLevel(row.channelId, (error) =>
+    errorToast({
+      line: failureLine(error, NOTIFICATION_PAGE_WORDS.conversationFailed),
+      track: "notifications-screen: conversation failed",
+    }),
   );
   return (
     <>

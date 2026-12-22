@@ -17,13 +17,26 @@ describe("ownStatusControls", () => {
     const update = updateWith(async () => ({}));
     const say = vi.fn();
     const own = { status: "online" } as OwnStatus;
-    const controls = ownStatusControls({ own, update, say, lineFailure: "caller" });
+    const controls = ownStatusControls({ own, update, say });
     expect(controls.status).toBe("online");
     controls.setStatus("dnd");
     const [body, options] = vi.mocked(update.mutate).mock.calls[0]!;
     expect(body).toEqual({ status: "dnd", status_expires_at: null });
-    (options as { onError: () => void }).onError();
-    expect(say).toHaveBeenCalledWith(OWN_PROFILE_WORDS.statusFailed);
+    const { onError } = options as unknown as {
+      onError: (error: unknown) => void;
+    };
+    // Trying again can't change a refusal, and can fix a dropped connection.
+    onError({ statusCode: 403 });
+    expect(say.mock.calls[0]![2]).toBeUndefined();
+    onError(new TypeError("Failed to fetch"));
+    expect(say).toHaveBeenLastCalledWith(
+      `${OWN_PROFILE_WORDS.statusFailed} No connection.`,
+      "failed",
+      expect.any(Function),
+    );
+    say.mock.lastCall![2]();
+    expect(update.mutate).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(update.mutate).mock.lastCall![0]).toEqual(body);
   });
 
   it("writes a line with its end, and clears both with null", async () => {
@@ -32,7 +45,6 @@ describe("ownStatusControls", () => {
       own: null,
       update,
       say: vi.fn(),
-      lineFailure: "caller",
     });
     await controls.setLine("At the library", "2026-12-10T20:00:00Z");
     await controls.setLine(null, "2026-12-10T20:00:00Z");
@@ -42,20 +54,17 @@ describe("ownStatusControls", () => {
     ]);
   });
 
-  it("leaves a failed line to the caller, or says it here and still rejects", async () => {
+  it("leaves a failed line to whoever set it", async () => {
     const failure = new Error("offline");
-    for (const lineFailure of ["caller", "here"] as const) {
-      const say = vi.fn();
-      const controls = ownStatusControls({
-        own: null,
-        update: updateWith(async () => {
-          throw failure;
-        }),
-        say,
-        lineFailure,
-      });
-      await expect(controls.setLine("Away", null)).rejects.toBe(failure);
-      expect(say).toHaveBeenCalledTimes(lineFailure === "here" ? 1 : 0);
-    }
+    const say = vi.fn();
+    const controls = ownStatusControls({
+      own: null,
+      update: updateWith(async () => {
+        throw failure;
+      }),
+      say,
+    });
+    await expect(controls.setLine("Away", null)).rejects.toBe(failure);
+    expect(say).not.toHaveBeenCalled();
   });
 });

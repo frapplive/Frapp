@@ -39,8 +39,10 @@ export interface StagedPhoto {
   /** How much has gone up, from 0 to 1: the ring over the photo. */
   progress: number;
   attachment: OutboxAttachment | null;
-  /** Why it failed, in a sentence. */
+  /** Why it failed, in a sentence, while it is `failed`. */
   reason: string | null;
+  /** It failed, and trying again can work; false when it was refused (#8544). */
+  retryable: boolean;
 }
 
 interface PhotoJob {
@@ -51,9 +53,6 @@ interface PhotoJob {
   /** Stops the running attempt: set once it starts. */
   controller?: AbortController;
 }
-
-/** Couldn't upload, with no reason given back. */
-const PHOTO_FAILED = "A photo didn't upload. Tap it to try again.";
 
 let photoKeySeq = 0;
 
@@ -158,12 +157,13 @@ export function useStagedPhotos(
                 progress: 1,
                 attachment: result.attachment,
                 reason: null,
+                retryable: false,
               });
             } else {
               updatePhoto(key, {
                 status: "failed",
-                reason:
-                  result.status === "refused" ? result.reason : PHOTO_FAILED,
+                reason: result.status === "refused" ? result.reason : null,
+                retryable: result.status === "cancelled" || result.retryable,
               });
             }
           })
@@ -189,6 +189,7 @@ export function useStagedPhotos(
         progress: 0,
         attachment: null,
         reason: null,
+        retryable: false,
       }));
       onMutateRef.current?.();
       setPhotos((current) => [...current, ...staged]);
@@ -213,7 +214,12 @@ export function useStagedPhotos(
       const job = photoJobsRef.current.get(key);
       if (!job) return;
       onRetryRef.current?.();
-      updatePhoto(key, { status: "uploading", progress: 0, reason: null });
+      updatePhoto(key, {
+        status: "uploading",
+        progress: 0,
+        reason: null,
+        retryable: false,
+      });
       startPhotoJob(key, job.upload, job.cancel);
     },
     [startPhotoJob, updatePhoto],

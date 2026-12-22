@@ -22,6 +22,7 @@ import {
 } from "@repo/hooks";
 import { titleFromFilename } from "@repo/hooks/document-file-upload";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { useFieldFailure } from "@repo/hooks/use-failure-line";
 import type { PickedImage } from "@/lib/chat/attachment-upload";
 import {
   canPickFiles,
@@ -32,6 +33,7 @@ import {
 } from "@/lib/more/document-upload";
 import { color, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
+import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
@@ -300,31 +302,40 @@ function DriveLinkField({ folder }: { folder: string | null }) {
   const info = useGoogleDriveLinkInfo();
   const addLink = useAddGoogleDriveLink();
   const [link, setLink] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  if (!info.data?.available) return null;
-  const email = info.data.service_account_email;
+  const { error, failure, say, clear } = useFieldFailure();
   const trimmed = link.trim();
 
   const add = () => {
     if (!trimmed || addLink.isPending) return;
+    clear();
     addLink.mutate(
       { link: trimmed, folder },
       {
         onSuccess: (doc) => {
           setLink("");
-          setError(null);
           toast({
             line: UPLOAD_WORDS.driveLinkAdded(doc.title),
             track: "resource-upload-screen: drive link added",
           });
         },
-        onError: (failure) =>
-          setError(
-            errorCopy(failure, undefined, { serverWritesForMembers: true }),
+        onError: (caught) =>
+          say(
+            caught,
+            errorCopy(caught, UPLOAD_WORDS.cantAddLink, {
+              serverWritesForMembers: true,
+            }),
+            UPLOAD_WORDS.cantAddLink,
           ),
       },
     );
   };
+  useFailureToast(failure, {
+    track: "resource-upload-screen: drive link not added",
+    retry: add,
+  });
+
+  if (!info.data?.available) return null;
+  const email = info.data.service_account_email;
 
   return (
     <View style={styles.inset}>
@@ -337,7 +348,7 @@ function DriveLinkField({ folder }: { folder: string | null }) {
           autoCorrect={false}
           onChangeText={(next) => {
             setLink(next);
-            setError(null);
+            clear();
           }}
           onSubmitEditing={add}
           returnKeyType="done"

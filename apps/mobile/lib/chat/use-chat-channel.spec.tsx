@@ -479,7 +479,7 @@ describe("a message written while an earlier send is out (#3464)", () => {
 
     expect(result.current.draft).toBe("");
     expect(result.current.sendError).toBe(
-      "Your last message couldn't be queued and was discarded. Re-enter it to try again.",
+      "Your last message couldn't be queued and was discarded.",
     );
   });
 
@@ -619,9 +619,7 @@ describe("send() failure", () => {
     });
 
     expect(result.current.draft).toBe("unsent text");
-    expect(result.current.sendError).toBe(
-      "Couldn't queue that message. Try again.",
-    );
+    expect(result.current.sendError).toBe("Couldn't queue that message");
   });
 
   it("restores the text the member typed, not the body with its task tokens (#6485)", async () => {
@@ -675,9 +673,7 @@ describe("send() failure", () => {
     await act(async () => {
       await result.current.send("delivered");
     });
-    expect(result.current.sendError).toBe(
-      "Couldn't queue that message. Try again.",
-    );
+    expect(result.current.sendError).toBe("Couldn't queue that message");
     expect(result.current.draft).toBe("delivered");
 
     await act(async () => {
@@ -709,9 +705,7 @@ describe("send() failure", () => {
     await act(async () => {
       await result.current.send("unsent text");
     });
-    expect(result.current.sendError).toBe(
-      "Couldn't queue that message. Try again.",
-    );
+    expect(result.current.sendError).toBe("Couldn't queue that message");
 
     rerender({ channelId: "channel-2" });
 
@@ -815,7 +809,7 @@ describe("send() and typing during a pending send (#4141)", () => {
 
     expect(result.current.draft).toBe("and the se");
     expect(result.current.sendError).toBe(
-      "Your last message couldn't be queued and was discarded. Re-enter it to try again.",
+      "Your last message couldn't be queued and was discarded.",
     );
   });
 });
@@ -2117,7 +2111,11 @@ describe("staged photos", () => {
     await waitFor(() => expect(result.current.canSend).toBe(true));
     await act(async () => {
       result.current.addPhotos([
-        newPhoto("a.jpg", async () => ({ status: "refused", reason: "nope" })),
+        newPhoto("a.jpg", async () => ({
+          status: "refused",
+          reason: "nope",
+          retryable: false,
+        })),
       ]);
     });
     expect(result.current.photos[0]).toMatchObject({
@@ -2142,7 +2140,7 @@ describe("staged photos", () => {
       result.current.addPhotos([
         newPhoto("a.jpg", async () =>
           ++attempts === 1
-            ? { status: "refused", reason: "nope" }
+            ? { status: "refused", reason: "nope", retryable: false }
             : { status: "attached", attachment: claim("a.jpg") },
         ),
       ]);

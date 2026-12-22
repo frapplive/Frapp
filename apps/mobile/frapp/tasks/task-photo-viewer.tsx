@@ -1,8 +1,7 @@
 import { useTaskPhotoUrl, type LiveTaskPhoto } from "@repo/hooks";
 import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
-import { useSavePhotos } from "@/lib/use-save-photos";
 import { PhotoPages, type PhotoPage } from "../ui/photo-pages";
-import { PhotoSaveLine, savePhotoAction } from "../ui/photo-save";
+import { savePhotoAction, usePhotoSaver } from "../ui/photo-save";
 
 /** A task photo's place in the image cache, so its link's signature is no part of it. */
 const cacheKeyOf = (photo: LiveTaskPhoto) => `task-photo:${photo.id}`;
@@ -35,7 +34,7 @@ export function TaskPhotoViewer({
   onShow: (id: string) => void;
   onClose: () => void;
 }) {
-  const saver = useSavePhotos();
+  const saver = usePhotoSaver();
   const shown = openId
     ? (photos.find((photo) => photo.id === openId) ?? null)
     : null;
@@ -64,7 +63,6 @@ export function TaskPhotoViewer({
       onClose={onClose}
       title={title}
       actions={save ? [save] : []}
-      note={<PhotoSaveLine state={saveKey ? saver.stateFor(saveKey) : null} />}
     />
   );
 }

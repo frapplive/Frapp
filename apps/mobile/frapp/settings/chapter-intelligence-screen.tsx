@@ -11,12 +11,10 @@ import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
-function tell(line: string) {
-  toast({ line, track: "chapter-intelligence-screen: line" });
-}
+const tell = tellAs("chapter-intelligence-screen: line");
 
 /**
  * Settings › Chapter › Frapp Intelligence on the phone (3F9, #7451;

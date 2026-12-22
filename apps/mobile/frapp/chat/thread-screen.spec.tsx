@@ -264,6 +264,7 @@ vi.mock("@/frapp/ui/toast", async () => ({
   ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
     "@/frapp/ui/toast",
   )),
+  errorToast: (message: { line: string }) => state.toasts.push(message.line),
   toast: (message: { line: string }) => state.toasts.push(message.line),
 }));
 vi.mock("@/lib/chat/use-message-thread", () => ({
@@ -807,7 +808,7 @@ describe("a thread on the phone", () => {
       await press("Important");
       expect(state.writes.flag).toHaveBeenLastCalledWith("m3", "important");
       state.writes.flag = vi.fn(async () => {
-        throw new Error("Couldn't flag message. Try again.");
+        throw new Error("Couldn't flag message.");
       });
       await act(async () => tree!.unmount());
       tree = undefined;

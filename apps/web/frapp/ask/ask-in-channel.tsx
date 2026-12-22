@@ -212,33 +212,25 @@ function TurnActions({
   onDismiss: () => void;
 }) {
   const state = askTurnPostState(exchange, stage);
-  const error = state.kind === "post" ? state.error : null;
   return (
-    <div className="fr:flex fr:flex-col fr:items-end fr:gap-1">
-      <div className="fr:flex fr:min-h-control-small fr:flex-wrap fr:items-center fr:justify-end fr:gap-x-3 fr:gap-y-1">
-        {state.kind === "stays" ? (
-          <span className="fr:mr-auto fr:text-meta fr:text-text-muted">
-            {state.reason}
-          </span>
-        ) : state.kind === "checking" ? (
-          // In the action's place, so nothing moves.
-          <span role="status" className="fr:text-meta fr:text-text-muted">
-            {ASK_POST_COPY.checking}
-          </span>
-        ) : state.kind === "post" && stage ? (
-          <Button size="small" onClick={() => stage.stage(exchange.id)}>
-            {ASK_POST_COPY.action}
-          </Button>
-        ) : null}
-        <button type="button" onClick={onDismiss} className={TURN_LINK_CLASS}>
-          {ASK_COPY.dismiss}
-        </button>
-      </div>
-      {error ? (
-        <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-          {error}
-        </p>
+    <div className="fr:flex fr:min-h-control-small fr:flex-wrap fr:items-center fr:justify-end fr:gap-x-3 fr:gap-y-1">
+      {state.kind === "stays" ? (
+        <span className="fr:mr-auto fr:text-meta fr:text-text-muted">
+          {state.reason}
+        </span>
+      ) : state.kind === "checking" ? (
+        // In the action's place, so nothing moves.
+        <span role="status" className="fr:text-meta fr:text-text-muted">
+          {ASK_POST_COPY.checking}
+        </span>
+      ) : state.kind === "post" && stage ? (
+        <Button size="small" onClick={() => stage.stage(exchange.id)}>
+          {ASK_POST_COPY.action}
+        </Button>
       ) : null}
+      <button type="button" onClick={onDismiss} className={TURN_LINK_CLASS}>
+        {ASK_COPY.dismiss}
+      </button>
     </div>
   );
 }

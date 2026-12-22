@@ -83,7 +83,7 @@ export const SIGNED_IN_CARD_WORDS = {
   plain: "Your messages, channels and settings are here.",
   signOut: "Sign it out",
   signedOut: (label: string) => `Your ${label} is signed out.`,
-  signOutFailed: "That didn't sign it out. Try again.",
+  signOutFailed: "That didn't sign it out.",
   dismiss: "Dismiss",
 } as const;
 

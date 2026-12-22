@@ -23,10 +23,10 @@ import { Dialog } from "../ui/dialog";
 import { Field, TextArea, TextField } from "../ui/field";
 import { MenuSheet, type MenuEntry } from "../ui/menu";
 import { StatusSymbol } from "../ui/status-symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { failed } from "./failed";
 
-const say = (line: string) => toast({ line, track: "bid-strip: line" });
+const say = tellAs("bid-strip: line");
 
 /** Each bid row's symbol on the phone. */
 const ICONS = {

@@ -18,7 +18,14 @@ const state = vi.hoisted(() => ({
   mutate: vi.fn(),
 }));
 
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("../../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("next/navigation", () => ({
+  // The Window's Toaster reads it.
+  usePathname: () => null,
   useRouter: () => ({ replace: state.replace }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
@@ -258,8 +265,11 @@ describe("Signed in on this browser (#6564)", () => {
     await userEvent.click(
       screen.getByRole("button", { name: SIGNED_IN_CARD_WORDS.signOut }),
     );
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      SIGNED_IN_CARD_WORDS.signOutFailed,
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: SIGNED_IN_CARD_WORDS.signOutFailed,
+      }),
     );
   });
 

@@ -116,12 +116,12 @@ vi.mock("@repo/hooks/event-edit-target", () => ({
     retry: vi.fn(),
   }),
 }));
-vi.mock("@/frapp/ui/toast", async () => ({
-  ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
-    "@/frapp/ui/toast",
-  )),
-  toast: (message: { line: string; lasting?: boolean }) =>
-    state.toasts.push(message),
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(
+    (message: { line: string; lasting?: boolean }) =>
+      state.toasts.push(message),
+  ),
 }));
 
 import {
@@ -350,7 +350,12 @@ describe("New event and Edit on the phone", () => {
       await press(EVENT_FORM_LABELS.findTime);
       await type(FIND_TIME_FORM_WORDS.name, "Rush planning");
       await press(FIND_TIME_FORM_WORDS.send);
-      expect(screenText(tree!)).toContain(FIND_TIME_FORM_WORDS.failed);
+      expect(state.toasts).toContainEqual(
+        expect.objectContaining({
+          tone: "error",
+          line: FIND_TIME_FORM_WORDS.failed,
+        }),
+      );
       expect(onClose).not.toHaveBeenCalled();
     });
   });
@@ -596,6 +601,22 @@ describe("New event and Edit on the phone", () => {
     expect(state.updateEvent.mock.calls[0]![0].body).not.toHaveProperty(
       "required_role_ids",
     );
+  });
+
+  it("says in an error toast that a change didn't save, whose Try again saves it", async () => {
+    state.updateEvent.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    state.target = targetOf(stored());
+    await drawEdit();
+    await type(EVENT_FORM_LABELS.name, "Alumni brunch");
+    await press(EVENT_FORM_LABELS.save);
+    const failed = state.toasts.at(-1) as unknown as {
+      tone?: string;
+      retry?: () => void;
+    };
+    expect(failed.tone).toBe("error");
+    expect(onSaved).not.toHaveBeenCalled();
+    await act(async () => failed.retry!());
+    expect(onSaved).toHaveBeenCalledWith(false);
   });
 
   it("saves a one-time event's change to it alone, asking nothing", async () => {

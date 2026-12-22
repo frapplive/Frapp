@@ -15,6 +15,11 @@ import { useAuthSession } from "@/lib/auth-session";
 import { successHaptic } from "@/lib/haptics";
 import { firstParam } from "@/lib/route-params";
 import { Button } from "../../ui/button";
+import {
+  actionFailure,
+  type ActionFailure,
+  useFailureToast,
+} from "../../ui/failure-toast";
 import { ErrorCard } from "../../ui/states";
 import { House } from "../house";
 import {
@@ -81,7 +86,9 @@ export function BidConfirm({ token }: { token: string }) {
   const confirm = useConfirmRushBidByToken();
   const disown = useDisownBidConfirmation();
   const [answer, setAnswer] = useState<Answer>("none");
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<
+    (ActionFailure & { of: "yes" | "notMe" }) | null
+  >(null);
   const answering = useRef(false);
 
   // The tap's answer names the seat's chapter and masked address too.
@@ -110,7 +117,7 @@ export function BidConfirm({ token }: { token: string }) {
   const yes = useCallback(async () => {
     if (answering.current) return;
     answering.current = true;
-    setError(null);
+    setFailure(null);
     try {
       const result = await confirm.mutateAsync(token);
       if (result?.status === "closed") {
@@ -123,22 +130,32 @@ export function BidConfirm({ token }: { token: string }) {
       setAnswer("confirmed");
     } catch (caught) {
       answering.current = false;
-      setError(joinErrorCopy(caught));
+      setFailure({
+        ...actionFailure(caught, joinErrorCopy(caught)),
+        of: "yes",
+      });
     }
   }, [confirm, preview, token]);
 
   const notMe = useCallback(async () => {
     if (answering.current) return;
     answering.current = true;
-    setError(null);
+    setFailure(null);
     try {
       await disown.mutateAsync(token);
       setAnswer("disowned");
     } catch (caught) {
       answering.current = false;
-      setError(joinErrorCopy(caught));
+      setFailure({
+        ...actionFailure(caught, joinErrorCopy(caught)),
+        of: "notMe",
+      });
     }
   }, [disown, token]);
+  useFailureToast(failure, {
+    track: "bid-confirm: answer failed",
+    retry: () => void (failure?.of === "notMe" ? notMe() : yes()),
+  });
 
   if (preview.isPending || status === "hydrating") return <JoinHolding />;
   if (preview.isError && answer === "none") {
@@ -249,7 +266,6 @@ export function BidConfirm({ token }: { token: string }) {
           pending={busy}
           onPress={() => void notMe()}
         />
-        {error ? <PanelLine tone="bad">{error}</PanelLine> : null}
       </>
     );
   }

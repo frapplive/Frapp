@@ -6,8 +6,11 @@ import {
   rushAddProspectProblem,
   useAddRushProspect,
 } from "@repo/hooks";
-import { describeLoadFailure } from "@repo/hooks/error-copy";
+import { errorCopy } from "@repo/hooks/error-copy";
+import { RUSH_ADD_FAILED } from "@repo/hooks/rush-work";
+import { useFieldFailure } from "@repo/hooks/use-failure-line";
 import { space } from "../theme";
+import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { Sheet } from "../ui/sheet";
 
@@ -27,29 +30,37 @@ export function AddProspectSheet({
 }) {
   const add = useAddRushProspect();
   const [name, setName] = useState("");
-  const [problem, setProblem] = useState<string | null>(null);
+  const { error: problem, failure, say, clear } = useFieldFailure();
   const trimmed = name.trim();
 
   async function submit() {
     if (!trimmed || add.isPending) return;
-    setProblem(null);
+    clear();
     try {
       await add.mutateAsync(trimmed);
       setName("");
       onClose();
     } catch (error) {
-      setProblem(
-        rushAddProspectProblem(error, trimmed) ?? describeLoadFailure(error),
+      say(
+        error,
+        rushAddProspectProblem(error, trimmed) ??
+          errorCopy(error, RUSH_ADD_FAILED),
+        RUSH_ADD_FAILED,
       );
     }
   }
+
+  useFailureToast(failure, {
+    track: "add-prospect-sheet: add failed",
+    retry: () => void submit(),
+  });
 
   return (
     <Sheet
       open={open}
       onClose={() => {
         if (add.isPending) return;
-        setProblem(null);
+        clear();
         onClose();
       }}
       title={RUSH_ADD_PROSPECT.title}
@@ -75,7 +86,7 @@ export function AddProspectSheet({
             onSubmitEditing={() => void submit()}
             onChangeText={(next) => {
               setName(next);
-              if (problem) setProblem(null);
+              clear();
             }}
           />
         </Field>

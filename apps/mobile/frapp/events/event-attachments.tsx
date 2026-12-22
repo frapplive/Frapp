@@ -17,7 +17,7 @@ import { FactSymbol } from "../ui/fact-symbol";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { Symbol, type SymbolName } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /** Each kind's symbol; web's `event-attachments.tsx` draws the same. */
 const KIND_SYMBOLS: Record<FrappLinkKind, SymbolName> = {
@@ -28,7 +28,7 @@ const KIND_SYMBOLS: Record<FrappLinkKind, SymbolName> = {
   message: "message",
 };
 
-const OPEN_FAILED = "Couldn't open that link. Try again in a moment.";
+const OPEN_FAILED = "Couldn't open that link.";
 
 /** Where a record opens on the phone. */
 function recordPath(link: Exclude<FrappLink, { kind: "link" }>): string {
@@ -97,7 +97,7 @@ function AttachmentList({ links }: { links: readonly FrappLink[] }) {
                   : link.kind === "link"
                     ? () =>
                         void WebBrowser.openBrowserAsync(link.url).catch(() =>
-                          toast({ line: OPEN_FAILED }),
+                          errorToast({ line: OPEN_FAILED }),
                         )
                     : () => router.push(asRoute(recordPath(link)))
               }

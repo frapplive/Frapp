@@ -1,9 +1,9 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import { useEffect, useState } from "react";
 import { Platform, Share, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import QRCode from "react-native-qrcode-svg";
 import { formatTimeOfDay, localIsoDate } from "@repo/formatting";
-import { errorCopy } from "@repo/hooks/error-copy";
 import { useRushEntry } from "@repo/hooks/rush-entry";
 import {
   RUSH_SIGNUPS_WORDS as WORDS,
@@ -28,7 +28,7 @@ import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /** How many of today's sign-ups show before "Show all", as on web. */
 const TODAY_SHOWN = 3;
@@ -189,7 +189,9 @@ function CodeCard({
           // Both at once would send the link twice on iOS.
           void Share.share(
             Platform.OS === "ios" ? { url } : { message: url },
-          ).catch((error: unknown) => toast({ line: errorCopy(error) }))
+          ).catch((error: unknown) =>
+            errorToast({ line: failureLine(error, WORDS.shareFailed) }),
+          )
         }
       />
     </View>

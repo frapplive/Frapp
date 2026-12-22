@@ -1,9 +1,10 @@
+import { failureLine } from "./error-copy";
 import { useState } from "react";
 import {
   selectChannelAccessOptions,
   type ChannelAccessOption,
 } from "./channel-access";
-import { errorCopy } from "./error-copy";
+import { actionFailure, type ActionFailure } from "./use-failure-line";
 import {
   ACCESS_WORDS,
   fileAccessBody,
@@ -87,8 +88,10 @@ export function useFileAccessForm({
   const [mode, setMode] = useState<"folder" | "only">(
     doc.who_can_see === null ? "folder" : "only",
   );
-  const [picked, setPicked] = useState<string[]>(doc.who_can_see ?? [...locked]);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string[]>(
+    doc.who_can_see ?? [...locked],
+  );
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
   const fixed = new Set(locked.map((entry) => entry.toLowerCase()));
 
   const submit = () => {
@@ -101,7 +104,14 @@ export function useFileAccessForm({
       {
         onSuccess: () => onSaved(ACCESS_WORDS.saved),
         onError: (error) =>
-          setFailure(errorCopy(error, undefined, { serverWritesForMembers: true })),
+          setFailure(
+            actionFailure(
+              error,
+              failureLine(error, ACCESS_WORDS.cantSave, {
+                serverWritesForMembers: true,
+              }),
+            ),
+          ),
       },
     );
   };

@@ -22,6 +22,7 @@ import {
   type ChatTimeoutDurationKey,
 } from "@repo/validation";
 import { formWrite } from "./ask-first";
+import type { ActionFailure } from "./use-failure-line";
 import type {
   useLiftChatTimeout,
   useMuteMember,
@@ -51,6 +52,9 @@ export type MuteScope = "channel" | "everywhere";
 
 /** Block's target: also whether the roster lists them (`blockConfirmBody`). */
 export type BlockTarget = ModerationTarget & { inDirectory: boolean };
+
+/** What failed in a form with an undo beside its main press, and which. */
+export type ModerationFailure = ActionFailure & { of: "do" | "undo" };
 
 /**
  * How each app shows a toast. `sayFailed` joins a title and the reason in
@@ -133,7 +137,7 @@ export function useTimeOutForm({
   const [duration, setDuration] = useState<ChatTimeoutDurationKey>(
     TIMEOUT_DEFAULT_DURATION,
   );
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ModerationFailure | null>(null);
   const pending = timeOut.isPending || lift.isPending;
 
   // Each opening starts fresh (it passes through `null` on every close).
@@ -152,7 +156,6 @@ export function useTimeOutForm({
   const close = () => {
     if (!pending) onClose();
   };
-  const run = formWrite(onClose, setFailure, toasts.say);
   const name = target?.name ?? "";
 
   return {
@@ -174,7 +177,11 @@ export function useTimeOutForm({
     submit: () => {
       if (!memberId || !allowed) return;
       setFailure(null);
-      void run(
+      void formWrite(
+        onClose,
+        (failed) => setFailure({ ...failed, of: "do" }),
+        toasts.say,
+      )(
         timeOut.mutateAsync({ memberId, duration }),
         CHAT_TIMEOUT_COPY.failed,
         CHAT_TIMEOUT_COPY.done(name),
@@ -183,7 +190,11 @@ export function useTimeOutForm({
     liftTimeout: () => {
       if (!memberId || !allowed) return;
       setFailure(null);
-      void run(
+      void formWrite(
+        onClose,
+        (failed) => setFailure({ ...failed, of: "undo" }),
+        toasts.say,
+      )(
         lift.mutateAsync({ memberId }),
         CHAT_TIMEOUT_COPY.liftFailed,
         CHAT_TIMEOUT_COPY.lifted(name),
@@ -223,7 +234,7 @@ export function useMuteForm({
 }) {
   const openingScope: MuteScope = target?.channel ? "channel" : "everywhere";
   const [scope, setScope] = useState<MuteScope>(openingScope);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ModerationFailure | null>(null);
   const pending = mute.isPending || unmute.isPending;
 
   const openedKey = target
@@ -247,7 +258,6 @@ export function useMuteForm({
     if (!pending) onClose();
   };
   const name = target?.name ?? "";
-  const run = formWrite(onClose, setFailure, toasts.say);
   const scopes = target?.channel
     ? [
         { value: "channel" as const, label: `#${target.channel.name}` },
@@ -278,7 +288,11 @@ export function useMuteForm({
     submit: () => {
       if (!memberId || !allowed) return;
       setFailure(null);
-      void run(
+      void formWrite(
+        onClose,
+        (failed) => setFailure({ ...failed, of: "do" }),
+        toasts.say,
+      )(
         mute.mutateAsync({ memberId, channelId: where?.id ?? null }),
         CHAT_MUTE_COPY.failed,
         CHAT_MUTE_COPY.done(name, whereName),
@@ -287,7 +301,11 @@ export function useMuteForm({
     unmuteMember: () => {
       if (!memberId || !allowed) return;
       setFailure(null);
-      void run(
+      void formWrite(
+        onClose,
+        (failed) => setFailure({ ...failed, of: "undo" }),
+        toasts.say,
+      )(
         unmute.mutateAsync({ memberId, channelId: where?.id ?? null }),
         CHAT_MUTE_COPY.unmuteFailed,
         CHAT_MUTE_COPY.undone(name, whereName),

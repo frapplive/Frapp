@@ -11,6 +11,11 @@ const state = vi.hoisted(() => ({
   street: {} as Record<string, unknown>,
 }));
 
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useCurrentUser: () => ({ data: { id: "u1", display_name: "Jordan Reyes" } }),
@@ -80,9 +85,16 @@ describe("Your chapters on the web (#6564)", () => {
   it("says so when opening fails", async () => {
     state.select.mockImplementation(async () => false);
     render(<ChooseChapterPage memberships={memberships} />);
-    await userEvent.click(screen.getByRole("button", { name: "Open Northfield" }));
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      CHOOSE_CHAPTER_WORDS.failed,
+    await userEvent.click(
+      screen.getByRole("button", { name: "Open Northfield" }),
+    );
+    await vi.waitFor(() =>
+      expect(said.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tone: "error",
+          line: CHOOSE_CHAPTER_WORDS.failed,
+        }),
+      ),
     );
   });
 

@@ -1001,8 +1001,18 @@ describe("useNotificationPreferencesSync", () => {
     });
 
     await waitFor(() => {
-      expect(result.current.categorySync).toBe("retry");
+      expect(result.current.failedSave?.category).toEqual({
+        key: "events",
+        on: false,
+      });
     });
+
+    // Trying again sends the same change, and what failed goes once it saves.
+    patch.mockResolvedValue({ data: {}, error: null });
+    act(() => result.current.failedSave?.again());
+    await waitFor(() => expect(result.current.failedSave).toBeNull());
+    expect(patch).toHaveBeenCalledTimes(2);
+    expect(patch.mock.calls[1]).toEqual(patch.mock.calls[0]);
   });
 
   it("holds the category switches while signed in with no chapter (#5104)", async () => {
@@ -1324,7 +1334,7 @@ describe("useNotificationPreferencesSync — server reconciliation (#312)", () =
     });
 
     await waitFor(() => {
-      expect(result.current.categorySync).toBe("retry");
+      expect(result.current.failedSave).not.toBeNull();
     });
 
     // The switch springs back rather than sitting on a value the server never

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { errorCopy, useAskStatus, useSetAskDiagnostics } from "@repo/hooks";
+import { useAskStatus, useSetAskDiagnostics, failureLine } from "@repo/hooks";
 import { settingMark } from "@repo/hooks/settings-search";
 import {
   CHAPTER_INTELLIGENCE_WORDS as WORDS,
@@ -21,7 +21,7 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 
 /**
  * Settings › Chapter › Frapp Intelligence (3F9, #7451; R15Settings): the
@@ -118,9 +118,7 @@ export function ChapterIntelligencePage() {
   );
 }
 
-function tell(line: string) {
-  toast({ line, track: "chapter-intelligence-page: line" });
-}
+const tell = tellAs("chapter-intelligence-page: line");
 
 function Footnote({ children }: { children: string }) {
   return (
@@ -151,7 +149,7 @@ function Diagnostics({ offline }: { offline: boolean }) {
         tell(on ? ASK_DIAGNOSTICS_COPY.started : ASK_DIAGNOSTICS_COPY.stopped),
       )
       .catch((error: unknown) =>
-        tell(`${ASK_DIAGNOSTICS_COPY.failed} ${errorCopy(error)}`),
+        tell(failureLine(error, ASK_DIAGNOSTICS_COPY.failed), "failed"),
       );
   };
   const ask = (next: "start" | "stop") => {

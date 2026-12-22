@@ -12,6 +12,11 @@ import {
   type AiReportReason,
 } from "@repo/validation";
 import { color, opacity, size, space, text } from "../theme";
+import {
+  actionFailure,
+  useFailureToast,
+  type ActionFailure,
+} from "../ui/failure-toast";
 import { Field, TextArea } from "../ui/field";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
@@ -51,11 +56,8 @@ export function ReportAnswerSheet({
   const report = useReportAi();
   const [reason, setReason] = useState<AiReportReason | null>(initialReason);
   const [note, setNote] = useState("");
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
 
-  // Until the server has said whether it keeps text, Send waits, so nobody
-  // confirms unseen; if that read fails, the line says the most a report
-  // could keep. An answer with no receipt keeps none of its text.
   // Until the server has said whether it keeps text, Send waits, so nobody
   // confirms unseen (`aiReportKeepsText`, every "Report this" reads it).
   const keepsText = aiReportKeepsText(policy, "ask_answer", receipt);
@@ -83,9 +85,15 @@ export function ReportAnswerSheet({
       onReported();
       onClose();
     } catch (error) {
-      setFailure(aiReportFailureLine(codeOf(error), "ask_answer"));
+      setFailure(
+        actionFailure(error, aiReportFailureLine(codeOf(error), "ask_answer")),
+      );
     }
   }
+  useFailureToast(failure, {
+    track: "Report an answer: failed",
+    retry: () => void send(),
+  });
 
   return (
     <Sheet
@@ -138,11 +146,6 @@ export function ReportAnswerSheet({
             ? null
             : aiReportAttachedLine("ask_answer", keepsText)}
         </Text>
-        {failure ? (
-          <Text accessibilityRole="alert" style={styles.failure}>
-            {failure}
-          </Text>
-        ) : null}
       </View>
     </Sheet>
   );
@@ -161,5 +164,4 @@ const styles = StyleSheet.create({
   held: { opacity: opacity.pressed },
   reasonLabel: { flex: 1, ...text("body"), color: color.text },
   attached: { ...text("meta"), color: color.textMuted, minHeight: space[10] },
-  failure: { ...text("meta"), color: color.bad },
 });

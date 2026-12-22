@@ -48,7 +48,10 @@ const { query, permissions, displayNames } = vi.hoisted(() => {
   return { query, permissions, displayNames };
 });
 
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 const downloadBlob = vi.hoisted(() => vi.fn());
 vi.mock("../download", () => ({ downloadBlob }));
 vi.mock("../chat/chapter-modules", () => ({
@@ -492,9 +495,13 @@ describe("Waiting for review (#7897)", () => {
       id: "e3",
       body: { status: "REJECTED", review_comment: "No photo of the site" },
     });
-    expect(
-      within(ask).getByText(/^Couldn't reject the entry\./),
-    ).toBeInTheDocument();
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: expect.stringMatching(/^Couldn't reject the entry\./),
+      }),
+    );
+    expect(ask).toBeInTheDocument();
   });
 
   it("says when nothing waits", () => {
@@ -541,7 +548,7 @@ describe("Service history", () => {
     await userEvent.click(screen.getByRole("button", { name: /View proof/ }));
     expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({
-        line: "The proof didn't open. Try again in a moment.",
+        line: "The proof didn't open.",
       }),
     );
   });
@@ -584,7 +591,7 @@ describe("Study zones", () => {
     });
     expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({
-        line: "Couldn't turn Main library off. Try again in a moment.",
+        line: "Couldn't turn Main library off. No connection.",
       }),
     );
     expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "true");

@@ -12,10 +12,11 @@ import {
 } from "@repo/validation";
 import { color, space, text } from "../theme";
 import { DateField, TimeField } from "../ui/date-field";
+import { useFailureToast } from "../ui/failure-toast";
 import { TextField } from "../ui/field";
 import { Choice } from "../ui/segments";
 import { Sheet } from "../ui/sheet";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 
 const WORDS = MINUTES_READ_COPY.details;
 
@@ -41,10 +42,14 @@ export function MinutesDetailsSheet({
   const details = useMinutesDetailsForm(meeting, {
     saveType,
     eventFields,
-    tell: (line) => toast({ line, track: "minutes-details: line" }),
+    tell: tellAs("minutes-details: line"),
     onSaved: onClose,
   });
   const { draft, problem } = details;
+  useFailureToast(details.failure, {
+    track: "minutes-details: not saved",
+    retry: () => void details.submit(),
+  });
 
   return (
     <Sheet

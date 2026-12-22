@@ -50,7 +50,7 @@ export const MINUTES_NOT_YET_COPY = {
         ? `You and ${others[0]}`
         : `You and ${others.length} others`,
   addNoteTaker: "Add a note-taker",
-  addNoteTakerFailed: "Couldn't add them. Try again.",
+  addNoteTakerFailed: "Couldn't add them.",
   startFailed: "Couldn't start the minutes",
   draftFailed: "Couldn't draft the minutes",
   draftAgain: "Draft again",

@@ -7,12 +7,14 @@ import {
   askSourceChip,
   canOpenAskSource,
   type AskSource,
+  ASK_SOURCE_OPEN_FAILED,
 } from "@repo/validation";
 import { askSourceOpening } from "@/lib/ask/source-route";
 import { color, font, radius, size, space, text } from "../theme";
 import { Symbol } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
 import { usePointWords } from "@repo/hooks/use-point-words";
+import { errorToast } from "../ui/toast";
 
 /**
  * An answer's sources (R11Answer): the numbered marker at the end of each
@@ -328,3 +330,8 @@ const styles = StyleSheet.create({
   },
   chipWhen: { ...text("meta"), color: color.textMuted },
 });
+
+/** Says that a source didn't open (`useAskSourceOpener`'s `failed`). */
+export function sayCantOpenSource(): void {
+  errorToast({ line: ASK_SOURCE_OPEN_FAILED });
+}

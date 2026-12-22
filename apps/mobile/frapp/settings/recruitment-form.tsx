@@ -52,7 +52,7 @@ import { AddLine } from "../ui/sortable";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
 import { RECRUITMENT_TITLE } from "./recruitment-lists";
 import { SavedField } from "./saved-field";
@@ -67,9 +67,7 @@ import { SavedField } from "./saved-field";
 /** A QR code's side: large enough to scan held up across a table. */
 const QR_SIDE = 240;
 
-function tell(line: string) {
-  toast({ line, track: "recruitment-form: line" });
-}
+const tell = tellAs("recruitment-form: line");
 
 function fullUrl(path: string): string {
   return interestFormUrl(webAppOrigin(), path);

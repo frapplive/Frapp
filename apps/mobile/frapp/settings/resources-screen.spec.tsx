@@ -17,6 +17,7 @@ vi.mock("@/frapp/face-paint", () => ({
 vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   toast,
+  errorToast: (said: object) => toast({ ...said, tone: "error" }),
 }));
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),

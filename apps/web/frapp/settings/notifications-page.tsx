@@ -43,7 +43,8 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
 import { TimeField } from "../ui/time-field";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
+import { canTryAgain, failureLine } from "@repo/hooks/error-copy";
 
 /**
  * Settings › Notifications in the new Frapp (3F2, #7444; R12You): every
@@ -97,7 +98,7 @@ const opens = (
 function useRefuseOffline(): () => boolean {
   const { isOffline } = useNetwork();
   return () => {
-    if (isOffline) toast({ line: NOTIFICATION_PAGE_WORDS.offline });
+    if (isOffline) errorToast({ line: NOTIFICATION_PAGE_WORDS.offline });
     return isOffline;
   };
 }
@@ -133,9 +134,13 @@ function QuietHours() {
 
   const save = (patch: Partial<UserSettings>) => {
     if (refuseOffline()) return;
-    update
-      .mutateAsync(patch)
-      .catch(() => toast({ line: NOTIFICATION_PAGE_WORDS.quietHoursFailed }));
+    update.mutateAsync(patch).catch((error: unknown) =>
+      errorToast({
+        line: failureLine(error, NOTIFICATION_PAGE_WORDS.quietHoursFailed),
+        track: "notifications-page: quiet hours failed",
+        retry: canTryAgain(error) ? () => save(patch) : undefined,
+      }),
+    );
   };
 
   const turn = (next: boolean) => {
@@ -306,9 +311,13 @@ function ChapterGroup({
 
   const pickLevel = (next: ChatChapterLevel) => {
     if (next === shownLevel || refuseOffline()) return;
-    setLevel
-      .mutateAsync(next)
-      .catch(() => toast({ line: NOTIFICATION_PAGE_WORDS.chatLevelFailed }));
+    setLevel.mutateAsync(next).catch((error: unknown) =>
+      errorToast({
+        line: failureLine(error, NOTIFICATION_PAGE_WORDS.chatLevelFailed),
+        track: "notifications-page: chat level failed",
+        retry: canTryAgain(error) ? () => pickLevel(next) : undefined,
+      }),
+    );
   };
 
   const turn = (key: NotificationCategoryKey, label: string, on: boolean) => {
@@ -318,10 +327,14 @@ function ChapterGroup({
     // can't swallow an earlier one's failure.
     updatePreference
       .mutateAsync({ chapter_id: chapterId, category: key, is_enabled: on })
-      .catch(() =>
-        toast({
-          line: NOTIFICATION_PAGE_WORDS.categoryFailed(label, on),
+      .catch((error: unknown) =>
+        errorToast({
+          line: failureLine(
+            error,
+            NOTIFICATION_PAGE_WORDS.categoryFailed(label, on),
+          ),
           track: "notifications-page: category failed",
+          retry: canTryAgain(error) ? () => turn(key, label, on) : undefined,
         }),
       );
   };
@@ -456,8 +469,11 @@ function ConversationsYouChanged({ onBack }: { onBack: () => void }) {
 }
 
 function ConversationLevelRow({ row }: { row: ChangedConversation }) {
-  const notify = useNotificationLevel(row.channelId, () =>
-    toast({ line: NOTIFICATION_PAGE_WORDS.conversationFailed }),
+  const notify = useNotificationLevel(row.channelId, (error) =>
+    errorToast({
+      line: failureLine(error, NOTIFICATION_PAGE_WORDS.conversationFailed),
+      track: "notifications-page: conversation failed",
+    }),
   );
   return (
     <Row

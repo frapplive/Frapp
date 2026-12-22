@@ -36,6 +36,7 @@ import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
 import { Face } from "../ui/face";
+import { useFailureToast } from "../ui/failure-toast";
 import { TextField } from "../ui/field";
 import { FOCUS_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
@@ -168,14 +169,6 @@ function Value({
   );
 }
 
-function Problem({ children }: { children: ReactNode }) {
-  return (
-    <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-      {children}
-    </p>
-  );
-}
-
 /**
  * The owner (`useRushProspectOwner`): `rush:manage` picks any member or
  * nobody, as Pipedrive's and HubSpot's owner field does; `rush:add` claims
@@ -184,6 +177,10 @@ function Problem({ children }: { children: ReactNode }) {
 function OwnerValue(props: RushProspectOwnerProps) {
   const { candidate } = props;
   const owner = useRushProspectOwner(props);
+  useFailureToast(owner.failure, {
+    track: "prospect-side: owner failed",
+    retry: owner.retry,
+  });
 
   const faceOf = (id: string, name: string) => (
     <Face
@@ -231,12 +228,7 @@ function OwnerValue(props: RushProspectOwnerProps) {
       </span>
     );
   }
-  return (
-    <>
-      {control}
-      {owner.problem ? <Problem>{owner.problem}</Problem> : null}
-    </>
-  );
+  return control;
 }
 
 /**
@@ -246,6 +238,10 @@ function OwnerValue(props: RushProspectOwnerProps) {
 function FollowUpValue(props: RushProspectFollowUpProps) {
   const { candidate, canEdit, stale, today } = props;
   const followUp = useRushProspectFollowUp({ ...props, failed });
+  useFailureToast(followUp.failure, {
+    track: "prospect-side: follow-up failed",
+    retry: followUp.retry,
+  });
   const { on, forWhom } = followUp;
 
   if (!canEdit) {
@@ -296,7 +292,6 @@ function FollowUpValue(props: RushProspectFollowUpProps) {
         />
       ) : null}
       {forWhom && on ? <Value muted>{forWhom}</Value> : null}
-      {followUp.problem ? <Problem>{followUp.problem}</Problem> : null}
     </>
   );
 }

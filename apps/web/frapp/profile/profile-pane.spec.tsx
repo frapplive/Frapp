@@ -1,9 +1,16 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FrappClientProvider } from "@repo/hooks";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
+import { Toaster } from "../ui/toast";
 import { ProfilePane } from "./profile-pane";
 
 /**
@@ -45,6 +52,7 @@ vi.mock("@repo/hooks/use-point-words", () => ({
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => "/chat",
 }));
 // Points and Hours are off here: their tabs have their own spec
 // (`profile-records.spec.tsx`).
@@ -346,6 +354,30 @@ describe("your page", () => {
       custom_status: "At practice till 6",
       custom_status_expires_at: expect.any(String),
     });
+  });
+
+  it("a status that didn't save stays open, and Try again sends it again", async () => {
+    const user = userEvent.setup();
+    state.settings.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    open();
+    render(<Toaster />);
+    await user.click(screen.getByRole("button", { name: "Status: Online" }));
+    await user.click(
+      screen.getByRole("menuitem", { name: "Set a custom status" }),
+    );
+    await user.type(screen.getByLabelText("Status"), "At practice till 6");
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(
+      await screen.findByText("Your status didn't change. No connection."),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Status")).toHaveValue("At practice till 6");
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(state.settings).toHaveBeenCalledTimes(2);
+    expect(state.settings.mock.calls[1]).toEqual(state.settings.mock.calls[0]);
+    await waitFor(() =>
+      expect(screen.queryByText(/Your status didn't change/)).toBeNull(),
+    );
+    expect(screen.queryByLabelText("Status")).toBeNull();
   });
 
   it("closes custom status on Escape when untouched and asks before discarding a typed line", async () => {

@@ -16,13 +16,11 @@ import { PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
 import { ErrorCard, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { ConnectDriveDialog } from "./drive-connect";
 import { accessPath } from "./resource-paths";
 
-function tell(line: string) {
-  toast({ line, track: "drive-settings: line" });
-}
+const tell = tellAs("drive-settings: line");
 
 /**
  * The chapter's Google Drive folder (3F8, #7450; 3C13, #7505): its state,

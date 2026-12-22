@@ -13,7 +13,7 @@ import { color, size, space, text } from "../theme";
 import { TextArea } from "../ui/field";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
-import { toast, toastLine } from "../ui/toast";
+import { errorToast, toast, toastLine } from "../ui/toast";
 
 /**
  * Report this, for a suggested task on posted minutes (cutover 3B7, #7289;
@@ -69,7 +69,7 @@ export function ReportSuggestionSheet({
           onClose();
         },
         onError: (error) =>
-          toast({
+          errorToast({
             line:
               codeOf(error) === "ai.report.not_found"
                 ? AI_REPORT_COPY.gone

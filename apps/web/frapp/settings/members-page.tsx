@@ -37,15 +37,13 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { PledgeClassesView } from "./members-classes";
 import { MemberFieldsView } from "./members-fields";
 import { opens, useRefuseOffline } from "./members-parts";
 import { RowValue } from "./notifications-page";
 
-function say(line: string) {
-  toast({ line, track: "members-page: line" });
-}
+const say = tellAs("members-page: line");
 
 /**
  * Settings › Chapter › Members and invites in the new Frapp (3F6, #7448;

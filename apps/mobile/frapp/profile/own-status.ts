@@ -4,7 +4,7 @@ import {
   useUserSettings,
 } from "@repo/hooks";
 import { useOwnStatusControls } from "@repo/hooks/own-status-controls";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 
 export { OWN_STATUSES } from "@repo/hooks/own-status-controls";
 
@@ -17,7 +17,6 @@ export { OWN_STATUSES } from "@repo/hooks/own-status-controls";
 export function useOwnStatus() {
   return useOwnStatusControls(
     { useOwnStatusAt, useUpdateUserSettings, useUserSettings },
-    (line) => toast({ line, track: "own-status: line" }),
-    "here",
+    tellAs("own-status: line"),
   );
 }

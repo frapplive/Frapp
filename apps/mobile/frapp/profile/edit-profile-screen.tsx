@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useCurrentUser, useUpdateUser } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { canTryAgain, failureLine } from "@repo/hooks/error-copy";
 import {
   readKeptDraft,
   useKeptDraftKeys,
@@ -46,7 +46,7 @@ import { Picker } from "../ui/picker";
 import { Screen } from "../ui/screen";
 import { Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { toast, toastLine } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 
 /** The kept draft's form name: web's `edit-profile.tsx` keeps it under the same. */
@@ -143,17 +143,25 @@ function EditProfileForm({
       leave();
       return;
     }
-    kept.hold();
-    save.mutateAsync(result.patch).then(
-      () => {
-        kept.drop();
-        toast({ line: WORDS.saved });
-      },
-      (error: unknown) => {
-        kept.release();
-        toast({ line: toastLine(WORDS.saveFailed, errorCopy(error)) });
-      },
-    );
+    const { patch } = result;
+    const send = () => {
+      kept.hold();
+      save.mutateAsync(patch).then(
+        () => {
+          kept.drop();
+          toast({ line: WORDS.saved });
+        },
+        (error: unknown) => {
+          kept.release();
+          errorToast({
+            line: failureLine(error, WORDS.saveFailed),
+            track: "edit-profile-screen: not saved",
+            retry: canTryAgain(error) ? send : undefined,
+          });
+        },
+      );
+    };
+    send();
     // Back at once: a failure keeps the draft for when it opens again.
     leave();
   };

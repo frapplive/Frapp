@@ -42,7 +42,10 @@ vi.mock("@repo/hooks/presidency-claim", () => ({
   }),
 }));
 const toast = vi.hoisted(() => vi.fn());
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: state.push }) }));
 vi.mock("@/lib/use-phone-platform", () => ({
   usePhonePlatform: () => state.phone,

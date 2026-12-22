@@ -16,7 +16,7 @@ import {
   usePinnedMessages,
   useViewerUserId,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   MentionChipTargetsContext,
   useMentionChips,
@@ -39,7 +39,7 @@ import { type MenuEntry, MoreMenu } from "../ui/menu";
 import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { useMentionTargets } from "./row-people";
 import { requestJump } from "./jump-request";
 import { MessageBody, parseMessageBody } from "./message-body";
@@ -176,7 +176,7 @@ function useUnpin(channelId: string) {
       );
     }, failed)
       .catch((error: unknown) => {
-        toast({ line: errorCopy(error, failed) });
+        errorToast({ line: failureLine(error, failed) });
         return false as const;
       })
       .finally(

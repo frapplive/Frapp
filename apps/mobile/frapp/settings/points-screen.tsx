@@ -20,7 +20,7 @@ import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { FeaturePageScreen } from "./feature-page-screen";
 import { SavedNumberRow } from "./saved-field";
 import {
@@ -214,7 +214,10 @@ function ServiceRulesGroup() {
                   // The switch is the confirmation; only a failure is said.
                   void rules.saveProof(next).then((landed) => {
                     if (landed !== true)
-                      toast({ line: landed, track: "points-screen: landed" });
+                      errorToast({
+                        line: landed,
+                        track: "points-screen: landed",
+                      });
                   })
                 }
               />

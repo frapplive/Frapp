@@ -23,7 +23,7 @@ import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { membersStyles as styles, opens } from "./members-parts";
 
 /** The row that says where the order and the class tools went (#6529). */
@@ -80,7 +80,7 @@ function ClassList({
     members,
     groups: groups.data,
     setMentionable: useSetGroupMentionable(),
-    say: (line) => toast({ line, track: "members-classes: line" }),
+    say: tellAs("members-classes: line"),
   });
   const classes = read.data ?? [];
   return (

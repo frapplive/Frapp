@@ -113,7 +113,7 @@ export const TASK_PAGE_WORDS = {
   proofPhoto: (place: number, total: number) =>
     total === 1 ? "Proof photo" : `Proof photo ${place} of ${total}`,
   /** Web's Download, when neither the file nor a tab of the photo could open. */
-  downloadFailed: "Couldn't download this photo. Try again.",
+  downloadFailed: "Couldn't download this photo.",
   replyLabel: "Reply to the officer",
   replyPlaceholder: "What you changed",
   people: "People",
@@ -181,7 +181,7 @@ export const TASK_PAGE_WORDS = {
   askReasonPlaceholder: TASK_EXTENSION_COPY.reasonPlaceholder,
   askHint: TASK_EXTENSION_COPY.hint,
   send: TASK_EXTENSION_COPY.send,
-  failed: "Couldn't save that. Try again.",
+  failed: "Couldn't save that.",
   takenOff: (name: string) => `${name} is off this task`,
   deleted: "Task deleted",
   givenBack: "Given back",

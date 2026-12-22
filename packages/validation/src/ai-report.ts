@@ -99,7 +99,7 @@ export const AI_REPORT_COPY = {
   sent_body: "Thanks. The Frapp team will look at it.",
   already_title: "Already reported",
   already_body: "You reported this already. The Frapp team has it.",
-  failed: "Your report didn't send. Check your connection and try again.",
+  failed: "Your report didn't send.",
   /** A receipt older than the server accepts. */
   too_old:
     "This answer is too old to report. Ask again, then report the new answer.",

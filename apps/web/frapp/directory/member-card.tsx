@@ -59,7 +59,7 @@ import { Group, Row } from "../ui/row";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { MemberRolesDialog } from "./member-roles";
 import { MemberRoleLine } from "./member-role-line";
 import { color } from "@repo/theme/tokens";
@@ -293,7 +293,7 @@ const MENU_ICONS: Record<MemberMenuIcon, ReactNode> = {
 
 /** Web's toasts: the title, then why. */
 const SAY: MemberPageSay = {
-  toast: (line) => toast({ line, track: "member-card: line" }),
+  toast: tellAs("member-card: line"),
   failedLine: (title, error) => `${title}. ${errorCopy(error)}`,
 };
 

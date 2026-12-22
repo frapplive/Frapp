@@ -22,7 +22,10 @@ vi.mock("react-native", async () => {
   const { reactNativeStub } = await import("@/test/react-native-stub");
   return reactNativeStub;
 });
-vi.mock("../ui/toast", () => ({ toast: data.toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(data.toast),
+}));
 vi.mock("@/lib/chat/share-csv", () => ({ shareCsv: data.shareCsv }));
 vi.mock("@/lib/chat/use-message-thread", () => ({
   useHeldChannelMessage: () => data.row,
@@ -208,6 +211,22 @@ describe("the form to answer", () => {
       expect.objectContaining({ line: FORM_PAGE_WORDS.sent }),
     );
     expect(vi.mocked(useRouter().back)).toHaveBeenCalled();
+  });
+
+  it("says in an error toast that they didn't send, and Try again sends them", async () => {
+    client.PUT.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await draw("fill");
+    await act(async () =>
+      input(/^Question 1: Name/).props.onChangeText("Jordan"),
+    );
+    await press(only("button", FORM_PAGE_WORDS.send));
+    expect(data.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ tone: "error", retry: expect.any(Function) }),
+    );
+    expect(vi.mocked(useRouter().back)).not.toHaveBeenCalled();
+    await act(async () => data.toast.mock.calls[0]![0].retry());
+    await settle();
+    expect(data.put).toHaveBeenCalledWith({ q1: "Jordan" });
   });
 
   it("updates answers sent before", async () => {

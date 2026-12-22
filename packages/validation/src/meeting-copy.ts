@@ -120,9 +120,9 @@ export const MINUTES_FILE_COPY = {
   removeTitle: "Remove the uploaded minutes?",
   removeBody:
     "The file is deleted for everyone. Frapp's minutes stay as they are.",
-  uploadFailed: "Couldn't upload the minutes. Try again.",
-  removeFailed: "Couldn't remove the file. Try again.",
-  openFailed: "Couldn't open the file. Try again.",
+  uploadFailed: "Couldn't upload the minutes.",
+  removeFailed: "Couldn't remove the file.",
+  openFailed: "Couldn't open the file.",
 } as const;
 
 /** The event's way into its minutes: one row, on the event sheet and screen. */
@@ -491,11 +491,10 @@ export const MEETING_NOTES_COPY = {
   tooLong: (max: number, length: number) =>
     `Notes can be up to ${max.toLocaleString("en-US")} characters, and these are ${length.toLocaleString("en-US")}. Shorten them, or draft the meeting in two parts.`,
   consentCheckFailed: "Couldn't check your AI choice. Try again in a moment.",
-  startFailed:
-    "Couldn't start the draft. Your notes are still in the box, so try again.",
-  stopFailed: "Couldn't stop the draft. Try again.",
-  clearFailed: "Couldn't clear the notes. Try again.",
-  useFailed: "Couldn't use the draft. Try again.",
+  startFailed: "Couldn't start the draft. Your notes are still in the box.",
+  stopFailed: "Couldn't stop the draft.",
+  clearFailed: "Couldn't clear the notes.",
+  useFailed: "Couldn't use the draft.",
   replaceTitle: "Replace what's written?",
   replaceBodyDraft:
     "The draft replaces the sections below with what it finds in your notes. Who checked in stays as it is.",
@@ -550,7 +549,7 @@ const MEETING_NOTE_TAKERS_COPY = {
   addPlaceholder: "Pick a member",
   addHint:
     "Anyone invited to this meeting can take notes. They're told, and their notes go into the draft.",
-  addFailed: "Couldn't add them. Try again.",
+  addFailed: "Couldn't add them.",
   notInAudience:
     "They aren't invited to this meeting, so they can't take notes on it.",
   author: "Author",
@@ -624,7 +623,7 @@ const MEETING_NOTE_TAKERS_COPY = {
   linkPick: "Which meeting?",
   linkNone: "No recent meetings without minutes.",
   linkMake: "Add it to the calendar",
-  linkFailed: "Couldn't link the meeting. Try again.",
+  linkFailed: "Couldn't link the meeting.",
   /** Why Post is dimmed on minutes with no meeting. */
   postNeedsMeeting: "Link a meeting first",
 } as const;

@@ -131,10 +131,12 @@ describe("Add people on a group task (#8303)", () => {
     });
     expect(went).toBe(false);
     expect(say).not.toHaveBeenCalled();
-    expect(result.current.submit.problem).toBe(TASK_ADD_PEOPLE_WORDS.failed);
+    expect(result.current.failure?.line).toContain(
+      TASK_ADD_PEOPLE_WORDS.failed,
+    );
     expect(result.current.submit.label).toBe("Add 1");
     act(() => result.current.toggle(person("kai"), true));
-    expect(result.current.submit.problem).toBeNull();
+    expect(result.current.failure).toBeNull();
   });
 
   it("drops the picks when it closes without Add", () => {
@@ -180,11 +182,11 @@ describe("Add people on a group task (#8303)", () => {
     expect(state.add).toHaveBeenCalledWith({ id: "t-1", assigneeIds: ["kai"] });
   });
 
-  it("says it failed when the finder closed first, and opens clean after", async () => {
+  it("says it failed when the finder closed first, and Try again sends the same people", async () => {
     let fail = () => {};
-    state.add.mockReturnValue(
+    state.add.mockReturnValueOnce(
       new Promise((_, reject) => {
-        fail = () => reject(new Error("offline"));
+        fail = () => reject(new TypeError("Failed to fetch"));
       }),
     );
     const { result, say } = open(page(["alex"]));
@@ -198,8 +200,20 @@ describe("Add people on a group task (#8303)", () => {
       fail();
       await sent;
     });
-    expect(say).toHaveBeenCalledWith(TASK_ADD_PEOPLE_WORDS.failed);
-    expect(result.current.submit.problem).toBeNull();
+    expect(say).not.toHaveBeenCalled();
+    expect(result.current.failure).toEqual({
+      line: expect.stringContaining(TASK_ADD_PEOPLE_WORDS.failed),
+      retry: true,
+    });
+    // The next opening is clean, and what failed is still to be sent.
     expect(result.current.submit.label).toBe("Add");
+    state.add.mockResolvedValueOnce({ added: ["drew"] });
+    await act(async () => result.current.tryAgain());
+    expect(state.add).toHaveBeenLastCalledWith({
+      id: "t-1",
+      assigneeIds: ["drew"],
+    });
+    expect(say).toHaveBeenCalledWith("Added 1 person to this task");
+    expect(result.current.failure).toBeNull();
   });
 });

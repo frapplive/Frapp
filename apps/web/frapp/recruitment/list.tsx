@@ -36,6 +36,7 @@ import {
   RUSH_CLOSED_REASON_LABELS,
   formatRushDay,
   formatRushRatingAverage,
+  toastLine,
 } from "@repo/validation";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
@@ -44,7 +45,7 @@ import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
 import { useElementWidth } from "../ui/element-width";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 export type ProspectListProps = {
   stages: readonly RushStage[];
@@ -158,10 +159,15 @@ export function ProspectList({
       { candidateId: candidate.id, ownerId, ownerName },
       {
         onError: (error) =>
-          toast({
-            line: `${RUSH_LIST_WORDS.giveFailed(candidate.display_name)}. ${
-              rushOwnerProblem(error) ?? errorCopy(error)
-            }`,
+          errorToast({
+            line: toastLine(
+              RUSH_LIST_WORDS.giveFailed(candidate.display_name),
+              rushOwnerProblem(error) ??
+                errorCopy(
+                  error,
+                  RUSH_LIST_WORDS.giveFailed(candidate.display_name),
+                ),
+            ),
             track: "list: give failed",
           }),
       },

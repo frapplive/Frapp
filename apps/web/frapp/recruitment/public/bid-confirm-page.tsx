@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { statusOf } from "@repo/api-sdk";
+import { failureLine } from "@repo/hooks/error-copy";
 import { useRouter } from "next/navigation";
 import {
   bidHouseCounts,
@@ -22,6 +23,7 @@ import { useJoinSession } from "../../onboarding/join/join-session";
 import { SignInWays } from "../../onboarding/join/sign-in-ways";
 import { JOIN_PATH } from "../../routes";
 import { Button } from "../../ui/button";
+import { actionFailure, useFailureToast } from "../../ui/failure-toast";
 import { ErrorCard, Skeleton, SkeletonLine } from "../../ui/states";
 import { useFragmentToken } from "./fragment-token";
 import { PublicNotice } from "./public-header";
@@ -182,6 +184,19 @@ function BidCard({
   onConfirm: () => void;
 }) {
   const disown = useDisownBidConfirmation();
+  useFailureToast(
+    failure === undefined
+      ? null
+      : actionFailure(failure, failureLine(failure, WORDS.confirmFailed)),
+    { track: "bid-confirm-page: confirm failed", retry: onConfirm },
+  );
+  useFailureToast(
+    disown.isError ? actionFailure(disown.error, BID_WORDS.disownFailed) : null,
+    {
+      track: "bid-confirm-page: disown failed",
+      retry: () => disown.mutate(token),
+    },
+  );
   const title = WORDS.title(bid.chapter_name);
   if (disown.isSuccess) {
     return (
@@ -268,22 +283,6 @@ function BidCard({
         >
           {BID_WORDS.disown}
         </Button>
-        {failure !== undefined ? (
-          <ErrorCard
-            title={WORDS.confirmFailed}
-            error={failure}
-            onRetry={onConfirm}
-            retrying={pending}
-          />
-        ) : null}
-        {disown.isError ? (
-          <p
-            role="alert"
-            className="fr:m-0 fr:text-center fr:text-meta fr:text-bad"
-          >
-            {BID_WORDS.disownFailed}
-          </p>
-        ) : null}
       </div>
     </section>
   );

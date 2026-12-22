@@ -61,13 +61,15 @@ describe("joinErrorCopy", () => {
     ).toBe("Internal server error");
   });
 
+  it("never shows the thrown error's own words when nothing answered", () => {
+    expect(joinErrorCopy(new TypeError("Failed to fetch"))).toBe(
+      "Couldn't join that chapter. No connection.",
+    );
+  });
+
   it("falls back without the banned generic when there is no message", () => {
-    expect(joinErrorCopy({})).toBe(
-      "Couldn't join that chapter. Check the invite and try again.",
-    );
-    expect(joinErrorCopy(undefined)).toBe(
-      "Couldn't join that chapter. Check the invite and try again.",
-    );
+    expect(joinErrorCopy({})).toBe("Couldn't join that chapter.");
+    expect(joinErrorCopy(undefined)).toBe("Couldn't join that chapter.");
     expect(joinErrorCopy({})).not.toMatch(/something went wrong/i);
   });
 

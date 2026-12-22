@@ -176,7 +176,7 @@ export const ASK_ATTACH_COPY = {
   photoName: "Photo",
   removePhoto: "Remove photo",
   /** A photo that didn't go up, said under the photos; the API's refusal too. */
-  photoFailed: `That photo didn't upload. Remove it and try again.`,
+  photoFailed: "That photo didn't upload.",
   /** Send's hover label while a photo is still going up. */
   photoUploading: "Photo uploading",
   /** Send's hover label while a photo that didn't go up is on the field. */
@@ -904,7 +904,7 @@ export const ASK_COPY = {
   /** Under an answer in Frapp's own words (`AskAnswer.own_words`). */
   own_words: "Frapp's own words, not from your chapter's records.",
   refused: "Frapp Intelligence can't help with that question.",
-  failed: "That didn't go through. Try again.",
+  failed: "That didn't go through.",
   truncated: "This answer was cut short. Ask a narrower question for the rest.",
   unverified:
     "Part of this answer could not be matched to a source. Check the sources before you rely on it.",
@@ -1131,7 +1131,7 @@ export const ASK_DIAGNOSTICS_COPY = {
   cancel: "Cancel",
   started: "Questions are being saved",
   stopped: "Saving stopped and everything saved was deleted",
-  failed: "That didn't save. Try again.",
+  failed: "That didn't save.",
 } as const;
 
 /** How long the window runs, for the confirm's end date before the server sets it. */
