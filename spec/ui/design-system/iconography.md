@@ -65,8 +65,8 @@ Rules:
    family.
    Changed in #4289 by pdcarlson for Shawn, 2026-11-11: one exception,
    **Documents' Star and Pin** (§6.2.5). While on, the silhouette is solid in
-   its hue; while off, it is the outline. Chat's channel pin and bookmark
-   (§6.2.2) are the same kind of toggle and still take the tinted fill until
+   its hue; while off, it is the outline. Chat's channel pin
+   (§6.2.2) is the same kind of toggle and still takes the tinted fill until
    [#4292](https://github.com/pdcarlson/Frapp/issues/4292). At 16–18% an on star read as the off outline in another
    colour, so the state rode on colour alone (Shawn: "it should fill in the
    star. It shouldn't just turn purple"). Same path data, filled, as Google
@@ -75,8 +75,7 @@ Rules:
    `apps/mobile/components/documents/document-glyphs.tsx`. Nav glyphs,
    selection and every other state still recolor only.
    Changed in #4292 by shawnatomklein-eng, 2026-11-13: the exception now
-   covers chat's pin (a pinned channel, a pinned message's marker) and its
-   bookmark ribbon too, as Slack fills a saved item's ribbon. Documents'
+   covers chat's pin (a pinned channel, a pinned message's marker) too. Documents'
    `PinGlyph` is chat's again.
 2. Tab bar active state = accent duotone glyph + 700-weight label, on a soft
    capsule (white at 8%) the full height of the pill's row, as iOS 26's own
@@ -426,7 +425,6 @@ composer controls, 16px in card eyebrows and inline metadata (§2).
 |---|---|
 | Pinned message (the "Pinned" marker), solid (#4292) | `PinGlyph` |
 | Pin a channel to the top of your own list (#2877), solid while pinned (#4292, §1 rule 1's exception) | `PinGlyph` |
-| Bookmarked message (personal), solid while bookmarked (#4292) | `BookmarkGlyph` |
 | Attach a file | `AttachGlyph` |
 | Add a reaction | `ReactionGlyph` |
 | The composer's **+**, which opens Attach a file, GIF, Title, Poll, Event, Find a time and Task (#3865; cut to Poll, Event and Task in #5772; Find a time added in #6335, Title in #6415): stroke only at 2, a plus has no area to fill | `PlusGlyph` |

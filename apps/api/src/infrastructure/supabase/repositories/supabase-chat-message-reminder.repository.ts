@@ -7,18 +7,18 @@ import type {
   StoredChatMessageReminder,
 } from '#domain/repositories/chat-message-reminder.repository.interface';
 import { SupabaseQueryError } from '../supabase-query-error';
-import { BOOKMARK_MESSAGE_COLUMNS } from './supabase-chat-message-bookmark.repository';
 
 const REMINDER_COLUMNS =
   'id, user_id, message_id, chapter_id, remind_at, fired_at, created_at, updated_at';
 
 /**
- * The message is embedded with a bookmark's narrow columns, since a reminder
- * row draws the same author, time and preview and opens the same way, plus
- * `metadata`, which a message with no text needs for its preview. Activity's
- * `activity_member_reads` builds the same object in SQL: change both together.
+ * The message columns a reminder reads: `StoredReminderMessage`'s fields, not
+ * `CHAT_MESSAGE_COLUMNS`, so a deleted card's `payload` is never served. `gif`
+ * is `metadata.gif` alone. Activity's `activity_member_reads` builds the same
+ * object in SQL: change them together.
  */
-const REMINDER_MESSAGE_COLUMNS = `${BOOKMARK_MESSAGE_COLUMNS}, metadata`;
+export const REMINDER_MESSAGE_COLUMNS =
+  'id, channel_id, sender_id, author_name, author_avatar_path, author_external_id, content, is_deleted, created_at, thread_root_id, forwarded_from, gif:metadata->gif, metadata';
 
 const REMINDER_WITH_MESSAGE_SELECT = `${REMINDER_COLUMNS}, message:chat_messages!inner(${REMINDER_MESSAGE_COLUMNS})`;
 
@@ -62,8 +62,8 @@ export class SupabaseChatMessageReminderRepository implements IChatMessageRemind
   }
 
   /**
-   * Scoped by chapter as well as the globally unique (user, message) pair,
-   * as the bookmark delete is: a caller that skipped its own checks still
+   * Scoped by chapter as well as the globally unique (user, message) pair: a
+   * caller that skipped its own checks still
    * could not reach across chapters.
    */
   async delete(
