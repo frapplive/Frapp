@@ -10,10 +10,10 @@ import { db, miss } from "../harness.mjs";
 // below with why it stays.
 //
 // "Removed" is read from the live functions: what `anonymize_user` and the
-// `users.deleted_at` triggers delete, and what cascades from those rows. It
-// reads that a delete exists, not that its `where` is right, so a table's own
-// tier still proves the rows go (`anonymize-user.mjs`). It can't see details
-// inside free text, jsonb or stored files.
+// `users.deleted_at` triggers delete, and what goes with those rows. It reads
+// that a delete exists, not that its `where` is right, so a table's own tier
+// still proves the rows go (`anonymize-user.mjs`). It can't see details inside
+// free text, jsonb or stored files.
 //
 // What deletion is meant to do: spec/behavior/data-retention.md.
 
@@ -48,7 +48,6 @@ const KEPT_TABLES = {
   "the chapter's or school's own record: it names who made, changed or decided it, by id only":
     [
       "ai_diagnostics_windows",
-      "ai_suggestion_changes",
       "ai_suggestions",
       "backwork_resources",
       "chapter_ai_settings",
@@ -66,6 +65,7 @@ const KEPT_TABLES = {
       "event_agenda_suggestion_runs",
       "event_agenda_suggestions",
       "events",
+      "invite_shares",
       "invites",
       "meeting_action_item_messages",
       "meeting_action_item_tasks",
@@ -93,15 +93,16 @@ const KEPT_TABLES = {
     ["corpus_chunks", "corpus_search_rows", "corpus_sources"],
   "AccountDeletionService takes the member off the access lists before the scrub":
     ["chat_channels"],
-  "short-lived: the row expires with the check-in, the recording or the sign-in it is for":
-    [
-      "discord_oauth_states",
-      "event_check_in_screens",
-      "meeting_live_recordings",
-    ],
+  "short-lived: a sweep deletes it once the sign-in or the check-in is over": [
+    "discord_oauth_states",
+    "event_check_in_screens",
+  ],
+  "says who is recording a meeting: cleared when they stop, or replaced when it is recorded again":
+    ["meeting_live_recordings"],
   "marked for disconnection, then deleted within three days (data-retention.md § What goes)":
     ["google_calendar_connections"],
-  "goes with the person's `pnms` row": ["interest_form_submissions"],
+  "an applicant's form, which goes with their own `pnms` row; it names the member who referred them":
+    ["interest_form_submissions"],
   "the deploy walk's own two accounts, not a member's": [
     "deploy_walk_accounts",
   ],
@@ -109,19 +110,25 @@ const KEPT_TABLES = {
 
 // Contact details that stay in a table the deletion doesn't remove.
 const OPEN = "left behind today; clearing or keeping it waits on #8769";
+const SWEPT =
+  "goes with the row, which a sweep deletes once the sign-in is over";
+const APPLICANT = "goes with the applicant's `pnms` row";
+const CODE =
+  "a one-time code's row, a day old at most when the next code is asked for";
 const KEPT_DETAILS = {
+  "discord_connections.connected_discord_user_id": OPEN,
   "discord_connections.connected_discord_username": OPEN,
-  "discord_oauth_states.pending_discord_username": OPEN,
+  "discord_oauth_states.pending_discord_user_id": SWEPT,
+  "discord_oauth_states.pending_discord_username": SWEPT,
   "google_calendar_connections.google_email":
     "goes with the row, within three days",
-  "interest_form_submissions.email": "goes with the person's `pnms` row",
-  "interest_form_submissions.first_name": "goes with the person's `pnms` row",
-  "interest_form_submissions.last_name": "goes with the person's `pnms` row",
-  "interest_form_submissions.phone": "goes with the person's `pnms` row",
-  "interest_form_submissions.preferred_name":
-    "goes with the person's `pnms` row",
-  "interest_form_verifications.email":
-    "a one-time code's address, with no account; swept after a day",
+  "interest_form_submissions.email": APPLICANT,
+  "interest_form_submissions.first_name": APPLICANT,
+  "interest_form_submissions.last_name": APPLICANT,
+  "interest_form_submissions.phone": APPLICANT,
+  "interest_form_submissions.preferred_name": APPLICANT,
+  "interest_form_verifications.email": CODE,
+  "interest_form_verifications.ip_hash": CODE,
   "invites.email": OPEN,
   "rush_bid_confirmations.email": "goes when the bid is answered or expires",
   "rush_candidates.display_name": OPEN,
@@ -157,46 +164,66 @@ const { rows: keys } = await db.query(`
          (select bool_and(a.attnotnull) from pg_attribute a
            where a.attrelid = k.conrelid and a.attnum = any (k.conkey)) as required
     from pg_constraint k
-   where k.contype = 'f' and k.connamespace = 'public'::regnamespace`);
+    join pg_class c on c.oid = k.conrelid
+   where k.contype = 'f' and k.connamespace = 'public'::regnamespace and not c.relispartition`);
 
 const { rows: functions } = await db.query(`
-  select p.proname as name, p.prosrc as body,
-         p.proname = 'anonymize_user' or exists (
-           select 1 from pg_trigger t
-            where t.tgfoid = p.oid and t.tgrelid = 'public.users'::regclass and not t.tgisinternal
-              and (pg_get_triggerdef(t.oid) || p.prosrc) ~ 'deleted_at') as runs
+  select p.proname as name, p.prosrc as body
     from pg_proc p
    where p.pronamespace = 'public'::regnamespace and p.prokind = 'f'`);
 
-// The deletion's own SQL, comments out: the entry points and every function
-// they call, to any depth.
+// tgtype: 8 fires on delete, 16 on update.
+const { rows: triggers } = await db.query(`
+  select t.tgrelid::regclass::text as tbl, p.proname as fn, pg_get_triggerdef(t.oid) as def,
+         t.tgtype & 8 <> 0 as on_delete, t.tgtype & 16 <> 0 as on_update
+    from pg_trigger t
+    join pg_proc p on p.oid = t.tgfoid
+   where not t.tgisinternal and p.pronamespace = 'public'::regnamespace`);
+
+// The deletion, followed until nothing new turns up: the functions it runs
+// (`anonymize_user`, the `users` triggers that act on a row whose `deleted_at`
+// is set, and whatever those call), the tables they delete from, what cascades
+// from those rows, and the delete triggers those rows fire.
 const bodyOf = new Map(
   functions.map((f) => [f.name, f.body.replace(/--.*/g, "")]),
 );
-const called = new Set(functions.filter((f) => f.runs).map((f) => f.name));
-for (const name of called) {
-  for (const [, callee] of bodyOf.get(name).matchAll(/\b([a-z_0-9]+)\s*\(/g)) {
-    if (bodyOf.has(callee)) called.add(callee);
-  }
-}
-const deletionSql = [...called].map((name) => bodyOf.get(name)).join(";\n");
-
+const actsOnDeleted = /\bnew\.deleted_at\s+is\s+not\s+null/i;
+const ran = new Set([
+  "anonymize_user",
+  ...triggers
+    .filter((t) => t.tbl === "users" && t.on_update)
+    .filter(
+      (t) => actsOnDeleted.test(t.def) || actsOnDeleted.test(bodyOf.get(t.fn)),
+    )
+    .map((t) => t.fn),
+]);
 // `auth.sessions` goes with the Auth account, which AccountDeletionService
 // deletes last.
-const removed = new Set([
-  "auth.sessions",
-  ...[
-    ...deletionSql.matchAll(
+const removed = new Set(["auth.sessions"]);
+for (let size = -1; size !== ran.size + removed.size;) {
+  size = ran.size + removed.size;
+  for (const name of ran) {
+    const body = bodyOf.get(name);
+    for (const [, callee] of body.matchAll(/\b([a-z_0-9]+)\s*\(/g)) {
+      if (bodyOf.has(callee)) ran.add(callee);
+    }
+    for (const [, tbl] of body.matchAll(
       /\bdelete\s+from\s+(?:only\s+)?(?:public\.)?([a-z_0-9]+)/gi,
-    ),
-  ].map((m) => m[1]),
-]);
-for (const parent of removed) {
-  for (const key of keys) {
-    if (key.parent === parent && key.cascades && key.required)
-      removed.add(key.tbl);
+    )) {
+      removed.add(tbl);
+    }
+  }
+  for (const tbl of removed) {
+    for (const key of keys) {
+      if (key.parent === tbl && key.cascades && key.required)
+        removed.add(key.tbl);
+    }
+    for (const t of triggers) {
+      if (t.tbl === tbl && t.on_delete) ran.add(t.fn);
+    }
   }
 }
+const deletionSql = [...ran].map((name) => bodyOf.get(name)).join(";\n");
 const clears = (tbl, col) =>
   [
     ...deletionSql.matchAll(/\bupdate\s+(?:public\.)?([a-z_0-9]+)\b([^;]*)/gi),
@@ -205,12 +232,17 @@ const clears = (tbl, col) =>
       name === tbl && new RegExp(`\\b${col}\\s*=\\s*null`, "i").test(rest),
   );
 
-const PERSON_ID = /(^|_)(user|member|author|sender)_ids?$/;
+// Ids and contact details that carry no foreign key are known by their column
+// names, so a new one under a name these don't match is not seen.
+const PERSON_ID =
+  /(^|_)(user|member|author|sender|recipient|actor|owner|assignee|requester)_ids?$|_(by|for)$/;
 const DETAIL =
-  /(^|_)(email|phone|username|(first|last|preferred|display|author|device)_name)$/;
+  /(^|_)(email|phone|username|discord_user_id|ip_hash|ip_address)(_|$)|(^|_)(first|last|full|preferred|display|author|sender|member|user|guest|contact|device)_name$/;
 
 const linked = new Set(
-  keys.filter((k) => k.parent === "users").map((k) => k.tbl),
+  keys
+    .filter((k) => k.parent === "users" || k.parent === "members")
+    .map((k) => k.tbl),
 );
 for (const c of columns) {
   if (/^uuid(\[\])?$/.test(c.type) && PERSON_ID.test(c.col)) linked.add(c.tbl);
@@ -303,7 +335,7 @@ try {
         JSON.stringify(before[col]) === JSON.stringify(after[col]),
     ),
     Object.keys(KEPT_ON_USERS),
-    "Clear it where the scrub runs (as `users_clear_birthday_on_tombstone` does), or add it to KEPT_ON_USERS here with why it stays.",
+    "Clear it where the scrub runs (as `users_clear_birthday_on_tombstone` does), or add it to KEPT_ON_USERS here with why it stays. If the scrub puts it back to its default, give it another value in this tier's insert.",
   );
 } catch (e) {
   miss();
