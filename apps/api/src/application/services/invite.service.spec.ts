@@ -86,6 +86,7 @@ const captureException = jest.mocked(Sentry.captureException);
 describe('InviteService', () => {
   let service: InviteService;
   let mockInviteRepo: jest.Mocked<IInviteRepository>;
+  let mockEmailedRows: jest.Mock<Promise<Invite[]>, [Partial<Invite>[]]>;
   let mockMemberRepo: jest.Mocked<IMemberRepository>;
   let mockRoleRepo: jest.Mocked<IRoleRepository>;
   let mockNotificationService: jest.Mocked<
@@ -112,23 +113,22 @@ describe('InviteService', () => {
 
   beforeEach(async () => {
     captureException.mockClear();
+    mockEmailedRows = jest.fn();
     mockInviteRepo = {
       findById: jest.fn(),
       findByToken: jest.fn(),
       findByChapter: jest.fn(),
       findChapterLinks: jest.fn().mockResolvedValue([]),
       create: jest.fn(),
-      createMany: jest.fn(),
       markRevoked: jest.fn().mockResolvedValue(undefined),
       revokePending: jest.fn().mockResolvedValue(undefined),
       findPendingByEmail: jest.fn().mockResolvedValue([]),
       // Emailed invites are inserted through `createEmailed`, which also
-      // counts the daily ceilings. This one finds room and inserts the rows
-      // through `createMany`, so a test reads the rows either path inserted
-      // from the same mock; the ceiling tests answer `over` themselves.
+      // counts the daily ceilings. This one finds room and hands the rows
+      // to `mockEmailedRows`, where a test reads what was inserted; the ceiling tests answer `over` themselves.
       createEmailed: jest.fn(async (batch) => ({
         outcome: 'ok' as const,
-        invites: await mockInviteRepo.createMany(
+        invites: await mockEmailedRows(
           batch.invites.map((invite) => ({
             ...invite,
             chapter_id: batch.chapterId,
@@ -418,42 +418,12 @@ describe('InviteService', () => {
     expect(result.token).toBe(createCall.token);
   });
 
-  it('should create batch invites using createMany', async () => {
-    mockInviteRepo.createMany.mockImplementation((data) =>
-      Promise.resolve(data.map((d, i) => storedInvite(d, `inv-${i + 1}`))),
-    );
-
-    const result = await service.createBatch('ch-1', 'user-1', 'Member', 3);
-
-    expect(mockInviteRepo.createMany).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        expect.objectContaining({
-          chapter_id: 'ch-1',
-          role: 'Member',
-          created_by: 'user-1',
-        }),
-      ]),
-    );
-    const batchTokens = mockInviteRepo.createMany.mock.calls[0][0].map(
-      (d) => d.token,
-    );
-    expect(new Set(batchTokens).size).toBe(3);
-    expect(mockInviteRepo.createMany).toHaveBeenCalledTimes(1);
-    expect(result).toHaveLength(3);
-    // Activation funnel step 2 (#267) — a batch is still one milestone.
-    expect(mockActivation.record).toHaveBeenCalledWith(
-      'ch-1',
-      'activation-first-invite-created',
-      { batch_size: 3 },
-    );
-  });
-
   describe('createWithEmails', () => {
     beforeEach(() => {
-      // Echoes back the token exactly as `createMany` receives it — the same
+      // Echoes back the token exactly as it was inserted — the same
       // shape a real `.insert(data).select()` round-trip has, and the
       // property the token-correlation fix (below) depends on.
-      mockInviteRepo.createMany.mockImplementation((data) =>
+      mockEmailedRows.mockImplementation((data) =>
         Promise.resolve(data.map((d, i) => storedInvite(d, `inv-${i + 1}`))),
       );
     });
@@ -521,7 +491,7 @@ describe('InviteService', () => {
           message:
             'Your chapter can email up to 300 invites in 24 hours and has 10 left. You can send these 50 in about 23 hours, or share an invite link now.',
         });
-        expect(mockInviteRepo.createMany).not.toHaveBeenCalled();
+        expect(mockEmailedRows).not.toHaveBeenCalled();
         expect(mockEmailProvider.sendInviteEmail).not.toHaveBeenCalled();
       });
 
@@ -572,7 +542,7 @@ describe('InviteService', () => {
           emails(4),
         );
         expect(result.failed).toEqual(['m1@example.com', 'm3@example.com']);
-        const stored = (await mockInviteRepo.createMany.mock.results[0]
+        const stored = (await mockEmailedRows.mock.results[0]
           .value) as Invite[];
         const idOf = (email: string) =>
           stored.find((invite) => invite.email === email)!.id;
@@ -622,12 +592,12 @@ describe('InviteService', () => {
         ['a@example.com', 'b@example.com'],
       );
 
-      expect(mockInviteRepo.createMany).toHaveBeenCalledWith(
+      expect(mockEmailedRows).toHaveBeenCalledWith(
         expect.arrayContaining([
           expect.objectContaining({ chapter_id: 'ch-1', role: 'Member' }),
         ]),
       );
-      const inviteData = mockInviteRepo.createMany.mock.calls[0][0];
+      const inviteData = mockEmailedRows.mock.calls[0][0];
       expect(inviteData).toHaveLength(2);
       expect(mockEmailProvider.sendInviteEmail).toHaveBeenCalledTimes(2);
       // Each row remembers its address, for the inviter's list.
@@ -760,7 +730,7 @@ describe('InviteService', () => {
     });
 
     it('correlates by token rather than array position, even if the repository returns rows out of order', async () => {
-      mockInviteRepo.createMany.mockImplementation((data) =>
+      mockEmailedRows.mockImplementation((data) =>
         Promise.resolve(
           // Deliberately reversed to prove the correlation isn't positional.
           [...data].reverse().map((d, i) => storedInvite(d, `inv-${i + 1}`)),
@@ -772,7 +742,7 @@ describe('InviteService', () => {
         'b@example.com',
       ]);
 
-      const inviteData = mockInviteRepo.createMany.mock.calls[0][0];
+      const inviteData = mockEmailedRows.mock.calls[0][0];
       expect(mockEmailProvider.sendInviteEmail).toHaveBeenCalledWith(
         expect.objectContaining({
           to: 'a@example.com',
@@ -844,7 +814,7 @@ describe('InviteService', () => {
         'same@example.com',
       ]);
 
-      expect(mockInviteRepo.createMany.mock.calls[0][0]).toHaveLength(1);
+      expect(mockEmailedRows.mock.calls[0][0]).toHaveLength(1);
       expect(mockEmailProvider.sendInviteEmail).toHaveBeenCalledWith(
         expect.objectContaining({ to: 'Same@Example.com' }),
       );
@@ -859,7 +829,7 @@ describe('InviteService', () => {
         'a@example.com',
       ]);
 
-      const inviteData = mockInviteRepo.createMany.mock.calls[0][0];
+      const inviteData = mockEmailedRows.mock.calls[0][0];
       expect(mockEmailProvider.sendInviteEmail).toHaveBeenCalledWith(
         expect.objectContaining({
           joinUrl: `https://app.staging.frapp.live/join?token=${inviteData[0].token}`,
@@ -875,7 +845,7 @@ describe('InviteService', () => {
       await expect(
         service.createWithEmails('ch-1', 'user-1', 'Member', ['a@example.com']),
       ).rejects.toThrow(/must use https:/);
-      expect(mockInviteRepo.createMany).not.toHaveBeenCalled();
+      expect(mockEmailedRows).not.toHaveBeenCalled();
       expect(mockEmailProvider.sendInviteEmail).not.toHaveBeenCalled();
     });
 
@@ -3091,24 +3061,16 @@ describe('InviteService', () => {
       expect(mockInviteRepo.create).toHaveBeenCalledTimes(1);
     });
 
-    it('refuses an equal or higher rank on the batch and email routes too', async () => {
+    it('refuses an equal or higher rank on the email route too', async () => {
       mockRbac.getRankContext.mockResolvedValue(
         tieredRankContext(USER.vicePresident),
       );
-      await expect(
-        service.createBatch(
-          CHAPTER_ID,
-          USER.vicePresident,
-          'Vice President',
-          2,
-        ),
-      ).rejects.toBeInstanceOf(ForbiddenException);
       await expect(
         service.createWithEmails(CHAPTER_ID, USER.vicePresident, 'President', [
           'pat@example.com',
         ]),
       ).rejects.toThrow('An invite cannot grant the President role');
-      expect(mockInviteRepo.createMany).not.toHaveBeenCalled();
+      expect(mockEmailedRows).not.toHaveBeenCalled();
     });
 
     it('refuses a role name the chapter has no role for with 400', async () => {
@@ -3478,7 +3440,7 @@ describe('InviteService', () => {
         tieredRankContext(USER.riskChair),
       );
       mockRoleRepo.findByChapter.mockResolvedValue(tieredChapterRoles());
-      mockInviteRepo.createMany.mockImplementation((rows) =>
+      mockEmailedRows.mockImplementation((rows) =>
         Promise.resolve(
           (rows as Invite[]).map((row, i) => ({ ...row, id: `new-${i}` })),
         ),
@@ -3564,7 +3526,7 @@ describe('InviteService', () => {
       mockInviteRepo.create.mockImplementation((data) =>
         Promise.resolve(data as Invite),
       );
-      mockInviteRepo.createMany.mockImplementation((rows) =>
+      mockEmailedRows.mockImplementation((rows) =>
         Promise.resolve(rows as Invite[]),
       );
     });
@@ -3666,14 +3628,8 @@ describe('InviteService', () => {
       );
     });
 
-    it('applies the default to batch and bulk-email creation too', async () => {
+    it('applies the default to bulk-email creation too', async () => {
       chapterDefaultRoleId = 'role-pledge';
-
-      const batch = await service.createBatch('ch-1', 'user-1', undefined, 2);
-      expect(batch.map((invite) => invite.role)).toEqual([
-        'New Member',
-        'New Member',
-      ]);
 
       mockEmailProvider.sendInviteEmail.mockResolvedValue(true);
       const bulk = await service.createWithEmails('ch-1', 'user-1', undefined, [
@@ -3715,7 +3671,7 @@ describe('InviteService', () => {
         mockInviteRepo.create.mockImplementation((data) =>
           Promise.resolve(storedInvite(data, 'inv-new')),
         );
-        mockInviteRepo.createMany.mockImplementation((data) =>
+        mockEmailedRows.mockImplementation((data) =>
           Promise.resolve(data.map((d, i) => storedInvite(d, `inv-${i}`))),
         );
       });
@@ -3729,19 +3685,6 @@ describe('InviteService', () => {
             role_id: 'role-committee',
           }),
         );
-      });
-
-      it('a batch', async () => {
-        await service.createBatch('ch-1', 'user-1', 'Committee', 2);
-
-        for (const data of mockInviteRepo.createMany.mock.calls[0][0]) {
-          expect(data).toEqual(
-            expect.objectContaining({
-              role: 'Committee',
-              role_id: 'role-committee',
-            }),
-          );
-        }
       });
 
       it('an emailed invite, through create_emailed_invites', async () => {

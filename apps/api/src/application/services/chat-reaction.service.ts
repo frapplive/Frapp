@@ -27,17 +27,14 @@ import {
 import { isReactionActionType } from '#domain/utils/message-action-types';
 import {
   CHAT_MESSAGE_ACTION_REPOSITORY,
-  MESSAGE_REACTION_REPOSITORY,
   ChatMessageActionDuplicateError,
   SignupClaimRefusedError,
   type IChatMessageActionRepository,
-  type IMessageReactionRepository,
 } from '#domain/repositories/chat.repository.interface';
 import type { ChatMessageAction } from '#domain/entities/chat.entity';
 import { ChannelAccessService } from './channel-access.service';
 import { assertModuleEnabled, type EnabledModules } from './module-gate';
 import { ChatBlockService } from './chat-block.service';
-import { isFromBlockedSender } from './chat-block-mask';
 import { ChatReactionNotifyService } from './chat-reaction-notify.service';
 
 /**
@@ -111,9 +108,8 @@ function cardActionOperation(actionType: string): 'answer' | 'react' | 'read' {
 }
 
 /**
- * A member's responses to a message: emoji reactions on the legacy
- * `message_reactions` table, and the `chat_message_actions` hot path that
- * carries reactions, card-poll votes and RSVPs.
+ * A member's responses to a message: the `chat_message_actions`
+ * hot path that carries reactions, card-poll votes and RSVPs.
  *
  * Split out of `ChatService` (#1380). It shares only the message-access check
  * and the block list with the send path, and never writes a message.
@@ -121,8 +117,6 @@ function cardActionOperation(actionType: string): 'answer' | 'react' | 'read' {
 @Injectable()
 export class ChatReactionService {
   constructor(
-    @Inject(MESSAGE_REACTION_REPOSITORY)
-    private readonly reactionRepo: IMessageReactionRepository,
     @Inject(CHAT_MESSAGE_ACTION_REPOSITORY)
     private readonly actionRepo: IChatMessageActionRepository,
     private readonly channelAccess: ChannelAccessService,
@@ -130,62 +124,9 @@ export class ChatReactionService {
     private readonly reactionNotify: ChatReactionNotifyService,
   ) {}
 
-  async toggleReaction(
-    messageId: string,
-    chapterId: string,
-    userId: string,
-    emoji: string,
-  ) {
-    // A reaction, which a chat timeout refuses (#6006).
-    await this.channelAccess.assertMessageAccess(
-      messageId,
-      chapterId,
-      userId,
-      'react',
-    );
-
-    const existing = await this.reactionRepo.findOne(messageId, userId, emoji);
-
-    if (existing) {
-      await this.reactionRepo.delete(messageId, userId, emoji);
-      return { action: 'removed' as const };
-    }
-
-    const reaction = await this.reactionRepo.create({
-      message_id: messageId,
-      user_id: userId,
-      emoji,
-    });
-    return { action: 'added' as const, reaction };
-  }
-
-  /**
-   * Reactions on one message from the legacy `message_reactions` table, without
-   * those of members the caller has blocked (#2324).
-   *
-   * No client reads this route. Both render reaction chips from
-   * `chat_message_actions`, which they read directly under RLS. The route is
-   * still live, though, and "the blocker never sees the blocked member's
-   * reaction chrome" is a rule about every surface, not just the ones our
-   * clients happen to call. It fails closed like every other read here: a block
-   * list that cannot be read throws.
-   */
-  async getReactions(messageId: string, chapterId: string, userId: string) {
-    await this.channelAccess.assertMessageAccess(messageId, chapterId, userId);
-    const [reactions, blockedUserIds] = await Promise.all([
-      this.reactionRepo.findByMessage(messageId),
-      this.chatBlocks.listBlockedUserIds(chapterId, userId),
-    ]);
-    const blocked = new Set(blockedUserIds);
-    return reactions.filter(
-      (reaction) => !isFromBlockedSender(reaction.user_id, blocked),
-    );
-  }
-
   /**
    * Hot-path action / reaction / vote. Mirrors the retired `chat-react`
-   * Edge Function. Writes to `chat_message_actions` (Chunk 02) — distinct
-   * from the legacy `message_reactions` table used by `toggleReaction`.
+   * Edge Function. Writes to `chat_message_actions` (Chunk 02).
    *
    * - Authorizes via message → channel → chapter membership.
    * - Atomic dedup via the unique index `(message_id, user_id, action_type)`:

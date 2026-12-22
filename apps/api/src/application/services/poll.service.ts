@@ -7,7 +7,6 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import type { ChannelOperation } from '#domain/utils/channel-access';
-import { POLL_OPTIONS_MAX, POLL_OPTIONS_MIN } from '@repo/validation';
 import {
   isPollClosed,
   validateIndexedPollVote,
@@ -30,18 +29,6 @@ import { stampCardClosed } from './card-close';
 import { ChannelAccessService } from './channel-access.service';
 import { ChatBlockService } from './chat-block.service';
 import { maskBlockedPoll } from './chat-block-mask';
-import { clampListLimit } from '#domain/constants/list-query-limits';
-import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
-
-export interface CreatePollInput {
-  channelId: string;
-  chapterId: string;
-  senderId: string;
-  question: string;
-  options: string[];
-  expiresAt?: string | null;
-  choiceMode?: 'single' | 'multi';
-}
 
 @Injectable()
 export class PollService {
@@ -57,42 +44,6 @@ export class PollService {
     // so they apply the viewer's block list like the timeline does (#2495).
     private readonly chatBlocks: ChatBlockService,
   ) {}
-
-  async createPoll(input: CreatePollInput): Promise<ChatMessage> {
-    // A poll is a chat message: creating one is a "post" into the channel, so
-    // authorize through the shared predicate (PRIVATE / ROLE_GATED / read-only
-    // gates all apply) before anything else.
-    await this.channelAccess.assertChannelAccess(
-      input.channelId,
-      input.chapterId,
-      input.senderId,
-      'post',
-    );
-
-    if (
-      input.options.length < POLL_OPTIONS_MIN ||
-      input.options.length > POLL_OPTIONS_MAX
-    ) {
-      throw new BadRequestException(
-        `Poll must have between ${POLL_OPTIONS_MIN} and ${POLL_OPTIONS_MAX} options`,
-      );
-    }
-
-    const metadata: PollMetadata = {
-      question: input.question,
-      options: input.options,
-      expires_at: input.expiresAt ? inUtc(input.expiresAt) : undefined,
-      choice_mode: input.choiceMode ?? 'single',
-    };
-
-    return this.messageRepo.create({
-      channel_id: input.channelId,
-      sender_id: input.senderId,
-      content: input.question,
-      type: 'POLL',
-      metadata,
-    });
-  }
 
   async vote(
     messageId: string,
@@ -166,29 +117,6 @@ export class PollService {
     }
   }
 
-  async removeVote(
-    messageId: string,
-    userId: string,
-    chapterId: string,
-  ): Promise<void> {
-    // Removing a vote mutates the poll's channel — authorize as a "vote"
-    // (the same gates as casting one) so a vote that was allowed can always be
-    // retracted.
-    const message = await this.loadPollForOperation(
-      messageId,
-      chapterId,
-      userId,
-      'vote',
-    );
-
-    const metadata = message.metadata as PollMetadata;
-    if (this.isPollExpired(metadata)) {
-      throw new BadRequestException('Poll has expired');
-    }
-
-    await this.voteRepo.deleteByMessageAndUser(messageId, userId);
-  }
-
   async getPoll(
     messageId: string,
     chapterId: string,
@@ -206,12 +134,12 @@ export class PollService {
     const metadata = message.metadata as PollMetadata;
     const options = metadata.options ?? [];
 
-    // Tally in Postgres, not here: the same `get_poll_vote_option_totals` RPC
-    // `listPolls` uses, called with this one message id. Reading every
+    // Tally in Postgres, not here: the `get_poll_vote_option_totals` RPC,
+    // called with this one message id. Reading every
     // `poll_votes` row back to count them cost O(votes) on the wire and
     // O(options × votes) to scan — a meeting poll in a large chapter is
-    // thousands of rows to answer a handful of integers. Unlike `listPolls`,
-    // a failed aggregate is NOT swallowed here: a detail view that renders
+    // thousands of rows to answer a handful of integers.
+    // A failed aggregate is NOT swallowed here: a detail view that renders
     // every option at zero is indistinguishable from a real result, so the
     // error propagates as it did when this read rows.
     //
@@ -267,7 +195,6 @@ export class PollService {
 
   /**
    * Fan `get_poll_vote_option_totals` rows out into per-poll, per-option counts.
-   * Shared by `listPolls` and `getPoll` so the two read paths cannot drift.
    *
    * Keys on the `message_id` the database returned. Callers must look results
    * up by a database-supplied id too (`message.id`, not a route parameter): a
@@ -480,162 +407,4 @@ export class PollService {
       reply_to_id: pollId,
     });
   }
-
-  /**
-   * Chapter-wide poll list for the admin Polls surface. Filters by channel
-   * and/or active/expired state, and includes vote tallies so the list can
-   * show aggregate results inline. `userId` opts the caller into
-   * `userVotes` so members see their own selections highlighted.
-   */
-  async listPolls(
-    chapterId: string,
-    options: {
-      channelId?: string;
-      active?: boolean;
-      limit?: number;
-      userId?: string;
-    } = {},
-  ): Promise<PollWithResults[]> {
-    const limit = clampListLimit(options.limit);
-
-    const messages = await this.messageRepo.findPollsByChapter(chapterId, {
-      channelId: options.channelId,
-      limit,
-      active: options.active,
-    });
-
-    // Channel-access filter: the chapter-wide list must not become a
-    // side-channel that leaks polls from PRIVATE / ROLE_GATED / DM channels the
-    // caller cannot read (mirrors "search is not a side-channel"). A missing
-    // `userId` cannot be authorized, so it sees nothing. Filtering after the
-    // repository `limit` can yield fewer than `limit` rows — that is the safe,
-    // correct behavior; we never widen the page to backfill hidden polls.
-    const accessibleChannelIds =
-      await this.channelAccess.filterAccessibleChannelIds(
-        chapterId,
-        options.userId ?? '',
-        messages.map((message) => message.channel_id),
-      );
-    const visibleMessages = messages.filter((message) =>
-      accessibleChannelIds.has(message.channel_id),
-    );
-
-    const listRows: {
-      message: ChatMessage;
-      metadata: PollMetadata;
-      expired: boolean;
-    }[] = [];
-    for (const message of visibleMessages) {
-      const metadata = message.metadata as PollMetadata;
-      const expired = this.isPollExpired(metadata);
-      // Active/expired scoping is applied in `findPollsByChapter` before `limit`.
-      // Do not re-filter here: a second `new Date()` can disagree with the query
-      // instant and shrink the page below `limit`.
-      listRows.push({ message, metadata, expired });
-    }
-
-    const messageIds = listRows.map((row) => row.message.id);
-    const userId = options.userId;
-
-    const readVoteCounts = async (): Promise<
-      Map<string, Map<number, number>>
-    > => {
-      try {
-        const totals =
-          await this.voteRepo.aggregateOptionTotalsByMessages(messageIds);
-        return this.groupTotalsByMessage(totals);
-      } catch (error) {
-        // Failed aggregate read: return polls with zero vote tallies rather than failing the list.
-        reportCaughtFailure(this.logger, {
-          level: 'error',
-          site: 'poll-list-vote-totals',
-          message: `Batch poll vote totals RPC failed for chapter ${chapterId} (${messageIds.length} polls); vote tallies omitted`,
-          error,
-        });
-        return new Map();
-      }
-    };
-
-    const readUserVotes = async (): Promise<Map<string, number[]> | null> => {
-      if (!userId) return null;
-      const userVotes = new Map<string, number[]>();
-      try {
-        const userRows = await this.voteRepo.findUserVotesByMessagesForUser(
-          messageIds,
-          userId,
-        );
-        for (const row of userRows) {
-          let userList = userVotes.get(row.message_id);
-          if (!userList) {
-            userList = [];
-            userVotes.set(row.message_id, userList);
-          }
-          userList.push(row.option_index);
-        }
-        return userVotes;
-      } catch (error) {
-        reportCaughtFailure(this.logger, {
-          level: 'warning',
-          site: 'poll-list-user-votes',
-          message: `Batch poll user-vote RPC failed for chapter ${chapterId} (user ${userId}); userVotes omitted`,
-          error,
-        });
-        return new Map();
-      }
-    };
-
-    // The three reads are independent, so they run together. The block list is
-    // the one that is not caught: a failed tally read degrades to zeros, but a
-    // failed block-list read would serve a blocked member's question in the
-    // clear, so it fails the request (#2495). It is skipped only when nothing
-    // is visible, which includes every call with no `userId`.
-    const [voteCountsByMessageId, userVotesByMessageId, blockedUserIds] =
-      await Promise.all([
-        readVoteCounts(),
-        readUserVotes(),
-        listRows.length > 0 && userId
-          ? this.chatBlocks.listBlockedUserIds(chapterId, userId)
-          : Promise.resolve([]),
-      ]);
-    const blocked = new Set(blockedUserIds);
-
-    const results: PollWithResults[] = [];
-    for (const { message, metadata, expired } of listRows) {
-      const countsByOption = voteCountsByMessageId.get(message.id);
-      const options_ = metadata.options ?? [];
-      const entry: Omit<PollWithResults, 'sender_blocked'> = {
-        id: message.id,
-        channel_id: message.channel_id,
-        sender_id: message.sender_id,
-        content: message.content,
-        type: 'POLL',
-        metadata,
-        created_at: message.created_at,
-        isExpired: expired,
-        results: options_.map((optionText, optionIndex) => ({
-          optionIndex,
-          optionText,
-          voteCount: countsByOption?.get(optionIndex) ?? 0,
-        })),
-      };
-      if (userVotesByMessageId) {
-        entry.userVotes = userVotesByMessageId.get(message.id) ?? [];
-      }
-      results.push(maskBlockedPoll(entry, blocked));
-    }
-
-    return results;
-  }
-}
-
-/**
- * A deadline in UTC (`2026-11-12T18:00:00.000Z`). The expiry sweep compares
- * `metadata->>expires_at` as text against UTC bounds, so a deadline stored
- * with an offset (`+05:00`) would fall in the wrong window (#3498). One the
- * API can't parse is kept as sent; the DTO refuses those, and the sweep
- * reports any that reach it.
- */
-function inUtc(timestamp: string): string {
-  const date = new Date(timestamp);
-  return Number.isNaN(date.getTime()) ? timestamp : date.toISOString();
 }

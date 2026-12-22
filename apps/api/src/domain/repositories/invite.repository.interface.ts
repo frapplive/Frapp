@@ -57,7 +57,6 @@ export interface IInviteRepository {
    */
   markEmailFailed(chapterId: string, ids: string[]): Promise<void>;
   create(data: Partial<Invite>): Promise<Invite>;
-  createMany(data: Partial<Invite>[]): Promise<Invite[]>;
   /**
    * Revoke: set `revoked_at` and `used_at` together, unless already revoked.
    * Overwriting `used_at` means a redeem that has claimed the row but not yet

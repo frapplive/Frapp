@@ -73,7 +73,6 @@ const ROSTER = [
   'GET channels/categories/list',
   'GET channels/latest',
   'GET channels/mention-roles',
-  'GET channels/messages/:messageId/reactions',
   // Caller's own per-channel notification level enums; no credentials, signed URLs, account data, or admin records.
   'GET channels/notification-preferences',
   'GET channels/unread',
