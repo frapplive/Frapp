@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { ALERT, DEPLOY_WORKFLOW, decide, deployTitle, main, shipsSomething, triedCommit } from "../deploy-on-merge.mjs";
-import { WORKFLOW_DIR, workflowSteps } from "./helpers/workflow-yaml.mjs";
+import { WORKFLOW_DIR, workflowJobs, workflowSteps } from "./helpers/workflow-yaml.mjs";
 
 const SHA = "a".repeat(40);
 const FLOOR = { tag: "v1.0.0", sha: "f".repeat(40) };
@@ -93,7 +93,7 @@ describe("shipsSomething", () => {
 });
 
 describe("main", () => {
-  const env = { GITHUB_TOKEN: "t", GITHUB_REPOSITORY: "o/r" };
+  const env = { GITHUB_TOKEN: "t", GITHUB_REPOSITORY: "o/r", GITHUB_RUN_ID: "99" };
   function github({ issues = [], pulls = [], runs = [], jobs = [] } = {}) {
     const calls = [];
     const fetchImpl = async (url, { method = "GET", body } = {}) => {
@@ -118,7 +118,7 @@ describe("main", () => {
       {
         method: "POST",
         path: `/repos/o/r/actions/workflows/${DEPLOY_WORKFLOW}/dispatches`,
-        sent: { ref: "main", inputs: { sha: SHA, confirm: "DEPLOY TO PRODUCTION", mobile_build: "update" } },
+        sent: { ref: "main", inputs: { sha: SHA, confirm: "DEPLOY TO PRODUCTION", mobile_build: "update", merge_run: "99" } },
       },
     ]);
     // The run it started is listed, so the next pass waits for it.
@@ -135,12 +135,20 @@ describe("main", () => {
     }
   });
 
-  it("alerts on a try that failed validation, and not on one that got past it", async () => {
-    const validate = /^ {2}validate:\n(?: {4}.*\n)*? {4}name: (.+)$/m.exec(readFileSync(join(WORKFLOW_DIR, DEPLOY_WORKFLOW), "utf8"))[1];
-    for (const [conclusion, writes] of [["failure", 1], ["success", 0]]) {
-      const gh = github({ runs: [run({ id: 5, display_title: deployTitle(SHA), conclusion: "failure" })], jobs: [{ name: validate, conclusion }] });
+  it("alerts on a try that died before its deploy job, and not on one that got past it or that the owner declined", async () => {
+    const nameOf = (id) => workflowJobs(join(WORKFLOW_DIR, DEPLOY_WORKFLOW)).find((job) => job.jobId === id).keys.get("name");
+    for (const [id, conclusion, login, writes] of [
+      ["validate", "failure", "github-actions[bot]", 1],
+      ["validate", "failure", "someone", 1],
+      ["validate", "success", "github-actions[bot]", 0],
+      ["approve", "failure", "github-actions[bot]", 1],
+      ["approve", "abandoned", "github-actions[bot]", 1],
+      ["approve", "failure", "someone", 0],
+    ]) {
+      const tried = run({ id: 5, display_title: deployTitle(SHA), conclusion: "failure", triggering_actor: { login } });
+      const gh = github({ runs: [tried], jobs: [{ name: nameOf(id), conclusion }] });
       await go(gh, { resolve: picked });
-      assert.equal(gh.calls.length, writes, conclusion);
+      assert.equal(gh.calls.length, writes, `${id} ${conclusion} ${login}`);
     }
   });
 
@@ -170,6 +178,8 @@ describe("the two workflows it joins", () => {
     assert.match(deploy, /if \[ "\$CONFIRM" != "DEPLOY TO PRODUCTION" \]/);
     assert.match(deploy, /^ {8}options: \[none, ios, android, all, auto, update\]$/m);
     assert.match(deploy, /^ {8}default: full$/m);
+    assert.match(deploy, /^ {6}merge_run:$/m);
+    assert.match(deploy, /^ {10}MERGE_RUN: \$\{\{ inputs\.merge_run \}\}$/m);
   });
 
   it("the phone rollback refuses while the switch is on, because the next merge would undo it", () => {

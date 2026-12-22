@@ -757,8 +757,8 @@ One pre-existing property this rests on: `main` requires **zero** approving revi
 #1340 it is the only branch, so there is no branch anywhere that requires one ([`CONTRIBUTING.md` § PR review requirement policy](../../CONTRIBUTING.md#pr-review-requirement-policy)).
 So "only reviewed code runs with the App token" is really "only code merged by someone with
 write access" — fine for a single-maintainer repo, and the thing to revisit first if
-collaborators are ever added. Note this is about the App token, not about what ships: the
-production deploy still requires a human to approve the `production` environment.
+collaborators are ever added. With `PRODUCTION_AUTO_DEPLOY` on, the same is true of
+what ships: a merge deploys production by itself (#7341).
 
 ## Recheck after a deploy (`scripts/ci/pr-recheck-after-deploy.mjs`)
 

@@ -414,7 +414,7 @@ calls [`_mobile-build.yml`](../../../.github/workflows/_mobile-build.yml) (#3111
    production run completes, so the required PR migration gates would judge production against
    the pre-ship state until then (`download-migration-snapshot`'s header).
 
-Every job here names the `automation` environment, which has no reviewers, so a ship stays one Approve
+Every job here names the `automation` environment, which has no reviewers, so it adds no Approve
 click ([`agent-infra.md` § GitHub environments and bootstrap secrets](../../ci-cd/agent-infra.md#github-environments-and-bootstrap-secrets)).
 The build reads the same EAS `production` environment variables (§ 6.3) and credentials as a
 laptop build, so anything a hand build needs, this one needs too, plus what a local build can't

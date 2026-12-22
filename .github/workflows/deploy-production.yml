@@ -32,8 +32,8 @@ run-name: "${{ inputs.dry_run_only == true && 'DRY RUN · ' || '' }}${{ inputs.s
 
 # The ONLY path to production. A human opens Actions, names a commit (or leaves
 # `sha` empty for `validate` to name one, below), types a confirmation, and
-# approves the `production` environment. After a merge, `deploy-on-merge.yml`
-# dispatches the same run with the commit named, while its switch is on.
+# approves the run. After a merge, `deploy-on-merge.yml` dispatches the same run with
+# the commit named, while its switch is on, and nobody is asked.
 #
 # ── What this replaced ──────────────────────────────────────────────────────
 # Until #1340, production was a git branch. Merging `main` -> `production`
@@ -74,10 +74,10 @@ run-name: "${{ inputs.dry_run_only == true && 'DRY RUN · ' || '' }}${{ inputs.s
 #     no required checks, so the same script asks the checks API directly,
 #     against the very list `configure-branch-protection.mjs` writes to GitHub.
 #
-# The human gate is the `production` environment's Required reviewers. It is now
-# the ONLY approval, and it happens at the moment of deploy on a run that names
-# the commit — rather than at a promotion PR opened before anyone knew whether
-# the migration applied.
+# The human gate is the `approve` job, in the `promote` environment, whose Required
+# reviewer is the owner. It asks only when a person started the run: the owner decides
+# what goes out by hand (an older commit, a rollback), and merging is the decision for
+# the rest (#7341). `production` itself has no reviewer.
 #
 # ── `scope`, and the workflow this absorbed ─────────────────────────────────
 # `migrate-production.yml` used to sit beside this file as a code-free escape
@@ -121,25 +121,17 @@ run-name: "${{ inputs.dry_run_only == true && 'DRY RUN · ' || '' }}${{ inputs.s
 # then hits "already exists". The deleted workflow's dry run was equally blind
 # to it, so this is not a regression, but nothing here catches it either.
 #
-# ── One shipping job, deliberately ──────────────────────────────────────────
-# Every environment-scoped job costs its own Approve click. Migrate + deploy +
-# verify live in ONE `environment: production` job so a production release is
-# one approval, not four. That job is `_deploy.yml`'s, the one staging runs
+# ── The shipping job ────────────────────────────────────────────────────────
+# Migrate + deploy + verify are one job, `_deploy.yml`'s, the one staging runs
 # too (epic #2802, #2805): ci-cd.md has the order and the trust split, and
 # production's layers are its steps named `inputs.environment ==
-# 'production'`. The `release`, `mobile-plan`, `mobile`, `ota` and
-# `deploy-outcome` jobs name no environment and add no clicks; the jobs
-# `release`, `mobile` and `ota` call name `automation`, which has no
-# reviewers. The one exception is `desktop` (#6409), which must write
-# production's bucket: it needs only `validate`, as `deploy` does, so the two
-# wait at the gate together and one review approves both.
+# 'production'`.
 #
 # SHA confirmation, trim, and `validate-deploy-sha.mjs` run in a *prior*
 # unscoped job. Run 34234768094 sat on the reviewer gate for 20 minutes, then
 # died at Validate because the paste had a trailing space — production was not
 # touched, but the approval was spent. A bad SHA or confirmation must fail
-# before GitHub asks anyone to Approve. Do not put `environment: production`
-# on `validate`.
+# before GitHub asks anyone to Approve.
 #
 # ── Names other things depend on ────────────────────────────────────────────
 # `migration-snapshot.yml` triggers on this workflow's NAME, "Deploy
@@ -202,6 +194,11 @@ on:
         default: auto
         type: choice
         options: [none, ios, android, all, auto, update]
+      merge_run:
+        description: "Leave empty. Deploy on merge puts its own run id here."
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -217,10 +214,14 @@ jobs:
     #
     # Read-only, and named rather than inherited from the repository being
     # public: `checks` for the required checks.
+    # `actions` for the run that started this one.
     permissions:
       contents: read
       checks: read
+      actions: read
     outputs:
+      # `true` only when Deploy on merge started this run: nobody is asked.
+      automatic: ${{ steps.origin.outputs.automatic }}
       sha: ${{ steps.sha.outputs.sha }}
       # `true` when `sha` was empty and this job picked the commit.
       resolved: ${{ steps.resolve.outcome == 'success' }}
@@ -233,6 +234,11 @@ jobs:
         run: |
           if [ "$CONFIRM" != "DEPLOY TO PRODUCTION" ]; then
             echo "::error::Confirmation phrase did not match. Type exactly: DEPLOY TO PRODUCTION"
+            exit 1
+          fi
+          # Here, before anyone is asked: `_deploy.yml` refuses a re-run too.
+          if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
+            echo "::error::A production deploy can't be re-run. Dispatch Deploy production again, with this run's commit pasted to ship the same one."
             exit 1
           fi
 
@@ -280,6 +286,14 @@ jobs:
         uses: ./.github/actions/node-setup
         with:
           install: none
+
+      - name: Ask the owner, unless a merge started this
+        id: origin
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          MERGE_RUN: ${{ inputs.merge_run }}
+        run: node scripts/ci/owner-click.mjs origin
 
       # Only for an empty `sha`. Picks the commit (see the header) and writes
       # the pick and every newer commit it skipped to this job's summary. The
@@ -336,11 +350,42 @@ jobs:
           git fetch --no-tags origin '+refs/tags/v*:refs/tags/v*'
           node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-notes-freshness.mjs
 
+  # The owner's click, for a run a person starts (#7341): the `promote` environment's
+  # Required reviewers. Here, after `validate` and before anything ships, so one review
+  # covers the whole run. A run Deploy on merge started names `production` instead, which
+  # asks nobody. Who started it is `validate`'s answer (scripts/ci/owner-click.mjs origin);
+  # anything it can't confirm gets `promote`.
+  approve:
+    name: Wait for the owner if a person started this
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: ${{ needs.validate.outputs.automatic == 'true' && 'production' || 'promote' }}
+      deployment: false
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      attempt: ${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/node-setup
+        with:
+          install: none
+      - name: Check that somebody was asked
+        if: needs.validate.outputs.automatic != 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/ci/owner-click.mjs check
+
   # The shipping work is `_deploy.yml`'s one job, the job staging runs too,
   # with production's layers switched on by `environment: production`: the
   # provider preflight, the migration rehearsal and its fence, the dry-run
   # stop, the post-apply `config.toml` assert and `scope: migrations-only` (#2805). That
-  # job names the environment itself, so it gets production's reviewers and
+  # job names the environment itself, which Google Cloud's sign-in checks, and
   # holds `db-migrate-production`. It gets production's secrets only because
   # this call passes `secrets: inherit` (as staging's does; run 36479856561
   # read them empty without it, #2804). The call names no environment (a job
@@ -351,7 +396,7 @@ jobs:
   # `.github/environments.json` itself (#2806).
   deploy:
     name: Migrate, then ship Render + Vercel
-    needs: validate
+    needs: [validate, approve]
     uses: ./.github/workflows/_deploy.yml
     # `id-token: write` signs the job in to Google Cloud for the Cloud Run
     # deploy (#5228), and a called job may not ask for more than its caller
@@ -501,7 +546,7 @@ jobs:
   # `shipped-builds.json` PR, for the platforms `mobile-plan` names.
   # `_mobile-build.yml`'s header has the rules it enforces and how it fails.
   # Like `release`, it names no environment itself; the called jobs name
-  # `automation`, which has no reviewers, so a ship is still one Approve
+  # `automation`, which has no reviewers, so a ship is at most one Approve
   # click with or without it.
   mobile:
     name: Build the live SHA for the stores (does not roll back a live ship)
@@ -583,25 +628,18 @@ jobs:
   # automatic run kept for it (scripts/ci/desktop-production.mjs). Nothing
   # is built or signed here.
   #
-  # The one other job that names `production`, because only a job in that
-  # environment may write production's bucket. It costs no second click:
-  # like `deploy` it needs only `validate`, so both wait at the reviewer gate
-  # at the same moment, and GitHub's review approves an environment for every
-  # job of the run waiting on it. Give it no other `needs`: a job that
-  # reached the gate later would ask again. After approval it waits for the
-  # deploy job and publishes only if that succeeded.
+  # It names `production`, because only a job in that environment may write
+  # production's bucket.
   desktop:
     name: Release the desktop app if its wrapper changed
-    needs: validate
-    if: ${{ !inputs.dry_run_only && inputs.scope != 'migrations-only' }}
+    needs: [validate, approve, deploy]
+    if: ${{ needs.deploy.result == 'success' && !inputs.dry_run_only && inputs.scope != 'migrations-only' }}
     runs-on: ubuntu-latest
     environment: production
-    # The deploy job's own limit (160 minutes), its queue, then the upload.
-    timeout-minutes: 205
+    timeout-minutes: 20
     permissions:
       contents: read
-      # This run's jobs (to wait for the deploy), the kept signed builds, and
-      # whether a run is still signing one.
+      # The kept signed builds, and whether a run is still signing one.
       actions: read
       # Signs in to Google Cloud as production's deployer to write the bucket.
       id-token: write
@@ -610,6 +648,13 @@ jobs:
       # `desktop-outcome` can't call an earlier failure fixed.
       late: ${{ steps.publish.outputs.late }}
     steps:
+      # Re-running one job keeps the approval of the first attempt, so nobody would be asked.
+      - name: Refuse a re-run the owner didn't approve
+        if: needs.approve.outputs.attempt != github.run_attempt
+        run: |
+          echo "::error::This job can't be re-run: nobody would be asked. Dispatch Deploy production again, or run Desktop release by hand."
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -635,7 +680,7 @@ jobs:
           TARGET_ENVIRONMENT: production
         run: node scripts/ci/provider-ids.mjs
 
-      - name: Publish the wrapper once the deploy succeeds
+      - name: Publish the wrapper
         id: publish
         env:
           SHA: ${{ needs.validate.outputs.sha }}
@@ -644,9 +689,6 @@ jobs:
           CLOUD_RUN_PROVIDER: ${{ steps.ids.outputs.cloud_run_provider }}
           CLOUD_RUN_DEPLOYER: ${{ steps.ids.outputs.cloud_run_deployer }}
           GITHUB_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ github.run_id }}
-          RUN_ATTEMPT: ${{ github.run_attempt }}
-          DEPLOY_JOB: "Migrate, then ship Render + Vercel"
         run: node scripts/ci/desktop-production.mjs
 
   # The App Review chapter (#8243): seeds it on production again when this
@@ -655,36 +697,37 @@ jobs:
   # alone, so a review in progress keeps the chapter it signed in to (the
   # owner, 2026-12-17: "maybe this happens as part of prod deploy").
   #
-  # Like `desktop`, it names `production` (it writes production's database
-  # and Storage) and needs only `validate`, so it waits at the reviewer gate
-  # with `deploy` and the same approval covers it. Give it no other `needs`:
-  # a job that reached the gate later would ask again. It reads this run's
-  # jobs instead (scripts/ci/app-review-seed-gate.mjs): the plan, then
-  # whether the store build has an iPhone job. It runs beside the build, so
-  # the chapter is fresh by the time the build reaches TestFlight.
+  # It names `production` because it writes production's database and Storage.
+  # It runs beside the build, so the chapter is fresh by the time the build
+  # reaches TestFlight.
   #
   # Red here never touches the ship; it means the chapter wasn't seeded, and
   # the "App Review seed" workflow is the same script by hand.
   app-review-seed:
     name: Seed the App Review chapter if this run builds for the App Store
-    needs: validate
-    if: ${{ !inputs.dry_run_only && inputs.scope != 'migrations-only' && inputs.mobile_build != 'none' && inputs.mobile_build != 'android' && inputs.mobile_build != 'update' }}
+    needs: [validate, approve, deploy, release, mobile-plan]
+    if: ${{ needs.mobile-plan.result == 'success' && (needs.mobile-plan.outputs.build == 'ios' || needs.mobile-plan.outputs.build == 'all') }}
     runs-on: ubuntu-latest
-    # `deployment: false`: the approval and the secrets, but no deployment
-    # record, which Console Health would read as the commit production runs.
-    # No `concurrency` group: a job held back by one would reach the gate
-    # after deploy and ask for a second approval. Don't dispatch App Review
-    # seed while this runs.
+    # `deployment: false`: the environment's secrets, but no deployment record,
+    # which Console Health would read as the commit production runs.
     environment:
       name: production
       deployment: false
-    # The deploy job's limit (160 minutes), its queue, the plan, then the seed.
-    timeout-minutes: 230
+    concurrency:
+      # App Review seed's group: the two never write the chapter at once.
+      group: app-review-seed
+      cancel-in-progress: false
+    timeout-minutes: 20
     permissions:
       contents: read
-      # This run's jobs: the plan, and whether the store build has an iPhone job.
-      actions: read
     steps:
+      # Re-running one job keeps the approval of the first attempt, so nobody would be asked.
+      - name: Refuse a re-run the owner didn't approve
+        if: needs.approve.outputs.attempt != github.run_attempt
+        run: |
+          echo "::error::This job can't be re-run: nobody would be asked. Run App Review seed by hand."
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -695,23 +738,10 @@ jobs:
         with:
           install: none
 
-      - name: Wait for the release plan
-        id: gate
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ github.run_id }}
-          RUN_ATTEMPT: ${{ github.run_attempt }}
-          PLAN_JOB: "Decide the app release (OTA update or store build)"
-          MOBILE_JOB: "Build the live SHA for the stores (does not roll back a live ship)"
-          IOS_JOB: "Build the live SHA for the stores (does not roll back a live ship) / Build iOS on GitHub's runner, then upload it to TestFlight"
-        run: node scripts/ci/app-review-seed-gate.mjs
-
       - name: Setup Supabase CLI
-        if: ${{ steps.gate.outputs.seed == 'true' }}
         uses: ./.github/actions/supabase-cli
 
       - name: Inject production secrets from Infisical
-        if: ${{ steps.gate.outputs.seed == 'true' }}
         uses: ./.github/actions/infisical-secrets
         with:
           env-slug: "prod"
@@ -719,7 +749,6 @@ jobs:
           client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
 
       - name: Seed the App Review chapter
-        if: ${{ steps.gate.outputs.seed == 'true' }}
         run: |
           # The login comes from Infisical `prod` with the rest.
           bash scripts/ci/app-review-seed.sh
@@ -780,8 +809,8 @@ jobs:
       # FAILED; never on a dry run (nothing was applied, and the dispatcher is
       # watching) and never on a cancelled run (a human stopped it). A green
       # migrations-only run doesn't run them either: the code didn't ship, so
-      # it can't close the alert. A `deploy` job that ran no step (a declined
-      # approval, say) fails with production unchanged; deploy-alert.mjs reads
+      # it can't close the alert. A `deploy` job that ran no step (one
+      # GitHub never started) fails with production unchanged; deploy-alert.mjs reads
       # this attempt's jobs (`actions: read`) and files nothing for it. The tag
       # is not the alert's: a failed `release` reds the summary below, and
       # `production-release-pin.yml`'s P1 alert catches hosts left untagged.
@@ -900,7 +929,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [ "$ALERT_OUTCOME" = "not-started" ]; then
-            echo "::error::Production deploy did not start ($DEPLOY_RESULT): the deploy job ran no step (a declined approval, say). Nothing ran; production is unchanged."
+            echo "::error::Production deploy did not start ($DEPLOY_RESULT): the deploy job ran no step. Nothing ran; production is unchanged."
             exit 1
           fi
           # A dry run applies nothing, so its failure never needs the rollback.

@@ -98,10 +98,9 @@ laptop step too ([GitHub access policy](docs/ci-cd/agent-infra.md#github-access-
   `/diff-review`, for agents and humans alike (`/code-review` can add coverage but doesn't pass it).
 - `main`: conversation resolution is **not required**.
 - There is no second branch with a stricter policy. The `production` branch carried
-  **1 required approving review** as the promotion gate; that gate moved to the
-  `production` GitHub **Environment**'s Required reviewers, which pauses the deploy
-  itself. It fires at the moment of deploy, on a run that names the commit, rather than
-  at a PR opened before anyone knew whether the migration would apply.
+  **1 required approving review** as the promotion gate; that gate is now the `promote`
+  GitHub **Environment**'s Required reviewers, which pause a production deploy a person
+  starts. A merge's own deploy asks nobody (#7341).
 
 ---
 

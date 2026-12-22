@@ -57,7 +57,7 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    # The caller's environment: its secrets, its main-only rule, its reviewers.
+    # The caller's environment: its secrets and its main-only rule.
     environment: ${{ inputs.environment }}
     # `id-token: write` lets the job sign in to Google Cloud as the
     # environment's deployer, with no key (#5228, scripts/ci/lib/gcp.mjs). A
@@ -72,8 +72,7 @@ jobs:
     # installs, builds and the rehearsal stack, which took about 5 of the job's
     # 9 minutes on run 36873240684 (2026-10-01, before the API build). 140
     # bounded them all; it was 105 before the boots and the backup (#7639).
-    # Production's API watch adds its 20 (#7641): 160. Deploy production's
-    # `desktop` job waits on this one, so its limit follows.
+    # Production's API watch adds its 20 (#7641): 160.
     timeout-minutes: 160
     # The environment's migration lock, and a lock only while this job is the one
     # thing that migrates either database. Never cancel a running deploy: it can
@@ -127,6 +126,12 @@ jobs:
               fi
               if [ "$SCOPE" != "full" ] && [ "$SCOPE" != "migrations-only" ]; then
                 echo "::error::scope must be full or migrations-only; got '$SCOPE'."
+                exit 1
+              fi
+              # "Re-run failed jobs" skips the caller's approval, which already passed,
+              # and could ship an old commit over a newer one.
+              if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
+                echo "::error::A production deploy can't be re-run. Dispatch Deploy production again, with this commit pasted to ship the same one."
                 exit 1
               fi
               ;;
@@ -455,7 +460,7 @@ jobs:
           set -euo pipefail
 
           if [ -e supabase/.migrations-replay-parked ]; then
-            echo "::error::supabase/.migrations-replay-parked still exists — the replay did not restore the migrations it parked. Applying now would push an incomplete set and report success. Re-run the workflow."
+            echo "::error::supabase/.migrations-replay-parked still exists — the replay did not restore the migrations it parked. Applying now would push an incomplete set and report success. Start a new run."
             ls -la supabase/.migrations-replay-parked || true
             exit 1
           fi
@@ -770,9 +775,8 @@ jobs:
 
       # ── A fresh offsite backup before every migration (#7639, #8663) ─────────
       # Migrations apply with no click from the owner (#7333), so each is
-      # preceded by a dump, whatever its SQL does, right here: after the approval
-      # and the lock, so it is as fresh as the apply, and on every attempt, a
-      # re-run included. Same sequence as the nightly job
+      # preceded by a dump, whatever its SQL does, right here: after the lock,
+      # so it is as fresh as the apply. Same sequence as the nightly job
       # (db-offsite-backup.sh), same bucket and prefix, named by the time, so
       # the restore playbook finds it as the newest dump. A failed dump stops
       # the run before anything is applied. The project is linked: the dry-run
@@ -1046,8 +1050,7 @@ jobs:
       # api.frapp.live, and Sentry's new issues for the commit; when they fail,
       # traffic goes back to the revision tagged `known-good` and the job fails,
       # which raises *Deploy production failed* with this step named. A step of
-      # this job, not a job of its own: one would need `environment: production`
-      # and so a second approval (playbook lesson 206). Staging's watch is
+      # this job, not a job of its own, so its failure is the deploy's. Staging's watch is
       # api-watch.yml, which holds no deploy slot. Why and what it can't see:
       # scripts/ci/api-watch.mjs. Its verdict and rounds go to the step summary.
       #
