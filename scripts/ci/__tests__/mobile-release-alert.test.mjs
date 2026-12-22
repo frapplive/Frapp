@@ -8,7 +8,6 @@ import {
   ALERT_CONFIGS,
   DESKTOP_RELEASE_CONFIG,
   PRODUCTION_MOBILE_CONFIG,
-  STAGING_APP_CONFIG,
   buildIssueBody,
   classify,
   exitCodeFor,
@@ -24,19 +23,18 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
 const needsOf = (results) => Object.fromEntries(Object.entries(results).map(([job, result]) => [job, { result, outputs: {} }]));
 
-// The run that went unheard on 2026-11-17: the update published, iOS failed on the signing profile.
-const IOS_FAILED = needsOf({ plan: "success", update: "success", ios: "failure", android: "skipped", confirm: "skipped" });
-const ALL_GREEN = needsOf({ plan: "success", update: "success", ios: "skipped", android: "skipped", confirm: "skipped" });
+const SIGN_FAILED = needsOf({ plan: "success", build: "success", sign: "failure", publish: "skipped" });
+const ALL_GREEN = needsOf({ plan: "success", build: "skipped", sign: "skipped", publish: "skipped" });
 
 const JOBS = {
   jobs: [
-    { name: "Decide which binaries this tree needs", conclusion: "success", steps: [] },
+    { name: "Decide what to build", conclusion: "success", steps: [] },
     {
-      name: "Build Frapp Staging for iOS and send it to TestFlight",
+      name: "package and sign (production, mac)",
       conclusion: "failure",
       html_url: "https://github.com/o/r/actions/runs/1/job/2",
       steps: [
-        { name: "Build (Release, signed with EAS's credentials)", conclusion: "failure" },
+        { name: "Notarize", conclusion: "failure" },
         { name: "Upload", conclusion: "skipped" },
       ],
     },
@@ -56,21 +54,22 @@ function github({ issues = [], lookupStatus = 200 } = {}) {
 const base = { token: "t", repo: "o/r", writeSummary: () => {}, logger: quiet, runId: "1", attempt: "1" };
 
 test("classify: a skipped gate job is no run, whatever else happened", () => {
-  const needs = needsOf({ plan: "skipped", update: "skipped", ios: "skipped", android: "skipped", confirm: "skipped" });
-  assert.equal(classify(STAGING_APP_CONFIG, needs, "auto").verdict, "no-run");
+  const needs = needsOf({ plan: "skipped", build: "skipped", sign: "skipped", publish: "skipped" });
+  assert.equal(classify(DESKTOP_RELEASE_CONFIG, needs, "auto").verdict, "no-run");
 });
 
 test("classify: any failed job fails the run, and names it", () => {
-  const classified = classify(STAGING_APP_CONFIG, IOS_FAILED, "auto");
+  const classified = classify(DESKTOP_RELEASE_CONFIG, SIGN_FAILED, "auto");
   assert.equal(classified.verdict, "failed");
-  assert.deepEqual(classified.failed, ["ios"]);
+  assert.deepEqual(classified.failed, ["sign"]);
 });
 
 test("classify: only an all-green auto run proves recovery", () => {
-  assert.equal(classify(STAGING_APP_CONFIG, ALL_GREEN, "auto").verdict, "recovered");
-  // `none` publishes the update only: a platform that still can't build was never tried.
-  assert.equal(classify(STAGING_APP_CONFIG, ALL_GREEN, "none").verdict, "unproven");
-  assert.equal(classify(STAGING_APP_CONFIG, ALL_GREEN, "android").verdict, "unproven");
+  assert.equal(classify(DESKTOP_RELEASE_CONFIG, ALL_GREEN, "auto").verdict, "recovered");
+  // A run by hand names what it builds: an OS that still can't build was never tried.
+  assert.equal(classify(DESKTOP_RELEASE_CONFIG, ALL_GREEN, "manual").verdict, "unproven");
+  const green = needsOf({ "mobile-plan": "success", walk: "success", mobile: "success", ota: "success" });
+  assert.equal(classify(PRODUCTION_MOBILE_CONFIG, green, "android").verdict, "unproven");
 });
 
 // The alert job runs only when the run itself wasn't cancelled, so either result means a job was lost:
@@ -129,14 +128,14 @@ test("an update the walk stopped emails the owner with what to do, and the next 
   assert.equal(classify(PRODUCTION_MOBILE_CONFIG, green, "update").verdict, "recovered");
 });
 
-test("a failed run files an alert naming the failed job, step, commit and runtime", async () => {
+test("a failed run files an alert naming the failed job, step, commit and wrapper", async () => {
   const gh = github();
   const result = await runAlert({
     ...base,
-    config: STAGING_APP_CONFIG,
-    needs: IOS_FAILED,
+    config: DESKTOP_RELEASE_CONFIG,
+    needs: SIGN_FAILED,
     build: "auto",
-    runtime: "0.14.0-8e51498d9db9",
+    runtime: "8e51498d9db9",
     sha: "198f2c9",
     runUrl: "https://github.com/o/r/actions/runs/1",
     fetchImpl: gh.fetchImpl,
@@ -144,50 +143,50 @@ test("a failed run files an alert naming the failed job, step, commit and runtim
   assert.equal(result.alert.action, "created");
   const created = gh.calls.find((c) => c.method === "POST" && c.url.endsWith("/issues"));
   const body = JSON.parse(created.body);
-  assert.equal(body.title, STAGING_APP_CONFIG.alert.title);
+  assert.equal(body.title, DESKTOP_RELEASE_CONFIG.alert.title);
   assert.deepEqual(body.assignees, ["pdcarlson"]);
-  assert.match(body.body, /`ios`: could not build Frapp Staging for iOS/);
-  assert.match(body.body, /"Build \(Release, signed with EAS's credentials\)"/);
-  assert.match(body.body, /0\.14\.0-8e51498d9db9/);
-  assert.match(body.body, /<!-- mobile-release-failing: ios @0\.14\.0-8e51498d9db9 -->/);
+  assert.match(body.body, /`sign`: could not package and sign the desktop app/);
+  assert.match(body.body, /"Notarize"/);
+  assert.match(body.body, /Wrapper: `8e51498d9db9`/);
+  assert.match(body.body, /<!-- mobile-release-failing: sign @8e51498d9db9 -->/);
   assert.equal(exitCodeFor(result), 0);
 });
 
 test("the same failure on the next merge stays quiet: one email per change", async () => {
-  const classified = classify(STAGING_APP_CONFIG, IOS_FAILED, "auto");
-  const open = { number: 77, state: "open", title: STAGING_APP_CONFIG.alert.title, body: `x\n${marker(classified, "rt1")}` };
+  const classified = classify(DESKTOP_RELEASE_CONFIG, SIGN_FAILED, "auto");
+  const open = { number: 77, state: "open", title: DESKTOP_RELEASE_CONFIG.alert.title, body: `x\n${marker(classified, "rt1")}` };
   const gh = github({ issues: [open] });
-  const result = await runAlert({ ...base, config: STAGING_APP_CONFIG, needs: IOS_FAILED, build: "auto", runtime: "rt1", fetchImpl: gh.fetchImpl });
+  const result = await runAlert({ ...base, config: DESKTOP_RELEASE_CONFIG, needs: SIGN_FAILED, build: "auto", runtime: "rt1", fetchImpl: gh.fetchImpl });
   assert.deepEqual(result.alert, { action: "unchanged", issueNumber: 77 });
   assert.equal(gh.calls.some((c) => c.method !== "GET"), false);
 });
 
 test("a different failure comments on the open alert", async () => {
-  const classified = classify(STAGING_APP_CONFIG, IOS_FAILED, "auto");
-  const open = { number: 77, state: "open", title: STAGING_APP_CONFIG.alert.title, body: `x\n${marker(classified, "rt1")}` };
+  const classified = classify(DESKTOP_RELEASE_CONFIG, SIGN_FAILED, "auto");
+  const open = { number: 77, state: "open", title: DESKTOP_RELEASE_CONFIG.alert.title, body: `x\n${marker(classified, "rt1")}` };
   const gh = github({ issues: [open] });
-  const result = await runAlert({ ...base, config: STAGING_APP_CONFIG, needs: IOS_FAILED, build: "auto", runtime: "rt2", fetchImpl: gh.fetchImpl });
+  const result = await runAlert({ ...base, config: DESKTOP_RELEASE_CONFIG, needs: SIGN_FAILED, build: "auto", runtime: "rt2", fetchImpl: gh.fetchImpl });
   assert.equal(result.alert.action, "commented");
 });
 
 test("an unreadable lookup still raises: silence is the failure this exists for", async () => {
   const gh = github({ lookupStatus: 500 });
-  const result = await runAlert({ ...base, config: STAGING_APP_CONFIG, needs: IOS_FAILED, build: "auto", fetchImpl: gh.fetchImpl });
+  const result = await runAlert({ ...base, config: DESKTOP_RELEASE_CONFIG, needs: SIGN_FAILED, build: "auto", fetchImpl: gh.fetchImpl });
   assert.equal(result.alert.action, "created");
 });
 
 test("an all-green auto run closes the open alert", async () => {
-  const open = { number: 77, state: "open", title: STAGING_APP_CONFIG.alert.title, body: "x" };
+  const open = { number: 77, state: "open", title: DESKTOP_RELEASE_CONFIG.alert.title, body: "x" };
   const gh = github({ issues: [open] });
-  const result = await runAlert({ ...base, config: STAGING_APP_CONFIG, needs: ALL_GREEN, build: "auto", fetchImpl: gh.fetchImpl });
+  const result = await runAlert({ ...base, config: DESKTOP_RELEASE_CONFIG, needs: ALL_GREEN, build: "auto", fetchImpl: gh.fetchImpl });
   assert.equal(result.verdict, "recovered");
   assert.equal(result.alert.action, "closed");
 });
 
 test("no run and unproven runs touch no issue", async () => {
-  for (const build of ["none", "ios"]) {
+  for (const build of ["none", "manual"]) {
     const gh = github();
-    const result = await runAlert({ ...base, config: STAGING_APP_CONFIG, needs: ALL_GREEN, build, fetchImpl: gh.fetchImpl });
+    const result = await runAlert({ ...base, config: DESKTOP_RELEASE_CONFIG, needs: ALL_GREEN, build, fetchImpl: gh.fetchImpl });
     assert.equal(result.alert.action, "none");
     assert.equal(gh.calls.length, 0);
   }
@@ -199,7 +198,8 @@ test("readFailedSteps returns [] when the jobs can't be read", async () => {
 });
 
 test("buildIssueBody points at the doc that has the fix", () => {
-  const body = buildIssueBody(STAGING_APP_CONFIG, classify(STAGING_APP_CONFIG, IOS_FAILED, "auto"));
+  const failed = needsOf({ "mobile-plan": "success", walk: "success", mobile: "failure", ota: "skipped" });
+  const body = buildIssueBody(PRODUCTION_MOBILE_CONFIG, classify(PRODUCTION_MOBILE_CONFIG, failed, "auto"));
   assert.match(body, /eas -- credentials --platform ios/);
   assert.match(body, /docs\/ops\/deployment\/mobile\.md/);
 });
@@ -211,7 +211,6 @@ test("main refuses an unknown or missing ALERT_CONFIG", async () => {
 
 test("each workflow's alert job names its config and needs every job the config reads", () => {
   const files = {
-    "staging-app": { file: ".github/workflows/staging-app.yml", job: "alert" },
     "production-mobile": { file: ".github/workflows/deploy-production.yml", job: "mobile-outcome" },
   };
   for (const [name, { file, job }] of Object.entries(files)) {

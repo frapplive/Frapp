@@ -48,7 +48,7 @@ Don't use `npm dedupe`. It stops on the `openapi-typescript` peer conflict. The 
 
 ## The ignore list is a runtime constraint, not a preference
 
-React, React Native and the Expo packages move together in a planned Expo SDK upgrade, never one at a time. React Native needs its exact React version, and a wrong one kills the phone app on first render with CI green. Nothing compiles Swift or runs `pod install` before a merge, and the Android builds on a pull request are advisory, so an iOS break first shows in the Frapp Staging build on `main`.
+React, React Native and the Expo packages move together in a planned Expo SDK upgrade, never one at a time. React Native needs its exact React version, and a wrong one kills the phone app on first render with CI green. Nothing compiles Swift or runs `pod install` before a merge, and the Android builds on a pull request are advisory, so an iOS break first shows in Deploy production's store build, after the web and the API have shipped.
 
 - **What belongs on the list:** a package locked to React's exact version, or a native module that must match the Expo SDK. That covers every `expo-*` package `apps/mobile` declares, even one that looks like plain JavaScript. A JavaScript-only library stays off, because `check-types` or a test catches a bad bump.
 - `npm run check:expo-sdk-line` fails when the list and `apps/mobile/package.json` disagree, or when an Expo package is off the SDK's version line.
@@ -97,6 +97,5 @@ A green pull request proves little here. The audit doesn't cover actions, and ac
 - Read the upstream diff of a third-party action before merging, `Infisical/secrets-action` above all, because it handles secrets.
 - An `Infisical/secrets-action` bump also changes the commit SHA and version in `scripts/ci/__tests__/infisical-secrets-action.test.mjs`.
 - `actions/*` are pinned to a major tag, so their minor releases arrive with no pull request.
-- `scripts/ci/drill/Dockerfile` is built only by the API watch drill (`api-watch-drill.yml`), which a person starts, so a bad base image there shows up only then.
 - Move a Node major by hand, with `.nvmrc`.
 - Move `electron-builder` by hand in `tools/desktop-release` and in the two `dist` scripts of `apps/desktop/package.json`, in the same pull request.

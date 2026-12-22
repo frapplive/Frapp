@@ -7,8 +7,8 @@ import { REPO_ROOT, listTrackedDockerfiles } from "./helpers/dockerfiles.mjs";
 
 // Enforces that every git-tracked Dockerfile pins every external base image
 // with both a tag and a 64-hex `@sha256:` digest, and that every reference to
-// the same image shares one digest so the API image and watch-drill stand-in
-// stay in lockstep.
+// the same image shares one digest, so two Dockerfiles on one base stay in
+// lockstep.
 
 const PINNED_REF_RE = /^[a-z0-9./-]+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$/;
 
@@ -94,7 +94,6 @@ describe("Dockerfile base image digest pinning", () => {
 
   it("discovers the repository Dockerfiles via git ls-files", () => {
     assert.ok(trackedPaths.includes("apps/api/Dockerfile"));
-    assert.ok(trackedPaths.includes("scripts/ci/drill/Dockerfile"));
   });
 
   it("pins every external FROM in every tracked Dockerfile with tag + matching @sha256: digest", () => {
@@ -151,7 +150,7 @@ describe("Dockerfile base image digest pinning", () => {
         content: `FROM node:24-alpine@sha256:${digestA} AS deps\n`,
       },
       {
-        path: "scripts/ci/drill/Dockerfile",
+        path: "tools/other/Dockerfile",
         content: `FROM node:24-alpine@sha256:${digestB}\n`,
       },
     ]);
