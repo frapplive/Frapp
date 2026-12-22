@@ -58,7 +58,6 @@ import {
 import { ChannelsView } from "./chapter-channels";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, radius, space, text } from "../theme";
-import { AboutMark } from "../ui/about-mark";
 import { Button } from "../ui/button";
 import { Header } from "../ui/header";
 import { MenuSheet } from "../ui/menu";
