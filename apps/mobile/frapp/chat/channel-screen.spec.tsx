@@ -104,6 +104,7 @@ const state = vi.hoisted(() => ({
   /** Save to Photos (#7567): each message's files, and what was saved. */
   attachments: {} as Record<string, unknown[]>,
   savedPhotos: [] as unknown[],
+  copiedPhotos: [] as unknown[],
   setReminder:
     vi.fn<
       (
@@ -531,6 +532,12 @@ vi.mock("@/lib/save-photos", () => ({
     return { kind: "saved", saved: photos.length };
   },
 }));
+vi.mock("@/frapp/ui/copy-image", () => ({
+  copyImage: async (photo: { id: string }) => {
+    state.copiedPhotos.push(photo.id);
+  },
+  useCopyImageAction: () => null,
+}));
 vi.mock("@/frapp/ui/toast", async () => ({
   ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
     "@/frapp/ui/toast",
@@ -661,6 +668,7 @@ import {
   FIRST_MESSAGE_WORDS,
   MESSAGES_PAGE_WORDS,
   moreLabel,
+  PHOTOS_COPY,
   REACTORS_WORDS,
   REMINDER_WORDS,
   SIDE_PANE_WORDS,
@@ -850,6 +858,7 @@ describe("a channel on the phone", () => {
     state.cardKits = [];
     state.attachments = {};
     state.savedPhotos = [];
+    state.copiedPhotos = [];
     state.chat = {
       messages: [
         message("u1", "Who's driving Friday?", "2026-12-04T18:00:00Z"),
@@ -1896,9 +1905,9 @@ describe("a channel on the phone", () => {
       await draw();
       await holdOn("From Saturday");
       const listed = rows();
-      // After Copy text, before Save; the PDF isn't a photo.
+      // After Copy text and Copy Image, before Save; the PDF isn't a photo.
       expect(listed.indexOf("Save to Photos")).toBe(
-        listed.indexOf(MESSAGE_MENU_WORDS.copyText) + 1,
+        listed.indexOf(MESSAGE_MENU_WORDS.copyText) + 2,
       );
       await press("Save to Photos");
       expect(state.savedPhotos).toEqual([
@@ -1913,10 +1922,54 @@ describe("a channel on the phone", () => {
       expect(state.toasts).toContain("Saved to Photos");
     });
 
-    it("offers no Save to Photos on a message without photos", async () => {
+    it("offers no Save to Photos or Copy Image on a message without photos", async () => {
       await draw();
       await holdOn("Who's driving Friday?");
       expect(rows().join()).not.toContain("Photos");
+      expect(rows()).not.toContain(PHOTOS_COPY.copyImage);
+    });
+
+    it("copies a message's only photo, or the one of several that was held (#8634)", async () => {
+      const sent = (id: string, count: number) => ({
+        [id]: Array.from({ length: count }, (_, i) => ({
+          id: `${id}-${i + 1}`,
+          message_id: id,
+          filename: `IMG_${i + 1}.jpg`,
+          content_type: "image/jpeg",
+          download_url: `https://storage.example.test/${id}-${i + 1}`,
+        })),
+      });
+      const one = message("u1", "The one photo", "2026-12-04T18:00:00Z", {
+        attachment_count: 1,
+      });
+      const two = message("u1", "From Saturday", "2026-12-04T18:01:00Z", {
+        attachment_count: 2,
+      });
+      state.chat = { ...state.chat, messages: [one, two] };
+      state.attachments = { ...sent(one.id, 1), ...sent(two.id, 2) };
+      await draw();
+
+      await holdOn("The one photo");
+      expect(rows().indexOf(PHOTOS_COPY.copyImage)).toBe(
+        rows().indexOf(MESSAGE_MENU_WORDS.copyText) + 1,
+      );
+      await press(PHOTOS_COPY.copyImage);
+      expect(state.copiedPhotos).toEqual([`${one.id}-1`]);
+
+      // Held on its words, a message with two photos has no one to copy.
+      await holdOn("From Saturday");
+      expect(rows()).not.toContain(PHOTOS_COPY.copyImage);
+      const held = tree!.root.findAll(
+        (node) =>
+          node.props.testID === "message-photo" &&
+          typeof node.props.onLongPress === "function" &&
+          typeof node.type === "string",
+      );
+      expect(held).toHaveLength(3);
+      // The list draws the newest message first, so this is its second photo.
+      await act(async () => held[1]!.props.onLongPress());
+      await press(PHOTOS_COPY.copyImage);
+      expect(state.copiedPhotos).toEqual([`${one.id}-1`, `${two.id}-2`]);
     });
 
     it("copies the message's link and says so", async () => {

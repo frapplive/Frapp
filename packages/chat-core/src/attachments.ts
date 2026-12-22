@@ -117,6 +117,20 @@ export function viewerImages(
 }
 
 /**
+ * The photo a message's Copy Image copies (#8634). The clipboard holds one
+ * picture, so it is the photo the menu was opened on, else a message's only
+ * photo; with several and none of them pressed, there is no one photo to
+ * mean and the row isn't offered.
+ */
+export function photoToCopy(
+  photos: readonly ViewerImage[],
+  pressedId: string | null,
+): ViewerImage | null {
+  if (photos.length === 1) return photos[0]!;
+  return photos.find((photo) => photo.id === pressedId) ?? null;
+}
+
+/**
  * How many photos and files one message carries, on web (today's composer
  * and the new tree's) and on the phone. A pick, paste or drop past it
  * keeps the first ones; iMessage and Discord both stop at 10.

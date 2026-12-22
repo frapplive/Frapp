@@ -1,0 +1,183 @@
+import * as Clipboard from "expo-clipboard";
+import * as FileSystem from "expo-file-system/legacy";
+import { ImageManipulator } from "expo-image-manipulator";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PHOTO_MAX_EDGE, PHOTOS_COPY } from "@repo/validation";
+import { copyImage, useCopyImageAction } from "./copy-image";
+import type { PhotoAction } from "./photo-pages";
+
+/**
+ * Copy Image on the phone (#8634). The download, the redraw and the clipboard
+ * are native, so what these pin is what each is handed, what is said and what
+ * is recorded; the picture itself is the phone's.
+ */
+const h = vi.hoisted(() => ({
+  toasts: [] as string[],
+  events: [] as [string, Record<string, unknown>][],
+}));
+vi.mock("react-native", async () => {
+  const { reactNativeStub } = await import("@/test/react-native-stub");
+  return reactNativeStub;
+});
+vi.mock("./toast", () => ({
+  toast: (message: { line: string }) => h.toasts.push(message.line),
+}));
+vi.mock("@repo/observability/identified-posthog", () => ({
+  captureUiEvent: (event: string, properties: Record<string, unknown>) =>
+    h.events.push([event, properties]),
+}));
+
+const fs = vi.mocked(FileSystem);
+const setImage = vi.mocked(Clipboard.setImageAsync);
+const manipulate = vi.mocked(ImageManipulator.manipulate);
+
+const PHOTO = {
+  id: "a1",
+  url: "https://storage.example.test/signed/a1?token=secret",
+  contentType: "image/jpeg",
+};
+
+/** What the redraw was asked for. */
+let resized: unknown[];
+let saved: Record<string, unknown>[];
+
+function pictureOf(width: number, height: number, base64 = "cGl4ZWxz") {
+  manipulate.mockImplementation((() => {
+    const context = {
+      resize: (to: unknown) => {
+        resized.push(to);
+        return context;
+      },
+      renderAsync: async () => ({
+        width,
+        height,
+        saveAsync: async (options: Record<string, unknown>) => {
+          saved.push(options);
+          return { uri: "file:///cache/drawn", base64 };
+        },
+      }),
+    };
+    return context;
+  }) as never);
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  h.toasts = [];
+  h.events = [];
+  resized = [];
+  saved = [];
+  pictureOf(1600, 1200);
+  setImage.mockResolvedValue(undefined);
+  fs.deleteAsync.mockResolvedValue(undefined);
+  fs.downloadAsync.mockImplementation(async (_url, uri) => ({
+    uri,
+    status: 200,
+    headers: { "Content-Type": "image/png" },
+    mimeType: null,
+  }));
+});
+
+describe("copyImage", () => {
+  it("puts the photo on the clipboard as a picture, says so and records it", async () => {
+    await copyImage(PHOTO);
+    expect(fs.downloadAsync).toHaveBeenCalledWith(
+      PHOTO.url,
+      expect.stringContaining("photo-copy/a1/"),
+    );
+    expect(saved).toEqual([
+      expect.objectContaining({ base64: true, format: "jpeg" }),
+    ]);
+    expect(resized).toEqual([]);
+    expect(setImage).toHaveBeenCalledWith("cGl4ZWxz");
+    expect(h.toasts).toEqual([PHOTOS_COPY.imageCopied]);
+    expect(h.events).toEqual([["copied", { target: "Copy Image", ok: true }]]);
+  });
+
+  it("leaves no copy of the photo in the cache", async () => {
+    await copyImage(PHOTO);
+    expect(fs.deleteAsync.mock.calls.map(([uri]) => uri)).toEqual([
+      "file:///cache/drawn",
+      expect.stringContaining("photo-copy/a1/"),
+    ]);
+  });
+
+  it("keeps a PNG's see-through parts, going by the sent type when none is declared", async () => {
+    await copyImage({ id: "p1", url: PHOTO.url });
+    expect(saved[0]).toMatchObject({ format: "png" });
+  });
+
+  it.each([
+    [4032, 3024, { width: PHOTO_MAX_EDGE }],
+    [3024, 4032, { height: PHOTO_MAX_EDGE }],
+  ])(
+    "brings a %i by %i photo down to the phone's photo size",
+    async (width, height, to) => {
+      pictureOf(width, height);
+      await copyImage(PHOTO);
+      expect(resized).toEqual([to]);
+    },
+  );
+
+  it.each([
+    [
+      "download",
+      () =>
+        fs.downloadAsync.mockResolvedValue({
+          uri: "file:///cache/x",
+          status: 400,
+          headers: {},
+          mimeType: null,
+        }),
+    ],
+    ["convert", () => pictureOf(10, 10, "")],
+    ["refused", () => setImage.mockRejectedValue(new Error("no"))],
+  ])("says so and records why when it fails: %s", async (why, breaks) => {
+    breaks();
+    await copyImage(PHOTO);
+    expect(h.toasts).toEqual([PHOTOS_COPY.copyImageFailed]);
+    expect(h.events).toEqual([
+      ["copied", { target: "Copy Image", ok: false, why }],
+    ]);
+    expect(JSON.stringify(h.events)).not.toContain("token");
+  });
+
+  it("copies once for two presses while the photo is on its way", async () => {
+    await Promise.all([copyImage(PHOTO), copyImage(PHOTO)]);
+    expect(setImage).toHaveBeenCalledTimes(1);
+    expect(h.toasts).toHaveLength(1);
+    await copyImage(PHOTO);
+    expect(setImage).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("the viewers' Copy Image", () => {
+  let action: PhotoAction | null = null;
+  function Probe({ photo }: { photo: typeof PHOTO | null }) {
+    action = useCopyImageAction(photo);
+    return null;
+  }
+
+  it("is busy while its photo is on the way, and none with no photo shown", async () => {
+    let land = () => undefined as void;
+    setImage.mockImplementationOnce(
+      () => new Promise<void>((done) => (land = done)),
+    );
+    let tree: ReactTestRenderer;
+    act(() => {
+      tree = create(<Probe photo={PHOTO} />);
+    });
+    expect(action).toMatchObject({ label: "Copy Image", busy: false });
+    await act(async () => action!.onPress());
+    expect(action!.busy).toBe(true);
+    act(() => tree.update(<Probe photo={{ ...PHOTO, id: "a2" }} />));
+    expect(action!.busy).toBe(false);
+    act(() => tree.update(<Probe photo={PHOTO} />));
+    await act(async () => land());
+    expect(action!.busy).toBe(false);
+    act(() => tree.update(<Probe photo={null} />));
+    expect(action).toBeNull();
+    act(() => tree.unmount());
+  });
+});

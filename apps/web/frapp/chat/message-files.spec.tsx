@@ -100,6 +100,43 @@ describe("MessageFiles' photo viewer", () => {
     expect(within(dialog).getByRole("img", { name: "two.jpg" })).toBeTruthy();
   });
 
+  it("copies the photo shown, beside Download, and offers none on a video (#8634)", async () => {
+    vi.stubGlobal("ClipboardItem", class {});
+    const fetched = vi.fn(async () => new Response("", { status: 400 }));
+    vi.stubGlobal("fetch", fetched);
+    const user = userEvent.setup();
+    // After `setup`, which puts its own clipboard in.
+    vi.spyOn(navigator.clipboard, "write").mockResolvedValue(undefined);
+    try {
+      attachments.data = [
+        photo("p1", "one.jpg"),
+        photo("p2", "two.jpg"),
+        { ...photo("v1", "clip.mp4"), content_type: "video/mp4" },
+      ];
+      renderFiles();
+      await user.click(
+        screen.getByRole("button", {
+          name: MESSAGE_WORDS.openPhoto("two.jpg"),
+        }),
+      );
+      await user.click(
+        screen.getByRole("button", { name: PHOTOS_COPY.copyImage }),
+      );
+      expect(fetched).toHaveBeenCalledWith("https://signed.test/p2?token=abc");
+      await user.keyboard("{ArrowRight}");
+      expect(screen.getByRole("dialog", { name: "clip.mp4" })).toBeTruthy();
+      expect(
+        screen.getByRole("link", { name: PHOTOS_COPY.download }),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole("button", { name: PHOTOS_COPY.copyImage }),
+      ).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
+  });
+
   it("steps with the arrows and the arrow keys, wrapping at the ends", async () => {
     attachments.data = [
       photo("p1", "one.jpg"),
@@ -245,7 +282,7 @@ describe("MessageFiles' photo viewer", () => {
     ).toBeTruthy();
   });
 
-  it("holds Reply and Go to message under the \"...\", each run once it closes", async () => {
+  it('holds Reply and Go to message under the "...", each run once it closes', async () => {
     attachments.data = [photo("p1", "one.jpg")];
     const onReply = vi.fn();
     const onGoTo = vi.fn();
@@ -340,9 +377,7 @@ describe("MessageFiles' photo viewer", () => {
     const player = within(dialog).getByLabelText("clip.mov");
     expect(player.tagName).toBe("VIDEO");
     expect((player as HTMLVideoElement).autoplay).toBe(true);
-    expect(player.getAttribute("src")).toBe(
-      "https://signed.test/v1?token=abc",
-    );
+    expect(player.getAttribute("src")).toBe("https://signed.test/v1?token=abc");
   });
 
   it("leaves a video no browser plays (an imported AVI) as a file row", () => {

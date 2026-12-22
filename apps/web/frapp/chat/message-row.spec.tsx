@@ -21,6 +21,7 @@ import { resetChatHintsForTest, seedChatHintForTest } from "@repo/hooks";
 import { REPLY_QUOTE_STATES } from "@repo/hooks/reply-quote-states";
 import type { ReplyQuote, ReplyQuotes } from "@repo/hooks/reply-quotes";
 import { CHAT_PICKER_WORDS, MESSAGE_WORDS } from "@repo/validation";
+import type { MenuEntry } from "../ui/menu";
 import { resetEmojiChoicesForTests } from "./emoji-choices";
 import { MessageRow, type RowKit } from "./message-row";
 import { emojiSources, notoPath } from "@/tests/emoji";
@@ -29,7 +30,6 @@ import { emojiSources, notoPath } from "@/tests/emoji";
  * The toolbar's quick reactions (#6735, direction A): the member's own most
  * used emoji, else the four defaults, one press each.
  */
-vi.mock("./message-files", () => ({ MessageFiles: () => null }));
 // A message's files, as its row reads them for Download (#7567).
 const files = vi.hoisted(() => ({
   read: vi.fn<
@@ -39,6 +39,16 @@ const files = vi.hoisted(() => ({
       enabled: boolean,
     ) => { data: unknown[] | undefined }
   >(() => ({ data: undefined })),
+  /** The photo tiles the row's files draw, by id. */
+  tiles: [] as string[],
+}));
+vi.mock("./message-files", () => ({
+  MessageFiles: () =>
+    files.tiles.map((id) => (
+      <button key={id} type="button" data-photo-tile={id}>
+        <span>{id}</span>
+      </button>
+    )),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -478,6 +488,48 @@ describe("Download photo's photos (#7567)", () => {
       screen.getByRole("button", { name: "Message actions" }),
     );
     expect(menuOf).toHaveBeenLastCalledWith(expect.anything(), undefined);
+  });
+});
+
+describe("Copy Image's photo (#8634)", () => {
+  const file = (id: string) => ({
+    id,
+    message_id: "m1",
+    filename: `${id}.jpg`,
+    content_type: "image/jpeg",
+    download_url: `https://storage.example.test/${id}`,
+  });
+
+  it("hands the menu the photo that was right-clicked, and none from the words or the dots", async () => {
+    const menuOf = vi.fn((): MenuEntry[] => [
+      { label: "Reply", icon: null, onSelect: vi.fn() },
+    ]);
+    files.read.mockReturnValue({ data: [file("a1"), file("a2")] });
+    files.tiles = ["a1", "a2"];
+    draw(message({ content: "From Saturday", attachment_count: 2 }), {
+      menuOf,
+    });
+    fireEvent.contextMenu(screen.getByText("a2"));
+    expect(menuOf).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.anything(),
+      "a2",
+    );
+    await userEvent.keyboard("{Escape}");
+    fireEvent.contextMenu(screen.getByText("From Saturday"));
+    expect(menuOf).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.anything(),
+      null,
+    );
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Message actions" }),
+    );
+    expect(menuOf.mock.lastCall).toHaveLength(2);
+    files.tiles = [];
+    files.read.mockReset();
+    files.read.mockReturnValue({ data: undefined });
   });
 });
 

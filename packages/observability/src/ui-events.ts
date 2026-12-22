@@ -144,8 +144,13 @@ export const UI_EVENTS = {
   "sheet-closed": ["sheet", "how"],
   /** A toast showed. `toast` is its fixed line or name; `tone` plain or action. */
   "toast-shown": ["toast", "tone"],
-  /** A copy to the clipboard, and whether the clipboard took it. */
-  copied: ["target", "ok"],
+  /**
+   * A copy to the clipboard, and whether the clipboard took it. A picture
+   * that didn't get there says `why` (#8634): `download` (its file couldn't
+   * be read), `convert` (it couldn't be made into a picture the clipboard
+   * takes) or `refused` (the clipboard said no).
+   */
+  copied: ["target", "ok", "why"],
   /**
    * A request to Frapp's API failed. `route` is its pattern as the contract
    * writes it, less `/v1/` (`channels/{id}`), `status` the answer's status, or

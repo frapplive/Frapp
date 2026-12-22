@@ -212,6 +212,7 @@ vi.mock("expo-location", () => ({
 // button, which reads `getStringAsync` on the tap (#5626).
 vi.mock("expo-clipboard", () => ({
   setStringAsync: vi.fn().mockResolvedValue(true),
+  setImageAsync: vi.fn().mockResolvedValue(undefined),
   getStringAsync: vi.fn().mockResolvedValue(""),
   isPasteButtonAvailable: false,
   ClipboardPasteButton: () => null,

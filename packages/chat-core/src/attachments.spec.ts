@@ -5,6 +5,7 @@ import {
   isViewableImage,
   viewableImageExtension,
   nextUploadProgress,
+  photoToCopy,
 } from "./attachments";
 
 describe("isViewableImage", () => {
@@ -101,6 +102,29 @@ describe("live chat's image uploads", () => {
     ].filter((mime) => isAllowedUploadMime("document", mime));
     expect(images.length).toBeGreaterThan(0);
     for (const mime of images) expect(isViewableImage(mime)).toBe(true);
+  });
+});
+
+describe("photoToCopy (#8634)", () => {
+  const photo = (id: string) => ({
+    id,
+    filename: `${id}.jpg`,
+    contentType: "image/jpeg",
+    url: `https://storage.example.test/${id}`,
+    previewUrl: null,
+  });
+
+  it("is a message's only photo, pressed or not", () => {
+    expect(photoToCopy([photo("a")], null)?.id).toBe("a");
+    expect(photoToCopy([photo("a")], "a")?.id).toBe("a");
+  });
+
+  it("is the one pressed of several, and none when none was", () => {
+    const photos = [photo("a"), photo("b")];
+    expect(photoToCopy(photos, "b")?.id).toBe("b");
+    expect(photoToCopy(photos, null)).toBeNull();
+    expect(photoToCopy(photos, "a file")).toBeNull();
+    expect(photoToCopy([], null)).toBeNull();
   });
 });
 

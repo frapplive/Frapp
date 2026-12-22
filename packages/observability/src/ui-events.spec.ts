@@ -132,6 +132,22 @@ describe("captureUiEvent", () => {
     });
   });
 
+  it("says which step a picture's copy failed at (#8634)", () => {
+    const { adapter, calls } = createMemoryPostHogAdapter();
+    bindPostHogAdapterForTests(adapter);
+    applyAnalyticsOptOut(false);
+    captureUiEvent("copied", {
+      target: "Copy Image",
+      ok: false,
+      why: "download",
+    });
+    expect(calls.at(-1)).toEqual({
+      type: "capture",
+      event: "copied",
+      properties: { target: "Copy Image", ok: false, why: "download" },
+    });
+  });
+
   it("sends nothing while the chapter is opted out", () => {
     const { adapter, calls } = createMemoryPostHogAdapter();
     bindPostHogAdapterForTests(adapter);

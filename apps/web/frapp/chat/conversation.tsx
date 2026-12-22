@@ -936,7 +936,11 @@ export function Conversation({
   );
 
   const menuOf = useCallback(
-    (message: ChatMessage, photos?: readonly ViewerImage[]) => {
+    (
+      message: ChatMessage,
+      photos?: readonly ViewerImage[],
+      pressedPhotoId?: string | null,
+    ) => {
       // The rules both apps share (#6997), Copy text's masking among them.
       const { actions, copyText, rows } = messageMenuInputFor(
         message,
@@ -970,6 +974,7 @@ export function Conversation({
         copyText,
         // Download (#7567): the photos of a message that is still there.
         photos: message.is_deleted ? [] : photos,
+        pressedPhotoId,
         sentAt: message.created_at,
         canClosePoll:
           !isAuditLog &&

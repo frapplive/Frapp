@@ -109,6 +109,17 @@ export async function downloadRemoteFile(
   }
 }
 
+/** A response header by name, whatever case the platform kept it in. */
+export function headerValue(
+  headers: Record<string, string>,
+  name: string,
+): string | null {
+  for (const [key, value] of Object.entries(headers)) {
+    if (key.toLowerCase() === name) return value;
+  }
+  return null;
+}
+
 /**
  * False when the file couldn't be downloaded or shared, for the caller to say
  * so. True once the sheet was presented, or when `shouldPresent` declined it.

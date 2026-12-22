@@ -338,7 +338,11 @@ export function ThreadPane({
   const [closingCard, setClosingCard] = useState<ClosingCard | null>(null);
 
   const menuOf = useCallback(
-    (message: ChatMessage, photos?: readonly ViewerImage[]): MenuEntry[] => {
+    (
+      message: ChatMessage,
+      photos?: readonly ViewerImage[],
+      pressedPhotoId?: string | null,
+    ): MenuEntry[] => {
       const first = message.id === rootId;
       // The first message edits as a channel post; a reply as a reply. The
       // rules both apps share (#6997), Copy text's masking among them.
@@ -371,6 +375,7 @@ export function ThreadPane({
         copyText,
         // Download (#7567): the photos of a message that is still there.
         photos: message.is_deleted ? [] : photos,
+        pressedPhotoId,
         sentAt: message.created_at,
         // In a thread only its first message pins and has a link; a reply
         // isn't in the channel's list for Mark unread to move to.
