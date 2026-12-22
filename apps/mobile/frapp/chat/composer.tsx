@@ -230,9 +230,8 @@ export type ComposerSend = {
  *
  * The mic (#7628) is today's app's dictation, on the same hook
  * (`useFieldDictation`): while it listens the box is cancel, the words as
- * heard and Done; Done lands them in the field, tidied where the screen
- * allows (never in a direct conversation), with an Original chip over the
- * box that puts back what was said. The camera (#6503) sits beside it while
+ * heard and Done; Done puts them in the field where the cursor was, tidied
+ * where the screen allows (never in a direct conversation). The camera (#6503) sits beside it while
  * nothing is written and takes one photo into the box, which waits there
  * to be sent like a picked one.
  *
@@ -623,7 +622,7 @@ export function Composer({
           ? "tidying"
           : "idle",
     roomLeft: voice.roomLeft,
-    dictated: voice.dictation.notice !== null || voice.original !== null,
+    dictated: voice.dictation.notice !== null,
   });
   // The picks the words still write, drawn as the chips the message will;
   // a locked field draws its own words, muted as it always is.
@@ -1045,6 +1044,10 @@ export function Composer({
             list.fieldProps.onChangeText(body);
             if (body && !editing) onTyping?.();
           }}
+          onSelectionChange={(event) => {
+            list.fieldProps.onSelectionChange(event);
+            voice.noteSelection(event.nativeEvent.selection);
+          }}
           onFocus={() => {
             list.fieldProps.onFocus();
             setFocused(true);
@@ -1121,7 +1124,8 @@ export function Composer({
       <DictationHeard
         key="heard"
         live={voice.dictation.live}
-        before={text}
+        before={voice.around.before}
+        after={voice.around.after}
         tidying={phase === "cleaning"}
       />
     ),
@@ -1134,7 +1138,12 @@ export function Composer({
       />
     ),
     send: (
-      <View key="send" ref={sendBox} collapsable={false}>
+      <View
+        key="send"
+        ref={sendBox}
+        collapsable={false}
+        testID="composer-send"
+      >
         <SendButton
           track="composer: send label"
           label={model.send.label}
@@ -1194,6 +1203,7 @@ export function Composer({
         key="uploads"
         photos={photos}
         pending={picking && !model.wordsOnly}
+        edge={waitingCard ? "box" : "box-top"}
         onRemove={attach.removePhoto}
         onRetry={attach.retryPhoto}
       />
@@ -1360,8 +1370,6 @@ export function Composer({
             : DICTATION_COPY.notice.fullMessage
         }
         onDismiss={voice.dictation.dismiss}
-        original={!dictating && voice.original !== null}
-        onOriginal={voice.restoreOriginal}
       />
     ),
     status: (

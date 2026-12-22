@@ -1525,7 +1525,6 @@ describe('ChannelAccessService', () => {
     const timedOut = {
       ...member,
       chat_timeout_until: '2026-11-25T15:40:00.000Z',
-      chat_timeout_reason: 'spamming',
     } as Member;
     const dm: ChatChannel = {
       ...publicChannel,

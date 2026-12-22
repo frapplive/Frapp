@@ -482,6 +482,11 @@ export function showAllLabel(count: number): string {
 export const SLASH_WORDS = {
   /** The `/` list's name for a screen reader. */
   list: "Commands",
+  /**
+   * A command's choices that came back after the box moved on (#5985): its
+   * heading ("Several prospects match "Jake Smith"") and what to do.
+   */
+  pickAgain: (title: string) => `${title}. Send it again to pick one.`,
   /** A command the new chat doesn't run (recruitment's, while it waits). */
   notHere: (token: string) => `/${token} isn't in the new chat yet`,
   /** A command typed where it can't run: a thread, a forward's note. */
@@ -574,8 +579,7 @@ export const COMPOSER_WORDS = {
   uploadFailed: (name: string) => `${name} didn't upload`,
   tooLarge: (limit: string) => `Photos and files can be up to ${limit}`,
   videoTooLarge: (limit: string) => `Videos can be up to ${limit}`,
-  videoUnplayable:
-    "This browser can't play this video, so it can't be sent",
+  videoUnplayable: "This browser can't play this video, so it can't be sent",
   videoUnprepared:
     "Frapp couldn't remove where this video was filmed, so it wasn't sent",
   wrongType: "Chat takes photos, videos, PDFs, Office files, text and CSV",

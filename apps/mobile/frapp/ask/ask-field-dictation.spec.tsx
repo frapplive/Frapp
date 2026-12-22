@@ -8,7 +8,7 @@ const state = vi.hoisted(() => ({
   phase: "idle" as "idle" | "listening" | "cleaning",
   notice: null as string | null,
   words: "",
-  options: null as null | { onText: (text: string, heard: string) => void },
+  options: null as null | { onText: (text: string) => void },
   start: vi.fn(),
   finish: vi.fn(),
   cancel: vi.fn(),
@@ -176,7 +176,7 @@ describe("dictation in Ask's field on the phone", () => {
     await press(ASK_COPY.send);
     expect(state.finish).toHaveBeenCalledOnce();
     expect(onSend).not.toHaveBeenCalled();
-    await act(async () => state.options!.onText("Tidied.", "uh tidied"));
+    await act(async () => state.options!.onText("Tidied."));
     state.phase = "idle";
     await redraw(true);
     expect(onSend).toHaveBeenCalledOnce();
@@ -196,16 +196,23 @@ describe("dictation in Ask's field on the phone", () => {
     expect(onSend).not.toHaveBeenCalled();
   });
 
-  it("puts back exactly what was said with Original", async () => {
+  it("puts the words in where the cursor was, with nothing to put back", async () => {
     act(() => {
-      tree = create(<Field tall={false} />);
+      tree = create(<Field tall={false} start="Who drives? Bring cones." />);
     });
-    await act(async () => state.options!.onText("Tidied.", "uh tidied"));
-    expect(byLabel(DICTATION_COPY.original)).toHaveLength(1);
-    await press(DICTATION_COPY.original);
     const [input] = byLabel(ASK_COPY.placeholder);
-    expect(input!.props.value).toBe("uh tidied");
-    expect(byLabel(DICTATION_COPY.original)).toHaveLength(0);
+    await act(async () =>
+      input!.props.onSelectionChange({
+        nativeEvent: { selection: { start: 12, end: 12 } },
+      }),
+    );
+    await press(DICTATION_COPY.dictate);
+    await act(async () => state.options!.onText("Rides at six."));
+    const [after] = byLabel(ASK_COPY.placeholder);
+    expect(after!.props.value).toBe("Who drives? Rides at six. Bring cones.");
+    expect(
+      tree!.root.findAll((node) => node.props.testID === "composer-dictated"),
+    ).toHaveLength(0);
   });
 
   it("says why a try ended, with Open Settings where the mic is off", async () => {

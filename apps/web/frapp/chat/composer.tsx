@@ -22,11 +22,17 @@ import {
   slashElsewhereLine,
   slashListQuery,
   slashListRows,
+  slashRefusal,
   slashStep,
   type SlashGate,
+  type SlashRunFailure,
   type SlashSeed,
 } from "@repo/chat-core/slash-step";
-import type { ResolveMember } from "@repo/chat-core/dispatch";
+import type {
+  DispatchChoice,
+  DispatchChoices,
+  ResolveMember,
+} from "@repo/chat-core/dispatch";
 import {
   composerModel,
   type ComposerPart,
@@ -66,6 +72,7 @@ import {
   editMentionPicks,
   recordTokensAsLabels,
   tooLongRefusal,
+  SLASH_WORDS,
   type AskAccess,
   type DraftPicks,
   type MentionPick,
@@ -113,7 +120,12 @@ import { LinkButton } from "../ui/section-header";
 import { useStagedFiles, type StagedFile } from "./staged-files";
 import { ownOrigins } from "./own-link";
 import { SendLater } from "./send-later";
-import { SlashList, slashOptionId } from "./slash-list";
+import {
+  SlashChoiceList,
+  slashChoiceId,
+  SlashList,
+  slashOptionId,
+} from "./slash-list";
 import { useChannelAskAccess } from "../ask/ask-in-channel";
 
 /**
@@ -224,14 +236,14 @@ export type ComposerCreate = {
 
 /**
  * A channel's slash commands (#7873): what gates them, who `@member` names,
- * and running one. The run answers with why it didn't go, or `null` once it
- * ran (a line that stays, for a write that went with something lost, is the
- * host's to show).
+ * and running one. The run answers with why it didn't go (and, when it named
+ * several prospects, which to pick from), or `null` once it ran (a line that
+ * stays, for a write that went with something lost, is the host's to show).
  */
 export type ComposerSlash = {
   gate: SlashGate;
   resolveMember: ResolveMember;
-  run: (command: SlashCommand, args: string) => Promise<string | null>;
+  run: (command: SlashCommand, args: string) => Promise<SlashRunFailure | null>;
 };
 
 /** What the box needs for the card waiting in it (#8187). */
@@ -647,6 +659,7 @@ export function Composer({
 
   const write = (next: string) => {
     setHeld(null);
+    setChoosing(null);
     setSaid(null);
     if (editing) setEditText(next);
     else {
@@ -699,6 +712,40 @@ export function Composer({
     });
   };
 
+  // A command that named several prospects (#5985): its choices over the
+  // box, with the words and why back in it, until one is picked (Enter or a
+  // click), Escape or Tab, a keystroke, or the box turns to something else
+  // (an edit, a reply, a forward, an answer, a card). Never picked for the
+  // member.
+  const choiceListId = useId();
+  const [choosingState, setChoosing] = useState<{
+    command: SlashCommand;
+    choices: DispatchChoices;
+    at: number;
+  } | null>(null);
+  const choosable = Boolean(slash) && target === null && !carrying && !answer;
+  if (choosingState && !choosable) setChoosing(null);
+  const choosing = choosable ? choosingState : null;
+  const closeChoices = () => {
+    setChoosing(null);
+    // Its "Pick one" goes with it: nothing is left to pick.
+    setHeld(null);
+  };
+  const pickChoice = (choice: DispatchChoice) => {
+    if (!choosing || !slash) return;
+    setChoosing(null);
+    // The same gate a typed command passes, now, not when it was typed.
+    const refusal = slashRefusal(choosing.command, slash.gate, {
+      files: staged.files.length,
+      replying: false,
+    });
+    if (refusal) {
+      setHeld(refusal);
+      return;
+    }
+    runSlash(choosing.command, choice.args);
+  };
+
   // A command on its way: the box cleared as it went, and comes back with
   // why if it didn't run while the box is still empty.
   const slashOut = useRef(false);
@@ -708,19 +755,32 @@ export function Composer({
     const words = text;
     const picks = mention.heldPicks();
     setHeld(null);
+    setChoosing(null);
     setSaid(null);
     onDraftChange("");
     mention.clearPicks();
     draftNow.current = "";
     void slash
       .run(command, args)
-      .then((failure) => {
-        if (failure === null) return;
+      .then((answer) => {
+        if (answer === null) return;
         if (mounted.current && draftNow.current === "") {
           onDraftChange(words);
           mention.restorePicks(picks);
-          setHeld(failure);
-        } else toast({ line: failure, track: "composer: failure" });
+          setHeld(answer.failure);
+          if (answer.choices) {
+            setChoosing({ command, choices: answer.choices, at: 0 });
+          }
+        } else {
+          // Gone on (new words, another conversation): the choices can't
+          // open over a box that isn't theirs, so it says to send it again.
+          toast({
+            line: answer.choices
+              ? SLASH_WORDS.pickAgain(answer.choices.title)
+              : answer.failure,
+            track: "composer: failure",
+          });
+        }
       })
       .finally(() => {
         slashOut.current = false;
@@ -1036,6 +1096,33 @@ export function Composer({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    // A command's choices, while open, have the arrows, Enter and Escape.
+    // Tab closes them and moves on as ever: a pick runs a write, so only
+    // Enter or a click makes one.
+    if (choosing && !event.nativeEvent.isComposing) {
+      const count = choosing.choices.options.length;
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const by = event.key === "ArrowDown" ? 1 : -1;
+        setChoosing({ ...choosing, at: (choosing.at + by + count) % count });
+        return;
+      }
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        const choice = choosing.choices.options[choosing.at];
+        if (choice) pickChoice(choice);
+        return;
+      }
+      if (event.key === "Tab") {
+        closeChoices();
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeChoices();
+        return;
+      }
+    }
     // The `/` list, while open, has the arrows, Enter, Tab and Escape.
     if (slashOpen && !event.nativeEvent.isComposing) {
       const step = (by: number) =>
@@ -1245,7 +1332,14 @@ export function Composer({
         dragging ? "fr:border-control-mark" : "fr:border-field-edge",
       )}
     >
-      {slashOpen ? (
+      {choosing ? (
+        <SlashChoiceList
+          id={choiceListId}
+          choices={choosing.choices}
+          current={choosing.at}
+          onPick={pickChoice}
+        />
+      ) : slashOpen ? (
         <SlashList
           id={slashListId}
           rows={slashRows}
@@ -1325,14 +1419,22 @@ export function Composer({
             {...mention.fieldProps}
             aria-autocomplete="list"
             aria-controls={
-              slashOpen ? slashListId : mention.open ? mentionListId : undefined
+              choosing
+                ? choiceListId
+                : slashOpen
+                  ? slashListId
+                  : mention.open
+                    ? mentionListId
+                    : undefined
             }
             aria-activedescendant={
-              slashOpen && slashRows[slashAt]
-                ? slashOptionId(slashListId, slashRows[slashAt])
-                : mention.activeRow
-                  ? mentionOptionId(mentionListId, mention.activeRow)
-                  : undefined
+              choosing
+                ? slashChoiceId(choiceListId, choosing.at)
+                : slashOpen && slashRows[slashAt]
+                  ? slashOptionId(slashListId, slashRows[slashAt])
+                  : mention.activeRow
+                    ? mentionOptionId(mentionListId, mention.activeRow)
+                    : undefined
             }
             onKeyDown={onKeyDown}
             onPaste={onPaste}
