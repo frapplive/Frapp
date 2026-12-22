@@ -227,7 +227,7 @@ No board draws another member's away face, so the fade is ours. Your own row at 
 ### StatusSymbol
 
 Status is a symbol, and its word shows under the pointer, on focus or on a tap (principle 7).
-There are five statuses on four symbols: late and waiting share the yellow clock and are told apart by the word.
+Late and waiting share the yellow clock and are told apart by the word; two yellow overlapping circles say someone else on the list may be this person (#5985).
 Never a text pill for a status, and the same status is the same symbol on both apps (P6.2).
 
 ### StatusMark

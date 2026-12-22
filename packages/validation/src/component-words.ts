@@ -10,9 +10,10 @@
  */
 
 /**
- * The five statuses a status symbol draws, on four glyphs: late is the same
- * yellow clock as waiting, and the word tells them apart (principle 7 and its
- * 2026-12-01 note; rulebook § 5).
+ * The statuses a status symbol draws. Late is the same yellow clock as
+ * waiting, and the word tells them apart (principle 7 and its 2026-12-01
+ * note; rulebook § 5). A duplicate is two overlapping circles: someone else
+ * on the list may be this person (#5985).
  */
 export const STATUS_SYMBOLS = [
   "done",
@@ -20,6 +21,7 @@ export const STATUS_SYMBOLS = [
   "late",
   "excused",
   "absent",
+  "duplicate",
 ] as const;
 
 export type StatusSymbolName = (typeof STATUS_SYMBOLS)[number];
@@ -35,6 +37,7 @@ export const STATUS_WORDS: Readonly<Record<StatusSymbolName, string>> = {
   late: "Late",
   excused: "Excused",
   absent: "Absent",
+  duplicate: "Possible duplicate",
 };
 
 /**

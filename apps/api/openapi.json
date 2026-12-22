@@ -48515,6 +48515,12 @@
             "type": "string",
             "nullable": true
           },
+          "possible_duplicate_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The other prospect of the same name, one added by hand and one from the sign-up form, until a member merges them or says they are different people (`/v1/rush/candidates/{id}/form/namesake`). Null for everyone else."
+          },
           "bid_state": {
             "type": "string",
             "enum": [
@@ -48617,6 +48623,7 @@
           "follow_up_note",
           "follow_up_user_id",
           "follow_up_user_name",
+          "possible_duplicate_id",
           "bid_state",
           "bid_extended_at",
           "bid_extended_by_name",
