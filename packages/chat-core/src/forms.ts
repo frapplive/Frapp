@@ -530,7 +530,9 @@ export async function fetchOwnFormResponse(
     { params: { path: { messageId } } },
   );
   if (error || !data) {
-    throw new Error(serverMessageOf(error) ?? "Couldn't load your answers");
+    throw new Error(serverMessageOf(error) ?? "Couldn't load your answers", {
+      cause: error,
+    });
   }
   return data.response ?? null;
 }
@@ -551,7 +553,9 @@ export async function saveFormResponse(
     { params: { path: { messageId } }, body: { answers } },
   );
   if (error || !data) {
-    throw new Error(serverMessageOf(error) ?? "Couldn't send your answers");
+    throw new Error(serverMessageOf(error) ?? "Couldn't send your answers", {
+      cause: error,
+    });
   }
   return data;
 }

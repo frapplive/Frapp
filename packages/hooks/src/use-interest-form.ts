@@ -201,7 +201,7 @@ function useCandidateFormDecision(
 /** An `interest_form.*` refusal keeps its sentence through `errorCopy`. */
 function forMembers(error: unknown): unknown {
   const sentence = interestFormRefusal(error);
-  return sentence ? new MemberFacingError(sentence) : error;
+  return sentence ? new MemberFacingError(sentence, { cause: error }) : error;
 }
 
 /**

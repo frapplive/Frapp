@@ -25,6 +25,7 @@ import {
   storageRefusalStatus,
   UPLOAD_REJECTED_COPY,
 } from "@repo/hooks/put-signed-upload";
+import { recordUploadFailure } from "@repo/hooks/upload-record";
 import {
   AVATAR_MAX_EDGE,
   MAX_UPLOAD_LABEL,
@@ -850,6 +851,7 @@ async function uploadPickedImageUntracked(
       },
     };
   } catch (err) {
+    recordUploadFailure(err);
     const retryable = canRetryUpload(err);
     // A PUT the bucket will never take says why; any other failed one reads
     // as this upload's own sentence.
