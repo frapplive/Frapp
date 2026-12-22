@@ -22,13 +22,14 @@
 // Unit tests: scripts/ci/__tests__/restore-newest-backup.test.mjs.
 
 import { spawnSync } from "node:child_process";
-import { appendFileSync, createReadStream, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { appendFileSync, createReadStream, mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { createGunzip } from "node:zlib";
 
-import { readDump } from "../lib/dump-fit.mjs";
+import { dumpLines, readDump } from "../lib/dump-fit.mjs";
+import { readLocalMigrations } from "./check-migration-drift.mjs";
+import { partitionMigrations } from "./check-migration-replay.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -52,38 +53,35 @@ export function newestLabel(listing) {
     .at(-1);
 }
 
-/**
- * Which migration files the stack must not have, and which versions of the
- * dump no file has.
- */
-export function matchMigrations(files, dumpVersions) {
-  const wanted = new Set(dumpVersions);
-  const versionOf = (file) => file.split("_")[0];
-  const have = new Set(files.map(versionOf));
-  return {
-    newer: files.filter((file) => !wanted.has(versionOf(file))),
-    missing: [...wanted].filter((version) => !have.has(version)),
-  };
-}
+const OWN_LINE = /^(==> | {4}\S|Error: |::warning::| {2}only in (dump|target): [0-9 ]*$)/;
+// The Postgres messages shown whole: each names an object and quotes no value.
+const NAMES_ONLY = new RegExp(
+  '^(?:(?:duplicate key value|new row for relation "\\w+"|null value in column "\\w+" of relation "\\w+"|' +
+    'insert or update on table "\\w+") violates [a-z -]*constraint(?: "\\w+")?|' +
+    '[a-z]+ "[\\w.]+"(?: of relation "\\w+")? does not exist|permission denied for [a-z]+ \\w+)$',
+);
 
 /**
- * Which lines of db-restore.sh's output may go to a public log. Its own lines
- * carry no data. A Postgres ERROR line names what failed, and is cut before a
- * value it goes on to quote. DETAIL and CONTEXT quote the row, so everything
- * else is held back.
+ * What of db-restore.sh's output may go to a public log: the script's own
+ * lines, up to the first Postgres error, and that error's place and message
+ * when the message is one that can't quote a value. Everything after it is
+ * held back whatever it looks like, because DETAIL prints the failing row with
+ * its line breaks, so a member's text can start a line of its own.
  */
-export function safeLoadLines(output) {
-  const shown = [];
+export function safeLoadLines(stdout, stderr) {
+  const shown = stdout.split("\n").filter((line) => OWN_LINE.test(line));
+  const lines = stderr.split("\n").filter((line) => line.trim() !== "");
   let held = 0;
-  for (const line of output.split("\n")) {
-    if (line.trim() === "") continue;
-    if (/^(==> | {4}\S|Error: |::warning::| {2}only in (dump|target): [0-9 ]*$)/.test(line)) {
-      shown.push(line);
-    } else if (/^(psql:[^ ]*:\d+: )?ERROR: /.test(line)) {
-      shown.push(line.replace(/: ".*$/, ': "(value not shown)"'));
-    } else {
-      held += 1;
+  for (const [i, line] of lines.entries()) {
+    const postgres = /^(psql:[^ ]*:\d+: )?(ERROR|FATAL|psql):\s*/.exec(line);
+    if (postgres) {
+      const message = line.slice(postgres[0].length);
+      shown.push(`${postgres[1] ?? ""}${postgres[2]}: ${NAMES_ONLY.test(message) ? message : "(message not shown)"}`);
+      held += lines.length - i - 1;
+      break;
     }
+    if (OWN_LINE.test(line)) shown.push(line);
+    else held += 1;
   }
   return { shown, held };
 }
@@ -162,29 +160,38 @@ function match(dir) {
   const versions = ledger.stdout.split("\n").filter(Boolean);
   if (ledger.status !== 0 || versions.length === 0) fail("The dump's applied migrations could not be read.");
   const migrations = join(ROOT, "supabase/migrations");
-  const files = readdirSync(migrations).filter((file) => file.endsWith(".sql"));
-  const { newer, missing } = matchMigrations(files, versions);
-  if (missing.length > 0) {
-    fail(`The dump was taken under migrations this checkout does not have: ${missing.join(" ")}`);
+  const { pending, foreign } = partitionMigrations({
+    local: readLocalMigrations(migrations),
+    applied: versions.map((version) => ({ version })),
+  });
+  if (foreign.length > 0) {
+    fail(`The dump was taken under migrations this checkout does not have: ${foreign.map((m) => m.version).join(" ")}`);
   }
-  for (const file of newer) rmSync(join(migrations, file));
-  console.log(`The stack will have the dump's ${versions.length} migrations (${newer.length} newer left out).`);
+  for (const { file } of pending) rmSync(join(migrations, file));
+  console.log(`The stack will have the dump's ${versions.length} migrations (${pending.length} newer left out).`);
 }
 
 async function restore(dir) {
+  // The dump carries production's API address, and a scheduled job here calls
+  // it when something is due. Stop the stack's jobs before the rows arrive.
+  const jobs = run("psql", [
+    LOCAL_DB, "--no-psqlrc", "-q", "-v", "ON_ERROR_STOP=1", "-c",
+    "do $$ begin if to_regclass('cron.job') is not null then perform cron.unschedule(jobid) from cron.job; end if; end $$",
+  ]);
+  if (jobs.status !== 0) fail("The throwaway stack's scheduled jobs could not be stopped, so nothing was loaded.");
   const load = run("bash", [
     join(ROOT, "scripts/db-restore.sh"),
     "--backup-dir", dir,
     "--db-url", LOCAL_DB,
     "--data-only",
   ]);
-  const { shown, held } = safeLoadLines(`${load.stdout}\n${load.stderr}`);
+  const { shown, held } = safeLoadLines(load.stdout, load.stderr);
   for (const line of shown) console.log(line);
   if (held > 0) console.log(`(${held} line(s) of the load's output are not shown, because they can quote a row.)`);
   if (load.status !== 0) fail("The backup did not restore. The lines above say where it stopped.");
 
   const { tables: dumped } = await readDump(
-    createInterface({ input: createReadStream(join(dir, "data.sql.gz")).pipe(createGunzip()), crlfDelay: Infinity }),
+    dumpLines(createReadStream(join(dir, "data.sql.gz")).pipe(createGunzip())),
   );
   const schemas = [...new Set([...dumped.keys()].map((table) => table.split(".")[0]))];
   const counted = run("psql", [

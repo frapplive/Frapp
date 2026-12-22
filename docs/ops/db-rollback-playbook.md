@@ -543,9 +543,8 @@ acting. Read the job's `::error::` line and match it:
   destination is new on purpose (the separate production bucket, say), re-run
   with **`storage_new_destination`** set to that environment
   (`STORAGE_BACKUP_NEW_DESTINATION=true` locally). It starts or adopts the
-  mirror there and records the new destination. While production reads its
-  destination from Infisical `staging`, a change to that bucket moves both
-  mirrors: set it to `both`.
+  mirror there and records the new destination. Set it to `both` only when the
+  bucket changed in both environments' Infisical.
 - **"The manifest at … is unreadable".** The index itself is corrupt. No re-run
   input gets past this, on purpose: backing up over it would lose every
   tombstone it records. Replace `<prefix>/manifest.json` with a good copy if

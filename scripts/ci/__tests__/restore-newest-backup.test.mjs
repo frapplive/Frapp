@@ -10,7 +10,6 @@ import { fileURLToPath } from "node:url";
 
 import {
   compareCounts,
-  matchMigrations,
   newestLabel,
   readCounts,
   safeLoadLines,
@@ -30,13 +29,6 @@ describe("restore-newest-backup.mjs", () => {
     assert.equal(newestLabel("                           PRE zz-notes/\n"), undefined);
   });
 
-  it("leaves out newer migrations and names the ones the checkout lacks", () => {
-    assert.deepEqual(
-      matchMigrations(["20260101000000_a.sql", "20260102000000_b.sql"], ["20260101000000", "20260103000000"]),
-      { newer: ["20260102000000_b.sql"], missing: ["20260103000000"] },
-    );
-  });
-
   it("refuses to delete migrations outside an Actions runner", () => {
     const { status, stderr } = spawnSync("node", [SCRIPT, "match", "/nonexistent"], {
       encoding: "utf8",
@@ -46,22 +38,40 @@ describe("restore-newest-backup.mjs", () => {
     assert.match(stderr, /only on an Actions runner/);
   });
 
-  it("never shows a row", () => {
+  it("never shows a row, even one whose text breaks into lines like the script's own", () => {
     const { shown, held } = safeLoadLines(
+      "==> Restoring data\n    emptying 3 target tables before the load\n",
       [
-        "==> Verifying checksums against manifest.json",
-        "    roles: ok",
-        'psql:/tmp/x.sql:9: ERROR:  duplicate key value violates unique constraint "users_pkey"',
-        "DETAIL:  Key (email)=(member@example.com) already exists.",
-        'psql:/tmp/x.sql:12: ERROR:  invalid input syntax for type uuid: "member@example.com"',
-        "CONTEXT:  COPY users, line 1, column id: \"member@example.com\"",
-        "member@example.com\tMember",
+        "::warning::no manifest.json",
+        'psql:/tmp/x.sql:9: ERROR:  new row for relation "tasks" violates check constraint "tasks_title_check"',
+        "DETAIL:  Failing row contains (1, Dues",
+        "    call member@example.com",
+        "==> member@example.com",
+        "ERROR:  member@example.com",
+        "Error: member@example.com, null).",
       ].join("\n"),
     );
-    assert.equal(held, 3);
-    assert.equal(shown.length, 4);
-    assert.match(shown[2], /users_pkey/);
-    assert.doesNotMatch(shown.join("\n"), /member@/);
+    assert.deepEqual(shown, [
+      "==> Restoring data",
+      "    emptying 3 target tables before the load",
+      "::warning::no manifest.json",
+      'psql:/tmp/x.sql:9: ERROR: new row for relation "tasks" violates check constraint "tasks_title_check"',
+    ]);
+    assert.equal(held, 5);
+  });
+
+  it("shows an error's place but not a message that can quote a value", () => {
+    for (const message of [
+      'value "5551234567" is out of range for type integer',
+      'invalid input syntax for type uuid: "member@example.com"',
+      'invalid input syntax for type integer: "a\u2028member@example.com',
+      'invalid input syntax for type integer: "member@example.com does not exist',
+      "extra data after last expected column",
+    ]) {
+      assert.deepEqual(safeLoadLines("", `psql:/tmp/x.sql:12: ERROR:  ${message}\n    member@example.com`).shown, [
+        "psql:/tmp/x.sql:12: ERROR: (message not shown)",
+      ]);
+    }
   });
 
   it("compares every table with the dump, and leaves the ledger out", () => {
