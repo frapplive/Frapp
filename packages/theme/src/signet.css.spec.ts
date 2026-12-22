@@ -324,10 +324,10 @@ describe("the complete-colour guard rejects invalid color-mix values", () => {
 });
 
 describe("the derived accent steps track the slot rather than restating it", () => {
-  // components.md §3 names two states the engine emits no role for. They are
-  // mixes of the live slot on purpose: the failure this guards against is
-  // someone "simplifying" them to fixed hexes, which would silently pin every
-  // chapter's hover and pressed states to the house gold.
+  // A button has two states the engine emits no role for. They are mixes of the
+  // live slot on purpose: the failure this guards against is someone
+  // "simplifying" them to fixed hexes, which would silently pin every chapter's
+  // hover and pressed states to the house gold.
   it.each(["--primary-pressed", "--accent-subtle-hover"])(
     "%s is a color-mix of tokens, not a fixed value",
     (token) => {
@@ -457,7 +457,7 @@ describe("the fixed families cannot be wired to the accent slot", () => {
     "--info-tint",
     // A card-filled control's hover is a neutral lift above the ladder, the
     // same in every chapter: the Secondary button sits on error surfaces,
-    // where components.md §10 bars the chapter accent (#1220).
+    // which never take the chapter accent (#1220).
     "--card-hover",
     "--gold-house",
     "--gold-on-house",

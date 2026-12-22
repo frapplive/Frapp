@@ -415,8 +415,7 @@ function isFinalOutboxRow(row: OutboxRow): boolean {
 
 /**
  * What a member reads for a 429. The API's throttler sends the same sentence
- * (`THROTTLED_MESSAGE`); `spec/ui/design-system/writing.md` § Rate limited
- * (global) owns the copy.
+ * (`THROTTLED_MESSAGE`).
  */
 export const RATE_LIMITED_COPY =
   "Too many requests in a short time. Wait a minute, then try again.";

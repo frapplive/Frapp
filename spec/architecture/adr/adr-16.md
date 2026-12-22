@@ -281,6 +281,8 @@ nothing. The owner is also short on weekly usage.
    runs every week and Docs Upkeep only on the first Wednesday of the month, still in the one
    weekly slot. The alternation had left the code with two cleanup runs a month while four people
    merged daily ([`weekly-upkeep`](../../../.claude/skills/weekly-upkeep/SKILL.md)).
+   *Changed 2026-12-22:* the docs sweep is gone and every week runs the Hygiene Scan. Paul asked
+   on 2026-12-20 to minimize the docs framework, with no forced updates.
 
 They are created by an agent as scheduled tasks bound to a Frapp project thread, not in the
 Routines UI, so each fire resumes that thread's session and posts to the owner there, and an agent

@@ -34,14 +34,13 @@ import { useRaisedSurfaces } from "@/lib/surfaces";
 /**
  * The skeleton / empty / error family, in one place.
  *
- * `spec/ui/design-system/components.md` §10 specs these as one family that is
- * "clearly distinct at a glance", and `spec/ui/mobile/README.md` requires every
- * screen to ship all three — but until now no screen had a shared
- * implementation to reach for, so five of them grew their own byte-identical
- * `stateBlock` / `stateTitle` / `stateBody` / `retryButton` style blocks. That
- * duplication is why the drawn anatomy was never built (no icon tile, no
- * semantic error border) and why the retry button drifted below the 44pt
- * minimum in the newest copies.
+ * These are one family whose members are told apart at a glance, and
+ * `spec/ui/design-system/README.md` §4 requires every screen to ship all three
+ * — but until now no screen had a shared implementation to reach for, so five
+ * of them grew their own byte-identical `stateBlock` / `stateTitle` /
+ * `stateBody` / `retryButton` style blocks. That duplication is why the drawn
+ * anatomy was never built (no icon tile, no semantic error border) and why the
+ * retry button drifted below the 44pt minimum in the newest copies.
  *
  * Which screens use these is found by searching for the exports, not listed
  * here, because the list changes with every migration. Some screens still
@@ -66,17 +65,16 @@ type StateBlockProps = {
 /**
  * Loading.
  *
- * §10 asks for a content-shaped shimmer — "no spinner-in-a-box". This is
+ * The design is a content-shaped shimmer, never a spinner in a box. This is
  * content-shaped, and its blocks pulse their opacity together
- * ({@link SkeletonPulse}), but it is **not** the shimmer. The specified sweep
- * is a 90° linear gradient, and there is no gradient primitive in this app:
+ * ({@link SkeletonPulse}), but it is **not** the shimmer. The specified sweep is a 90°
+ * linear gradient, and there is no gradient primitive in this app:
  * `expo-linear-gradient` is not a dependency and `package.json` is frozen, so
  * adding one is an integrator PR rather than part of a screen slice. A pulse
- * needs nothing but Reanimated, which is already here, and it is enough to
- * read as loading rather than as a grey card that looks the same on every
- * screen.
+ * needs nothing but Reanimated, which is already here, and it is enough to read
+ * as loading rather than as a grey card that looks the same on every screen.
  *
- * TODO-DESIGN: shimmer sweep per components.md §10 (elevated at 25%/75%,
+ * TODO-DESIGN: shimmer sweep (elevated at 25%/75%,
  * highlight `--skeleton-highlight` at 50%, 260px background-size, 1.4s linear, phase-shared
  * across blocks) once a gradient dependency lands. Nearest pattern used: the
  * neutral blocks at the specified shapes, pulsing together between full and
@@ -86,7 +84,7 @@ type StateBlockProps = {
  * This is the generic card of bars, and it fits only a state that is itself
  * one card (Ask's answer, a sheet's panel). A screen draws its own layout with
  * {@link SkeletonRegion} and {@link SkeletonText} instead, since one card of
- * bars on every screen is exactly what §10 rules out;
+ * bars on every screen is exactly what this avoids;
  * `screen-skeletons.spec.tsx` holds the few places still on it.
  *
  * The card takes the shape of what it turns into, so a screen doesn't change
@@ -96,14 +94,14 @@ type StateBlockProps = {
  * stands in for cards (the next-event card, the Ask answer) or a flush list,
  * `list` where it stands in for a `ListSection`, whose smaller `radius.card`
  * corners it takes. In a sheet the card drops its fill and keeps its edge
- * (components.md §10 "Nested inside a card", #4690), and its bars take the
- * card step instead.
+ * (#4690: `card` one step under the sheet reads as a hole), and its bars take
+ * the card step instead.
  */
 export function SkeletonLines({
   lines = 3,
   tone = "card",
 }: {
-  /** Text rows to draw. Widths cycle through the ~45–70% range §10 specifies. */
+  /** Text rows to draw. Widths cycle through the ~45–70% range. */
   lines?: number;
   /** The tone of what the skeleton turns into: `card` cards, or a `list` (`ListSection`). */
   tone?: "card" | "list";
@@ -297,12 +295,12 @@ function PulsedBlock({
  * A screen's loading state drawn as its own layout: one node to assistive
  * tech, and one {@link SkeletonPulse} for every block inside it.
  *
- * components.md §10: "the skeleton mirrors the layout it becomes — same
- * blocks, same radii". So a screen doesn't reach for one generic card of bars;
- * it draws its own frames (the row card, the list section, the summary card)
- * from the same styles its loaded rows use, and fills them with
- * {@link SkeletonText} and {@link SkeletonBlock}. The real content then lands
- * in place instead of pushing in under a placeholder of another shape.
+ * The skeleton mirrors the layout it becomes: same blocks, same radii. So a
+ * screen doesn't reach for one generic card of bars; it draws its own frames
+ * (the row card, the list section, the summary card) from the same styles its
+ * loaded rows use, and fills them with {@link SkeletonText} and
+ * {@link SkeletonBlock}. The real content then lands in place instead of pushing in
+ * under a placeholder of another shape.
  *
  * `label` says what is loading ("Loading events"), so a screen reader hears
  * more than "Loading". `style` is the region's own layout, usually
@@ -413,9 +411,9 @@ function useScreenInView(): boolean {
 }
 
 /**
- * Error — the one surface allowed a semantic border (§10). Never takes the
- * chapter accent: a chapter's colour saying "something failed" is exactly the
- * confusion the semantic palette exists to prevent.
+ * Error — the one surface allowed a semantic border. Never takes the chapter
+ * accent: a chapter's colour saying "something failed" is exactly the confusion
+ * the semantic palette exists to prevent.
  */
 export function ErrorState({
   title,
@@ -468,7 +466,7 @@ export function ErrorState({
 
 /**
  * The one button a state offers: the error card's retry and an empty
- * screen's first action (`place-empty-state.tsx`). §10 gives the family one
+ * screen's first action (`place-empty-state.tsx`). The family has one
  * anatomy, so the geometry lives here once: sized to its label (rulebook § 7),
  * the 44pt minimum, a neutral input-step edge.
  */
@@ -532,10 +530,10 @@ export function NoChapterState({ noun }: { noun: string }) {
 function createStyles(tokens: SignetTokens) {
   return StyleSheet.create({
     // The fill is the card step for where the state is drawn
-    // (`useRaisedSurfaces`): §10 specs a state that replaces a screen as a
-    // card, and on the phone a card is one step above the page (#4682). In a
-    // sheet the state drops its fill and keeps the hairline (§10 "Nested
-    // inside a card", #4690): `card` one step under the sheet reads as a hole.
+    // (`useRaisedSurfaces`): a state that replaces a screen is a card, and on
+    // the phone a card is one step above the page (#4682). In a sheet the state
+    // drops its fill and keeps the hairline (#4690): `card` one step under the
+    // sheet reads as a hole.
     card: {
       borderRadius: tokens.radius.cardLarge,
       borderWidth: 1,
@@ -559,7 +557,7 @@ function createStyles(tokens: SignetTokens) {
       borderRadius: tokens.radius.card,
       alignItems: "center",
       justifyContent: "center",
-      // `tint`'s default alpha is 0.13, which is the danger fill §10 specifies.
+      // `tint`'s default alpha is 0.13, which is the danger fill.
       backgroundColor: tint(tokens.color.semantic.destructive),
     },
     errorGlyph: {
@@ -575,14 +573,13 @@ function createStyles(tokens: SignetTokens) {
       ...typeRole(tokens.typography.role.body),
       color: tokens.color.text.mutedForeground,
       textAlign: "center",
-      // §10 caps the body at ~220px so it never runs the full card width.
+      // Capped at ~220px so it never runs the full card width.
       maxWidth: 220,
     },
-    // The empty card's CTA and the error card's retry: §10 gives the two cards
-    // the same anatomy, so they share this geometry and differ only in colour
-    // (`retry` here). §10
-    // sets the button 14px below the body; the card's 8pt gap plus `xs` makes
-    // 12, the nearest the spacing scale reaches.
+    // The empty card's CTA and the error card's retry: the two cards have the
+    // same anatomy, so they share this geometry and differ only in colour
+    // (`retry` here). The design sets the button 14px below the body; the
+    // card's 8pt gap plus `xs` makes 12, the nearest the spacing scale reaches.
     stateButton: {
       marginTop: tokens.spacing.xs,
       minHeight: tokens.touch.minimum,
@@ -607,7 +604,7 @@ function createStyles(tokens: SignetTokens) {
       gap: tokens.spacing.sm,
     },
     skeletonBlock: {
-      // TODO-DESIGN: §10 specifies radius 6 for skeleton text lines. `chip` (8)
+      // TODO-DESIGN: the design is radius 6 for skeleton text lines. `chip` (8)
       // is the nearest token; a raw 6 would be a hard-coded value, which
       // foundations.md bans.
       // Its fill is the step above a card where it is drawn

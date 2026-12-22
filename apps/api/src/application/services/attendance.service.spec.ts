@@ -1747,8 +1747,8 @@ describe('AttendanceService', () => {
 
   // ── Check-in geofence (C2 of #937) ──────────────────────────────────
   //
-  // `spec/ui/mobile/patterns.md`: "the check that defeats proxy check-ins is the
-  // server's zone check on the scanner's location". These tests are that claim.
+  // `spec/ui/mobile/patterns.md` § QR check-in: presence is the location check,
+  // not the code, because a code can be forwarded. These tests are that claim.
   describe('Check-in geofence', () => {
     const duringEvent = new Date('2026-02-26T18:30:00.000Z');
 

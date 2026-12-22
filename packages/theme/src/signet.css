@@ -105,14 +105,14 @@
     --warning-foreground: #0A0A0A;
     --destructive: #FF665C;
     --destructive-foreground: #0A0A0A;
-    /* The AA-lifted tone for danger text ON a danger tint, which components.md
-     * §5 sanctions explicitly ("implementations MAY lift the text tone for AA
-     * contrast, but the hue is the fixed semantic") and the reference already
-     * does for success and info (#4BC262, #4C93F8). The tint is the solid hue
-     * at 13% (20% hovered), so text on it needs more than the solid clears on
-     * a plain surface. #FF958A is the same hue lifted once more and holds
-     * 4.63:1 on the 20% hover tint over `--popover`, the worst case; #FF7B72,
-     * its value before the 2026-11-12 surface ladder, fell to 4.11:1 there.
+    /* The AA-lifted tone for danger text ON a danger tint: the text may be
+     * lifted for AA contrast, but the hue stays the fixed semantic. The
+     * reference already does so for success and info (#4BC262, #4C93F8). The tint
+     * is the solid hue at 13% (20% hovered), so text on it needs more than the
+     * solid clears on a plain surface. #FF958A is the same hue lifted once more
+     * and holds 4.63:1 on the 20% hover tint over `--popover`, the worst case;
+     * #FF7B72, its value before the 2026-11-12 surface ladder, fell to 4.11:1
+     * there.
      * The solid `--destructive` stays the fill and the border. */
     --destructive-text: #FF958A;
     /* The §5 tint recipe as tokens (#2376): the fixed semantic hue at 13%
@@ -137,7 +137,7 @@
     --info-tint: rgba(47, 129, 247, 0.13);
     --info: #2F81F7;
     --info-foreground: #0A0A0A;
-    /* The same AA lift components.md §5 sanctions for danger, applied to info
+    /* The same AA lift as danger's, applied to info
      * for the same reason: solid `--info` is under the 4.5:1 gate as text on
      * --card and --popover. #4C93F8 was the reference's own lifted info tone.
      * The 2026-11-12 surface ladder (#3826) took it to 4.23:1 on --popover and
@@ -153,12 +153,11 @@
     --mention: #E5484D;
     --mention-foreground: #FFFFFF;
     /* The in-body mention chip — the "you were addressed" treatment *inside* a
-     * message body, which components.md §11 carried as a TODO-DESIGN until
-     * this pair settled it. NOT the mention red above, and deliberately: that
-     * token is a badge fill carrying white text, and foundations §5 states
-     * outright that "a future surface that renders mention red **as text** needs
-     * a lifted tone first; it does not have one today". This one does render as
-     * text, so it takes the amber the Design bar chose instead.
+     * message body. NOT the mention red above, and deliberately: that token is
+     * a badge fill carrying white text, and foundations §5 states outright that
+     * "a future surface that renders mention red **as text** needs a lifted
+     * tone first; it does not have one today". This one does render as text, so
+     * it takes the amber the Design bar chose instead.
      *
      * **Opaque, where §5's tint recipe would use 13% alpha.** A chat mention
      * sits on the row, which is `--background` at rest and `--surface-1` while
@@ -199,16 +198,14 @@
      * Chapter-accent tints are a different thing: `--accent-subtle`. */
 
     /* `--card-hover` is the hover of a card-filled control: the
-     * Secondary button (components.md §3) and a card-filled row or tile.
-     * It sits ABOVE the top of the ladder, so it stays distinct from
-     * every step a control can sit on, a dialog included, where the old
-     * elevated-step hover was the dialog's own fill. An opaque literal
-     * rather than a white alpha (which composites over the container, so
-     * on `--background` it landed on the card rest fill) or a
-     * `color-mix()` (which has a browser floor). It is not an elevation
-     * step: elevation is still the four steps above. Since 2026-11-09 it
-     * is also the quiet fill under text where `--muted` used to be one
-     * (components.md §1).
+     * Secondary button and a card-filled row or tile. It sits ABOVE the top of
+     * the ladder, so it stays distinct from every step a control can sit on, a
+     * dialog included, where the old elevated-step hover was the dialog's own
+     * fill. An opaque literal rather than a white alpha (which composites over
+     * the container, so on `--background` it landed on the card rest fill) or a
+     * `color-mix()` (which has a browser floor). It is not an elevation step:
+     * elevation is still the four steps above. Since 2026-11-09 it is also the
+     * quiet fill under text where `--muted` used to be one.
      *
      * It is the lowest step still perceptible (1.15:1,
      * `INDISTINGUISHABLE`) over `--popover` in `--popover`'s own violet
@@ -236,24 +233,23 @@
     --accent-border: #5F522C;
     --accent-text: #E7C86B;
 
-    /* ── Derived accent steps (components.md §3 states) ───────────
+    /* ── Derived accent steps ────────────────────────────────────
      * NOT a second accent source: each is a `color-mix` of the slot
      * above, so a chapter that overrides the slot at runtime moves
      * these with it and nothing has to be re-derived or re-persisted.
-     * They exist because §3's state table names two steps the engine
-     * does not emit — the engine's seven roles are accent 4/7/8/9/10/11
-     * plus the contrast color (accent-engine.md §2).
+     * They exist because a button's states need two steps the engine does not
+     * emit — the engine's seven roles are accent 4/7/8/9/10/11 plus the
+     * contrast color (accent-engine.md §2).
      *
-     * `--primary-pressed` is §3's "fill accent-10 + 8% black overlay".
-     * Unlike the fill and hover it is not held to 3:1, and the label
-     * on it can fall under 4.5:1 (#2604), so it is only ever the
-     * momentary pointer-down shade, never a held state
-     * (accent-engine.md §8).
-     * `--accent-subtle-hover` is the Tinted hover: 14% of the way from
-     * the subtle step toward accent-7, which lands between two steps
-     * rather than on a named one. (Until the 2026-11-12 surface ladder,
-     * #3826, the subtle step was accent-3 and this mix was 22%, which
-     * §3 called accent-4. The engine now takes the subtle step from
+     * `--primary-pressed` is the accent-10 fill under an 8% black overlay.
+     * Unlike the fill and hover it is not held to 3:1, and the label on it can
+     * fall under 4.5:1 (#2604), so it is only ever the momentary pointer-down
+     * shade, never a held state (accent-engine.md §8). `--accent-subtle-hover`
+     * is the Tinted hover: 14% of the way from the subtle step toward accent-7,
+     * which lands between two steps rather than on a named one. (Until the
+     * 2026-11-12 surface ladder,
+     * #3826, the subtle step was accent-3 and this mix was 22%, about
+     * accent-4. The engine now takes the subtle step from
      * accent-4 itself, and a lighter hover would put a hovered mention
      * row's role-coloured names and timestamp under AA.)
      * Both are stated as approximations here rather than pretending
@@ -286,7 +282,7 @@
     --radius-xl: 16px;
     --radius-2xl: 20px;
 
-    /* ── Skeleton shimmer highlight (components.md §10) ───────────
+    /* ── Skeleton shimmer highlight ──────────────────────────────
      * The one neutral above the ladder's top step, used only by the
      * shimmer sweep below. Neutral by rule: skeletons are never
      * accent and never semantic.
@@ -548,12 +544,11 @@
 
 @layer components {
   /*
-   * Skeleton shimmer — components.md §10, verbatim: a 90° gradient of the
-   * elevated step at 25%/75% with the highlight neutral at 50%, sized 260px
-   * and swept 1.4s linear. It is one class rather than a Tailwind utility
-   * chain so the phase is shared across every block on a surface, which is
-   * what makes a multi-block skeleton read as one sheet of content rather
-   * than as N independently pulsing rectangles.
+   * Skeleton shimmer: a 90° gradient of the elevated step at 25%/75% with the
+   * highlight neutral at 50%, sized 260px and swept 1.4s linear. It is one
+   * class rather than a Tailwind utility chain so the phase is shared across
+   * every block on a surface, which is what makes a multi-block skeleton read
+   * as one sheet of content rather than as N independently pulsing rectangles.
    *
    * Reduced motion drops the sweep and holds the gradient's midpoint —
    * README §7 requires reduced-motion compatibility, and a skeleton that

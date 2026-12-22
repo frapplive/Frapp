@@ -1,159 +1,49 @@
 # GitHub Issues as the canonical PM system
 
-Canonical, version-controlled design + policy for Frapp's project management on **GitHub Issues**
-(`frapplive/Frapp`), per **ADR-16** and its GitHub-migration amendment ([`spec/architecture/adr/adr-16.md`](../../spec/architecture/adr/adr-16.md)).
-GitHub Issues is the source of truth for planning and work status.
-
-> **Linear retired 2026-08-08**, because its MCP writes prompted in every cloud session; evidence and
-> the FRA-→#N mapping are in [#680](https://github.com/pdcarlson/Frapp/issues/680). #680 closed on
-> 2026-09-30 with its owner wind-down untracked, not done: nothing records Linear's GitHub
-> integration as disconnected, so disconnect it before any Linear-side cleanup, or a Linear close can
-> sync onto and close a real GitHub issue.
-
----
+The rules for the tracker: what an issue's state, labels and text mean, how to file one, and what a routine may change. The old text is in Git history at `89bcc2a`.
 
 ## The model
 
-```
-GitHub Issues (canonical: planning, status, Triage intake)
-   ▲ Claude Code (web, interactive `/next` path) via the harness's GitHub tools
-   ▲ Claude scheduled tasks (live scheduled path)
-   ▲ PRs close work natively (Fixes #N on merge)
-```
-
-- **GitHub Issues is canonical** for what to work on and its status. There is **no fallback
-  tracker** — if no GitHub route works
-  ([`agent-infra.md` § GitHub access policy](agent-infra.md#github-access-policy)), `/next` and the
-  routines stop rather than guessing.
-- **All issues are opened on GitHub with the `triage` label.** Never in Linear (retired), never in
-  a scratch file. A person's own ask can skip it, as § Triage is the intake (below) says. Two other carve-outs,
-  neither of them work:
-  - **`routine-state`** infrastructure issues (e.g. the "PR Follow-ups — Human Action List"
-    tracking issue) carry `routine-state` instead, and `/next` and the routines skip them as work.
-  - **`incident`** issues are the watchdogs' live alerts (`scripts/ci/lib/alert-issue.mjs`), filed
-    by CI and assigned to the owner. `/next` never claims one, in any mode, because it closes itself
-    when the fault is fixed. What agents may do with one:
-    [`alert-routing.md` § Escalation](../ops/alert-routing.md#escalation).
-- **Work is closed by the PR that does it** (`Fixes #N` in the PR **body** — native GitHub
-  close-on-merge, one line per issue the PR closes; GitHub ignores closing keywords in the PR
-  *title*, so the body is load-bearing). GitHub matches the closing keywords (`close` /
-  `closes` / `closed`, `fix` / `fixes` / `fixed`, `resolve` / `resolves` / `resolved`) next to
-  `#N` even when the sentence is a negation. Do not write `Does not close #N`, `will not fix
-  #N`, or `does not resolve #N`. Only write those verbs next to an issue number when the PR
-  should complete that issue. Safe leftover wording names the
-  leftover work and the numbers without those verbs — for example, "Leaves store-name, domain,
-  and USPTO on their own issues (1829, 1843, 1901)." Incidents: #1829 completed by #1900,
-  #1843 by #1899; both were reopened because the leftover decision had not happened. GitHub
-  also honours `Fixes` **only on merge into the default branch** (#962) — that is issue-close
-  semantics when the code still reaches `main` via a parent. Squash-merging a PR whose base is
-  a feature branch is a **different, worse bug**: CI never runs (`pull_request.branches` is
-  `[main]`) and the work never reaches `main` even though GitHub shows MERGED.
-  Playbook: [`pr-babysitting.md`](pr-babysitting.md#ci-branch-filters-a-pr-runs-ci-only-against-main)
-  (incidents #1120, #1123–#1125). Agents may also close an issue directly when it's done,
-  obsolete, or a duplicate — see the state table below.
-- **Epics are parent issues with native sub-issues** (`sub_issue_write` /
-  `issue_read get_sub_issues`). Linear Projects are retired; `project:<slug>` labels may be used
-  ad hoc, sparingly, but are not a provisioned taxonomy.
-- **Triage is the intake.** New work — human-filed, `/next` follow-ups, curator suggestions —
-  is born with the `triage` label and is accepted into the Backlog (label removed, priority set)
-  before `/next` will auto-start it. One carve-out: a `/next` run that fixes a defect it discovered
-  on its own branch may file the issue and claim it in the same breath — record-keeping for work
-  already underway, not auto-starting inbox work. And a human naming an issue (`/next <N>`) is the
-  triage decision, so that run promotes it as it claims it; ranked `/next` still never picks a
-  `triage` item. Likewise, an issue filed for what a person asked for in their own chat can skip
-  Triage and go straight to the Backlog with its priority, set by that chat's session; the
-  conditions are in [`AGENTS.md` § Work tracking](../../AGENTS.md#work-tracking) (Paul,
-  2026-11-09).
-
-### How agents reach the tracker
-
-| Actor | Reaches GitHub Issues via | Notes |
-| --- | --- | --- |
-| **Claude Code** (web) | The harness's GitHub tools (the GitHub MCP or `gh api`) | Access policy lives in [`agent-infra.md` § GitHub access policy](agent-infra.md#github-access-policy). If no GitHub route works, tracker work **stops and reports** — no scratch file, no fallback tracker. |
-| **Claude scheduled tasks** (scheduled, live) | The same harness GitHub tools — routine sessions run in the same web environment | Stop rules live in [`routines.md` rule 4](routines.md#shared-ownership-boundary-all-routines). |
-| **CI / scripts** | `GITHUB_TOKEN` (or a person's own token on a laptop) — tracker writes inside GitHub Actions only | **Branch protection is never applied from an agent session.** Never the bare `npm run configure:branch-protection` — with no flags it is a **LIVE `PUT`** of the whole protection payload (`scripts/configure-branch-protection.mjs` prints `Mode: LIVE`). Never `npm run configure:branch-protection --dry-run` **without the `--` separator** — npm swallows the flag (reproduced on npm 10.9.7), the script sees zero args, and it **applies**. `:verify` is laptop-only, and *applying* stays a human step with a person's own admin token. Access policy: [`agent-infra.md` § GitHub access policy](agent-infra.md#github-access-policy). |
-
----
+- GitHub Issues on `frapplive/Frapp` is the only tracker ([ADR-16](../../spec/architecture/adr/adr-16.md)). If no GitHub route works, `/next` and the routines stop and report. There is no fallback. Before anyone cleans up the old Linear workspace, disconnect its GitHub integration, because closing an issue there can close the real one here.
+- New work is filed with `triage`, and `/next` won't start it until someone accepts it into the Backlog. Three exceptions:
+  - What a person asked for in their own chat goes straight to the Backlog with a priority: Paul's always, anyone else's when it is ready to build and needs no decision only Paul can make (Paul, 2026-11-09).
+  - A `/next` run may file and claim a defect it found on its own branch.
+  - `/next <N>` on a `triage` issue is the triage decision, so that run promotes the issue as it claims it.
+- `routine-state` issues are the routines' memory and `incident` issues are live alerts. Neither is ever claimed as work. An incident closes itself when the fault is fixed ([`alert-routing.md` § Escalation](../ops/alert-routing.md#escalation)).
+- The pull request that does the work closes the issue, with `Fixes #N` in its body, one line per issue. GitHub ignores the title.
+- Never write a closing verb (`close`, `fix`, `resolve` and their forms) next to an issue number you don't mean to close. "Does not close #N" closes it. Write "Leaves the store name on its own issue (N)" instead.
+- GitHub closes the issue only on a merge into `main`. A pull request merged into another branch closes nothing and ships nothing ([why](pr-babysitting.md#ci-branch-filters-a-pr-runs-ci-only-against-main)).
 
 ## States (labels + native issue state)
 
-GitHub has no workflow states, so the board states are a convention over labels and the native
-open/closed + `state_reason` fields:
-
-| State | Representation |
+| State | How it looks |
 | --- | --- |
-| **Triage** (intake) | open + **`triage`** label |
-| **Backlog** (accepted, ready) | open, no state label. A priority label is the *expected* state (promotion requires setting one), but unprioritized Backlog issues exist (e.g. migrated ones) — `/next` ranks them last and the triage routine's grooming pass is what fixes them; never "fix" one by re-adding `triage` |
-| **In Progress** | open + **`in-progress`** label — a projection of a live `AGENT-CLAIM` comment (the claim protocol in [`next.md`](../../.claude/commands/next.md) is authoritative) |
-| **In Review** | open + **`in-review`** label + a linked open PR that **closes** it. A parent whose open PR only says `Part of #N` stays in Backlog: `/next` releases its claim when that PR opens, and the open PR keeps other sessions off it ([`next.md`](../../.claude/commands/next.md) Phase 4, #2663) |
-| **Done** | closed as **`completed`** (usually by `Fixes #N` on merge). `issue-closed-labels.yml` takes `in-review` and `in-progress` off an issue as it closes. It sees closes by a person or an app (a merge, `issue_write`), not ones a workflow makes with its own `GITHUB_TOKEN`, such as a watchdog closing its `incident` issue |
-| **Canceled** | closed as **`not_planned`** |
-| **Duplicate** | closed as **`duplicate`** with `duplicate_of` naming the canonical issue |
+| Triage | open, `triage` |
+| Backlog | open, no state label. One without a priority is ranked last; give it a priority, don't put `triage` back |
+| In Progress | open, `in-progress`. The live `AGENT-CLAIM` comment is the real claim, and the label only shows it |
+| In Review | open, `in-review`, with an open pull request that closes it. A parent whose pull request only says `Part of #N` stays in the Backlog |
+| Done | closed as `completed` |
+| Canceled | closed as `not_planned` |
+| Duplicate | closed as `duplicate`, naming the original in `duplicate_of` |
 
-**Promotion out of Triage requires setting a priority label** — mirroring Linear's "require
-explicit prioritization" rule. Remove `triage` and add exactly one `P1`–`P4` in the same update.
-
-**`parked` is a hold, not a state.** It sits on top of whatever state an issue is in and changes
-neither that state nor its priority. What it means, what it holds and who sets it:
-[`routines.md` → Label roster](routines.md#label-roster). Since #7035 it also
-holds pull requests: one that carries it, or that names an open issue carrying it, fails a required
-check (the roster's "What it holds").
+- Leaving Triage takes a priority: remove `triage` and add exactly one of `P1` to `P4` in the same update.
+- `issue-closed-labels.yml` removes `in-progress` and `in-review` when an issue closes. It misses a close made by a workflow's own `GITHUB_TOKEN`.
+- `parked` is a hold on top of a state, not a state ([`routines.md` § Label roster](routines.md#label-roster)).
 
 ## Labels and priority (lean taxonomy)
 
-The label roster, with what each label means and the caveats on it, is in
-[`routines.md` → Label roster](routines.md#label-roster). This file links to it rather than
-holding a second copy, because duplicated rosters drift: the two `area:*` lists had drifted apart
-(#1077), and the `scope:production` caveat reached only one of the two copies. The rules below are
-the tracker behaviour built on those labels.
+The labels are listed in [`routines.md` § Label roster](routines.md#label-roster). These are the rules built on them.
 
-**Blocked-by has no native relation.** Express dependencies as a **`Blocked by #N`** line in the
-issue body's meta block. `/next` §1.1 verifies blockers against the repo, not the tracker, before
-honoring them; the triage routine adds/corrects the lines.
-
-**`[human]` items are held by their title, not by `triage`.** The hold rule below keys on the
-`[human]` prefix, but until 2026-08-16 the only thing that actually kept `/next` off them was the
-`triage` label — so any routine or human that promoted one exposed it (#709 was already through).
-`/next` §0.2 now reads the title directly; the label is a convenience. Match the **whole leading
-bracket run**, case-insensitively: `[pr-followup][human] …` (#805, #806, #811–#813, #826) does not
-begin with `[human]`. The `**Human action required — hold in triage` body opener is the third
-recognised form, for items predating the prefix (#908, and #765/#689 which carry no bracket at
-all).
-
-**Epics ARE claimable, deliberately.** `/next` exists to always find an agent useful work, so its
-candidacy filter stays permissive: it excludes only what an agent genuinely cannot do, plus the
-work the owner has deliberately taken off the path (`parked`, #2565). A parent issue is ordinary
-work — an agent picking up an epic and shipping a slice of it is a good outcome, not a failure
-mode, and there is **no epic filter in §0.2**. Do not add one, and do not add an
-`epic` label expecting it to gate anything.
-
-**What is guarded is closing an epic, not claiming one.** The real hazard is a single-slice PR
-carrying `Fixes #<epic>`: the merge closes the parent with its remaining slices unwritten, and
-unlike a claim, a merge is not reversible. So the rule lives at PR-authoring time (`/next` Phase 4):
-
-> `issue_read get` each issue the PR names. When `has_children: true` and any child is still open,
-> write **`Part of #N`** instead of `Fixes #N`. `Fixes` is correct again once
-> `sub_issues_summary` shows `completed >= total`, or when every open child is a member of the
-> same PR.
-
-Gate that on `has_children`, **not** `sub_issues_summary` alone — the summary is documented as
-*optional* and is returned only when children exist (verified 2026-08-16: #426 carries both, #718
-and #947 carry neither), so `total > completed` reads `undefined > undefined` → false when it is
-missing and fails open into the irreversible case.
-
-**Attach an epic's slices as native sub-issues when you file them.** That is what makes the Phase 4
-guard able to see them at all. #718 and #720 are both `[Epic]` with `has_children: false` because
-nobody ever attached their slices — a PR could close either with `Fixes` today and nothing would
-notice. `Blocked by #N` lines remain worth adding on such an epic; §1.1 re-verifies them against
-the repo, so they degrade honestly as slices land.
-
-**Estimates** are an optional **`Estimate: <fibonacci>`** line in the body meta block (0,1,2,3,5,
-8,13,21) — sizing context for `/next`'s batching caps, never a filter or gate.
+- **Blockers.** Write `Blocked by #N` as a line in the issue body. `/next` doesn't read it from a comment.
+- **Human holds.** A `[human]` tag anywhere in the title's leading run of brackets holds an issue from `/next`, in any letter case (`[pr-followup][human]` counts). So does a body that opens with `**Human action required — hold in triage`. The `human` label holds nothing.
+- **Epics can be claimed**, on purpose: shipping one slice of an epic is good work. Don't add an epic filter to `/next`.
+- **Don't close an epic early.** Before writing `Fixes #N`, read the issue. If `has_children` is true and a child is still open, write `Part of #N`, unless this pull request closes every open child. Check `has_children`, not `sub_issues_summary`, which can be missing and then looks like "no children".
+- Attach an epic's slices as native sub-issues when you file them, or that check can't see them.
+- `Estimate: <n>` in the body (0, 1, 2, 3, 5, 8, 13 or 21) is optional sizing for `/next`'s batches, never a filter.
 
 ## Agent briefs (depth / model / ultracode)
 
-Unchanged from the Linear era. An issue's description may carry a machine-readable
-**`### Agent brief`** section:
+An issue body may carry this section, in exactly this form:
 
 ```markdown
 ### Agent brief
@@ -161,469 +51,82 @@ Unchanged from the Linear era. An issue's description may carry a machine-readab
 <optional one line on where the depth should go>
 ```
 
-- **`depth`** — how far past the literal ask to investigate. `skim`: genuinely mechanical;
-  `standard`: well-bounded single-surface work; `deep`: load the subsystem, verify against spec
-  **and** runtime, hunt adjacent defects, widen review. **Default is `deep`** — an absent brief or
-  field means `deep`.
-- **`model`** — suggested tier for the session that picks it up (`fable` for cross-cutting,
-  architectural, security-sensitive, or subtle-correctness work). Advisory, read at spin-up.
-  Sessions default to Opus 5.5, which does about 95% of the work here (owner decision 2026-09-22),
-  so `any` means that default and `fable` marks the minority of issues that warrant Fable.
-  *2026-11-10 (Paul):* the repo sets no default model. Whoever starts a chat picks its model and
-  effort, so read `any` as "no preference"; the field stays advisory.
-- **`ultracode`** — whether multi-agent orchestration likely pays for itself.
+- `depth` is how far past the literal ask to look: `skim` for mechanical work, `standard` for one bounded surface, `deep` for reading the whole subsystem and checking it against the spec and the running app. A missing brief or field means `deep`. It is a floor: `skim` and `standard` never excuse skipping a step or shrinking `/diff-review`.
+- `model` is advice: `fable` for cross-cutting, security-sensitive or subtle work, `any` for no preference. The repo sets no default model (Paul, 2026-11-10).
+- `ultracode` says whether a multi-agent run is likely to pay for itself.
 
-A brief for an agent in another Claude account is a comment, not this section: it opens with the same
-fields and adds the claims to verify and how to report back
-([`agent-handoff.md` § What a brief holds](../guides/agent-handoff.md#what-a-brief-holds)).
-
-**Who writes it:** the curator files every suggestion with a brief; the triage routine backfills
-and corrects briefs on `suggestion`-owned issues only. Human-filed issues get a brief only from a
-human; an absent brief reads as `depth:deep`. **Who reads it:** `/next` reads `depth` as a floor
-it can only raise: `deep` asks for the widest verification and review, while `standard` and `skim`
-never license less than the session's own reading of the work (owner decision 2026-09-30, because
-briefs are mostly agent-written). No step is skipped and `/diff-review` is never shrunk.
+The curator writes a brief on every suggestion, and the triage phase fixes briefs on `suggestion` issues only. A brief for an agent in another Claude account is a comment instead ([`agent-handoff.md`](../guides/agent-handoff.md#what-a-brief-holds)).
 
 ## `/next` (the work-selection command)
 
-[`.claude/commands/next.md`](../../.claude/commands/next.md) is the canonical **procedure**:
-pull the **Backlog** (open, non-`triage`, non-`parked`, unclaimed) ranked by **priority label**
-(P1→P4; unlabeled last), tie-break by lower issue number, drop anything with a live
-`Blocked by #N` (verified against the repo), never auto-start `triage` items, and **stop if no
-GitHub route works** ([`agent-infra.md` § GitHub access policy](agent-infra.md#github-access-policy)).
-It keeps the tracker in sync (`in-progress` on claim, a comment trail,
-the PR link) and opens the PR with `Fixes #N`.
+[`next.md`](../../.claude/commands/next.md) is the procedure: how work is picked, claimed, renewed and released. Where it and this page disagree, this page wins and `next.md` gets fixed.
 
-It stays a **command**, not a skill: `/next` is the user-invocable work-selection entry point.
-Skills are playbooks loaded when relevant. This section is policy. Where they disagree, **this
-document wins** and `next.md` is the bug — fix the command, don't fork policy into it.
-
-- **The claim is a comment; the label is a projection of it.** GitHub has no compare-and-swap —
-  `issue_write` is last-write-wins. Issue comments are append-only and server-timestamped
-  (`created_at`), so the `AGENT-CLAIM` / `AGENT-HEARTBEAT` / `AGENT-RELEASE` protocol carries over
-  from the Linear era unchanged in design. Leases renew by posting a fresh `AGENT-HEARTBEAT`
-  comment (same `claim_id`), never by editing one: liveness is judged on the newest heartbeat's
-  server `created_at`, which an edit leaves where it was.
-- **Claim first, verify second.** Selection and claim happen before expensive verification.
-- **Assignees tell you nothing.** The only evidence of live work is a live claim comment, a branch
-  named in one, or a linked PR.
-- **Leases and leaked claims:** 4-hour lease renewed per heartbeat; expired-lease takeover via
-  `AGENT-RECLAIM`; an `in-progress` issue with no claim comment and no linked PR for 72h is
-  swept back to Backlog (label removed) with an `AGENT-STALE-FLAG`. A `routine-state` or
-  `incident` issue is never reclaimed or stale-flagged: a sweep that finds `in-progress` on one
-  changes nothing and names it in the run report (`/next` §0.7).
-- **Closing:** on merge, `Fixes #N` closes each named issue as `completed` natively — no tool call
-  needed. Where GitHub left such an issue open in review, the Frapp console closes it itself
-  ([`developer-console.md`](../guides/developer-console.md#what-the-console-changes-on-github)). Leftover-issue wording that does not trigger a closer lives in
-  [The model](#the-model). Direct closes use
-  `issue_write` with `state: closed` + the right `state_reason` (`completed` / `not_planned` /
-  `duplicate` + `duplicate_of`).
+An assignee tells you nothing about live work. Only a live claim comment, a branch named in one, or a linked pull request does.
 
 ## Filing an issue (agents)
 
-Everything an agent files (follow-ups from `/next`, curator suggestions, PR-followup harvest):
+[`file-follow-up`](../../.claude/skills/file-follow-up/SKILL.md) is the procedure. The rules that several filers share:
 
-- Born **open + `triage`** (unless it is a person's own ask, § Triage is the intake) with a **priority label** proposed (the triage routine confirms),
-  **`suggestion`** when routine-owned, exactly one **`area:<x>`**.
-- Body: summary · meta block (`Asked by:` naming whose request it is, then `Blocked by #N` / `Estimate:` as applicable) · problem/context with
-  exact `file:line` refs · acceptance criteria (objectively verifiable checkboxes) · an
-  **Agent brief**.
-- **`fp=` dedup markers are the routines' mechanism, per-namespace.** They are **visible lines,
-  not HTML comments** — and they stay that way even though the read that forced the change has
-  recovered, because the defect has flipped four times and a visible line costs nothing (see
-  [Reading a body you intend to rewrite](#reading-a-body-you-intend-to-rewrite-mcp-read-fidelity)).
-  The curator embeds `` `agent-suggestion: v1 fp=<area>/<slug> file=<path>` ``; the PR Follow-ups
-  harvester embeds `` `agent-suggestion: v1 fp=pr-followup/<slug> pr=#<N>` ``; human-action
-  blockers (filed by *any* session, see below) embed
-  `` `agent-suggestion: v1 fp=human/<slug> source=<...>` `` (namespaces partition lifecycle
-  ownership — PR Follow-ups owns both `pr-followup/` and `human/`); Beta Watch embeds
-  `` `agent-suggestion: v1 fp=beta-watch/<source>/<id>` `` and owns `beta-watch/`, except `beta-watch/dev-channel/`, which marks a team member's own ask that no routine re-bodies or closes; the Board Sweep's AI edits review embedded
-  `` `agent-suggestion: v1 fp=ai-edits/<kind>/<source_type>/<signal>` `` until it was retired on 2026-12-14 (#7943); no routine owns `ai-edits/` now, so a person closes those. The `fp=` grammar is unchanged,
-  so existing dedup queries keep working, and **legacy comment-form markers remain valid** — they
-  are stored, and readable again as of 2026-09-05 — but a missing marker still means "unknown",
-  never "absent", because that reading survives the next flip and a re-file does not. Ad-hoc
-  filings (`/next` follow-ups, review deferrals) need no marker.
-- **Search before filing** (`search_issues`, open **and** closed) — refresh a near-match instead
-  of duplicating it. This applies to every filing path, marker or not.
-- **Human-action blockers (owner mandate 2026-08-12):** when an agent has *proven* a step needs
-  the human (environment config, missing credential/account, dashboard-only step, purchase — and
-  no better-provisioned agent session could do it either), it must file the blocker — title
-  **`[human] <imperative action>`**, labels `triage` + `suggestion` + one `area:<x>` + a
-  priority, body opening with `**Human action required — hold in triage; not for /next.**`, plus
-  the attempt, the failure output as proof, the exact steps for the human, and an
-  `fp=human/<slug>` marker. These are never started by `/next` (the title is the hold); after
-  filing they leave Triage for the Backlog under the bucket epic they block (Paul, 2026-12-10,
-  #7651); the PR Follow-ups routine owns the `fp=human/` namespace — it lists every
-  open item on the weekly Human Action List and closes them on proof (which is why `suggestion`
-  is mandatory). Dedup for any filing path must also search `[human]` titles so a held blocker
-  doesn't get a promotable twin. Full playbook:
-  [`.claude/skills/file-follow-up/SKILL.md`](../../.claude/skills/file-follow-up/SKILL.md).
-- **Sourcing a body rewrite from an MCP read is permitted while the fidelity table is green and
-  current** — all three read paths were measured faithful 2026-09-05, and a rewrite you authored
-  yourself was always safe. Re-run the probe before a bulk pass. See
-  [Reading a body you intend to rewrite](#reading-a-body-you-intend-to-rewrite-mcp-read-fidelity)
-  below; it is the canonical statement of that rule and the routines defer to it.
+- Search open and closed issues first, `[human]` titles included, and refresh a near match instead of filing a twin.
+- An issue has a proposed priority, one `area:*` label, and `suggestion` when a routine owns it.
+- A routine's issue carries a visible marker line, so the next run finds it. Never put it in an HTML comment. Older issues have it in one, and that still counts. A missing marker means "unknown", not "not filed".
+
+| Marker | Owner |
+| --- | --- |
+| `` `agent-suggestion: v1 fp=<area>/<slug> file=<path>` `` | issue-curator |
+| `` `agent-suggestion: v1 fp=pr-followup/<slug> pr=#<N>` `` | pr-followups |
+| `` `agent-suggestion: v1 fp=human/<slug> source=<...>` `` | pr-followups, whoever filed it |
+| `` `agent-suggestion: v1 fp=beta-watch/<source>/<id>` `` | beta-watch, except `beta-watch/dev-channel/`, a teammate's own ask that no routine rewrites or closes |
+| `fp=ai-edits/...` | nobody, since that review was retired; a person closes these |
+
+- GitHub's search is fuzzy. A hit counts only if its body contains the exact `fp=` string. Skipping on a near match loses the new issue without a trace. Use two or three distinctive words in a new slug.
+- Search lags writes. An empty result for an issue you just filed isn't a failed write, so look again shortly.
 
 ### Clearing human-action items (the owner's side)
 
-Filing and publishing are only half the loop: a `[human]` item is done when the owner acts, and
-until then everything queued behind it waits. [`/needs-me`](../../.claude/skills/needs-me/SKILL.md)
-is the consumer of that output — it sweeps the Human Action List, open `fp=human/` and `[human]`
-`fp=pr-followup/` issues, the `triage` inbox, and open PRs, ranks the candidates by what clearing
-each one releases, and walks **exactly one** to done, closing it on proof.
-
-It is a reader, not a routine: it files nothing (the one exception being a newly proven
-blocker, per the hard rule above), asks before closing anything outside the `suggestion` label's
-[ownership boundary](#ownership-boundary-organize-broadly-destroy-narrowly), and never rewrites
-the Human Action List — that body is rebuilt from live issue state by the PR Follow-ups routine on
-every run, so a hand-edit there is both overwritten and capable of destroying its state marker.
+[`/needs-me`](../../.claude/skills/needs-me/SKILL.md) walks Paul through one waiting item at a time. Never edit the "PR Follow-ups — Human Action List" issue by hand: the follow-ups phase rebuilds it on every run, and its state marker is in the body.
 
 ## Reading a body you intend to rewrite (MCP read fidelity)
 
-**The four read paths in the table below return an issue body faithfully — measured 2026-09-05.**
-All three vectors that used to corrupt a read are clear on each. **This has now flipped four times,
-so the measurement, not the prose, is what you trust**: re-run [the probe](#re-verifying-this-the-probe)
-before any bulk rewrite, and treat a stale date on this table as "unknown", not "fine".
+The GitHub MCP has several times returned issue text with HTML comments and JSX tags missing, or with quotes and brackets escaped. A rewrite built on such a read stores the damage for good.
 
-"The four in the table" is meant literally — `search_pull_requests`, `pull_request_read
-get_comments` and review comments were **not** probed, so say "measured on the paths below" rather
-than "the MCP is fine". An unmeasured path is unknown, not clean.
-
-| Read path | HTML comments (`fp=` markers) | HTML/JSX tags | `'` `"` `&` `>` `<` | Safe to re-body from? |
-| --- | --- | --- | --- | --- |
-| `issue_read method:get` | ✅ intact | ✅ intact | ✅ literal | **Yes**, as of 2026-09-05 |
-| `list_issues fields:["body"]` | ✅ intact | ✅ intact | ✅ literal | **Yes**, as of 2026-09-05 |
-| `search_issues fields:["number","title","body"]` | ✅ intact | ✅ intact | ✅ literal | **Yes**, as of 2026-09-05 |
-| raw `body` (ground truth) | ✅ intact | ✅ intact | ✅ literal | **Yes**, always |
-
-Measured by round-tripping fixture **#1736**, which was written for this purpose and carries all
-three vectors including the historical discriminator (five `<Tabs.Screen …/>` lines inside a
-` ```tsx ` fence). Every path returned it byte-identical to the raw REST body. **Vector 2 is the one
-that matters** — it is the only vector whose failure is unrecoverable, and the only one an earlier
-round cleared by accident: the 2026-08-11 pass passed while a `tsx` fence was still being eaten,
-because it checked HTML comments alone.
-
-The three vectors, kept here because a future regression will present as one of them:
-
-1. **HTML comments** — an `<!-- agent-suggestion: v1 fp=… -->` marker. When this vector fails the
-   marker vanishes from both the read *and* the search index, so the curator re-files the issue as
-   net-new. Markers stay **visible lines** regardless of this table (see below) — that is deliberate
-   insurance against the next flip, not a workaround for the last one.
-2. **Unrecognised tags**, including JSX *inside fenced code blocks*. Unrecoverable by convention: a
-   dropped marker can be reconstructed from `fp=<area>/<slug>`, a dropped code snippet cannot.
-3. **`'`, `"`, `&`, `>`, `<` entity-escaped** (as `&#39;` `&#34;`/`&quot;` `&amp;` `&gt;` `&lt;`) — inside code fences the quoted JSON, SQL and shell stop
-   being copy-pasteable. This vector alone *is* mechanically reversible.
-
-The tag sanitizer, when active, is **allowlist-based, not blanket** — `<br>` survives while
-`<Tabs.Screen …/>` does not. That is why the defect reads as intermittent, and why `<br>` is a
-control rather than a signal in #1736.
-
-**The write side has never been the problem.** `issue_write` stores what it is given; content
-written years ago is still byte-present. Every round of this has been a read-side defect.
-
-### The damage a lossy read already did
-
-While vector 3 was live, a rewrite that round-tripped a body through a read **baked the escaped form
-into storage**. That damage does not heal when the read recovers — it is now the stored text.
-
-Nine bodies were found damaged by a corpus scan on 2026-09-05 (529 issues updated since 2026-08-19,
-read raw over REST): **#357** (repaired), and **#714 #1034 #1146 #1150 #1164 #1204 #1381 #1521**
-(identified, repair tracked in **#1737**). #1381 is the worst — the owner's own quoted words carry
-`&#39;`/`&#34;`, and escaped `&gt;` has broken its blockquotes.
-
-**That scan covered the most recent regression only, and the damage is probably older.** The window
-starts at 2026-08-19 because that is when `search_issues` joined the defect — but the version of
-this section it replaces recorded `issue_read` and `list_issues` as escaping entities **"always"**.
-So any body rewritten from one of those before 2026-08-19, and untouched since, was never looked at
-and is not in the nine. **Do not read a clean re-run of the same `since=2026-08-19` scan as a clean
-corpus.** Widening the window is cheap — the recipe takes `since` as a parameter — and #1737 carries
-it as an open question rather than an assumption.
-
-Re-run the scan with the recipe in [The direct REST read](#the-direct-rest-read-ground-truth-for-a-raw-body).
-Three hits are **legitimate and expected**: #1736 (the fixture stores escapes on purpose), #1725,
-and #357's repair note — each quotes an escape sequence as documentation rather than suffering one.
-
-**Issue comments are clear; PR bodies are only partly measured.** `issue_read get_comments` was
-re-measured 2026-09-05 against [#1736's comment control](https://github.com/pdcarlson/Frapp/issues/1736#issuecomment-5552915853),
-which carries all three vectors: all intact.
-
-**PR bodies have no fixture.** `pull_request_read get` was observed returning **vector 3** literally
-in the same session, and — spot-checked during review — PR **#1136**'s body now returns
-`` `agent-suggestion: v1 fp=<area>/<slug> file=<path>` `` intact, the exact string recorded on
-2026-08-20 as coming back `fp=/ file=`. That is two observations, not a fixture: there is no
-PR-side control carrying all three vectors, so treat PR bodies as *probably* clean and
-*not measured*. So the standing PR-body advice is unchanged, and
-does not depend on the table above: **a PR body you compose with tags or `fp=` placeholders in it is
-stored correctly even if it reads back mangled** (proven 2026-08-20 by reading PR #1136 back as
-`fp=/ file=` while the rendered page showed the placeholders intact). Never "fix" a PR body on the
-strength of an MCP read, and quote a PR's text to a human from the rendered page or the raw API,
-not from `pull_request_read`. When the sanitizer *is* active it runs on comments and PR bodies too,
-so a regression shows up in all of them — re-check a comment, not only a body.
-
-### The operative rule
-
-**A body rewrite sourced from an MCP read is permitted while the table above is green and current.**
-That is a conditional permission, not a standing one — this defect has flipped four times, so:
-
-- **Confirm before a bulk pass.** One issue is a judgement call; a sweep over dozens is not. Re-run
-  [the probe](#re-verifying-this-the-probe) against #1736 first and say in your write-up that you
-  did. A green table dated weeks ago is evidence about a past MCP version, not this one.
-- **Prefer a comment when the edit is additive.** `add_issue_comment` is lossless in both directions
-  and needs no probe. Rewrite a body when the body is *wrong*, not to append news to it — that
-  preference is about keeping issues readable, and it survives whatever the read is doing.
-- **Author-your-own-text is always safe.** A body you composed this run never round-trips through a
-  read, so it needs no probe and no escape hatch. This is unchanged.
-- **Use the raw body when the stakes are high** — a `[human]` item, an epic, anything long or
-  quote-heavy. [The raw read](#the-direct-rest-read-ground-truth-for-a-raw-body) is ground truth by
-  construction rather than by measurement, so it is correct even mid-regression. Access policy lives
-  in [`agent-infra.md` § GitHub access policy](agent-infra.md#github-access-policy); stop conditions
-  live in [§ The model](#the-model) ("no fallback tracker") and
-  [`routines.md` rule 4](routines.md#shared-ownership-boundary-all-routines).
-- **If the probe is red, fall back to the old rule:** never source a rewrite from a read; append a
-  comment instead; and if you must rewrite, take the body from [the raw
-  read](#the-direct-rest-read-ground-truth-for-a-raw-body), confirm it holds **no HTML
-  comment and no tags anywhere including inside code fences**, and un-escape vector 3
-  (`&#39;`→`'`, `&#34;`→`"`, `&quot;`→`"`, `&amp;`→`&`, `&gt;`→`>`, `&lt;`→`<`) before writing back. **All six** — an earlier version of this list named four, and three of the nine damaged bodies below carry `&lt;` and nothing else, so a four-substitution pass would have declared them repaired while leaving them broken. Deleted content cannot be
-  un-deleted; only escaping is reversible — which is exactly how the nine damaged bodies above
-  happened, and why they were recoverable.
-
-### The `fp=` marker is a visible line, not an HTML comment
-
-**This contract does not relax when the read recovers.** It was forced by a sanitizer that ate HTML
-comments out of both the read *and* the search index — one root cause, two symptoms — and that
-sanitizer is currently off. The contract stays anyway, because it has flipped four times and a
-visible line costs nothing while a re-filed duplicate costs a human's attention:
-
-```markdown
-`agent-suggestion: v1 fp=<area>/<slug> file=<primary-path>`
-```
-
-The `fp=` grammar is unchanged, so every existing dedup query keeps working. **Legacy
-`<!-- agent-suggestion … -->` and `<!-- cursor-suggestion … -->` comment markers are still valid
-and still stored**, and as of 2026-09-05 they are readable again — but treat a missing marker as
-"unknown", never as "absent", and never re-file on that basis alone. That rule is unchanged too: it
-protects against reading a stale fidelity table as if it were a fresh measurement.
-
-### Lookup still works — dedup is broken once, not twice
-
-`search_issues` is a **semantic** matcher, but it resolves `fp=` fingerprints exactly. Verified
-2026-08-20:
-
-| Probe | Result |
-| --- | --- |
-| `fp=docs/search-issues-marker-roundtrip-regression` | 1 hit (#1086) — precise true positive |
-| `fp=drop-theme-brand-aliases` | 1 hit (#917) — precise true positive |
-| `fp=zzz/this-fingerprint-does-not-exist-anywhere-qqxz` | **0 hits** — correct true negative, no semantic noise |
-| `repo:pdcarlson/Frapp is:issue "fp=…"` | 1 hit — qualifier syntax is tolerated, not poisoning |
-
-So the dedup *step* needs no redesign. A historical `"agent-suggestion"` search returning 0 is the
-comment-stripping defect showing up in the index, **not** evidence of a broken matcher — do not
-re-derive that conclusion.
-
-**But confirm the hit before acting on it.** The matcher is semantic, so how cleanly a fingerprint
-resolves depends on how distinctive its slug is. A distinctive one returns exactly its issue
-(`fp=drop-theme-brand-aliases` → #917, alone). A **generic** one also pulls in topical near-matches:
-`fp=docs/backfill-missing-dedup-markers` returns **4** issues — #697 (the real holder, ranked first)
-plus #1086, #857 and #800, none of which contain that string. They simply happen to be *about*
-dedup markers.
-
-That matters because the dedup rule is *"if found → skip"*, and skipping on a topical near-match
-files nothing where something new belonged — a **false skip**, which is silent and worse than a
-duplicate. So the rule is:
-
-> **A hit counts only if the returned body actually contains the literal `fp=` string.** Check the
-> top result's body for it; if it isn't there, keep reading down the results, and treat "no body
-> contains it" as *not found*.
-
-This check is only possible because markers are now **visible lines** — the same change that fixed
-the read also made the lookup self-verifying. Prefer distinctive slugs when minting new
-fingerprints; two or three specific words beat a generic phrase.
-
-**It is index-backed, so it lags writes.** A just-created or just-edited issue can be missing from
-`search_issues` for a short window. Never treat an empty result on a fresh issue as "no marker";
-allow a retry before concluding a write failed.
-
-### Re-verifying this (the probe)
-
-**The probe runs against fixture #1736, and against nothing else.** That issue exists only to be
-read: it carries all three vectors including the discriminator, its body states its own expected
-values, and it is labelled `routine-state` so no routine treats it as work. **Do not edit it** —
-its body *is* the expectation, so an edit silently invalidates every future run.
-
-This replaced keying the probe on #357 and #697, which were real issues whose bodies nobody
-guaranteed would hold still. #357's ` ```tsx ` fence was later rewritten away, and the probe
-silently stopped being runnable — a rotted probe that still *looked* like a control (#1725).
-
-| Step | Call | Faithful-read expectation | Observed 2026-09-05 |
-| --- | --- | --- | --- |
-| 1 | `issue_read` `method:"get"` on **#1736** | All three vectors intact — HTML comment, five `<Tabs.Screen …/>` lines inside the `tsx` fence, literal `'` `"` `&` `>` | ✅ all three |
-| 2 | `list_issues` `state:OPEN labels:["routine-state"] fields:["number","title","body"]` | Same, for #1736's entry | ✅ all three |
-| 3 | `search_issues` `"MCP read-fidelity probe control fixture"`, `fields:["number","title","body"]` | Same | ✅ all three |
-| 4 | [The direct REST read](#the-direct-rest-read-ground-truth-for-a-raw-body) of #1736 (in a session, the search route) | Ground truth — steps 1-3 must agree with it | ✅ byte-identical to all three |
-| 5 | `issue_read get_comments` on #1736 | Two comment controls: one carrying all three vectors, one extending vector 3 to **bare `<`** and re-testing vector 2 for a *lowercase* unknown tag (`<not a tag>`, `<name>`) | ✅ all vectors on both |
-| 6 | `search_issues` a real `fp=` and a fabricated one | 1 precise hit / 0 hits | ✅ both correct — lookup healthy |
-
-**State which vectors and which paths a re-verification covered.** A check naming only HTML comments
-is what let the 2026-08-11 round pass while a `tsx` fence was still being eaten — vector 2 is the
-one that decides the answer, because it is the only vector whose failure destroys content
-irrecoverably. Steps 1-3 disagreeing with step 4 means the read is lossy; steps 1-3 *agreeing* with
-step 4 means it is faithful, whatever this document's table says.
-
-**Run step 5, not only steps 1-3.** The fixture's *body* contains no bare `<` outside a tag, so the
-body alone cannot discriminate `&lt;`-escaping — and that is not a hypothetical gap: three of the
-nine damaged bodies below (#1034, #1164, #1521) carry `&lt;` **and nothing else**, so a probe that
-skipped step 5 would have called vector 3 green while exactly that damage was being written. The
-second comment control closes it, and also re-tests vector 2 for a *lowercase* unknown tag, which
-an allowlist-based sanitizer need not treat the same as a capitalised JSX-style one.
-
-Vector 2's coverage is still **narrow in shape**: every non-allowlisted token in the fixture is a
-bare tag name (`Tabs.Screen`, `not a tag`, `name`). A sanitizer keyed on *attributes* rather than
-tag names would pass this probe and still eat content. If you are extending the fixture, a second
-shape — an unknown tag carrying an event-handler or `style` attribute — is the cheapest thing to
-add.
-
-**Known gap, stated so it is not mistaken for a pass.** The probe measures what a read *returns*; it
-does **not** measure whether the search **index** matches text that exists only inside an HTML
-comment. #1736 cannot answer that — every comment-borne string in it also appears as visible text
-(in the answer key, or quoted in a code span), which is what makes the fixture readable but also
-makes it non-discriminating for this one question. That matters only for pre-2026-08-20 comment-form
-`fp=` markers; every marker written since is a visible line, which the index indexes. Adding a
-discriminator would mean a string that appears **only** inside a comment — worth doing if the
-legacy-marker audit in #697 is ever run.
+- Take the text from [the raw read](#the-direct-rest-read-ground-truth-for-a-raw-body), never from an MCP read. Text you wrote yourself this run is safe.
+- If the raw read isn't available, comment instead of rewriting. When you are only adding news, comment anyway.
+- To test the MCP reads (the skills call this the probe), read issue #1736 through the MCP and raw, and compare: they must be identical. Read its comments too. Never edit #1736, because its body is the expected answer.
+- Never "fix" a pull request body because an MCP read looks mangled. Check the raw text first.
 
 ### The direct REST read (ground truth for a raw body)
 
-**A raw `body` from `api.github.com` is the ground-truth read.** From a session, `gh api`
-`search/issues` returns each hit's raw `body` (measured on #1736, 2026-11-16: HTML comments and
-`<Tabs.Screen …/>` lines intact), per
-[`agent-infra.md` § GitHub access policy](agent-infra.md#github-access-policy). On a laptop,
-`GET /repos/frapplive/Frapp/issues/<n>` with your own token does the same.
-
-**Purpose.** Use this verification read to check an issue's raw text against what an MCP read
-returned before rewriting a body. Tracker access rules live in
-[`agent-infra.md` § GitHub access policy](agent-infra.md#github-access-policy); stop conditions live
-in [§ The model](#the-model) ("no fallback tracker") and
-[`routines.md` rule 4](routines.md#shared-ownership-boundary-all-routines).
-
-**From a session:**
-
 ```bash
-gh api -X GET search/issues -f q='repo:frapplive/Frapp is:issue "MCP read-fidelity probe control fixture"' \
-  --jq '.items[] | select(.number==1736) | .body'
+gh api repos/frapplive/Frapp/issues/<n> --jq .body
 ```
 
-Search by a phrase from the issue's title or body, then pick the number; `is:issue` is required.
-
-**On a laptop.** `GET /repos/frapplive/Frapp/issues/<n>` returns the raw `body` field — the string
-GitHub stores, before the MCP's sanitizer touches it:
-
-```bash
-gh api repos/frapplive/Frapp/issues/697 --jq .body
-```
-
-**Measured 2026-09-02 on this exact endpoint, when sessions still carried `GITHUB_PAT`.** `GET /repos/pdcarlson/Frapp/issues/697` returns
-`403` with the proxy's "GitHub access is not enabled for this session" body over proxied `curl`,
-and `200` (`server: github.com`) over both node `fetch` and `curl --noproxy '*'` — and the returned
-`body` contained the literal `<!-- cursor-suggestion … -->` marker that every MCP read path was
-stripping at the time. The same round of measurements covered the repo, branch-protection,
-environments, rulesets and vulnerability-alerts paths.
-
-**Why this and not `WebFetch`.** `WebFetch` reads the *rendered* page, where an HTML comment is
-markup rather than text — so it can witness one that happens to be quoted inside a code span, but
-it can never prove a comment's **absence**. REST returns the raw `body`, which is exactly what "did
-the HTML comment survive?" asks. It is also ground truth *by construction* rather than by
-measurement, so it stays correct mid-regression, which is why step 4 of the probe is the one every
-other step is judged against. Don't read a `WebFetch` miss as a dropped marker.
-
-**Scanning the corpus for baked-in escapes** uses the same read in a loop — on a laptop, page
-`GET /repos/frapplive/Frapp/issues?state=all&since=<ISO>&per_page=100` and skip entries carrying
-`pull_request`; from a session, page `search/issues` with
-`q=repo:frapplive/Frapp is:issue updated:>=<date>` (search returns at most 1,000 results, so
-narrow the window if it hits that) — and flag any `body` containing `&amp;` `&#39;` `&#34;` `&gt;` `&lt;` `&quot;`. Judge
-each hit by its context: a body may quote an escape sequence deliberately (#1736, #1725 and #357's
-repair note all do). That scan is what found the nine damaged bodies recorded above.
-
-### The write side is faithful
-
-`issue_write` stores what it is given; the 2026-08-14 fixture (#888, closed), the 2026-08-20
-ground-truth reads, and the 2026-09-05 round-trip through **#1736** all establish it independently —
-content written long ago is still byte-present on GitHub today. **The write side has never been the
-defect in any of the four rounds.**
-
-With the read half green again (2026-09-05), a backfill sourced from a read is safe — subject to the
-operative rule's one condition: re-run the probe first and say that you did. What is *not* safe is
-assuming that, since a body a read returned once looked right, a bulk pass will. Nine bodies carry
-baked-in escapes precisely because a rewrite trusted a read without checking.
+This works from a session and on a laptop, and returns the text as GitHub stores it. A web page fetch doesn't: it drops HTML comments.
 
 ### Marker-count guard (so the next regression surfaces in one run)
 
-This defect went ~6 days unnoticed because nothing watched it. **Every routine run starts by
-counting marker visibility** and reports the number:
+A routine runs this once, before its first body write. It proves that search still finds markers and that bodies come back whole.
 
-1. **The control.** `search_issues` for `fp=docs/search-issues-marker-roundtrip-regression`
-   (#1086 — this section's own control, a visible-line marker). It must return exactly #1086.
-2. **The negative control.** `search_issues` for a fingerprint you know does not exist. It must
-   return zero — a non-zero result means the matcher has gone fuzzy and dedup will start throwing
-   false "already filed" skips.
-3. If either control fails, the read or index path has regressed again: **stop, do no body writes,
-   and report it** rather than filing around it.
-4. **The trend.** Count visible `agent-suggestion` markers and report the number. Note that this
-   count legitimately started near zero on 2026-08-20 — pre-existing markers are comment-form and
-   therefore invisible — so it should *climb* as issues are touched. A **fall** is the signal; a
-   low absolute number is not.
+```bash
+export F='fp=docs/search-issues-marker-roundtrip-regression'
+gh api -X GET search/issues -f q="repo:frapplive/Frapp is:issue \"$F\"" \
+  --jq '.items[] | select((.body // "") | contains(env.F)) | .number'
+```
 
-Cheap — two calls — and it fails closed, which is the behavior that made the 2026-08-20 triage run
-correctly refuse every body edit instead of silently corrupting bodies.
+1. The numbers printed must include 1086. Others may appear, because some issues quote the marker.
+2. Run it again with `F` set to a marker you make up on the spot. It must print nothing. Search returning loose matches is normal; only a body that contains the string counts.
+3. If either check fails, write no bodies this run, and report it.
 
 ## Ownership boundary (organize broadly, destroy narrowly)
 
-Unchanged in substance from the Linear era, apart from the epic rule at the end of this section
-(2026-11-26). The backlog routines split writes into two classes:
-
-- **Destructive writes** — close, mark-duplicate, re-body (including adding an Agent brief) — are
-  allowed **only** on issues carrying the **`suggestion`** label, confirmed by a pre-write label
-  read (`issue_read get_labels`), else SKIP. Human-filed work is never closed or re-bodied by a
-  routine, except an epic's body ([below](#epics-are-open-to-routines)) and the console grooming
-  job's close rules ([`backlog-grooming`](../../.claude/skills/backlog-grooming/SKILL.md), Paul,
-  2026-12-10, #7651).
-- **Organizational writes** — priority labels, `area:*`, `Blocked by #N` lines, promoting
-  Triage → Backlog — are the triage routine's job **on any `triage` item**, whoever filed it, and
-  `/next`'s on an issue a human named, which it promotes as it claims it, and a chat session's on
-  the issue it files for its own person's ask (§ Triage is the intake).
-  **Exception:** human-action holds (`[human]`/`[pr-followup][human]` titles or the
-  `**Human action required — hold in triage` body opener) get priority, estimate and a parent
-  only, and leave Triage for the Backlog under the bucket epic they block: the `[human]` title
-  tag (added when only the opener is there), not the `triage` label, is what holds them from
-  `/next` and the console's start gate (Paul, 2026-12-10, #7651;
-  buckets in [`backlog-grooming`](../../.claude/skills/backlog-grooming/SKILL.md#the-eight-buckets-paul-2026-12-10-7651)). A
-  **human-set priority is never overwritten**; routines correct obviously-wrong priorities only on
-  `suggestion`-owned issues.
+- **Destructive writes** are closing, marking as a duplicate, and rewriting a body, which includes adding an Agent brief. A routine does these only on an issue that carries `suggestion`, and reads the labels just before each one. The exceptions are an epic's body (below) and the close rules of the console's [`backlog-grooming`](../../.claude/skills/backlog-grooming/SKILL.md) job (Paul, 2026-12-10, [#7651](https://github.com/frapplive/Frapp/issues/7651)).
+- **Organizing writes** are priority, `area:*`, `Blocked by #N` lines and promotion out of Triage. The triage phase does these on any `triage` item, `/next` on an issue a person named, and a chat session on what its own person asked for.
+- A human hold gets only a priority, an estimate and a parent. It leaves Triage for the Backlog under the bucket epic it blocks, with `[human]` added to its title first if that is missing (Paul, 2026-12-10, #7651).
+- Never overwrite a priority a person set. Routines correct a wrong priority only on `suggestion` issues.
 
 ### Epics are open to routines
 
-Paul, 2026-11-26, #3789: "routines can edit epics as needed. routines are agents at the end of the
-day." This is the one canonical statement of the rule; the routine skills and
-[`routines.md`](routines.md#shared-ownership-boundary-all-routines) link here.
+Paul, 2026-11-26 ([#3789](https://github.com/frapplive/Frapp/issues/3789)). A routine may create an epic, attach, detach or re-parent issues, and edit an epic's body, whoever filed it.
 
-- **Allowed on any epic, whoever filed it:** create an epic, attach any issue to an epic it
-  clearly belongs to, detach one that doesn't fit, re-parent an issue, and edit an epic's body
-  (scope, slice list, `Blocked by #N` lines). The `suggestion` gate does not apply to these
-  writes, and they are not re-bucketing.
-- **Not covered:** closing. Editing is not closing, so closing a human-filed epic stays outside
-  what a routine does: when an epic looks finished, a routine says so in its report and leaves the
-  close to a person or a PR. (A PR's `Fixes #<epic>` is governed by
-  [What is guarded is closing an epic](#labels-and-priority-lean-taxonomy).)
-- **Still Paul's:** a decision of his recorded in an epic's body is kept as written, and a change
-  only he can decide (see [`AGENTS.md` § ADR discipline](../../AGENTS.md#adr-discipline)) goes to
-  him per `file-follow-up`, not into the epic.
-
-## No platform caps
-
-GitHub Issues has no active-issue cap. The backlog stays lean **by choice**: the curator's
-conservative net-new budget and the triage routine's grooming are quality goals (so `/next` ranks
-real work first), not cap avoidance.
-
-## Sources
-
-- GitHub sub-issues: <https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/adding-sub-issues>
-- Closing issues via PR keywords (`Fixes #N`): <https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue>
+- It may not close one a person filed. It says in its report that the epic looks finished.
+- A decision of Paul's written in an epic stays as written. A change only he can decide goes to him through `file-follow-up`.

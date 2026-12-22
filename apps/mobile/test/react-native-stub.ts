@@ -20,11 +20,9 @@ export const reactNativeStub = {
     removeEventListener: vi.fn(),
     currentState: "active",
   },
-  // s10 confirms "End session" through the native dialog, because
-  // `spec/ui/mobile/README.md` names ending a session early as an action that
-  // needs one and bans `window.confirm` outright. A spec that drives that path
-  // reads the buttons off this mock rather than tapping an in-product dialog
-  // that does not exist.
+  // The app asks in its own dialog (`lib/ask.ts`), which falls back to this
+  // one where no host is mounted, as in a spec without one. Such a spec reads
+  // the buttons off this mock.
   Alert: {
     alert: vi.fn(),
   },

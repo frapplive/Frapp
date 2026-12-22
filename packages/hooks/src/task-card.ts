@@ -142,7 +142,8 @@ export function isSentBack(task: {
  * A task status's tone, named as web's `Badge` kinds so web hands it to its
  * `Badge` as it is and the phone turns it into a status hue
  * (`statusToneHue` in `apps/mobile/lib/status-tone-hue.ts`). A status
- * colour, never the chapter accent (`components.md` §5).
+ * colour, never the chapter accent: in a green or red chapter an accent status
+ * reads as done or overdue.
  */
 export type TaskStatusTone =
   "outline" | "info" | "success" | "warning" | "destructive";

@@ -191,7 +191,7 @@ describe("ShellNotices", () => {
     expect(
       screen.getByRole("region", { name: "Frapp works best in the app" }),
     ).toBeInTheDocument();
-    // Store-facing words, kept as `writing.md` holds them.
+    // Store-facing words, which Paul approves.
     expect(
       screen.getByText(
         /The app is in beta, so if the store says it isn't available yet, keep using Frapp here\./,

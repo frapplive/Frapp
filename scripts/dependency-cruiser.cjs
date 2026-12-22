@@ -253,9 +253,9 @@ const boundaryRules = [
 ];
 
 /**
- * The UI cutover's fence (epic #6440). `spec/ui/cutover.md` § The fence is the
- * one statement of its scope. What is checked, fenced and open is in
- * `ui-fence.cjs`, read here for the direct import and by
+ * The UI cutover's fence (epic #6440; `spec/ui/cutover.md` § The fence says
+ * how to work with it and what it can't catch). What is checked, fenced and
+ * open is in `ui-fence.cjs`, read here for the direct import and by
  * `check-dep-cruiser.mjs` for the chain (`new-ui-no-legacy-reachable`), which
  * is not a rule in this file: dependency-cruiser's own `reachable` form
  * searches from every new-tree file to every legacy file, and its cost grew

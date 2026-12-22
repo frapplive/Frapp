@@ -113,8 +113,7 @@ export function onAccessTokenChange(
 
 /**
  * What a thread says in place of its timeline once its channel can't be read
- * any more, on web and the phone alike (`spec/ui/design-system/writing.md`
- * § Chat (dashboard)). It states what happened; it doesn't tell the member
+ * any more, on web and the phone alike. It states what happened; it doesn't tell the member
  * what to do, since the way out (Browse channels on web, Back on the phone)
  * sits right there.
  */

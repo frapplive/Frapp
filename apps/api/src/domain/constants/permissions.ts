@@ -543,8 +543,7 @@ export type SeededChannelAccess = {
  * admin. Migration `20261105210000_default_channel_descriptions.sql` wrote the
  * same lines into chapters created before they were seeded. Changing one
  * here only reaches new chapters: to change existing ones, add a new forward
- * migration (never edit the shipped one), and update the Channel header row in
- * `spec/ui/design-system/writing.md`.
+ * migration (never edit the shipped one).
  */
 export const DEFAULT_CHANNELS = [
   {

@@ -6,7 +6,7 @@ The tokens they draw with are in [`tokens.md`](tokens.md).
 They are Stage 1 of the UI cutover ([#6445](https://github.com/frapplive/Frapp/issues/6445) web, [#6446](https://github.com/frapplive/Frapp/issues/6446) phone, epic [#6440](https://github.com/frapplive/Frapp/issues/6440)), and this page was written from the contract those two briefs build to.
 A component, its words and its gallery entry are in the code once its brief's PR has merged.
 Until both have, a folder may hold fewer components than this page names; the ones not there yet are being built to this page.
-The legacy UI's components are in [`components.md`](components.md) and bind legacy code only, until the cutover's sweep deletes both ([#6461](https://github.com/frapplive/Frapp/issues/6461)); the new tree may not import them ([`../cutover.md` § The fence](../cutover.md#the-fence)).
+The new tree may not import a legacy component ([`../cutover.md` § The fence](../cutover.md#the-fence)).
 
 ## Where they live
 
@@ -228,6 +228,7 @@ No board draws another member's away face, so the fade is ours. Your own row at 
 
 Status is a symbol, and its word shows under the pointer, on focus or on a tap (principle 7).
 Late and waiting share the yellow clock and are told apart by the word; two yellow overlapping circles say someone else on the list may be this person (#5985).
+The symbols differ by shape as well as colour, because with red-green colour blindness the green, the yellow and the red can look alike.
 Never a text pill for a status, and the same status is the same symbol on both apps (P6.2).
 
 ### StatusMark

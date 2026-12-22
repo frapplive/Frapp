@@ -35,7 +35,7 @@ export interface RaisedSurfaces {
    * A state card's fill (a skeleton card, an error card). On a screen it is
    * {@link card}; in a sheet it is none, since `card` one step under the
    * sheet reads as a hole, and the card keeps its hairline
-   * (`components.md` §10 "Nested inside a card", #4690).
+   * (#4690).
    */
   stateCard: string;
 }

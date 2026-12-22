@@ -5,8 +5,8 @@ import { color, size } from "../theme";
 /**
  * An outside account's mark (Google, Apple, Discord) on the phone: the
  * artwork `BRAND_MARKS` holds for both apps, drawn in its owner's colours,
- * never theme tokens (`iconography.md` §1). Apple's has no colour of its
- * own and takes the text's, or `tint`: the ink of the button it sits in.
+ * never theme tokens, because each is a trademark. Apple's has no colour of
+ * its own and takes the text's, or `tint`: the ink of the button it sits in.
  * Decorative: the row or button it leads names the account.
  */
 export function BrandMark({

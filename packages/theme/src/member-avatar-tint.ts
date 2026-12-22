@@ -3,14 +3,14 @@ import { signetDarkTokens } from "./signet";
 
 /**
  * The legacy UI's paint for an initials avatar and for a hued lead tile
- * (#3860, Paul approved 2026-11-10; `spec/ui/design-system/components.md` §7
- * and §11): the hue at 14% over the card, initials in the hue.
+ * (#3860, Paul approved 2026-11-10): the hue at 14% over the card, initials in
+ * the hue.
  *
  * It lived in `@repo/hooks` until #6515, where it carried the legacy theme
  * into anything that imported the hooks, the new UI tree included. Who gets
  * which hue stays there (`memberAvatarHue`); what a hue looks like is here,
  * with the legacy theme, and goes with it at the cutover's sweep
- * (`spec/ui/cutover.md` § How the flip moves routes). The new tree draws a
+ * (`spec/ui/cutover.md` § The sweep PR). The new tree draws a
  * face from `faceTint` in `./tokens` instead.
  */
 

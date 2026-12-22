@@ -469,15 +469,15 @@ URL:
 | `service` (service proof)                                       | `20260803231500_service_proof_bucket.sql`              | images + `application/pdf`                             |
 | `tasks` (task photos)                                           | `20261113040005_task_photos.sql`                       | images                                                 |
 | `photos` (photo album uploads)                                  | `20261129223009_photo_albums.sql`                      | images                                                 |
+| `ask-photos` (photos in a question to Frapp Intelligence)       | `20261219151213_ask_photos.sql`                        | images                                                 |
 | `reports`                                                       | `20260805133000_reports_bucket.sql`                    | `application/pdf`                                      |
 | `chat-archive` (Discord import media)                           | `20260823124000_chat_archive_bucket.sql`               | images, video, audio, documents, archives — **no SVG** |
 | `meeting-audio` (a meeting's recording, until the minutes post) | `20261112210000_meeting_recordings.sql`                | audio                                                  |
 
 Clients never read a bucket directly; the API issues short-lived signed URLs after running the same
 route guards. Every bucket carries a MIME allowlist and a size cap. The table above summarizes the
-allowlists; the declarations, the size caps and the reasoning behind each are owned once
-by [`spec/architecture/README.md`](../../spec/architecture/README.md) § 7 — change them there, and
-keep this table to what a security reader needs. Note the five dashboard-created buckets were only
+allowlists. Each bucket is declared in its migration, and the size caps and their reasons are in
+[`spec/architecture/README.md`](../../spec/architecture/README.md) § 7. Note the five dashboard-created buckets were only
 brought into IaC by #690 — their pre-migration public/private state is tracked in #770.
 
 **No bucket in this repo carries storage RLS policies**, and that is deliberate rather than an

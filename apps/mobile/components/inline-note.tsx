@@ -9,8 +9,7 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
  * show: nothing scheduled, nothing on your plate, a search that matched
  * nothing. It replaces the centered empty card for those cases, so the screen
  * keeps its layout (the points line above Tasks stays put) and says the fact
- * in a sentence. Mobile's half of web's `components/shared/inline-note.tsx`;
- * `components.md` §10 records the one-line state.
+ * in a sentence.
  *
  * `action` is the one way out the line offers, drawn as an accent link at the
  * end of the sentence: Clear search, Clear filters, Search all files. It

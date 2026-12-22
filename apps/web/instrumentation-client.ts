@@ -46,9 +46,8 @@ if (dsn) {
     integrations: [
       // Added to the defaults. SDK v11 moved `performance.mark`/`measure`
       // spans out of `browserTracingIntegration` into this opt-in
-      // integration; without it the cold-load milestones in
-      // `lib/chat/cold-load-marks.ts` stop reaching Sentry with no error
-      // (#2722).
+      // integration; without it any mark the app sets stops reaching
+      // Sentry with no error (#2722).
       Sentry.userTimingIntegration(),
       // Scrubs what the SDK sends without an event: the standalone INP span,
       // named after the clicked element's selector, member and channel

@@ -303,7 +303,7 @@ export interface MemberDisplayNames {
   /**
    * No roster has landed yet and the first read is still under way: fetching,
    * or paused offline with nothing cached (`spec/ui/design-system/README.md`
-   * gates a loading state on `isLoading` or a paused fetch). Unlike
+   * §4 gates a loading state on `isLoading` or a paused fetch). Unlike
    * {@link isPending} it goes false, and stays false through later retries,
    * once the read has failed, and it is never true for a disabled read (no
    * active chapter). So a row that draws a name placeholder on it falls back

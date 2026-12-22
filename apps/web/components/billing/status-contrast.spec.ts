@@ -12,10 +12,10 @@ import {
 } from "@/tests/signet-contrast";
 
 /**
- * Contrast for the §5 Semantic badge, which billing and points state status in.
+ * Contrast for the semantic badge, which billing and points state status in.
  *
  * Two defects sit behind this file. The first is the ordinary kind: danger text
- * on a danger tint misses the gate and needs §1's lift, which is why
+ * on a danger tint misses the gate and needs a lifted tone, which is why
  * `--destructive-text` exists — and success and warning, added in this slice,
  * had to be measured rather than assumed to need one too.
  *
@@ -38,7 +38,7 @@ describe("the Semantic badge kinds", () => {
   it("puts success and warning text over the gate on their own tint, unlifted", () => {
     // The measurement that decided these two ship without a `--destructive-text`
     // twin. If a ladder change ever pushes one under 4.5, this fails and the
-    // remedy is §1's lift, not a hue change.
+    // remedy is a lifted tone, not a hue change.
     for (const [name, bg] of Object.entries(SURFACE)) {
       expect(
         ratio(SEMANTIC.success, statusTint("success", bg)),
@@ -131,7 +131,7 @@ describe("the #916 pair", () => {
   it("keeps the negative branch on the solid, on every ladder step", () => {
     // A negative points amount is danger text on a plain cell, not on a danger
     // tint, and the solid clears the gate on every ladder step. Reaching for
-    // `--destructive-text` outside a tint over-applies §1's lift, so this
+    // `--destructive-text` outside a tint over-applies the lift, so this
     // assertion pins the solid.
     //
     // (neutral ladder, 2026-11-05) The warm greenfield ladder had taken the top

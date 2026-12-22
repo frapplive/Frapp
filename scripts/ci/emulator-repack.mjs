@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 
 export const BUNDLE = "assets/index.android.bundle";
+const SAID_LIMIT = 20_000;
 const PROJECT = join(dirname(fileURLToPath(import.meta.url)), "../../apps/mobile");
 
 /** The SHA-256 of the JS bundle inside an APK. Throws when it holds none. */
@@ -32,15 +33,23 @@ export function bundleHash(apk) {
 
 export async function repack({ base, out, projectRoot, repackAndroid }) {
   const before = bundleHash(base);
-  await repackAndroid({
-    platform: "android",
-    projectRoot,
-    sourceAppPath: base,
-    outputPath: out,
-    // Asks for a new bundle; without it the tool keeps the base's.
-    exportEmbedOptions: {},
-    verbose: true,
-  });
+  try {
+    // Never `verbose`: the tool then prints a dexdump of the whole app, 3.9
+    // million lines and about a minute a walk (#8636). Without it a failure's
+    // message is only the command's exit code, so what the command said is
+    // printed here.
+    await repackAndroid({
+      platform: "android",
+      projectRoot,
+      sourceAppPath: base,
+      outputPath: out,
+      // Asks for a new bundle; without it the tool keeps the base's.
+      exportEmbedOptions: {},
+    });
+  } catch (error) {
+    for (const said of [error.stdout, error.stderr]) if (said) console.error(said.slice(-SAID_LIMIT));
+    throw error;
+  }
   const after = bundleHash(out);
   if (after === before) throw new Error("the repacked APK still holds the base's JS");
   return after;
