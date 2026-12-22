@@ -744,7 +744,7 @@ A close that **awards** points (`COMPLETED`, `PAUSED_EXPIRED`) must never read a
 | Jump target was deleted (it draws no row, 2026-12-01) | — | `That message was deleted.` · `Dismiss`. The phone says the same in its `Couldn't open that message` alert (`JUMP_MISS_COPY.deleted`) |
 | Jump to latest (a `↓` over the thread once the reader is back in history: mobile `components/chat/jump-to-latest-button.tsx`, web `components/chat/jump-to-latest-button.tsx`; the label is `jumpToLatestLabel` in `@repo/chat-core/jump-to-latest`) | — | Read `Jump to latest`, or `New messages. Jump to latest` once something new lands out of sight |
 | New messages divider and pill (#6052; `@repo/hooks` `new-messages.ts`) | — | The divider reads `New messages` (spoken `New messages, <day>` when it carries the date). The pill reads `1 new message` or `12 new messages`, `99+ new messages` past 99, with an arrow, and is spoken `12 new messages above. Jump to the first one` (or `below`); beside it `Mark as read` |
-| Setup checklist (web, top of the channel rail; mobile, chat home under UP NEXT; officers only, [`modules.md` § Setup checklist](../../product/modules.md#setup-checklist)) | `Set up your chapter` · `<done> of <total>` | One line per step: `Invite members`, `Schedule the first event`, `Add a study zone`, `Upload the bylaws`, `Send the first dues`; a done line is struck through and muted. The hide control is an icon, labelled `Hide the setup list`. On mobile (no dues line) a line the phone can't do ends in a muted `Web`, has the hint `Opens this step in the web app.`, and if the browser won't open shows `Couldn't open the web app` / `Sign in at <web host> on a computer to finish this step.` |
+| Setup checklist (above the channels, officers only, [`modules.md` § Setup checklist](../../product/modules.md#setup-checklist)) | `Set up <chapter>` · `<done> of <total> done` | One line per step, over what is there: `Give your exec their roles`, `Only you have one`. A done line is muted with a green tick. `Hide setup`, then `Setup hidden` with Undo. The words: `SETUP_CHECKLIST_WORDS`. |
 | No channels | — | `No channels yet. Ask an admin to add one.` (one line, both clients). It names no channel: which ones a new chapter gets is [`chat/README.md` § Channels](../../behavior/chat/README.md#channels). |
 | Link to a channel the reader can't reach (web) | — | `That link points to a channel you can't reach.` then a **Browse channels** link that opens the channel list (one line) |
 | The open channel became unreadable: deleted, or the reader's access went, and Realtime refused it (#5765; both clients, `@repo/chat-core/join-denied`). On the phone also when the channel's own read answers 404 or 403, as a thread opened on a channel that no longer exists does (#5936) | Mobile: `This channel is no longer available` | Mobile: `It was deleted, or you can no longer see it.` in place of the timeline and the composer, the header's Back the way out. Web: `This channel is no longer available. It was deleted, or you can no longer see it.` then a **Browse channels** link, in place of the thread (one line) |
@@ -1034,7 +1034,7 @@ The first-run tours it replaced, six stops over web Chat (#5080) and four over t
 
 ### Push opt-in (mobile)
 
-Onboarding's notifications step (s03's last beat, and chapter setup's step) and the chat home's one reminder (`components/notifications/push-ask.tsx`, `push-reminder.tsx`).
+Onboarding's notifications step (s03's last beat, and chapter setup's step) and Chat's card while push is off (`apps/mobile/frapp/chat/notifications-card.tsx`).
 The rows name what pushes by default, in the app's nouns: every message in a DM,
 #general and #announcements, and a mention anywhere. The footnote names where each is
 changed: chat per conversation from its menu (Settings has no chat switch), events and tasks in Settings ([`../mobile/patterns.md`](../mobile/patterns.md#push-notifications) § Push notifications).
@@ -1042,8 +1042,8 @@ changed: chat per conversation from its menu (Settings has no chat switch), even
 | State | Title | Copy |
 |---|---|---|
 | Step | `Turn on notifications` | `Chapter plans move fast. Get a ping when something is for you.` Rows: `DMs, mentions, #general, and #announcements` (chat glyph), `New events, reminders, and changes` (events glyph), `Tasks assigned to you or coming due` (tasks glyph). Footnote: `Mute any chat from its menu. Event and task alerts, and quiet hours, are in Settings.` Gold `Turn on notifications`, quiet `Not now`. |
-| Step, no prompt left | `Turn on notifications` | As above, with the gold button reading `Open Settings`. Stored as a deferral, so the chat home's reminder can still ask once. |
-| Chat home reminder | `Notifications are off` | `You won't hear about mentions or new events until you open the app.` Action `Turn on` (`Open Settings` when no prompt is left), and a close. |
+| Step, no prompt left | `Turn on notifications` | As above, with the gold button reading `Open Settings`. Stored as a deferral, so Chat's card can still ask. |
+| Chat's card | `Notifications are off` | `Mentions, messages and new events don’t reach this phone.` Action `Turn on` (`Open Settings` when no prompt is left), and a close. |
 
 ### Push availability (mobile, s16)
 

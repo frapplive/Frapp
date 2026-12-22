@@ -2762,7 +2762,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Dismiss an ops-module setup nudge */
+        /** Dismiss an ops-module setup nudge, or bring it back */
         patch: operations["MemberController_dismissOpsNudge_v1"];
         trace?: never;
     };
@@ -7363,6 +7363,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/activity/needs-you": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get what waits on the caller in chat
+         * @description The chat half of Needs you on Channels (`spec/behavior/activity.md` § Needs you on Channels). `asks`: open polls, sign-up sheets, headcounts and forms from others, in channels the caller can read, that they haven’t answered; soonest to close first, those with no closing time last, at most 25. A card with no closing time is left out once it is 14 days old, and one the caller hid (`PUT /v1/activity/snoozes`) while that lasts. Polls are left out while the chapter has Polls off. `reminders`: the caller’s own message reminders, due ones newest first, then waiting ones soonest first. The caller’s tasks are not here; `GET /v1/tasks` serves them.
+         */
+        get: operations["ActivityController_getNeedsYou_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/activity/archive": {
         parameters: {
             query?: never;
@@ -9632,6 +9652,23 @@ export interface paths {
          * @description Their shared fields, and their phone only when they chose to share it. 404 `pnm.not_found` for any PNM not linked to this chapter.
          */
         get: operations["ChapterPnmController_get_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/chapters/current/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The setup checklist's lines the caller can do, and which are done */
+        get: operations["ChapterSetupController_read_v1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -12230,6 +12267,11 @@ export interface components {
              * @enum {string}
              */
             module_key: "dues" | "events" | "tasks" | "points" | "setup-checklist";
+            /**
+             * @description `false` brings the card back: the Undo beside "Setup hidden" (#6563).
+             * @default true
+             */
+            dismissed: boolean;
         };
         CreateInviteDto: {
             /** @description Role name to assign: one of the chapter's roles (400 otherwise), ranked below the caller and never one carrying `*` (403 otherwise; #1830). Omit to use the chapter's configured default invite role. */
@@ -18064,6 +18106,44 @@ export interface components {
             /** @description Events on right now (from when check-in opens until the end, whether or not the caller checked in) that are the caller’s to see as on: invited and required of them, checked in to, or made by them, and every event on for a holder of `events:update`; never one the caller is excused from. `checked_in` and `checked_in_at` come from their attendance row: present or late counts as checked in. The one they checked in to first, then the latest start, at most 5. Empty while the chapter has Events off. */
             events: components["schemas"]["ActivityEventDto"][];
         };
+        NeedsYouAskDto: {
+            /**
+             * @description `signup` for a sign-up sheet of slots, `headcount` for a Going / Can’t make it sign-up. Hidden as `poll`, `signup` (the two sign-ups) or `form` on `PUT /v1/activity/snoozes`.
+             * @enum {string}
+             */
+            kind: "poll" | "signup" | "headcount" | "form";
+            /**
+             * Format: uuid
+             * @description The chat message that is the card, where it is answered.
+             */
+            message_id: string;
+            /**
+             * Format: uuid
+             * @description Set when the card is a thread reply, which the channel’s timeline doesn’t show: opening the row opens this thread.
+             */
+            thread_root_id: string | null;
+            /** Format: uuid */
+            channel_id: string;
+            /** @description The channel’s name. A direct message’s is server-generated, so label those from `channel_type`. */
+            channel_name: string;
+            /** @enum {string} */
+            channel_type: "PUBLIC" | "PRIVATE" | "ROLE_GATED" | "DM" | "GROUP_DM";
+            /** @description The poll’s question, or the card’s title. */
+            title: string;
+            /**
+             * Format: date-time
+             * @description When it stops taking answers. Null for a card with no end time.
+             */
+            closes_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        NeedsYouDto: {
+            /** @description The chat cards waiting on the caller’s answer, soonest to close first and those with no closing time last, at most 25. */
+            asks: components["schemas"]["NeedsYouAskDto"][];
+            /** @description The caller’s message reminders: due ones newest first, then waiting ones soonest first. */
+            reminders: components["schemas"]["ActivityReminderDto"][];
+        };
         ActivityArchiveDto: {
             /** @description Events that invited the caller whose check-in has closed (15 minutes after the end), ending in the last 30 days and starting after the caller joined, newest first, at most 25. Each meeting of a series is its own row. `checked_in` says whether the caller was marked present or late; `check_in_open` is always false. */
             events: components["schemas"]["ActivityEventDto"][];
@@ -20434,6 +20514,26 @@ export interface components {
             source: "interest_form" | "council_registration" | "council_import";
             /** @description Only when the PNM chose to share it. */
             phone: string | null;
+        };
+        /** @enum {string} */
+        SetupLineKey: "members" | "roles" | "event" | "document" | "study-zone";
+        ChapterSetupLineDto: {
+            key: components["schemas"]["SetupLineKey"];
+            done: boolean;
+            /** @description `members`: how many are in the chapter. `roles`: how many hold an office. Null on the other lines. */
+            count: number | null;
+            /** @description `members`: personal invites still waiting. Null on the other lines. */
+            waiting: number | null;
+            /** @description `roles`: the caller is the only one who holds an office. */
+            only_you: boolean;
+            /** @description The name of the event, document or study zone that finished the line. */
+            name: string | null;
+            /** @description `event`: when the named event starts, as an instant, or as a plain `YYYY-MM-DD` for one with no time. */
+            starts_at: string | null;
+        };
+        ChapterSetupDto: {
+            /** @description Only the lines the caller can do, while their module is on; empty for a member who can do none. */
+            lines: components["schemas"]["ChapterSetupLineDto"][];
         };
     };
     responses: never;
@@ -36623,6 +36723,34 @@ export interface operations {
             };
         };
     };
+    ActivityController_getNeedsYou_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NeedsYouDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     ActivityController_getArchive_v1: {
         parameters: {
             query?: never;
@@ -41510,6 +41638,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChapterPnmDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChapterSetupController_read_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterSetupDto"];
                 };
             };
             /** @description Error */

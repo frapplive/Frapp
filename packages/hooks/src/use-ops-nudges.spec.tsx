@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { accessibleChaptersQuery } from "./use-chapters";
 import { useDismissOpsNudge } from "./use-members";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
@@ -42,15 +43,17 @@ describe("useDismissOpsNudge serialization", () => {
     let releaseFirst: (() => void) | undefined;
     const started: string[] = [];
 
-    const PATCH = vi.fn((path: string, init: { body: { module_key: string } }) => {
-      started.push(init.body.module_key);
-      if (path === DISMISS_PATH && started.length === 1) {
-        return new Promise((resolve) => {
-          releaseFirst = () => resolve({ data: {}, error: undefined });
-        });
-      }
-      return Promise.resolve({ data: {}, error: undefined });
-    });
+    const PATCH = vi.fn(
+      (path: string, init: { body: { module_key: string } }) => {
+        started.push(init.body.module_key);
+        if (path === DISMISS_PATH && started.length === 1) {
+          return new Promise((resolve) => {
+            releaseFirst = () => resolve({ data: {}, error: undefined });
+          });
+        }
+        return Promise.resolve({ data: {}, error: undefined });
+      },
+    );
 
     const queryClient = createTestQueryClient();
     const { result } = renderHook(() => useDismissOpsNudge(), {
@@ -75,9 +78,7 @@ describe("useDismissOpsNudge serialization", () => {
   });
 
   it("sends the module key to the dismiss route", async () => {
-    const PATCH = vi
-      .fn()
-      .mockResolvedValue({ data: {}, error: undefined });
+    const PATCH = vi.fn().mockResolvedValue({ data: {}, error: undefined });
     const queryClient = createTestQueryClient();
     const { result } = renderHook(() => useDismissOpsNudge(), {
       wrapper: makeWrapper(queryClient, { PATCH }),
@@ -88,7 +89,68 @@ describe("useDismissOpsNudge serialization", () => {
     });
 
     expect(PATCH).toHaveBeenCalledWith(DISMISS_PATH, {
-      body: { module_key: "points" },
+      body: { module_key: "points", dismissed: true },
     });
+  });
+
+  // Hide setup is gone on the press, and back if the save fails (#6563).
+  it("marks this chapter's membership at once, and Undo unmarks it", async () => {
+    let finish: (() => void) | undefined;
+    const PATCH = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ data: {}, error: undefined });
+        }),
+    );
+    const queryClient = createTestQueryClient();
+    const key = accessibleChaptersQuery({} as never).queryKey;
+    queryClient.setQueryData<unknown>(key, [
+      { chapter_id: CHAPTER_ID, dismissed_ops_nudges: ["dues"] },
+      { chapter_id: "other", dismissed_ops_nudges: [] },
+    ]);
+    const { result } = renderHook(() => useDismissOpsNudge(), {
+      wrapper: makeWrapper(queryClient, { PATCH }),
+    });
+    const kept = () =>
+      queryClient
+        .getQueryData<{ dismissed_ops_nudges: string[] }[]>(key)!
+        .map((row) => row.dismissed_ops_nudges);
+
+    act(() => result.current.mutate({ module_key: "setup-checklist" }));
+    await waitFor(() =>
+      expect(kept()).toEqual([["dues", "setup-checklist"], []]),
+    );
+    await waitFor(() => expect(finish).toBeDefined());
+    act(() => finish!());
+
+    act(() =>
+      result.current.mutate({
+        module_key: "setup-checklist",
+        dismissed: false,
+      }),
+    );
+    await waitFor(() => expect(kept()).toEqual([["dues"], []]));
+  });
+
+  it("brings the card back when the save fails", async () => {
+    const PATCH = vi.fn().mockResolvedValue({ error: new Error("down") });
+    const queryClient = createTestQueryClient();
+    const key = accessibleChaptersQuery({} as never).queryKey;
+    queryClient.setQueryData<unknown>(key, [
+      { chapter_id: CHAPTER_ID, dismissed_ops_nudges: ["dues"] },
+    ]);
+    const { result } = renderHook(() => useDismissOpsNudge(), {
+      wrapper: makeWrapper(queryClient, { PATCH }),
+    });
+
+    await act(async () => {
+      await result.current
+        .mutateAsync({ module_key: "setup-checklist" })
+        .catch(() => undefined);
+    });
+
+    expect(queryClient.getQueryData(key)).toEqual([
+      { chapter_id: CHAPTER_ID, dismissed_ops_nudges: ["dues"] },
+    ]);
   });
 });

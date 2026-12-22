@@ -1,0 +1,272 @@
+import { act, renderHook } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import {
+  hideUntil,
+  needsYouKeys,
+  needsYouList,
+  shownNeedsYou,
+  useHideFromNeedsYou,
+  type NeedsYouRead,
+} from "./needs-you";
+import { dueTasks } from "./calendar-task-view";
+import { readTaskRows } from "./task-page";
+import { createHookWrapper, createTestQueryClient } from "./test-utils";
+import {
+  useClearMessageReminder,
+  useSetMessageReminder,
+} from "./use-message-reminders";
+
+const at = (day: number, hour = 12, minute = 0) =>
+  new Date(2026, 11, day, hour, minute);
+// A Monday evening.
+const NOW = at(21, 19, 6);
+
+type Ask = NeedsYouRead["asks"][number];
+type Reminder = NeedsYouRead["reminders"][number];
+
+const ask = (id: string, overrides: Partial<Ask> = {}): Ask => ({
+  kind: "poll",
+  message_id: id,
+  thread_root_id: null,
+  channel_id: "social",
+  channel_name: "social",
+  channel_type: "PUBLIC",
+  title: "Which night for formal?",
+  closes_at: at(22, 17).toISOString(),
+  created_at: at(20).toISOString(),
+  ...overrides,
+});
+
+const reminder = (id: string, overrides: Partial<Reminder> = {}): Reminder => ({
+  id: `r-${id}`,
+  message_id: id,
+  thread_root_id: null,
+  channel_id: "exec",
+  channel_name: "exec",
+  channel_type: "PRIVATE",
+  author_name: "Jordan Park",
+  preview: "Can you send the venue contract?",
+  message_created_at: at(20).toISOString(),
+  message_available: true,
+  remind_at: at(21, 18).toISOString(),
+  fired_at: null,
+  due: true,
+  ...overrides,
+});
+
+const task = (id: string, due: Record<string, unknown>) => ({
+  id,
+  title: `Task ${id}`,
+  assignee_id: "me",
+  status: "TODO",
+  stored_status: "TODO",
+  due_date: null,
+  due_at: null,
+  ...due,
+});
+
+const list = (
+  read: Partial<NeedsYouRead>,
+  tasks: Record<string, unknown>[] = [],
+  now = NOW,
+) =>
+  needsYouList({
+    tasks: dueTasks(readTaskRows(tasks), "me", now),
+    read: { asks: [], reminders: [], ...read },
+    now,
+  });
+
+describe("needsYouList (#8301)", () => {
+  it("lists tasks, cards and due reminders in one order, soonest first", () => {
+    const { rows } = list(
+      {
+        asks: [
+          ask("shirts", { title: "Shirt color", closes_at: null }),
+          ask("formal"),
+        ],
+        reminders: [reminder("contract")],
+      },
+      [
+        task("agenda", { due_date: "2026-12-20" }),
+        task("later", { due_date: "2026-12-23" }),
+      ],
+    );
+    expect(rows.map((row) => row.key)).toEqual([
+      "task:agenda",
+      "reminder:contract",
+      "poll:formal",
+      "poll:shirts",
+    ]);
+  });
+
+  it("says what each row is and when, the phone's line and web's day", () => {
+    const { rows } = list(
+      {
+        asks: [
+          ask("formal"),
+          ask("shifts", {
+            kind: "signup",
+            channel_name: "recruitment",
+            closes_at: at(24).toISOString(),
+          }),
+          ask("dinner", {
+            kind: "headcount",
+            channel_name: "",
+            channel_type: "DM",
+            closes_at: at(30).toISOString(),
+          }),
+          ask("shirts", { kind: "form", closes_at: null }),
+        ],
+        reminders: [reminder("contract")],
+      },
+      [
+        task("agenda", { due_date: "2026-12-20" }),
+        task("bus", { due_at: at(21, 21).toISOString() }),
+      ],
+    );
+    expect(
+      rows.map((row) => [
+        row.detail,
+        row.day,
+        row.kind === "task" ? row.late : null,
+      ]),
+    ).toEqual([
+      ["Due yesterday", "Yesterday", true],
+      ["Reminder · Jordan Park in exec", "Today", null],
+      ["Due today at 9 PM", "Today", false],
+      ["Poll in social · closes tomorrow", "Tomorrow", null],
+      ["Sign-up in recruitment · closes Thursday", "Thursday", null],
+      [
+        "Headcount in a direct message · closes December 30",
+        "December 30",
+        null,
+      ],
+      ["Form in social", null, null],
+    ]);
+  });
+
+  it("drops a card the moment it closes", () => {
+    const read = { asks: [ask("formal")] };
+    expect(list(read, [], at(22, 16, 59)).rows).toHaveLength(1);
+    expect(list(read, [], at(22, 17)).rows).toHaveLength(0);
+  });
+
+  it("holds reminders to come apart until they are due", () => {
+    const read = {
+      reminders: [
+        reminder("risk", { remind_at: at(28, 10).toISOString() }),
+        reminder("bus", { remind_at: at(25, 9).toISOString() }),
+      ],
+    };
+    const before = list(read);
+    expect(before.rows).toEqual([]);
+    expect(before.reminders.map((row) => row.detail)).toEqual([
+      "Reminder · Friday 9:00 AM",
+      "Reminder · December 28",
+    ]);
+    const after = list(read, [], at(25, 9));
+    expect(after.rows.map((row) => row.key)).toEqual(["reminder:bus"]);
+    expect(after.reminders.map((row) => row.key)).toEqual(["reminder:risk"]);
+  });
+
+  it("names no one and opens nothing once the channel can't be read", () => {
+    const { rows } = list({
+      reminders: [
+        reminder("gone", {
+          channel_name: null,
+          channel_type: null,
+          author_name: "",
+          message_available: false,
+        }),
+      ],
+    });
+    expect(rows[0]).toMatchObject({ detail: "Reminder", opens: false });
+  });
+});
+
+describe("shownNeedsYou", () => {
+  it("draws three rows, then says how many more", () => {
+    const { rows } = list({
+      asks: ["a", "b", "c", "d", "e"].map((id) => ask(id)),
+    });
+    expect(shownNeedsYou(rows, false)).toMatchObject({ more: 2 });
+    expect(shownNeedsYou(rows, false).rows).toHaveLength(3);
+    expect(shownNeedsYou(rows, true).rows).toHaveLength(5);
+    expect(shownNeedsYou(rows.slice(0, 3), false).more).toBe(0);
+  });
+});
+
+const KEY = needsYouKeys.chapter("chapter-1");
+
+function setup(write: ReturnType<typeof vi.fn>) {
+  const queryClient = createTestQueryClient();
+  queryClient.setQueryData<NeedsYouRead>(KEY, {
+    asks: [ask("formal"), ask("dinner", { kind: "headcount" })],
+    reminders: [reminder("contract")],
+  });
+  const wrapper = createHookWrapper({
+    client: { PUT: write, DELETE: write },
+    queryClient,
+    chapterId: "chapter-1",
+  });
+  const held = () => queryClient.getQueryData<NeedsYouRead>(KEY)!;
+  return { wrapper, held };
+}
+
+describe("useHideFromNeedsYou", () => {
+  it("snoozes the card inside the server's 90 days and drops its row", async () => {
+    const write = vi.fn().mockResolvedValue({});
+    const { wrapper, held } = setup(write);
+    const { result } = renderHook(() => useHideFromNeedsYou(), { wrapper });
+    await act(() =>
+      result.current.mutateAsync({
+        row: { kind: "headcount", messageId: "dinner" },
+        hidden: true,
+      }),
+    );
+    const [path, options] = write.mock.calls[0]!;
+    expect(path).toBe("/v1/activity/snoozes");
+    expect(options.body).toMatchObject({ kind: "signup", item_id: "dinner" });
+    expect(held().asks.map((row) => row.message_id)).toEqual(["formal"]);
+    const days = (hideUntil(NOW).getTime() - NOW.getTime()) / 86_400_000;
+    expect(days).toBeGreaterThan(89);
+    expect(days).toBeLessThan(90);
+  });
+
+  it("puts the row back when the write fails", async () => {
+    const write = vi.fn().mockResolvedValue({ error: new Error("no") });
+    const { wrapper, held } = setup(write);
+    const { result } = renderHook(() => useHideFromNeedsYou(), { wrapper });
+    await act(() =>
+      result.current
+        .mutateAsync({
+          row: { kind: "poll", messageId: "formal" },
+          hidden: true,
+        })
+        .catch(() => undefined),
+    );
+    expect(held().asks).toHaveLength(2);
+  });
+});
+
+describe("a reminder's writes on Needs you", () => {
+  it("takes a cleared one off at once", async () => {
+    const { wrapper, held } = setup(vi.fn().mockResolvedValue({}));
+    const { result } = renderHook(() => useClearMessageReminder(), { wrapper });
+    await act(() => result.current.mutateAsync("contract"));
+    expect(held().reminders).toEqual([]);
+  });
+
+  it("moves one reminded later to its new time", async () => {
+    const { wrapper, held } = setup(vi.fn().mockResolvedValue({}));
+    const { result } = renderHook(() => useSetMessageReminder(), { wrapper });
+    const remindAt = at(23, 9);
+    await act(() =>
+      result.current.mutateAsync({ messageId: "contract", remindAt }),
+    );
+    expect(held().reminders[0]).toMatchObject({
+      remind_at: remindAt.toISOString(),
+      due: false,
+    });
+  });
+});

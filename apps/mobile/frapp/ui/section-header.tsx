@@ -51,6 +51,8 @@ type SectionHeaderProps = {
    * fold as a button named for the section, open or folded.
    */
   onFoldedChange?: (folded: boolean) => void;
+  /** The fold's recorded name (`press-name.ts`); a title can be a member's words. */
+  track?: string;
   /**
    * With `onFoldedChange`: the section's menu, from `useThingMenu` (a chat
    * category's New channel there, #7833). A long press on the heading
@@ -81,6 +83,7 @@ export function SectionHeader({
   action,
   folded = false,
   onFoldedChange,
+  track = "Section heading",
   menu,
 }: SectionHeaderProps) {
   // Inside a screen-wide swipe (the Chat list's), a slide that starts on
@@ -97,6 +100,7 @@ export function SectionHeader({
         // press for a finger, two things for a screen reader, so a section
         // that folds keeps its heading.
         <Pressable
+          {...pressTag(track)}
           accessible={false}
           hitSlop={FOLD_REACH}
           onPress={fold}
@@ -112,6 +116,7 @@ export function SectionHeader({
             {emojiText(title, "label")}
           </Text>
           <Pressable
+            {...pressTag(track)}
             accessibilityRole="button"
             accessibilityLabel={title}
             accessibilityState={{ expanded: !folded }}

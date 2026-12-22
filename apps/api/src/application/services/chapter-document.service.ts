@@ -543,6 +543,27 @@ export class ChapterDocumentService {
    * never whether it is shown, so it has no part here.
    */
   async hasVisible(chapterId: string, userId: string): Promise<boolean> {
+    return (await this.firstVisibleId(chapterId, userId)) !== null;
+  }
+
+  /**
+   * The title of one file the member sees, or null for none: what the setup
+   * checklist's bylaws line shows once it is done (#6563).
+   */
+  async firstVisibleTitle(
+    chapterId: string,
+    userId: string,
+  ): Promise<string | null> {
+    const id = await this.firstVisibleId(chapterId, userId);
+    if (id === null) return null;
+    return (await this.documentRepo.findById(id, chapterId))?.title ?? null;
+  }
+
+  /** The first file in id order the member sees ({@link hasVisible}'s walk). */
+  private async firstVisibleId(
+    chapterId: string,
+    userId: string,
+  ): Promise<string | null> {
     // Read once, and only when a page has no file that is plainly open.
     let lists: ReadonlyMap<string, readonly string[] | null> | null = null;
     let viewer: { value: DocumentViewer; groups: boolean } | null = null;
@@ -556,18 +577,15 @@ export class ChapterDocumentService {
       );
       // Only an empty page ends the walk: a server row cap below `limit`
       // makes every page short (`fetchAllById`).
-      if (page.length === 0) return false;
-      if (
-        page.some(
-          (doc) =>
-            isOwnUpload(doc, userId) ||
-            (doc.folder === null &&
-              doc.who_can_see === null &&
-              doc.event_id === null),
-        )
-      ) {
-        return true;
-      }
+      if (page.length === 0) return null;
+      const open = page.find(
+        (doc) =>
+          isOwnUpload(doc, userId) ||
+          (doc.folder === null &&
+            doc.who_can_see === null &&
+            doc.event_id === null),
+      );
+      if (open) return open.id;
 
       lists ??= folderListsByName(
         await this.folderRepo.findRestrictedLists(chapterId),
@@ -581,7 +599,8 @@ export class ChapterDocumentService {
         ),
       ]);
       // An event's file is its event's to open (#7974), lists or no lists.
-      if (!inPlay.any && page.some((doc) => doc.event_id === null)) return true;
+      const free = page.find((doc) => doc.event_id === null);
+      if (!inPlay.any && free) return free.id;
       const events = await this.seenEvents(chapterId, userId, page);
       if (viewer === null || (inPlay.groups && !viewer.groups)) {
         viewer = {
@@ -590,13 +609,10 @@ export class ChapterDocumentService {
         };
       }
       const seer = viewer.value;
-      if (
-        page.some((doc) =>
-          canSeeDocument(doc, known, seer, NO_READABLE_MINUTES, events),
-        )
-      ) {
-        return true;
-      }
+      const seen = page.find((doc) =>
+        canSeeDocument(doc, known, seer, NO_READABLE_MINUTES, events),
+      );
+      if (seen) return seen.id;
       after = page[page.length - 1].id;
       limit = HAS_VISIBLE_PAGE;
     }

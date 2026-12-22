@@ -399,12 +399,18 @@ export class MemberController {
    * want.
    */
   @Patch('me/ops-nudges/dismiss')
-  @ApiOperation({ summary: 'Dismiss an ops-module setup nudge' })
+  @ApiOperation({
+    summary: 'Dismiss an ops-module setup nudge, or bring it back',
+  })
   async dismissOpsNudge(
     @CurrentMember() member: { id: string },
     @Body() dto: DismissOpsNudgeDto,
   ) {
-    return this.memberService.dismissOpsNudge(member.id, dto.module_key);
+    return this.memberService.dismissOpsNudge(
+      member.id,
+      dto.module_key,
+      dto.dismissed ?? true,
+    );
   }
 
   @Delete(':id')

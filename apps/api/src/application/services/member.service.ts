@@ -922,15 +922,21 @@ export class MemberService {
    * carries something a member cannot trivially redo, this needs to become an
    * atomic `array_append` first.
    */
-  async dismissOpsNudge(memberId: string, moduleKey: string): Promise<Member> {
+  async dismissOpsNudge(
+    memberId: string,
+    moduleKey: string,
+    dismiss = true,
+  ): Promise<Member> {
     const member = await this.memberRepo.findById(memberId);
     if (!member) throw new NotFoundException('Member not found');
 
     const dismissed = member.dismissed_ops_nudges ?? [];
-    if (dismissed.includes(moduleKey)) return member;
+    if (dismissed.includes(moduleKey) === dismiss) return member;
 
     return this.memberRepo.update(memberId, {
-      dismissed_ops_nudges: [...dismissed, moduleKey],
+      dismissed_ops_nudges: dismiss
+        ? [...dismissed, moduleKey]
+        : dismissed.filter((key) => key !== moduleKey),
     });
   }
 

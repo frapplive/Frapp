@@ -52,10 +52,7 @@ import type {
   ModerationTarget,
   MuteTarget,
 } from "@repo/hooks/moderation-forms";
-import {
-  reminderSetDescription,
-  useSetMessageReminder,
-} from "@repo/hooks/use-message-reminders";
+import { useRemindMe } from "@repo/hooks/use-message-reminders";
 import {
   can,
   CONTROL_WORDS,
@@ -81,11 +78,7 @@ import {
   type MessageSheetHandlers,
 } from "./message-sheet";
 import { useReactionPicker } from "./reaction-picker";
-import {
-  BlockDialog,
-  MuteSheet,
-  TimeOutSheet,
-} from "./moderation-sheets";
+import { BlockDialog, MuteSheet, TimeOutSheet } from "./moderation-sheets";
 import { ReportSheet } from "./report-sheet";
 
 /** What the open conversation lets the viewer do, beyond each message. */
@@ -293,22 +286,7 @@ export function useMessageActions(input: MessageActionsInput): {
     id: string;
     step: "times" | "pick";
   } | null>(null);
-  const setReminder = useSetMessageReminder().mutate;
-  const remind = useCallback(
-    (messageId: string, at: Date) =>
-      setReminder(
-        { messageId, remindAt: at },
-        {
-          onSuccess: () =>
-            toast({
-              line: reminderSetDescription(at),
-              track: "message-actions: reminder set description",
-            }),
-          onError: (error) => toast({ line: errorCopy(error) }),
-        },
-      ),
-    [setReminder],
-  );
+  const remind = useRemindMe(toast);
 
   const find = useCallback(
     (id: string | null) =>

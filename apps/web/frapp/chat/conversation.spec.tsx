@@ -457,7 +457,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
       askWire.setTarget = input.setTarget;
       return { askPost: askWire.askPost, cancel: askWire.cancel };
     },
-    useSetMessageReminder: () => ({ mutate: vi.fn() }),
+    useRemindMe: () => vi.fn(),
     useChannelMembers: () => ({ data: [{ user_id: "u1" }, { user_id: "u2" }] }),
     useMemberDisplayNames: () =>
       liveRoster.on

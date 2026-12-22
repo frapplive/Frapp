@@ -327,6 +327,47 @@ describe("DirectoryPage", () => {
     ).toBeInTheDocument();
   });
 
+  it("opens Invite from an address that asks for it, once (#6563)", () => {
+    state.dir = directory({
+      can: { invite: true, giveRole: false, seesPhoneReach: false },
+    });
+    state.params = new URLSearchParams("new=1");
+    render(<DirectoryPage />);
+    expect(
+      screen.getByRole("dialog", { name: "Invite stand-in" }),
+    ).toBeInTheDocument();
+    expect(state.replaceAddress).toHaveBeenCalledWith({ new: null });
+  });
+
+  it("opens Invite once the member's permissions have loaded", () => {
+    state.dir = directory({
+      can: { invite: false, giveRole: false, seesPhoneReach: false },
+    });
+    state.params = new URLSearchParams("new=1");
+    const { rerender } = render(<DirectoryPage />);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(state.replaceAddress).not.toHaveBeenCalled();
+    state.dir = directory({
+      can: { invite: true, giveRole: false, seesPhoneReach: false },
+    });
+    rerender(<DirectoryPage />);
+    expect(
+      screen.getByRole("dialog", { name: "Invite stand-in" }),
+    ).toBeInTheDocument();
+  });
+
+  it("leaves the mark to Log hours on your own Profile", () => {
+    state.dir = directory({
+      can: { invite: true, giveRole: false, seesPhoneReach: false },
+    });
+    state.params = new URLSearchParams("open=service&new=1");
+    render(<DirectoryPage own />);
+    expect(
+      screen.queryByRole("dialog", { name: "Invite stand-in" }),
+    ).not.toBeInTheDocument();
+    expect(state.replaceAddress).not.toHaveBeenCalled();
+  });
+
   it("gives someone who can invite the Invited list and Invite", async () => {
     state.dir = directory({
       can: { invite: true, giveRole: false, seesPhoneReach: false },

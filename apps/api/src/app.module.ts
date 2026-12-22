@@ -46,6 +46,7 @@ import { TenantModule } from './modules/tenant/tenant.module';
 import { AiSuggestionModule } from './modules/ai-suggestion/ai-suggestion.module';
 import { PledgeClassModule } from './modules/pledge-class/pledge-class.module';
 import { HouseModule } from './modules/house/house.module';
+import { ChapterSetupModule } from './modules/chapter-setup/chapter-setup.module';
 import { ChapterGroupModule } from './modules/chapter-group/chapter-group.module';
 import { PhotoAlbumModule } from './modules/photo-album/photo-album.module';
 import { InterestFormModule } from './modules/interest-form/interest-form.module';
@@ -198,6 +199,8 @@ import { validateEnv } from './config/env.validation';
     BootstrapModule,
     // Last, so its routes append to the exported contract (#5974).
     AffiliationModule,
+    // The setup checklist's read (#6563).
+    ChapterSetupModule,
   ],
   providers: [
     {

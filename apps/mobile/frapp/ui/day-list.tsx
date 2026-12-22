@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   color,
@@ -87,7 +87,8 @@ export function TimeRow({
 }) {
   const said = outline && outlineWord ? `${title}, ${outlineWord}` : title;
   const named = label ?? (meta ? `${said}, ${meta}` : said);
-  const thing = useThingMenu(menu, { label: named });
+  const box = useRef<View>(null);
+  const thing = useThingMenu(menu, { label: named, box });
   const words = (
     <>
       {time !== undefined ? (
@@ -120,6 +121,8 @@ export function TimeRow({
   );
   return (
     <View
+      ref={box}
+      collapsable={false}
       style={[
         styles.row,
         outline === "live" && styles.live,
@@ -133,7 +136,10 @@ export function TimeRow({
           {...thing.actions}
           onPress={onOpen}
           onLongPress={thing.onLongPress}
-          style={({ pressed }) => [styles.press, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.press,
+            (pressed || thing.isOpen) && styles.pressed,
+          ]}
         >
           {words}
         </Pressable>

@@ -49,7 +49,7 @@ export function useHeaderHostsMarks(): boolean {
  * `useIsFocused` says, but true off any screen (a view outside a navigator,
  * or a spec), where `useIsFocused` would throw.
  */
-function useInFront(): boolean {
+export function useInFront(): boolean {
   const navigation = useContext(NavigationContext);
   const subscribe = useCallback(
     (listener: () => void) => {

@@ -57,6 +57,8 @@ export const SHELL_WORDS = {
   /** Your own look: the page that holds corners and spacing (#6720). */
   appearance: "Appearance",
   whatsNew: "What's new",
+  /** The officer setup checklist (#6563); its page says the chapter's name. */
+  setup: "Setup",
   signOut: "Sign out",
   /** The phone's tab for channels; web has the channel list in its place. */
   chat: "Chat",
@@ -157,6 +159,20 @@ export function mayOpenChapterSettings(
     canAny(["chapter-config:view", "roles:manage"], permissions) ||
     canCreateChannel(permissions)
   );
+}
+
+/**
+ * What the sections over the channel list may read (#8304, #8301): events
+ * for Now and Up next, and the member's tasks for Needs you. Each needs its
+ * own module on, and a council has neither.
+ */
+export function channelsHomeReads({ enabledModules, kind }: ShellAccess): {
+  events: boolean;
+  tasks: boolean;
+} {
+  const has = (key: string) =>
+    kind !== "council" && isModuleEnabled(enabledModules, key);
+  return { events: has("events"), tasks: has("tasks") };
 }
 
 /** Whether this member has this place, in this space. */

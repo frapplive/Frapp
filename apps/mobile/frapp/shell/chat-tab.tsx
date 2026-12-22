@@ -10,10 +10,13 @@ import {
   hasCouncilChapters,
 } from "@repo/validation";
 import { ChannelList } from "../chat/channel-list";
-import { AwayCard, UpNext } from "../chat/home-cards";
+import { AwayCard, NowOrNext } from "../chat/home-cards";
 import { useLaunchChannel } from "../chat/launch-channel";
+import { NeedsYou } from "../chat/needs-you";
+import { NotificationsCard } from "../chat/notifications-card";
 import { useSwipeToLast } from "../chat/swipe-to-last";
 import { UnreadPill } from "../chat/unread-pill";
+import { SetupRow } from "../setup/setup-row";
 import { space } from "../theme";
 import { IconButton } from "../ui/button";
 import { useFloatingBarRoom } from "../ui/glass-tab-bar";
@@ -134,8 +137,11 @@ export function ChatTab() {
           list: the list holds back for it, so the cards do too. */}
       {holding ? null : (
         <>
+          <SetupRow onOpenPath={open} />
           <AwayCard onOpen={(channelId) => open(channelPath(channelId))} />
-          <UpNext onOpenPath={open} />
+          <NotificationsCard />
+          <NowOrNext onOpenPath={open} />
+          <NeedsYou onOpenPath={open} />
         </>
       )}
       <ChannelList
