@@ -33928,7 +33928,8 @@
               "role_picker",
               "find_time",
               "minutes",
-              "bid_accepted"
+              "bid_accepted",
+              "rush_signups"
             ],
             "description": "The kind whose override was cleared. Wider than the settable set on purpose — see the DELETE route."
           },
@@ -33974,7 +33975,7 @@
               "all",
               "mentions"
             ],
-            "description": "every = \"Every message\", where every member starts: every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported and ask_answer kinds stay off. all = \"Each channel's default\": each channel at its own default. mentions = \"Mentions and DMs only\": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins."
+            "description": "every = \"Every message\", where every member starts: every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported, ask_answer and rush_signups kinds stay off. all = \"Each channel's default\": each channel at its own default. mentions = \"Mentions and DMs only\": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins."
           }
         },
         "required": [
@@ -34541,7 +34542,8 @@
               "role_picker",
               "find_time",
               "minutes",
-              "bid_accepted"
+              "bid_accepted",
+              "rush_signups"
             ],
             "nullable": true,
             "description": "Null on rows written before the column existed; read as 'text'."
@@ -35013,7 +35015,8 @@
               "role_picker",
               "find_time",
               "minutes",
-              "bid_accepted"
+              "bid_accepted",
+              "rush_signups"
             ]
           },
           "gif": {
@@ -35223,7 +35226,8 @@
               "role_picker",
               "find_time",
               "minutes",
-              "bid_accepted"
+              "bid_accepted",
+              "rush_signups"
             ],
             "nullable": true,
             "description": "Null on rows written before the column existed; read as 'text'."
@@ -41843,7 +41847,8 @@
               "role_picker",
               "find_time",
               "minutes",
-              "bid_accepted"
+              "bid_accepted",
+              "rush_signups"
             ],
             "nullable": true,
             "description": "Null on rows written before the column existed; read as 'text'."
@@ -48583,6 +48588,31 @@
           "created_at"
         ]
       },
+      "RushSignUpDto": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When they first signed up; sending the form again doesn’t move it."
+          },
+          "class_year": {
+            "type": "number",
+            "nullable": true,
+            "description": "From their newest submission, as with the referrer."
+          },
+          "referrer_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who referred them: the member the form matched, else the name as they typed it."
+          }
+        },
+        "required": [
+          "at",
+          "class_year",
+          "referrer_name"
+        ]
+      },
       "RushPipelineCandidateDto": {
         "type": "object",
         "properties": {
@@ -48725,6 +48755,16 @@
             "nullable": true,
             "description": "The other prospect of the same name, one added by hand and one from the sign-up form, until a member merges them or says they are different people (`/v1/rush/candidates/{id}/form/namesake`). Null for everyone else."
           },
+          "sign_up": {
+            "nullable": true,
+            "description": "Their sign-up on the interest form, one merged into a prospect added by hand too. Null for one who never signed up, or deleted their information.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RushSignUpDto"
+              }
+            ]
+          },
           "bid_state": {
             "type": "string",
             "enum": [
@@ -48828,6 +48868,7 @@
           "follow_up_user_id",
           "follow_up_user_name",
           "possible_duplicate_id",
+          "sign_up",
           "bid_state",
           "bid_extended_at",
           "bid_extended_by_name",
@@ -49162,7 +49203,7 @@
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "Where an interest-form submission’s candidate card is posted, and a bid’s yes (#6561). Null posts none."
+            "description": "Where the day’s sign-ups card is posted (#5985), and a bid’s yes (#6561). Null posts neither."
           },
           "new_member_class_id": {
             "type": "string",
@@ -49329,6 +49370,10 @@
             "format": "uuid",
             "nullable": true,
             "description": "The new owner, or null to leave the prospect unowned. Claiming an unowned prospect or letting go of your own needs `rush:add`; anything else needs `rush:manage`."
+          },
+          "only_if_unowned": {
+            "type": "boolean",
+            "description": "Take the prospect only while nobody owns them, for a caller who saw nobody there: 409 when someone claimed them since, with `rush:manage` too."
           }
         },
         "required": [
@@ -51887,7 +51932,8 @@
               "role_picker",
               "find_time",
               "minutes",
-              "bid_accepted"
+              "bid_accepted",
+              "rush_signups"
             ],
             "nullable": true,
             "description": "Null on rows written before the column existed; read as 'text'."

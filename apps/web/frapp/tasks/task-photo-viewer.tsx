@@ -6,6 +6,7 @@ import { useTaskPhotoUrl, type LiveTaskPhoto } from "@repo/hooks";
 import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
 import { PHOTOS_COPY } from "@repo/validation";
 import { downloadBlob } from "../download";
+import { CopyImageButton } from "../ui/copy-image-button";
 import { IconButton } from "../ui/icon-button";
 import { MediaViewer } from "../ui/media-viewer";
 import { S } from "../ui/symbol";
@@ -45,8 +46,8 @@ export async function downloadTaskPhoto(link: string): Promise<boolean> {
 
 /**
  * A task's photos opened large (#6770), in the shared `MediaViewer` chat's
- * and an album's photos open in: the task's title and Download in the top
- * bar. The photo shown draws `useTaskPhotoUrl`'s link, the one its
+ * and an album's photos open in: the task's title, Copy Image (#8634) and
+ * Download in the top bar. The photo shown draws `useTaskPhotoUrl`'s link, the one its
  * thumbnail already holds; the others draw as each is shown.
  */
 export function TaskPhotoViewer({
@@ -101,13 +102,16 @@ export function TaskPhotoViewer({
         </div>
       }
       actions={
-        <IconButton
-          label={PHOTOS_COPY.download}
-          disabled={!link || saving}
-          onClick={() => void download()}
-        >
-          <S.download aria-hidden="true" />
-        </IconButton>
+        <>
+          <CopyImageButton url={link ?? null} />
+          <IconButton
+            label={PHOTOS_COPY.download}
+            disabled={!link || saving}
+            onClick={() => void download()}
+          >
+            <S.download aria-hidden="true" />
+          </IconButton>
+        </>
       }
     />
   );

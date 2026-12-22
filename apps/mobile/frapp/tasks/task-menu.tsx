@@ -6,6 +6,7 @@ import {
   useMemberDisplayNames,
   useNow,
   useReleaseTask,
+  useTasks,
   useUpdateTask,
 } from "@repo/hooks";
 import { sharedTaskCard } from "@repo/hooks/composer-form-cards";
@@ -123,7 +124,7 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
   const nudge = useNudgePress(useNudgeTask(), toast, (userId) =>
     memberLabel(nameFor(userId) ?? null, userId),
   );
-  const quickDue = useQuickDueMove(toast, useUpdateTask());
+  const quickDue = useQuickDueMove(toast, useUpdateTask(), useTasks());
   // A repeating copy asks This task or All upcoming, which Edit does.
   const moveDue = (task: TaskRowModel, day: string) => {
     if (quickDue(task, day, new Date(nowMs)) === "ask") {

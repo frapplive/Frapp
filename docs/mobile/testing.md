@@ -352,8 +352,9 @@ must render a whole screen goes in `lib/` as well and reaches back through the
 **Do not widen the React version range.** React is pinned to an exact version, and a caret lets
 npm hoist a newer React that leaves the mobile app dead on first render ("Invalid hook call", then
 "Incompatible React versions") while unit tests, lint, and typecheck all pass — only booting the
-app catches it. The pin sites, why exact equality is required, and how to move the pin with an
-Expo SDK upgrade: [`AGENTS.md` § Gotchas](../../AGENTS.md#gotchas).
+app catches it. `npm run check:react-pin` holds the pin in CI and names every site when one drifts;
+why exact equality is required and how the pin moves with an Expo SDK upgrade are in the header of
+[`scripts/check-react-pin.mjs`](../../scripts/check-react-pin.mjs).
 
 **Upgrading the SDK requires re-resolving the lockfile — narrowly, not by rebuilding it.** A plain
 `npm install` keeps the old SDK chain hoisted beside the new one, and a blanket

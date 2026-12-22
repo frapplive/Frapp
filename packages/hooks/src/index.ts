@@ -92,8 +92,6 @@ export * from "./new-messages";
 export * from "./new-minutes";
 export * from "./now-or-next";
 export * from "./use-away-card";
-export * from "./use-away-stretch";
-export * from "./use-setup-checklist";
 export * from "./open-chat-transport";
 // Your own custom-field values (#581).
 export * from "./own-custom-fields";
@@ -179,6 +177,7 @@ export * from "./use-ask-links";
 export * from "./use-ask-post";
 export * from "./use-ask-proposal-card";
 export * from "./use-attendance";
+export * from "./use-away-stretch";
 export * from "./use-backwork";
 // A yes to a bid, in the house (Cutover 4.3, #6561).
 export * from "./use-bids";
@@ -279,6 +278,7 @@ export * from "./use-semesters";
 export * from "./use-service-entries";
 export * from "./use-settings-pages";
 export * from "./use-settings-search-report";
+export * from "./use-setup-checklist";
 export * from "./use-smooth-text";
 export * from "./use-study";
 // Asking for more time on a task (#6096).

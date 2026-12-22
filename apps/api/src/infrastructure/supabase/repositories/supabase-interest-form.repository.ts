@@ -429,6 +429,22 @@ export class SupabaseInterestFormRepository implements IInterestFormRepository {
     if (error) throw new SupabaseQueryError(error);
   }
 
+  async findFirstSubmission(
+    chapterId: string,
+    candidateId: string,
+  ): Promise<{ id: string; created_at: string } | null> {
+    const { data, error } = await this.supabase
+      .from('interest_form_submissions')
+      .select('id, created_at')
+      .eq('chapter_id', chapterId)
+      .eq('candidate_id', candidateId)
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return data;
+  }
+
   async findLatestSubmission(
     chapterId: string,
     candidateId: string,

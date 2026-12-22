@@ -211,7 +211,10 @@ export function MediaViewer({
   if (showing !== null && openedOn && showing !== openedOn) setOpenedOn("");
 
   // Closed, it forgets: the next open is fitted, with its controls shown.
-  if (showing === null && (zoomOf.id !== null || resting || openedOn !== null)) {
+  if (
+    showing === null &&
+    (zoomOf.id !== null || resting || openedOn !== null)
+  ) {
     setZoomOf({ id: null, zoom: FIT });
     setResting(false);
     setOpenedOn(null);
@@ -494,7 +497,8 @@ export function MediaViewer({
           <header
             data-viewer-chrome
             className={cn(
-              "fr:flex fr:h-pane-header fr:shrink-0 fr:items-center fr:gap-3 fr:pr-3.5 fr:pl-5",
+              // Narrow, the buttons close up, so the name keeps its room.
+              "fr:flex fr:h-pane-header fr:shrink-0 fr:items-center fr:gap-3 fr:pr-3.5 fr:pl-5 fr:@max-two-up:gap-1 fr:@max-two-up:pl-3.5",
               chromeClass,
             )}
           >

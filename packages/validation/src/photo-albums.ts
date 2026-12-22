@@ -46,6 +46,14 @@ export const PHOTOS_COPY = {
   saveAll: "Save all photos",
   /** The web viewer's Download, beside its close: icon only, this its name. */
   download: "Download",
+  /**
+   * One photo to the clipboard, as a picture (#8634): a chat photo's menu,
+   * an album photo's, and every photo viewer. Paul's words for it.
+   */
+  copyImage: "Copy Image",
+  copyingImage: "Copying the image…",
+  imageCopied: "Image copied",
+  copyImageFailed: "Couldn't copy the image. Try again.",
   emptyChapter: "No albums yet",
   emptyAlbum: "No photos yet",
   loadFailed: "Couldn't load Photos",

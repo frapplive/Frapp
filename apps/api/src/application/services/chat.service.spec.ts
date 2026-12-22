@@ -3495,6 +3495,8 @@ describe('ChatService', () => {
         'rush',
         // A minutes card names a meeting; only `sendMinutesCard` writes one (#7285).
         'minutes',
+        // The day's sign-ups; only `RushSignupsCardService` writes one (#5985).
+        'rush_signups',
       ] as const) {
         await expect(
           service.sendMessage({
