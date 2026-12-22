@@ -20,6 +20,7 @@ const { pass, ask, form, address, routerPush, find } = vi.hoisted(() => ({
   },
 }));
 
+vi.mock("./warm-ahead", () => ({ WarmAhead: () => null }));
 vi.mock("next/navigation", () => ({
   usePathname: () => address.path,
   useRouter: () => ({ push: routerPush, replace: vi.fn() }),

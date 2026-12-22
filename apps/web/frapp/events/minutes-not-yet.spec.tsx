@@ -112,7 +112,7 @@ describe("a meeting with no posted minutes", () => {
   });
 
   it("holds the row's place while it loads", () => {
-    show({ status: "loading" });
+    show({ status: "loading", own: false });
     expect(
       screen
         .getByLabelText(MINUTES_NOT_YET_COPY.loading)
@@ -429,5 +429,20 @@ describe("the start card", () => {
       screen.queryByRole("button", { name: "Upload a meeting transcript" }),
     ).toBeNull();
     expect(screen.queryByText("Note-takers")).toBeNull();
+  });
+
+  it("takes no typing until the saved notes are read, which it would overwrite", () => {
+    state.card = card({ loadingNotes: true, meetingId: "m1" });
+    show({
+      status: "start",
+      meetingId: "m1",
+      role: "author",
+      authorName: null,
+    });
+    expect(
+      screen.getByLabelText<HTMLTextAreaElement>(
+        MINUTES_NOT_YET_COPY.notesLabel,
+      ).disabled,
+    ).toBe(true);
   });
 });

@@ -205,41 +205,111 @@ describe("EdgeBlur", () => {
   const draw = async (
     backdrop: { current: View | null } | null = null,
     side: "top" | "bottom" = "top",
+    thins?: number,
   ) => {
     await act(async () => {
       tree = create(
         <FrappUi>
           <GlassBackdrop value={backdrop}>
-            <EdgeBlur height={110} fade={24} side={side} />
+            <EdgeBlur height={134} thins={thins} side={side} />
           </GlassBackdrop>
         </FrappUi>,
       );
     });
   };
-  const strips = () =>
-    tree!.root
-      .findAllByType("BlurView" as never)
-      .map((node) => flat(node.props.style));
+  const layers = () =>
+    tree!.root.findAllByType("BlurView" as never).map((node) => ({
+      ...(flat(node.props.style) as { height: number }),
+      strength: node.props.intensity as number,
+    }));
   const stops = () =>
-    tree!.root
-      .findAllByType("Stop" as never)
-      .map((node) => node.props.stopOpacity as number);
+    tree!.root.findAllByType("Stop" as never).map((node) => ({
+      at: Number(node.props.offset),
+      much: node.props.stopOpacity as number,
+    }));
 
-  it("blurs under the clock and the header, then thins out over its fade", async () => {
+  it("thins out all the way down, with no line where it stops (Paul, 2026-12-22)", async () => {
     await draw();
     const edge = tree!.root.findByProps({ testID: "edge-blur" });
     expect(flat(edge.props.style).height).toBe(134);
     expect(edge.props.pointerEvents).toBe("none");
-    const drawn = strips();
-    expect(drawn[0]).toMatchObject({ top: 0, height: 110 });
-    // The strips tile the fade with no gap, each weaker than the last.
-    expect(drawn.at(-1)!.top! as number).toBe(134 - 8);
-    const strengths = tree!.root
-      .findAllByType("BlurView" as never)
-      .map((node) => node.props.intensity as number);
-    expect([...strengths].sort((a, b) => b - a)).toEqual(strengths);
-    // The tint fades to nothing at the bottom.
-    expect(stops().at(-1)).toBe(0);
+    // Every layer hangs off the top, so none starts at a line of its own.
+    const drawn = layers();
+    for (const layer of drawn) expect(layer).toMatchObject({ top: 0 });
+    // The longest reaches the end; each one inside it is shorter and
+    // stronger, so the blur only ever gathers toward the clock.
+    expect(drawn[0]!.height).toBe(134);
+    for (const [index, layer] of drawn.entries()) {
+      if (index === 0) continue;
+      expect(layer.height).toBeLessThan(drawn[index - 1]!.height);
+      expect(layer.strength).toBeGreaterThan(drawn[index - 1]!.strength);
+    }
+    // Where the header ends (its last fifth) only the faintest are left, so
+    // the messages there are part readable. The old band had 52 here.
+    const atHeadersEnd = drawn.filter((layer) => layer.height > 134 * 0.8);
+    expect(
+      atHeadersEnd.reduce((sum, layer) => sum + layer.strength, 0),
+    ).toBeLessThan(10);
+    // The tint falls the whole way too, and is gone by the end.
+    const tint = stops().map((stop) => stop.much);
+    expect(tint).toEqual([...tint].sort((a, b) => b - a));
+    expect(new Set(tint).size).toBe(tint.length);
+    expect(stops().at(-1)).toEqual({ at: 1, much: 0 });
+    // Behind the clock, its top two fifths, a message is mostly ground.
+    for (const { at, much } of stops())
+      if (at <= 0.4) expect(much).toBeGreaterThanOrEqual(0.7);
+  });
+
+  it("changes a little at each layer's end, never enough to slice a letter", async () => {
+    await draw();
+    // Blurs over one another add up as the root of their squares.
+    const together = layers().map((_, index, all) =>
+      Math.hypot(...all.slice(0, index + 1).map((layer) => layer.strength)),
+    );
+    for (const [index, much] of together.entries()) {
+      // Under this it is less than half a point of blur: nothing to see.
+      if (much < 3) continue;
+      expect(much / together[index - 1]!).toBeLessThan(1.75);
+    }
+  });
+
+  it("is as strong on Android, where only the top layer over a spot shows", async () => {
+    await draw();
+    const own = layers().map((layer) => layer.strength);
+    const os = Platform.OS;
+    const version = Platform.Version;
+    Platform.OS = "android";
+    (Platform as { Version: number | string }).Version = 34;
+    try {
+      act(() => tree!.unmount());
+      await draw({ current: null });
+      const drawn = layers().map((layer) => layer.strength);
+      expect(drawn).toHaveLength(own.length);
+      expect(drawn.at(-1)).toBeCloseTo(Math.hypot(...own));
+    } finally {
+      Platform.OS = os;
+      (Platform as { Version: number | string }).Version = version;
+    }
+  });
+
+  it("thins over its last part only where it is told to, full until then", async () => {
+    await draw(null, "bottom", 32);
+    const drawn = layers() as {
+      bottom: number;
+      height: number;
+      strength: number;
+    }[];
+    expect(drawn[0]!.bottom + drawn[0]!.height).toBe(134);
+    // The strongest runs from the screen's edge to within 32 of the end,
+    // which is where the composer's top is; the rest only fill those 32.
+    const strongest = drawn.pop()!;
+    expect(strongest.bottom).toBe(0);
+    expect(strongest.height).toBeGreaterThanOrEqual(134 - 32);
+    // Around and under the box, as strong as the box's own glass (#8185).
+    expect(strongest.strength).toBe(glass.blur * 2);
+    for (const layer of drawn) expect(layer.bottom).toBe(134 - 32);
+    expect(stops()[0]!.at).toBeGreaterThanOrEqual((134 - 32) / 134);
+    expect(stops().at(-1)).toEqual({ at: 1, much: 0 });
   });
 
   it("hangs off the foot under the composer, the same blur mirrored (#8185)", async () => {
@@ -247,13 +317,13 @@ describe("EdgeBlur", () => {
     const edge = tree!.root.findByProps({ testID: "edge-blur-bottom" });
     expect(flat(edge.props.style)).toMatchObject({ bottom: 0, height: 134 });
     expect(flat(edge.props.style).top).toBeUndefined();
-    const drawn = strips();
-    expect(drawn[0]).toMatchObject({ bottom: 0, height: 110 });
-    expect(drawn.at(-1)!.bottom! as number).toBe(134 - 8);
-    // Full at the foot, nothing at its top.
+    const drawn = layers();
+    expect(drawn[0]!.height).toBe(134);
+    for (const layer of drawn) expect(layer).toMatchObject({ bottom: 0 });
+    // Strongest at the foot, nothing at its top.
     const gradient = tree!.root.findByType("LinearGradient" as never);
     expect(gradient.props).toMatchObject({ y1: "1", y2: "0" });
-    expect(stops().at(-1)).toBe(0);
+    expect(stops().at(-1)).toEqual({ at: 1, much: 0 });
   });
 
   it("is near solid where nothing blurs, so text never shows sharp under the clock", async () => {
@@ -263,8 +333,10 @@ describe("EdgeBlur", () => {
     (Platform as { Version: number | string }).Version = 30;
     try {
       await draw({ current: null });
-      expect(strips()).toHaveLength(0);
-      expect(stops()[0]).toBeGreaterThan(0.9);
+      expect(layers()).toHaveLength(0);
+      // Under the clock, which is the top two fifths.
+      for (const { at, much } of stops())
+        if (at < 0.5) expect(much).toBeGreaterThan(0.9);
     } finally {
       Platform.OS = os;
       (Platform as { Version: number | string }).Version = version;
@@ -274,7 +346,11 @@ describe("EdgeBlur", () => {
   it("is the solid ground under Reduce Transparency", async () => {
     reduceTransparency.mockResolvedValue(true);
     await draw();
-    expect(strips()).toHaveLength(0);
-    expect(stops().slice(0, 2)).toEqual([1, 1]);
+    expect(layers()).toHaveLength(0);
+    // The whole header, which ends about seven eighths of the way down.
+    const solid = stops().filter((stop) => stop.much === 1);
+    expect(solid[0]!.at).toBe(0);
+    expect(solid.at(-1)!.at).toBeGreaterThan(0.85);
+    expect(stops().at(-1)).toEqual({ at: 1, much: 0 });
   });
 });

@@ -17,6 +17,7 @@ import {
   readSharedInBurst,
   readOnceShared,
 } from '../request-reads';
+import { sharedReadKeys } from '../shared-read-keys';
 import { forgetRequestContext } from '../request-context-cache';
 
 /**
@@ -80,7 +81,7 @@ export class SupabaseRoleRepository implements IRoleRepository {
 
   /** Shared inside a bootstrap's sections (`readOnceShared`, #5755). */
   findByChapter(chapterId: string): Promise<Role[]> {
-    return readOnceShared(`roles:chapter:${chapterId}`, () =>
+    return readOnceShared(sharedReadKeys.chapterRoles(chapterId), () =>
       this.findByChapterQuery(chapterId),
     );
   }

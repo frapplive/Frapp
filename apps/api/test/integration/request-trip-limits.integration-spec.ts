@@ -174,7 +174,7 @@ describeIntegration('Calls per request on the busy routes', () => {
   ][] = [
     [
       'open a channel',
-      11,
+      1,
       () => handlerCalls('get', `channels/${channelId}/open`),
     ],
     [

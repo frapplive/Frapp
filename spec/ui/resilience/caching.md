@@ -13,6 +13,7 @@ The old text is in Git history at `d12b766`.
 - Two kinds of store, with opposite rules:
   - Kept reads (chat's first screen, the shell rows, unread counts, channel backgrounds) are deleted on sign-out and when the account changes.
   - Unsent work (drafts, the outbox, slash commands with no answer yet) is keyed but never wiped, pruned or swept, because deleting it loses a message. It waits for its writer's next sign-in, and nobody else can reach it. An abandoned browser therefore keeps one member's unsent text, which is accepted.
+- Photos and files waiting in the message box are unsent work kept in memory, so they last as long as the app stays open, or the browser tab. They are kept per conversation: a look at another one and back finds them, their uploads still going. On the phone they are filed under the member too, and signing out, changing account or switching chapter drops them all, because the rest of their uploads would be asked for under the wrong sign-in or chapter. A file already on its way finishes and is never shown (#8182).
 - The two kinds live in separate databases on web, so that dropping every kept read can never touch unsent work.
 - Unsent work remembers the last member signed in on the page. Kept reads ask who is signed in right now. Offline, an expired session reads as nobody, and that must not stop a message from being saved.
 - With no member or no chapter known, saving to web's outbox fails loudly. Never report a message as queued when it wasn't written.
@@ -46,6 +47,15 @@ The old text is in Git history at `d12b766`.
 - A row from another build is dropped unread, so an old shape is never drawn after a deploy.
 - Sign-out closes web's store before it starts, so an answer that lands during the sign-out isn't written back.
 - Accepted: a session revoked from another device still draws its member's rows on this one until a live read is refused.
+
+## Opening a page
+
+- A page opened from a list draws at once from the row that was pressed, when the app holds that list ([#7607](https://github.com/frapplive/Frapp/issues/7607)). Its own read replaces it.
+- The row is never cached as the page's answer. No form starts from it. A change made to its attachments or agenda is replayed on the event as the server holds it before it is saved. What only the server decides (who takes attendance, who decides excuses) waits for the read.
+- If the page's own read fails, the row stays up with an error toast and Try again. A thing that is gone or not theirs still says so.
+- A list as long as the API makes it can't say something is missing, so the page waits for its own read.
+- What a row opens starts loading before the press: on web when the pointer or the focus rests on it, on the phone when a finger lands on it. Passing over a list starts nothing.
+- Only reads the page itself would make are started, and only for a place the member has. In a browser that asks to save data, none are.
 
 ## Per-Domain Cache Configuration
 

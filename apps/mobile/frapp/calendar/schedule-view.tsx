@@ -11,6 +11,7 @@ import { recordMentionToken } from "@repo/validation";
 import { openBodyLink } from "../chat/open-link";
 import { color, size, space, text } from "../theme";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
+import { useWarmRecord } from "@repo/hooks/place-reads";
 import { useEventMenu } from "../events/event-menu";
 import { FactSymbol } from "../ui/fact-symbol";
 import { DaySection, TaskCircle, TimeRow } from "../ui/day-list";
@@ -44,6 +45,7 @@ export function ScheduleRowView({
   /** The event menu's rows (#7897): a long press opens them. */
   menu?: ReturnType<typeof useEventMenu>;
 }) {
+  const warm = useWarmRecord();
   if (row.kind === "event") {
     return (
       <TimeRow
@@ -53,6 +55,7 @@ export function ScheduleRowView({
         title={row.event.name}
         meta={row.meta}
         onOpen={() => openEvent(row.event.id)}
+        onPressIn={() => warm({ kind: "event", id: row.event.id })}
         outline={row.now}
         outlineWord={row.now ? CALENDAR_WORDS.rowNow[row.now] : undefined}
         trailing={
@@ -86,6 +89,7 @@ function ScheduleTaskRow({
   // A row of one group's copies acts on every copy; one that merged copies
   // of different tasks by title has no menu (`calendarTaskMenuTarget`).
   const target = calendarTaskMenuTarget(row.task);
+  const warm = useWarmRecord();
   const menu = useTaskRowMenu(target?.taskId, target?.group ?? false);
   return (
     <TimeRow
@@ -97,6 +101,7 @@ function ScheduleTaskRow({
       meta={row.meta}
       label={calendarTaskAccessibleLabel(row.task)}
       onOpen={taskId ? () => openTask(taskId) : undefined}
+      onPressIn={taskId ? () => warm({ kind: "task", id: taskId }) : undefined}
     />
   );
 }

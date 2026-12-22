@@ -19,6 +19,8 @@ import {
   ChatMessage,
 } from '#domain/entities/chat.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { readOnceShared } from '../request-reads';
+import { sharedReadKeys } from '../shared-read-keys';
 
 const DEFAULT_MESSAGE_LIMIT = 50;
 
@@ -70,7 +72,8 @@ function isDedupeHit(
  * trade for not shipping the index payload to every reader. The same list is
  * copied into `activity_card_reads` (`chapter_cards`, #6061), which serves
  * Activity's cards: a column added here reaches those cards only through a
- * migration that re-creates that function with it.
+ * migration that re-creates that function with it. So does
+ * `read_channel_open` (#8716), which serves a channel's first page.
  *
  * `external_message_id` is the deliberate exception, for the same reason
  * `content_search` is: no client reads it. It is a Discord snowflake used by the
@@ -89,7 +92,14 @@ export class SupabaseChatMessageRepository implements IChatMessageRepository {
     private readonly supabase: FrappSupabaseClient,
   ) {}
 
-  async findById(id: string): Promise<ChatMessage | null> {
+  /** Shared inside a read-only scope (`readOnceShared`). */
+  findById(id: string): Promise<ChatMessage | null> {
+    return readOnceShared(sharedReadKeys.message(id), () =>
+      this.findByIdQuery(id),
+    );
+  }
+
+  private async findByIdQuery(id: string): Promise<ChatMessage | null> {
     const { data, error } = await this.supabase
       .from('chat_messages')
       .select(CHAT_MESSAGE_COLUMNS)
@@ -169,7 +179,24 @@ export class SupabaseChatMessageRepository implements IChatMessageRepository {
     }));
   }
 
-  async findByChannel(
+  /**
+   * The newest page (no cursor) is shared inside a read-only scope
+   * (`readOnceShared`), where the channel open's early read has put it.
+   */
+  findByChannel(
+    channelId: string,
+    options?: { limit?: number; before?: string; since?: string },
+  ): Promise<ChatMessage[]> {
+    if (options?.before || options?.since) {
+      return this.findByChannelQuery(channelId, options);
+    }
+    const limit = options?.limit ?? DEFAULT_MESSAGE_LIMIT;
+    return readOnceShared(sharedReadKeys.newestMessages(channelId, limit), () =>
+      this.findByChannelQuery(channelId, { limit }),
+    );
+  }
+
+  private async findByChannelQuery(
     channelId: string,
     options?: { limit?: number; before?: string; since?: string },
   ): Promise<ChatMessage[]> {
