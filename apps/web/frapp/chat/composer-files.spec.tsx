@@ -44,7 +44,7 @@ import { emojiSources, notoPath } from "@/tests/emoji";
  * The composer's plus, step 3b of #6450 (R6Composer): Photo and GIF, the
  * photos waiting inside the box with their own remove, a pasted or dropped
  * file, and Send waiting for an upload. The upload itself is today's
- * (`useRequestChatUploadUrl`, the signed PUT), stubbed here.
+ * (`useRequestChatUploadUrls`, the signed PUT), stubbed here.
  */
 const hooks = vi.hoisted(() => ({
   gifs: { available: true, provider: "KLIPY" },
@@ -79,7 +79,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useRecordMentionOptions: () => ({ options: [], isLoading: false }),
   useRecordMentionLabelFor: () => taskLabelForStub,
   useRefreshTaskMentionsAfterSend: () => refreshTaskMentionsStub,
-  useRequestChatUploadUrl: () => ({ mutateAsync: hooks.mint }),
+  useRequestChatUploadUrls: () => ({ mutateAsync: hooks.mint }),
   useUploadSignedUrl: () => ({ mutateAsync: hooks.put }),
   useAutoplayGifs: () => true,
   useGifSearch: () => ({
@@ -128,13 +128,17 @@ beforeEach(() => {
   hooks.gifs = { available: true, provider: "KLIPY" };
   hooks.results = [];
   let next = 0;
-  hooks.mint.mockImplementation(async () => {
-    next += 1;
-    return {
-      upload_url: `https://storage.test/put/${next}`,
-      storage_path: `chat/c1/${next}.png`,
-    };
-  });
+  hooks.mint.mockImplementation(
+    async ({ body }: { body: { files: unknown[] } }) => ({
+      tickets: body.files.map(() => {
+        next += 1;
+        return {
+          upload_url: `https://storage.test/put/${next}`,
+          storage_path: `chat/c1/${next}.png`,
+        };
+      }),
+    }),
+  );
   hooks.put.mockResolvedValue(undefined);
   mocks.prepareChatVideo.mockReset();
   mocks.uploadChatVideo.mockReset();
@@ -468,6 +472,35 @@ describe("photos waiting in the box", () => {
     await act(async () => land());
     await screen.findByRole("img", { name: "beach.png" });
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  });
+
+  it("asks for a whole pick's upload links in one request (#8530)", async () => {
+    hooks.mint.mockClear();
+    hooks.put.mockClear();
+    render(<Harness onSend={vi.fn()} />);
+    fireEvent.change(fileInput(), {
+      target: {
+        files: [
+          photo("one.png"),
+          photo("two.png"),
+          new File(["c"], "three.pdf", { type: "application/pdf" }),
+        ],
+      },
+    });
+
+    await waitFor(() => expect(hooks.put).toHaveBeenCalledTimes(3));
+    expect(hooks.mint).toHaveBeenCalledTimes(1);
+    expect(hooks.mint).toHaveBeenCalledWith({
+      id: expect.any(String),
+      signal: expect.any(AbortSignal),
+      body: {
+        files: [
+          expect.objectContaining({ filename: "one.png" }),
+          expect.objectContaining({ filename: "two.png" }),
+          expect.objectContaining({ filename: "three.pdf" }),
+        ],
+      },
+    });
   });
 
   it("sends the photos with the words, then empties the row", async () => {

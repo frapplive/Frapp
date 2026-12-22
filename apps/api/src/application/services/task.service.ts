@@ -2132,10 +2132,9 @@ export class TaskService {
    * attachments and follower. A cabinet member who sent a task to four brothers hands it
    * to a fifth (Winston, 2026-11-23).
    *
-   * The copy it's made from is {@link groupTemplate}'s: the one asked on
-   * unless it is confirmed, since a confirmed copy kept what it was paid on
-   * while later edits to everyone's copy passed it by ({@link updateGroup}). Everyone listed must be an active
-   * member, as when the task was made. A member who already has a copy is
+   * The copy it's made from is {@link groupTemplate}'s: the version most open
+   * copies hold, whichever one it was asked on. Everyone listed must be an
+   * active member, as when the task was made. A member who already has a copy is
    * skipped, so a retry finishes the job; the repository holds the group
    * locked while it writes, so two adds can't give one member two copies.
    * Each member added gets the usual assignment push. Returns them and the
@@ -3365,17 +3364,52 @@ export class TaskService {
 
 /**
  * The copy a group's new copies are made from (#5905): the group as it
- * stands. The copy asked on while it is open; else any open copy, since
- * {@link TaskService.updateGroup} edits every one of those; else, with
- * every copy confirmed, the one confirmed last, which saw the most edits.
+ * stands. One copy can change on its own (more time for one person, an edit
+ * to theirs), so it is the version most open copies hold, whichever copy was
+ * asked on (#8303). Where as many hold each, it is the one due first, since
+ * more time only moves a copy later. With every copy confirmed, it is the one
+ * confirmed last, which saw the most edits.
  */
 export function groupTemplate(asked: Task, copies: readonly Task[]): Task {
-  if (!asked.points_awarded) return asked;
-  const open = copies.find((copy) => !copy.points_awarded);
-  if (open) return open;
-  return copies.reduce(
-    (latest, copy) =>
-      (copy.confirmed_at ?? '') > (latest.confirmed_at ?? '') ? copy : latest,
-    asked,
+  // The one asked on first, so it is the template whenever it agrees.
+  const open = [asked, ...copies.filter((copy) => copy.id !== asked.id)].filter(
+    (copy) => !copy.points_awarded,
   );
+  if (open.length === 0) {
+    return copies.reduce(
+      (latest, copy) =>
+        (copy.confirmed_at ?? '') > (latest.confirmed_at ?? '') ? copy : latest,
+      asked,
+    );
+  }
+  const versions = new Map<string, { copy: Task; held: number }>();
+  for (const copy of open) {
+    const version = versions.get(groupVersion(copy));
+    if (version) version.held += 1;
+    else versions.set(groupVersion(copy), { copy, held: 1 });
+  }
+  return [...versions.values()].reduce((best, version) =>
+    version.held > best.held ||
+    (version.held === best.held && dueMs(version.copy) < dueMs(best.copy))
+      ? version
+      : best,
+  ).copy;
+}
+
+/** What a copy asks for: copies that match are the same version of the task. */
+function groupVersion(copy: Task): string {
+  return JSON.stringify([
+    copy.title,
+    copy.description,
+    copy.due_date,
+    copy.due_at,
+    copy.point_reward,
+    copy.proof_kind,
+  ]);
+}
+
+/** When a copy is due, for telling which comes first; no due comes last. */
+function dueMs(copy: Task): number {
+  const due = copy.due_at ?? copy.due_date;
+  return due ? Date.parse(due) : Infinity;
 }
