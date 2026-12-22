@@ -1,8 +1,8 @@
 # The emulator proof's flow (#8066): the path the 2026-12-15 channel hang
 # took (#8051, fixed by #8052). Signs in as the local demo chapter's
 # president, lands on Chat home in the new look, then opens a channel, goes
-# back, and opens the next: six opens across three channels, and one
-# message sent.
+# back, and opens the next: six opens across three channels. Then, in a
+# fourth, it sends one message, and two photos picked at once.
 #
 # Each open logs its time from tap to the channel's newest message as
 # `FRAPP_OPEN_MS <channel> <ms>`. The flow waits up to 30 s rather than
@@ -124,24 +124,26 @@ tags:
     env:
       CHANNEL: intramurals
       NEWEST: ".*Undefeated season on the line.*"
-# One message, in the last channel opened: it reaches the stack and stays
-# sent. A failed send marks the new look's row "Not sent" with a Retry
-# (frapp/chat/message-row.tsx, MESSAGE_WORDS).
+# One message and two photos, in a channel the opens above don't time: four
+# runs' photos would push the message a timed open waits for off the screen.
+# A failed send marks the new look's row "Not sent" with a Retry
+# (frapp/chat/message-row.tsx, MESSAGE_WORDS). Whether the server has them is
+# scripts/ci/walk-arrived.mjs's to say.
 - scrollUntilVisible:
     element:
-      text: "intramurals(,.*)?"
+      text: "exec(,.*)?"
     direction: DOWN
     timeout: 15000
     centerElement: true
     visibilityPercentage: 100
-- tapOn: "intramurals(,.*)?"
+- tapOn: "exec(,.*)?"
 - extendedWaitUntil:
-    visible: ".*Undefeated season on the line.*"
+    visible: "Message # exec"
     timeout: 30000
 - evalScript: ${output.stamp = 'Emulator proof ' + Date.now()}
 # By what a screen reader hears: on Android the composer's field and send
 # button carry these labels, not their test IDs.
-- tapOn: "Message # intramurals"
+- tapOn: "Message # exec"
 - inputText: ${output.stamp}
 - tapOn: "Send"
 - extendedWaitUntil:
@@ -151,3 +153,41 @@ tags:
     notVisible: "Not sent"
     timeout: 15000
 - takeScreenshot: proof-04-sent
+# The photos mobile-emulator-proof.sh put in the gallery, picked as a member
+# picks them (#8707): the plus, Photo, Android's own photo picker, whose tiles
+# read "Photo taken on <when>". Two at once, because a pick asks for its upload
+# links together. The box names each "Photo 1", "Photo 2" once it is up.
+- tapOn: "Add to the message"
+- extendedWaitUntil:
+    visible: "Photo"
+    timeout: 15000
+- tapOn: "Photo"
+- extendedWaitUntil:
+    visible: "Photo taken on .*"
+    timeout: 30000
+- takeScreenshot: proof-05-picker
+- tapOn:
+    text: "Photo taken on .*"
+    index: 0
+- tapOn:
+    text: "Photo taken on .*"
+    index: 1
+- takeScreenshot: proof-05b-picked
+- tapOn: "Add( \\(2\\))?"
+- extendedWaitUntil:
+    visible: "Photo 1|Photo 1 didn't upload"
+    timeout: 60000
+- extendedWaitUntil:
+    visible: "Photo 2|Photo 2 didn't upload"
+    timeout: 60000
+- takeScreenshot: proof-06-photos-in-box
+- assertNotVisible: "Photo [12] didn't upload"
+- tapOn: "Send"
+# A photo's tile opens it only once the message came back from the server.
+- extendedWaitUntil:
+    visible: "Open .*\\.jpe?g"
+    timeout: 30000
+- extendedWaitUntil:
+    notVisible: "Not sent"
+    timeout: 15000
+- takeScreenshot: proof-07-photos-sent

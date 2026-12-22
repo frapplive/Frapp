@@ -587,7 +587,7 @@ jobs:
       platform: ${{ needs.mobile-plan.outputs.build }}
 
   # Opens the app on an Android emulator before phones can get it (#8687, the
-  # owner's pick, 2026-12-22): signs in, opens channels, sends a message. `ota`
+  # owner's pick, 2026-12-22): signs in, opens channels, sends a message and two photos. `ota`
   # publishes only if this passed, after a second try of its own. It runs beside
   # `deploy`, which takes longer, so it seldom holds the update up, and exactly
   # when an update can follow. The production ship itself never waits for it.

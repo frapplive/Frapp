@@ -109,7 +109,7 @@ export const PRODUCTION_MOBILE_CONFIG = {
   gateJob: "mobile-plan",
   jobs: {
     "mobile-plan": "decide the app release (OTA update or store build)",
-    walk: "open the shipped app on an Android emulator, sign in and send a message, so this run gives no phone an update",
+    walk: "open the shipped app on an Android emulator, sign in and send a message and two photos, so this run gives no phone an update",
     mobile: "build the shipped commit for the stores and upload it",
     ota: "publish the shipped commit as an OTA update to the `production` channel",
   },
