@@ -245,6 +245,15 @@ export class RushPipelineCandidateDto implements RushPipelineCandidate {
   follow_up_user_name: string | null;
 
   @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'The other prospect of the same name, one added by hand and one from the sign-up form, until a member merges them or says they are different people (`/v1/rush/candidates/{id}/form/namesake`). Null for everyone else.',
+  })
+  possible_duplicate_id: string | null;
+
+  @ApiProperty({
     enum: RUSH_BID_STATES,
     description:
       'The bid’s full state; `bid_status` is its two-value form for shipped clients. A recorded acceptance stays `extended`, with `bid_acceptance_recorded_at` set, until it is confirmed.',

@@ -3,7 +3,8 @@ import { cn } from "./cn";
 
 /**
  * An outside account's mark (Google, Apple, Discord) on Settings' Account
- * and Linked apps pages (3F3, #7445). Trademarks in their owners' colours,
+ * and Linked apps pages (3F3, #7445), and Google Drive's on a link to a file
+ * there (#8555). Trademarks in their owners' colours,
  * never theme tokens; Apple's takes the text's colour, or in a button (the
  * ways in's Continue with Apple, `inButton`) the button's own ink.
  * Decorative: the row or button names the account. The phone draws the same
@@ -11,10 +12,12 @@ import { cn } from "./cn";
  */
 export function BrandMark({
   name,
+  size = "regular",
   inButton = false,
   className,
 }: {
   name: BrandMarkName;
+  size?: "small" | "regular";
   inButton?: boolean;
   className?: string;
 }) {
@@ -25,7 +28,8 @@ export function BrandMark({
       aria-hidden="true"
       focusable="false"
       className={cn(
-        "fr:size-icon fr:shrink-0",
+        "fr:shrink-0",
+        size === "small" ? "fr:size-icon-small" : "fr:size-icon",
         inButton ? null : "fr:text-text",
         className,
       )}

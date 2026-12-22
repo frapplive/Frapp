@@ -1,14 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  type GestureResponderEvent,
   type LayoutChangeEvent,
-  Platform,
   StyleSheet,
-  Text,
-  TextInput,
+  type TextInput,
   View,
 } from "react-native";
-import type { ComposerHold } from "@repo/chat-core/composer-hold";
 import { composerModel } from "@repo/chat-core/composer-model";
 import {
   composerTargetKey,
@@ -20,10 +16,7 @@ import {
   useRefreshTaskMentionsAfterSend,
   type AskPostInComposer,
 } from "@repo/hooks";
-import {
-  SCHEDULE_COPY,
-  sendLaterRefusal,
-} from "@repo/hooks/scheduled-message-times";
+import { sendLaterRefusal } from "@repo/hooks/scheduled-message-times";
 import {
   scheduleFromComposer,
   type ComposerSendLater,
@@ -32,18 +25,13 @@ import { useCleanDictation } from "@repo/hooks/use-ask-dictation";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { forwardFailureBody } from "@repo/hooks/forward-destinations";
 import { plusCreateRows } from "@repo/chat-core/plus-menu";
-import type { CreateKind } from "@repo/hooks/create-drafts";
 import {
   apiTextLength,
   ASK_DICTATION_MAX_LENGTH,
-  ASK_MENTION_NAME,
-  ASK_POST_COPY,
   askMentionQuestion,
   askElsewhereRefusal,
   readChannelAsk,
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
-  COMPOSER_WORDS,
-  CREATE_CARD_WORDS,
   editMentionPicks,
   recordTokensAsLabels,
   tooLongRefusal,
@@ -54,36 +42,11 @@ import {
   type RecordMentionPick,
   COMPOSER_CARD_WORDS,
 } from "@repo/validation";
-import {
-  color,
-  composerAnatomy as anatomy,
-  opacity,
-  radius,
-  replyAnatomy,
-  size,
-  space,
-  text,
-  useEntryPad,
-} from "../theme";
-import { IconButton } from "../ui/button";
-import { emojiText } from "../ui/emoji";
-import { Glass } from "../ui/glass";
-import {
-  FieldPlus,
-  Menu,
-  type MenuEntry,
-  menuParts,
-  useMenuOverKeyboard,
-} from "../ui/menu";
-import { COMPOSER_QUIET_INK } from "../ui/on-wash";
-import { SendButton } from "../ui/send-button";
-import { Symbol, type SymbolName } from "../ui/symbol";
-import { Face } from "../ui/face";
+import { composerAnatomy as anatomy } from "../theme";
 import { toast } from "../ui/toast";
-import { type Box, openBeside } from "../ui/beside";
+import type { Box } from "../ui/beside";
 import { WhenMenu, type WhenStep } from "../ui/when-menu";
 import { SEND_LATER_TIMES } from "./when-times";
-import { ScreenBottomEdge } from "@/lib/keyboard";
 import { useFocusWhenPicked } from "@/lib/photo-pick";
 import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
 import {
@@ -92,14 +55,7 @@ import {
 } from "@/lib/dictation/use-field-dictation";
 import { useSendWhenHeard } from "@/lib/dictation/use-send-when-heard";
 import type { ComposerAttach } from "./composer-attach";
-import {
-  DictationControl,
-  DictationHeard,
-  DictationLevel,
-  DictationOver,
-  DictationStop,
-} from "../ui/dictation";
-import { GifPicker } from "./gif-picker";
+import { DictationHeard, DictationLevel, DictationStop } from "../ui/dictation";
 import { MentionList } from "./mention-list";
 import { useFieldChips } from "./field-chips";
 import { useFootFloat } from "./screen-channel";
@@ -115,12 +71,16 @@ import {
 } from "@repo/chat-core/composer-card";
 import { type ComposerMentions, useMentionList } from "./use-mention-list";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
-
-/**
- * Past one line: the field's content is taller than one line and its pad
- * by more than the pad again (a second line adds a whole line height).
- */
-const ONE_LINE_UNDER = anatomy.control + anatomy.fieldPad;
+import { ComposerBox, ComposerFoot } from "./composer-box";
+import { ComposerField, useFieldShape } from "./composer-field";
+import { ComposerOver } from "./composer-strips";
+import {
+  CameraTool,
+  CancelTool,
+  MicTool,
+  SendTool,
+  useComposerPlus,
+} from "./composer-tools";
 
 /**
  * What dictation needs from the screen (#7628): what the words are for (the
@@ -149,13 +109,6 @@ export type ComposerAsk = {
 /** No chapter names read yet: `@Frapp` is read on its own. */
 const NO_NAMES: readonly string[] = [];
 
-/** Each form's row symbol, as web's `CREATE_ICONS`. */
-const CREATE_SYMBOLS: Record<CreateKind, SymbolName> = {
-  poll: "poll",
-  event: "event",
-  task: "task",
-};
-
 /** What a send hands the channel: the body, and what the `@` and `+` wrote. */
 export type ComposerSend = {
   /** The words, each `+` label picked as its record's token. */
@@ -166,6 +119,16 @@ export type ComposerSend = {
   rolePicks: MentionRolePick[];
   /** The words as typed, for the draft if the send can't be queued. */
   restoreText: string;
+};
+
+/** What the box needs for the card waiting in it (#8187). */
+export type ComposerCardControls = {
+  /** Who here won't see it whole, and the button that fixes it (#8279). */
+  warn?: WaitingCardWarn | null;
+  onEdit: () => void;
+  onRemove: () => void;
+  /** Sends the card with the words as its note. Rejects to keep both. */
+  onSend: (note: string, mentionPicks: MentionPick[]) => Promise<void>;
 };
 
 /**
@@ -213,18 +176,19 @@ export type ComposerSend = {
  *
  * What shows, in what order, and what Send does is the shared composer
  * model (`@repo/chat-core/composer-model`, #7626), web's too, and every
- * size and colour is the composer's anatomy (`composerAnatomy`): this file
- * draws them and keeps its own state. A grey Send takes a press and says
- * why over the box (nothing written, a photo still going up), as web's
- * does. The composer owns its bottom edge (`ScreenBottomEdge`): the
- * screens it sits in add no inset under it.
+ * size and colour is the composer's anatomy (`composerAnatomy`). This file
+ * keeps the composer's state and what a send does; what is drawn is in
+ * files of its own (#8655): the box and its place over the keyboard
+ * (`composer-box.tsx`), the field (`composer-field.tsx`), the plus, camera,
+ * mic and Send (`composer-tools.tsx`), and what is read over the box
+ * (`composer-strips.tsx`). A grey Send takes a press and says why over the
+ * box (nothing written, a photo still going up), as web's does.
  *
  * One row at rest, two while writing (#7627, Paul's shape C of
  * 2026-12-10, after Slack's phone composer): the field on top and, under
  * it, the plus at the start and the camera, the mic and Send at the end.
  * The model decides the shape (focus, more than one line, a reply, edit or
- * forward over the field, or photos or a card waiting in the box); the
- * field keeps its place in one keyed row that wraps, so it never remounts and keeps its focus as the box changes. The
+ * forward over the field, or photos or a card waiting in the box). The
  * change is not animated, so the box never leaves its place over the
  * keyboard (#8369); the timeline is inverted, so a taller box lifts it from
  * the foot and the newest message stays where it was.
@@ -255,16 +219,6 @@ export type ComposerSend = {
  * A role picked from the `@` list is held by its saved id (#7614) and goes
  * with the send, the edit and a scheduled message as a role pick.
  */
-/** What the box needs for the card waiting in it (#8187). */
-export type ComposerCardControls = {
-  /** Who here won't see it whole, and the button that fixes it (#8279). */
-  warn?: WaitingCardWarn | null;
-  onEdit: () => void;
-  onRemove: () => void;
-  /** Sends the card with the words as its note. Rejects to keep both. */
-  onSend: (note: string, mentionPicks: MentionPick[]) => Promise<void>;
-};
-
 export function Composer({
   placeholder,
   draft,
@@ -536,23 +490,8 @@ export function Composer({
   useEffect(() => {
     recoverShot?.();
   }, [recoverShot]);
-  // Whether the field has focus, and whether its words run past one line:
-  // the box's shape follows them (#7627).
-  const [focused, setFocused] = useState(false);
-  const fieldPad = useEntryPad(anatomy.field, anatomy.fieldPad);
-  // The field's words wrapped, and how long they were when they did. The
-  // field is wider in two rows than in one, so a line that wraps in one row
-  // fits in two: the box stays two rows until the words get shorter than
-  // when they wrapped, or it would flip between the two for ever.
-  const [wrappedAt, setWrappedAt] = useState<number | null>(null);
-  if (wrappedAt !== null && text.length < wrappedAt && !text.includes("\n")) {
-    // Shorter now: measured again as it draws (`onContentSizeChange`).
-    setWrappedAt(null);
-  }
-  const tall = wrappedAt !== null;
-  // The field goes while dictation listens or tidies, and an unmounted
-  // field says no blur: it comes back let go.
-  if (dictating && focused) setFocused(false);
+  // The box's shape follows the field (#7627).
+  const shape = useFieldShape(text, dictating);
   // The list floats over the messages (`useFootFloat`).
   const listOpen = list.open && !dictating;
   const floatOver = useFootFloat();
@@ -560,9 +499,6 @@ export function Composer({
   // Said over the box once Send was pressed without it, until it is met.
   const [needsSaid, setNeedsSaid] = useState(false);
   if (!needs && needsSaid) setNeedsSaid(false);
-  const plusMenu = useMenuOverKeyboard();
-  const plusAt = plusMenu.at;
-  const [pickingGif, setPickingGif] = useState(false);
   // Photos wait in the box, kept while editing or forwarding and drawn
   // again after; the model leaves them out of an edit or a forward.
   const staged = attach?.photos ?? [];
@@ -580,7 +516,6 @@ export function Composer({
         cardWaiting: cardWaiting ? composerCardThing(cardWaiting) : null,
       })
     : [];
-  const gif = attach?.gif ?? null;
   const model = composerModel({
     text,
     files: staged.length + (picking ? 1 : 0),
@@ -608,11 +543,11 @@ export function Composer({
     dragging: false,
     adds: {
       photos: Boolean(attach?.pickPhotos),
-      gif: gif !== null && gif.off === null,
+      gif: attach?.gif?.off === null,
       forms: formRows.length,
     },
-    focused: focused && !dictating,
-    multiline: text.includes("\n") || tall,
+    focused: shape.focused && !dictating,
+    multiline: shape.multiline,
     stacks: true,
     offers: {
       mic: dictation !== null && voice.dictation.available,
@@ -641,14 +576,13 @@ export function Composer({
     field,
     !model.fieldLocked && !dictating,
   );
-  const createRows = model.adds ? formRows : [];
-  const gifAdds =
-    model.addsCards || (model.adds && cardWaiting?.kind === "gif");
-  // A picker that closed because GIFs went away doesn't come back on its
-  // own when they return.
-  if ((!model.adds || !gif) && pickingGif) setPickingGif(false);
-  // Nor does a menu whose plus went away (the send became held).
-  if (model.plus !== "menu" && plusAt) plusMenu.close();
+  const plus = useComposerPlus({
+    model,
+    attach,
+    forms: formRows,
+    cardWaiting,
+    onGif: () => setSaid(null),
+  });
 
   // Send while dictation listens or tidies stops it and sends the words once
   // they land, for what the words were for (the channel and the reply or
@@ -867,7 +801,6 @@ export function Composer({
     (target === null || target.kind === "reply");
   const [later, setLater] = useState<WhenStep>(null);
   // Where Send stood as it was held: the times open beside it.
-  const sendBox = useRef<View>(null);
   const [laterAt, setLaterAt] = useState<Box | null>(null);
   // Its times go with it (the box was sent or emptied meanwhile), except
   // the day and time while a schedule from it is out.
@@ -941,175 +874,40 @@ export function Composer({
       cancelReply: () => onCancelTarget?.(),
     });
   };
-  const pickPhotos = model.adds ? (attach?.pickPhotos ?? null) : null;
-  const entries: MenuEntry[] =
-    model.plus === "menu" && attach
-      ? [
-          ...(pickPhotos
-            ? [
-                {
-                  label: COMPOSER_WORDS.photo,
-                  icon: "photo" as const,
-                  // One card per message, never with photos (#8187).
-                  detail:
-                    attach.photoOff ??
-                    (cardWaiting
-                      ? COMPOSER_CARD_WORDS.sendFirst(
-                          composerCardThing(cardWaiting),
-                        )
-                      : undefined),
-                  disabled: attach.photoOff !== null || !model.addsPhotos,
-                  onSelect: pickPhotos,
-                },
-              ]
-            : []),
-          ...(gif
-            ? [
-                {
-                  label: COMPOSER_WORDS.gif,
-                  icon: "gif" as const,
-                  detail:
-                    gif.off ??
-                    (cardWaiting && !gifAdds
-                      ? COMPOSER_CARD_WORDS.sendFirst(
-                          composerCardThing(cardWaiting),
-                        )
-                      : undefined),
-                  // Another GIF replaces a waiting GIF; any other card
-                  // holds it.
-                  disabled: gif.off !== null || !gifAdds,
-                  onSelect: () => setPickingGif(true),
-                },
-              ]
-            : []),
-          ...createRows.map(({ kind, label, why }): MenuEntry => ({
-            label,
-            track: "composer: label",
-            icon: CREATE_SYMBOLS[kind],
-            detail:
-              why ??
-              (create?.drafts.has(kind) ? CREATE_CARD_WORDS.draft : undefined),
-            disabled: why !== null,
-            onSelect: () => create?.onOpen(kind),
-          })),
-        ]
-      : [];
-  // A GIF is all this plus holds (a thread's reply): it opens the picker
-  // itself, and is named for it. With no GIF it could open (offline, none
-  // set up), no plus. The model decides which.
-  const gifOnly = model.plus === "gif";
-  const hasPlus = model.plus !== null;
-  const openPlus = (event: GestureResponderEvent) => {
-    if (gifOnly) {
-      setPickingGif(true);
-      return;
-    }
-    // Upward from the plus, once the keyboard is down (`useMenuOverKeyboard`).
-    plusMenu.open(event);
-  };
   const takePhoto = attach?.takePhoto ?? null;
-  const cameraOff = attach?.cameraOff ?? null;
   const boxParts = {
-    plus: hasPlus ? (
-      <FieldPlus
-        key="plus"
-        button={plusMenu.button}
-        testID="composer-plus"
-        label={gifOnly ? COMPOSER_WORDS.sendGif : COMPOSER_WORDS.add}
-        open={gifOnly ? pickingGif : plusAt !== null}
-        onPress={openPlus}
-      />
-    ) : null,
-    // The field and its placeholder, drawn by us on one line that fades
-    // out at its end: the system's wraps a long channel's name to two
-    // lines in a one-row box, and the phone measured it as words (Paul,
-    // 2026-12-14). The wrapper keeps its key in both shapes, so the field
-    // is never remounted and keeps its focus.
+    plus: plus.button,
     field: (
-      <View key="field" style={styles.fieldWrap}>
-        {text.length === 0 && !model.fieldLocked ? (
-          <Text
-            testID="composer-placeholder"
-            numberOfLines={1}
-            ellipsizeMode="tail"
-            pointerEvents="none"
-            importantForAccessibility="no"
-            accessibilityElementsHidden
-            style={[
-              styles.placeholder,
-              model.shape === "stacked" && styles.fieldStacked,
-            ]}
-          >
-            {cardWaiting ? COMPOSER_CARD_WORDS.placeholder : placeholder}
-          </Text>
-        ) : null}
-        <TextInput
-          ref={field}
-          testID="composer-field"
-          {...fieldWords}
-          {...list.fieldProps}
-          onChangeText={(body) => {
-            list.fieldProps.onChangeText(body);
-            if (body && !editing) onTyping?.();
-          }}
-          onSelectionChange={(event) => {
-            list.fieldProps.onSelectionChange(event);
-            voice.noteSelection(event.nativeEvent.selection);
-          }}
-          onFocus={() => {
-            list.fieldProps.onFocus();
-            setFocused(true);
-          }}
-          onBlur={() => {
-            list.fieldProps.onBlur();
-            setFocused(false);
-          }}
-          onContentSizeChange={(event) => {
-            // Only words count: an empty field is one line.
-            if (
-              wrappedAt === null &&
-              text.length > 0 &&
-              event.nativeEvent.contentSize.height > ONE_LINE_UNDER
-            ) {
-              setWrappedAt(text.length);
-            }
-          }}
-          accessibilityLabel={placeholder}
-          multiline
-          editable={!model.fieldLocked}
-          accessibilityState={{ busy: model.fieldLocked }}
-          style={[
-            styles.field,
-            // Typed words level with the placeholder's, which is a `Text`.
-            fieldPad,
-            model.shape === "stacked" && styles.fieldStacked,
-            busy && styles.fieldBusy,
-          ]}
-        />
-      </View>
+      <ComposerField
+        key="field"
+        field={field}
+        words={text}
+        drawn={fieldWords}
+        label={placeholder}
+        placeholder={
+          cardWaiting ? COMPOSER_CARD_WORDS.placeholder : placeholder
+        }
+        list={list.fieldProps}
+        shape={shape}
+        stacked={model.shape === "stacked"}
+        locked={model.fieldLocked}
+        busy={busy}
+        onWords={(body) => {
+          if (body && !editing) onTyping?.();
+        }}
+        onSelection={voice.noteSelection}
+      />
     ),
     camera: takePhoto ? (
-      <DictationControl
+      <CameraTool
         key="camera"
-        testID="composer-camera"
-        label={COMPOSER_WORDS.takePhoto}
-        glyph={anatomy.glyph.camera}
-        off={cameraOff}
-        onPress={() => {
-          if (cameraOff !== null) {
-            toast({ line: cameraOff, track: "composer: camera off" });
-            return;
-          }
-          takePhoto();
-        }}
+        off={attach?.cameraOff ?? null}
+        onPress={takePhoto}
       />
     ) : null,
     mic: (
-      <DictationControl
+      <MicTool
         key="mic"
-        testID="composer-mic"
-        label={DICTATION_COPY.dictate}
-        glyph={anatomy.glyph.mic}
         onPress={() => {
           // The field lets go first, so its blur reaches everything that
           // follows its focus (the box's shape, the `@` list), whether or
@@ -1119,15 +917,7 @@ export function Composer({
         }}
       />
     ),
-    cancel: (
-      <DictationControl
-        key="cancel"
-        testID="composer-cancel"
-        label={DICTATION_COPY.cancel}
-        glyph={anatomy.glyph.stop}
-        onPress={heardSend.cancel}
-      />
-    ),
+    cancel: <CancelTool key="cancel" onPress={heardSend.cancel} />,
     heard: (
       <DictationHeard
         key="heard"
@@ -1146,48 +936,21 @@ export function Composer({
       />
     ),
     send: (
-      <View
+      <SendTool
         key="send"
-        ref={sendBox}
-        collapsable={false}
-        testID="composer-send"
-      >
-        <SendButton
-          track="composer: send label"
-          label={model.send.label}
-          ready={model.send.state === "ready"}
-          why={model.send.why}
-          glyph={model.send.glyph}
-          inert={model.send.press === "wait"}
-          onPress={send}
-          onLongPress={
-            laterShown
-              ? () =>
-                  openBeside(sendBox.current, (box) => {
-                    setLaterAt(box);
-                    setLater("times");
-                  })
-              : undefined
-          }
-          longPressLabel={laterShown ? SCHEDULE_COPY.sendLater : undefined}
-        />
-      </View>
+        send={model.send}
+        onPress={send}
+        onHold={
+          laterShown
+            ? (box) => {
+                setLaterAt(box);
+                setLater("times");
+              }
+            : null
+        }
+      />
     ),
   };
-  // The box (#7627): what comes before the field, the field, then the
-  // tools in one row of their own. Stacked, the plus joins the tools at
-  // their start and the rest sit at their end; the field is never moved or
-  // remounted as the shape changes, so it keeps its focus (a focused field
-  // taken out of its parent loses it on iOS).
-  // The box is one row, or two real rows (Paul, 2026-12-14): the words on
-  // top and the tools under them, never one row left to wrap, which on the
-  // phone squeezed into a line and pushed Send off the edge. The field
-  // stays first in the top row in both shapes, so it is never remounted.
-  // Under the words: the plus (or dictation's cancel) at the start, the
-  // rest at the end, as Claude's app draws it.
-  // The photos waiting sit at the top of the box, over the words (#8179),
-  // in their own keyed row, so the words row never remounts as they come
-  // and go.
   const waitingPicture = cardWaiting?.face.picture;
   const waitingCard =
     model.card && cardWaiting ? (
@@ -1199,9 +962,7 @@ export function Composer({
           popKey={composerCardKey(cardWaiting)}
           sending={sending === "forward"}
           onLand={() => field.current?.focus()}
-          onChange={
-            gifAdds && gif?.off === null ? () => setPickingGif(true) : null
-          }
+          onChange={plus.changeGif}
           onRemove={removeCard}
         />
       ) : (
@@ -1229,222 +990,46 @@ export function Composer({
         onRetry={attach.retryPhoto}
       />
     ) : null;
-  const drawBox = () => {
-    // Always a list, so the top row is the same element in both shapes.
-    if (model.rows === null) {
-      return [
-        waitingCard,
-        uploads,
-        <View key="top" style={styles.row} testID="composer-row">
-          {model.box.map((part) => boxParts[part])}
-        </View>,
-      ];
-    }
-    const tools = model.rows.tools;
-    const lead = tools[0] === "plus" || tools[0] === "cancel" ? 1 : 0;
-    const level = tools.includes("level");
-    return [
-      waitingCard,
-      uploads,
-      <View key="top" style={styles.row} testID="composer-row">
-        {model.rows.words.map((part) => boxParts[part])}
-      </View>,
-      <View key="tools" style={styles.row} testID="composer-tools">
-        {tools.slice(0, lead).map((part) => boxParts[part])}
-        {level ? null : <View key="spacer" style={styles.spacer} />}
-        {tools.slice(lead).map((part) => boxParts[part])}
-      </View>,
-    ];
-  };
   // The strip's remove waits while its own forward is out.
-  const stripWaits = forwardOut && (passing !== null || answer !== null);
-  const over = model.parts.filter((part) => part !== "box");
-  const parts = {
-    drop: null,
-    error: (
-      <Text
-        key="error"
-        testID="composer-error"
-        accessibilityRole="alert"
-        style={styles.error}
-      >
-        {error ?? cardFailed?.line}
-        {cardFailed && !error ? (
-          <Text
-            accessibilityRole="button"
-            onPress={cardFailed.retry ? send : removeCard}
-            style={styles.retry}
-          >
-            {"  "}
-            {cardFailed.retry || !cardWaiting
-              ? COMPOSER_CARD_WORDS.retry
-              : COMPOSER_CARD_WORDS.remove(composerCardThing(cardWaiting))}
-          </Text>
-        ) : null}
-      </Text>
-    ),
-    target:
-      target && target.kind !== "card" ? (
-        <View key="target" style={styles.target} testID="composer-target">
-          <View style={styles.targetWords}>
-            {/* A reply's author as its quote will draw them (#8205): their
-              small face, and their name in their role's colour. */}
-            {target.kind === "reply" && target.author ? (
-              <View style={styles.targetAuthor}>
-                <Text style={styles.targetTitle}>
-                  {COMPOSER_WORDS.replyingTo}
-                </Text>
-                <Face
-                  size="tiny"
-                  name={target.name}
-                  src={target.author.src}
-                  tint={target.author.tint}
-                />
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.targetName,
-                    styles.targetAuthorName,
-                    target.author.roleColor
-                      ? { color: target.author.roleColor }
-                      : null,
-                  ]}
-                >
-                  {emojiText(target.name, "meta")}
-                </Text>
-              </View>
-            ) : (
-              <Text numberOfLines={1} style={styles.targetTitle}>
-                {target.kind === "edit" ? (
-                  COMPOSER_WORDS.editing
-                ) : target.kind === "ask" ? (
-                  <>
-                    {`${ASK_MENTION_NAME} · `}
-                    <Text style={styles.targetName}>{target.question}</Text>
-                  </>
-                ) : target.name === null ? (
-                  COMPOSER_WORDS.forwarding
-                ) : (
-                  <>
-                    {target.kind === "reply"
-                      ? COMPOSER_WORDS.replyingTo
-                      : COMPOSER_WORDS.forwardingFrom}{" "}
-                    <Text style={styles.targetName}>
-                      {emojiText(target.name, "meta")}
-                    </Text>
-                  </>
-                )}
-              </Text>
-            )}
-            {target.kind !== "edit" ? (
-              <Text numberOfLines={1} style={styles.targetLine}>
-                {emojiText(target.text, "meta")}
-              </Text>
-            ) : null}
-            {target.kind === "ask"
-              ? askPost?.lines.map((line) => (
-                  <Text key={line} style={styles.targetAskLine}>
-                    {line}
-                  </Text>
-                ))
-              : null}
-          </View>
-          {/* While a forward is on its way its remove waits: dimmed, out of
-              a touch's and a screen reader's reach, and deaf to a press
-              that gets through anyway. */}
-          <View
-            style={stripWaits && styles.waiting}
-            pointerEvents={stripWaits ? "none" : "auto"}
-            accessibilityElementsHidden={stripWaits}
-            importantForAccessibility={
-              stripWaits ? "no-hide-descendants" : "auto"
-            }
-          >
-            <IconButton
-              symbol={anatomy.glyph.remove}
-              size="base"
-              label={
-                target.kind === "reply"
-                  ? COMPOSER_WORDS.stopReplying
-                  : target.kind === "edit"
-                    ? COMPOSER_WORDS.stopEditing
-                    : target.kind === "ask"
-                      ? ASK_POST_COPY.cancel
-                      : COMPOSER_WORDS.stopForwarding
-              }
-              onPress={() => {
-                if (stripWaits) return;
-                setHeld(null);
-                onCancelTarget?.();
-              }}
-            />
-          </View>
-        </View>
-      ) : null,
-    dictated: (
-      <DictationOver
-        key="dictated"
-        notice={dictating ? null : voice.dictation.notice}
-        fullText={
-          voice.fullBy === "cap"
-            ? DICTATION_COPY.notice.fullDictation
-            : DICTATION_COPY.notice.fullMessage
+  const targetWaits = forwardOut && (passing !== null || answer !== null);
+  // Why the last send didn't go. A card's says how to put it right (#8279).
+  const cardFix =
+    cardFailed?.retry || !cardWaiting
+      ? {
+          words: COMPOSER_CARD_WORDS.retry,
+          onPress: cardFailed?.retry ? send : removeCard,
         }
-        onDismiss={voice.dictation.dismiss}
-      />
-    ),
-    status: (
-      <Text
-        key="status"
-        testID="composer-status"
-        accessibilityRole="alert"
-        style={styles.hold}
-      >
-        {model.status.join("\n")}
-      </Text>
-    ),
-    box: (
-      <View key="box" testID="composer-box">
-        {/* A plain view: an animated frame would grow from its top while
-            the box stands on its foot, lifting the box off the keyboard, or
-            sinking it under, until the animation caught up (Paul,
-            2026-12-19). */}
-        <View
-          style={[
-            styles.bar,
-            (hasPlus || model.shape === "stacked" || dictating) &&
-              styles.barWithPlus,
-          ]}
-          testID="composer-bar"
-        >
-          {/* The box is glass, as the tab bar is (R6Phones' `.bar`, #7834):
-              the messages pass under it. Behind everything in it, and the
-              shape's corner clips its blur. */}
-          <Glass style={styles.glass} />
-          {drawBox()}
-        </View>
-      </View>
-    ),
-  };
+      : {
+          words: COMPOSER_CARD_WORDS.remove(composerCardThing(cardWaiting)),
+          onPress: removeCard,
+        };
+  const failed = error
+    ? { line: error, fix: null }
+    : cardFailed
+      ? { line: cardFailed.line, fix: cardFix }
+      : null;
   return (
-    // Its margins pass touches through to the messages under them (#7834).
-    // It owns its bottom edge: a gap over the keyboard, following it frame
-    // by frame, a drag included, or clear of the home bar (#7626, #8028).
-    // The screens it sits in add nothing under it.
-    <ScreenBottomEdge
-      gap={anatomy.edge}
-      pointerEvents="box-none"
-      style={styles.wrap}
-      testID="composer"
-    >
+    <ComposerFoot testID="composer">
       <View pointerEvents="box-none" style={styles.stack}>
-        {over.length > 0 ? (
-          // What is read over the box sits on a solid card, since the
-          // messages pass under the composer (the glass rule, #6445).
-          <View style={[menuParts.surface, styles.over]} testID="composer-over">
-            {over.map((part) => parts[part])}
-          </View>
-        ) : null}
+        <ComposerOver
+          model={model}
+          error={failed}
+          target={target}
+          askLines={askPost?.lines ?? []}
+          targetWaits={targetWaits}
+          onRemoveTarget={() => {
+            setHeld(null);
+            onCancelTarget?.();
+          }}
+          dictated={{
+            notice: dictating ? null : voice.dictation.notice,
+            fullText:
+              voice.fullBy === "cap"
+                ? DICTATION_COPY.notice.fullDictation
+                : DICTATION_COPY.notice.fullMessage,
+            onDismiss: voice.dictation.dismiss,
+          }}
+        />
         {/* The @ and + list stands on the box, in the foot's flow so it
             stays inside the foot's bounds (a list drawn outside them can't
             be scrolled on Android), but it floats over the messages: the
@@ -1469,15 +1054,14 @@ export function Composer({
             />
           ) : null}
         </View>
-        {parts.box}
+        <ComposerBox
+          model={model}
+          parts={boxParts}
+          card={waitingCard}
+          uploads={uploads}
+        />
       </View>
-      <Menu
-        at={plusAt}
-        entries={entries}
-        onClose={plusMenu.close}
-        side="above"
-        label={COMPOSER_WORDS.add}
-      />
+      {plus.opened}
       {sendLater ? (
         <WhenMenu
           step={later}
@@ -1487,205 +1071,12 @@ export function Composer({
           onPick={scheduleAt}
         />
       ) : null}
-      {gif ? (
-        <GifPicker
-          open={pickingGif}
-          onClose={() => setPickingGif(false)}
-          provider={gif.provider}
-          onPick={(picked) => {
-            setSaid(null);
-            gif.send(picked);
-          }}
-        />
-      ) : null}
-    </ScreenBottomEdge>
+    </ComposerFoot>
   );
 }
 
-/**
- * The line in the composer's place where the member can't post (a read-only
- * channel, the audit log, a thread they can't reply in): the composer's
- * glass box with the reason in it, floating where the composer would, and
- * clear of the home bar as the composer is (#7626, #7834).
- */
-export function ComposerRefusal({ line }: { line: string }) {
-  return (
-    <ScreenBottomEdge
-      gap={anatomy.edge}
-      pointerEvents="box-none"
-      style={styles.wrap}
-    >
-      <Glass style={styles.refusal}>
-        <Text style={styles.refusalWords}>{line}</Text>
-      </Glass>
-    </ScreenBottomEdge>
-  );
-}
-
-/**
- * The box in the composer's place while the member is timed out or muted
- * where they are (#8299, `composerHold`): the composer's glass box, with
- * what holds it and how long is left, and no plus or Send. The draft stays
- * with the screen, so it is back in the box when this goes. Web's is
- * `ComposerHeld` in its composer.
- */
-export function ComposerHeld({ hold }: { hold: ComposerHold }) {
-  return (
-    <ScreenBottomEdge
-      gap={anatomy.edge}
-      pointerEvents="box-none"
-      style={styles.wrap}
-    >
-      <View
-        accessible
-        accessibilityRole="text"
-        accessibilityLabel={hold.label}
-        testID="composer-held"
-      >
-        <Glass style={styles.held}>
-          <Symbol
-            name={hold.kind === "timeout" ? "time" : "mute"}
-            size="small"
-            tint={color.textMuted}
-          />
-          <Text style={styles.heldTitle} numberOfLines={1}>
-            {hold.title}
-          </Text>
-          {hold.detail ? (
-            <Text style={styles.heldLeft}>{hold.detail}</Text>
-          ) : null}
-        </Glass>
-      </View>
-    </ScreenBottomEdge>
-  );
-}
-
-// Every size, gap and colour here is the composer's anatomy
-// (`composerAnatomy`), the same values web's stylesheet is written from.
 const styles = StyleSheet.create({
-  wrap: {
-    paddingHorizontal: size.screenInset,
-    paddingTop: anatomy.above,
-  },
   stack: { gap: anatomy.lines },
   // The closed list takes no room: it gives back the gap above the box.
   listShut: { marginBottom: -anatomy.lines },
-  error: { ...text("small"), color: color.bad },
-  retry: { ...text("small", "semibold"), color: color.text },
-  hold: { ...text("small"), color: color.textMuted },
-  // The waiting message: a line down its side, as a quote (web's strip).
-  target: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[2],
-    paddingLeft: space[1.5],
-  },
-  targetWords: {
-    flex: 1,
-    borderLeftWidth: 2,
-    borderLeftColor: color.lineStrong,
-    paddingLeft: space[2],
-  },
-  targetTitle: { ...text("meta"), color: color.textMuted },
-  targetName: { ...text("meta", "semibold"), color: color.text },
-  targetAuthor: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: replyAnatomy.gap,
-  },
-  targetAuthorName: { flexShrink: 1 },
-  targetLine: { ...text("meta"), color: COMPOSER_QUIET_INK },
-  targetAskLine: { ...text("meta"), color: color.text, marginTop: space[1] },
-  waiting: { opacity: opacity.disabled },
-  // One line of words fills the box exactly: the field is a control tall,
-  // its line centred by `fieldPad`, so the words sit level with the plus and
-  // Send. As it grows they stay at its foot, as web's do.
-  bar: {
-    gap: anatomy.rowGap,
-    minHeight: anatomy.height,
-    paddingLeft: anatomy.fieldStart,
-    paddingRight: anatomy.inset,
-    paddingVertical: anatomy.inset,
-    borderRadius: radius[anatomy.corner],
-    // A field's edge, over the glass: an input's edge holds 3:1 (#6684).
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.fieldEdge,
-  },
-  // The box's glass, under its parts, in the box's own corner; the box draws
-  // the edge, so the glass draws none of its own.
-  glass: {
-    position: "absolute",
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    borderRadius: radius[anatomy.corner],
-    borderWidth: 0,
-  },
-  over: { gap: anatomy.lines, paddingHorizontal: space[2.5] },
-  // The plus sits at the field's start, so the bar's inset is the send's.
-  barWithPlus: { paddingLeft: anatomy.inset },
-  // A row of the box: the one row at rest, or the words and the tools
-  // under them while writing (#7627).
-  row: { flexDirection: "row", alignItems: "flex-end", gap: anatomy.gap },
-  spacer: { flex: 1 },
-  fieldWrap: { flex: 1, justifyContent: "flex-end" },
-  // The placeholder sits where the field's first line does.
-  placeholder: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    ...text(anatomy.field),
-    // Muted, not faint: it sits on the box's glass (#8087).
-    color: COMPOSER_QUIET_INK,
-    paddingTop: anatomy.fieldPad,
-    paddingBottom: anatomy.fieldPad,
-  },
-  field: {
-    ...text(anatomy.field),
-    // Android's field pads its sides by default; the placeholder doesn't.
-    paddingHorizontal: 0,
-    color: color.text,
-    minHeight: anatomy.control,
-    maxHeight: anatomy.fieldMax,
-    paddingTop: anatomy.fieldPad,
-    paddingBottom: anatomy.fieldPad,
-    // Android's multiline field otherwise sets its words at the top.
-    ...(Platform.OS === "android"
-      ? { textAlignVertical: "center" as const }
-      : {}),
-  },
-  // The words row: its words at the box's own start.
-  fieldStacked: {
-    paddingHorizontal: anatomy.fieldStart - anatomy.inset,
-  },
-  fieldBusy: { opacity: opacity.disabled },
-  refusal: {
-    minHeight: anatomy.height,
-    justifyContent: "center",
-    paddingHorizontal: anatomy.fieldStart,
-    paddingVertical: anatomy.inset,
-    borderRadius: radius[anatomy.corner],
-  },
-  refusalWords: {
-    ...text("meta"),
-    color: color.textMuted,
-    textAlign: "center",
-  },
-  held: {
-    minHeight: anatomy.height,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: anatomy.gap,
-    paddingHorizontal: anatomy.fieldStart,
-    paddingVertical: anatomy.inset,
-    borderRadius: radius[anatomy.corner],
-  },
-  heldTitle: { ...text("body", "semibold"), color: color.text, flex: 1 },
-  heldLeft: {
-    ...text("body"),
-    color: color.textMuted,
-    fontVariant: ["tabular-nums"],
-  },
 });

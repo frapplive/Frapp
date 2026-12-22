@@ -37,8 +37,8 @@ const KIND_OPTIONS: readonly PickerOption<string>[] = Object.values(
 ).map((archetype) => ({ value: archetype.key, label: archetype.label }));
 
 /**
- * Find your chapter (`M-Found` 1): Frapp speaking in gold over the house's
- * dashed blueprint, a search of the chapter directory, and Not listed. A
+ * Find your chapter (`M-Found` 1): Frapp speaking in gold over the
+ * empty house, a search of the chapter directory, and Not listed. A
  * row already on Frapp leads to joining it, never to founding a second
  * copy (#6562); "Not listed" describes the chapter by hand, which lands on
  * the same colour step.
@@ -81,7 +81,7 @@ export function FindStep({
           title={FOUND_WORDS.findTitle}
         />
       }
-      house={(width) => <House state="blueprint" width={width} />}
+      house={(width) => <House state="empty" width={width} />}
       panel={
         <>
           {notice ? (
@@ -251,7 +251,7 @@ function OnFrappPanel({
           title={FOUND_WORDS.onFrappTitle(name)}
         />
       }
-      house={(width) => <House state="outline" width={width} />}
+      house={(width) => <House state="empty" width={width} />}
       panel={
         <>
           {/* Two sentences, so it wraps rather than sit on the heading's one line. */}
@@ -309,7 +309,7 @@ function ByHandForm({
           line={FOUND_WORDS.byHandLine}
         />
       }
-      house={(width) => <House state="blueprint" width={width} />}
+      house={(width) => <House state="empty" width={width} />}
       panel={
         <form
           noValidate

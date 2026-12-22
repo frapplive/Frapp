@@ -6,7 +6,8 @@ name: Desktop build
 # update themselves (the signed ones come from desktop-release.yml): macOS
 # asks to confirm the first open (System Settings, Privacy & Security, Open
 # Anyway), and Windows SmartScreen needs More info, then Run anyway.
-# Lint, types and unit tests run in ci.yml's lint-and-typecheck.
+# In ci.yml, unit tests run in lint-and-typecheck, and lint and types in
+# clean-checkout-typecheck.
 
 on:
   pull_request:

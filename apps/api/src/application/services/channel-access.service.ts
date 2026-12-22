@@ -452,28 +452,36 @@ export class ChannelAccessService {
   }
 
   /**
-   * Whether `userId` reads the channel in this chapter, by the same check as
-   * {@link assertChannelAccess}: `false` where that answers 403 or 404. For a
+   * The channel when `userId` reads it in this chapter, by the same check as
+   * {@link assertChannelAccess}: `null` where that answers 403 or 404. For a
    * caller that must not name a channel to someone who can't see it (chat
-   * mutes, #6334).
+   * mutes, #6334; where a link was posted, #8555).
    */
-  async canRead(
+  async readable(
     channelId: string,
     chapterId: string,
     userId: string,
-  ): Promise<boolean> {
+  ): Promise<ChatChannel | null> {
     try {
-      await this.assertChannelAccess(channelId, chapterId, userId, 'read');
-      return true;
+      return await this.assertChannelAccess(channelId, chapterId, userId);
     } catch (error) {
       if (
         error instanceof ForbiddenException ||
         error instanceof NotFoundException
       ) {
-        return false;
+        return null;
       }
       throw error;
     }
+  }
+
+  /** Whether `userId` reads the channel in this chapter ({@link readable}). */
+  async canRead(
+    channelId: string,
+    chapterId: string,
+    userId: string,
+  ): Promise<boolean> {
+    return (await this.readable(channelId, chapterId, userId)) !== null;
   }
 
   /**

@@ -336,12 +336,17 @@ test("a failed gate job classifies as failed even though nothing deployed", () =
   assert.deepEqual(result.failed, ["check-changes"]);
 });
 
-test("cancelled and timed_out count as failures, not as benign", () => {
-  for (const badResult of ["cancelled", "timed_out"]) {
+test("cancelled, timed_out and abandoned count as failures, not as benign", () => {
+  for (const badResult of ["cancelled", "timed_out", "abandoned"]) {
     const needs = apiShapedFailedNeeds();
     needs["deploy-staging"].result = badResult;
-    assert.equal(classify(needs, API_SHAPED_CONFIG).outcome, "failed", `${badResult} should alert`);
-    assert.equal(classify(stagingNeeds(badResult, "deploy")).outcome, "failed", `staging ${badResult}`);
+    const result = classify(needs, API_SHAPED_CONFIG);
+    assert.equal(result.outcome, "failed", `${badResult} should alert`);
+    assert.deepEqual(result.failed, ["deploy-staging"], badResult);
+    // Its own failure, not the "nothing ran" escalation, which would describe it wrongly.
+    const staging = classify(stagingNeeds(badResult, "deploy"));
+    assert.equal(staging.outcome, "failed", `staging ${badResult}`);
+    assert.equal(staging.escalated, undefined, `staging ${badResult}`);
   }
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linkPreviewSiteLabel } from "./links";
+import { linkPreviewSiteLabel } from "@repo/validation";
 import { canRemoveLinkPreview } from "./message-actions";
 import { linkPreviewOf, normalizeRow, type RawChatMessage } from "./types";
 

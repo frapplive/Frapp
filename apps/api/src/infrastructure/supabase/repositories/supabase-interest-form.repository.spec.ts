@@ -28,6 +28,7 @@ const manual = (chapterId: string) => ({
   display_name: 'Pat Tier',
   origin: 'manual',
   pnm_id: null,
+  user_id: null as string | null,
 });
 
 const form = (chapterId: string) => ({
@@ -180,6 +181,22 @@ describe('SupabaseInterestFormRepository — two chapters', () => {
       id: namesakeOf(CHAPTER_A),
       display_name: 'Pat Tier',
     });
+  });
+
+  it("findProspectPair reads the candidate and the chapter's own namesake", async () => {
+    const { harness, repo } = setup({ candidate: { user_id: REFERRER } });
+    await expect(
+      harness.expectTenantScoped(CHAPTER_A, () =>
+        repo.findProspectPair(CHAPTER_A, CANDIDATE),
+      ),
+    ).resolves.toMatchObject([
+      { id: namesakeOf(CHAPTER_A), user_id: REFERRER },
+    ]);
+    await expect(
+      harness.expectTenantScoped(CHAPTER_A, () =>
+        repo.findProspectPair(CHAPTER_A, namesakeOf(CHAPTER_A)),
+      ),
+    ).resolves.toMatchObject([{ id: namesakeOf(CHAPTER_A) }]);
   });
 
   it("dismissNamesake clears only the chapter's own offer", async () => {

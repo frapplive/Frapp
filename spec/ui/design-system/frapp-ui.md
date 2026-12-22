@@ -227,7 +227,7 @@ No board draws another member's away face, so the fade is ours. Your own row at 
 ### StatusSymbol
 
 Status is a symbol, and its word shows under the pointer, on focus or on a tap (principle 7).
-There are five statuses on four symbols: late and waiting share the yellow clock and are told apart by the word.
+Late and waiting share the yellow clock and are told apart by the word; two yellow overlapping circles say someone else on the list may be this person (#5985).
 Never a text pill for a status, and the same status is the same symbol on both apps (P6.2).
 
 ### StatusMark
@@ -506,18 +506,13 @@ Without a screen reader the phone shows no Dismiss; on Android a toast with an a
 
 ### House
 
-The house of rooms (#6559; boards `L-House2`, `M-Found`, `N-InviteStates`, `N-PhoneStates`, `N-WebDesktop`, `O-Paths`): the chapter as a house, carried on every onboarding screen and the officer checklist.
-One floor per class with the oldest at the top and the newest on the ground floor by the door; a lit room with a face (initials without a photo) for each member, a dark room for each personal invite still waiting, your room by the door in the chapter's colour, the chapter's mark in the gable.
-Alumni are never drawn, a class with no one active has no floor, and a member with no class (and, until an invite carries a class, everyone invited) sits on an unlabelled floor above the ground floor.
-Who lives where is `layoutHouse` in `@repo/validation/house-layout`, so web (`apps/web/frapp/onboarding/house.tsx`), the phone (`apps/mobile/frapp/onboarding/house.tsx`) and the bid email's picture (`apps/api/src/infrastructure/email/house/house-picture.ts`, #6566) draw one house; the apps read `GET /v1/house` through `useHouse` and `houseInputFrom`.
+The chapter house (#8609; [the drawing Paul picked, 2026-12-22](https://claude.ai/artifact/H1zMtPPGetfSiXHMkeLoq4)): the front of a house at dusk, on sign-in and every onboarding screen, in the bid email and in a shared link's picture. It replaced the house of rooms (#6559), which grew a room per member and overlapped.
+It never changes shape: fifteen windows, two attic windows among them, a door in the chapter's colour and the chapter's mark over it. Up to fifteen people, each one home lights a window. Past that, the share of windows lit is the share of the chapter that is home. Yours is always the one beside the door.
+One drawing, `drawHouse` in `@repo/validation/house`, is painted by web (`apps/web/frapp/onboarding/house.tsx`), the phone (`apps/mobile/frapp/onboarding/house.tsx`), the bid email (`apps/api/src/infrastructure/email/house/house-picture.ts`, #6566) and the link picture (`apps/web/app/join-card/`). It needs only counts (`houseCountsFrom`, `seatCounts`, `bidHouseCounts`), so no member's face or name is in it.
 
-Its seven states are one value: `blueprint` (the founder's empty outline), `building` (the lights come on, one by one), `lit`, `arriving` (your room, with a ring and one ripple through the house), `greyed` (an expired invite: the lights go grey and your room loses its colour), `outline` (the gold outline, Frapp speaking before it knows you) and `newFaces` (back after time away, the members who joined since ringed).
+Its states are `HOUSE_STATES`: what each lights is documented there.
 It is decoration that tells a count: a screen reader hears "30 of 47 are home", nothing waits on its motion, and Reduce Motion shows the still house.
-Its motion is opacity and transform only, from one clock: the Web Animations API on web, one Reanimated clock on the UI thread on the phone.
-
-**Frame budget:** 60 frames a second while 47 rooms light (Northfield's house, the gallery's last House sample), with no frame over 16.7ms once the lights start; the one frame that mounts the house comes before the first light.
-Web was measured on a production build at 4× CPU throttle (#6559): the light-up held 16.7ms at the median and the 95th percentile, with at most one 33ms frame in three runs, and the mount took one frame of 50 to 100ms.
-The phone's is timed by hand on the slowest phone in the chapter, from the gallery's House view.
+Its motion is opacity only: the Web Animations API on web, Reanimated on the UI thread on the phone. A house already lit turns on only what is new.
 
 ## On the phone
 
@@ -574,6 +569,7 @@ It fits what is in it, up to 85% of the screen. `height="short"` stands it at 37
 
 - **The head**: the centred grabber and the `title`, in the one title style, with an optional `meta` line under it. A drag anywhere on the head pulls the sheet, and a drag that closes it lets it go from where the finger left it. On every sheet (form, pick and untitled), the grabber is an accessibility button labelled `Close` (`CONTROL_WORDS.close`) whose `activate` action closes the sheet, with no finger-tap handler so an accidental tap never dismisses it (Material's `BottomSheetDragHandleView` precedent; Paul, 2026-12-19: "The grabber should always allow close"). The title comes first and the way out sits after it, in the same place on every titled sheet. A sheet that isn't a form has a round glass X there: a pick saves as it is tapped, so there is nothing to finish (Paul, 2026-12-17: "Instead of done on info sheets, just show a glass x"; carried to every pick sheet on 2026-12-18 with the lift below). A form has a quiet `Cancel` there, a `LinkButton` in the chapter's colour, and its title takes a second line when it needs one, since a form's title often carries a name ("Mute Jordan Whitfield in #brotherhood"). A form that words its own way out beside its commit ("Not now" on the Frapp Intelligence sheet, the recording ask and the study primer; "Keep it open" on Say no) passes `cancel={false}` and draws none: two ways of saying no on one sheet, one of which saves an answer, read as a choice nobody explained. So does a step inside a form that has its own way back (the invite's role list, Add photos' channel list): a Cancel beside it would read as leaving the step, and closes the whole sheet. A sheet headed by its own thing (a member, a file, the plus) passes `label` for a screen reader instead.
   _Changed 2026-12-19 (Paul, on #8343's head, which led a form with an outlined Cancel before its title: people read left to right, so they met Cancel before what the sheet is, in a button of a size no other head has; "a quiet chapter accent colored 'Cancel' would be way better", [#8347](https://github.com/frapplive/Frapp/issues/8347))._
+  A step inside a sheet (Who can see, over Add to Documents' folders) passes `onStepBack`: a back arrow stands before the title and Android's back takes it, while every other way out still closes the sheet (#8555).
 - **The body**, which scrolls, at the sheet's one 14 pt edge: a field, a line of words, a `Group`, a `SectionHeader` and an `ErrorCard` all start under the title, the last three adding no inset of their own inside it. `edge="flush"` is for rows that reach the sheet's sides and carry the inset inside themselves (a menu's, a picker's, a grid).
 - **The foot**: a form's `commit`, one centred main pill with its quiet `options` beside it, as the action bar draws a screen's. It stays outside the scroll and above the keyboard.
 

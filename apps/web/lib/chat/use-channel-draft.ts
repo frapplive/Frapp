@@ -50,6 +50,11 @@ const SAVE_DEBOUNCE_MS = 400;
 export interface ChannelDraft {
   /** The composer's current text. Empty while there is no channel to own it. */
   draft: string;
+  /**
+   * This channel's saved draft has been read, so words put after it (Send in
+   * chat on a link, `staged-words`) can't stand in for it.
+   */
+  draftReady: boolean;
   /** Record what the member has typed, with or without a channel. */
   setDraft: (body: string) => void;
   /**
@@ -85,6 +90,8 @@ export interface ChannelDraft {
 export function useChannelDraft(channelId: string | null): ChannelDraft {
   const [draftState, setDraftState] = useState("");
   const [picksState, setPicksState] = useState<DraftPicks>(NO_DRAFT_PICKS);
+  /** The channel whose saved draft was read last, or couldn't be. */
+  const [readFor, setReadFor] = useState<string | null>(null);
   /*
     Whose drafts these are (#2226). A draft row's primary key is
     `[userId+channelId]`, so without a resolved scope there is no key to read or
@@ -261,6 +268,9 @@ export function useChannelDraft(channelId: string | null): ChannelDraft {
         // IndexedDB read can throw in private mode / quota issues — degrade to
         // an empty draft rather than crash the channel.
         console.warn("loadDraft failed", err);
+      })
+      .finally(() => {
+        if (!cancelled) setReadFor(channelId);
       });
     return () => {
       cancelled = true;
@@ -416,6 +426,7 @@ export function useChannelDraft(channelId: string | null): ChannelDraft {
 
   return {
     draft,
+    draftReady: channelId !== null && readFor === channelId,
     setDraft,
     picks,
     setPicks,

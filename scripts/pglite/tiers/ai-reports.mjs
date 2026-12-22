@@ -149,6 +149,10 @@ console.log("\n=== Functional: Report this (20261112220000) ===");
     "ai_usage_events.provider",
     "ai_usage_events.status",
     "ai_usage_events.task",
+    // The row a search compares for each passage (20261222031149, #8551): the
+    // same ids and model name as the passage's own.
+    "corpus_chunk_search.author_ids",
+    "corpus_chunk_search.embedding_model",
     "corpus_chunks.author_ids",
     "corpus_chunks.embedding_model",
     "corpus_sources.index_fingerprint",

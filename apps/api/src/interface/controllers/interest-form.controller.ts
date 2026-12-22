@@ -169,9 +169,10 @@ export class InterestFormController {
   @ApiOkResponse({ type: LinkedCandidateDto })
   linkNamesake(
     @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) candidateId: string,
   ): Promise<LinkedCandidateDto> {
-    return this.forms.linkNamesake(chapterId, candidateId);
+    return this.forms.linkNamesake(chapterId, candidateId, userId);
   }
 
   @Delete('candidates/:id/form/namesake')
@@ -185,9 +186,10 @@ export class InterestFormController {
   @ApiNoContentResponse()
   dismissNamesake(
     @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) candidateId: string,
   ): Promise<void> {
-    return this.forms.dismissNamesake(chapterId, candidateId);
+    return this.forms.dismissNamesake(chapterId, candidateId, userId);
   }
 
   @Post('candidates/:id/form/referrer')

@@ -154,6 +154,29 @@ export class SupabaseChatLinkPreviewRepository implements IChatLinkPreviewReposi
     });
   }
 
+  async findCards(
+    chapterId: string,
+    messageIds: string[],
+  ): Promise<ReadonlyMap<string, ChatLinkPreview>> {
+    if (messageIds.length === 0) return new Map();
+    // chat_messages has no chapter_id: the channel's scopes it.
+    const { data, error } = await this.supabase
+      .from('chat_messages')
+      .select(
+        'id, link_preview, chat_channels!chat_messages_channel_id_fkey!inner(chapter_id)',
+      )
+      .in('id', messageIds)
+      .eq('chat_channels.chapter_id', chapterId)
+      .eq('is_deleted', false)
+      .not('link_preview', 'is', null);
+    if (error) throw new SupabaseQueryError(error);
+    return new Map(
+      (data ?? []).flatMap((row): [string, ChatLinkPreview][] =>
+        row.link_preview ? [[row.id, row.link_preview]] : [],
+      ),
+    );
+  }
+
   async remove(chapterId: string, messageId: string): Promise<boolean> {
     const { data, error } = await this.supabase.rpc(
       'chat_link_preview_remove',

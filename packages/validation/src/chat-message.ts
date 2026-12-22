@@ -128,3 +128,11 @@ export const SendChatMessageSchema = z.object({
   payload: z.record(z.string(), z.unknown()).optional(),
   reply_to_id: z.string().uuid().optional(),
 });
+
+/**
+ * How many photos and files one message carries, on web and on the phone,
+ * and so how many upload links one request for a pick may ask for
+ * (`POST /v1/channels/{id}/upload-urls`, #8530). A pick, paste or drop past
+ * it keeps the first ones; iMessage and Discord both stop at 10.
+ */
+export const CHAT_FILE_LIMIT = 10;

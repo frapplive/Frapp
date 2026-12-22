@@ -14,6 +14,7 @@ import Bell from "lucide-react-native/icons/bell";
 import BellOff from "lucide-react-native/icons/bell-off";
 import BellDot from "lucide-react-native/icons/bell-dot";
 import BellRing from "lucide-react-native/icons/bell-ring";
+import Blend from "lucide-react-native/icons/blend";
 import BookOpen from "lucide-react-native/icons/book-open";
 import Bot from "lucide-react-native/icons/bot";
 import CalendarClock from "lucide-react-native/icons/calendar-clock";
@@ -329,6 +330,7 @@ const ICON: Record<IconName, LucideIcon> = {
   notSynced: CloudExclamationPoint,
   cloudOff: CloudOff,
   unavailable: CircleMinus,
+  possibleDuplicate: Blend,
   upload: Upload,
   download: Download,
   exportPdf: FileDown,

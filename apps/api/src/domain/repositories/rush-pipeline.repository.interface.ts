@@ -89,6 +89,14 @@ export interface IRushPipelineRepository {
     chapterId: string,
   ): Promise<{ candidate_id: string; voter_id: string }[]>;
 
+  /**
+   * The namesakes still offered (#5985), newest submission first: each
+   * sign-up form's prospect with the hand-added one its submission offered.
+   */
+  listNamesakeOffers(
+    chapterId: string,
+  ): Promise<{ candidate_id: string; link_candidate_id: string }[]>;
+
   listNotes(
     candidateId: string,
     chapterId: string,

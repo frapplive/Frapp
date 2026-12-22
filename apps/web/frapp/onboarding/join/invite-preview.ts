@@ -7,6 +7,7 @@ import {
   extractInviteTokenFromQuery,
   FOUND_WORDS,
 } from "@repo/validation";
+import { seatCounts, type HouseCounts } from "@repo/validation/house";
 import { frappApiBaseUrl } from "../../api-base";
 
 /**
@@ -16,21 +17,21 @@ import { frappApiBaseUrl } from "../../api-base";
  * from the public `POST /v1/invites/details`.
  *
  * It keeps only what the picture and its two lines need: the chapter's name,
- * its mark and colour, and the sharer's first name and initials. Never a
- * member's full name or face, and nothing of the house's other rooms.
+ * its mark and colour, how many are home, and the sharer's first name and
+ * last initial. Never a member's full name or face.
  */
 export type InvitePreview = {
   chapterName: string;
-  /** The gable's letters: the chapter's text mark, else its initials. */
+  /** The mark's letters: the chapter's text mark, else its initials. */
   mark: string;
   /** "Marcus H.", or null when nobody shared the link or they left. */
   sharer: string | null;
-  /** "MH", for the sharer's lit room. */
-  sharerInitials: string | null;
   /** The chapter's colour as `#rrggbb`, or null when it has none. */
   accent: string | null;
   /** Whether the link can still be joined with. */
   live: boolean;
+  /** Who is home, with a window kept for whoever opens the link. */
+  house: HouseCounts | null;
 };
 
 type InviteDetails = components["schemas"]["InviteDetailsResponseDto"];
@@ -84,13 +85,11 @@ export function previewFrom(
   const initial = details.sharer?.last_initial?.trim() || null;
   return {
     chapterName,
-    mark: gableMark(details.mark_text, chapterName),
+    mark: markLetters(details.mark_text, chapterName),
     sharer: first ? (initial ? `${first} ${initial}.` : first) : null,
-    sharerInitials: first
-      ? `${Array.from(first)[0]!}${initial ? Array.from(initial)[0]! : ""}`.toUpperCase()
-      : null,
     accent: accentHex(details.accent_color),
     live: details.state === "live",
+    house: details.house ? seatCounts(details.house) : null,
   };
 }
 
@@ -98,7 +97,7 @@ export function previewFrom(
  * The text mark when the card's font can draw it (Figtree is Latin only, so
  * Greek letters would come out as boxes), else the chapter's initials.
  */
-function gableMark(
+function markLetters(
   markText: string | null | undefined,
   chapterName: string,
 ): string {

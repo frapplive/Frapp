@@ -107,6 +107,72 @@ describe('SupabaseChapterDocumentRepository — tenant scope', () => {
     ).toBe('Constitution');
   });
 
+  describe('what a link’s folder is guessed from (#8555)', () => {
+    const row = (n: number, over: Record<string, unknown>) => {
+      const made = (prefix: string) => ({
+        id: `${prefix}000000-0000-4000-8000-0000000000b${n}`,
+        title: 'Rush flyer',
+        folder: 'Rush',
+        storage_path: `${prefix}/file-${n}.pdf`,
+        uploaded_by: USER_SHARED,
+        meeting_id: null,
+        created_at: `2026-02-0${n}T00:00:00.000Z`,
+        ...over,
+      });
+      return [inA(made('0a')), inB(made('0b'))];
+    };
+
+    beforeEach(() => {
+      harness = createTenantHarness({
+        tables: {
+          chapter_documents: [
+            ...row(1, { title: 'Spring rush flyer', folder: 'Flyers' }),
+            ...row(2, { title: 'Budget' }),
+            ...row(3, { title: 'RUSH calendar' }),
+            ...row(4, { folder: null }),
+            ...row(5, {
+              folder: 'Minutes',
+              meeting_id: '0c000000-0000-4000-8000-000000000001',
+            }),
+          ],
+        },
+        collisionExempt: { chapter_documents: ['storage_path'] },
+      });
+      repo = new SupabaseChapterDocumentRepository(harness.client);
+    });
+
+    it('findByTitleWords returns filed titles with any of the words, newest first', async () => {
+      const found = await harness.expectTenantScoped(CHAPTER_A, () =>
+        repo.findByTitleWords(CHAPTER_A, ['rush', 'spring'], 10),
+      );
+      expect(found.map((doc) => doc.title)).toEqual([
+        'RUSH calendar',
+        'Spring rush flyer',
+      ]);
+    });
+
+    it('findByTitleWords drops a word that could end the filter it is put in', async () => {
+      await expect(
+        repo.findByTitleWords(CHAPTER_A, ['a,id.not.is.null', '%'], 10),
+      ).resolves.toEqual([]);
+      expect(harness.ops).toHaveLength(0);
+    });
+
+    it('findLastFolderOf is the folder of the caller’s newest filed upload', async () => {
+      await expect(
+        harness.expectTenantScoped(CHAPTER_A, () =>
+          repo.findLastFolderOf(CHAPTER_A, USER_SHARED),
+        ),
+      ).resolves.toBe('Rush');
+      await expect(
+        repo.findLastFolderOf(
+          CHAPTER_A,
+          '0d000000-0000-4000-8000-000000000001',
+        ),
+      ).resolves.toBeNull();
+    });
+  });
+
   // #5434: a file added by its own link is the link's, never the folder's.
   it('tells linked files from folder copies, each read in the caller chapter only', async () => {
     const LINKED_A = '0a000000-0000-4000-8000-0000000000a2';

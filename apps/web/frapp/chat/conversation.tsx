@@ -63,6 +63,7 @@ import {
   useMemberDisplayNames,
   useMyPermissions,
   useRemindMe,
+  useRosterCatchUp,
   useViewerUserId,
   useImportantMessages,
   canSetChannelBackground,
@@ -91,6 +92,7 @@ import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import { useReplyQuotes } from "@repo/hooks/reply-quotes";
 import { useAlbumOffer } from "@repo/hooks/use-photo-burst-offer";
+import { useStagedWords } from "@repo/hooks/use-staged-words";
 import {
   CONTROL_WORDS,
   backLabel,
@@ -508,6 +510,8 @@ export function Conversation({
     viewerId,
   );
   const rows = useMemo(() => decorateThread(thread.rows), [thread.rows]);
+  // Someone who joined after the roster loaded is named above their message.
+  useRosterCatchUp([], chat.messages);
   // Who wrote each row and what its people open (#7602), and a reply's
   // quote of what it answers (#8205), each row reading its own parent.
   const people = useRowPeople({
@@ -742,7 +746,7 @@ export function Conversation({
   // its pick, the body the `@` list would have written (today's Mention).
   // The draft is read when Mention is picked, not as the menu is built, so
   // typing doesn't rebuild every row's menu.
-  const { draft, setDraft, draftPicks, setDraftPicks } = chat;
+  const { draft, draftReady, setDraft, draftPicks, setDraftPicks } = chat;
   const draftNow = useRef({ draft, draftPicks });
   useEffect(() => {
     draftNow.current = { draft, draftPicks };
@@ -881,6 +885,12 @@ export function Conversation({
     const card = takeStagedCard(channelId);
     if (card) takeCard.current(card);
   }, [channelId]);
+  useStagedWords(channelId, draftReady, {
+    canPost,
+    draft: () => draftNow.current.draft,
+    setDraft,
+    refuse: () => toast({ line: COMPOSER_CARD_WORDS.unavailable }),
+  });
   // What a sent item's Open goes to: its own page, which already exists.
   const openSentItem = (card: ComposerCard) => {
     if (!card.recordId) return;

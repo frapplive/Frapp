@@ -75,9 +75,6 @@ const ACTION_PHRASES: Readonly<Record<string, string>> = {
   president_orphaned: "left the chapter without a president",
   ai_settings_updated: "changed the AI settings",
   chapter_goals_updated: "changed the chapter's goals",
-  ai_diagnostics_started:
-    "turned on saving Frapp Intelligence answers for the Frapp team",
-  ai_diagnostics_stopped: "turned off saving Frapp Intelligence answers",
 };
 
 /**
@@ -204,8 +201,6 @@ export const CHAPTER_LOG_KINDS = [
       "chapter_custom_field_deleted",
       "chapter_goals_updated",
       "ai_settings_updated",
-      "ai_diagnostics_started",
-      "ai_diagnostics_stopped",
     ],
   },
 ] as const satisfies readonly {

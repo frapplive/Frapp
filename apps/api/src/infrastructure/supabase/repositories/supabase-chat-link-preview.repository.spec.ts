@@ -22,6 +22,15 @@ const MESSAGE_B = '0b000000-0000-4000-8000-000000004806';
 const CHANNEL_A = '0a000000-0000-4000-8000-000000004807';
 const CHANNEL_B = '0b000000-0000-4000-8000-000000004807';
 
+const NO_CARD = '0c000000-0000-4000-8000-000000004806';
+const CARD = {
+  url: 'https://example.com/a',
+  title: 'A page',
+  site_name: null,
+  description: null,
+  has_image: false,
+};
+
 const row = (
   message: string,
   channel: string,
@@ -87,6 +96,44 @@ describe('SupabaseChatLinkPreviewRepository — tenant scope', () => {
     await expect(repo.findImages(CHAPTER_A, CHANNEL_A, [])).resolves.toEqual(
       [],
     );
+    expect(harness.ops).toHaveLength(0);
+  });
+
+  it('findCards reads the cards of the chapter’s own messages (#8555)', async () => {
+    const message = (id: string, chapterId: string, over = {}) => ({
+      id,
+      is_deleted: false,
+      link_preview: CARD,
+      // How PostgREST projects the `chat_channels` embed onto the row.
+      chat_channels: { chapter_id: chapterId },
+      ...over,
+    });
+    harness = createTenantHarness({
+      tables: {
+        chat_messages: [
+          inA(message(MESSAGE_A, CHAPTER_A)),
+          inB(message(MESSAGE_B, CHAPTER_B)),
+          inA(message(NO_CARD, CHAPTER_A, { link_preview: null })),
+          inB(
+            message(NO_CARD.replace(/^0a/, '0b'), CHAPTER_B, {
+              link_preview: null,
+            }),
+          ),
+        ],
+      },
+      collisionExempt: { chat_messages: ['chat_channels'] },
+    });
+    repo = new SupabaseChatLinkPreviewRepository(harness.client);
+    const cards = await repo.findCards(CHAPTER_A, [
+      MESSAGE_A,
+      MESSAGE_B,
+      NO_CARD,
+    ]);
+    expect([...cards]).toEqual([[MESSAGE_A, CARD]]);
+  });
+
+  it('findCards reads nothing for no messages', async () => {
+    await expect(repo.findCards(CHAPTER_A, [])).resolves.toEqual(new Map());
     expect(harness.ops).toHaveLength(0);
   });
 
