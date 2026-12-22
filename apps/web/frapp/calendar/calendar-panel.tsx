@@ -8,10 +8,12 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useEffectEvent,
   useRef,
   type ReactNode,
 } from "react";
-import { PLACE_PATHS } from "../shell/pages";
+import { PLACE_PATHS, shellPage } from "../shell/pages";
+import { useRecordBack, useSettleHere } from "../shell/place-address";
 import { CALENDAR_POSTING_PARAM } from "../tasks/task-paths";
 import { scrollWithin } from "../ui/scroll-within";
 import { isTextEntry } from "../ui/text-entry";
@@ -201,6 +203,10 @@ export function CalendarPanelHost({
 }) {
   const router = useRouter();
   const params = useSearchParams();
+  // Read as the key is pressed: where the panel closes to changes while it
+  // is open, with the same address, once the list beside it is used.
+  const closePanel = useEffectEvent(usePanelBack().onBack);
+  const settle = useEffectEvent(useSettleHere());
   const openKey = open ? keyOf(open) : null;
   const dayOrderRef = useRef<readonly PanelItem[] | null>(null);
   const registerDayOrder = useCallback(
@@ -220,7 +226,7 @@ export function CalendarPanelHost({
       if (isTextEntry(event.target) || somethingOver()) return;
       if (event.key === "Escape") {
         event.preventDefault();
-        router.push(panelAddress(params, null));
+        closePanel();
         return;
       }
       if (open.kind === "day") return;
@@ -242,6 +248,7 @@ export function CalendarPanelHost({
       const next = panelStep(order, open, step);
       if (!next) return;
       event.preventDefault();
+      settle();
       // A step replaces the address, so Back leaves the panel in one press.
       router.replace(panelAddress(params, next));
     };
@@ -308,15 +315,18 @@ export function useDayPanelHref(): (day: string) => string {
 export function usePanelDayBack():
   | { to: string; onBack: () => void }
   | undefined {
+  const router = useRouter();
   const params = useSearchParams();
-  const closePanel = useClosePanel();
   const day = validDayParam(params.get(P.day));
   if (!day) return undefined;
   const weekday =
     parseBareDateLocalNoon(day)?.toLocaleDateString(undefined, {
       weekday: "long",
     }) ?? day;
-  return { to: weekday, onBack: closePanel };
+  return {
+    to: weekday,
+    onBack: () => router.push(panelAddress(params, null)),
+  };
 }
 
 /** The task open beside the list, which the list holds grey, or `null`. */
@@ -380,12 +390,20 @@ export function useEventPanelHref(): (eventId: string) => string {
   );
 }
 
-/** The panel's close: Calendar's list, as it was. */
-export function useClosePanel(): () => void {
+/**
+ * The way out of an event, a task, a posting or a day, for its X or its back
+ * arrow: Calendar's list, as it was, or the page that opened it (a chat's
+ * card, the bell). `home` is where its own page (`&full=1`) goes instead of
+ * closing over the list.
+ */
+export function usePanelBack(home?: () => string): {
+  to: string;
+  onBack: () => void;
+} {
   const router = useRouter();
   const params = useSearchParams();
-  return useCallback(
-    () => router.push(panelAddress(params, null)),
-    [router, params],
-  );
+  return useRecordBack({
+    to: shellPage(PLACE_PATHS.calendar).title,
+    onBack: () => router.push(home ? home() : panelAddress(params, null)),
+  });
 }

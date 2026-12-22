@@ -135,6 +135,7 @@ import { DIRECTORY_WORDS as WORDS, FrappClientProvider } from "@repo/hooks";
 import { directoryRowFacts } from "@repo/hooks/directory-views";
 import { DirectoryScreen } from "@/frapp/directory/directory-screen";
 import { FrappUi } from "@/frapp/ui/provider";
+import { keptList } from "@/test/kept-list";
 import { screenText, treeJson } from "@/test/screen-text";
 
 const row = directoryRowFixture;
@@ -226,6 +227,14 @@ afterEach(() => {
 });
 
 describe("the Directory on the phone", () => {
+  it("keeps where each of its lists was scrolled (#8669)", async () => {
+    await draw();
+    expect(keptList(tree!)).toBe("directory:actives");
+    state.dir = directory({ list: "alumni" });
+    await draw();
+    expect(keptList(tree!)).toBe("directory:alumni");
+  });
+
   it("lets a member who can't invite copy their own link (#6560), its own button when it's all there is", async () => {
     state.myLink = { token: "tok-mine" };
     await draw();

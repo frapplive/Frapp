@@ -54,12 +54,19 @@ export function useMemberPopout() {
 export function MemberPopout({
   target,
   onClose,
+  onLeave = onClose,
   dir,
   gone = false,
   within,
 }: {
   target: MemberPopoutTarget | null;
+  /** Its X, Escape, or a pick that is done with it. */
   onClose: () => void;
+  /**
+   * The member went on to something outside it (a sidebar row, the page
+   * behind), which must go where it goes; `onClose` when absent.
+   */
+  onLeave?: () => void;
   /** The list it was opened from; chat's actives when absent. */
   dir?: Directory;
   /** That list was read again and still doesn't hold them. */
@@ -73,13 +80,19 @@ export function MemberPopout({
   const { nameFor } = useMemberDisplayNames();
   // Whether a press outside closed it, which leaves focus where it landed.
   const pressedOutside = useRef(false);
+  /** Whether a press or a focus outside is what is closing it. */
+  const left = useRef(false);
   if (!target) return null;
   return (
     <Popover
       track="member-popout: name for"
       open
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (open) return;
+        const leaving = left.current;
+        left.current = false;
+        if (leaving) onLeave();
+        else onClose();
       }}
       anchorElement={target.anchor}
       side={target.side}
@@ -106,6 +119,7 @@ export function MemberPopout({
           event.preventDefault();
           return;
         }
+        left.current = true;
         pressedOutside.current =
           event.type === "dismissableLayer.pointerDownOutside";
       }}

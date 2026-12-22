@@ -7,6 +7,8 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { noteOpening } from "../shell/opening";
+import { openedFrom } from "@/tests/opened-from";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { DIRECTORY_WORDS as WORDS, FrappClientProvider } from "@repo/hooks";
@@ -37,10 +39,12 @@ const state = vi.hoisted(() => ({
   whole: false,
   copy: vi.fn(),
   params: new URLSearchParams(),
+  path: "/members",
   pushAddress: vi.fn(),
   replaceAddress: vi.fn(),
   closeAddress: vi.fn(),
   push: vi.fn(),
+  replace: vi.fn(),
   windowForm: "wide" as "wide" | "narrow",
   dir: {} as Record<string, unknown>,
   showRole: vi.fn(),
@@ -59,8 +63,8 @@ vi.mock("@/lib/address/address", () => ({
   closeAddress: (names: unknown) => state.closeAddress(names),
 }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: state.push, replace: vi.fn() }),
-  usePathname: () => "/members",
+  useRouter: () => ({ push: state.push, replace: state.replace }),
+  usePathname: () => state.path,
   useSearchParams: () => state.params,
 }));
 vi.mock("../ui/element-width", () => ({
@@ -80,13 +84,24 @@ vi.mock("../chat/member-popout", () => ({
   MemberPopout: (props: {
     target: { userId: string; anchor: HTMLElement; side: string };
     onClose: () => void;
+    onLeave: () => void;
   }) => (
     <div role="dialog" aria-label={`Card ${props.target.userId}`}>
       {props.target.anchor.textContent?.trim().slice(0, 40)}
       <button type="button" onClick={props.onClose}>
         Close card
       </button>
+      <button type="button" onClick={props.onLeave}>
+        Press outside card
+      </button>
     </div>
+  ),
+}));
+vi.mock("../profile/profile-pane", () => ({
+  ProfilePane: (props: { onClose: () => void }) => (
+    <button type="button" onClick={props.onClose}>
+      Close Profile
+    </button>
   ),
 }));
 vi.mock("./invite-dialog", () => ({
@@ -168,6 +183,7 @@ function directory(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   state.params = new URLSearchParams();
+  state.path = "/members";
   state.windowForm = "wide";
   state.dir = directory();
   state.myLink = null;
@@ -412,6 +428,21 @@ describe("DirectoryPage", () => {
     ).not.toBeNull();
   });
 
+  // A list opened already loaded draws its rows before it has measured itself.
+  // Drawn again under the headings, they left a member's card opened from Find
+  // on a row that was gone, in the window's corner over the sidebar.
+  it("keeps its rows as the columns' headings arrive (#8669)", () => {
+    state.params = new URLSearchParams("member=u1");
+    const { rerender } = render(<DirectoryPage />);
+    const rows = screen.getAllByRole("listitem");
+    expect(screen.queryByTestId("directory-columns")).toBeNull();
+    state.width = 986;
+    rerender(<DirectoryPage />);
+    expect(screen.getByTestId("directory-columns")).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toEqual(rows);
+    for (const row of rows) expect(row).toBeInTheDocument();
+  });
+
   // Paul picked columns on a wide list (2026-12-17): the headings sit on
   // the rows' grid, the office is plain words, and a narrow list keeps two
   // lines with the office at the end.
@@ -510,6 +541,62 @@ describe("DirectoryPage", () => {
     state.closeAddress.mockClear();
     await userEvent.click(screen.getByRole("button", { name: "Close card" }));
     expect(state.closeAddress).toHaveBeenCalledWith(["member"]);
+  });
+
+  it("closes a card another page opened to that page, until the list is used (#8669)", async () => {
+    openedFrom("member=u1", "/chat?channel=c1");
+    state.params = new URLSearchParams("member=u1");
+    render(<DirectoryPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Close card" }));
+    expect(state.replace).toHaveBeenCalledWith("/chat?channel=c1");
+    expect(state.closeAddress).not.toHaveBeenCalled();
+
+    state.replace.mockClear();
+    await userEvent.click(screen.getByRole("heading", { name: "Directory" }));
+    await userEvent.click(screen.getByRole("button", { name: "Close card" }));
+    expect(state.closeAddress).toHaveBeenCalledWith(["member"]);
+    expect(state.replace).not.toHaveBeenCalled();
+  });
+
+  it("closes your own Profile to the page that opened it, or to the Directory (#8669)", async () => {
+    state.path = "/profile";
+    state.dir = directory({ viewerId: "u1" });
+    const { unmount } = render(<DirectoryPage own />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Close Profile" }),
+    );
+    expect(state.push).toHaveBeenCalledWith("/members");
+    unmount();
+    openedFrom("/profile", "/chat?channel=c1");
+    render(<DirectoryPage own />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Close Profile" }),
+    );
+    expect(state.replace).toHaveBeenCalledWith("/chat?channel=c1");
+  });
+
+  it("leaves the address alone when the press outside its card is opening another page (#8669)", async () => {
+    state.params = new URLSearchParams("member=u1");
+    render(<DirectoryPage />);
+    const outside = screen.getByRole("button", { name: "Press outside card" });
+    noteOpening("/events");
+    // `fireEvent.click` is the same press; a new one starts with its pointer.
+    fireEvent.click(outside);
+    expect(state.closeAddress).not.toHaveBeenCalled();
+    await userEvent.click(outside);
+    expect(state.closeAddress).toHaveBeenCalledWith(["member"]);
+  });
+
+  it("a press outside such a card goes where it goes, not to the page that opened it (#8669)", async () => {
+    openedFrom("member=u1", "/chat?channel=c1");
+    state.params = new URLSearchParams("member=u1");
+    render(<DirectoryPage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Press outside card" }),
+    );
+    expect(state.closeAddress).toHaveBeenCalledWith(["member"]);
+    expect(state.replace).not.toHaveBeenCalled();
+    expect(state.push).not.toHaveBeenCalled();
   });
 
   it("keeps the list whole under a member's card, at any width (no full profile pane)", () => {

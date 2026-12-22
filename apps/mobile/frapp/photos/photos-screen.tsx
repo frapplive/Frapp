@@ -150,6 +150,7 @@ export function PhotosScreen() {
   return (
     <Screen
       refreshable
+      keep="photos"
       header={
         <Header
           lead="back"
