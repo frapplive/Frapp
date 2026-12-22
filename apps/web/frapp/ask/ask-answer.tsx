@@ -10,12 +10,15 @@ import {
 } from "react";
 import {
   useAskSignal,
-  useAskThumbs,
-  useChannels,
   useSmoothText,
   type AskConversation,
   type AskExchange,
 } from "@repo/hooks";
+import {
+  askAnswerNotes,
+  useAskAnswerActions,
+  useAskAnswerNames,
+} from "@repo/hooks/use-ask-answer-actions";
 import { useAskLinks } from "@repo/hooks/use-ask-links";
 import { askPlainWords, type AskMarker } from "@repo/chat-core/ask-markdown";
 import {
@@ -25,15 +28,11 @@ import {
   ASK_FEEDBACK_COPY,
   ASK_FEEDBACK_REASONS,
   ASK_HISTORY_COPY,
-  askAnswerEntities,
-  askFeedbackReportReason,
-  askLeftOutLines,
   askOffersThinkHarder,
   askQuestionShown,
   askUnavailableLine,
   askUnavailableOffersRetry,
   moreLabel,
-  type AiReportReason,
   type AskAnswer,
   type AskLink,
   type AskSource,
@@ -436,11 +435,7 @@ function AnswerBody({
 
 /** What the member should know before relying on the answer, each only when true. */
 function Notes({ answer }: { answer: AskAnswer }) {
-  const notes = [
-    answer.unverified_citations > 0 ? ASK_COPY.unverified : null,
-    answer.truncated ? ASK_COPY.truncated : null,
-    ...askLeftOutLines(answer.left_out_messages, answer.unlinked_messages),
-  ].filter((note): note is string => note !== null);
+  const notes = askAnswerNotes(answer);
   if (notes.length === 0) return null;
   return (
     <ul className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-1 fr:p-0 fr:text-meta fr:text-text-muted">
@@ -478,17 +473,7 @@ function AnswerText({
   answer: AskAnswer;
   links: readonly AskLink[];
 }) {
-  const entities = askAnswerEntities(answer);
-  const names = entities.some((entity) => entity.type === "channel");
-  const channels: unknown = useChannels({ enabled: names }).data;
-  const canOpenChannel = useCallback(
-    (channelId: string) =>
-      Array.isArray(channels) &&
-      channels.some(
-        (channel: { id?: unknown } | null) => channel?.id === channelId,
-      ),
-    [channels],
-  );
+  const { entities, canOpenChannel } = useAskAnswerNames(answer);
   const marker = useCallback(
     (placed: AskMarker, also: readonly AskMarker[]) => (
       <CitationMarker
@@ -617,21 +602,12 @@ function AnswerActions({
 }) {
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const sourceListId = useId();
-  const thumbs = useAskThumbs(answer.ask_id);
-  useFailureToast(thumbs.failure, {
+  const row = useAskAnswerActions(answer);
+  const { rating, reported, reporting } = row;
+  useFailureToast(row.failure, {
     track: "Ask thumbs: failed",
-    retry: thumbs.retry,
+    retry: row.retry,
   });
-  // Report this is open, on the reason a thumbs down already gave, if any.
-  const [reporting, setReporting] = useState<{
-    reason: AiReportReason | null;
-  } | null>(null);
-  // Reported by either way in; the offer under a thumbs down only folds the
-  // reasons away when the report was sent from it, or on "Not now".
-  const [reported, setReported] = useState(false);
-  const [offerDone, setOfferDone] = useState(false);
-  const [fromOffer, setFromOffer] = useState(false);
-  const rating = thumbs.state.rating;
   const more: MenuEntry[] = [
     ...(onThinkHarder
       ? [
@@ -647,10 +623,7 @@ function AnswerActions({
       label: reported ? AI_REPORT_COPY.reported : AI_REPORT_COPY.action,
       icon: <S.report />,
       disabled: reported,
-      onSelect: () => {
-        setFromOffer(false);
-        setReporting({ reason: null });
-      },
+      onSelect: row.report,
     },
   ];
   return (
@@ -677,7 +650,7 @@ function AnswerActions({
               size="small"
               label={ASK_FEEDBACK_COPY.up}
               aria-pressed={rating === "up"}
-              onClick={() => thumbs.rate("up")}
+              onClick={row.rateUp}
             >
               <S.thumbsUp
                 aria-hidden="true"
@@ -688,10 +661,7 @@ function AnswerActions({
               size="small"
               label={ASK_FEEDBACK_COPY.down}
               aria-pressed={rating === "down"}
-              onClick={() => {
-                setOfferDone(false);
-                thumbs.rate("down");
-              }}
+              onClick={row.rateDown}
             >
               <S.thumbsDown
                 aria-hidden="true"
@@ -715,16 +685,12 @@ function AnswerActions({
       {sourcesOpen && sources.length > 0 ? (
         <AskSourceList sources={sources} id={sourceListId} />
       ) : null}
-      {rating === "up" ? (
-        <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-          {ASK_FEEDBACK_COPY.thanks}
-        </p>
-      ) : rating === "down" && offerDone ? (
+      {row.under === "thanks" ? (
         // "Not now", or a report sent from the offer, folds the reasons away.
         <p className="fr:m-0 fr:text-meta fr:text-text-muted">
           {ASK_FEEDBACK_COPY.thanks}
         </p>
-      ) : rating === "down" ? (
+      ) : row.under === "reasons" ? (
         <div className="fr:flex fr:flex-col fr:gap-2">
           <p className="fr:m-0 fr:text-meta fr:text-text-muted">
             {ASK_FEEDBACK_COPY.prompt}
@@ -733,8 +699,8 @@ function AnswerActions({
             {ASK_FEEDBACK_REASONS.map((reason) => (
               <Chip
                 key={reason}
-                pressed={thumbs.state.reason === reason}
-                onPress={() => thumbs.giveReason(reason)}
+                pressed={row.reason === reason}
+                onPress={() => row.giveReason(reason)}
               >
                 {ASK_FEEDBACK_COPY.reasons[reason]}
               </Chip>
@@ -742,29 +708,15 @@ function AnswerActions({
           </div>
           {/* Only when a report would keep the answer (it came with its
               receipt), and not once it is reported. */}
-          {answer.report_receipt && !reported ? (
+          {row.offersReport ? (
             <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2 fr:pointer-coarse:gap-y-4.5">
               <p className="fr:m-0 fr:text-meta fr:text-text-muted">
                 {ASK_FEEDBACK_COPY.send.line}
               </p>
-              <Button
-                size="small"
-                onClick={() => {
-                  setFromOffer(true);
-                  setReporting({
-                    reason: thumbs.state.reason
-                      ? askFeedbackReportReason(thumbs.state.reason)
-                      : null,
-                  });
-                }}
-              >
+              <Button size="small" onClick={row.reportFromOffer}>
                 {ASK_FEEDBACK_COPY.send.action}
               </Button>
-              <Button
-                size="small"
-                variant="quiet"
-                onClick={() => setOfferDone(true)}
-              >
+              <Button size="small" variant="quiet" onClick={row.dismissOffer}>
                 {ASK_FEEDBACK_COPY.send.dismiss}
               </Button>
             </div>
@@ -776,11 +728,8 @@ function AnswerActions({
           askId={askId}
           receipt={answer.report_receipt ?? null}
           initialReason={reporting.reason}
-          onClose={() => setReporting(null)}
-          onReported={() => {
-            setReported(true);
-            if (fromOffer) setOfferDone(true);
-          }}
+          onClose={row.closeReport}
+          onReported={row.onReported}
         />
       ) : null}
     </div>

@@ -112,6 +112,19 @@ vi.mock("../shell/use-shell-access", () => ({
     },
   }),
 }));
+vi.mock("@repo/hooks/use-ask-feedback", () => ({
+  useAskThumbs: () => ({
+    state: { rating: state.rating, reason: state.reason },
+    failed: false,
+    rate: state.rate,
+    giveReason: () => undefined,
+  }),
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+}));
+vi.mock("@repo/hooks/use-chat", () => ({ useChannels: () => ({ data: [] }) }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   // The card fold's words and links are the real ones.
   askCardResolutionLine: (await importOriginal<typeof import("@repo/hooks")>())
@@ -153,14 +166,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     state.starterInput = input;
     return { mode: state.starterMode, starterShown: state.starterShown };
   },
-  useAskThumbs: () => ({
-    state: { rating: state.rating, reason: state.reason },
-    failed: false,
-    rate: state.rate,
-    giveReason: () => undefined,
-  }),
   useAskSignal: () => state.signal,
-  useChannels: () => ({ data: [] }),
   useFetchBackworkResource: () => async () => {
     throw new Error("gone");
   },
