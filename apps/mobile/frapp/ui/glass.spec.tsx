@@ -291,6 +291,10 @@ describe("EdgeBlur", () => {
     reduceTransparency.mockResolvedValue(true);
     await draw();
     expect(layers()).toHaveLength(0);
-    expect(stops().slice(0, 2).map((stop) => stop.much)).toEqual([1, 1]);
+    expect(
+      stops()
+        .slice(0, 2)
+        .map((stop) => stop.much),
+    ).toEqual([1, 1]);
   });
 });
