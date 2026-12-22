@@ -24,6 +24,7 @@ import { useAuthSession } from "./auth-session";
 import { queryClient } from "./query-client";
 import { createRejectedSessionHandler } from "./rejected-session";
 import { createFreshAuthTokenReader } from "./fresh-auth-token";
+import { reportAuthFailure } from "./sentry/auth-failures";
 import { rolePreviewStore, useRolePreview } from "./role-preview-store";
 import { getSupabaseClient } from "./supabase";
 import { recordFailedRequest } from "@repo/observability/identified-posthog";
@@ -115,6 +116,13 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
     const readFreshToken = createFreshAuthTokenReader({
       readToken: readAuthToken,
       getSupabase: getSupabaseClient,
+      onSessionUnreadable: () =>
+        reportAuthFailure({
+          flow: "token_refresh",
+          screen: "unknown",
+          error: undefined,
+          code: "session_unreadable",
+        }),
     });
     const checkRejectedSession = createRejectedSessionHandler({
       getSupabase: getSupabaseClient,
