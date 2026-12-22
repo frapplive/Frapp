@@ -85,10 +85,15 @@ the approval, so read it before you approve. What that means for you:
   `main` until a revert merges. While any release on `main` is newer than
   production's, an empty `sha` refuses and you paste the SHA. It clears once a
   ship past that release is tagged.
-- **It doesn't ask staging anything** (since #8663). What staging used to prove,
-  production's own run proves before it writes: the pending migrations are
-  rehearsed on production's applied state, and the new API build is booted on the
-  result. Nothing has served the commit's web and landing before production does.
+- **It doesn't ask staging anything** (since #8663), so a commit whose staging
+  deploy failed can be picked. Production's own run covers part of what staging
+  proved: it rehearses pending migrations, boots the new API build on the result
+  when there are any, and checks the new revision before it takes traffic. It
+  does not cover a migration that only fails on real rows (a unique index or a
+  `NOT NULL` that existing data breaks): the rehearsal database has the schema
+  and none of production's data. That one fails at the apply, right after the
+  backup, and nothing after it ships. Nothing has served the commit's web and
+  landing before production does.
 
 `main` can move between a dry run and the real one, and an empty `sha` picks
 again. To ship exactly what you rehearsed, paste the SHA the dry run's summary
@@ -252,8 +257,8 @@ touches the database.
 ```text
 Actions → Deploy production → Run workflow
   sha           <full 40-char SHA, already merged to main and CI-green>
-                (or empty: the newest main commit with green CI whose staging
-                deploy was verified; for the real run, paste what the dry run picked)
+                (or empty: the newest main commit with green CI; for the real
+                run, paste what the dry run picked)
   confirm       DEPLOY TO PRODUCTION
   dry_run_only  ✔ first pass, ✗ for the real one
   scope         full (or migrations-only — see below)

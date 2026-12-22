@@ -5,9 +5,8 @@
 // than what production runs now.
 //
 // Until #8663 a commit also had to have been deployed to staging and verified
-// there. Production's own run proves what that did, before it writes anything:
-// it rehearses the pending migrations on production's applied state and boots
-// the new API build on the result.
+// there. What production's own run covers of that, and what it doesn't:
+// promotion.md § Production: one path, two scopes.
 //
 // A pasted SHA never comes through here. This script only picks the commit;
 // `validate-deploy-sha.mjs` then validates the pick exactly as it validates a
