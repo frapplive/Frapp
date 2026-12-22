@@ -10,6 +10,7 @@ import {
 import { CONTROL_WORDS } from "@repo/validation";
 import { Button } from "./button";
 import { cn } from "./cn";
+import { useFailureToast, type ActionFailure } from "./failure-toast";
 import { Pane, PaneBody } from "./pane";
 import { PaneHeader } from "./pane-header";
 import { Group } from "./row";
@@ -147,7 +148,8 @@ export function FormPane({
   back?: { to: string; onBack: () => void };
   restored: boolean;
   onDiscard: () => void;
-  failure: string | null;
+  /** Why the last press of the main button failed, said in an error toast. */
+  failure: ActionFailure | null;
   title: ReactNode;
   children: ReactNode;
   after?: ReactNode;
@@ -163,17 +165,18 @@ export function FormPane({
   inCard?: boolean;
 }) {
   const reasonId = useId();
+  useFailureToast(failure, {
+    track: `${track}: failed`,
+    retry: () => {
+      if (!unmet && !pending) onAction();
+    },
+  });
   if (inCard) {
     return (
       <section aria-label={heading} className="fr:flex fr:flex-col fr:gap-4">
         <p className="fr:m-0 fr:text-meta fr:text-text-muted">{heading}</p>
         {restored ? <DraftRestored onDiscard={onDiscard} /> : null}
         {title}
-        {failure ? (
-          <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-            {failure}
-          </p>
-        ) : null}
         <Group>{children}</Group>
         {after}
         <div className="fr:flex fr:items-center fr:gap-2">
@@ -222,11 +225,6 @@ export function FormPane({
       <PaneBody className="fr:gap-4">
         {restored ? <DraftRestored onDiscard={onDiscard} /> : null}
         {title}
-        {failure ? (
-          <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-            {failure}
-          </p>
-        ) : null}
         <Group>{children}</Group>
         {after}
       </PaneBody>

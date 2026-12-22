@@ -74,7 +74,7 @@ import { SectionHeader } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs, toast } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
 import { RowValue } from "./notifications-page";
 import {
@@ -423,7 +423,7 @@ function RoleChannels({
   const channels = useRoleChannels(role, {
     permissions,
     isOffline,
-    tell: (line) => toast({ line, track: "roles-role: line" }),
+    tell: tellAs("roles-role: line"),
     failed,
     wildcard,
     lockedReason,

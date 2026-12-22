@@ -21,7 +21,7 @@ import {
   useToggleGifFavorite,
   type GifResult,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { size, space } from "@repo/theme/tokens";
 import { GIF_PICKER_WORDS } from "@repo/validation";
 import { Button } from "../ui/button";
@@ -32,7 +32,7 @@ import { Popover } from "../ui/popover";
 import { Tabs } from "../ui/segments";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { GifStill, useGifHover } from "./gif-image";
 
 /**
@@ -148,8 +148,13 @@ function GifPanel({
       { gif, starred },
       {
         onError: (error) =>
-          toast({
-            line: `${starred ? GIF_PICKER_WORDS.starFailed : GIF_PICKER_WORDS.unstarFailed}. ${errorCopy(error)}`,
+          errorToast({
+            line: failureLine(
+              error,
+              starred
+                ? GIF_PICKER_WORDS.starFailed
+                : GIF_PICKER_WORDS.unstarFailed,
+            ),
           }),
       },
     );

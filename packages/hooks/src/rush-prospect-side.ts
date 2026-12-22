@@ -7,20 +7,25 @@ import {
   RUSH_RATING_MIN,
   shiftRushDayKey,
 } from "@repo/validation";
-import { errorCopy } from "./error-copy";
+import { failureLine } from "./error-copy";
 import { matchesWordStarts } from "./fuzzy-match";
 import {
   rushAppliedTags,
   rushRatingSummary,
   type RushPipelineAccess,
 } from "./rush-pipeline";
-import { rushGiveToChoices, type RushGiveToChoice } from "./rush-list";
+import {
+  rushGiveFailedLine,
+  rushGiveToChoices,
+  type RushGiveToChoice,
+} from "./rush-list";
 import {
   RUSH_PROSPECT_WORDS as WORDS,
   rushStageChoices,
 } from "./rush-prospect";
 import { rushDayInSentence } from "./rush-bids";
-import { rushFollowUpFor, rushOwnerProblem, rushRowMark } from "./rush-work";
+import { rushFollowUpFor, rushRowMark } from "./rush-work";
+import { actionFailure, type ActionFailure } from "./use-failure-line";
 import { useMemberDisplayNames } from "./use-members";
 import { useVoteRushCandidate } from "./use-rush";
 import {
@@ -184,7 +189,7 @@ export type RushProspectOwnerProps = Pick<
  * The owner, by the owner rule `rushGiveToChoices` holds for the List's Give
  * to too, so the two can't drift: `rush:manage` picks any member (the
  * current owner leads the list) or nobody; `rush:add` claims an unowned
- * prospect or lets go of their own. A refusal is said under the row in
+ * prospect or lets go of their own. A refusal is said in
  * `rushOwnerProblem`'s words.
  */
 export function useRushProspectOwner({
@@ -196,7 +201,9 @@ export function useRushProspectOwner({
 }: RushProspectOwnerProps) {
   const setOwner = useSetRushOwner();
   const faces = useMemberDisplayNames();
-  const [problem, setProblem] = useState<string | null>(null);
+  const [failure, setFailure] = useState<
+    (ActionFailure & { choice: RushGiveToChoice }) | null
+  >(null);
   const choices = writable
     ? rushGiveToChoices(candidate, members, access, viewerId, {
         withCurrent: true,
@@ -204,7 +211,7 @@ export function useRushProspectOwner({
     : [];
 
   const save = (choice: RushGiveToChoice) => {
-    setProblem(null);
+    setFailure(null);
     setOwner.mutate(
       {
         candidateId: candidate.id,
@@ -214,14 +221,25 @@ export function useRushProspectOwner({
       },
       {
         onError: (error) =>
-          setProblem(rushOwnerProblem(error) ?? errorCopy(error)),
+          setFailure({
+            ...actionFailure(
+              error,
+              rushGiveFailedLine(candidate.display_name, error),
+            ),
+            choice,
+          }),
       },
     );
   };
 
   return {
     faces,
-    problem,
+    /** The last change that failed, for the error toast. */
+    failure,
+    /** Gives them to the same member again. */
+    retry: () => {
+      if (failure) save(failure.choice);
+    },
     pending: setOwner.isPending,
     mine: viewerId !== null && candidate.owner_id === viewerId,
     /** `rush:manage` with someone to offer: the owner is a picker. */
@@ -294,11 +312,13 @@ export function useRushProspectFollowUp({
 }) {
   const setFollowUp = useSetRushFollowUp();
   const clear = useClearRushFollowUp();
-  const [problem, setProblem] = useState<string | null>(null);
+  const [failure, setFailure] = useState<
+    (ActionFailure & { dueOn: string; note: string | null }) | null
+  >(null);
   const on = candidate.follow_up_on;
 
   const save = (dueOn: string, note: string | null) => {
-    setProblem(null);
+    setFailure(null);
     setFollowUp.mutate(
       {
         candidateId: candidate.id,
@@ -308,7 +328,14 @@ export function useRushProspectFollowUp({
           ? { forUserId: candidate.follow_up_user_id }
           : {}),
       },
-      { onError: (error) => setProblem(errorCopy(error)) },
+      {
+        onError: (error) =>
+          setFailure({
+            ...actionFailure(error, failureLine(error, WORDS.failed.followUp)),
+            dueOn,
+            note,
+          }),
+      },
     );
   };
 
@@ -316,7 +343,12 @@ export function useRushProspectFollowUp({
     on,
     forWhom: rushFollowUpFor(candidate, viewerId),
     line: on ? rushFollowUpDayLine(on, today, candidate.follow_up_note) : null,
-    problem,
+    /** The last save that failed, for the error toast. */
+    failure,
+    /** Saves the same day and words again. */
+    retry: () => {
+      if (failure) save(failure.dueOn, failure.note);
+    },
     max: shiftRushDayKey(today, RUSH_FOLLOW_UP_AHEAD_DAYS),
     /** The day picked, what to do kept. */
     saveDay: (day: string) => save(day, candidate.follow_up_note),

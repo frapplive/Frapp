@@ -18,6 +18,11 @@ const h = vi.hoisted(() => ({
   onClose: vi.fn(),
 }));
 
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("react-native", async () => {
   const { reactNativeStub, RenderingFlatList } =
     await import("@/test/react-native-stub");
@@ -193,7 +198,9 @@ describe("Add photos on the phone", () => {
     });
     await draw();
     await press(PHOTOS_COPY.upload);
-    expect(text()).toContain(PHOTOS_COPY.skipped);
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ tone: "error", line: PHOTOS_COPY.skipped }),
+    );
   });
 
   it("offers Settings when the camera is off for good", async () => {
@@ -214,11 +221,17 @@ describe("Add photos on the phone", () => {
       count: 1,
       failed: [image(2)],
       reason: "That photo didn't upload.",
+      retryable: true,
     });
     await draw();
     await press(PHOTOS_COPY.upload);
     await act(async () => commit().props.onPress());
-    expect(text()).toContain("That photo didn't upload.");
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: "That photo didn't upload.",
+      }),
+    );
     expect(commit().props.accessibilityLabel).toBe("Add 1 photo");
     expect(h.onClose).not.toHaveBeenCalled();
   });
@@ -228,7 +241,12 @@ describe("Add photos on the phone", () => {
     await draw();
     await press(PHOTOS_COPY.upload);
     await act(async () => commit().props.onPress());
-    expect(text()).toContain("Couldn't add the photos.");
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: expect.stringContaining("Couldn't add the photos."),
+      }),
+    );
     expect(commit().props.accessibilityLabel).toBe("Add 1 photo");
   });
 

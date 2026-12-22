@@ -145,11 +145,6 @@ export function WhoFinder({
       )}
       {submit ? (
         <View style={styles.foot}>
-          {submit.problem ? (
-            <Text accessibilityRole="alert" style={styles.problem}>
-              {submit.problem}
-            </Text>
-          ) : null}
           <Button
             variant="main"
             size="base"
@@ -276,5 +271,4 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     gap: space[3],
   },
-  problem: { ...text("meta"), color: color.bad, flex: 1 },
 });

@@ -35,6 +35,7 @@ import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
+import { useFailureToast } from "../ui/failure-toast";
 import { TextArea, TextField } from "../ui/field";
 import { Menu } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
@@ -123,6 +124,10 @@ function FormFillPane({
   const fill = useFormFill(messageId, payload, {
     onSent: (line) => toast({ line, track: "form-pages: line" }),
     onDone: onClose,
+  });
+  useFailureToast(fill.failure, {
+    track: "form-pages: send failed",
+    retry: () => void fill.send(),
   });
   // Answers changed and not sent: the X and the back arrow ask first, and
   // Discard drops them. Anything else that takes the pane keeps them for the

@@ -1,3 +1,4 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import { useRef, useState } from "react";
 import { formatBytes } from "@repo/formatting";
 import { shareNamedFile } from "@/lib/more/document-file";
@@ -68,7 +69,7 @@ import { Choice } from "../ui/segments";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, tellAs } from "../ui/toast";
 import { FeaturePageScreen, type FeatureTabParts } from "./feature-page-screen";
 import { appAlert } from "@/lib/ask";
 
@@ -232,7 +233,7 @@ export function ReportQueueScreen({
 function ReportQueue({ channelId }: { channelId?: string }) {
   const { status, setStatus, tab, statusOptions, actions } = useReportQueue({
     timeline: reportedMessageTimeline,
-    tell: (line) => toast({ line, track: "chapter-chat-screen: line" }),
+    tell: tellAs("chapter-chat-screen: line"),
   });
   return (
     <View style={styles.groups}>
@@ -430,9 +431,12 @@ function BirthdayPosts() {
     manages,
   );
   const save = (next: string) =>
-    void patch
-      .mutateAsync(birthdayPostsPatch(next))
-      .catch(() => toast({ line: BIRTHDAY_POSTS_COPY.saveFailed }));
+    void patch.mutateAsync(birthdayPostsPatch(next)).catch((error: unknown) =>
+      errorToast({
+        line: failureLine(error, BIRTHDAY_POSTS_COPY.saveFailed),
+        track: "chapter-chat-screen: save failed",
+      }),
+    );
   return (
     <View>
       <SectionHeader
@@ -566,13 +570,16 @@ function ReportAttachments({
     )
       .then((shared) => {
         if (!shared && sharing.current === key)
-          toast({
+          errorToast({
             line: words.error,
             track: "chapter-chat-screen: words error",
           });
       })
       .catch(() =>
-        toast({ line: words.error, track: "chapter-chat-screen: words error" }),
+        errorToast({
+          line: words.error,
+          track: "chapter-chat-screen: words error",
+        }),
       )
       .finally(() => {
         if (sharing.current === key) sharing.current = null;

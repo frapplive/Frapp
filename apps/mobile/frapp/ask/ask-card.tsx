@@ -24,6 +24,7 @@ import {
   useAskCards,
   useAskEventPick,
   useAskProposalCard,
+  type AskCardFailure,
   useChapterRoster,
   useEventTypes,
   useMemberDisplayNames,
@@ -72,6 +73,7 @@ import { color, opacity, radius, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Chip, EventDot } from "../ui/chip";
 import { Face, FaceStack } from "../ui/face";
+import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { MoreMenu } from "../ui/menu";
 import { CardShell } from "../ui/message-card";
@@ -151,6 +153,10 @@ export function AskProposalCard({
 }) {
   const words = usePointWords();
   const eventPick = useAskEventPick(proposal, onProposal);
+  useFailureToast(eventPick.failure, {
+    track: "Ask card: event pick failed",
+    retry: eventPick.retry,
+  });
   if (resolution) {
     return (
       <AskCardFold
@@ -198,11 +204,6 @@ export function AskProposalCard({
             <Text style={styles.meta}>{actWhenLine(event.start_time, "")}</Text>
           </Pressable>
         ))}
-        {eventPick.problem ? (
-          <Text accessibilityRole="alert" style={styles.problem}>
-            {eventPick.problem}
-          </Text>
-        ) : null}
       </View>
     );
   }
@@ -558,9 +559,11 @@ function RowProblem({ children }: { children: string }) {
   );
 }
 
+/** The quiet line and the card's two buttons, and why a press failed. */
 function CardFoot({
   push,
-  problem,
+  failure,
+  onDismiss,
   action,
   unmet = null,
   accepting,
@@ -569,7 +572,9 @@ function CardFoot({
   onEdit,
 }: {
   push: string;
-  problem: string | null;
+  failure: AskCardFailure | null;
+  /** The card's Dismiss, for Try again after it failed. */
+  onDismiss: () => void;
   action: string;
   unmet?: string | null;
   accepting: boolean;
@@ -577,10 +582,13 @@ function CardFoot({
   onConfirm: () => void;
   onEdit?: () => void;
 }) {
+  useFailureToast(failure, {
+    track: "Ask card: failed",
+    retry: failure?.of === "dismiss" ? onDismiss : onConfirm,
+  });
   return (
     <>
       <Text style={styles.meta}>{`${ACT_COPY.mine_only} ${push}`}</Text>
-      {problem ? <RowProblem>{problem}</RowProblem> : null}
       <View style={styles.buttons}>
         <Button
           track="ask-card: action"
@@ -763,7 +771,8 @@ function PointsCard({ suggestion, card, notes, nameOf, inChannel }: CardState) {
       ) : null}
       <CardFoot
         push={ACT_COPY.points_push}
-        problem={card.problem}
+        failure={card.failure}
+        onDismiss={() => void card.dismiss()}
         action={actPointsAction(shownAmount, words)}
         accepting={card.accepting}
         busy={card.busy}
@@ -883,7 +892,8 @@ function TaskCard({ suggestion, card, notes, inChannel }: CardState) {
       ) : null}
       <CardFoot
         push={ACT_COPY.task_push}
-        problem={card.problem}
+        failure={card.failure}
+        onDismiss={() => void card.dismiss()}
         action={ACT_COPY.create_task}
         accepting={card.accepting}
         busy={card.busy}
@@ -1086,7 +1096,8 @@ function EventCard({ suggestion, card, notes, inChannel }: CardState) {
       </View>
       <CardFoot
         push={ACT_COPY.event_push}
-        problem={card.problem}
+        failure={card.failure}
+        onDismiss={() => void card.dismiss()}
         action={ACT_COPY.create_event}
         unmet={noTime ? ACT_COPY.time_first : null}
         accepting={card.accepting}
@@ -1154,7 +1165,8 @@ function AgendaCard({ suggestion, card, notes, inChannel }: CardState) {
       </View>
       <CardFoot
         push=""
-        problem={card.problem}
+        failure={card.failure}
+        onDismiss={() => void card.dismiss()}
         action={ACT_COPY.add_to_agenda}
         accepting={card.accepting}
         busy={card.busy}
@@ -1230,7 +1242,8 @@ function EventChangeCard({ suggestion, card, notes, inChannel }: CardState) {
       </View>
       <CardFoot
         push=""
-        problem={card.problem}
+        failure={card.failure}
+        onDismiss={() => void card.dismiss()}
         action={ACT_COPY.save_change}
         accepting={card.accepting}
         busy={card.busy}

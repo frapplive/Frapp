@@ -14,6 +14,11 @@ const state = vi.hoisted(() => ({
   signInWithOAuthProvider: vi.fn(async () => undefined),
 }));
 
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("@repo/hooks", async () => ({
   ...(await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks")),
   useChapterAccent: () => null,
@@ -214,7 +219,13 @@ describe("the phone's sign-in in the house", () => {
 
   it("says why a dead email link failed", () => {
     state.callbackError = "That link has expired.";
-    expect(draw()).toContain("That link has expired.");
+    draw();
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: "That link has expired.",
+      }),
+    );
   });
 
   it("draws nothing once signed in: the auth gate owns the next hop", () => {

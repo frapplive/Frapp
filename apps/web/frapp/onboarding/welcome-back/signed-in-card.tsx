@@ -4,6 +4,7 @@ import { useViewerUserId } from "@repo/hooks/use-user";
 import { useSignedInCard } from "@repo/hooks/welcome-back-gate";
 import { SIGNED_IN_CARD_WORDS } from "@repo/validation";
 import { Button } from "../../ui/button";
+import { useFailureToast } from "../../ui/failure-toast";
 import { IconButton } from "../../ui/icon-button";
 import { S } from "../../ui/symbol";
 import { toast } from "../../ui/toast";
@@ -38,8 +39,14 @@ function OwedCard({ cardFor, hidden }: { cardFor: string; hidden: boolean }) {
     });
     settleSignedInCard();
   });
+  useFailureToast(
+    card.failed
+      ? { line: SIGNED_IN_CARD_WORDS.signOutFailed, retry: true }
+      : null,
+    { track: "signed-in-card: sign out failed", retry: card.signOutOther },
+  );
   if (hidden || !card.ready) return null;
-  const { other, failed } = card;
+  const { other } = card;
 
   return (
     <div className="fr:relative fr:z-sticky">
@@ -58,11 +65,6 @@ function OwedCard({ cardFor, hidden }: { cardFor: string; hidden: boolean }) {
                 ? SIGNED_IN_CARD_WORDS.stillSignedIn(other.label)
                 : SIGNED_IN_CARD_WORDS.plain}
             </p>
-            {failed ? (
-              <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-                {SIGNED_IN_CARD_WORDS.signOutFailed}
-              </p>
-            ) : null}
             {other ? (
               <div className="fr:mt-1 fr:flex">
                 <Button

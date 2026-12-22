@@ -10,7 +10,7 @@ import { CopyImageButton } from "../ui/copy-image-button";
 import { IconButton } from "../ui/icon-button";
 import { MediaViewer } from "../ui/media-viewer";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /** Marks a task photo's thumbnail with its id, so closing can find it. */
 export const TASK_PHOTO_ATTRIBUTE = "data-task-photo";
@@ -77,7 +77,7 @@ export function TaskPhotoViewer({
     setSaving(true);
     try {
       if (!(await downloadTaskPhoto(link))) {
-        toast({ line: TASK_PAGE_WORDS.downloadFailed });
+        errorToast({ line: TASK_PAGE_WORDS.downloadFailed });
       }
     } finally {
       setSaving(false);

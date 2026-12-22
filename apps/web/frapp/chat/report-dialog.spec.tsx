@@ -7,7 +7,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useReportMessage: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-vi.mock("../ui/toast", () => ({ toast: vi.fn() }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(vi.fn()),
+}));
 
 afterEach(cleanup);
 

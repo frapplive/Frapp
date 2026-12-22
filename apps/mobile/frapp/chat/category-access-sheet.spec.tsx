@@ -20,8 +20,10 @@ vi.mock("react-native", async () => {
     await import("@/test/react-native-stub");
   return { ...reactNativeStub, FlatList: RenderingFlatList };
 });
-vi.mock("../ui/toast", () => ({ toast }));
-vi.mock("@/frapp/ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
   useWhoChoices: () => ({
@@ -163,6 +165,7 @@ describe("a category's who can see and post on the phone", () => {
     });
     expect(toast).toHaveBeenCalledWith({
       line: CHANNEL_EDIT_WORDS.changed("Who can see"),
+      track: "category-access-sheet: list",
     });
   });
 });

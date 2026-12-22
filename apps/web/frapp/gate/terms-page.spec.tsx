@@ -9,6 +9,11 @@ const accept = vi.hoisted(() => ({
   isSuccess: false,
 }));
 
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("@repo/hooks", async () => {
   const actual =
     await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
@@ -125,7 +130,11 @@ describe("the Terms page", () => {
     await user.click(
       screen.getByRole("button", { name: TERMS_PROMPT_COPY.cta }),
     );
-    expect(await screen.findByRole("alert")).not.toBeEmptyDOMElement();
+    await vi.waitFor(() =>
+      expect(said.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ tone: "error", line: expect.any(String) }),
+      ),
+    );
     expect(
       screen.getByRole("heading", { name: TERMS_PROMPT_COPY.title }),
     ).toBeInTheDocument();

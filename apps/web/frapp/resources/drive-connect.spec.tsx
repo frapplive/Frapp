@@ -12,7 +12,10 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@/lib/google-drive-picker", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   pickDriveFolder: state.pick,
@@ -205,7 +208,11 @@ describe("ConnectDriveDialog", () => {
     );
     render(<ConnectDriveDialog open onClose={() => undefined} />);
     await userEvent.click(screen.getByText("Choose a folder in Google Drive"));
-    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({ tone: "error", line: expect.any(String) }),
+      ),
+    );
     expect(state.forget).toHaveBeenCalled();
     expect(
       screen.getByText("Choose a folder in Google Drive"),
@@ -218,8 +225,13 @@ describe("ConnectDriveDialog", () => {
     );
     render(<ConnectDriveDialog open onClose={() => undefined} />);
     await userEvent.click(screen.getByText("Choose a folder in Google Drive"));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Your browser blocked Google's sign-in window.",
+    await vi.waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tone: "error",
+          line: "Your browser blocked Google's sign-in window.",
+        }),
+      ),
     );
     expect(state.connectPicked).not.toHaveBeenCalled();
   });

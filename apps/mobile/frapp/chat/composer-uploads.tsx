@@ -125,7 +125,7 @@ export function ComposerUploads({
                   }
                 >
                   {failed ? (
-                    <Symbol name="retry" tint={color.text} />
+                    <Symbol name="retry" tint={color.bad} />
                   ) : (
                     <UploadRing progress={photo.progress} />
                   )}

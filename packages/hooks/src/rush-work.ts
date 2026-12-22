@@ -287,6 +287,8 @@ export const RUSH_ADD_PROSPECT = {
   missing: "Add a name first",
 } as const;
 
+export const RUSH_ADD_FAILED = "Couldn't add them.";
+
 /** What a refused add says: a name the chapter already has is a 409. */
 export function rushAddProspectProblem(
   error: unknown,

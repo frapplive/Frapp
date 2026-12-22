@@ -54,7 +54,7 @@ import {
   taskPagePath,
 } from "../tasks/task-paths";
 import { TaskPage } from "../tasks/task-page";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { EditEventPane, NewEventPane } from "./event-form";
 import { eventFullPagePath } from "./event-menu";
 import { EventPage } from "./event-page";
@@ -355,7 +355,7 @@ function DuplicateTaskPlace({
   });
   useEffect(() => {
     if (!failed) return;
-    toast({ line: TASK_FORM_LABELS.cantOpen });
+    errorToast({ line: TASK_FORM_LABELS.cantOpen });
     leave.current();
   }, [failed]);
   const who = useWhoDirectory();
@@ -471,7 +471,7 @@ function DuplicateEventPlace({
   });
   useEffect(() => {
     if (!failed) return;
-    toast({ line: EVENT_FORM_LABELS.cantOpen });
+    errorToast({ line: EVENT_FORM_LABELS.cantOpen });
     leave.current(null);
   }, [failed]);
   if (!event) return <CalendarPage />;

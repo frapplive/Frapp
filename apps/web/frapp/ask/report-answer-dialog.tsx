@@ -1,14 +1,13 @@
 "use client";
 
+import { aiReportProblem } from "@repo/hooks/use-ai-report";
 import { useState } from "react";
-import { codeOf } from "@repo/api-sdk";
 import { useAiReportPolicy, useReportAi } from "@repo/hooks";
 import {
   AI_REPORT_COPY,
   AI_REPORT_NOTE_MAX_LENGTH,
   AI_REPORT_REASONS,
   aiReportAttachedLine,
-  aiReportFailureLine,
   aiReportKeepsText,
   type AiReportReason,
   type AiReportSubject,
@@ -16,6 +15,11 @@ import {
 import { toastLine } from "../root/toast-bridge";
 import { Button } from "../ui/button";
 import { Dialog, DialogCancel } from "../ui/dialog";
+import {
+  actionFailure,
+  useFailureToast,
+  type ActionFailure,
+} from "../ui/failure-toast";
 import { Field, TextArea } from "../ui/field";
 import { Picker } from "../ui/picker";
 import { toast } from "../ui/toast";
@@ -67,7 +71,7 @@ export function ReportAnswerDialog({
   const report = useReportAi();
   const [reason, setReason] = useState<AiReportReason | null>(initialReason);
   const [note, setNote] = useState("");
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
 
   // Until the server has said whether it keeps text, Send waits, so nobody
   // confirms unseen; if that read fails, the line says the most a report
@@ -97,9 +101,13 @@ export function ReportAnswerDialog({
       onReported();
       onClose();
     } catch (error) {
-      setFailure(aiReportFailureLine(codeOf(error), subject));
+      setFailure(actionFailure(error, aiReportProblem(error, subject)));
     }
   }
+  useFailureToast(failure, {
+    track: "Report an answer: failed",
+    retry: () => void send(),
+  });
 
   return (
     <Dialog
@@ -145,11 +153,6 @@ export function ReportAnswerDialog({
         <p className="fr:m-0 fr:min-h-10 fr:text-meta fr:text-text-muted">
           {keepsText === null ? null : aiReportAttachedLine(subject, keepsText)}
         </p>
-        {failure ? (
-          <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-            {failure}
-          </p>
-        ) : null}
       </div>
     </Dialog>
   );

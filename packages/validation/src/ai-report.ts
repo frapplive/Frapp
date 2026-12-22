@@ -99,7 +99,7 @@ export const AI_REPORT_COPY = {
   sent_body: "Thanks. The Frapp team will look at it.",
   already_title: "Already reported",
   already_body: "You reported this already. The Frapp team has it.",
-  failed: "Your report didn't send. Check your connection and try again.",
+  failed: "Your report didn't send.",
   /** A receipt older than the server accepts. */
   too_old:
     "This answer is too old to report. Ask again, then report the new answer.",
@@ -167,11 +167,14 @@ export function aiReportKeepsText(
   return serverKeeps && (!aiReportSealed(subject) || !!receipt);
 }
 
-/** What a failed report says, by the server's code (`codeOf` the error). */
+/**
+ * What a refused report says, by the server's code (`codeOf` the error), or
+ * `null` for a failure with no words of its own.
+ */
 export function aiReportFailureLine(
   code: string | null | undefined,
   subject: AiReportSubject,
-): string {
+): string | null {
   const summary = subject === "chat_summary";
   switch (code) {
     case "ai.report.too_old":
@@ -183,6 +186,6 @@ export function aiReportFailureLine(
     case "ai.report.not_found":
       return AI_REPORT_COPY.gone;
     default:
-      return AI_REPORT_COPY.failed;
+      return null;
   }
 }

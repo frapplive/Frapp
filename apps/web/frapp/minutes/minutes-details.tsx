@@ -15,10 +15,11 @@ import {
 import { Button } from "../ui/button";
 import { DateField } from "../ui/date-field";
 import { Dialog, DialogCancel } from "../ui/dialog";
+import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { Choice } from "../ui/segments";
 import { TimeField } from "../ui/time-field";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 
 const WORDS = MINUTES_READ_COPY.details;
 const CANCEL = MINUTES_PAGE_EDITOR_COPY.cancel;
@@ -47,10 +48,14 @@ export function MinutesDetailsDialog({
   const details = useMinutesDetailsForm(meeting, {
     saveType,
     eventFields,
-    tell: (line) => toast({ line, track: "minutes-details: line" }),
+    tell: tellAs("minutes-details: line"),
     onSaved: onClose,
   });
   const { draft, problem } = details;
+  useFailureToast(details.failure, {
+    track: "minutes-details: not saved",
+    retry: () => void details.submit(),
+  });
 
   return (
     <Dialog

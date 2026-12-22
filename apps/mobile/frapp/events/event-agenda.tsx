@@ -30,7 +30,7 @@ import {
   Sortable,
   type SortableRow,
 } from "../ui/sortable";
-import { toast, toastLine } from "../ui/toast";
+import { errorToast, toastLine } from "../ui/toast";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
 
@@ -63,7 +63,7 @@ export function EventAgenda({ page }: { page: Ready }) {
 export function useEventAgendaHere(page: Ready): EventAgenda {
   const hold = usePaidWriteHold();
   return useEventAgendaOnPage(page, hold.hold, (title, detail) =>
-    toast({
+    errorToast({
       line: detail ? toastLine(title, detail) : title,
       track: "event-agenda: toast line",
     }),

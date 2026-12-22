@@ -28,7 +28,10 @@ vi.mock("./points-tools", () => ({
   StudyZonesRow: () => <p>study zones row</p>,
   StudyZonesView: () => <p>study zones view</p>,
 }));
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
 }));
@@ -275,16 +278,21 @@ describe("Settings › Chapter › Points and hours", () => {
       expect(state.setGoal).toHaveBeenCalledWith({ everyone: 1200, roles: [] });
     });
 
-    it("says a failed save under the field", async () => {
+    it("says a failed save in an error toast", async () => {
       state.setGoal.mockRejectedValue(new Error("boom"));
       render(<PointsPage view="goal-points" />);
       const field = screen.getByLabelText("Everyone (points)");
       await userEvent.clear(field);
       await userEvent.type(field, "90");
       await userEvent.tab();
-      expect(
-        await screen.findByText(/Couldn't save the points goal/),
-      ).toBeInTheDocument();
+      await vi.waitFor(() =>
+        expect(toast).toHaveBeenCalledWith(
+          expect.objectContaining({
+            tone: "error",
+            line: expect.stringMatching(/Couldn't save the points goal/),
+          }),
+        ),
+      );
     });
 
     it("says a failed read with a retry", () => {

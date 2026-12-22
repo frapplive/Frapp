@@ -49,7 +49,7 @@ import {
   useMessageToAgenda,
   type ChannelMeetingEvent,
 } from "@repo/hooks/channel-meeting";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import type { ForwardDestination } from "@repo/hooks/forward-destinations";
 import type {
   BlockTarget,
@@ -67,13 +67,19 @@ import {
 import { DELETE_MESSAGE_FAILED_TITLE } from "@/lib/chat/confirm-delete-message";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { CAMERA_ROLL_NAME, canSavePhotos, savePhotos } from "@/lib/save-photos";
-import { offerPhotosSettings, saveMessage } from "@/lib/use-save-photos";
+import { offerPhotosSettings, tellSave } from "@/lib/use-save-photos";
 import { Button } from "../ui/button";
 import { copyText as copyToClipboard } from "../ui/copy";
 import { copyImage } from "../ui/copy-image";
 import { Dialog } from "../ui/dialog";
 import { MenuSheet, type MenuEntry } from "../ui/menu";
-import { toast, toastLine } from "../ui/toast";
+import {
+  errorToast,
+  tellAs,
+  tellNoticeAs,
+  toast,
+  toastLine,
+} from "../ui/toast";
 import { WhenMenu } from "../ui/when-menu";
 import { REMIND_TIMES } from "./when-times";
 import { ForwardPicker } from "./forward-picker";
@@ -269,7 +275,7 @@ export function useMessageActions(input: MessageActionsInput): {
   );
   const { isStarred } = useGifFavorites(gifsOn);
   const toggleGif = useToggleMessageGifFavorite((error, { starred }) =>
-    toast({
+    errorToast({
       line: toastLine(
         starred ? GIF_FAVORITE_FAILED.add : GIF_FAVORITE_FAILED.remove,
         error.message,
@@ -296,7 +302,7 @@ export function useMessageActions(input: MessageActionsInput): {
     id: string;
     step: "times" | "pick";
   } | null>(null);
-  const remind = useRemindMe(toast);
+  const remind = useRemindMe(sayReminder);
 
   const find = useCallback(
     (id: string | null) =>
@@ -383,8 +389,8 @@ export function useMessageActions(input: MessageActionsInput): {
     });
     const id = acting.id;
     const failed = (title: string) => (error: unknown) =>
-      toast({
-        line: toastLine(title, errorCopy(error)),
+      errorToast({
+        line: failureLine(error, title),
         track: "message-actions: toast line",
       });
     const copy = (text: string, done: string, target: string) =>
@@ -498,8 +504,8 @@ export function useMessageActions(input: MessageActionsInput): {
     const current = flagged.flag ?? null;
     const pick = (next: ChatMessageFlag | null) =>
       void flag(flagged.id, next).catch((error: unknown) =>
-        toast({
-          line: toastLine(MESSAGE_ACTION_FAILED.flag, errorCopy(error)),
+        errorToast({
+          line: failureLine(error, MESSAGE_ACTION_FAILED.flag),
         }),
       );
     return flagChoices(current, isAuditLog).map((choice): MenuEntry =>
@@ -602,10 +608,10 @@ export function useMessageActions(input: MessageActionsInput): {
                 // server's row does, and a refusal says so.
                 if (card && closeCard) {
                   void closeCard(card.id, card.kind).catch((error: unknown) =>
-                    toast({
-                      line: toastLine(
+                    errorToast({
+                      line: failureLine(
+                        error,
                         CLOSE_CARD_QUESTION[card.kind].failed,
-                        errorCopy(error),
                       ),
                     }),
                   );
@@ -639,11 +645,8 @@ export function useMessageActions(input: MessageActionsInput): {
                 // when the server's row does, and a refusal says so.
                 if (id) {
                   void remove(id).catch((error: unknown) =>
-                    toast({
-                      line: toastLine(
-                        DELETE_MESSAGE_FAILED_TITLE,
-                        errorCopy(error),
-                      ),
+                    errorToast({
+                      line: failureLine(error, DELETE_MESSAGE_FAILED_TITLE),
                     }),
                   );
                 }
@@ -672,8 +675,7 @@ export function useMessageActions(input: MessageActionsInput): {
  * closes on the press, so a toast says how it went ("Saved to Photos"). A
  * photo without a capture time of its own is dated from when the message
  * was sent (`savePhotos`' `sentAt`). Photos access refused for good offers
- * Settings; a no just now says nothing. A toast, not the hook's line under
- * the photo, because the sheet is gone by the time the save ends.
+ * Settings; a no just now says nothing.
  */
 async function savePhotosOf(
   message: ChatMessage,
@@ -692,6 +694,8 @@ async function savePhotosOf(
 
 /** The messages whose photos are saving from a sheet now. */
 const savingMessages = new Set<string>();
+/** When a reminder will come, or why it couldn't be set. */
+const sayReminder = tellNoticeAs("message-actions: reminder");
 
 async function savePhotosNow(
   message: ChatMessage,
@@ -707,8 +711,7 @@ async function savePhotosNow(
     })),
   );
   if (outcome.kind === "blocked") offerPhotosSettings();
-  const line = saveMessage(outcome);
-  if (line) toast({ line, track: "message-actions: line" });
+  tellSave(outcome, tellAs("message-actions: line"));
 }
 
 /** What a toast says when a row's write is refused, then the reason. */

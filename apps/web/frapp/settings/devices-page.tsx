@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import { useState } from "react";
 import { settingsPageById, useCurrentUser } from "@repo/hooks";
 import { settingMark } from "@repo/hooks/settings-search";
@@ -21,7 +22,7 @@ import { Face } from "../ui/face";
 import { Group, Row } from "../ui/row";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 
 type Me = { display_name?: string | null; avatar_url?: string | null };
 
@@ -80,9 +81,12 @@ export function DevicesPage() {
   const signOutOne = (device: SignedInDevice) =>
     signOut.mutate(device.session_id, {
       // The hook has put the row back; say why, plainly.
-      onError: () =>
-        toast({
-          line: DEVICES_PAGE_WORDS.signOutFailed(device.label),
+      onError: (error) =>
+        errorToast({
+          line: failureLine(
+            error,
+            DEVICES_PAGE_WORDS.signOutFailed(device.label),
+          ),
           track: "devices-page: sign out failed",
         }),
     });
@@ -94,7 +98,11 @@ export function DevicesPage() {
           line: DEVICES_PAGE_WORDS.everywhereElseDone(count),
           track: "devices-page: everywhere else done",
         }),
-      onError: () => toast({ line: DEVICES_PAGE_WORDS.everywhereElseFailed }),
+      onError: (error) =>
+        errorToast({
+          line: failureLine(error, DEVICES_PAGE_WORDS.everywhereElseFailed),
+          track: "devices-page: everywhere else failed",
+        }),
     });
   };
 

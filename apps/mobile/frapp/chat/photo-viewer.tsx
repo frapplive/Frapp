@@ -5,15 +5,14 @@ import type { MessageAttachment } from "@repo/hooks";
 import { MESSAGE_MENU_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
 import { safeFileStem, shareRemoteFile } from "@/lib/share-remote-file";
-import { useSavePhotos } from "@/lib/use-save-photos";
 import {
   PhotoPages,
   type PhotoAction,
   type PhotoPage,
 } from "../ui/photo-pages";
 import { useCopyImageAction } from "../ui/copy-image";
-import { PhotoSaveLine, savePhotoAction } from "../ui/photo-save";
-import { toast } from "../ui/toast";
+import { savePhotoAction, usePhotoSaver } from "../ui/photo-save";
+import { errorToast } from "../ui/toast";
 
 /**
  * Hands a chat photo to the system's share sheet: downloaded first, named
@@ -62,7 +61,7 @@ function usePhotoShare(shownId: string | null) {
     void sharePhoto(photo, () => shown.current === photo.id).then((shared) => {
       if (running.current === photo.id) running.current = null;
       setSharing((now) => (now === photo.id ? null : now));
-      if (!shared) toast({ line: MESSAGE_WORDS.photoShareFailed });
+      if (!shared) errorToast({ line: MESSAGE_WORDS.photoShareFailed });
     });
   }, []);
   return { share, sharing };
@@ -78,8 +77,8 @@ function usePhotoShare(shownId: string | null) {
  * It draws the links the row already read, so opening it mints none: the
  * original, with the preview the row drew under it while the original
  * loads. Save puts the photo shown in the camera roll (#6770), dated when
- * its message was sent, as the row's long-press Save dates it; a line over
- * the glass bar says how it went. Reply and Go to message close the viewer
+ * its message was sent, as the row's long-press Save dates it; a toast says
+ * how it went. Reply and Go to message close the viewer
  * first.
  */
 export function PhotoViewer({
@@ -104,7 +103,7 @@ export function PhotoViewer({
   /** Goes to the message in its conversation, where it can be found. */
   onGoTo?: () => void;
 }) {
-  const saver = useSavePhotos();
+  const saver = usePhotoSaver();
   const pages: PhotoPage[] = photos.map((photo) => ({
     id: photo.id,
     label: photo.filename,
@@ -180,7 +179,6 @@ export function PhotoViewer({
       title={sender}
       meta={formatDayTime(sentAt)}
       actions={actions}
-      note={<PhotoSaveLine state={shown ? saver.stateFor(shown.id) : null} />}
     />
   );
 }

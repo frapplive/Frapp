@@ -12,9 +12,14 @@ import {
 import type { ChatMessage } from "@repo/chat-core/types";
 import { usePickableRoles, useRoles, useSetPickedRole } from "@repo/hooks";
 import { parseChapterRoles } from "@repo/hooks/chapter-roles";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { Button } from "../ui/button";
 import { EmojiText } from "../ui/emoji";
+import {
+  actionFailure,
+  useFailureToast,
+  type ActionFailure,
+} from "../ui/failure-toast";
 import { LinkButton } from "../ui/section-header";
 import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
 
@@ -47,9 +52,9 @@ export function RolePickerCard({
     [rolesRead.data],
   );
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const [failure, setFailure] = useState<{ id: string; text: string } | null>(
-    null,
-  );
+  const [failure, setFailure] = useState<
+    (ActionFailure & { row: RolePickerRow }) | null
+  >(null);
   const confirmed = message._status === "confirmed";
   const rows = rolePickerRows(payload, pickable.roles, chapterRoles);
 
@@ -62,18 +67,27 @@ export function RolePickerCard({
       await setPicked.mutateAsync({ id: row.id, join });
     } catch (error) {
       setFailure({
-        id: row.id,
-        text: errorCopy(
+        ...actionFailure(
           error,
-          join
-            ? MORE_CARD_WORDS.joinFailed(row.name)
-            : MORE_CARD_WORDS.leaveFailed(row.name),
+          failureLine(
+            error,
+            join
+              ? MORE_CARD_WORDS.joinFailed(row.name)
+              : MORE_CARD_WORDS.leaveFailed(row.name),
+          ),
         ),
+        row,
       });
     } finally {
       setPendingId(null);
     }
   }
+  useFailureToast(failure, {
+    track: "Role picker card: failed",
+    retry: () => {
+      if (failure) void press(failure.row);
+    },
+  });
 
   const heldUnknown = !pickable.heldKnown;
   let body;
@@ -127,14 +141,6 @@ export function RolePickerCard({
                 </Button>
               )}
             </div>
-            {failure?.id === row.id ? (
-              <p
-                role="alert"
-                className="fr:m-0 fr:mt-1 fr:text-meta fr:text-bad"
-              >
-                {failure.text}
-              </p>
-            ) : null}
           </li>
         ))}
       </ul>

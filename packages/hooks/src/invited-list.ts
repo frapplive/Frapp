@@ -9,6 +9,7 @@ import {
   type InviteMenuAction,
   type InvitedRow,
 } from "./use-invites";
+import type { Tell } from "./use-failure-line";
 
 /** One entry of an Invited row's menu; each app adds its own icon by `action`. */
 export type InvitedMenuAction = {
@@ -28,7 +29,7 @@ export type InvitedMenuAction = {
  * own way (`toast`, and `failedLine` for a write that broke).
  */
 export function useInvitedList(say: {
-  toast: (line: string) => void;
+  toast: Tell;
   failedLine: (title: string, error: unknown) => string;
   copyLink: (row: InvitedRow) => void;
 }) {
@@ -47,9 +48,10 @@ export function useInvitedList(say: {
             answer.failed.length > 0
               ? WORDS.sendAgainFailed
               : WORDS.sentAgain(row.email ?? ""),
+            answer.failed.length > 0 ? "failed" : undefined,
           ),
         onError: (error) =>
-          say.toast(say.failedLine(WORDS.sendAgainFailed, error)),
+          say.toast(say.failedLine(WORDS.sendAgainFailed, error), "failed"),
       },
     );
 
@@ -99,7 +101,7 @@ export function useInvitedList(say: {
           say.toast(WORDS.takenBack);
         },
         onError: (error) =>
-          say.toast(say.failedLine(WORDS.takeBackFailed, error)),
+          say.toast(say.failedLine(WORDS.takeBackFailed, error), "failed"),
       });
     },
   };

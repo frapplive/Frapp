@@ -11,7 +11,7 @@ import { useGiveRoleMode as useSharedGiveRoleMode } from "@repo/hooks/give-role-
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Picker } from "../ui/picker";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 
 export type GiveRoleMode = ReturnType<typeof useGiveRoleMode>;
 
@@ -22,7 +22,7 @@ export type GiveRoleMode = ReturnType<typeof useGiveRoleMode>;
  */
 export function useGiveRoleMode(dir: Directory) {
   const mode = useSharedGiveRoleMode(dir, {
-    toast: (line) => toast({ line, track: "give-role-mode: line" }),
+    toast: tellAs("give-role-mode: line"),
     failedLine: (error) => `${WORDS.failed}. ${errorCopy(error)}`,
   });
   return {

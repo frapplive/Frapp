@@ -102,15 +102,11 @@ describe("askTurnPostState", () => {
       read_chat: false,
     },
   });
-  const stage = (
-    turnId: string | null,
-    phase: AskPostStage["flow"]["stage"],
-    error: string | null = null,
-  ) =>
+  const stage = (turnId: string | null, phase: AskPostStage["flow"]["stage"]) =>
     ({
       turnId,
       turn: null,
-      flow: { stage: phase, restricted: [], changed: false, error },
+      flow: { stage: phase, restricted: [], changed: false, failure: null },
       posted: 0,
       stage: () => undefined,
       cancel: () => undefined,
@@ -119,7 +115,6 @@ describe("askTurnPostState", () => {
   it("offers Post, then checking, then nothing while it waits in the strip", () => {
     expect(askTurnPostState(answered, stage(null, "idle"))).toEqual({
       kind: "post",
-      error: null,
     });
     expect(askTurnPostState(answered, stage("t1", "checking")).kind).toBe(
       "checking",
@@ -129,10 +124,9 @@ describe("askTurnPostState", () => {
     );
   });
 
-  it("puts Post back with why after a check that failed", () => {
-    expect(askTurnPostState(answered, stage("t1", "idle", "down"))).toEqual({
+  it("puts Post back after a check that failed: why is a toast (#8544)", () => {
+    expect(askTurnPostState(answered, stage("t1", "idle"))).toEqual({
       kind: "post",
-      error: "down",
     });
   });
 

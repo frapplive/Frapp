@@ -4,7 +4,7 @@ import { DIRECTORY_WORDS as WORDS, useMyChapterLinkShare } from "@repo/hooks";
 import { mintJoinUrl } from "@repo/validation";
 import { copyText } from "../ui/copy";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /**
  * A chapter link's address on this site (`mintJoinUrl`), or null when the
@@ -37,7 +37,7 @@ export function useMyLinkItem(canInvite: boolean) {
     url,
     onSelect: () => {
       if (!url) {
-        toast({ line: WORDS.copyLinkFailed });
+        errorToast({ line: WORDS.copyLinkFailed });
         return;
       }
       copyText(url, WORDS.linkCopied, "Copy my link", WORDS.copyLinkFailed);

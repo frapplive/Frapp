@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode } from "react";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   ROLES_PAGE_WORDS,
   permissionGroups,
@@ -27,7 +27,7 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 
 /*
@@ -39,7 +39,10 @@ import { RowValue } from "./notifications-page";
 
 /** "What failed. Why.", one toast line. */
 export function failed(title: string, error: unknown): void {
-  toast({ line: `${title}. ${errorCopy(error)}`, track: "roles-parts: title" });
+  errorToast({
+    line: failureLine(error, title),
+    track: "roles-parts: title",
+  });
 }
 
 const MENU_ICONS = {

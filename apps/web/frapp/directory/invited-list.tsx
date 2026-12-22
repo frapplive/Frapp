@@ -21,7 +21,7 @@ import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, tellAs } from "../ui/toast";
 
 /**
  * Who has not joined yet (R15Directory; Paul, 2026-11-30, 2:38 PM: "In
@@ -33,14 +33,14 @@ import { toast } from "../ui/toast";
 export function InvitedList({ dir }: { dir: Directory }) {
   const { invited } = dir;
   const list = useInvitedList({
-    toast: (line) => toast({ line, track: "Invited list" }),
+    toast: tellAs("Invited list"),
     failedLine: (title, error) => `${title}. ${errorCopy(error)}`,
     copyLink: (row) => {
       let link: string;
       try {
         link = mintJoinUrl(window.location.origin, row.token);
       } catch {
-        toast({ line: WORDS.copyLinkFailed });
+        errorToast({ line: WORDS.copyLinkFailed });
         return;
       }
       copyText(

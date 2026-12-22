@@ -21,7 +21,7 @@ import { Button } from "../ui/button";
 import { Header, TitleMark } from "../ui/header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { Wash } from "../ui/wash";
 import { FileFacts } from "./file-facts";
 import { ImageFile } from "./image-file";
@@ -241,7 +241,7 @@ function NoPreview({
   const openDrive = () => {
     if (!drive) return;
     void WebBrowser.openBrowserAsync(drive).catch(() =>
-      toast({ line: RESOURCES_WORDS.cantOpen }),
+      errorToast({ line: RESOURCES_WORDS.cantOpen }),
     );
   };
   return (

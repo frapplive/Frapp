@@ -133,7 +133,7 @@ describe("useAskPostFlow", () => {
     });
     act(() => result.current.start());
     expect(result.current.stage).toBe("idle");
-    expect(result.current.error).toBe(
+    expect(result.current.failure?.line).toBe(
       ASK_POST_REFUSALS["ai.ask.post.read_chat"],
     );
     expect(POST).not.toHaveBeenCalled();
@@ -150,8 +150,8 @@ describe("useAskPostFlow", () => {
     const { result } = flow(POST);
     act(() => result.current.start());
     await waitFor(() =>
-      expect(result.current.error).toBe(
-        ASK_POST_REFUSALS["ai.ask.post.too_old"],
+      expect(result.current.failure?.line).toBe(
+        `${ASK_POST_COPY.failed} ${ASK_POST_REFUSALS["ai.ask.post.too_old"]}`,
       ),
     );
     expect(result.current.stage).toBe("idle");
@@ -161,7 +161,7 @@ describe("useAskPostFlow", () => {
     await waitFor(() => expect(result.current.stage).toBe("confirm"));
     act(() => result.current.confirm());
     await waitFor(() =>
-      expect(result.current.error).toBe(ASK_POST_COPY.failed),
+      expect(result.current.failure?.line).toBe(ASK_POST_COPY.failed),
     );
     expect(result.current.stage).toBe("confirm");
     expect(result.current.restricted).toEqual([TASKS]);

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useCurrentUser, useUpdateUser } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { canTryAgain, failureLine } from "@repo/hooks/error-copy";
 import {
   readKeptDraft,
   useKeptDraftKeys,
@@ -46,8 +46,11 @@ import { Picker } from "../ui/picker";
 import { Screen } from "../ui/screen";
 import { Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { toast, toastLine } from "../ui/toast";
+import { clearFailure, errorToast, toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
+
+/** The name its error toast goes by: a new save takes the last one down. */
+const SAVE_FAILED = "edit-profile-screen: not saved";
 
 /** The kept draft's form name: web's `edit-profile.tsx` keeps it under the same. */
 const FORM = "own-profile";
@@ -143,17 +146,26 @@ function EditProfileForm({
       leave();
       return;
     }
-    kept.hold();
-    save.mutateAsync(result.patch).then(
-      () => {
-        kept.drop();
-        toast({ line: WORDS.saved });
-      },
-      (error: unknown) => {
-        kept.release();
-        toast({ line: toastLine(WORDS.saveFailed, errorCopy(error)) });
-      },
-    );
+    const { patch } = result;
+    const send = () => {
+      clearFailure(SAVE_FAILED);
+      kept.hold();
+      save.mutateAsync(patch).then(
+        () => {
+          kept.drop();
+          toast({ line: WORDS.saved });
+        },
+        (error: unknown) => {
+          kept.release();
+          errorToast({
+            line: failureLine(error, WORDS.saveFailed),
+            track: SAVE_FAILED,
+            retry: canTryAgain(error) ? send : undefined,
+          });
+        },
+      );
+    };
+    send();
     // Back at once: a failure keeps the draft for when it opens again.
     leave();
   };

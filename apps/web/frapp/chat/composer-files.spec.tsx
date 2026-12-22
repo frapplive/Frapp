@@ -61,6 +61,7 @@ vi.mock("../ask/ask-in-channel", () => ({
 }));
 
 const toast = vi.hoisted(() => vi.fn());
+const toastDown = vi.hoisted(() => vi.fn());
 
 const { taskLabelForStub, refreshTaskMentionsStub } = vi.hoisted(() => ({
   taskLabelForStub: () => "+Task",
@@ -119,8 +120,8 @@ vi.mock("@/lib/chat/chat-upload", async (importOriginal) => ({
 }));
 
 vi.mock("../ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ui/toast")>()),
-  toast,
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast, toastDown),
 }));
 
 beforeEach(() => {
@@ -636,14 +637,40 @@ describe("photos waiting in the box", () => {
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
 
-  it("drops a photo whose upload failed, and says so", async () => {
-    hooks.mint.mockRejectedValue(new Error("Failed to fetch"));
+  it.each([
+    ["a dropped connection", new Error("Failed to fetch")],
+    [
+      "the upload limit outlasting the waits",
+      { statusCode: 429, message: "Too Many Requests" },
+    ],
+  ])(
+    "keeps a photo that failed on %s with its retry mark, says so once, and tries it again (#8544)",
+    async (_, error) => {
+      hooks.mint.mockRejectedValue(error);
+      render(<Harness />);
+      fireEvent.change(fileInput(), { target: { files: [photo()] } });
+      await waitFor(() => expect(toast).toHaveBeenCalled());
+      expect(toast.mock.calls[0]![0].line).toBe(COMPOSER_WORDS.photosFailed(1));
+      expect(toast.mock.calls[0]![0].retry).toEqual(expect.any(Function));
+      // Nothing over the box: Send's own reason is all that names it.
+      expect(document.querySelector('[data-part="status"]')).toBeNull();
+      expect(screen.getByRole("listitem")).toBeInTheDocument();
+      hooks.mint.mockClear();
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: COMPOSER_WORDS.uploadFailed("beach.png"),
+        }),
+      );
+      await waitFor(() => expect(hooks.mint).toHaveBeenCalledOnce());
+    },
+  );
+
+  it("drops a file the server refused, saying why with no Try again (#8544)", async () => {
+    hooks.mint.mockRejectedValue({ statusCode: 403, message: "Forbidden" });
     render(<Harness />);
     fireEvent.change(fileInput(), { target: { files: [photo()] } });
-    await waitFor(() => expect(toast).toHaveBeenCalled());
-    expect(toast.mock.calls[0]![0].line).toMatch(
-      COMPOSER_WORDS.uploadFailed("beach.png"),
-    );
+    await waitFor(() => expect(toast).toHaveBeenCalledOnce());
+    expect(toast.mock.calls[0]![0].retry).toBeUndefined();
     expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
   });
 
@@ -1391,6 +1418,8 @@ describe("a GIF waiting in the box", () => {
   });
 
   it("starts clean when another takes its place: no old picture, no old refusal", async () => {
+    toast.mockClear();
+    toastDown.mockClear();
     const onSend = () =>
       Promise.reject(
         composerCardSendError({ error: "", cause: { statusCode: 503 } }),
@@ -1404,9 +1433,10 @@ describe("a GIF waiting in the box", () => {
     await userEvent
       .setup()
       .click(screen.getByRole("button", { name: COMPOSER_WORDS.send }));
-    await screen.findByRole("alert");
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    expect(toastDown).not.toHaveBeenCalled();
     rerender(waiting("clap", { onSend }));
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(toastDown).toHaveBeenCalledOnce();
     // A new element: a reused one shows the last GIF until this one loads.
     expect(picture()).not.toBe(first);
     expect(picture()).toHaveAttribute(
@@ -1465,15 +1495,17 @@ describe("a waiting card's foot and its failed Send (#8279)", () => {
         }),
       ),
     );
+    toast.mockClear();
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: COMPOSER_WORDS.send }));
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("You can't post in this channel.");
-    expect(
-      within(alert).queryByRole("button", { name: COMPOSER_CARD_WORDS.retry }),
-    ).toBeNull();
-    await user.click(within(alert).getByRole("button", { name: /^Remove/ }));
-    expect(onRemove).toHaveBeenCalledOnce();
+    // Said once in an error toast (#8544), with no Try again: the card
+    // keeps its own remove.
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    expect(toast.mock.calls[0]![0].line).toBe(
+      `${COMPOSER_CARD_WORDS.couldntSend}. You can't post in this channel.`,
+    );
+    expect(toast.mock.calls[0]![0].retry).toBeUndefined();
+    expect(onRemove).not.toHaveBeenCalled();
   });
 
   it("keeps Retry when the send may go through next time", async () => {
@@ -1482,12 +1514,11 @@ describe("a waiting card's foot and its failed Send (#8279)", () => {
         composerCardSendError({ error: "", cause: { statusCode: 503 } }),
       ),
     );
+    toast.mockClear();
     await userEvent
       .setup()
       .click(screen.getByRole("button", { name: COMPOSER_WORDS.send }));
-    const alert = await screen.findByRole("alert");
-    expect(
-      within(alert).getByRole("button", { name: COMPOSER_CARD_WORDS.retry }),
-    ).toBeTruthy();
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    expect(toast.mock.calls[0]![0].retry).toEqual(expect.any(Function));
   });
 });

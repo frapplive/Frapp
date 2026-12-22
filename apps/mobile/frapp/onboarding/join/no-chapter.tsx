@@ -27,7 +27,7 @@ import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
 import { Group, Row } from "../../ui/row";
 import { ErrorCard } from "../../ui/states";
-import { toast } from "../../ui/toast";
+import { errorToast } from "../../ui/toast";
 import { House } from "../house";
 import { JoinFrame, JoinHeading, JoinHolding } from "./join-frame";
 import { FOUND_FLOW_PATH, joinFlowPath } from "./join-paths";
@@ -83,7 +83,11 @@ export function NoChapter() {
     try {
       await signOut();
     } catch {
-      toast({ line: TERMS_PROMPT_COPY.signOutFailed });
+      errorToast({
+        line: TERMS_PROMPT_COPY.signOutFailed,
+        track: "no-chapter: sign out failed",
+        retry: () => void out(),
+      });
     } finally {
       setLeaving(false);
     }

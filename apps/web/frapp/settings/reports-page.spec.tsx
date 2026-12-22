@@ -22,10 +22,13 @@ const state = vi.hoisted(() => ({
 const toast = vi.hoisted(() => vi.fn());
 const reportsModule = vi.hoisted(() => ({
   on: true,
-  set: vi.fn(() => Promise.resolve(true)),
+  set: vi.fn((): Promise<unknown> => Promise.resolve(null)),
 }));
 
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@repo/hooks/use-feature-module", () => ({
   useFeatureModule: () => ({
     ready: true,

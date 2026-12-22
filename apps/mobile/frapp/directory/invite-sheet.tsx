@@ -10,7 +10,7 @@ import {
   useInviteLink,
   useInviteRoleChoices,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   dedupeEmails,
   isInviteEmail,
@@ -25,7 +25,7 @@ import { TextField } from "../ui/field";
 import { PickerList, PickerPill } from "../ui/picker";
 import { LinkButton } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
-import { toast, toastLine } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { useCopying } from "../ui/copy";
 import { CopyWordsButton } from "../ui/copy-button";
 
@@ -71,7 +71,7 @@ export function InviteSheet({
     copying: useCopying(open),
     mint: webJoinUrl,
     onMakeFailed: (error) =>
-      toast({ line: toastLine(WORDS.makeLinkFailed, errorCopy(error)) }),
+      errorToast({ line: failureLine(error, WORDS.makeLinkFailed) }),
   });
 
   const take = (words: string) => {
@@ -136,7 +136,7 @@ export function InviteSheet({
           close();
         },
         onError: (error) =>
-          toast({ line: toastLine(WORDS.sendFailed, errorCopy(error)) }),
+          errorToast({ line: failureLine(error, WORDS.sendFailed) }),
       },
     );
   };

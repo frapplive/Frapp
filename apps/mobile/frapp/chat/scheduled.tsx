@@ -27,7 +27,7 @@ import {
   useUpdateScheduledMessage,
   type ScheduledMessage,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   editMentionPicks,
   mentionPicksIn,
@@ -36,13 +36,18 @@ import {
 import { color, radius, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import {
+  actionFailure,
+  useFailureToast,
+  type ActionFailure,
+} from "../ui/failure-toast";
 import { Field, TextArea } from "../ui/field";
 import { type MenuEntry, menuParts, MenuSheet } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
 import { WhenFields, whenStyles } from "../ui/when-menu";
-import { toast, toastLine } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { useComposerMentions } from "./composer-mentions";
 import { MentionList } from "./mention-list";
@@ -79,15 +84,34 @@ export function ScheduledLine({
   const { data } = useScheduledMessages(channelId, threadRootId);
   const rows = useMemo(() => scheduledSoonestFirst(data ?? []), [data]);
   const [step, setStep] = useState<Step>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [failure, setFailure] = useState<
+    (ActionFailure & { id: string }) | null
+  >(null);
   const sendNow = useSendScheduledMessageNow();
   const remove = useDeleteScheduledMessage();
   const now = new Date();
   const line = scheduledLine(rows, now);
-  const close = () => {
-    setStep(null);
-    setProblem(null);
+  const close = () => setStep(null);
+  const sendAtOnce = (id: string) => {
+    setFailure(null);
+    sendNow.mutate(id, {
+      onSuccess: () => toast({ line: SCHEDULE_COPY.sent }),
+      onError: (error) =>
+        setFailure({
+          ...actionFailure(
+            error,
+            failureLine(error, SCHEDULE_COPY.couldntSend),
+          ),
+          id,
+        }),
+    });
   };
+  useFailureToast(failure, {
+    track: "Scheduled messages: send now failed",
+    retry: () => {
+      if (failure) sendAtOnce(failure.id);
+    },
+  });
   const picked = step && step.kind !== "list" ? step.row : null;
 
   const entriesFor = (row: ScheduledMessage): MenuEntry[] => [
@@ -106,15 +130,8 @@ export function ScheduledLine({
             icon: "send" as const,
             disabled: sendNow.isPending,
             onSelect: () => {
-              setProblem(null);
               setStep({ kind: "list" });
-              sendNow.mutate(row.id, {
-                onSuccess: () => toast({ line: SCHEDULE_COPY.sent }),
-                onError: (error) =>
-                  setProblem(
-                    `${SCHEDULE_COPY.couldntSend}. ${errorCopy(error)}`,
-                  ),
-              });
+              sendAtOnce(row.id);
             },
           },
         ]),
@@ -167,11 +184,6 @@ export function ScheduledLine({
         height={rows.length > 4 ? "tall" : "fit"}
       >
         <ScrollView contentContainerStyle={styles.list}>
-          {problem ? (
-            <Text accessibilityRole="alert" style={styles.problem}>
-              {problem}
-            </Text>
-          ) : null}
           {rows.length > 0 ? (
             <Group>
               {rows.map((row) => (
@@ -232,12 +244,8 @@ export function ScheduledLine({
                   onSuccess: () => setStep({ kind: "list" }),
                   onError: (error) => {
                     setStep({ kind: "list" });
-                    toast({
-                      line: toastLine(
-                        SCHEDULE_COPY.couldntDelete,
-                        errorCopy(error),
-                      ),
-                      lasting: true,
+                    errorToast({
+                      line: failureLine(error, SCHEDULE_COPY.couldntDelete),
                     });
                   },
                 });
@@ -309,7 +317,7 @@ function EditScheduled({
   const [value, setValue] = useState(opened.text);
   const [date, setDate] = useState(opened.parts.date);
   const [time, setTime] = useState(opened.parts.time);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
   const field = useRef<TextInput>(null);
   const mentions = useComposerMentions(row.channel_id);
   const roster = {
@@ -321,7 +329,7 @@ function EditScheduled({
     field,
     text: value,
     write: (next) => {
-      setError(null);
+      setFailure(null);
       setValue(next);
     },
     mentions,
@@ -346,6 +354,7 @@ function EditScheduled({
 
   const save = () => {
     if (problem || empty || update.isPending) return;
+    setFailure(null);
     const changedText = value !== opened.text;
     update.mutate(
       {
@@ -369,11 +378,17 @@ function EditScheduled({
           field.current?.blur();
           onClose();
         },
-        onError: (failure) =>
-          setError(`${SCHEDULE_COPY.couldntSave}. ${errorCopy(failure)}`),
+        onError: (error) =>
+          setFailure(
+            actionFailure(error, failureLine(error, SCHEDULE_COPY.couldntSave)),
+          ),
       },
     );
   };
+  useFailureToast(failure, {
+    track: "Scheduled messages: edit failed",
+    retry: save,
+  });
 
   return (
     <Sheet
@@ -429,11 +444,6 @@ function EditScheduled({
         {failed ? (
           <Text style={styles.note}>{SCHEDULE_COPY.sendAtOnce}</Text>
         ) : null}
-        {error ? (
-          <Text accessibilityRole="alert" style={styles.problem}>
-            {error}
-          </Text>
-        ) : null}
       </View>
     </Sheet>
   );
@@ -459,6 +469,5 @@ const styles = StyleSheet.create({
   lineWords: { ...text("meta"), color: color.textMuted, flexShrink: 1 },
   bad: { color: color.bad },
   list: { gap: space[3], paddingBottom: space[2] },
-  problem: { ...text("meta"), color: color.bad },
   note: { ...text("meta"), color: color.textMuted },
 });

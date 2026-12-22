@@ -1,4 +1,4 @@
-import { sortRushStages } from "@repo/validation";
+import { sortRushStages, toastLine } from "@repo/validation";
 import type { RushPipelineAccess, RushStageView } from "./rush-pipeline";
 import type { RushPipelineCandidate } from "./use-rush-pipeline";
 import { rushOwnerProblem, rushRowMark, RUSH_FIELD_WORDS } from "./rush-work";
@@ -203,7 +203,6 @@ export const RUSH_LIST_WORDS = {
 
 /** The toast when an owner change made away from their page is refused. */
 export function rushGiveFailedLine(prospect: string, error: unknown): string {
-  return `Couldn't change ${prospect}'s owner. ${
-    rushOwnerProblem(error) ?? errorCopy(error)
-  }`;
+  const what = `Couldn't change ${prospect}'s owner.`;
+  return toastLine(what, rushOwnerProblem(error) ?? errorCopy(error, what));
 }

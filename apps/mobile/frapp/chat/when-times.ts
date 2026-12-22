@@ -31,7 +31,6 @@ export const SEND_LATER_TIMES: WhenTimes = {
     day: SCHEDULE_COPY.date,
     time: SCHEDULE_COPY.time,
     commit: SCHEDULE_COPY.schedule,
-    failed: SCHEDULE_COPY.failed,
   },
   presets: (now) =>
     sendLaterPresets(now).map((preset) => ({

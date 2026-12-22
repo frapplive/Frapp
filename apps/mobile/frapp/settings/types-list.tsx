@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { TYPES_LIST_WORDS as SHARED } from "@repo/hooks";
+import type { Tell } from "@repo/hooks/use-failure-line";
 import { CONTROL_WORDS, OFFLINE_WORD } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { color, space } from "../theme";
@@ -13,7 +14,7 @@ import { Screen } from "../ui/screen";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
 
 /**
@@ -84,12 +85,10 @@ export type TypeFormView = {
 export type UseTypeForm<T extends ListedType> = (args: {
   type: T | null;
   types: readonly T[];
-  tell: (line: string) => void;
+  tell: Tell;
 }) => TypeFormView;
 
-function tell(line: string) {
-  toast({ line, track: "types-list: line" });
-}
+const tell = tellAs("types-list: line");
 
 export function TypesListScreen<T extends ListedType>({
   backTo,

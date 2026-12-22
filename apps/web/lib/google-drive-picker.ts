@@ -44,8 +44,7 @@ export function isPassingDriveFailure(caught: unknown): boolean {
 }
 /** How long the picker module may take to load before it counts as failed. */
 const LOAD_TIMEOUT_MS = 15_000;
-const LOAD_FAILED =
-  "Couldn't load Google's folder picker. Check your connection and try again.";
+const LOAD_FAILED = "Couldn't load Google's folder picker.";
 const SHOWN_WRONG =
   "Google's folder picker didn't display properly. Reload the page and try again.";
 /**
@@ -206,9 +205,7 @@ function signIn(clientId: string): Promise<string | null> {
   }
   const accounts = globals().google?.accounts;
   if (!accounts) {
-    return Promise.reject(
-      new DrivePickerError("Google sign-in didn't load. Try again."),
-    );
+    return Promise.reject(new DrivePickerError("Google sign-in didn't load."));
   }
   return new Promise((resolve, reject) => {
     const client = accounts.oauth2.initTokenClient({
@@ -219,11 +216,7 @@ function signIn(clientId: string): Promise<string | null> {
           // Declining the consent screen comes back as `access_denied`.
           if (response.error === "access_denied") resolve(null);
           else
-            reject(
-              new DrivePickerError(
-                "Google sign-in didn't go through. Try again.",
-              ),
-            );
+            reject(new DrivePickerError("Google sign-in didn't go through."));
           return;
         }
         const lifetime = Number(response.expires_in) || 3600;
@@ -242,12 +235,7 @@ function signIn(clientId: string): Promise<string | null> {
               "Your browser blocked Google's sign-in window. Allow pop-ups for Frapp, then try again.",
             ),
           );
-        else
-          reject(
-            new DrivePickerError(
-              "Google sign-in didn't go through. Try again.",
-            ),
-          );
+        else reject(new DrivePickerError("Google sign-in didn't go through."));
       },
     });
     client.requestAccessToken({
@@ -279,9 +267,7 @@ export async function pickDriveFolder(
   if (!accessToken) return null;
   const picker = globals().google?.picker;
   if (!picker) {
-    throw new DrivePickerError(
-      "Couldn't load Google's folder picker. Try again.",
-    );
+    throw new DrivePickerError("Couldn't load Google's folder picker.");
   }
   const folders = () =>
     new picker.DocsView(picker.ViewId.FOLDERS)

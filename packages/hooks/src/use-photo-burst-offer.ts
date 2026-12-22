@@ -1,3 +1,4 @@
+import { failureLine } from "./error-copy";
 import {
   useCallback,
   useEffect,
@@ -19,9 +20,8 @@ import {
   PHOTOS_WRITE_FAILED,
   albumMadeLine,
   channelAlbumLine,
-  photosFailure,
 } from "@repo/validation";
-import { errorCopy } from "./error-copy";
+import { actionFailure, type ActionFailure } from "./use-failure-line";
 import { useMessagesAttachments, type MessageAttachment } from "./use-chat";
 import {
   useAddAlbumPhotos,
@@ -148,10 +148,7 @@ export function usePhotoBurstOffer({
 
 /** A refusal in the words of the server, where it wrote them for members. */
 function failureWords(what: string, error: unknown): string {
-  return photosFailure(
-    what,
-    errorCopy(error, undefined, { serverWritesForMembers: true }),
-  );
+  return failureLine(error, what, { serverWritesForMembers: true });
 }
 
 /** One line a screen shows for a moment, with at most one action. */
@@ -314,7 +311,7 @@ export function useMakeAlbumForm({
   const { mutateAsync: addPhotos } = useAddAlbumPhotos();
   const [made, setMade] = useState(() => albumMadeForBurst(burst.key));
   const [title, setTitleState] = useState(made?.title ?? "");
-  const [problem, setProblem] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
   const [sending, setSending] = useState(false);
   const busy = useRef(false);
   const name = title.trim();
@@ -326,7 +323,7 @@ export function useMakeAlbumForm({
     if (!made && !name) return;
     busy.current = true;
     setSending(true);
-    setProblem(null);
+    setFailure(null);
     try {
       let album = made;
       if (!album) {
@@ -336,7 +333,12 @@ export function useMakeAlbumForm({
           rememberAlbumForBurst(burst.key, album);
           setMade(album);
         } catch (error) {
-          setProblem(failureWords(PHOTOS_WRITE_FAILED.create, error));
+          setFailure(
+            actionFailure(
+              error,
+              failureWords(PHOTOS_WRITE_FAILED.create, error),
+            ),
+          );
           return;
         }
       }
@@ -346,7 +348,12 @@ export function useMakeAlbumForm({
           chat_attachment_ids: sent.map((photo) => photo.id),
         });
       } catch (error) {
-        setProblem(failureWords(ALBUM_OFFER_WORDS.addFailed, error));
+        setFailure(
+          actionFailure(
+            error,
+            failureWords(ALBUM_OFFER_WORDS.addFailed, error),
+          ),
+        );
         return;
       }
       forgetAlbumForBurst(burst.key);
@@ -369,7 +376,7 @@ export function useMakeAlbumForm({
     overLimit: (photos?.length ?? 0) > ALBUM_ADD_MAX,
     title,
     setTitle: (next: string) => {
-      setProblem(null);
+      setFailure(null);
       setTitleState(next);
     },
     /** Made, and its photos not in it yet: the title is fixed, the press adds. */
@@ -384,7 +391,7 @@ export function useMakeAlbumForm({
         : null,
     /** A request is under way, or the photos are still being read. */
     pending: sending || (!photos && !files.isError),
-    problem,
+    failure,
     submit,
   };
 }

@@ -14,8 +14,7 @@ import {
 export const BACKGROUND_TYPE_REFUSAL =
   "Backgrounds can be JPEG, PNG, GIF or WebP.";
 export const BACKGROUND_SIZE_REFUSAL = `Background photos can be up to ${MAX_UPLOAD_LABEL}.`;
-export const BACKGROUND_SAVE_FAILED =
-  "Couldn't change the background. Check your connection and try again.";
+export const BACKGROUND_SAVE_FAILED = "Couldn't change the background.";
 
 /** Mints the signed URL on the background route for this scope (`useRequestChatBackgroundPhotoUrl`). */
 export type RequestBackgroundPhotoUrl = (args: {

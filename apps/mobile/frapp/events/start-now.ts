@@ -1,11 +1,11 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import { ask } from "@/lib/ask";
 import {
   EVENT_PAGE_WORDS,
   useStartNow,
   type EventPage,
 } from "@repo/hooks/event-page";
-import { errorCopy } from "@repo/hooks/error-copy";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
 
@@ -37,7 +37,9 @@ export function useStartNowButton(
         try {
           await save.start();
         } catch (error) {
-          toast({ line: errorCopy(error) });
+          errorToast({
+            line: failureLine(error, EVENT_PAGE_WORDS.startNowFailed),
+          });
         }
       }),
   };

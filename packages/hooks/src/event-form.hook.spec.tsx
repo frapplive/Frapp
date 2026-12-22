@@ -612,7 +612,9 @@ describe("useEditEventForm", () => {
     act(() => result.current.pickScope("series"));
 
     await waitFor(() =>
-      expect(result.current.failure).toBe(EVENT_FORM_LABELS.seriesRefused),
+      expect(result.current.failure?.line).toBe(
+        EVENT_FORM_LABELS.seriesRefused,
+      ),
     );
   });
 });

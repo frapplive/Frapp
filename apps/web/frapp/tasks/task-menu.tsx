@@ -23,7 +23,7 @@ import {
   TASK_FORM_LABELS,
 } from "@repo/chat-core/task-form";
 import { sharedTaskCard } from "@repo/hooks/composer-form-cards";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   markDoneLabel,
   taskDeleteTarget,
@@ -61,7 +61,7 @@ import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { copyText } from "../ui/copy";
 import { type MenuEntry } from "../ui/menu";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, tellNoticeAs, toast } from "../ui/toast";
 import { AskMoreTimeDialog, ConfirmDialog } from "./task-dialogs";
 import {
   duplicateTaskPath,
@@ -69,6 +69,9 @@ import {
   taskPagePath,
   taskReassignPath,
 } from "./task-paths";
+
+const TELL_DONE = tellNoticeAs("task-menu: mark done");
+const TELL_MOVED = tellNoticeAs("task-menu: due moved");
 
 /** What a dialog the menu opened is open for. */
 /**
@@ -102,7 +105,7 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
 } {
   const router = useRouter();
   const moves = useTaskStatusMoves();
-  const markDone = useMarkDoneWithUndo(toast);
+  const markDone = useMarkDoneWithUndo(TELL_DONE);
   const confirm = useConfirmTask();
   const release = useReleaseTask();
   const del = useDeleteTask();
@@ -110,7 +113,7 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
   const [open, setOpen] = useState<Open>(null);
   const nowMs = useNow();
   const failed = (error: unknown) =>
-    toast({ line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}` });
+    errorToast({ line: failureLine(error, TASK_PAGE_WORDS.failed) });
   const held = hold.hold !== null;
 
   const { nameFor } = useMemberDisplayNames();
@@ -118,7 +121,7 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
     memberLabel(nameFor(userId) ?? null, userId),
   );
 
-  const quickDue = useQuickDueMove(toast, useUpdateTask(), useTasks());
+  const quickDue = useQuickDueMove(TELL_MOVED, useUpdateTask(), useTasks());
   const moveDue = (task: TaskRowModel, day: string) => {
     if (quickDue(task, day, new Date(nowMs)) === "ask") {
       setOpen({ kind: "series", task, day });

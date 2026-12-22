@@ -172,7 +172,7 @@ describe("a day and time of your own to send at", () => {
     expect(screenText(tree!)).not.toContain(SCHEDULE_COPY.scheduleMessage);
   });
 
-  it("stays open when the schedule is refused, and says why inside itself", async () => {
+  it("stays open when the schedule is refused, leaving why to whoever schedules", async () => {
     const onPick = vi.fn(async () => {
       throw new Error(SCHEDULE_COPY.offline);
     });
@@ -180,16 +180,7 @@ describe("a day and time of your own to send at", () => {
     await act(async () => pressable(SCHEDULE_COPY.schedule).props.onPress());
     expect(onPick).toHaveBeenCalledOnce();
     expect(tree!.root.findAllByType(DateField)).toHaveLength(1);
-    expect(alertLine()).toBe(SCHEDULE_COPY.offline);
-  });
-
-  it("says it couldn't schedule when the refusal gives no reason", async () => {
-    const onPick = vi.fn(async () => {
-      throw new Error("");
-    });
-    await draw("pick", onPick);
-    await act(async () => pressable(SCHEDULE_COPY.schedule).props.onPress());
-    expect(alertLine()).toBe(SCHEDULE_COPY.failed);
+    expect(alertLine()).toBeUndefined();
   });
 
   it("holds Schedule for a time that has passed, and says why", async () => {

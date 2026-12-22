@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
@@ -15,15 +16,18 @@ import {
   type ResourcesIndex,
 } from "@repo/hooks";
 import { fileKind } from "@repo/hooks/document-library";
-import { errorCopy } from "@repo/hooks/error-copy";
 import { MinutesStartError, useStartMinutes } from "@repo/hooks/start-minutes";
 import { formatChangedDay } from "@repo/formatting";
-import { eventWebHref, minutesEditorWebHref } from "@repo/validation";
+import {
+  eventWebHref,
+  minutesEditorWebHref,
+  MEETING_NOTES_COPY,
+} from "@repo/validation";
 import { Button } from "../ui/button";
 import { Group } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import type { useResourceMenu } from "./resource-menu";
 import { DriveMark, FileLead, ResourceRow } from "./resource-rows";
 import { ResourceFolderRow } from "./resources-place";
@@ -78,9 +82,11 @@ export function ResourcesMinutes({
     } catch (error) {
       // Someone else started them: read again, and the offer leaves.
       if (error instanceof MinutesStartError && error.alreadyStarted) reread();
-      toast({
+      errorToast({
         line:
-          error instanceof MinutesStartError ? error.message : errorCopy(error),
+          error instanceof MinutesStartError
+            ? error.message
+            : failureLine(error, MEETING_NOTES_COPY.startFailed),
         track: "resources-minutes: message",
       });
     } finally {

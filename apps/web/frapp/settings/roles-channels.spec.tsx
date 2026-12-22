@@ -27,7 +27,10 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   }),
 }));
 
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 // The claim's own rules are `@repo/hooks/presidency-claim.spec.tsx`'s.
 vi.mock("@repo/hooks/presidency-claim", () => ({
   usePresidencyClaim: () => ({

@@ -23,7 +23,8 @@ import { askSourceOpening } from "./source-route";
  * `components/`, so the new tree can use it across the fence.
  *
  * `owner` names what the source belongs to (a turn's id, a message's id), so
- * the chip that is opening and the row that failed can each say so.
+ * the chip that is opening can say so. One that doesn't open is said by
+ * `failed`, the caller's error toast.
  *
  * A document or a backwork file fetches a fresh signed link and opens it in
  * the in-app browser over wherever the member is. Anything else is a screen:
@@ -35,21 +36,18 @@ import { askSourceOpening } from "./source-route";
  * flip map sends it (`arrivalOf`).
  */
 export function useAskSourceOpener(
+  failed: () => void,
   leave?: () => void,
   openHere?: (source: AskSource) => boolean,
 ): {
   open: (owner: string, source: AskSource) => Promise<void>;
   /** `<owner>:<source id>` while a document's link is fetched. */
   openingKey: string | null;
-  /** The owner whose source didn't open. */
-  failedOwner: string | null;
-  clearNotice: () => void;
 } {
   const router = useRouter();
   const openDocument = useDocumentDownloadUrl();
   const fetchBackwork = useFetchBackworkResource();
   const [openingKey, setOpeningKey] = useState<string | null>(null);
-  const [failedOwner, setFailedOwner] = useState<string | null>(null);
   const presenting = useRef(false);
 
   const open = useCallback(
@@ -67,7 +65,6 @@ export function useAskSourceOpener(
       // One browser at a time: iOS rejects a second presentation.
       if (presenting.current) return;
       presenting.current = true;
-      setFailedOwner(null);
       setOpeningKey(`${owner}:${source.id}`);
       try {
         const url = selectDownloadUrl(
@@ -78,19 +75,18 @@ export function useAskSourceOpener(
             : await openDocument.mutateAsync(opening.documentId),
         );
         if (!url) {
-          setFailedOwner(owner);
+          failed();
           return;
         }
         await WebBrowser.openBrowserAsync(url);
       } catch {
-        setFailedOwner(owner);
+        failed();
       } finally {
         presenting.current = false;
         setOpeningKey(null);
       }
     },
-    [leave, openHere, openDocument, fetchBackwork, router],
+    [failed, leave, openHere, openDocument, fetchBackwork, router],
   );
-  const clearNotice = useCallback(() => setFailedOwner(null), []);
-  return { open, openingKey, failedOwner, clearNotice };
+  return { open, openingKey };
 }

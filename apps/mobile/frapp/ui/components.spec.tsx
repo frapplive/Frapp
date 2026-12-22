@@ -66,7 +66,7 @@ import { Sheet } from "@/frapp/ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "@/frapp/ui/states";
 import { StatusSymbol } from "@/frapp/ui/status-symbol";
 import { Switch } from "@/frapp/ui/switch";
-import { dismissToast, toast, Toaster } from "@/frapp/ui/toast";
+import { dismissToast, errorToast, toast, Toaster } from "@/frapp/ui/toast";
 import { DraftRestored } from "@/frapp/ui/unsaved-guard";
 import { drawnSymbol, drawnSymbols } from "@/test/symbols";
 
@@ -1673,6 +1673,56 @@ describe("a toast", () => {
         await goTo("/calendar");
         expect(texts()).toEqual(["Deleted", "Undo"]);
       });
+    });
+  });
+
+  describe("an error toast (#8544)", () => {
+    afterEach(() => {
+      vi.mocked(usePathname).mockReturnValue("/");
+    });
+
+    it("stays with Try again and its Dismiss until one is pressed, and comes down when its caller says the failure cleared", async () => {
+      vi.useFakeTimers();
+      await draw(<Toaster />);
+      const retry = vi.fn();
+      let id = 0;
+      act(() => {
+        id = errorToast({ line: "2 photos didn't upload", retry });
+      });
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(texts()).toEqual([
+        "2 photos didn't upload",
+        ERROR_CARD_WORDS.retry,
+      ]);
+      expect(pressables(CONTROL_WORDS.dismiss)).toHaveLength(1);
+      act(() => pressable(ERROR_CARD_WORDS.retry).props.onPress());
+      expect(retry).toHaveBeenCalledTimes(1);
+      expect(texts()).toEqual([]);
+      act(() => {
+        id = errorToast({ line: "Couldn't forward" });
+      });
+      expect(pressables(ERROR_CARD_WORDS.retry)).toHaveLength(0);
+      expect(dismissToast(id + 1)).toBe(false);
+      act(() => {
+        expect(dismissToast(id)).toBe(true);
+      });
+      expect(texts()).toEqual([]);
+    });
+
+    it("comes down on the second move to another screen", async () => {
+      vi.mocked(usePathname).mockReturnValue("/chat/c1");
+      await draw(<Toaster />);
+      act(() => {
+        errorToast({ line: "Couldn't forward" });
+      });
+      vi.mocked(usePathname).mockReturnValue("/chat");
+      await draw(<Toaster />);
+      expect(texts()).toEqual(["Couldn't forward"]);
+      vi.mocked(usePathname).mockReturnValue("/calendar");
+      await draw(<Toaster />);
+      expect(texts()).toEqual([]);
     });
   });
 

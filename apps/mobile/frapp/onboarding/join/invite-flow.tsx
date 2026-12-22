@@ -47,6 +47,11 @@ import { timing } from "../../theme";
 import { HOME_PATH } from "../../shell/places";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
+import {
+  actionFailure,
+  type ActionFailure,
+  useFailureToast,
+} from "../../ui/failure-toast";
 import { ErrorCard } from "../../ui/states";
 import { House } from "../house";
 import { JoinFrame, JoinHeading, JoinHolding, PanelLine } from "./join-frame";
@@ -100,7 +105,9 @@ export function InviteFlow({ token }: { token: string }) {
   const [localThen, setLocalThen] = useState<JoinThen | null>(null);
   const then = localThen ?? arrivedThen;
   const [busy, setBusy] = useState(() => then === "join");
-  const [joinError, setJoinError] = useState<string | null>(null);
+  const [joinFailure, setJoinFailure] = useState<
+    (ActionFailure & { asNew: boolean }) | null
+  >(null);
   const [existingLine, setExistingLine] = useState<string | null>(null);
   const [arrived, setArrived] = useState(false);
   // Set while this screen's own join runs. The new membership can be read
@@ -188,7 +195,7 @@ export function InviteFlow({ token }: { token: string }) {
       if (joining.current) return;
       joining.current = true;
       setBusy(true);
-      setJoinError(null);
+      setJoinFailure(null);
       try {
         setMoving(true);
         const result = await redeem.mutateAsync(
@@ -218,7 +225,10 @@ export function InviteFlow({ token }: { token: string }) {
           step: "join-failed",
           reason: inviteJoinFailureReason(statusOf(error), isOffline),
         });
-        setJoinError(joinErrorCopy(error));
+        setJoinFailure({
+          ...actionFailure(error, joinErrorCopy(error)),
+          asNew,
+        });
         setBusy(false);
         // A link that died since the card was read gets the dead card.
         if (statusOf(error) === 410) void details.refetch();
@@ -226,6 +236,12 @@ export function InviteFlow({ token }: { token: string }) {
     },
     [details, isOffline, openChapter, record, redeem, selectChapter, token],
   );
+  useFailureToast(joinFailure, {
+    track: "invite-flow: join failed",
+    retry: () => {
+      if (invite) void join(invite, { asNew: joinFailure?.asNew });
+    },
+  });
 
   useEffect(() => {
     if (!arrived) return;
@@ -427,7 +443,6 @@ export function InviteFlow({ token }: { token: string }) {
           pending={busy}
           onPress={() => void join(invite, { asNew: true })}
         />
-        {joinError ? <PanelLine tone="bad">{joinError}</PanelLine> : null}
         <TermsLine />
       </>
     );
@@ -450,7 +465,6 @@ export function InviteFlow({ token }: { token: string }) {
               pending={busy}
               onPress={() => void join(invite)}
             />
-            {joinError ? <PanelLine tone="bad">{joinError}</PanelLine> : null}
             <TermsLine />
           </>
         ) : (

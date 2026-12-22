@@ -87,8 +87,6 @@ export interface WhoSubmit {
   /** Why it is greyed, or null once it can go. */
   unmet?: string | null;
   pending?: boolean;
-  /** What went wrong, beside the button. */
-  problem?: string | null;
   onPress: () => Promise<boolean>;
 }
 

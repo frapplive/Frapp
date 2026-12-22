@@ -3,7 +3,7 @@ import { AccessibilityInfo } from "react-native";
 import { COPY_STATE_WORDS, type CopyShown } from "@repo/hooks/use-copy-state";
 import { Button, type ButtonProps, IconButton } from "./button";
 import { useCopying } from "./copy";
-import { toast } from "./toast";
+import { errorToast } from "./toast";
 
 /**
  * Copies one value beside where it shows (a member's email or phone number,
@@ -42,7 +42,7 @@ export function CopyButton({
       .then((took) => {
         if (took)
           AccessibilityInfo.announceForAccessibility?.(COPY_STATE_WORDS.copied);
-        else toast({ line: failed, track: "copy-button: failed" });
+        else errorToast({ line: failed, track: "copy-button: failed" });
       });
   };
   return (

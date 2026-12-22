@@ -5,10 +5,10 @@ import {
   useRemoveAvatar,
   useRequestAvatarUploadUrl,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { pickAndSetProfilePhoto } from "@/lib/more/profile-photo";
-import { toast, toastLine } from "../ui/toast";
+import { errorToast, toast, toastLine } from "../ui/toast";
 
 /**
  * Change photo and Remove photo, the phone's form of web's
@@ -39,7 +39,7 @@ export function usePhotoChange() {
       setBusy(false);
       if (result.status === "updated") toast({ line: WORDS.photoUpdated });
       if (result.status === "refused")
-        toast({
+        errorToast({
           line: toastLine(WORDS.photoFailed, result.reason),
           track: "photo-change: toast line",
         });
@@ -50,7 +50,7 @@ export function usePhotoChange() {
     remove.mutate(undefined, {
       onSuccess: () => toast({ line: WORDS.photoRemoved }),
       onError: (error) =>
-        toast({ line: toastLine(WORDS.photoFailed, errorCopy(error)) }),
+        errorToast({ line: failureLine(error, WORDS.photoFailed) }),
       onSettled: () => setBusy(false),
     });
   };

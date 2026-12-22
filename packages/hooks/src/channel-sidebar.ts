@@ -620,8 +620,7 @@ export const NO_MATCHING_CHANNELS = "No channels match your filters.";
 export const SHOW_ALL_CHANNELS_LABEL = "Show all channels";
 
 export const SIDEBAR_SAVE_FAILED_TITLE = "Couldn't save your channel list";
-export const SIDEBAR_SAVE_FAILED_BODY =
-  "Nothing changed. Check your connection and try again.";
+export const SIDEBAR_SAVE_FAILED_BODY = "Nothing changed.";
 
 /**
  * The two as one line, for a toast: what the new tree on web and on the

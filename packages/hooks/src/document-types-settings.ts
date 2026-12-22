@@ -14,7 +14,7 @@ import {
   tidyTypeName,
 } from "@repo/validation";
 import { CHAPTER_CHANNELS_WORDS } from "./chapter-channels";
-import { errorCopy } from "./error-copy";
+import { failureLine } from "./error-copy";
 import {
   useCreateDocumentType,
   useDeleteDocumentType,
@@ -23,6 +23,7 @@ import {
   type DocumentTypeRow,
 } from "./use-documents";
 import { useMyPermissions } from "./use-user";
+import type { Tell } from "./use-failure-line";
 
 /**
  * Settings › Chapter › Resources › Documents › Document types (#7900 row
@@ -125,7 +126,7 @@ export function useDocumentTypeForm({
 }: {
   type: DocumentTypeRow | null;
   types: readonly DocumentTypeRow[];
-  tell: (line: string) => void;
+  tell: Tell;
 }) {
   const [name, setName] = useState(type?.name ?? "");
   const create = useCreateDocumentType();
@@ -150,7 +151,7 @@ export function useDocumentTypeForm({
         }
         return true;
       } catch (error) {
-        tell(errorCopy(error, DOCUMENT_TYPES_WORDS.saveFailed));
+        tell(failureLine(error, DOCUMENT_TYPES_WORDS.saveFailed), "failed");
         return false;
       }
     },
@@ -160,7 +161,7 @@ export function useDocumentTypeForm({
         await remove.mutateAsync(type.id);
         return true;
       } catch (error) {
-        tell(errorCopy(error, DOCUMENT_TYPES_WORDS.deleteFailed));
+        tell(failureLine(error, DOCUMENT_TYPES_WORDS.deleteFailed), "failed");
         return false;
       }
     },

@@ -2,7 +2,7 @@ import { CopyImageError, runImageCopy } from "@repo/chat-core/copy-image";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { PHOTO_MAX_EDGE, PHOTOS_COPY } from "@repo/validation";
 import { drawnAs } from "@/lib/chat/photo-preview";
-import { toast } from "./toast";
+import { errorToast, toast } from "./toast";
 
 /** The only picture type every browser's clipboard takes. */
 const CLIPBOARD_TYPE = "image/png";
@@ -97,7 +97,12 @@ export function copyImage(url: string): Promise<void> {
   return runImageCopy(url, (isLatest) => writeImage(url, isLatest), {
     copying: () => toast({ line: PHOTOS_COPY.copyingImage }),
     copied: () => toast({ line: PHOTOS_COPY.imageCopied }),
-    failed: () => toast({ line: PHOTOS_COPY.copyImageFailed }),
+    failed: () =>
+      void errorToast({
+        line: PHOTOS_COPY.copyImageFailed,
+        track: "copy-image: failed",
+        retry: () => void copyImage(url),
+      }),
     record: (result) =>
       captureUiEvent("copied", { target: PHOTOS_COPY.copyImage, ...result }),
   });

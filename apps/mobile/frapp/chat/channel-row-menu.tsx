@@ -1,3 +1,4 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import { useState, type ReactNode } from "react";
 import {
   ARRANGE_CHANNELS_LABEL,
@@ -20,7 +21,7 @@ import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { copyText } from "../ui/copy";
 import type { MenuEntry } from "../ui/menu";
 import type { SymbolName } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, tellAs } from "../ui/toast";
 import { channelDetailsPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { CategoryAccessSheet } from "./category-access-sheet";
@@ -139,8 +140,9 @@ export function useChannelRowMenus({
     undefined,
   );
 
-  const categoryActions = useCategoryActions(categories, (line) =>
-    toast({ line, track: "channel-row-menu: line" }),
+  const categoryActions = useCategoryActions(
+    categories,
+    tellAs("channel-row-menu: line"),
   );
   const editing = useCategoryEditing(categoryActions.remove);
   const [accessOf, setAccessOf] = useState<ChapterCategoryRow | null>(null);
@@ -150,7 +152,11 @@ export function useChannelRowMenus({
   const model = useChannelRowMenuModel({
     categories,
     isUnread,
-    onError: () => toast({ line: SIDE_PANE_WORDS.notificationsFailed }),
+    onError: (error) =>
+      errorToast({
+        line: failureLine(error, SIDE_PANE_WORDS.notificationsFailed),
+        track: "channel-row-menu: notifications failed",
+      }),
     on: {
       notifications: setNotifying,
       details: (channel) => nav(channelDetailsPath(channel.id)),
@@ -162,7 +168,11 @@ export function useChannelRowMenus({
         ),
       newChannel: (categoryId) => setCreatingIn(categoryId),
       delete: setDeleting,
-      pinFailed: () => toast({ line: SIDE_PANE_WORDS.pinToTopFailed }),
+      pinFailed: (error) =>
+        errorToast({
+          line: failureLine(error, SIDE_PANE_WORDS.pinToTopFailed),
+          track: "channel-row-menu: pin to top failed",
+        }),
       pinnedMessages,
       name,
       people,

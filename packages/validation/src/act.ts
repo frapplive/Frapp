@@ -248,7 +248,7 @@ export const ACT_COPY = {
   gone_expired: "Expired after a day. Ask again to redo it.",
   gone_unavailable: "You can't confirm this any more. Nothing was changed.",
   cancelled: "Dismissed. Nothing was changed.",
-  failed: "That didn't go through. Try again.",
+  failed: "That didn't go through.",
   /** Why Confirm was refused, by the API's error code. */
   refused_confirm: {
     "ai.suggestion.points.over_limit": ACT_DEFAULT_POINTS.over_limit,

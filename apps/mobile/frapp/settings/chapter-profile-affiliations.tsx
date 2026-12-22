@@ -31,7 +31,7 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 
 /**
  * Chapter profile › School and council's School and Councils on the phone
@@ -42,8 +42,8 @@ import { toast } from "../ui/toast";
  * Pick your school opens a sheet with a search, as the phone's pickers do.
  */
 export function SchoolAndCouncil() {
-  const page = useSchoolAndCouncil((line) =>
-    toast({ line, track: "chapter-profile-affiliations: line" }),
+  const page = useSchoolAndCouncil(
+    tellAs("chapter-profile-affiliations: line"),
   );
   const { isOffline } = useConnection();
   const [picking, setPicking] = useState(false);

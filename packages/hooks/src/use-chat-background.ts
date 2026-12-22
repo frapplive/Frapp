@@ -1,3 +1,4 @@
+import { errorCopy, failureLine } from "./error-copy";
 import { throwUnlessOk } from "@repo/api-sdk";
 import {
   can,
@@ -17,8 +18,7 @@ import {
 } from "@tanstack/react-query";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import { CHANNEL_LIST_KEY } from "./channel-list-key";
-import { errorCopy } from "./error-copy";
-import { putSignedUpload } from "./put-signed-upload";
+import { putSignedUpload, SignedUploadError } from "./put-signed-upload";
 import {
   useActiveChapterId,
   useFrappClient,
@@ -112,14 +112,13 @@ export function useRequestChatBackgroundPhotoUrl() {
  */
 export const CHAT_BACKGROUND_FAILURE_COPY = {
   /** Minting the signed upload URL. */
-  prepare: "Couldn't start the photo upload. Try again, or pick another photo.",
+  prepare: "Couldn't start the photo upload.",
   /** Storage refused the PUT (any status but 413, which says "too large"). */
-  upload: `The photo didn't upload. Pick a JPEG, PNG, GIF or WebP up to ${MAX_UPLOAD_LABEL} and try again.`,
+  upload: `The photo didn't upload. Pick a JPEG, PNG, GIF or WebP up to ${MAX_UPLOAD_LABEL}.`,
   /** The photo is up; saving it as the background failed. */
-  savePhoto:
-    "The photo uploaded, but it couldn't be saved as the background. Try again.",
+  savePhoto: "The photo uploaded, but it couldn't be saved as the background.",
   /** Saving a built-in background, or clearing a channel's own. */
-  save: "Couldn't save the background. Try again.",
+  save: "Couldn't save the background.",
 } as const;
 
 export type ChatBackgroundStep = Exclude<
@@ -161,11 +160,13 @@ async function step<T>(
  * in a moment" (#4262).
  */
 export function chatBackgroundErrorCopy(error: unknown): string {
+  // A refused upload's own sentence already says which step it was.
+  if (error instanceof SignedUploadError) return errorCopy(error);
   const marked =
     error !== null && typeof error === "object"
       ? (error as { [STEP]?: ChatBackgroundStep })[STEP]
       : undefined;
-  return errorCopy(
+  return failureLine(
     error,
     marked
       ? CHAT_BACKGROUND_FAILURE_COPY[marked]

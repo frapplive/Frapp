@@ -241,6 +241,7 @@ vi.mock("../ask/ask-in-channel", () => ({
 const askWire = vi.hoisted(() => ({
   setTarget: null as ((target: unknown) => void) | null,
   askPost: null as object | null,
+  failure: null as { line: string; retry: boolean } | null,
   cancel: vi.fn(),
 }));
 // The background's reads (`@repo/hooks/conversation-background`).
@@ -345,7 +346,13 @@ vi.mock("@repo/hooks", async () => {
     useAskPostStage: () => ({
       turnId: null,
       turn: null,
-      flow: { stage: "idle", restricted: [], changed: false, error: null },
+      flow: {
+        stage: "idle",
+        restricted: [],
+        changed: false,
+        failure: askWire.failure,
+        start: () => undefined,
+      },
       posted: 0,
       stage: () => undefined,
       cancel: () => undefined,
@@ -573,17 +580,17 @@ vi.mock("@/frapp/ui/copy-image", () => ({
   },
   useCopyImageAction: () => null,
 }));
-vi.mock("@/frapp/ui/toast", async () => ({
-  ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
-    "@/frapp/ui/toast",
-  )),
-  toast: (message: {
-    line: string;
-    action?: { label: string; onAction: () => void };
-  }) => {
-    state.toasts.push(message.line);
-    albumState.toastAction = message.action ?? null;
-  },
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(
+    (message: {
+      line: string;
+      action?: { label: string; onAction: () => void };
+    }) => {
+      state.toasts.push(message.line);
+      albumState.toastAction = message.action ?? null;
+    },
+  ),
 }));
 /** The album offer under a burst of the viewer's photos (#6892). */
 const albumState = vi.hoisted(() => ({
@@ -2673,7 +2680,14 @@ describe("a channel on the phone", () => {
   describe("an answer waiting to be posted here (#7370)", () => {
     afterEach(() => {
       askWire.askPost = null;
+      askWire.failure = null;
       askWire.cancel.mockReset();
+    });
+
+    it("says in an error toast that it couldn't be posted", async () => {
+      askWire.failure = { line: "Couldn't check who can see it", retry: true };
+      await draw();
+      expect(state.toasts).toContain("Couldn't check who can see it");
     });
 
     it("waits in the composer's strip, Send posts it, and its remove gives it up", async () => {
@@ -3665,7 +3679,7 @@ describe("a channel on the phone", () => {
       await openMore("Jordan Ellis");
       await press(HIDE_CONVERSATION_LABEL);
       await press(HIDE_CONVERSATION_CONFIRM_ACTION);
-      expect(state.toasts).toEqual([HIDE_CONVERSATION_FAILED_TITLE]);
+      expect(state.toasts).toEqual([`${HIDE_CONVERSATION_FAILED_TITLE}.`]);
       act(() => tree?.unmount());
 
       state.toasts = [];

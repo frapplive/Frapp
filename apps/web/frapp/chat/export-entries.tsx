@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import { REPORTS_PAGE_WORDS } from "@repo/hooks/reports-settings";
 import {
   exportReportRows,
@@ -7,7 +8,7 @@ import {
 } from "../settings/reports-export";
 import type { MenuEntry } from "../ui/menu";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 
 /**
  * A card's Export menu (#7590), today's file types: a `.csv`, an `.xlsx`,
@@ -33,12 +34,15 @@ export function exportEntries(
           });
         }
       })
-      .catch(() =>
-        toast({
-          line:
+      .catch((error: unknown) =>
+        errorToast({
+          line: failureLine(
+            error,
             format === "sheets"
               ? REPORTS_PAGE_WORDS.copyFailed
               : REPORTS_PAGE_WORDS.exportFailed,
+          ),
+          track: "export-entries: export failed",
         }),
       );
   };

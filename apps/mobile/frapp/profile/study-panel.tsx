@@ -9,12 +9,13 @@ import {
 import { space } from "../theme";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { useFailureToast } from "../ui/failure-toast";
 import { Group } from "../ui/row";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { SessionList } from "./study/session-list";
 import { SessionPane } from "./study/session-pane";
 import { StartLine } from "./study/start-line";
-import { StudyLines } from "./study/study-lines";
+import { StudyNotice } from "./study/study-notice";
 import { PrimerSheet, ZoneSheet } from "./study/study-sheets";
 import { STUDY_WORDS } from "./study/study-words";
 import { usePointWords } from "@repo/hooks/use-point-words";
@@ -88,6 +89,14 @@ export function StudyPanel({ study }: { study: StudySession }) {
   // for good once the member switched tabs with it up.
   useEffect(() => () => holdDistances(false), [holdDistances]);
 
+  // What Start or End failed at. The module being off is said by the panel
+  // itself, and so is a refusal that holds Start back: it is why the button
+  // is grey, for as long as it is (`StartLine`).
+  const heldBack = study.writeRefused && !session;
+  useFailureToast(hoursEnabled && !heldBack ? failure : null, {
+    track: "study-panel: refused",
+  });
+
   const openZones = (open: boolean) => {
     setZoneSheetOpen(open);
     // The hook holds the distances still while the picker is up, so its
@@ -102,7 +111,7 @@ export function StudyPanel({ study }: { study: StudySession }) {
     if (!hoursEnabled) {
       return (
         <>
-          <StudyLines inset notice={notice} failure={null} />
+          <StudyNotice inset notice={notice} />
           <Group>
             <EmptyLine
               line={
@@ -127,7 +136,7 @@ export function StudyPanel({ study }: { study: StudySession }) {
     if (sessionsQuery.isError && sessionsQuery.data === undefined) {
       return (
         <>
-          <StudyLines inset notice={notice} failure={failure} />
+          <StudyNotice inset notice={notice} />
           <ErrorCard
             title={STUDY_WORDS.sessionsFailed}
             error={sessionsQuery.error}
@@ -140,7 +149,7 @@ export function StudyPanel({ study }: { study: StudySession }) {
     if (zonesQuery.isError && zonesQuery.data === undefined) {
       return (
         <>
-          <StudyLines inset notice={notice} failure={failure} />
+          <StudyNotice inset notice={notice} />
           <ErrorCard
             title={STUDY_WORDS.zonesFailed}
             error={zonesQuery.error}
@@ -154,7 +163,7 @@ export function StudyPanel({ study }: { study: StudySession }) {
       // Zones are drawn on a map, which only web has.
       return (
         <>
-          <StudyLines inset notice={notice} failure={failure} />
+          <StudyNotice inset notice={notice} />
           <Group>
             <EmptyLine
               line={
@@ -179,7 +188,6 @@ export function StudyPanel({ study }: { study: StudySession }) {
             focus={study.focus}
             keepScreenOn={study.keepScreenOn}
             notice={notice}
-            failure={failure}
             onToggleFocus={study.toggleFocus}
             onToggleKeepScreenOn={() =>
               study.setKeepScreenOn(!study.keepScreenOn)
@@ -197,13 +205,15 @@ export function StudyPanel({ study }: { study: StudySession }) {
             canChooseZone={zones.length > 1}
             zoneSheetOpen={zoneSheetOpen}
             isStarting={study.isStarting}
-            // The refusal's own words are the failure line under Start;
-            // pressing the greyed button names it in a word.
-            refusal={study.writeRefused ? STUDY_WORDS.startRefused : null}
-            notice={notice}
-            failure={
-              failure ?? (study.writeRefused ? MODULE_OFF_COPY.start : null)
+            refusal={
+              heldBack
+                ? {
+                    word: STUDY_WORDS.startRefused,
+                    why: failure ?? MODULE_OFF_COPY.start,
+                  }
+                : null
             }
+            notice={notice}
             onChooseZone={() => openZones(true)}
             onStart={study.handleStartPress}
           />

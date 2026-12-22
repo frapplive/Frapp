@@ -115,12 +115,12 @@ describe("useAskProposalCard", () => {
     });
   });
 
-  it("keeps a refusal on the card, in its words", async () => {
+  it("keeps the card on a refusal, and gives why in its words", async () => {
     mutations.accept.mockRejectedValue({ code: "ai.suggestion.incomplete" });
     const told = ends();
     const { result } = renderHook(() => useAskProposalCard(TASK, told));
     await act(() => result.current.confirm({}));
-    expect(result.current.problem).toBe(
+    expect(result.current.failure?.line).toBe(
       ACT_COPY.refused_confirm["ai.suggestion.incomplete"],
     );
     expect(told.onDone).not.toHaveBeenCalled();

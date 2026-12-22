@@ -8,6 +8,7 @@ import {
   MAX_VIDEO_UPLOAD_BYTES,
   MAX_VIDEO_UPLOAD_LABEL,
 } from "@repo/validation";
+import { ResumableUploadError } from "@repo/hooks/resumable-upload";
 import { resetStagedFilesForTests, useStagedFiles } from "./staged-files";
 import { VideoRefusedError, type PreparedVideo } from "./video-prepare";
 
@@ -18,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   uploadChatVideo: vi.fn(),
   prepareChatVideo: vi.fn(),
   toast: vi.fn(),
+  dismissToast: vi.fn(() => true),
   captureMessage: vi.fn(),
 }));
 
@@ -42,8 +44,9 @@ vi.mock("./video-prepare", async (importOriginal) => ({
   prepareChatVideo: mocks.prepareChatVideo,
 }));
 
-vi.mock("../ui/toast", () => ({
-  toast: mocks.toast,
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(mocks.toast),
 }));
 
 function makeFile(name: string, type: string, size: number): File {
@@ -265,7 +268,10 @@ describe("useStagedFiles video path", () => {
       await waitFor(() => expect(mocks.toast).toHaveBeenCalled());
       expect(result.current.files).toHaveLength(0);
       expect(mocks.toast).toHaveBeenCalledWith(
-        expect.objectContaining({ line: expectedLine }),
+        expect.objectContaining({
+          line: `${COMPOSER_WORDS.uploadFailed("secret-location-clip.mov")}. ${expectedLine}`,
+          retry: undefined,
+        }),
       );
       expect(mocks.captureMessage).toHaveBeenCalledWith("chat video refused", {
         level: "info",
@@ -275,6 +281,50 @@ describe("useStagedFiles video path", () => {
       expect(sentryPayload).not.toContain("secret-location-clip.mov");
     },
   );
+
+  it("keeps a video that lost its connection, and tries it again without preparing it twice (#8544)", async () => {
+    mocks.prepareChatVideo.mockResolvedValue(makePrepared());
+    mocks.uploadChatVideo.mockRejectedValueOnce(
+      new ResumableUploadError("network"),
+    );
+    mocks.uploadChatVideo.mockResolvedValueOnce({
+      storagePath: "chat/c1/clip.mp4",
+      filename: "clip.mp4",
+      contentType: "video/mp4",
+    });
+    const { result } = renderHook(() => useStagedFiles("c1"));
+    act(() => {
+      result.current.add([makeFile("clip.mp4", "video/mp4", 3_000_000)]);
+    });
+    await waitFor(() => expect(result.current.failed).toHaveLength(1));
+    const [{ line, retry }] = mocks.toast.mock.calls[0]! as [
+      { line: string; retry: () => void },
+    ];
+    expect(line).toBe(COMPOSER_WORDS.filesFailed(1));
+    act(() => retry());
+    await waitFor(() => expect(result.current.ready).toHaveLength(1));
+    expect(mocks.prepareChatVideo).toHaveBeenCalledOnce();
+  });
+
+  it("says a failure that lands after the conversation closed, and not again when it is opened (#8544)", async () => {
+    let fail: (error: Error) => void = () => undefined;
+    mocks.uploadChatFile.mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          fail = reject;
+        }),
+    );
+    const { result, unmount } = renderHook(() => useStagedFiles("c1"));
+    act(() => {
+      result.current.add([makeFile("a.png", "image/png", 1000)]);
+    });
+    unmount();
+    await act(async () => fail(new TypeError("Failed to fetch")));
+    expect(mocks.toast).toHaveBeenCalledOnce();
+    const again = renderHook(() => useStagedFiles("c1"));
+    expect(again.result.current.failed).toHaveLength(1);
+    expect(mocks.toast).toHaveBeenCalledOnce();
+  });
 
   it("aborts the video upload signal on remove and toasts nothing when it rejects", async () => {
     let seenSignal: AbortSignal | undefined;

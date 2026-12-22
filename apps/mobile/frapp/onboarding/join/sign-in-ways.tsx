@@ -19,13 +19,14 @@ import {
   EMAIL_RESEND_COOLDOWN_SECONDS,
   emailCooldownSeconds,
   isEmailNotConfirmed,
+  SIGN_IN_FAILED,
 } from "@repo/hooks/auth-error-copy";
 import {
   maskEmail,
   SIGN_IN_WORDS,
   useSendAgainCountdown,
 } from "@repo/hooks/sign-in";
-import { JOIN_WORDS } from "@repo/validation";
+import { JOIN_WORDS, toastLine } from "@repo/validation";
 import {
   describeOAuthKickoffError,
   signInProviderLayout,
@@ -36,8 +37,15 @@ import { PRIVACY_LINK, TERMS_LINK } from "@/lib/more/legal";
 import { color, space, text } from "../../theme";
 import { Button } from "../../ui/button";
 import { CodeBoxes } from "../../ui/code-boxes";
+import { type ActionFailure, useFailureToast } from "../../ui/failure-toast";
 import { Field, TextField } from "../../ui/field";
+import { errorToast, clearFailure } from "../../ui/toast";
 import { PanelLine } from "./join-frame";
+import { canTryAgain } from "@repo/hooks/error-copy";
+import { useFieldFailure } from "@repo/hooks/use-failure-line";
+
+/** Apple or Google didn't open, until another try or another way in. */
+const PROVIDER_FAILED = "sign-in-ways: provider failed";
 
 /** The screen a failure report names, by default. */
 const SCREEN = "/join";
@@ -104,8 +112,9 @@ export function SignInWays({
     startWith === "password" ? { kind: "password" } : { kind: "ways" },
   );
   const [moreOpen, setMoreOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const setStage = (next: SignInStage) => {
+    // Another way in: what the last one failed at is over.
+    clearFailure(PROVIDER_FAILED);
     setStageState(next);
     onStage?.(next);
   };
@@ -123,8 +132,8 @@ export function SignInWays({
 
   async function start(provider: OAuthProvider) {
     if (pending) return;
+    clearFailure(PROVIDER_FAILED);
     setPending(provider);
-    setError(null);
     onStart();
     record?.({ step: "sign-in-started", method: provider });
     try {
@@ -132,7 +141,10 @@ export function SignInWays({
       // Signed in, or the provider's page was closed: the session decides.
     } catch (caught) {
       // Already reported by `signInWithOAuthProvider` (#3832).
-      setError(describeOAuthKickoffError(caught));
+      errorToast({
+        line: describeOAuthKickoffError(caught),
+        track: PROVIDER_FAILED,
+      });
     } finally {
       setPending(null);
     }
@@ -174,7 +186,6 @@ export function SignInWays({
         symbol="email"
         pending={held}
         onPress={() => {
-          setError(null);
           record?.({ step: "sign-in-started", method: "email" });
           setStage({ kind: "email" });
         }}
@@ -205,14 +216,10 @@ export function SignInWays({
             variant="plain"
             label={SIGN_IN_WORDS.havePassword}
             pending={held}
-            onPress={() => {
-              setError(null);
-              setStage({ kind: "password" });
-            }}
+            onPress={() => setStage({ kind: "password" })}
           />
         </View>
       ) : null}
-      {error ? <PanelLine tone="bad">{error}</PanelLine> : null}
       <TermsLine />
     </>
   );
@@ -291,7 +298,9 @@ function EmailWays({
   // The code step's own check or resend, so Android's back waits for it.
   const [codeBusy, setCodeBusy] = useState(false);
   const passwordField = useRef<TextInput>(null);
-  const [error, setError] = useState<string | null>(null);
+  // What was typed is refused beside its field; anything else that failed is
+  // a toast.
+  const refused = useFieldFailure();
 
   const setSent = (next: CodeSent | null) => {
     setSentState(next);
@@ -318,11 +327,11 @@ function EmailWays({
   async function send() {
     const address = email.trim().toLowerCase();
     if (!address.includes("@")) {
-      setError(EMAIL_CODE_COPY.invalidEmail);
+      refused.refuse(EMAIL_CODE_COPY.invalidEmail);
       return;
     }
     setBusy(true);
-    setError(null);
+    refused.clear();
     try {
       onSending();
       await sendEmailCode({ email: address, screen });
@@ -345,7 +354,11 @@ function EmailWays({
         });
         return;
       }
-      setError(describeEmailSendError(caught));
+      refused.say(
+        caught,
+        describeEmailSendError(caught),
+        EMAIL_CODE_COPY.sendFailed,
+      );
     } finally {
       setBusy(false);
     }
@@ -354,27 +367,34 @@ function EmailWays({
   async function signIn() {
     const address = email.trim().toLowerCase();
     if (!address.includes("@")) {
-      setError(EMAIL_CODE_COPY.invalidEmail);
+      refused.refuse(EMAIL_CODE_COPY.invalidEmail);
       return;
     }
     setBusy(true);
-    setError(null);
+    refused.clear();
     try {
       onSending();
       // Signed in: the session carries the screen on (the auth gate).
       await signInWithPassword({ email: address, password: secret });
     } catch (caught) {
-      setSecret("");
+      // Kept where the same one can be tried again.
+      if (!canTryAgain(caught)) setSecret("");
       if (isEmailNotConfirmed(caught)) {
         // No password gets past this: the code from the sign-up email does.
         setSent({ email: address, confirm: true, cooldown: 0, notice: null });
         return;
       }
-      setError(describePasswordSignInError(caught));
+      refused.say(caught, describePasswordSignInError(caught), SIGN_IN_FAILED);
     } finally {
       setBusy(false);
     }
   }
+
+  const submit = () => void (withPassword ? signIn() : send());
+  useFailureToast(refused.failure, {
+    track: "sign-in-ways: email step failed",
+    retry: submit,
+  });
 
   if (sent) {
     return (
@@ -391,10 +411,12 @@ function EmailWays({
     );
   }
 
-  const submit = () => void (withPassword ? signIn() : send());
   return (
     <View style={styles.form}>
-      <Field label={JOIN_WORDS.emailLabel} error={withPassword ? null : error}>
+      <Field
+        label={JOIN_WORDS.emailLabel}
+        error={withPassword ? null : refused.error}
+      >
         <TextField
           value={email}
           autoFocus
@@ -406,7 +428,7 @@ function EmailWays({
           disabled={disabled || busy}
           onChangeText={(next) => {
             setEmail(next);
-            setError(null);
+            refused.clear();
           }}
           // With a password, Next moves on to it, as today's sign-in did.
           submitBehavior={withPassword ? "submit" : undefined}
@@ -416,7 +438,7 @@ function EmailWays({
         />
       </Field>
       {withPassword ? (
-        <Field label={SIGN_IN_WORDS.passwordLabel} error={error}>
+        <Field label={SIGN_IN_WORDS.passwordLabel} error={refused.error}>
           <TextField
             ref={passwordField}
             value={secret}
@@ -428,7 +450,7 @@ function EmailWays({
             disabled={disabled || busy}
             onChangeText={(next) => {
               setSecret(next);
-              setError(null);
+              refused.clear();
             }}
             onSubmitEditing={submit}
           />
@@ -480,7 +502,12 @@ function CodeStep({
     useAuthSession();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  // A wrong code is said under its boxes; anything else that failed is a
+  // toast, with what to do again.
   const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<
+    (ActionFailure & { of: "verify" | "send" }) | null
+  >(null);
   const [notice, setNotice] = useState(sent.notice);
   useEffect(() => {
     onBusy?.(busy);
@@ -491,14 +518,25 @@ function CodeStep({
     if (busy) return;
     setBusy(true);
     setError(null);
+    setFailure(null);
     try {
       await verifyEmailCode({ email: sent.email, code: value, screen });
       record?.({ step: "email-code-verified" });
       // Signed in: the session carries the screen on.
     } catch (caught) {
       const { message, wrongCode } = describeEmailCodeError(caught);
-      setError(message);
-      if (wrongCode) setCode("");
+      if (wrongCode) {
+        setError(message);
+        setCode("");
+      } else {
+        // The network or the server: the six digits stay, so Try again sends
+        // the same ones.
+        setFailure({
+          line: toastLine(EMAIL_CODE_COPY.checkFailed, message),
+          retry: true,
+          of: "verify",
+        });
+      }
     } finally {
       setBusy(false);
     }
@@ -507,6 +545,7 @@ function CodeStep({
   async function sendAgain() {
     setBusy(true);
     setError(null);
+    setFailure(null);
     try {
       if (sent.confirm) await resendConfirmation({ email: sent.email });
       else await sendEmailCode({ email: sent.email, screen });
@@ -515,11 +554,23 @@ function CodeStep({
     } catch (caught) {
       const left = emailCooldownSeconds(caught);
       if (left !== undefined) wait.restart(Math.max(1, left));
-      else setError(describeEmailSendError(caught));
+      else
+        setFailure({
+          line: toastLine(
+            EMAIL_CODE_COPY.sendFailed,
+            describeEmailSendError(caught),
+          ),
+          retry: canTryAgain(caught),
+          of: "send",
+        });
     } finally {
       setBusy(false);
     }
   }
+  useFailureToast(failure, {
+    track: "sign-in-ways: code step failed",
+    retry: () => void (failure?.of === "send" ? sendAgain() : verify(code)),
+  });
 
   const masked = maskEmail(sent.email);
   return (
@@ -543,12 +594,26 @@ function CodeStep({
         onChange={(next) => {
           setCode(next);
           setError(null);
+          setFailure(null);
         }}
         onComplete={(value) => void verify(value)}
       />
       {error ? <PanelLine tone="bad">{error}</PanelLine> : null}
+      {/* The digits a failed check left in the boxes go again from here too,
+          once the toast that offers it is closed. */}
+      {failure?.of === "verify" && !busy ? (
+        <View style={styles.quietRow}>
+          <Button
+            size="base"
+            label={SIGN_IN_WORDS.tryAgain}
+            onPress={() => void verify(code)}
+          />
+        </View>
+      ) : null}
       {wait.seconds > 0 ? (
-        <PanelLine tone="faint">{SIGN_IN_WORDS.sendAgainIn(wait.seconds)}</PanelLine>
+        <PanelLine tone="faint">
+          {SIGN_IN_WORDS.sendAgainIn(wait.seconds)}
+        </PanelLine>
       ) : (
         <View style={styles.quietRow}>
           <Button

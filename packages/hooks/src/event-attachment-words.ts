@@ -23,6 +23,6 @@ export const EVENT_ATTACHMENT_WORDS = {
   removedUnnamed: "Removed the attachment",
   tooLarge: (name: string, limit: string) => `${name} is over ${limit}`,
   wrongType: (name: string) => `${name} isn't a type Resources takes`,
-  saveFailed: "Couldn't save the attachments. Try again in a moment.",
-  attachFailed: (name: string) => `Couldn't attach ${name}`,
+  saveFailed: "Couldn't save the attachments. Your last change was undone.",
+  attachFailed: (name: string) => `Couldn't attach ${name}.`,
 } as const;

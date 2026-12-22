@@ -24,7 +24,7 @@ import { PhotoImage, type PhotoSource } from "@/lib/photo-image";
 import { color, radius, size, space, text } from "../theme";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /**
  * A message's photos and files on the phone (#7570), the twin of web's
@@ -187,7 +187,7 @@ export function openChatFile(url: string) {
   if (opening) return;
   opening = true;
   void WebBrowser.openBrowserAsync(url)
-    .catch(() => toast({ line: MESSAGE_WORDS.fileOpenFailed }))
+    .catch(() => errorToast({ line: MESSAGE_WORDS.fileOpenFailed }))
     .finally(() => {
       opening = false;
     });

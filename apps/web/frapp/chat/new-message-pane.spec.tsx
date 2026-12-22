@@ -86,8 +86,15 @@ vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: page.offline }),
 }));
 vi.mock("./emoji-picker", () => ({ EmojiPicker: () => null }));
-const toasts = vi.hoisted(() => ({ toast: vi.fn() }));
-vi.mock("../ui/toast", () => toasts);
+const toasts = vi.hoisted(() => ({
+  toast: vi.fn(),
+  errorToast: vi.fn(),
+  dismissToast: vi.fn(),
+}));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toasts.toast),
+}));
 
 const DM_SAM: ChatChannel = {
   id: "dm-sam",

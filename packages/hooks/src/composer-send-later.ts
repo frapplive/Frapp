@@ -29,9 +29,8 @@ export type ComposerSendLater = {
 };
 
 /**
- * Why a Send later didn't go, in the words said for it: what a custom
- * time's dialog or sheet says inside itself, since the line over the box
- * is under it.
+ * Rejects a Send later that didn't go, once its toast has said why, so a
+ * custom time's dialog or bubble stays open.
  */
 export class SendLaterRefused extends Error {
   constructor(line: string) {
@@ -58,8 +57,6 @@ export type ComposerSchedule = {
   at: Date;
   /** The words as typed, for a failure said after the composer has gone. */
   words: string;
-  /** Says a line over the box, or takes it down. */
-  say: (line: string | null) => void;
   /** Empties the box as the request goes: its words, picks and the files that go. */
   clear: () => void;
   /** Whether nothing was written in the box since it was cleared. */
@@ -68,10 +65,13 @@ export type ComposerSchedule = {
   restore: () => void;
   /** Lets go of what `clear` took and won't be put back (a file's preview). */
   discard?: () => void;
-  /** Whether the composer is still on screen to say a failure over its box. */
+  /** Whether the composer is still on screen, its box there to put back into. */
   shown: () => boolean;
-  /** Says a failure that lands after the composer has gone (a toast). */
-  report: (line: string) => void;
+  /**
+   * Says why it didn't go, in an error toast: a `lasting` one when it holds
+   * the message's only copy, so moving between screens never drops it.
+   */
+  report: (line: string, how: { lasting: boolean }) => void;
   /** Once it is scheduled: the files that went leave, mentions refresh. */
   scheduled: () => void;
   /** Whether the reply that went is still the one staged. */
@@ -87,10 +87,10 @@ export type ComposerSchedule = {
  * request goes, as a send's does, so words typed meanwhile aren't wiped by
  * it, and Send holds until it answers. A failure puts the words, their
  * picks and the files back into a box nobody wrote in since, and says why
- * over it; written in, the message is gone and the line says so. A failure
- * after the composer has gone (the member left the conversation or the
- * thread) is said in a toast with the words, since nothing is there to put
- * them back into. Once scheduled the files leave and the reply strip goes,
+ * in an error toast; written in, the message is gone and the toast says so.
+ * After the composer has gone (the member left the conversation or the
+ * thread) the toast carries the words, since nothing is there to put them
+ * back into. Once scheduled the files leave and the reply strip goes,
  * unless another reply was staged meanwhile.
  *
  * Rejects with {@link SendLaterRefused}, carrying the line said, whenever
@@ -100,16 +100,15 @@ export async function scheduleFromComposer(
   run: ComposerSchedule,
 ): Promise<void> {
   if (run.inFlight.current) {
-    run.say(SCHEDULE_COPY.busy);
+    run.report(SCHEDULE_COPY.busy, { lasting: false });
     throw new SendLaterRefused(SCHEDULE_COPY.busy);
   }
   if (run.refusal) {
-    run.say(run.refusal);
+    run.report(run.refusal, { lasting: false });
     throw new SendLaterRefused(run.refusal);
   }
   run.inFlight.current = true;
   run.hold(true);
-  run.say(null);
   run.clear();
   try {
     await run.sendLater.schedule({ ...run.send, at: run.at });
@@ -118,7 +117,7 @@ export async function scheduleFromComposer(
     if (!run.shown()) {
       run.discard?.();
       const line = SCHEDULE_COPY.notScheduled(detail, run.words);
-      run.report(line);
+      run.report(line, { lasting: true });
       throw new SendLaterRefused(line);
     }
     const untouched = run.untouched();
@@ -127,7 +126,7 @@ export async function scheduleFromComposer(
     const line = `${SCHEDULE_COPY.failed}. ${
       untouched ? detail : SCHEDULE_COPY.notPutBack(detail, "composer")
     }`;
-    run.say(line);
+    run.report(line, { lasting: false });
     throw new SendLaterRefused(line);
   } finally {
     run.inFlight.current = false;

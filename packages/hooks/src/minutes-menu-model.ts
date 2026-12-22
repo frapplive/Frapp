@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { errorCopy } from "./error-copy";
+import { failureLine } from "./error-copy";
 import {
   MINUTES_MENU_WORDS,
   minutesMenuEntryParts,
@@ -10,6 +10,7 @@ import {
   type MinutesMenuView,
 } from "./minutes-menu";
 import type { MeetingMinutes } from "./use-meetings";
+import type { Tell } from "./use-failure-line";
 
 /** What each app does for a row that leaves for somewhere (its own router). */
 export type MinutesMenuMoves = Record<
@@ -111,7 +112,7 @@ export function deleteMinutes(
     beforeDelete,
     onDeleted,
   }: {
-    tell: (line: string) => void;
+    tell: Tell;
     beforeDelete?: () => void;
     onDeleted: () => void;
   },
@@ -123,6 +124,6 @@ export function deleteMinutes(
       onDeleted();
     },
     onError: (error) =>
-      tell(`${MINUTES_MENU_WORDS.deleteFailed} ${errorCopy(error)}`),
+      tell(failureLine(error, MINUTES_MENU_WORDS.deleteFailed), "failed"),
   });
 }

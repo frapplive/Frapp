@@ -8,6 +8,7 @@ import { useOpenTaskOfficer } from "./open-task-officer";
 import { POSTING_PAGE_WORDS } from "./posting-page";
 import { useMemberDisplayNames } from "./use-members";
 import { useClaimOpenTask, type OpenTask } from "./use-open-tasks";
+import type { Tell } from "./use-failure-line";
 
 /**
  * Everything a posting's page does (#7840), on web's pane and the phone's
@@ -17,7 +18,7 @@ import { useClaimOpenTask, type OpenTask } from "./use-open-tasks";
  * first, so the page draws its own confirm while `askingTakeDown` is set.
  */
 export function usePostingMoves(go: {
-  say: (line: string) => void;
+  say: Tell;
   openTask: (taskId: string | null) => void;
   leave: () => void;
 }) {
@@ -41,7 +42,7 @@ export function usePostingMoves(go: {
       say(POSTING_PAGE_WORDS.takenDown(posting.title));
       leave();
     },
-    onProblem: say,
+    onProblem: (line) => say(line, "failed"),
   });
 
   return {
@@ -51,7 +52,7 @@ export function usePostingMoves(go: {
           say(TASK_VIEW_WORDS.claimed);
           openTask(claimedTaskId(data));
         },
-        onError: (error) => say(claimProblem(error)),
+        onError: (error) => say(claimProblem(error), "failed"),
       }),
     claiming: claim.isPending,
     /** Who can claim's pick, sent only when it changes anything. */

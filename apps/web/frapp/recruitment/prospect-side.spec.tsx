@@ -37,6 +37,11 @@ const state = vi.hoisted(() => ({
 
 // The details' writes come from `@repo/hooks/rush-prospect-side`, which
 // imports them by subpath: each is mocked at its own path.
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useMemberDisplayNames: () => ({
@@ -263,7 +268,7 @@ describe("ProspectSide", () => {
     expect(screen.queryByRole("button", { name: "Remove Soccer" })).toBeNull();
   });
 
-  it("says a refused claim in plain words under the row", async () => {
+  it("says a refused claim in plain words, in an error toast", async () => {
     const user = userEvent.setup();
     state.setOwner.mockImplementation(
       (_input: unknown, options: { onError: (error: unknown) => void }) =>
@@ -271,7 +276,11 @@ describe("ProspectSide", () => {
     );
     renderSide();
     await user.click(screen.getByRole("button", { name: "Claim" }));
-    expect(screen.getByRole("alert")).toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(said.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ tone: "error", line: expect.any(String) }),
+      ),
+    );
   });
 
   it("saves the follow-up's note on Enter and clears it with the X", async () => {

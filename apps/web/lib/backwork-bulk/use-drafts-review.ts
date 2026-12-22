@@ -85,7 +85,7 @@ export function useDraftsReview(allowed: boolean) {
     } catch (error) {
       toast({
         title: "Couldn't save that change",
-        description: errorCopy(error, "Check your connection and try again."),
+        description: errorCopy(error, "Nothing changed."),
         variant: "destructive",
       });
       return false;
@@ -110,7 +110,7 @@ export function useDraftsReview(allowed: boolean) {
     } catch {
       // Only the chunks that never got an answer; earlier ones already did.
       for (const id of ids) {
-        if (!answered.has(id)) failed.set(id, "Couldn't publish this one. Try again.");
+        if (!answered.has(id)) failed.set(id, "Couldn't publish this one.");
       }
     } finally {
       setPublishing(false);
@@ -136,7 +136,7 @@ export function useDraftsReview(allowed: boolean) {
     } catch {
       toast({
         title: `Couldn't delete ${draftLabel(draft)}`,
-        description: "Check your connection and try again.",
+        description: "Nothing changed.",
         variant: "destructive",
       });
     }

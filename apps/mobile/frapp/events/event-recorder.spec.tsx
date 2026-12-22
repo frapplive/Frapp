@@ -41,7 +41,7 @@ const state = vi.hoisted(() => ({
   draft: "",
   add: vi.fn(() => true),
   push: vi.fn(),
-  toast: vi.fn(() => 7),
+  toast: vi.fn<(said?: object) => number>(() => 7),
   dismissToast: vi.fn(),
   screenReader: false,
   end: vi.fn(),
@@ -156,8 +156,8 @@ vi.mock("@repo/hooks/meeting-capture", async (importOriginal) => ({
   }),
 }));
 vi.mock("../ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ui/toast")>()),
-  toast: state.toast,
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
   dismissToast: state.dismissToast,
   actionToastMillis: async () => 5000,
 }));
@@ -798,7 +798,12 @@ describe("a recording that has stopped, above the page's tabs", () => {
     state.actions = [RECORD];
     await draw("m1");
     expect(recorder.bar).toBeUndefined();
-    expect(screenText(tree!)).toContain("Notifications are off for Frapp.");
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: "Notifications are off for Frapp.",
+      }),
+    );
     await press("Open Settings");
     expect(state.run).toHaveBeenCalledWith("open_settings");
     expect(button("Record")).toBeUndefined();

@@ -9,7 +9,7 @@ import {
   useDiscordAvailability,
   useDiscordConnection,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { errorCopy, failureLine } from "@repo/hooks/error-copy";
 import { statusOf } from "@repo/api-sdk";
 import { Button } from "../../ui/button";
 import { Checkbox } from "../../ui/checkbox";
@@ -17,7 +17,7 @@ import { Face } from "../../ui/face";
 import { Group, Row } from "../../ui/row";
 import { LinkButton, SectionHeader } from "../../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../../ui/states";
-import { toast } from "../../ui/toast";
+import { errorToast } from "../../ui/toast";
 
 /**
  * Where the browser comes back to after Discord: today's address,
@@ -148,8 +148,8 @@ export function ConnectStep({
       // render in an iframe, and a popup is the thing browsers block.
       window.location.assign(url);
     } catch (error) {
-      toast({
-        line: errorCopy(
+      errorToast({
+        line: failureLine(
           error,
           "Could not start the Discord connection.",
           DISCORD_ROUTES_WRITE_FOR_MEMBERS,

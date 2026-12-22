@@ -29,7 +29,7 @@ import {
   type DmSearchMember,
   conversationTitle,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
@@ -52,7 +52,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { scrollWithin } from "../ui/scroll-within";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { Composer } from "./composer";
 import {
   keepNewMessageDraft,
@@ -299,10 +299,10 @@ export function NewMessagePane({
         if (!open.current) return;
         // The words are still in the box: nothing was sent.
         setStarting(false);
-        toast({
+        errorToast({
           line:
             picked.length === 1
-              ? errorCopy(error, NEW_MESSAGE_WORDS.startFailed)
+              ? failureLine(error, NEW_MESSAGE_WORDS.startFailed)
               : newGroupFailedBody(error, NEW_MESSAGE_WORDS.startFailed),
           track: "new-message-pane: error copy",
         });

@@ -4,7 +4,7 @@ import { selectChannelAccessOptions } from "./channel-access";
 import { groupChannelsByCategory } from "./channel-sections";
 import { compareChannelOrder } from "./channel-sidebar";
 import { isSystemChannel } from "./channel-start";
-import { errorCopy } from "./error-copy";
+import { failureLine } from "./error-copy";
 import {
   useCategories,
   useChannelAccessOptions,
@@ -16,6 +16,7 @@ import {
   useUpdateCategory,
 } from "./use-chat";
 import { usePermissionList, useViewerUserId } from "./use-user";
+import type { Tell } from "./use-failure-line";
 
 /**
  * Settings › Chapter › Chat › Channels (3F7, #7449): the chapter's channels
@@ -223,8 +224,6 @@ export function useChannelTree() {
   };
 }
 
-type Told = (line: string) => void;
-
 /**
  * New category, rename, delete and arrange, each saying how it went through
  * `tell` (the app's toast). Each answers whether it went through, so a
@@ -232,7 +231,7 @@ type Told = (line: string) => void;
  */
 export function useCategoryActions(
   categories: readonly ChapterCategoryRow[],
-  tell: Told,
+  tell: Tell,
 ) {
   const create = useCreateCategory();
   const update = useUpdateCategory();
@@ -256,7 +255,10 @@ export function useCategoryActions(
         .mutateAsync({ name, display_order: nextOrder })
         .then(() => tell(CHAPTER_CHANNELS_WORDS.created(name)))
         .catch((error: unknown) =>
-          tell(errorCopy(error, CHAPTER_CHANNELS_WORDS.createFailed)),
+          tell(
+            failureLine(error, CHAPTER_CHANNELS_WORDS.createFailed),
+            "failed",
+          ),
         );
       return true;
     },
@@ -268,7 +270,7 @@ export function useCategoryActions(
         tell(CHAPTER_CHANNELS_WORDS.renamed);
         return true;
       } catch (error) {
-        tell(errorCopy(error, CHAPTER_CHANNELS_WORDS.renameFailed));
+        tell(failureLine(error, CHAPTER_CHANNELS_WORDS.renameFailed), "failed");
         return false;
       }
     },
@@ -278,7 +280,7 @@ export function useCategoryActions(
         tell(CHAPTER_CHANNELS_WORDS.deleted(category.name));
         return true;
       } catch (error) {
-        tell(errorCopy(error, CHAPTER_CHANNELS_WORDS.deleteFailed));
+        tell(failureLine(error, CHAPTER_CHANNELS_WORDS.deleteFailed), "failed");
         return false;
       }
     },
@@ -293,7 +295,10 @@ export function useCategoryActions(
       reorder
         .mutateAsync(ids)
         .catch((error: unknown) =>
-          tell(errorCopy(error, CHAPTER_CHANNELS_WORDS.arrangeFailed)),
+          tell(
+            failureLine(error, CHAPTER_CHANNELS_WORDS.arrangeFailed),
+            "failed",
+          ),
         );
     },
   };
@@ -321,7 +326,7 @@ export function useNewChannelForm({
   canSetAccess = false,
 }: {
   categories: readonly ChapterCategoryRow[];
-  tell: Told;
+  tell: Tell;
   onDone: (channelId: string | null) => void;
   /**
    * The category it opens on: the one a channel's or a category's right
@@ -447,7 +452,10 @@ export function useNewChannelForm({
           onDone(typeof id === "string" ? id : null);
         })
         .catch((error: unknown) =>
-          tell(errorCopy(error, CHAPTER_CHANNELS_WORDS.channelFailed)),
+          tell(
+            failureLine(error, CHAPTER_CHANNELS_WORDS.channelFailed),
+            "failed",
+          ),
         );
     },
   };

@@ -5,6 +5,7 @@ import type {
   EventInput,
   TaskInput,
 } from "@repo/chat-core/dispatch";
+import { canSendAgain } from "@repo/chat-core/failed-send-notice";
 import {
   addPollOption,
   canAddPollOption,
@@ -52,7 +53,10 @@ export type CreatePosts = {
   poll: (poll: {
     content: string;
     payload: PollPayload;
-  }) => Promise<{ ok: true; warning?: string } | { ok: false; error: string }>;
+  }) => Promise<
+    | { ok: true; warning?: string }
+    | { ok: false; error: string; cause?: unknown }
+  >;
   event: (input: EventInput) => Promise<DispatchResult>;
   task: (input: TaskInput) => Promise<DispatchResult>;
   /** Find a time, inside New event. */
@@ -202,7 +206,11 @@ function PollForm({
           multiple: draft.multiple,
         }),
       );
-      if (!result.ok) return result.error || CREATE_CARD_WORDS.postFailed;
+      if (!result.ok)
+        return {
+          line: result.error || CREATE_CARD_WORDS.postFailed,
+          retry: canSendAgain(result.cause),
+        };
       // Posted, but this device couldn't finish saving it: said until
       // closed, so nobody posts it twice.
       if (result.warning)

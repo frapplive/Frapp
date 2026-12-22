@@ -17,7 +17,7 @@ import { LinkButton } from "../ui/section-header";
 import { Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { useChapterModules, usePaidWriteHold } from "./chapter-modules";
 
 /** A prospect open in Recruitment, as the page addresses it. */
@@ -45,7 +45,7 @@ export function RushSignupsCard({
   const card = useRushSignupsCard(payload, {
     recruitmentOff: modules.status === "ready" && !modules.isEnabled("rush"),
     onRefused: (line) =>
-      toast({ line, track: "rush-signups-card: claim refused" }),
+      errorToast({ line, track: "rush-signups-card: claim refused" }),
   });
   const more = card.state === "ready" ? card.more : null;
   const head = useRef<HTMLDivElement>(null);

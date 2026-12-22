@@ -27,7 +27,7 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 
 /**
@@ -209,7 +209,7 @@ function NewSemester({
   const semester = useNewSemester({
     archives,
     canPromote,
-    tell: (line) => toast({ line, track: "semester-page: line" }),
+    tell: tellAs("semester-page: line"),
     onStarted: onBack,
   });
   const { hold } = usePaidWriteHold();

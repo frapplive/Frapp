@@ -1,3 +1,4 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
@@ -39,7 +40,7 @@ import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 import { Face } from "../ui/face";
 
@@ -156,7 +157,10 @@ function SwitchRow({
   const failed = setting.failed;
   useEffect(() => {
     if (failed)
-      toast({ line: copy.saveFailed, track: "chat-screen: save failed" });
+      errorToast({
+        line: failureLine(failed, copy.saveFailed),
+        track: "chat-screen: save failed",
+      });
   }, [failed, copy.saveFailed]);
   if (!setting.ready) return null;
   return (

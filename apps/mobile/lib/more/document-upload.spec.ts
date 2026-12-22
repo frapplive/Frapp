@@ -459,7 +459,12 @@ describe("uploadDocumentPhoto", () => {
 
       await expect(
         uploadDocumentPhoto(IMAGE, { title: "", folder: null }, mutations),
-      ).resolves.toEqual({ status: "refused", reason: copy, final: true });
+      ).resolves.toEqual({
+        status: "refused",
+        reason: copy,
+        final: true,
+        retryable: false,
+      });
       expect(fs.uploadAsync).not.toHaveBeenCalled();
       expect(confirm).not.toHaveBeenCalled();
     },
@@ -493,6 +498,7 @@ describe("uploadDocumentPhoto", () => {
       status: "refused",
       reason: "Couldn't upload that file. Try again in a moment.",
       final: false,
+      retryable: true,
     });
     expect(confirm).not.toHaveBeenCalled();
   });

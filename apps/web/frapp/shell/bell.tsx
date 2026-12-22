@@ -8,7 +8,7 @@ import {
   useMemberDisplayNames,
   useNotifications,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { canTryAgain, failureLine } from "@repo/hooks/error-copy";
 import {
   NOTIFICATION_PLACE,
   groupNotificationsBySource,
@@ -48,7 +48,7 @@ import { IconButton } from "../ui/icon-button";
 import { Popover } from "../ui/popover";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { countLabel, UnreadDot } from "./count";
 import {
   CHAT_PATH,
@@ -435,6 +435,16 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
       </section>
     );
 
+  const readAll = () =>
+    markAllRead.mutate(undefined, {
+      onError: (error) =>
+        errorToast({
+          line: failureLine(error, NOTIFICATIONS_WORDS.markAllReadFailed),
+          track: "notifications: mark all read failed",
+          retry: canTryAgain(error) ? readAll : undefined,
+        }),
+    });
+
   const bellName = notificationsLabel(unreadCount);
   const allState = filter === "all" ? "on" : "off";
   const unreadState = filter === "unread" ? "on" : "off";
@@ -498,14 +508,7 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
           <span className="fr:flex-1" />
           <LinkButton
             disabled={unreadCount === 0 || markAllRead.isPending}
-            onClick={() =>
-              markAllRead.mutate(undefined, {
-                onError: (error) =>
-                  toast({
-                    line: `${NOTIFICATIONS_WORDS.markAllReadFailed} ${errorCopy(error)}`,
-                  }),
-              })
-            }
+            onClick={readAll}
             className="fr:whitespace-nowrap fr:disabled:cursor-default fr:disabled:text-text-off fr:disabled:no-underline"
           >
             {NOTIFICATIONS_WORDS.markAllRead}

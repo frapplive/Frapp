@@ -100,8 +100,8 @@ export const AGENDA_SUGGESTION_COPY = {
   refresh: "Suggest again",
   writing: "Writing suggestions…",
   refreshFailed: "Couldn't write new suggestions. Try again in a minute.",
-  addFailed: "Couldn't add that to the agenda. Try again in a moment.",
-  dismissFailed: "Couldn't dismiss that suggestion. Try again in a moment.",
+  addFailed: "Couldn't add that to the agenda.",
+  dismissFailed: "Couldn't dismiss that suggestion.",
   full: (max: number) =>
     `The agenda is full (${max} items). Remove one to add a suggestion.`,
   addLabel: (text: string) => `Add "${text}" to the agenda`,

@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import { useState, type ReactNode } from "react";
 import { BIRTHDAY_POSTS_COPY } from "@repo/hooks/chapter-tab";
 import {
@@ -67,7 +68,7 @@ import { Choice } from "../ui/segments";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, tellAs } from "../ui/toast";
 import {
   FeaturePage,
   type FeatureTabParts,
@@ -349,7 +350,7 @@ function ReportsRow({ onOpen }: { onOpen: () => void }) {
 export function ReportQueue({ channelId }: { channelId?: string } = {}) {
   const { status, setStatus, tab, statusOptions, actions } = useReportQueue({
     timeline: reportedMessageTimeline,
-    tell: (line) => toast({ line, track: "chapter-chat-page: line" }),
+    tell: tellAs("chapter-chat-page: line"),
   });
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">
@@ -791,8 +792,14 @@ function BirthdayPosts() {
                   onChange={(next) =>
                     patch
                       .mutateAsync(birthdayPostsPatch(next))
-                      .catch(() =>
-                        toast({ line: BIRTHDAY_POSTS_COPY.saveFailed }),
+                      .catch((error: unknown) =>
+                        errorToast({
+                          line: failureLine(
+                            error,
+                            BIRTHDAY_POSTS_COPY.saveFailed,
+                          ),
+                          track: "chapter-chat-page: save failed",
+                        }),
                       )
                   }
                 />

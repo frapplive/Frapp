@@ -147,7 +147,10 @@ vi.mock("@repo/hooks/kept-drafts", async (importOriginal) => ({
   useKeptDraftKeys: () => ({ draft: (form: string) => form }),
   useKeptFormDraft: () => state.kept,
 }));
-vi.mock("../ui/toast", () => ({ toast: state.toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+}));
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
 }));
@@ -900,7 +903,7 @@ describe("ProspectPane's bid and closing (R15Recruit, 3G5)", () => {
     );
     expect(state.toast).toHaveBeenCalledWith(
       expect.objectContaining({
-        line: expect.stringMatching(/^Couldn't record the acceptance\. /),
+        line: "Couldn't record the acceptance.",
       }),
     );
     expect(

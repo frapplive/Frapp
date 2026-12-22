@@ -347,12 +347,30 @@ describe("useHideSetup", () => {
   });
 
   it("says so when it couldn't be saved", async () => {
-    patch.mockResolvedValue({ error: new Error("down") });
+    patch.mockResolvedValueOnce({ error: { statusCode: 500 } });
     const notify = hide();
     await waitFor(() =>
       expect(notify).toHaveBeenCalledWith({
         line: SETUP_CHECKLIST_WORDS.hideFailed,
+        failed: true,
+        again: expect.any(Function),
       }),
     );
+    act(() => notify.mock.calls[0]![0].again());
+    await waitFor(() =>
+      expect(notify).toHaveBeenLastCalledWith(
+        expect.objectContaining({ line: SETUP_CHECKLIST_WORDS.hidden }),
+      ),
+    );
+  });
+
+  it("gives the reason, and no Try again, when it is refused", async () => {
+    patch.mockResolvedValueOnce({ error: { statusCode: 403 } });
+    const notify = hide();
+    await waitFor(() => expect(notify).toHaveBeenCalledOnce());
+    const notice = notify.mock.calls[0]![0];
+    expect(notice.failed).toBe(true);
+    expect(notice.again).toBeUndefined();
+    expect(notice.line).toMatch(/^Couldn't save that\. ./);
   });
 });

@@ -36,7 +36,7 @@ import {
   useViewerUserId,
   type DmSearchMember,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
@@ -60,7 +60,7 @@ import { Header, TitleMark } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { Composer, type ComposerSend } from "./composer";
 import {
   type ListedConversation,
@@ -270,10 +270,10 @@ export function NewMessageScreen() {
         // The words are still in the box: nothing was sent.
         startingNow.current = false;
         setStarting(false);
-        toast({
+        errorToast({
           line:
             picked.length === 1
-              ? errorCopy(error, NEW_MESSAGE_WORDS.startFailed)
+              ? failureLine(error, NEW_MESSAGE_WORDS.startFailed)
               : newGroupFailedBody(error, NEW_MESSAGE_WORDS.startFailed),
           track: "new-message-screen: error copy",
         });

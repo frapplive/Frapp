@@ -18,6 +18,11 @@ const state = vi.hoisted(() => ({
   assign: vi.fn(),
 }));
 
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useMySchools: () => ({ ...state.schools, refetch: vi.fn() }),
@@ -29,6 +34,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useConfirmSchoolVerification: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock("next/navigation", () => ({
+  // The Window's Toaster reads it.
+  usePathname: () => null,
   useRouter: () => ({ push: state.push }),
 }));
 vi.mock("@/lib/auth/select-chapter", () => ({
@@ -184,11 +191,14 @@ describe("Start a council", () => {
     await pick("Your title", "President");
     await userEvent.click(screen.getByRole("checkbox"));
     await userEvent.click(startButton());
-    expect(
-      await screen.findByText(
-        "RPI IFC is set up, but it didn't open. Try again.",
+    await vi.waitFor(() =>
+      expect(said.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tone: "error",
+          line: "RPI IFC is set up, but it didn't open.",
+        }),
       ),
-    ).toBeInTheDocument();
+    );
     await userEvent.click(screen.getByRole("button", { name: "Open RPI IFC" }));
     expect(state.create).toHaveBeenCalledTimes(1);
     expect(state.select).toHaveBeenCalledTimes(2);

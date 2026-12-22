@@ -21,13 +21,16 @@ const state = vi.hoisted(() => ({
 const toast = vi.hoisted(() => vi.fn());
 const reportsModule = vi.hoisted(() => ({
   on: true,
-  set: vi.fn(() => Promise.resolve(true)),
+  set: vi.fn((): Promise<unknown> => Promise.resolve(null)),
 }));
 
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@/frapp/ui/toast", () => ({ toast }));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@repo/hooks/use-feature-module", () => ({
   useFeatureModule: () => ({
     ready: true,

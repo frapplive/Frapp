@@ -3,7 +3,6 @@
 import { useState } from "react";
 import {
   INTELLIGENCE_PAGE_WORDS,
-  errorCopy,
   isSettingListed,
   settingEntryById,
   settingNewWebPath,
@@ -12,6 +11,7 @@ import {
   useCurrentChapter,
   useFrappAiChoice,
   type SettingsPagesContext,
+  failureLine,
 } from "@repo/hooks";
 import { useDeleteAllAskConversations } from "@repo/hooks/use-ask-history";
 import {
@@ -32,7 +32,7 @@ import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 
 /**
@@ -101,8 +101,11 @@ export function IntelligencePage({
     try {
       const yes = await meet.ensureConsent();
       if (yes) toast({ line: FRAPP_AI_COPY.turnedOn });
-    } catch {
-      toast({ line: FRAPP_AI_COPY.saveFailed });
+    } catch (error) {
+      errorToast({
+        line: failureLine(error, FRAPP_AI_COPY.saveFailed),
+        track: "intelligence-page: save failed",
+      });
     }
   }
 
@@ -111,7 +114,9 @@ export function IntelligencePage({
       await choice.notNow();
       toast({ line: FRAPP_AI_COPY.turnedOff });
     } catch (error) {
-      toast({ line: `${FRAPP_AI_COPY.turnOffFailed}. ${errorCopy(error)}` });
+      errorToast({
+        line: failureLine(error, FRAPP_AI_COPY.turnOffFailed),
+      });
     }
   }
 
@@ -174,7 +179,11 @@ function DeleteHistoryRow() {
           line: INTELLIGENCE_PAGE_WORDS.deleted(count),
           track: "intelligence-page: deleted",
         }),
-      onError: () => toast({ line: INTELLIGENCE_PAGE_WORDS.deleteFailed }),
+      onError: (error) =>
+        errorToast({
+          line: failureLine(error, INTELLIGENCE_PAGE_WORDS.deleteFailed),
+          track: "intelligence-page: delete failed",
+        }),
     });
   };
   return (

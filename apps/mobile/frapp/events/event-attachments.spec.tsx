@@ -101,7 +101,7 @@ vi.mock("../chat/chapter-modules", () => ({
 }));
 vi.mock("../ui/toast", async (original) => ({
   ...(await original<typeof import("../ui/toast")>()),
-  toast: state.toast,
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));
 
 import * as WebBrowser from "expo-web-browser";

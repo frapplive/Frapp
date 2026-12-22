@@ -13,15 +13,18 @@ import {
   tooShortRefusal,
 } from "@repo/validation";
 import {
+  canRetryUpload,
   canTryAgain,
   describeLoadFailure,
   errorCopy,
+  failureLine,
   LOAD_FAILURE_SERVER_COPY,
   LOAD_FAILURE_SIGN_IN_COPY,
   MemberFacingError,
   TRY_AGAIN,
 } from "./error-copy";
 import { SignedUploadError } from "./put-signed-upload";
+import { ResumableUploadError } from "./resumable-upload";
 
 const FALLBACK = "The event wasn't saved. Try again in a moment.";
 
@@ -213,7 +216,7 @@ describe("errorCopy", () => {
 
   it("says what the status means where it means the same everywhere", () => {
     expect(errorCopy(nest(403, "Forbidden resource"), FALLBACK)).toBe(
-      "Your role can't do this. Ask an officer if you need it.",
+      "Your role can't do this.",
     );
     expect(
       errorCopy(
@@ -222,7 +225,7 @@ describe("errorCopy", () => {
       ),
     ).not.toMatch(/events:create/);
     expect(errorCopy(nest(404, "Event not found"), FALLBACK)).toBe(
-      "It may have been deleted. Refresh and try again.",
+      "It may have been deleted.",
     );
     expect(errorCopy({ statusCode: 429 }, FALLBACK)).toMatch(/Wait a minute/);
   });
@@ -241,10 +244,10 @@ describe("errorCopy", () => {
 
   it("tells a dropped connection apart from a bug", () => {
     expect(errorCopy(new TypeError("Failed to fetch"), FALLBACK)).toMatch(
-      /Check your connection/,
+      /^No connection\.$/,
     );
     expect(errorCopy(new TypeError("Network request failed"))).toMatch(
-      /Check your connection/,
+      /^No connection\.$/,
     );
     expect(
       errorCopy(
@@ -348,6 +351,34 @@ describe("a busy server's 429", () => {
   });
 });
 
+describe("canRetryUpload (#8544)", () => {
+  it.each([
+    ["the throttler's 429", nest(429, STATUS_ERROR_COPY[429]!)],
+    ["a 5xx", nest(503, "Service Unavailable")],
+    ["a dropped connection", new TypeError("Failed to fetch")],
+    ["the phone's own upload error", new Error("The connection was lost.")],
+    ["a spent link", new SignedUploadError(400, "x")],
+    ["the bucket failing", new SignedUploadError(500, "x")],
+    ["a video that lost its connection", new ResumableUploadError("network")],
+  ])("tries again after %s", (_, error) => {
+    expect(canRetryUpload(error)).toBe(true);
+  });
+
+  it.each([
+    ["a member who can't post here", nest(403, "Forbidden")],
+    ["a file the API refuses", nest(400, "File type not allowed")],
+    ["a file the bucket finds too large", new SignedUploadError(413, "x")],
+    ["a type the bucket refuses", new SignedUploadError(415, "x")],
+    [
+      "a video the bucket finds too large",
+      new ResumableUploadError("too_large"),
+    ],
+    ["an error written for members", new MemberFacingError("No.")],
+  ])("doesn't after %s", (_, error) => {
+    expect(canRetryUpload(error)).toBe(false);
+  });
+});
+
 describe("describeLoadFailure", () => {
   it("says offline when no response came back", () => {
     expect(describeLoadFailure(new TypeError("Failed to fetch"))).toBe(
@@ -446,5 +477,19 @@ describe("canTryAgain", () => {
     expect(
       canTryAgain(new Error("fetch failed: The operation was aborted.")),
     ).toBe(false);
+  });
+});
+
+describe("failureLine (#8544)", () => {
+  const what = "Couldn't save the event.";
+
+  it("says what failed, then why", () => {
+    expect(failureLine(new TypeError("Failed to fetch"), what)).toBe(
+      "Couldn't save the event. No connection.",
+    );
+  });
+
+  it("says what failed alone when there is no reason a member could use", () => {
+    expect(failureLine({ statusCode: 500 }, what)).toBe(what);
   });
 });

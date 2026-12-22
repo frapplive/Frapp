@@ -18,6 +18,11 @@ const state = vi.hoisted(() => ({
   street: {} as Record<string, unknown>,
 }));
 
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("@repo/hooks", async () => {
   const actual =
     await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
@@ -129,8 +134,13 @@ describe("the phone's chapter list, Your chapters (#6562, #6564)", () => {
     await press.press("Open Northfield");
     expect(router.replace).not.toHaveBeenCalled();
     expect(state.chapters.refetch).toHaveBeenCalledTimes(1);
-    expect(screenText(tree!)).toContain(CHOOSE_CHAPTER_WORDS.refused);
-    expect(screenText(tree!)).not.toContain(CHOOSE_CHAPTER_WORDS.failed);
+    expect(said.toast).toHaveBeenCalledOnce();
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: CHOOSE_CHAPTER_WORDS.refused,
+      }),
+    );
   });
 
   it("signs out, even while a switch is still on its way", async () => {
@@ -153,7 +163,12 @@ describe("the phone's chapter list, Your chapters (#6562, #6564)", () => {
     await press.press("Open Northfield");
     expect(router.replace).not.toHaveBeenCalled();
     expect(state.chapters.refetch).not.toHaveBeenCalled();
-    expect(screenText(tree!)).toContain(CHOOSE_CHAPTER_WORDS.failed);
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: CHOOSE_CHAPTER_WORDS.failed,
+      }),
+    );
   });
 
   it("Join another chapter opens joining", async () => {

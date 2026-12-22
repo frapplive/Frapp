@@ -1,16 +1,21 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { CHANNELS_HOME_WORDS, TOAST_UNDO_WORD } from "@repo/validation";
-import { errorCopy } from "./error-copy";
-import { useNeedsYouWrites, type NeedsYouNotice } from "./needs-you-writes";
+import {
+  CHANNELS_HOME_WORDS,
+  REMINDER_WORDS,
+  TOAST_UNDO_WORD,
+} from "@repo/validation";
+import { failureLine } from "./error-copy";
+import { useNeedsYouWrites } from "./needs-you-writes";
 import { createHookWrapper } from "./test-utils";
+import type { Notice } from "./use-failure-line";
 import { reminderSetDescription } from "./use-message-reminders";
 
 function setup(answer: { error?: unknown } = {}) {
   const put = vi.fn().mockResolvedValue(answer);
   const remove = vi.fn().mockResolvedValue(answer);
-  const said: NeedsYouNotice[] = [];
-  const notify = (notice: NeedsYouNotice) => void said.push(notice);
+  const said: Notice[] = [];
+  const notify = (notice: Notice) => void said.push(notice);
   const { result } = renderHook(() => useNeedsYouWrites(notify), {
     wrapper: createHookWrapper({
       client: { PUT: put, DELETE: remove },
@@ -55,14 +60,16 @@ describe("useNeedsYouWrites (#8301)", () => {
   });
 
   it("says so when a hide or a clear couldn't be saved", async () => {
-    const { writes, said } = setup({ error: new Error("down") });
+    const error = new Error("down");
+    const { writes, said } = setup({ error });
     act(() => writes().hide(poll));
     await waitFor(() => expect(said).toHaveLength(1));
     act(() => writes().clear("contract"));
     await waitFor(() => expect(said).toHaveLength(2));
+    const line = failureLine(error, CHANNELS_HOME_WORDS.failed);
     expect(said).toEqual([
-      { line: CHANNELS_HOME_WORDS.failed },
-      { line: CHANNELS_HOME_WORDS.failed },
+      { line, failed: true },
+      { line, failed: true },
     ]);
   });
 
@@ -71,15 +78,15 @@ describe("useNeedsYouWrites (#8301)", () => {
     const set = setup();
     act(() => set.writes().remind("contract", at));
     await waitFor(() =>
-      expect(set.said).toEqual([
-        { line: reminderSetDescription(at), track: "Reminder set" },
-      ]),
+      expect(set.said).toEqual([{ line: reminderSetDescription(at) }]),
     );
     const error = new Error("down");
     const refused = setup({ error });
     act(() => refused.writes().remind("contract", at));
     await waitFor(() =>
-      expect(refused.said).toEqual([{ line: errorCopy(error) }]),
+      expect(refused.said).toEqual([
+        { line: failureLine(error, REMINDER_WORDS.failed), failed: true },
+      ]),
     );
   });
 });

@@ -20,6 +20,7 @@ import {
   toExportRelativePath,
 } from "./export-preamble";
 import type { StagedChannel, StagedExport } from "./staged";
+import type { Tell } from "../use-failure-line";
 
 /** How many PUTs run at once. Enough to saturate a link, few enough to watch. */
 export const UPLOAD_CONCURRENCY = 4;
@@ -90,7 +91,7 @@ export interface ExportUploadProgress {
   /** How many files the run never sent, because it stopped early. */
   unattempted: (count: number) => void;
   /** A line to toast. */
-  tell: (line: string) => void;
+  tell: Tell;
 }
 
 type PickedFile = File & { webkitRelativePath?: string };
@@ -294,7 +295,7 @@ export async function uploadDiscordExport({
   // fail — control then leaves for the caller's catch, and this would never be
   // shown. The step also keeps it in state, so it outlives the toast.
   progress.unattempted(pending.length - attempted);
-  if (mintFailureReason) progress.tell(mintFailureReason);
+  if (mintFailureReason) progress.tell(mintFailureReason, "failed");
 
   // Chunked, because the API caps this at 500 paths. An unbatched call on a
   // real archive is a 400 that leaves every file unconfirmed.

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, type ReactNode } from "react";
 import { sharedDocumentCard } from "@repo/hooks/composer-form-cards";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   UPLOAD_WORDS,
   fileMenu,
@@ -39,7 +39,7 @@ import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import type { MenuEntry } from "../ui/menu";
 import { toastLine } from "../root/toast-bridge";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { copyPageLink, useDownloadFile } from "./file-jobs";
 import { ResourceDetails } from "./resource-details";
 import {
@@ -147,7 +147,7 @@ export function useResourceMenu(
     if (versioning.current) return;
     const inspected = inspectDocumentFile(file);
     if (!inspected.ok) {
-      toast({
+      errorToast({
         line: toastLine(UPLOAD_WORDS.cantNewVersion, inspected.description),
         track: "resource-menu: toast line",
       });
@@ -174,11 +174,10 @@ export function useResourceMenu(
       });
       toast({ line: UPLOAD_WORDS.newVersionDone });
     } catch (error) {
-      toast({
-        line: toastLine(
-          UPLOAD_WORDS.cantNewVersion,
-          errorCopy(error, undefined, { serverWritesForMembers: true }),
-        ),
+      errorToast({
+        line: failureLine(error, UPLOAD_WORDS.cantNewVersion, {
+          serverWritesForMembers: true,
+        }),
       });
     } finally {
       versioning.current = false;

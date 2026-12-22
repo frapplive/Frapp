@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
+  failureLine,
   shownNeedsYou,
   SIDEBAR_SAVE_FAILED_LINE,
   useNeedsYou,
@@ -19,7 +20,7 @@ import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { Symbol, type SymbolName } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, tellNoticeAs } from "../ui/toast";
 import { WhenMenu, type WhenStep } from "../ui/when-menu";
 import { useHomeReads } from "./use-home-reads";
 import { REMIND_TIMES } from "./when-times";
@@ -36,8 +37,15 @@ const KIND: Record<NeedsYouRow["kind"], { symbol: SymbolName; track: string }> =
   };
 
 const SAVE_FAILED = {
-  onError: () => toast({ line: SIDEBAR_SAVE_FAILED_LINE }),
+  onError: (error: unknown) =>
+    errorToast({
+      line: failureLine(error, SIDEBAR_SAVE_FAILED_LINE),
+      track: "needs-you: sidebar save failed line",
+    }),
 };
+
+/** What a row's own actions say, or why one failed. */
+const sayWrite = tellNoticeAs("needs-you: line");
 
 /** Where a row opens; `null` for a reminder in a channel they have left. */
 function pathOf(row: NeedsYouRow): string | null {
@@ -67,7 +75,7 @@ export function NeedsYou({
   const list = useNeedsYou({ tasks: useHomeReads().tasks });
   const folded = useSidebarPreferences().collapsed.has("needs-you");
   const fold = useSetSidebarSectionCollapsed(SAVE_FAILED);
-  const writes = useNeedsYouWrites(toast);
+  const writes = useNeedsYouWrites(sayWrite);
   const [all, setAll] = useState(false);
   const [ahead, setAhead] = useState(false);
   // Remind me later: the reminder it is for, and the row its times open by.

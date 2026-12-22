@@ -6,10 +6,9 @@ import {
   selectForcedDownloadUrl,
   useDocumentDownloadUrl,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
-import { toastLine } from "../root/toast-bridge";
+import { failureLine } from "@repo/hooks/error-copy";
 import { copyText } from "../ui/copy";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /**
  * What a file's menu does wherever the file is listed: Resources' own menu
@@ -41,7 +40,7 @@ export function useDownloadFile(): (id: string) => void {
         // which opens instead (`chapter-docs.md` § Two links).
         const url = selectForcedDownloadUrl(read) ?? selectDownloadUrl(read);
         if (!url) {
-          toast({ line: RESOURCES_WORDS.cantDownload });
+          errorToast({ line: RESOURCES_WORDS.cantDownload });
           return;
         }
         const link = document.createElement("a");
@@ -50,9 +49,7 @@ export function useDownloadFile(): (id: string) => void {
         link.click();
       },
       (error: unknown) =>
-        toast({
-          line: toastLine(RESOURCES_WORDS.cantDownload, errorCopy(error)),
-        }),
+        errorToast({ line: failureLine(error, RESOURCES_WORDS.cantDownload) }),
     );
   };
 }

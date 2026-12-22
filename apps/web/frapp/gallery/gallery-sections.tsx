@@ -39,7 +39,7 @@ import {
 import { StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
 import { LockedValue, ViewOnly } from "../ui/locked";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 import { CONTRAST_EXEMPT, CONTRAST_PAIRS, pairRatio } from "./contrast-pairs";
 import { LONG_META, LONG_NAME, PEOPLE, Sample, Samples } from "./gallery-kit";
@@ -1226,6 +1226,31 @@ function Toasts() {
           }
         >
           Move
+        </Button>
+      </Sample>
+      <Sample label="an error that can be tried again">
+        <Button
+          size="small"
+          onClick={() =>
+            errorToast({
+              line: "Couldn't forward. You're offline.",
+              retry: () => toast({ line: "Forwarded" }),
+            })
+          }
+        >
+          Forward
+        </Button>
+      </Sample>
+      <Sample label="an error that can't">
+        <Button
+          size="small"
+          onClick={() =>
+            errorToast({
+              line: "Couldn't forward. That message was deleted.",
+            })
+          }
+        >
+          Forward a deleted message
         </Button>
       </Sample>
     </Samples>

@@ -135,20 +135,34 @@ export function useAskPhotos() {
       },
     );
   };
+  const failed = chips.filter((chip) => chip.status === "failed");
+  const retry = (key: string) => {
+    if (!jobs.current.has(key)) return;
+    patch(key, { status: "uploading" });
+    run(key);
+  };
   return {
     chips,
     full,
+    /** A photo that didn't go up, for the error toast; its chip keeps its mark. */
+    failure:
+      failed.length > 0
+        ? { line: ASK_ATTACH_COPY.photoFailed, retry: true }
+        : null,
+    /** Tries every photo that didn't go up again. */
+    retryFailed: () => failed.forEach((chip) => retry(chip.key)),
     /** How many more one question takes. */
     room: Math.max(0, ASK_PHOTOS_MAX - chips.length),
     /**
      * Why Send waits on the photos, or null: one still going up, or one
      * that didn't (its chip says so too).
      */
-    unmet: chips.some((chip) => chip.status === "failed")
-      ? ASK_ATTACH_COPY.photoNotUp
-      : chips.some((chip) => chip.status === "uploading")
-        ? ASK_ATTACH_COPY.photoUploading
-        : null,
+    unmet:
+      failed.length > 0
+        ? ASK_ATTACH_COPY.photoNotUp
+        : chips.some((chip) => chip.status === "uploading")
+          ? ASK_ATTACH_COPY.photoUploading
+          : null,
     /**
      * Put a picked photo on the field, drawn from `url` at once, and run its
      * upload, which resolves the path to send it by. Returns the chip's key,
@@ -166,11 +180,7 @@ export function useAskPhotos() {
       return key;
     },
     /** A photo that didn't go up, tried again (the phone's tap on it). */
-    retry: (key: string) => {
-      if (!jobs.current.has(key)) return;
-      patch(key, { status: "uploading" });
-      run(key);
-    },
+    retry,
     remove: (key: string) => {
       jobs.current.delete(key);
       tries.current.delete(key);
