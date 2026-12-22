@@ -13,6 +13,8 @@ import type {
   ChapterDocumentFolderInsideResult,
 } from '#domain/entities/chapter-document.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { readOnceShared } from '../request-reads';
+import { sharedReadKeys } from '../shared-read-keys';
 import { fetchAllById } from '../supabase.utils';
 
 /** Rows per page for the paged read; a request size, not the server's cap. */
@@ -75,21 +77,23 @@ export class SupabaseChapterDocumentFolderRepository implements IChapterDocument
     return data;
   }
 
-  async findRestrictedLists(
+  findRestrictedLists(
     chapterId: string,
   ): Promise<Pick<ChapterDocumentFolder, 'name' | 'who_can_see'>[]> {
-    return fetchAllById((after, withCount) => {
-      let query = this.supabase
-        .from('chapter_document_folders')
-        .select(
-          'id, name, who_can_see',
-          withCount ? { count: 'exact' } : undefined,
-        )
-        .eq('chapter_id', chapterId)
-        .not('who_can_see', 'is', null);
-      if (after !== null) query = query.gt('id', after);
-      return query.order('id', { ascending: true }).limit(PAGE_SIZE);
-    });
+    return readOnceShared(sharedReadKeys.restrictedFolders(chapterId), () =>
+      fetchAllById((after, withCount) => {
+        let query = this.supabase
+          .from('chapter_document_folders')
+          .select(
+            'id, name, who_can_see',
+            withCount ? { count: 'exact' } : undefined,
+          )
+          .eq('chapter_id', chapterId)
+          .not('who_can_see', 'is', null);
+        if (after !== null) query = query.gt('id', after);
+        return query.order('id', { ascending: true }).limit(PAGE_SIZE);
+      }),
+    );
   }
 
   async findByName(

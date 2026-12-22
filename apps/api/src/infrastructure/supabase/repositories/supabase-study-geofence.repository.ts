@@ -8,6 +8,8 @@ import type {
 import type { IStudyGeofenceRepository } from '#domain/repositories/study.repository.interface';
 import type { StudyGeofence } from '#domain/entities/study.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { readOnceShared } from '../request-reads';
+import { sharedReadKeys } from '../shared-read-keys';
 
 @Injectable()
 export class SupabaseStudyGeofenceRepository implements IStudyGeofenceRepository {
@@ -27,14 +29,16 @@ export class SupabaseStudyGeofenceRepository implements IStudyGeofenceRepository
     return data;
   }
 
-  async findByChapter(chapterId: string): Promise<StudyGeofence[]> {
-    const { data, error } = await this.supabase
-      .from('study_geofences')
-      .select('*')
-      .eq('chapter_id', chapterId)
-      .order('created_at', { ascending: false });
-    if (error) throw new SupabaseQueryError(error);
-    return data || [];
+  findByChapter(chapterId: string): Promise<StudyGeofence[]> {
+    return readOnceShared(sharedReadKeys.geofences(chapterId), async () => {
+      const { data, error } = await this.supabase
+        .from('study_geofences')
+        .select('*')
+        .eq('chapter_id', chapterId)
+        .order('created_at', { ascending: false });
+      if (error) throw new SupabaseQueryError(error);
+      return data || [];
+    });
   }
 
   async create(data: TablesInsert<'study_geofences'>): Promise<StudyGeofence> {
