@@ -278,7 +278,10 @@ const PREVIEW_PREFIX_REDIRECTS = [
  * addresses. `/` stays the proxy's.
  */
 export function flipRedirects() {
-  return [...flipMapRedirects(), ...PREVIEW_PREFIX_REDIRECTS];
+  return [
+    ...flipMapRedirects(),
+    ...PREVIEW_PREFIX_REDIRECTS,
+  ];
 }
 
 function flipMapRedirects() {

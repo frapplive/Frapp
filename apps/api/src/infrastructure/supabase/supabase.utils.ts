@@ -80,9 +80,8 @@ export type PageReader<T> = (
 ) => PromiseLike<PagedQueryResult<T> & { count?: number | null }>;
 
 /**
- * Runaway guard for {@link fetchAllPages}. Far above any legitimate read here —
- * the largest is a Discord import manifest — so crossing it means the backend
- * is not honouring the window, not that a chapter got big.
+ * Runaway guard for {@link fetchAllPages}. Far above any legitimate read here,
+ * so crossing it means the backend is not honouring the window, not that a chapter got big.
  */
 const MAX_PAGED_ROWS = 1_000_000;
 

@@ -176,7 +176,7 @@ const NOTIFIED_FAILURES: ReadonlySet<MeetingDraftFailure> = new Set([
  * The notice to the officer who asked for a draft, once it is in the minutes
  * or has stopped (`meetings.md` § Drafting from notes; Paul, 2026-11-19: the
  * page says they can leave, so they need to hear). It names the meeting and
- * never a word of the minutes. `admin`, like "Discord import finished": it
+ * never a word of the minutes. `admin`: it
  * answers a job they started, so it has no switch. NORMAL, so quiet hours
  * hold. It opens the minutes, as "Minutes posted" does.
  */

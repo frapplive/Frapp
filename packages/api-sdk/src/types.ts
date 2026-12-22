@@ -11127,7 +11127,7 @@ export interface components {
             chapter_id: string;
             /**
              * Format: uuid
-             * @description Null once the reported message was hard-deleted (a channel delete, or the Discord import purge). The report outlives it; the reported_* fields are the evidence.
+             * @description Null once the reported message was hard-deleted (a channel delete). The report outlives it; the reported_* fields are the evidence.
              */
             message_id: string | null;
             /**
@@ -11176,7 +11176,7 @@ export interface components {
             chapter_id: string;
             /**
              * Format: uuid
-             * @description Null once the reported message was hard-deleted (a channel delete, or the Discord import purge). The report outlives it; the reported_* fields are the evidence.
+             * @description Null once the reported message was hard-deleted (a channel delete). The report outlives it; the reported_* fields are the evidence.
              */
             message_id: string | null;
             /**

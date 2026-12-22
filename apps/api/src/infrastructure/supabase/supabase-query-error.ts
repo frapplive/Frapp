@@ -30,9 +30,8 @@ export interface PostgrestErrorRecord {
  * `supabase-query-error-throws.spec.ts` keeps that idiom from coming back.
  *
  * - **The message** is `code: message: hint`, built by the same
- *   `describeThrownRecord` `toReportableError` uses, so a log line, a Sentry
- *   title and the text a Discord import persists for its admin read exactly
- *   as they did when the normalizer built them.
+ *   `describeThrownRecord` `toReportableError` uses, so a log line and a Sentry
+ *   title read exactly as they did when the normalizer built them.
  * - **`code` and `hint`** stay on as fields, so a caller that branches on the
  *   SQLSTATE (`isUniqueViolation`, `isForeignKeyViolation`) works on the
  *   caught error as it did on the raw object.

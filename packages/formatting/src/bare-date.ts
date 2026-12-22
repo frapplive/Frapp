@@ -68,7 +68,9 @@ export function parseInstantOrBareLocalNoon(value: string): Date | null {
  * chat hours card's "logged 2h on November 4, 2026", where web's and mobile's
  * cards must read the same.
  */
-export function formatBareDateMedium(value: string | null | undefined): string {
+export function formatBareDateMedium(
+  value: string | null | undefined,
+): string {
   return formatParsed(value, {
     month: "long",
     day: "numeric",
@@ -85,7 +87,9 @@ export function formatBareDateMedium(value: string | null | undefined): string {
  * Documents' and chat search's custom range (`dateFilterLabel`), where the
  * stored `YYYY-MM-DD` would read as a database value.
  */
-export function formatBareDateShort(value: string | null | undefined): string {
+export function formatBareDateShort(
+  value: string | null | undefined,
+): string {
   return formatParsed(value, {
     month: "short",
     day: "numeric",

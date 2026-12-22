@@ -145,9 +145,6 @@ const TIMEOUT_BY_ROUTE: Readonly<Record<string, number>> = {
   "POST /v1/ai/away-summary": REQUEST_TIMEOUT_MS.model,
   // Copies the whole file out of Google Drive before it answers.
   "POST /v1/google-drive-links": REQUEST_TIMEOUT_MS.model,
-  // Walks the guild's channels and their threads through Discord's REST API
-  // (rate-limited) before it answers.
-  "POST /v1/discord-imports/{id}/discover": REQUEST_TIMEOUT_MS.model,
 };
 
 /** The limit {@link REQUEST_TIMEOUT_MS} sets for one request. */

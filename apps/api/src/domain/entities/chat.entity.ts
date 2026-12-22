@@ -152,9 +152,8 @@ export interface ChatChannel {
    */
   type: ChannelType;
   /**
-   * The gate before #3722. Read by nothing in the API for access; kept for one
-   * release because the Discord importer still writes it (a trigger turns it
-   * into lists) and shipped clients receive it. Dropped in #4286.
+   * The gate before #3722. Read by nothing in the API for access; kept
+   * because shipped clients receive it. Dropped in #4286.
    */
   required_permissions: string[] | null;
   member_ids: string[] | null;
@@ -651,14 +650,9 @@ export interface ChatMessageAttachment {
    */
   duration_seconds: number | null;
   /**
-   * Source-system URL, reserved and **never populated by the Discord importer**.
-   *
-   * The idea was a retry handle for a partial media fetch. The importer does not
-   * fetch: the admin's browser uploads the export's media directly, and
-   * `discord_import_files` maps each export-relative path to the object it
-   * became — so "retry" is "re-upload and re-run", which that table already
-   * expresses. Storing a Discord CDN link instead would be a private-bucket
-   * bypass with an expiry baked in.
+   * Source-system URL, reserved and **never populated**, by the Discord import
+   * either: a Discord CDN link would be a private-bucket bypass with an expiry
+   * baked in.
    *
    * It is also stripped by the attachment repository on the way out — see
    * `stripAttachmentRow` there — so it cannot reach a client whatever a future

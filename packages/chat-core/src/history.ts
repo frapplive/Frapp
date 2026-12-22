@@ -108,7 +108,8 @@ export type FetchHistoryPage = (
 
 /**
  * What a read throws when the server holds no message by its `since` id in
- * that channel (#2807): one hard-deleted since the client stored it, or another channel's message. Told apart from the
+ * that channel (#2807): one hard-deleted since the client stored it, or
+ * another channel's message. Told apart from the
  * route's other 404, a channel the viewer can't read, by its code, so a
  * caller can drop the id and read the newest page instead.
  */
@@ -260,7 +261,8 @@ export async function readNewestPage(
   // A thread with nothing cached is being opened (#7465); a refetch of one
   // that holds rows is a catch-up, read on its own route.
   const opening =
-    options?.opening ?? !queryClient.getQueryData(chatMessagesKey(channelId));
+    options?.opening ??
+    !queryClient.getQueryData(chatMessagesKey(channelId));
   const { rows, actions } = await fetchPage(
     channelId,
     { limit: FIRST_PAGE_LIMIT },
