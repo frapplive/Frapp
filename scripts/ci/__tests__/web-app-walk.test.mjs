@@ -16,7 +16,7 @@ import { CI_CHECKS } from "../lib/required-checks.mjs";
 // on the changes that can break what it walks.
 
 const CI_YML = join(WORKFLOW_DIR, "ci.yml");
-const STACK = fileURLToPath(new URL("../web-walk-stack.sh", import.meta.url));
+const WALK = fileURLToPath(new URL("../web-walk.sh", import.meta.url));
 const JOB = "web-app-walk";
 
 /** A step's one-line `run:` command, or "" when it has none. */
@@ -25,16 +25,21 @@ const command = (step) => /^\s*(?:- )?run:\s*(\S.*)$/m.exec(step.body)?.[1].trim
 describe(`${JOB}: the app walked on a real stack`, () => {
   const job = workflowJobs(CI_YML).find((j) => j.jobId === JOB);
   const steps = workflowSteps(CI_YML).filter((step) => step.jobId === JOB);
-  const walk = steps.filter((step) => /web-walk-stack\.sh/.test(command(step)));
+  const running = (line) => steps.filter((step) => command(step) === line);
+  const stack = running("bash scripts/ci/web-walk-stack.sh");
+  const walk = running("bash scripts/ci/web-walk.sh app-walk");
+  const budget = running("bash scripts/ci/web-walk.sh request-budget");
 
   it("is a required check that can fail", () => {
     assert.ok(job, `${JOB} job not found`);
     assert.ok(CI_CHECKS.includes(JOB), `${JOB} is a required check`);
     assert.doesNotMatch(String(job.keys.get("continue-on-error") ?? ""), /true/);
-    assert.equal(walk.length, 1, "one step runs the walk");
-    assert.equal(command(walk[0]), "bash scripts/ci/web-walk-stack.sh app-walk");
-    assert.equal(walk[0].if, null, "the walk runs whenever the job does");
-    assert.doesNotMatch(walk[0].body, /continue-on-error/);
+    for (const [step, name] of [[stack, "brings up the stack"], [walk, "runs the walk"]]) {
+      assert.equal(step.length, 1, `one step ${name}`);
+      assert.equal(step[0].if, null, `the step that ${name} runs whenever the job does`);
+      assert.doesNotMatch(step[0].body, /continue-on-error/);
+    }
+    assert.ok(steps.indexOf(stack[0]) < steps.indexOf(walk[0]), "the stack comes first");
   });
 
   it("runs on a web change and on an API change, the two halves of what it walks", () => {
@@ -44,18 +49,24 @@ describe(`${JOB}: the app walked on a real stack`, () => {
     );
   });
 
-  it("leaves the counts to the advisory walk, on the same stack", () => {
-    const budget = workflowSteps(CI_YML).filter(
-      (step) => step.jobId === "web-request-budget" && /web-walk-stack\.sh/.test(command(step)),
-    );
+  // The counts still differ by one between runs (#7901), so they never
+  // decide this required job. After the walk, so a count is read only on an app
+  // that works, and nothing the budget walk does can reach the walk that blocks.
+  it("leaves the counts to an advisory step after the walk, on web changes, and bounds it", () => {
     assert.equal(budget.length, 1);
-    assert.equal(command(budget[0]), "bash scripts/ci/web-walk-stack.sh request-budget");
-    assert.ok(!CI_CHECKS.includes("web-request-budget"), "its counts still differ by one between runs (#7901)");
+    assert.ok(steps.indexOf(walk[0]) < steps.indexOf(budget[0]), "the walk that blocks comes first");
+    assert.match(budget[0].body, /^\s+continue-on-error: true$/m);
+    assert.match(budget[0].body, /^\s+timeout-minutes: \d+$/m, "a hang must not run out the job's own timeout");
+    assert.equal(budget[0].if, "github.event_name == 'push' || needs.changes.outputs.web == 'true'");
+    // A step's `continue-on-error` leaves the job green, so the miss is said out loud.
+    const said = steps.find((step) => /::warning /.test(step.body));
+    assert.equal(said?.if, "steps.budget.outcome == 'failure'");
+    assert.match(budget[0].body, /^\s+id: budget$/m);
   });
 });
 
-describe("web-walk-stack.sh", () => {
-  const text = readFileSync(STACK, "utf8");
+describe("web-walk.sh", () => {
+  const text = readFileSync(WALK, "utf8");
 
   it("sets the variable each walk's spec waits for", () => {
     assert.match(text, /^\s*app-walk\) gate=APP_WALK ;;$/m);
@@ -67,11 +78,23 @@ describe("web-walk-stack.sh", () => {
     assert.match(spec("request-budget"), /process\.env\.REQUEST_BUDGET/);
   });
 
-  it("refuses a walk it does not know before bringing anything up", () => {
+  it("gives the budget walk an API whose rate limit the app walk has not used up", () => {
+    const restart = text.indexOf('if [ "$walk" = request-budget ]; then bash scripts/ci/demo-api.sh; fi');
+    assert.ok(restart > 0 && restart < text.indexOf("npx playwright test"));
+    const stack = readFileSync(WALK.replace("web-walk.sh", "demo-stack.sh"), "utf8");
+    assert.match(stack, /^bash scripts\/ci\/demo-api\.sh$/m, "the API it stops is the one demo-api.sh started");
+  });
+
+  it("has a stack script that refuses a walk's name, rather than walk nothing and pass", () => {
+    const res = spawnSync("bash", [WALK.replace("web-walk.sh", "web-walk-stack.sh"), "app-walk"], { encoding: "utf8" });
+    assert.equal(res.status, 2, res.stdout + res.stderr);
+  });
+
+  it("refuses a walk it does not know", () => {
     for (const args of [[], ["floor"]]) {
-      const res = spawnSync("bash", [STACK, ...args], { encoding: "utf8" });
+      const res = spawnSync("bash", [WALK, ...args], { encoding: "utf8" });
       assert.equal(res.status, 2, res.stdout + res.stderr);
-      assert.match(res.stdout, /::error::usage: web-walk-stack\.sh <app-walk\|request-budget>/);
+      assert.match(res.stdout, /::error::usage: web-walk\.sh <app-walk\|request-budget>/);
     }
   });
 

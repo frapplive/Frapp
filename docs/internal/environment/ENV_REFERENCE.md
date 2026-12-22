@@ -88,7 +88,6 @@ How to use them: [`mobile.md` § 6.8](../../ops/deployment/mobile.md#68-frapp-st
 | `ASSEMBLYAI_API_KEY` | empty | set | set, its own | Meeting recordings. Unset, uploading one isn't offered. It doesn't turn AI on by itself |
 | `AI_CHAPTER_MONTHLY_CAP_USD`, `AI_MEMBER_DAILY_CAP_USD`, `AI_ANTHROPIC_MONTHLY_CAP_USD`, `AI_GOOGLE_MONTHLY_CAP_USD`, `AI_ASSEMBLYAI_MONTHLY_CAP_USD` | optional | optional | optional | Spending caps in US dollars, written as `25` or `2.50`. Empty means the defaults in `apps/api/src/config/ai-spend-config.ts`, where staging's are wider. Anything else fails boot |
 | `AI_STORED_TEXT_KEY` | empty | set | set, its own | Seals stored AI text. Unset, none is stored. [Key format](#key-format); setup: [`ai-stored-text.md`](../../ops/ai-stored-text.md#setting-the-key) |
-| `AI_DIAGNOSTICS_CHAPTER_ID` | empty | empty | empty until Paul names a chapter | The one chapter offered Ask's diagnostics window. Fails boot without `AI_STORED_TEXT_KEY` or when it isn't a UUID |
 
 With `ANTHROPIC_API_KEY`, the Vertex settings and `AI_PROVIDER=scripted` all missing, the server has no AI and every AI route answers 404.
 

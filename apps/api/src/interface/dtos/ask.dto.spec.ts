@@ -124,7 +124,7 @@ describe('AskRequestDto', () => {
 
   it.each([
     ['actions', 'yes'],
-    ['saved_notice_shown', 1],
+    ['save_history', 1],
   ])('refuses %s that is not a boolean', async (field, value) => {
     await expect(
       transform({ question: 'What is quorum?', [field]: value }),

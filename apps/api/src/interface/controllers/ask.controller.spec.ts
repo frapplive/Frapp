@@ -12,13 +12,7 @@ import { LanguageModelError } from '#domain/adapters/language-model.interface';
 import type { AskConversationEvent } from '../../application/services/ask/ask-conversation.service';
 import { reportSwallowed } from '../../infrastructure/observability/report-swallowed';
 import { AiEnabledGuard } from '../guards/ai-enabled.guard';
-import { ChapterGuard } from '../guards/chapter.guard';
-import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
-import {
-  ASK_QUESTION_EVENT,
-  AskController,
-  AskDiagnosticsStopController,
-} from './ask.controller';
+import { ASK_QUESTION_EVENT, AskController } from './ask.controller';
 
 jest.mock('../../infrastructure/observability/report-swallowed', () => ({
   reportSwallowed: jest.fn(),
@@ -78,23 +72,6 @@ function build(
     assertMayAsk: jest.fn(async () => undefined),
   };
   const conversation = { converse: jest.fn(stream) };
-  const diagnostics = {
-    view: jest.fn(async () => ({
-      offered: true,
-      can_change: false,
-      ends_at: '2026-11-26T18:00:00.000Z',
-    })),
-    start: jest.fn(async () => ({
-      offered: true,
-      can_change: true,
-      ends_at: 'x',
-    })),
-    stop: jest.fn(async () => ({
-      offered: true,
-      can_change: true,
-      ends_at: null,
-    })),
-  };
   const suggestions = {
     suggest: jest.fn(async () => [
       {
@@ -123,7 +100,6 @@ function build(
   const controller = new AskController(
     askService as never,
     conversation as never,
-    diagnostics as never,
     suggestions as never,
     analytics as never,
     dictation as never,
@@ -144,13 +120,10 @@ function build(
       response as never,
       { headers },
     );
-  const stopController = new AskDiagnosticsStopController(diagnostics as never);
   return {
     controller,
-    stopController,
     askService,
     conversation,
-    diagnostics,
     suggestions,
     analytics,
     dictation,
@@ -176,7 +149,7 @@ describe('AskController', () => {
       yield { v: ASK_STREAM_VERSION, type: 'text', delta: 'Two\nthirds' };
       yield done;
     });
-    await ask('America/Chicago', { saved_notice_shown: true });
+    await ask('America/Chicago');
 
     expect(response.statusCode).toBe(200);
     expect(response.headers['Content-Type']).toBe(
@@ -197,7 +170,6 @@ describe('AskController', () => {
         question: 'What is quorum?',
         enabledModules: { events: true },
         timeZone: 'America/Chicago',
-        savedNoticeShown: true,
         // A build that only knows answers never gets a proposal.
         actions: false,
       }),
@@ -254,32 +226,15 @@ describe('AskController', () => {
     expect(response.ended).toBe(true);
   });
 
-  it('falls back to a known time zone, and treats a missing notice flag as not shown', async () => {
+  it('falls back to a known time zone', async () => {
     const { ask, conversation } = build(async function* () {
       yield done;
     });
     await ask('Mars/Olympus');
     const [input] = conversation.converse.mock.calls[0] as unknown as [
-      { timeZone: string; savedNoticeShown: boolean },
+      { timeZone: string },
     ];
     expect(input.timeZone).not.toBe('Mars/Olympus');
-    expect(input.savedNoticeShown).toBe(false);
-  });
-
-  it('never takes the saved notice as shown for a question from a channel (#4713)', async () => {
-    const { ask, conversation } = build(async function* () {
-      yield done;
-    });
-    // A channel's turn asked again from the Ask card carries the card's
-    // flag; the channel showed no notice, so nothing of it is kept.
-    await ask(undefined, { door: 'chat_private', saved_notice_shown: true });
-    await ask(undefined, { door: 'ask', saved_notice_shown: true });
-    const kept = conversation.converse.mock.calls.map(
-      (call) =>
-        (call as unknown as [{ savedNoticeShown: boolean }])[0]
-          .savedNoticeShown,
-    );
-    expect(kept).toEqual([false, true]);
   });
 
   it('loads the attached photos before answering and hands them to the answer (#8327)', async () => {
@@ -546,45 +501,19 @@ describe('AskController', () => {
     expect(conversation.converse).not.toHaveBeenCalled();
   });
 
-  it('status tells the panel when saving ends', async () => {
-    const { controller, diagnostics } = build(async function* () {
+  it('tells a phone already in the stores that nothing is being kept', () => {
+    const { controller } = build(async function* () {
       yield done;
     });
-    await expect(
-      controller.status('chapter-a', { role_ids: ['r'] } as never),
-    ).resolves.toEqual({
-      saved_until: '2026-11-26T18:00:00.000Z',
-      diagnostics: {
-        offered: true,
-        can_change: false,
-        ends_at: '2026-11-26T18:00:00.000Z',
-      },
-    });
-    expect(diagnostics.view).toHaveBeenCalledWith(
-      'chapter-a',
-      ['r'],
-      expect.any(Date),
-    );
+    expect(controller.status()).toEqual({ saved_until: null });
   });
 
-  it('passes the caller’s roles to the window’s start and stop, which decide who may', async () => {
-    const { controller, stopController, diagnostics } = build(
-      async function* () {
-        yield done;
-      },
-    );
-    const member = { role_ids: ['role-president'] } as never;
-    await controller.startDiagnostics('chapter-a', 'user-1', member);
-    expect(diagnostics.start).toHaveBeenCalledWith(
-      'chapter-a',
-      { userId: 'user-1', roleIds: ['role-president'] },
-      expect.any(Date),
-    );
-    await stopController.stopDiagnostics('chapter-a', 'user-1', member);
-    expect(diagnostics.stop).toHaveBeenCalledWith('chapter-a', {
-      userId: 'user-1',
-      roleIds: ['role-president'],
-    });
+  it('answers 404 on every route while AI is off, before anything else is checked', () => {
+    const guards = Reflect.getMetadata(
+      GUARDS_METADATA,
+      AskController,
+    ) as unknown[];
+    expect(guards[0]).toBe(AiEnabledGuard);
   });
 });
 
@@ -662,19 +591,5 @@ describe('POST /ai/ask/dictation (#5276)', () => {
       gone as never,
     );
     expect(dictation.clean.mock.calls[0][0].signal?.aborted).toBe(true);
-  });
-});
-
-describe('AskDiagnosticsStopController (#4504)', () => {
-  const guardsOf = (target: object): unknown[] =>
-    (Reflect.getMetadata(GUARDS_METADATA, target) as unknown[]) ?? [];
-
-  it('lets a president end a window while AI is off: no server switch, no ai:use', () => {
-    expect(guardsOf(AskDiagnosticsStopController)).toEqual([
-      SupabaseAuthGuard,
-      ChapterGuard,
-    ]);
-    // Every other Ask route still answers 404 while AI is off.
-    expect(guardsOf(AskController)[0]).toBe(AiEnabledGuard);
   });
 });

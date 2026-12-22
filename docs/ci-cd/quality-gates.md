@@ -25,11 +25,12 @@ Advisory today, and what each waits for:
 Before you add or change a required check:
 
 - `CI_CHECKS` is also what Deploy production judges a commit by, so a check added there blocks production from that merge on.
+- A command runs in one job and not in two, because GitHub gives a free account 20 machines at once and each extra job waits for one. `ci-runs-once.test.mjs` holds it (#8636).
 - A job skipped by its own `if:` counts as passed. A workflow skipped by `paths:` never reports, so a required check inside one waits forever. Put it in `ci.yml` behind the `changes` job.
 - A job that a required job `needs:` must be required too, or its failure skips the required one, which then passes.
 - Its workflow has to run on `merge_group`, or the queue waits forever.
 - A file a gated job reads from outside its own folders goes in that job's list in the `changes` job (`web_reads`, `api_reads`, `mobile_reads`, `docs_reads`). Without it, a change to that file skips the job.
-- A change that touches only `docs/` or `spec/` skips every suite except `ci-scripts-tests`, `secret-scan` and `migration-safety`.
+- A change that touches only `docs/`, `spec/` or `help/` skips every suite except `ci-scripts-tests`, `secret-scan` and `migration-safety`.
 - A push to `main` that the queue already tested skips the suites too, so read the queue run's results, not the skips. Re-running that push run tests in full.
 
 Traps in single checks:

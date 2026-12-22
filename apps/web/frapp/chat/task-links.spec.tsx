@@ -85,7 +85,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useRefreshTaskMentionsAfterSend: () => state.refresh,
   useTaskMention: () => ({ data: state.mention }),
   useNowDate: () => state.now,
-  useRequestChatUploadUrl: () => ({ mutateAsync: vi.fn() }),
+  useRequestChatUploadUrls: () => ({ mutateAsync: vi.fn() }),
   useUploadSignedUrl: () => ({ mutateAsync: vi.fn() }),
 }));
 

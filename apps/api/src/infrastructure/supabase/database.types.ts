@@ -15,8 +15,6 @@ import type {
   ApiWake,
   AskConversationRow,
   AskConversationTurnRow,
-  AskDiagnosticsExchange,
-  AskDiagnosticsWindow,
   AskFeedbackRow,
   AskPhotoRow,
   AskTraceRow,
@@ -257,8 +255,6 @@ export interface Database {
       ai_ask_photos: TableDefinition<AskPhotoRow>;
       ai_ask_trace_steps: TableDefinition<AskTraceStepRow>;
       ai_ask_traces: TableDefinition<AskTraceRow>;
-      ai_diagnostics_exchanges: TableDefinition<AskDiagnosticsExchange>;
-      ai_diagnostics_windows: TableDefinition<AskDiagnosticsWindow>;
       ai_reports: TableDefinition<AiReport>;
       ai_runs: TableDefinition<AiRun>;
       ai_suggestion_changes: TableDefinition<AiSuggestionChange>;

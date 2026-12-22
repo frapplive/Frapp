@@ -1358,6 +1358,84 @@ describe('ChatAttachmentService', () => {
     });
   });
 
+  describe('requestChatUploadUrls (one request per pick, #8530)', () => {
+    it('mints one link per file, in the order asked, under the channel', async () => {
+      const tickets = await attachments.requestChatUploadUrls(
+        'ch-chan-1',
+        'ch-1',
+        'user-1',
+        [
+          { filename: 'one.jpg', contentType: 'image/jpeg' },
+          { filename: 'two.png', contentType: 'image/png' },
+          { filename: 'three.pdf', contentType: 'application/pdf' },
+        ],
+      );
+
+      expect(tickets.map((ticket) => ticket.storagePath)).toEqual([
+        expect.stringMatching(
+          /^chapters\/ch-1\/chat\/ch-chan-1\/.+\/one\.jpg$/,
+        ),
+        expect.stringMatching(/\/two\.png$/),
+        expect.stringMatching(/\/three\.pdf$/),
+      ]);
+      expect(new Set(tickets.map((ticket) => ticket.messageId)).size).toBe(3);
+    });
+
+    it('authorizes once for the whole pick', async () => {
+      await attachments.requestChatUploadUrls('ch-chan-1', 'ch-1', 'user-1', [
+        { filename: 'one.jpg', contentType: 'image/jpeg' },
+        { filename: 'two.jpg', contentType: 'image/jpeg' },
+      ]);
+
+      expect(mockChannelRepo.findById).toHaveBeenCalledTimes(1);
+    });
+
+    it('mints none when one file of the pick is refused', async () => {
+      await expect(
+        attachments.requestChatUploadUrls('ch-chan-1', 'ch-1', 'user-1', [
+          { filename: 'photo.png', contentType: 'image/png' },
+          { filename: 'virus.exe', contentType: 'application/x-msdownload' },
+        ]),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(mockStorageProvider.getSignedUploadUrl).not.toHaveBeenCalled();
+    });
+
+    it('refuses an empty pick and one longer than a message carries', async () => {
+      await expect(
+        attachments.requestChatUploadUrls('ch-chan-1', 'ch-1', 'user-1', []),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        attachments.requestChatUploadUrls(
+          'ch-chan-1',
+          'ch-1',
+          'user-1',
+          Array.from({ length: 11 }, (_, index) => ({
+            filename: `photo-${index}.jpg`,
+            contentType: 'image/jpeg',
+          })),
+        ),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockStorageProvider.getSignedUploadUrl).not.toHaveBeenCalled();
+    });
+
+    it('denies the whole pick before signing anything on a frozen channel', async () => {
+      mockChannelRepo.findById.mockResolvedValue({
+        ...baseChannel,
+        type: 'GROUP_DM',
+        member_ids: ['user-1', 'user-2'],
+        archived_at: '2026-01-02T00:00:00.000Z',
+      });
+
+      await expect(
+        attachments.requestChatUploadUrls('ch-chan-1', 'ch-1', 'user-1', [
+          { filename: 'photo.png', contentType: 'image/png' },
+        ]),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockStorageProvider.getSignedUploadUrl).not.toHaveBeenCalled();
+    });
+  });
+
   describe('persistAttachments', () => {
     it('rethrows the write error and reports a failed attachment_count cleanup once', async () => {
       const writeError = new Error('insert failed');
