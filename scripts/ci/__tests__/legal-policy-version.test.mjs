@@ -103,6 +103,10 @@
 //   chats paragraph, and the camera and photo library uses; 2026-12-19,
 //   #8327, wording the owner approved on his decision card) moved only the
 //   Privacy pin on the #4914 and #6464 precedents, pending his ruling in its PR.
+//   Removing the clause about the beta diagnostics window (2026-12-21, #8580,
+//   the owner's pick on his decision card), because the window was deleted
+//   and Frapp keeps less than the page said, moved only the Privacy pin,
+//   pending his material-or-not ruling in its PR.
 //
 // SCOPE. Reads source files, never the module, so the API specs' mocks of
 // `#domain/constants/legal` (`'test-version'`, `'current-version'`) can't
@@ -146,7 +150,7 @@ export const PINNED_PAGES = {
   privacy: {
     path: "apps/landing/app/privacy/page.tsx",
     lastUpdated: "November 2026",
-    fingerprint: "036f508c2b8f9ede",
+    fingerprint: "0a916a3b0d18ea60",
   },
   ferpa: {
     path: "apps/landing/app/ferpa/page.tsx",

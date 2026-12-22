@@ -239,7 +239,7 @@ GET /v1/invoices/{id}/transactions api path removed without deprecation
 # 2026-12-21: Ask's 14-day diagnostics window was deleted (Paul's pick). Only the web dashboard's
 # Chapter settings turned it on or off: at all 26 listed SHAs, `git grep useSetAskDiagnostics <sha> -- apps/mobile`
 # finds nothing, and `git grep ask/diagnostics <sha> -- apps/mobile packages` finds only that hook in
-# packages/hooks/src/use-ask.ts and the generated types. The phone reads `saved_until` alone from
+# packages/hooks/src/use-ask.ts, its spec and the generated types. The phone reads `saved_until` alone from
 # GET /v1/ai/ask, which stays and is always null, so a binary never sends `saved_notice_shown`
 # (each sets it from `savedUntil !== null`). Nothing under apps/mobile reads `diagnostics`.
 POST /v1/ai/ask/diagnostics api path removed without deprecation

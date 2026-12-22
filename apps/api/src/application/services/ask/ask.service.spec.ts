@@ -150,7 +150,6 @@ const handed = (loop: { run: jest.Mock }) =>
 
 function build(options: {
   permissions?: string[];
-  kept?: boolean;
   /** The asker, as the roster has them. Left out, that read fails. */
   asker?: { display_name: string; role_ids: string[] };
   /** What `AskFromService` found the member had open. */
