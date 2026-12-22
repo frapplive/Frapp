@@ -95,8 +95,14 @@ analyze public.corpus_search_rows;
 
 -- From here to the end nothing writes to `corpus_chunks`, so the old table
 -- stands still while the new one catches up. A passage can be written again
--- under the same id, so a row that differs is copied again too.
-lock table public.corpus_chunks in share row exclusive mode;
+-- under the same id, so a row that differs is copied again too. The lock is in
+-- a block because `supabase db push` runs a file as one transaction without a
+-- `begin`, and a bare `lock table` refuses that.
+do $$
+begin
+  lock table public.corpus_chunks in share row exclusive mode;
+end;
+$$;
 
 delete from public.corpus_search_rows n
  where not exists (

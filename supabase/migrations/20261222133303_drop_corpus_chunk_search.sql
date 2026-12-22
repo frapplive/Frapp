@@ -17,6 +17,13 @@
 
 set local lock_timeout = '3s';
 
-lock table public.corpus_chunks in access exclusive mode;
+-- In a block, because a bare `lock table` needs a `begin` that
+-- `supabase db push` does not send.
+do $$
+begin
+  lock table public.corpus_chunks in access exclusive mode;
+end;
+$$;
+
 drop table public.corpus_chunk_search;
 drop function public.write_corpus_chunk_search();
