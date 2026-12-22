@@ -125,9 +125,10 @@ describe("the recorder's bar on the phone", () => {
     expect(screenText(tree!)).toContain("0:00");
     // The controls are drawn where they will be, and can't be pressed.
     expect(buttons()).toEqual(["Add a note", "Pause"]);
-    const group = held().find((node) =>
-      node.findAll((inner) => inner.props.accessibilityLabel === "Pause")
-        .length,
+    const group = held().find(
+      (node) =>
+        node.findAll((inner) => inner.props.accessibilityLabel === "Pause")
+          .length,
     );
     expect(group).toBeDefined();
     expect(group!.props.accessibilityElementsHidden).toBe(true);

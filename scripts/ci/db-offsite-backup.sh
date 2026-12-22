@@ -7,7 +7,7 @@
 # Two callers, one sequence:
 #   - .github/actions/db-offsite-backup (the nightly db-backup.yml jobs, #852,
 #     #1435), which then prunes past the retention window;
-#   - _deploy.yml's "Back up before a migration that removes data" (#7639), from
+#   - _deploy.yml's "Back up before the migration" (#7639), from
 #     its trusted copy of scripts/ci, right before the apply.
 # Both name the dump by the UTC time, so a pre-migration dump is simply the
 # newest dump under the environment's prefix, where the restore playbook looks.

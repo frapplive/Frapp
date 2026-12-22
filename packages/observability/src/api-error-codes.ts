@@ -69,9 +69,6 @@ export const CLIENT_CONTRACT_ERROR_CODES = [
   // Changes for one kind of suggestion sent to accept another kind. The
   // review screen sends a suggestion's edits under its own kind (#4309).
   "ai.suggestion.edits_kind",
-  // Catch me up asked for on a DM or an audit log (#3946). No client offers
-  // it there.
-  "ai.catch_up.not_a_channel",
   // Minutes typed Standards (#4312). No minutes screen offers the type, so
   // only a client that skipped its own type list sends it.
   "meeting.standards_refused",
@@ -259,6 +256,11 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   "meeting.not_in_audience",
   "meeting.notes_too_long",
   "meeting.event_linked",
+  // Linking a meeting to minutes started without one (#8302): the new
+  // meeting's invite leaves the member's own roles off, or Undo pressed
+  // after its two minutes.
+  "meeting.link_leaves_you_out",
+  "meeting.link_settled",
   // Posting minutes started with no meeting before one is linked (Paul,
   // 2026-11-20). Current clients hold Post until then; an older phone build
   // that can open such minutes doesn't.

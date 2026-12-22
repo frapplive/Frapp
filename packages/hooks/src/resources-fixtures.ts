@@ -79,6 +79,7 @@ export function documentRow(
     who_can_see: null,
     also_seen_by: null,
     meeting_id: null,
+    event_id: null,
     ...over,
   };
 }

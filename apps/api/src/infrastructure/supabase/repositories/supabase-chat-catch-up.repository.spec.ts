@@ -131,12 +131,13 @@ describe('SupabaseChatCatchUpRepository — tenant scope', () => {
   const filtersOf = (index: number) =>
     harness.ops[index].filters.map((f) => [f.column, f.value]);
 
-  it('readChannelSince returns the written, live messages since then, oldest first, replies included', async () => {
-    const stretch = await repo.readChannelSince({
+  it('readChannelWindow returns the written, live messages since then, oldest first, replies included', async () => {
+    const stretch = await repo.readChannelWindow({
       chapterId: CHAPTER_A,
       channelId: CHANNEL_A,
-      since: SINCE,
+      from: SINCE,
       limit: 50,
+      keep: 'newest',
     });
 
     expect(stretch.messages.map((m) => m.id)).toEqual([
@@ -168,12 +169,13 @@ describe('SupabaseChatCatchUpRepository — tenant scope', () => {
     ]);
   });
 
-  it('readChannelSince keeps the newest under the limit and still counts the stretch', async () => {
-    const stretch = await repo.readChannelSince({
+  it('readChannelWindow keeps the newest under the limit and still counts the stretch', async () => {
+    const stretch = await repo.readChannelWindow({
       chapterId: CHAPTER_A,
       channelId: CHANNEL_A,
-      since: SINCE,
+      from: SINCE,
       limit: 2,
+      keep: 'newest',
     });
     expect(stretch.messages.map((m) => m.id)).toEqual([
       'a-reply',
@@ -182,12 +184,13 @@ describe('SupabaseChatCatchUpRepository — tenant scope', () => {
     expect(stretch.total).toBe(5);
   });
 
-  it("readChannelSince returns nothing for another chapter's channel", async () => {
-    const stretch = await repo.readChannelSince({
+  it("readChannelWindow returns nothing for another chapter's channel", async () => {
+    const stretch = await repo.readChannelWindow({
       chapterId: CHAPTER_A,
       channelId: CHANNEL_B,
-      since: SINCE,
+      from: SINCE,
       limit: 50,
+      keep: 'newest',
     });
     expect(stretch).toEqual({ messages: [], total: 0 });
   });
@@ -195,23 +198,14 @@ describe('SupabaseChatCatchUpRepository — tenant scope', () => {
   it('never reads a direct message or the audit log, whatever channel is passed', async () => {
     for (const channelId of [DM_A, AUDIT_A]) {
       await expect(
-        repo.readChannelSince({
+        repo.readChannelWindow({
           chapterId: CHAPTER_A,
           channelId,
-          since: SINCE,
+          from: SINCE,
           limit: 50,
+          keep: 'newest',
         }),
       ).resolves.toEqual({ messages: [], total: 0 });
-      await expect(
-        repo.unreadStart({
-          chapterId: CHAPTER_A,
-          channelId,
-          userId: USER_A,
-          count: 1,
-          asOf: '2026-11-11T00:00:00.000Z',
-          blockedUserIds: [],
-        }),
-      ).resolves.toBeNull();
     }
   });
 
@@ -268,11 +262,12 @@ describe('SupabaseChatCatchUpRepository — tenant scope', () => {
         limit: 50,
       }),
     ).resolves.toBeNull();
-    const stretch = await repo.readChannelSince({
+    const stretch = await repo.readChannelWindow({
       chapterId: CHAPTER_A,
       channelId: CHANNEL_A,
-      since: '2026-09-30T00:00:00.000Z',
+      from: '2026-09-30T00:00:00.000Z',
       limit: 50,
+      keep: 'newest',
     });
     const ids = stretch.messages.map((m) => m.id);
     expect(ids).toContain('a-old');
@@ -386,39 +381,6 @@ describe('SupabaseChatCatchUpRepository — tenant scope', () => {
     await expect(
       repo.locateMessages({ chapterId: CHAPTER_A, messageIds: [] }),
     ).resolves.toEqual(new Map());
-  });
-
-  it("unreadStart finds where the member's unread stretch began", async () => {
-    // What counted as unread to USER_A at midnight, newest first: ROOT_A,
-    // the empty row, the card, a-1, a-old. Not a-2 (their own), the reply
-    // (it lives in its thread) or the deleted one. Cards count because the
-    // badge counts them.
-    const input = {
-      chapterId: CHAPTER_A,
-      channelId: CHANNEL_A,
-      userId: USER_A,
-      asOf: '2026-11-11T00:00:00.000Z',
-      blockedUserIds: [],
-    };
-    await expect(repo.unreadStart({ ...input, count: 1 })).resolves.toBe(
-      '2026-11-10T20:00:00.000Z',
-    );
-    await expect(repo.unreadStart({ ...input, count: 4 })).resolves.toBe(
-      '2026-11-10T18:00:00.000Z',
-    );
-    await expect(repo.unreadStart({ ...input, count: 9 })).resolves.toBeNull();
-    // The badge leaves out a member the reader blocked, so the count walks
-    // back over the same messages the badge counted.
-    await expect(
-      repo.unreadStart({ ...input, count: 1, blockedUserIds: [USER_SHARED] }),
-    ).resolves.not.toBe('2026-11-10T20:00:00.000Z');
-    expect(filtersOf(0)).toContainEqual([
-      'chat_channels.chapter_id',
-      CHAPTER_A,
-    ]);
-    await expect(
-      repo.unreadStart({ ...input, chapterId: CHAPTER_B, count: 1 }),
-    ).resolves.toBeNull();
   });
 
   describe('readConversationFrom', () => {

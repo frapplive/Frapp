@@ -11,7 +11,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { MAX_WATCH_MINUTES } from "../lib/environments.mjs";
-import { stagingRunSha } from "../resolve-deploy-sha.mjs";
+import { stagingRunSha } from "../lib/staging-run-title.mjs";
 import { workflowSteps } from "./helpers/workflow-yaml.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
@@ -33,7 +33,7 @@ describe("api-watch.yml", () => {
     assert.match(job, /id-token: write/);
   });
 
-  it("reads the commit from the run title Deploy staging writes, with the resolver's own parser", () => {
+  it("reads the commit from the run title Deploy staging writes, with the watch's own parser", () => {
     assert.match(text, /startsWith\(github\.event\.workflow_run\.display_title, 'staging '\)/);
     const runName = /^run-name: "(.*)"$/m.exec(deployStaging)?.[1];
     assert.equal(runName, "staging ${{ github.event.workflow_run.head_sha }}");

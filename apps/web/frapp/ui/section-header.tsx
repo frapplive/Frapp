@@ -94,7 +94,7 @@ export function LinkButton({
       {...pressAttributes(track ?? wordsOf(props.children))}
       type="button"
       className={cn(
-        "fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:font-semibold fr:text-accent-text fr:hover:underline",
+        "fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:font-semibold fr:text-accent-text fr:hover:underline fr:disabled:cursor-default fr:disabled:text-text-off fr:disabled:no-underline",
         size === "label" ? "fr:text-label" : "fr:text-meta",
         FOCUS_CLASS,
         REACH_CLASS,

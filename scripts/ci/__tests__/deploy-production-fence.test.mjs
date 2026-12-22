@@ -432,9 +432,9 @@ describe("an empty sha resolves inside validate (#3114)", () => {
 
   // Job-level permissions replace the workflow's, so `contents: read` has to
   // be restated, and nothing here may write.
-  it("reads the Deploy staging runs with a named read scope, and writes nothing", () => {
+  it("reads the checks with a named read scope, and writes nothing", () => {
     const permissions = callerJob("validate").keys.get("permissions");
-    assert.deepEqual(Object.fromEntries(permissions), { contents: "read", checks: "read", actions: "read" });
+    assert.deepEqual(Object.fromEntries(permissions), { contents: "read", checks: "read" });
   });
 
   // The summary a dry run leaves is what the real run pastes from. Run, not
@@ -542,7 +542,7 @@ describe("production's steps run in the order that fails before it writes", () =
     "Assert supabase config was not rewritten by link (before the apply)",
     "Build the Vercel production bundles (web + landing)",
     "Stop here (dry run only)",
-    "Back up before a migration that removes data",
+    "Back up before the migration",
     "Run migrations (apply)",
     "Assert supabase config was not rewritten by link",
     "Deploy the API to Cloud Run",

@@ -156,6 +156,19 @@ export class SupabaseMeetingRepository implements IMeetingRepository {
     return data ?? [];
   }
 
+  async findLinkedBetween(after: string, before: string): Promise<Meeting[]> {
+    const { data, error } = await this.supabase
+      .from('meetings')
+      .select('*')
+      .eq('status', 'draft')
+      .not('event_id', 'is', null)
+      .gt('event_linked_at', after)
+      .lte('event_linked_at', before)
+      .order('event_linked_at', { ascending: true });
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
   async readActivityMinutes(
     chapterId: string,
     userId: string,

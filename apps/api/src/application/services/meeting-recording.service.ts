@@ -46,7 +46,7 @@ import type { AiRunFailureReason } from '#domain/entities/ai-run.entity';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { aiCatalogEntry } from '#domain/constants/ai-model-catalog';
 import { meetingRetentionCutoff } from '#domain/constants/meeting-retention';
-import { MeetingService } from './meeting.service';
+import { linkSettled, MeetingService } from './meeting.service';
 import { uploadTokenOf } from './chapter-upload';
 import { assertMeetingDraftable } from './meeting-draft.service';
 import { AiRunService } from './ai-run.service';
@@ -221,14 +221,14 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
   onModuleInit(): void {
     this.registry.register(this);
     // Minutes recorded before they had a meeting tell its members once they
-    // get one (`meetings.md` § Recording notice).
+    // have one for good (`meetings.md` § Recording notice).
     this.meetings.onMinutesLinked((meeting) => this.tellOnLink(meeting));
   }
 
   /**
    * The notice owed for a recording uploaded while the minutes had no
-   * meeting, once they are linked to one: who uploaded it tells the members
-   * the meeting's own rule names, as the upload would have.
+   * meeting, once they are linked to one and Undo has passed: who uploaded it
+   * tells the members the meeting's own rule names, as the upload would have.
    */
   private async tellOnLink(meeting: Meeting): Promise<void> {
     const recording = await this.recordings.find(
@@ -490,11 +490,12 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
 
     // Read again: minutes linked to a meeting while this upload was being
     // confirmed skipped their notice then (`tellOnLink` leaves an uploading
-    // recording to this step), so it goes out here with the meeting.
+    // recording to this step), so it goes out here with the meeting. A link
+    // that can still be undone waits for the sweep.
     const now = await this.meetings
       .editableBy(chapterId, meetingId, userId)
       .catch(() => meeting);
-    await this.tellAttendees(chapterId, now, userId);
+    if (linkSettled(now)) await this.tellAttendees(chapterId, now, userId);
     return this.stateFor(chapterId, userId, current);
   }
 

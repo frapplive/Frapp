@@ -24,7 +24,11 @@ vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock("expo-router", () => ({
-  useRouter: () => ({ back: vi.fn(), push: state.push, replace: state.replace }),
+  useRouter: () => ({
+    back: vi.fn(),
+    push: state.push,
+    replace: state.replace,
+  }),
 }));
 vi.mock("@repo/hooks/event-minutes", () => ({
   useMeetingMinutes: () => state.view,
@@ -51,6 +55,15 @@ vi.mock("@/frapp/minutes/minutes-menu", () => ({
     dialogs: null,
   }),
 }));
+// Its sheet is `link-meeting.spec.tsx`'s; pressing it here is its Undo.
+vi.mock("@/frapp/minutes/link-meeting", async () => {
+  const { Text } = await import("react-native");
+  return {
+    LinkMeeting: ({ onUndone }: { onUndone?: () => void }) => (
+      <Text onPress={onUndone}>Link pill</Text>
+    ),
+  };
+});
 vi.mock("@/frapp/minutes/minutes-readers", () => ({
   MinutesReadersChip: () => null,
 }));
@@ -66,7 +79,11 @@ vi.mock("@/frapp/events/minutes-tabs", async () => {
       return {
         tabs: ["summary", "notes", "tasks"],
         entries: [
-          { value: "summary", label: "Summary", content: <Text>In short</Text> },
+          {
+            value: "summary",
+            label: "Summary",
+            content: <Text>In short</Text>,
+          },
           { value: "notes", label: "Notes", content: <Text>Notes body</Text> },
           { value: "tasks", label: "Tasks", content: <Text>Tasks body</Text> },
         ],
@@ -79,7 +96,7 @@ import { MeetingMinutesScreen } from "@/frapp/events/meeting-minutes";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
-function posted(): MeetingMinutesView {
+function posted(canEdit = false): MeetingMinutesView {
   return {
     status: "posted",
     title: "Retreat planning · Sunday, November 29",
@@ -87,6 +104,9 @@ function posted(): MeetingMinutesView {
       id: "m1",
       event_id: null,
       event_name: "Retreat planning",
+      event_start_time: "2026-11-29T12:00:00Z",
+      status: "posted",
+      can_edit: canEdit,
     } as never,
     tabs: ["summary", "notes", "tasks"],
     postedLine: "Minutes posted by Elias Brandt at 10:05 PM",
@@ -122,7 +142,10 @@ describe("posted minutes with no event on the phone (#7809)", () => {
     state.view = posted();
     await draw();
     const text = screenText(tree!);
-    expect(text).toContain("Retreat planning · Sunday, November 29");
+    expect(text).toContain("No meeting");
+    expect(text).toContain("Retreat planning");
+    expect(text).toContain("Sunday, November 29");
+    expect(text).not.toContain("Link pill");
     expect(text).toContain("Minutes posted by Elias Brandt at 10:05 PM");
     expect(text).toContain("Suggested tasks");
     expect(text).toContain("Summary");
@@ -130,6 +153,18 @@ describe("posted minutes with no event on the phone (#7809)", () => {
     expect(state.panels).toHaveBeenCalledWith(
       expect.objectContaining({ people: null }),
     );
+  });
+
+  it("offers Link a meeting to who can edit them, and its Undo comes back here", async () => {
+    state.view = posted(true);
+    await draw();
+    const pill = tree!.root.find(
+      (node) =>
+        typeof node.props.onPress === "function" &&
+        node.props.children === "Link pill",
+    );
+    act(() => pill.props.onPress());
+    expect(state.replace).toHaveBeenCalledWith("/meeting?id=m1");
   });
 
   it("pushes a Notes row's part by the minutes' id", async () => {

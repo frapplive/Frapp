@@ -6,6 +6,7 @@ import type { IChapterDocumentRepository } from '#domain/repositories/chapter-do
 import type { IChapterDocumentFolderRepository } from '#domain/repositories/chapter-document-folder.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import type { IMeetingRepository } from '#domain/repositories/meeting.repository.interface';
+import type { EventService } from '../event.service';
 import type { MeetingService } from '../meeting.service';
 import type { RbacService } from '../rbac.service';
 import { ChapterDocumentCorpusSource } from './chapter-document-corpus-source';
@@ -223,6 +224,7 @@ describe('ChapterDocumentCorpusSource', () => {
     created_at: '2026-09-01T12:00:00.000Z',
     drive_file_id: null,
     meeting_id: null as string | null,
+    event_id: null as string | null,
   };
 
   function setup(row: typeof document | null = document) {
@@ -259,6 +261,8 @@ describe('ChapterDocumentCorpusSource', () => {
       }),
     };
     const memberHasAnyPermission = jest.fn().mockResolvedValue(true);
+    /** The events the member may see. */
+    const findVisibleByIds = jest.fn().mockResolvedValue([]);
     const source = new ChapterDocumentCorpusSource(
       documents,
       storage,
@@ -269,9 +273,11 @@ describe('ChapterDocumentCorpusSource', () => {
       } as unknown as RbacService,
       folders,
       members,
+      { findVisibleByIds } as unknown as EventService,
     );
     return {
       source,
+      findVisibleByIds,
       documents,
       folders,
       storage,
@@ -280,6 +286,29 @@ describe('ChapterDocumentCorpusSource', () => {
       getChannelAccessHolder,
     };
   }
+
+  it("answers with an event's file only for a member the event invites (#7974)", async () => {
+    const { source, documents, findVisibleByIds } = setup();
+    const eventFile = {
+      ...document,
+      folder: 'Event files',
+      who_can_see: null,
+      also_seen_by: null,
+      uploaded_by: 'someone-else',
+      event_id: 'event-1',
+    };
+    documents.findByIds.mockResolvedValue([eventFile] as never);
+
+    await expect(
+      source.readableBy(CHAPTER, MEMBER, ['doc-1']),
+    ).resolves.toEqual(new Set());
+    expect(findVisibleByIds).toHaveBeenCalledWith(['event-1'], CHAPTER, MEMBER);
+
+    findVisibleByIds.mockResolvedValue([{ id: 'event-1' }]);
+    await expect(
+      source.readableBy(CHAPTER, MEMBER, ['doc-1']),
+    ).resolves.toEqual(new Set(['doc-1']));
+  });
 
   it('says what each document is: its type, folder, Drive copy and uploader (#5180)', async () => {
     const { source, documents } = setup();

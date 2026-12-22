@@ -6,6 +6,7 @@ export * from "./ask-attach";
 export * from "./ask-channel-turns";
 export * from "./ask-starter";
 export * from "./autoplay-gifs";
+export * from "./away-updates";
 export * from "./backwork-course-edit";
 export * from "./backwork-library";
 export * from "./backwork-upload";
@@ -176,6 +177,8 @@ export * from "./use-ask-links";
 export * from "./use-ask-post";
 export * from "./use-ask-proposal-card";
 export * from "./use-attendance";
+export * from "./use-away-card";
+export * from "./use-away-stretch";
 export * from "./use-backwork";
 // A yes to a bid, in the house (Cutover 4.3, #6561).
 export * from "./use-bids";

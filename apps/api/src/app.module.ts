@@ -81,6 +81,7 @@ import { AskModule } from './modules/ask/ask.module';
 import { AskPostModule } from './modules/ask-post/ask-post.module';
 import { AskObserveModule } from './modules/ask-observe/ask-observe.module';
 import { ActModule } from './modules/act/act.module';
+import { AwaySummaryModule } from './modules/away-summary/away-summary.module';
 import { ChatCatchUpModule } from './modules/chat-catch-up/chat-catch-up.module';
 import { BackworkFillModule } from './modules/backwork-fill/backwork-fill.module';
 import { AiReportModule } from './modules/ai-report/ai-report.module';
@@ -182,6 +183,7 @@ import { validateEnv } from './config/env.validation';
     AskPostModule,
     AskObserveModule,
     ActModule,
+    AwaySummaryModule,
     ChatCatchUpModule,
     BackworkFillModule,
     AiReportModule,

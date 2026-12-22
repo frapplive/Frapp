@@ -378,6 +378,8 @@ export function Sidebar({
             align="start"
             width="content"
             padded={false}
+            // While you were away starts with its close mark.
+            focusPanel
             label={CHANNEL_LIST_WORDS.list}
             className="fr:flex fr:max-h-dvh fr:w-sidebar fr:flex-col fr:overflow-hidden"
             trigger={

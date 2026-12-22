@@ -596,6 +596,19 @@ Search settings (the phone's two lists, web's Settings window) sends one client 
 
 As with [§ Search Telemetry](#search-telemetry), the typed words are never sent, only their shape, and the ids come from the settings index, a closed set. The misses worth reading are `zero_result = true`, and `opened_kind = none` with results, broken down by `query_length`.
 
+## Catch Me Up Telemetry
+
+Both apps send one client event, `away-summary-settled`, through `AnalyticsContext` `track`, once each time a member comes back to "While you were away" ([`ai.md` § Catch me up](ai.md#catch-me-up)). The card never says why it shows last messages instead of a summary, so this is where that shows. It is built in one place, `useAwayCard` in `packages/hooks/src/use-away-card.ts`.
+
+| Property       | Meaning                                                                                                                     |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `outcome`      | `summarized`, `too_little`, `not_found`, `refused`, `unavailable`, `failed` (the request itself), or `not_asked`             |
+| `reason`       | For `not_asked`: `ai_off`, `not_turned_on` or `few_messages`. For `unavailable`: the server's reason. Otherwise `null`       |
+| `line_count`   | Lines shown, before any leaves                                                                                              |
+| `unread_count` | Unread messages in the channels with something new, any from before the absence included                               |
+
+Never a line, a channel or a name. `failed` and `not_found` against `summarized` is the number to watch.
+
 ## Push Prompt Telemetry
 
 Mobile asks for notification permission only after the member taps "Turn on", on onboarding's notifications step, the Chat tab's card ([`onboarding.md`](onboarding.md#the-second-ask-for-notifications)), or s16 Settings' push row ([`patterns.md` § Push notifications](../ui/mobile/patterns.md#push-notifications)). Whether members say yes decides whether chat pushes reach anyone, and the server sees only the phone's current answer, not the prompt that produced it: every `POST /push-tokens` carries `notifications_enabled`, stored on the device's `push_tokens` row for the Directory's Phone app filter. So mobile sends one client event, `push-prompt-answered` (defined in `apps/mobile/lib/notifications/push-analytics.ts`), through `AnalyticsContext` `track`, once per answer:
@@ -912,7 +925,7 @@ Properties are listed without `feature`, which every event carries. "Counts requ
 
 | Event                       | Recorded when                                                                                                                                                                            | Properties                                    |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `document-uploaded`         | A document upload is confirmed. Its category and folder are free text, so only whether they were set                                                                                     | `has_document_type`, `has_folder`             |
+| `document-uploaded`         | A document upload is confirmed. Its category and folder are free text, so only whether they were set. `to_event` is a file uploaded to an event (#7974)                                  | `has_document_type`, `has_folder`, `to_event` |
 | `documents-imported`        | A folder import's batch call files documents (#2242), counted from the response, so a document the API refused isn't counted. Types and folders are chapter-chosen names, so only counts | `count`, `typed_count`, `filed_count`         |
 | `document-viewed`           | A document is fetched, to view or download. Each fetch counts, a refetch included                                                                                                        | —                                             |
 | `document-version-uploaded` | An uploaded file gets a new version in place (#6055); a retry of one already in place counts again                                                                                       | —                                             |

@@ -5,7 +5,13 @@ const CH = 'ch-1';
 const ME = 'user-1';
 
 function service(options: {
-  docs?: { id: string; title: string; folder?: string | null }[];
+  docs?: {
+    id: string;
+    title: string;
+    folder?: string | null;
+    content_type?: string | null;
+    storage_path?: string;
+  }[];
   visibleDocs?: string[];
   meetings?: { id: string; event_name: string; event_start_time: string }[];
   readableMeetings?: string[];
@@ -95,7 +101,13 @@ describe('FrappLinkService.resolve', () => {
   it('names what the member may open, hides the rest, and says what is gone', async () => {
     const links = service({
       docs: [
-        { id: 'd-open', title: 'Bylaws', folder: 'Exec' },
+        {
+          id: 'd-open',
+          title: 'Bylaws',
+          folder: 'Exec',
+          content_type: 'application/pdf',
+          storage_path: 'chapters/c/documents/bylaws.pdf',
+        },
         { id: 'd-hidden', title: 'Rush budget', folder: 'Exec' },
       ],
       visibleDocs: ['d-open'],
@@ -130,6 +142,7 @@ describe('FrappLinkService.resolve', () => {
         // Its folder, for its card in a conversation (#8187); a hidden
         // one's never.
         folder: 'Exec',
+        content_type: 'application/pdf',
       },
       {
         key: 'document:d-hidden',

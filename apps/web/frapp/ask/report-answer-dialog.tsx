@@ -47,10 +47,14 @@ export function ReportAnswerDialog({
   /** The turn's id, which the report names. */
   askId: string;
   /**
-   * What is reported, `askId` being its id: an Ask answer, or a suggested
-   * task from minutes (3B7, #7289), which has no receipt and keeps no text.
+   * What is reported, `askId` being its id: an Ask answer, the summary in
+   * "While you were away" (#8298), or a suggested task from minutes (3B7,
+   * #7289), which has no receipt and keeps no text.
    */
-  subject?: Extract<AiReportSubject, "ask_answer" | "ai_suggestion">;
+  subject?: Extract<
+    AiReportSubject,
+    "ask_answer" | "chat_summary" | "ai_suggestion"
+  >;
   /** The answer's `report_receipt`, as it came. */
   receipt: string | null;
   /** The reason a thumbs down already gave, so it isn't picked twice. */
@@ -93,7 +97,7 @@ export function ReportAnswerDialog({
       onReported();
       onClose();
     } catch (error) {
-      setFailure(aiReportFailureLine(codeOf(error), "ask_answer"));
+      setFailure(aiReportFailureLine(codeOf(error), subject));
     }
   }
 
@@ -139,9 +143,7 @@ export function ReportAnswerDialog({
         </Field>
         {/* What goes with it, said before Send. */}
         <p className="fr:m-0 fr:min-h-10 fr:text-meta fr:text-text-muted">
-          {keepsText === null
-            ? null
-            : aiReportAttachedLine(subject, keepsText)}
+          {keepsText === null ? null : aiReportAttachedLine(subject, keepsText)}
         </p>
         {failure ? (
           <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">

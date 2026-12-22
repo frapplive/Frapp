@@ -7,7 +7,6 @@ import {
   searchResources,
 } from "./resources-browse";
 import {
-  documentRow,
   driveCopy,
   driveFolder,
   folderRow,
@@ -23,7 +22,6 @@ import {
   placeAudience,
   placeFromParam,
   renamedFolderName,
-  resourceDetails,
   resourceFileMeta,
   resourceFileRowMeta,
   resourcesDayOne,
@@ -237,26 +235,6 @@ describe("rows' words", () => {
       "Image · November 16",
     );
   });
-
-  it("lists a file's details, its own list narrowing its folder's", () => {
-    const { index, documents } = library();
-    const sheet = documents[0]!;
-    const lines = resourceDetails(sheet, index, {
-      now: NOW,
-      audience: (list) => (list == null ? "Everyone" : `${list.length} entries`),
-    });
-    expect(lines).toEqual([
-      { label: "Kind", value: "Sheet" },
-      { label: "Folder", value: "Committees / Stewardship" },
-      { label: "Changed", value: "Yesterday" },
-      { label: "Added", value: "November 27" },
-      { label: "From", value: "Google Drive" },
-      { label: "Who can see", value: "1 entries" },
-    ]);
-    expect(menuFolderOf(index, sheet)?.name).toBe(
-      "Chapter files / Committees / Stewardship",
-    );
-  });
 });
 
 describe("fileMenu on the phone (R4Phones2)", () => {
@@ -346,26 +324,5 @@ describe("who sees what", () => {
     expect(
       placeAudience(index.byFolderName.get("Chapter files / Committees")!, audience),
     ).toBe("tier:officers only");
-  });
-
-  it("says Limited in Details when two lists apply, or the folder is out of sight", () => {
-    const folders = [
-      folderRow("Exec", { who_can_see: ["tier:exec"] }),
-      folderRow("Open"),
-    ];
-    const both = documentRow("Both lists", {
-      folder: "Exec",
-      who_can_see: ["tier:officers", "tier:exec"],
-    });
-    const own = documentRow("Own list", { folder: "Open", who_can_see: ["tier:exec"] });
-    const hidden = documentRow("Hidden folder", { folder: "Board" });
-    const index = buildResourceIndex(folders, [both, own, hidden]);
-    const who = (doc: typeof both) =>
-      resourceDetails(doc, index, { now: NOW, audience }).find(
-        (line) => line.label === "Who can see",
-      )?.value;
-    expect(who(both)).toBe("Limited");
-    expect(who(own)).toBe("tier:exec only");
-    expect(who(hidden)).toBe("Limited");
   });
 });

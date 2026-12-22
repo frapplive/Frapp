@@ -151,7 +151,7 @@ on:
   workflow_dispatch:
     inputs:
       sha:
-        description: "Full 40-character commit SHA to deploy (must be on main and CI-green). Empty: the newest main commit with green CI whose staging deploy was verified"
+        description: "Full 40-character commit SHA to deploy (must be on main and CI-green). Empty: the newest main commit with green CI"
         required: false
         default: ""
         type: string
@@ -215,12 +215,10 @@ jobs:
     # review. Do not add `environment: production` here.
     #
     # Read-only, and named rather than inherited from the repository being
-    # public: `checks` for the required checks, `actions` for the Deploy
-    # staging runs an empty `sha` resolves against.
+    # public: `checks` for the required checks.
     permissions:
       contents: read
       checks: read
-      actions: read
     outputs:
       sha: ${{ steps.sha.outputs.sha }}
       # `true` when `sha` was empty and this job picked the commit.

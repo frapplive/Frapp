@@ -934,20 +934,6 @@ export function createTermWorld(
   const stretches: IChatCatchUpRepository = {
     // The term's chat holds no recruitment candidate's card.
     findRushRootIds: () => quietly(new Set<string>()),
-    unreadStart: () => quietly(null),
-    readChannelSince: (input) =>
-      quietly(
-        stretchOf(
-          messageRows.filter(
-            (row) =>
-              input.chapterId === chapterId &&
-              row.channel_id === input.channelId &&
-              row.created_at >= new Date(input.since).toISOString(),
-          ),
-          input.limit,
-          'newest',
-        ),
-      ),
     readThread: () => quietly(null),
     readChannelWindow: (input) =>
       quietly(
@@ -1056,7 +1042,6 @@ export function createTermWorld(
       },
     } as never,
     consent as never,
-    gateway,
     stretches,
     { findBlockedUserIds: () => quietly([]) },
     users,

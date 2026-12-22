@@ -17,7 +17,8 @@ import { Row } from "../ui/row";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { resourcesPath } from "../shell/places";
 
-const KIND_SYMBOLS: Record<FileKind, SymbolName> = {
+/** Each kind of file's symbol, wherever a file is listed. */
+export const FILE_KIND_SYMBOLS: Record<FileKind, SymbolName> = {
   minutes: "minutes",
   pdf: "document",
   word: "document",
@@ -44,7 +45,7 @@ export function FileLead({
       name={null}
       shape="thing"
       size="medium"
-      symbol={KIND_SYMBOLS[kind ?? fileKind(doc)]}
+      symbol={FILE_KIND_SYMBOLS[kind ?? fileKind(doc)]}
     />
   );
 }

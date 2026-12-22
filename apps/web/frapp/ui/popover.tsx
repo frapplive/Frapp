@@ -122,6 +122,7 @@ export function Popover({
   label,
   className,
   onInteractOutside,
+  focusPanel = false,
   onCloseAutoFocus,
   onEscapeKeyDown,
   track,
@@ -152,6 +153,12 @@ export function Popover({
   className?: string;
   /** A press or focus outside, before it closes: prevent it to stay open. */
   onInteractOutside?: (event: Event) => void;
+  /**
+   * Opens with the focus on the panel, so the first Tab goes to its first
+   * control. For one whose first control would be a wrong start: a close
+   * mark, which Enter would press and whose word would show.
+   */
+  focusPanel?: boolean;
   /**
    * As it closes, before the focus goes back to its button. An anchored
    * popover has no button, so it says where the focus goes instead.
@@ -198,6 +205,11 @@ export function Popover({
           onInteractOutside={(event) => {
             onInteractOutside?.(event);
             if (!event.defaultPrevented) closeHowRef.current = "outside";
+          }}
+          onOpenAutoFocus={(event) => {
+            if (!focusPanel) return;
+            event.preventDefault();
+            (event.currentTarget as HTMLElement).focus();
           }}
           onCloseAutoFocus={onCloseAutoFocus}
           onEscapeKeyDown={(event) => {

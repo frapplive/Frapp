@@ -166,19 +166,22 @@ A No isn't a promise that nothing about the member reaches a model, and the priv
 
 ## Catch me up
 
-The server still answers this, but no screen in the new app calls it. These rules bind whoever draws it again.
+A member back after hours away finds **While you were away** at the top of Channels, on the phone and in web's sidebar: a few lines on what they missed, each opening the message it came from (Paul, #8298).
 
-- It runs only when a member asks, for that one reader. Nothing summarizes in the background *(untested)*.
-- It needs the Ask switch, the chat switch and the reader's own yes, and it reads only chapter channels the reader can open.
-- Messages from members who haven't said yes are left out and counted, never named. The author's name goes to the model beside each message that is read.
-- A member the reader blocked is left out and not counted, because the count would say who.
-- Accepted limit: the left-out count is exact, so a stretch with only one other member's messages tells the reader whether that member said yes. Paul's to change.
-- Every point quotes the message it rests on. That proves where the line came from, not that its sentence is right.
+- It is asked for by itself, once per return: eight hours or more since the member was last in Frapp on that device, on any screen, and at least 10 unread messages in the channels with something new. The last visit is kept on the device, so a phone and a computer can each show the card. Nothing runs while the member is away.
+- It needs the Ask switch, the chat switch and the reader's own yes. It has no switch and no sheet version of its own, because the sheet names kinds of data, not features.
+- It reads only chapter channels the reader can open with something said since their last visit, never a direct message, a group DM or the audit log. A muted channel is read only when it names them.
+- It reads what is new to the reader, no further back than 30 days: the newest 60 messages of a channel, across 12 channels at most.
+- Messages from members who haven't said yes, and from anyone the reader blocked, are left out. The card doesn't say that anything was, so it tells nobody who said no. The author's name goes to the model beside each message that is read.
+- With fewer than 10 readable messages from other people, no model is called.
+- Every line quotes the message it rests on, and the server drops a line whose quote isn't in it. That proves where the line came from, not that its sentence is right.
 - There is no overall paragraph, because nobody can check one.
 - It proposes nothing, because a suggestion made from a private read would outlive it.
-- The server keeps no summary, prompt or point *(untested)*. A report is the only way any of it is kept.
+- Up to 7 lines, three shown. A line leaves once it is opened or its channel is read, nothing new joins, and the card goes with its last line or at its X.
+- With AI off, too little to shorten or a failed request, the same card lists up to three channels with the last message of each. It doesn't say why.
+- The server keeps no summary, prompt or line *(untested)*. A report, from a line's own menu, is the only way any of it is kept ([Stored AI text](#stored-ai-text)).
 - The model is told not to repeat contact details *(untested)*.
-- It has no switch and no sheet version of its own, because the sheet names kinds of data, not features.
+- `POST /v1/ai/catch-up`, the summary a member once asked for, answers "not available" for phone builds up to 0.20.0, and goes once no supported build calls it.
 
 ## Asking Frapp to do something
 

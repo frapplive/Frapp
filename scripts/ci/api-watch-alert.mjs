@@ -31,7 +31,7 @@
 import { defineAlert, raiseAlert, resolveAlert, withAgentNote } from "./lib/alert-issue.mjs";
 import { requireEnv } from "./lib/env.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
-import { stagingRunSha } from "./resolve-deploy-sha.mjs";
+import { stagingRunSha } from "./lib/staging-run-title.mjs";
 
 // Title is the lookup key. Rename only in a change that also closes every
 // open alert carrying the old wording.

@@ -9,23 +9,23 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  CHAT_CATCH_UP_MAX_UNREAD,
-  CHAT_CATCH_UP_POINT_KINDS,
-  CHAT_CATCH_UP_STATUSES,
-  CHAT_CATCH_UP_UNAVAILABLE_REASONS,
-} from '@repo/validation';
+
+/**
+ * The retired one-channel summary's request and answer
+ * (`ChatCatchUpController`), unchanged for the phone builds in stores.
+ */
+const MAX_UNREAD = 5000;
 
 export class ChatCatchUpUnreadDto {
   @ApiProperty({
     description:
       'How many messages were new to the member when they opened the channel, as its unread badge counted them.',
     minimum: 1,
-    maximum: CHAT_CATCH_UP_MAX_UNREAD,
+    maximum: MAX_UNREAD,
   })
   @IsInt()
   @Min(1)
-  @Max(CHAT_CATCH_UP_MAX_UNREAD)
+  @Max(MAX_UNREAD)
   count: number;
 
   @ApiProperty({
@@ -74,7 +74,7 @@ export class ChatCatchUpRequestDto {
 
 export class ChatCatchUpPointDto {
   @ApiProperty({
-    description: `What the point is. One of ${CHAT_CATCH_UP_POINT_KINDS.join(', ')} today; a client shows a kind it does not know with the last group.`,
+    description: `What the point is. One of for_you, decision, date, topic today; a client shows a kind it does not know with the last group.`,
     example: 'decision',
   })
   kind: string;
@@ -116,7 +116,7 @@ export class ChatCatchUpPointDto {
 
 export class ChatCatchUpDto {
   @ApiProperty({
-    description: `How the request ended: ${CHAT_CATCH_UP_STATUSES.join(', ')}. \`summarized\` carries points; every other status carries none.`,
+    description: `How the request ended: summarized, nothing_new, too_little, not_found, refused, unavailable. \`summarized\` carries points; every other status carries none.`,
     example: 'summarized',
   })
   status: string;
@@ -124,7 +124,7 @@ export class ChatCatchUpDto {
   @ApiProperty({
     type: String,
     nullable: true,
-    description: `Why nothing was attempted, when \`status\` is \`unavailable\`: ${CHAT_CATCH_UP_UNAVAILABLE_REASONS.join(', ')}.`,
+    description: `Why nothing was attempted, when \`status\` is \`unavailable\`: consent_required, chapter_off, chat_off, chapter_limit, member_limit, not_available.`,
   })
   reason: string | null;
 

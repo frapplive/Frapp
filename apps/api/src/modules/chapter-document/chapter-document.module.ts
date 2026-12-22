@@ -18,6 +18,7 @@ import { CHAT_CATEGORY_REPOSITORY } from '#domain/repositories/chat.repository.i
 import { MinutesDocumentService } from '../../application/services/minutes-document.service';
 import { MinutesDocumentSweepService } from '../../application/workers/minutes-document-sweep.service';
 import { ChapterModule } from '../chapter/chapter.module';
+import { EventModule } from '../event/event.module';
 import { MeetingModule } from '../meeting/meeting.module';
 import { RbacModule } from '../rbac/rbac.module';
 import { ChatModule } from '../chat/chat.module';
@@ -43,6 +44,8 @@ import { resourcesReadPath } from '../../infrastructure/resources/resources-read
   // MeetingModule → MeetingService: a row that files a meeting's minutes
   // (#5949) is seen by the meeting's own rule, and filed when they post.
   // MeetingModule imports nothing of Documents, so there is no cycle.
+  // EventModule → EventService: whoever an event invites opens a file
+  // uploaded to it (#7974). It imports nothing of Documents either.
   // ChatModule → ChatService and ChannelAccessModule → ChannelAccessService:
   // a file is sent to a channel as a message, and its reach counts the
   // channel's readers (#8187). Neither imports anything of Documents.
@@ -50,6 +53,7 @@ import { resourcesReadPath } from '../../infrastructure/resources/resources-read
     ChapterModule,
     RbacModule,
     MeetingModule,
+    EventModule,
     ChatModule,
     ChannelAccessModule,
   ],
