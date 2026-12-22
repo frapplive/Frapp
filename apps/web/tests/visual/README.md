@@ -3,7 +3,7 @@
 Playwright tests that drive the app's routes against a real server. The
 signed-out suites run in the **required** `web-responsive-floor` job; since the
 flip (#6460), when every page past sign-in became the new Frapp, whose gate draws
-nothing without a signed-in chapter, the layout floors run signed in with the app
+only an empty frame without a signed-in chapter, the layout floors run signed in with the app
 walk, in the **required** `web-app-walk` job (`signed-in.ts`), and skip in
 `web-responsive-floor`:
 

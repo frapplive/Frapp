@@ -259,6 +259,15 @@ export function frappThemeVars(): readonly (readonly [
       ),
     ],
     [
+      // `fr:max-rail:` and `fr:max-narrow:`, for what is drawn before any
+      // code runs; the running shell reads the same widths (`useWindowForm`).
+      "The window widths the shell folds at",
+      [
+        ["--breakpoint-rail", px(size.windowRail)] as const,
+        ["--breakpoint-narrow", px(size.windowNarrow)] as const,
+      ],
+    ],
+    [
       "Radius",
       Object.entries(radius).map(
         ([key, value]) => [`--radius-${tokenName(key)}`, px(value)] as const,
