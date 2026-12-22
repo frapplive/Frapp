@@ -21,7 +21,6 @@ import {
   channelListFilterMenu,
   countsLookUnread,
   MANAGE_CHANNELS_PERMISSION,
-  foldSectionLabel,
   groupChannelsByCategory,
   landingChannelId,
   quietsPlainUnread,
@@ -66,6 +65,8 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { S } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
 import { useChannelRowMenus } from "./channel-menu";
+import { HomeSections } from "./home-sections";
+import { ListHeading } from "./list-heading";
 import { useOpenChannel } from "./open-channel";
 import { listsThread, ThreadRows } from "./thread-rows";
 import { Count, UnreadDot } from "./count";
@@ -116,9 +117,6 @@ const CHANNEL_ROW_CLASSES = {
   read: "fr:bg-transparent fr:font-regular fr:text-text-muted fr:hover:bg-fill-hover",
 } as const;
 
-const SECTION_BUTTON_CLASS =
-  "fr:mt-1.5 fr:flex fr:h-chip fr:w-full fr:shrink-0 fr:cursor-pointer fr:items-center fr:gap-1.5 fr:rounded-chip fr:border-0 fr:bg-transparent fr:pr-3 fr:pl-2.5 fr:text-left fr:text-small fr:font-semibold fr:text-text-muted fr:hover:text-text";
-
 /**
  * The channel list in the sidebar (R6Side, at four sizes): a chapter on day
  * one with two channels under one heading, a new member with every category
@@ -144,8 +142,11 @@ const SECTION_BUTTON_CLASS =
  * reads the server's counts.
  * Direct messages are not here; they are the Messages page.
  *
+ * Over the channels, in the same scroll, is what is on or next and what
+ * waits on the member (`HomeSections`, #8304, #8301).
+ *
  * Unread only, Hide muted and Fold all are under the filter symbol at the
- * right end of the line over the list, and a right click on the list's
+ * right end of the line over the channels, and a right click on the list's
  * empty space opens the same entries as a shortcut (no board draws where
  * they are turned on; #6670). The symbol wears the chapter's colour while a
  * filter is on. A right click on a channel opens that channel's own menu
@@ -156,17 +157,10 @@ const SECTION_BUTTON_CLASS =
 export function ChannelList({
   openChannelId,
   onOpen,
-  rule = true,
 }: {
   /** The channel on screen, when chat is. */
   openChannelId: string | null;
   onOpen: (channelId: string) => void;
-  /**
-   * Draw the line that parts the list from the pages above it, with the
-   * filter symbol at its end. Off where the list opens on its own (the
-   * rail's popover), which keeps the symbol alone at the right.
-   */
-  rule?: boolean;
 }) {
   const channelsQuery = useChannels();
   const categoriesQuery = useCategories();
@@ -295,11 +289,7 @@ export function ChannelList({
   const filtersOn = filterMenu.filtersOn;
   const head = (
     <div className="fr:flex fr:shrink-0 fr:items-center fr:gap-1 fr:pl-1">
-      {rule ? (
-        <span aria-hidden="true" className="fr:h-px fr:flex-1 fr:bg-line" />
-      ) : (
-        <span className="fr:flex-1" />
-      )}
+      <span aria-hidden="true" className="fr:h-px fr:flex-1 fr:bg-line" />
       {canCreate ? (
         <IconButton
           size="small"
@@ -372,30 +362,19 @@ export function ChannelList({
   for (const section of arranged.sections) {
     // Unread only is one flat list: its headings would be all it kept.
     if (!preferences.filters.unreadOnly) {
-      const Chevron = section.collapsed ? S.open : S.expand;
       const headingMenu = menus.sectionEntriesFor(section.key);
       const heading = (
-        <button
+        <ListHeading
           key={`section-${section.key}`}
-          type="button"
-          aria-expanded={!section.collapsed}
-          aria-label={foldSectionLabel(section.label, section.collapsed)}
+          title={section.label}
+          collapsed={section.collapsed}
           onClick={() =>
             setCollapsed.mutate({
               sectionKey: section.key,
               collapsed: !section.collapsed,
             })
           }
-          className={cn(SECTION_BUTTON_CLASS, FOCUS_CLASS)}
-        >
-          <Chevron
-            aria-hidden="true"
-            className="fr:size-icon-small fr:shrink-0"
-          />
-          <span aria-hidden="true" className="fr:truncate">
-            <EmojiText text={section.label} />
-          </span>
-        </button>
+        />
       );
       // A category's heading offers New channel there to whoever may make
       // one; any other heading keeps the list's filters on a right click.
@@ -484,9 +463,10 @@ export function ChannelList({
 
   return (
     <>
-      {head}
       {menus.dialogs}
       <ChannelScroller menu={listMenu} label={CHANNEL_LIST_WORDS.list}>
+        <HomeSections />
+        {head}
         {rows}
         {drag.live}
         {listed.length === 0 ? (

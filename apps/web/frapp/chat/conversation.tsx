@@ -59,13 +59,12 @@ import {
   resolveAuthorLabel,
   useHouse,
   useChannelMembers,
-  reminderSetDescription,
   useChannels,
   useChapterRoster,
   useMemberDisplayNames,
   useMyPermissions,
+  useRemindMe,
   useRosterCatchUp,
-  useSetMessageReminder,
   useViewerUserId,
   useImportantMessages,
   canSetChannelBackground,
@@ -117,7 +116,6 @@ import {
   withMentionPick,
   moreLabel,
   TOAST_UNDO_WORD,
-  REMINDER_WORDS,
 } from "@repo/validation";
 import {
   PLUS_MENU_CREATE_ROWS,
@@ -159,7 +157,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { copyText as copyWords } from "../ui/copy";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { ConversationSkeleton } from "./conversation-skeleton";
-import { errorToast, tellAs, toast } from "../ui/toast";
+import { errorToast, tellAs, tellNoticeAs, toast } from "../ui/toast";
 import { toastLine } from "../root/toast-bridge";
 import { MakeAlbumDialog } from "./album-offer";
 import { useChapterModules } from "./chapter-modules";
@@ -249,6 +247,9 @@ import { ThreadPane, type ThreadTools } from "./thread-pane";
 import { useComposerMentions } from "./composer-mentions";
 import { Timeline } from "./timeline";
 import { TypingRow } from "./typing-row";
+
+/** When a reminder will come, or why it couldn't be set. */
+const sayReminder = tellNoticeAs("conversation: reminder");
 
 /**
  * What closing a thread takes off the address: `thread=`, and the
@@ -716,23 +717,7 @@ export function Conversation({
     else go(chatDeepLink(hit));
   };
 
-  const setReminder = useSetMessageReminder().mutate;
-  const remind = useCallback(
-    (messageId: string, at: Date) =>
-      setReminder(
-        { messageId, remindAt: at },
-        {
-          onSuccess: () =>
-            toast({
-              line: reminderSetDescription(at),
-              track: "conversation: reminder set description",
-            }),
-          onError: (error) =>
-            errorToast({ line: failureLine(error, REMINDER_WORDS.failed) }),
-        },
-      ),
-    [setReminder],
-  );
+  const remind = useRemindMe(sayReminder);
 
   // The header's ⋯ (#7899): the same rows, order and questions as the
   // conversation's own right click in the sidebar and on Messages

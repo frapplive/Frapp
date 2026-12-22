@@ -100,18 +100,11 @@ const state = vi.hoisted(() => ({
   /** What the merge made of a loaded cache, and of none. */
   mergedInto: [] as unknown[],
   offline: false,
-  /** Remind me (#7038): the write, which answers as `remindFails` says. */
-  remindFails: false,
   /** Save to Photos (#7567): each message's files, and what was saved. */
   attachments: {} as Record<string, unknown[]>,
   savedPhotos: [] as unknown[],
-  setReminder:
-    vi.fn<
-      (
-        input: { messageId: string; remindAt: Date },
-        handlers: { onSuccess: () => void; onError: (error: unknown) => void },
-      ) => void
-    >(),
+  /** Remind me (#7038). */
+  setReminder: vi.fn<(messageId: string, at: Date) => void>(),
 }));
 
 vi.mock("react-native", async () => {
@@ -555,7 +548,7 @@ vi.mock("@repo/hooks/use-message-reminders", async () => ({
   ...(await vi.importActual<typeof import("@repo/hooks/use-message-reminders")>(
     "@repo/hooks/use-message-reminders",
   )),
-  useSetMessageReminder: () => ({ mutate: state.setReminder }),
+  useRemindMe: () => state.setReminder,
 }));
 /** The channel's next meeting (#7689), and its "Add to agenda". */
 const meetingState = vi.hoisted(() => ({
@@ -740,10 +733,7 @@ import {
   DELETE_CHANNEL_LABEL,
   EDIT_CHANNEL_LABEL,
 } from "@repo/hooks/channel-row-actions";
-import {
-  MESSAGE_REMINDER_PRESETS,
-  reminderSetDescription,
-} from "@repo/hooks/use-message-reminders";
+import { MESSAGE_REMINDER_PRESETS } from "@repo/hooks/use-message-reminders";
 import {
   NavigationContext,
   NavigationRouteContext,
@@ -1920,38 +1910,21 @@ describe("a channel on the phone", () => {
         expect(screenText(tree!)).toContain(REMINDER_WORDS.title);
       });
 
-      it("reminds at the time a preset names, worked out as it is pressed, and says when", async () => {
+      it("reminds at the time a preset names, worked out as it is pressed", async () => {
         vi.useFakeTimers({ toFake: ["Date"] });
         vi.setSystemTime(new Date(2026, 10, 14, 15, 0));
-        state.setReminder.mockImplementation((_input, handlers) =>
-          handlers.onSuccess(),
-        );
         await draw();
         await holdOn("Who's driving Friday?");
         await press(MESSAGE_MENU_WORDS.remindMe);
         // Pressed ten minutes after the sheet opened.
         vi.setSystemTime(new Date(2026, 10, 14, 15, 10));
         await press("In 20 minutes");
-        const at = new Date(2026, 10, 14, 15, 30);
         expect(state.setReminder).toHaveBeenCalledWith(
-          { messageId: "m1", remindAt: at },
-          expect.anything(),
+          "m1",
+          new Date(2026, 10, 14, 15, 30),
         );
-        expect(state.toasts).toContain(reminderSetDescription(at));
         expect(rows()).toEqual([]);
         vi.useRealTimers();
-      });
-
-      it("says why when the reminder couldn't be set", async () => {
-        const refused = new Error("down");
-        state.setReminder.mockImplementation((_input, handlers) =>
-          handlers.onError(refused),
-        );
-        await draw();
-        await holdOn("Who's driving Friday?");
-        await press(MESSAGE_MENU_WORDS.remindMe);
-        await press("Tomorrow");
-        expect(state.toasts).toEqual([REMINDER_WORDS.failed]);
       });
 
       it("opens a day and time of your own, and sets tomorrow at 9:00 AM from it", async () => {
@@ -1964,8 +1937,8 @@ describe("a channel on the phone", () => {
         expect(rows()).toEqual([]);
         await press(REMINDER_WORDS.set);
         expect(state.setReminder).toHaveBeenCalledWith(
-          { messageId: "m1", remindAt: new Date(2026, 10, 15, 9, 0) },
-          expect.anything(),
+          "m1",
+          new Date(2026, 10, 15, 9, 0),
         );
         // Set closes the sheet.
         expect(screenText(tree!)).not.toContain(REMINDER_WORDS.set);

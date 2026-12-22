@@ -52,17 +52,13 @@ import type {
   ModerationTarget,
   MuteTarget,
 } from "@repo/hooks/moderation-forms";
-import {
-  reminderSetDescription,
-  useSetMessageReminder,
-} from "@repo/hooks/use-message-reminders";
+import { useRemindMe } from "@repo/hooks/use-message-reminders";
 import {
   can,
   CONTROL_WORDS,
   MESSAGE_MENU_WORDS,
   messageLinkUrl,
   type ChatMessageFlag,
-  REMINDER_WORDS,
 } from "@repo/validation";
 import { DELETE_MESSAGE_FAILED_TITLE } from "@/lib/chat/confirm-delete-message";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
@@ -72,7 +68,13 @@ import { Button } from "../ui/button";
 import { copyText as copyToClipboard } from "../ui/copy";
 import { Dialog } from "../ui/dialog";
 import { MenuSheet, type MenuEntry } from "../ui/menu";
-import { errorToast, tellAs, toast, toastLine } from "../ui/toast";
+import {
+  errorToast,
+  tellAs,
+  tellNoticeAs,
+  toast,
+  toastLine,
+} from "../ui/toast";
 import { WhenMenu } from "../ui/when-menu";
 import { REMIND_TIMES } from "./when-times";
 import { ForwardPicker } from "./forward-picker";
@@ -82,11 +84,7 @@ import {
   type MessageSheetHandlers,
 } from "./message-sheet";
 import { useReactionPicker } from "./reaction-picker";
-import {
-  BlockDialog,
-  MuteSheet,
-  TimeOutSheet,
-} from "./moderation-sheets";
+import { BlockDialog, MuteSheet, TimeOutSheet } from "./moderation-sheets";
 import { ReportSheet } from "./report-sheet";
 
 /** What the open conversation lets the viewer do, beyond each message. */
@@ -294,23 +292,7 @@ export function useMessageActions(input: MessageActionsInput): {
     id: string;
     step: "times" | "pick";
   } | null>(null);
-  const setReminder = useSetMessageReminder().mutate;
-  const remind = useCallback(
-    (messageId: string, at: Date) =>
-      setReminder(
-        { messageId, remindAt: at },
-        {
-          onSuccess: () =>
-            toast({
-              line: reminderSetDescription(at),
-              track: "message-actions: reminder set description",
-            }),
-          onError: (error) =>
-            errorToast({ line: failureLine(error, REMINDER_WORDS.failed) }),
-        },
-      ),
-    [setReminder],
-  );
+  const remind = useRemindMe(sayReminder);
 
   const find = useCallback(
     (id: string | null) =>
@@ -696,6 +678,8 @@ async function savePhotosOf(
 
 /** The messages whose photos are saving from a sheet now. */
 const savingMessages = new Set<string>();
+/** When a reminder will come, or why it couldn't be set. */
+const sayReminder = tellNoticeAs("message-actions: reminder");
 
 async function savePhotosNow(
   message: ChatMessage,

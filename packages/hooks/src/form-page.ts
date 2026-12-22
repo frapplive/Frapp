@@ -36,6 +36,7 @@ import {
   type FormAnswers,
   type FormPayload,
 } from "@repo/chat-core/forms";
+import { refreshNeedsYou } from "@repo/chat-core/chat-client";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { MORE_CARD_WORDS } from "@repo/validation";
 import { actorLabel } from "./display-names";
@@ -221,6 +222,7 @@ export function useFormFill(
           queryKey: formResponseKey(messageId),
         });
       }
+      refreshNeedsYou(queryClient);
       return next;
     },
   });

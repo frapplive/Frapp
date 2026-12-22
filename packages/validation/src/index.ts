@@ -58,6 +58,7 @@ export * from "./birthday";
 export * from "./channel-access-lists";
 // A channel's settings on both apps (#6031).
 export * from "./channel-settings-copy";
+export * from "./channels-home-words";
 export * from "./chapter-branding";
 export * from "./chapter-config";
 export * from "./chapter-goals";

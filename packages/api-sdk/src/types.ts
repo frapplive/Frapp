@@ -7363,6 +7363,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/activity/needs-you": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get what waits on the caller in chat
+         * @description The chat half of Needs you on Channels (`spec/behavior/activity.md` § Needs you on Channels). `asks`: open polls, sign-up sheets, headcounts and forms from others, in channels the caller can read, that they haven’t answered; soonest to close first, those with no closing time last, at most 25. A card with no closing time is left out once it is 14 days old, and one the caller hid (`PUT /v1/activity/snoozes`) while that lasts. Polls are left out while the chapter has Polls off. `reminders`: the caller’s own message reminders, due ones newest first, then waiting ones soonest first. The caller’s tasks are not here; `GET /v1/tasks` serves them.
+         */
+        get: operations["ActivityController_getNeedsYou_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/activity/archive": {
         parameters: {
             query?: never;
@@ -18049,6 +18069,44 @@ export interface components {
         ActivityNowDto: {
             /** @description Events on right now (from when check-in opens until the end, whether or not the caller checked in) that are the caller’s to see as on: invited and required of them, checked in to, or made by them, and every event on for a holder of `events:update`; never one the caller is excused from. `checked_in` and `checked_in_at` come from their attendance row: present or late counts as checked in. The one they checked in to first, then the latest start, at most 5. Empty while the chapter has Events off. */
             events: components["schemas"]["ActivityEventDto"][];
+        };
+        NeedsYouAskDto: {
+            /**
+             * @description `signup` for a sign-up sheet of slots, `headcount` for a Going / Can’t make it sign-up. Hidden as `poll`, `signup` (the two sign-ups) or `form` on `PUT /v1/activity/snoozes`.
+             * @enum {string}
+             */
+            kind: "poll" | "signup" | "headcount" | "form";
+            /**
+             * Format: uuid
+             * @description The chat message that is the card, where it is answered.
+             */
+            message_id: string;
+            /**
+             * Format: uuid
+             * @description Set when the card is a thread reply, which the channel’s timeline doesn’t show: opening the row opens this thread.
+             */
+            thread_root_id: string | null;
+            /** Format: uuid */
+            channel_id: string;
+            /** @description The channel’s name. A direct message’s is server-generated, so label those from `channel_type`. */
+            channel_name: string;
+            /** @enum {string} */
+            channel_type: "PUBLIC" | "PRIVATE" | "ROLE_GATED" | "DM" | "GROUP_DM";
+            /** @description The poll’s question, or the card’s title. */
+            title: string;
+            /**
+             * Format: date-time
+             * @description When it stops taking answers. Null for a card with no end time.
+             */
+            closes_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        NeedsYouDto: {
+            /** @description The chat cards waiting on the caller’s answer, soonest to close first and those with no closing time last, at most 25. */
+            asks: components["schemas"]["NeedsYouAskDto"][];
+            /** @description The caller’s message reminders: due ones newest first, then waiting ones soonest first. */
+            reminders: components["schemas"]["ActivityReminderDto"][];
         };
         ActivityArchiveDto: {
             /** @description Events that invited the caller whose check-in has closed (15 minutes after the end), ending in the last 30 days and starting after the caller joined, newest first, at most 25. Each meeting of a series is its own row. `checked_in` says whether the caller was marked present or late; `check_in_open` is always false. */
@@ -36594,6 +36652,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityNowDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ActivityController_getNeedsYou_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NeedsYouDto"];
                 };
             };
             /** @description Error */

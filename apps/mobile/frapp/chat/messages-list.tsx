@@ -3,6 +3,7 @@ import {
   Fragment,
   useCallback,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -449,7 +450,8 @@ function ConversationRow({
   spoken: SpokenAction | null;
 }) {
   const open = useGuardedBySwipe(onOpen) ?? undefined;
-  const thing = useThingMenu(menu, { label: title });
+  const box = useRef<View>(null);
+  const thing = useThingMenu(menu, { label: title, box });
   // The menu's actions, then the swipe's, as `Row` offers them.
   const spokenActions = [
     ...thing.actions.accessibilityActions,
@@ -466,6 +468,7 @@ function ConversationRow({
   return (
     <>
       <Pressable
+        ref={box}
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityActions={
@@ -480,7 +483,10 @@ function ConversationRow({
         }}
         onPress={open}
         onLongPress={thing.onLongPress}
-        style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+        style={({ pressed }) => [
+          styles.row,
+          (pressed || thing.isOpen) && styles.pressed,
+        ]}
       >
         <Face name={title} src={face.src} tint={face.tint} size="medium" />
         <View style={styles.words}>

@@ -374,43 +374,58 @@ function bucketOf(row: TaskRowModel, now: Date): TaskDueBucket {
   );
 }
 
+/** A task of the viewer's own that is due: which side of today it is on. */
+export type DueTask = { row: TaskRowModel; overdue: boolean };
+
 /**
- * How many of the viewer's own open tasks are overdue or due today: the rows
- * Mine lists under Overdue and Today, and the count the phone's Calendar tab
- * and web's Calendar row wear (#8300; Paul, 2026-12-19).
+ * The viewer's own open tasks that are overdue or due today, soonest first:
+ * the rows Mine lists under Overdue and Today, the tasks in Needs you on the
+ * channel list (#8301), and, counted, what the phone's Calendar tab and
+ * web's Calendar row wear (#8300; Paul, 2026-12-19). One rule, so the count
+ * and the rows can't disagree.
  */
-export function dueTaskCount(
+export function dueTasks(
   rows: readonly TaskRowModel[],
   viewerId: string | null,
   now: Date,
-): number {
-  if (!viewerId) return 0;
-  let count = 0;
+): DueTask[] {
+  if (!viewerId) return [];
+  const due: DueTask[] = [];
   for (const row of rows) {
     if (row.assigneeId !== viewerId || row.isDone) continue;
     const bucket = bucketOf(row, now);
-    if (bucket === "overdue" || bucket === "today") count += 1;
+    if (bucket === "overdue" || bucket === "today") {
+      due.push({ row, overdue: bucket === "overdue" });
+    }
   }
-  return count;
+  return due.sort((a, b) => byDue(a.row, b.row));
 }
 
-/**
- * `dueTaskCount` over the caller's own open tasks
- * (`GET /v1/tasks?scope=mine_open`, #8448), moving with the clock via
- * {@link useNowSelect} so the caller re-renders only when the count changes.
- * 0 while the list is unknown.
- */
-export function useDueTaskCount({
+/** The caller's own open tasks (#8448) as rows; `null` until they are read. */
+export function useOwnOpenTaskRows({
   enabled = true,
-}: { enabled?: boolean } = {}): number {
+}: { enabled?: boolean } = {}): {
+  rows: TaskRowModel[] | null;
+  isError: boolean;
+} {
   const tasks = useOwnOpenTasks({ enabled });
-  const viewerId = useViewerUserId();
   const rows = useMemo(
     () => (tasks.data === undefined ? null : readTaskRows(tasks.data)),
     [tasks.data],
   );
+  return { rows, isError: tasks.isError };
+}
+
+/**
+ * How many `dueTasks` the caller has, moving with the clock via
+ * {@link useNowSelect} so the caller re-renders only when the count changes.
+ * 0 while the list is unknown.
+ */
+export function useDueTaskCount(options: { enabled?: boolean } = {}): number {
+  const { rows } = useOwnOpenTaskRows(options);
+  const viewerId = useViewerUserId();
   return useNowSelect((nowMs) =>
-    rows === null ? 0 : dueTaskCount(rows, viewerId, new Date(nowMs)),
+    rows === null ? 0 : dueTasks(rows, viewerId, new Date(nowMs)).length,
   );
 }
 

@@ -26,6 +26,7 @@ import {
   MODULE_DISABLED_CODE,
   MODULE_OFF_COPY,
   MY_CHAT_TIMEOUT_QUERY_ROOT,
+  NEEDS_YOU_QUERY_ROOT,
   moduleRefusalFromServerMessage,
   type ChatMessageFlag,
   type MentionPick,
@@ -58,7 +59,6 @@ import {
   applyActionUpdate,
   applyReactionInsert,
   emptyCache,
-  patchLoadedCache,
   readOverMadeCache,
   writeConversationCache,
   locateRow,
@@ -465,6 +465,14 @@ export function refreshTimeoutIfRefused(
   void queryClient.invalidateQueries({
     queryKey: [MY_CHAT_TIMEOUT_QUERY_ROOT],
   });
+}
+
+/**
+ * Re-reads Needs you after the member answered a card, or closed one, so its
+ * row leaves the section at once rather than at the next poll (#8301).
+ */
+export function refreshNeedsYou(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ queryKey: [NEEDS_YOU_QUERY_ROOT] });
 }
 
 /**
@@ -1473,6 +1481,7 @@ export async function closePoll(
       params: { path: { messageId: args.messageId } },
     }),
   );
+  refreshNeedsYou(ctx.queryClient);
 }
 
 export interface CloseCardArgs extends RowTarget {
@@ -1502,6 +1511,7 @@ export async function closeCard(
       params: { path: { messageId: args.messageId } },
     }),
   );
+  refreshNeedsYou(ctx.queryClient);
 }
 
 export interface ScheduleFindTimeArgs extends RowTarget {
@@ -1529,74 +1539,6 @@ export async function scheduleFindTime(
       body: { option_id: args.optionId, event_id: args.eventId },
     }),
   );
-}
-
-/**
- * What a card action or a poll close needs when it is taken outside the
- * card's thread (the Activity page, #3897): no outbox, no optimistic row, and
- * no toast of its own, since the surface says what failed in its own words.
- */
-export interface DetachedCardContext {
-  queryClient: QueryClient;
-  apiClient: FrappApiClient;
-}
-
-/**
- * {@link actOnCard}'s route and cache contract for a card drawn outside its
- * thread: the same `POST …/actions`, and the same merge of the answer into
- * the channel's cache (when the channel is loaded), so the thread shows the
- * vote the moment the member goes back to it rather than a stale tally. The
- * thread's cache never goes stale by itself, so skipping the merge would
- * leave it wrong until a reload.
- *
- * Throws on a refusal; the caller words the failure.
- */
-export async function actOnDetachedCard(
-  ctx: DetachedCardContext,
-  args: CardActionArgs,
-): Promise<void> {
-  const { data, error, response } = await ctx.apiClient.POST(
-    "/v1/channels/messages/{messageId}/actions",
-    {
-      params: { path: { messageId: args.messageId } },
-      body: {
-        action_type: args.actionType,
-        // See `actOnCard` for the cast.
-        payload: (args.payload ?? undefined) as unknown as undefined,
-      },
-    },
-  );
-  if (error || !data) throwApiError(error, response, "Couldn't record action");
-  const body = data as { action?: RawChatMessageAction; updated?: boolean };
-  if (body.action) {
-    const action = body.action;
-    patchLoadedCache(ctx.queryClient, args.channelId, (cache) =>
-      body.updated
-        ? applyActionUpdate(cache, action)
-        : applyReactionInsert(cache, action),
-    );
-  }
-}
-
-/**
- * {@link closePoll} for a card drawn outside its thread: the same route, and
- * the closed row merged into the channel's cache when it is loaded. Returns
- * the row the server stamped. Throws on a refusal.
- */
-export async function closeDetachedPoll(
-  ctx: DetachedCardContext,
-  args: ClosePollArgs,
-): Promise<RawChatMessage> {
-  const { data, error, response } = await ctx.apiClient.POST(
-    "/v1/polls/{messageId}/close",
-    { params: { path: { messageId: args.messageId } } },
-  );
-  if (error || !data) throwApiError(error, response, "Couldn't close poll");
-  const row = data as RawChatMessage;
-  patchLoadedCache(ctx.queryClient, args.channelId, (cache) =>
-    mergeHeldServerRow(cache, row),
-  );
-  return row;
 }
 
 export interface CardActionArgs extends RowTarget {
@@ -1646,6 +1588,7 @@ export async function actOnCard(
           : applyReactionInsert(cache, action),
       );
     }
+    refreshNeedsYou(ctx.queryClient);
   } catch (err) {
     refreshTimeoutIfRefused(ctx.queryClient, err);
     const { message } = classifyChatError(err);
