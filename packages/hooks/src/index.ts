@@ -90,7 +90,6 @@ export * from "./needs-you-writes";
 export * from "./new-messages";
 export * from "./new-minutes";
 export * from "./now-or-next";
-export * from "./use-setup-checklist";
 export * from "./open-chat-transport";
 // Your own custom-field values (#581).
 export * from "./own-custom-fields";
@@ -276,6 +275,7 @@ export * from "./use-semesters";
 export * from "./use-service-entries";
 export * from "./use-settings-pages";
 export * from "./use-settings-search-report";
+export * from "./use-setup-checklist";
 export * from "./use-smooth-text";
 export * from "./use-study";
 // Asking for more time on a task (#6096).
