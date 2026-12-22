@@ -84,6 +84,17 @@ test("classify: a job that was lost fails the run", () => {
   }
 });
 
+// A green desktop job that left a Mac waiting for its build must not close the alert about that Mac.
+test("a late desktop build neither raises nor closes the production alert", () => {
+  const needs = { validate: { result: "success" }, desktop: { result: "success", outputs: { late: "true" } } };
+  assert.equal(classify(ALERT_CONFIGS["production-desktop"], needs, "late").verdict, "unproven");
+  assert.equal(classify(ALERT_CONFIGS["production-desktop"], needs, "auto").verdict, "recovered");
+  const workflow = readFileSync(join(ROOT, ".github/workflows/deploy-production.yml"), "utf8");
+  assert.match(workflow, /^ {6}late: \$\{\{ steps\.publish\.outputs\.late \}\}$/m);
+  assert.match(workflow, /^ {8}id: publish\n(?: {8,}.*\n)*? {8}run: node scripts\/ci\/desktop-production\.mjs$/m);
+  assert.match(workflow, /BUILD: \$\{\{ needs\.desktop\.outputs\.late == 'true' && 'late' \|\| 'auto' \}\}/);
+});
+
 test("a job GitHub had no machine for says so in the alert", async () => {
   // Desktop release 50958719902 on 2026-12-22: the Mac never came, and no alert went out.
   const jobs = {

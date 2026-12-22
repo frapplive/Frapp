@@ -84,8 +84,8 @@ Since [#6409](https://github.com/frapplive/Frapp/issues/6409) (Paul, 2026-11-30:
 
 **When Deploy production has no signed build.** It depends on whether one is still coming.
 
-- **Late.** A Desktop release, or the staging deploy it follows, hasn't finished. The `desktop` job stays green with a warning naming that run, the OS keeps the version it has, and the next Deploy production publishes the build. Nothing to do. A production deploy soon after a merge can always get there first, because signing starts only after staging's deploy and GitHub is sometimes short of Macs.
-- **Lost.** Nothing running will sign it: the build expired after 90 days, or its signing failed or never got a machine. The job fails for that OS. Open the last Desktop release and choose **Re-run failed jobs**; the next Deploy production publishes what it signs. The next merge that deploys to staging signs a missing build too.
+- **Late.** A Desktop release, or the staging deploy it follows, hasn't finished. The `desktop` job stays green with a warning naming that run, the OS keeps the version it has, and the next Deploy production publishes the build. Nothing to do, and no email. An alert already open stays open until the build is out. A production deploy soon after a merge can always get there first, because signing starts only after staging's deploy and GitHub is sometimes short of Macs.
+- **Lost.** Nothing running will sign it: the build expired after 90 days, or its signing failed or never got a machine. The job fails for that OS. The next merge that deploys to staging signs the missing build. To have it sooner after a failure, open the last Desktop release that failed and choose **Re-run failed jobs**. Either way the next Deploy production publishes it.
 - **It can't wait for the next Deploy production.** Run **Desktop release** by hand with `environment` `production` and `commit` set to the shipped commit, approve it, then `point` latest at the version it printed. Don't leave `commit` blank: that builds `main`'s tip, whose wrapper production may not have shipped.
 
 ## One-time setup

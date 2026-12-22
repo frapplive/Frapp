@@ -52,8 +52,10 @@ const ENV = {
 function deps(over = {}) {
   const published = [];
   const fetched = [];
+  const outputs = [];
   return {
     published,
+    outputs,
     fetched,
     options: {
       env: ENV,
@@ -65,6 +67,7 @@ function deps(over = {}) {
       find: async ({ name }) => ({ name, workflow_run: { id: 9 } }),
       count: async () => 3000,
       underWay: async () => null,
+      output: (line) => outputs.push(line),
       fetchArtifact: async ({ artifact, dir }) => fetched.push([artifact.name, dir]),
       publish: async ({ platforms, channels }) => {
         published.push([platforms, channels.join(",")]);
@@ -108,19 +111,21 @@ const noMac = async ({ name }) => (name.includes("-mac-") ? null : { name, workf
 
 test("a wrapper with no kept build, and nothing left to sign it, fails for that OS and still ships the others", async () => {
   const logs = [];
-  const { options, published } = deps({ find: noMac, log: (line) => logs.push(line) });
+  const { options, published, outputs } = deps({ find: noMac, log: (line) => logs.push(line) });
   assert.equal(await ship(options), 1);
+  assert.deepEqual(outputs, []);
   assert.deepEqual(published, [["windows", "beta,latest"], ["linux", "beta,latest"]]);
-  assert.match(logs.join("\n"), /::error::No signed Frapp build .* for mac .*Re-run the last Desktop release's failed jobs/);
+  assert.match(logs.join("\n"), /::error::No signed Frapp build .* for mac .*re-run the failed jobs of the last Desktop release that failed/);
 });
 
 // Production v0.49.0 on 2026-12-22 shipped while the Mac build still waited for a machine.
 test("a build that is still being signed is late, not lost: a warning, and the others ship", async () => {
   const logs = [];
-  const { options, published } = deps({ find: noMac, underWay: async () => "https://github.com/o/r/actions/runs/9", log: (line) => logs.push(line) });
+  const { options, published, outputs } = deps({ find: noMac, underWay: async () => "https://github.com/o/r/actions/runs/9", log: (line) => logs.push(line) });
   assert.equal(await ship(options), 0);
   assert.deepEqual(published, [["windows", "beta,latest"], ["linux", "beta,latest"]]);
-  assert.match(logs.join("\n"), /::warning::No signed Frapp build .* for mac .*runs\/9 hasn't finished.*next Deploy production publishes it/);
+  assert.match(logs.join("\n"), /::warning::No signed Frapp build .* for mac .*runs\/9 hasn't finished.*next Deploy production publishes/);
+  assert.deepEqual(outputs, ["late=true"]);
   assert.doesNotMatch(logs.join("\n"), /::error::/);
 });
 
@@ -154,6 +159,8 @@ test("signing is under way while a Desktop release, or the staging deploy before
   assert.equal(none.result, null);
   // Automatic runs of main only: a run by hand signs just what it was asked for.
   for (const url of none.seen) assert.match(url, /branch=main&event=workflow_run/);
+  // The deploy first: one that ends between the two reads has its release in the second.
+  assert.deepEqual(none.seen.map((url) => /workflows\/([^/]+)\//.exec(url)[1]), ["deploy-staging.yml", "desktop-release.yml"]);
   await assert.rejects(
     signingUnderWay({ repo: "o/r", token: "t", fetchImpl: async () => new Response("no", { status: 404 }) }),
     /GitHub answered 404/,

@@ -30,7 +30,8 @@
 //                        `desktop-release` or `production-desktop`
 //   NEEDS              — required, `toJSON(needs)` from the workflow
 //   BUILD              — the run's build choice (`auto`, `ios`, ...). Staging:
-//                        `inputs.build || 'auto'`; production: `inputs.mobile_build`
+//                        `inputs.build || 'auto'`; production: `inputs.mobile_build`;
+//                        its desktop app: `late` while a build is being signed
 //   RUNTIME            — staging only, the plan's runtime
 //   SHA                — the commit the run released
 //   RUN_URL, RUN_ID, RUN_ATTEMPT — this run, to link it and to name the
@@ -176,9 +177,9 @@ export const PRODUCTION_DESKTOP_CONFIG = {
     "desktop app did not get this commit's wrapper, so installed copies keep the one they have.",
   howToFix:
     `Open the failed step's log. "No signed Frapp build of wrapper ..." means no signed production build of ` +
-    `it is kept and nothing running will make one: re-run the last Desktop release's failed jobs, and the ` +
-    `next Deploy production publishes it. If its build expired after 90 days, or it can't wait, release it by hand ` +
-    `(${DESKTOP_DOC}, When Deploy production has no signed build).`,
+    `it is kept and nothing running will make one. The next staging deploy signs it, or sooner, re-run the failed ` +
+    `jobs of the last Desktop release that failed; the next Deploy production then publishes it. If it can't wait, release ` +
+    `it by hand (${DESKTOP_DOC}, When Deploy production has no signed build).`,
   closesOn: "the next Deploy production whose desktop job succeeds",
 };
 
@@ -195,7 +196,8 @@ const MARKER_PREFIX = "<!-- mobile-release-failing:";
  * What this run proves: `no-run` (the gate job didn't run, so nothing was
  * released), `failed` (a job did not do its work: `FAILED_RESULTS`), `recovered`
  * (an `auto` run in which every job that ran succeeded) or `unproven` (green, but
- * a choice other than `auto` may have skipped a platform that still can't build).
+ * a choice other than `auto` may have skipped a platform that still can't build,
+ * or a desktop build was `late`: scripts/ci/desktop-production.mjs).
  */
 export function classify(config, needs, build) {
   const results = Object.fromEntries(Object.keys(config.jobs).map((job) => [job, needs?.[job]?.result ?? "skipped"]));

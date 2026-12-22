@@ -28,9 +28,10 @@
 // still going (Desktop release, or the Deploy staging it follows), the build is
 // only late: the OS keeps the version it has, with a warning, and the next Deploy
 // production publishes it. A production deploy soon after a merge always races the
-// signing, and a Mac can take an hour to come (2026-12-22). With no such run
-// (the artifact expired after 90 days, or the signing was lost), the step fails
-// for that OS, which emails the owner. One OS failing never stops the others.
+// signing, and a Mac can take an hour to come (2026-12-22). `late=true` goes to
+// GITHUB_OUTPUT, so the alert job neither raises an alert nor closes one. With no
+// such run (the artifact expired after 90 days, or the signing was lost), the step
+// fails for that OS, which emails the owner. One OS failing never stops the others.
 //
 // Env: SHA (the shipped commit), TREE (a checkout of it, read only), DESKTOP_BUCKET,
 // CLOUD_RUN_PROVIDER, CLOUD_RUN_DEPLOYER, GITHUB_TOKEN (`actions: read`),
@@ -40,7 +41,7 @@
 // Unit tests: scripts/ci/__tests__/desktop-production.test.mjs.
 
 import { execFile } from "node:child_process";
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -104,19 +105,24 @@ export async function outdated({ gcloud, bucket, fingerprint }) {
   return out;
 }
 
-/** The workflows an unfinished run of which can still sign this wrapper: Desktop release, and the deploy it follows. */
-const SIGNING_WORKFLOWS = ["desktop-release.yml", "deploy-staging.yml"];
+/**
+ * The workflows whose unfinished runs can still sign a wrapper: Deploy staging, and the Desktop release that
+ * follows it. In that order, so a deploy that ends between the two reads is seen as its release.
+ */
+const SIGNING_WORKFLOWS = ["deploy-staging.yml", "desktop-release.yml"];
 
 /**
  * The page of an unfinished automatic run on `main` that signs production builds, or will start the run
  * that does; null when there is none. A run by hand signs only what it was asked for, so it doesn't count.
+ * It may sign a newer commit's wrapper; that is still the build the next Deploy production publishes.
+ * A page of 100, because a re-run keeps its place in the list: by its first start, days back.
  */
 export async function signingUnderWay({ repo, token, fetchImpl = fetch, retryOptions }) {
   for (const workflow of SIGNING_WORKFLOWS) {
     const { ok, status, data } = await ghRequest({
       token,
       fetchImpl,
-      path: `/repos/${repo}/actions/workflows/${workflow}/runs?branch=main&event=workflow_run&per_page=20`,
+      path: `/repos/${repo}/actions/workflows/${workflow}/runs?branch=main&event=workflow_run&per_page=100`,
       retry: true,
       retryOptions,
     });
@@ -152,6 +158,7 @@ export async function ship({
   find = trustedArtifact,
   count = commitCount,
   underWay = signingUnderWay,
+  output = (line) => env.GITHUB_OUTPUT && appendFileSync(env.GITHUB_OUTPUT, `${line}\n`),
   fingerprint = fingerprintOf,
   temp = () => mkdtempSync(path.join(tmpdir(), "desktop-production-")),
 }) {
@@ -207,13 +214,15 @@ export async function ship({
         const missing = `No signed Frapp build of wrapper ${wrapper} for ${os} is kept (${signedName(os, wrapper)}), so ${os} stays on ${version ?? "nothing"}.`;
         const signing = await underWay({ repo, token, fetchImpl });
         if (signing) {
-          log(`::warning::${missing} ${signing} hasn't finished and can still sign it; the next Deploy production publishes it.`);
+          log(`::warning::${missing} One is still coming: ${signing} hasn't finished. The next Deploy production publishes what it signs.`);
+          output("late=true");
           continue;
         }
         failed = true;
         log(
-          `::error::${missing} Nothing running will sign it. Re-run the last Desktop release's failed jobs, then the next Deploy production ` +
-            `publishes it, or release ${sha} by hand now (docs/ops/deployment/desktop-releases.md, When Deploy production has no signed build).`,
+          `::error::${missing} Nothing running will sign it. The next staging deploy does, or sooner, re-run the failed jobs of the last ` +
+            `Desktop release that failed; the next Deploy production then publishes it. To release ${sha} by hand now: ` +
+            `docs/ops/deployment/desktop-releases.md, When Deploy production has no signed build.`,
         );
         continue;
       }
