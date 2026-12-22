@@ -322,6 +322,32 @@ test("WARN-level changes pass but are printed as a warning", () => {
   assert.match(out, /response-optional-property-removed/);
 });
 
+// ── What stable runs (#7341) ────────────────────────────────────────────────
+
+test("a break against a promoted release blocks, and says how to make the change", () => {
+  const { code, out } = run([build()], {
+    stable: [{ tag: "stable/v0.51.0", sha: SHA_B }],
+    oasdiff: ({ basePath }) => (basePath.includes(SHA_B) ? { status: "breaking", output: "api path removed" } : { status: "clean", output: "" }),
+  });
+  assert.equal(code, 1);
+  assert.match(out, new RegExp(`::error::Breaking API change\\(s\\) against stable's release stable/v0\\.51\\.0 \\(built from ${SHA_B}\\)`));
+  assert.match(out, /until two releases that don't use it have been promoted/);
+  assert.doesNotMatch(out, /Every install of those builds/);
+});
+
+test("a waiver for the shipped builds never waives what stable runs, or the other way round", () => {
+  const ignoreText = "GET /v1/a api path removed without deprecation\n[stable] GET /v1/b api path removed without deprecation\n";
+  const { calls } = run([build()], { ignoreText, stable: [{ tag: "stable/v0.51.0", sha: SHA_B }] });
+  assert.deepEqual(
+    calls.map((c) => readFileSync(c.ignorePath, "utf8")),
+    ["GET /v1/a api path removed without deprecation\n", "GET /v1/b api path removed without deprecation\n"],
+  );
+});
+
+test("a promoted release is checked with no mobile build listed", () => {
+  assert.equal(run([], { stable: [{ tag: "stable/v0.51.0", sha: SHA_B }] }).calls.length, 1);
+});
+
 // ── The ignore file ─────────────────────────────────────────────────────────
 //
 // oasdiff's --err-ignore has no comment syntax: a line holding `METHOD /path`

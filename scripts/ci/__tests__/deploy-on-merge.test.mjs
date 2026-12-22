@@ -182,12 +182,6 @@ describe("the two workflows it joins", () => {
     assert.match(deploy, /^ {10}MERGE_RUN: \$\{\{ inputs\.merge_run \}\}$/m);
   });
 
-  it("the phone rollback refuses while the switch is on, because the next merge would undo it", () => {
-    const text = read("mobile-rollback.yml");
-    assert.match(text, /AUTO_DEPLOY: \$\{\{ vars\.PRODUCTION_AUTO_DEPLOY \}\}/);
-    assert.match(text, /if \[ "\$AUTO_DEPLOY" = "on" \]; then\n.*::error::.*\n\s+exit 1/);
-  });
-
   it("runs only while the switch is on, and only the trusted main", () => {
     const text = read("deploy-on-merge.yml");
     assert.match(text, /^ {4}if: vars\.PRODUCTION_AUTO_DEPLOY == 'on' && github\.ref == 'refs\/heads\/main'$/m);

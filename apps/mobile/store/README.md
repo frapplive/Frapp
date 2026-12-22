@@ -1023,6 +1023,12 @@ adds entries. Any other conflict still gets the usual wake comment, as does one 
 refuses, and is resolved by hand the same way: `main`'s registry plus the branch's new entries, and
 nothing else.
 
+**What stable runs is checked the same way (#7341).** The API moves at every merge, and stable's web
+app and phone update only at Promote, so the check also compares with the release stable runs and
+the one Roll back would put it on (`stable/v*` tags). To remove something they call: ship the apps
+without the call, promote twice, then remove it. If neither the web app nor the phone app of those
+releases calls it, waive it on a line that starts with `[stable]`.
+
 **A break the shipped binaries don't depend on** (a route only the web dashboard calls) is waived
 in [`api-breaking-ignore.txt`](api-breaking-ignore.txt), which the check hands to oasdiff's
 `--err-ignore`. Each entry is one line holding `METHOD /path` and oasdiff's change text as the

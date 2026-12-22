@@ -1045,7 +1045,7 @@ export function shellLines(text) {
  */
 export function installsDependenciesIn(text) {
   const code = shellLines(text);
-  return code.some(runsInstall) || code.some((l) => /^\s*install:\s*["']?(ci|omit-dev)["']?\s*$/.test(l));
+  return code.some(runsInstall) || code.some((l) => /^\s*install:\s*["']?(ci|omit-dev|no-scripts)["']?\s*$/.test(l));
 }
 
 // ── A reader for the expressions these `if:`s use ─────────────────────────
@@ -1053,7 +1053,13 @@ export function installsDependenciesIn(text) {
 // `needs.deploy.result`, hyphens allowed), `!`, `==`, `!=`, `&&`, `||` and
 // parentheses. `cancelled()` reads `context.cancelled`. `==` on two strings ignores case, as GitHub's does. Anything
 // else throws.
-export function evaluate(expression, context) {
+const truthy = (v) => v !== false && v !== "" && v !== null && v !== undefined;
+
+/** Whether an `if:` with this expression lets its job or step run. */
+export const evaluate = (expression, context) => truthy(evaluateValue(expression, context));
+
+/** What the expression is, for an `env:` or `with:` that picks one of two values with `&&` and `||`. */
+export function evaluateValue(expression, context) {
   const source = expression.trim().replace(/^\$\{\{([\s\S]*)\}\}$/, "$1");
   const tokens = source.match(/'(?:[^']|'')*'|&&|\|\||==|!=|!|\(|\)|[A-Za-z_][\w.-]*|\S/g) ?? [];
   let i = 0;
@@ -1063,7 +1069,6 @@ export function evaluate(expression, context) {
     if (want !== undefined && token !== want) throw new Error(`expected ${want}, got ${token} in ${expression}`);
     return token;
   };
-  const truthy = (v) => v !== false && v !== "" && v !== null && v !== undefined;
   const equal = (a, b) => {
     if (typeof a === "string" && typeof b === "string") return a.toLowerCase() === b.toLowerCase();
     if (typeof a !== typeof b) throw new Error(`comparing ${typeof a} with ${typeof b} in ${expression}`);
@@ -1125,5 +1130,5 @@ export function evaluate(expression, context) {
   }
   const value = or();
   if (i !== tokens.length) throw new Error(`trailing ${tokens.slice(i).join(" ")} in ${expression}`);
-  return truthy(value);
+  return value;
 }

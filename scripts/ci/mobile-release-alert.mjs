@@ -111,7 +111,7 @@ export const PRODUCTION_MOBILE_CONFIG = {
     "mobile-plan": "decide the app release (OTA update or store build)",
     walk: "open the shipped app on an Android emulator, sign in and send a message and two photos, so this run gives no phone an update",
     mobile: "build the shipped commit for the stores and upload it",
-    ota: "publish the shipped commit as an OTA update to the `production` channel",
+    ota: "publish the shipped commit as an OTA update to the `beta` channel",
   },
   // Not a job: `HELD` raises it. Every later merge would stop short of those phones in silence.
   held: (platforms) =>
@@ -176,7 +176,7 @@ export const PRODUCTION_DESKTOP_CONFIG = {
   // Skipped on a dry run or a migrations-only run.
   gateJob: "desktop",
   jobs: {
-    desktop: "publish the shipped commit's desktop wrapper to Frapp's update channels",
+    desktop: "publish the shipped commit's desktop wrapper to Frapp's beta channel",
   },
   alert: defineAlert({
     title: "Deploy production's desktop release failed — Frapp on computers may be behind production",

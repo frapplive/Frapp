@@ -13,7 +13,6 @@ import {
   formatPlanOutputs,
   gitChangedPaths,
   gitResolve,
-  gitIsAncestor,
   planFrontendUpload,
   planStagingDeploy,
   readServedCommit,
@@ -570,16 +569,6 @@ describe("FRONTEND_BUILD_PATHS", () => {
 });
 
 describe("git helpers", () => {
-  it("gitIsAncestor reads merge-base's exit codes: 0 yes, 1 no, anything else throws", () => {
-    const exitWith = (status) => () => {
-      if (status === 0) return "";
-      throw Object.assign(new Error(`exit ${status}`), { status });
-    };
-    assert.equal(gitIsAncestor("a", "b", { exec: exitWith(0) }), true);
-    assert.equal(gitIsAncestor("a", "b", { exec: exitWith(1) }), false);
-    assert.throws(() => gitIsAncestor("a", "b", { exec: exitWith(128) }));
-  });
-
   // Renames off so a file moved out of apps/api is listed under its old path;
   // NUL-separated and unquoted so a non-ASCII path still matches.
   it("gitChangedPaths lists both sides of a rename and unquoted paths", () => {

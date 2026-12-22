@@ -57,7 +57,8 @@ It says nothing about the repository's settings or a token's scopes, so don't as
 | --- | --- |
 | Composite actions | Read [`.github/actions/README.md`](../../.github/actions/README.md) before you add or move a `uses: ./.github/actions/...` step. A local action loads from whatever commit is checked out at that moment. |
 | Release tags | `release.yml` tags the commit after a deploy, so a `vX.Y.Z` tag names something that was live. GitHub refuses the Actions token, or an App without the Workflows permission, a tag or branch whose commit has different `.github/workflows` from `main`. That is why the tag uses `RELEASE_GITHUB_TOKEN`, a person's token with **Contents and Workflows**, read and write. With Contents alone it is refused too. Don't widen the App instead. |
-| Deploy on merge | `deploy-on-merge.yml` starts Deploy production for the newest green commit, only while the repository variable `PRODUCTION_AUTO_DEPLOY` is `on`. Any other value pauses it. Set it to `off` before a phone rollback, or the next merge would replace the rollback. How it picks, waits and retries is the header of `scripts/ci/deploy-on-merge.mjs`. |
+| Deploy on merge | `deploy-on-merge.yml` starts Deploy production for the newest green commit, only while the repository variable `PRODUCTION_AUTO_DEPLOY` is `on`. Any other value pauses it. Set it to `off` before an `api` or `beta` run of Roll back, or the next merge would deploy over it. How it picks, waits and retries is the header of `scripts/ci/deploy-on-merge.mjs`. |
+| Promote and Roll back | `promote.yml` and `roll-back.yml`, both by hand. What each moves: [`release-rings.md` § Releasing](../../spec/behavior/release-rings.md#releasing). Both move a ring through `_move-ring.yml`. |
 | Tagging failed after a deploy | Production is already updated. Run **Release** again with the same SHA. If that deploy also asked for a store build, use *Re-run failed jobs* on the Deploy production run, which starts the build too. The App Review seed refuses a re-run, so start that workflow by itself. If it stopped on a pull request it couldn't read, pick the `bump` by hand. |
 | Vercel | Both projects are unlinked from Git on purpose ([ADR-21](../../spec/architecture/adr/adr-21.md)). A push deploys nothing, and every deployment is built and uploaded by a workflow. Never link one again: `production-guardrails.yml` treats a link as the fault. |
 
@@ -68,10 +69,10 @@ Every GitHub secret sits in one of these four environments. They and `promote`, 
 | Environment | Reviewers | Secrets | Read by |
 | --- | --- | --- | --- |
 | `automation` | **None, on purpose** | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `check-migration-drift.yml`, `migration-snapshot.yml`, `production-auth-conformance.yml`, `supabase-quota.yml` |
-| | | `VERCEL_API_KEY` | `production-guardrails.yml`, `production-release-pin.yml` |
-| | | `RELEASE_GITHUB_TOKEN` | `release.yml`, `mobile-release-tags.yml` |
+| | | `VERCEL_API_KEY` | `production-guardrails.yml`, `production-release-pin.yml`, `_plan-move.yml`, `_move-ring.yml` |
+| | | `RELEASE_GITHUB_TOKEN` | `release.yml`, `mobile-release-tags.yml`, `_move-ring.yml`, `roll-back.yml` |
 | | | `PR_BASE_SYNC_APP_CLIENT_ID`, `PR_BASE_SYNC_APP_PRIVATE_KEY` | `pr-base-sync.yml`, `release-notes-fold.yml`, `_mobile-build.yml` |
-| | | `EXPO_TOKEN` | `_mobile-build.yml`, `_mobile-update.yml`, `mobile-retry-upload.yml`, `mobile-rollback.yml`, `staging-app.yml` |
+| | | `EXPO_TOKEN` | `_mobile-build.yml`, `_mobile-update.yml`, `mobile-retry-upload.yml`, `_move-ring.yml`, `staging-app.yml` |
 | | | `SENTRY_AUTH_TOKEN` (optional) | `_mobile-build.yml`, `_mobile-update.yml`. Without it the build still ships, and its Sentry stack traces are unreadable |
 | | | The twelve desktop signing secrets, listed in [`desktop-releases.md` § 2](../ops/deployment/desktop-releases.md#2-signing-secrets) | `desktop-release.yml` |
 | | | `DEV_LOG_TOKEN` (optional) | `dev-log.yml`. Without it nothing is posted and the run stays green |
@@ -86,7 +87,7 @@ Everything else a workflow needs, such as `SUPABASE_ACCESS_TOKEN`, comes from In
 Infisical's slug for production is `prod`, not `production`.
 How to set or fix the pair: [`SECRETS_MANAGEMENT.md` § 6](../internal/environment/SECRETS_MANAGEMENT.md#6-configure-github).
 
-**A run a person starts against production waits for the owner's click, in the `promote` environment.** Its required reviewer is the owner. Deploy production, Desktop release and App Review seed each have one small `approve` job there. A deploy that Deploy on merge started asks nobody, because merging was the approval (Paul, 2026-12-21, #7341).
+**A run a person starts against production waits for the owner's click, in the `promote` environment.** Its required reviewer is the owner. Deploy production, Promote, Roll back, Desktop release and App Review seed each have one small `approve` job there. A deploy that Deploy on merge started asks nobody, because merging was the approval (Paul, 2026-12-21, #7341).
 
 - Never add a reviewer to `production`, because every merge's deploy would then wait for a person. Never add one, or a wait timer, to `automation` or `production-backup` either. On `production-backup` it would stop the nightly backup.
 - A new workflow a person can start against production needs the `approve` job before anything that names `production`. `deploy-production-fence.test.mjs` fails without it. The run also stops if `promote` has no reviewer, because GitHub creates a missing environment with no protection.

@@ -262,6 +262,10 @@ describe("every consumer reads the ids step of its own job", () => {
     ["desktop-release.yml/plan", "staging"],
     ["desktop-release.yml/point", "${{ inputs.environment }}"],
     ["desktop-release.yml/publish", "${{ needs.plan.outputs.publish }}"],
+    ["_move-ring.yml/web", "production"],
+    ["_plan-move.yml/plan", "production"],
+    ["promote.yml/desktop", "production"],
+    ["roll-back.yml/api", "production"],
     ["production-guardrails.yml/guardrails", "production"],
     ["production-release-pin.yml/pin", "production"],
   ]);

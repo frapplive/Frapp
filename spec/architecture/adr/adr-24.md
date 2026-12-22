@@ -136,7 +136,8 @@ digest 07).
   so staging's 2 is measured, not assumed. Production re-measures after its own cutover.)* The in-memory throttler and auth-failure counters divide by
   the number of instances.
 - **The lockstep release pin goes** (#2506). The ledger and a compatibility matrix replace
-  `production-release-pin.yml`, so mixed SHAs across surfaces become normal.
+  `production-release-pin.yml`, so mixed SHAs across surfaces become normal. *(2026-12-22: mixed SHAs are
+  normal since the release rings, #7341. The workflow stays with another job: each address serves a tagged release.)*
 - **Secrets are separated per environment.** Production secrets are readable from any same-repo PR
   branch today (#2518). The minimal fix lands before the beta, and the full split (two Infisical
   projects plus OIDC) before a second chapter.

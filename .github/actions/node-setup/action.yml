@@ -33,7 +33,9 @@ inputs:
     description: >
       Required; there is no default, so every call site says what it installs.
       `ci`: `npm ci`. `omit-dev`: `npm ci --omit=dev`, the production-pruned
-      tree Vercel builds from (`web-production-build`). `none`: Node only, for
+      tree Vercel builds from (`web-production-build`). `no-scripts`:
+      `npm ci --ignore-scripts` with no cache, the one install a job that holds
+      a secret may ask for. `none`: Node only, for
       a job that runs repo scripts with no dependencies. `ci` restores
       `node_modules` as `npm ci` left it, saved before anything was built, so
       it holds no package's `dist/` and a cold-tree job stays cold; on a miss,
@@ -70,9 +72,9 @@ runs:
         INSTALL: ${{ inputs.install }}
       run: |
         case "$INSTALL" in
-          ci | omit-dev | none) ;;
+          ci | omit-dev | no-scripts | none) ;;
           *)
-            echo "::error::node-setup: install must be ci, omit-dev or none (got '$INSTALL')"
+            echo "::error::node-setup: install must be ci, omit-dev, no-scripts or none (got '$INSTALL')"
             exit 1
             ;;
         esac
@@ -101,7 +103,7 @@ runs:
       uses: actions/setup-node@v7
       with:
         node-version: 24
-        cache: ${{ inputs.install != 'none' && steps.modules.outputs.cache-hit != 'true' && 'npm' || '' }}
+        cache: ${{ (inputs.install == 'ci' || inputs.install == 'omit-dev') && steps.modules.outputs.cache-hit != 'true' && 'npm' || '' }}
         package-manager-cache: false
 
     - name: Install dependencies
@@ -125,3 +127,8 @@ runs:
       if: inputs.install == 'omit-dev'
       shell: bash
       run: npm ci --omit=dev
+
+    - name: Install dependencies without their scripts
+      if: inputs.install == 'no-scripts'
+      shell: bash
+      run: npm ci --ignore-scripts --no-audit --no-fund

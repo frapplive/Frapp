@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Deploy production's desktop step (#6409): gives Frapp's desktop app the
-// wrapper of the commit production just shipped, with no click beyond the
-// deploy's own approval.
+// wrapper of the commit production just shipped, on its beta channel. Everyone
+// else gets it at Promote (`desktop-publish.mjs promote`, #7341).
 //
 // The signed builds come from Desktop release's automatic runs, which sign a
 // production build of every new wrapper alongside Frapp Staging's and keep it
@@ -9,15 +9,15 @@
 // after the deploy job succeeded, so the desktop app never moves ahead of a production
 // that didn't ship:
 //
-//   1. per OS, reads which wrapper production's `latest` channel offers (the
+//   1. per OS, reads which wrapper production's `beta` channel offers (the
 //      `wrapper.json` kept with that version) and stops if it is this one;
 //   2. leaves the OS alone, with a notice, when this wrapper was pulled back
 //      by hand (desktop-publish.mjs `hold.json`), or when production shipped
-//      an older commit than the one latest's version was built from (a
+//      an older commit than the one beta's version was built from (a
 //      rollback: installs never move to an older version);
 //   3. otherwise takes the newest kept signed build of this wrapper and
-//      publishes it to beta and latest (desktop-publish.mjs `release`). A
-//      build older than what latest offers can't be published, and fails.
+//      publishes it to beta (desktop-publish.mjs `release`). A
+//      build older than what beta offers can't be published, and fails.
 //
 // The job names the `production` environment, which is what lets it write
 // production's bucket.
@@ -52,11 +52,11 @@ import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 import { OSES, commitCount, signedName } from "./plan-desktop-release.mjs";
 import { trustedArtifact } from "./plan-staging-app.mjs";
 
-/** Which OSes production's latest channel doesn't yet give this wrapper, with the version it offers. */
+/** Which OSes production's beta channel doesn't yet give this wrapper, with the version it offers. */
 export async function outdated({ gcloud, bucket, fingerprint }) {
   const out = [];
   for (const os of OSES) {
-    const { version, fingerprint: current } = await offeredWrapper(gcloud, bucket, OS_FEED[os]);
+    const { version, fingerprint: current } = await offeredWrapper(gcloud, bucket, OS_FEED[os], "beta");
     if (current !== fingerprint) out.push({ os, version });
   }
   return out;
@@ -129,7 +129,7 @@ export async function ship({
   });
   const todo = await outdated({ gcloud, bucket, fingerprint: wrapper });
   if (todo.length === 0) {
-    log(`Frapp's desktop app already has wrapper ${wrapper} on every OS; nothing to release.`);
+    log(`Frapp's desktop app already has wrapper ${wrapper} on beta on every OS; nothing to release.`);
     return 0;
   }
   if ((await heldWrapper(gcloud, bucket)) === wrapper) {
@@ -172,16 +172,16 @@ export async function ship({
       const dir = path.join(root, os);
       mkdirSync(dir, { recursive: true });
       await fetchArtifact({ artifact, repo, dir, token });
-      const result = await publish({ bucket, dir, platforms: os, channels: ["beta", "latest"], gcloud, log });
-      if (result.skipped.some((s) => s.channel === "latest")) {
+      const result = await publish({ bucket, dir, platforms: os, channels: ["beta"], gcloud, log });
+      if (result.skipped.length > 0) {
         failed = true;
         log(
-          `::error::The kept build of wrapper ${wrapper} for ${os} is ${result.version}, older than what latest offers, so ${os} stays on ${version}. ` +
+          `::error::The kept build of wrapper ${wrapper} for ${os} is ${result.version}, older than what beta offers, so ${os} stays on ${version}. ` +
             `Release ${sha} by hand (docs/ops/deployment/desktop-releases.md, Releasing by hand).`,
         );
         continue;
       }
-      log(`Frapp ${result.version} is out to everyone on ${os}.`);
+      log(`Frapp ${result.version} is out to beta on ${os}. Everyone else gets it at Promote.`);
     } catch (error) {
       failed = true;
       log(`::error::Frapp's desktop app was not released on ${os}: ${error.message}`);
