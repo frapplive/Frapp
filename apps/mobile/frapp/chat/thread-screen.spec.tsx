@@ -62,6 +62,9 @@ const meetingState = vi.hoisted(() => ({
   meeting: null as null | Record<string, unknown>,
   add: vi.fn(),
 }));
+vi.mock("@/lib/auth-session", () => ({
+  useAuthSession: () => ({ userId: "member-a" }),
+}));
 vi.mock("@repo/hooks/channel-meeting", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/channel-meeting")>()),
   useChannelMeeting: () => meetingState.meeting,

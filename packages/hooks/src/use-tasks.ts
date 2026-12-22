@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import { isDueOverdue } from "@repo/formatting";
@@ -11,7 +16,12 @@ import {
   type TaskAudience,
   type TaskProofKind,
 } from "@repo/validation";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import { heldRow } from "./held-row";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 import { useViewerUserId } from "./use-user";
 import { useChapterScope } from "./chapter-scope";
 import { invalidatePointReads } from "./use-points";
@@ -407,15 +417,22 @@ export function invalidateTask(
  * surface drawn as a personal board therefore has to filter by assignee itself,
  * or read {@link useOwnOpenTasks} when it only needs the caller's own open rows.
  */
+/** The read useTasks makes, for a screen that loads it ahead (#7607). */
+export function tasksQuery(client: FrappClient, chapterId: string | null) {
+  return queryOptions({
+    queryKey: taskKeys.lists(chapterId),
+    queryFn: ({ signal }) => readAllTaskPages(client, signal),
+    staleTime: 30_000,
+  });
+}
+
 export function useTasks(options: { enabled?: boolean } = {}) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   // No chapter-scoped read without a chapter to scope it to (#4094).
   const scope = useChapterScope();
   return useQuery({
-    queryKey: taskKeys.lists(chapterId),
-    queryFn: ({ signal }) => readAllTaskPages(client, signal),
-    staleTime: 30_000,
+    ...tasksQuery(client, chapterId),
     enabled: scope === "chapter" && (options.enabled ?? true),
   });
 }
@@ -496,10 +513,13 @@ export async function readAllTaskPages(
   return rows;
 }
 
-export function useTask(id: string) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  return useQuery({
+/** The read useTask makes, for a row that loads it ahead (#7607). */
+export function taskQuery(
+  client: FrappClient,
+  chapterId: string | null,
+  id: string,
+) {
+  return queryOptions({
     queryKey: taskKeys.detail(chapterId, id),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/tasks/{id}", {
@@ -510,6 +530,30 @@ export function useTask(id: string) {
       return data;
     },
     staleTime: 30_000,
+  });
+}
+
+export function useTask(
+  id: string,
+  {
+    fromList = false,
+  }: {
+    /**
+     * Draw from the task list's row while the task is read (#7607): the list
+     * and the task answer the same row. For a page that shows it: a form
+     * fills in from the read alone.
+     */
+    fromList?: boolean;
+  } = {},
+) {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    ...taskQuery(client, chapterId, id),
+    placeholderData: fromList
+      ? () => heldRow(queryClient, taskKeys.lists(chapterId), id)
+      : undefined,
     enabled: !!id,
   });
 }

@@ -5,6 +5,7 @@ import { useShapeFollow } from "../shape";
 import { color } from "../theme";
 import { Toaster } from "../ui/toast";
 import { ChannelAskBridge } from "../ask/ask-in-channel";
+import { usePhotoNotices } from "../chat/photo-notices";
 import { useRecorderToasts } from "../minutes/recorder-toasts";
 import { AwayHostProvider } from "./away-host";
 
@@ -21,6 +22,8 @@ export function FrappShell({ children }: { children: ReactNode }) {
   useShapeFollow();
   // "Recording again", wherever the officer is (#8045).
   useRecorderToasts();
+  // A chat photo that didn't upload, whichever conversation it waits in.
+  usePhotoNotices();
   return (
     <View style={styles.root}>
       {/* `@Frapp` in a channel (#7370): held once above every screen. */}

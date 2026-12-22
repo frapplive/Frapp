@@ -8,7 +8,8 @@ import type {
   ChatMessageAction,
   ChatMessageAttachmentWithUrl,
 } from '#domain/entities/chat.entity';
-import { runWithSharedReads } from '../../infrastructure/supabase/request-reads';
+import { CHANNEL_OPEN_PAGE_LIMIT } from '../../infrastructure/supabase/channel-open-early-read';
+import { runWithEarlyReads } from '../../infrastructure/supabase/request-reads';
 import type { ChannelMemberEntry } from './channel-access.service';
 import { ChatAttachmentService } from './chat-attachment.service';
 import {
@@ -21,13 +22,6 @@ import { ChatLinkPreviewService } from './chat-link-preview.service';
 import { ChatMentionService, toMentionRoleEntry } from './chat-mention.service';
 import { ChatService } from './chat.service';
 import { isReactionActionType } from '#domain/utils/message-action-types';
-
-/**
- * The newest page a channel opens on. The clients' `FIRST_PAGE_LIMIT`
- * (`packages/chat-core/src/history.ts`); a client reading another size reads
- * `GET :id/messages` as before.
- */
-export const CHANNEL_OPEN_PAGE_LIMIT = 50;
 
 /** What `GET /v1/channels/:id/open` answers (#7465). */
 export interface ChannelOpenView {
@@ -57,9 +51,14 @@ export interface ChannelOpenView {
  * channels, blocks and deleted messages are decided exactly as there, and a
  * caller who can't read the channel gets the same 403 or 404 before anything
  * else is read. What changes is only how often the shared rows are read: the
- * parts run in one read-only scope (`runWithSharedReads`), so the channel
- * row, the block list, the roles and the roster are read once for all of
- * them, and the guards ran once.
+ * parts run in one read-only scope, so the channel row, the block list, the
+ * roles and the roster are read once for all of them, and the guards ran
+ * once.
+ *
+ * **The rows are usually here already.** `readChannelOpenEarly` fetches them
+ * in one call beside the session check, and the scope starts from them
+ * (`runWithEarlyReads`). A part it didn't bring (it failed, or the client
+ * named no chapter) is read by its own repository, as on the separate route.
  *
  * Reactions and card actions are the one part with no route: clients read
  * `chat_message_actions` under their own session, where
@@ -89,7 +88,7 @@ export class ChatChannelOpenService {
     chapterId: string,
     userId: string,
   ): Promise<ChannelOpenView> {
-    return runWithSharedReads(async () => {
+    return runWithEarlyReads(async () => {
       // Stage 1 — first and alone: a caller who can't read the channel is
       // refused here, before any other part is read.
       const channel = await this.chat.getChannel(channelId, chapterId, userId);

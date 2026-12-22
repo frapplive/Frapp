@@ -46,6 +46,8 @@ type MenuActionBase = {
    */
   track?: string;
   onSelect: () => void;
+  /** The address it opens, so its reads start as it is pointed at (`WarmAhead`). */
+  opens?: string;
   /** A second, quieter line under the label. */
   detail?: string;
   /** At the trailing edge: a shortcut, or an arrow for "opens elsewhere". */
@@ -230,6 +232,7 @@ function MenuRows({
           entry.disabled ? "greyed" : undefined,
         )}
         disabled={entry.disabled}
+        data-warm={entry.opens}
         onSelect={entry.onSelect}
         {...choiceProps(entry.checked)}
         className={cn(

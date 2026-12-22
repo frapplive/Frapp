@@ -19,7 +19,10 @@ import {
   EVENT_HEAD_EDIT_WORDS,
   useEventHeadEdit,
 } from "@repo/hooks/event-head-edit";
-import { RECORDING_SCREEN_WORDS } from "@repo/hooks/meeting-capture";
+import {
+  MINUTES_BAR_WORDS,
+  RECORDING_SCREEN_WORDS,
+} from "@repo/hooks/meeting-capture";
 import { useEventRecordingNow } from "@repo/hooks/use-meetings";
 import {
   EVENT_DESCRIPTION_MAX_LENGTH,
@@ -42,7 +45,7 @@ import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { Button } from "../ui/button";
 import { EventDot, eventColorOf } from "../ui/chip";
 import { FactSymbol } from "../ui/fact-symbol";
-import { useFailureToast } from "../ui/failure-toast";
+import { actionFailure, useFailureToast } from "../ui/failure-toast";
 import { InPlaceLine, InPlaceText } from "../ui/in-place";
 import type { MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
@@ -159,8 +162,15 @@ export function EventPage({
   const leave = panelBack.onBack;
   const dayBack = usePanelDayBack();
   const params = useSearchParams();
-  const page = useEventPage(eventId);
-  const minutes = useEventMinutes(eventId);
+  const page = useEventPage(eventId, { fromList: true });
+  // Drawn from Calendar's row and its own read failed: the page stays, and
+  // the toast says it isn't up to date.
+  const unread = page.status === "ready" ? page.unread : null;
+  useFailureToast(
+    unread ? actionFailure(unread.error, EVENT_PAGE_WORDS.cantLoad) : null,
+    { track: "event-page: read failed", retry: unread?.retry },
+  );
+  const minutes = useEventMinutes(eventId, { fromList: true });
   const minutesPeople = useMinutesPeople(
     page,
     minutes.status === "posted" || minutes.status === "draft"
@@ -317,11 +327,7 @@ export function EventPage({
               ? EVENT_PAGE_WORDS.eyebrow
               : title
         }
-        back={
-          docked
-            ? dayBack
-            : dayBack ?? panelBack
-        }
+        back={docked ? dayBack : (dayBack ?? panelBack)}
         action={
           page.status === "ready" && draft ? (
             <div className="fr:flex fr:items-center fr:gap-2">
@@ -384,6 +390,7 @@ export function EventPage({
           minutes={minutes}
           minutesPeople={minutesPeople}
           editing={editsInPlace ? headEdit : null}
+          editingSoon={mayEdit && !hold.hold && !headEdit.ready && !unread}
           onAsk={() => setAsking(true)}
           onAttend={openPeople}
           onChangeSuggestion={setChanging}
@@ -417,6 +424,7 @@ function EventPageBody({
   minutes,
   minutesPeople,
   editing,
+  editingSoon,
   onAsk,
   onAttend,
   onChangeSuggestion,
@@ -427,6 +435,8 @@ function EventPageBody({
   minutesPeople: MinutesPeople | null;
   /** Whoever may edit it changes the head in place; `null` for anyone else. */
   editing: EventHeadEditing | null;
+  /** The head may be changed in place as soon as its reads land. */
+  editingSoon: boolean;
   onAsk: () => void;
   onAttend: () => void;
   onChangeSuggestion: (opening: SuggestionOpening) => void;
@@ -456,6 +466,7 @@ function EventPageBody({
           minutes={minutes}
           minutesPeople={minutesPeople}
           editing={editing}
+          editingSoon={editingSoon}
           onAsk={onAsk}
           onAttend={onAttend}
           onChangeSuggestion={onChangeSuggestion}
@@ -470,6 +481,7 @@ function ReadyBody({
   minutes,
   minutesPeople,
   editing,
+  editingSoon,
   onAsk,
   onAttend,
   onChangeSuggestion,
@@ -479,6 +491,8 @@ function ReadyBody({
   minutes: EventMinutesData;
   minutesPeople: MinutesPeople | null;
   editing: EventHeadEditing | null;
+  /** The head may be changed in place as soon as its reads land. */
+  editingSoon: boolean;
   onAsk: () => void;
   onAttend: () => void;
   onChangeSuggestion: (opening: SuggestionOpening) => void;
@@ -508,6 +522,7 @@ function ReadyBody({
       : page.attendanceAction;
   const liveSide =
     !!page.live ||
+    page.liveReading ||
     recording ||
     (page.phase === "live" && !!attendAction) ||
     start.shown;
@@ -531,10 +546,20 @@ function ReadyBody({
         // where.
         came={cameAside ? null : page.cameLine}
         readersMeeting={minutes.status === "posted" ? minutes.meeting : null}
+        editingSoon={editingSoon}
         side={
           liveSide ? (
             <LiveSide
               live={page.live}
+              // The words and the buttons land together, so neither pushes
+              // the other.
+              reading={page.liveReading || start.reading}
+              holds={[
+                ...(start.shown ? [MINUTES_BAR_WORDS.start] : []),
+                ...(page.canUpdateEvents
+                  ? [EVENT_PAGE_WORDS.takeAttendance]
+                  : []),
+              ]}
               recording={recording}
               action={attendAction}
               onAttend={onAttend}
@@ -603,6 +628,7 @@ function ReadyBody({
 function EventHead({
   page,
   editing,
+  editingSoon,
   posted,
   came,
   readersMeeting,
@@ -610,6 +636,7 @@ function EventHead({
 }: {
   page: Ready;
   editing: EventHeadEditing | null;
+  editingSoon: boolean;
   posted: string | null;
   /** "9 of 11 came", when it isn't already at the head's right. */
   came: string | null;
@@ -677,6 +704,12 @@ function EventHead({
               editing.save("name", (draft) => ({ ...draft, name }))
             }
           />
+        ) : editingSoon ? (
+          <div aria-hidden="true">
+            <InPlaceLine soon textClassName="fr:text-display fr:text-text">
+              {page.event.name}
+            </InPlaceLine>
+          </div>
         ) : (
           <p aria-hidden="true" className="fr:m-0 fr:text-display fr:text-text">
             {page.event.name}
@@ -693,6 +726,7 @@ function EventHead({
         ) : when ? (
           <InPlaceLine
             icon={S.time}
+            soon={editingSoon}
             textClassName="fr:text-body fr:font-semibold fr:text-text"
           >
             {when}
@@ -712,12 +746,15 @@ function EventHead({
               editing.save("where", (draft) => ({ ...draft, location }))
             }
           />
-        ) : page.event.location?.trim() ? (
+        ) : page.event.location?.trim() || editingSoon ? (
           <InPlaceLine
             icon={S.place}
+            soon={editingSoon}
             textClassName="fr:text-label fr:text-text-muted"
           >
-            {page.event.location.trim()}
+            {page.event.location?.trim() || (
+              <SoonLine>{EVENT_HEAD_EDIT_WORDS.addWhere}</SoonLine>
+            )}
           </InPlaceLine>
         ) : null}
         {meta ? (
@@ -740,13 +777,16 @@ function EventHead({
               }
             />
           </div>
-        ) : page.description ? (
+        ) : page.description || editingSoon ? (
           <div className="fr:mt-2">
             <InPlaceLine
               icon={S.description}
+              soon={editingSoon}
               textClassName="fr:whitespace-pre-wrap fr:text-body fr:text-text"
             >
-              {page.description}
+              {page.description ?? (
+                <SoonLine>{EVENT_HEAD_EDIT_WORDS.addDetails}</SoonLine>
+              )}
             </InPlaceLine>
           </div>
         ) : null}
@@ -758,6 +798,15 @@ function EventHead({
       ) : null}
     </div>
   );
+}
+
+/**
+ * "Add where" and "Add details" for whoever may edit, while what a change is
+ * saved against is still being read (`editingSoon`): the words
+ * `InPlaceText` will draw, in its place, so nothing moves when it opens.
+ */
+function SoonLine({ children }: { children: ReactNode }) {
+  return <span className="fr:text-text-faint">{children}</span>;
 }
 
 /** Each fact's symbol (#7897); the phone draws the same kinds. */
@@ -775,6 +824,8 @@ const FACT_ICONS: Record<EventPageFact["kind"], ReactNode> = {
  */
 function LiveSide({
   live,
+  reading,
+  holds,
   recording,
   action,
   onAttend,
@@ -782,6 +833,10 @@ function LiveSide({
 }: {
   /** `null` while the organizer's list is still on its way, or failed. */
   live: Ready["live"];
+  /** Who is here, or what may be started, is on its way: its place is held. */
+  reading: boolean;
+  /** The buttons this viewer likely gets here, whose room is held too. */
+  holds: string[];
   /** A phone is recording it now: said beside who is here, to everyone. */
   recording: boolean;
   /** Take attendance, until everyone invited has a mark. */
@@ -790,6 +845,44 @@ function LiveSide({
   /** Start minutes, for whoever records them (`minutes-start.tsx`). */
   start: ReactNode;
 }) {
+  if (reading) {
+    return (
+      <div
+        role="status"
+        aria-busy="true"
+        aria-label={EVENT_PAGE_WORDS.loading}
+        className="fr:flex fr:flex-col fr:items-end"
+      >
+        <span className="fr:flex fr:h-lh fr:items-center fr:text-title">
+          <span className="fr:w-16">
+            <SkeletonLine width="full" />
+          </span>
+        </span>
+        <span className="fr:flex fr:h-lh fr:items-center fr:text-meta">
+          <span className="fr:w-14">
+            <SkeletonLine width="full" size="meta" />
+          </span>
+        </span>
+        {holds.length > 0 ? (
+          // As wide and as tall as the buttons: in the side pane they wrap
+          // under the head, and what is under them must not move for that.
+          <span
+            aria-hidden="true"
+            className="fr:invisible fr:mt-2 fr:flex fr:flex-wrap fr:justify-end fr:gap-2"
+          >
+            {holds.map((word) => (
+              <span
+                key={word}
+                className="fr:h-control fr:border fr:px-4 fr:text-label fr:font-bold fr:whitespace-nowrap"
+              >
+                {word}
+              </span>
+            ))}
+          </span>
+        ) : null}
+      </div>
+    );
+  }
   return (
     <>
       {live || recording ? (

@@ -209,6 +209,9 @@ async function uploadOne(
     return { status: "cancelled" };
   }
 }
+vi.mock("@/lib/auth-session", () => ({
+  useAuthSession: () => ({ userId: "member-a" }),
+}));
 vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(
@@ -263,6 +266,12 @@ import {
   useThreadAttach,
 } from "./composer-attach";
 import { uploadName } from "./composer-uploads";
+import {
+  dropAllStagedPhotos,
+  stagedPhotosEra,
+  stagedPhotosScope,
+  stagePhotos,
+} from "@/lib/chat/staged-photos";
 import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
 
 function photo(
@@ -297,6 +306,7 @@ beforeEach(() => {
   state.shot = null;
   state.shots = [];
   state.recovered = null;
+  dropAllStagedPhotos();
 });
 
 function attachOf(over: Partial<ComposerAttach> = {}): ComposerAttach {
@@ -306,6 +316,7 @@ function attachOf(over: Partial<ComposerAttach> = {}): ComposerAttach {
     photoOff: null,
     removePhoto: vi.fn(),
     retryPhoto: vi.fn(),
+    tray: { take: vi.fn(() => []), putBack: vi.fn(), waitingNow: () => 0 },
     gif: { provider: "KLIPY", send: vi.fn(), off: null },
     create: null,
     ...over,
@@ -937,6 +948,85 @@ describe("what the plus adds (useComposerAttach)", () => {
     expect(seen!.picking).toBe(false);
     expect(seen!.landed).toBe(1);
     expect(chat.addPhotos).toHaveBeenCalledOnce();
+  });
+
+  it("still waits for a pick's photos after the member leaves and comes back (#8182)", async () => {
+    const chat = chatOf();
+    let land: (result: unknown) => void = () => undefined;
+    state.pick = new Promise((resolve) => {
+      land = resolve;
+    });
+    await act(async () => {
+      tree = create(<Probe chat={chat} />);
+    });
+    await act(async () => seen!.pickPhotos!());
+    act(() => tree!.unmount());
+    await act(async () => {
+      tree = create(<Probe chat={chat} />);
+    });
+    expect(seen!.picking).toBe(true);
+    // No second pick over the first.
+    await act(async () => seen!.pickPhotos!());
+    expect(state.picks).toHaveLength(1);
+    await act(async () =>
+      land({
+        status: "picked",
+        photos: [
+          { previewUri: "file:///a.jpg", width: 1, height: 2, asset: {} },
+        ],
+      }),
+    );
+    expect(chat.addPhotos).toHaveBeenCalledOnce();
+    expect(seen!.picking).toBe(false);
+  });
+
+  it("stops holding Send a minute after the screen went, for a pick that never lands (#8182)", async () => {
+    vi.useFakeTimers();
+    try {
+      state.pick = new Promise(() => undefined);
+      await act(async () => {
+        tree = create(<Probe chat={chatOf()} />);
+      });
+      await act(async () => seen!.pickPhotos!());
+      act(() => tree!.unmount());
+      await act(async () => {
+        tree = create(<Probe chat={chatOf()} />);
+      });
+      expect(seen!.picking).toBe(true);
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(seen!.picking).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps only the photos the message still holds when they land, and says so (#8182)", async () => {
+    const chat = chatOf();
+    const attach = await mount(chat);
+    stagePhotos(
+      stagedPhotosScope("member-a", "ch1"),
+      ["x", "y"].map((previewUri) => ({
+        previewUri,
+        width: 1,
+        height: 1,
+        upload: () => new Promise<never>(() => undefined),
+      })),
+      stagedPhotosEra(),
+    );
+    state.pick = {
+      status: "picked",
+      photos: ["a", "b"].map((name) => ({
+        previewUri: name,
+        width: 1,
+        height: 2,
+        asset: {},
+      })),
+    };
+    await act(async () => attach.pickPhotos!());
+    expect(vi.mocked(chat.addPhotos).mock.calls[0]![0]).toHaveLength(1);
+    expect(state.toasts).toEqual([COMPOSER_WORDS.tooMany(3)]);
   });
 
   it("waits Photo and the camera while a pick's photos are still coming", async () => {
@@ -2646,8 +2736,7 @@ describe("Send later from the phone's composer (R15Messages)", () => {
     return { schedule, settle };
   };
 
-  it("says a photo that didn't upload once in an error toast, never over the box, and offers no Send later until it is fixed (#8179, #8544)", async () => {
-    state.toasts = [];
+  it("leaves a photo that didn't upload to its toast, never a line over the box, and offers no Send later until it is fixed (#8179, #8544)", async () => {
     const schedule = vi.fn(async () => undefined);
     await draw(
       "On my way",
@@ -2658,32 +2747,14 @@ describe("Send later from the phone's composer (R15Messages)", () => {
     expect(sendButton().props.accessibilityState.disabled).toBe(true);
     expect(sendButton().props.onLongPress).toBeUndefined();
     expect(schedule).not.toHaveBeenCalled();
-    expect(state.toasts).toEqual([COMPOSER_WORDS.photosFailed(1)]);
+    // `usePhotoNotices` says it (`photo-notices.spec.tsx`).
     expect(screenText(tree!)).not.toContain(COMPOSER_WORDS.photosFailed(1));
-    state.toasts = [];
   });
 
-  it("takes refused photos out of the box and says why once, with no Try again (#8544)", async () => {
-    state.toasts = [];
-    state.errors = [];
-    const refused = (key: string): StagedPhoto => ({
-      ...photo(key, "failed"),
-      reason: "Chat takes photos.",
-      retryable: false,
-    });
-    const attach = attachOf({ photos: [refused("p1"), refused("p2")] });
-    await draw("On my way", { offline: false, schedule: vi.fn() }, { attach });
-    expect(vi.mocked(attach.removePhoto).mock.calls).toEqual([["p1"], ["p2"]]);
-    expect(state.errors.at(-1)).toMatchObject({
-      line: `${COMPOSER_WORDS.photosFailed(2)}. Chat takes photos.`,
-      retry: undefined,
-    });
-    state.toasts = [];
-  });
-
-  it("holds Send while it is out, keeps the photos in the tray until it is scheduled, then lets them go", async () => {
+  it("holds Send while it is out, and takes its photos as it goes, so a look elsewhere can't leave them to send again (#8182)", async () => {
     const { schedule, settle } = heldSchedule();
     const attach = attachOf({ photos: [uploaded("p1")] });
+    vi.mocked(attach.tray.take).mockReturnValue([uploaded("p1")]);
     await draw("On my way", { offline: false, schedule }, { attach });
     await hold();
     await pick(SCHEDULE_COPY.inAnHour);
@@ -2693,13 +2764,25 @@ describe("Send later from the phone's composer (R15Messages)", () => {
       }),
     );
     expect(field().props.value).toBe("");
-    // The photo still waits, so Send waits too: it can't go twice.
+    // Before it answers.
+    expect(attach.tray.take).toHaveBeenCalledOnce();
     expect(sendButton().props.accessibilityState).toEqual(
       expect.objectContaining({ disabled: true }),
     );
-    expect(attach.removePhoto).not.toHaveBeenCalled();
     await act(async () => settle.ok());
-    expect(attach.removePhoto).toHaveBeenCalledWith("p1");
+    expect(attach.tray.putBack).not.toHaveBeenCalled();
+  });
+
+  it("puts the photos back with the words when the schedule fails", async () => {
+    const { schedule, settle } = heldSchedule();
+    const attach = attachOf({ photos: [uploaded("p1")] });
+    vi.mocked(attach.tray.take).mockReturnValue([uploaded("p1")]);
+    await draw("On my way", { offline: false, schedule }, { attach });
+    await hold();
+    await pick(SCHEDULE_COPY.inAnHour);
+    await act(async () => settle.fail(new Error("refused")));
+    expect(attach.tray.putBack).toHaveBeenCalledWith([uploaded("p1")]);
+    expect(field().props.value).toBe("On my way");
   });
 
   it("says a failure that lands after the composer has gone in a toast, with the words", async () => {

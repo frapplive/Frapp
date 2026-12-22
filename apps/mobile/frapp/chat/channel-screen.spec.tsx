@@ -110,6 +110,9 @@ const state = vi.hoisted(() => ({
   setReminder: vi.fn<(messageId: string, at: Date) => void>(),
 }));
 
+vi.mock("@/lib/auth-session", () => ({
+  useAuthSession: () => ({ userId: "member-a" }),
+}));
 vi.mock("react-native", async () => {
   const { reactNativeStub, RenderingFlatList, RenderingSectionList } =
     await import("@/test/react-native-stub");

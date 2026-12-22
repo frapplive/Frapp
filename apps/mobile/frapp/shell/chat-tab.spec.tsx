@@ -11,6 +11,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * the other forever (#8052).
  */
 
+vi.mock("@repo/hooks/place-reads", () => ({
+  useWarmPlace: () => () => {},
+  useWarmRecord: () => () => {},
+}));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));

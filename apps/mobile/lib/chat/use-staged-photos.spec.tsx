@@ -1,15 +1,28 @@
 /** @vitest-environment jsdom */
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AttachmentPickResult } from "./attachment-upload";
+import { dropAllStagedPhotos } from "./staged-photos";
 import { useStagedPhotos, type NewStagedPhoto } from "./use-staged-photos";
 
-/** An upload that never lands by itself, and hands back the signal it got. */
+const member = vi.hoisted(() => ({ userId: "member-a" as string | null }));
+vi.mock("@/lib/auth-session", () => ({
+  useAuthSession: () => ({ userId: member.userId }),
+}));
+
+beforeEach(() => {
+  member.userId = "member-a";
+  dropAllStagedPhotos();
+});
+
+/** An upload that lands only once it is stopped, and hands back its signal. */
 function waitingUpload() {
   const seen: { signal: AbortSignal | null } = { signal: null };
   const upload: NewStagedPhoto["upload"] = (_onProgress, signal) => {
     seen.signal = signal;
-    return new Promise<AttachmentPickResult>(() => {});
+    return new Promise<AttachmentPickResult>((resolve) =>
+      signal.addEventListener("abort", () => resolve({ status: "cancelled" })),
+    );
   };
   return { seen, photo: { previewUri: "p", width: 1, height: 1, upload } };
 }
@@ -26,7 +39,7 @@ describe("useStagedPhotos (#8530)", () => {
     expect(result.current.photos).toEqual([]);
   });
 
-  it("stops every upload when the composer moves to another conversation", () => {
+  it("keeps a conversation's photos going up while the composer is on another (#8182)", () => {
     const { result, rerender } = renderHook(
       ({ scope }: { scope: string }) => useStagedPhotos(scope),
       { initialProps: { scope: "chan-1" } },
@@ -34,7 +47,19 @@ describe("useStagedPhotos (#8530)", () => {
     const first = waitingUpload();
     act(() => result.current.addPhotos([first.photo]));
     rerender({ scope: "chan-2" });
-    expect(first.seen.signal?.aborted).toBe(true);
+    expect(result.current.photos).toEqual([]);
+    expect(first.seen.signal?.aborted).toBe(false);
+    rerender({ scope: "chan-1" });
+    expect(result.current.photos).toMatchObject([{ status: "uploading" }]);
+  });
+
+  it("shows the next member on this phone none of the last one's photos (#8182)", () => {
+    const { result, rerender } = renderHook(() => useStagedPhotos("chan-1"));
+    act(() => result.current.addPhotos([waitingUpload().photo]));
+    expect(result.current.photos).toHaveLength(1);
+    member.userId = "member-b";
+    rerender();
+    expect(result.current.photos).toEqual([]);
   });
 
   it("takes a photo still waiting for its turn out of its pick when it is removed", () => {

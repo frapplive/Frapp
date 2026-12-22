@@ -1,14 +1,48 @@
 "use client";
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import { RETRIES_RATE_LIMIT_META } from "@repo/observability";
 import { readDocumentChannelReach } from "@repo/chat-core/dispatch";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 import {
   selectChannelAccessOptions,
   type ChannelAccessOption,
 } from "./channel-access";
+
+/** The read useDocuments makes, for a screen that loads it ahead (#7607). */
+export function documentsQuery(
+  client: FrappClient,
+  chapterId: string | null,
+  options?: { folder?: string; search?: string; minutes?: boolean },
+) {
+  const folder = options?.folder;
+  const search = options?.search;
+  const minutes = options?.minutes ? "true" : undefined;
+  return queryOptions({
+    queryKey: ["documents", chapterId, "list", folder, search, minutes],
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/documents", {
+        signal,
+        // The API leaves minutes rows out unless asked, for builds from
+        // before them as much as for the readers above.
+        params: { query: { folder, search, minutes } },
+      });
+      if (error) throw error;
+      return data;
+    },
+    staleTime: 60_000,
+  });
+}
 
 /**
  * List documents, optionally narrowed to a folder or a title search.
@@ -33,22 +67,8 @@ export function useDocuments(options?: {
 }) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
-  const folder = options?.folder;
-  const search = options?.search;
-  const minutes = options?.minutes ? "true" : undefined;
   return useQuery({
-    queryKey: ["documents", chapterId, "list", folder, search, minutes],
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET("/v1/documents", {
-        signal,
-        // The API leaves minutes rows out unless asked, for builds from
-        // before them as much as for the readers above.
-        params: { query: { folder, search, minutes } },
-      });
-      if (error) throw error;
-      return data;
-    },
-    staleTime: 60_000,
+    ...documentsQuery(client, chapterId, options),
     enabled: options?.enabled ?? true,
   });
 }
@@ -102,6 +122,24 @@ export function useHasDocuments(options?: { enabled?: boolean }) {
   });
 }
 
+/** The read useDocumentFolders makes, for a screen that loads it ahead (#7607). */
+export function documentFoldersQuery(
+  client: FrappClient,
+  chapterId: string | null,
+) {
+  return queryOptions({
+    queryKey: ["documents", chapterId, "folders"],
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/documents/folders", {
+        signal,
+      });
+      if (error) throw error;
+      return data;
+    },
+    staleTime: 300_000,
+  });
+}
+
 /**
  * The chapter's document folders, in display order.
  *
@@ -114,15 +152,7 @@ export function useDocumentFolders(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
-    queryKey: ["documents", chapterId, "folders"],
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET("/v1/documents/folders", {
-        signal,
-      });
-      if (error) throw error;
-      return data;
-    },
-    staleTime: 300_000,
+    ...documentFoldersQuery(client, chapterId),
     enabled: options?.enabled ?? true,
   });
 }

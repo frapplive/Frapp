@@ -186,6 +186,7 @@ function ready(
   })!;
   return {
     status: "ready",
+    unread: null,
     task,
     viewerId: viewer.viewerId,
     canManage: viewer.canManage,

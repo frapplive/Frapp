@@ -1,0 +1,77 @@
+import { QueryClient } from "@tanstack/react-query";
+import { describe, expect, it, vi } from "vitest";
+import { PLACE_READS, recordRead, type PlaceReadContext } from "./place-reads";
+import type { FrappClient } from "./use-frapp-client";
+import { startReads } from "./warm-reads";
+
+function warm(
+  place: keyof typeof PLACE_READS,
+  context: Partial<PlaceReadContext> = {},
+) {
+  const GET = vi.fn(async (path: string) => ({ data: [], path }));
+  const queryClient = new QueryClient();
+  const ctx: PlaceReadContext = {
+    client: { GET } as unknown as FrappClient,
+    chapterId: "chapter-1",
+    permissions: [],
+    access: { permissions: [], enabledModules: { documents: true } },
+    meetingsOn: true,
+    ...context,
+  };
+  const start = () => startReads(queryClient, PLACE_READS[place](ctx));
+  start();
+  return { start, paths: () => GET.mock.calls.map(([path]) => path).sort() };
+}
+
+describe("PLACE_READS", () => {
+  it("starts what Calendar waits on, and no minutes with meetings off", () => {
+    expect(warm("calendar").paths()).toEqual([
+      "/v1/event-types",
+      "/v1/events",
+      "/v1/meetings",
+      "/v1/members/birthdays",
+      "/v1/tasks",
+    ]);
+    expect(warm("calendar", { meetingsOn: false }).paths()).not.toContain(
+      "/v1/meetings",
+    );
+  });
+
+  it("asks for the invited list only for someone who can invite", () => {
+    const officer = warm("directory", { permissions: ["members:invite"] });
+    expect(officer.paths()).toHaveLength(warm("directory").paths().length + 1);
+  });
+
+  it("asks once however often a row is pointed at", async () => {
+    const resources = warm("resources");
+    resources.start();
+    await vi.waitFor(() => expect(resources.paths()).toHaveLength(2));
+    resources.start();
+    expect(resources.paths()).toHaveLength(2);
+  });
+
+  it("asks for no documents where Resources is only Backwork", () => {
+    const access = {
+      permissions: ["backwork:upload"],
+      enabledModules: { documents: false, meetings: false, backwork: true },
+    };
+    expect(warm("resources", { access }).paths()).toEqual([]);
+  });
+});
+
+describe("recordRead", () => {
+  it("reads the one thing the row opens", () => {
+    const ctx = { client: {} as FrappClient, chapterId: "c" };
+    expect(recordRead(ctx, { kind: "event", id: "e" }).queryKey).toEqual([
+      "events",
+      "c",
+      "e",
+    ]);
+    expect(recordRead(ctx, { kind: "task", id: "t" }).queryKey).toEqual([
+      "tasks",
+      "c",
+      "detail",
+      "t",
+    ]);
+  });
+});
