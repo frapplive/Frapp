@@ -191,22 +191,30 @@ const EDGE_LAYERS = [
   { reach: 0.9, intensity: 3 },
   { reach: 0.78, intensity: 6 },
   { reach: 0.64, intensity: 12 },
-  { reach: 0.48, intensity: 20 },
+  { reach: 0.48, intensity: 26 },
 ] as const;
 
 /**
- * The ground's tint over the edge, as `[how far, how much]` from the
- * screen's edge to where the blur ends. Under a blur it dims the messages
- * as they go, so the clock reads over them and they are still part readable
- * by the end of the header. With no blur it has to hide them under the
- * clock by itself; with Reduce Transparency on, under the whole header.
+ * The ground's tint over the edge, as `[how far, how much]` over the part
+ * that thins. Under the clock it dims the messages as they go, so the clock
+ * reads over them and they are still part readable by the end of the header;
+ * under the composer, which is glass of its own, it only quiets them. With
+ * no blur it has to hide them by itself; with Reduce Transparency on, under
+ * the whole header.
  */
 const EDGE_TINT = {
-  blur: [
+  top: [
     [0, 0.82],
     [0.4, 0.7],
     [0.65, 0.46],
     [0.85, 0.18],
+    [1, 0],
+  ],
+  bottom: [
+    [0, 0.5],
+    [0.4, 0.43],
+    [0.65, 0.28],
+    [0.85, 0.11],
     [1, 0],
   ],
   plain: [
@@ -240,14 +248,19 @@ const EDGE_TINT = {
  *
  * `side` "bottom" draws the same blur mirrored, from the screen's foot up
  * under the composer (#8185; Paul, 2026-12-17: the messages read sharp
- * around and under the box, as no other app lets them).
+ * around and under the box, as no other app lets them). The foot is as tall
+ * as the box, so there it thins over its last part only (`thins`): over the
+ * whole of it, the messages would read sharp beside the box again.
  */
 export function EdgeBlur({
   height,
+  thins = height,
   side = "top",
 }: {
   /** From the screen's edge to where the blur is gone. */
   height: number;
+  /** How much of that, from where it is gone, it thins over: all of it. */
+  thins?: number;
   side?: "top" | "bottom";
 }) {
   const mode = useGlassMode();
@@ -259,8 +272,11 @@ export function EdgeBlur({
     mode === "solid"
       ? EDGE_TINT.solid
       : blurs
-        ? EDGE_TINT.blur
+        ? EDGE_TINT[side]
         : EDGE_TINT.plain;
+  // A share of the part that thins, in points from the screen's edge.
+  const over = Math.min(thins, height);
+  const reaches = (share: number) => height - over * (1 - share);
   // Measured from the edge it hangs off: the top, or the foot.
   const from = side === "top" ? "top" : "bottom";
   return (
@@ -283,7 +299,7 @@ export function EdgeBlur({
               tint="dark"
               intensity={intensity}
               {...androidBlurProps(backdrop)}
-              style={[styles.edgeLayer, { [from]: 0, height: height * reach }]}
+              style={[styles.edgeLayer, { [from]: 0, height: reaches(reach) }]}
             />
           ))
         : null}
@@ -299,7 +315,7 @@ export function EdgeBlur({
             {tint.map(([far, much]) => (
               <Stop
                 key={far}
-                offset={String(far)}
+                offset={String(height > 0 ? reaches(far) / height : far)}
                 stopColor={color.ground}
                 stopOpacity={much}
               />

@@ -55,6 +55,7 @@ import { useThreadMessages } from "@repo/hooks/thread-messages";
 import { useRosterCatchUp } from "@repo/hooks/use-members";
 import { useComposerSendLater } from "@repo/hooks/use-scheduled-messages";
 import { S } from "../ui/symbol";
+import { useAtNewest } from "./at-newest";
 import { Composer, ComposerClosed, ComposerHeld } from "./composer";
 import { ScheduledLine } from "./scheduled";
 import { useChapterModules } from "./chapter-modules";
@@ -181,9 +182,6 @@ export type ThreadTools = {
  */
 const threadDrafts = new Map<string, { text: string; picks: DraftPicks }>();
 const NO_DRAFT = { text: "", picks: NO_DRAFT_PICKS };
-
-/** Within this of the bottom, a new reply keeps the list at its end. */
-const AT_END_WITHIN = 80;
 
 /**
  * A thread (R6Thread): its first message, a line with how many replied, the
@@ -523,28 +521,18 @@ export function ThreadPane({
 
   // A new reply keeps the list at its end while the member is there; the
   // first replies to load put it there.
-  const atEnd = useRef(true);
+  const newest = useAtNewest();
   const replyCount = thread.messages.length;
   // The list mounts once the first message is here, which may be after the
   // replies, so its arrival scrolls too.
   const hasRoot = root !== null;
   useLayoutEffect(() => {
     const node = list.current;
-    if (node && atEnd.current) node.scrollTop = node.scrollHeight;
-  }, [replyCount, hasRoot]);
-  // So do the rows' own height changes (the typing row opening, a photo
-  // loading) and the pane's (the composer growing), as in the conversation.
+    if (node && newest.isThere()) newest.pin(node);
+  }, [replyCount, hasRoot, newest]);
   useEffect(() => {
-    const node = list.current;
-    const content = node?.firstElementChild;
-    if (!node || !content || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
-      if (atEnd.current) node.scrollTop = node.scrollHeight;
-    });
-    observer.observe(content);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [hasRoot]);
+    if (hasRoot && list.current) return newest.watch(list.current);
+  }, [hasRoot, newest]);
 
   // A link to a reply (#7194), by the conversation's own jump rules
   // (`useMessageJump`): once its row is drawn, scroll to it and light it
@@ -598,9 +586,9 @@ export function ThreadPane({
     );
     if (!node) return;
     // The reader is where the link put them, not at the newest.
-    atEnd.current = false;
+    newest.leave();
     scrollWithin(node, { block: "center", container: list.current });
-  }, [landing]);
+  }, [landing, newest]);
 
   // The line under the first message: the thread's own count while older
   // replies aren't loaded yet, else the replies held. Unsent ones never
@@ -661,12 +649,7 @@ export function ThreadPane({
         ref={list}
         role="list"
         aria-label={SIDE_PANE_WORDS.thread}
-        onScroll={(event) => {
-          const node = event.currentTarget;
-          atEnd.current =
-            node.scrollHeight - node.scrollTop - node.clientHeight <
-            AT_END_WITHIN;
-        }}
+        onScroll={(event) => newest.onScroll(event.currentTarget)}
         data-scroll-gutter
         className={cn(
           "fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:pt-1.5 fr:pb-2",
@@ -803,12 +786,12 @@ export function ThreadPane({
             // the people picked in them, stay in the box rather than vanish.
             if (!viewerId) return false;
             setDraft("");
-            atEnd.current = true;
+            newest.come();
           }}
           // A GIF reply leaves the draft in place; one that fails stays as a
           // row with Retry, as a typed reply does.
           onSendGif={(gif) => {
-            atEnd.current = true;
+            newest.come();
             void thread.sendGif(gif).then(({ error }) => notSent(error));
           }}
           // Rejects on failure, so the composer keeps the edit open.

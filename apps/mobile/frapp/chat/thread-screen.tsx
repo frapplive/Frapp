@@ -595,11 +595,19 @@ function Thread({
                       AT_END_WITHIN;
                   }}
                   onLayout={({ nativeEvent }) => {
+                    const { height } = nativeEvent.layout;
+                    const shorter = height < view.current.height;
                     view.current = {
-                      height: nativeEvent.layout.height,
+                      height,
                       top: room.top,
                       bottom: room.bottom,
                     };
+                    // The keyboard takes its height from the list's, so the
+                    // newest reply stays over the composer as it opens. Not
+                    // as it closes: a drag up the replies closes it, and the
+                    // list must follow the finger.
+                    if (shorter && atEnd.current)
+                      list.current?.scrollToEnd({ animated: false });
                     goToLanding();
                   }}
                   onContentSizeChange={() => {

@@ -205,12 +205,13 @@ describe("EdgeBlur", () => {
   const draw = async (
     backdrop: { current: View | null } | null = null,
     side: "top" | "bottom" = "top",
+    thins?: number,
   ) => {
     await act(async () => {
       tree = create(
         <FrappUi>
           <GlassBackdrop value={backdrop}>
-            <EdgeBlur height={134} side={side} />
+            <EdgeBlur height={134} thins={thins} side={side} />
           </GlassBackdrop>
         </FrappUi>,
       );
@@ -253,6 +254,20 @@ describe("EdgeBlur", () => {
     const tint = stops().map((stop) => stop.much);
     expect(tint).toEqual([...tint].sort((a, b) => b - a));
     expect(new Set(tint).size).toBe(tint.length);
+    expect(stops().at(-1)).toEqual({ at: 1, much: 0 });
+    // Behind the clock, its top two fifths, a message is mostly ground.
+    for (const { at, much } of stops())
+      if (at <= 0.4) expect(much).toBeGreaterThanOrEqual(0.7);
+  });
+
+  it("thins over its last part only where it is told to, full until then", async () => {
+    await draw(null, "bottom", 32);
+    const drawn = layers();
+    expect(drawn[0]!.height).toBe(134);
+    // Full to within 32 of its end, which is where the composer's top is.
+    for (const layer of drawn)
+      expect(layer.height).toBeGreaterThanOrEqual(134 - 32);
+    expect(stops()[0]!.at).toBeGreaterThanOrEqual((134 - 32) / 134);
     expect(stops().at(-1)).toEqual({ at: 1, much: 0 });
   });
 

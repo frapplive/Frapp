@@ -1293,7 +1293,7 @@ describe("a thread on the phone", () => {
     expect(screenText(tree!)).toMatch(/typing/);
   });
 
-  it("keeps the newest reply in sight as the typing row opens, and leaves a member reading back (Paul, 2026-12-22)", async () => {
+  it("keeps the newest reply in sight as the typing row or the keyboard opens, and leaves a member reading back (Paul, 2026-12-22)", async () => {
     await draw();
     const list = () =>
       tree!.root.find(
@@ -1315,9 +1315,25 @@ describe("a thread on the phone", () => {
     toEnd.mockClear();
     await act(async () => list().props.onContentSizeChange(390, 1036));
     expect(toEnd).toHaveBeenCalledWith({ animated: false });
+    // The keyboard opening makes the list itself shorter, and closing under
+    // a drag gives the height back without taking the list from the finger.
+    const tall = (height: number) =>
+      act(async () =>
+        list().props.onLayout({
+          nativeEvent: { layout: { x: 0, y: 0, width: 390, height } },
+        }),
+      );
+    await tall(700);
+    toEnd.mockClear();
+    await tall(400);
+    expect(toEnd).toHaveBeenCalledWith({ animated: false });
+    toEnd.mockClear();
+    await tall(700);
+    expect(toEnd).not.toHaveBeenCalled();
     await at(200);
     toEnd.mockClear();
     await act(async () => list().props.onContentSizeChange(390, 1072));
+    await tall(400);
     expect(toEnd).not.toHaveBeenCalled();
   });
 

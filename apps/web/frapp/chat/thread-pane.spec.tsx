@@ -1437,9 +1437,18 @@ describe("the newest reply, as the rows change height", () => {
     let height = 1000;
     Object.defineProperty(list, "scrollHeight", { get: () => height });
     Object.defineProperty(list, "clientHeight", { get: () => 400 });
+    // As a browser holds it: never past the end.
+    let top = 0;
+    Object.defineProperty(list, "scrollTop", {
+      get: () => top,
+      set: (to: number) => {
+        top = Math.max(0, Math.min(to, height - 400));
+      },
+    });
     const row = container.querySelector('[data-slot="typing-row"]')!;
-    const grow = (to: number) => {
+    const grow = (to: number, told = true) => {
       height = to;
+      if (!told) return;
       for (const { on, tell } of heard)
         if (on.some((node) => node !== list && node.contains(row))) tell();
     };
@@ -1451,7 +1460,21 @@ describe("the newest reply, as the rows change height", () => {
     list.scrollTop = 600;
     fireEvent.scroll(list);
     grow(1040);
-    expect(list.scrollTop).toBe(1040);
+    expect(list.scrollTop).toBe(640);
+  });
+
+  it("doesn't take its own scroll, heard after a row grew, for the member leaving (#8076)", () => {
+    const { list, grow } = sized();
+    // Put at the end by the pane, as when the rows first measure.
+    list.scrollTop = 600;
+    fireEvent.scroll(list);
+    grow(1040);
+    // A photo loads below before the browser reports that scroll.
+    grow(1300, false);
+    fireEvent.scroll(list);
+    expect(list.scrollTop).toBe(900);
+    grow(1340);
+    expect(list.scrollTop).toBe(940);
   });
 
   it("leaves a member who is reading back where they are", () => {

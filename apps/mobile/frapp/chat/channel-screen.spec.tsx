@@ -7,6 +7,7 @@ import { stageCard, takeStagedCard } from "@repo/chat-core/staged-card";
 import { stageWords } from "@repo/chat-core/staged-words";
 import { minutesComposerCard } from "@repo/chat-core/composer-card";
 import { minutesArrivalRoute } from "../resources/open-file";
+import { FOLLOW_ARRIVALS_WITHIN } from "@/lib/chat/use-jump-to-latest";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHANNEL_MEETING_WORDS } from "@repo/hooks/channel-meeting";
@@ -1206,7 +1207,18 @@ describe("a channel on the phone", () => {
       tree!.root.findAll(
         (node) => typeof node.type === "string" && node.props.testID === id,
       );
-    expect(byTestId("edge-blur")).toHaveLength(1);
+    // The whole header and a little of the messages' room under it, where
+    // its last, faintest part goes; never far into the first message.
+    await act(async () => {
+      byTestId("conversation-header")[0]!.props.onLayout({
+        nativeEvent: { layout: { height: 111 } },
+      });
+    });
+    const [head, ...others] = byTestId("edge-blur");
+    expect(others).toHaveLength(0);
+    const headBlur = StyleSheet.flatten(head!.props.style).height as number;
+    expect(headBlur).toBeGreaterThan(111);
+    expect(headBlur).toBeLessThanOrEqual(111 + space[6]);
     await act(async () => {
       byTestId("conversation-foot")[0]!.props.onLayout({
         nativeEvent: { layout: { height: 90 } },
@@ -1221,6 +1233,15 @@ describe("a channel on the phone", () => {
     // rests: it never reaches into the message.
     expect(drawn.bottom).toBe(0);
     expect(drawn.height).toBe(90);
+    // Full beside the box, not thinning from the screen's bottom: it starts
+    // to go only in the foot's last part, above the box's own top.
+    const thinsFrom = Math.min(
+      ...foot!
+        .findAll((node) => node.props.stopOpacity !== undefined)
+        .map((node) => Number(node.props.offset)),
+    );
+    expect(thinsFrom * 90).toBeGreaterThan(90 / 2);
+    expect(thinsFrom).toBeLessThan(1);
     // Drawn under the foot: the foot sits over the blur's zIndex.
     const zOf = (node: { props: Record<string, unknown> }) =>
       (
@@ -1937,6 +1958,19 @@ describe("a channel on the phone", () => {
       await draw();
       const row = tree!.root.find((node) => node.props.testID === "typing-row");
       expect(StyleSheet.flatten(row.props.style).minHeight).toBeGreaterThan(0);
+      // It opens inside the list, at its foot, so the list itself keeps the
+      // newest message in sight for a member who is there. Native does that
+      // from this prop alone; there is no other code to follow the row.
+      const list = tree!.root
+        .findAll((node) => (node.type as unknown) === "FlatList")
+        .find((node) => node.props.inverted);
+      expect(
+        list!.findAll((node) => node.props.testID === "typing-row").length,
+      ).toBeGreaterThan(0);
+      expect(list!.props.maintainVisibleContentPosition).toEqual({
+        minIndexForVisible: 0,
+        autoscrollToTopThreshold: FOLLOW_ARRIVALS_WITHIN,
+      });
     });
 
     it("gives someone who can time out and mute those rows beside Report (#7590)", async () => {

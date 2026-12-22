@@ -188,6 +188,8 @@ const HEADER_BELOW = space[2];
  * first message at rest reads clear.
  */
 const BLUR_BELOW = space[4];
+/** How much of the foot, from its top, its blur thins over (`EdgeBlur`). */
+const FOOT_THINS = space[8];
 
 /**
  * A conversation's screen: the ground and the wash, the conversation filling
@@ -292,14 +294,14 @@ export function ConversationStage({
         </BlurTarget>
         <GlassBackdrop value={target.backdrop}>
           {/* The blur under the foot, the header's mirrored (#8185; Paul,
-              2026-12-17): strongest at the screen's bottom (behind the
-              keyboard too, while it is up), thinning up through the foot
-              and gone by its top, where the newest message rests, so
-              nothing reads sharp around or under the composer and that
-              message reads clear. Over the messages, outside their blur
-              target, under the foot. */}
+              2026-12-17): from the screen's bottom (behind the keyboard
+              too, while it is up) full to just under the box's top, then
+              thinning and gone by the foot's top, where the newest message
+              rests, so nothing reads sharp around or under the composer and
+              that message reads clear. Over the messages, outside their
+              blur target, under the foot. */}
           {room.bottom > 0 ? (
-            <EdgeBlur side="bottom" height={room.bottom} />
+            <EdgeBlur side="bottom" height={room.bottom} thins={FOOT_THINS} />
           ) : null}
           <View
             pointerEvents="box-none"

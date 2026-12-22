@@ -38,6 +38,7 @@ import { S } from "../ui/symbol";
 import type { JumpLanding } from "./message-jump";
 import { scrollWithin } from "../ui/scroll-within";
 import type { AlbumOfferKit } from "./album-offer";
+import { useAtNewest } from "./at-newest";
 import { useFloatingDay } from "./floating-day";
 import { MessageRow, type RowKit } from "./message-row";
 import { MovedInTile } from "./moved-in-tile";
@@ -45,8 +46,6 @@ import { ChannelAskTurn, useChannelAskTurns } from "../ask/ask-in-channel";
 
 /** How near the top an older page starts loading, in pixels. */
 const LOAD_OLDER_WITHIN = 400;
-/** How near the bottom still counts as reading the newest. */
-const AT_BOTTOM_WITHIN = 80;
 
 /**
  * A conversation's messages, oldest at the top and the newest at the
@@ -156,16 +155,7 @@ export function Timeline({
     },
     [dayScrollerRef],
   );
-  const atBottom = useRef(true);
-  // Where this timeline last put the scroll when it followed the newest
-  // (#8076). A scroll event that finds the list still there was this
-  // timeline's own, not the reader's: rows that grew below it since (an Ask
-  // answer streaming in) must not read as the reader having left the bottom.
-  const pinnedTop = useRef<number | null>(null);
-  const pinToBottom = useCallback((node: HTMLDivElement) => {
-    node.scrollTop = node.scrollHeight;
-    pinnedTop.current = node.scrollTop;
-  }, []);
+  const newest = useAtNewest();
   // Read by `report`, which keeps one identity across renders.
   const rowsRef = useRef(rows);
   const visibleRef = useRef(onVisibleMessages);
@@ -238,10 +228,10 @@ export function Timeline({
     };
     if (!fresh || !asked) return;
     const node = scroller.current;
-    atBottom.current = true;
+    newest.come();
     setAwayFromBottom(false);
-    if (node) pinToBottom(node);
-  }, [askTurns, channelId, pinToBottom]);
+    if (node) newest.pin(node);
+  }, [askTurns, channelId, newest]);
   const askTurnsByRow = useMemo(
     () =>
       placeAskTurns(
@@ -328,8 +318,7 @@ export function Timeline({
       userScrolled();
       // The reader is where the jump put them, not at the newest: a photo
       // loading or a new message must not pull them back down.
-      atBottom.current = false;
-      pinnedTop.current = null;
+      newest.leave();
       scrollToRow(index, "center");
       const node = scroller.current;
       if (node) {
@@ -337,7 +326,7 @@ export function Timeline({
         before.current.top = node.scrollTop;
       }
     };
-  }, [rows, scrollToRow, userScrolled]);
+  }, [rows, scrollToRow, userScrolled, newest]);
 
   // Reports which rows are at least half on screen, the rule both apps
   // count a row as seen by.
@@ -369,22 +358,11 @@ export function Timeline({
   const onScroll = () => {
     const node = scroller.current;
     if (!node) return;
-    const fromBottom = node.scrollHeight - node.scrollTop - node.clientHeight;
-    const ownScroll =
-      atBottom.current &&
-      pinnedTop.current !== null &&
-      Math.abs(node.scrollTop - pinnedTop.current) < 1;
-    if (ownScroll) {
-      // Still where this timeline put it: what grew below since is followed.
-      if (fromBottom >= 1) pinToBottom(node);
-    } else {
-      pinnedTop.current = null;
-      atBottom.current = fromBottom < AT_BOTTOM_WITHIN;
-    }
+    newest.onScroll(node);
     // Where the reader is, for holding it when older rows land above.
     before.current.height = node.scrollHeight;
     before.current.top = node.scrollTop;
-    setAwayFromBottom(!atBottom.current);
+    setAwayFromBottom(!newest.isThere());
     if (
       node.scrollTop < LOAD_OLDER_WITHIN &&
       hasOlder &&
@@ -406,11 +384,11 @@ export function Timeline({
   // effect below, so on opening that one records the first rows after this
   // reset and holds the reader's place from the first older page on.
   useLayoutEffect(() => {
-    atBottom.current = true;
+    newest.come();
     before.current = { first: null, height: 0, top: 0 };
     const node = scroller.current;
-    if (node) pinToBottom(node);
-  }, [channelId, pinToBottom]);
+    if (node) newest.pin(node);
+  }, [channelId, newest]);
 
   useLayoutEffect(() => {
     const node = scroller.current;
@@ -419,8 +397,8 @@ export function Timeline({
     if (was.first !== null && firstKey !== was.first && rows.length > 0) {
       // Older rows were put above: hold what was on screen where it was.
       node.scrollTop = was.top + (node.scrollHeight - was.height);
-    } else if (atBottom.current) {
-      pinToBottom(node);
+    } else if (newest.isThere()) {
+      newest.pin(node);
     }
     before.current = {
       first: firstKey,
@@ -428,7 +406,7 @@ export function Timeline({
       top: node.scrollTop,
     };
     report();
-  }, [firstKey, lastKey, rows.length, report, pinToBottom]);
+  }, [firstKey, lastKey, rows.length, report, newest]);
 
   // Rows that don't fill the list can't be scrolled, so scrolling up never
   // asks for older history: a conversation holding one new message drew
@@ -470,26 +448,20 @@ export function Timeline({
   // in sight while the reader is there.
   useEffect(() => {
     const node = scroller.current;
-    const list = node?.firstElementChild;
-    if (!node || !list || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
-      if (atBottom.current) pinToBottom(node);
+    if (!node) return;
+    return newest.watch(node, () => {
       before.current.height = node.scrollHeight;
       before.current.top = node.scrollTop;
       // A pane shown again, or a taller window, may leave the rows short.
       fillIfShort.current();
     });
-    observer.observe(list);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [pinToBottom]);
+  }, [newest]);
 
   const toLatest = () => {
     const node = scroller.current;
     if (!node) return;
     userScrolled();
-    atBottom.current = true;
-    pinToBottom(node);
+    newest.pin(node);
   };
 
   return (
