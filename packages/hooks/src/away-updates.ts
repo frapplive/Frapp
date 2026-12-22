@@ -1,13 +1,23 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import type { components } from "@repo/api-sdk";
 import { dayDelta, formatClockShort, formatDayHeading } from "@repo/formatting";
-import { isAnnouncementChannel } from "@repo/validation";
+import {
+  AWAY_AFTER_MS,
+  AWAY_CARD_WORDS,
+  AWAY_SUMMARY_MIN_MESSAGES,
+  awaySummaryKind,
+  isAnnouncementChannel,
+  type AwaySummaryPointKind,
+} from "@repo/validation";
 
-/** Away this long from Chat before the card says what happened (#5464). */
-export const AWAY_AFTER_MS = 8 * 60 * 60 * 1000;
-/** The most conversations the card lists. */
+/**
+ * "While you were away", the card at the top of Channels on both apps
+ * (#5464, #8298; `spec/behavior/ai.md` § Catch me up): its rules, worked out
+ * once. `use-away-stretch.ts` says when there is time away to speak of, and
+ * `use-away-card.ts` what the card shows for it.
+ */
+
+/** The most lines the card shows before "Show 2 more". */
 export const AWAY_ROWS_MAX = 3;
-/** How often an open Chat records that the member is still here. */
-export const AWAY_HEARTBEAT_MS = 5 * 60 * 1000;
 
 export type AwayRowKind = "mention" | "announcement" | "busy";
 
@@ -17,27 +27,24 @@ export interface AwayRow {
   kind: AwayRowKind;
   /** Mentions on a mention row; a plain unread channel carries no number. */
   mentions: number;
+  /** Everything unread in it, for whether a summary is worth making. */
+  unread: number;
   /** The channel's last message as the channel list draws it, or null. */
   preview: string | null;
 }
 
 /**
- * What the "while you were away" card lists (#5464; Slack's catch-up and
- * Activity are the comparables): channels with something new since the
- * member left, a mention first (most mentions first), then the announcements
- * channel, then the busiest, up to three. Only channels Chat home lists (no
- * direct messages, which the Messages tab carries).
+ * The channels with something new since the member left (#5464; Slack's
+ * catch-up and Activity are the comparables): a mention first (most mentions
+ * first), then the announcements channel, then the busiest. Only channels
+ * the list itself has (no direct messages, which Messages carries). Without
+ * a summary the card lists the first {@link AWAY_ROWS_MAX}.
  *
  * - **Since they left.** A channel counts only when its latest message is
  *   newer than `since`: unread from before the absence isn't news.
  * - **Muted stays quiet** unless the member was named in it. While the
  *   member's muting isn't known (`mutedIds` undefined), only mentions and
  *   announcements are listed, so a muted channel is never shown by mistake.
- * - **`onlyIds`**: once the card has opened, it lists only the channels it
- *   opened with, so it leaves when those are read and never fills back up.
- *
- * Every word is the real last message, so the card is the same with AI or
- * without.
  */
 export function awayRows(input: {
   channels: readonly { id: string; name: string }[];
@@ -47,7 +54,6 @@ export function awayRows(input: {
   /** Each channel's latest message time. */
   latestAt: ReadonlyMap<string, string>;
   since: number;
-  onlyIds?: ReadonlySet<string> | null;
   previewOf?: (channelId: string) => string | null;
 }): AwayRow[] {
   const ORDER: Record<AwayRowKind, number> = {
@@ -56,10 +62,7 @@ export function awayRows(input: {
     busy: 2,
   };
   const rows: AwayRow[] = [];
-  const unreadOf = (row: AwayRow) =>
-    input.unread.get(row.channelId)?.unreadCount ?? 0;
   for (const channel of input.channels) {
-    if (input.onlyIds && !input.onlyIds.has(channel.id)) continue;
     const counts = input.unread.get(channel.id);
     if (!counts || counts.unreadCount <= 0) continue;
     const at = Date.parse(input.latestAt.get(channel.id) ?? "");
@@ -82,53 +85,26 @@ export function awayRows(input: {
       name: channel.name,
       kind,
       mentions: counts.mentionCount,
+      unread: counts.unreadCount,
       preview: input.previewOf?.(channel.id) ?? null,
     });
   }
-  return rows
-    .sort(
-      (a, b) =>
-        ORDER[a.kind] - ORDER[b.kind] ||
-        b.mentions - a.mentions ||
-        unreadOf(b) - unreadOf(a),
-    )
-    .slice(0, AWAY_ROWS_MAX);
+  return rows.sort(
+    (a, b) =>
+      ORDER[a.kind] - ORDER[b.kind] ||
+      b.mentions - a.mentions ||
+      b.unread - a.unread,
+  );
 }
 
 /**
- * When the member was last on Chat, so the card shows only after time away:
+ * When the member was last here, so the card shows only after time away:
  * the previous visit when it was at least {@link AWAY_AFTER_MS} ago, else
  * null. A first visit has none.
  */
-export function awaySince(previous: number | null, now: number): number | null {
+export function awayFrom(previous: number | null, now: number): number | null {
   if (previous === null || Number.isNaN(previous)) return null;
   return now - previous >= AWAY_AFTER_MS ? previous : null;
-}
-
-function visitKey(userId: string, chapterId: string): string {
-  return `frapp.chat.lastVisit.${userId}.${chapterId}`;
-}
-
-export async function readLastChatVisit(
-  userId: string,
-  chapterId: string,
-): Promise<number | null> {
-  try {
-    const raw = await AsyncStorage.getItem(visitKey(userId, chapterId));
-    return raw === null ? null : Number(raw);
-  } catch {
-    return null;
-  }
-}
-
-export function writeLastChatVisit(
-  userId: string,
-  chapterId: string,
-  at: number,
-): void {
-  AsyncStorage.setItem(visitKey(userId, chapterId), String(at)).catch(() => {
-    /* Best-effort: the card then waits for a later visit to say anything. */
-  });
 }
 
 /**
@@ -170,4 +146,75 @@ export function announcementChannelIds(data: unknown): Set<string> {
     }
   }
   return ids;
+}
+
+export type AwaySummaryRead = components["schemas"]["AwaySummaryDto"];
+
+/** One line of the summary, tied to the message it came from. */
+export interface AwayLine {
+  /** Unique in the summary: one message can back two lines. */
+  key: string;
+  kind: AwaySummaryPointKind;
+  text: string;
+  /** "social · Jordan Park". */
+  from: string;
+  channelId: string;
+  messageId: string;
+  threadRootId: string | null;
+}
+
+/** A summary's lines, without any in a channel the list doesn't have. */
+export function awayLines(
+  points: AwaySummaryRead["points"],
+  channels: readonly { id: string; name: string }[],
+): AwayLine[] {
+  const names = new Map(channels.map(({ id, name }) => [id, name]));
+  return points.flatMap((point, index) => {
+    const channel = names.get(point.channel_id);
+    if (channel === undefined) return [];
+    return [
+      {
+        key: `${index}.${point.message_id}`,
+        kind: awaySummaryKind(point.kind),
+        text: point.text,
+        from: AWAY_CARD_WORDS.from(channel, point.author_name),
+        channelId: point.channel_id,
+        messageId: point.message_id,
+        threadRootId: point.thread_root_id,
+      },
+    ];
+  });
+}
+
+/** The lines drawn, and how many "Show 2 more" would add. */
+export function shownAwayLines(
+  lines: readonly AwayLine[],
+  all: boolean,
+): { lines: readonly AwayLine[]; more: number } {
+  return {
+    lines: all ? lines : lines.slice(0, AWAY_ROWS_MAX),
+    more: Math.max(0, lines.length - AWAY_ROWS_MAX),
+  };
+}
+
+/**
+ * How each time away ended up on the card, to PostHog, once per return:
+ * whether a summary was made, and if not why, so a card that keeps falling
+ * back to last messages shows in the data. Counts and fixed words only,
+ * never a line, a channel or a name (`spec/behavior/observability.md`
+ * § Catch Me Up Telemetry).
+ */
+export const AWAY_SUMMARY_EVENT = "away-summary-settled";
+
+/** Why no summary was asked for, or null to ask for one. */
+export function awaySummarySkip(input: {
+  /** Catch me up is on here: the server, the chapter and `ai:use`. */
+  available: boolean;
+  /** The member turned Frapp Intelligence on. */
+  consented: boolean;
+  unread: number;
+}): "ai_off" | "not_turned_on" | "few_messages" | null {
+  if (!input.available) return "ai_off";
+  if (!input.consented) return "not_turned_on";
+  return input.unread < AWAY_SUMMARY_MIN_MESSAGES ? "few_messages" : null;
 }

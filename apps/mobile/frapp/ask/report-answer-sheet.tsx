@@ -10,6 +10,7 @@ import {
   aiReportFailureLine,
   aiReportKeepsText,
   type AiReportReason,
+  type AiReportSubject,
 } from "@repo/validation";
 import { color, opacity, size, space, text } from "../theme";
 import { Field, TextArea } from "../ui/field";
@@ -19,7 +20,8 @@ import { toast, toastLine } from "../ui/toast";
 
 /**
  * Report this, for an Ask answer on the phone's new Ask page (3E5, #7366;
- * `spec/behavior/ai.md` § Stored AI text), opened from the answer's "...".
+ * `spec/behavior/ai.md` § Stored AI text), opened from the answer's "...",
+ * and for a line of "While you were away" (#8298), which reports the summary.
  * Web's `frapp/ask/report-answer-dialog.tsx` as a sheet, drawn as chat's
  * report sheet is (`frapp/chat/report-sheet.tsx`, whose reasons and send
  * are a message's, so it isn't bent to this): why, a few words more if the
@@ -32,13 +34,15 @@ import { toast, toastLine } from "../ui/toast";
  */
 export function ReportAnswerSheet({
   askId,
+  subject = "ask_answer",
   receipt,
   initialReason = null,
   onClose,
   onReported,
 }: {
-  /** The turn's id, which the report names. */
+  /** The turn's id, or the summary's, which the report names. */
   askId: string;
+  subject?: Extract<AiReportSubject, "ask_answer" | "chat_summary">;
   /** The answer's `report_receipt`, as it came. */
   receipt: string | null;
   /** The reason a thumbs down already gave, so it isn't picked twice. */
@@ -56,9 +60,7 @@ export function ReportAnswerSheet({
   // Until the server has said whether it keeps text, Send waits, so nobody
   // confirms unseen; if that read fails, the line says the most a report
   // could keep. An answer with no receipt keeps none of its text.
-  // Until the server has said whether it keeps text, Send waits, so nobody
-  // confirms unseen (`aiReportKeepsText`, every "Report this" reads it).
-  const keepsText = aiReportKeepsText(policy, "ask_answer", receipt);
+  const keepsText = aiReportKeepsText(policy, subject, receipt);
 
   const close = () => {
     if (!report.isPending) onClose();
@@ -69,7 +71,7 @@ export function ReportAnswerSheet({
     setFailure(null);
     try {
       const filed = await report.mutateAsync({
-        subject: "ask_answer",
+        subject,
         subjectId: askId,
         reason,
         note,
@@ -83,7 +85,7 @@ export function ReportAnswerSheet({
       onReported();
       onClose();
     } catch (error) {
-      setFailure(aiReportFailureLine(codeOf(error), "ask_answer"));
+      setFailure(aiReportFailureLine(codeOf(error), subject));
     }
   }
 
@@ -91,7 +93,7 @@ export function ReportAnswerSheet({
     <Sheet
       open
       onClose={close}
-      title={AI_REPORT_COPY.titles.ask_answer}
+      title={AI_REPORT_COPY.titles[subject]}
       changed={reason !== initialReason || note.trim().length > 0}
       commit={{
         label: AI_REPORT_COPY.send,
@@ -134,9 +136,7 @@ export function ReportAnswerSheet({
         </Field>
         {/* What goes with it, said before Send. */}
         <Text style={styles.attached}>
-          {keepsText === null
-            ? null
-            : aiReportAttachedLine("ask_answer", keepsText)}
+          {keepsText === null ? null : aiReportAttachedLine(subject, keepsText)}
         </Text>
         {failure ? (
           <Text accessibilityRole="alert" style={styles.failure}>

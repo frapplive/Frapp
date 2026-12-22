@@ -6,6 +6,7 @@ export * from "./ask-attach";
 export * from "./ask-channel-turns";
 export * from "./ask-starter";
 export * from "./autoplay-gifs";
+export * from "./away-updates";
 export * from "./backwork-course-edit";
 export * from "./backwork-library";
 export * from "./backwork-upload";
@@ -88,6 +89,8 @@ export * from "./needs-you-writes";
 export * from "./new-messages";
 export * from "./new-minutes";
 export * from "./now-or-next";
+export * from "./use-away-card";
+export * from "./use-away-stretch";
 export * from "./use-setup-checklist";
 export * from "./open-chat-transport";
 // Your own custom-field values (#581).

@@ -25,6 +25,7 @@ import {
   useOpenChannel,
 } from "./open-channel";
 import { CHAT_PATH, PAGE_PATHS, shellPageFor } from "./pages";
+import { AwayHostProvider } from "./away-host";
 import { ShellLive } from "./shell-live";
 import { ShellNotices } from "./shell-notices";
 import { ShellWideProvider, useShellWideState } from "./shell-wide";
@@ -50,7 +51,9 @@ import { WhatsNewHost } from "./whats-new-host";
  *
  * `ShellLive` keeps it live on every page: the counts, the bell, presence
  * and chat's outbox (#6450). `AskHost` holds Frapp Intelligence's one
- * conversation above every page, so it outlives a visit to `/ask` (#7365).
+ * conversation above every page, so it outlives a visit to `/ask` (#7365),
+ * and `AwayHostProvider` holds While you were away above the sidebar, which
+ * a narrow window draws only while it is open (#8298).
  */
 export function FrappShell({ children }: { children: ReactNode }) {
   const accent = useChapterAccent();
@@ -63,9 +66,11 @@ export function FrappShell({ children }: { children: ReactNode }) {
       <OpenChannelProvider>
         <ShellLive>
           <AskHost>
-            <ShellWideProvider>
-              <ShellBody>{children}</ShellBody>
-            </ShellWideProvider>
+            <AwayHostProvider>
+              <ShellWideProvider>
+                <ShellBody>{children}</ShellBody>
+              </ShellWideProvider>
+            </AwayHostProvider>
           </AskHost>
         </ShellLive>
       </OpenChannelProvider>
