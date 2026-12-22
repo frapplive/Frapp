@@ -61,7 +61,7 @@ function oldestFirst(rows: CatchUpMessageRow[]): CatchUpMessageRow[] {
   );
 }
 
-/** Catch me up's reads (#3946). See the interface for what each refuses. */
+/** The chat a model may be given (#3946). See the interface for what each refuses. */
 @Injectable()
 export class SupabaseChatCatchUpRepository implements IChatCatchUpRepository {
   constructor(
@@ -100,50 +100,6 @@ export class SupabaseChatCatchUpRepository implements IChatCatchUpRepository {
       for (const row of data ?? []) rush.add(row.id);
     }
     return rush;
-  }
-
-  async unreadStart(input: {
-    chapterId: string;
-    channelId: string;
-    userId: string;
-    count: number;
-    asOf: string;
-    blockedUserIds: readonly string[];
-  }): Promise<string | null> {
-    const others = [input.userId, ...input.blockedUserIds];
-    const { data, error } = await this.supabase
-      .from('chat_messages')
-      .select(
-        'created_at, chat_channels!chat_messages_channel_id_fkey!inner(chapter_id, type, is_audit_log)',
-      )
-      .eq('channel_id', input.channelId)
-      .eq('chat_channels.chapter_id', input.chapterId)
-      .in('chat_channels.type', CHAPTER_CHANNEL_TYPES)
-      .eq('chat_channels.is_audit_log', false)
-      .is('thread_root_id', null)
-      .eq('is_deleted', false)
-      .neq('kind', 'imported')
-      .or(`sender_id.is.null,sender_id.not.in.(${others.join(',')})`)
-      .lte('created_at', input.asOf)
-      .order('created_at', { ascending: false })
-      .range(input.count - 1, input.count - 1);
-    if (error) throw new SupabaseQueryError(error);
-    return data?.[0]?.created_at ?? null;
-  }
-
-  readChannelSince(input: {
-    chapterId: string;
-    channelId: string;
-    since: string;
-    limit: number;
-  }): Promise<CatchUpStretch> {
-    return this.readChannelWindow({
-      chapterId: input.chapterId,
-      channelId: input.channelId,
-      from: input.since,
-      limit: input.limit,
-      keep: 'newest',
-    });
   }
 
   async readChannelWindow(input: {

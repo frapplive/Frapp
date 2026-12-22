@@ -15,6 +15,7 @@ import type { ChannelAccessService } from './channel-access.service';
 import type { ChapterDocumentTypeService } from './chapter-document-type.service';
 import type { RbacService } from './rbac.service';
 import type { ChannelAccessListService } from './channel-access-list.service';
+import type { EventService } from './event.service';
 import type { MeetingService } from './meeting.service';
 
 /**
@@ -57,6 +58,7 @@ describe('DocumentChannelService', () => {
     who_can_see: null,
     also_seen_by: null,
     meeting_id: null,
+    event_id: null,
   };
 
   const execFolder: ChapterDocumentFolder = {
@@ -96,6 +98,7 @@ describe('DocumentChannelService', () => {
     assertChannelAccess: jest.Mock;
     channelReaders: jest.Mock;
   };
+  let visibleToEach: jest.Mock;
   let documents: ChapterDocumentService;
   let service: DocumentChannelService;
 
@@ -125,6 +128,7 @@ describe('DocumentChannelService', () => {
         .mockResolvedValue({ id: 'chan-1', type: 'PUBLIC' }),
       channelReaders: jest.fn(),
     };
+    visibleToEach = jest.fn().mockResolvedValue(new Map());
     documents = new ChapterDocumentService(
       documentRepo as never,
       folderRepo as never,
@@ -137,6 +141,10 @@ describe('DocumentChannelService', () => {
       rbac as unknown as RbacService,
       {} as ChannelAccessListService,
       { readablePosted: jest.fn() } as unknown as MeetingService,
+      {
+        visibleToEach,
+        findVisibleByIds: jest.fn().mockResolvedValue([]),
+      } as unknown as EventService,
       { findById: jest.fn() } as never,
     );
     service = new DocumentChannelService(
@@ -190,6 +198,28 @@ describe('DocumentChannelService', () => {
       true,
     );
     expect(rbac.getChannelAccessHolder).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts out of an event's file the readers the event leaves out (#7974)", async () => {
+    documentRepo.findById.mockResolvedValue({
+      ...file,
+      uploaded_by: 'caller',
+      event_id: 'event-1',
+    });
+    const readers = [
+      reader('caller'),
+      reader('invited', ['role:member']),
+      // The folder's list lets them in; the event doesn't.
+      reader('exec', ['tier:exec']),
+    ];
+    channelAccess.channelReaders.mockResolvedValue(readers);
+    visibleToEach.mockResolvedValue(
+      new Map([['invited', new Set(['event-1'])]]),
+    );
+    await expect(
+      service.reach('ch-1', 'caller', 'doc-1', 'chan-1'),
+    ).resolves.toEqual({ members: 3, cant_open: 1 });
+    expect(visibleToEach).toHaveBeenCalledWith(['event-1'], 'ch-1', readers);
   });
 
   it('counts nobody out of an open file', async () => {

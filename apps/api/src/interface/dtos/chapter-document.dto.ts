@@ -92,7 +92,16 @@ export const FILE_ALSO_SEEN_BY =
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { RequestPresignedUploadUrlDto } from './presigned-upload-url.dto';
 
-export class RequestDocumentUploadUrlDto extends RequestPresignedUploadUrlDto {}
+export class RequestDocumentUploadUrlDto extends RequestPresignedUploadUrlDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'The event the file is for (#7974). Whoever can edit the event may upload to it, with no Documents permission.',
+  })
+  @IsOptional()
+  @IsUUID()
+  event_id?: string;
+}
 
 export class DocumentUploadUrlResponseDto {
   @ApiProperty({
@@ -193,6 +202,15 @@ export class ConfirmDocumentUploadDto {
 
   @WhoCanSee(FILE_WHO_CAN_SEE)
   who_can_see?: string[] | null;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'The event the file is uploaded to (#7974). It is filed in Event files and opened by whoever the event invites, as the event stands; `folder` and `who_can_see` are refused with it. Attaching it to the event is a separate write (`PATCH /v1/events/{id}`).',
+  })
+  @IsOptional()
+  @IsUUID()
+  event_id?: string;
 }
 
 /**
@@ -653,6 +671,13 @@ export class ChapterDocumentDto {
       "Set on the row that files a meeting's posted minutes (#5949): the minutes' id, which the row opens instead of a file. Seen only by members the meeting invites who also pass the row's lists (#7889).",
   })
   meeting_id: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "The event this file was uploaded to (#7974), or null. Whoever the event invites opens it in place of its folder's list; the event may since have been deleted.",
+  })
+  event_id: string | null;
   @ApiPropertyOptional({
     type: () => DocumentMinutesDto,
     nullable: true,

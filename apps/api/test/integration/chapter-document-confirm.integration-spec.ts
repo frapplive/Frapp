@@ -60,7 +60,7 @@ describeIntegration(
       supabase = createServiceRoleClient();
       // With no folder, no type and no who-can-see list, `confirmUpload`
       // reads neither the folder nor the type repository, nor the member,
-      // meeting and access-list services. It asks two things besides the
+      // meeting, event and access-list services. It asks two things besides the
       // document repository: what the uploader holds (the route's own
       // permission, which both members here have), and storage for the
       // photo, to take its place off it. No object is stored here, which
@@ -78,6 +78,7 @@ describeIntegration(
           getEffectivePermissions: () =>
             Promise.resolve([SystemPermissions.CHAPTER_DOCS_UPLOAD]),
         } as never,
+        unused,
         unused,
         unused,
         unused,
@@ -159,6 +160,48 @@ describeIntegration(
       expect(await rowsForPath(path)).toEqual([
         { id: first.id, title: 'Minutes' },
       ]);
+    });
+
+    it("deletes a limited folder without giving an event's file its list (#7974)", async () => {
+      const folderId = randomUUID();
+      assertOk(
+        'folder',
+        (
+          await supabase.from('chapter_document_folders').insert({
+            id: folderId,
+            chapter_id: chapterId,
+            name: 'Event files',
+            who_can_see: [`tier:${randomUUID()}`],
+          } as never)
+        ).error,
+      );
+      const path = newPath();
+      const eventId = randomUUID();
+      const file = await repo.create({
+        chapter_id: chapterId,
+        title: 'Room layout',
+        storage_path: path,
+        uploaded_by: uploaderId,
+        folder: 'Event files',
+        event_id: eventId,
+      });
+
+      const { data, error } = await supabase.rpc('delete_document_folder', {
+        p_chapter_id: chapterId,
+        p_folder_id: folderId,
+      });
+      expect(error).toBeNull();
+      expect(data).toBe(true);
+      const { data: after } = await supabase
+        .from('chapter_documents')
+        .select('folder, who_can_see, event_id')
+        .eq('id', file.id)
+        .single();
+      expect(after).toEqual({
+        folder: null,
+        who_can_see: null,
+        event_id: eventId,
+      });
     });
 
     it('files one row for two confirms sent at once', async () => {

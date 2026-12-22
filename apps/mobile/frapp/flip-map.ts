@@ -244,7 +244,11 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, Opener>> = {
     const rootId = one(params, "threadRootId");
     if (rootId) {
       return {
-        path: threadPath(channelId, rootId),
+        path: threadPath(
+          channelId,
+          rootId,
+          one(params, "focusMessageId") ?? undefined,
+        ),
         under: channelPath(channelId),
       };
     }

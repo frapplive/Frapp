@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   failureLine,
@@ -30,6 +30,8 @@ import { ContextMenu, type MenuEntry } from "../ui/menu";
 import { pressAttributes } from "../ui/press-name";
 import { S, type SymbolIcon } from "../ui/symbol";
 import { errorToast, tellNoticeAs } from "../ui/toast";
+import { AwayCard } from "./away-card";
+import { HOME_ROW_CLASS, HOME_ROW_SYMBOL_CLASS, QuietLine } from "./home-row";
 import { LIST_HEADING_CLASS, ListHeading } from "./list-heading";
 import { useGoToConversation } from "./open-channel";
 import { SetupRow } from "./setup-row";
@@ -56,20 +58,17 @@ const SAVE_FAILED = {
 /** What a row's own actions say, or why one failed. */
 const sayWrite = tellNoticeAs("home-sections: line");
 
-const ROW_BUTTON_CLASS =
-  "fr:flex fr:w-full fr:min-w-0 fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-control fr:border-0 fr:bg-transparent fr:px-3 fr:text-left";
 /** A due reminder's day, which its tick takes the place of. */
 const DAY_UNDER_TICK_CLASS =
   "fr:group-hover:invisible fr:group-has-[[data-tick]:focus-visible]:invisible fr:pointer-coarse:invisible";
 /** The tick over that day: on hover, on focus, and always for a finger. */
 const TICK_CLASS =
   "fr:absolute fr:right-1 fr:opacity-hidden fr:group-hover:opacity-shown fr:focus-within:opacity-shown fr:pointer-coarse:opacity-shown";
-const ROW_SYMBOL_CLASS = "fr:size-icon-small fr:shrink-0 fr:text-text-faint";
 
 /**
  * What the sidebar shows over the channels (#8304, #8301): a new chapter's
- * setup (#6563), then Now, or Up next, then Needs you, the same rows and
- * rules as the phone's Channels tab. They scroll with the list, and each is
+ * setup (#6563), then While you were away (#8298), then Now, or Up next, then
+ * Needs you, the same rows and rules as the phone's Channels tab. They scroll with the list, and each is
  * not there at all while it has nothing.
  */
 export function HomeSections() {
@@ -81,6 +80,7 @@ export function HomeSections() {
       onContextMenu={(event) => event.stopPropagation()}
     >
       <SetupRow />
+      <AwayCard />
       <NowOrNext />
       <NeedsYou />
     </div>
@@ -111,8 +111,8 @@ function NowOrNext() {
             {...pressAttributes(on ? "Now event" : "Up next event")}
             onClick={() => router.push(eventWebHref(row.eventId))}
             className={cn(
-              ROW_BUTTON_CLASS,
-              "fr:py-1.5 fr:hover:bg-fill-hover",
+              HOME_ROW_CLASS,
+              "fr:px-3 fr:py-1.5 fr:hover:bg-fill-hover",
               FOCUS_CLASS,
             )}
           >
@@ -270,6 +270,7 @@ function NeedsYou() {
               icon={all ? S.collapse : S.expand}
               expanded={all}
               onClick={() => setAll(!all)}
+              className="fr:px-3"
             >
               {all
                 ? CHANNELS_HOME_WORDS.showLess
@@ -282,6 +283,7 @@ function NeedsYou() {
               icon={S.remind}
               expanded={ahead}
               onClick={() => setAhead(!ahead)}
+              className="fr:px-3"
             >
               {CHANNELS_HOME_WORDS.remindersSet(list.reminders.length)}
             </QuietLine>
@@ -322,13 +324,13 @@ function NeedsYouLine({
         aria-disabled={onOpen ? undefined : true}
         onClick={onOpen}
         className={cn(
-          ROW_BUTTON_CLASS,
-          "fr:h-full fr:aria-disabled:cursor-default",
+          HOME_ROW_CLASS,
+          "fr:h-full fr:px-3 fr:aria-disabled:cursor-default",
           reminder && !due && "fr:pr-1",
           FOCUS_CLASS,
         )}
       >
-        <Icon aria-hidden="true" className={ROW_SYMBOL_CLASS} />
+        <Icon aria-hidden="true" className={HOME_ROW_SYMBOL_CLASS} />
         <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-label fr:text-text">
           <EmojiText text={row.title} />
         </span>
@@ -376,37 +378,5 @@ function NeedsYouLine({
     </ContextMenu>
   ) : (
     line
-  );
-}
-
-/** A quiet line that shows or hides rows: Show 3 more, 2 reminders set. */
-function QuietLine({
-  track,
-  icon: Icon,
-  expanded,
-  onClick,
-  children,
-}: {
-  track: string;
-  icon: SymbolIcon;
-  expanded: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      {...pressAttributes(track)}
-      aria-expanded={expanded}
-      onClick={onClick}
-      className={cn(
-        ROW_BUTTON_CLASS,
-        "fr:h-nav-row-dense fr:shrink-0 fr:text-small fr:text-text-muted fr:hover:bg-fill-hover fr:hover:text-text",
-        FOCUS_CLASS,
-      )}
-    >
-      <Icon aria-hidden="true" className={ROW_SYMBOL_CLASS} />
-      {children}
-    </button>
   );
 }

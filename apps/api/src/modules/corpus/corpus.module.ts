@@ -33,6 +33,7 @@ import { AiConsentSeamModule } from '../ai/ai-consent-seam.module';
 import { AiConsentModule } from '../ai-consent/ai-consent.module';
 import { AiRunsModule } from '../ai-runs/ai-runs.module';
 import { ChannelAccessModule } from '../channel-access/channel-access.module';
+import { EventModule } from '../event/event.module';
 import { MeetingModule } from '../meeting/meeting.module';
 import { RbacModule } from '../rbac/rbac.module';
 
@@ -61,6 +62,8 @@ import { RbacModule } from '../rbac/rbac.module';
     ChannelAccessModule,
     // `MeetingService.canRead`, the one read rule for minutes.
     MeetingModule,
+    // `EventService`: whoever an event invites opens a file uploaded to it.
+    EventModule,
     RbacModule,
   ],
   providers: [

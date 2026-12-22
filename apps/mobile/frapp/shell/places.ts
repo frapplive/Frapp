@@ -217,10 +217,18 @@ export const CHAT_THREAD_PARAM = "thread";
 /**
  * The path of one thread, `/thread?channel=<id>&thread=<first message>`,
  * pushed over its channel (#6979): the phone has no room beside the
- * conversation for web's pane, so the thread is its own screen.
+ * conversation for web's pane, so the thread is its own screen. With a
+ * `messageId`, it opens at that reply (#8577).
  */
-export function threadPath(channelId: string, rootId: string): string {
-  return `${SHELL_PATHS.thread}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}&${CHAT_THREAD_PARAM}=${encodeURIComponent(rootId)}`;
+export function threadPath(
+  channelId: string,
+  rootId: string,
+  messageId?: string,
+): string {
+  const path = `${SHELL_PATHS.thread}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}&${CHAT_THREAD_PARAM}=${encodeURIComponent(rootId)}`;
+  return messageId
+    ? `${path}&${CHAT_LINK_MESSAGE_PARAM}=${encodeURIComponent(messageId)}`
+    : path;
 }
 
 /** The address's names for the form a card opened and which of its screens. */

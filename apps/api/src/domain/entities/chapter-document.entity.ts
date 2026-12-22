@@ -77,6 +77,13 @@ export interface ChapterDocument {
    * who also pass its lists (`document-access.ts`, #7890).
    */
   meeting_id: string | null;
+  /**
+   * The event this file was uploaded to (#7974; `spec/behavior/chapter-docs.md`
+   * § Event files), or null. Whoever the event invites opens it, in place of
+   * its folder's list, so it never has a list of its own; `also_seen_by`
+   * still adds readers. The event may since have been deleted.
+   */
+  event_id: string | null;
 }
 
 /** What the minutes read rule reads of the row that files them (#7889). */
@@ -91,6 +98,9 @@ export type ChapterDocumentFile = ChapterDocument & {
   uploaded_by: string;
   meeting_id: null;
 };
+
+/** The folder files uploaded to an event are filed in, made on first use. */
+export const EVENT_FILES_FOLDER = 'Event files';
 
 /** Whether the row is a file, not a meeting's minutes. */
 export function isDocumentFile(

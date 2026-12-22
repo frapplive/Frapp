@@ -21,7 +21,7 @@ A line marked *(untested)* is built but no test pins it.
   - Creating, listing and revoking invites needs `members:invite`.
   - The audit log needs `chapter-config:view` and `members:view`.
   - Reports need `reports:export`.
-  - Ask, channel summaries, hints on a member's own message and Report this need `ai:use`.
+  - Ask, the summary of what a member missed, hints on a member's own message and Report this need `ai:use`.
   - Starting a semester rollover needs `semester:rollover`.
   - Logging service hours needs `service:log`. Approving or rejecting them needs `service:approve`.
   - Creating a channel needs `channels:create`. Editing or deleting one, and pinning, need `channels:manage`.

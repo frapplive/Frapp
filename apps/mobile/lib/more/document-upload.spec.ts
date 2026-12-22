@@ -150,6 +150,7 @@ describe("pickDocumentFile (#3401)", () => {
     await expect(pickDocumentFile()).resolves.toEqual({
       status: "refused",
       reason: DOCUMENT_FILE_TYPE_REFUSAL,
+      file: { name: "Recruitment.pages", problem: "type" },
     });
   });
 
@@ -163,6 +164,7 @@ describe("pickDocumentFile (#3401)", () => {
     await expect(pickDocumentFile()).resolves.toEqual({
       status: "refused",
       reason: DOCUMENT_SIZE_REFUSAL,
+      file: { name: "Scan.pdf", problem: "size" },
     });
     expect(requestUploadUrl).not.toHaveBeenCalled();
   });

@@ -73,7 +73,7 @@ describe('GoogleDriveLinkFilingService (#8555)', () => {
     visibleTo: jest.fn(),
     placesToAdd: jest.fn(),
     listAsKept: jest.fn(),
-    viewersOf: jest.fn(),
+    seersOf: jest.fn(),
   };
   const channelAccess = { readable: jest.fn() };
   const rbac = { getChapterMemberAccess: jest.fn() };
@@ -105,7 +105,7 @@ describe('GoogleDriveLinkFilingService (#8555)', () => {
         Promise.resolve([...new Set([...list, EXEC])]),
     );
     // Everyone reads a document until a test says otherwise.
-    documents.viewersOf.mockResolvedValue(
+    documents.seersOf.mockResolvedValue(
       new Set(PEOPLE.map(({ user_id }) => user_id)),
     );
     channelAccess.readable.mockResolvedValue(execChannel());
@@ -274,7 +274,7 @@ describe('GoogleDriveLinkFilingService (#8555)', () => {
         doc({ folder: 'Rush', who_can_see: [EXEC] }),
       );
       documentRepo.findLastFolderOf.mockResolvedValue('Exec');
-      documents.viewersOf.mockResolvedValue(
+      documents.seersOf.mockResolvedValue(
         new Set(['president', 'treasurer', 'secretary']),
       );
       await expect(
@@ -304,7 +304,7 @@ describe('GoogleDriveLinkFilingService (#8555)', () => {
       await expect(
         suggestedOf({ channel_id: null, document_id: 'doc-3' }),
       ).resolves.toBeNull();
-      expect(documents.viewersOf).not.toHaveBeenCalled();
+      expect(documents.seersOf).not.toHaveBeenCalled();
     });
 
     it('is where most files like it sit, before the last one used', async () => {

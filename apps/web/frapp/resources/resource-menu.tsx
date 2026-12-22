@@ -5,16 +5,12 @@ import { useRef, type ReactNode } from "react";
 import { sharedDocumentCard } from "@repo/hooks/composer-form-cards";
 import { failureLine } from "@repo/hooks/error-copy";
 import {
-  RESOURCES_WORDS,
   UPLOAD_WORDS,
   fileMenu,
   folderMenu,
   menuFolderOf,
   minutesOpeningWebHref,
   resourcePlaceOf,
-  selectDownloadUrl,
-  selectForcedDownloadUrl,
-  useDocumentDownloadUrl,
   useDocumentStars,
   useMinutesMeetings,
   useReplaceDocumentFile,
@@ -42,9 +38,9 @@ import { acceptAttribute, documentWebHref } from "@repo/validation";
 import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import type { MenuEntry } from "../ui/menu";
 import { toastLine } from "../root/toast-bridge";
-import { copyText } from "../ui/copy";
 import { S } from "../ui/symbol";
 import { errorToast, toast } from "../ui/toast";
+import { copyPageLink, useDownloadFile } from "./file-jobs";
 import { ResourceDetails } from "./resource-details";
 import {
   DeleteResourceDialog,
@@ -95,16 +91,6 @@ export function menuEntries(
   }));
 }
 
-/** Copies an address in Frapp, whole, and says so. */
-function copyLink(path: string) {
-  copyText(
-    `${window.location.origin}${path}`,
-    RESOURCES_WORDS.linkCopied,
-    "Copy file link",
-    RESOURCES_WORDS.copyFailed,
-  );
-}
-
 /** Opens a page in a new tab, out of Frapp's reach. */
 function openTab(url: string) {
   window.open(url, "_blank", "noopener,noreferrer");
@@ -130,7 +116,6 @@ export function useResourceMenu(
   openFileId: string | null = null,
 ) {
   const router = useRouter();
-  const fetchUrl = useDocumentDownloadUrl();
   const requestVersionUrl = useRequestDocumentVersionUploadUrl();
   const replaceFile = useReplaceDocumentFile();
   // Which meeting each minutes row files, for where a press on it goes:
@@ -143,7 +128,7 @@ export function useResourceMenu(
     setPin: useSetDocumentPin(),
     setStar: useSetDocumentStar(),
     openPage: openTab,
-    copyLink,
+    copyLink: copyPageLink,
     toasts: RESOURCE_TOASTS,
   });
   // The member's own stars, for each menu's Star or Unstar: read only where
@@ -199,13 +184,6 @@ export function useResourceMenu(
     }
   };
 
-  // The saved link; a server from before it has only the inline one, which
-  // Download opens instead (`chapter-docs.md` § Two links).
-  const savedUrl = async (doc: ResourceDocumentRow): Promise<string | null> => {
-    const read = await fetchUrl.mutateAsync(doc.id);
-    return selectForcedDownloadUrl(read) ?? selectDownloadUrl(read);
-  };
-
   // A file opens in the viewer at its own address (3C7, `resource-file.tsx`):
   // it reads the file through its inline link and never loads that link as
   // a page (`chapter-docs.md` § Two links), which a bare new tab would.
@@ -217,29 +195,16 @@ export function useResourceMenu(
     router.push(fileHref(doc));
   };
 
-  const download = (doc: ResourceDocumentRow) => {
-    savedUrl(doc).then(
-      (url) => {
-        if (!url) {
-          errorToast({ line: RESOURCES_WORDS.cantDownload });
-          return;
-        }
-        const link = document.createElement("a");
-        link.href = url;
-        link.rel = "noopener";
-        link.click();
-      },
-      (error: unknown) =>
-        errorToast({
-          line: failureLine(error, RESOURCES_WORDS.cantDownload),
-        }),
-    );
-  };
+  const downloadFile = useDownloadFile();
+  const download = (doc: ResourceDocumentRow) => downloadFile(doc.id);
 
   const fileEntries = (
     index: ResourcesIndex,
     doc: ResourceDocumentRow,
-    /** The file is open already: its menu leaves Open out (R4File). */
+    /**
+     * The file is open already: its menu leaves out Open (R4File) and
+     * Details, which its name opens.
+     */
     options?: { opened?: boolean },
   ): MenuEntry[] => {
     const rows = fileMenu(doc, {
@@ -247,7 +212,10 @@ export function useResourceMenu(
       folders: data.folderRows,
       viewer: data.viewer,
       starred: starredOf(stars, { kind: "document", id: doc.id }),
-    }).filter((row) => !(options?.opened && row.action === "open"));
+    }).filter(
+      (row) =>
+        !options?.opened || (row.action !== "open" && row.action !== "details"),
+    );
     return menuEntries(rows, (action) =>
       menu.fileAction(doc, action, {
         open: openFile,
@@ -346,7 +314,6 @@ export function useResourceMenu(
       <ResourceDetails
         doc={menu.shown.details}
         index={data.index}
-        audience={data.audience}
         onClose={menu.close}
       />
     </>

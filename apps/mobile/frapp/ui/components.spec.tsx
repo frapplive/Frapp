@@ -45,6 +45,7 @@ import {
   space,
   text,
 } from "@/frapp/theme";
+import { screenText } from "@/test/screen-text";
 import { Button, IconButton, NewButton } from "@/frapp/ui/button";
 import { Chip } from "@/frapp/ui/chip";
 import { Beside, besidePosition } from "@/frapp/ui/beside";
@@ -1159,6 +1160,9 @@ describe("a date and a time", () => {
     // A pill at the left edge never pushes the bubble off the screen.
     const leftPill = { x: 16, y: 400, width: 80, height: 26 };
     expect(besidePosition(leftPill, bubble, frame, inset).left).toBe(16);
+    // A header's title has its panel centred under it.
+    const title = { x: 95, y: 60, width: 200, height: 44 };
+    expect(besidePosition(title, bubble, frame, inset, "middle").left).toBe(35);
   });
 
   it("on Android it is the system's own dialog", async () => {
@@ -2073,6 +2077,27 @@ describe("the header", () => {
     ]);
     act(() => pressable("Details of # general").props.onPress());
     expect(onTitle).toHaveBeenCalledTimes(1);
+  });
+
+  it("floating, opens a panel under the title in place of a screen (#7974)", async () => {
+    await draw(
+      <Header
+        floating
+        title="Room layout"
+        lead="back"
+        titleLabel="Details"
+        titlePanel={(close) => (
+          <Button label="Chapter meeting" onPress={close} />
+        )}
+      />,
+    );
+    expect(screenText(tree!)).not.toContain("Chapter meeting");
+    act(() => pressable("Details").props.onPress());
+    expect(pressable("Details").props.accessibilityState).toEqual({
+      expanded: true,
+    });
+    act(() => pressable("Chapter meeting").props.onPress({}));
+    expect(screenText(tree!)).not.toContain("Chapter meeting");
   });
 
   it("names its close and its More for the page, or for the thing when it draws no title", async () => {

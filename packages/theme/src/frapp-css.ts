@@ -24,6 +24,7 @@ import {
   size,
   type SizeToken,
   space,
+  timing,
   type,
   wash,
 } from "./tokens";
@@ -351,6 +352,7 @@ export function frappThemeVars(): readonly (readonly [
           "--default-transition-timing-function",
           `cubic-bezier(${curve[motion.micro.curve].join(", ")})`,
         ] as const,
+        ["--animate-spin", `frapp-spin ${timing.spin}ms linear infinite`] as const,
       ],
     ],
   ];
@@ -394,6 +396,8 @@ export function renderFrappBase(): string {
       "   * Android, the desktop app). Only the vertical axis: the trackpad's\n" +
       "   * sideways swipe still goes back and forward. */",
     rule("html,\n  body", ["overscroll-behavior-y: none"]),
+    "  /* One turn, for `animate-spin`: a file on its way up. */",
+    "  @keyframes frapp-spin {\n    to {\n      transform: rotate(360deg);\n    }\n  }",
     "  /* Selected text, and the caret: the chapter's colour, as on the phone's\n" +
       "   * fields. The highlight is the chapter's edge colour, a step brighter\n" +
       "   * than the tint a selected row or mention already wears, so a\n" +

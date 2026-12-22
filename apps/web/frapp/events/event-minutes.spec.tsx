@@ -85,6 +85,8 @@ vi.mock("@repo/hooks/event-head-edit", async (importOriginal) => ({
     clearProblem: () => undefined,
   }),
 }));
+// Attachments are `event-attachments.spec.tsx`'s.
+vi.mock("./event-attachments", () => ({ EventAttachments: () => null }));
 vi.mock("./minutes-start", () => ({
   useMinutesStartButton: () => ({ shown: false, node: null }),
 }));
