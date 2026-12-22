@@ -910,15 +910,16 @@ describe("InterestFormService — a prospect's page: namesake and referrer (#598
   });
 
   it.each([
-    ['their own prospect', [CANDIDATE, 'me'], ['cand-manual', null]],
-    ['the hand-added one', [CANDIDATE, null], ['cand-manual', 'me']],
-  ] as const)(
+    ['their own prospect', 'me', null],
+    ['the hand-added one', null, 'me'],
+  ])(
     'refuses a member linked to %s an answer about themself',
-    async (_which, ...pair) => {
+    async (_which, signedUpAs, addedAs) => {
       const { service, forms } = setup();
-      forms.findProspectPair.mockResolvedValue(
-        pair.map(([id, user_id]) => ({ id, user_id })),
-      );
+      forms.findProspectPair.mockResolvedValue([
+        { id: CANDIDATE, user_id: signedUpAs },
+        { id: 'cand-manual', user_id: addedAs },
+      ]);
       forms.findLatestSubmission.mockResolvedValue(latest());
       forms.findNamesakeOffer.mockResolvedValue({
         id: 'cand-manual',
