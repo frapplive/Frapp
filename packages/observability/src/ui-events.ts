@@ -168,6 +168,14 @@ export const UI_EVENTS = {
    * the phone's copy of the photos after the picker closed.
    */
   "photos-picked": ["box", "source", "outcome", "count", "ms"],
+  /**
+   * One file didn't upload, whatever the reason (#8706); an upload its member
+   * stopped is not one. `kind` is `network` (no answer came), `refused` (the
+   * API or the storage bucket said no) or `error` (anything else, a crash in
+   * our own code included); `status` is the answer's, or `none`; `code` is the
+   * API's error code, or the error's name.
+   */
+  "upload-failed": ["kind", "status", "code"],
 } as const;
 
 export type UiEventName = keyof typeof UI_EVENTS;

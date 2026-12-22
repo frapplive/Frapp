@@ -2,6 +2,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { abortable } from "@repo/api-sdk/abort";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import type { CaptureDate } from "@repo/validation";
 import { describeChatPhoto } from "./photo-preview";
@@ -12,7 +13,6 @@ import {
 } from "@/lib/photo-capture-date";
 import { trackUpload } from "@/lib/uploads-in-flight";
 import {
-  abortable,
   chatPickLinks,
   chatUploadLink,
   type RequestChatUploadUrls,
@@ -25,6 +25,7 @@ import {
   storageRefusalStatus,
   UPLOAD_REJECTED_COPY,
 } from "@repo/hooks/put-signed-upload";
+import { recordUploadFailure } from "@repo/hooks/upload-record";
 import {
   AVATAR_MAX_EDGE,
   MAX_UPLOAD_LABEL,
@@ -850,6 +851,7 @@ async function uploadPickedImageUntracked(
       },
     };
   } catch (err) {
+    recordUploadFailure(err);
     const retryable = canRetryUpload(err);
     // A PUT the bucket will never take says why; any other failed one reads
     // as this upload's own sentence.

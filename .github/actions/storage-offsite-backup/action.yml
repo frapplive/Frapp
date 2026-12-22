@@ -95,8 +95,7 @@ runs:
         install: none
 
     # Same fence as the CLI (`assertStorageBackupTarget`). The service-role key
-    # reads whichever project SUPABASE_URL names, and a production job injects
-    # two Infisical environments (see db-backup.yml) — this proves the URL is
+    # reads whichever project SUPABASE_URL names, and this proves the URL is
     # the project this environment's prefix claims to hold, and that the prefix
     # itself belongs to that environment. Do not re-parse the hostname in bash;
     # a second copy is what a local rehearsal used to skip. Setup Node runs

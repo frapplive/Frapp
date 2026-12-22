@@ -142,6 +142,16 @@ export function SkeletonLine({
   );
 }
 
+/** A face that is loading. */
+export function SkeletonFace() {
+  return (
+    <span
+      aria-hidden="true"
+      className="fr:block fr:size-face-medium fr:shrink-0 fr:rounded-full fr:bg-fill-active"
+    />
+  );
+}
+
 /** A row that is loading: its lead's shape, its title and its meta line. */
 export function SkeletonRow({
   lead = "person",
@@ -161,13 +171,10 @@ export function SkeletonRow({
         size === "base" ? "fr:h-row" : "fr:h-row-compact",
       )}
     >
-      {lead === "none" ? null : (
-        <span
-          className={cn(
-            "fr:block fr:size-face-medium fr:shrink-0 fr:bg-fill-active",
-            lead === "person" ? "fr:rounded-full" : "fr:rounded-tile",
-          )}
-        />
+      {lead === "none" ? null : lead === "person" ? (
+        <SkeletonFace />
+      ) : (
+        <span className="fr:block fr:size-face-medium fr:shrink-0 fr:rounded-tile fr:bg-fill-active" />
       )}
       <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:gap-2">
         <SkeletonLine width={width} />

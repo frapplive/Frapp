@@ -19,7 +19,6 @@ import {
 import type {
   ChatMessage,
   ChatMessageAction,
-  MessageReaction,
 } from '#domain/entities/chat.entity';
 
 // Moved out of `chat.service.spec.ts` with the methods (#1380).
@@ -28,7 +27,6 @@ describe('ChatReactionService', () => {
   let mockChannelRepo: ChatServiceFixture['mockChannelRepo'];
   let mockMessageRepo: ChatServiceFixture['mockMessageRepo'];
   let mockActionRepo: ChatServiceFixture['mockActionRepo'];
-  let mockReactionRepo: ChatServiceFixture['mockReactionRepo'];
   let mockMemberRepo: ChatServiceFixture['mockMemberRepo'];
   let mockNotificationService: ChatServiceFixture['mockNotificationService'];
   let mockChatBlocks: ChatServiceFixture['mockChatBlocks'];
@@ -40,7 +38,6 @@ describe('ChatReactionService', () => {
       mockChannelRepo,
       mockMessageRepo,
       mockActionRepo,
-      mockReactionRepo,
       mockMemberRepo,
       mockNotificationService,
       mockChatBlocks,
@@ -48,131 +45,7 @@ describe('ChatReactionService', () => {
     } = await createChatServiceFixture());
   });
 
-  // ── Reactions ────────────────────────────────────────────────────────
-
-  describe('toggleReaction', () => {
-    it('should add a reaction when none exists', async () => {
-      mockReactionRepo.findOne.mockResolvedValue(null);
-      const newReaction: MessageReaction = {
-        id: 'rxn-1',
-        message_id: 'msg-1',
-        user_id: 'user-1',
-        emoji: '👍',
-        created_at: '2026-01-01T12:00:00.000Z',
-      };
-      mockReactionRepo.create.mockResolvedValue(newReaction);
-
-      const result = await reactions.toggleReaction(
-        'msg-1',
-        'ch-1',
-        'user-1',
-        '👍',
-      );
-      expect(result.action).toBe('added');
-    });
-
-    it('should remove a reaction when it already exists', async () => {
-      const existing: MessageReaction = {
-        id: 'rxn-1',
-        message_id: 'msg-1',
-        user_id: 'user-1',
-        emoji: '👍',
-        created_at: '2026-01-01T12:00:00.000Z',
-      };
-      mockReactionRepo.findOne.mockResolvedValue(existing);
-      mockReactionRepo.delete.mockResolvedValue();
-
-      const result = await reactions.toggleReaction(
-        'msg-1',
-        'ch-1',
-        'user-1',
-        '👍',
-      );
-      expect(result.action).toBe('removed');
-    });
-
-    it('should reject reacting to a message the caller cannot access', async () => {
-      mockMemberRepo.findByUserAndChapter.mockResolvedValue(null);
-
-      await expect(
-        reactions.toggleReaction('msg-1', 'ch-1', 'outsider', '👍'),
-      ).rejects.toThrow(ForbiddenException);
-      expect(mockReactionRepo.create).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('getReactions', () => {
-    function reaction(id: string, userId: string): MessageReaction {
-      return {
-        id,
-        message_id: 'msg-1',
-        user_id: userId,
-        emoji: '👍',
-        created_at: '2026-01-01T12:00:00.000Z',
-      };
-    }
-
-    it('drops the reactions of a member the caller has blocked', async () => {
-      mockChatBlocks.listBlockedUserIds.mockResolvedValue(['user-blocked']);
-      mockReactionRepo.findByMessage.mockResolvedValue([
-        reaction('rxn-1', 'user-2'),
-        reaction('rxn-2', 'user-blocked'),
-      ]);
-
-      const result = await reactions.getReactions('msg-1', 'ch-1', 'user-1');
-
-      expect(result.map((row) => row.id)).toEqual(['rxn-1']);
-      expect(mockChatBlocks.listBlockedUserIds).toHaveBeenCalledWith(
-        'ch-1',
-        'user-1',
-      );
-    });
-
-    it('fails the read when the block list cannot be read', async () => {
-      mockChatBlocks.listBlockedUserIds.mockRejectedValue(new Error('pg down'));
-      mockReactionRepo.findByMessage.mockResolvedValue([
-        reaction('rxn-2', 'user-blocked'),
-      ]);
-
-      await expect(
-        reactions.getReactions('msg-1', 'ch-1', 'user-1'),
-      ).rejects.toThrow('pg down');
-    });
-
-    it('authorizes the message before reading anything', async () => {
-      mockMemberRepo.findByUserAndChapter.mockResolvedValue(null);
-
-      await expect(
-        reactions.getReactions('msg-1', 'ch-1', 'outsider'),
-      ).rejects.toThrow(ForbiddenException);
-      expect(mockReactionRepo.findByMessage).not.toHaveBeenCalled();
-      expect(mockChatBlocks.listBlockedUserIds).not.toHaveBeenCalled();
-    });
-  });
-
   describe('reaction writes notify nobody (#2324)', () => {
-    // "The blocker never gets a reaction ping from the blocked member" holds
-    // today because no reaction notifies anyone: the push worker fans out on
-    // `chat_messages` INSERT only. This pins that. A reaction push added later
-    // has to decide what a block does to it first — see
-    // `chat-read-surface-ledger.spec.ts`.
-
-    it('does not notify on a legacy reaction toggle', async () => {
-      mockReactionRepo.findOne.mockResolvedValue(null);
-      mockReactionRepo.create.mockResolvedValue({
-        id: 'rxn-1',
-        message_id: 'msg-1',
-        user_id: 'user-1',
-        emoji: '👍',
-        created_at: '2026-01-01T12:00:00.000Z',
-      });
-
-      await reactions.toggleReaction('msg-1', 'ch-1', 'user-1', '👍');
-
-      expect(mockNotificationService.notifyUser).not.toHaveBeenCalled();
-      expect(mockNotificationService.notifyChapter).not.toHaveBeenCalled();
-    });
-
     it("writes no notice itself on a hot-path reaction, leaving the author's to its own service", async () => {
       mockActionRepo.create.mockResolvedValue({
         id: 'act-1',
@@ -209,16 +82,6 @@ describe('ChatReactionService', () => {
         ...baseMember,
         chat_timeout_until: new Date(Date.now() + 60 * 60_000).toISOString(),
       });
-    });
-
-    it('refuses a toggled reaction with the coded 403', async () => {
-      const error = await reactions
-        .toggleReaction('msg-1', 'ch-1', 'user-1', '👍')
-        .catch((e: ForbiddenException) => e.getResponse());
-      expect(error).toEqual(
-        expect.objectContaining({ code: 'chat.timed_out' }),
-      );
-      expect(mockReactionRepo.create).not.toHaveBeenCalled();
     });
 
     it('refuses a reaction action with the coded 403', async () => {

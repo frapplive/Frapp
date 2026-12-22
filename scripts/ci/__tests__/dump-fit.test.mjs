@@ -4,9 +4,10 @@ import { mkdtempSync, readFileSync, existsSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 
-import { filterDump, planLoad, readDump, readTarget } from "../../lib/dump-fit.mjs";
+import { dumpLines, filterDump, planLoad, readDump, readTarget } from "../../lib/dump-fit.mjs";
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "lib", "dump-fit.mjs");
 
@@ -232,5 +233,16 @@ test("the CLI refuses on lines the public-log filter shows, names no row, and wr
     assert.match(cut.run.stderr, /^Error: The dump ends inside the rows of public\.chapters: it is cut short\. Nothing was written\.\n$/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a row holding U+2028 or U+2029 stays one row, wherever a read cuts it", async () => {
+  const dump = 'COPY "public"."notes" ("id", "body") FROM stdin;\n1\thello\u2028world\u2029again\n2\tplain\n\\.\n';
+  const bytes = Buffer.from(dump);
+  for (const size of [1, 7, bytes.length]) {
+    const chunks = [];
+    for (let at = 0; at < bytes.length; at += size) chunks.push(bytes.subarray(at, at + size));
+    const { tables } = await readDump(dumpLines(Readable.from(chunks, { objectMode: false })));
+    assert.equal(tables.get("public.notes").rows, 2, `in reads of ${size} byte(s)`);
   }
 });

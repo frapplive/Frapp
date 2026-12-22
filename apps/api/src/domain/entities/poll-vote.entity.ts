@@ -19,8 +19,7 @@ export interface PollMetadata {
 }
 
 /**
- * A poll as `GET /v1/polls` and `GET /v1/polls/{messageId}` serve it: a
- * projection of the poll's message plus its tallies, with the viewer's block
+ * A poll as `GET /v1/polls/{messageId}` serves it: a projection of the poll's message plus its tallies, with the viewer's block
  * list applied by `maskBlockedPoll` (`chat-block-mask.ts`).
  */
 export interface PollWithResults {
@@ -28,8 +27,8 @@ export interface PollWithResults {
   channel_id: string;
   /**
    * Nullable because `chat_messages.sender_id` is. In practice a poll always has
-   * one — `poll` is not a kind the archive importer writes, and `createPoll`
-   * takes the sender from the session — but the field is projected straight off
+   * one — `poll` is not a kind the archive importer writes, and
+   * the retired create route took the sender from the session — but the field is projected straight off
    * the message row, so narrowing it here would be a lie the compiler could not
    * catch at the seam where it is read.
    */

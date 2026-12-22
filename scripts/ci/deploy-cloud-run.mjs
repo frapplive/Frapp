@@ -126,6 +126,12 @@ const COMMIT_ENV_NAMES = ["DEPLOYED_GIT_COMMIT", "RENDER_GIT_COMMIT"];
  * PORT from when the API ran on Render; Cloud Run sets it to the declared port.
  */
 const RESERVED_ENV_NAMES = new Set(["PORT", "K_SERVICE", "K_REVISION", "K_CONFIGURATION"]);
+/**
+ * The offsite backup's bucket and token. CI's jobs read them from Infisical;
+ * the API never does, and the token can delete every backup, so it stays off
+ * the public service (#8663).
+ */
+const BACKUP_DESTINATION_PATTERN = /^BACKUP_S3_/;
 const ENV_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
 export const RUN_API = "https://run.googleapis.com/v2";
 const SECRETS_API = "https://secretmanager.googleapis.com/v1";
@@ -169,6 +175,10 @@ export async function pinnedSecrets({ project, token, infisicalKeys = null, fetc
     const id = shortName(resource);
     if (RESERVED_ENV_NAMES.has(id)) {
       skipped.push({ id, reason: "Cloud Run sets it" });
+      continue;
+    }
+    if (BACKUP_DESTINATION_PATTERN.test(id)) {
+      skipped.push({ id, reason: "only CI's backup jobs read it" });
       continue;
     }
     if (!ENV_NAME_PATTERN.test(id)) {

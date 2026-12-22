@@ -1,9 +1,10 @@
 /**
- * Deleting the shell cache (`shell-cache.ts`), and nothing else, with no
- * imports: sign-out and the identity-change handler call it, and neither
+ * Deleting the shell cache (`shell-cache.ts`) and the frame's copy
+ * (`frame-copy.ts`), and nothing else, with no other import: sign-out and the identity-change handler call it, and neither
  * should pull the cache's query-key helpers (and `@repo/hooks` behind them)
  * into its bundle. The same split as `lib/chat/first-chunk-wipe.ts`.
  */
+import { clearFrameCopy } from "./frame-copy";
 
 /**
  * What every shell-cache key starts with, in any version. Clears and the
@@ -82,6 +83,7 @@ export function removeShellKey(store: Storage, key: string): void {
  * sign-out that called it.
  */
 export function clearShellCache(): void {
+  clearFrameCopy();
   const store = shellStorage();
   if (!store) return;
   for (const key of shellKeys(store)) removeShellKey(store, key);
