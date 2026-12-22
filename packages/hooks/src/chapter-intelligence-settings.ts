@@ -43,10 +43,8 @@ export const CHAPTER_INTELLIGENCE_WORDS = {
   loading: "Loading the chapter's Frapp Intelligence settings",
   /** Under a viewer the page doesn't open to (no `chapter-config:view`). */
   cantOpen: "Your role can't open the chapter's Frapp Intelligence settings.",
-  featuresHeading: AI_SETTINGS_COPY.featuresHeading,
   /** Why a control waits while the connection is down. */
   offline: CHAT_CARD_WORDS.offline,
-  /** A failed save, as the toast's line: what failed, then why. */
 } as const;
 
 /** One switch as both apps draw it. */

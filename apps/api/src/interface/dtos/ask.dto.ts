@@ -130,14 +130,6 @@ export class AskRequestDto {
   question: string;
 
   @ApiPropertyOptional({
-    description:
-      'True when the client showed the "answers are being saved" line before sending. An exchange is kept by the beta diagnostics window only when this is true.',
-  })
-  @IsOptional()
-  @IsStrictBoolean()
-  saved_notice_shown?: boolean;
-
-  @ApiPropertyOptional({
     type: [AskHistoryTurnDto],
     maxItems: ASK_HISTORY_MAX_TURNS,
     description:
@@ -188,7 +180,7 @@ export class AskRequestDto {
   @ApiPropertyOptional({
     enum: ASK_DOORS,
     description:
-      'Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer. A question from `chat_private` is never kept in the beta diagnostics window, whatever `saved_notice_shown` says, because a channel shows no notice. No door writes to a channel: this route never posts a message.',
+      'Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer. No door writes to a channel: this route never posts a message.',
   })
   @IsOptional()
   @IsIn(ASK_DOORS)
@@ -294,41 +286,15 @@ export class AskPhotoUploadResponseDto {
   storage_path!: string;
 }
 
-export class AskDiagnosticsDto {
-  @ApiProperty({
-    description:
-      'Whether this chapter is the one the beta diagnostics window may be turned on for.',
-  })
-  offered: boolean;
-
-  @ApiProperty({
-    description:
-      'Whether the caller may turn it on or off: the chapter’s president.',
-  })
-  can_change: boolean;
-
-  @ApiProperty({
-    type: String,
-    format: 'date-time',
-    nullable: true,
-    description:
-      'When the open window ends, or null when nothing is being kept.',
-  })
-  ends_at: string | null;
-}
-
 export class AskStatusDto {
   @ApiProperty({
     type: String,
     format: 'date-time',
     nullable: true,
     description:
-      'While the beta diagnostics window is on for this chapter: questions and answers in Ask are kept until this time, and the client must say so before a question is sent. Null when nothing is kept.',
+      'Always null. Kept because phones already in the stores read it when Ask opens.',
   })
   saved_until: string | null;
-
-  @ApiProperty({ type: AskDiagnosticsDto })
-  diagnostics: AskDiagnosticsDto;
 }
 
 export class AskSuggestionDto {

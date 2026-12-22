@@ -110,11 +110,6 @@ export function aiSwitchesInEffect(
 export const AI_SETTINGS_COPY = {
   title: "AI",
   /**
-   * The switches' group heading, drawn only while the Diagnostics group
-   * shows under it (one beta chapter); otherwise the page is one group.
-   */
-  featuresHeading: "Features",
-  /**
    * The footnote under the switches, on web's AI page and the phone's AI
    * screen alike (#6028). No company names (Paul, 2026-11-17): they are on
    * Meet Frapp Intelligence and in the privacy policy.

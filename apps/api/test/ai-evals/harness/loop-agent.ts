@@ -563,7 +563,6 @@ export function createLoopAgent(
           world.rbac as never,
           world.members as never,
           world.users as never,
-          { keep: () => Promise.resolve(false) } as never,
           new AgentLoopService(gateway),
           world.readTools,
           // The trace is the product's record of a turn; a run reads the
@@ -585,7 +584,6 @@ export function createLoopAgent(
             ...(invocation.history ? { history: invocation.history } : {}),
             enabledModules: null,
             timeZone: 'America/New_York',
-            savedNoticeShown: false,
             // A client that draws every card an answer comes with; passing this
             // on corpus cases too ensures AskService reaches the propose-tool
             // permission filter rather than withholding proposeTools upfront.

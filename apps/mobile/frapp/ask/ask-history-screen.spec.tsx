@@ -39,7 +39,7 @@ vi.mock("@/frapp/ui/toast", async () => ({
   errorToast: (message: { line: string }) => state.toasts.push(message.line),
   toast: (message: { line: string }) => state.toasts.push(message.line),
 }));
-vi.mock("./ask-access", () => ({ useAskAccess: () => state.access }));
+vi.mock("./ask-access", () => ({ useMayAsk: () => state.access }));
 vi.mock("@repo/hooks", async () => {
   const keys = await vi.importActual<
     typeof import("@repo/hooks/use-ask-history")
@@ -349,7 +349,7 @@ describe("Ask's History on the phone (#7369)", () => {
     ).toBeGreaterThanOrEqual(2);
   });
 
-  it("opens the same sheet from the row's visible \"...\" (#7900)", async () => {
+  it('opens the same sheet from the row\'s visible "..." (#7900)', async () => {
     await draw();
     await press("More for make a cabinet meeting sunday at 8");
     const items = tree!.root
