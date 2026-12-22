@@ -1217,6 +1217,7 @@ export class ChatController {
   // ── Actions (chat_message_actions hot-path: reactions / votes / RSVPs) ──
 
   @Post('messages/:messageId/actions')
+  @KeepsGuardReads()
   @ApiOperation({
     summary:
       'Record a reaction / vote / sign-up claim / card action (hot path; atomic dedup; vote and sign-up claim UPSERT; 409 on a full sign-up slot)',

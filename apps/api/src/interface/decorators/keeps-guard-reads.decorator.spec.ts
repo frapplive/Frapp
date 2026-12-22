@@ -28,7 +28,7 @@ const ROSTER = [
   'POST channels/:id/messages',
   'POST channels/:id/read',
   'POST channels/:id/threads/:rootId/read',
-  'POST channels/messages/:messageId/reactions',
+  'POST channels/messages/:messageId/actions',
 ];
 
 describe('@KeepsGuardReads() roster', () => {

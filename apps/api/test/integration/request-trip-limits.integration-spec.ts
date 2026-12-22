@@ -214,8 +214,8 @@ describeIntegration('Calls per request on the busy routes', () => {
       'react to a message',
       4,
       () =>
-        handlerCalls('post', `channels/messages/${messageId}/reactions`, {
-          emoji: '👍',
+        handlerCalls('post', `channels/messages/${messageId}/actions`, {
+          action_type: 'reaction:👍',
         }),
     ],
   ];
