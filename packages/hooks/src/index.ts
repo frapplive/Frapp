@@ -93,6 +93,7 @@ export * from "./pledge-class-roster";
 // Claiming a vacant presidency from either app's shell (#7517).
 export * from "./presidency-claim";
 export * from "./put-signed-upload";
+export * from "./rate-limit-waits";
 export * from "./read-cursor";
 export * from "./read-receipts";
 // Mentioning an event or a document in chat with `+` (#6843).

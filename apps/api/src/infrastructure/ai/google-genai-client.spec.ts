@@ -12,7 +12,7 @@ const constructed = (): Record<string, unknown> =>
 describe('googleGenAiClient', () => {
   it('signs in with the key file when there is one', () => {
     const credentials = { type: 'service_account', client_email: 'a@b' };
-    googleGenAiClient({ project: 'p', location: 'global', credentials });
+    googleGenAiClient({ project: 'p', credentials });
     expect(constructed()).toEqual({
       enterprise: true,
       project: 'p',
@@ -25,7 +25,7 @@ describe('googleGenAiClient', () => {
   });
 
   it('leaves credentials out without one, so the runtime identity signs in', () => {
-    googleGenAiClient({ project: 'p', location: 'global', credentials: null });
+    googleGenAiClient({ project: 'p', credentials: null });
     expect(constructed().googleAuthOptions).toEqual({
       scopes: ['https://www.googleapis.com/auth/cloud-platform'],
     });
