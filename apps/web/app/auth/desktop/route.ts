@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { resolveRedirectPath } from "@/lib/auth/redirect";
+import { memberUrl } from "@/lib/release-ring.js";
 import {
   DESKTOP_AUTH_ERROR_PARAM,
   DESKTOP_CODE_PARAM,
@@ -28,7 +29,7 @@ import { reportServerAuthFailure } from "@/lib/sentry/auth-failures";
  * out in this browser, and the proxy would bounce the code to `/sign-in`.
  */
 export function GET(request: Request): NextResponse {
-  const url = new URL(request.url);
+  const url = memberUrl(request.url);
   const code = url.searchParams.get("code");
   const linkError = url.searchParams.get("error_code") ?? url.searchParams.get("error");
   const page = new URL(DESKTOP_SIGN_IN_PATH, url.origin);

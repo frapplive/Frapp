@@ -6,6 +6,7 @@ import {
 } from "@repo/observability/next/sentry-build-config.js";
 import { assertProductionWebPublicEnv } from "./lib/assert-production-public-env.js";
 import { contentSecurityPolicyHeaders } from "./lib/content-security-policy.js";
+import { betaRingRewrites } from "./lib/release-ring.js";
 import { flipRedirects } from "./frapp/flip-map.js";
 
 // Vercel Production (`VERCEL_ENV=production`) inlines NEXT_PUBLIC_* into the
@@ -62,6 +63,11 @@ const nextConfig = {
   // each goes to the page of the new Frapp that does its job.
   async redirects() {
     return flipRedirects();
+  },
+  // A beta member's browser is answered by the newest build (#7339,
+  // `lib/release-ring.js`). Before the app's files, so its scripts are too.
+  async rewrites() {
+    return { beforeFiles: betaRingRewrites(), afterFiles: [], fallback: [] };
   },
   experimental: {
     // Next 16 defaults this to true and then looks for `typescript/bin/tsc`.

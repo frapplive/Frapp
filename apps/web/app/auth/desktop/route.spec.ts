@@ -50,4 +50,11 @@ describe("GET /auth/desktop", () => {
     expect(handOff("").searchParams.get("authError")).toBe("missing_code");
     expect(captureException).toHaveBeenCalledTimes(1);
   });
+
+  it("returns to the members' address when the beta build answers", () => {
+    const response = GET(
+      new Request("https://beta.app.frapp.live/auth/desktop?code=abc"),
+    );
+    expect(new URL(response.headers.get("location")!).origin).toBe(ORIGIN);
+  });
 });

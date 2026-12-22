@@ -3,6 +3,7 @@ import { buildWebSentryOptions, webSentryDsn } from "@/lib/sentry/options";
 import { sentryEnvelopeScrubIntegration } from "@repo/observability/next";
 import { withPostHogSentryCorrelation } from "@repo/observability/identified-posthog";
 import { initWebPostHog } from "@/lib/posthog/client";
+import { servedReleaseRing } from "@/lib/ring-cookie";
 
 /**
  * Browser Sentry + PostHog initialization for apps/web.
@@ -34,8 +35,12 @@ initWebPostHog();
 const dsn = webSentryDsn();
 if (dsn) {
   const options = buildWebSentryOptions(dsn);
+  const ring = servedReleaseRing();
   Sentry.init({
     ...options,
+    // Which ring's build this page is (#7341), to tell a fault in the newest
+    // build from one everybody has.
+    initialScope: ring ? { tags: { ring } } : undefined,
     beforeSend: withPostHogSentryCorrelation(options.beforeSend),
     integrations: [
       // Added to the defaults. SDK v11 moved `performance.mark`/`measure`

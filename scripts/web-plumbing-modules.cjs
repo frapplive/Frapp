@@ -58,6 +58,12 @@ const WEB_PLUMBING_MODULES = [
   "shell-cache/shell-cache-sync",
   // Error and usage reporting.
   "sentry/options",
+  // Which ring's build this browser is served, and moving it to its member's
+  // (#7339): one cookie for the whole origin, which the proxy, the rewrite in
+  // `next.config.js` and the reporting above read too.
+  "follow-release-ring",
+  "ring-cookie",
+  "release-ring",
   "sentry/trace-targets",
   "sentry/query-errors",
   "sentry/auth-failures",
