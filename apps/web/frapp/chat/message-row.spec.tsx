@@ -24,7 +24,7 @@ import { CHAT_PICKER_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import type { MenuEntry } from "../ui/menu";
 import { resetEmojiChoicesForTests } from "./emoji-choices";
 import { MessageRow, type RowKit } from "./message-row";
-import { pointAtRows } from "./test-rows";
+import { pointAtRows } from "@/tests/message-rows";
 import { emojiSources, notoPath } from "@/tests/emoji";
 
 /**

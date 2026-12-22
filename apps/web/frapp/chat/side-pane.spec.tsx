@@ -12,7 +12,7 @@ import { opensThread } from "@repo/chat-core/message-actions";
 import { normalizeRow } from "@repo/chat-core/types";
 import { MESSAGE_MENU_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { MessageRow, type RowKit } from "./message-row";
-import { pointAtRows } from "./test-rows";
+import { pointAtRows } from "@/tests/message-rows";
 import {
   sidePaneFor,
   useMembersShown,
