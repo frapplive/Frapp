@@ -14,7 +14,7 @@ Advisory today, and what each waits for:
 | Check | Why it doesn't block |
 | --- | --- |
 | API against its database (`api-integration-tests`) and request budgets | Paul decides when each becomes required. |
-| The phone app's walk | [§ The emulator walk](#the-emulator-walk) has the rule. |
+| The phone app's walk | It gates phone updates instead ([§ The emulator walk](#the-emulator-walk)). |
 | Android Kotlin compile ([`mobile-native-compile.yml`](../../.github/workflows/mobile-native-compile.yml)) | It has to move into `ci.yml` first (below). |
 | `migration-lock-safety` | Its findings need a baseline. |
 | oasdiff against the pull request's base | The web app ships with the API change. |
@@ -55,11 +55,11 @@ A new screen is walked only once you add it to the lists in `tests/visual/app-wa
 
 ## The emulator walk
 
-`Emulator proof (healthy)` in [`mobile-emulator-proof.yml`](../../.github/workflows/mobile-emulator-proof.yml) runs the phone app on an Android emulator for pull requests that change `apps/mobile/**`. It is advisory: a red verdict shows as `ADVISORY RED` in the job summary while the job stays green, so read the summary. On a pull request that changes the proof's own files it is strict.
+[`mobile-emulator-proof.yml`](../../.github/workflows/mobile-emulator-proof.yml) signs in, opens channels and sends a message in the phone app on an Android emulator. Deploy production runs it for the commit it ships, and no phone update goes out unless it passed: [`mobile.md` § 6.7](../ops/deployment/mobile.md#67-ota-updates) says what to do when it didn't.
 
-It becomes required after 14 days in a row with no false failure and at least one phone pull request run on each day (Paul, 2026-12-16), counted on [#8128](https://github.com/frapplive/Frapp/issues/8128). A false failure restarts the count. A real catch, or a job that died before its first step, doesn't.
+It doesn't run on phone pull requests (Paul, 2026-12-22, #8687). There it was advisory, on its way to becoming a required check. From 2026-12-18 to 2026-12-22 it made 177 walks in 98 machine-hours; 18 were red, none for a bug that nothing else saw. Its one real catch, [#8168](https://github.com/frapplive/Frapp/issues/8168), merged anyway. So a phone change that moves what the walk taps is found only at the next update, unless its author walks the branch by hand ([`testing.md`](../mobile/testing.md#the-emulator-proof-on-githubs-runners-8066)).
 
-To promote it: move it into `ci.yml` behind a `changes` output, remove the advisory pass, and add its name to `CI_CHECKS`. To check that it still catches a bug, dispatch the workflow with a commit in `revert` and `expect: fail`.
+A pull request that changes the walk's own files still runs it, four times over. To check that it still catches a bug, dispatch the workflow with a commit in `revert` and `expect: fail`.
 
 ## Request budgets
 

@@ -65,6 +65,25 @@ describe("emulator-open-times", () => {
     assert.match(verdict.problems[2], /run-3: logged 0 of 6 opens/);
   });
 
+  // The row shows the moment Send is tapped, and "Not sent" only once the app gives up.
+  it("fails a run whose message the API never took, though the screen showed it (#8687)", () => {
+    const sent = (api) => {
+      const dir = mkdtempSync(join(tmpdir(), "open-times-sent-"));
+      mkdirSync(join(dir, "run-1"));
+      writeFileSync(join(dir, "run-1", "exit"), "0\n");
+      writeFileSync(join(dir, "run-1", "maestro.out"), `${six(900).map((o) => `FRAPP_OPEN_MS ${o.channel} ${o.ms}`).join("\n")}\nFRAPP_IDLE_ON home\n`);
+      writeFileSync(join(dir, "run-1", "threads-before.txt"), `${stat(7, "mqt_v_js", 0, 0)}\n`);
+      writeFileSync(join(dir, "run-1", "threads-after.txt"), `${stat(7, "mqt_v_js", 10, 0)}\n`);
+      writeFileSync(join(dir, "run-1", "api.txt"), api);
+      return judge(readRuns(dir), 5000, 6, 30).problems;
+    };
+    const read = "      6 POST /v1/channels/c0ffee00/read 201\n";
+    assert.deepEqual(sent(`${read}      1 POST /v1/channels/c0ffee00/messages 201\n`), []);
+    for (const api of [read, "", `${read}      3 POST /v1/channels/c0ffee00/messages 500\n`]) {
+      assert.deepEqual(sent(api), ["run-1: the message showed on screen, but the API never took it"]);
+    }
+  });
+
   it("counts a catch only from a run that reached Chat home and then lost an open", () => {
     const home = { reachedChatHome: true, openTimedOut: false };
     const runs = [

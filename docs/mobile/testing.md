@@ -186,7 +186,8 @@ It makes a release APK on the runner (no Expo account), boots an Android emulato
 the same one the web walk uses) as the demo chapter's president, never against staging. The flow
 opens channels from Chat home six times and logs each open's time from tap to messages, then
 goes back to Chat home (`.maestro/proof/settle-home.yaml`) and reads the app's CPU per thread
-over 10 s idle there; `scripts/ci/emulator-open-times.mjs` judges both. Before an update the flow
+over 10 s idle there; `scripts/ci/emulator-open-times.mjs` judges both, and that the API took the
+message the flow sent. Before an update the flow
 runs once, and once more on a fresh emulator if it failed. A pull request that changes the walk's own files
 runs it four times; a phone pull request runs none (why:
 [`quality-gates.md` § The emulator walk](../ci-cd/quality-gates.md#the-emulator-walk)). So walk your
