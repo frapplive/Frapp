@@ -12,7 +12,6 @@ import {
   type IChapterDocumentRepository,
 } from '#domain/repositories/chapter-document.repository.interface';
 import type { ChapterDocument } from '#domain/entities/chapter-document.entity';
-import type { ChannelAccessHolder } from '#domain/utils/channel-access';
 import { documentListAdmits } from '#domain/utils/document-access';
 import { wordStems } from '#domain/utils/word-stems';
 import {
@@ -21,6 +20,7 @@ import {
   type ChannelAccessFields,
 } from '../channel-access.service';
 import {
+  type DocumentReader,
   ChapterDocumentService,
   type LeveledFolder,
 } from '../chapter-document.service';
@@ -108,13 +108,8 @@ const PLAIN_WORDS = new Set([
   'your',
 ]);
 
-interface ChapterReader {
-  user_id: string;
-  channel_access: ChannelAccessHolder;
-}
-
 /** Whether someone reads where the link was found. */
-type ReadsLink = (person: ChapterReader) => boolean;
+type ReadsLink = (person: DocumentReader) => boolean;
 
 /**
  * Where a Google Drive link in a Frapp Intelligence answer could be filed
@@ -168,7 +163,7 @@ export class GoogleDriveLinkFilingService {
     const document = channel
       ? null
       : await this.documentOf(chapterId, userId, origin.document_id);
-    const people: ChapterReader[] =
+    const people: DocumentReader[] =
       channel || document
         ? await this.rbac.getChapterMemberAccess(chapterId, true)
         : [];
@@ -234,9 +229,9 @@ export class GoogleDriveLinkFilingService {
   private async readsDocument(
     chapterId: string,
     document: ChapterDocument,
-    people: readonly ChapterReader[],
+    people: readonly DocumentReader[],
   ): Promise<ReadsLink> {
-    const readers = await this.documents.viewersOf(chapterId, document, people);
+    const readers = await this.documents.seersOf(chapterId, document, people);
     return (person) => readers.has(person.user_id);
   }
 
@@ -250,7 +245,7 @@ export class GoogleDriveLinkFilingService {
     chapterId: string,
     userId: string,
     channel: Channel,
-    people: readonly ChapterReader[],
+    people: readonly DocumentReader[],
   ): Promise<string[] | null> {
     const own = channel.who_can_see;
     if (!own?.length || channel.type === 'PRIVATE') return null;
@@ -318,7 +313,7 @@ function readsChannel(channel: Channel): ReadsLink {
 function reachAgainst(
   list: readonly string[] | null,
   readsLink: ReadsLink,
-  people: readonly ChapterReader[],
+  people: readonly DocumentReader[],
 ): DriveLinkReach {
   let more = false;
   let fewer = false;

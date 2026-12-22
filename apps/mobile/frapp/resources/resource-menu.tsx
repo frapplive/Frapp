@@ -28,7 +28,6 @@ import {
   starredOf,
   useResourceMenuState,
 } from "@repo/hooks/use-resource-menu";
-import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import {
   canPickFiles,
   pickDocumentFile,
@@ -36,7 +35,6 @@ import {
   uploadDocumentVersion,
 } from "@/lib/more/document-upload";
 import { asRoute } from "@/lib/href";
-import { copyText } from "../ui/copy";
 import type { MenuEntry } from "../ui/menu";
 import type { SymbolName } from "../ui/symbol";
 import { toast, toastLine } from "../ui/toast";
@@ -46,6 +44,7 @@ import {
   resourceUploadPath,
   resourcesPath,
 } from "../shell/places";
+import { copyPageLink } from "./file-links";
 import { fileOpening, minutesOpeningRoute } from "./open-file";
 import { canDrawPdf } from "./pdf-file";
 import { ResourceDetails } from "./resource-details";
@@ -99,15 +98,6 @@ export function menuEntries(
   }));
 }
 
-function copyLink(path: string) {
-  copyText(
-    `${webAppOrigin()}${path}`,
-    RESOURCES_WORDS.linkCopied,
-    "Copy file link",
-    RESOURCES_WORDS.copyFailed,
-  );
-}
-
 function openPage(url: string) {
   void WebBrowser.openBrowserAsync(url).catch(() =>
     toast({ line: RESOURCES_WORDS.cantOpen }),
@@ -147,7 +137,7 @@ export function useResourceMenu(
     setPin: useSetDocumentPin(),
     setStar: useSetDocumentStar(),
     openPage,
-    copyLink,
+    copyLink: copyPageLink,
     toasts: RESOURCE_TOASTS,
   });
   const minutesOf = menu.minutesOf;
@@ -215,6 +205,8 @@ export function useResourceMenu(
   const fileEntries = (
     index: ResourcesIndex,
     doc: ResourceDocumentRow,
+    /** The open file's own menu: its name already says its Details. */
+    options?: { opened?: boolean },
   ): MenuEntry[] =>
     menuEntries(
       fileMenu(doc, {
@@ -223,7 +215,7 @@ export function useResourceMenu(
         viewer: data.viewer,
         platform: "phone",
         starred: starredOf(stars, { kind: "document", id: doc.id }),
-      }),
+      }).filter((row) => !options?.opened || row.action !== "details"),
       (action) =>
         menu.fileAction(doc, action, {
           open: openFile,
@@ -288,7 +280,6 @@ export function useResourceMenu(
       <ResourceDetails
         doc={menu.shown.details}
         index={data.index}
-        audience={data.audience}
         onClose={menu.close}
       />
     </>

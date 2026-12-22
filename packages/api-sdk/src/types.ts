@@ -16884,6 +16884,11 @@ export interface components {
             content_type: string;
             /** @description File size in bytes, if known. Rejected server-side against the upload size ceiling when present. */
             size_bytes?: number;
+            /**
+             * Format: uuid
+             * @description The event the file is for (#7974). Whoever can edit the event may upload to it, with no Documents permission.
+             */
+            event_id?: string;
         };
         DocumentUploadUrlResponseDto: {
             /** @description Short-lived signed URL; PUT the bytes to it. */
@@ -16920,6 +16925,11 @@ export interface components {
             effective_date?: string;
             /** @description Who can see the file (#3642): null or left out for the same as its folder, or the tiers, roles and groups named, which narrow the folder's (a member passes both). Not empty. The caller's own tier and every tier above it are always kept. */
             who_can_see?: string[] | null;
+            /**
+             * Format: uuid
+             * @description The event the file is uploaded to (#7974). It is filed in Event files and opened by whoever the event invites, as the event stands; `folder` and `who_can_see` are refused with it. Attaching it to the event is a separate write (`PATCH /v1/events/{id}`).
+             */
+            event_id?: string;
         };
         ConfirmDocumentUploadsDto: {
             /** @description One to 25 uploads to file, each as the single confirm route takes it */
@@ -16982,6 +16992,8 @@ export interface components {
             also_seen_by: string[] | null;
             /** @description Set on the row that files a meeting's posted minutes (#5949): the minutes' id, which the row opens instead of a file. Seen only by members the meeting invites who also pass the row's lists (#7889). */
             meeting_id: string | null;
+            /** @description The event this file was uploaded to (#7974), or null. Whoever the event invites opens it in place of its folder's list; the event may since have been deleted. */
+            event_id: string | null;
             /** @description On the list and a single read: what a minutes row shows of its minutes. Null on a file. */
             minutes?: components["schemas"]["DocumentMinutesDto"] | null;
         };
@@ -17261,6 +17273,8 @@ export interface components {
             author: string | null;
             /** @description A document's folder, for its card in a conversation (#8187). Only on an `ok` document; absent on every other kind. */
             folder?: string | null;
+            /** @description The type a document's file is grouped by, for its row's kind word (#7974). Only on an `ok` document; absent on every other kind. */
+            content_type?: string | null;
         };
         ResolveFrappLinksResponseDto: {
             links: components["schemas"]["FrappLinkResolvedDto"][];
@@ -34928,7 +34942,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ChapterDocumentDto"];
+                };
             };
             /** @description Error */
             default: {

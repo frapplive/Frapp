@@ -122,3 +122,9 @@ export function useMeetingsOn(): boolean {
   const chapter = useCurrentChapter().data;
   return !!chapter && isModuleEnabled(chapter.enabled_modules, "meetings");
 }
+
+/** Whether the chapter has its documents on, read as {@link useMeetingsOn} is. */
+export function useDocumentsOn(): boolean {
+  const chapter = useCurrentChapter().data;
+  return !!chapter && isModuleEnabled(chapter.enabled_modules, "documents");
+}

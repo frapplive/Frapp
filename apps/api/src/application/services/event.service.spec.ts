@@ -287,6 +287,33 @@ describe('EventService', () => {
       });
     });
 
+    describe('visibleToEach (#7974)', () => {
+      it('says which events each viewer could read, from one read', async () => {
+        mockEventRepo.findByIds.mockResolvedValue([baseEvent, targetedEvent]);
+        const viewer = (user_id: string, role_ids: string[]) => ({
+          permissions: new Set<string>(),
+          role_ids,
+          user_id,
+        });
+        const seen = await service.visibleToEach(
+          [baseEvent.id, targetedEvent.id, targetedEvent.id],
+          'ch-1',
+          [viewer('officer', ['role-officer']), viewer('member', [])],
+        );
+        expect(seen).toEqual(
+          new Map([
+            ['officer', new Set([baseEvent.id, targetedEvent.id])],
+            ['member', new Set([baseEvent.id])],
+          ]),
+        );
+        expect(mockEventRepo.findByIds).toHaveBeenCalledTimes(1);
+        expect(mockEventRepo.findByIds).toHaveBeenCalledWith(
+          [baseEvent.id, targetedEvent.id],
+          'ch-1',
+        );
+      });
+    });
+
     describe('activityReads', () => {
       const WINDOWS = {
         invited: {

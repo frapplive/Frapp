@@ -240,10 +240,11 @@ describe("frappLinkRow", () => {
           author: null,
         },
         now,
+        "PDF",
       ),
     ).toEqual({
       name: "Bylaws",
-      detail: "Chapter Files",
+      detail: "PDF",
       opens: true,
       pending: false,
     });
@@ -260,8 +261,8 @@ describe("frappLinkRow", () => {
         now,
       ),
     ).toEqual({
-      name: "You don't have access",
-      detail: "Document",
+      name: "Document",
+      detail: "You don't have access",
       opens: false,
       pending: false,
     });
@@ -356,13 +357,23 @@ type FrappWebLinkLike = Extract<FrappLink, { kind: "link" }>;
 
 describe("frappLinkCandidateDetail", () => {
   const now = new Date("2026-11-23T12:00:00Z");
-  it("reads as the row will once attached", () => {
-    expect(frappLinkCandidateDetail("document", null, now)).toBe(
-      "Chapter Files",
+  it("says where a file is and when it came, and the others' days", () => {
+    const added = { kind: "document", date: "2026-09-04T18:00:00Z" } as const;
+    expect(frappLinkCandidateDetail({ ...added, folder: "Finance" }, now)).toBe(
+      "Finance · added September 4",
     );
-    expect(
-      frappLinkCandidateDetail("minutes", "2026-11-16T18:00:00Z", now),
-    ).toBe("Minutes · November 16");
-    expect(frappLinkCandidateDetail("event", null, now)).toBe("Event");
+    expect(frappLinkCandidateDetail({ ...added, folder: null }, now)).toBe(
+      "Added September 4",
+    );
+    const met = "2026-11-16T18:00:00Z";
+    expect(frappLinkCandidateDetail({ kind: "minutes", date: met }, now)).toBe(
+      "Minutes · November 16",
+    );
+    expect(frappLinkCandidateDetail({ kind: "event", date: met }, now)).toBe(
+      "November 16",
+    );
+    expect(frappLinkCandidateDetail({ kind: "event", date: null }, now)).toBe(
+      "Event",
+    );
   });
 });

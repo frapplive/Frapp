@@ -90,6 +90,7 @@ const copy = (over: Partial<ChapterDocument>): ChapterDocument => ({
   also_seen_by: null,
   who_can_see: null,
   meeting_id: null,
+  event_id: null,
   ...over,
 });
 
@@ -172,7 +173,7 @@ describe('GoogleDriveSyncService', () => {
       setWhoCanSee: jest.fn(),
       setAlsoSeenBy: jest.fn(),
       findMinutesLists: jest.fn().mockResolvedValue([]),
-      findWithAddedReaders: jest.fn().mockResolvedValue([]),
+      findOpenPastFolder: jest.fn().mockResolvedValue([]),
       updateFiling: jest.fn(),
       replaceFile: jest.fn(),
       moveMany: jest.fn(),

@@ -23,11 +23,13 @@ import {
 import {
   NO_READABLE_MINUTES,
   canSeeDocument,
+  eventIdsOf,
   folderListsByName,
   listsInPlay,
 } from '#domain/utils/document-access';
 import { isDocumentFile } from '#domain/entities/chapter-document.entity';
 import { RbacService } from '../rbac.service';
+import { EventService } from '../event.service';
 import { DOCUMENTS_BUCKET } from '#domain/constants/storage';
 import type {
   CorpusSourceAdapter,
@@ -63,6 +65,7 @@ export class ChapterDocumentCorpusSource implements CorpusSourceAdapter {
     @Inject(CHAPTER_DOCUMENT_FOLDER_REPOSITORY)
     private readonly folders: IChapterDocumentFolderRepository,
     @Inject(MEMBER_REPOSITORY) private readonly members: IMemberRepository,
+    private readonly events: EventService,
   ) {}
 
   async read(chapterId: string, sourceId: string): Promise<CorpusSourceRead> {
@@ -161,8 +164,15 @@ export class ChapterDocumentCorpusSource implements CorpusSourceAdapter {
     ]);
     const ids = (kept: typeof documents) =>
       new Set(kept.map((document) => document.id));
-    if (!inPlay.any) return ids(documents);
-    const member = await this.members.findByUserAndChapter(userId, chapterId);
+    // A file uploaded to an event is opened by whoever the event invites
+    // (#7974), lists or no lists.
+    const eventIds = eventIdsOf(documents);
+    if (!inPlay.any && eventIds.length === 0) return ids(documents);
+    const [member, events] = await Promise.all([
+      this.members.findByUserAndChapter(userId, chapterId),
+      this.events.findVisibleByIds(eventIds, chapterId, userId),
+    ]);
+    const seenEvents = new Set(events.map((event) => event.id));
     const viewer = {
       userId,
       holder: await this.rbac.getChannelAccessHolder(
@@ -173,7 +183,13 @@ export class ChapterDocumentCorpusSource implements CorpusSourceAdapter {
     };
     return ids(
       documents.filter((document) =>
-        canSeeDocument(document, lists, viewer, NO_READABLE_MINUTES),
+        canSeeDocument(
+          document,
+          lists,
+          viewer,
+          NO_READABLE_MINUTES,
+          seenEvents,
+        ),
       ),
     );
   }

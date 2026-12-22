@@ -568,6 +568,33 @@ export class EventService {
   }
 
   /**
+   * Which of `ids` each of `viewers` may see, by user id: the per-member form
+   * of {@link visibleToAll}, for who in a channel can open a file uploaded to
+   * an event (#7974).
+   */
+  async visibleToEach(
+    ids: readonly string[],
+    chapterId: string,
+    viewers: readonly (EventViewer & { user_id: string })[],
+  ): Promise<Map<string, Set<string>>> {
+    const unique = [...new Set(ids)];
+    const events =
+      unique.length === 0
+        ? []
+        : await this.eventRepo.findByIds(unique, chapterId);
+    return new Map(
+      viewers.map((viewer) => [
+        viewer.user_id,
+        new Set(
+          events
+            .filter((event) => isEventVisibleWith(event, viewer))
+            .map((event) => event.id),
+        ),
+      ]),
+    );
+  }
+
+  /**
    * Activity's event reads in one round trip (#6061): the events on each of
    * `windows`, the chapter's Alumni role, and the viewer's own attendance.
    * Each list is narrowed by the same visibility rule as the list read, and

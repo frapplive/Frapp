@@ -13,27 +13,30 @@ import {
   useResourcesData,
   type ResourceDocumentRow,
 } from "@repo/hooks";
-import { driveLink, isDriveCopy } from "@repo/hooks/document-library";
+import { driveLink, fileKind, isDriveCopy } from "@repo/hooks/document-library";
 import { previewKind, previewLabel } from "@repo/hooks/preview-kind";
 import { asRoute } from "@/lib/href";
 import { color, size, space, text } from "../theme";
-import { Button, IconButton } from "../ui/button";
-import { Header } from "../ui/header";
+import { Button } from "../ui/button";
+import { Header, TitleMark } from "../ui/header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { Wash } from "../ui/wash";
+import { FileFacts } from "./file-facts";
 import { ImageFile } from "./image-file";
 import { viewerDraws } from "./open-file";
 import { FileSkeleton, PdfFile, canDrawPdf } from "./pdf-file";
 import { useResourceMenu } from "./resource-menu";
+import { FILE_KIND_SYMBOLS } from "./resource-rows";
 
 /**
  * A file opened from Resources on the phone (3C8, #7300; R4Phones2), at
  * `/resource-file?id=<id>`, pushed over Resources by a tap: web's
  * `resources/resource-file.tsx` on a phone. The header holds Back to the
- * file's folder, its name with the Drive mark, Save or share, and More (the
- * file's one menu).
+ * file's folder, its name in the glass pill a conversation's is in, and
+ * More (the file's one menu). The name opens what Details says: its event or
+ * folder, who added it, who can see it (Paul, 2026-12-21).
  *
  * A PDF is drawn by pdf.js in our own page in the WebView (`pdf-file.tsx`)
  * and a photo natively (`image-file.tsx`), each from its bytes; neither
@@ -94,37 +97,40 @@ export function ResourceFileScreen({
   }
 
   const title = doc?.title ?? RESOURCES_WORDS.documents;
-  const entries = doc && index && !minutes ? menu.fileEntries(index, doc) : [];
+  const entries =
+    doc && index && !minutes
+      ? menu.fileEntries(index, doc, { opened: true })
+      : [];
 
   const drive = !!doc && isDriveCopy(doc);
   return (
     <FileFrame
       header={
         <Header
+          floating
           lead="back"
           backTo={backTo}
           onLead={onBack}
           title={title}
-          status={
-            drive ? (
-              <View
-                accessible
-                accessibilityLabel={RESOURCES_WORDS.fromDriveMark}
-                style={styles.mark}
-              >
-                <Symbol name="drive" size="small" tint={color.textMuted} />
-              </View>
-            ) : null
+          titleIcon={
+            <TitleMark
+              symbol={
+                drive
+                  ? "drive"
+                  : doc
+                    ? FILE_KIND_SYMBOLS[fileKind(doc)]
+                    : "document"
+              }
+              label={drive ? RESOURCES_WORDS.fromDriveMark : undefined}
+            />
           }
-          action={
-            doc && !minutes ? (
-              <IconButton
-                surface="glass"
-                symbol="share"
-                label={PHONE_DOWNLOAD_LABEL}
-                onPress={() => menu.shareFile(doc)}
-              />
-            ) : null
+          titleLabel={RESOURCES_WORDS.details}
+          titlePanel={
+            doc && index && !minutes
+              ? (close) => (
+                  <FileFacts doc={doc} index={index} onLeave={close} />
+                )
+              : undefined
           }
           more={entries}
         />
@@ -152,7 +158,9 @@ function FileFrame({
   return (
     <View style={styles.screen}>
       <Wash />
-      <View style={{ paddingTop: insets.top }}>{header}</View>
+      <View style={[styles.header, { paddingTop: insets.top + space[1.5] }]}>
+        {header}
+      </View>
       {children}
     </View>
   );
@@ -262,9 +270,8 @@ function NoPreview({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.ground },
+  header: { paddingBottom: space[1.5] },
   inset: { paddingHorizontal: size.screenInset, paddingTop: size.screenInset },
-  sheet: { gap: space[3], padding: size.screenInset },
-  mark: { justifyContent: "center" },
   card: {
     flex: 1,
     alignItems: "center",

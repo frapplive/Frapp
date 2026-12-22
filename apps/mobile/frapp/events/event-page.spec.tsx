@@ -74,14 +74,12 @@ const state = vi.hoisted(() => ({
     { id: "ch1", name: "general", type: "TEXT", can_post: true },
     { id: "ch2", name: "brothers", type: "TEXT", can_post: true },
   ] as Record<string, unknown>[],
-  resolved: new Map<string, unknown>(),
   /** A Not tasks row's Assign and Make a task (#6062). */
   make: vi.fn(),
 }));
 
-vi.mock("@repo/hooks/use-frapp-links", () => ({
-  useFrappLinks: () => ({ resolved: state.resolved, isLoading: false }),
-}));
+// Attachments are `event-attachments.spec.tsx`'s.
+vi.mock("./event-attachments", () => ({ EventAttachments: () => null }));
 
 vi.mock("react-native", async () => {
   const { reactNativeStub, RenderingFlatList } =
@@ -740,58 +738,6 @@ describe("an event's screen on the phone", () => {
       at("Third Floor Lounge"),
     );
     expect(at("Third Floor Lounge")).toBeLessThan(at("Bring dues."));
-  });
-
-  it("lists what is attached, opens a record, and locks one the reader can't open (#7924)", async () => {
-    state.resolved = new Map([
-      [
-        "document:d-1",
-        {
-          key: "document:d-1",
-          state: "ok",
-          title: "Rush budget",
-          date: null,
-          author: null,
-        },
-      ],
-      [
-        "document:d-2",
-        {
-          key: "document:d-2",
-          state: "hidden",
-          title: null,
-          date: null,
-          author: null,
-        },
-      ],
-    ]);
-    state.page = ready({
-      attachments: [
-        {
-          id: "a",
-          kind: "link",
-          url: "https://docs.google.com/x",
-          title: "Chapter agenda",
-        },
-        { id: "b", kind: "document", document_id: "d-1" },
-        { id: "c", kind: "document", document_id: "d-2" },
-        { id: "d", kind: "minutes", meeting_id: "m-1" },
-      ],
-    });
-    await draw();
-    const text = screenText(tree!);
-    expect(text).toContain("Attachments");
-    expect(text).toContain("Chapter agenda");
-    expect(text).toContain("docs.google.com");
-    expect(text).toContain("Rush budget");
-    expect(text).toContain("You don't have access");
-    await press("Rush budget, Chapter Files");
-    expect(state.push).toHaveBeenCalledWith("/resource-file?id=d-1");
-    expect(labelled("You don't have access, Document")).toEqual([]);
-    // Minutes go by their own screen, which reads them and hands them on
-    // to their meeting's screen or the editor.
-    await press("Minutes");
-    expect(state.push).toHaveBeenCalledWith("/meeting?id=m-1");
   });
 
   it("asks to be excused from a sheet: Send stays held until there is a reason", async () => {
