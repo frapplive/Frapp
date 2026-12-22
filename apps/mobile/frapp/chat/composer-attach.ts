@@ -157,14 +157,11 @@ function usePhotoAttach({
           previewUri: photo.previewUri,
           width: photo.width,
           height: photo.height,
-          upload: (onProgress) =>
-            uploadChatPhoto(
-              channelId,
-              photo,
-              requestUrl,
-              onProgress,
-              forThread ? { forThread: true } : undefined,
-            ),
+          upload: (onProgress, signal) =>
+            uploadChatPhoto(channelId, photo, requestUrl, onProgress, {
+              forThread,
+              signal,
+            }),
         })),
       ),
     [addPhotos, channelId, requestUrl, forThread],

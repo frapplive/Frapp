@@ -176,6 +176,21 @@ function draw() {
   );
 }
 
+/**
+ * Dispatches an event the file's own listener must take. The listener is
+ * added in an effect, which can run after the controls first show on a busy
+ * machine; one nobody hears changes nothing, so it is sent until it is heard.
+ */
+async function sendUntilHeard(to: EventTarget, make: () => Event) {
+  await waitFor(() => {
+    const event = make();
+    act(() => {
+      to.dispatchEvent(event);
+    });
+    expect(event.defaultPrevented).toBe(true);
+  });
+}
+
 const fetchSpy = vi.fn();
 
 beforeEach(() => {
@@ -303,11 +318,10 @@ describe("a PDF", () => {
     open("d-bylaws");
     draw();
     const controls = await screen.findByRole("toolbar", { name: "Page and zoom" });
-    const plus = new KeyboardEvent("keydown", { key: "=", ctrlKey: true, cancelable: true });
-    act(() => {
-      window.dispatchEvent(plus);
-    });
-    expect(plus.defaultPrevented).toBe(true);
+    await sendUntilHeard(
+      window,
+      () => new KeyboardEvent("keydown", { key: "=", ctrlKey: true, cancelable: true }),
+    );
     expect(within(controls).getByRole("button", { name: "110%, Back to fit" })).toBeInTheDocument();
     act(() => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "0", ctrlKey: true }));
@@ -488,11 +502,10 @@ describe("following the reader", () => {
     const stage = screen
       .getAllByRole("img", { name: /^Bylaws, page / })[0]!
       .closest<HTMLElement>("[tabindex='0']")!;
-    const pinch = new WheelEvent("wheel", { deltaY: -60, ctrlKey: true, cancelable: true });
-    act(() => {
-      stage.dispatchEvent(pinch);
-    });
-    expect(pinch.defaultPrevented).toBe(true);
+    await sendUntilHeard(
+      stage,
+      () => new WheelEvent("wheel", { deltaY: -60, ctrlKey: true, cancelable: true }),
+    );
     expect(within(controls).getByRole("button", { name: "110%, Back to fit" })).toBeInTheDocument();
     // A plain wheel scrolls, as ever.
     const scroll = new WheelEvent("wheel", { deltaY: -60, cancelable: true });
