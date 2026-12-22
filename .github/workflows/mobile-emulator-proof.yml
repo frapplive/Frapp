@@ -104,11 +104,14 @@ on:
       - ".github/workflows/mobile-emulator-proof.yml"
       - "scripts/ci/android-proof-cleartext.mjs"
       - "scripts/ci/emulator-base-apk.sh"
+      # What works out the base's key.
+      - "scripts/eas-update.mjs"
+      - "scripts/staging-runtime.mjs"
 
 permissions:
   contents: read
 
-# One seed at a time, and never cancelled: the next one then finds its base.
+# One seed at a time, and a running one is never cancelled: the next then finds its base.
 concurrency:
   group: mobile-emulator-proof-${{ github.event_name == 'push' && 'seed' || github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
@@ -273,20 +276,31 @@ jobs:
             git -c user.name=proof -c user.email=proof@invalid revert --no-commit "$REVERT"
             git diff --cached --stat
           fi
+          # A ref from before these two (#8636) takes them from this workflow's own commit.
+          for script in scripts/ci/emulator-base-apk.sh scripts/ci/emulator-repack.mjs; do
+            [ -e "$script" ] || git checkout "$GITHUB_SHA" -- "$script"
+          done
 
       # What the compiled app is made of: the version, the config, every native
       # package and the app's own native code, the same answer that decides
       # which phones an update can reach (stagingRuntimeVersion in
-      # scripts/eas-update.mjs), plus how the base is built. No key (a dispatch
-      # of a ref whose lockfile isn't the installed one) builds without a cache.
+      # scripts/eas-update.mjs), plus which of those packages autolinking leaves
+      # out and how the base is built. No key (a dispatch of a ref whose lockfile
+      # isn't the installed one) builds without a cache; a seed has nothing else
+      # to do, so there it is an error.
       - name: Name the base APK this tree needs
         id: base-key
+        env:
+          WALK: ${{ matrix.walk }}
         run: |
           set -euo pipefail
           echo "BASE_APK=$RUNNER_TEMP/base-apk/base.apk" >> "$GITHUB_ENV"
           if native="$(node scripts/staging-runtime.mjs)"; then
-            build="$(cat scripts/ci/emulator-base-apk.sh scripts/ci/android-proof-cleartext.mjs | sha256sum | cut -c1-12)"
+            build="$({ jq -c .expo apps/mobile/package.json; cat scripts/ci/emulator-base-apk.sh scripts/ci/android-proof-cleartext.mjs; } | sha256sum | cut -c1-12)"
             echo "key=emulator-base-apk-${native}-${build}" | tee -a "$GITHUB_OUTPUT"
+          elif [ "$WALK" != true ]; then
+            echo "::error::no key for the base APK, so there is nothing to keep for pull requests"
+            exit 1
           else
             echo "::warning::no key for the base APK, so this run compiles it and keeps nothing"
           fi
@@ -311,9 +325,11 @@ jobs:
           bash scripts/ci/emulator-base-apk.sh "$BASE_APK"
           echo "base_build_s=$(( $(date +%s) - started ))" | tee -a "$RUNNER_TEMP/timings.txt"
 
-      # Saved here, not at the job's end, so a walk that fails keeps it.
+      # Saved here, not at the job's end, so a walk that fails keeps it. Never
+      # from a dispatched ref or revert: run from main, that would put another
+      # tree's build where every pull request reads.
       - name: Keep the base APK
-        if: steps.base-key.outputs.key != '' && steps.base-cache.outputs.cache-hit != 'true' && steps.apk.outcome == 'success'
+        if: env.REF == '' && env.REVERT == '' && steps.base-key.outputs.key != '' && steps.base-cache.outputs.cache-hit != 'true' && steps.apk.outcome == 'success'
         uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/base-apk

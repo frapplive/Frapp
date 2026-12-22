@@ -202,7 +202,7 @@ The APK is made in two parts ([#8636](https://github.com/frapplive/Frapp/issues/
 the compiled native app (`expo prebuild`, then Gradle: `scripts/ci/emulator-base-apk.sh`), built once
 for each set of native inputs and kept in GitHub's cache. The key is the staging runtime version
 (`scripts/staging-runtime.mjs`), the same answer that decides whether an over-the-air update reaches
-a phone. Every walk then puts its own tree's JS, assets and app config into the base with
+a phone, plus the modules autolinking leaves out and the scripts that build the base. Every walk then puts its own tree's JS, assets and app config into the base with
 `@expo/repack-app` (`scripts/ci/emulator-repack.mjs`). A push to `main` that changes the phone app or
 the lockfile runs the `seed` leg, which builds the base when `main` has none, because a pull request
 can read only its own caches and `main`'s. A pull request that changes a native input compiles its

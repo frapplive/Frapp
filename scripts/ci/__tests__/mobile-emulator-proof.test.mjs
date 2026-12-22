@@ -331,6 +331,58 @@ describe("the base APK (#8636)", () => {
     assert.deepEqual(uses, ["actions/cache/restore", "actions/cache/save"]);
   });
 
+  it("counts a module left out of autolinking as another base", () => {
+    assert.match(step("Name the base APK this tree needs").text, /jq -c \.expo apps\/mobile\/package\.json/);
+  });
+
+  it("is seeded by every push to main that could change it", () => {
+    const push = workflow.slice(workflow.indexOf("\n  push:\n"), workflow.indexOf("\npermissions:\n"));
+    assert.match(push, /branches: \[main\]/);
+    const paths = [...push.matchAll(/^ {6}- "([^"]+)"$/gm)].map((m) => m[1]);
+    for (const path of [
+      "apps/mobile/**",
+      "package-lock.json",
+      "scripts/ci/emulator-base-apk.sh",
+      "scripts/ci/android-proof-cleartext.mjs",
+      "scripts/eas-update.mjs",
+      "scripts/staging-runtime.mjs",
+    ]) assert.ok(paths.includes(path), path);
+  });
+
+  it("is kept after a build of the tree itself, never of a dispatched ref or revert", () => {
+    const keep = step("Keep the base APK").text;
+    assert.equal(
+      keep.match(/\n {8}if: (.*)\n/)[1],
+      "env.REF == '' && env.REVERT == '' && steps.base-key.outputs.key != '' && steps.base-cache.outputs.cache-hit != 'true' && steps.apk.outcome == 'success'",
+    );
+    const at = (name) => step(name).text.match(/\n {10}path: (.*)\n/)[1];
+    assert.equal(at("Keep the base APK"), at("Restore the base APK"));
+  });
+
+  it("fails a seed that has no key, which would keep nothing and stay green", () => {
+    const run = step("Name the base APK this tree needs").text;
+    assert.match(run, /elif \[ "\$WALK" != true \]; then\n\s+echo "::error::[^\n]*\n\s+exit 1/);
+  });
+
+  it("walks once on a phone pull request, four times where the judge is under test", () => {
+    assert.match(workflow, /REPEATS: \$\{\{ inputs\.repeats \|\| \(matrix\.advisory && '1' \|\| '4'\) \}\}/);
+  });
+
+  it("bundles the JS a member runs, with none of what the base's bundle left cached", () => {
+    const dir = mkdtempSync(join(tmpdir(), "repack-env-"));
+    // A stand-in tool that reports how it was asked to bundle, and stops.
+    writeFileSync(
+      join(dir, "index.js"),
+      'exports.repackAppAndroidAsync = async () => { throw new Error(`mode ${process.env.NODE_ENV} ${process.env.BABEL_ENV} in ${require("node:os").tmpdir()}`); };',
+    );
+    const base = apk(dir, "base", "old");
+    const env = { ...process.env };
+    delete env.NODE_ENV;
+    delete env.BABEL_ENV;
+    const run = spawnSync("node", [join(here, "../emulator-repack.mjs"), dir, base, join(dir, "out.apk")], { env, encoding: "utf8" });
+    assert.match(run.stderr, /mode production production in \S+\/emulator-repack-\w+/);
+  });
+
   // An APK is a zip; the fake tool writes one with the bundle it is given.
   const apk = (dir, name, js) => {
     mkdirSync(join(dir, name, "assets"), { recursive: true });

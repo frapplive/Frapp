@@ -13,7 +13,9 @@
 // somebody else's JS.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { mkdtempSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
@@ -50,6 +52,13 @@ if (isInvokedDirectly(import.meta.url)) {
     console.error("usage: emulator-repack.mjs <@expo/repack-app dir> <base.apk> <out.apk>");
     process.exit(2);
   }
+  // The tool bundles in development mode unless told otherwise, and Reanimated's
+  // worklets then carry their source and an Error each: not the JS a member runs.
+  process.env.NODE_ENV = process.env.BABEL_ENV = "production";
+  // Metro keeps its cache in the temporary directory and doesn't key it on the
+  // environment, so a bundle made after the base's could carry the base's empty
+  // EXPO_PUBLIC_* values. A directory of its own starts it cold.
+  process.env.TMPDIR = mkdtempSync(join(tmpdir(), "emulator-repack-"));
   const { repackAppAndroidAsync } = createRequire(import.meta.url)(tool);
   const hash = await repack({ base, out, projectRoot: PROJECT, repackAndroid: repackAppAndroidAsync });
   console.log(`Repacked: ${BUNDLE} ${hash.slice(0, 12)}`);
