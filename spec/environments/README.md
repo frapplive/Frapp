@@ -56,7 +56,6 @@ Both deploys run `_deploy.yml`. The order of the steps: [`ci-cd.md` § How Deplo
 - The Vercel projects are not linked to Git, so only a workflow deploys the web app and landing (ADR-21). Keep `git.deploymentEnabled` and `ignoreCommand` in both `vercel.json` files. They do nothing while the projects are unlinked, but without them a relinked project follows dashboard settings nobody reviews.
 - Production is built again, not promoted from staging, because `NEXT_PUBLIC_*` values are baked in when it builds.
 - A build reads its values from Infisical, never from Vercel's own environment variables.
-- `ring-proof.yml` is a temporary, hand-started exception behind the same approval ([#7638](https://github.com/frapplive/Frapp/issues/7638)).
 
 ### Mobile (EAS)
 

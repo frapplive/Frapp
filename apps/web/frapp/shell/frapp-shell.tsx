@@ -12,6 +12,7 @@ import {
 import { useChapterAccent } from "@repo/hooks";
 import { chapterAccentVars } from "@repo/chapter-theme/accent-vars";
 import { chatDeepLink } from "@/lib/chat/chat-links";
+import { useFollowReleaseRing } from "@/lib/follow-release-ring";
 import { AskHost, useAskHost } from "../ask/ask-host";
 import { AskPanel } from "../ask/ask-panel";
 import { Window } from "../ui/window";
@@ -58,6 +59,7 @@ import { WhatsNewHost } from "./whats-new-host";
  */
 export function FrappShell({ children }: { children: ReactNode }) {
   const accent = useChapterAccent();
+  useFollowReleaseRing();
   return (
     <Window
       accent={accent ? (chapterAccentVars(accent) as CSSProperties) : undefined}

@@ -5,9 +5,10 @@ import {
 } from "@/lib/launch/launch-look";
 
 /**
- * The one way this app restarts into a downloaded over-the-air update, for
- * both who do it: the resume rule (`resume-updates.ts`) and a press on
- * Restart to update (`update-ready.ts`, #7103).
+ * The one way this app downloads an over-the-air update, for both who do it
+ * (the resume rule, `resume-updates.ts`, and a move to another release ring,
+ * `follow-ring.ts`), and the one way it restarts into it, for the resume rule
+ * and a press on Restart to update (`update-ready.ts`, #7103).
  */
 
 /**
@@ -36,6 +37,18 @@ function reloadScreen() {
  */
 export function updatesEnabled(): boolean {
   return Updates.isEnabled && !Updates.isEmergencyLaunch;
+}
+
+/**
+ * Ask the server for a newer update and download it. True when there was one.
+ * A roll-back-to-embedded directive (the "Roll back the app update" workflow)
+ * reports `isAvailable: false`, and is fetched like an update.
+ */
+export async function checkAndFetchUpdate(): Promise<boolean> {
+  const check = await Updates.checkForUpdateAsync();
+  if (!check.isAvailable && !check.isRollBackToEmbedded) return false;
+  await Updates.fetchUpdateAsync();
+  return true;
 }
 
 /** Restart the JavaScript into the downloaded update, behind the launch screen. */

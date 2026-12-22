@@ -6,8 +6,8 @@ import { HoverWord } from "./hover-word";
 import { Symbol } from "./symbol";
 
 /**
- * Facts and things you change look different (Paul, 2026-12-14; rulebook §
- * "A fact is not a control"). What the viewer can't change is drawn as a
+ * Facts and things you change look different (Paul, 2026-12-14).
+ * What the viewer can't change is drawn as a
  * fact: its value in plain words with a small lock, and the lock's word on
  * a tap says why. Never a greyed field, a greyed switch or a "Your role
  * can't…" sentence under the form. `disabled` stays for a moment a control

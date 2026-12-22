@@ -17,7 +17,7 @@ import { rovingTarget } from "./roving";
  *
  * - `ViewSwitch`: a page's views (Schedule, Month, Tasks; Mine, Whole
  *   chapter). It lives in the page header and nowhere
- *   else: a switcher sitting over a list stays banned (rulebook § 2).
+ *   else: a switcher sitting over a list stays banned.
  * - `Tabs`: sections inside one page, across the body at the page's width.
  * - `Choice`: two to four short answers that stay visible in a form or a row
  *   (Proof: None, Photo, Link; attendance: Here, Late, Excused).
@@ -193,7 +193,7 @@ function Segments<T extends string>({
  * A page's views, for the page header. A page with one view draws no switch:
  * pass one option, or none, and nothing renders. In a header that has folded
  * to its narrow form, three or more views fold to one picker that shows the
- * current view, so the title keeps its room (rulebook § 2, 11-24); two views
+ * current view, so the title keeps its room; two views
  * stay a switch until the header folds tight (#7670), and then fold too.
  */
 export function ViewSwitch<T extends string>({

@@ -17,7 +17,7 @@ import type { StatusSymbolName } from "@repo/validation";
 
 export type UploadRowState = "waiting" | "sending" | "filed" | "refused";
 
-/** Each row's state as the kits' status symbol draws it (rulebook § 5). */
+/** Each row's state as the kits' status symbol draws it. */
 export const UPLOAD_ROW_STATUS: Record<UploadRowState, StatusSymbolName> = {
   waiting: "waiting",
   sending: "waiting",

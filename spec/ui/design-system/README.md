@@ -13,7 +13,7 @@ The look is drawn, not written: the picked boards in [`../reference/`](../refere
 | [`accent-engine.md`](accent-engine.md)                                                                                                          | How a chapter's one colour becomes the roles the UI paints with       | `packages/chapter-theme/`                     |
 | [`iconography.md`](iconography.md)                                                                                                              | Icons: colour, labels, and one icon for each meaning                  | `packages/theme/src/symbols.ts`               |
 | [`writing.md`](writing.md)                                                                                                                      | Voice, and what a string must never say                               | The shared packages it names                  |
-| [`principles.md`](../../../.claude/skills/ui-development/principles.md) and [`rulebook.md`](../../../.claude/skills/ui-development/rulebook.md) | What good UI means for Frapp, the P1 to P8 checks, and Paul's rulings | The `ui-development` skill                    |
+| [`rulebook.md`](../../../.claude/skills/ui-development/rulebook.md) | What a good Frapp screen does, and the defaults particular to Frapp | The `ui-development` skill |
 
 - A few pieces of the old look still run at the root of each app until the sweep ([`../cutover.md` § The new tree's own root](../cutover.md#the-new-trees-own-root)). Never design from them.
 - A QR code is always dark on white, even on a dark screen, because a phone's camera has to read it.
@@ -28,6 +28,8 @@ The sections below keep their old numbers because code and other pages cite them
 
 - Every view that reads something draws all of its states: loading, empty, failed with a way to try again, and offline. A change says that it worked.
 - A screen draws them with the kit's `Skeleton`, `EmptyLine`, `ErrorCard` and toast, on both apps, never its own.
+- A refresh that fails keeps what is on the screen and says so. The failed state is only for having nothing to show.
+- A count that couldn't be read is a dash, and with nothing to count there is no "0 of 0".
 - A disabled query is not a loading state. TanStack Query keeps `isPending` true for a query that is switched off, so a skeleton drawn on `isPending` alone never goes away. Loading is `isPending && isFetching`, or paused with nothing cached, which is offline. `isPending` with `fetchStatus: "idle"` means there is nothing to load, such as no permission or no chapter.
 - The same goes for the read that decides whether a screen shows at all. A cached answer is used whatever the refetch is doing. A check that couldn't be made says so and offers to try again. It is never a blank screen.
 
@@ -47,7 +49,7 @@ A user must never be able to complete work the server will reject. When the app 
 1. **Gate the trigger, not the submit.** Never open a form that cannot succeed.
 2. **Say why, and say what fixes it.** A disabled control with no explanation is its own dead end. So is an enabled control that silently does nothing, gate or no gate. On the phone, the reason never names a price or offers a way to pay, because we told App Review that the app takes no payment (`apps/mobile/store/README.md`).
 3. **Keep the recovery path reachable.** Whatever clears the block stays enabled. Never gate someone out of the screen that ungates them.
-4. **Disable, don't hide, for recoverable states.** Hiding makes the app look broken. Hide only for a permission the member doesn't hold, a module that is off, a feature nobody has set up and this member can't ([`modules.md` § Not-set-up features](../../product/modules.md#not-set-up-features)), and a control whose only job is something this build can't do, which App Review rejects as a placeholder. A permission that couldn't be read is not a denial.
+4. **Disable, don't hide, for recoverable states,** such as a lapsed subscription or being offline. Hiding makes the app look broken. Hide only for a permission the member doesn't hold, a module that is off, a feature nobody has set up and this member can't ([`modules.md` § Not-set-up features](../../product/modules.md#not-set-up-features)), and a control whose only job is something this build can't do, which App Review rejects as a placeholder. A permission that couldn't be read is not a denial.
 5. **The server gate stays regardless.** A gate in the app is a courtesy, never a security boundary.
 
 ## 6. Accessibility baseline (release gate)

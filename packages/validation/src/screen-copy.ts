@@ -1,6 +1,6 @@
 /**
  * The empty, error and fold lines the Events and Directory screens say, one
- * string each for web and the phone (#4135, `principles.md` P6.5). A line a
+ * string each for web and the phone (#4135). A line a
  * platform says differently on purpose is not here: the phone's "Tap + to add
  * the first event." names its tab bar's +, which web doesn't have.
  */

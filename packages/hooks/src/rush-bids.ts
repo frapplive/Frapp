@@ -108,7 +108,7 @@ export function rushBidOpen(
 }
 
 /**
- * The prospect's bid as one or two lines, state first (rulebook § 6):
+ * The prospect's bid as one or two lines, state first:
  * - "Bid extended November 24 by Chris" / "Expires December 1"
  * - "Recorded by Chris, waiting to be confirmed" / "Emailed them to confirm.
  *   It expires December 1." (or "No email, so someone who manages

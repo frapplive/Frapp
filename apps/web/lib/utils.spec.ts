@@ -39,7 +39,7 @@ describe("labelled", () => {
  * Dashboard toasts use this helper, which goes through the shared error map
  * (`@repo/hooks` `errorCopy`, specced there): a refusal the map knows reads in
  * the member's words, anything else falls back, and no raw server text or
- * `Error` message reaches the toast (principles.md P2.3).
+ * `Error` message reaches the toast.
  */
 describe("getErrorMessage", () => {
   const fallback = "Something went wrong. Please retry.";

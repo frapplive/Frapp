@@ -179,7 +179,7 @@ describe("a greyed main action", () => {
       "Add the link first",
     );
 
-    // The reason leaves by itself; nothing stays on screen to dismiss (P1.6).
+    // The reason leaves by itself; nothing stays on screen to dismiss.
     act(() => {
       vi.advanceTimersByTime(5000);
     });

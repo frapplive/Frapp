@@ -133,7 +133,7 @@ const CHANNEL_ROW_CLASSES = {
  *
  * A row shows a count only where something addresses the member (a
  * mention), a dot where there is something new, and nothing where the
- * counts could not be read: unknown is never drawn as read (P5.9).
+ * counts could not be read: unknown is never drawn as read.
  *
  * Under a channel sit its active threads, as Discord's list draws them
  * (`ThreadRows`, #5277; Paul, 2026-12-17). A thread's replies never count

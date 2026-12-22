@@ -140,8 +140,8 @@ export function useChannelNotificationWrites(
 /**
  * How one conversation notifies you, and changing it: a channel's details
  * and a direct conversation's menu ask the same question on the web and the
- * phone, so both read and save it here. It saves on the pick (rulebook
- * § 9); `onError` is how the app says it couldn't.
+ * phone, so both read and save it here. It saves on the pick; `onError` is how
+ * the app says it couldn't.
  */
 export function useNotificationLevel(
   channelId: string,

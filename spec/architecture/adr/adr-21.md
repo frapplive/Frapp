@@ -178,7 +178,8 @@ Two consequences this ADR's own requirements produce, recorded here because this
   `verify-vercel-deploy.mjs`'s per-branch supersession test. Without the flag the alias step would
   silently find nothing and skip. *(Corrected 2026-09-30 (#1778): the supersession test went with
   its script, so nothing reads `githubCommitRef` now. The SHA's two readers stand, and the ref is
-  still stamped.)*
+  still stamped.)* *(Corrected 2026-12-22 (#7339): the alias step now takes the id its upload printed, so
+  ADR-19's guarantee is the SHA's one reader.)*
 - **`git.deploymentEnabled` and `ignoreCommand: "exit 1"` remain in both `vercel.json` files and are
   now inert**, exactly as this ADR requires. The CLI path does not consult either: `ignoreCommand` is
   the Git integration's Ignored Build Step, and `--prebuilt` has already built. They stay because

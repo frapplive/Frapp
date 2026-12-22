@@ -5,7 +5,7 @@ function same(a: unknown, b: unknown): boolean {
 }
 
 /**
- * Settings rows that save on their own (#6031, rulebook § 9), on either app:
+ * Settings rows that save on their own (#6031), on either app:
  * a row shows the value it was given from the moment it changes until the
  * live record agrees, not only while its request is out. A channel's save
  * invalidates the list without waiting for the refetch, so a switch that

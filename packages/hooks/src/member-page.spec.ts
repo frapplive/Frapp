@@ -21,6 +21,7 @@ const ICONS: Record<MemberMenuIcon, string> = {
   role: "role",
   adjust: "adjust",
   restore: "restore",
+  ring: "ring",
   message: "message",
   copy: "copy",
   remove: "remove",
@@ -65,6 +66,7 @@ describe("memberMenuActions (#7898 row 6)", () => {
           moderation,
           canAdjust: true,
           canRestore: true,
+          giveRing: "beta",
         }),
       ),
     ).toEqual([
@@ -72,6 +74,7 @@ describe("memberMenuActions (#7898 row 6)", () => {
       "Adjust points",
       "Restore extension requests",
       "Edit name and year",
+      "Put on beta",
       "Time out",
       "Mute in all channels",
       "—",

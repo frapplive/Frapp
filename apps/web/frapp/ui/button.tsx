@@ -17,9 +17,9 @@ import { usePaneHeaderFold } from "./narrow";
 import { useGreyedReason } from "./use-greyed-reason";
 
 /**
- * A button, sized to its words: never stretched across a pane (principle 12).
+ * A button, sized to its words: never stretched across a pane.
  *
- * - `main`: the one white filled action on a surface (principle 25).
+ * - `main`: the one white filled action on a surface.
  * - `quiet`: everything else that is worded: Cancel, Edit, Send back.
  * - `danger`: the confirming press of something that destroys ("Delete",
  *   "Remove"), inside the dialog that asked. Never on a page.
@@ -30,11 +30,11 @@ import { useGreyedReason } from "./use-greyed-reason";
  *
  * A main action is greyed until its requirement is met: pass `unmet` with the
  * reason ("Add a title first"). The button stays focusable, and a press does
- * nothing but show why (principle 13): the reason shows on hover, on
+ * nothing but show why: the reason shows on hover, on
  * keyboard focus and on a click, as the phone shows it on a tap, and it is
  * the button's description for a screen reader whether or not it shows.
  * `pending` dims it in place while its work is in flight: no spinner, and
- * nothing moves (principle 14).
+ * nothing moves.
  *
  * A pane header's main action passes `glyph`: when the header has folded
  * to its tight form (#7670) the button is that symbol alone, square, its

@@ -147,8 +147,8 @@ function SavedMark({ className }: { className?: string }) {
 }
 
 /**
- * The one text field on a settings page that saves on its own (#6033;
- * rulebook § 9, "Settings save on their own"), used by Chapter profile,
+ * The one text field on a settings page that saves on its own (#6033),
+ * used by Chapter profile,
  * Roles and permissions, and Members and invites alike: it saves on Enter
  * or on leaving it, once (a second Enter, or the blur after one, while a
  * save is out sends nothing more), with a quiet check at its end once it is

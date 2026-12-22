@@ -261,9 +261,9 @@ export function authorInitialsFallback(author: MessageAuthor): string {
  * Chat paints its last messages from the on-device cache before
  * `GET /v1/members/roster` answers. Until then {@link resolveAuthorLabel} falls
  * through to {@link memberFallbackLabel} and {@link authorInitialsFallback}
- * draws id initials: a fake identity for a second, which the UI rulebook's
- * § States forbids. While this is true a row draws a neutral avatar disc;
- * {@link authorNameAwaitsRoster} says whether its name waits too.
+ * draws id initials: a fake identity for a second, which a
+ * member would take for a person. While this is true a row draws a neutral
+ * avatar disc; {@link authorNameAwaitsRoster} says whether its name waits too.
  *
  * True only while `rosterLoading` (`useMemberDisplayNames().rosterLoading`)
  * holds, for a member author (`sender_id` set, not the system actor) the

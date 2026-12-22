@@ -9,7 +9,7 @@ import { Skeleton, SkeletonLine, SkeletonRow } from "../ui/states";
 /**
  * The new Frapp on its way (3H, #7693; board P3HPhoneLoading): while the
  * preview switch or the gate's reads have not answered, the screen is the
- * still shape of rows, never a blank ground or a spinner (P4.3). A screen
+ * still shape of rows, never a blank ground or a spinner. A screen
  * that knows its name passes it, so its header is drawn at once.
  */
 export function LoadingScreen({ title }: { title?: string }) {

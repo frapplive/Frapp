@@ -12,7 +12,7 @@ import { Symbol } from "./symbol";
  * The empty line: one muted line where the rows would be, and at most one
  * quiet action after it. A search that matched nothing, a quiet week, a
  * list with nothing in it yet. Never a card, never a picture, never a
- * paragraph (P1.3). Inside a `Group` it reads as the group's only row.
+ * paragraph. Inside a `Group` it reads as the group's only row.
  */
 export function EmptyLine({
   line,
@@ -32,11 +32,11 @@ export function EmptyLine({
 }
 
 /**
- * The error card: the one place a card survives (rulebook § 5). It says in
+ * The error card: the one place a card survives. It says in
  * plain words what happened and what to do, with one quiet button to try
- * again; never a status code or a server's message (P2.3). A part of a page
+ * again; never a status code or a server's message. A part of a page
  * that failed to load draws this where it would have been, so it never
- * reads as empty or zero (P5.9).
+ * reads as empty or zero.
  *
  * Hand it the failure (`error`) and it reads its line from the words both
  * apps share (`errorCopy`: no connection, signed out, your role can't, it
@@ -146,7 +146,7 @@ export function SkeletonRow({
 }
 
 /**
- * Loading, in the shape of what loads (P4.3): the same group, the same row
+ * Loading, in the shape of what loads: the same group, the same row
  * heights, a bar where each line of text will be. Still, not shimmering: the
  * new look has four motion classes and none of them is a loop. It tells a
  * screen reader once that it is loading, and the bars themselves stay

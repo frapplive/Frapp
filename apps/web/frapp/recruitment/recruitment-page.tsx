@@ -96,8 +96,8 @@ const VIEWS = [
  * Filters (3G1b, #7472) are the header's one Filter button: Owner, Tag,
  * Follow-up, and Stage on the List (`@repo/hooks/rush-filter-rows`, which
  * the phone's 3G7 reads too), with the ones that are on as removable chips
- * under the header (rulebook § 2 and "Filtering a list"). R14Board draws
- * them as a chip row and R14List the stages as tabs; the rulebook keeps
+ * under the header. R14Board draws
+ * them as a chip row and R14List the stages as tabs; here there is
  * nothing under the header at rest. The header's "N closed" opens the List
  * on Closed (3G2, #7473). Today's Follow up view, `?view=follow-up`, opens
  * with the Follow-up filter on (#7713).

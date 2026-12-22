@@ -548,9 +548,9 @@ function OptionsList({
 
 /**
  * "Add a field": the field's page, empty, held here until "Add field"
- * makes it. The button names what is missing while it can't be pressed
- * (principle 13); its key comes from its name, so nobody types one. Back
- * with something typed asks first (principle 21).
+ * makes it. The button names what is missing while it can't be pressed; its key
+ * comes from its name, so nobody types one. Back with something typed asks
+ * first.
  */
 function NewField({
   existingKeys,

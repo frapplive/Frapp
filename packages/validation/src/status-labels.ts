@@ -1,6 +1,6 @@
 /**
  * The member-facing word for every status the API stores, on web and mobile
- * alike (principles.md P2.1, writing.md §5).
+ * alike (writing.md §5).
  *
  * A status is a word, not the database's token: `APPROVED` reads "Approved",
  * `IN_PROGRESS` reads "In progress". Each vocabulary is listed once here so the

@@ -9,7 +9,7 @@ import { Wash } from "./wash";
  * The window: the near-black ground with Frapp's wash at the top, and the
  * floating layout on it. Everything in it (the glass sidebar, each pane)
  * keeps the window's inset from the edge and a gap from its neighbour, which
- * is what separates them; no two panes share a line (principle 23).
+ * is what separates them; no two panes share a line.
  *
  * It is also where the chapter's colour is set: `accent` takes the palette's
  * variables (`chapterAccentVars`), and every floating layer portals into the

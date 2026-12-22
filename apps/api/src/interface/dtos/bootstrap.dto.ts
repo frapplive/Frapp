@@ -20,6 +20,7 @@ import { ChatSidebarDto } from './chat-sidebar.dto';
 import { GifAvailabilityDto } from './gif.dto';
 import { MemberRosterEntryDto } from './member-profile.dto';
 import { NewFrappPreviewDto } from './new-frapp-preview.dto';
+import { ReleaseRingDto } from './release-ring.dto';
 import { UserSettingsDto } from './notification.dto';
 import {
   LegalAcceptanceDto,
@@ -131,6 +132,13 @@ export class BootstrapDto {
     description: 'As `GET /v1/users/me/new-frapp`.',
   })
   new_frapp_preview?: NewFrappPreviewDto | null;
+
+  @ApiPropertyOptional({
+    type: ReleaseRingDto,
+    nullable: true,
+    description: 'As `GET /v1/users/me/release-ring`.',
+  })
+  release_ring?: ReleaseRingDto | null;
 
   @ApiPropertyOptional({
     type: 'array',

@@ -64,8 +64,8 @@ export type ButtonProps = {
   track?: string;
   /**
    * Why the action can't be done yet ("Add the link first"). The button is
-   * greyed and stays pressable: a press says the reason instead of acting
-   * (principle 13). `null` or absent: it can be done.
+   * greyed and stays pressable: a press says the reason instead of acting.
+   * `null` or absent: it can be done.
    */
   unmet?: string | null;
   /** A request is in flight: dimmed in place, and a press does nothing. */
@@ -73,7 +73,7 @@ export type ButtonProps = {
   /**
    * Fills its column. Only for a single-column sign-in's stacked ways in,
    * as the picked join boards draw them (`M-Join`, `N-InviteStates`) and
-   * web's join does: the one exception to sized buttons (principle 12).
+   * web's join does: the one exception to sized buttons.
    */
   wide?: boolean;
 };
@@ -92,13 +92,12 @@ const FILLED: Record<ButtonVariant, boolean> = {
 };
 
 /**
- * A button, sized to its words, never stretched (principle 12). A press on
+ * A button, sized to its words, never stretched. A press on
  * the main action, or on the danger button that confirms, is a commit, and
  * is felt.
  *
  * Held back (greyed until its requirement is met, or dimmed while its work
- * is in flight) it changes colour, as web's does, never its size or place
- * (principle 14).
+ * is in flight) it changes colour, as web's does, never its size or place.
  */
 export function Button({
   label,
@@ -219,7 +218,7 @@ export function Button({
 }
 
 /**
- * The one create control (P8.2): the white main button, worded "New
+ * The one create control: the white main button, worded "New
  * <thing>", the same on every page and on both apps. A page whose main
  * action isn't "New" uses a main `Button` that names the thing.
  */
@@ -277,7 +276,7 @@ type IconButtonProps = {
   size?: Extract<ControlSize, "base" | "large"> | "bar";
 };
 
-/** A round button that is only a symbol everyone reads the same (principle 18). */
+/** A round button that is only a symbol everyone reads the same. */
 export function IconButton({
   symbol,
   label,

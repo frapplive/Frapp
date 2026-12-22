@@ -25,12 +25,11 @@ const isOff = (target: EventTarget | null): boolean =>
 
 /**
  * A viewer: something opened large over the whole window (a photo, a QR
- * code), bare on the ground, with nothing framing it (rulebook: "The image
- * viewer is bare and full size"; #8280, Paul 2026-12-19, after a box inside
- * the window left the close far from the photo). Not a dialog, which asks a
- * short question, and not a pane, which sits beside: it holds one thing to
- * look at, its top bar and what steps between its siblings, which the
- * screen composes inside it.
+ * code), bare on the ground, with nothing framing it (#8280, Paul 2026-12-19,
+ * after a box inside the window left the close far from the photo). Not a
+ * dialog, which asks a short question, and not a pane, which sits beside: it
+ * holds one thing to look at, its top bar and what steps between its siblings,
+ * which the screen composes inside it.
  *
  * - The viewer itself takes the focus on opening, not its first control,
  *   whose hover word would open and take the first Escape. Keys pressed

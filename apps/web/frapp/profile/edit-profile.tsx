@@ -81,7 +81,7 @@ export function useHasOwnProfileDraft(): boolean {
  * `@repo/hooks/profile-draft`, which the phone's Edit runs too. Only changed
  * fields go, so a save can't write back what another device changed.
  *
- * Never lose work (principle 21, R9bLeave, R9bDraft):
+ * Never lose work (R9bLeave, R9bDraft):
  * - Cancel or the X with a change asks "Discard your changes?" and names
  *   what changed: Keep editing, or Discard.
  * - Leaving any other way (another page, Back) keeps the draft, and

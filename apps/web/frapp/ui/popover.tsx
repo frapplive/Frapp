@@ -20,7 +20,7 @@ import { useFloatLayerClass, useLayerHost } from "./layer-host";
  * outside closes it. Escape gives focus back to its button, as does a
  * close its owner makes (a `Picker`'s pick); a click outside leaves focus
  * where the click put it, and an anchored popover says where focus goes
- * (`onCloseAutoFocus`). It carries no title and no Cancel (rulebook § 4).
+ * (`onCloseAutoFocus`). It carries no title and no Cancel.
  * It is not a side card and not a dialog: a record or a form opens its own
  * page or pane.
  */

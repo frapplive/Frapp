@@ -471,7 +471,7 @@ function NewClassLine({
   );
 }
 
-/** Rename: a short question, so a centred dialog (rulebook § 9). */
+/** Rename: a short question, so a centred dialog. */
 function RenameDialog({
   entry,
   onClose,

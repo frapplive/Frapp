@@ -8,6 +8,7 @@ import {
 } from "@repo/observability/identified-posthog";
 import { afterFirstPaint } from "@/lib/after-first-paint";
 import { desktopAnalyticsProperties } from "@/lib/desktop/analytics";
+import { servedReleaseRing } from "@/lib/ring-cookie";
 import {
   buildWebPostHogInitOptions,
   dropSharedPostHogCookie,
@@ -61,14 +62,19 @@ export function initWebPostHog(
   /**
    * Super properties on every event: which environment sent it (staging and
    * production share one project), and inside the desktop app that it is
-   * the desktop app (#6614), or a desktop session reads as a browser one.
+   * the desktop app (#6614), or a desktop session reads as a browser one,
+   * and which ring's build the page is (#7341).
    * `reset()` clears them, so they are registered at init and again after
    * every reset.
    */
-  const superProperties = () => ({
-    environment: webPostHogEnvironment(),
-    ...desktopAnalyticsProperties(),
-  });
+  const superProperties = () => {
+    const ring = servedReleaseRing();
+    return {
+      environment: webPostHogEnvironment(),
+      ...(ring ? { release_ring: ring } : {}),
+      ...desktopAnalyticsProperties(),
+    };
+  };
 
   let client: PostHog | null = null;
   let queue: Call[] | null = [];

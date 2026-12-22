@@ -4,7 +4,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 /**
- * Every pushed screen has a visible way back (rulebook § 8, Paul 2026-11-20:
+ * Every pushed screen has a visible way back (Paul 2026-11-20:
  * "no way for me to x out or to go back"). Swipe back is a shortcut; the
  * header's back arrow or close is what people see. This walks every route
  * in `app/(app)` and fails a new one until the screen it draws (a component

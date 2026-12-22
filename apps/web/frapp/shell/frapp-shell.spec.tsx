@@ -27,6 +27,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
+vi.mock("@/lib/follow-release-ring", () => ({ useFollowReleaseRing: vi.fn() }));
 vi.mock("../ask/ask-host", () => ({
   AskHost: pass,
   useAskHost: () => ask.host,

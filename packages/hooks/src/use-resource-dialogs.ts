@@ -315,7 +315,7 @@ export function moveFilesKey(files: readonly ResourceDocumentRow[]): string {
  * another folder or the top. The places the member may put them, matched
  * against the search, each saying what moving there does to who sees them
  * (`moveChoiceNote`) before it is picked. Picking moves: there is no second
- * button (rulebook § 4). A copy from the connected Drive folder is never
+ * button. A copy from the connected Drive folder is never
  * offered a Move; if the API refuses one anyway, its words show.
  */
 export function useMoveResource({

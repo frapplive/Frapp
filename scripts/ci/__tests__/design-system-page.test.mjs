@@ -243,7 +243,7 @@ test("nothing the script writes itself says Signet", () => {
   // A copy of a repo page may say it (tokens.md's first rule is that no token
   // does); what the script authors must not.
   const authored = files.filter(
-    (file) => !/^project\/\d-(principles|rulings|tokens-guide|components-guide)\.md$/.test(file) && !/\/README\.md$/.test(file),
+    (file) => !/^project\/\d-(rulebook|rulings|tokens-guide|components-guide)\.md$/.test(file) && !/\/README\.md$/.test(file),
   );
   assert.ok(authored.includes("project/tokens.json") && authored.includes("project/components/Cover/preview.html"));
   for (const path of authored) assert.doesNotMatch(read(path), /signet/i, path);

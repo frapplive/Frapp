@@ -4,7 +4,7 @@ import type { MeetingSectionKey } from "./meetings";
 
 /**
  * The words a module page of Chapter settings says (#6030), on web and the
- * phone alike, so the two can't drift (rulebook § 1.6, P6.5). Each page's
+ * phone alike, so the two can't drift. Each page's
  * layout lives in its app; what its rows, lines and footnotes say lives here.
  * The Who can and Goals footnotes sit beside the Chapter tab's in
  * `chapter-settings-copy.ts`.

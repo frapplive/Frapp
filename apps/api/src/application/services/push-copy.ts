@@ -278,7 +278,7 @@ export function joinFacts(
 const SERVICE_DESCRIPTION_MAX = 80;
 
 /**
- * How long a service entry ran, in words (no abbreviations, rulebook § 6):
+ * How long a service entry ran, in words (no abbreviations):
  * "2 service hours", "45 minutes of service", "1 hour 30 minutes of service".
  */
 function serviceDurationWords(minutes: number): string {

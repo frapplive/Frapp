@@ -119,7 +119,7 @@ export function FindStep({
  * The directory's rows for what's typed, once it's long enough to ask. The
  * skeleton shows only before the first answer: after that, typing more keeps
  * the last answer on screen, dimmed in place while the next one is on its
- * way (P4.2), so the list and Not listed under it never jump (#3436).
+ * way, so the list and Not listed under it never jump (#3436).
  */
 function Results({
   query,

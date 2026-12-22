@@ -80,7 +80,7 @@ type Foldable = "lastContact" | "rating" | "owner" | "followUp";
 /**
  * Below what width each column folds, least read first, on the list's own
  * width: beside chat the list is often under 600, and a table that scrolls
- * sideways hides the row's "..." off the edge (rulebook, 11-24). Name, Stage
+ * sideways hides the row's "..." off the edge. Name, Stage
  * and the "..." always show; the prospect's pane holds every fact a folded
  * column drops. Follow-up's width holds the closed list's reason too.
  */

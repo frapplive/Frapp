@@ -75,7 +75,7 @@ Link it, never restate it.
 | Topic | Its one home |
 | --- | --- |
 | How every screen looks | The picked boards in [`reference/`](reference/MANIFEST.md), read with the rulings in the manifest |
-| What good UI means for Frapp, and Paul's rulings | `.claude/skills/ui-development/principles.md` and `rulebook.md` |
+| What good UI means for Frapp, and Paul's rulings | [`rulebook.md`](../../.claude/skills/ui-development/rulebook.md) |
 | A colour, a size, a radius, a type role, a shadow, a duration | `packages/theme/src/tokens.ts`; what each is for and the rules for using it: [`design-system/tokens.md`](design-system/tokens.md) |
 | A component: what it is for and its rules | The code in `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/`; [`design-system/frapp-ui.md`](design-system/frapp-ui.md) |
 | A chapter's colour | [`design-system/accent-engine.md`](design-system/accent-engine.md) |

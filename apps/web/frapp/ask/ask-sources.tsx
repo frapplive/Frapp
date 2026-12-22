@@ -220,7 +220,7 @@ export function SourceChip({
               <span className="fr:shrink-0 fr:text-text-muted">{when}</span>
             ) : null}
             {backwork ? (
-              // Dimmed in place while its link is fetched: no spinner (P4.2).
+              // Dimmed in place while its link is fetched: no spinner.
               <S.download
                 aria-hidden="true"
                 className={cn(

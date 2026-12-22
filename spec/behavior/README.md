@@ -42,6 +42,7 @@ the targets resolve — so add the row in the same change that adds the topic fi
 | Frapp links: what a task or event points at          | [`frapp-links.md`](frapp-links.md)         |
 | Chapter documents                                    | [`chapter-docs.md`](chapter-docs.md)       |
 | Semester rollover                                    | [`semester-rollover.md`](semester-rollover.md) |
+| Release rings (beta and stable)                      | [`release-rings.md`](release-rings.md)     |
 | Reports and export                                   | [`reports.md`](reports.md)                 |
 | Legal (ToS, Privacy, FERPA)                          | [`legal.md`](legal.md)                     |
 | Data retention                                       | [`data-retention.md`](data-retention.md)   |

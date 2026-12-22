@@ -64,7 +64,7 @@ export function useFieldControl(): FieldControl | null {
  * "Editing"). The error is one line under it in the destructive tone.
  *
  * Pass `error` only once the member has left the field or pressed the
- * form's commit: an error never shows while they are still typing (P4.5).
+ * form's commit: an error never shows while they are still typing.
  *
  * A screen reader hears an error once, as it appears or changes its words
  * (#6682). It is announced by hand because iOS has no live region, and the

@@ -15,7 +15,7 @@ import {
  * It is the one table the sidebar, the placeholders and the two route walks
  * read (`components/layout/every-page-has-a-way-back.spec.ts`), so a page
  * can't join the new tree without saying where it is in the app and how a
- * member gets back from it (rulebook § 8).
+ * member gets back from it.
  *
  * A page keeps today's address until the flip decides otherwise
  * (`spec/ui/cutover.md`), so Calendar is at `/events`, Resources at

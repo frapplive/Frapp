@@ -467,7 +467,7 @@ export function ErrorState({
 /**
  * The one button a state offers: the error card's retry and an empty
  * screen's first action (`place-empty-state.tsx`). The family has one
- * anatomy, so the geometry lives here once: sized to its label (rulebook § 7),
+ * anatomy, so the geometry lives here once: sized to its label,
  * the 44pt minimum, a neutral input-step edge.
  */
 export function StateActionButton({
