@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Puts this tree's JS, assets and app config into the emulator proof's base
-// APK (#8636), so a pull request that changes no native input walks its own
-// app without compiling one.
+// APK (#8636), so a commit that changes no native input is walked without
+// compiling an app.
 //
 //   node scripts/ci/emulator-repack.mjs <@expo/repack-app dir> <base.apk> <out.apk>
 //
