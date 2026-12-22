@@ -176,6 +176,12 @@ function draw() {
   );
 }
 
+/**
+ * The page's own key and wheel listeners go on in an effect, which on a busy
+ * machine can still be waiting when the toolbar is first found (#8553).
+ */
+const listening = () => act(async () => {});
+
 const fetchSpy = vi.fn();
 
 beforeEach(() => {
@@ -303,6 +309,7 @@ describe("a PDF", () => {
     open("d-bylaws");
     draw();
     const controls = await screen.findByRole("toolbar", { name: "Page and zoom" });
+    await listening();
     const plus = new KeyboardEvent("keydown", { key: "=", ctrlKey: true, cancelable: true });
     act(() => {
       window.dispatchEvent(plus);
@@ -485,6 +492,7 @@ describe("following the reader", () => {
     open("d-bylaws");
     draw();
     const controls = await screen.findByRole("toolbar", { name: "Page and zoom" });
+    await listening();
     const stage = screen
       .getAllByRole("img", { name: /^Bylaws, page / })[0]!
       .closest<HTMLElement>("[tabindex='0']")!;
