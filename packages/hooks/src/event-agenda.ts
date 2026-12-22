@@ -232,6 +232,7 @@ export function useEventAgenda(
       attachments: readFrappLinks(event.attachments),
       agendaRevision: readAgendaRevision(event.agenda_revision),
       stored: event,
+      held: !page.answered,
     },
     {
       onFailed: (error, lost) =>

@@ -1,20 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect } from "react";
-import { warmSettingsPage, type ConnectionHint } from "./settings-page-reads";
+import { warmSettingsPage } from "./settings-page-reads";
 import type { SettingsPagesContext } from "./settings-pages";
 import type { SettingsPageId } from "./settings-search";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
-
-/**
- * The browser's connection hint (`navigator.connection`), where it has one.
- * React Native has none, so the phone always warms: it has no data-saver
- * signal to read (#7605 names this).
- */
-function deviceConnection(): ConnectionHint | null {
-  const nav = (globalThis as { navigator?: { connection?: ConnectionHint } })
-    .navigator;
-  return nav?.connection ?? null;
-}
+import { deviceConnection } from "./warm-reads";
 
 /**
  * Starts Settings pages' reads ahead of a visit (#7605,

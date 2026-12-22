@@ -1,7 +1,17 @@
 "use client";
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  queryOptions,
+  useQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
+import { heldRow } from "./held-row";
 import { pickFields } from "./kept-rows";
 import {
   isRequestTimeout,
@@ -60,10 +70,9 @@ export function keptEventList(data: unknown): unknown[] | undefined {
   );
 }
 
-export function useEvents(options?: { enabled?: boolean }) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  return useQuery({
+/** The read useEvents makes, for a screen that loads it ahead (#7607). */
+export function eventsQuery(client: FrappClient, chapterId: string | null) {
+  return queryOptions({
     queryKey: eventsQueryKey(chapterId),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/events", { signal });
@@ -71,14 +80,25 @@ export function useEvents(options?: { enabled?: boolean }) {
       return data;
     },
     staleTime: 30_000,
+  });
+}
+
+export function useEvents(options?: { enabled?: boolean }) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    ...eventsQuery(client, chapterId),
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
 }
 
-export function useEvent(id: string) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  return useQuery({
+/** The read useEvent makes, for a row that loads it ahead (#7607). */
+export function eventQuery(
+  client: FrappClient,
+  chapterId: string | null,
+  id: string,
+) {
+  return queryOptions({
     queryKey: ["events", chapterId, id],
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/events/{id}", {
@@ -89,6 +109,30 @@ export function useEvent(id: string) {
       return data;
     },
     staleTime: 30_000,
+  });
+}
+
+export function useEvent(
+  id: string,
+  {
+    fromList = false,
+  }: {
+    /**
+     * Draw from the Calendar's row while the event is read (#7607). The list
+     * carries the whole event but the viewer's three `can_…` answers. For a
+     * page that shows it: a form fills in from the read alone.
+     */
+    fromList?: boolean;
+  } = {},
+) {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    ...eventQuery(client, chapterId, id),
+    placeholderData: fromList
+      ? () => heldRow(queryClient, eventsQueryKey(chapterId), id)
+      : undefined,
     enabled: !!id,
   });
 }

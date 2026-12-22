@@ -72,7 +72,8 @@ import {
 } from "./channel-list-skeleton";
 import { HomeSections } from "./home-sections";
 import { ListHeading } from "./list-heading";
-import { useOpenChannel } from "./open-channel";
+import { chatAddress, useOpenChannel } from "./open-channel";
+import { warmsAddress } from "./warms-address";
 import { listsThread, ThreadRows } from "./thread-rows";
 import { Count, UnreadDot } from "./count";
 import {
@@ -431,6 +432,7 @@ export function ChannelList({
               type="button"
               aria-current={current ? "page" : undefined}
               data-unread={looksUnread && !current ? "true" : undefined}
+              {...warmsAddress(chatAddress(channel.id))}
               onClick={() => onOpen(channel.id)}
               className={cn(
                 CHANNEL_ROW_BASE_CLASS,

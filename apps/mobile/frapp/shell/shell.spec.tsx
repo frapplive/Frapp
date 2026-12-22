@@ -29,6 +29,10 @@ const state = vi.hoisted(() => ({
 
 // Who has Frapp Intelligence is the Ask page's own answer (its spec): here
 // the role's grant and whether the chapter has AI at all.
+vi.mock("@repo/hooks/place-reads", () => ({
+  useWarmPlace: () => () => {},
+  useWarmRecord: () => () => {},
+}));
 vi.mock("@/frapp/ask/ask-access", () => ({
   useMayAsk: () =>
     state.aiOn && state.permissions.includes("ai:use") ? "yes" : "no",

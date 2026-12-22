@@ -48,6 +48,15 @@ The old text is in Git history at `d12b766`.
 - Sign-out closes web's store before it starts, so an answer that lands during the sign-out isn't written back.
 - Accepted: a session revoked from another device still draws its member's rows on this one until a live read is refused.
 
+## Opening a page
+
+- A page opened from a list draws at once from the row that was pressed, when the app holds that list ([#7607](https://github.com/frapplive/Frapp/issues/7607)). Its own read replaces it.
+- The row is never cached as the page's answer. No form starts from it. A change made to its attachments or agenda is replayed on the event as the server holds it before it is saved. What only the server decides (who takes attendance, who decides excuses) waits for the read.
+- If the page's own read fails, the row stays up with an error toast and Try again. A thing that is gone or not theirs still says so.
+- A list as long as the API makes it can't say something is missing, so the page waits for its own read.
+- What a row opens starts loading before the press: on web when the pointer or the focus rests on it, on the phone when a finger lands on it. Passing over a list starts nothing.
+- Only reads the page itself would make are started, and only for a place the member has. In a browser that asks to save data, none are.
+
 ## Per-Domain Cache Configuration
 
 - Chat messages never go stale on their own, because Realtime keeps them fresh. Any path that can miss a live update must read again itself.

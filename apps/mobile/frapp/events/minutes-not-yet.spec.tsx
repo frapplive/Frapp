@@ -455,7 +455,7 @@ describe("a meeting with no minutes yet, on the phone", () => {
   });
 
   it("holds its place while it loads", async () => {
-    state.slot = { status: "loading" };
+    state.slot = { status: "loading", own: false };
     await draw();
     expect(
       tree!.root.findAll(
