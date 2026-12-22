@@ -60,10 +60,8 @@ import {
   setCacheOrderReporter,
   trimOlderThan,
 } from "@repo/chat-core/cache";
-import {
-  CHANNEL_MESSAGES_GC_TIME,
-  isKeptChannelDue,
-} from "@repo/chat-core/channel-cache-life";
+import { CHANNEL_MESSAGES_GC_TIME } from "@repo/chat-core/channel-cache-life";
+import { useKeptChannel } from "@repo/hooks/use-kept-channel";
 import {
   createHistoryPageFetcher,
   createHistoryPager,
@@ -146,6 +144,8 @@ export interface UseChatChannelResult {
   messages: ChatMessage[];
   isLoading: boolean;
   loadError: Error | null;
+  /** A kept copy is on screen while its newest page is read (`useKeptChannel`). */
+  isCatchingUp: boolean;
   /**
    * Whether older history may exist beyond the loaded rows. True until a read
    * comes back short, so a channel the member has not scrolled to the top of
@@ -530,22 +530,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     },
   });
 
-  /*
-    A copy kept from an earlier visit paints at once, and an old one is then
-    read again behind its rows (`isKeptChannelDue`): the join's backfill adds
-    what arrived since, but not the votes, reactions, reply counts and pins
-    that changed on rows already kept. It joins a read already out rather than
-    restarting it.
-  */
-  const { refetch } = query;
-  const hasData = query.data !== undefined;
-  useEffect(() => {
-    if (!channelId || !hasData) return;
-    const kept = queryClient.getQueryState(chatMessagesKey(channelId));
-    if (isKeptChannelDue(kept?.dataUpdatedAt)) {
-      void refetch({ cancelRefetch: false });
-    }
-  }, [channelId, hasData, refetch, queryClient]);
+  const isCatchingUp = useKeptChannel(channelId, query);
 
   /*
     Older history (#1571), one page per call, merged into the live cache by
@@ -1119,6 +1104,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     messages,
     isLoading: query.isPending,
     loadError: query.error ?? null,
+    isCatchingUp,
     ...olderHistoryView(pagerState, channelId, query.data),
     loadOlder,
     loadNewer,

@@ -21,18 +21,3 @@
  * drawn with a hole in it.
  */
 export const CHANNEL_MESSAGES_GC_TIME = 4 * 60 * 60_000;
-
-/**
- * A kept channel older than this is read again behind its rows when its
- * thread opens ({@link isKeptChannelDue}). Nothing keeps a channel current
- * while no thread shows it, and the join's backfill adds only newer rows, so
- * votes, reactions, reply counts and pins on kept rows go stale.
- */
-const CHANNEL_REREAD_AFTER_MS = 30 * 60_000;
-
-/** Whether a channel's kept copy, last written at `keptSince`, is due its re-read. */
-export function isKeptChannelDue(keptSince: number | undefined): boolean {
-  return (
-    keptSince !== undefined && Date.now() - keptSince > CHANNEL_REREAD_AFTER_MS
-  );
-}

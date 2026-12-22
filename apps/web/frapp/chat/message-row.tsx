@@ -894,7 +894,7 @@ function SentMessageBody({
     <div
       role="listitem"
       data-message-id={message.id}
-      onPointerEnter={reach}
+      onPointerOver={reach}
       onFocusCapture={reach}
       onPointerDownCapture={notePressed}
       onContextMenuCapture={notePressed}

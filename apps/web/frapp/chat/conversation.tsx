@@ -683,11 +683,13 @@ export function Conversation({
   const liveViewerId = useViewerUserId();
   const jumping = useMessageJump({
     named,
-    ready: liveViewerId !== null,
+    ready: liveViewerId !== null && !chat.isCatchingUp,
     messages: chat.messages,
     drawnIds,
     isLoading: chat.isLoading,
-    loadError: Boolean(chat.loadError),
+    // Only a conversation with nothing to show: rows are still gone to when
+    // a later read of them failed.
+    loadError: Boolean(chat.loadError) && chat.messages.length === 0,
     hasOlder: chat.hasOlder,
     isLoadingOlder: chat.isLoadingOlder,
     olderError: Boolean(chat.olderError),

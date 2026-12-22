@@ -60,7 +60,7 @@ The old text is in Git history at `d12b766`.
 ## Per-Domain Cache Configuration
 
 - Chat messages never go stale on their own, because Realtime keeps them fresh. Any path that can miss a live update must read again itself.
-- Realtime's catch-up brings new messages, not the votes, reactions, reply counts or pins changed on kept ones. A channel the phone has kept for long is therefore read again behind its rows when it opens.
+- Realtime's catch-up brings new messages, not the votes, reactions, reply counts or pins changed on kept ones. Both apps keep a channel's messages for hours after the member leaves it, so it opens on them. One left for ten minutes or more is read again behind its rows as it opens.
 - A read that returns a signed link goes stale well before the link expires. A press that opens or downloads a file asks for a new link (`staleTime: 0`, or a mutation).
 
 ## Cache Invalidation Triggers
