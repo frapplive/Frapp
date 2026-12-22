@@ -752,7 +752,7 @@ import {
   NavigationContext,
   NavigationRouteContext,
 } from "expo-router/react-navigation";
-import { Platform } from "react-native";
+import { Platform, StyleSheet } from "react-native";
 import * as expoRouter from "expo-router";
 import {
   CHANNEL_UNAVAILABLE_BODY,
@@ -1901,13 +1901,36 @@ describe("a channel on the phone", () => {
       ).toHaveLength(3);
     });
 
-    it("keeps the typing row's room while nobody types", async () => {
+    // Paul, 2026-12-22: a line held open for typing left a gap over the
+    // composer that never closed, and less fit with the keyboard up.
+    it("leaves no gap over the composer while nobody types", async () => {
+      await draw();
+      const row = () =>
+        tree!.root.find((node) => node.props.testID === "typing-row");
+      expect(row().props.accessible).toBe(false);
+      expect(
+        row().findAll((node) => node.props.testID === "typing-dot"),
+      ).toHaveLength(0);
+      const empty = StyleSheet.flatten(row().props.style);
+      for (const takes of [
+        "height",
+        "minHeight",
+        "padding",
+        "paddingVertical",
+        "paddingTop",
+        "paddingBottom",
+        "margin",
+        "marginTop",
+        "marginBottom",
+      ])
+        expect(empty[takes as keyof typeof empty] ?? 0).toBe(0);
+    });
+
+    it("opens the typing row's line while someone types", async () => {
+      state.chat = { ...state.chat, typingUsers: ["u1"] };
       await draw();
       const row = tree!.root.find((node) => node.props.testID === "typing-row");
-      expect(row.props.accessible).toBe(false);
-      expect(
-        row.findAll((node) => node.props.testID === "typing-dot"),
-      ).toHaveLength(0);
+      expect(StyleSheet.flatten(row.props.style).minHeight).toBeGreaterThan(0);
     });
 
     it("gives someone who can time out and mute those rows beside Report (#7590)", async () => {

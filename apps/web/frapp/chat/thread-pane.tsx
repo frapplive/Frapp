@@ -521,17 +521,18 @@ export function ThreadPane({
     ],
   );
 
-  // A new reply keeps the list at its end while the member is there; the
-  // first replies to load put it there.
+  // A new reply, or someone starting to type one, keeps the list at its end
+  // while the member is there; the first replies to load put it there.
   const atEnd = useRef(true);
   const replyCount = thread.messages.length;
   // The list mounts once the first message is here, which may be after the
   // replies, so its arrival scrolls too.
   const hasRoot = root !== null;
+  const someoneTypes = thread.typingUsers.length > 0;
   useLayoutEffect(() => {
     const node = list.current;
     if (node && atEnd.current) node.scrollTop = node.scrollHeight;
-  }, [replyCount, hasRoot]);
+  }, [replyCount, hasRoot, someoneTypes]);
 
   // A link to a reply (#7194), by the conversation's own jump rules
   // (`useMessageJump`): once its row is drawn, scroll to it and light it

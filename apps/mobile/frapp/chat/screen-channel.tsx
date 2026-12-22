@@ -183,11 +183,11 @@ export function useConversationRoom(): ConversationRoom {
 const HEADER_ABOVE = space[1.5];
 const HEADER_BELOW = space[2];
 /**
- * How far under the header the edge's blur fades out (`EdgeBlur`): across
- * the gap under it and a little into the messages' room, where it is
- * faint, so the first message at rest reads clear.
+ * How far under the header its blur is gone (`EdgeBlur`): across the gap
+ * under it and a little into the messages' room, where it is faint, so the
+ * first message at rest reads clear.
  */
-const EDGE_FADE = space[4];
+const BLUR_BELOW = space[4];
 
 /**
  * A conversation's screen: the ground and the wash, the conversation filling
@@ -220,7 +220,7 @@ export function ConversationFrame({
         {/* The blur under the clock and the header: over the conversation,
             under the header, and outside the blur's target on Android. A
             screen reader skips it. */}
-        <EdgeBlur height={top - HEADER_BELOW} fade={EDGE_FADE} />
+        <EdgeBlur height={top - HEADER_BELOW + BLUR_BELOW} />
         {/* First for a screen reader, so it starts on the way back and the
             title; drawn over the conversation and the blur by its order. */}
         <View
@@ -292,18 +292,14 @@ export function ConversationStage({
         </BlurTarget>
         <GlassBackdrop value={target.backdrop}>
           {/* The blur under the foot, the header's mirrored (#8185; Paul,
-              2026-12-17): full from the screen's bottom (behind the
-              keyboard too, while it is up) up into the foot, then fading
-              out by the foot's top, where the newest message rests, so
+              2026-12-17): strongest at the screen's bottom (behind the
+              keyboard too, while it is up), thinning up through the foot
+              and gone by its top, where the newest message rests, so
               nothing reads sharp around or under the composer and that
               message reads clear. Over the messages, outside their blur
               target, under the foot. */}
           {room.bottom > 0 ? (
-            <EdgeBlur
-              side="bottom"
-              height={Math.max(0, room.bottom - EDGE_FADE)}
-              fade={EDGE_FADE}
-            />
+            <EdgeBlur side="bottom" height={room.bottom} />
           ) : null}
           <View
             pointerEvents="box-none"
