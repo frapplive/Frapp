@@ -12,7 +12,6 @@ import { InviteService } from '../../application/services/invite.service';
 import { AuthService } from '../../application/services/auth.service';
 import {
   CreateInviteDto,
-  BatchCreateInvitesDto,
   BulkEmailInviteDto,
   RedeemInviteDto,
 } from '../dtos/invite.dto';
@@ -138,32 +137,6 @@ describe('InviteController', () => {
         'user-1',
         undefined,
       );
-    });
-  });
-
-  describe('createBatch', () => {
-    it('should call inviteService.createBatch with correct arguments', async () => {
-      const chapterId = 'chapter-1';
-      const userId = 'user-1';
-      const dto: BatchCreateInvitesDto = { role: 'Member', count: 5 };
-      const expectedResult = [
-        { token: 'invite-token-1' },
-        { token: 'invite-token-2' },
-      ];
-
-      jest
-        .spyOn(inviteService, 'createBatch')
-        .mockResolvedValue(expectedResult as any);
-
-      const result = await controller.createBatch(chapterId, userId, dto);
-
-      expect(inviteService.createBatch).toHaveBeenCalledWith(
-        chapterId,
-        userId,
-        dto.role,
-        dto.count,
-      );
-      expect(result).toEqual(expectedResult);
     });
   });
 

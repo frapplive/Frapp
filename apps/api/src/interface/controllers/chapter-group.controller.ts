@@ -57,10 +57,10 @@ export { GROUPS_GONE };
  * Directory is a free module (`MemberController` carries the same).
  *
  * Manual groups are gone (Paul, 2026-11-30, #6290): a role with no
- * permissions does the same job. Their write routes stay in the contract
- * because phone builds already in stores call them
+ * permissions does the same job. Their two membership routes stay in the
+ * contract because a phone build already in stores calls them
  * (`npm run check:api-breaking:shipped`), and each answers 410 Gone with
- * words a member can act on, until those builds age out (#6294). `PATCH`
+ * words a member can act on, until that build ages out (#6294). `PATCH`
  * alone does more (#6317): it switches a pledge class's, class year's or
  * major's ping, or its color, for an officer who manages roles.
  */
@@ -86,14 +86,6 @@ export class ChapterGroupController {
     return this.groups.list(chapterId);
   }
 
-  @Post()
-  @ApiOperation({ summary: 'Gone (#6290): groups are made as roles now' })
-  @ApiCreatedResponse({ type: ChapterGroupDto })
-  @ApiGoneResponse({ description: GROUPS_GONE })
-  create(@Body() _dto: CreateChapterGroupDto): never {
-    throw new GoneException(GROUPS_GONE);
-  }
-
   // Re-opened for a pledge class, class year or major (#6317): whether anyone
   // can `@` it, and its color. `roles:manage`, the gate on every pledge class
   // write, and one of the two the migration that made groups gave
@@ -117,17 +109,6 @@ export class ChapterGroupController {
     return this.groups.update(id, chapterId, userId, dto);
   }
 
-  @Put(':id/members')
-  @ApiOperation({ summary: 'Gone (#6290): groups are made as roles now' })
-  @ApiOkResponse({ type: ChapterGroupDto })
-  @ApiGoneResponse({ description: GROUPS_GONE })
-  setMembers(
-    @Param('id', ParseUUIDPipe) _id: string,
-    @Body() _dto: SetChapterGroupMembersDto,
-  ): never {
-    throw new GoneException(GROUPS_GONE);
-  }
-
   @Post(':id/members/:userId')
   @HttpCode(200)
   @ApiOperation({ summary: 'Gone (#6290): groups are made as roles now' })
@@ -148,15 +129,6 @@ export class ChapterGroupController {
     @Param('id', ParseUUIDPipe) _id: string,
     @Param('userId', ParseUUIDPipe) _userId: string,
   ): never {
-    throw new GoneException(GROUPS_GONE);
-  }
-
-  @Delete(':id')
-  @ApiOperation({ summary: 'Gone (#6290): groups are made as roles now' })
-  // Kept so the contract builds in stores were made against still lists it.
-  @ApiOkResponse({ description: 'Never sent since #6293.' })
-  @ApiGoneResponse({ description: GROUPS_GONE })
-  remove(@Param('id', ParseUUIDPipe) _id: string): never {
     throw new GoneException(GROUPS_GONE);
   }
 }

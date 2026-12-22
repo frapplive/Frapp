@@ -643,28 +643,6 @@ export class InviteService {
     return toListItem(invite, new Date());
   }
 
-  async createBatch(
-    chapterId: string,
-    createdBy: string,
-    requestedRole: string | undefined,
-    count: number,
-  ): Promise<Invite[]> {
-    const { role } = await this.resolveInviteRole(
-      chapterId,
-      requestedRole,
-      createdBy,
-    );
-    const inviteData: Partial<Invite>[] = Array.from({ length: count }, () =>
-      this.prepareInviteData(chapterId, createdBy, role),
-    );
-
-    const invites = await this.inviteRepo.createMany(inviteData);
-    await this.activation.record(chapterId, 'activation-first-invite-created', {
-      batch_size: invites.length,
-    });
-    return invites;
-  }
-
   /**
    * Create one invite token per email address and send each an emailed join
    * link. Same gating as `create`/`createBatch` — no billing check here; the
