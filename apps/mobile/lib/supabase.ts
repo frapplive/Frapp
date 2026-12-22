@@ -58,8 +58,8 @@ async function readStoredChunks(key: string): Promise<string | null> {
  * moment a write starts. supabase-js holds no lock, so a phone reopening with
  * an expired token has its refresh saving the new session while its screen
  * asks for one. Read from the chunks, a save in progress looks like "no
- * session", and the whole screen's requests went out with no token
- * (FRAPP-API-E, 2026-12-22, #8725). A key not written yet reads from storage.
+ * session", and those requests went out with no token: the likely cause of
+ * FRAPP-API-E on 2026-12-22 (#8725). A key not written yet reads from storage.
  */
 const latest = new Map<string, string | null>();
 

@@ -450,11 +450,13 @@ describe("AuthSessionProvider — cold start offline (#5935)", () => {
   };
   const offline = () => new AuthRetryableFetchError("Failed to fetch", 0);
 
-  async function storeSession(session: unknown = STORED) {
-    await sessionStorageAdapter.setItem(
-      "sb-test-auth-token",
-      JSON.stringify(session),
-    );
+  /**
+   * Left by an earlier launch: written to the keychain itself, because the
+   * adapter answers from memory for a session this process saved.
+   */
+  function storeSession(session: unknown = STORED) {
+    mockState.secureStore.set("sb-test-auth-token", "1");
+    mockState.secureStore.set("sb-test-auth-token.0", JSON.stringify(session));
   }
 
   function emit(event: string, session: typeof STORED | null) {
@@ -464,7 +466,7 @@ describe("AuthSessionProvider — cold start offline (#5935)", () => {
   }
 
   it("keeps the stored session when the refresh fails for want of a network", async () => {
-    await storeSession();
+    storeSession();
     mockState.initialError = offline();
 
     const { result } = renderHook(() => useAuthSession(), { wrapper });
@@ -483,7 +485,7 @@ describe("AuthSessionProvider — cold start offline (#5935)", () => {
   });
 
   it("still signs out when Auth refuses the refresh token, whatever is stored", async () => {
-    await storeSession();
+    storeSession();
     mockState.secureStore.set(AUTH_TOKEN_STORAGE_KEY, TOKEN_1);
     mockState.initialError = new AuthApiError(
       "Invalid Refresh Token: Refresh Token Not Found",
@@ -498,7 +500,7 @@ describe("AuthSessionProvider — cold start offline (#5935)", () => {
 
   it("signs out when the network failed and nothing usable is stored", async () => {
     // No refresh token: a session that could never be refreshed.
-    await storeSession({ ...STORED, refresh_token: "" });
+    storeSession({ ...STORED, refresh_token: "" });
     mockState.initialError = offline();
 
     const { result } = renderHook(() => useAuthSession(), { wrapper });
@@ -506,7 +508,7 @@ describe("AuthSessionProvider — cold start offline (#5935)", () => {
   });
 
   it("lets an auth event that lands during the stored read win", async () => {
-    await storeSession();
+    storeSession();
     mockState.initialError = offline();
     // The read is held until the event below has landed.
     let release!: () => void;
@@ -534,7 +536,7 @@ describe("AuthSessionProvider — cold start offline (#5935)", () => {
   });
 
   it("doesn't hold the launch on a slow refresh: the stored session stands in, then the answer wins", async () => {
-    await storeSession();
+    storeSession();
     let answer!: (value: unknown) => void;
     const client = vi.mocked(getSupabaseClient)();
     vi.mocked(client!.auth.getSession).mockImplementationOnce(
@@ -559,7 +561,7 @@ describe("AuthSessionProvider — cold start offline (#5935)", () => {
   });
 
   it("brings back a read held for the lapsed token once the refreshed one arrives", async () => {
-    await storeSession();
+    storeSession();
     mockState.initialError = offline();
     const { result } = renderHook(() => useAuthSession(), { wrapper });
     await waitFor(() => expect(result.current.status).toBe("authenticated"));
