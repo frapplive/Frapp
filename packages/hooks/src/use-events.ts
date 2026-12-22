@@ -170,7 +170,7 @@ export function useCreateEvent() {
         })
         .catch((thrown: unknown) => {
           if (isRequestTimeout(thrown)) {
-            throw new Error(EVENT_CREATE_UNCONFIRMED);
+            throw new Error(EVENT_CREATE_UNCONFIRMED, { cause: thrown });
           }
           throw thrown;
         });
@@ -180,7 +180,7 @@ export function useCreateEvent() {
         (LOST_ANSWER_STATUSES.has(response.status) ||
           serverMessageOf(error) === null)
       ) {
-        throw new Error(EVENT_CREATE_UNCONFIRMED);
+        throw new Error(EVENT_CREATE_UNCONFIRMED, { cause: error });
       }
       if (error) throw error;
       return data;
