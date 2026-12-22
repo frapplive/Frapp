@@ -8,6 +8,8 @@ measured triggers fire. The owner took the decisions below on 2026-09-23, in two
 round chose Cloud Run immediately. The owner then asked for a slower rethink, because the cost was
 hard to justify at current scale, and the second round replaced that choice. This record keeps both,
 because the reasons for the reversal are the part a later reader would otherwise re-argue.
+*(Changed 2026-12-21 by Paul, #7333: staging is being retired for a beta ring on production, so
+production no longer waits for staging to verify a commit, #8663.)*
 
 Work is tracked in the v1.0 GA umbrella epic **#2523**, and delivery specifically in **#2504**. The
 trigger-gated hosting move is **#2524**. The evidence is twelve research digests posted as comments
