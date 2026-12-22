@@ -30,7 +30,7 @@ Staging takes the same commands as production, so try a change to the seed there
 
 Seeding production is the owner's decision each time.
 
-**Use the workflow.** Deploy production seeds the chapter by itself on a run that makes an iPhone store build. At any other time, run **Actions → App Review seed → Run workflow** on `main`, and approve the `production` environment. Don't start it while a store-build deploy is running.
+**Use the workflow.** Deploy production seeds the chapter by itself on a run that makes an iPhone store build. At any other time, run **Actions → App Review seed → Run workflow** on `main`, and approve it. Don't start it while a store-build deploy is running.
 
 - **Seed on the day you submit, every time.** Event dates count from the day of the seed, and `verify` fails about two days later, once the Chapter Meeting has started.
 - The login is Infisical `prod`'s `APP_REVIEW_EMAIL` and `APP_REVIEW_PASSWORD`. Each run sets the account's password to that value, so it must match App Store Connect → App Review Information → Sign-In Required.

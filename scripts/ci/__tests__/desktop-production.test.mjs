@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { createClock } from "../lib/polling.mjs";
-import { outdated, ship, signingUnderWay, waitForJob } from "../desktop-production.mjs";
+import { outdated, ship, signingUnderWay } from "../desktop-production.mjs";
 
 const FP = "0123456789abcdef";
 const feed = (version) => `version: ${version}\npath: x\n`;
@@ -40,9 +39,6 @@ const ENV = {
   GITHUB_REPOSITORY: "o/r",
   GITHUB_REPOSITORY_ID: "7",
   GITHUB_TOKEN: "t",
-  RUN_ID: "1",
-  RUN_ATTEMPT: "1",
-  DEPLOY_JOB: "Migrate, then ship Render + Vercel",
   DESKTOP_BUCKET: "b",
   CLOUD_RUN_PROVIDER: "p",
   CLOUD_RUN_DEPLOYER: "d",
@@ -61,7 +57,6 @@ function deps(over = {}) {
       env: ENV,
       log: () => {},
       fingerprint: () => FP,
-      wait: async () => ({ status: "success", message: "ok" }),
       signIn: async () => "token",
       makeGcloud: () => bucket({}),
       find: async ({ name }) => ({ name, workflow_run: { id: 9 } }),
@@ -78,12 +73,6 @@ function deps(over = {}) {
     },
   };
 }
-
-test("a failed deploy releases nothing", async () => {
-  const { options, published } = deps({ wait: async () => ({ status: "failure", message: "deploy ended failure" }) });
-  assert.equal(await ship(options), 1);
-  assert.deepEqual(published, []);
-});
 
 test("a changed wrapper is published from its kept signed build, to beta and latest", async () => {
   const { options, published, fetched } = deps();
@@ -165,31 +154,6 @@ test("signing is under way while a Desktop release, or the staging deploy before
     signingUnderWay({ repo: "o/r", token: "t", fetchImpl: async () => new Response("no", { status: 404 }) }),
     /GitHub answered 404/,
   );
-});
-
-test("waiting for the deploy reads this run's jobs by name, a called job's included", async () => {
-  const pages = [
-    { jobs: [{ name: "Migrate, then ship Render + Vercel / deploy", status: "waiting" }] },
-    { jobs: [{ name: "Migrate, then ship Render + Vercel / deploy", status: "completed", conclusion: "success" }, { name: "other", status: "in_progress" }] },
-  ];
-  let i = 0;
-  const fetchImpl = async () => new Response(JSON.stringify(pages[Math.min(i++, pages.length - 1)]), { status: 200 });
-  let now = 0;
-  const clock = createClock({ now: () => now, sleep: async (ms) => (now += ms) });
-  const ok = await waitForJob({ token: "t", repo: "o/r", runId: 1, attempt: 1, jobName: ENV.DEPLOY_JOB, fetchImpl, clock, logger: {} });
-  assert.equal(ok.status, "success");
-  const failed = await waitForJob({
-    token: "t",
-    repo: "o/r",
-    runId: 1,
-    attempt: 1,
-    jobName: ENV.DEPLOY_JOB,
-    fetchImpl: async () => new Response(JSON.stringify({ jobs: [{ name: `${ENV.DEPLOY_JOB} / deploy`, status: "completed", conclusion: "failure" }] })),
-    clock,
-    logger: {},
-  });
-  assert.equal(failed.status, "failure");
-  assert.match(failed.message, /ended failure/);
 });
 
 // Production's latest offers 0.1.2900 of another wrapper on every OS.

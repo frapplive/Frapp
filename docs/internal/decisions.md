@@ -75,6 +75,13 @@ Hosted sessions may carry provider credentials and sandbox vars ([`AGENT_CREDENT
 
 App secrets live in Infisical (project ID in `.infisical.json`), listed in [`ENV_REFERENCE.md`](environment/ENV_REFERENCE.md) (there is no `.env.example`) and [`SECRETS_MANAGEMENT.md`](environment/SECRETS_MANAGEMENT.md). Names carry no `_STAGING` / `_PRODUCTION` suffix; values differ per environment. **An app secret that reaches Google Cloud or Vercel is changed in Infisical, never on the platform:** Infisical's syncs push it there ([`SECRETS_MANAGEMENT.md` § 5](environment/SECRETS_MANAGEMENT.md#5-configure-secret-syncs) owns which environment reaches which platform), so never tell anyone to edit such a value in Secret Manager or Vercel. A wrong or rejected value there means Infisical holds a wrong value, the provider revoked the credential (a rotation starts at the provider, then Infisical), or the sync failed. Fix it at that source, check the sync, then redeploy: a running service, and any inlined `NEXT_PUBLIC_*` value, keeps the old value until the next deploy. `SECRETS_MANAGEMENT.md`'s own exceptions stand: deleting Vercel rows a deleted sync left behind (§ 5, #834), and [§ Infisical Down](environment/SECRETS_MANAGEMENT.md#infisical-down). GitHub environment secrets and mobile EAS values don't live in Infisical at all ([`ENV_REFERENCE.md`](environment/ENV_REFERENCE.md)). No placeholder secrets in CI. Local runs use the `dev` environment, with real Stripe test-mode keys and the real Sentry DSN.
 
+## Production deploys
+
+Short form: [AGENTS.md § Branch model](../../AGENTS.md#branch-model).
+
+- 2026-12-21, Paul ([#7341](https://github.com/frapplive/Frapp/issues/7341)): "all changes roll out on PR merge and beta workflow deploys". While the `PRODUCTION_AUTO_DEPLOY` variable is `on`, a merge deploys production with no click. The click stays on a deploy a person starts. The variable is Paul's.
+  - Replaces: production deploys only when Paul dispatches and approves one (ADR-19).
+
 ## The tracker
 
 Short form: [AGENTS.md § Work tracking](../../AGENTS.md#work-tracking).

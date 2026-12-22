@@ -30,7 +30,7 @@ Repo docs, skills and scripts must not narrow, replace or route around that.
 - `gh auth status` says the token in `GH_TOKEN` is invalid. That is expected. Sessions carry no GitHub token, and the proxy signs `gh api` itself.
 - `search/issues` needs both `repo:frapplive/Frapp` and `is:issue` or `is:pull-request` in the query, or it answers 422.
 - To read an issue body you will rewrite, use [the direct REST read](github-pm.md#the-direct-rest-read-ground-truth-for-a-raw-body).
-- Judge repo settings (branch protection, rulesets, environments) by what they do. A production run waiting for approval shows the reviewer rule is on, and a pull request's checks on a `gh-readonly-queue/main/...` ref show the queue is on. When only the setting itself will do, ask Paul, or file it for him per [`file-follow-up`](../../.claude/skills/file-follow-up/SKILL.md).
+- Judge repo settings (branch protection, rulesets, environments) by what they do. A by-hand production run waiting at its `approve` job shows the reviewer rule on `promote` is on, and a pull request's checks on a `gh-readonly-queue/main/...` ref show the queue is on. When only the setting itself will do, ask Paul, or file it for him per [`file-follow-up`](../../.claude/skills/file-follow-up/SKILL.md).
 - A session runs no form of `npm run configure:branch-protection`, `:verify` included. Applying it is a person's step, with their own admin token on a laptop.
 
 A session never:
@@ -58,12 +58,12 @@ It says nothing about the repository's settings or a token's scopes, so don't as
 | Composite actions | Read [`.github/actions/README.md`](../../.github/actions/README.md) before you add or move a `uses: ./.github/actions/...` step. A local action loads from whatever commit is checked out at that moment. |
 | Release tags | `release.yml` tags the commit after a deploy, so a `vX.Y.Z` tag names something that was live. GitHub refuses the Actions token, or an App without the Workflows permission, a tag or branch whose commit has different `.github/workflows` from `main`. That is why the tag uses `RELEASE_GITHUB_TOKEN`, a person's token with **Contents and Workflows**, read and write. With Contents alone it is refused too. Don't widen the App instead. |
 | Deploy on merge | `deploy-on-merge.yml` starts Deploy production for the newest green commit, only while the repository variable `PRODUCTION_AUTO_DEPLOY` is `on`. Any other value pauses it. Set it to `off` before a phone rollback, or the next merge would replace the rollback. How it picks, waits and retries is the header of `scripts/ci/deploy-on-merge.mjs`. |
-| Tagging failed after a deploy | Production is already updated. Run **Release** again with the same SHA. If that deploy also asked for a store build, use *Re-run failed jobs* on the Deploy production run, which starts the build too. If it stopped on a pull request it couldn't read, pick the `bump` by hand. |
+| Tagging failed after a deploy | Production is already updated. Run **Release** again with the same SHA. If that deploy also asked for a store build, use *Re-run failed jobs* on the Deploy production run, which starts the build too. The App Review seed refuses a re-run, so start that workflow by itself. If it stopped on a pull request it couldn't read, pick the `bump` by hand. |
 | Vercel | Both projects are unlinked from Git on purpose ([ADR-21](../../spec/architecture/adr/adr-21.md)). A push deploys nothing, and every deployment is built and uploaded by a workflow. Never link one again: `production-guardrails.yml` treats a link as the fault. |
 
 ## GitHub environments and bootstrap secrets
 
-Every GitHub secret sits in one of these four environments. All four admit `main` only.
+Every GitHub secret sits in one of these four environments. They and `promote`, which holds no secret, admit `main` only.
 
 | Environment | Reviewers | Secrets | Read by |
 | --- | --- | --- | --- |
@@ -78,7 +78,7 @@ Every GitHub secret sits in one of these four environments. All four admit `main
 | `staging` | None | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `_deploy.yml`, `api-watch.yml`, `db-backup.yml`, `staging-app.yml`, `staging-conformance.yml` |
 | | | `VERCEL_API_KEY` | `_deploy.yml`, `deploy-staging.yml` |
 | | | `STAGING_SMOKE_USER_EMAIL`, `STAGING_SMOKE_USER_PASSWORD` (optional, not set) | `staging-conformance.yml` |
-| `production` | **Required reviewers, on purpose** | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `_deploy.yml`, `deploy-production.yml`, `app-review-seed.yml`, `ring-proof.yml` (temporary) |
+| `production` | **None, on purpose** ([#7341](https://github.com/frapplive/Frapp/issues/7341)) | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `_deploy.yml`, `deploy-production.yml`, `app-review-seed.yml`, `ring-proof.yml` (temporary) |
 | | | `VERCEL_API_KEY` | `_deploy.yml`, `ring-proof.yml` (temporary) |
 | `production-backup` | **None, on purpose** | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `db-backup.yml` |
 
@@ -86,14 +86,13 @@ Everything else a workflow needs, such as `SUPABASE_ACCESS_TOKEN`, comes from In
 Infisical's slug for production is `prod`, not `production`.
 How to set or fix the pair: [`SECRETS_MANAGEMENT.md` § 6](../internal/environment/SECRETS_MANAGEMENT.md#6-configure-github).
 
-**The approval on `production` is the only human gate before a deploy ships.**
-It does pause jobs: a one-migration run once waited 29m52s for the click.
+**A run a person starts against production waits for the owner's click, in the `promote` environment.** Its required reviewer is the owner. Deploy production, Desktop release, App Review seed and Ring proof each have one small `approve` job there. A deploy that Deploy on merge started asks nobody, because merging was the approval (Paul, 2026-12-21, #7341).
 
-- Never name `production` in a scheduled job. It would wait for a person every time and check nothing. Use `automation`, or `production-backup` for the backup.
-- Never add a reviewer or a wait timer to `automation` or `production-backup`, for the same reason. On `production-backup` it would stop the nightly backup.
-- Keep the whole ship in one job. Each extra stage that names `production` can cost another click.
-- Any other job in `deploy-production.yml` that names `production` needs only `validate`, and has no `concurrency` group. Then it reaches the gate with the deploy, and one click approves both. A job that arrives later asks again.
-- Don't put `environment: production` on `validate`. A mistyped commit should fail before anyone is asked to approve.
+- Never add a reviewer to `production`, because every merge's deploy would then wait for a person. Never add one, or a wait timer, to `automation` or `production-backup` either. On `production-backup` it would stop the nightly backup.
+- A new workflow a person can start against production needs the `approve` job before anything that names `production`. `deploy-production-fence.test.mjs` fails without it. The run also stops if `promote` has no reviewer, because GitHub creates a missing environment with no protection.
+- Never name `production` in a scheduled job. Use `automation`, or `production-backup` for the backup.
+- A production deploy can't be re-run, because re-running one job would skip the click. Dispatch it again with the same commit.
+- Don't put an environment on `validate`. A mistyped commit should fail before anyone is asked to approve.
 - A job that isn't a deploy sets `deployment: false`, because the console reads deployment records to say what production runs.
 - Google Cloud trusts a job by the environment it names, so a job can need one even when it reads no secret. `console-deploy.yml` names a fifth environment, `console`, only for that. It holds no secret, and Google refuses its sign-in from any branch but `main`.
 
@@ -113,7 +112,7 @@ An environment that admits only `main` is what stops that.
 
 [`workflow-secrets-scope.test.mjs`](../../scripts/ci/__tests__/workflow-secrets-scope.test.mjs) checks those three.
 It can't see GitHub's settings, and nothing watches them yet ([#2585](https://github.com/frapplive/Frapp/issues/2585)).
-Someone with admin access can check them on a laptop. The first must print `0`, and each of the four environments above must show `true` for custom policies, with `main` as the only branch in Settings → Environments:
+Someone with admin access can check them on a laptop. The first must print `0`, and each of the four environments above, and `promote`, must show `true` for custom policies, with `main` as the only branch in Settings → Environments:
 
 ```bash
 gh api repos/frapplive/Frapp/actions/secrets --jq .total_count
@@ -199,7 +198,7 @@ What each alert means is in [`alert-routing.md`](../ops/alert-routing.md#automat
 - An alert is found by its exact title, here and in every other script that uses `defineAlert`. Two may not share one, and after a rename the open issue is never closed. For a deploy alert, put the old title in `retiredAlerts`.
 - The production `deploy` job is still called *Migrate, then ship Render + Vercel*. The deploy alert, the dev log and two other scripts look it up by that name, so renaming it breaks them.
 - The script exits 0 even when the deploy failed. The deploy job is already red.
-- A run where the deploy job never ran counts as a failure on staging. On production, a deploy nobody approved is reported and raises nothing.
+- A run where the deploy job never ran counts as a failure on staging. On production, a deploy job GitHub never started is reported and raises nothing.
 
 ## Schema drift detection (`scripts/ci/check-migration-drift.mjs`)
 

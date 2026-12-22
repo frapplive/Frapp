@@ -29,8 +29,8 @@
 #
 # Who calls it: the "App Review seed" workflow (dispatch), and Deploy
 # production's `app-review-seed` job on a run that makes an iPhone store
-# build. Both run in the `production` environment, so the owner's approval of
-# the run is the go.
+# build. A merge's own deploy never makes one, so the owner approved the run
+# either way.
 #
 # Expects, from Infisical `prod`: SUPABASE_PROJECT_REF, SUPABASE_ACCESS_TOKEN,
 # SUPABASE_DB_PASSWORD, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,

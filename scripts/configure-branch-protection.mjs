@@ -13,9 +13,8 @@
  *     Its replacement is `scripts/ci/validate-deploy-sha.mjs`, which asserts
  *     `git merge-base --is-ancestor <sha> origin/main` before any deploy.
  *   * The required approving review was the human gate on promotion. That gate
- *     moved to the `production` GitHub ENVIRONMENT's Required reviewers, where
- *     it fires at the moment of deploy rather than at a PR opened before anyone
- *     knew whether the migration applied.
+ *     moved to the `promote` GitHub ENVIRONMENT's Required reviewers, which pause
+ *     a production deploy a person starts.
  *
  * Note this script does not DELETE protection rules, so removing the
  * `production` branch's rule after deleting the branch is a manual step.
@@ -208,9 +207,8 @@ function buildProtectionPayload(branch) {
       contexts: ALL_REQUIRED_CHECKS,
     },
     enforce_admins: true,
-    // No required approving review on `main`, which is unchanged from before
-    // #1340 — this repo's human gate is the production deploy approval, not the
-    // merge. See docs/ops/github-branch-protection-runbook.md.
+    // No required approving review on `main`, the
+    // owner merges. See docs/ops/github-branch-protection-runbook.md.
     required_pull_request_reviews: null,
     restrictions: null,
     required_linear_history: true,

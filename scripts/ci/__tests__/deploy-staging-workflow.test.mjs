@@ -200,6 +200,7 @@ describe("_deploy.yml: the shared job's interface", () => {
       DEPLOY_SHA: "0123456789abcdef0123456789abcdef01234567",
       DRY_RUN: "false",
       SCOPE: "full",
+      GITHUB_RUN_ATTEMPT: "1",
       HAS_INFISICAL_MACHINE_IDENTITY_ID: "true",
       HAS_INFISICAL_CLIENT_SECRET: "true",
       HAS_VERCEL_API_KEY: "true",

@@ -156,8 +156,8 @@ and it exists for signal quality: `/next` ranks this backlog, and filler buries 
     already served, and nothing when nothing shipped. The summary also says whether web and
     landing uploaded. A failed staging deploy already raises an `incident` (`deploy-staging.yml`'s
     Deploy staging alert), so look there first, and file only a failure no later run has fixed.
-    Production deploys are dispatched by hand, so an old production commit is expected, not a
-    finding. Quote only the error line of a job log, never raw log output.
+    An old production commit is not a finding: while merges deploy by themselves, whatever
+    holds them back raises its own `incident`; otherwise Paul dispatches each deploy. Quote only the error line of a job log, never raw log output.
   - Vercel MCP: `get_runtime_errors` (`since: "7d"`) for `frapp-web` and `frapp-landing`. It
     requires `teamId` (from `list_teams`), and the project ids come from `list_projects`. It is
     the web dashboard's only error signal while the web Sentry DSN is unset (#970). One

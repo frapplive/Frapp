@@ -18,7 +18,7 @@ How each platform is run: [`docs/ops/deployment/`](../../docs/ops/deployment/). 
 Each environment has its own Supabase project, and nothing is shared between them. Never copy production members' data into staging.
 
 - Staging: a green CI run on `main` starts `deploy-staging.yml`.
-- Production: someone starts `deploy-production.yml` with a commit and types `DEPLOY TO PRODUCTION`. It refuses a commit that isn't on `main` with green CI. The `production` environment's required reviewers are the one human gate.
+- Production: `deploy-production.yml` ships one commit, and refuses one that isn't on `main` with green CI. While the repository variable `PRODUCTION_AUTO_DEPLOY` is `on`, each merge starts it and merging is the approval. A person can also start it by typing `DEPLOY TO PRODUCTION`, and that run waits for the owner's click in the `promote` environment (Paul, 2026-12-21, #7341).
 
 There is no `production` branch.
 
@@ -101,6 +101,6 @@ Steps: [`SECRETS_MANAGEMENT.md`](../../docs/internal/environment/SECRETS_MANAGEM
 How to write one: [`CONTRIBUTING.md` § Database Migrations](../../CONTRIBUTING.md#database-migrations).
 
 - Never push a migration to staging or production by hand. Staging's run with the merge, production's with Deploy production. `scripts/run-migration.mjs` by hand is for recovery only ([`drift-and-ordering.md`](../../docs/ops/database/drift-and-ordering.md#--include-all-recovery-only)).
-- Migrations have no approval of their own: approving the deploy approves them (Paul, 2026-12-10).
+- Migrations have no approval of their own (Paul, 2026-12-10). They go with the deploy.
 - The migrated database serves the old API until the new one is live, so a migration must work with both. The deploy stops if the running API can't start on it.
 - Before any migration, the deploy takes a fresh offsite dump, and stops if the dump fails (#8663).
