@@ -103,4 +103,4 @@ How to write one: [`CONTRIBUTING.md` § Database Migrations](../../CONTRIBUTING.
 - Never push a migration to staging or production by hand. Staging's run with the merge, production's with Deploy production. `scripts/run-migration.mjs` by hand is for recovery only ([`drift-and-ordering.md`](../../docs/ops/database/drift-and-ordering.md#--include-all-recovery-only)).
 - Migrations have no approval of their own: approving the deploy approves them (Paul, 2026-12-10).
 - The migrated database serves the old API until the new one is live, so a migration must work with both. The deploy stops if the running API can't start on it.
-- Before a migration that removes or rewrites data, the deploy takes a fresh offsite dump, and stops if the dump fails.
+- Before any migration, the deploy takes a fresh offsite dump, and stops if the dump fails (#8663).

@@ -125,7 +125,7 @@ import { deployerAccessToken } from "./lib/gcp.mjs";
 import { fetchWithRetry } from "./lib/http.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 import { createClock } from "./lib/polling.mjs";
-import { stagingRunSha } from "./resolve-deploy-sha.mjs";
+import { stagingRunSha } from "./lib/staging-run-title.mjs";
 import { SMOKE_RETRY_METHODS, runSmokeChecks } from "./smoke-deployed-api.mjs";
 import { DEFAULT_SENTRY_URL, SENTRY_ORG } from "./verify-sentry-sourcemaps.mjs";
 import { verifyServedCommit } from "./verify-served-commit.mjs";
@@ -502,7 +502,7 @@ function watchMinutes() {
 async function main() {
   const label = process.env.SERVICE_LABEL ?? "API";
   // Production passes its commit; staging passes Deploy staging's run title,
-  // read by the one parser of it (resolve-deploy-sha.mjs).
+  // read by the one parser of it (lib/staging-run-title.mjs).
   const sha = (process.env.DEPLOY_SHA || stagingRunSha({ display_title: process.env.DEPLOY_TITLE }) || "").toLowerCase();
   if (!COMMIT.test(sha)) throw new Error(`Neither DEPLOY_SHA nor DEPLOY_TITLE names a full commit SHA (got "${sha}").`);
   const environment = requireEnv("TARGET_ENVIRONMENT");
