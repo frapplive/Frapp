@@ -33,10 +33,7 @@
  * index.
  */
 
-import {
-  formatRelativeDayTime,
-  localIsoDate,
-} from "@repo/formatting";
+import { formatRelativeDayTime, localIsoDate } from "@repo/formatting";
 import type { TaskFormSeed } from "@repo/chat-core/task-form";
 import {
   cantAskForMoreTime,
@@ -67,10 +64,7 @@ import {
   taskSendBackOpen,
   type LiveTaskPhoto,
 } from "./task-card";
-import {
-  taskAwaitsReview,
-  taskCompletedBy,
-} from "./task-review";
+import { taskAwaitsReview, taskCompletedBy } from "./task-review";
 import type { TaskExtensionSummary } from "./use-task-extensions";
 import type { TaskStatus } from "./use-tasks";
 import { num, records, str } from "./narrow";

@@ -750,7 +750,6 @@ describe("editing from a task row (#5514)", () => {
 });
 
 describe("Mark done (#4635)", () => {
-
   describe("markDoneLabel", () => {
     it("names what the task asks for, in web's words", () => {
       expect(markDoneLabel("Mark done", "none")).toBe("Mark done");
