@@ -240,30 +240,15 @@ export function resolveAuthorAvatar(
 }
 
 /**
- * Two characters to draw in an avatar when no name resolved at all.
- *
- * Callers pass a resolved name through their own `initials()` when there is one
- * — web's and mobile's differ deliberately (see `apps/mobile/lib/chat/
- * display-name.ts`) — and reach for this only in the nameless case. Guarding on
- * `sender_id` is the whole point: it used to be `sender_id.slice(0, 2)`
- * unconditionally, which throws on an imported message.
- */
-export function authorInitialsFallback(author: MessageAuthor): string {
-  if (author.sender_id) return author.sender_id.slice(0, 2).toUpperCase();
-  return "?";
-}
-
-/**
  * Whether a message's author is still waiting on the roster to be named, so
  * a row draws a placeholder rather than an identity built from their id
  * (#6127).
  *
  * Chat paints its last messages from the on-device cache before
  * `GET /v1/members/roster` answers. Until then {@link resolveAuthorLabel} falls
- * through to {@link memberFallbackLabel} and {@link authorInitialsFallback}
- * draws id initials: a fake identity for a second, which a
- * member would take for a person. While this is true a row draws a neutral
- * avatar disc; {@link authorNameAwaitsRoster} says whether its name waits too.
+ * through to {@link memberFallbackLabel}, and the avatar
+ * draws id initials: a fake identity for a second, which a member would take
+ * for a person. While this is true a row draws a neutral avatar disc.
  *
  * True only while `rosterLoading` (`useMemberDisplayNames().rosterLoading`)
  * holds, for a member author (`sender_id` set, not the system actor) the
@@ -282,25 +267,6 @@ export function authorAwaitsRoster(
   if (!rosterLoading) return false;
   if (!author.sender_id || author.sender_id === SYSTEM_SENDER_ID) return false;
   return nameFor(author.sender_id) === null;
-}
-
-/**
- * {@link authorAwaitsRoster} for the author's *name*: the viewer's own row
- * still reads "You" while the roster loads (only its avatar waits), so the
- * name slot draws a placeholder only for someone else. One rule for every
- * name slot (author line, reply quote, thread card, forwarded card), so none
- * drops the viewer clause.
- */
-export function authorNameAwaitsRoster(
-  author: MessageAuthor,
-  nameFor: NameResolver,
-  viewerId: string | null,
-  rosterLoading: boolean,
-): boolean {
-  return (
-    authorAwaitsRoster(author, nameFor, rosterLoading) &&
-    !(viewerId !== null && author.sender_id === viewerId)
-  );
 }
 
 /**

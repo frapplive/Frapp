@@ -76,8 +76,6 @@ export interface PollDraft {
   multiple: boolean;
 }
 
-export const POLL_MULTIPLE_LABEL = "Allow more than one choice";
-
 let nextRowKey = 0;
 function newRow(): PollOptionRow {
   nextRowKey += 1;

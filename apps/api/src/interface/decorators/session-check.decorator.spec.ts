@@ -15,15 +15,11 @@ jest.mock('@repo/chapter-theme', () => ({
   CHAPTER_PALETTE_ENGINE_VERSION: 0,
 }));
 
-import { readdirSync } from 'node:fs';
-import { join } from 'node:path';
 import { RequestMethod } from '@nestjs/common';
 import {
-  GUARDS_METADATA,
-  METHOD_METADATA,
-  PATH_METADATA,
-} from '@nestjs/common/constants';
-import { Reflector } from '@nestjs/core';
+  controllerRoutes,
+  type ControllerRoute,
+} from '#test/helpers/controller-routes';
 import {
   VERIFY_SESSION_LOCALLY_KEY,
   VERIFY_SESSION_LOCALLY_WHEN_KEY,
@@ -73,7 +69,6 @@ const ROSTER = [
   'GET channels/categories/list',
   'GET channels/latest',
   'GET channels/mention-roles',
-  'GET channels/messages/:messageId/reactions',
   // Caller's own per-channel notification level enums; no credentials, signed URLs, account data, or admin records.
   'GET channels/notification-preferences',
   'GET channels/unread',
@@ -138,65 +133,24 @@ const LOCAL_SAFE_BOOTSTRAP_ROUTES: Readonly<
   notifications: 'GET notifications',
 };
 
-interface MarkedRoute {
-  label: string;
-  method: unknown;
-  guards: unknown[];
+interface MarkedRoute extends ControllerRoute {
   conditional: boolean;
-}
-
-function joinPath(base: unknown, path: unknown): string {
-  return [base, path]
-    .map((part) => (typeof part === 'string' ? part : ''))
-    .map((part) => part.replace(/^\/+|\/+$/g, ''))
-    .filter(Boolean)
-    .join('/');
 }
 
 /** Every handler, on every controller in the app, that carries either marker. */
 function markedRoutes(): MarkedRoute[] {
-  const reflector = new Reflector();
-  const dir = join(__dirname, '..', 'controllers');
-  const found: MarkedRoute[] = [];
-  for (const file of readdirSync(dir)) {
-    if (!file.endsWith('.controller.ts')) continue;
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const exported = require(join(dir, file)) as Record<string, unknown>;
-    for (const candidate of Object.values(exported)) {
-      if (typeof candidate !== 'function') continue;
-      const controller = candidate as new (...args: never[]) => unknown;
-      const base: unknown = Reflect.getMetadata(PATH_METADATA, controller);
-      if (base === undefined) continue;
-      const proto = controller.prototype as Record<string, unknown>;
-      for (const name of Object.getOwnPropertyNames(proto)) {
-        const handler = proto[name];
-        if (name === 'constructor' || typeof handler !== 'function') continue;
-        const marked: unknown = Reflect.getMetadata(
-          VERIFY_SESSION_LOCALLY_KEY,
-          handler,
-        );
-        const predicate: unknown = Reflect.getMetadata(
-          VERIFY_SESSION_LOCALLY_WHEN_KEY,
-          handler,
-        );
-        const isUnconditional = marked === true;
-        const isConditional = typeof predicate === 'function';
-        if (!isUnconditional && !isConditional) continue;
-        const method: unknown = Reflect.getMetadata(METHOD_METADATA, handler);
-        const path: unknown = Reflect.getMetadata(PATH_METADATA, handler);
-        found.push({
-          label: `${RequestMethod[method as RequestMethod]} ${joinPath(base, path)}`,
-          method,
-          guards: reflector.getAllAndMerge<unknown[]>(GUARDS_METADATA, [
-            handler as () => unknown,
-            controller,
-          ]),
-          conditional: isConditional && !isUnconditional,
-        });
-      }
-    }
-  }
-  return found;
+  return controllerRoutes().flatMap((route) => {
+    const marked =
+      Reflect.getMetadata(VERIFY_SESSION_LOCALLY_KEY, route.handler) === true;
+    const conditional =
+      typeof Reflect.getMetadata(
+        VERIFY_SESSION_LOCALLY_WHEN_KEY,
+        route.handler,
+      ) === 'function';
+    return marked || conditional
+      ? [{ ...route, conditional: conditional && !marked }]
+      : [];
+  });
 }
 
 describe('@VerifySessionLocally() roster (#5043)', () => {

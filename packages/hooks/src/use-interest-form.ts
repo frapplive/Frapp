@@ -24,8 +24,6 @@ export type InterestFormVerified =
   components["schemas"]["InterestFormVerifiedDto"];
 export type InterestFormSubmission =
   components["schemas"]["SubmitInterestFormDto"];
-export type CandidateFormSubmission =
-  components["schemas"]["CandidateFormSubmissionDto"];
 
 export const interestFormKeys = {
   settings: (chapterId: string | null) =>
@@ -201,7 +199,7 @@ function useCandidateFormDecision(
 /** An `interest_form.*` refusal keeps its sentence through `errorCopy`. */
 function forMembers(error: unknown): unknown {
   const sentence = interestFormRefusal(error);
-  return sentence ? new MemberFacingError(sentence) : error;
+  return sentence ? new MemberFacingError(sentence, { cause: error }) : error;
 }
 
 /**

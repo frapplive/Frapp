@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  collapseSeries,
   eventSeriesKey,
-  eventStartMs,
   isSeriesEvent,
   seriesCadenceLabel,
   seriesCadenceOf,
   ruleTokenLabel,
   seriesHeadOf,
-  seriesMembersOf,
 } from "./event-series";
 
 type Row = {
@@ -18,8 +15,6 @@ type Row = {
   recurrence_rule: string | null;
   parent_event_id: string | null;
 };
-
-const NOW = Date.parse("2026-11-09T12:00:00Z");
 
 function weekly(count: number, firstStart: string): Row[] {
   const first = Date.parse(firstStart);
@@ -51,122 +46,6 @@ describe("eventSeriesKey", () => {
     const rows = weekly(3, "2026-11-15T23:48:00Z");
     expect(seriesHeadOf("head", rows)?.recurrence_rule).toBe("WEEKLY");
     expect(seriesHeadOf("missing", rows)).toBeNull();
-  });
-});
-
-describe("collapseSeries", () => {
-  it("shows a 13-meeting series once, as its next meeting", () => {
-    const rows = weekly(13, "2026-11-15T23:48:00Z");
-    const entries = collapseSeries(rows, NOW);
-    expect(entries).toHaveLength(1);
-    expect(entries[0]!.event.id).toBe("head");
-    expect(entries[0]!.series).toHaveLength(13);
-  });
-
-  it("keeps meetings that already happened as their own rows", () => {
-    // Head two weeks ago, so head and child-1 are past.
-    const rows = weekly(5, "2026-10-26T23:48:00Z");
-    const entries = collapseSeries(rows, NOW);
-    expect(entries.map((e) => e.event.id)).toEqual([
-      "head",
-      "child-1",
-      "child-2",
-    ]);
-    expect(entries[0]!.series).toBeNull();
-    expect(entries[1]!.series).toBeNull();
-    expect(entries[2]!.series?.map((e) => e.id)).toEqual([
-      "child-2",
-      "child-3",
-      "child-4",
-    ]);
-  });
-
-  it("leaves one-time events alone and keeps order", () => {
-    const solo: Row = {
-      id: "solo",
-      name: "Formal",
-      start_time: "2026-11-10T02:00:00Z",
-      recurrence_rule: null,
-      parent_event_id: null,
-    };
-    const rows = [solo, ...weekly(3, "2026-11-15T23:48:00Z")];
-    const entries = collapseSeries(rows, NOW);
-    expect(entries.map((e) => e.event.id)).toEqual(["solo", "head"]);
-    expect(entries[0]!.series).toBeNull();
-  });
-
-  it("picks the soonest occurrence even when the input is unsorted", () => {
-    const rows = weekly(3, "2026-11-15T23:48:00Z").reverse();
-    const entries = collapseSeries(rows, NOW);
-    expect(entries).toHaveLength(1);
-    expect(entries[0]!.event.id).toBe("head");
-  });
-});
-
-describe("all-day and time-TBD series (#6098)", () => {
-  // An all-day meeting's stored time is the saver's midnight, which can be
-  // another day in another zone: here the head's stored time reads as two
-  // days before its own first day, and before now.
-  const allDay = [
-    {
-      id: "head",
-      timing: "all_day",
-      start_date: "2026-11-12",
-      start_time: "2026-11-08T00:00:00Z",
-      recurrence_rule: "WEEKLY",
-      parent_event_id: null,
-    },
-    {
-      id: "child-2",
-      timing: "time_tbd",
-      start_date: "2026-11-26",
-      start_time: "2026-11-18T00:00:00Z",
-      recurrence_rule: null,
-      parent_event_id: "head",
-    },
-    {
-      id: "child-1",
-      timing: "all_day",
-      start_date: "2026-11-19",
-      start_time: "2026-11-19T00:00:00Z",
-      recurrence_rule: null,
-      parent_event_id: "head",
-    },
-  ];
-
-  it("reads a meeting's start at the viewer's midnight of its first day", () => {
-    expect(eventStartMs(allDay[0]!)).toBe(new Date(2026, 10, 12).getTime());
-    expect(eventStartMs({ start_time: "2026-11-08T00:00:00Z" })).toBe(
-      Date.parse("2026-11-08T00:00:00Z"),
-    );
-    expect(eventStartMs({ timing: "all_day", start_date: "soon" })).toBeNull();
-  });
-
-  it("folds the series by its days, not the stored times", () => {
-    const entries = collapseSeries(allDay, NOW);
-    expect(entries).toHaveLength(1);
-    expect(entries[0]!.event.id).toBe("head");
-    expect(entries[0]!.series?.map((e) => e.id)).toEqual([
-      "head",
-      "child-1",
-      "child-2",
-    ]);
-  });
-
-  it("lists the same upcoming meetings an open series shows", () => {
-    expect(seriesMembersOf("head", allDay, NOW).map((e) => e.id)).toEqual([
-      "head",
-      "child-1",
-      "child-2",
-    ]);
-    // A week on, the head has happened.
-    const weekOn = new Date(2026, 10, 15).getTime();
-    expect(seriesMembersOf("head", allDay, weekOn).map((e) => e.id)).toEqual([
-      "child-1",
-      "child-2",
-    ]);
-    expect(seriesMembersOf(null, allDay, NOW)).toEqual([]);
-    expect(seriesMembersOf("missing", allDay, NOW)).toEqual([]);
   });
 });
 

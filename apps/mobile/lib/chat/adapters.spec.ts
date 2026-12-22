@@ -1,11 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { browserNetworkState } from "@repo/chat-core/adapters";
 import { createAsyncStorageKeyValueStore } from "./key-value-store";
-import {
-  createExpoNetworkState,
-  createMonitorNetworkState,
-  isOfflineFromExpoState,
-} from "./network-state";
+import { createMonitorNetworkState } from "./network-state";
 import {
   createAsyncStorageOutboxStore,
   draftKey,
@@ -60,75 +56,6 @@ describe("the browser NetworkState is wrong on React Native", () => {
         writable: true,
       });
     }
-  });
-});
-
-describe("createExpoNetworkState", () => {
-  it("treats a definite negative on either field as offline", () => {
-    expect(isOfflineFromExpoState({ isConnected: false })).toBe(true);
-    expect(
-      isOfflineFromExpoState({ isConnected: true, isInternetReachable: false }),
-    ).toBe(true);
-  });
-
-  it("treats unknown as online, per the port contract", () => {
-    expect(isOfflineFromExpoState({})).toBe(false);
-    expect(isOfflineFromExpoState({ isConnected: true })).toBe(false);
-  });
-
-  it("primes from the platform and reports it synchronously", async () => {
-    const net = createExpoNetworkState({
-      getState: vi.fn().mockResolvedValue({ isConnected: false }),
-      addListener: vi.fn(() => ({ remove: vi.fn() })),
-    });
-
-    expect(net.isOffline()).toBe(false); // optimistic before priming
-    await net.prime();
-    expect(net.isOffline()).toBe(true);
-  });
-
-  it("stays online when priming throws", async () => {
-    const net = createExpoNetworkState({
-      getState: vi.fn().mockRejectedValue(new Error("no native module")),
-      addListener: vi.fn(() => ({ remove: vi.fn() })),
-    });
-
-    await net.prime();
-    // A false "offline" would strand sends in the outbox, so unknown is online.
-    expect(net.isOffline()).toBe(false);
-  });
-
-  it("emits online=true on recovery and suppresses duplicate transitions", async () => {
-    let emit: (s: { isConnected: boolean }) => void = () => {};
-    const net = createExpoNetworkState({
-      getState: vi.fn().mockResolvedValue({ isConnected: false }),
-      addListener: vi.fn((cb: (s: { isConnected: boolean }) => void) => {
-        emit = cb;
-        return { remove: vi.fn() };
-      }),
-    });
-    await net.prime();
-
-    const seen: boolean[] = [];
-    net.subscribe((online) => seen.push(online));
-
-    emit({ isConnected: false }); // no change — must not fire
-    emit({ isConnected: true });
-    emit({ isConnected: true }); // still no change
-
-    expect(seen).toEqual([true]);
-    expect(net.isOffline()).toBe(false);
-  });
-
-  it("unsubscribes through the returned disposer", () => {
-    const remove = vi.fn();
-    const net = createExpoNetworkState({
-      getState: vi.fn().mockResolvedValue({}),
-      addListener: vi.fn(() => ({ remove })),
-    });
-
-    net.subscribe(() => {})();
-    expect(remove).toHaveBeenCalledTimes(1);
   });
 });
 

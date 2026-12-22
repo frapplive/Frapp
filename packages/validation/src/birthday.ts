@@ -119,12 +119,6 @@ export function birthdayDraftProblem(
   return null;
 }
 
-/** "March 4". The year is never part of it: no surface shows it. */
-export function formatBirthday(month: number, day: number): string {
-  const name = BIRTHDAY_MONTH_NAMES[month - 1];
-  return name ? `${name} ${day}` : "";
-}
-
 /**
  * The day a birthday falls on in `year`, as `{ month, day }`. A 29 February
  * birthday falls on 28 February outside leap years, the day Facebook and most

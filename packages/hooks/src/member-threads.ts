@@ -53,19 +53,3 @@ export function useSidebarThreads(): ReadonlyMap<string, MemberThread[]> {
     [query.data, query.dataUpdatedAt],
   );
 }
-
-/**
- * How many listed threads have replies new to the viewer. Legacy web only;
- * goes with it in the sweep (#6461).
- */
-export function unreadThreadCount(
-  threads: readonly Pick<MemberThread, "unread_count">[] | undefined,
-): number {
-  return (threads ?? []).filter((thread) => thread.unread_count > 0).length;
-}
-
-/** The copy legacy web's All threads popover shows; goes in the sweep (#6461). */
-export const ALL_THREADS_TITLE = "Threads";
-export const ALL_THREADS_EMPTY =
-  "No threads yet. Threads you start, reply in or are mentioned in show up here.";
-export const ALL_THREADS_ERROR = "Couldn't load your threads.";

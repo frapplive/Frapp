@@ -112,32 +112,6 @@ export function sameMinutesDraft(
 }
 
 /**
- * Whether a Coming up row has words and no day. A save drops it (Coming up
- * is days), so Done and Post stop and say so rather than lose it.
- */
-export function minutesDatesMissingDay(content: MeetingContent): boolean {
-  return content.dates.some(
-    (item) => item.text.trim().length > 0 && item.date.length === 0,
-  );
-}
-
-/**
- * The agenda items the Tabled section offers as one-tap chips (#5534): each
- * with words that isn't tabled already.
- */
-export function minutesTablingOffers(
-  agenda: readonly EventAgendaItem[],
-  tabled: readonly MeetingTabledItem[],
-): EventAgendaItem[] {
-  const tabledWords = new Set(tabled.map((item) => agendaMatterKey(item.text)));
-  return agenda.filter(
-    (item) =>
-      item.text.trim().length > 0 &&
-      !tabledWords.has(agendaMatterKey(item.text)),
-  );
-}
-
-/**
  * The Tabled row a chip adds. One carried from an earlier Tabled list keeps
  * its first meeting and counts once more.
  */
@@ -193,22 +167,6 @@ export function withAgendaTabled(
     }
   }
   return out;
-}
-
-/**
- * The note under a Tabled row in the minutes editor, on both apps: where it
- * was first tabled, and that the agenda's mark keeps it (#6478). `null`
- * when there is neither.
- */
-export function meetingTabledNote(
-  item: MeetingTabledItem,
-  fromLabel: string | null,
-): string | null {
-  const parts = [
-    fromLabel,
-    item.agenda_item_id ? MINUTES_EDITOR_COPY.tabled.markedOnAgenda : null,
-  ].filter((part): part is string => Boolean(part));
-  return parts.length > 0 ? parts.join(" · ") : null;
 }
 
 /** A vote count as typed: a whole number from 0 to the most a chapter seats. */

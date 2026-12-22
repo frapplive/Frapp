@@ -28,15 +28,11 @@ export {
   CHAPTER_PALETTE_ENGINE_VERSION,
   LEGACY_FILL_SURFACES,
   NEW_SURFACES,
-  type ChapterAccentRoles,
-  type ChapterAccentVars,
   type ChapterPalette,
   type DeriveChapterPaletteResult,
   type PaletteContrastCheck,
-  // The legacy key bridge (`./accent-vars.ts` says until when).
   legacyAccentSemanticVars,
   withLegacyPaletteKeys,
-  type LegacyPaletteKeys,
 } from "./engine.js";
 
 // The stress seeds the contrast suites measure; nothing that ships reads it.

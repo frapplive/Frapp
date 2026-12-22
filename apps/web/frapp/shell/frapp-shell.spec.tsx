@@ -38,6 +38,7 @@ vi.mock("../ask/ask-panel", () => ({
   ),
 }));
 vi.mock("../ui/window", () => ({ Window: pass }));
+vi.mock("./keep-frame", () => ({ KeepFrame: () => null }));
 vi.mock("./bell", () => ({ Bell: () => null }));
 vi.mock("./find-dialog", () => ({
   FindDialog: ({

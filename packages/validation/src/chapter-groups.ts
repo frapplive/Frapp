@@ -72,47 +72,6 @@ export function groupKindOpensChannels(kind: string): boolean {
 }
 
 /**
- * The form majors match on, as `chapter_major_key` folds it in the
- * database: trimmed, each run of whitespace one space, lower case. `""` for
- * no major. "mechE" and " MechE " are the same major; "MechE" and
- * "Mechanical Engineering" are not.
- */
-export function majorGroupKey(major: string | null | undefined): string {
-  return (major ?? "").replace(/\s+/g, " ").trim().toLowerCase();
-}
-
-/**
- * The chapter's majors to suggest under the profile's Major field (#5778),
- * so a member picks an existing one rather than make a near twin: those
- * containing what is typed (any case), ones starting with it first, then
- * alphabetical. Nothing once the field already holds one of them exactly,
- * and at most `limit`.
- */
-export function majorSuggestions(
-  majors: readonly string[],
-  typed: string,
-  limit = 6,
-): string[] {
-  const query = majorGroupKey(typed);
-  const seen = new Set<string>();
-  const unique = majors.filter((major) => {
-    const key = majorGroupKey(major);
-    if (!key || seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-  if (query && seen.has(query)) return [];
-  return unique
-    .filter((major) => majorGroupKey(major).includes(query))
-    .sort((a, b) => {
-      const aStarts = majorGroupKey(a).startsWith(query) ? 0 : 1;
-      const bStarts = majorGroupKey(b).startsWith(query) ? 0 : 1;
-      return aStarts - bStarts || a.localeCompare(b);
-    })
-    .slice(0, limit);
-}
-
-/**
  * The standings a class-year group also goes by (#5786), most senior first.
  * `@Seniors` reaches the same members as the class year it stands for.
  */
@@ -154,18 +113,4 @@ export function classStanding(
 ): ClassStanding | null {
   if (classYear == null || !Number.isInteger(classYear)) return null;
   return CLASS_STANDINGS[classYear - seniorClassYear(now)] ?? null;
-}
-
-/**
- * A graduation year as a member's profile shows it (#6290): "Class of 2029",
- * led by its standing while it has one, "Sophomores · Class of 2029"
- * (in 2026-27).
- */
-export function classYearLabel(
-  classYear: number,
-  now: Date = new Date(),
-): string {
-  const standing = classStanding(classYear, now);
-  const name = `Class of ${classYear}`;
-  return standing ? `${standing} · ${name}` : name;
 }

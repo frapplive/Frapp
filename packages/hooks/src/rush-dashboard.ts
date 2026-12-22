@@ -1,9 +1,7 @@
 import {
-  formatRushRatingAverage,
   isRushCandidateStale,
   isRushFollowUpDue,
   isRushWorkOpen,
-  RUSH_BID_WAITING_TO_CONFIRM,
   type RushStageCategory,
 } from "@repo/validation";
 import { rushBidWaiting } from "./rush-bids";
@@ -185,58 +183,6 @@ function rank(
     .slice(0, RUSH_DASHBOARD_TOP);
 }
 
-/** One number on the dashboard's top row. */
-export interface RushDashboardStat {
-  key: "open" | "needsFollowUp" | "followUpsDue" | "mine" | "bidsOut";
-  label: string;
-  value: number;
-}
-
-/**
- * The top row's numbers, in the order and words both apps show. "Yours" only
- * for a viewer who can own prospects (`rush:add`), who otherwise owns none.
- */
-export function rushDashboardStats(
-  dashboard: RushDashboard,
-  options: { canOwn: boolean },
-): RushDashboardStat[] {
-  const stats: RushDashboardStat[] = [
-    { key: "open", label: "Open prospects", value: dashboard.open },
-    {
-      key: "needsFollowUp",
-      label: "Need follow-up",
-      value: dashboard.needsFollowUp,
-    },
-    {
-      key: "followUpsDue",
-      label: "Follow-ups due",
-      value: dashboard.followUpsDue,
-    },
-    { key: "bidsOut", label: "Bids out", value: dashboard.bids.out },
-  ];
-  if (options.canOwn) {
-    stats.splice(1, 0, { key: "mine", label: "Yours", value: dashboard.mine });
-  }
-  return stats;
-}
-
-/**
- * The Bids section's rows, in order: extended, then where they stand. Rows at
- * zero stay, so a chair reads "Accepted 0" rather than wondering.
- */
-export function rushDashboardBidRows(
-  bids: RushDashboardBids,
-): { key: keyof RushDashboardBids; label: string; value: number }[] {
-  return [
-    { key: "extended", label: "Extended", value: bids.extended },
-    { key: "out", label: "Out", value: bids.out },
-    { key: "waiting", label: RUSH_BID_WAITING_TO_CONFIRM, value: bids.waiting },
-    { key: "accepted", label: "Accepted", value: bids.accepted },
-    { key: "declined", label: "Declined", value: bids.declined },
-    { key: "expired", label: "Expired", value: bids.expired },
-  ];
-}
-
 /** The dashboard's section titles, shared by both apps. */
 export const RUSH_DASHBOARD_TITLES = {
   funnel: "By stage",
@@ -244,19 +190,6 @@ export const RUSH_DASHBOARD_TITLES = {
   topRated: "Top rated",
   mostVotes: "Most votes",
 } as const;
-
-/** "4.5 from 2 ratings", "3 votes": a ranked row's fact. */
-export function rushRankedFact(
-  row: RushRankedProspect,
-  kind: "rating" | "votes",
-): string {
-  if (kind === "votes") {
-    return `${row.value} ${row.value === 1 ? "vote" : "votes"}`;
-  }
-  return `${formatRushRatingAverage(row.value)} from ${row.count} ${
-    row.count === 1 ? "rating" : "ratings"
-  }`;
-}
 
 /** One tile on the new look's Summary (R14Summary). */
 export interface RushSummaryStat {
@@ -268,9 +201,7 @@ export interface RushSummaryStat {
 /**
  * The new look's Summary tiles (R14Summary), in its order and words, for web
  * and the phone alike. R14Summary says "Due today"; the count is every
- * follow-up due today or earlier, so it says "Follow-ups due", as the legacy
- * summary does. `rushDashboardStats` stays the legacy screens' until the
- * sweep.
+ * follow-up due today or earlier, so it says "Follow-ups due".
  */
 export function rushSummaryStats(dashboard: RushDashboard): RushSummaryStat[] {
   return [

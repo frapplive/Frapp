@@ -1,4 +1,3 @@
-import { MemberFacingError } from "@repo/hooks/error-copy";
 import * as Location from "expo-location";
 
 /**
@@ -137,56 +136,4 @@ export async function readForegroundFix(
         lng: position.coords.longitude,
         accuracy_meters,
       };
-}
-
-/**
- * Permission-then-fix, throwing the caller's own copy on refusal.
- *
- * The message is a parameter rather than a constant because the two callers owe
- * the member different explanations — `writing.md` §Errors asks for what failed,
- * why, and what to do next, and "why" is check-in for one and the zone check for
- * the other.
- */
-const LOCATION_UNAVAILABLE =
-  "Couldn't find your location. Turn on location services and try again.";
-
-export async function requireForegroundFix(
-  deniedMessage: string,
-  precision: FixPrecision = "balanced",
-  timeoutMs?: number,
-): Promise<LocationFix> {
-  const permission = await requestForegroundPermission();
-  if (!permission.granted) throw new MemberFacingError(deniedMessage);
-  try {
-    return await readForegroundFix(precision, timeoutMs);
-  } catch {
-    // Location services off, or no fix in time: the platform's own error
-    // names neither, and the member's fix is the same for both.
-    throw new MemberFacingError(LOCATION_UNAVAILABLE);
-  }
-}
-
-/**
- * A fix if the phone will give one, without insisting: prompts for While-Using
- * permission the first time, and resolves to `null` when it is refused or no
- * fix comes. For checks the server decides on its own (the QR screen's
- * distance check, #4532): the member's scan still goes, and the server says
- * whether a location was needed.
- */
-export async function tryForegroundFix(
-  precision: FixPrecision = "balanced",
-  timeoutMs?: number,
-): Promise<{ fix: LocationFix | null; permission: ForegroundPermission }> {
-  let permission: ForegroundPermission;
-  try {
-    permission = await requestForegroundPermission();
-  } catch {
-    return { fix: null, permission: { granted: false, canAskAgain: false } };
-  }
-  if (!permission.granted) return { fix: null, permission };
-  try {
-    return { fix: await readForegroundFix(precision, timeoutMs), permission };
-  } catch {
-    return { fix: null, permission };
-  }
 }

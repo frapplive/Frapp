@@ -416,25 +416,6 @@ function heldOnPhone(local: RecorderState): boolean {
   );
 }
 
-/**
- * Whether the recorder is busy with this meeting: recording, paused, saving,
- * uploading, holding an unsent file, or the server transcribing. The minutes
- * screen holds Draft minutes and Post back meanwhile, so the recorder is the
- * one thing on it.
- */
-export function recorderBusy(
-  meetingId: string,
-  local: RecorderState,
-  server: Pick<ServerRecording, "status"> | null,
-): boolean {
-  if (local.phase !== "idle" && local.subject.meetingId === meetingId) {
-    // A recording kept on the phone for a week to listen back to never
-    // holds up posting the minutes (#5289).
-    return !(local.phase === "kept" && local.subject.keepOnPhone);
-  }
-  return server?.status === "uploading" || server?.status === "transcribing";
-}
-
 /** What the bar over every other screen says, or null when it has nothing to. */
 export function recordingBarView(
   local: RecorderState,

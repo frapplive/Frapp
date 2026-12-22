@@ -21,7 +21,8 @@
 // refused when different). The child env drops every inherited `EXPO_PUBLIC_*` and `EAS_BUILD_*`
 // variable, adds the profile's eas.json `env`, then that EAS environment's own `EXPO_PUBLIC_*`
 // variables, and sets `FRAPP_EAS_UPDATE_PROFILE`, which app.config.js reads as the profile for
-// its public-value fences, plus `FRAPP_EAS_UPDATE_GIT_SHA` for `extra.gitSha`.
+// its public-value fences, plus `FRAPP_EAS_UPDATE_GIT_SHA` for `extra.gitSha` and
+// `EXPO_PUBLIC_RELEASE_VERSION`, which the foot of Settings shows.
 //
 // The EAS variables are pulled first (`eas env:pull`, Plain text and Sensitive only, which is all
 // a local run ever gets) because eas-cli evaluates app.config.js several times before it merges
@@ -75,13 +76,14 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { latestReleaseTag } from "./ci/lib/release-tag.mjs";
+import { RELEASE_TAG_PATTERN, latestReleaseTag } from "./ci/lib/release-tag.mjs";
 import { REGISTRY_PATH, parseRegistry } from "./ci/lib/shipped-builds-registry.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 export const UPDATE_PROFILE_ENV = "FRAPP_EAS_UPDATE_PROFILE";
 export const UPDATE_GIT_SHA_ENV = "FRAPP_EAS_UPDATE_GIT_SHA";
+export const RELEASE_VERSION_ENV = "EXPO_PUBLIC_RELEASE_VERSION";
 /** The build profile of the staging variant (Frapp Staging), and the variable its runtime rides in. */
 export const STAGING_PROFILE = "staging";
 export const STAGING_RUNTIME_ENV = "FRAPP_STAGING_RUNTIME";
@@ -167,9 +169,9 @@ export function profileForChannel(easJson, channel) {
  * The env eas-cli runs with: the caller's, minus every `EXPO_PUBLIC_*` (a stray shell value would
  * be inlined into the bundle) and `EAS_BUILD_*` (an update is not a build), plus the profile's
  * eas.json `env`, then the EAS environment's `EXPO_PUBLIC_*` (`easVars`, which win as they do in
- * eas-cli's export), and the two variables app.config.js reads for an update.
+ * eas-cli's export), the variables app.config.js reads for an update, and the release's version.
  */
-export function updateEnv(baseEnv, { profileName, profile, gitSha, easVars = {} }) {
+export function updateEnv(baseEnv, { profileName, profile, gitSha, version, easVars = {} }) {
   const stripped = [];
   const env = {};
   for (const [k, v] of Object.entries(baseEnv)) {
@@ -180,6 +182,8 @@ export function updateEnv(baseEnv, { profileName, profile, gitSha, easVars = {} 
   env[UPDATE_PROFILE_ENV] = profileName;
   if (gitSha) env[UPDATE_GIT_SHA_ENV] = gitSha;
   else delete env[UPDATE_GIT_SHA_ENV];
+  if (version) env[RELEASE_VERSION_ENV] = version;
+  else delete env[RELEASE_VERSION_ENV];
   return { env, stripped };
 }
 
@@ -614,10 +618,14 @@ export function prepareUpdate(
     };
   }
   const head = git(["rev-parse", "HEAD"]);
+  // The release this commit is, for Settings to say. A commit that isn't one says nothing.
+  const tags = git(["tag", "--points-at", "HEAD", "--list", "v*", "--sort=-version:refname"]);
+  const tag = tags.status === 0 ? tags.stdout.split("\n").find((t) => RELEASE_TAG_PATTERN.test(t)) : undefined;
   const { env: outEnv, stripped } = updateEnv(env, {
     profileName,
     profile,
     gitSha: head.status === 0 ? head.stdout.trim() : undefined,
+    version: tag?.slice(1),
     easVars: pulled.vars,
   });
   // Always the computed value: one inherited from the shell could name another commit's natives.

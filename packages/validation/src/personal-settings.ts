@@ -36,42 +36,6 @@ export type PersonalSettingsPage =
  */
 export type PhoneSettingsPage = Exclude<PersonalSettingsPage, "blocked">;
 
-export type PersonalSettingsGroup =
-  (typeof PERSONAL_SETTINGS_PAGES)[number]["group"];
-
-/** The label a page goes by, in the rail, on its row and as its title. */
-export function personalSettingsPageLabel(page: PersonalSettingsPage): string {
-  return PERSONAL_SETTINGS_PAGES.find((p) => p.value === page)!.label;
-}
-
-/**
- * A group's name. The chapter group is named for the chapter it changes with,
- * and in general terms before the chapter is known.
- */
-export function personalSettingsGroupLabel(
-  group: PersonalSettingsGroup,
-  chapterName?: string | null,
-): string {
-  if (group === "account") return "My account";
-  const name = chapterName?.trim();
-  return name ? `In ${name}` : "In your chapter";
-}
-
-/** The headings and footnotes inside the pages, the same on both apps. */
-export const PERSONAL_SETTINGS_COPY = {
-  quietHours: "Quiet hours",
-  quietHoursFootnote:
-    "Non-urgent notifications stay silent between these times.",
-  activity: "Activity",
-  density: "Density",
-  gifs: "GIFs",
-  directMessages: "Direct messages",
-  signIn: "Sign in",
-  session: "Session",
-  /** The phone's group of the app's own pages and the legal links. */
-  about: "About",
-} as const;
-
 /**
  * The footnote under Notifications' chapter group: where it applies, where
  * chat is muted instead, and, while the catalog has no Announcements switch,

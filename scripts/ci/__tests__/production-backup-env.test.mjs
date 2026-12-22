@@ -440,6 +440,7 @@ const EXPECTED_DUMP_JOB_ENVS = {
   "backup-production-storage": "production-backup",
   "backup-staging": "staging",
   "backup-staging-storage": "staging",
+  "restore-production": "production-backup",
 };
 
 export function namedDumpJobEnvironments(yaml) {

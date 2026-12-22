@@ -23,35 +23,6 @@ import type { components } from "@repo/api-sdk";
  * join link from; no client shows it.
  */
 export type InviteListItem = components["schemas"]["InviteListItemDto"];
-export type InviteStatus = components["schemas"]["InviteStatus"];
-
-/** What each invite status reads as in a list: web's Invited and mobile's. */
-export const INVITE_STATUS_LABEL: Record<InviteStatus, string> = {
-  pending: "Pending",
-  joined: "Joined",
-  expired: "Expired",
-  revoked: "Revoked",
-};
-
-/** Joined and expired invites stay listed this long, then drop off. */
-const SETTLED_LIST_DAYS = 14;
-
-/**
- * The invites worth listing: every pending one, and joined or expired ones
- * from the last two weeks. Revoked ones go: the officer chose to forget them.
- * Web's Invited list and mobile's Invite members screen both read this.
- */
-export function listedInvites(
-  rows: readonly InviteListItem[],
-  now: Date = new Date(),
-): InviteListItem[] {
-  const cutoff = now.getTime() - SETTLED_LIST_DAYS * 24 * 60 * 60 * 1000;
-  return rows.filter((row) => {
-    if (row.status === "revoked") return false;
-    if (row.status === "pending") return true;
-    return new Date(row.created_at).getTime() >= cutoff;
-  });
-}
 
 /**
  * What can be done with a listed invite, in menu order (#3828):
@@ -80,30 +51,6 @@ export function inviteMenuActions(
   }
   if (invite.status === "pending") actions.push("revoke");
   return actions;
-}
-
-/**
- * `refetchInterval` is for a screen that watches its invites get used while
- * it is open, such as mobile setup's invite step, which marks a shared link
- * Joined. Off by default.
- */
-export function useInvites(options?: {
-  enabled?: boolean;
-  refetchInterval?: number | false;
-}) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  return useQuery({
-    queryKey: ["invites", chapterId],
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET("/v1/invites", { signal });
-      if (error) throw error;
-      return data;
-    },
-    staleTime: 60_000,
-    refetchInterval: options?.refetchInterval ?? false,
-    enabled: (options?.enabled ?? true) && !!chapterId,
-  });
 }
 
 /** The read useInvitableRoleIds makes, for a screen that loads it ahead (#7605). */
@@ -137,30 +84,6 @@ export function useInvitableRoleIds(options?: { enabled?: boolean }) {
   return useQuery({
     ...invitableRoleIdsQuery(client, chapterId),
     enabled: (options?.enabled ?? true) && !!chapterId,
-  });
-}
-
-/**
- * `role` is optional on every create route (#422). Omitting it makes the
- * API resolve the chapter's configured default invite role, then the seeded
- * Member role. Typed optional here so a caller can actually express "use the
- * chapter default" — a required `role` would leave that server-side path
- * unreachable from every shipped surface.
- */
-export function useCreateInvite() {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationKey: ["invites", "create-invite"],
-    mutationFn: async (body: { role?: string }) => {
-      const { data, error } = await client.POST("/v1/invites", { body });
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["invites", chapterId] });
-    },
   });
 }
 
@@ -256,13 +179,6 @@ export function useInvitedList(options?: { enabled?: boolean }) {
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
 }
-
-/**
- * The line under the Chapter links label, on web's Invite members panel and
- * the phone's Invite members screen alike.
- */
-export const CHAPTER_LINK_HINT =
-  "Post a link in your group chat or Discord. Anyone with it joins at its role for 7 days.";
 
 /**
  * A new chapter link for `role` (the chapter's default invite role when

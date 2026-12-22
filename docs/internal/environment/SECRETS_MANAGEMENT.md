@@ -106,7 +106,7 @@ Staging and production work the same way. The deploy job reads Infisical, and [`
 If an environment's secrets may have leaked, count every copy of every value at path `/`:
 
 - Infisical
-- that environment's Secret Manager project, including the staging copy of the backup-bucket keys
+- that environment's Secret Manager project, including its copy of the backup-bucket keys, which staging and production share
 - Render, until [#5887](https://github.com/frapplive/Frapp/issues/5887) is closed
 
 Rotate `SUPABASE_ACCESS_TOKEN` first. It works on Supabase's Management API.
@@ -178,7 +178,7 @@ Always the provider first, then Infisical, then a deploy.
 | Supabase service role key | Suspected leak | Regenerate in Supabase, update Infisical |
 | Stripe secret key | Suspected leak | Regenerate in Stripe, update Infisical |
 | Supabase access tokens | Every 90 days | Make a new one with the scope in [`ENV_REFERENCE.md` § CD Secrets](./ENV_REFERENCE.md#cd-secrets-deploy-workflows-only), a separate one per environment, and update Infisical |
-| R2 backup-bucket token | Suspected leak | Roll the scoped token in Cloudflare R2, then update `BACKUP_S3_ACCESS_KEY_ID` and `BACKUP_S3_SECRET_ACCESS_KEY` in Infisical `staging`. Production's backups use the same pair. The sync also copies it to the nonprod project's Secret Manager |
+| R2 backup-bucket token | Suspected leak | Roll the scoped token in Cloudflare R2, then update `BACKUP_S3_ACCESS_KEY_ID` and `BACKUP_S3_SECRET_ACCESS_KEY` in Infisical `staging` and `prod`, which hold the same pair. The syncs also copy it to both projects' Secret Manager |
 
 What picks up a change, and when:
 

@@ -1,3 +1,5 @@
+import { abortReason } from "@repo/api-sdk/abort";
+
 /**
  * Reads that mount together ask together: every key asked for in the same
  * tick goes out in one request per `owner` (chunked at `max`), so a channel
@@ -54,7 +56,7 @@ export function createTickBatcher<O extends object, T, R>(options: {
       for (const key of chunk) {
         for (const waiter of batch.get(key)?.waiters ?? []) {
           // Gone between asking and this tick: its `abort` already fired.
-          if (waiter.signal?.aborted) waiter.reject(waiter.signal.reason);
+          if (waiter.signal?.aborted) waiter.reject(abortReason(waiter.signal));
           else waiters.push(waiter);
         }
       }
@@ -64,7 +66,7 @@ export function createTickBatcher<O extends object, T, R>(options: {
         waiter.signal?.addEventListener(
           "abort",
           () => {
-            waiter.reject(waiter.signal?.reason);
+            waiter.reject(abortReason(waiter.signal));
             live -= 1;
             if (live === 0) controller.abort();
           },
@@ -90,7 +92,7 @@ export function createTickBatcher<O extends object, T, R>(options: {
   return (owner, target, signal) =>
     new Promise((resolve, reject) => {
       if (signal?.aborted) {
-        reject(signal.reason);
+        reject(abortReason(signal));
         return;
       }
       let batch = pending.get(owner);

@@ -81,15 +81,15 @@ import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { errorToast } from "../ui/toast";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { ChatBackground } from "./chat-background";
-import { ConversationSkeleton } from "./conversation-skeleton";
+import { EmptyLine, ErrorCard } from "../ui/states";
+import { ConversationFrame } from "./conversation-frame";
 import { Conversation } from "./conversation";
 import {
   hasNewMessageDraft,
   subscribeNewMessageDrafts,
 } from "@repo/chat-core/first-message";
 import { S } from "../ui/symbol";
+import { MessagesListSkeleton } from "./messages-frame";
 import { NewMessagePane } from "./new-message-pane";
 import {
   isCandidateChannelId,
@@ -425,11 +425,7 @@ export function MessagesPage() {
               onRetry={() => void query.refetch()}
             />
           ) : query.isPending ? (
-            <Skeleton label={MESSAGES_PAGE_WORDS.loading}>
-              <SkeletonRow lead="person" />
-              <SkeletonRow lead="person" />
-              <SkeletonRow lead="person" />
-            </Skeleton>
+            <MessagesListSkeleton />
           ) : shown.length === 0 && (search.trim() || hidden.length === 0) ? (
             <EmptyLine
               action={
@@ -710,7 +706,8 @@ function useNamedConversation(
 
 /**
  * The pane while a conversation is found, or when there is none to show.
- * While it loads it draws the background the conversation will (#8037):
+ * While it loads it draws the conversation's own frame, on the background
+ * the conversation will have (#8037):
  * what that channel resolved to last time on this device, then its own read
  * (`useWaitingBackground`), never a guess at the chapter's default, which a
  * direct conversation would flash.
@@ -724,20 +721,12 @@ function ConversationWaiting({
 }) {
   const background = useWaitingBackground(line(state) ? null : channelId);
   const said = line(state);
+  if (!said) return <ConversationFrame background={background} />;
   return (
     <Pane>
-      {said ? (
-        <PaneBody className="fr:items-center fr:justify-center">
-          <EmptyLine>{said}</EmptyLine>
-        </PaneBody>
-      ) : (
-        <PaneBody className="fr:relative fr:px-0 fr:pt-0 fr:pb-0">
-          <ChatBackground background={background} />
-          <div className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col">
-            <ConversationSkeleton />
-          </div>
-        </PaneBody>
-      )}
+      <PaneBody className="fr:items-center fr:justify-center">
+        <EmptyLine>{said}</EmptyLine>
+      </PaneBody>
     </Pane>
   );
 }

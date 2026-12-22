@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   folderChoice,
   matchingFolderChoices,
-  mayMakeFolderIn,
   placeNamer,
   moveChoiceNote,
   moveFolderChoices,
@@ -102,15 +101,6 @@ describe("moveFolderChoices", () => {
     ).map((c) => c.name);
     expect(names).toContain("Rush");
     expect(names).toContain(null);
-  });
-});
-
-describe("mayMakeFolderIn", () => {
-  it("takes Manage at the top and my_can_add inside, never in a Drive folder", () => {
-    expect(mayMakeFolderIn(null, { manages: false })).toBe(false);
-    expect(mayMakeFolderIn(null, { manages: true })).toBe(true);
-    expect(mayMakeFolderIn(folders[0]!, { manages: false })).toBe(true);
-    expect(mayMakeFolderIn(folders[3]!, { manages: true })).toBe(false);
   });
 });
 

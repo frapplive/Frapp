@@ -7,7 +7,6 @@ import {
   ChatMessage,
   ChatMessageAction,
   ChatMessageAttachment,
-  MessageReaction,
   ChannelReadReceipt,
   ChannelUnreadCount,
   ChannelLatestMessage,
@@ -19,7 +18,6 @@ export const CHAT_MESSAGE_REPOSITORY = 'CHAT_MESSAGE_REPOSITORY';
 export const CHAT_MESSAGE_ACTION_REPOSITORY = 'CHAT_MESSAGE_ACTION_REPOSITORY';
 export const CHAT_MESSAGE_ATTACHMENT_REPOSITORY =
   'CHAT_MESSAGE_ATTACHMENT_REPOSITORY';
-export const MESSAGE_REACTION_REPOSITORY = 'MESSAGE_REACTION_REPOSITORY';
 export const CHANNEL_READ_RECEIPT_REPOSITORY =
   'CHANNEL_READ_RECEIPT_REPOSITORY';
 
@@ -304,19 +302,6 @@ export interface IChatMessageRepository {
     page: { offset: number; limit: number },
   ): Promise<ChatMessage[]>;
   /**
-   * Newest-first list of POLL messages across every channel in the chapter.
-   * Optional `channelId` scopes to a single channel. `limit` caps result size
-   * (undefined, non-finite, or non-positive values use the shared list default;
-   * finite positive values are clamped to the shared list min/max in the repo).
-   * When `active` is set, closure is enforced in SQL (via `metadata.expires_at`
-   * and `metadata.closed_at` — a poll is inactive once either fires, #379)
-   * so `limit` applies after that filter, not before.
-   */
-  findPollsByChapter(
-    chapterId: string,
-    options?: { channelId?: string; limit?: number; active?: boolean },
-  ): Promise<ChatMessage[]>;
-  /**
    * Activity's chat cards in one round trip (`activity_card_reads`, #6061
    * step 2): the chapter's `limit` newest poll cards, the caller's own
    * `limit` newest, the `limit` newest sign-up sheets and forms, the caller's
@@ -516,15 +501,12 @@ export interface IChatMessageActionRepository {
   ): Promise<{ action: ChatMessageAction; updated: boolean }>;
 }
 
-export interface IMessageReactionRepository {
-  findByMessage(messageId: string): Promise<MessageReaction[]>;
-  findOne(
-    messageId: string,
-    userId: string,
-    emoji: string,
-  ): Promise<MessageReaction | null>;
-  create(data: Partial<MessageReaction>): Promise<MessageReaction>;
-  delete(messageId: string, userId: string, emoji: string): Promise<void>;
+export interface ChannelReadResult {
+  receipt: ChannelReadReceipt;
+  /** Null when not asked for, when its read failed, or with no such channel. */
+  previous: ChannelUnreadCount | null;
+  previousError: string | null;
+  clearError: string | null;
 }
 
 export interface IChannelReadReceiptRepository {
@@ -546,14 +528,19 @@ export interface IChannelReadReceiptRepository {
     userId: string,
   ): Promise<ChannelUnreadCount[]>;
   /**
-   * The same tallies for one channel (#6081), `null` when the chapter has no
-   * such channel. Checks no access either: the caller has already.
+   * Mark a channel read at `readAt`: stamp the receipt and clear the chat
+   * notifications the read covers (#3788). `withPrevious` also answers with
+   * the tallies the stamp replaced (#6081). Only a failed receipt rejects; a
+   * failure in either other part comes back as its message, to be logged.
+   * Checks no access: the caller has already.
    */
-  getUnreadCount(
-    chapterId: string,
-    userId: string,
-    channelId: string,
-  ): Promise<ChannelUnreadCount | null>;
+  markRead(input: {
+    channelId: string;
+    chapterId: string;
+    userId: string;
+    readAt: string;
+    withPrevious: boolean;
+  }): Promise<ChannelReadResult>;
   /**
    * Hide a 1:1 DM from one member's own list (#2303) and mark it read, through
    * the `hide_direct_message` RPC. Returns `null` when nothing matched: the

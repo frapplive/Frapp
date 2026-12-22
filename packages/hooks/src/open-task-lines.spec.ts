@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { OpenTask } from "./use-open-tasks";
 import {
-  claimedLine,
   claimedTaskId,
   claimLost,
   openTaskLine,
@@ -91,10 +90,6 @@ describe("openTaskWho", () => {
 });
 
 describe("a claim", () => {
-  it("says it's yours, and when it's due", () => {
-    expect(claimedLine(posting(), NOW)).toBe("It's yours. Due Friday.");
-  });
-
   it("reads a lost race and the new task", () => {
     expect(claimLost({ statusCode: 409 })).toBe(true);
     expect(claimLost({ statusCode: 500 })).toBe(false);

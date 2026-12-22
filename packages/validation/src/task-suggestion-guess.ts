@@ -292,39 +292,3 @@ export function suggestTaskOwner(
 
   return oneOf(doers);
 }
-
-/**
- * The member a Coming up date's words name, when exactly one member fits
- * ("Budget presentation by Marcus Hale", "Dues to Sam"). A date is a label,
- * not an instruction, so a name anywhere in it counts, unlike an action item
- * (`suggestTaskOwner`). A first name followed by another surname is still
- * someone else, and a sentence's opening word counts only when a name's
- * usual next word follows it, so "Mark the formal on the calendar" names
- * nobody.
- */
-export function suggestDateOwner(
-  text: string,
-  members: readonly GuessableMember[],
-): string | null {
-  const said = words(text);
-  const named = namedMembers(members);
-  const found: Set<string>[] = [];
-  said.forEach((word, at) => {
-    const hit = nameAt(said, at, named);
-    if (!hit) return;
-    const next = said[at + hit.length];
-    if (hit.length === 1 && isOtherSurname(next)) return;
-    if (
-      word.opensSentence &&
-      hit.length === 1 &&
-      next !== undefined &&
-      !AFTER_A_NAME.has(next.key) &&
-      !HELPERS.has(next.key) &&
-      !AND.has(next.key)
-    ) {
-      return;
-    }
-    found.push(hit.ids);
-  });
-  return oneOf(found);
-}

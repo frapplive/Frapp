@@ -1,7 +1,6 @@
 import {
   eventDatedDays,
   eventIsDated,
-  eventTimingFieldsOf,
   type EventTimingFields,
 } from "@repo/validation";
 import { eventRunsIntoToday } from "./event-when";
@@ -15,28 +14,14 @@ import { localIsoDate } from "./local-date";
  *
  * A timed event sits on the viewer's local day of its start. An all-day or
  * time-TBD event sits on each of its own days, read from its zone-free
- * `start_date` to its last day (`eventCoversDay`'s rule), never from its
+ * `start_date` to its last day, never from its
  * stored instants, which are the saver's midnights and would land a member
  * in another zone a day early. Google Calendar and Apple Calendar draw a
  * multi-day event on every day it spans the same way.
  *
  * Shared by both apps (#7000): the phone's month and Day screens file by
- * {@link eventsByDay}, and web's agenda and its navigator's dots place a dated
- * event by {@link datedEventDays}.
+ * {@link eventsByDay}, and web's agenda places a dated event the same way.
  */
-
-/**
- * The days (`YYYY-MM-DD`) an all-day or time-TBD event is on, first to last
- * (#6098), or null for a timed event, read off a loosely typed row (a list
- * row, a Realtime payload).
- */
-export function datedEventDays(event: unknown): string[] | null {
-  if (!event || typeof event !== "object") return null;
-  const days = eventDatedDays(
-    eventTimingFieldsOf(event as Record<string, unknown>),
-  );
-  return days.length > 0 ? days : null;
-}
 
 /** The `YYYY-MM-DD` days `event` sits on; none for a row that doesn't read. */
 export function eventDayKeys(

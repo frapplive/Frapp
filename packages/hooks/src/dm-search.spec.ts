@@ -5,14 +5,11 @@ import {
   NEW_GROUP_NOT_MEMBERS,
   NEW_MESSAGE_MAX_PEOPLE,
   newGroupFailedBody,
-  newMessageButton,
   memberTitle,
   messageableMembers,
   normalizeDmSearchText,
-  searchDirectMessages,
   searchNewMessage,
   type DmSearchConversation,
-  type DmSearchInput,
 } from "./dm-search";
 
 const VIEWER = "viewer";
@@ -37,108 +34,6 @@ const dm = (id: string, other: string): Row => ({
   type: "DM",
   member_ids: [VIEWER, other],
   title: names[other as keyof typeof names],
-});
-
-function run(query: string, overrides: Partial<DmSearchInput<Row>> = {}) {
-  return searchDirectMessages<Row>({
-    query,
-    conversations: [
-      dm("dm-winston", "winston"),
-      {
-        id: "group",
-        type: "GROUP_DM",
-        member_ids: [VIEWER, "evan", "pauline"],
-        title: "Rush crew",
-      },
-      dm("dm-paul", "paul"),
-    ],
-    titleOf: (row) => row.title,
-    roster,
-    names,
-    viewerId: VIEWER,
-    blockedIds: new Set(["blocked"]),
-    blockListReady: true,
-    ...overrides,
-  });
-}
-
-const ids = (rows: { id: string }[]) => rows.map((row) => row.id);
-const userIds = (rows: { user_id: string }[]) => rows.map((row) => row.user_id);
-
-describe("searchDirectMessages", () => {
-  it("lists the existing conversation first, then members with none", () => {
-    const result = run("Paul");
-    // Both start with "Paul" (the group has Pauline); the 1:1 leads a tie.
-    expect(ids(result.conversations)).toEqual(["dm-paul", "group"]);
-    // Paul has a DM, so he is found as that row, not again as a member.
-    // Pauline is only in a group, so a 1:1 with her is still offered.
-    expect(userIds(result.members)).toEqual(["pauline", "hidden"]);
-    expect(result.membersHeld).toBe(false);
-  });
-
-  it("matches a group DM on any member's name, not only its title", () => {
-    expect(ids(run("evan").conversations)).toEqual(["group"]);
-    expect(ids(run("rush").conversations)).toEqual(["group"]);
-  });
-
-  it("never offers a blocked member, the viewer or the system actor", () => {
-    const result = run("a", {
-      roster: [...roster, { user_id: SYSTEM_SENDER_ID, display_name: "Frapp" }],
-    });
-    const offered = userIds(result.members);
-    expect(offered).not.toContain("blocked");
-    expect(offered).not.toContain(VIEWER);
-    expect(offered).not.toContain(SYSTEM_SENDER_ID);
-  });
-
-  it("holds members back until the block list is read, keeping conversations", () => {
-    const result = run("Paul", { blockListReady: false });
-    expect(ids(result.conversations)).toEqual(["dm-paul", "group"]);
-    expect(result.members).toEqual([]);
-    expect(result.membersHeld).toBe(true);
-  });
-
-  it("holds members back while the viewer is unknown", () => {
-    expect(run("Paul", { viewerId: null }).membersHeld).toBe(true);
-  });
-
-  it("matches no conversation on the viewer's own name while the viewer is unknown", () => {
-    // Every conversation holds the viewer; with no id to leave them out, their
-    // name would match them all.
-    expect(run("Shawn", { viewerId: null }).conversations).toEqual([]);
-  });
-
-  it("ranks a word that starts with the text above a name that only contains it", () => {
-    const result = run("lee", {
-      conversations: [],
-      roster: [
-        { user_id: "ashlee", display_name: "Ashlee Ford" },
-        { user_id: "winston", display_name: "Winston Lee" },
-      ],
-    });
-    expect(userIds(result.members)).toEqual(["winston", "ashlee"]);
-  });
-
-  it("offers the member of a hidden DM, since picking them reopens it", () => {
-    // `hidden` has no listed conversation (hidden ones are left out).
-    expect(userIds(run("Paulo").members)).toEqual(["hidden"]);
-  });
-
-  it("ignores case and accents and ranks name starts first", () => {
-    expect(userIds(run("JOSE").members)).toEqual(["jose"]);
-    // "park" is in the group only, through Pauline Park.
-    expect(ids(run("park").conversations)).toEqual(["group"]);
-  });
-
-  it("returns the whole list, untouched, for an empty query", () => {
-    const result = run("   ");
-    expect(ids(result.conversations)).toEqual([
-      "dm-winston",
-      "group",
-      "dm-paul",
-    ]);
-    expect(result.members).toEqual([]);
-  });
 });
 
 describe("normalizeDmSearchText", () => {
@@ -195,14 +90,6 @@ describe("New message (#6190)", () => {
     expect(
       messageableMembers({ ...base, viewerId: VIEWER, blockListReady: false }),
     ).toEqual([]);
-  });
-
-  it("names its button by the count, up to a group DM's size", () => {
-    expect(newMessageButton(0)).toBe("Message");
-    expect(newMessageButton(1)).toBe("Message");
-    expect(newMessageButton(2)).toBe("Message 2 people");
-    expect(newMessageButton(NEW_MESSAGE_MAX_PEOPLE)).toBe("Message 9 people");
-    expect(newMessageButton(NEW_MESSAGE_MAX_PEOPLE + 1)).toBe("Up to 9 people");
   });
 
   it("says who left on a 404, to wait on a 429, and the fallback otherwise", () => {

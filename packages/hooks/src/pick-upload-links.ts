@@ -1,3 +1,4 @@
+import { abortable, abortReason } from "@repo/api-sdk/abort";
 import type { ChatUploadFileBody } from "./use-chat";
 
 /**
@@ -58,14 +59,14 @@ export function pickUploadLinks<Body, Ticket>(
     // A file removed before the request goes is left out of it.
     const waiting = asked.filter(([, ask]) => ask.signal?.aborted !== true);
     for (const [, ask] of asked) {
-      if (ask.signal?.aborted === true) ask.reject(ask.signal.reason);
+      if (ask.signal?.aborted === true) ask.reject(abortReason(ask.signal));
     }
     if (waiting.length === 0) return;
     for (const [, ask] of waiting) {
       ask.signal?.addEventListener(
         "abort",
         () => {
-          if (allRemoved()) request.abort(ask.signal!.reason);
+          if (allRemoved()) request.abort(abortReason(ask.signal));
         },
         { once: true },
       );
@@ -107,38 +108,6 @@ export function pickUploadLinks<Body, Ticket>(
       flush();
     },
   };
-}
-
-/**
- * `promise`, or the abort's reason as soon as `signal` aborts: a removed
- * file stops waiting for what it asked for, which still settles unheard.
- */
-export function abortable<T>(
-  promise: Promise<T>,
-  signal?: AbortSignal,
-): Promise<T> {
-  if (!signal) return promise;
-  if (signal.aborted) {
-    promise.catch(() => undefined);
-    return Promise.reject(signal.reason);
-  }
-  return new Promise<T>((resolve, reject) => {
-    const stop = () => {
-      promise.catch(() => undefined);
-      reject(signal.reason);
-    };
-    signal.addEventListener("abort", stop, { once: true });
-    promise.then(
-      (value) => {
-        signal.removeEventListener("abort", stop);
-        resolve(value);
-      },
-      (error: unknown) => {
-        signal.removeEventListener("abort", stop);
-        reject(error);
-      },
-    );
-  });
 }
 
 /** A pick's chat links: `useRequestChatUploadUrls().mutateAsync`. */

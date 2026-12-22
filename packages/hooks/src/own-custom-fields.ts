@@ -75,17 +75,6 @@ export function ownCustomFieldTidied(
   return field.type === "phone" && typed ? formatPhone(typed) : typed;
 }
 
-/** A per-field record without one field's entry; the same record when absent. */
-export function withoutField<T>(
-  record: Record<string, T>,
-  fieldId: string,
-): Record<string, T> {
-  if (!(fieldId in record)) return record;
-  const rest = { ...record };
-  delete rest[fieldId];
-  return rest;
-}
-
 export function useOwnCustomFields(options: { enabled?: boolean } = {}) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();

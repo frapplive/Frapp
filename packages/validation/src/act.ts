@@ -50,27 +50,6 @@ export const ACT_ACTIONS = [
 ] as const;
 export type ActAction = (typeof ACT_ACTIONS)[number];
 
-/**
- * How a request ended.
- *
- * - `proposed`: a card is waiting; `suggestion` is it.
- * - `needs_event`: the points are for everyone who came to an event, and
- *   which event is not clear. `event_choice` lists the ones to pick from.
- * - `unclear`: an action fits, and something it needs was not said.
- * - `no_action`: nothing this member can do here fits the request.
- * - `refused`: the model provider declined the request.
- * - `unavailable`: nothing was attempted; `reason` says why.
- */
-export const ACT_STATUSES = [
-  "proposed",
-  "needs_event",
-  "unclear",
-  "no_action",
-  "refused",
-  "unavailable",
-] as const;
-export type ActStatus = (typeof ACT_STATUSES)[number];
-
 /** What an `unclear` request left out. */
 export const ACT_MISSING = [
   "amount",

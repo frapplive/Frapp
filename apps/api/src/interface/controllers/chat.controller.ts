@@ -80,7 +80,6 @@ import {
   SendMessageDto,
   EditMessageDto,
   SetMessageFlagDto,
-  ReactionDto,
   ChatMessageActionDto,
   RequestChatUploadUrlDto,
   ChatUploadUrlResponseDto,
@@ -101,9 +100,6 @@ import {
   SetChapterChatLevelDto,
   ChapterChatLevelDto,
   ChannelNotificationPreferenceDto,
-  SetKindNotificationLevelDto,
-  KindNotificationPreferenceDto,
-  ClearedKindNotificationPreferenceDto,
   ResolveAuthorAvatarsDto,
   ListLinkPreviewImagesQueryDto,
   ListMessagesAttachmentsQueryDto,
@@ -123,6 +119,7 @@ import {
   ChatChannelOpenService,
   type ChannelOpenView,
 } from '../../application/services/chat-channel-open.service';
+import { KeepsGuardReads } from '../decorators/keeps-guard-reads.decorator';
 import { VerifySessionLocally } from '../decorators/session-check.decorator';
 import { parseBooleanQueryParam } from '../utils/query-boolean';
 
@@ -259,64 +256,6 @@ export class ChatController {
     return this.notificationPreferences.getChannelNotificationPreferences(
       chapterId,
       userId,
-    );
-  }
-
-  // Two segments, so `@Get(':id')` (a single segment) cannot swallow this the
-  // way it would swallow a bare literal. Kept beside the channel-scoped read
-  // above because they answer the same question for the scope arms (the chapter-wide one is
-  // below), and a
-  // reader looking for one should find the other.
-  @Get('notification-preferences/kinds')
-  @ApiOperation({
-    summary:
-      "The caller's own per-message-kind notification overrides; level is null where none is set. For the level actually applied to a channel, read GET /v1/channels/notification-preferences.",
-  })
-  @ApiOkResponse({ type: KindNotificationPreferenceDto, isArray: true })
-  async getKindNotificationPreferences(
-    @CurrentChapterId() chapterId: string,
-    @CurrentUser('id') userId: string,
-  ): Promise<KindNotificationPreferenceDto[]> {
-    return this.notificationPreferences.getKindNotificationPreferences(
-      chapterId,
-      userId,
-    );
-  }
-
-  @Put('notification-preferences/kinds/:kind')
-  @ApiOperation({
-    summary: "Set the caller's notification level for one message kind",
-  })
-  @ApiOkResponse({ type: KindNotificationPreferenceDto })
-  async setKindNotificationLevel(
-    @Param('kind') kind: string,
-    @CurrentChapterId() chapterId: string,
-    @CurrentUser('id') userId: string,
-    @Body() dto: SetKindNotificationLevelDto,
-  ): Promise<KindNotificationPreferenceDto> {
-    return this.notificationPreferences.setKindNotificationLevel(
-      chapterId,
-      userId,
-      kind,
-      dto.level,
-    );
-  }
-
-  @Delete('notification-preferences/kinds/:kind')
-  @ApiOperation({
-    summary:
-      "Clear the caller's override for one message kind, returning it to the default",
-  })
-  @ApiOkResponse({ type: ClearedKindNotificationPreferenceDto })
-  async clearKindNotificationLevel(
-    @Param('kind') kind: string,
-    @CurrentChapterId() chapterId: string,
-    @CurrentUser('id') userId: string,
-  ): Promise<ClearedKindNotificationPreferenceDto> {
-    return this.notificationPreferences.clearKindNotificationLevel(
-      chapterId,
-      userId,
-      kind,
     );
   }
 
@@ -770,6 +709,7 @@ export class ChatController {
   }
 
   @Post(':id/messages')
+  @KeepsGuardReads()
   @ApiOperation({
     summary: 'Send a message (hot path; idempotent on client_message_id)',
   })
@@ -1277,6 +1217,7 @@ export class ChatController {
   // ── Actions (chat_message_actions hot-path: reactions / votes / RSVPs) ──
 
   @Post('messages/:messageId/actions')
+  @KeepsGuardReads()
   @ApiOperation({
     summary:
       'Record a reaction / vote / sign-up claim / card action (hot path; atomic dedup; vote and sign-up claim UPSERT; 409 on a full sign-up slot)',
@@ -1334,35 +1275,6 @@ export class ChatController {
       { action_type: dto.action_type, payload: dto.payload },
       enabledModules,
     );
-  }
-
-  // ── Reactions ────────────────────────────────────────────────────────
-
-  @Post('messages/:messageId/reactions')
-  @ApiOperation({ summary: 'Toggle reaction (add/remove)' })
-  async toggleReaction(
-    @Param('messageId', ParseUUIDPipe) messageId: string,
-    @CurrentChapterId() chapterId: string,
-    @CurrentUser('id') userId: string,
-    @Body() dto: ReactionDto,
-  ) {
-    return this.reactions.toggleReaction(
-      messageId,
-      chapterId,
-      userId,
-      dto.emoji,
-    );
-  }
-
-  @Get('messages/:messageId/reactions')
-  @VerifySessionLocally()
-  @ApiOperation({ summary: 'Get reactions for a message' })
-  async getReactions(
-    @Param('messageId', ParseUUIDPipe) messageId: string,
-    @CurrentChapterId() chapterId: string,
-    @CurrentUser('id') userId: string,
-  ) {
-    return this.reactions.getReactions(messageId, chapterId, userId);
   }
 
   // ── File Upload ────────────────────────────────────────────────────
@@ -1430,6 +1342,7 @@ export class ChatController {
   // ── Read Receipts ────────────────────────────────────────────────────
 
   @Post(':id/read')
+  @KeepsGuardReads()
   @ApiOperation({ summary: 'Mark channel as read' })
   @ApiCreatedResponse({ type: ChannelReadStampDto })
   async markRead(

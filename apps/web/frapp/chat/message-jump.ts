@@ -3,12 +3,11 @@
 import {
   useMessageJump as useSharedMessageJump,
   type JumpLanding,
-  type JumpNotice,
 } from "@repo/hooks/message-jump";
 import { consumeAddressParam } from "@/lib/address/address";
 import { CHAT_MESSAGE_PARAM } from "@/lib/chat/chat-links";
 
-export type { JumpLanding, JumpNotice };
+export type { JumpLanding };
 
 /** Takes `&message=` off the address once its jump is over. */
 function consumeNamed(messageId: string) {

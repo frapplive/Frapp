@@ -35,7 +35,9 @@ import { InFlightLookups } from './in-flight-lookups';
  * `runWithSharedReads` scope around a read-only phase (once that scope ends,
  * reads go straight to the database again). So a handler that changes a
  * membership or a role and then reads it back is never handed the row as it
- * was before its own write.
+ * was before its own write. A few busy handlers that change neither (sending a
+ * message, marking a channel read) are marked `@KeepsGuardReads()` and keep
+ * the store to the end, as a `GET` does.
  *
  * Code that runs outside a request (workers, crons, tests that build a service
  * by hand) has no store and reads straight through.
@@ -61,7 +63,10 @@ export function readSharedInBurst<T>(
 
 interface RequestReads {
   readonly reads: Map<string, Promise<unknown>>;
-  /** True for a method that may write; such a store is sealed at the handler. */
+  /**
+   * True for a method that may write. Such a store is sealed at the handler,
+   * unless the route is marked `@KeepsGuardReads()`.
+   */
   readonly writes: boolean;
   sealed: boolean;
 }

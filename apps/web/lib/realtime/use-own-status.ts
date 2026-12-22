@@ -1,20 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  useOwnStatusAt,
-  useUpdateUserSettings,
-  useUserSettings,
-  userSettingsKey,
-  type UpdateUserSettingsBody,
-} from "@repo/hooks";
+import { useOwnStatusAt, useUserSettings, userSettingsKey } from "@repo/hooks";
 import {
   type MemberStatusSettings,
   type OwnStatus,
 } from "@repo/hooks/member-status";
 import { useFrappUser } from "@/lib/auth/use-frapp-user";
-import { useToast } from "@/lib/hooks/use-toast";
 
 /**
  * Another tab of the same browser saved a status. Each tab holds its own
@@ -139,43 +132,4 @@ export function useOwnStatusSync() {
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [queryClient]);
-}
-
-type StatusBody = Pick<
-  UpdateUserSettingsBody,
-  "status" | "status_expires_at" | "custom_status" | "custom_status_expires_at"
->;
-
-/**
- * Save a status or custom line. Optimistic (the shared settings mutation), so
- * the dot and the chapter's view move on the click; a refused save rolls back
- * and says so.
- */
-export function useSaveOwnStatus() {
-  const mutation = useUpdateUserSettings();
-  const { toast } = useToast();
-  const { mutateAsync } = mutation;
-
-  const save = useCallback(
-    async (body: StatusBody): Promise<boolean> => {
-      try {
-        await mutateAsync(body);
-      } catch {
-        toast({
-          variant: "destructive",
-          description: "Couldn't save your status.",
-        });
-        return false;
-      }
-      if (typeof BroadcastChannel !== "undefined") {
-        const channel = new BroadcastChannel(STATUS_CHANNEL);
-        channel.postMessage(TAB_ID);
-        channel.close();
-      }
-      return true;
-    },
-    [mutateAsync, toast],
-  );
-
-  return { save, isSaving: mutation.isPending };
 }

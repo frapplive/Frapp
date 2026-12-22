@@ -1,52 +1,15 @@
-import { useCallback } from "react";
 import * as WebBrowser from "expo-web-browser";
 import {
-  searchSettings,
   settingPhoneTarget,
   settingWebPath,
-  aiAvailableFrom,
-  useAiConsent,
-  useCurrentChapter,
-  usePermissionList,
   type SettingEntry,
-  type SettingMatch,
   type SettingPhoneScreen,
 } from "@repo/hooks";
-import { isModuleEnabled } from "@repo/validation";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
-import { useIsCouncil } from "@/lib/tenant-kind";
 import {
   openNotificationTarget,
   type NotificationTarget,
 } from "@/lib/notifications/targets";
-
-/**
- * Settings search on the phone: the same index and the same rule as web
- * (`settings-search.ts` in `@repo/hooks`), so the same words find the same
- * settings, listed only where the member can change them. Read by the search
- * field atop Chapter settings and Settings, and by the Search screen's
- * Settings group.
- */
-export function usePhoneSettingsSearch(): (query: string) => SettingMatch[] {
-  const permissions = usePermissionList();
-  const aiAvailable = aiAvailableFrom(useAiConsent()) === true;
-  const modules = useCurrentChapter().data?.enabled_modules;
-  // A council has no Chapter tab pages (#5933): those open on the web.
-  const chapterFeatures = !useIsCouncil();
-  return useCallback(
-    (query: string) =>
-      searchSettings(query, {
-        permissions,
-        platform: "phone",
-        aiAvailable,
-        chapterFeatures,
-        isModuleEnabled: modules
-          ? (key) => isModuleEnabled(modules, key)
-          : undefined,
-      }),
-    [permissions, aiAvailable, modules, chapterFeatures],
-  );
-}
 
 /**
  * Where a setting opens on the phone, or null for one only web changes there:

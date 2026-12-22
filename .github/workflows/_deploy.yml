@@ -31,6 +31,11 @@ on:
         required: false
         default: full
         type: string
+      version:
+        description: "Production only: the version the web app shows in Settings, or empty"
+        required: false
+        default: ""
+        type: string
     outputs:
       plan:
         description: "Staging: plan-staging-deploy.mjs's API verdict: deploy, current, forward or stale"
@@ -323,43 +328,6 @@ jobs:
           TRUSTED_CI: ${{ runner.temp }}/trusted-ci
         run: node "$TRUSTED_CI/list-pending-migrations.mjs"
 
-      # Production's offsite destination (`BACKUP_S3_*`) lives only in Infisical
-      # `staging` (db-backup.yml's header says why). Read into a file, never the
-      # job environment: injected, staging's whole store would reach
-      # production's builds. Dry runs too, so a dry run proves the read works.
-      - name: Read the offsite backup destination from Infisical staging (production)
-        if: inputs.environment == 'production' && steps.pending.outputs.count != '0'
-        uses: ./.github/actions/infisical-secrets
-        with:
-          env-slug: "staging"
-          client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
-          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
-          export-file: "/.offsite-backup-destination.env"
-
-      # The four names only, masked, in a file outside the workspace that the
-      # backup step reads; the rest of staging's store is deleted unread.
-      - name: Keep only the offsite backup destination (production)
-        if: inputs.environment == 'production' && steps.pending.outputs.count != '0'
-        env:
-          DESTINATION_FILE: ${{ runner.temp }}/offsite-backup-destination.env
-        run: |
-          set -euo pipefail
-          SOURCE="$GITHUB_WORKSPACE/.offsite-backup-destination.env"
-          trap 'rm -f "$SOURCE"' EXIT
-          umask 077
-          : > "$DESTINATION_FILE"
-          for NAME in BACKUP_S3_ENDPOINT BACKUP_S3_BUCKET BACKUP_S3_ACCESS_KEY_ID BACKUP_S3_SECRET_ACCESS_KEY BACKUP_S3_REGION; do
-            LINE="$(grep -m1 "^$NAME=" "$SOURCE" || true)"
-            [ -n "$LINE" ] || continue
-            VALUE="${LINE#"$NAME="}"
-            VALUE="${VALUE#\'}"
-            VALUE="${VALUE%\'}"
-            [ -n "$VALUE" ] || continue
-            echo "::add-mask::$VALUE"
-            printf '%s=%q\n' "$NAME" "$VALUE" >> "$DESTINATION_FILE"
-          done
-          echo "Kept $(wc -l < "$DESTINATION_FILE") offsite destination name(s) from Infisical staging; the backup step checks all four."
-
       # Already-reviewed code: production's commit was validated, staging's is CI's.
       # No local `./.github/actions/…` after this (infisical-secrets-action.test.mjs).
       - name: Check out the commit being deployed
@@ -392,6 +360,7 @@ jobs:
           CHECK_API_BOOT: ${{ steps.plan.outputs.deploy }}
           DEPLOYS_FUNCTIONS: ${{ steps.plan.outputs.plan != 'stale' }}
           VERIFIES_API: ${{ steps.plan.outputs.verify_sha != '' }}
+          BACKS_UP: ${{ steps.pending.outputs.count != '0' }}
           ENV_BASELINE: ${{ runner.temp }}/env-names-before-infisical.json
           TRUSTED_SHA: ${{ github.sha }}
           TRUSTED_CI: ${{ runner.temp }}/trusted-ci
@@ -405,6 +374,7 @@ jobs:
           CHECK_API_BOOT: ${{ inputs.scope != 'migrations-only' }}
           DEPLOYS_FUNCTIONS: ${{ inputs.scope != 'migrations-only' }}
           VERIFIES_API: "true"
+          BACKS_UP: ${{ steps.pending.outputs.count != '0' }}
           ENV_BASELINE: ${{ runner.temp }}/env-names-before-infisical.json
           TRUSTED_SHA: ${{ github.sha }}
           TRUSTED_CI: ${{ runner.temp }}/trusted-ci
@@ -705,6 +675,7 @@ jobs:
           DEPLOY_SHA: ${{ inputs.sha }}
           VERCEL_BUILD_STASH_DIR: ${{ runner.temp }}/vercel-builds
           VERCEL_BUILD_ENV_BASELINE: ${{ runner.temp }}/env-names-before-infisical.json
+          RELEASE_VERSION: ${{ inputs.version }}
           # A dry run mints no Sentry release (#2275).
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
@@ -738,7 +709,7 @@ jobs:
             echo "summary: the build serving today always, and the new API build only when this"
             echo "run built one (not under \`migrations-only\`). A real run takes a fresh offsite"
             echo "backup just before the apply whenever a migration is pending; a dry run takes"
-            echo "none, though it reads production's backup destination to prove it can."
+            echo "none, but the config check fails if production's backup destination is missing."
             echo ""
             echo "The config check passed. Its section of this summary lists what it checked in"
             echo "Infisical \`prod\` and anything it skipped. It can't see whether the Secret Manager"
@@ -787,16 +758,8 @@ jobs:
         env:
           TARGET_ENVIRONMENT: ${{ inputs.environment }}
           TRUSTED_CI: ${{ runner.temp }}/trusted-ci
-          DESTINATION_FILE: ${{ runner.temp }}/offsite-backup-destination.env
         run: |
           set -euo pipefail
-          if [ "$TARGET_ENVIRONMENT" = "production" ]; then
-            set -a
-            # shellcheck disable=SC1090
-            . "$DESTINATION_FILE"
-            set +a
-            rm -f "$DESTINATION_FILE"
-          fi
           LABEL="$(date -u +%Y-%m-%dT%H-%M-%SZ)"
           DB_BACKUP_SH="$TRUSTED_CI/db-backup.sh" ENVIRONMENTS_JSON="$TRUSTED_CI/environments.json" \
             bash "$TRUSTED_CI/db-offsite-backup.sh" dump "$TARGET_ENVIRONMENT" "$LABEL"

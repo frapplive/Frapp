@@ -13,8 +13,7 @@
  * `useChannelUnreadCounts` is the server's own per-channel unread count
  * (`spec/behavior/chat/README.md` § Read Receipts: clients MUST NOT
  * re-derive it). The notification half reuses `selectUnreadNonChatCount`,
- * which shares `selectUnreadIds`' `read_at === null` filter (the same
- * definition the in-app history and its "Mark all read" use) but excludes
+ * which counts `read_at === null` rows but excludes
  * chat-targeted rows — see that function's own comment for why: `ChatService`
  * writes a `notifications` row for every DM/group-DM/announcement message on
  * top of the read-receipt count `useChannelUnreadCounts` already includes it

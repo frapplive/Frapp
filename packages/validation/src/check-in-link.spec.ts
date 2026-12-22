@@ -4,7 +4,6 @@ import {
   CHECK_IN_LINK_PATH,
   checkInLinkUrl,
   checkInTargetFrom,
-  openCheckInInAppUrl,
   parseCheckInLink,
 } from "./index";
 
@@ -44,18 +43,6 @@ describe("checkInTargetFrom", () => {
     });
     expect(checkInTargetFrom(EVENT, " ")).toBeNull();
     expect(checkInTargetFrom(undefined, TOKEN)).toBeNull();
-  });
-});
-
-describe("openCheckInInAppUrl", () => {
-  it("opens the app's own route on iOS and names the package on Android", () => {
-    const target = { eventId: EVENT, token: TOKEN };
-    expect(openCheckInInAppUrl("ios", target)).toBe(
-      `frapp://check-in?event=${EVENT}&t=${TOKEN}`,
-    );
-    expect(openCheckInInAppUrl("android", target)).toBe(
-      `intent://check-in?event=${EVENT}&t=${TOKEN}#Intent;scheme=frapp;package=live.frapp.mobile;end`,
-    );
   });
 });
 

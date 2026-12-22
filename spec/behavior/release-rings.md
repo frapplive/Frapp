@@ -33,6 +33,12 @@ The first line that fits decides:
 - Frapp Staging, development builds and Expo Go have no ring.
 - Errors in Sentry carry the running channel as `expo.updates.channel`, and usage events in PostHog as `app_update_channel`.
 
+## What a member sees
+
+- The foot of Settings says which version the app is, such as **Frapp 0.52.0**, on web and phone. It is the release's own number, so a bug report can name it.
+- A member on beta has a **Beta** tag beside it. Nobody else sees the word.
+- Staging and local builds have no number to show, so they have no line unless the member is on beta.
+
 ## Setting a ring
 
 - A chapter's ring is set by hand, on its row in `chapter_release_rings`. No client can write a ring: the tables have no policy, and only the API reaches them.

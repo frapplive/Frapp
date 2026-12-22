@@ -3,7 +3,6 @@ import {
   MEETING_SECTIONS,
   type MeetingSectionKey,
   type MeetingType,
-  type MeetingVote,
 } from "./meetings";
 import { ordinal } from "./recurrence";
 
@@ -74,12 +73,6 @@ export function meetingSectionLabel(key: MeetingSectionKey): string {
   return MEETING_SECTIONS.find((section) => section.key === key)?.label ?? key;
 }
 
-/** "30 for, 2 against, 1 abstaining", only the counts the meeting recorded. */
-export function meetingVoteLine(vote: MeetingVote | null): string {
-  if (!vote) return "";
-  return `${vote.for} for, ${vote.against} against, ${vote.abstain} abstaining`;
-}
-
 /**
  * The type an event's name suggests, so "Exec meeting" opens on Exec. Only a
  * starting point; the officer picks. A name that says no type is Other with
@@ -107,7 +100,7 @@ export function meetingLocalDay(value: string): string {
 /**
  * A meeting's uploaded minutes (#6313): the chapter's own minutes file, kept
  * under Frapp's on the minutes page, the same words on web and the phone. Its
- * row's meta line is Documents' `uploadedLine` ("Uploaded November 30 by Eli
+ * row's meta line reads as Documents' does ("Uploaded November 30 by Eli
  * Sorensen"), so a file reads the same wherever it is.
  */
 export const MINUTES_FILE_COPY = {
@@ -232,60 +225,8 @@ export const MINUTES_START_COPY = {
   noMeetingDetail: "Link one later",
 } as const;
 
-/**
- * The minutes page's first meta line: "Chapter meeting, Tuesday, November
- * 10 at 11:21 PM", or "No meeting, ..." for minutes not yet linked to one.
- */
-export function minutesMetaHead(
-  minutes: { event_id: string | null; event_start_time: string },
-  typeLabel: string,
-): string {
-  const when = meetingWhenLabel(minutes.event_start_time);
-  return minutes.event_id
-    ? `${typeLabel} meeting, ${when}`
-    : `${MINUTES_START_COPY.noMeeting}, ${when}`;
-}
-
 /** The longest the event card's gist runs before it is cut. */
 const MINUTES_GIST_MAX = 140;
-
-/**
- * An event's minutes in two lines (the event's Minutes card, web and phone):
- * where they stand and what they hold, then the TL;DR's first line, which
- * the list row carries as `gist`.
- */
-export function eventMinutesLines(
-  minutes: {
-    status: "draft" | "posted";
-    posted_at: string | null;
-    decision_count: number;
-    action_item_count: number;
-    gist?: string | null;
-    started?: boolean;
-    recording_by?: string | null;
-  },
-  /** Whom a draft's state names (`minutesDraftStateLabel`); null for the reader. */
-  who: string | null = null,
-): { status: string; gist: string | null } {
-  const draftState = minutesDraftState(minutes);
-  const stand = draftState
-    ? minutesDraftStateLabel(draftState, who)
-    : minutes.posted_at
-      ? `${MEETING_ENTRY_COPY.posted} ${meetingDayLabel(minutes.posted_at)}`
-      : MEETING_ENTRY_COPY.posted;
-  const status = [
-    stand,
-    minutes.decision_count
-      ? MEETING_LIST_COPY.decisions(minutes.decision_count)
-      : null,
-    minutes.action_item_count
-      ? MEETING_LIST_COPY.actionItems(minutes.action_item_count)
-      : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  return { status, gist: minutes.gist ?? null };
-}
 
 /** One tag on a Minutes list row, and which kind of chip draws it. */
 export interface MinutesRowTag {
@@ -448,32 +389,6 @@ export const MEETING_COPY = {
   addDate: "Add a date",
   saveFailed: "Not saved yet. It tries again as you type.",
   suggestedTasks: "Suggested tasks",
-} as const;
-
-/**
- * Marking who was at a meeting by hand, when nobody checked in (Paul,
- * 2026-11-16; `events.md` § Marking attendance by hand).
- */
-export const MEETING_ATTENDANCE_COPY = {
-  title: "Who was there",
-  body: "This fills in the event's attendance for anyone not marked yet. Officer marks don't add points.",
-  statusLabel: "Mark them as",
-  find: "Find a member",
-  pickEveryone: "Everyone unmarked",
-  pickShown: (count: number) => `All ${count} shown`,
-  alreadyMarked: "Marked",
-  save: (count: number, status: "PRESENT" | "LATE" | "EXCUSED") => {
-    const as =
-      status === "PRESENT" ? "present" : status === "LATE" ? "late" : "excused";
-    return count === 0 ? `Mark ${as}` : `Mark ${count} ${as}`;
-  },
-  marked: (count: number) =>
-    count === 1 ? "Marked 1 member" : `Marked ${count} members`,
-  notInvited: (count: number) =>
-    count === 1
-      ? "1 wasn't invited to this event, so they weren't marked."
-      : `${count} weren't invited to this event, so they weren't marked.`,
-  failed: "Couldn't mark attendance",
 } as const;
 
 /** Drafting minutes from an officer's notes (`meetings.md` § Drafting from notes). */

@@ -34,18 +34,6 @@ export const JUMP_RECENT_LIMIT = 5;
 /** How many channels a device remembers as recently opened. */
 export const RECENT_CHANNELS_CAP = 8;
 
-/** The groups Find and Search list before anything is typed. */
-export const JUMP_UNREAD_LABEL = "Unread";
-export const JUMP_RECENT_LABEL = "Recently opened";
-
-/** Under the channel matches while fewer letters are typed than a search needs. */
-export const JUMP_MORE_FROM_LETTERS = (letters: number) =>
-  `Messages, events and more from ${letters} letters.`;
-
-/** Before anything is typed, when nothing is unread or recently opened. */
-export const JUMP_NOTHING_YET =
-  "Nothing unread. Type a channel's name to jump to it.";
-
 /**
  * Which list Find and Search draw for what was typed (#6053): the jump lists
  * for nothing (a lone `#` counts as nothing, since it starts a channel's

@@ -4,7 +4,6 @@ import {
   MAX_BACKWORK_DRAFT_BATCH,
   SEMESTERS,
   YEAR_MAX,
-  isUnredactedStudentCopy,
 } from "@repo/validation";
 import type { BackworkDraft, BackworkDraftFields } from "@repo/hooks";
 import { BACKWORK_YEAR_MIN } from "./finish";
@@ -86,21 +85,6 @@ export function cellPatch(
   }
   if (spec.maxLength !== undefined && text.length > spec.maxLength) return undefined;
   return { [key]: text };
-}
-
-/**
- * Why a draft can't be published as it stands, or null. Mirrors the API's
- * rule (`fileRefusal` in `backwork.service.ts`) so the table says it before
- * the press: a Student Copy has to have been flattened.
- */
-export function publishBlocker(draft: BackworkDraft): string | null {
-  if (draft.draft_fields?.pages_unchecked) {
-    return "Check its pages before you publish it.";
-  }
-  if (isUnredactedStudentCopy(draft.draft_fields?.document_variant, draft.is_redacted)) {
-    return "Uploaded as-is, so it can't be a Student Copy.";
-  }
-  return null;
 }
 
 /** A title a person can find the row by, before one is typed. */

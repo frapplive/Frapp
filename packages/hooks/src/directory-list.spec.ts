@@ -1,14 +1,10 @@
 import { describe, expect, test } from "vitest";
 import type { PhoneReach } from "@repo/validation";
 import {
-  DIRECTORY_ORDER_SORT,
   directoryRowLine,
-  directorySortComparator,
   filterDirectoryMembers,
   matchesDirectoryFilter,
-  parseDirectorySort,
   type DirectoryFilter,
-  type DirectorySortValue,
 } from "./directory-list";
 import { NO_BASE_ROLE_FILTER } from "./member-assignments";
 
@@ -174,73 +170,6 @@ describe("matchesDirectoryFilter", () => {
         status: "active",
       }).map((row) => row.user_id),
     ).toEqual(["a", "d"]);
-  });
-});
-
-describe("directorySortComparator", () => {
-  type Row = {
-    user_id: string;
-    display_name: string;
-    role: string | null;
-    total: number;
-    pledge_class_id?: string | null;
-    fraternal_position?: number | null;
-  };
-  const rows: Row[] = [
-    { user_id: "1", display_name: "Cam", role: "Treasurer", total: 5 },
-    { user_id: "2", display_name: "Ava", role: null, total: 0 },
-    { user_id: "3", display_name: "Bo", role: "President", total: 12 },
-    { user_id: "4", display_name: "Dee", role: null, total: 5 },
-  ];
-  const sortBy = (value: DirectorySortValue, list: Row[] = rows) =>
-    [...list]
-      .sort(
-        directorySortComparator<Row>(value, {
-          nameOf: (row) => row.display_name,
-          roleNameOf: (row) => row.role,
-          totalOf: (row) => row.total,
-          classes: [{ id: "alpha" }, { id: "beta" }],
-        }),
-      )
-      .map((row) => row.display_name);
-
-  test("name, both ways", () => {
-    expect(sortBy("name:asc")).toEqual(["Ava", "Bo", "Cam", "Dee"]);
-    expect(sortBy("name:desc")).toEqual(["Dee", "Cam", "Bo", "Ava"]);
-  });
-
-  test("role: no role last in both directions", () => {
-    expect(sortBy("role:asc").slice(0, 2)).toEqual(["Bo", "Cam"]);
-    expect(sortBy("role:desc").slice(0, 2)).toEqual(["Cam", "Bo"]);
-    expect(sortBy("role:desc").slice(2).sort()).toEqual(["Ava", "Dee"]);
-  });
-
-  test("standings: no place last in both directions, ties by name", () => {
-    expect(sortBy("points:desc")).toEqual(["Bo", "Cam", "Dee", "Ava"]);
-    expect(sortBy("points:asc")).toEqual(["Cam", "Dee", "Bo", "Ava"]);
-    expect(sortBy("service:desc")).toEqual(["Bo", "Cam", "Dee", "Ava"]);
-  });
-
-  test("fraternal order: oldest class first, then the stored place", () => {
-    const ordered: Row[] = [
-      { ...rows[0]!, pledge_class_id: "beta", fraternal_position: 1 },
-      { ...rows[1]!, pledge_class_id: null, fraternal_position: null },
-      { ...rows[2]!, pledge_class_id: "alpha", fraternal_position: 2 },
-      { ...rows[3]!, pledge_class_id: "alpha", fraternal_position: 1 },
-    ];
-    expect(sortBy(DIRECTORY_ORDER_SORT, ordered)).toEqual([
-      "Dee",
-      "Bo",
-      "Cam",
-      "Ava",
-    ]);
-  });
-
-  test("parseDirectorySort splits key and direction", () => {
-    expect(parseDirectorySort("points:asc")).toEqual({
-      key: "points",
-      dir: "asc",
-    });
   });
 });
 

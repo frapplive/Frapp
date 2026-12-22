@@ -223,17 +223,6 @@ export function formatPointsChip(
 }
 
 /**
- * `"November 8 – November 14"`: a week's first and last day, month and day in the
- * reader's locale ("8 November – 14 November" in en-GB) and no year, for a week that
- * has just ended (Activity's recap, #4983).
- */
-export function formatWeekSpan(firstDay: Date, lastDay: Date): string {
-  const day = (at: Date) =>
-    at.toLocaleDateString(undefined, { month: "long", day: "numeric" });
-  return `${day(firstDay)} – ${day(lastDay)}`;
-}
-
-/**
  * `"August 24 – December 12, 2026"`: a span of days, the year said once at the end
  * when both ends share it, and on each end when they don't.
  */
@@ -311,30 +300,6 @@ function pastDayWords(at: Date, now: Date): string | null {
   if (days === 1) return "Yesterday";
   if (days < 7) return weekdayName(at);
   return monthDay(at, now);
-}
-
-/**
- * When a conversation's last message was sent, as a messaging app's inbox
- * row says it (#5519): the time today (`"4:46 PM"`), `"Yesterday"`, the
- * weekday within the past week (`"Friday"`), otherwise the short date
- * (`"Nov 6"`, `"Nov 6, 2025"` outside this year). Both apps' Messages lists
- * read it, passing `useNowDate()` so the label moves with the clock. A time
- * ahead of the device clock, even across midnight, reads as a time.
- */
-export function formatConversationTime(
-  value: unknown,
-  now: Date = new Date(),
-): string | null {
-  const at = toDate(value);
-  if (!at) return null;
-  const days = dayDelta(now, at);
-  // Today, or ahead of a device clock that runs slow (even past midnight):
-  // the time, never a date that hasn't happened yet.
-  if (days >= 0) return time(at);
-  if (days === -1) return "Yesterday";
-  if (days > -7) return weekdayName(at);
-  // The inbox keeps the short date (#5519, writing.md § 5a).
-  return monthDay(at, now, "short");
 }
 
 /**

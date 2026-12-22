@@ -5,10 +5,7 @@ import {
   moduleDisabledMessage,
   moduleRefusalFromServerMessage,
   PatchChapterConfigSchema,
-  SendChatMessageSchema,
 } from "./index";
-
-const UUID = "11111111-1111-4111-8111-111111111111";
 
 /**
  * Runtime smoke for the Zod 4 APIs `@repo/validation` still uses. The
@@ -37,17 +34,6 @@ describe("Zod 4 schema smoke", () => {
       expect(
         PatchChapterConfigSchema.safeParse({ enabled_modules: true }).success,
       ).toBe(false);
-    });
-
-    it("parses chat payload records", () => {
-      const send = SendChatMessageSchema.parse({
-        client_message_id: UUID,
-        channel_id: UUID,
-        content: "hello",
-        payload: { option_id: "a", extra: 1 },
-      });
-      expect(send.kind).toBe("text");
-      expect(send.payload).toEqual({ option_id: "a", extra: 1 });
     });
   });
 

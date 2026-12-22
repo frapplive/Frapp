@@ -47,8 +47,6 @@ const TENANT_SCOPE_BACKLOG: Record<string, string> = {
     'push_tokens is per-user/device; a token has no chapter.',
   'supabase-stripe-webhook-event.repository.ts':
     'stripe_webhook_events is a global idempotency ledger keyed by Stripe event id.',
-  'supabase-message-reaction.repository.ts':
-    'reactions are message-scoped like poll_votes; covered indirectly by the chat-channel boundary. Backlog.',
   'supabase-read-receipt.repository.ts':
     'read receipts are channel-scoped; the unread-count RPC does take p_chapter_id. Backlog.',
   'supabase-chat-push-dispatch.repository.ts':

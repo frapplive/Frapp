@@ -33,6 +33,7 @@ import { ShellNotices } from "./shell-notices";
 import { ShellWideProvider, useShellWideState } from "./shell-wide";
 import { Sidebar } from "./sidebar";
 import { PanelBesideContext, useWindowForm } from "./use-window-form";
+import { KeepFrame } from "./keep-frame";
 import { WhatsNewHost } from "./whats-new-host";
 
 /**
@@ -58,12 +59,12 @@ import { WhatsNewHost } from "./whats-new-host";
  * a narrow window draws only while it is open (#8298).
  */
 export function FrappShell({ children }: { children: ReactNode }) {
-  const accent = useChapterAccent();
+  const palette = useChapterAccent();
+  const accent = palette ? chapterAccentVars(palette) : null;
   useFollowReleaseRing();
   return (
-    <Window
-      accent={accent ? (chapterAccentVars(accent) as CSSProperties) : undefined}
-    >
+    <Window accent={accent ? (accent as CSSProperties) : undefined}>
+      <KeepFrame accent={accent} />
       {/* Click to content (#7604): every move in the shell is timed. */}
       <MoveTiming />
       <OpenChannelProvider>

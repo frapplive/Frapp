@@ -1,4 +1,4 @@
-import { CHANNEL_SETTINGS_COPY, sameChannelAccessList } from "@repo/validation";
+import { sameChannelAccessList } from "@repo/validation";
 
 /**
  * Reading a channel's who-can-see and who-can-post lists (#3722), shared by
@@ -71,15 +71,6 @@ export function channelAccessOptionsPhrase(
   options: readonly Pick<ChannelAccessOption, "kind">[],
 ): string {
   return channelAccessKindsPhrase(options.map((option) => option.kind));
-}
-
-/** Why an empty chosen list is refused, naming what the lists can hold. */
-export function channelAccessIncompleteLine(
-  options: readonly Pick<ChannelAccessOption, "kind">[],
-): string {
-  return CHANNEL_SETTINGS_COPY.accessIncomplete(
-    channelAccessOptionsPhrase(options),
-  );
 }
 
 const KIND_ORDER = ["tier", "role", "group", "user"];
@@ -223,48 +214,6 @@ export function channelAccessSummaryLine(
     : always;
 }
 
-/**
- * A channel's two answers in one line, for its row in Chat settings: "Open:
- * everyone sees and posts", "Only Exec, Officers" or "Only Actives ·
- * Officers post", naming roles rather than counting them.
- */
-export function channelAccessRowLine(
-  see: readonly string[] | null,
-  post: readonly string[] | null,
-  options: readonly ChannelAccessOption[],
-): string {
-  if (see === null && post === null) return "Open: everyone sees and posts";
-  const seen =
-    see === null
-      ? "Open"
-      : see.length === 0
-        ? "Only the President"
-        : `Only ${describeChannelAccess(see, "see", options)}`;
-  if (post === null) return seen;
-  const posters =
-    post.length === 0
-      ? "only the President posts"
-      : `${describeChannelAccess(post, "post", options)} post`;
-  return `${seen} · ${posters}`;
-}
-
-/**
- * How a list reads in one line, for a settings row's value: "Open to
- * everyone", "Everyone who can see it", or the names it holds.
- */
-export function describeChannelAccess(
-  list: readonly string[] | null | undefined,
-  question: ChannelAccessQuestion,
-  options: readonly ChannelAccessOption[],
-): string {
-  if (list == null) return CHANNEL_ACCESS_MODE_LABELS[question].everyone;
-  if (list.length === 0) return "Only the President";
-  const byEntry = new Map(options.map((option) => [option.entry, option]));
-  return list
-    .map((entry) => byEntry.get(entry)?.name ?? "A removed role")
-    .join(", ");
-}
-
 /** Whether a channel's two lists equal its category's (it "matches" and follows it). */
 export function matchesCategoryAccess(
   see: readonly string[] | null,
@@ -297,14 +246,6 @@ interface SettingsChannelRow {
   is_audit_log?: boolean | null;
   /** Absent when the API row didn't carry it (`selectChannels` on the phone). */
   who_can_see?: readonly string[] | null;
-}
-
-/**
- * Whether a channel is one Chat settings lists: DMs and group DMs are
- * members' own, not settings, on both apps.
- */
-export function isSettingsChannel(channel: { type: string }): boolean {
-  return channel.type !== "DM" && channel.type !== "GROUP_DM";
 }
 
 /**

@@ -58,5 +58,4 @@ export const START_COUNCIL_PATH = "/start-council";
 export const WELCOME_PATH = "/welcome";
 /** The founder's path (Cutover 4.4, #6562): one spelling, the phone's too. */
 export { FOUND_PATH } from "@repo/hooks/founding";
-export const NO_ACCESS_PATH = "/no-access";
 export const SIGN_IN_PATH = "/sign-in";

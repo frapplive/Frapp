@@ -22,11 +22,9 @@ import {
   mentionableProse,
   nameHoldsEveryWord,
   recordMentionToken,
-  recordOfMentionHref,
   recordPickLabel,
   recordTokensAsLabels,
   RECORD_MENTION_HIDDEN_LABELS,
-  withNewRecordPick,
   withRecordPicksApplied,
 } from "./record-mention";
 
@@ -45,24 +43,12 @@ export const TASK_MENTION_RESOLVE_MAX = 40;
  */
 export const TASK_REMINDER_WINDOW_SECONDS = 60 * 60;
 
-/** What the legacy `+` list, which offers only tasks, says when none matches. */
-export const TASK_MENTION_NO_MATCH = "No matching tasks";
-
 /** What a reader who can't see the task reads in its place, and what previews say. */
 export const TASK_MENTION_HIDDEN_LABEL = RECORD_MENTION_HIDDEN_LABELS.task;
 
 /** The token that mentions a task. */
 export function taskMentionToken(taskId: string): string {
   return recordMentionToken("task", taskId);
-}
-
-/** The task an address names, when the address is exactly a task mention. */
-export function taskIdOfMentionHref(
-  href: string,
-  origins: readonly string[] = [],
-): string | null {
-  const target = recordOfMentionHref(href, origins);
-  return target?.kind === "task" ? target.id : null;
 }
 
 /** Where one task token sits in a string. */
@@ -241,15 +227,6 @@ export function withTaskPicksApplied(
       label: pick.label,
     })),
   );
-}
-
-/** `withNewRecordPick` for the legacy phone composer's task picks. */
-export function withNewTaskPick(
-  picks: readonly TaskMentionPick[],
-  text: string,
-  pick: TaskMentionPick,
-): TaskMentionPick[] {
-  return withNewRecordPick(picks, text, pick);
 }
 
 /**

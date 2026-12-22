@@ -90,17 +90,6 @@ export interface DmSearchInput<C extends DmSearchConversation> {
   blockListReady: boolean;
 }
 
-export interface DmSearchResult<C> {
-  conversations: C[];
-  members: DmSearchMember[];
-  /**
-   * Members are held back because the viewer or the block list isn't known
-   * yet. The caller says why under the conversations, as the member sheet's
-   * Message row does, rather than reading as "nobody matches".
-   */
-  membersHeld: boolean;
-}
-
 /** Lowercased with accents and extra spaces taken off: "José " → "jose". */
 export function normalizeDmSearchText(text: string): string {
   return foldForSearch(text).replace(/\s+/g, " ").trim();
@@ -162,100 +151,15 @@ function membersInOrder(ranked: RankedMember[]): DmSearchMember[] {
     .map((row) => row.member);
 }
 
-export function searchDirectMessages<C extends DmSearchConversation>({
-  query,
-  conversations,
-  titleOf,
-  roster,
-  names,
-  viewerId,
-  blockedIds,
-  blockListReady,
-}: DmSearchInput<C>): DmSearchResult<C> {
-  const needle = normalizeDmSearchText(query);
-  if (!needle) {
-    return {
-      conversations: [...conversations],
-      members: [],
-      membersHeld: false,
-    };
-  }
-
-  const ranked: RankedConversation<C>[] = [];
-  conversations.forEach((conversation, index) => {
-    // Members' names only once the viewer is known: until then the viewer's
-    // own name can't be told apart, and would match every conversation.
-    const others =
-      viewerId === null
-        ? []
-        : (conversation.member_ids ?? []).filter((id) => id !== viewerId);
-    const haystacks = [
-      titleOf(conversation),
-      ...others
-        .map((id) => resolveDisplayName(names, id))
-        .filter((name): name is string => name !== null),
-    ];
-    const r = bestRank(haystacks, needle);
-    if (r !== null) ranked.push({ conversation, rank: r, index });
-  });
-  const found = conversationsInOrder(ranked);
-
-  if (viewerId === null || !blockListReady) {
-    return {
-      conversations: found,
-      members: [],
-      membersHeld: true,
-    };
-  }
-
-  // A member the list already holds a 1:1 DM with is found as that row.
-  const inList = new Set<string>();
-  for (const conversation of conversations) {
-    if (conversation.type !== "DM") continue;
-    const others = (conversation.member_ids ?? []).filter(
-      (id) => id !== viewerId,
-    );
-    if (others.length === 1) inList.add(others[0]!);
-  }
-
-  const members: RankedMember[] = [];
-  for (const member of messageableMembers({
-    roster,
-    viewerId,
-    blockedIds,
-    blockListReady,
-  })) {
-    if (inList.has(member.user_id)) continue;
-    const r = rank(member.display_name ?? "", needle);
-    if (r !== null) members.push({ member, rank: r });
-  }
-  return {
-    conversations: found,
-    members: membersInOrder(members),
-    membersHeld: false,
-  };
-}
-
-/** The field's placeholder on both clients: Discord's words for the same field. */
-export const DM_SEARCH_PLACEHOLDER = "Find or start a conversation";
-
-/** The heading over members with no conversation yet. */
-export const DM_SEARCH_MEMBERS_HEADING = "Start a conversation";
-
-export const DM_SEARCH_CONVERSATIONS_HEADING = "Conversations";
-
 export function dmSearchNoMatches(query: string): string {
   return `No one in your chapter matches “${query.trim()}”.`;
 }
 
-/** Under the conversations while members are held ({@link DmSearchResult.membersHeld}). */
+/** Under the conversations while members are held. */
 export const DM_SEARCH_CHECKING_BLOCK_LIST =
   "Checking your block list before listing other members.";
 export const DM_SEARCH_BLOCK_LIST_FAILED =
   "Couldn't check your block list, so other members aren't listed.";
-/** Under the conversations when the roster couldn't be read, with Try again. */
-export const DM_SEARCH_ROSTER_FAILED =
-  "Couldn't load your chapter's members, so only your conversations are listed.";
 
 /**
  * New message (#6190, asked by Shawn 2026-11-27): the phone Messages pencil's
@@ -272,23 +176,12 @@ export const NEW_MESSAGE_TITLE = "New message";
  */
 export const NEW_MESSAGE_MAX_PEOPLE = MAX_GROUP_DM_MEMBERS - 1;
 
-/** The picker's one button, by how many people are picked. */
-export function newMessageButton(count: number): string {
-  if (count > NEW_MESSAGE_MAX_PEOPLE) {
-    return `Up to ${NEW_MESSAGE_MAX_PEOPLE} people`;
-  }
-  return count > 1 ? `Message ${count} people` : "Message";
-}
-
 /** New message's line when the roster couldn't be read, with Try again. */
 export const NEW_MESSAGE_MEMBERS_FAILED =
   "Couldn't load your chapter's members.";
 /** The search's and New message's line while the roster read waits for the network. */
 export const DM_SEARCH_MEMBERS_WAITING =
   "Your chapter's members will load when you're back online.";
-
-/** The alert's title when a group DM couldn't be started. */
-export const NEW_GROUP_FAILED_TITLE = "Couldn't start the group";
 
 /**
  * Its body when the API answered 404: someone picked isn't a member of the
@@ -430,8 +323,7 @@ export interface NewMessageSearchResult<C> {
  *   is the one with exactly the people picked. With a name typed it is every
  *   conversation that holds everyone picked and someone else the name
  *   matches (with nobody picked, its title too), best match first and, at an
- *   equal rank, a one-to-one before a group, as {@link searchDirectMessages}
- *   orders them.
+ *   equal rank, a one-to-one before a group.
  * - **People** are everyone who may be messaged and isn't picked yet, a
  *   member the viewer already has a conversation with included, since they
  *   can join a group: by name with nothing typed, best match first with a

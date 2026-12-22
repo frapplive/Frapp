@@ -1,6 +1,3 @@
-import { z } from "zod";
-import { CHAT_MESSAGE_CONTENT_MAX_LENGTH } from "./field-limits";
-
 // ── Chat message schemas (Chunk 02; hot-path moved to NestJS in #416)
 // Originally shared with the Deno Edge Functions, which no longer import it.
 // (Corrected 2026-11-12: this said the code was kept zod-only so a Deno
@@ -84,53 +81,6 @@ export const SYSTEM_AUTHOR_LABEL = "Frapp";
  * classifier (`blocks.ts`) consumes it.
  */
 export type BlockListStatus = "ready" | "loading" | "unavailable";
-
-export const CHAT_MESSAGE_KINDS = [
-  "text",
-  "event",
-  "task",
-  "poll",
-  "dues",
-  "points",
-  "hours",
-  "rush",
-  "system_audit",
-  "imported",
-  "loading",
-  "announcement",
-  "signup",
-  "form",
-  "ask_answer",
-  // An officer's role picker (#4958): members tap to join or leave the
-  // Non-chapter business roles it lists.
-  "role_picker",
-  // Find a time (#6335): proposed times members answer Yes, If needed or No.
-  "find_time",
-  // Posted minutes sent to a channel (#7285): a link with the meeting's
-  // name and day, never the minutes' words. Written only by the server.
-  "minutes",
-  // A prospect's yes to a bid, posted to the # Rush channel (#6561). Written
-  // only by the server; a build that doesn't know it shows `content`.
-  "bid_accepted",
-  // The day's sign-ups in the recruitment card channel (#5985): the day, and
-  // nobody's name. Written only by the server.
-  "rush_signups",
-] as const;
-
-export const SendChatMessageSchema = z.object({
-  /**
-   * Client-generated idempotency key (UUID or UUID-like string).
-   * The server dedupes on (channel_id, sender_id, client_message_id).
-   * Actor identity is resolved from the authenticated session — never from
-   * this payload.
-   */
-  client_message_id: z.string().uuid(),
-  channel_id: z.string().uuid(),
-  content: z.string().min(1).max(CHAT_MESSAGE_CONTENT_MAX_LENGTH),
-  kind: z.enum(CHAT_MESSAGE_KINDS).default("text"),
-  payload: z.record(z.string(), z.unknown()).optional(),
-  reply_to_id: z.string().uuid().optional(),
-});
 
 /**
  * How many photos and files one message carries, on web and on the phone,

@@ -18,18 +18,6 @@ export interface DueDayAndTime {
 export { formatDueTimeLabel };
 
 /**
- * Where "Add a time" starts: 5 PM, the end of a chapter's working day, or
- * for a task due today once that has passed, the next whole hour, and from
- * 11 PM on, 11:59 PM, so a fresh time is behind only in the day's last
- * minute.
- */
-export function suggestedDueTime(dueDate: string, now: Date): string {
-  if (dueDate !== localIsoDate(now) || now.getHours() < 17) return "17:00";
-  if (now.getHours() >= 23) return "23:59";
-  return `${String(now.getHours() + 1).padStart(2, "0")}:00`;
-}
-
-/**
  * True when `due` names a time that has already gone by: a task created like
  * that would be overdue the moment it exists.
  */

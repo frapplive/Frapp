@@ -1,4 +1,5 @@
 import createClient, { Middleware } from "openapi-fetch";
+import { abortReason } from "./abort";
 import { codeOf, failureOf } from "./api-error";
 import {
   CLIENT_APP_HEADER,
@@ -230,11 +231,11 @@ const fetchWithTimeout =
     const callerSignal = request.signal as AbortSignal | null | undefined;
     // Never removed: a stream's body outlives this function, and the caller
     // must still be able to stop it. It goes with the caller's signal.
-    if (callerSignal?.aborted) controller.abort(callerSignal.reason);
+    if (callerSignal?.aborted) controller.abort(abortReason(callerSignal));
     else
       callerSignal?.addEventListener(
         "abort",
-        () => controller.abort(callerSignal.reason),
+        () => controller.abort(abortReason(callerSignal)),
         { once: true },
       );
 

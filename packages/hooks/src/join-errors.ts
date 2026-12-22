@@ -49,41 +49,6 @@ export function joinErrorCopy(error: unknown): string {
 }
 
 /**
- * The title of an invite offered to the signed-in account (#3776, #3782):
- * web `/join` and mobile s02 both draw it.
- */
-export function pendingInviteTitle(chapterName: string): string {
-  return `You've been invited to ${chapterName}`;
-}
-
-/**
- * The line under an offered invite's title: the school, who sent it and the
- * role it grants, whichever are known, joined by ` · `.
- */
-export function pendingInviteDetail(invite: {
-  university?: string | null;
-  invited_by?: string | null;
-  role?: string | null;
-}): string {
-  return [
-    invite.university,
-    invite.invited_by ? `from ${invite.invited_by}` : null,
-    invite.role,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
-
-/**
- * Whether an invite read or redeem failed because the invite is dead: missing,
- * used, expired, or the account itself is deleted (all 410). Mobile's confirm
- * card uses it to stop offering Join for a link that can't work (#3352).
- */
-export function isDeadInviteError(error: unknown): boolean {
-  return statusOf(error) === 410;
-}
-
-/**
  * The chapter the redemption joined, or `null`.
  *
  * The response is typed loosely at the hook boundary, and the caller must not

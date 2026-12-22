@@ -53,31 +53,6 @@ export const PROFILE_FIELD_COPY = {
 } as const;
 
 /**
- * The pronouns offered as chips under the field (#6780), the three most apps
- * suggest (Pinterest, TikTok, Handshake). Tapping one fills the field;
- * anything else is typed.
- */
-export const PRONOUN_SUGGESTIONS = ["she/her", "he/him", "they/them"] as const;
-
-/**
- * The line under a member's name with their pronouns after it, Pinterest and
- * Discord style: "Fall 2025 · she/her". Blank parts are left out, and an
- * empty result means the line isn't drawn.
- */
-export function withPronouns(
-  line: string | null | undefined,
-  pronouns: string | null | undefined,
-): string {
-  return [line?.trim(), pronouns?.trim()].filter(Boolean).join(" · ");
-}
-
-/** The heading over City and Company, which exist for the alumni directory. */
-export const PROFILE_ALUMNI_SECTION = {
-  title: "After graduation",
-  hint: "Shown in the alumni directory.",
-} as const;
-
-/**
  * Whether a profile form shows the after-graduation fields (City, Company).
  * An undergrad doesn't see them: they appear from the graduation year itself
  * on, so a year still ahead, or none entered yet, hides them (Paul,

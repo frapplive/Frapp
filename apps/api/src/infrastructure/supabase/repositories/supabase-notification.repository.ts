@@ -163,26 +163,18 @@ export class SupabaseNotificationRepository implements INotificationRepository {
     readThrough: string,
     threadRootId?: string,
   ): Promise<void> {
-    const patch: TablesUpdate<'notifications'> = { read_at: readThrough };
-    // `read_at is null` keeps an earlier read's timestamp, and lets the
-    // partial index `idx_notifications_unread` serve the scan. An update that
-    // matches nothing sends no realtime ping: the statement trigger loops over
-    // the changed rows.
-    const query = this.supabase
-      .from('notifications')
-      .update(patch)
-      .eq('user_id', userId)
-      .eq('chapter_id', chapterId)
-      .is('read_at', null)
-      .eq('data->target->>screen', 'chat')
-      .eq('data->target->>channelId', channelId)
-      .lte('created_at', readThrough);
-    // A thread reply's push targets its channel and its thread (#3785). A
-    // channel read leaves those rows; a thread read clears only them.
-    const scoped = threadRootId
-      ? query.eq('data->target->>threadRootId', threadRootId)
-      : query.is('data->target->>threadRootId', null);
-    const { error } = await scoped;
+    // Which rows clear is `clear_chat_channel_notifications`' rule, which
+    // `mark_channel_read` runs too.
+    const { error } = await this.supabase.rpc(
+      'clear_chat_channel_notifications',
+      {
+        p_chapter_id: chapterId,
+        p_user_id: userId,
+        p_channel_id: channelId,
+        p_read_through: readThrough,
+        p_thread_root_id: threadRootId ?? null,
+      },
+    );
 
     if (error) throw new SupabaseQueryError(error);
   }

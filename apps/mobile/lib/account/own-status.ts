@@ -1,15 +1,8 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { AppState } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  useOwnStatusAt,
-  useUpdateUserSettings,
-  useUserSettings,
-  userSettingsKey,
-  type UpdateUserSettingsBody,
-} from "@repo/hooks";
+import { useOwnStatusAt, useUserSettings, userSettingsKey } from "@repo/hooks";
 import type { OwnStatus } from "@repo/hooks/member-status";
-import { appAlert } from "@/lib/ask";
 
 /**
  * The member's own picked status on the phone (#3845): what the You tab's
@@ -78,35 +71,4 @@ export function useOwnStatusSync() {
     }, STATUS_RESYNC_MS);
     return () => clearInterval(interval);
   }, [queryClient]);
-}
-
-type StatusBody = Pick<
-  UpdateUserSettingsBody,
-  "status" | "status_expires_at" | "custom_status" | "custom_status_expires_at"
->;
-
-const STATUS_SAVE_FAILED = "Couldn't save your status";
-
-/**
- * Save a status or custom line. Optimistic through the shared settings
- * mutation, so the dot moves on the tap; a refused save rolls back and says so.
- */
-export function useSaveOwnStatus() {
-  const mutation = useUpdateUserSettings();
-  const { mutateAsync } = mutation;
-
-  const save = useCallback(
-    async (body: StatusBody): Promise<boolean> => {
-      try {
-        await mutateAsync(body);
-        return true;
-      } catch {
-        appAlert(STATUS_SAVE_FAILED, "Try again.");
-        return false;
-      }
-    },
-    [mutateAsync],
-  );
-
-  return { save, isSaving: mutation.isPending };
 }

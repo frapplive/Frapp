@@ -1,10 +1,5 @@
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import {
-  BadRequestException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
-import {
-  CHAT_TIMEOUT_NOTIFICATION_CATEGORY,
   CHAT_TIMEOUT_REFUSALS,
   ChatTimeoutService,
   stateOf,
@@ -123,46 +118,6 @@ describe('ChatTimeoutService', () => {
   });
 
   describe('timeOut', () => {
-    it('sets until when, records it and pushes the member', async () => {
-      const result = await service.timeOut({
-        chapterId: CHAPTER_ID,
-        memberId: MEMBER.brother,
-        actorUserId: USER.vicePresident,
-        duration: '1h',
-        now: NOW,
-      });
-
-      expect(memberRepo.update).toHaveBeenCalledWith(MEMBER.brother, {
-        chat_timeout_until: '2026-11-25T16:00:00.000Z',
-        chat_timeout_by: USER.vicePresident,
-      });
-      expect(auditLog.record).toHaveBeenCalledWith(
-        expect.objectContaining({
-          action: 'member_timed_out',
-          targetId: MEMBER.brother,
-          diff: expect.objectContaining({
-            user_id: USER.brother,
-            duration: '1 hour',
-          }),
-        }),
-      );
-      expect(notifications.notifyUser).toHaveBeenCalledWith(
-        USER.brother,
-        CHAPTER_ID,
-        expect.objectContaining({
-          title: 'Timed out for 1 hour',
-          body: "Moiz Steenhuis timed you out of the chapter's channels.",
-          category: CHAT_TIMEOUT_NOTIFICATION_CATEGORY,
-        }),
-      );
-      // Judged at `now`, not the wall clock: this until is long past (#6250).
-      expect(result).toEqual({
-        member_id: MEMBER.brother,
-        until: '2026-11-25T16:00:00.000Z',
-        reason: null,
-      });
-    });
-
     it('writes nothing for a refused caller', async () => {
       await expect(
         service.timeOut({

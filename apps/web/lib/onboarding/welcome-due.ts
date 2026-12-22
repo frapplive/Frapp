@@ -11,20 +11,9 @@
  * throws (a private window, blocked site data) means no card, never a broken
  * page.
  */
-import { readWelcomeDueMark, welcomeDueMark } from "@repo/validation";
+import { readWelcomeDueMark } from "@repo/validation";
 
 export const WELCOME_DUE_STORAGE_KEY = "frapp.welcome-due";
-
-export function markWelcomeDue(userId: string, chapterId: string): void {
-  try {
-    window.localStorage.setItem(
-      WELCOME_DUE_STORAGE_KEY,
-      welcomeDueMark(userId, chapterId),
-    );
-  } catch {
-    // No card is the failure; the member still reaches chat.
-  }
-}
 
 export function isWelcomeDue(
   userId: string | null,
@@ -38,13 +27,5 @@ export function isWelcomeDue(
     return mark?.userId === userId && mark.chapterKey === chapterId;
   } catch {
     return false;
-  }
-}
-
-export function clearWelcomeDue(): void {
-  try {
-    window.localStorage.removeItem(WELCOME_DUE_STORAGE_KEY);
-  } catch {
-    // It shows once more at worst.
   }
 }

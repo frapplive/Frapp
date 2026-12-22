@@ -17,10 +17,8 @@ import {
   emailCooldownSeconds,
   isEmailNotConfirmed,
   isEmailSendCapped,
-  isExistingAccountSignUp,
   isIdentityCollisionError,
   isSessionOver,
-  OAUTH_MEMBERSHIP_HINT,
   STALE_OAUTH_RETURN_COPY,
 } from "./auth-error-copy";
 import { MemberFacingError } from "./error-copy";
@@ -173,12 +171,6 @@ describe("sign-up refusals", () => {
     ).toBe(COLLISION);
   });
 
-  it("reads GoTrue's stand-in user for a taken address", () => {
-    expect(isExistingAccountSignUp({ identities: [] })).toBe(true);
-    expect(isExistingAccountSignUp({ identities: [{ id: "x" }] })).toBe(false);
-    expect(isExistingAccountSignUp({})).toBe(false);
-    expect(isExistingAccountSignUp(null)).toBe(false);
-  });
 });
 
 describe("isIdentityCollisionError", () => {
@@ -344,16 +336,6 @@ describe("isSessionOver", () => {
     ]) {
       expect(isSessionOver({ data: { user: null }, error })).toBe(false);
     }
-  });
-});
-
-describe("OAUTH_MEMBERSHIP_HINT", () => {
-  // Web's sign-in buttons and the phone's s01 both show it; the App Store
-  // review notes rely on it (`apps/mobile/store/README.md`).
-  it("keeps the line App Review was told about", () => {
-    expect(OAUTH_MEMBERSHIP_HINT).toBe(
-      "Invited at a university address? Open that link after you sign in. Membership follows this account, including Apple Hide My Email.",
-    );
   });
 });
 

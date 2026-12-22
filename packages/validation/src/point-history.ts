@@ -20,7 +20,7 @@ export type LivePointsPeriod = keyof typeof POINTS_PERIOD_LABELS;
 
 /**
  * A member's own points periods, in the order both apps offer them; the
- * chapter's archived semesters follow (`pointsPeriodOptions`). Any other
+ * chapter's archived semesters follow. Any other
  * value is an archive's id.
  */
 export const POINTS_PERIODS: readonly {
@@ -30,20 +30,6 @@ export const POINTS_PERIODS: readonly {
   value,
   label: POINTS_PERIOD_LABELS[value],
 }));
-
-export function isLivePointsPeriod(value: string): value is LivePointsPeriod {
-  return POINTS_PERIODS.some((period) => period.value === value);
-}
-
-/** The live periods, then each archived semester by its label. */
-export function pointsPeriodOptions(
-  archives: readonly { id: string; label: string }[],
-): { value: string; label: string }[] {
-  return [
-    ...POINTS_PERIODS,
-    ...archives.map((archive) => ({ value: archive.id, label: archive.label })),
-  ];
-}
 
 /**
  * A transaction's title and the category its meta line carries: the reason

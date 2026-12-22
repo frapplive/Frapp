@@ -48,8 +48,8 @@ export const CLIENT_CONTRACT_ERROR_CODES = [
   // `school-layer.md` § 4.2 rule 3). A chapter's catalog never offers one,
   // so only a client sending a string it typed itself meets it.
   "roles.permission.reserved",
-  // A reason sent with a thumbs up on an Ask answer (#4902), which the
-  // shared schema (`AskFeedbackRequestSchema`) refuses before it is sent.
+  // A reason sent with a thumbs up on an Ask answer (#4902), which
+  // neither app sends.
   "ai.ask.feedback.reason_needs_down",
   // An invite with no role named, no default invite role configured, and no
   // seeded Everyone role (once Member): the chapter's rows are missing what every chapter is

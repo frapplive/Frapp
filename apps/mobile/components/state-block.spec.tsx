@@ -29,15 +29,7 @@ vi.mock("@/lib/chapter-branding", () => ({
   }),
 }));
 
-import {
-  ErrorState,
-  NoChapterState,
-  SkeletonBlock,
-  SkeletonLines,
-  SkeletonOnCard,
-  SkeletonRegion,
-  SkeletonText,
-} from "./state-block";
+import { ErrorState, SkeletonBlock } from "./state-block";
 
 /**
  * These pin the two rules that are easy to get wrong by copying the nearest
@@ -86,62 +78,6 @@ function texts(tree: ReactTestRenderer): string[] {
       ),
     );
 }
-
-/** Each skeleton block's fill, in render order. */
-function blockFills(tree: ReactTestRenderer): unknown[] {
-  return tree.root
-    .findAllByType("Animated.View" as unknown as React.ComponentType)
-    .map((view) => flatten(view.props.style).backgroundColor);
-}
-
-/**
- * #5109. On a phone screen a card is `surface1`, one step above the page,
- * and a bar on it takes `card`. A bar straight on the page with no card
- * under it took `card` too, two steps up, louder than what it stands for.
- */
-describe("on a page", () => {
-  const { surface } = signetDarkTokens.color;
-
-  it("draws flush bars one step above the page", () => {
-    const fills = blockFills(
-      render(
-        <SkeletonRegion label="Loading messages" flush>
-          <SkeletonBlock width={32} height={32} />
-          <SkeletonText
-            role={signetDarkTokens.typography.role.body}
-            width="60%"
-          />
-        </SkeletonRegion>,
-      ),
-    );
-    expect(fills).toEqual([surface.surface1, surface.surface1]);
-  });
-
-  it("keeps bars on a card one step above the card", () => {
-    const fills = blockFills(
-      render(
-        <SkeletonRegion label="Loading">
-          <SkeletonBlock width="60%" height={12} />
-        </SkeletonRegion>,
-      ),
-    );
-    expect(fills).toEqual([surface.card]);
-  });
-
-  it("draws a card frame's bars inside a flush region a step above the card", () => {
-    const fills = blockFills(
-      render(
-        <SkeletonRegion label="Loading" flush>
-          <SkeletonOnCard>
-            <SkeletonBlock width="60%" height={12} />
-          </SkeletonOnCard>
-          <SkeletonBlock width="40%" height={12} />
-        </SkeletonRegion>,
-      ),
-    );
-    expect(fills).toEqual([surface.card, surface.surface1]);
-  });
-});
 
 describe("ErrorState", () => {
   it("carries the semantic destructive border, and no accent", () => {
@@ -239,109 +175,6 @@ describe("the state buttons", () => {
       borderWidth: 1,
       paddingHorizontal: signetDarkTokens.spacing.lg,
     });
-  });
-});
-
-describe("NoChapterState", () => {
-  it("says where to pick a chapter in one line", () => {
-    const tree = render(<NoChapterState noun="the directory" />);
-    expect(texts(tree).join("")).toBe(
-      "Tap the chapter menu at the top of Chat, then Switch chapter, to see the directory.",
-    );
-  });
-});
-
-describe("NoChapterState", () => {
-  // Not an edge case: a missing `active_chapter_id` claim (no membership yet,
-  // or a hook-off incident) leaves every chapter-scoped query disabled, and
-  // this is what that member actually sees.
-  it("names the missing chapter and points at the picker", () => {
-    const tree = render(<NoChapterState noun="the directory" />);
-    const copy = texts(tree).join(" ");
-
-    expect(copy).toContain(
-      "chapter menu at the top of Chat, then Switch chapter",
-    );
-    expect(copy).toContain("the directory");
-  });
-});
-
-describe("SkeletonLines", () => {
-  it("draws content-shaped blocks rather than a spinner", () => {
-    const tree = render(<SkeletonLines lines={3} />);
-    const blocks = tree.root
-      .findAllByType("Animated.View" as unknown as React.ComponentType)
-      .map((node) => flatten(node.props.style))
-      .filter((style) => typeof style.width === "string");
-
-    expect(blocks).toHaveLength(3);
-    // Varied widths in the ~45–70% band, so the placeholder reads as text.
-    expect(new Set(blocks.map((style) => style.width)).size).toBeGreaterThan(1);
-    expect(
-      tree.root.findAllByType(
-        "ActivityIndicator" as unknown as React.ComponentType,
-      ),
-    ).toHaveLength(0);
-  });
-
-  it("exposes itself to assistive tech as busy, not as content", () => {
-    const tree = render(<SkeletonLines />);
-    const [card] = tree.root.findAllByType(
-      "View" as unknown as React.ComponentType,
-    );
-    expect(card.props.accessibilityRole).toBe("progressbar");
-    expect(card.props.accessibilityLabel).toBe("Loading");
-    // Without `accessible`, VoiceOver skips a View with no text in it, so the
-    // role and label are never read and the screen sounds blank.
-    expect(card.props.accessible).toBe(true);
-  });
-
-  it("draws every shape as a SkeletonBlock, so the shimmer lands once", () => {
-    const tree = render(<SkeletonLines lines={4} />);
-    const blocks = tree.root.findAllByType(SkeletonBlock);
-
-    expect(blocks).toHaveLength(4);
-    // What each block draws, not what it was passed: text lines take the
-    // chip radius (TODO-DESIGN: 6).
-    const drawn = blocks.map((block) =>
-      flatten(
-        block.findByType("Animated.View" as unknown as React.ComponentType)
-          .props.style,
-      ),
-    );
-    for (const line of drawn) {
-      expect(line.borderRadius).toBe(signetDarkTokens.radius.chip);
-    }
-  });
-
-  // The card centres its contents (the empty and error stacks), but a
-  // skeleton stands in for rows, which start at the left edge.
-  it("left-aligns its blocks inside the centred card", () => {
-    const tree = render(<SkeletonLines lines={2} />);
-    const [, stack] = tree.root.findAllByType(
-      "View" as unknown as React.ComponentType,
-    );
-    const style = flatten(stack!.props.style);
-
-    expect(style.alignItems).toBe("flex-start");
-    expect(style.alignSelf).toBe("stretch");
-  });
-
-  // A skeleton takes the shape of what replaces it, so the screen doesn't
-  // change when its content lands: every tone sits on a card's fill, which on
-  // a screen is `surface1` (`lib/surfaces.ts`), and a grouped list's skeleton
-  // takes the list's smaller corners.
-  it("sits on the tone of what it turns into", () => {
-    const card = signetDarkTokens.color.surface.surface1;
-    const { radius } = signetDarkTokens;
-    expect(cardStyle(render(<SkeletonLines />)).backgroundColor).toBe(card);
-    const list = cardStyle(render(<SkeletonLines tone="list" />));
-    expect(list.backgroundColor).toBe(card);
-    expect(list.borderRadius).toBe(radius.card);
-    expect(
-      cardStyle(render(<ErrorState title="Failed" body="Retry." />))
-        .backgroundColor,
-    ).toBe(card);
   });
 });
 
@@ -525,41 +358,5 @@ describe("SkeletonBlock's pulse", () => {
       answer(false);
     });
     expect(blockStyle(tree).opacity).toBe(1);
-  });
-
-  // A skeleton is many blocks. They share one pulse, so the work it costs is
-  // one Reduce Motion subscription, one pair of focus and blur listeners and
-  // one animation however many blocks it draws, and every block reads it.
-  it("drives every block of a skeleton from one pulse", () => {
-    const { navigation, handlers, emit } = screenNavigation();
-    const listeners = vi.mocked(AccessibilityInfo.addEventListener);
-    listeners.mockClear();
-    vi.mocked(AccessibilityInfo.isReduceMotionEnabled).mockClear();
-    vi.mocked(withRepeat).mockClear();
-    const tree = render(
-      <NavigationContext.Provider value={navigation as never}>
-        <SkeletonLines lines={5} />
-      </NavigationContext.Provider>,
-    );
-    const opacities = () =>
-      tree.root
-        .findAllByType("Animated.View" as unknown as React.ComponentType)
-        .map((node) => flatten(node.props.style).opacity);
-
-    expect(opacities()).toEqual([0.5, 0.5, 0.5, 0.5, 0.5]);
-    expect(
-      listeners.mock.calls.filter(
-        ([event]) => (event as string) === "reduceMotionChanged",
-      ),
-    ).toHaveLength(1);
-    expect(
-      vi.mocked(AccessibilityInfo.isReduceMotionEnabled),
-    ).toHaveBeenCalledTimes(1);
-    expect(handlers.focus!.size).toBe(1);
-    expect(handlers.blur!.size).toBe(1);
-    expect(vi.mocked(withRepeat)).toHaveBeenCalledTimes(1);
-
-    act(() => emit("blur"));
-    expect(opacities()).toEqual([1, 1, 1, 1, 1]);
   });
 });

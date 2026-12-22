@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
   isRetryableFailure,
   serverMessageOf,
@@ -8,9 +8,7 @@ import {
   throwUnlessOk,
 } from "@repo/api-sdk";
 import type { components } from "@repo/api-sdk";
-import { eventsNowKey } from "./use-events-now";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
-import { invalidatePointReads } from "./use-points";
+import { useFrappClient } from "./use-frapp-client";
 
 export interface AttendanceOptions {
   /** `false` holds the read back, for a viewer it would refuse. */
@@ -132,22 +130,8 @@ export function selectOwnAttendance(data: unknown): OwnAttendanceRow | null {
 }
 
 /**
- * How many rows of an attendance roster (`useAttendance`'s data) are a member
- * who is there: `PRESENT` or `LATE`. A member marked LATE did attend, so
- * leaving them out would contradict the roster the same officer can open.
- *
- * `null` when the data isn't a roster (loading, or a failed read), so a caller
- * draws no count rather than a "0 checked in" that isn't true yet. The chat
- * event card on web and mobile and mobile's host check-in screen all count
- * through here.
- */
-export function countCheckedIn(data: unknown): number | null {
-  return checkedInRows(data)?.length ?? null;
-}
-
-/**
  * Who of a roster is there (`PRESENT` or `LATE`), by member id in the
- * roster's order, by the rule {@link countCheckedIn} counts. `null` when the
+ * roster's order. `null` when the
  * data isn't a roster. The new chat's event card shows the first few faces.
  */
 export function checkedInUserIds(data: unknown): string[] | null {
@@ -164,76 +148,6 @@ function checkedInRows(data: unknown): Record<string, unknown>[] | null {
     if (!row || typeof row !== "object") return false;
     const status = (row as Record<string, unknown>).status;
     return status === "PRESENT" || status === "LATE";
-  });
-}
-
-export interface CheckInVariables {
-  eventId: string;
-  /** Rotating token read from the host QR (s18). */
-  token?: string;
-  /** Short code typed off the host screen when the camera fails. */
-  manualCode?: string;
-  /**
-   * Required by the server when the event defines a check-in geofence, or
-   * when an officer's screen showing the code reported where it is (#4532).
-   */
-  lat?: number;
-  lng?: number;
-  /** The phone's reported accuracy, in meters, when it gives one. */
-  accuracy_meters?: number;
-}
-
-/**
- * Self check-in.
- *
- * Takes an object rather than a bare `eventId` so the mobile scanner can carry
- * its token and location on the same mutation the chat event card already uses —
- * the server decides which fields a given event requires, so one hook serves the
- * plain, tokenised, and geofenced paths.
- */
-export function useCheckIn() {
-  const client = useFrappClient();
-  const queryClient = useQueryClient();
-  const chapterId = useActiveChapterId();
-  return useMutation({
-    // Rooted at `attendance`, the root `useAttendance` reads, so a failed
-    // write reports to Sentry under its feature, not `unkeyed` (#3393). The
-    // other attendance writes below follow it.
-    mutationKey: ["attendance", "check-in"],
-    mutationFn: async ({ eventId, ...payload }: CheckInVariables) => {
-      const result = await client.POST(
-        "/v1/events/{eventId}/attendance/check-in",
-        { params: { path: { eventId } }, body: payload },
-      );
-      // On the status, not `error`: openapi-fetch alone returns an empty
-      // error body as `undefined` or `""` (`createFrappClient` fills it in
-      // since #3394), and an edge's empty-bodied 502 during a deploy must
-      // never read as a check-in: with no outbox the member would leave
-      // believing they were on the roster.
-      throwUnlessOk(result);
-      return result.data;
-    },
-    onSuccess: (_data, { eventId }) => {
-      queryClient.invalidateQueries({ queryKey: ["attendance", eventId] });
-      // The check-in awards the event's points in the same transaction.
-      void invalidatePointReads(queryClient);
-      // The Now card says "Checked in 9:24 PM" now, not at the next poll.
-      if (chapterId) {
-        void queryClient.invalidateQueries({
-          queryKey: eventsNowKey(chapterId),
-        });
-      }
-    },
-    // A 409 is the member already on the list (a second scan, or a check-in
-    // from another device): re-read their own row so the event page shows
-    // them checked in rather than offering check-in again.
-    onError: (error, { eventId }) => {
-      if (statusOf(error) === 409) {
-        queryClient.invalidateQueries({
-          queryKey: ["attendance", eventId, "me"],
-        });
-      }
-    },
   });
 }
 
@@ -444,203 +358,5 @@ export function useMintCheckInToken(eventId: string, enabled = true) {
     // asking again, and a transient failure or a 401 is asked again by the
     // fallback poll, not at once.
     retry: false,
-  });
-}
-
-/**
- * How the server is checking presence for an event, as `PUT
- * /v1/events/{eventId}/attendance/check-in-screen` answers (#4532):
- * `screen` (this screen knows where it is, and members must be near a located
- * screen), `other_screen` (this one can't tell where it is, but another
- * officer's screen can), `no_location` (no screen could tell where it is, so
- * distance isn't checked), `zone` (the event's drawn zone), or `not_open` /
- * `closed` (outside the check-in window). Read from the generated contract.
- */
-export type CheckInScreenCheck =
-  components["schemas"]["CheckInScreenResultDto"]["check"];
-
-// A record over the union, so a value the contract adds or renames fails the
-// type check here instead of reading as "unknown" on the host screen.
-const CHECK_IN_SCREEN_CHECKS: Readonly<Record<CheckInScreenCheck, true>> = {
-  zone: true,
-  screen: true,
-  other_screen: true,
-  no_location: true,
-  not_open: true,
-  closed: true,
-};
-
-/** The `check` from the route's answer, or `null` for anything else. */
-function checkInScreenCheckOf(response: unknown): CheckInScreenCheck | null {
-  if (typeof response !== "object" || response === null) return null;
-  const check = (response as { check?: unknown }).check;
-  return typeof check === "string" &&
-    Object.prototype.hasOwnProperty.call(CHECK_IN_SCREEN_CHECKS, check)
-    ? (check as CheckInScreenCheck)
-    : null;
-}
-
-export interface CheckInScreenVariables {
-  eventId: string;
-  /** Left out when the screen can't tell where it is. */
-  lat?: number;
-  lng?: number;
-  accuracy_meters?: number;
-}
-
-/**
- * The host screen (s22) telling the server it is showing the code, and where
- * it is (#4532). Sent about once a minute while a code is drawn, so members
- * are checked against where the screen is now. Officer-only, like the mint.
- * Resolves to the server's check (see {@link CheckInScreenCheck}).
- */
-export function useReportCheckInScreen() {
-  const client = useFrappClient();
-  return useMutation({
-    mutationKey: ["attendance", "check-in-screen"],
-    mutationFn: async ({
-      eventId,
-      ...body
-    }: CheckInScreenVariables): Promise<CheckInScreenCheck | null> => {
-      const result = await client.PUT(
-        "/v1/events/{eventId}/attendance/check-in-screen",
-        { params: { path: { eventId } }, body },
-      );
-      throwUnlessOk(result);
-      return checkInScreenCheckOf(result.data);
-    },
-  });
-}
-
-export function useUpdateAttendanceStatus() {
-  const client = useFrappClient();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationKey: ["attendance", "update-status"],
-    mutationFn: async ({
-      eventId,
-      userId,
-      body,
-    }: {
-      eventId: string;
-      userId: string;
-      body: {
-        status: "PRESENT" | "EXCUSED" | "ABSENT" | "LATE";
-        excuse_reason?: string;
-      };
-    }) => {
-      const result = await client.PATCH(
-        "/v1/events/{eventId}/attendance/{userId}",
-        { params: { path: { eventId, userId } }, body },
-      );
-      // On the status, not `error` (see `throwUnlessOk`).
-      throwUnlessOk(result);
-      return result.data;
-    },
-    onSuccess: (_data, variables) => {
-      queryClient.invalidateQueries({
-        queryKey: ["attendance", variables.eventId],
-      });
-    },
-  });
-}
-
-/**
- * Marks members who were at an event by hand, in one request (the minutes
- * page, for a meeting nobody checked in to). Members with a row keep it.
- */
-export function useMarkAttendanceByHand() {
-  const client = useFrappClient();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationKey: ["attendance", "by-hand"],
-    mutationFn: async ({
-      eventId,
-      userIds,
-      status,
-    }: {
-      eventId: string;
-      userIds: string[];
-      status: "PRESENT" | "LATE" | "EXCUSED";
-    }) => {
-      const result = await client.POST(
-        "/v1/events/{eventId}/attendance/by-hand",
-        {
-          params: { path: { eventId } },
-          body: { user_ids: userIds, status },
-        },
-      );
-      throwUnlessOk(result);
-      return result.data!;
-    },
-    onSuccess: (_data, variables) => {
-      queryClient.invalidateQueries({
-        queryKey: ["attendance", variables.eventId],
-      });
-    },
-  });
-}
-
-/**
- * The roll call (#6288, `spec/behavior/events.md` § Roll call): an officer's
- * tick checks a member in, PRESENT and the event's points, and an untick of
- * a tick undoes both while check-in is open. Rejects with the API's words
- * (`throwUnlessOk`), which say when the member already has a row or a row
- * can't be unticked.
- */
-export function useRollCall() {
-  const client = useFrappClient();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationKey: ["attendance", "roll-call"],
-    mutationFn: async ({
-      eventId,
-      userId,
-      ticked,
-    }: {
-      eventId: string;
-      userId: string;
-      ticked: boolean;
-    }) => {
-      const params = { params: { path: { eventId, userId } } };
-      const result = ticked
-        ? await client.POST(
-            "/v1/events/{eventId}/attendance/roll-call/{userId}",
-            params,
-          )
-        : await client.DELETE(
-            "/v1/events/{eventId}/attendance/roll-call/{userId}",
-            params,
-          );
-      throwUnlessOk(result);
-    },
-    onSettled: (_data, _error, variables) => {
-      // Settled, not success: a refusal (they checked in a moment ago) means
-      // the roster is out of date either way.
-      void queryClient.invalidateQueries({
-        queryKey: ["attendance", variables.eventId],
-      });
-      void invalidatePointReads(queryClient);
-    },
-  });
-}
-
-export function useAutoAbsent() {
-  const client = useFrappClient();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationKey: ["attendance", "auto-absent"],
-    mutationFn: async (eventId: string) => {
-      const result = await client.POST(
-        "/v1/events/{eventId}/attendance/auto-absent",
-        { params: { path: { eventId } } },
-      );
-      // On the status, not `error` (see `throwUnlessOk`).
-      throwUnlessOk(result);
-      return result.data;
-    },
-    onSuccess: (_data, eventId) => {
-      queryClient.invalidateQueries({ queryKey: ["attendance", eventId] });
-    },
   });
 }

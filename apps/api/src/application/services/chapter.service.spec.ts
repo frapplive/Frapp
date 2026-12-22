@@ -345,7 +345,7 @@ describe('ChapterService', () => {
         has_completed_onboarding: true,
         // `[]`, not absent: member-1 carries no such key, so this pins the
         // `?? []` normalization in `mapMembershipSummary` — the web contract
-        // declares a plain array and `undefined` reaching `selectOpsNudge`
+        // declares a plain array and `undefined` reaching a client
         // would be a silent hole.
         dismissed_ops_nudges: [],
         chapter: toChapterMemberView(chapters[0]),

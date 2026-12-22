@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   groupKindOpensChannels,
-  majorGroupKey,
-  majorSuggestions,
   classStanding,
-  classYearLabel,
   seniorClassYear,
 } from "./chapter-groups";
 
@@ -14,57 +11,6 @@ describe("groupKindOpensChannels", () => {
     expect(groupKindOpensChannels("class_year")).toBe(false);
     expect(groupKindOpensChannels("major")).toBe(false);
     expect(groupKindOpensChannels("something_new")).toBe(false);
-  });
-});
-
-describe("majorGroupKey", () => {
-  it("ignores case and runs of whitespace", () => {
-    expect(majorGroupKey("  Mechanical\t  Engineering ")).toBe(
-      "mechanical engineering",
-    );
-    expect(majorGroupKey("mechE")).toBe(majorGroupKey("MechE"));
-    expect(majorGroupKey(null)).toBe("");
-    expect(majorGroupKey("   ")).toBe("");
-  });
-});
-
-describe("majorSuggestions", () => {
-  const majors = [
-    "Mechanical Engineering",
-    "Music",
-    "Computer Science",
-    "Materials Engineering",
-    "music",
-  ];
-
-  it("lists what contains the text, starts-with first", () => {
-    expect(majorSuggestions(majors, "eng")).toEqual([
-      "Materials Engineering",
-      "Mechanical Engineering",
-    ]);
-    expect(majorSuggestions(majors, "m")).toEqual([
-      "Materials Engineering",
-      "Mechanical Engineering",
-      "Music",
-      "Computer Science",
-    ]);
-  });
-
-  it("offers every major once while the field is empty", () => {
-    expect(majorSuggestions(majors, "")).toEqual([
-      "Computer Science",
-      "Materials Engineering",
-      "Mechanical Engineering",
-      "Music",
-    ]);
-  });
-
-  it("offers nothing once the field holds a major exactly, in any case", () => {
-    expect(majorSuggestions(majors, "MUSIC ")).toEqual([]);
-  });
-
-  it("keeps to the limit", () => {
-    expect(majorSuggestions(majors, "", 2)).toHaveLength(2);
   });
 });
 
@@ -94,17 +40,5 @@ describe("classStanding (#5786)", () => {
     expect(classStanding(2027, june1)).toBeNull();
     expect(classStanding(2028, june1)).toBe("Seniors");
     expect(classStanding(2031, june1)).toBe("Freshmen");
-  });
-});
-
-describe("classYearLabel (#6290)", () => {
-  const NOW = new Date("2026-11-30T12:00:00Z");
-  it("leads with the standing while the class has one", () => {
-    expect(classYearLabel(2029, NOW)).toBe("Sophomores · Class of 2029");
-    expect(classYearLabel(2027, NOW)).toBe("Seniors · Class of 2027");
-  });
-  it("is just the year once the class has none", () => {
-    expect(classYearLabel(2020, NOW)).toBe("Class of 2020");
-    expect(classYearLabel(2034, NOW)).toBe("Class of 2034");
   });
 });

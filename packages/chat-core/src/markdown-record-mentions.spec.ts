@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { recordMentionToken, taskMentionToken } from "@repo/validation";
-import {
-  MESSAGE_RENDER_ELEMENTS,
-  remarkRecordMentions,
-  remarkTaskMentions,
-} from "./markdown";
+import { MESSAGE_RENDER_ELEMENTS, remarkRecordMentions } from "./markdown";
 
 interface Node {
   type: string;
@@ -44,57 +40,8 @@ const runAll = (children: Node[]): Node[] => {
   remarkRecordMentions()({ type: "root", children: [paragraph] } as never);
   return paragraph.children!;
 };
-const run = (children: Node[]): Node[] => {
-  const paragraph: Node = { type: "paragraph", children };
-  remarkTaskMentions()({ type: "root", children: [paragraph] } as never);
-  return paragraph.children!;
-};
 
 describe("remarkTaskMentions", () => {
-  it("splits a token out of prose into the chip element", () => {
-    expect(run([text(`please ${TOKEN} today`)])).toEqual([
-      text("please "),
-      chip,
-      text(" today"),
-    ]);
-  });
-
-  it("reads an autolink of exactly a token as the same mention", () => {
-    expect(
-      run([{ type: "link", url: TOKEN, children: [text(TOKEN)] }]),
-    ).toEqual([chip]);
-  });
-
-  it("leaves a labelled link, code and a token with more after it alone", () => {
-    const labelled = { type: "link", url: TOKEN, children: [text("this")] };
-    expect(run([labelled])).toEqual([labelled]);
-    const code = { type: "inlineCode", value: TOKEN };
-    expect(run([code])).toEqual([code]);
-    expect(run([text(`${TOKEN}&view=all`)])).toEqual([
-      text(`${TOKEN}&view=all`),
-    ]);
-  });
-
-  it("hands a text node with no token back as it is, position and all", () => {
-    const plain = {
-      ...text("no tasks here"),
-      position: { start: { offset: 0 } },
-    };
-    const [out] = run([plain as Node]);
-    expect(out).toBe(plain);
-  });
-
-  it("reaches inside emphasis", () => {
-    const strong: Node = { type: "strong", children: [text(TOKEN)] };
-    run([strong]);
-    expect(strong.children).toEqual([chip]);
-  });
-
-  it("never carries a title or the address in the element's text", () => {
-    const [node] = run([text(TOKEN)]);
-    expect(JSON.stringify(node)).not.toContain("https://");
-  });
-
   it("is allowed through the render allowlist", () => {
     expect(MESSAGE_RENDER_ELEMENTS).toContain("data");
   });
@@ -130,16 +77,6 @@ describe("remarkRecordMentions", () => {
     expect(runAll([labelled])).toEqual([labelled]);
     expect(runAll([text(`${EVENT}&edit=1`)])).toEqual([
       text(`${EVENT}&edit=1`),
-    ]);
-  });
-});
-
-describe("remarkTaskMentions, for the legacy renderers", () => {
-  it("leaves an event's and a document's address as written", () => {
-    expect(run([text(`${EVENT} ${TOKEN} ${DOCUMENT}`)])).toEqual([
-      text(`${EVENT} `),
-      chip,
-      text(` ${DOCUMENT}`),
     ]);
   });
 });

@@ -6,8 +6,7 @@
  * place. The empty check is explicit because `Number("")` is `0`, not `NaN`.
  *
  * Its own module, which imports nothing, so bulk upload's logic
- * (`backwork-bulk/finish.ts`) reads it in both trees without `utils.ts`
- * (#7305). `utils.ts` re-exports it for everything else.
+ * (`backwork-bulk/finish.ts`) reads it without `utils.ts` (#7305).
  *
  * This is the guard for `apps/web`'s integer inputs (`spec/engineering.md`
  * § Input handling): `min` on an `<input>` never stops `onChange` from handing

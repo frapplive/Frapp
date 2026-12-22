@@ -23,11 +23,6 @@ export function webAppOrigin(
   return PRODUCTION_APP_ORIGIN;
 }
 
-/** The web app's host, as a line of copy names it: `app.frapp.live`. */
-export function webAppHost(origin: string = webAppOrigin()): string {
-  return origin.replace(/^https?:\/\//, "");
-}
-
 export function webJoinUrl(
   token: string,
   origin: string = webAppOrigin(),

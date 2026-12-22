@@ -146,6 +146,8 @@ const NOT_FROM_THE_STORE = new Map([
   ["VERCEL_GIT_COMMIT_SHA", "injected from DEPLOY_SHA by `vercelCliEnv`"],
   ["NEXT_PUBLIC_SENTRY_ENVIRONMENT", "derived in next.config.js `env`; ENV_REFERENCE says never set it"],
   ["NEXT_PUBLIC_SENTRY_RELEASE", "derived in next.config.js `env`; ENV_REFERENCE says never set it"],
+  ["FRAPP_VERSION", "handed to web's build by `buildEnvsFor`: the version this ship will be tagged"],
+  ["NEXT_PUBLIC_FRAPP_VERSION", "derived in next.config.js `env` from FRAPP_VERSION"],
   ["SUPABASE_AUTH_BYPASS", "a CI-only Playwright flag, ignored under NODE_ENV=production"],
   ["NODE_ENV", "set by Next itself"],
   ["VITEST", "set by Vitest itself in a test run; a build never has it, so HoverWord's test-time check stays off"],

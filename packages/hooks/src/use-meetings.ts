@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import {
   useMutation,
   useQuery,
@@ -8,7 +7,7 @@ import {
   queryOptions,
 } from "@tanstack/react-query";
 import { throwUnlessOk, type components } from "@repo/api-sdk";
-import { can, isModuleEnabled, minutesDraftElapsed } from "@repo/validation";
+import { can, isModuleEnabled } from "@repo/validation";
 import {
   useActiveChapterId,
   useFrappClient,
@@ -117,48 +116,6 @@ export function useEventRecordingNow(
   const asked = on && !!eventId && (options?.enabled ?? true);
   const live = useLiveMeetingRecordings({ enabled: asked });
   return asked && (live.data ?? []).some((row) => row.event_id === eventId);
-}
-
-/**
- * A meeting's row from a Minutes list already loaded, or null: what the
- * minutes page names itself with while the minutes load, so a tap from the
- * list never opens on a blank page (Paul, 2026-11-19: "slow and poor
- * loading states"). Read once on render; the minutes replace it.
- */
-export function useCachedMeetingRow(
-  id: string | null | undefined,
-): MeetingSummary | null {
-  const queryClient = useQueryClient();
-  const chapterId = useActiveChapterId();
-  if (!id) return null;
-  const lists = queryClient.getQueriesData<MeetingSummary[]>({
-    queryKey: meetingsKey(chapterId),
-    predicate: isMeetingsList,
-  });
-  for (const [, rows] of lists) {
-    const row = Array.isArray(rows)
-      ? rows.find((candidate) => candidate.id === id)
-      : undefined;
-    if (row) return row;
-  }
-  return null;
-}
-
-/**
- * How long a draft has been written, "0:42", ticking each second while it
- * is: the clock beside "Writing the minutes" on web and phone alike. Null
- * when the request time is unknown.
- */
-export function useMinutesDraftClock(
-  requestedAt: string | null | undefined,
-): string | null {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!requestedAt) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [requestedAt]);
-  return minutesDraftElapsed(requestedAt ?? null, now);
 }
 
 /** One meeting's minutes. A 404 means they are not there for this viewer. */
@@ -303,42 +260,6 @@ export function useMakeActionItemTask() {
       void queryClient.invalidateQueries({ queryKey: taskKeys.all });
     },
     onError: (_error, { meetingId }) => refresh(meetingId),
-  });
-}
-
-/** One posted minutes of a series and its open action items. */
-export type SeriesOpenActionItems =
-  components["schemas"]["SeriesOpenActionItemsDto"];
-
-/**
- * The action items still open across one repeating meeting's posted minutes,
- * newest first (#5482): one read for the whole series, which the server
- * answers from each minutes' content and its tasks together. Read again
- * when the app comes back to it, not on a timer.
- */
-export function useSeriesOpenActionItems(
-  seriesKey: string | null | undefined,
-  options?: { enabled?: boolean },
-) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  return useQuery({
-    queryKey: [
-      ...meetingsKey(chapterId),
-      "series",
-      seriesKey ?? "",
-      "open-action-items",
-    ] as const,
-    queryFn: async ({ signal }): Promise<SeriesOpenActionItems[]> => {
-      const { data, error } = await client.GET(
-        "/v1/meetings/series/{key}/open-action-items",
-        { signal, params: { path: { key: seriesKey! } } },
-      );
-      if (error) throw error;
-      return data ?? [];
-    },
-    enabled: (options?.enabled ?? true) && !!chapterId && !!seriesKey,
-    refetchOnWindowFocus: true,
   });
 }
 
@@ -658,116 +579,6 @@ export function useRequestMeetingDraft() {
   });
 }
 
-/**
- * Put a draft that waited into the minutes, at the version the editor has.
- * Refused with `meeting.stale` when the minutes moved again.
- */
-export function useUseMeetingDraft() {
-  const client = useFrappClient();
-  const queryClient = useQueryClient();
-  const chapterId = useActiveChapterId();
-  return useMutation({
-    mutationKey: ["meetings", "draft", "use"],
-    retry: false,
-    mutationFn: async ({
-      id,
-      expectedUpdatedAt,
-    }: {
-      id: string;
-      expectedUpdatedAt: string;
-    }) => {
-      const { data, error } = await client.POST("/v1/meetings/{id}/draft/use", {
-        params: { path: { id } },
-        body: { expected_updated_at: expectedUpdatedAt },
-      });
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: (data, { id }) => {
-      queryClient.setQueryData(meetingDraftKey(chapterId, id), data);
-    },
-  });
-}
-
-/**
- * Clear the notes and the draft, and stop one still being written. With
- * `keepNotes`, only stop it: the notes stay stored for another ask.
- */
-export function useDiscardMeetingDraft() {
-  const client = useFrappClient();
-  const queryClient = useQueryClient();
-  const chapterId = useActiveChapterId();
-  return useMutation({
-    mutationKey: ["meetings", "draft", "discard"],
-    mutationFn: async ({
-      id,
-      keepNotes = false,
-    }: {
-      id: string;
-      keepNotes?: boolean;
-    }) => {
-      const { error } = await client.DELETE("/v1/meetings/{id}/draft", {
-        params: { path: { id }, query: { keep_notes: keepNotes } },
-      });
-      if (error) throw error;
-      return id;
-    },
-    onSuccess: (id, { keepNotes = false }) => {
-      // Clearing erases the caller's own notes, which the notes read holds
-      // too: empty it at once, or the next note added from the recorder
-      // sends the cleared text back with it (#8045).
-      if (!keepNotes) {
-        queryClient.setQueryData<MeetingNotesState | null>(
-          meetingNotesKey(chapterId, id),
-          (state) =>
-            state ? { ...state, mine: { ...state.mine, notes: "" } } : state,
-        );
-        void queryClient.invalidateQueries({
-          queryKey: meetingNotesKey(chapterId, id),
-        });
-      }
-      return queryClient.invalidateQueries({
-        queryKey: meetingDraftKey(chapterId, id),
-      });
-    },
-  });
-}
-
-/**
- * Put another version of a disagreement between note-takers into the minutes,
- * or settle a tie (#4935). Refused with `meeting.stale` when the minutes
- * moved, `meeting.draft_not_waiting` when the disagreement is gone.
- */
-export function useChooseMeetingDraftVersion() {
-  const client = useFrappClient();
-  const queryClient = useQueryClient();
-  const chapterId = useActiveChapterId();
-  return useMutation({
-    mutationKey: ["meetings", "draft", "choose"],
-    retry: false,
-    mutationFn: async ({
-      id,
-      body,
-    }: {
-      id: string;
-      body: components["schemas"]["ChooseMeetingDraftVersionDto"];
-    }) => {
-      const { data, error } = await client.POST(
-        "/v1/meetings/{id}/draft/choose",
-        { params: { path: { id } }, body },
-      );
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: (data, { id }) => {
-      queryClient.setQueryData(meetingDraftKey(chapterId, id), data);
-      void queryClient.invalidateQueries({
-        queryKey: meetingKey(chapterId, id),
-      });
-    },
-  });
-}
-
 // ── Several note-takers (#4935) ──────────────────────────────────────────────
 
 /** The caller's own notes on one meeting, and who else takes notes. */
@@ -857,34 +668,6 @@ export function useAddMeetingNoteTaker() {
     onSuccess: (data, { id }) => {
       queryClient.setQueryData(meetingNotesKey(chapterId, id), data);
     },
-  });
-}
-
-/** Remove a note-taker with their notes, or leave as one. */
-export function useRemoveMeetingNoteTaker() {
-  const client = useFrappClient();
-  const queryClient = useQueryClient();
-  const chapterId = useActiveChapterId();
-  return useMutation({
-    mutationKey: ["meetings", "notes", "remove"],
-    mutationFn: async ({ id, userId }: { id: string; userId: string }) => {
-      const { error } = await client.DELETE(
-        "/v1/meetings/{id}/note-takers/{userId}",
-        { params: { path: { id, userId } } },
-      );
-      if (error) throw error;
-      return id;
-    },
-    onSuccess: (id) =>
-      Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: meetingNotesKey(chapterId, id),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: meetingDraftKey(chapterId, id),
-        }),
-        queryClient.invalidateQueries({ queryKey: noteTakingKey(chapterId) }),
-      ]),
   });
 }
 
@@ -1160,38 +943,5 @@ export function useRemoveMeetingRecording() {
           predicate: isMeetingsList,
         }),
       ]),
-  });
-}
-
-/**
- * Mark a meeting that ended as "No minutes", or take the mark off
- * (`noMinutes: false`). The caller re-reads what lists it (Activity's
- * Minutes run, since the Meetings list went in #5949).
- */
-export function useSetMeetingNoMinutes() {
-  const client = useFrappClient();
-  const queryClient = useQueryClient();
-  const chapterId = useActiveChapterId();
-  return useMutation({
-    mutationKey: ["meetings", "no-minutes"],
-    mutationFn: async ({
-      eventId,
-      noMinutes,
-    }: {
-      eventId: string;
-      noMinutes: boolean;
-    }) => {
-      const params = { path: { id: eventId } };
-      const { error } = noMinutes
-        ? await client.PUT("/v1/events/{id}/no-minutes", { params })
-        : await client.DELETE("/v1/events/{id}/no-minutes", { params });
-      if (error) throw error;
-    },
-    // A refusal can mean minutes started meanwhile: read them again.
-    onError: () =>
-      queryClient.invalidateQueries({
-        queryKey: meetingsKey(chapterId),
-        exact: true,
-      }),
   });
 }

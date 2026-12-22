@@ -4,7 +4,6 @@ import {
   birthdayDateInYear,
   birthdayDraftProblem,
   daysInBirthdayMonth,
-  formatBirthday,
   isValidBirthday,
 } from "./birthday";
 
@@ -43,13 +42,6 @@ describe("daysInBirthdayMonth", () => {
     expect(daysInBirthdayMonth(2, 2005)).toBe(28);
     expect(daysInBirthdayMonth(9)).toBe(30);
     expect(daysInBirthdayMonth(10)).toBe(31);
-  });
-});
-
-describe("formatBirthday", () => {
-  it("names the month and day only", () => {
-    expect(formatBirthday(3, 4)).toBe("March 4");
-    expect(formatBirthday(13, 4)).toBe("");
   });
 });
 

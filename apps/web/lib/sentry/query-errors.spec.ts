@@ -130,7 +130,7 @@ describe("web query-error reporting", () => {
     expect((error as Error).stack).not.toContain("chapter-1");
     expect((error as Error).stack).not.toContain("jacket");
     expect(context).toMatchObject({
-      fingerprint: ["{{ default }}", "react-query", "query", "search"],
+      fingerprint: ["{{ default }}", "react-query", "query", "search", "thrown"],
     });
   });
 

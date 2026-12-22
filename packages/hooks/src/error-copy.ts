@@ -129,8 +129,8 @@ export function serverCopyOf(error: unknown): string | null {
  * (`The API did not return an import id.`).
  */
 export class MemberFacingError extends Error {
-  constructor(message: string) {
-    super(message);
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
     this.name = "MemberFacingError";
   }
 }

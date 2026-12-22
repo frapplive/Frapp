@@ -11,7 +11,7 @@
  *
  * The name resolution AND the author label are shared with web in `@repo/hooks`
  * (`packages/hooks/src/display-names.ts` — `resolveAuthorName`,
- * `resolveAuthorLabel`, `authorInitialsFallback`); this module is now only the
+ * `resolveAuthorLabel`); this module is now only the
  * mobile-specific initials rule, which deliberately differs from web's.
  *
  * `senderLabel` used to live here. It was deleted rather than kept as a wrapper

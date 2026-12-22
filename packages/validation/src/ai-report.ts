@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 /**
  * Report this (#4315, `spec/behavior/ai.md` § Stored AI text): a member flags
  * something the AI made (an Ask answer, a drafted set of minutes, a
@@ -40,24 +38,6 @@ export const AI_REPORT_NOTE_MAX_LENGTH = 500;
  * unchanged. Its size is bounded by what Ask can hand a model.
  */
 export const AI_REPORT_RECEIPT_MAX_LENGTH = 200_000;
-
-/** `POST /v1/ai/reports`. */
-export const AiReportRequestSchema = z.object({
-  subject: z.enum(AI_REPORT_SUBJECTS),
-  /**
-   * The ask's id, the meeting's id (for its draft), the suggestion's id, or
-   * the summary's id.
-   */
-  subject_id: z.string().uuid(),
-  reason: z.enum(AI_REPORT_REASONS),
-  note: z.string().trim().max(AI_REPORT_NOTE_MAX_LENGTH).optional(),
-  /**
-   * An Ask answer or a channel summary: its `report_receipt`, exactly as the
-   * server sent it.
-   */
-  receipt: z.string().min(1).max(AI_REPORT_RECEIPT_MAX_LENGTH).optional(),
-});
-export type AiReportRequest = z.infer<typeof AiReportRequestSchema>;
 
 /** What each subject attaches, in the member's words. */
 const ATTACHED: Record<AiReportSubject, string> = {
@@ -130,14 +110,6 @@ export function aiReportAttachedLine(
     return `Only your reason and note are sent, and deleted after ${AI_REPORT_RETENTION_DAYS} days. The text itself isn't kept.`;
   }
   return `Sent with your report, encrypted: ${ATTACHED[subject]}. It is deleted after ${AI_REPORT_RETENTION_DAYS} days.`;
-}
-
-/** A reason's label, with a fallback for one this build does not know. */
-export function aiReportReasonLabel(reason: string): string {
-  return (
-    (AI_REPORT_COPY.reasons as Record<string, string>)[reason] ??
-    AI_REPORT_COPY.reasons.other
-  );
 }
 
 /** The subjects whose text exists only in the receipt the response carried. */

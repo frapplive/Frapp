@@ -120,17 +120,7 @@ export const SUGGESTION_KIND_COPY = {
 } as const;
 
 /**
- * How the minutes drafter writes an action item whose job is to put an event
- * on the calendar (#8159): "Create event: Rush postering night", the event's
- * own name after the colon, its day as the item's due date. A prompt
- * convention, not a field: the draft's reply format sits at the provider's
- * grammar limit, and it refused even one more string (2026-12-17). An
- * officer may type the same.
- */
-export const ACTION_ITEM_EVENT_PREFIX = "Create event:";
-
-/**
- * The event an action item says to create (`ACTION_ITEM_EVENT_PREFIX`), or
+ * The event an action item says to create ("Create event: ..."), or
  * null for any other line: its name, and its day from the item's due date.
  */
 export function actionItemEventOf(
