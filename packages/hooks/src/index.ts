@@ -91,7 +91,6 @@ export * from "./needs-you-writes";
 export * from "./new-messages";
 export * from "./new-minutes";
 export * from "./now-or-next";
-export * from "./use-away-card";
 export * from "./open-chat-transport";
 // Your own custom-field values (#581).
 export * from "./own-custom-fields";
@@ -177,6 +176,7 @@ export * from "./use-ask-links";
 export * from "./use-ask-post";
 export * from "./use-ask-proposal-card";
 export * from "./use-attendance";
+export * from "./use-away-card";
 export * from "./use-away-stretch";
 export * from "./use-backwork";
 // A yes to a bid, in the house (Cutover 4.3, #6561).
