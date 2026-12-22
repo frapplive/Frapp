@@ -59,23 +59,8 @@ const LEVEL_INTERVAL_MS = 60;
 /** Android 13: the first release the package builds an on-device recogniser for. */
 const ANDROID_ON_DEVICE_API = 33;
 
-/**
- * The phone picture check's answer (#8446), `null` everywhere else. The
- * recogniser's answer belongs to the machine: an iPhone simulator on a CI Mac
- * says yes on one run and no on the next, and the composer's mic came and went
- * from the pictures with it. `apps/mobile/pictures/picture-dictation.ts` is the
- * only caller; no build a member installs bundles that file.
- */
-let pinnedAvailable: boolean | null = null;
-
-/** Pins {@link isDictationAvailable}'s answer; `null` asks the recogniser again. */
-export function pinDictationAvailable(available: boolean | null): void {
-  pinnedAvailable = available;
-}
-
 /** Whether this build and phone can dictate at all. Draw no mic when false. */
 export function isDictationAvailable(): boolean {
-  if (pinnedAvailable !== null) return pinnedAvailable;
   const module = speech.load();
   if (!module) return false;
   try {

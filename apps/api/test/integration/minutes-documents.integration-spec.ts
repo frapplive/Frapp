@@ -14,8 +14,7 @@
 // asked by `ChapterDocumentService` (their unit specs).
 //
 // Run: `npm run test:integration -w apps/api` (needs a local Supabase stack;
-// skips cleanly without one). Not run by CI today (#1568), like the other
-// integration suites.
+// skips cleanly without one). CI runs it in the advisory `api-integration-tests` job (docs/guides/testing.md §6a).
 
 import { randomUUID } from 'node:crypto';
 import { SupabaseChapterDocumentRepository } from '../../src/infrastructure/supabase/repositories/supabase-chapter-document.repository';

@@ -64,7 +64,6 @@ describe('ChatMuteService', () => {
           channel_id: input.channelId,
           member_id: input.memberId,
           chapter_id: input.chapterId,
-          reason: input.reason,
           muted_by: input.mutedBy,
           created_at: before?.created_at ?? '2026-11-30T00:00:00.000Z',
         };
@@ -148,9 +147,9 @@ describe('ChatMuteService', () => {
       muted: true,
       reason: null,
     });
-    // No reason since #8299; this clears one an older mute left.
+    // The column is on its way out (#8365), so no write names it.
     expect(muteRepo.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ reason: null }),
+      expect.not.objectContaining({ reason: null }),
     );
     expect(channelAccess.canRead).toHaveBeenCalledWith(
       CHANNEL_ID,
@@ -213,7 +212,6 @@ describe('ChatMuteService', () => {
         channel_id: CHANNEL_ID,
         member_id: MEMBER.brother,
         chapter_id: CHAPTER_ID,
-        reason: null,
         muted_by: USER.vicePresident,
         created_at: '2026-11-30T00:00:00.000Z',
       },
@@ -273,7 +271,6 @@ describe('ChatMuteService', () => {
         channel_id: CHANNEL_ID,
         member_id: MEMBER.vicePresident,
         chapter_id: CHAPTER_ID,
-        reason: null,
         muted_by: USER.president,
         created_at: '2026-11-30T00:00:00.000Z',
       },
@@ -364,7 +361,6 @@ describe('ChatMuteService', () => {
         channel_id: CHANNEL_ID,
         member_id: MEMBER.president,
         chapter_id: CHAPTER_ID,
-        reason: null,
         muted_by: MEMBER.vicePresident,
         created_at: '2026-11-30T00:00:00.000Z',
       },

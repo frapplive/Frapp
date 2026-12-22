@@ -13,7 +13,6 @@ import {
 } from '#domain/adapters/language-model.interface';
 import {
   GoogleLanguageModel,
-  embeddingLocation,
   type GoogleModelsClient,
 } from './google-language-model';
 
@@ -62,7 +61,6 @@ describe('GoogleLanguageModel', () => {
       try {
         const model = GoogleLanguageModel.fromSettings({
           project: 'frapp-ai-staging',
-          location: 'global',
           credentials: {
             type: 'service_account',
             client_email: 'unit-test@example.invalid',
@@ -81,29 +79,20 @@ describe('GoogleLanguageModel', () => {
       }
     });
 
-    it('sends embeddings to a region when the location is global, where the model is not served', () => {
-      const settings = {
+    it('sends embeddings to a region and everything else to global, where the embedding model is not served', () => {
+      const model = GoogleLanguageModel.fromSettings({
         project: 'frapp-ai-staging',
         credentials: {
           type: 'service_account',
           client_email: 'unit-test@example.invalid',
           private_key: 'unit-test-value',
         },
-      };
-      const clients = (location: string) =>
-        GoogleLanguageModel.fromSettings({
-          ...settings,
-          location,
-        }) as unknown as { client: unknown; embedClient: unknown };
-
-      expect(embeddingLocation('global')).toBe('us-central1');
-      const global = clients('global');
-      expect(global.embedClient).not.toBe(global.client);
-
-      // A regional location already serves both, so one client does.
-      expect(embeddingLocation('europe-west4')).toBe('europe-west4');
-      const regional = clients('europe-west4');
-      expect(regional.embedClient).toBe(regional.client);
+      }) as unknown as Record<
+        'client' | 'embedClient',
+        { apiClient: { getLocation(): string | undefined } }
+      >;
+      expect(model.client.apiClient.getLocation()).toBe('global');
+      expect(model.embedClient.apiClient.getLocation()).toBe('us-central1');
     });
 
     it('embeds through the embedding client, not the generation one', async () => {

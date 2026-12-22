@@ -53,6 +53,7 @@ export function WriteBox({
   dictating = null,
   autoFocus = false,
   onBlur,
+  onSelectionChange,
 }: {
   field?: RefObject<TextInput | null>;
   layout: "row" | "tall";
@@ -78,6 +79,8 @@ export function WriteBox({
   autoFocus?: boolean;
   /** The typing stopped: the keyboard went, or something else was pressed. */
   onBlur?: () => void;
+  /** Where the cursor is, for dictation to put its words there. */
+  onSelectionChange?: (selection: { start: number; end: number }) => void;
 }) {
   const tall = layout === "tall";
   const ownField = useRef<TextInput | null>(null);
@@ -97,6 +100,11 @@ export function WriteBox({
       autoFocus={autoFocus}
       onBlur={onBlur}
       onChangeText={onChange}
+      onSelectionChange={
+        onSelectionChange
+          ? (event) => onSelectionChange(event.nativeEvent.selection)
+          : undefined
+      }
       style={[
         styles.words,
         tall ? styles.wordsTall : styles.wordsRow,

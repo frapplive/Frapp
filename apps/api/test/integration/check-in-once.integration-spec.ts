@@ -15,7 +15,7 @@
 // next week's meeting.
 //
 // Run: `npm run test:integration -w apps/api` (needs a local Supabase stack;
-// skips cleanly without one). Not run by CI today (#1568); the PGlite tier
+// skips cleanly without one). CI runs it in the advisory `api-integration-tests` job (docs/guides/testing.md §6a); the PGlite tier
 // `scripts/pglite/tiers/check-in-once.mjs` is the CI-run proof of the same
 // guard, everything here but the concurrent race.
 
