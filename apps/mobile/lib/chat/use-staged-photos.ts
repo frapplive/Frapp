@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
-import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import { useChatScope } from "./chat-scope";
 import {
+  beginPhotoPick,
+  isPickingPhotos,
   putBackPhotos,
   removeStagedPhotos,
   retryStagedPhoto,
@@ -52,46 +53,43 @@ export function useStagedPhotos(
     },
     [scope, era],
   );
-  const removePhoto = useCallback(
-    (key: string) => {
-      onMutateRef.current?.();
-      if (scope) removeStagedPhotos(scope, [key]);
-    },
-    [scope],
-  );
-  const retryPhoto = useCallback(
-    (key: string) => {
-      if (!scope) return;
-      onRetryRef.current?.();
-      retryStagedPhoto(scope, key);
-    },
-    [scope],
-  );
-  /** Takes photos off the row for a send that carries them. */
-  const clearSent = useCallback(
-    (keys: readonly string[]) => {
-      if (scope) removeStagedPhotos(scope, keys);
-    },
-    [scope],
-  );
+  const removePhoto = useCallback((key: string) => {
+    onMutateRef.current?.();
+    removeStagedPhotos([key]);
+  }, []);
+  const retryPhoto = useCallback((key: string) => {
+    onRetryRef.current?.();
+    retryStagedPhoto(key);
+  }, []);
   /** Puts back what a send took and couldn't queue. */
   const putBack = useCallback(
     (taken: readonly StagedPhoto[]) => putBackPhotos(scope, taken, era),
     [scope, era],
   );
-  /** Takes every photo already in, for a thread's reply. */
+  /** Takes every photo already in off the row, for a send that carries them. */
   const takeReady = useCallback(
-    (): OutboxAttachment[] =>
-      scope ? takeReadyPhotos(scope).map(({ attachment }) => attachment) : [],
+    () => (scope ? takeReadyPhotos(scope) : []),
     [scope],
   );
 
+  const picking = useSyncExternalStore(subscribeStagedPhotos, () =>
+    isPickingPhotos(scope),
+  );
+  const beginPick = useCallback(() => beginPhotoPick(scope), [scope]);
+  /** Read at the call, not the render, and after the screen has gone too. */
+  const waitingNow = useCallback(() => stagedPhotosIn(scope).length, [scope]);
+  const pickingNow = useCallback(() => isPickingPhotos(scope), [scope]);
+
   return {
     photos,
+    /** A pick's photos are still on their way to the box. */
+    picking,
+    beginPick,
+    waitingNow,
+    pickingNow,
     addPhotos,
     removePhoto,
     retryPhoto,
-    clearSent,
     putBack,
     takeReady,
   };

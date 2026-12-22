@@ -2201,6 +2201,27 @@ describe("staged photos", () => {
     expect(started).toEqual([0, 1, 2]);
   });
 
+  it("puts the photos back with the words when the send couldn't be queued", async () => {
+    mocks.sendMessage.mockRejectedValueOnce(new Error("storage full"));
+    const { result } = renderChannel();
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+    await act(async () => {
+      result.current.addPhotos([
+        newPhoto("a.jpg", async () => ({
+          status: "attached",
+          attachment: claim("a.jpg"),
+        })),
+      ]);
+    });
+    await act(async () => {
+      await result.current.send("formal pics");
+    });
+    expect(result.current.draft).toBe("formal pics");
+    expect(result.current.photos).toMatchObject([
+      { status: "ready", attachment: claim("a.jpg") },
+    ]);
+  });
+
   it("keeps photos and their progress when the member leaves for another conversation and comes back (#8182)", async () => {
     let report!: (sent: number) => void;
     const gate = deferred<unknown>();

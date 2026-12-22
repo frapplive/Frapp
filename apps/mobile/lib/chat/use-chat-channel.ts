@@ -174,6 +174,7 @@ setCacheOrderReporter(sentryCacheOrderReporter(Sentry));
 /** Matches web's debounce so a draft write never rides every keystroke. */
 const DRAFT_SAVE_DEBOUNCE_MS = 400;
 
+import { removeStagedPhotos } from "./staged-photos";
 import {
   useStagedPhotos,
   type NewStagedPhoto,
@@ -845,7 +846,6 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     addPhotos,
     removePhoto,
     retryPhoto,
-    clearSent: clearSentPhotos,
     putBack: putBackPhotos,
   } = useStagedPhotos(channelId, {
     onMutate: composerChanged,
@@ -1183,7 +1183,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       latestDraftPicksRef.current = NO_DRAFT_PICKS;
       setDraftPicksState(NO_DRAFT_PICKS);
       if (staged.length > 0) {
-        clearSentPhotos(staged.map((photo) => photo.key));
+        removeStagedPhotos(staged.map((photo) => photo.key));
       }
       setSendError(null);
       try {
@@ -1255,7 +1255,6 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     [
       alreadySent,
       apiClient,
-      clearSentPhotos,
       putBackPhotos,
       photos,
       cancelDraftTimer,

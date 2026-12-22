@@ -70,7 +70,7 @@ describe("photos waiting to send, outside the screen (#8182)", () => {
   it("gives a removed photo's slot to the next one, though its upload never answers", () => {
     const four = ["1", "2", "3", "4"].map(photo);
     stage(GENERAL, ...four);
-    removeStagedPhotos(GENERAL, [stagedPhotosIn(GENERAL)[0]!.key]);
+    removeStagedPhotos([stagedPhotosIn(GENERAL)[0]!.key]);
     expect(four[0]!.aborted()).toBe(true);
     expect(four[3]!.upload).toHaveBeenCalled();
   });
@@ -118,8 +118,8 @@ describe("photos waiting to send, outside the screen (#8182)", () => {
     stage(GENERAL, one);
     await one.settle({ status: "refused", reason: "No.", retryable: true });
     const { key } = stagedPhotosIn(GENERAL)[0]!;
-    retryStagedPhoto(GENERAL, key);
-    retryStagedPhoto(GENERAL, key);
+    retryStagedPhoto(key);
+    retryStagedPhoto(key);
     expect(one.upload).toHaveBeenCalledTimes(2);
     await one.settle(attached("1"));
     expect(stagedPhotosIn(GENERAL)).toMatchObject([

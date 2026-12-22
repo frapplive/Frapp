@@ -43,11 +43,13 @@ const REFUSED: AttachmentPickResult = {
 };
 
 /** Stages photos that settle as given; the last answer holds for retries. */
-async function stage(...results: AttachmentPickResult[]) {
+const stage = (...results: AttachmentPickResult[]) =>
+  stageIn(SCOPE, ...results);
+async function stageIn(scope: string, ...results: AttachmentPickResult[]) {
   const uploads = results.map((result) => vi.fn(async () => result));
   await act(async () => {
     stagePhotos(
-      SCOPE,
+      scope,
       uploads.map((upload) => ({
         previewUri: "p",
         width: 1,
@@ -94,6 +96,16 @@ describe("usePhotoNotices (#8544, #8182)", () => {
       line: `${COMPOSER_WORDS.photosFailed(2)}. Chat takes photos.`,
       retry: undefined,
     });
+  });
+
+  it("says failures in two conversations together, and tries them all again", async () => {
+    renderHook(() => usePhotoNotices());
+    const [first] = await stage(FAILED);
+    const [second] = await stageIn("member-a|events", FAILED);
+    expect(toasts.showing!.line).toBe(COMPOSER_WORDS.photosFailed(2));
+    await act(async () => toasts.showing!.retry!());
+    expect(first).toHaveBeenCalledTimes(2);
+    expect(second).toHaveBeenCalledTimes(2);
   });
 
   it("takes its toast down when everything waiting is dropped", async () => {

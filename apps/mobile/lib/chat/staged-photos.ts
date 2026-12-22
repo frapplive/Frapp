@@ -79,6 +79,8 @@ const jobs = new Map<string, PhotoJob>();
 /** Attempts waiting for a slot in their conversation, in the order picked. */
 const queue = new Map<string, (() => void)[]>();
 const running = new Map<string, number>();
+/** Conversations whose picked photos are still on their way to the box. */
+const picking = new Map<string, object>();
 let photoKeySeq = 0;
 /** Bumped by a drop of everything, so a pick opened before it can't land after. */
 let era = 0;
@@ -110,9 +112,31 @@ export function stagedPhotosIn(scope: string | null): StagedPhoto[] {
   return (scope && waiting.get(scope)) || NONE;
 }
 
-/** Every conversation with something waiting. */
-export function stagedPhotoScopes(): string[] {
-  return [...waiting.keys()];
+/** Every photo waiting anywhere, of every conversation. */
+export function allStagedPhotos(): StagedPhoto[] {
+  return [...waiting.values()].flat();
+}
+
+/** Whether a pick's photos are still on their way to this conversation. */
+export function isPickingPhotos(scope: string | null): boolean {
+  return scope !== null && picking.has(scope);
+}
+
+/**
+ * Holds a place for a pick's photos until the answer is called. Here, not in
+ * the screen, so a member who leaves while the library is still copying and
+ * comes back finds Send still waiting for them.
+ */
+export function beginPhotoPick(scope: string | null): () => void {
+  if (!scope) return () => {};
+  const pick = {};
+  picking.set(scope, pick);
+  emit(scope);
+  return () => {
+    if (picking.get(scope) !== pick) return;
+    picking.delete(scope);
+    emit(scope);
+  };
 }
 
 export function stagedPhotosEra(): number {
@@ -209,7 +233,7 @@ function start(key: string, job: PhotoJob): void {
 
 /**
  * Drops a job so a queued one never starts, and stops one on its way (#8530).
- * Its slot goes to the next at once: a PUT under way can't be stopped, and one
+ * Its slot goes to the next at once: a PUT under way isn't stopped, and one
  * that never answers must not hold the slot for as long as the app runs.
  */
 function dropJob(key: string): void {
@@ -252,19 +276,21 @@ export function stagePhotos(
   });
 }
 
-export function removeStagedPhotos(
-  scope: string,
-  keys: readonly string[],
-): void {
+export function removeStagedPhotos(keys: readonly string[]): void {
   for (const key of keys) dropJob(key);
-  change(scope, (photos) => photos.filter(({ key }) => !keys.includes(key)));
+  for (const [scope, photos] of [...waiting]) {
+    if (!photos.some(({ key }) => keys.includes(key))) continue;
+    change(scope, (now) => now.filter(({ key }) => !keys.includes(key)));
+  }
 }
 
 /** Tries a photo that didn't upload again, wherever the member now is. */
-export function retryStagedPhoto(scope: string, key: string): void {
+export function retryStagedPhoto(key: string): void {
   const job = jobs.get(key);
+  if (!job) return;
+  const { scope } = job;
   const photo = stagedPhotosIn(scope).find((one) => one.key === key);
-  if (!job || photo?.status !== "failed") return;
+  if (photo?.status !== "failed") return;
   patch(scope, key, {
     status: "uploading",
     progress: 0,
@@ -283,10 +309,7 @@ export function takeReadyPhotos(
       photo.status === "ready" && photo.attachment !== null,
   );
   if (ready.length > 0) {
-    removeStagedPhotos(
-      scope,
-      ready.map(({ key }) => key),
-    );
+    removeStagedPhotos(ready.map(({ key }) => key));
   }
   return ready;
 }
@@ -308,6 +331,7 @@ export function putBackPhotos(
 export function dropAllStagedPhotos(): void {
   era += 1;
   waiting.clear();
+  picking.clear();
   // First, so a slot freed below starts nothing.
   queue.clear();
   for (const key of [...jobs.keys()]) dropJob(key);
