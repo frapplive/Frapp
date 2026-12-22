@@ -45,7 +45,11 @@ import type { RushSignupCode } from "@repo/hooks/rush-signups";
 import { WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { useChapterModules, usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
-import { useCameBack } from "../shell/place-address";
+import {
+  useCameBack,
+  useRecordBack,
+  useSettleHere,
+} from "../shell/place-address";
 import { useWindowForm } from "../shell/use-window-form";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
@@ -182,7 +186,12 @@ export function RecruitmentPage() {
     if (openId) replaceAddress(changes);
     else pushAddress(changes);
   };
-  const closeProspect = () => closeAddress([PROSPECT_PARAM]);
+  const prospectBack = useRecordBack({
+    to: term,
+    onBack: () => closeAddress([PROSPECT_PARAM]),
+  });
+  const closeProspect = prospectBack.onBack;
+  const settle = useSettleHere();
   const setView = (next: View) => {
     if (next === "board" || next === "list") {
       setLook(null);
@@ -318,7 +327,7 @@ export function RecruitmentPage() {
           today={today}
           onMove={mover.request}
           onClose={closeProspect}
-          back={single ? { to: term, onBack: closeProspect } : undefined}
+          back={single ? prospectBack : undefined}
         />
       ) : (
         // Fills like the prospect it stands in for, so nothing jumps when
@@ -327,7 +336,7 @@ export function RecruitmentPage() {
           <PaneHeader
             title={term}
             compact
-            back={single ? { to: term, onBack: closeProspect } : undefined}
+            back={single ? prospectBack : undefined}
             onClose={single ? undefined : closeProspect}
           />
           <PaneBody>
@@ -389,6 +398,7 @@ export function RecruitmentPage() {
   return (
     <>
       <Pane
+        onClickCapture={settle}
         // The list fills, so the row reaches the window's right edge beside
         // the code card, a fixed side pane (#7636). Beside the prospect, which
         // fills too, the two share the room until the list reaches the narrow

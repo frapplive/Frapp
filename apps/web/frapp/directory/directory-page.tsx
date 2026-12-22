@@ -29,6 +29,7 @@ import {
   pushAddress,
   replaceAddress,
 } from "@/lib/address/address";
+import { isOpeningPage } from "../shell/opening";
 import { useChapterModules } from "../chat/chapter-modules";
 import {
   CHAT_PATH,
@@ -36,7 +37,12 @@ import {
   memberAddress,
   shellPage,
 } from "../shell/pages";
-import { useCameBack, useGoToPlace } from "../shell/place-address";
+import {
+  useCameBack,
+  useGoToPlace,
+  useRecordBack,
+  useSettleHere,
+} from "../shell/place-address";
 import { useWindowForm } from "../shell/use-window-form";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
@@ -151,10 +157,15 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
     else pushAddress(changes);
   };
   const goToPlace = useGoToPlace();
-  const closeMember = () =>
-    own
-      ? router.push(goToPlace(PLACE_PATHS.directory))
-      : closeAddress([P.member]);
+  const memberBack = useRecordBack({
+    to: WORDS.title,
+    onBack: () =>
+      own
+        ? router.push(goToPlace(PLACE_PATHS.directory))
+        : closeAddress([P.member]),
+  });
+  const closeMember = memberBack.onBack;
+  const settle = useSettleHere();
   const setList = (next: DirectoryList) => {
     mode.leave();
     replaceAddress({
@@ -256,7 +267,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
           ? profileAddressProps((name) => params.get(name), replaceAddress)
           : {})}
         onClose={closeMember}
-        back={single ? { to: WORDS.title, onBack: closeMember } : undefined}
+        back={single ? memberBack : undefined}
       />
     ) : null;
 
@@ -265,6 +276,13 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
       <MemberPopout
         target={{ userId: cardFor, anchor: anchor.node, side: "bottom" }}
         onClose={closeMember}
+        // A press that is opening another page (a sidebar row, a channel,
+        // this page's Close) takes the card with this one.
+        onLeave={() => {
+          if (isOpeningPage()) return;
+          settle();
+          closeAddress([P.member]);
+        }}
         dir={dir}
         gone={gone}
         within={listEl}
@@ -291,7 +309,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
 
   return (
     <>
-      <Pane width="fill">
+      <Pane width="fill" onClickCapture={settle}>
         {mode.on ? (
           <GiveRoleBar mode={mode} dir={dir} />
         ) : (

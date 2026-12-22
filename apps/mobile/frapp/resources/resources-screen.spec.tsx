@@ -134,6 +134,7 @@ import {
 } from "@repo/hooks/resources-fixtures";
 import { ResourcesScreen } from "@/frapp/resources/resources-screen";
 import { FrappUi } from "@/frapp/ui/provider";
+import { keptList } from "@/test/kept-list";
 import { screenText } from "@/test/screen-text";
 import { drawnSymbols } from "@/test/symbols";
 
@@ -228,6 +229,17 @@ describe("the phone's Resources", () => {
       node.props.onLongPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
     );
   };
+
+  it("keeps where each place was scrolled, and Backwork apart (#8669)", async () => {
+    await draw();
+    const top = keptList(tree!);
+    expect(top).toMatch(/^resources:/);
+    await press("Backwork");
+    expect(keptList(tree!)).toBe("backwork");
+    await draw("House");
+    expect(keptList(tree!)).toMatch(/^resources:House/);
+    expect(keptList(tree!)).not.toBe(top);
+  });
 
   it("opens on Pinned, Changed lately and the first level's folders", async () => {
     await draw();

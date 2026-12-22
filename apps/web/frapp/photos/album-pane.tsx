@@ -75,7 +75,7 @@ const failed = (what: string, error: unknown) =>
 export function AlbumPane({
   albumId,
   knownTitle,
-  onBack,
+  back,
   onAdd,
   onRename,
   onDelete,
@@ -85,7 +85,8 @@ export function AlbumPane({
   albumId: string;
   /** The album's title from the list, until its own read lands. */
   knownTitle: string | null;
-  onBack: () => void;
+  /** Back to the albums, or to the page the album was opened from. */
+  back: { to: string; onBack: () => void };
   onAdd: () => void;
   onRename: (album: PhotoAlbum) => void;
   onDelete: (album: PhotoAlbum) => void;
@@ -290,7 +291,7 @@ export function AlbumPane({
     <>
       <PaneHeader
         title={title}
-        back={{ to: PHOTOS_COPY.title, onBack }}
+        back={back}
         action={
           deleted ? undefined : (
             <Button variant="main" onClick={onAdd}>
