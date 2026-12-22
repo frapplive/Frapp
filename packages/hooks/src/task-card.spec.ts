@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { copyForErrorCode } from "@repo/validation";
 import {
   actionStatus,
@@ -134,6 +134,27 @@ describe("readLiveTask", () => {
         ],
       }),
     );
+  });
+
+  it("reads the status by this device's day, so it agrees with the due line (#8008)", () => {
+    vi.useFakeTimers();
+    try {
+      const status = (served: string, now: Date) => {
+        vi.setSystemTime(now);
+        return readLiveTask({
+          id: "task-1",
+          status: served,
+          stored_status: "TODO",
+          due_date: "2026-11-19",
+        })?.status;
+      };
+      // Over for an assignee further east, still today here.
+      expect(status("OVERDUE", new Date(2026, 10, 19, 21, 30))).toBe("TODO");
+      // Over here, still today for an assignee further west.
+      expect(status("TODO", new Date(2026, 10, 20, 0, 30))).toBe("OVERDUE");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("is null for no data, no id or a status it doesn't know", () => {

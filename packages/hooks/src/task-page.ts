@@ -106,7 +106,6 @@ export interface TaskRowModel {
   pointReward: number | null;
   pointsAwarded: boolean;
   isDone: boolean;
-  isOverdue: boolean;
   /** Its checklist, in order (#4003); empty for none. */
   subtasks: TaskRowSubtask[];
   /** What Mark done needs (#4635): nothing, photos or a link. */
@@ -289,23 +288,7 @@ export function toTaskRow(row: Record<string, unknown>): TaskRowModel | null {
     confirmedAt: str(row, "confirmed_at"),
     pointReward: num(row, "point_reward"),
     pointsAwarded: row.points_awarded === true,
-    // Read off the row, never recomputed. `toDisplayStatus` derives it in UTC
-    // against the *server's* today; a local recomputation would disagree with it
-    // every evening west of Greenwich — which is exactly when someone finishes
-    // a task due today.
     isDone: !isOpenTask(storedStatus ?? displayStatus),
-    // The server's Overdue, read by the member's own day (#5774): it calls a
-    // task with only a date overdue once that date ends in UTC, the evening
-    // here, so a task due today read Overdue on Calendar's Tasks (Paul,
-    // 2026-12-15). It only ever takes Overdue away, never adds it.
-    isOverdue:
-      displayStatus === "OVERDUE" &&
-      localTaskStatus({
-        status: displayStatus,
-        stored_status: isTaskStatus(storedStatus) ? storedStatus : undefined,
-        due_date: str(row, "due_date"),
-        due_at: str(row, "due_at"),
-      }) === "OVERDUE",
     subtasks: toSubtasks(row.subtasks),
     proofKind:
       row.proof_kind === "photo" || row.proof_kind === "link"
@@ -391,8 +374,27 @@ export function rowGroupLabel(row: TaskRowModel): string | null {
   });
 }
 
-/** A row's status as `taskStatusLabel` and the status hue read it. */
-export function rowStatus(row: TaskRowModel): {
+/**
+ * Whether a row is overdue at `now`, by this device's day (`rowStatus`). Asked
+ * when it is drawn, never kept on the row: a list read before midnight is
+ * still on screen after it.
+ */
+export function rowIsOverdue(
+  row: TaskRowModel,
+  now: Date = new Date(),
+): boolean {
+  return rowStatus(row, now).status === "OVERDUE";
+}
+
+/**
+ * A row's status as `taskStatusLabel` and the status hue read it: by the
+ * member's own day (`localTaskStatus`), so the word agrees with the due line.
+ * What the server will accept is read off `displayStatus` instead.
+ */
+export function rowStatus(
+  row: TaskRowModel,
+  now: Date = new Date(),
+): {
   status: TaskStatus;
   stored_status?: TaskStatus;
   points_awarded: boolean;
@@ -403,7 +405,15 @@ export function rowStatus(row: TaskRowModel): {
   const stored = isTaskStatus(row.storedStatus) ? row.storedStatus : undefined;
   return {
     status: isTaskStatus(row.displayStatus)
-      ? row.displayStatus
+      ? localTaskStatus(
+          {
+            status: row.displayStatus,
+            stored_status: stored,
+            due_date: row.dueDay,
+            due_at: row.dueAt,
+          },
+          now,
+        )
       : (stored ?? "TODO"),
     stored_status: stored,
     points_awarded: row.pointsAwarded,
@@ -919,8 +929,8 @@ export function readTaskRows(data: unknown): TaskRowModel[] {
 }
 
 /** Where a copy stands, for ordering Who has it: what's left leads. */
-function copyRank(row: TaskRowModel): number {
-  if (row.isOverdue) return 0;
+function copyRank(row: TaskRowModel, now: Date): number {
+  if (rowIsOverdue(row, now)) return 0;
   if (!row.isDone) return 1;
   if (!row.pointsAwarded) return 2;
   return 3;
@@ -934,10 +944,11 @@ function copyRank(row: TaskRowModel): number {
 export function sortCopies(
   copies: readonly TaskRowModel[],
   nameOf: (userId: string) => string,
+  now: Date = new Date(),
 ): TaskRowModel[] {
   return [...copies].sort(
     (a, b) =>
-      copyRank(a) - copyRank(b) ||
+      copyRank(a, now) - copyRank(b, now) ||
       nameOf(a.assigneeId ?? "").localeCompare(nameOf(b.assigneeId ?? "")),
   );
 }
