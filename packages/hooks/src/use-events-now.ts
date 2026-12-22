@@ -1,18 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
-import { dayDelta, formatClockShort } from "@repo/formatting";
-import {
-  CHECK_IN_OPEN_LABEL,
-  EVENT_NOW_COPY,
-  eventIsDated,
-  eventOnAt,
-  eventTimingFieldsOf,
-} from "@repo/validation";
+import { eventOnAt } from "@repo/validation";
 import { activityKeys } from "./use-activity";
-import { useNow } from "./use-now";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
 /** One row of `GET /v1/activity/now`: the shape of Activity's `coming_up`. */
@@ -27,17 +18,16 @@ export const eventsNowKey = (chapterId: string) =>
   [...activityKeys.chapter(chapterId), "now"] as const;
 
 /**
- * A meeting doesn't wait for a reload: an event that opens while a screen is
- * up shows within this, and one that ends leaves at the next clock tick
- * ({@link eventsOnNow}).
+ * A meeting doesn't wait for a reload: an event added or moved while a
+ * screen is up shows within this. One already read comes and goes with the
+ * clock ({@link eventsOnNow}).
  */
 const EVENTS_NOW_POLL_MS = 60_000;
 
 /**
  * The events on right now for the member (`spec/behavior/activity.md` § Now,
- * #5777), for the Now card at the top of Chat, Activity and the event. Its
- * own small read, so Chat, which shows only this, doesn't read the whole of
- * Activity.
+ * #5777), for Now over the channel list (`useNowOrNext`). Its own small
+ * read, so a list open all day doesn't read the whole of Activity.
  */
 export function useEventsNow(options: { enabled?: boolean } = {}) {
   const client = useFrappClient();
@@ -52,117 +42,24 @@ export function useEventsNow(options: { enabled?: boolean } = {}) {
       return data.events;
     },
     refetchInterval: EVENTS_NOW_POLL_MS,
+    // Every place that shows Now shares one copy: opening a second (the
+    // channel popover in a narrow window) reads nothing more.
+    staleTime: EVENTS_NOW_POLL_MS,
     enabled: !!chapterId && (options.enabled ?? true),
   });
 }
 
 /**
- * The rows still on at `now`. The server answered for the moment it was
- * asked; between reads an event can end, and it leaves the card then rather
- * than at the next read.
+ * The rows under way at `now`: started, and not yet over. The server also
+ * sends an event whose check-in has opened before its start; that one is
+ * still Up next until it starts, since members don't check themselves in
+ * (Paul, 2026-11-30 and 2026-12-21).
  */
 export function eventsOnNow(
   rows: readonly EventNow[] | undefined,
   now: number,
 ): EventNow[] {
   return (rows ?? []).filter((row) =>
-    eventOnAt(row.start_time, row.end_time, row.check_in_opens_minutes, now),
+    eventOnAt(row.start_time, row.end_time, 0, now),
   );
-}
-
-/** {@link useEventsNow} narrowed by the shared clock: what the card draws. */
-export function useEventsOnNow(options: { enabled?: boolean } = {}): {
-  events: EventNow[];
-  now: number;
-} {
-  const query = useEventsNow(options);
-  const now = useNow();
-  const events = useMemo(() => eventsOnNow(query.data, now), [query.data, now]);
-  return { events, now };
-}
-
-type Activity = components["schemas"]["ActivityDto"];
-
-/**
- * Activity's read without the events the Now card shows (#5777), so To do
- * and the phone's Frapp card don't list the live one a second time. The week ring counts from the whole read, so it still counts it.
- */
-export function withoutEvents(
-  activity: Activity,
-  ids: readonly string[],
-): Activity {
-  if (ids.length === 0) return activity;
-  const gone = new Set(ids);
-  return {
-    ...activity,
-    coming_up: activity.coming_up.filter((event) => !gone.has(event.id)),
-  };
-}
-
-/**
- * The ids of what the Now card shows by itself: its lead (#5777). Activity
- * leaves these out of To do and the Frapp card, and nothing
- * more: an event under "+N more on now" keeps its row and its Check in.
- */
-export function nowCardEventIds(events: readonly EventNow[]): string[] {
-  return events.slice(0, 1).map((event) => event.id);
-}
-
-/**
- * The member's own state on an event that is on, for the Now card on both
- * apps: checked in and when ("Checked in 9:24 PM"), or that check-in is
- * open to them. Nothing for an event check-in would refuse them (an alumnus
- * the default alone invites).
- */
-export function eventNowState(event: EventNow): string | null {
-  if (event.checked_in === true) {
-    return EVENT_NOW_COPY.checkedIn(
-      event.checked_in_at ? formatClockShort(event.checked_in_at) : null,
-    );
-  }
-  if (event.check_in_open) return CHECK_IN_OPEN_LABEL;
-  return null;
-}
-
-/**
- * The event's own pill on its page or sheet, both apps (#5777): "Now · until
- * 10:25 PM" while it is on, "Ended 10:25 PM" for the rest of the day it
- * ended, else `null`. The header's "Tonight · 9:25 – 10:25 PM" says when it
- * was planned; this says where it stands.
- */
-export function eventNowPill(
-  event: {
-    start_time?: unknown;
-    end_time?: unknown;
-    check_in_opens_minutes?: unknown;
-    timing?: unknown;
-    calendar_only?: unknown;
-  },
-  now: Date,
-): { live: boolean; label: string } | null {
-  const at = now.getTime();
-  // An all-day, time-TBD or calendar-only event is never on and never
-  // "Ended": its times are midnights (#6098).
-  const shape = eventTimingFieldsOf(event as Record<string, unknown>);
-  if (eventIsDated(shape) || shape.calendar_only) return null;
-  if (
-    eventOnAt(
-      event.start_time,
-      event.end_time,
-      event.check_in_opens_minutes,
-      at,
-    )
-  ) {
-    return {
-      live: true,
-      label: EVENT_NOW_COPY.until(formatClockShort(event.end_time as string)),
-    };
-  }
-  if (typeof event.end_time !== "string") return null;
-  const end = new Date(event.end_time);
-  if (Number.isNaN(end.getTime())) return null;
-  if (end.getTime() <= at && dayDelta(now, end) === 0) {
-    return { live: false, label: EVENT_NOW_COPY.ended(formatClockShort(end)) };
-  }
-  return null;
 }

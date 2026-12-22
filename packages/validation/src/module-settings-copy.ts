@@ -297,7 +297,7 @@ export const RUSH_SETTINGS_COPY = {
   signUps: {
     heading: "Sign-ups",
     footnote:
-      "Used once your interest form is open. The card shows a name and stage, never contact details.",
+      "Used once your interest form is open. The card shows each person's name, class and who referred them, never contact details.",
     contacts: "Recruitment contacts",
     contactsHint: "Told about each sign-up, with recruitment's managers",
     noContacts: "No role",

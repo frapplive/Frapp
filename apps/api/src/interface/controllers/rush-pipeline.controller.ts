@@ -401,6 +401,7 @@ export class RushPipelineController {
       userId,
       dto.owner_id,
       canManage,
+      dto.only_if_unowned,
     );
   }
 

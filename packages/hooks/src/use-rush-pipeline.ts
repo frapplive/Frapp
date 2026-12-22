@@ -540,12 +540,20 @@ export function useSetRushOwner() {
       ownerId: string | null;
       /** The new owner's name, for the optimistic row. */
       ownerName?: string | null;
+      /**
+       * The prospect showed nobody: someone who claimed them since keeps
+       * them, and the write is refused (`rushOwnerProblem`).
+       */
+      onlyIfUnowned?: boolean;
     }) => {
       const { data, error } = await client.PUT(
         "/v1/rush/candidates/{id}/owner",
         {
           params: { path: { id: input.candidateId } },
-          body: { owner_id: input.ownerId },
+          body: {
+            owner_id: input.ownerId,
+            ...(input.onlyIfUnowned ? { only_if_unowned: true } : {}),
+          },
         },
       );
       if (error) throw error;

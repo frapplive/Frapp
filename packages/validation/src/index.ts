@@ -58,6 +58,7 @@ export * from "./birthday";
 export * from "./channel-access-lists";
 // A channel's settings on both apps (#6031).
 export * from "./channel-settings-copy";
+export * from "./channels-home-words";
 export * from "./chapter-branding";
 export * from "./chapter-config";
 export * from "./chapter-goals";
@@ -388,6 +389,7 @@ export * from "./role-rank";
 export * from "./role-summary";
 // The recruitment pipeline's stage categories, closed reasons and limits (#5924).
 export * from "./rush-pipeline";
+export * from "./rush-signups-card";
 // School-email verification (#5929): limits, refusal codes and the step's words.
 export * from "./school-verification";
 export * from "./screen-copy";

@@ -8,7 +8,6 @@ import {
   rushMovableStages,
   rushMoveTargets,
   rushMayBeDuplicate,
-  rushOwnerProblem,
   rushRowMark,
   rushStageLabel,
   useChapterRoster,
@@ -20,11 +19,11 @@ import {
   type RushStage,
   type RushTag,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
 import { RUSH_FILTER_WORDS } from "@repo/hooks/rush-filter-rows";
 import {
   RUSH_LIST_DEFAULT_SORT,
   RUSH_LIST_WORDS,
+  rushGiveFailedLine,
   rushGiveToChoices,
   rushListNextSort,
   rushListSorted,
@@ -155,13 +154,16 @@ export function ProspectList({
     ownerName: string | null,
   ) =>
     setOwner.mutate(
-      { candidateId: candidate.id, ownerId, ownerName },
+      {
+        candidateId: candidate.id,
+        ownerId,
+        ownerName,
+        onlyIfUnowned: candidate.owner_id === null,
+      },
       {
         onError: (error) =>
           toast({
-            line: `${RUSH_LIST_WORDS.giveFailed(candidate.display_name)}. ${
-              rushOwnerProblem(error) ?? errorCopy(error)
-            }`,
+            line: rushGiveFailedLine(candidate.display_name, error),
             track: "list: give failed",
           }),
       },

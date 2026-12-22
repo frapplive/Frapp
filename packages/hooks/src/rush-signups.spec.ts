@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { localIsoDate } from "@repo/formatting";
 import { interestFormPath } from "@repo/validation";
+import { rushCandidateFixture } from "./rush-fixtures";
 import {
   RUSH_SIGNUPS_WORDS,
   rushSignupCodes,
@@ -47,23 +48,44 @@ describe("rushSignupCodes", () => {
 });
 
 describe("rushSignupsToday", () => {
+  const signedUp = (id: string, when: string) =>
+    rushCandidateFixture({
+      id,
+      origin: "pnm",
+      sign_up: { at: when, class_year: null, referrer_name: null },
+    });
+
   it("keeps today's form sign-ups, newest first, on this device's day", () => {
     const rows = [
-      { id: "a", origin: "pnm" as const, created_at: at(0, 9) },
-      { id: "b", origin: "manual" as const, created_at: at(0, 10) },
-      { id: "c", origin: "pnm" as const, created_at: at(-1, 23) },
-      { id: "d", origin: "pnm" as const, created_at: at(0, 14) },
+      signedUp("a", at(0, 9)),
+      rushCandidateFixture({ id: "b", created_at: at(0, 10) }),
+      signedUp("c", at(-1, 23)),
+      signedUp("d", at(0, 14)),
       // Just after midnight here: the day before in UTC east of Greenwich,
       // so a count by the UTC day would drop it in Tokyo.
-      { id: "e", origin: "pnm" as const, created_at: at(0, 0, 30) },
+      signedUp("e", at(0, 0, 30)),
       // Late last night here: today in UTC west of Greenwich.
-      { id: "f", origin: "pnm" as const, created_at: at(-1, 23, 30) },
+      signedUp("f", at(-1, 23, 30)),
     ];
     expect(rushSignupsToday(rows, TODAY).map((r) => r.id)).toEqual([
       "d",
       "a",
       "e",
     ]);
+  });
+
+  it("counts one a member had added before they signed up, once merged", () => {
+    const merged = {
+      ...signedUp("a", at(0, 9)),
+      origin: "manual" as const,
+      created_at: at(-9, 12),
+    };
+    expect(rushSignupsToday([merged], TODAY)).toEqual([merged]);
+  });
+
+  it("reads a list kept from before the field as nobody", () => {
+    const kept = { ...signedUp("a", at(0, 9)), sign_up: undefined };
+    expect(rushSignupsToday([kept as never], TODAY)).toEqual([]);
   });
 });
 

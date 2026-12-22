@@ -11,6 +11,16 @@ The Activity page is gone: since 2026-12-17 its addresses open Calendar's Tasks 
 - The read owns no records. Each row comes from its own module under that module's rule for who may see it, so a module the chapter turned off adds nothing.
 - A part that failed is named in `unavailable`, because an empty list would read as "nothing to do".
 
+## On now
+- `GET /v1/activity/now` serves an event from when its check-in opens, because store builds offer Check in from it. The apps show it only from its start, so nothing says an event is on before it is. It ends at the event's end, not after check-in's grace.
+- The row offers no Check in, because taking attendance is the organizer's job (Paul, 2026-12-21).
+
+## Needs you
+- `GET /v1/activity/needs-you` serves only what chat asks. Tasks are left out, because both apps already hold them.
+- A card with no closing time asks for 14 days. Nothing ends such a card, so every old poll a member skipped would stay for good.
+- Hide is a snooze of 90 days. The card stays open in its channel, so hiding answers nothing.
+- The read fails whole, unlike the rest of this page's reads. The app keeps the list it has, because half a list would read as answered.
+
 ## Standing
 - The semester's start is the rollover's ([`semester-rollover.md` § Historical Data](semester-rollover.md#historical-data)). If it can't be read, the parts that need it fail, because a total for all time would look like this semester's.
 

@@ -46,6 +46,12 @@ What someone changing founding, invites, joining or signed-in devices has to kno
 - Sign-in has no paste field (Paul, 2026-12-18). A member with a copied invite pastes it after signing in.
 - `/join` doesn't send members away, because an invite may be for a second chapter and a member with no role is sent there from the no-access page, which would loop.
 
+### The second ask for notifications
+- Phone only. While push is off, a card on Chat asks 3 days after a no and once more 30 days after it is closed, then never (#8306, Paul 2026-12-21). A third ask would be nagging.
+- `Don't Allow` in the phone's own dialog counts as a no and not as final, because an iPhone shows that dialog once ever. The card's button then opens Settings.
+- The answers belong to the phone and not the member, as the permission does.
+- Whoever closed the old card, when it asked only once, isn't asked again.
+
 ## Back on a new device
 - Welcome back is decided on the device from its own list of accounts, and nothing about it is posted in the chapter.
 - A session older than a day, or of unknown age, is added to that list without the screen, so a device that already held the account never shows it.

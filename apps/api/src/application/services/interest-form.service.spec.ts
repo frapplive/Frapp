@@ -22,7 +22,9 @@ import {
 } from './interest-form.service';
 import type { NotificationService } from './notification.service';
 import type { RbacService } from './rbac.service';
+import type { RushSignupsCardService } from './rush-signups-card.service';
 
+const SIGNED_UP = '2026-12-22T04:59:59.900Z';
 const CHAPTER = '11111111-1111-4111-8111-111111111111';
 const COUNCIL = '22222222-2222-4222-8222-222222222222';
 const ACTOR = 'user-officer';
@@ -105,6 +107,7 @@ function setup() {
     findPrefill: jest.fn().mockResolvedValue(null),
     submit: jest.fn().mockResolvedValue({
       ok: true,
+      submission_id: 'sub-1',
       candidate_id: 'cand-1',
       candidate_created: true,
       pushed_up: true,
@@ -121,6 +124,9 @@ function setup() {
     pushUpChapter: jest
       .fn()
       .mockResolvedValue({ council_id: null, pushed: [] }),
+    findFirstSubmission: jest
+      .fn()
+      .mockResolvedValue({ id: 'sub-1', created_at: SIGNED_UP }),
     findLatestSubmission: jest.fn().mockResolvedValue(null),
     findNamesakeOffer: jest.fn().mockResolvedValue(null),
     findProspectPair: jest.fn().mockResolvedValue([]),
@@ -168,6 +174,7 @@ function setup() {
     notifyMembers: jest.fn().mockResolvedValue(undefined),
   };
   const config = { get: jest.fn().mockReturnValue('https://app.frapp.live') };
+  const signupsCard = { addSignUp: jest.fn().mockResolvedValue(undefined) };
   const service = new InterestFormService(
     forms,
     chapters as unknown as IChapterRepository,
@@ -176,9 +183,11 @@ function setup() {
     rbac as unknown as RbacService,
     notifications as unknown as NotificationService,
     config as unknown as ConfigService,
+    signupsCard as unknown as RushSignupsCardService,
   );
   return {
     service,
+    signupsCard,
     forms,
     chapters,
     rbac,
@@ -576,10 +585,44 @@ describe('InterestFormService — a submission', () => {
     );
   });
 
-  it('says "updated" for a repeat submission, which the database matched', async () => {
-    const { service, forms, notifications } = setup();
+  it('puts a sign-up on the card for the day it was stored (#5985)', async () => {
+    const { service, forms, signupsCard } = setup();
+    await service.submit(SLUG, SUBMISSION);
+    expect(forms.findFirstSubmission).toHaveBeenCalledWith(CHAPTER, 'cand-1');
+    expect(signupsCard.addSignUp).toHaveBeenCalledWith(
+      CHAPTER,
+      new Date(SIGNED_UP),
+    );
+  });
+
+  it('puts one who withdrew and signs up again on it, whose prospect is kept', async () => {
+    const { service, forms, signupsCard } = setup();
     forms.submit.mockResolvedValue({
       ok: true,
+      submission_id: 'sub-1',
+      candidate_id: 'cand-1',
+      candidate_created: false,
+      email: 'a@rpi.edu',
+    });
+    await service.submit(SLUG, SUBMISSION);
+    expect(signupsCard.addSignUp).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the submission when its card can't be worked out", async () => {
+    const { service, forms, email, signupsCard } = setup();
+    forms.findFirstSubmission.mockRejectedValue(new Error('read failed'));
+    await expect(service.submit(SLUG, SUBMISSION)).resolves.toEqual({
+      chapter_name: 'Phi Gamma Delta',
+    });
+    expect(signupsCard.addSignUp).not.toHaveBeenCalled();
+    expect(email.sendInterestFormReceiptEmail).toHaveBeenCalled();
+  });
+
+  it('says "updated" for a repeat submission, which the database matched', async () => {
+    const { service, forms, notifications, signupsCard } = setup();
+    forms.submit.mockResolvedValue({
+      ok: true,
+      submission_id: 'sub-2',
       candidate_id: 'cand-1',
       candidate_created: false,
       pushed_up: false,
@@ -591,6 +634,7 @@ describe('InterestFormService — a submission', () => {
     expect(notifications.notifyMembers.mock.calls[0][2].title).toBe(
       'Interest form updated',
     );
+    expect(signupsCard.addSignUp).not.toHaveBeenCalled();
   });
 
   it('keeps the submission when telling the chapter fails', async () => {

@@ -151,6 +151,14 @@ describe('SupabaseInterestFormRepository — two chapters', () => {
     expect(row?.chapter_id).toBe(CHAPTER_A);
   });
 
+  it("findFirstSubmission reads only the chapter's own submission for a candidate", async () => {
+    const { harness, repo } = setup();
+    const row = await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.findFirstSubmission(CHAPTER_A, CANDIDATE),
+    );
+    expect(row?.id).toBe(submission(CHAPTER_A).id);
+  });
+
   it("findPrefill reads the address's details at this chapter only", async () => {
     const { harness, repo } = setup();
     const row = await harness.expectTenantScoped(CHAPTER_B, () =>
