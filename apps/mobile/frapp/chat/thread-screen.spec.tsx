@@ -97,6 +97,12 @@ vi.mock("./scheduled", () => ({
 vi.mock("@/lib/ai/availability", () => ({
   useAiSurfaces: () => ({ askAccess: "no" }),
 }));
+// The jump line's module carries the channel's Ask turns, whose access reads
+// the signed-in account (native modules).
+vi.mock("@/frapp/ask/ask-access", () => ({
+  useMayAsk: () => "no",
+  useKeptAskDraft: () => ({ keptDraft: () => "", keepDraft: vi.fn() }),
+}));
 // Who is typing reads the roster's names and faces (`useTypingRow`).
 /** On, the names and the roster catch-up are the real hooks (#8288). */
 const liveRoster = vi.hoisted(() => ({ on: false }));
