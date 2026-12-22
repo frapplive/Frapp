@@ -35,7 +35,7 @@ import { rememberDemoAccount } from "./demo-sign-in";
  * or not, so it can block a merge.
  *
  * **Signed in only.** CI's `web-app-walk` job runs it
- * (`scripts/ci/web-walk-stack.sh app-walk`). Locally, against the same
+ * (`scripts/ci/web-walk.sh app-walk`). Locally, against the same
  * setup as `request-budget.spec.ts`:
  *
  *   PLAYWRIGHT_BASE_URL=http://localhost:3000 APP_WALK=1 \

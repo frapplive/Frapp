@@ -358,7 +358,7 @@ Before a merge, part of the web app is walked against the same line: CI's `web-a
 
 A page request is a `?_rsc` payload or document that started between the press and the frame that answered it; one that starts after is the new page reading ahead, which nobody waited on. An API read is one network trip through `@repo/api-sdk` (`setApiReadListener`), counted while the move is open.
 
-The counts are held in CI by `scripts/request-budgets.json`, one entry per move (`<app> <from> -> <to> (first|again)`), walked by `apps/web/tests/visual/request-budget.spec.ts` in the `web-request-budget` job ([`quality-gates.md` § Request budgets](../../docs/ci-cd/quality-gates.md#request-budgets)). A move over the budget names the issue that brings it down: #7607 for page requests, #7606 for reads. Time is watched on staging and production, not asserted in CI, where a busy runner would make it flake; the one line CI holds is the stall's 5 s, above, more than ten times what a walked move takes there.
+The counts are held in CI by `scripts/request-budgets.json`, one entry per move (`<app> <from> -> <to> (first|again)`), walked by `apps/web/tests/visual/request-budget.spec.ts` in an advisory step of the `web-app-walk` job ([`quality-gates.md` § Request budgets](../../docs/ci-cd/quality-gates.md#request-budgets)). A move over the budget names the issue that brings it down: #7607 for page requests, #7606 for reads. Time is watched on staging and production, not asserted in CI, where a busy runner would make it flake; the one line CI holds is the stall's 5 s, above, more than ten times what a walked move takes there.
 
 ### Push delivery
 

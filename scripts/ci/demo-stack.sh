@@ -9,8 +9,8 @@
 #   - the API built and answering on http://127.0.0.1:3001 (log:
 #     /tmp/web-walk-api.log)
 #
-# Callers: web-walk-stack.sh (the web walks, ci.yml `web-app-walk` and
-# `web-request-budget`) and mobile-emulator-proof.yml (#8066). Every value is
+# Callers: web-walk-stack.sh (the web walks, ci.yml `web-app-walk`)
+# and mobile-emulator-proof.yml (#8066). Every value is
 # the local stack's own (`supabase status`, read by disposable-stack-env.sh),
 # nothing from Infisical; the anon key is public by construction and the
 # service key is masked.
