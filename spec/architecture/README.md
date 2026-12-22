@@ -185,7 +185,8 @@ What may be uploaded and how it is checked: [`content-validation.md`](../../docs
 
 - A stored photo keeps its orientation and the time it was taken: `DateTimeOriginal`, `OffsetTimeOriginal` and `SubSecTimeOriginal`. Location and device details are removed. Keeping the time is Paul's pick (2026-12-10, [#7567](https://github.com/frapplive/Frapp/issues/7567)).
 - The API strips a photo when a write claims it. A new kind of member upload must call `stripUploadedPhotoMetadata` itself, and a file copied in from elsewhere goes through `withoutPhotoMetadata`.
-- Two paths don't strip on the server today: a photo attached to an Ask question, and a file copied in from Discord.
+- A photo attached to an Ask question is stripped on its way to the model, and refused if it can't be (#8652). Its stored copy isn't stripped.
+- A file copied in from Discord isn't stripped on the server.
 - Photos stored before this existed still carry their metadata ([#6494](https://github.com/frapplive/Frapp/issues/6494)).
 
 ## 8. Realtime (Supabase Realtime)
