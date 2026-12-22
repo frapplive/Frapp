@@ -55,6 +55,7 @@ import type {
   RushSettings,
   RushSettingsPatch,
   RushSettingsSkippedMember,
+  RushSignUp,
   RushStage,
   RushTag,
 } from '#domain/entities/rush-pipeline.entity';
@@ -114,6 +115,30 @@ export class RushTagDto implements RushTag {
 
   @ApiProperty({ format: 'date-time' })
   created_at: string;
+}
+
+export class RushSignUpDto implements RushSignUp {
+  @ApiProperty({
+    format: 'date-time',
+    description:
+      'When they first signed up; sending the form again doesn’t move it.',
+  })
+  at: string;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'From their newest submission, as with the referrer.',
+  })
+  class_year: number | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Who referred them: the member the form matched, else the name as they typed it.',
+  })
+  referrer_name: string | null;
 }
 
 export class RushPipelineCandidateDto implements RushPipelineCandidate {
@@ -252,6 +277,14 @@ export class RushPipelineCandidateDto implements RushPipelineCandidate {
       'The other prospect of the same name, one added by hand and one from the sign-up form, until a member merges them or says they are different people (`/v1/rush/candidates/{id}/form/namesake`). Null for everyone else.',
   })
   possible_duplicate_id: string | null;
+
+  @ApiProperty({
+    type: RushSignUpDto,
+    nullable: true,
+    description:
+      'Their sign-up on the interest form, one merged into a prospect added by hand too. Null for one who never signed up, or deleted their information.',
+  })
+  sign_up: RushSignUp | null;
 
   @ApiProperty({
     enum: RUSH_BID_STATES,
@@ -559,7 +592,7 @@ export class RushSettingsDto implements RushSettings {
     format: 'uuid',
     nullable: true,
     description:
-      'Where an interest-form submission’s candidate card is posted, and a bid’s yes (#6561). Null posts none.',
+      'Where the day’s sign-ups card is posted (#5985), and a bid’s yes (#6561). Null posts neither.',
   })
   card_channel_id: string | null;
 
@@ -734,6 +767,14 @@ export class SetRushOwnerDto {
   @ValidateIf((_dto, value) => value !== null)
   @IsUUID()
   owner_id: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Take the prospect only while nobody owns them, for a caller who saw nobody there: 409 when someone claimed them since, with `rush:manage` too.',
+  })
+  @IsOptional()
+  @IsStrictBoolean()
+  only_if_unowned?: boolean;
 }
 
 export class RushOwnerDto {

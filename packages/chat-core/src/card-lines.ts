@@ -13,9 +13,11 @@ import {
   eventTakesAttendance,
   isEventTiming,
   readMinutesCardPayload,
+  readRushSignupsCardPayload,
   recordOfMentionHref,
   type MinutesCardPayload,
   type PointWords,
+  type RushSignupsCardPayload,
   type TaskProofKind,
 } from "@repo/validation";
 import { isCardClosed } from "./card-closing";
@@ -74,6 +76,8 @@ export type DrawnCard =
   | { kind: "hours"; payload: HoursPayload }
   | { kind: "role_picker"; payload: RolePickerPayload }
   | { kind: "rush"; payload: RushPayload }
+  /** The day's sign-ups (#5985): a day, filled from each reader's own read. */
+  | { kind: "rush_signups"; payload: RushSignupsCardPayload }
   /** An announcement's body, the words it posts (`readAnnouncementBody`). */
   | { kind: "announcement"; payload: { body: string } }
   /** A document sent with Send in chat (#8187, {@link readSharedRecord}). */
@@ -185,6 +189,10 @@ function readOtherCard(message: ChatMessage): DrawnCard | null {
     case "rush": {
       const payload = readRushPayload(message);
       return payload ? { kind: "rush", payload } : null;
+    }
+    case "rush_signups": {
+      const payload = readRushSignupsCardPayload(message.payload);
+      return payload ? { kind: "rush_signups", payload } : null;
     }
     case "announcement": {
       const body = readAnnouncementBody(message);

@@ -268,6 +268,7 @@ describe("copyableText", () => {
   });
 
   it("offers nothing for a card, a deleted message or an empty body", () => {
+    expect(copyableText({ ...base, kind: "rush_signups" as const })).toBeNull();
     expect(copyableText({ ...base, kind: "poll" as const })).toBeNull();
     expect(copyableText({ ...base, is_deleted: true })).toBeNull();
     expect(copyableText({ ...base, content: "  \n" })).toBeNull();

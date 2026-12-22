@@ -14,6 +14,7 @@ import {
   useMemberDisplayNames,
   useNow,
   useReleaseTask,
+  useTasks,
   useUpdateTask,
 } from "@repo/hooks";
 import {
@@ -117,7 +118,7 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
     memberLabel(nameFor(userId) ?? null, userId),
   );
 
-  const quickDue = useQuickDueMove(toast, useUpdateTask());
+  const quickDue = useQuickDueMove(toast, useUpdateTask(), useTasks());
   const moveDue = (task: TaskRowModel, day: string) => {
     if (quickDue(task, day, new Date(nowMs)) === "ask") {
       setOpen({ kind: "series", task, day });

@@ -531,7 +531,7 @@ export function EditTaskScreen({
 
   const send = (body: TaskFormEdit, scope: "instance" | "series") => {
     void kept.send(() =>
-      saveTaskEdit(task.id, body, scope, {
+      saveTaskEdit(task, body, scope, {
         update: update.mutateAsync,
         toast,
       }),

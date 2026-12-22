@@ -4,7 +4,7 @@ import type { SlashRunFailure } from "@repo/chat-core/slash-step";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState, type ComponentProps } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MessageActions } from "@repo/chat-core/message-actions";
 import { FORWARD_UNAVAILABLE_BODY } from "@repo/hooks/forward-destinations";
 import {
@@ -15,6 +15,7 @@ import {
   CONTROL_WORDS,
   jpegWithExif,
   MESSAGE_MENU_WORDS,
+  PHOTOS_COPY,
   tooLongRefusal,
 } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
@@ -213,6 +214,61 @@ describe("Download photo (#7567)", () => {
       headers: { Range: "bytes=0-131071" },
     });
     click.mockRestore();
+  });
+});
+
+describe("Copy Image (#8634)", () => {
+  const photo = (n: number) => ({
+    id: `p${n}`,
+    filename: `IMG_${n}.jpg`,
+    contentType: "image/jpeg",
+    url: `https://storage.example.test/signed/p${n}`,
+    previewUrl: null,
+  });
+  const photoRows = (input: Partial<MessageMenuInput>) =>
+    rows(menu(input)).filter((row) => /Copy|Download/.test(row));
+
+  beforeEach(() => {
+    vi.stubGlobal("ClipboardItem", class {});
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      clipboard: { write: vi.fn() },
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("follows Copy text and leads Download on a message with one photo", () => {
+    expect(photoRows({ photos: [photo(1)] })).toEqual([
+      MESSAGE_MENU_WORDS.copyText,
+      PHOTOS_COPY.copyImage,
+      "Download photo",
+      `> ${MESSAGE_MENU_WORDS.copyLink}`,
+    ]);
+  });
+
+  it("needs one of several photos to have been pressed", () => {
+    const photos = [photo(1), photo(2)];
+    expect(photoRows({ photos })).not.toContain(PHOTOS_COPY.copyImage);
+    expect(photoRows({ photos, pressedFileId: null })).not.toContain(
+      PHOTOS_COPY.copyImage,
+    );
+    expect(photoRows({ photos, pressedFileId: "p2" })).toContain(
+      PHOTOS_COPY.copyImage,
+    );
+  });
+
+  it("isn't offered on a video or a document beside a lone photo", () => {
+    expect(
+      photoRows({ photos: [photo(1)], pressedFileId: "clip" }),
+    ).not.toContain(PHOTOS_COPY.copyImage);
+  });
+
+  it("isn't offered without photos, or where the browser can't copy one", () => {
+    expect(photoRows({})).not.toContain(PHOTOS_COPY.copyImage);
+    vi.stubGlobal("ClipboardItem", undefined);
+    expect(photoRows({ photos: [photo(1)] })).not.toContain(
+      PHOTOS_COPY.copyImage,
+    );
   });
 });
 

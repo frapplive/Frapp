@@ -1,6 +1,7 @@
 import { useTaskPhotoUrl, type LiveTaskPhoto } from "@repo/hooks";
 import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
 import { useSavePhotos } from "@/lib/use-save-photos";
+import { useCopyImageAction } from "../ui/copy-image";
 import { PhotoPages, type PhotoPage } from "../ui/photo-pages";
 import { PhotoSaveLine, savePhotoAction } from "../ui/photo-save";
 
@@ -10,8 +11,8 @@ const cacheKeyOf = (photo: LiveTaskPhoto) => `task-photo:${photo.id}`;
 /**
  * A task's handed-in photos full screen on the phone (#6770), in the frame
  * chat's and an album's photos open in (`ui/photo-pages.tsx`): the task's
- * title, "2 of 3", Save to the camera roll in the glass bar, and the line
- * that says how a save went (`spec/behavior/photos.md` § What a member sees
+ * title, "2 of 3", Copy Image (#8634) and Save to the camera roll in the
+ * glass bar, and the line that says how a save went (`spec/behavior/photos.md` § What a member sees
  * and does, "Saving to the phone").
  *
  * Each page draws the link the task read signed with it. The photo shown
@@ -51,6 +52,9 @@ export function TaskPhotoViewer({
   }));
   const saveKey = shown ? `task-photo:${shown.id}` : null;
   const shownLink = shown ? urlOf(shown) : "";
+  const copy = useCopyImageAction(
+    shown && shownLink ? { id: shown.id, url: shownLink } : null,
+  );
   const save = savePhotoAction(
     saver,
     shownLink ? saveKey : null,
@@ -63,7 +67,7 @@ export function TaskPhotoViewer({
       onShow={onShow}
       onClose={onClose}
       title={title}
-      actions={save ? [save] : []}
+      actions={[copy, save].filter((action) => action !== null)}
       note={<PhotoSaveLine state={saveKey ? saver.stateFor(saveKey) : null} />}
     />
   );
