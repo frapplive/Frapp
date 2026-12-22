@@ -35,4 +35,8 @@ The first line that fits decides:
 
 ## Setting a ring
 
-A chapter's ring is set by hand, on its row in `chapter_release_rings`. No client can write a ring: the tables have no policy, and only the API reaches them. A person's own ring goes with their account when it is deleted.
+- A chapter's ring is set by hand, on its row in `chapter_release_rings`. No client can write a ring: the tables have no policy, and only the API reaches them.
+- One person's ring is set by an officer, from **Put on beta** or **Take off beta** in the ⋯ of that member's card. It is offered to an officer who is on beta, about any member whose name they may correct ([`members.md` § Profiles](members.md#profiles)): it needs `roles:manage`, and never works on yourself, on someone ranked above you, or on someone who is also in another chapter.
+- Giving a person the ring they would get anyway clears their own, so they follow their chapter again.
+- Logs show who changed it, as a change of app version.
+- A person's own ring goes with their account when it is deleted.

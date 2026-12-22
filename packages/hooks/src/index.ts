@@ -251,7 +251,7 @@ export * from "./use-mention-picker-sources";
 export * from "./use-message-reminders";
 export * from "./use-minutes-file";
 export * from "./use-minutes-request";
-export * from "./use-my-release-ring";
+export * from "./use-release-ring";
 export * from "./use-new-messages";
 // A member's nickname in one chapter (#8231).
 export * from "./use-nickname";

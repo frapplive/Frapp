@@ -39,6 +39,9 @@ const state = vi.hoisted(() => ({
   /** Each read of the blocked-from-extensions list, by whether it runs. */
   blockedRead: vi.fn(),
   restore: vi.fn(),
+  myRing: undefined as string | undefined,
+  memberRing: undefined as string | undefined,
+  setRing: vi.fn(),
   blockedFromExtensions: [] as { user_id: string }[],
   presenceLine: null as string | null,
 }));
@@ -61,6 +64,15 @@ vi.mock("@/lib/providers/chapter-presence-provider", () => ({
     statusOf: () => "idle",
     lineOf: () => state.presenceLine,
   }),
+}));
+// Put on beta and Take off beta (#7336), run from "...".
+vi.mock("@repo/hooks/use-release-ring", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-release-ring")>()),
+  useMyReleaseRing: () => ({ data: state.myRing }),
+  useMemberReleaseRing: (_id: string, options: { enabled: boolean }) => ({
+    data: options.enabled ? state.memberRing : undefined,
+  }),
+  useSetMemberReleaseRing: () => ({ mutate: state.setRing, isPending: false }),
 }));
 // Restore extension requests (#6096), for whoever manages tasks.
 vi.mock("@repo/hooks/use-task-extensions", async (importOriginal) => ({
@@ -266,6 +278,8 @@ beforeEach(() => {
   state.permissions = [];
   state.memberPoints = undefined;
   state.blockedFromExtensions = [];
+  state.myRing = "stable";
+  state.memberRing = "stable";
   state.presenceLine = null;
   state.tasksModule = true;
   state.setRoles.mockResolvedValue({});
@@ -657,6 +671,46 @@ describe("MemberCard", () => {
     );
     expect(state.remove).toHaveBeenCalledWith("m-cole", expect.anything());
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("lets an officer who is on beta put a member on beta, and take them off", async () => {
+    state.member = { ...COLE, viewer_can_edit_profile: true };
+    state.myRing = "beta";
+    state.memberRing = "stable";
+    state.setRing.mockImplementation(
+      (_ask: unknown, { onSuccess }: { onSuccess: () => void }) => onSuccess(),
+    );
+    open();
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Cole Hartman" }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Put on beta" }),
+    );
+    expect(state.setRing).toHaveBeenCalledWith(
+      { id: "m-cole", ring: "beta" },
+      expect.anything(),
+    );
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: "Cole Hartman is on beta" }),
+    );
+  });
+
+  it("never mentions beta to an officer on the released app, or about a member out of reach", async () => {
+    for (const [myRing, editable] of [
+      ["stable", true],
+      ["beta", false],
+    ] as const) {
+      state.member = { ...COLE, viewer_can_edit_profile: editable };
+      state.myRing = myRing;
+      state.memberRing = "beta";
+      const { unmount } = open();
+      await userEvent.click(
+        screen.getByRole("button", { name: "More for Cole Hartman" }),
+      );
+      expect(screen.queryByRole("menuitem", { name: /beta/ })).toBeNull();
+      unmount();
+    }
   });
 
   it("saves a corrected name and year", async () => {

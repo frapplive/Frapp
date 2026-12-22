@@ -64,6 +64,12 @@ import {
   useMemberDisplayNames,
   useRemoveMember,
 } from "./use-members";
+import {
+  useMemberReleaseRing,
+  useMyReleaseRing,
+  useSetMemberReleaseRing,
+  type ReleaseRing,
+} from "./use-release-ring";
 
 /**
  * A member's card (R8Member, R8Exec, R8Phones, R15Directory; #6454 step
@@ -94,6 +100,7 @@ export type MemberAsk =
   | "role"
   | "adjust"
   | "restoreExtension"
+  | "giveRing"
   | "remove"
   | "timeOut"
   | "liftTimeout"
@@ -107,6 +114,7 @@ export type MemberMenuIcon =
   | "role"
   | "adjust"
   | "restore"
+  | "ring"
   | "message"
   | "copy"
   | "remove"
@@ -162,7 +170,8 @@ export type MemberPlainActions = {
  * and a role they may set), Adjust points (`points:adjust`, where the
  * chapter keeps points), Restore extension requests (`tasks:manage`, while
  * the member is blocked from asking), Edit name and year
- * (`viewer_can_edit_profile`), then the moderation (`MemberModeration`),
+ * (`viewer_can_edit_profile`), Put on beta or Take off beta (the same reach,
+ * for an officer who is on beta), then the moderation (`MemberModeration`),
  * and after a separator Block or Unblock, and Remove from the chapter last
  * and red (`viewer_can_remove`). A viewer with none of the officer actions
  * gets Message and Copy first (`MemberPlainActions`), then Block.
@@ -176,6 +185,7 @@ export function memberMenuActions<I>({
   moderation,
   canAdjust = false,
   canRestore = false,
+  giveRing = null,
   plain,
 }: {
   profile:
@@ -196,6 +206,8 @@ export function memberMenuActions<I>({
   canAdjust?: boolean;
   /** The member is blocked from asking for more time, and the viewer may restore it. */
   canRestore?: boolean;
+  /** The ring the viewer may move this member to, or null for neither. */
+  giveRing?: ReleaseRing | null;
   plain?: MemberPlainActions;
 }): (MemberMenuAction<I> | "separator")[] {
   const other = moderation !== undefined && !moderation.self;
@@ -244,6 +256,16 @@ export function memberMenuActions<I>({
             icons.edit,
             () => ask("edit"),
             "Edit name and year",
+          ),
+        ]
+      : []),
+    ...(giveRing
+      ? [
+          entry(
+            WORDS.giveRing[giveRing],
+            icons.ring,
+            () => ask("giveRing"),
+            WORDS.giveRing[giveRing],
           ),
         ]
       : []),
@@ -416,8 +438,8 @@ const REACH_STATUS: Readonly<Record<PhoneReachState, StatusSymbolName>> = {
  * (`member`, `null` until either is there), the roles the viewer may give
  * them by the rank rules too, the "..." entries, which of its dialogs or
  * sheets is asked, and the marks beside their name. Restore extension
- * requests runs at once from "..." (it only lifts a block) and says how it
- * went with `options.say`.
+ * requests (it only lifts a block) and the beta ring (the same place undoes
+ * it) run at once from "..." and say how it went with `options.say`.
  */
 export function useMemberPage<I>(
   userId: string,
@@ -438,6 +460,7 @@ export function useMemberPage<I>(
   const now = useNowDate();
   const blockList = useBlockedUserIds();
   const permissions = useMyPermissions().data?.permissions;
+  const myRing = useMyReleaseRing();
   // A channel's mute is named from the viewer's own channel list, read only
   // while the member has a mute (one in a channel they can't read stays
   // unlisted), as today's profile does.
@@ -446,12 +469,13 @@ export function useMemberPage<I>(
   const mutes = hasMutes ? namedMutes(profile?.chat_mutes, channels.data) : [];
   const timeoutLine = runningTimeoutLine(profile?.chat_timeout_until, now);
   const self = userId === dir.viewerId;
+  const name = row?.name ?? profile?.display_name ?? "";
   const moderation: MemberModeration = {
     self,
     timeoutRunning: timeoutLine !== null,
     mutes,
     blocked: blockList.ids.has(userId),
-    name: row?.name ?? profile?.display_name ?? "",
+    name,
     onUnmute: setUnmuting,
   };
   const member =
@@ -481,7 +505,29 @@ export function useMemberPage<I>(
     !self &&
     ledgerAccess(permissions).canAdjust;
 
+  // Which build the member gets (#7336). Offered by officers who are on beta
+  // themselves, so a chapter on the released app never meets the word.
+  const setsRings =
+    profile?.viewer_can_edit_profile === true && myRing.data === "beta";
+  const memberId = profile?.id ?? "";
+  const ring = useMemberReleaseRing(memberId, { enabled: setsRings });
+  const setRing = useSetMemberReleaseRing();
+  const giveRing: ReleaseRing | null =
+    setsRings && ring.data ? (ring.data === "beta" ? "stable" : "beta") : null;
+
   const ask = (what: MemberAsk) => {
+    if (what === "giveRing") {
+      if (!giveRing || setRing.isPending) return;
+      setRing.mutate(
+        { id: memberId, ring: giveRing },
+        {
+          onSuccess: () => say?.toast(WORDS.ringGiven[giveRing](name)),
+          onError: (error) =>
+            say?.toast(say.failedLine(WORDS.ringFailed[giveRing](name), error)),
+        },
+      );
+      return;
+    }
     if (what !== "restoreExtension") {
       setAsking(what);
       return;
@@ -497,7 +543,7 @@ export function useMemberPage<I>(
   return {
     read,
     profile,
-    name: row?.name ?? profile?.display_name ?? "",
+    name,
     member,
     givable,
     asking,
@@ -526,6 +572,7 @@ export function useMemberPage<I>(
       moderation,
       canAdjust,
       canRestore: blockedFromExtensions && !self,
+      giveRing,
       plain: self ? undefined : options.plain,
     }),
   };

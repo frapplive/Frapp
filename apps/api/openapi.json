@@ -27145,6 +27145,108 @@
         ]
       }
     },
+    "/v1/members/{id}/release-ring": {
+      "get": {
+        "description": "Needs roles:manage, and the reach of PATCH /v1/members/{id}/profile: refused (403) wherever that member's viewer_can_edit_profile is false.",
+        "operationId": "MemberReleaseRingController_get_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseRingDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a member's release ring (officers)",
+        "tags": [
+          "Members"
+        ]
+      },
+      "put": {
+        "description": "Refused as the GET is. Setting the ring the member would get anyway clears their own, so they follow their chapter again. The member's apps move the next time they are opened. A change is recorded in the chapter audit log as member_release_ring_set.",
+        "operationId": "MemberReleaseRingController_set_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetReleaseRingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseRingDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Give a member the beta or the stable build (officers)",
+        "tags": [
+          "Members"
+        ]
+      }
+    },
     "/v1/ai/ask": {
       "get": {
         "description": "Phones already in the stores ask this when Ask opens and show a line when `saved_until` is set. Nothing keeps a question or an answer that way any more, so it is always null.",
@@ -56967,6 +57069,21 @@
               "stable"
             ],
             "description": "Which build of the apps the caller gets: `beta` is the newest one, `stable` the last one released to everyone."
+          }
+        },
+        "required": [
+          "ring"
+        ]
+      },
+      "SetReleaseRingDto": {
+        "type": "object",
+        "properties": {
+          "ring": {
+            "type": "string",
+            "enum": [
+              "beta",
+              "stable"
+            ]
           }
         },
         "required": [

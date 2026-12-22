@@ -846,6 +846,16 @@ export const DIRECTORY_WORDS = {
   moreDetails: "More details",
   memberActions: (name: string) => `More for ${name}`,
   editNameAndYear: "Edit name and year",
+  /** A member's release ring (#7336), by the one "..." would give them. */
+  giveRing: { beta: "Put on beta", stable: "Take off beta" },
+  ringGiven: {
+    beta: (name: string) => `${name} is on beta`,
+    stable: (name: string) => `${name} is off beta`,
+  },
+  ringFailed: {
+    beta: (name: string) => `Couldn't put ${name} on beta`,
+    stable: (name: string) => `Couldn't take ${name} off beta`,
+  },
   giveRole: "Give a role",
   restoreExtension: "Restore extension requests",
   /** A toast's title: why follows it (`TASK_EXTENSION_COPY.restoreFailed` is a whole sentence). */

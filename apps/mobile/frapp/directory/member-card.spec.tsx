@@ -29,6 +29,9 @@ const state = vi.hoisted(() => ({
   give: vi.fn(),
   get: vi.fn(),
   restore: vi.fn(),
+  myRing: undefined as string | undefined,
+  memberRing: undefined as string | undefined,
+  setRing: vi.fn(),
   blockedExt: [] as { user_id: string }[],
   close: vi.fn(),
   leave: vi.fn(),
@@ -136,6 +139,15 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
     mutateAsync: state.updateRoles,
     isPending: false,
   }),
+}));
+// Put on beta and Take off beta (#7336), run from "...".
+vi.mock("@repo/hooks/use-release-ring", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-release-ring")>()),
+  useMyReleaseRing: () => ({ data: state.myRing }),
+  useMemberReleaseRing: (_id: string, options: { enabled: boolean }) => ({
+    data: options.enabled ? state.memberRing : undefined,
+  }),
+  useSetMemberReleaseRing: () => ({ mutate: state.setRing, isPending: false }),
 }));
 // Restore extension requests (#7898 row 5), run from "...".
 vi.mock("@repo/hooks/use-task-extensions", async (importOriginal) => ({
@@ -308,6 +320,8 @@ beforeEach(() => {
   state.permissions = [];
   state.memberPoints = undefined;
   state.blockedExt = [];
+  state.myRing = "stable";
+  state.memberRing = "stable";
   state.tasksModule = true;
   state.presence = { status: null, line: null };
 });
@@ -636,6 +650,26 @@ describe("a member's card on the phone", () => {
         expect.objectContaining({
           line: TASK_EXTENSION_COPY.restored,
         }),
+      );
+    });
+
+    it("takes a member off beta at once, for an officer who is on beta", async () => {
+      state.profile = { ...COLE, viewer_can_edit_profile: true };
+      state.myRing = "beta";
+      state.memberRing = "beta";
+      state.setRing.mockImplementation(
+        (_ask: unknown, { onSuccess }: { onSuccess: () => void }) =>
+          onSuccess(),
+      );
+      await draw();
+      await press(/^More for/);
+      await press("Take off beta");
+      expect(state.setRing).toHaveBeenCalledWith(
+        { id: COLE.id, ring: "stable" },
+        expect.anything(),
+      );
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ line: "Cole Hartman is off beta" }),
       );
     });
 
