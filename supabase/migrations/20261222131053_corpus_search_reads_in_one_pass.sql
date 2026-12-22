@@ -69,20 +69,85 @@ revoke all on table public.corpus_search_rows from public, anon, authenticated;
 grant select, insert, update, delete on table public.corpus_search_rows to service_role;
 
 -- Each part is a table of its own to the API gateway, so each is closed too.
-do $$
-declare
-  v_part text;
-begin
-  for i in 0..31 loop
-    v_part := 'corpus_search_rows_' || lpad(i::text, 2, '0');
-    execute format(
-      'create table public.%I partition of public.corpus_search_rows
-         for values with (modulus 32, remainder %s)', v_part, i);
-    execute format('alter table public.%I enable row level security', v_part);
-    execute format('revoke all on table public.%I from public, anon, authenticated', v_part);
-  end loop;
-end;
-$$;
+create table public.corpus_search_rows_00 partition of public.corpus_search_rows for values with (modulus 32, remainder 0);
+create table public.corpus_search_rows_01 partition of public.corpus_search_rows for values with (modulus 32, remainder 1);
+create table public.corpus_search_rows_02 partition of public.corpus_search_rows for values with (modulus 32, remainder 2);
+create table public.corpus_search_rows_03 partition of public.corpus_search_rows for values with (modulus 32, remainder 3);
+create table public.corpus_search_rows_04 partition of public.corpus_search_rows for values with (modulus 32, remainder 4);
+create table public.corpus_search_rows_05 partition of public.corpus_search_rows for values with (modulus 32, remainder 5);
+create table public.corpus_search_rows_06 partition of public.corpus_search_rows for values with (modulus 32, remainder 6);
+create table public.corpus_search_rows_07 partition of public.corpus_search_rows for values with (modulus 32, remainder 7);
+create table public.corpus_search_rows_08 partition of public.corpus_search_rows for values with (modulus 32, remainder 8);
+create table public.corpus_search_rows_09 partition of public.corpus_search_rows for values with (modulus 32, remainder 9);
+create table public.corpus_search_rows_10 partition of public.corpus_search_rows for values with (modulus 32, remainder 10);
+create table public.corpus_search_rows_11 partition of public.corpus_search_rows for values with (modulus 32, remainder 11);
+create table public.corpus_search_rows_12 partition of public.corpus_search_rows for values with (modulus 32, remainder 12);
+create table public.corpus_search_rows_13 partition of public.corpus_search_rows for values with (modulus 32, remainder 13);
+create table public.corpus_search_rows_14 partition of public.corpus_search_rows for values with (modulus 32, remainder 14);
+create table public.corpus_search_rows_15 partition of public.corpus_search_rows for values with (modulus 32, remainder 15);
+create table public.corpus_search_rows_16 partition of public.corpus_search_rows for values with (modulus 32, remainder 16);
+create table public.corpus_search_rows_17 partition of public.corpus_search_rows for values with (modulus 32, remainder 17);
+create table public.corpus_search_rows_18 partition of public.corpus_search_rows for values with (modulus 32, remainder 18);
+create table public.corpus_search_rows_19 partition of public.corpus_search_rows for values with (modulus 32, remainder 19);
+create table public.corpus_search_rows_20 partition of public.corpus_search_rows for values with (modulus 32, remainder 20);
+create table public.corpus_search_rows_21 partition of public.corpus_search_rows for values with (modulus 32, remainder 21);
+create table public.corpus_search_rows_22 partition of public.corpus_search_rows for values with (modulus 32, remainder 22);
+create table public.corpus_search_rows_23 partition of public.corpus_search_rows for values with (modulus 32, remainder 23);
+create table public.corpus_search_rows_24 partition of public.corpus_search_rows for values with (modulus 32, remainder 24);
+create table public.corpus_search_rows_25 partition of public.corpus_search_rows for values with (modulus 32, remainder 25);
+create table public.corpus_search_rows_26 partition of public.corpus_search_rows for values with (modulus 32, remainder 26);
+create table public.corpus_search_rows_27 partition of public.corpus_search_rows for values with (modulus 32, remainder 27);
+create table public.corpus_search_rows_28 partition of public.corpus_search_rows for values with (modulus 32, remainder 28);
+create table public.corpus_search_rows_29 partition of public.corpus_search_rows for values with (modulus 32, remainder 29);
+create table public.corpus_search_rows_30 partition of public.corpus_search_rows for values with (modulus 32, remainder 30);
+create table public.corpus_search_rows_31 partition of public.corpus_search_rows for values with (modulus 32, remainder 31);
+
+alter table public.corpus_search_rows_00 enable row level security;
+alter table public.corpus_search_rows_01 enable row level security;
+alter table public.corpus_search_rows_02 enable row level security;
+alter table public.corpus_search_rows_03 enable row level security;
+alter table public.corpus_search_rows_04 enable row level security;
+alter table public.corpus_search_rows_05 enable row level security;
+alter table public.corpus_search_rows_06 enable row level security;
+alter table public.corpus_search_rows_07 enable row level security;
+alter table public.corpus_search_rows_08 enable row level security;
+alter table public.corpus_search_rows_09 enable row level security;
+alter table public.corpus_search_rows_10 enable row level security;
+alter table public.corpus_search_rows_11 enable row level security;
+alter table public.corpus_search_rows_12 enable row level security;
+alter table public.corpus_search_rows_13 enable row level security;
+alter table public.corpus_search_rows_14 enable row level security;
+alter table public.corpus_search_rows_15 enable row level security;
+alter table public.corpus_search_rows_16 enable row level security;
+alter table public.corpus_search_rows_17 enable row level security;
+alter table public.corpus_search_rows_18 enable row level security;
+alter table public.corpus_search_rows_19 enable row level security;
+alter table public.corpus_search_rows_20 enable row level security;
+alter table public.corpus_search_rows_21 enable row level security;
+alter table public.corpus_search_rows_22 enable row level security;
+alter table public.corpus_search_rows_23 enable row level security;
+alter table public.corpus_search_rows_24 enable row level security;
+alter table public.corpus_search_rows_25 enable row level security;
+alter table public.corpus_search_rows_26 enable row level security;
+alter table public.corpus_search_rows_27 enable row level security;
+alter table public.corpus_search_rows_28 enable row level security;
+alter table public.corpus_search_rows_29 enable row level security;
+alter table public.corpus_search_rows_30 enable row level security;
+alter table public.corpus_search_rows_31 enable row level security;
+
+revoke all on table
+  public.corpus_search_rows_00, public.corpus_search_rows_01, public.corpus_search_rows_02,
+  public.corpus_search_rows_03, public.corpus_search_rows_04, public.corpus_search_rows_05,
+  public.corpus_search_rows_06, public.corpus_search_rows_07, public.corpus_search_rows_08,
+  public.corpus_search_rows_09, public.corpus_search_rows_10, public.corpus_search_rows_11,
+  public.corpus_search_rows_12, public.corpus_search_rows_13, public.corpus_search_rows_14,
+  public.corpus_search_rows_15, public.corpus_search_rows_16, public.corpus_search_rows_17,
+  public.corpus_search_rows_18, public.corpus_search_rows_19, public.corpus_search_rows_20,
+  public.corpus_search_rows_21, public.corpus_search_rows_22, public.corpus_search_rows_23,
+  public.corpus_search_rows_24, public.corpus_search_rows_25, public.corpus_search_rows_26,
+  public.corpus_search_rows_27, public.corpus_search_rows_28, public.corpus_search_rows_29,
+  public.corpus_search_rows_30, public.corpus_search_rows_31
+  from public, anon, authenticated;
 
 insert into public.corpus_search_rows
   (chunk_id, chapter_id, corpus_source_id, embedding_model, author_ids,
