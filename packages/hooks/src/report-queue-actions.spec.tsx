@@ -59,7 +59,7 @@ describe("useReportQueueActions", () => {
       await pending;
     });
     expect(view.result.current.busy).toEqual({});
-    expect(tell).toHaveBeenCalledWith(chatReportCopy.toast.reviewed, "done");
+    expect(tell).toHaveBeenCalledWith(chatReportCopy.toast.reviewed);
   });
 
   it("says an unknown resolution as one, as a failure", async () => {
@@ -77,8 +77,8 @@ describe("useReportQueueActions", () => {
     await act(() => view.result.current.remove(REPORT));
     await act(() => view.result.current.remove(REPORT));
     expect(tell.mock.calls).toEqual([
-      [chatReportCopy.toast.removed, "done"],
-      [chatReportCopy.toast.alreadyRemoved, "done"],
+      [chatReportCopy.toast.removed],
+      [chatReportCopy.toast.alreadyRemoved],
     ]);
   });
 

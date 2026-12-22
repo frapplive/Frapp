@@ -20,13 +20,12 @@ import {
 } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { useEventMenu } from "../events/event-menu";
-import { PLACE_PATHS, shellPage } from "../shell/pages";
 import { TaskMenuHost } from "../tasks/task-menu";
 import { newEventOnPath, newTaskOnPath } from "../tasks/task-paths";
 import { Pane, PaneBody } from "../ui/pane";
 import { NewButton, PaneHeader } from "../ui/pane-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { PANEL_MARK, useClosePanel } from "./calendar-panel";
+import { PANEL_MARK, usePanelBack } from "./calendar-panel";
 import { DayArt } from "./day-art";
 import { ScheduleDayView } from "./schedule-view";
 
@@ -46,8 +45,7 @@ export function DayPane({
   narrow?: boolean;
 }) {
   const router = useRouter();
-  const closePanel = useClosePanel();
-  const calendar = shellPage(PLACE_PATHS.calendar);
+  const back = usePanelBack();
   const now = new Date(useNow());
   const at = parseBareDateLocalNoon(day);
   const data = useCalendarData(now, at ?? now);
@@ -106,10 +104,8 @@ export function DayPane({
       <PaneHeader
         compact={docked}
         title={title}
-        back={
-          docked ? undefined : { to: calendar.title, onBack: closePanel }
-        }
-        onClose={docked ? closePanel : undefined}
+        back={docked ? undefined : back}
+        onClose={docked ? back.onBack : undefined}
       />
       <PaneBody>
         {data.failed ? (

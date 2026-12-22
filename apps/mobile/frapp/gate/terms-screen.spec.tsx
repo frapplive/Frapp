@@ -1,6 +1,7 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
 const state = vi.hoisted(() => ({
   status: "authenticated" as string,
   signOut: vi.fn(async () => undefined),
@@ -20,6 +21,10 @@ vi.mock("@repo/hooks", async () => ({
     mutateAsync: state.deleteAccount,
     isPending: false,
   }),
+}));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
 }));
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({ status: state.status, signOut: state.signOut }),
@@ -83,6 +88,18 @@ describe("the phone's Terms prompt in the new look", () => {
     await press.press(LEGAL_ACCEPTANCE_LABEL);
     await press.press(TERMS_PROMPT_COPY.cta);
     expect(state.accept).toHaveBeenCalledTimes(1);
+  });
+
+  it("says in an error toast that agreeing failed, whose Try again agrees", async () => {
+    state.accept.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    draw();
+    await press.press(LEGAL_ACCEPTANCE_LABEL);
+    await press.press(TERMS_PROMPT_COPY.cta);
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ tone: "error" }),
+    );
+    await act(async () => said.toast.mock.calls[0]![0].retry());
+    expect(state.accept).toHaveBeenCalledTimes(2);
   });
 
   it("signs out", async () => {

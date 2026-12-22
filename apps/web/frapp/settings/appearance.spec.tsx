@@ -3,16 +3,18 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { radius, shapeSets } from "@repo/theme/tokens";
 
-type Callbacks = { onError?: (error: unknown) => void };
 const state = vi.hoisted(() => ({
   shape: "soft" as "soft" | "balanced" | "crisp" | undefined,
-  save: vi.fn<(body: object, callbacks?: Callbacks) => void>(),
+  save: vi.fn<(body: object) => Promise<void>>(),
 }));
 const toast = vi.hoisted(() => vi.fn());
 
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@repo/hooks", () => ({
-  useUpdateUserSettings: () => ({ mutate: state.save }),
+  useUpdateUserSettings: () => ({ mutateAsync: state.save }),
   useUserSettings: () => ({
     data: state.shape ? { shape: state.shape } : undefined,
   }),
@@ -28,7 +30,7 @@ const checked = () =>
 describe("Appearance", () => {
   beforeEach(() => {
     state.shape = "soft";
-    state.save.mockReset();
+    state.save.mockReset().mockResolvedValue(undefined);
     toast.mockReset();
     window.localStorage.clear();
   });
@@ -78,15 +80,16 @@ describe("Appearance", () => {
 
   it("saves a pick to the account, and says so when the save fails", async () => {
     const user = userEvent.setup();
+    state.save.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     render(<AppearanceSettings />);
     await user.click(screen.getByRole("radio", { name: "Compact" }));
-    expect(state.save).toHaveBeenCalledTimes(1);
-    expect(state.save.mock.calls[0]![0]).toEqual({ shape: "crisp" });
-
-    state.save.mock.calls[0]![1]!.onError!(new Error("offline"));
-    expect(toast).toHaveBeenCalledWith({
-      line: "That didn't save. Try again.",
-    });
+    expect(state.save.mock.calls).toEqual([[{ shape: "crisp" }]]);
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: "That didn't save. No connection.",
+      }),
+    );
   });
 
   it("saves nothing for a press on the set already in force", async () => {
@@ -117,9 +120,7 @@ describe("Appearance", () => {
     expect(state.save).not.toHaveBeenCalled();
 
     await user.keyboard("{Enter}");
-    expect(state.save.mock.calls).toEqual([
-      [{ shape: "crisp" }, expect.anything()],
-    ]);
+    expect(state.save.mock.calls).toEqual([[{ shape: "crisp" }]]);
     await user.keyboard("{ArrowUp} ");
     expect(state.save.mock.calls.at(-1)![0]).toEqual({ shape: "balanced" });
   });

@@ -8,7 +8,10 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useAiReportPolicy: () => ({
@@ -86,7 +89,9 @@ describe("ReportAnswerDialog", () => {
     );
     expect(screen.getByText("Report this suggestion")).toBeInTheDocument();
     // A suggestion's text is the server's own: no receipt needed to keep it.
-    expect(screen.getByText(/Sent with your report, encrypted/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Sent with your report, encrypted/),
+    ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Send report" }));
     expect(state.report).toHaveBeenCalledWith(
       expect.objectContaining({ subject: "ai_suggestion", subjectId: "s-1" }),
@@ -99,8 +104,13 @@ describe("ReportAnswerDialog", () => {
     );
     const { onClose } = open("sealed");
     await userEvent.click(screen.getByRole("button", { name: "Send report" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "This answer is too old to report.",
+    await vi.waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tone: "error",
+          line: expect.stringContaining("This answer is too old to report."),
+        }),
+      ),
     );
     expect(onClose).not.toHaveBeenCalled();
   });

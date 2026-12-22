@@ -10,7 +10,7 @@ import { DOCUMENT_TYPES_WORDS } from "@repo/hooks/document-types-settings";
 import { DriveSettingsView } from "../resources/drive-settings";
 import { Group, Row } from "../ui/row";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import {
   FeaturePage,
   type FeatureTabParts,
@@ -39,9 +39,7 @@ export function ResourcesPage({ view }: { view?: SettingsPageView }) {
   return <FeaturePage id="resources" parts={resourcesParts} opened={opened} />;
 }
 
-function tell(line: string) {
-  toast({ line, track: "resources-page: line" });
-}
+const tell = tellAs("resources-page: line");
 
 function resourcesParts(
   tab: FeatureTab,

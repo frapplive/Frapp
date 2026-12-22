@@ -216,17 +216,17 @@ export interface SendOptions {
  * chat-core says nothing.
  */
 export function closeCardFailure(kind: ClosableCardKind): string {
-  if (kind === "form") return "Couldn't close the form. Try again.";
-  if (kind === "find_time") return "Couldn't close Find a time. Try again.";
-  return "Couldn't close sign-ups. Try again.";
+  if (kind === "form") return "Couldn't close the form.";
+  if (kind === "find_time") return "Couldn't close Find a time.";
+  return "Couldn't close sign-ups.";
 }
 
 /** What a failed link of a made event to its Find a time card says (#6335). */
 export const SCHEDULE_FIND_TIME_FAILURE =
-  "Couldn't link the event to Find a time. Try again.";
+  "Couldn't link the event to Find a time.";
 
 /**
- * Runs a chat-core edit or delete and turns its failure into an `Error`
+ * Runs a chat-core delete or other row write and turns its failure into an `Error`
  * carrying the member-facing description chat-core classified, since mobile
  * has no toast to show it (#999).
  */
@@ -1227,7 +1227,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
             // typing and say plainly that the earlier message is gone, as
             // web's toast does.
             setSendError(
-              "Your last message couldn't be queued and was discarded. Re-enter it to try again.",
+              "Your last message couldn't be queued and was discarded.",
             );
           } else {
             const restored = options?.restoreText ?? body;
@@ -1243,9 +1243,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
             if (staged.length > 0) {
               setPhotos((current) => [...staged, ...current]);
             }
-            setSendError(
-              errorCopy(error, "Couldn't queue that message. Try again."),
-            );
+            setSendError(errorCopy(error, "Couldn't queue that message"));
           }
         }
       } finally {
@@ -1385,16 +1383,17 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       rolePicks?: readonly MentionRolePick[],
     ) => {
       if (!channelId || !ctx) {
-        throw new MemberFacingError("Couldn't edit message. Try again.");
+        throw new MemberFacingError("Couldn't edit message.");
       }
-      await withFailureMessage(
-        (onError) =>
-          editMessage(
-            { ...ctx, onError },
-            { channelId, messageId, content, mentionPicks, rolePicks },
-          ),
-        "Couldn't edit message. Try again.",
-      );
+      // Rejects with the API's answer, which the composer words and offers
+      // to try again (#8544).
+      await editMessage(ctx, {
+        channelId,
+        messageId,
+        content,
+        mentionPicks,
+        rolePicks,
+      });
     },
     [channelId, ctx],
   );
@@ -1402,12 +1401,12 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   const remove = useCallback(
     async (messageId: string) => {
       if (!channelId || !ctx) {
-        throw new MemberFacingError("Couldn't delete message. Try again.");
+        throw new MemberFacingError("Couldn't delete message.");
       }
       await withFailureMessage(
         (onError) =>
           deleteMessage({ ...ctx, onError }, { channelId, messageId }),
-        "Couldn't delete message. Try again.",
+        "Couldn't delete message.",
       );
     },
     [channelId, ctx],
@@ -1416,12 +1415,12 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   const removePreview = useCallback(
     async (messageId: string) => {
       if (!channelId || !ctx) {
-        throw new MemberFacingError("Couldn't remove preview. Try again.");
+        throw new MemberFacingError("Couldn't remove preview.");
       }
       await withFailureMessage(
         (onError) =>
           removeLinkPreview({ ...ctx, onError }, { channelId, messageId }),
-        "Couldn't remove preview. Try again.",
+        "Couldn't remove preview.",
       );
     },
     [channelId, ctx],
@@ -1430,12 +1429,12 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   const closePoll = useCallback(
     async (messageId: string) => {
       if (!channelId || !ctx) {
-        throw new MemberFacingError("Couldn't close poll. Try again.");
+        throw new MemberFacingError("Couldn't close poll.");
       }
       await withFailureMessage(
         (onError) =>
           closePollAction({ ...ctx, onError }, { channelId, messageId }),
-        "Couldn't close poll. Try again.",
+        "Couldn't close poll.",
       );
     },
     [channelId, ctx],
@@ -1473,9 +1472,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
 
   const flag = useCallback(
     async (messageId: string, next: ChatMessageFlag | null) => {
-      const failure = next
-        ? "Couldn't flag message. Try again."
-        : "Couldn't remove flag. Try again.";
+      const failure = next ? "Couldn't flag message." : "Couldn't remove flag.";
       if (!channelId || !ctx) throw new MemberFacingError(failure);
       await withFailureMessage(
         (onError) =>
@@ -1492,8 +1489,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   const setPinned = useCallback(
     async (messageId: string, pinned: boolean) => {
       const failure = pinned
-        ? "Couldn't pin message. Try again."
-        : "Couldn't unpin message. Try again.";
+        ? "Couldn't pin message."
+        : "Couldn't unpin message.";
       if (!channelId || !ctx) throw new MemberFacingError(failure);
       await withFailureMessage(
         (onError) =>

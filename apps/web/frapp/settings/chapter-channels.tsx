@@ -21,7 +21,7 @@ import { SectionHeader } from "../ui/section-header";
 import { AddLine, Sortable } from "../ui/sortable";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { CategoryDialogs } from "../chat/category-dialogs";
 import { NewChannelDialog } from "../chat/new-channel-dialog";
 
@@ -134,9 +134,7 @@ export function ChannelsView({
   );
 }
 
-function tell(line: string) {
-  toast({ line, track: "chapter-channels: line" });
-}
+const tell = tellAs("chapter-channels: line");
 
 /** The categories, in the order Chat shows them: drag to arrange. */
 function Categories({

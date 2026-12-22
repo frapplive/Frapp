@@ -45,7 +45,7 @@ import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Spinner } from "../ui/spinner";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { AttachPanel } from "./attach-panel";
 import { AttachmentLead } from "./attachment-lead";
 import { useSendEventFile, type EventFile } from "./send-event-file";
@@ -62,7 +62,8 @@ const ACTION_ICONS: Record<AttachmentAction, ReactNode> = {
 };
 
 const SAY = {
-  line: (line: string, track: string) => toast({ line, track }),
+  failed: (line: string, track: string, again?: () => void) =>
+    errorToast({ line, track, retry: again }),
   undo: (line: string, track: string, onUndo: () => void) =>
     toast({
       line,
@@ -131,7 +132,7 @@ export function EventAttachments({
   const add = (file: File) => {
     const read = inspectUploadFile("document", file);
     if (!read.ok) {
-      toast({
+      errorToast({
         line:
           read.reason === "size"
             ? EVENT_ATTACHMENT_WORDS.tooLarge(file.name, MAX_UPLOAD_LABEL)

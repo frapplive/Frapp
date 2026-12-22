@@ -16,10 +16,11 @@ import * as Clipboard from "expo-clipboard";
 import { MEMBER_CONTACT_COPY } from "@repo/validation";
 import { CopyButton } from "@/frapp/ui/copy-button";
 import { FrappUi } from "@/frapp/ui/provider";
-import { toast } from "@/frapp/ui/toast";
+import { errorToast } from "@/frapp/ui/toast";
 
 vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/frapp/ui/toast")>()),
+  errorToast: vi.fn(),
   toast: vi.fn(),
 }));
 
@@ -76,7 +77,7 @@ describe("CopyButton on the phone", () => {
       );
     });
     await act(async () => button().props.onPress());
-    expect(toast).toHaveBeenCalledWith(
+    expect(errorToast).toHaveBeenCalledWith(
       expect.objectContaining({
         line: MEMBER_CONTACT_COPY.copyPhoneFailed,
       }),

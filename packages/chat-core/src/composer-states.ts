@@ -284,13 +284,13 @@ export const COMPOSER_STATES: readonly ComposerState[] = [
       glyph: "send",
     },
   ),
-  // The phone keeps a photo that didn't upload, to try again; web drops it
-  // with a toast, so only the phone reaches this.
+  // A photo that didn't upload stays, with its retry mark, to try again;
+  // the error toast says so, so nothing shows over the box (#8544).
   state(
     "photo failed",
-    { text: W.typed, files: 1, failed: 1 },
+    { text: W.typed, files: 1, failed: [{ photo: true }] },
     {
-      parts: ["status", "box"],
+      parts: ["box"],
       uploads: true,
       box: {
         web: ["plus", "field", "send"],
@@ -301,7 +301,6 @@ export const COMPOSER_STATES: readonly ComposerState[] = [
       press: "say",
       glyph: "send",
     },
-    "phone",
   ),
   state(
     "editing",

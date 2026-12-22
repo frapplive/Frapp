@@ -21,7 +21,10 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
   useWhoChoices: () => ({
@@ -161,6 +164,7 @@ describe("CategoryAccessDialog", () => {
     await vi.waitFor(() =>
       expect(toast).toHaveBeenCalledWith({
         line: CHANNEL_EDIT_WORDS.changed("Who can see"),
+        track: "category-access-dialog: list",
       }),
     );
   });

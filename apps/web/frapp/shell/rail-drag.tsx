@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ARRANGE_CHANNELS_WORDS,
@@ -20,7 +21,7 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { GRIP_CLASS, HELD_ROW_CLASS, SLIDING_ROW_CLASS } from "../ui/sortable";
 import { useSortableList } from "../ui/sortable-list";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /** The rows a drawn section gives the rail, in order: its heading, then its channels. */
 export function railItems(
@@ -128,9 +129,12 @@ export function useRailDrag({
           ),
         ),
       );
-      reorder
-        .mutateAsync(moved.write)
-        .catch(() => toast({ line: ARRANGE_CHANNELS_WORDS.saveFailed }));
+      reorder.mutateAsync(moved.write).catch((error: unknown) =>
+        errorToast({
+          line: failureLine(error, ARRANGE_CHANNELS_WORDS.saveFailed),
+          track: "rail-drag: save failed",
+        }),
+      );
     },
   });
 

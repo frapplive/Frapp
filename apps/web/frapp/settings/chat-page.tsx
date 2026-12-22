@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import { useEffect, useState } from "react";
 import {
   BLOCKED_MEMBERS_EMPTY_TITLE,
@@ -39,7 +40,7 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 import { Face } from "../ui/face";
 
@@ -147,7 +148,10 @@ function SwitchRow({
   const failed = setting.failed;
   useEffect(() => {
     if (failed)
-      toast({ line: copy.saveFailed, track: "chat-page: save failed" });
+      errorToast({
+        line: failureLine(failed, copy.saveFailed),
+        track: "chat-page: save failed",
+      });
   }, [failed, copy.saveFailed]);
   if (!setting.ready) return <SkeletonRow lead="none" size="compact" />;
   return (

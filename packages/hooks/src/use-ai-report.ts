@@ -1,8 +1,14 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { throwUnlessOk, type components } from "@repo/api-sdk";
-import type { AiReportReason, AiReportSubject } from "@repo/validation";
+import { codeOf, throwUnlessOk, type components } from "@repo/api-sdk";
+import {
+  AI_REPORT_COPY,
+  aiReportFailureLine,
+  type AiReportReason,
+  type AiReportSubject,
+} from "@repo/validation";
+import { failureLine } from "./error-copy";
 import { isAiNotAvailable } from "./use-ai";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
@@ -50,6 +56,17 @@ export function useAiReportPolicy(options?: { enabled?: boolean }) {
     staleTime: 10 * 60_000,
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
+}
+
+/** A report that didn't go, for the error toast: the server's refusal, or why. */
+export function aiReportProblem(
+  error: unknown,
+  subject: AiReportSubject,
+): string {
+  return (
+    aiReportFailureLine(codeOf(error), subject) ??
+    failureLine(error, AI_REPORT_COPY.failed)
+  );
 }
 
 export function useReportAi() {

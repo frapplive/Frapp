@@ -26,9 +26,9 @@ export const GOOGLE_CALENDAR_CONNECT_COPY = {
   connectedLinePhone:
     "Your chapter's events and your tasks show up there within a minute.",
   notConnectedTitle: "Google Calendar wasn't connected",
-  openFailed: "Couldn't open Google. Try again.",
+  openFailed: "Couldn't open Google.",
   disconnected: "Google Calendar disconnected.",
-  disconnectFailed: "Couldn't disconnect. Try again.",
+  disconnectFailed: "Couldn't disconnect.",
 } as const;
 
 /**
@@ -45,7 +45,7 @@ export const CALENDAR_LINK_COPY = {
     "Calendars using your current link will go empty at their next update. Subscribe again with the new link afterwards.",
   resetConfirm: "Reset link",
   resetDone: "Link reset. Subscribe again to keep your calendar.",
-  resetFailed: "Couldn't reset your link. Try again.",
+  resetFailed: "Couldn't reset your link.",
   loadFailed: "Couldn't get your link. Try again in a moment",
 } as const;
 
@@ -58,7 +58,7 @@ export const DISCORD_UNLINK_COPY = {
 
 /** What a failed Discord link or unlink says when the server says nothing better. */
 export const DISCORD_LINK_FAILURE_COPY = {
-  confirm: "Couldn't link your Discord account. Try again.",
+  confirm: "Couldn't link your Discord account.",
   start: "Couldn't start linking your Discord account.",
   unlink: "Couldn't unlink your Discord account.",
 } as const;
@@ -123,7 +123,7 @@ export const INTELLIGENCE_PAGE_WORDS = {
     count === 0
       ? "Your History was already empty"
       : `Deleted ${count} ${count === 1 ? "chat" : "chats"}`,
-  deleteFailed: "Couldn't delete your History. Try again.",
+  deleteFailed: "Couldn't delete your History.",
   /** The officer's door to the chapter's switches. */
   chapterRow: "What the chapter has on",
   chapterValue: (on: number, of: number) => `${on} of ${of}`,

@@ -9,8 +9,9 @@ import {
   eventTimingFieldsOf,
   MINUTES_READ_COPY,
 } from "@repo/validation";
-import { errorCopy } from "./error-copy";
+import { failureLine } from "./error-copy";
 import { useEvent, useUpdateEvent } from "./use-events";
+import { actionFailure, type ActionFailure } from "./use-failure-line";
 import { useUpdateMeeting, type MeetingMinutes } from "./use-meetings";
 import { usePermissionList } from "./use-user";
 import {
@@ -149,8 +150,13 @@ export function useMinutesDetailsForm(
   const details = useMinutesDetails(meeting, saveType, eventFields);
   const [draft, setDraft] = useState<MinutesDetailsDraft>(details.stored);
   const [problem, setProblem] = useState<string | null>(null);
-  const edit = (next: MinutesDetailsDraft) => {
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
+  const clear = () => {
     setProblem(null);
+    setFailure(null);
+  };
+  const edit = (next: MinutesDetailsDraft) => {
+    clear();
     setDraft(next);
   };
   return {
@@ -158,7 +164,10 @@ export function useMinutesDetailsForm(
     draft,
     // The draft is plain words and picks, so equal text is an equal draft.
     changed: JSON.stringify(draft) !== JSON.stringify(details.stored),
+    /** What the form itself found wrong, said in it. */
     problem,
+    /** A save that failed, for the app's error toast; `submit` retries. */
+    failure,
     setName: (name: string) => edit({ ...draft, name }),
     setDay: (day: string) => edit(moveMinutesStart(draft, { day })),
     setStart: (start: string) => edit(moveMinutesStart(draft, { start })),
@@ -166,6 +175,7 @@ export function useMinutesDetailsForm(
     setType: (patch: Partial<MinutesTypeValue>) =>
       edit({ ...draft, type: { ...draft.type, ...patch } }),
     submit: async (): Promise<void> => {
+      clear();
       const result = await details.save(draft);
       if (result.ok) {
         tell(
@@ -176,11 +186,16 @@ export function useMinutesDetailsForm(
         onSaved();
         return;
       }
-      setProblem(
-        "problem" in result
-          ? MINUTES_DETAILS_PROBLEM_WORDS[result.problem]
-          : `${MINUTES_READ_COPY.details.saveFailed}. ${errorCopy(result.error)}`,
-      );
+      if ("problem" in result) {
+        setProblem(MINUTES_DETAILS_PROBLEM_WORDS[result.problem]);
+      } else {
+        setFailure(
+          actionFailure(
+            result.error,
+            failureLine(result.error, MINUTES_READ_COPY.details.saveFailed),
+          ),
+        );
+      }
     },
   };
 }

@@ -266,7 +266,9 @@ What the AI may read, do and say is [`ai.md`](../behavior/ai.md). How to call a 
 ### What is built (2026-11-12, #720)
 
 - The tables, the background indexing and the search are built and in use.
-- There is no approximate vector index on purpose, because one chapter is small. A search compares every passage of the chapter by a shortened vector, then ranks the nearest 200 by the full one. The first step must read only `corpus_chunk_search`, one small row per passage that a trigger writes: reading the full rows from disk made the first question after a quiet spell time out (#8551). `scripts/pglite/tiers/ai-corpus.mjs` holds the search to its rules, one chapter never seeing another's passages included.
+- There is no approximate vector index on purpose, because one chapter is small. A search compares every passage of the chapter by a shortened vector, then ranks the nearest 200 by the full one. The first step must read only `corpus_search_rows`, one small row per passage that a trigger keeps in step: reading the full rows from disk made the first question after a quiet spell time out (#8551).
+- That table is split by chapter, and a search reads its chapter's part once, from end to end, for the vectors and the words together. Don't add an index into it or mix chapters in one table: either way it is fetched a page at a time, which is several times slower when it isn't in memory.
+- `scripts/pglite/tiers/ai-corpus.mjs` holds the search to its rules, one chapter never seeing another's passages included.
 
 ### Citation protocol
 

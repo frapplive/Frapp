@@ -614,7 +614,7 @@ export const size = {
   dialog: 420,
   dialogWide: 580,
   /** A toast. */
-  toast: 360,
+  toast: 440,
   /**
    * A text area before it grows, and the most a one-row field grows to
    * (about four lines) before it scrolls: Ask's, a pane's. The chat

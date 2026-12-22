@@ -54,7 +54,10 @@ vi.mock("./minutes-not-yet", () => ({
 vi.mock("@repo/hooks/meeting-transcript", () => ({
   useSendMeetingTranscript: () => ({ send: state.send, pending: false }),
 }));
-vi.mock("../ui/toast", () => ({ toast: state.toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+}));
 vi.mock("@repo/hooks/use-ai-surfaces", () => ({
   useAiSurfaces: () => ({ meetingNotes: state.meetingNotes }),
 }));

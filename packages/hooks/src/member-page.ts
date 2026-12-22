@@ -64,6 +64,7 @@ import {
   useMemberDisplayNames,
   useRemoveMember,
 } from "./use-members";
+import type { Tell } from "./use-failure-line";
 
 /**
  * A member's card (R8Member, R8Exec, R8Phones, R15Directory; #6454 step
@@ -81,7 +82,7 @@ export type MemberPageMember = NonNullable<
 
 /** How each app says what a write did: a toast, and its line for a failure. */
 export type MemberPageSay = {
-  toast: (line: string) => void;
+  toast: Tell;
   failedLine: (title: string, error: unknown) => string;
 };
 
@@ -490,7 +491,7 @@ export function useMemberPage<I>(
     restore.mutate(userId, {
       onSuccess: () => say?.toast(TASK_EXTENSION_COPY.restored),
       onError: (error) =>
-        say?.toast(say.failedLine(WORDS.restoreFailed, error)),
+        say?.toast(say.failedLine(WORDS.restoreFailed, error), "failed"),
     });
   };
 
@@ -876,7 +877,7 @@ export function useEditMemberName({
             close();
           },
           onError: (error) =>
-            say.toast(say.failedLine(WORDS.saveFailed, error)),
+            say.toast(say.failedLine(WORDS.saveFailed, error), "failed"),
         },
       );
     },
@@ -908,7 +909,7 @@ export function useRemoveMemberAsk({
           onRemoved();
         },
         onError: (error) =>
-          say.toast(say.failedLine(WORDS.removeFailed(name), error)),
+          say.toast(say.failedLine(WORDS.removeFailed(name), error), "failed"),
       }),
   };
 }
@@ -945,10 +946,10 @@ export function useMemberMessage(input: {
         onSuccess: (data) => {
           const channelId = dmChannelIdOf(data);
           if (channelId) openChannel(channelId);
-          else say.toast(startDmFailedTitle(name));
+          else say.toast(startDmFailedTitle(name), "failed");
         },
         onError: (error) =>
-          say.toast(say.failedLine(startDmFailedTitle(name), error)),
+          say.toast(say.failedLine(startDmFailedTitle(name), error), "failed"),
       },
     );
   };

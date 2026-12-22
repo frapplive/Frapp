@@ -22,8 +22,7 @@ import {
   type ComposerSendLater,
 } from "@repo/hooks/composer-send-later";
 import { useCleanDictation } from "@repo/hooks/use-ask-dictation";
-import { errorCopy } from "@repo/hooks/error-copy";
-import { forwardFailureBody } from "@repo/hooks/forward-destinations";
+import { forwardFailure } from "@repo/hooks/forward-destinations";
 import { plusCreateRows } from "@repo/chat-core/plus-menu";
 import {
   apiTextLength,
@@ -41,9 +40,10 @@ import {
   type MentionRolePick,
   type RecordMentionPick,
   COMPOSER_CARD_WORDS,
+  COMPOSER_WORDS,
 } from "@repo/validation";
 import { composerAnatomy as anatomy } from "../theme";
-import { toast } from "../ui/toast";
+import { dismissToast, errorToast } from "../ui/toast";
 import type { Box } from "../ui/beside";
 import { WhenMenu, type WhenStep } from "../ui/when-menu";
 import { SEND_LATER_TIMES } from "./when-times";
@@ -62,12 +62,20 @@ import { useFootFloat } from "./screen-channel";
 import { ComposerUploads } from "./composer-uploads";
 import { WaitingCard } from "./composer-card";
 import { WaitingGif } from "./composer-gif";
+import {
+  composerSendFailure,
+  failedSendNotice,
+  type FailedSendNotice,
+} from "@repo/chat-core/failed-send-notice";
+import {
+  failedUploadsNotice,
+  type FailedUploadsNotice,
+} from "@repo/chat-core/failed-uploads-notice";
 import type { WaitingCardWarn } from "@repo/hooks/use-event-reach";
 import {
   composerCardKey,
   composerCardFailure,
   composerCardThing,
-  type ComposerCardFailure,
 } from "@repo/chat-core/composer-card";
 import { type ComposerMentions, useMentionList } from "./use-mention-list";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
@@ -322,18 +330,34 @@ export function Composer({
   const cardWaiting = target?.kind === "card" ? target.card : null;
   // The words go as a note with what waits: never a question for Frapp.
   const noting = passing !== null || cardWaiting !== null;
-  // Why the card didn't go, in red over the box with Retry (#8187), or
-  // Remove when it was refused and would be again (#8279).
-  // It is about the card that was sent, so another in its place starts clean.
-  const [cardFailed, setCardFailed] = useState<
-    (ComposerCardFailure & { of: string }) | null
-  >(null);
-  const cardKey = cardWaiting ? composerCardKey(cardWaiting) : null;
-  if (cardFailed && cardFailed.of !== cardKey) setCardFailed(null);
-  const removeCard = () => {
-    setCardFailed(null);
-    card?.onRemove();
-  };
+  // An edit, forward or card that didn't go says so once in an error toast
+  // (#8544), with Try again where trying again can work: the card's own
+  // Retry (#8187) or none when it was refused and would be again (#8279).
+  // Try again presses Send, and only while the same thing still waits.
+  const sendNow = useRef<() => void>(() => undefined);
+  const failedSend = useRef<FailedSendNotice | null>(null);
+  useEffect(() => {
+    const notice = failedSendNotice(
+      {
+        show: (line, track, retry) => errorToast({ line, track, retry }),
+        dismiss: dismissToast,
+      },
+      () => sendNow.current(),
+    );
+    // Kept after it closes: an answer may still come, to be said without
+    // Try again.
+    failedSend.current = notice;
+    return () => notice.close();
+  }, []);
+  // A send the outbox refused: its words are back in the box, unless the
+  // member has written again since. Said until the next send.
+  useEffect(() => {
+    if (!error) return;
+    const id = errorToast({ line: error, track: "composer: send refused" });
+    return () => {
+      dismissToast(id);
+    };
+  }, [error]);
   const askNames = mentions?.spacedNames ?? NO_NAMES;
   // Why a forward didn't go or an edit didn't save, said until the words
   // change or it is given up; kept with the message it is about, so the
@@ -370,6 +394,7 @@ export function Composer({
   const waitingNow = targetKey;
   useEffect(() => {
     waitingId.current = waitingNow;
+    failedSend.current?.waiting(waitingNow ?? "");
   }, [waitingNow]);
   // While editing, the field holds the message being changed, each `+`
   // link shown as the label a pick writes (web's `recordTokensAsLabels`);
@@ -502,6 +527,56 @@ export function Composer({
   // Photos wait in the box, kept while editing or forwarding and drawn
   // again after; the model leaves them out of an edit or a forward.
   const staged = attach?.photos ?? [];
+  // Photos that didn't upload are said once, in an error toast (#8544). One
+  // that can be tried again keeps its retry mark in the box; one that was
+  // refused leaves it, with why, since it would be refused the same way.
+  const failedPhotos = staged.filter((photo) => photo.status === "failed");
+  const photosNow = useRef(attach);
+  useEffect(() => {
+    photosNow.current = attach;
+  });
+  const failedNotice = useRef<FailedUploadsNotice | null>(null);
+  useEffect(() => {
+    const notice = failedUploadsNotice(
+      {
+        show: (line, retryAll) =>
+          errorToast({
+            line,
+            track: "composer: photos failed",
+            retry: retryAll,
+          }),
+        dismiss: dismissToast,
+      },
+      (key) => photosNow.current?.retryPhoto(key),
+    );
+    failedNotice.current = notice;
+    return () => {
+      notice.close();
+      failedNotice.current = null;
+    };
+  }, []);
+  const failedSignature = JSON.stringify(
+    failedPhotos.map(({ key, retryable, reason }) => ({
+      key,
+      why: retryable ? null : (reason ?? ""),
+    })),
+  );
+  useEffect(() => {
+    const failed = JSON.parse(failedSignature) as {
+      key: string;
+      why: string | null;
+    }[];
+    failedNotice.current?.update(
+      failed
+        .filter(({ why }) => why === null)
+        .map(({ key }) => ({ key, photo: true })),
+    );
+    for (const { key, why } of failed) {
+      if (why === null) continue;
+      failedNotice.current?.refused({ photo: true, why });
+      photosNow.current?.removePhoto(key);
+    }
+  }, [failedSignature]);
   // The library or camera is open, or its photos are still coming: one
   // tile holds their place, and Send waits for them as for one going up.
   const picking = attach?.picking === true;
@@ -520,7 +595,7 @@ export function Composer({
     text,
     files: staged.length + (picking ? 1 : 0),
     uploading: picking || staged.some((photo) => photo.status === "uploading"),
-    failed: staged.filter((photo) => photo.status === "failed").length,
+    failed: failedPhotos.map(() => ({ photo: true })),
     target: target?.kind ?? null,
     // The phone's form is a screen over the conversation, so the box is
     // never seen while its card is being edited.
@@ -539,7 +614,6 @@ export function Composer({
     warned: Boolean(answer && askPost?.warned),
     held: heldLine,
     said,
-    error: error ?? cardFailed?.line ?? null,
     dragging: false,
     adds: {
       photos: Boolean(attach?.pickPhotos),
@@ -610,6 +684,7 @@ export function Composer({
       case "send":
         break;
     }
+    failedSend.current?.clear();
     voice.sent();
     // As web's: the words trimmed, then each `+` label as its token.
     const shown = text.trim();
@@ -641,7 +716,13 @@ export function Composer({
           if (waitingId.current === of) onCancelTarget?.();
         })
         // Still open, with why it didn't save.
-        .catch((error: unknown) => setHeld({ of, line: errorCopy(error) }))
+        .catch((error: unknown) =>
+          failedSend.current?.fail({
+            of,
+            ...composerSendFailure(COMPOSER_WORDS.editFailed, error),
+            track: "composer: edit failed",
+          }),
+        )
         .finally(() => setSending(null));
       return;
     }
@@ -728,7 +809,6 @@ export function Composer({
       }
       setHeld(null);
       setSaid(null);
-      setCardFailed(null);
       setSending("forward");
       void card
         .onSend(note, list.picksFor(shown))
@@ -739,12 +819,13 @@ export function Composer({
           list.clearPicks();
         })
         // Both stay, with why, and nothing was made (#8187).
-        .catch((error: unknown) =>
-          setCardFailed({
+        .catch((error: unknown) => {
+          failedSend.current?.fail({
+            of,
             ...composerCardFailure(error),
-            of: composerCardKey(cardWaiting),
-          }),
-        )
+            track: "composer: card failed",
+          });
+        })
         .finally(() => setSending(null));
       return;
     }
@@ -775,7 +856,11 @@ export function Composer({
         })
         // Still waiting, with why it didn't go, in the picker's own words.
         .catch((error: unknown) =>
-          setHeld({ of, line: forwardFailureBody(error) }),
+          failedSend.current?.fail({
+            of,
+            ...forwardFailure(error),
+            track: "composer: forward failed",
+          }),
         )
         .finally(() => setSending(null));
       return;
@@ -791,6 +876,9 @@ export function Composer({
     refreshTaskMentions(sent);
     list.clearPicks();
   };
+  useEffect(() => {
+    sendNow.current = send;
+  });
 
   // Send later, for a new message or a reply once there is something to
   // send: never an edit, a forward, a card or an answer to post.
@@ -847,11 +935,11 @@ export function Composer({
       },
       at,
       words: shown,
-      say: (line) => setHeld(line === null ? null : { of, line }),
       // The words and their picks clear on the press; the photos leave the
       // box only once it is scheduled, as today's phone does, and Send
       // waits meanwhile so they can't go twice.
       clear: () => {
+        setHeld(null);
         setSaid(null);
         voice.sent();
         onDraft("");
@@ -865,7 +953,8 @@ export function Composer({
         list.restorePicks(picks);
       },
       shown: () => mounted.current,
-      report: (line) => toast({ line, track: "composer: line", lasting: true }),
+      report: (line, { lasting }) =>
+        errorToast({ line, track: "composer: schedule failed", lasting }),
       scheduled: () => {
         for (const photo of photosSent) attach?.removePhoto(photo.key);
         refreshTaskMentions(sentText);
@@ -963,7 +1052,7 @@ export function Composer({
           sending={sending === "forward"}
           onLand={() => field.current?.focus()}
           onChange={plus.changeGif}
-          onRemove={removeCard}
+          onRemove={() => card?.onRemove()}
         />
       ) : (
         <WaitingCard
@@ -975,7 +1064,7 @@ export function Composer({
           onLand={() => field.current?.focus()}
           warn={card?.warn ?? null}
           onEdit={() => card?.onEdit()}
-          onRemove={removeCard}
+          onRemove={() => card?.onRemove()}
         />
       )
     ) : null;
@@ -992,28 +1081,11 @@ export function Composer({
     ) : null;
   // The strip's remove waits while its own forward is out.
   const targetWaits = forwardOut && (passing !== null || answer !== null);
-  // Why the last send didn't go. A card's says how to put it right (#8279).
-  const cardFix =
-    cardFailed?.retry || !cardWaiting
-      ? {
-          words: COMPOSER_CARD_WORDS.retry,
-          onPress: cardFailed?.retry ? send : removeCard,
-        }
-      : {
-          words: COMPOSER_CARD_WORDS.remove(composerCardThing(cardWaiting)),
-          onPress: removeCard,
-        };
-  const failed = error
-    ? { line: error, fix: null }
-    : cardFailed
-      ? { line: cardFailed.line, fix: cardFix }
-      : null;
   return (
     <ComposerFoot testID="composer">
       <View pointerEvents="box-none" style={styles.stack}>
         <ComposerOver
           model={model}
-          error={failed}
           target={target}
           askLines={askPost?.lines ?? []}
           targetWaits={targetWaits}

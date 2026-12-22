@@ -9,12 +9,12 @@ import {
   TASK_NUDGE_WORDS,
 } from "@repo/validation";
 import { taskNudgeBatches } from "./calendar-task-view";
-import { errorCopy } from "./error-copy";
+import { failureLine } from "./error-copy";
 import type { TaskRowModel } from "./task-page";
-import type { TaskTickNotice } from "./task-ticks";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { activityKeys } from "./use-activity";
 import { invalidateTask, taskKeys } from "./use-tasks";
+import type { Notice } from "./use-failure-line";
 
 /**
  * Nudge one task's assignee (#8003, `POST /v1/tasks/:id/nudge`): one push,
@@ -97,7 +97,7 @@ export function taskNudgeWaits(task: TaskRowModel, nowMs: number): boolean {
  */
 export function useNudgePress(
   nudge: ReturnType<typeof useNudgeTask>,
-  notify: (notice: TaskTickNotice) => void,
+  notify: (notice: Notice) => void,
   nameOf: (userId: string) => string,
 ): (task: Pick<TaskRowModel, "id" | "assigneeId">) => void {
   return useCallback(
@@ -110,12 +110,14 @@ export function useNudgePress(
               : TASK_NUDGE_WORDS.nudged,
           }),
         onError: (error) =>
-          notify({
-            line:
-              codeOf(error) === "task.already_nudged"
-                ? TASK_NUDGE_WORDS.already
-                : `${TASK_NUDGE_WORDS.failed} ${errorCopy(error)}`,
-          }),
+          notify(
+            codeOf(error) === "task.already_nudged"
+              ? { line: TASK_NUDGE_WORDS.already }
+              : {
+                  failed: true,
+                  line: failureLine(error, TASK_NUDGE_WORDS.failed),
+                },
+          ),
       });
     },
     [nudge, notify, nameOf],

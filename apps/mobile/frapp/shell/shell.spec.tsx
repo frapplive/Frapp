@@ -112,8 +112,9 @@ vi.mock("@/lib/quick-actions", async () => ({
 vi.mock("@/frapp/shell/use-leave-preview", () => ({
   useLeavePreview: () => ({ leave: state.leave, leaving: false }),
 }));
-vi.mock("@/frapp/ui/toast", () => ({
-  toast: state.toast,
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
   Toaster: () => null,
 }));
 // The channel list has its own spec (`frapp/chat/channel-list.spec.tsx`).
@@ -707,7 +708,12 @@ describe("the phone's shell", () => {
       await press("Switch chapter");
       await press("Eastbrook");
       expect(state.toast.mock.calls).toEqual([
-        [{ line: SWITCH_CHAPTER_FAILED }],
+        [
+          expect.objectContaining({
+            tone: "error",
+            line: SWITCH_CHAPTER_FAILED,
+          }),
+        ],
       ]);
       expect(router.dismissTo).not.toHaveBeenCalled();
     });

@@ -15,6 +15,11 @@ const form = vi.hoisted(() => ({
   setTitle: vi.fn(),
 }));
 
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("react-native", async () => {
   const { reactNativeStub } = await import("@/test/react-native-stub");
   return reactNativeStub;
@@ -212,7 +217,7 @@ describe("Make an album from these", () => {
       pressWords: PHOTOS_COPY.createAlbum,
       unmet: ALBUM_OFFER_WORDS.needsTitle,
       pending: false,
-      problem: null,
+      failure: null,
       submit: form.submit,
     };
   });
@@ -268,12 +273,17 @@ describe("Make an album from these", () => {
       made: true,
       unmet: null,
       pressWords: ALBUM_OFFER_WORDS.tryAgain,
-      problem: ALBUM_OFFER_WORDS.addFailed,
+      failure: { line: ALBUM_OFFER_WORDS.addFailed, retry: true },
     };
     open();
     expect(field().props.editable).toBe(false);
     expect(find(ALBUM_OFFER_WORDS.tryAgain)).toHaveLength(1);
-    expect(screenText(tree!)).toContain(ALBUM_OFFER_WORDS.addFailed);
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: ALBUM_OFFER_WORDS.addFailed,
+      }),
+    );
   });
 
   it("counts the rest on the last square, and says only the first go in", () => {

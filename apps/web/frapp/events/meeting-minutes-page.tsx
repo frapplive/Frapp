@@ -116,7 +116,7 @@ export function MeetingMinutesPage({ meetingId }: { meetingId: string }) {
           // Where it was opened from (Resources' Minutes, a chat), or
           // Calendar, where minutes live, when a link opened it (#8644).
           to: from?.title ?? MINUTES_PAGE_COPY.back,
-          onBack: () => router.push(from?.goBack() ?? PLACE_PATHS.calendar),
+          onBack: from?.goBack ?? (() => router.push(PLACE_PATHS.calendar)),
         }}
         more={more}
         onClose={calendar.closes ? () => router.push(CHAT_PATH) : undefined}

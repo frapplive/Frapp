@@ -13,7 +13,7 @@ import {
   type TaskViewScope,
   type TaskViewSection,
 } from "@repo/hooks/calendar-task-view";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { useKeptView } from "@repo/hooks/kept-view";
 import { claimedTaskId } from "@repo/hooks/open-task-lines";
 import { rowIsOverdue, type TaskRowModel } from "@repo/hooks/task-page";
@@ -37,7 +37,9 @@ import { Choice } from "../ui/segments";
 import { useScrollToView } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, tellNoticeAs, toast } from "../ui/toast";
+
+const TELL_TICKED = tellNoticeAs("tasks-view: tick");
 
 function openTask(taskId: string) {
   router.push(asRoute(taskPath(taskId)));
@@ -74,7 +76,7 @@ export function TasksView({
   onScope: (scope: TaskViewScope) => void;
   posting?: string;
 }) {
-  const ticks = useTaskTicks(toast);
+  const ticks = useTaskTicks(TELL_TICKED);
   const sections = lingerInView(view.sections, ticks.lingering);
   let body;
   if (view.failed) {
@@ -174,8 +176,8 @@ function NudgeAll({ nudge }: { nudge: TaskNudgeAll }) {
             },
             onError: (error) => {
               setAsked(null);
-              toast({
-                line: `${TASK_NUDGE_WORDS.failed} ${errorCopy(error)}`,
+              errorToast({
+                line: failureLine(error, TASK_NUDGE_WORDS.failed),
               });
             },
           });
@@ -433,7 +435,7 @@ function OpenRow({ row, held = false }: { row: OpenTaskRow; held?: boolean }) {
                   if (id) openTask(id);
                 },
                 onError: (error) =>
-                  toast({
+                  errorToast({
                     line: claimProblem(error),
                     track: "tasks-view: claim problem",
                   }),

@@ -41,7 +41,10 @@ vi.mock("expo-router", () => ({
 vi.mock("@/frapp/chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
 }));
-vi.mock("@/frapp/ui/toast", () => ({ toast: state.toast }));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+}));
 vi.mock("@repo/hooks/posting-page", async () => {
   const actual = await vi.importActual<
     typeof import("@repo/hooks/posting-page")

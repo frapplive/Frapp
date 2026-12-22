@@ -52,7 +52,7 @@ import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /** Each list's title: Profile › Settings, the chapter's page › Chapter settings. */
 export const SETTINGS_LIST_TITLES: Readonly<Record<SettingsArea, string>> = {
@@ -90,7 +90,8 @@ export function openNewSetting(
   }
   openSetting(router, entry, {
     chapterFeatures: options.chapterFeatures,
-    onBrowserFailed: () => toast({ line: SETTINGS_SEARCH_COPY.browserFailed }),
+    onBrowserFailed: () =>
+      errorToast({ line: SETTINGS_SEARCH_COPY.browserFailed }),
   });
 }
 
@@ -336,7 +337,7 @@ export function SettingsListScreen({ area }: { area: SettingsArea }) {
           opens: true,
           onSelect: () => {
             WebBrowser.openBrowserAsync(link.url).catch(() =>
-              toast({ line: SETTINGS_SEARCH_COPY.browserFailed }),
+              errorToast({ line: SETTINGS_SEARCH_COPY.browserFailed }),
             );
           },
         }))}

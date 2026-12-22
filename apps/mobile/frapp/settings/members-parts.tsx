@@ -3,7 +3,7 @@ import { MEMBERS_PAGE_WORDS } from "@repo/hooks";
 import { useConnection } from "@/lib/connection/use-connection";
 import { color, space, text } from "../theme";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /**
  * The pieces Members and invites' screens share on the phone (3F6, #7448):
@@ -41,7 +41,7 @@ export function OpenName({
 export function useRefuseOffline(): () => boolean {
   const { isOffline } = useConnection();
   return () => {
-    if (isOffline) toast({ line: MEMBERS_PAGE_WORDS.offline });
+    if (isOffline) errorToast({ line: MEMBERS_PAGE_WORDS.offline });
     return isOffline;
   };
 }

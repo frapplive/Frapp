@@ -13,6 +13,7 @@ import {
 } from "@repo/hooks/use-resource-dialogs";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
+import { useFailureToast } from "../ui/failure-toast";
 import { SearchField } from "../ui/field";
 import { Group, Row } from "../ui/row";
 import { EmptyLine } from "../ui/states";
@@ -27,7 +28,7 @@ import { RESOURCE_TOASTS } from "./resource-dialogs";
  * picked. Picking moves: there is no second button (rulebook § 4).
  *
  * A copy from the connected Drive folder is never offered a Move; if the API
- * refuses one anyway, its words show here.
+ * refuses one anyway, its words show in the error toast.
  */
 export function MoveResourceDialog({
   files,
@@ -75,7 +76,7 @@ function MoveList({
   onClose: () => void;
   onMoved?: () => void;
 }) {
-  const { query, setQuery, error, nowhere, shown, meta, pick } =
+  const { query, setQuery, failure, retry, nowhere, shown, meta, pick } =
     useMoveResource({
       files,
       data,
@@ -84,6 +85,7 @@ function MoveList({
       move: useMoveDocuments(),
       toasts: RESOURCE_TOASTS,
     });
+  useFailureToast(failure, { track: "resource-move: move failed", retry });
 
   if (nowhere) {
     return <EmptyLine>{RESOURCES_WORDS.nowhereToMove}</EmptyLine>;
@@ -97,11 +99,6 @@ function MoveList({
         onChange={setQuery}
         placeholder={RESOURCES_WORDS.searchFolders}
       />
-      {error ? (
-        <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-          {error}
-        </p>
-      ) : null}
       <div
         aria-label={RESOURCES_WORDS.moveTo}
         role="group"

@@ -94,6 +94,7 @@ flip, so never import, copy or cite them (the few root pieces still live are lis
 | Date and time                | `date-field.tsx` `DateField`, `time-field.tsx` `TimeField`        | `date-field.tsx` `DateField`, `TimeField`                        |
 | Grouped list                 | `row.tsx` `Group`, `Row`; `section-header.tsx`                    | `row.tsx` `Group`, `Row`; `section-header.tsx`                   |
 | Loading, empty, error        | `states.tsx` `Skeleton`, `EmptyLine`, `ErrorCard`                 | `states.tsx` `Skeleton`, `EmptyLine`, `ErrorCard`                |
+| A failed action              | `failure-toast.ts` `useFailureToast`, `toast.tsx` `errorToast`    | `failure-toast.ts` `useFailureToast`, `toast.tsx` `errorToast`   |
 | A question or a destructive confirm | `dialog.tsx` `Dialog`                                      | `dialog.tsx` `Dialog`                                            |
 | Unsaved work                 | `unsaved-guard.tsx` `useUnsavedGuard`                             | `unsaved-guard.tsx` `useUnsavedGuard`; `Sheet`'s `changed`       |
 | A page's views, a short pick | `segments.tsx` `ViewSwitch`, `Choice`, `Tabs`                     | `segments.tsx` `ViewSwitch`, `Choice`, `Tabs`                    |

@@ -167,7 +167,7 @@ export const DEVICES_PAGE_WORDS = {
   here: "Here",
   signOut: "Sign out",
   signOutLabel: (label: string) => `Sign out ${label}`,
-  signOutFailed: (label: string) => `Couldn't sign out ${label}. Try again.`,
+  signOutFailed: (label: string) => `Couldn't sign out ${label}.`,
   everywhereElse: "Sign out everywhere else",
   everywhereElseTitle: "Sign out everywhere else?",
   everywhereElseLine:
@@ -176,7 +176,7 @@ export const DEVICES_PAGE_WORDS = {
     count === 0
       ? "No other devices were signed in"
       : `Signed out ${count} ${count === 1 ? "device" : "devices"}`,
-  everywhereElseFailed: "Couldn't sign out your other devices. Try again.",
+  everywhereElseFailed: "Couldn't sign out your other devices.",
   loadFailed: "Couldn't load your devices",
   none: "No signed-in devices to show.",
 } as const;

@@ -1,18 +1,22 @@
+import { aiReportProblem } from "@repo/hooks/use-ai-report";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { codeOf } from "@repo/api-sdk";
 import { useAiReportPolicy, useReportAi } from "@repo/hooks";
 import {
   AI_REPORT_COPY,
   AI_REPORT_NOTE_MAX_LENGTH,
   AI_REPORT_REASONS,
   aiReportAttachedLine,
-  aiReportFailureLine,
   aiReportKeepsText,
   type AiReportReason,
   type AiReportSubject,
 } from "@repo/validation";
 import { color, opacity, size, space, text } from "../theme";
+import {
+  actionFailure,
+  useFailureToast,
+  type ActionFailure,
+} from "../ui/failure-toast";
 import { Field, TextArea } from "../ui/field";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
@@ -55,11 +59,11 @@ export function ReportAnswerSheet({
   const report = useReportAi();
   const [reason, setReason] = useState<AiReportReason | null>(initialReason);
   const [note, setNote] = useState("");
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
 
   // Until the server has said whether it keeps text, Send waits, so nobody
-  // confirms unseen; if that read fails, the line says the most a report
-  // could keep. An answer with no receipt keeps none of its text.
+  // confirms unseen (`aiReportKeepsText`, every "Report this" reads it). An
+  // answer with no receipt keeps none of its text.
   const keepsText = aiReportKeepsText(policy, subject, receipt);
 
   const close = () => {
@@ -85,9 +89,13 @@ export function ReportAnswerSheet({
       onReported();
       onClose();
     } catch (error) {
-      setFailure(aiReportFailureLine(codeOf(error), subject));
+      setFailure(actionFailure(error, aiReportProblem(error, subject)));
     }
   }
+  useFailureToast(failure, {
+    track: "Report an answer: failed",
+    retry: () => void send(),
+  });
 
   return (
     <Sheet
@@ -138,11 +146,6 @@ export function ReportAnswerSheet({
         <Text style={styles.attached}>
           {keepsText === null ? null : aiReportAttachedLine(subject, keepsText)}
         </Text>
-        {failure ? (
-          <Text accessibilityRole="alert" style={styles.failure}>
-            {failure}
-          </Text>
-        ) : null}
       </View>
     </Sheet>
   );
@@ -161,5 +164,4 @@ const styles = StyleSheet.create({
   held: { opacity: opacity.pressed },
   reasonLabel: { flex: 1, ...text("body"), color: color.text },
   attached: { ...text("meta"), color: color.textMuted, minHeight: space[10] },
-  failure: { ...text("meta"), color: color.bad },
 });

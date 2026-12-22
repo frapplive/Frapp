@@ -7,6 +7,7 @@ import {
   TERMS_PROMPT_COPY,
 } from "@repo/validation";
 import { Button } from "../ui/button";
+import { type ActionFailure, useFailureToast } from "../ui/failure-toast";
 import { S } from "../ui/symbol";
 import { GateFrame } from "./gate-frame";
 import { useLeaveAccount } from "./use-leave-account";
@@ -28,9 +29,18 @@ export function NoAccessPage({
   checking: boolean;
   onCheckAgain: () => void;
 }) {
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
   const leave = useLeaveAccount({
-    onFailed: () => setError(TERMS_PROMPT_COPY.signOutFailed),
+    onFailed: () =>
+      setFailure({ line: TERMS_PROMPT_COPY.signOutFailed, retry: true }),
+  });
+  const signOut = () => {
+    setFailure(null);
+    void leave.signOut();
+  };
+  useFailureToast(failure, {
+    track: "no-access-page: sign out failed",
+    retry: signOut,
   });
 
   return (
@@ -43,19 +53,8 @@ export function NoAccessPage({
           {NO_ACCESS_WORDS.line}
         </p>
       </header>
-      {error ? (
-        <p role="alert" className="fr:text-label fr:text-bad">
-          {error}
-        </p>
-      ) : null}
       <div className="fr:flex fr:items-center fr:justify-end fr:gap-2">
-        <Button
-          pending={leave.leaving === "sign-out"}
-          onClick={() => {
-            setError(null);
-            void leave.signOut();
-          }}
-        >
+        <Button pending={leave.leaving === "sign-out"} onClick={signOut}>
           <S.leave aria-hidden="true" className="fr:size-icon-small" />
           {SHELL_WORDS.signOut}
         </Button>
@@ -64,7 +63,7 @@ export function NoAccessPage({
           pending={checking}
           disabled={leave.leaving !== null}
           onClick={() => {
-            setError(null);
+            setFailure(null);
             onCheckAgain();
           }}
         >

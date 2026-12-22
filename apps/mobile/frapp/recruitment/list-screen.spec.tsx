@@ -72,6 +72,7 @@ import {
 } from "@/frapp/recruitment/list-screen";
 import { RECRUITMENT_LIST_WORDS as WORDS } from "@/frapp/recruitment/words";
 import { FrappUi } from "@/frapp/ui/provider";
+import { keptList } from "@/test/kept-list";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 
@@ -181,6 +182,13 @@ afterEach(() => {
 });
 
 describe("Recruitment's list on the phone", () => {
+  it("keeps where each view was scrolled (#8669)", async () => {
+    await draw();
+    expect(keptList(tree!)).toBe("recruitment:yours");
+    await press(`${WORDS.everyone}, 4`);
+    expect(keptList(tree!)).toBe("recruitment:everyone");
+  });
+
   it("is titled in the chapter's word, with Yours and Everyone counting the open prospects", async () => {
     state.entry = entry(MEMBER, { term: "Rush" });
     await draw();

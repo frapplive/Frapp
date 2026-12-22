@@ -250,8 +250,7 @@ export const MEETING_DRAFT_FAILURE_COPY: Readonly<
     "The AI provider wouldn't draft from these notes. You can write the minutes yourself below.",
   not_permitted: "You can no longer edit these minutes.",
   stopped: "Stopped. Your notes are saved.",
-  failed:
-    "The draft didn't come through. Your notes are saved, so you can try again.",
+  failed: "The draft didn't come through. Your notes are saved.",
 };
 
 export function isMeetingDraftFailure(

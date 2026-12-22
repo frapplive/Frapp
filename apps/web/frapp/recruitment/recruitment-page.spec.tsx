@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { openedFrom } from "@/tests/opened-from";
 import { createFrappClient } from "@repo/api-sdk";
 import { localIsoDate } from "@repo/formatting";
 import { FrappClientProvider } from "@repo/hooks";
@@ -902,6 +903,22 @@ describe("A prospect beside the list (3G3 and 3G4, #7474 and #7475)", () => {
     );
     expect(state.closeAddress).toHaveBeenCalledWith(["prospect"]);
     expect(state.push).not.toHaveBeenCalled();
+  });
+
+  it("closes a prospect another page opened to that page, until the list is used (#8669)", async () => {
+    openedFrom("prospect=new-0", "/chat?channel=c1");
+    state.params = new URLSearchParams("prospect=new-0");
+    render(<RecruitmentPage />);
+    const close = screen.getByRole("button", { name: "Close prospect" });
+    await userEvent.click(close);
+    expect(state.replace).toHaveBeenCalledWith("/chat?channel=c1");
+    expect(state.closeAddress).not.toHaveBeenCalled();
+
+    state.replace.mockClear();
+    await userEvent.click(screen.getByRole("heading", { level: 1 }));
+    await userEvent.click(close);
+    expect(state.closeAddress).toHaveBeenCalledWith(["prospect"]);
+    expect(state.replace).not.toHaveBeenCalled();
   });
 
   it("takes the page in a narrow window, with a way back to the list", () => {

@@ -117,7 +117,7 @@ export function useChannelRowMenuModel({
   categories: readonly { id: string; name: string }[];
   isUnread: (channelId: string) => boolean;
   /** A notification write that failed. */
-  onError: () => void;
+  onError: (error: unknown) => void;
   on: {
     /** Opens the notification levels (web: nothing, its submenu opens itself). */
     notifications: (channel: RowMenuChannel) => void;
@@ -125,7 +125,7 @@ export function useChannelRowMenuModel({
     copyLink: (channel: RowMenuChannel) => void;
     newChannel: (categoryId: string | null) => void;
     delete: (channel: RowMenuChannel) => void;
-    pinFailed: () => void;
+    pinFailed: (error: unknown) => void;
     /** Lists the conversation's pinned messages (#7899). */
     pinnedMessages?: (channel: RowMenuChannel) => void;
     /** Names a group conversation (#7220). */

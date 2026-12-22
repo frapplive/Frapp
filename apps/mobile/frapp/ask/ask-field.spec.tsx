@@ -30,6 +30,8 @@ const NO_ATTACHMENTS: AskAttachments = {
     chips: [],
     full: false,
     room: 4,
+    failure: null,
+    retryFailed: () => undefined,
     unmet: null,
     add: () => null,
     retry: () => undefined,

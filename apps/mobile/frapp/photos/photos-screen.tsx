@@ -6,13 +6,12 @@ import {
   type PhotoAlbum,
   type PhotoAlbumSummary,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   deleteAlbumConfirm,
   photoCountLabel,
   PHOTOS_COPY,
   PHOTOS_WRITE_FAILED,
-  photosFailure,
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { albumPath } from "../shell/places";
@@ -24,7 +23,7 @@ import { Header } from "../ui/header";
 import { LongPress, type MenuEntry } from "../ui/menu";
 import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import {
   AlbumTitleDialog,
   ConfirmDialog,
@@ -69,11 +68,10 @@ export function PhotosScreen() {
         try {
           await remove.mutateAsync(album.id);
         } catch (error) {
-          toast({
-            line: photosFailure(
-              PHOTOS_WRITE_FAILED.delete,
-              errorCopy(error, undefined, { serverWritesForMembers: true }),
-            ),
+          errorToast({
+            line: failureLine(error, PHOTOS_WRITE_FAILED.delete, {
+              serverWritesForMembers: true,
+            }),
             track: "photos-screen: photos failure",
           });
         }
@@ -150,6 +148,7 @@ export function PhotosScreen() {
   return (
     <Screen
       refreshable
+      keep="photos"
       header={
         <Header
           lead="back"

@@ -22,7 +22,7 @@ import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { ChapterMark } from "./chapter-mark";
 import { HOME_PATH, PLACE_PATHS, PLACE_SYMBOLS, SHELL_PATHS } from "./places";
 import { useShellAccess } from "./use-shell-access";
@@ -116,7 +116,7 @@ export function ChapterPage() {
       setOpening(null);
       setSwitching(false);
       if (opened) open(HOME_PATH);
-      else toast({ line: SWITCH_CHAPTER_FAILED });
+      else errorToast({ line: SWITCH_CHAPTER_FAILED });
     });
   };
 

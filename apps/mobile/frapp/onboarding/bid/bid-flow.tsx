@@ -1,3 +1,4 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import { useCallback, useRef, useState } from "react";
 import { useGlobalSearchParams, useRouter } from "expo-router";
 import { statusOf } from "@repo/api-sdk";
@@ -29,6 +30,11 @@ import { landInApp } from "../../shell/land-in-app";
 import { channelPath } from "../../shell/places";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
+import {
+  actionFailure,
+  type ActionFailure,
+  useFailureToast,
+} from "../../ui/failure-toast";
 import { ErrorCard } from "../../ui/states";
 import { House } from "../house";
 import {
@@ -292,9 +298,13 @@ function BidFlow({
   const decline = useDeclineBid();
   const [phase, setPhase] = useState<Phase>({ kind: "bid" });
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [acceptFailure, setAcceptFailure] = useState<ActionFailure | null>(
+    null,
+  );
   const [sayingNo, setSayingNo] = useState(false);
-  const [declineError, setDeclineError] = useState<string | null>(null);
+  const [declineFailure, setDeclineFailure] = useState<
+    (ActionFailure & { note: string | null }) | null
+  >(null);
   const [askedReopen, setAskedReopen] = useState(false);
   // The bid as it read when the yes landed: read again it says accepted,
   // with no house, and the welcome keeps drawing the one it opened on.
@@ -320,7 +330,7 @@ function BidFlow({
     if (answering.current) return;
     answering.current = true;
     setBusy(true);
-    setError(null);
+    setAcceptFailure(null);
     try {
       // The Terms line sits under the hold: a yes agrees to them, as a join
       // from an invite does, so the 403 for them never comes back and the
@@ -350,7 +360,7 @@ function BidFlow({
     } catch (caught) {
       answering.current = false;
       setBusy(false);
-      setError(joinErrorCopy(caught));
+      setAcceptFailure(actionFailure(caught, joinErrorCopy(caught)));
     }
   }, [accept, bid, handle, onClosed, onJoined, selectChapter]);
 
@@ -358,7 +368,7 @@ function BidFlow({
     async (note: string | null) => {
       if (answering.current) return;
       answering.current = true;
-      setDeclineError(null);
+      setDeclineFailure(null);
       try {
         const result = await decline.mutateAsync({ ...handle, note });
         answering.current = false;
@@ -372,11 +382,29 @@ function BidFlow({
         } else onClosed();
       } catch (caught) {
         answering.current = false;
-        setDeclineError(joinErrorCopy(caught));
+        setDeclineFailure({
+          ...actionFailure(
+            caught,
+            failureLine(caught, BID_WORDS.declineFailed),
+          ),
+          note,
+        });
       }
     },
     [decline, handle, onClosed],
   );
+  useFailureToast(
+    // A yes is a hold, never a tap, so its toast offers no Try again; Open,
+    // on a bid already accepted, is a tap.
+    bid.status === "accepted" ? acceptFailure : acceptFailure?.line,
+    { track: "bid-flow: accept failed", retry: () => void sayYes() },
+  );
+  useFailureToast(declineFailure, {
+    track: "bid-flow: say no failed",
+    retry: () => {
+      if (declineFailure) void sayNo(declineFailure.note);
+    },
+  });
 
   const openClassChannel = useCallback(() => {
     const id = classChannelId(channels.data, className, knownChannel);
@@ -542,7 +570,6 @@ function BidFlow({
           pending={busy}
           onPress={() => void sayYes()}
         />
-        {error ? <PanelLine tone="bad">{error}</PanelLine> : null}
         <TermsLine />
       </>
     );
@@ -565,7 +592,6 @@ function BidFlow({
           pending={busy}
           onPress={() => setSayingNo(true)}
         />
-        {error ? <PanelLine tone="bad">{error}</PanelLine> : null}
         <TermsLine />
       </>
     );
@@ -592,11 +618,10 @@ function BidFlow({
         chapter={chapter}
         extender={extender}
         pending={decline.isPending}
-        error={declineError}
         onSayNo={(note) => void sayNo(note)}
         onClose={() => {
           setSayingNo(false);
-          setDeclineError(null);
+          setDeclineFailure(null);
         }}
       />
     </>

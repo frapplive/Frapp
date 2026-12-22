@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BID_WORDS } from "@repo/validation";
@@ -20,7 +20,10 @@ const {
   push,
   invites,
   signOut,
+  toast,
+  resetConfirm,
 } = vi.hoisted(() => ({
+  toast: vi.fn(),
   invites: {
     current: {
       data: [] as { chapter_id: string }[] | undefined,
@@ -32,6 +35,7 @@ const {
   signOut: vi.fn(async () => undefined),
   disown: {
     mutate: vi.fn(),
+    reset: vi.fn(),
     isPending: false,
     isError: false,
     isSuccess: false,
@@ -45,6 +49,12 @@ const {
     token: null as string | null,
   },
   confirm: vi.fn(),
+  resetConfirm: vi.fn(),
+}));
+
+vi.mock("../../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
@@ -55,6 +65,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   },
   useConfirmRushBidByToken: () => ({
     mutate: confirm,
+    reset: resetConfirm,
     isPending: false,
     ...confirmState,
   }),
@@ -110,8 +121,11 @@ function showing(data: unknown, extra: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  toast.mockReset();
   confirm.mockReset();
   disown.mutate.mockReset();
+  disown.reset.mockReset();
+  resetConfirm.mockReset();
   disown.isSuccess = false;
   disown.isError = false;
   disown.data = undefined;
@@ -288,7 +302,33 @@ describe("the bid confirmation in the new look", () => {
     confirmState.isError = true;
     confirmState.error = new TypeError("Failed to fetch");
     render(<BidConfirmPage />);
-    expect(screen.getByRole("alert").textContent).toContain("Couldn't confirm");
+    expect(toast).toHaveBeenCalledOnce();
+    const said = toast.mock.calls[0]![0];
+    expect(said).toMatchObject({
+      tone: "error",
+      line: "Couldn't confirm. No connection.",
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+    said.retry();
+    expect(confirm).toHaveBeenCalledOnce();
+  });
+
+  it("lets go of one answer's failure as the other goes", () => {
+    render(<BidConfirmPage />);
+    fireEvent.click(screen.getByRole("button", { name: BID_WORDS.confirmYes }));
+    expect(disown.reset).toHaveBeenCalledOnce();
+    expect(resetConfirm).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: BID_WORDS.disown }));
+    expect(resetConfirm).toHaveBeenCalledOnce();
+    expect(disown.mutate).toHaveBeenCalledOnce();
+  });
+
+  it("says a disown that failed in the error toast", () => {
+    disown.isError = true;
+    render(<BidConfirmPage />);
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ tone: "error", line: BID_WORDS.disownFailed }),
+    );
   });
 
   it("says a used or missing link doesn't work any more", () => {

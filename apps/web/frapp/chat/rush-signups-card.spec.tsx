@@ -16,7 +16,7 @@ const data = vi.hoisted(() => ({
   moduleStatus: "ready",
   rushOn: true,
   hold: null as string | null,
-  toast: vi.fn(),
+  errorToast: vi.fn(),
   scrollWithin: vi.fn(),
 }));
 vi.mock("../ui/scroll-within", () => ({ scrollWithin: data.scrollWithin }));
@@ -35,7 +35,7 @@ vi.mock("./chapter-modules", () => ({
 }));
 vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../ui/toast")>()),
-  toast: data.toast,
+  errorToast: data.errorToast,
 }));
 
 const PAYLOAD = {
@@ -191,7 +191,7 @@ describe("the day's sign-ups card", () => {
   it("says a refused claim in a toast", () => {
     draw();
     data.options?.onRefused("Someone else claimed them first.");
-    expect(data.toast).toHaveBeenCalledWith(
+    expect(data.errorToast).toHaveBeenCalledWith(
       expect.objectContaining({ line: "Someone else claimed them first." }),
     );
   });

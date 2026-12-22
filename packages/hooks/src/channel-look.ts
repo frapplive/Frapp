@@ -31,7 +31,7 @@ export const CHANNEL_LOOK_WORDS = {
   displayLocked: ALWAYS_FORMAL_LABEL,
   alwaysFormal: ALWAYS_FORMAL_LABEL,
   alwaysFormalLine: ALWAYS_FORMAL_DESCRIPTION,
-  alwaysFormalFailed: "Couldn't change Always formal. Try again in a moment.",
+  alwaysFormalFailed: "Couldn't change Always formal.",
   background: "Background",
   backgroundLine: CHAT_BACKGROUND_PHOTO_NOTE,
   chapterDefault: "Chapter default",

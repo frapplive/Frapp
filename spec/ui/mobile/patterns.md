@@ -48,7 +48,7 @@ What chat does is in [`chat/README.md`](../../behavior/chat/README.md). The send
 - Drafts and unsent messages are keyed by member, and that key is a tenant boundary. Reach them through `useChatRuntime()`, never a store of your own or a key built by hand: on a shared phone, one member's queued message would go out as another. The key leaves the chapter out on purpose, because the chapter claim can be missing and then nothing would send.
 - The viewer's id in chat is `users.id`, not the auth id. The wrong one draws and sends with no error, but breaks the member's own messages and taking a reaction back.
 - No screen calls `chatRealtime.destroy()`. One connection serves the whole app, so a screen that closed it would close it for the others.
-- chat-core's error toasts do nothing on the phone, because no `toast` is passed in. A failed reaction or card press reaches the member only through `onError`, so a new action has to wire it.
+- chat-core's error toasts do nothing on the phone, because no `toast` is passed in. A failed reaction or card press reaches the member only through `onError`, so a new action has to wire it. The chat screens show it in the kit's own error toast.
 - React Native has no `crypto` global. Make ids with `randomClientId()` (`@repo/api-sdk`). Tests run on Node, which has one, so they can't catch this.
 - The message list is keyed by `client_message_id`, because the server's id arrives later and would remount every row as a send confirms. It never sits inside a `ScrollView`, which would draw every loaded message at once.
 - Names come from `useMemberDisplayNames()`, not `useMembers()`, which would put every member's email and bio on the phone to draw a name.

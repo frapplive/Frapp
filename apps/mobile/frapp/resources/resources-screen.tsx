@@ -265,6 +265,7 @@ export function ResourcesScreen({
   return (
     <Screen
       refreshable
+      keep={view === "backwork" ? "backwork" : `resources:${placeAddress}`}
       header={
         <Header
           lead="back"

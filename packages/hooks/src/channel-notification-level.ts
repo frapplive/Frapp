@@ -120,7 +120,9 @@ export function channelNotificationState(
 }
 
 /** The writes a conversation's notifications make. */
-export function useChannelNotificationWrites(onError: () => void) {
+export function useChannelNotificationWrites(
+  onError: (error: unknown) => void,
+) {
   const setLevel = useSetChannelNotificationLevel().mutate;
   const setMute = useSetChannelMute().mutate;
   return {
@@ -141,7 +143,10 @@ export function useChannelNotificationWrites(onError: () => void) {
  * phone, so both read and save it here. It saves on the pick (rulebook
  * § 9); `onError` is how the app says it couldn't.
  */
-export function useNotificationLevel(channelId: string, onError: () => void) {
+export function useNotificationLevel(
+  channelId: string,
+  onError: (error: unknown) => void,
+) {
   const preferences = useChannelNotificationPreferences();
   const preference = preferences.data?.find(
     (row) => row.channel_id === channelId,

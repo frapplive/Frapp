@@ -1,3 +1,4 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { settingsPageById, settingTestId, useCurrentUser } from "@repo/hooks";
@@ -24,7 +25,7 @@ import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
 type Me = { display_name?: string | null; avatar_url?: string | null };
@@ -60,9 +61,12 @@ export function DevicesScreen() {
   const signOutOne = (device: SignedInDevice) =>
     signOut.mutate(device.session_id, {
       // The hook has put the row back; say why, plainly.
-      onError: () =>
-        toast({
-          line: DEVICES_PAGE_WORDS.signOutFailed(device.label),
+      onError: (error) =>
+        errorToast({
+          line: failureLine(
+            error,
+            DEVICES_PAGE_WORDS.signOutFailed(device.label),
+          ),
           track: "devices-screen: sign out failed",
         }),
     });
@@ -74,7 +78,11 @@ export function DevicesScreen() {
           line: DEVICES_PAGE_WORDS.everywhereElseDone(count),
           track: "devices-screen: everywhere else done",
         }),
-      onError: () => toast({ line: DEVICES_PAGE_WORDS.everywhereElseFailed }),
+      onError: (error) =>
+        errorToast({
+          line: failureLine(error, DEVICES_PAGE_WORDS.everywhereElseFailed),
+          track: "devices-screen: everywhere else failed",
+        }),
     });
   };
 

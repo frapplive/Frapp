@@ -81,14 +81,12 @@ export const TERMS_PROMPT_COPY = {
   title: "Agree to the Terms to continue",
   body: "We've updated the Terms of Service and Privacy Policy. Read them, then agree to keep using Frapp.",
   cta: "Agree and continue",
-  unticked: "Agree to the Terms of Service and Privacy Policy to continue.",
   /** The greyed Agree's hover word while the box is unticked. */
   untickedWord: "Terms not agreed",
   deleted: "This account has been deleted. Sign out to continue.",
-  failed: "Couldn't save your agreement. Check your connection and try again.",
+  failed: "Couldn't save your agreement.",
   signOut: "Sign out",
-  signOutFailed:
-    "Couldn't sign out. Retry in a moment, or close this tab to end the session.",
+  signOutFailed: "Couldn't sign out.",
 } as const;
 
 /**

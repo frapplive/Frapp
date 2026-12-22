@@ -26,9 +26,16 @@ const state = vi.hoisted(() => ({
   acceptedHouse: null as unknown,
   signOut: vi.fn(async () => undefined),
   welcome: vi.fn(),
+  toast: vi.fn(),
 }));
 
+vi.mock("../../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+}));
 vi.mock("next/navigation", () => ({
+  // The Window's Toaster reads it.
+  usePathname: () => null,
   useRouter: () => ({ replace: state.replace, push: vi.fn() }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
@@ -239,6 +246,21 @@ describe("the bid page, signed in", () => {
     expect(
       screen.getByRole("button", { name: BID_WORDS.sayNo }),
     ).toBeInTheDocument();
+  });
+
+  it("says in an error toast that the yes didn't go, and keeps the bid open", async () => {
+    signedIn();
+    state.accept.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    render(<BidFlow token="tok-1" />);
+    holdButton().focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() =>
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ tone: "error" }),
+      ),
+    );
+    expect(state.select).not.toHaveBeenCalled();
+    expect(holdButton()).toBeInTheDocument();
   });
 
   it("joins on the yes: Welcome home and the class's count, then Your room", async () => {

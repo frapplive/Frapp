@@ -43,7 +43,10 @@ vi.mock("@repo/hooks", () => ({
   }),
 }));
 vi.mock("@/lib/providers/network-provider", () => networkMock(mockOffline));
-vi.mock("../../ui/toast", () => ({ toast }));
+vi.mock("../../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 
 import { ConnectStep } from "./connect-step";
 
@@ -305,6 +308,7 @@ describe("ConnectStep — connecting", () => {
     await waitFor(() =>
       expect(toast).toHaveBeenCalledWith({
         line: "Could not start the Discord connection.",
+        tone: "error",
       }),
     );
   });

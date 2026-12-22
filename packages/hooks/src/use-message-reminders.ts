@@ -3,9 +3,10 @@
 import { useCallback } from "react";
 import { formatActedLabel } from "@repo/formatting";
 import { REMINDER_WORDS } from "@repo/validation";
-import { errorCopy } from "./error-copy";
+import { failureLine } from "./error-copy";
 import { pickedTimeWord } from "./scheduled-message-times";
 import { useNeedsYouWrite } from "./needs-you";
+import type { Notice } from "./use-failure-line";
 import { useFrappClient } from "./use-frapp-client";
 
 /**
@@ -158,19 +159,22 @@ export function useSetMessageReminder() {
 
 /**
  * Remind me as every menu offers it: sets the time and says when it will
- * be, or why it couldn't. `notify` is the app's `toast`.
+ * be, or why it couldn't. `notify` is the app's `tellNoticeAs`, made once.
  */
 export function useRemindMe(
-  notify: (notice: { line: string; track?: string }) => void,
+  notify: (notice: Notice) => void,
 ): (messageId: string, at: Date) => void {
   // `mutateAsync`: a second press drops the callbacks given to `mutate`.
   const set = useSetMessageReminder().mutateAsync;
   return useCallback(
     (messageId, at) =>
       void set({ messageId, remindAt: at }).then(
-        () =>
-          notify({ line: reminderSetDescription(at), track: "Reminder set" }),
-        (error) => notify({ line: errorCopy(error) }),
+        () => notify({ line: reminderSetDescription(at) }),
+        (error: unknown) =>
+          notify({
+            line: failureLine(error, REMINDER_WORDS.failed),
+            failed: true,
+          }),
       ),
     [set, notify],
   );

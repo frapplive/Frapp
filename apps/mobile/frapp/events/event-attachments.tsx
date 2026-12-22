@@ -30,7 +30,10 @@ import {
   type FrappLink,
 } from "@repo/validation";
 import { asRoute } from "@/lib/href";
-import { pickDocumentFile, pickDocumentPhoto } from "@/lib/more/document-upload";
+import {
+  pickDocumentFile,
+  pickDocumentPhoto,
+} from "@/lib/more/document-upload";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { copyAddress, copyPageLink } from "../resources/file-links";
@@ -48,7 +51,7 @@ import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Spinner } from "../ui/spinner";
 import { Symbol, type SymbolName } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { AttachSheet } from "./attach-sheet";
 import { AttachmentLead } from "./attachment-lead";
 import { useSendEventFile, type EventFile } from "./send-event-file";
@@ -64,11 +67,11 @@ const ACTION_SYMBOLS: Record<AttachmentAction, SymbolName> = {
   remove: "close",
 };
 
-const OPEN_FAILED = "Couldn't open that link. Try again in a moment.";
+const OPEN_FAILED = "Couldn't open that link.";
 
 const SAY = {
-  line: (line: string, track: string) => {
-    toast({ line, track });
+  failed: (line: string, track: string, again?: () => void) => {
+    errorToast({ line, track, retry: again });
   },
   undo: (line: string, track: string, onUndo: () => void) => {
     toast({
@@ -157,7 +160,7 @@ export function EventAttachments({
       return;
     }
     void WebBrowser.openBrowserAsync(link.url).catch(() =>
-      toast({ line: OPEN_FAILED }),
+      errorToast({ line: OPEN_FAILED }),
     );
   };
 
@@ -167,7 +170,7 @@ export function EventAttachments({
     if (picked.status === "cancelled") return;
     if (picked.status === "refused") {
       const { file } = picked;
-      toast({
+      errorToast({
         line: !file
           ? picked.reason
           : file.problem === "size"
@@ -222,9 +225,7 @@ export function EventAttachments({
                   size="base"
                   track={`Attachment: open ${one.link.kind}`}
                   emphasis={one.muted ? "read" : "normal"}
-                  lead={
-                    <AttachmentLead kind={one.link.kind} file={one.file} />
-                  }
+                  lead={<AttachmentLead kind={one.link.kind} file={one.file} />}
                   title={one.name}
                   meta={one.detail ?? undefined}
                   onOpen={one.opens ? () => openRow(one) : undefined}

@@ -6,7 +6,7 @@ import { Button, type ButtonProps } from "./button";
 import { useCopying } from "./copy";
 import { IconButton } from "./icon-button";
 import { S } from "./symbol";
-import { toast } from "./toast";
+import { errorToast } from "./toast";
 
 /**
  * Copies one value beside where it shows (a member's email or phone
@@ -44,7 +44,7 @@ export function CopyButton({
     void copying
       .copy("value", () => value, track ?? word ?? label)
       .then((took) => {
-        if (!took) toast({ line: failed, track: "copy-button: failed" });
+        if (!took) errorToast({ line: failed, track: "copy-button: failed" });
       });
   };
   return (

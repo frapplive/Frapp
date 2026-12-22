@@ -9,14 +9,13 @@ import {
   type PhotoAlbum,
 } from "@repo/hooks";
 import { statusOf } from "@repo/api-sdk";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   CONTROL_WORDS,
   MESSAGE_WORDS,
   PHOTOS_COPY,
   PHOTOS_WRITE_FAILED,
   photoCountLabel,
-  photosFailure,
   removeAlbumPhotoConfirm,
 } from "@repo/validation";
 import { downloadPhotos } from "../chat/message-menu";
@@ -31,7 +30,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { ConfirmDialog } from "./album-dialogs";
 import { ALBUM_TILE_ATTRIBUTE, AlbumViewer } from "./album-viewer";
 import { SquaresSkeleton } from "./add-photos";
@@ -43,12 +42,9 @@ import {
 import { TileMenu } from "./tile-menu";
 
 const failed = (what: string, error: unknown) =>
-  toast({
+  errorToast({
     line: toastLine(
-      photosFailure(
-        what,
-        errorCopy(error, undefined, { serverWritesForMembers: true }),
-      ),
+      failureLine(error, what, { serverWritesForMembers: true }),
       null,
     ),
     track: "album-pane: toast line",
@@ -75,7 +71,7 @@ const failed = (what: string, error: unknown) =>
 export function AlbumPane({
   albumId,
   knownTitle,
-  onBack,
+  back,
   onAdd,
   onRename,
   onDelete,
@@ -85,7 +81,8 @@ export function AlbumPane({
   albumId: string;
   /** The album's title from the list, until its own read lands. */
   knownTitle: string | null;
-  onBack: () => void;
+  /** Back to the albums, or to the page the album was opened from. */
+  back: { to: string; onBack: () => void };
   onAdd: () => void;
   onRename: (album: PhotoAlbum) => void;
   onDelete: (album: PhotoAlbum) => void;
@@ -290,7 +287,7 @@ export function AlbumPane({
     <>
       <PaneHeader
         title={title}
-        back={{ to: PHOTOS_COPY.title, onBack }}
+        back={back}
         action={
           deleted ? undefined : (
             <Button variant="main" onClick={onAdd}>

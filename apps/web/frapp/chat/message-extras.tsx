@@ -36,7 +36,7 @@ import type {
 } from "@repo/hooks/moderation-forms";
 import { can, type ChatMessageFlag } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import type { MessageMenuInput } from "./message-menu";
 import {
   BlockDialog,
@@ -130,7 +130,7 @@ export function useMessageExtras(input: {
   const { available: gifsOn, provider: gifProvider } = useGifAvailability();
   const { isStarred } = useGifFavorites(gifsOn);
   const toggleGif = useToggleMessageGifFavorite((error, { starred }) =>
-    toast({
+    errorToast({
       line: toastLine(
         starred ? GIF_FAVORITE_FAILED.add : GIF_FAVORITE_FAILED.remove,
         error.message,

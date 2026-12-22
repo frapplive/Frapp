@@ -10,6 +10,11 @@ const state = vi.hoisted(() => ({
   fetchNextPage: vi.fn(),
 }));
 
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("./use-add-to-album", () => ({
   useAddToAlbum: () => ({ run: state.run, pending: state.pending }),
 }));
@@ -140,8 +145,13 @@ describe("Add photos (#7694)", () => {
       screen.getByTestId("album-upload-input"),
       Array.from({ length: 51 }, (_, i) => jpeg(`p${i}.jpg`)),
     );
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Up to 50 photos at a time.",
+    await vi.waitFor(() =>
+      expect(said.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tone: "error",
+          line: expect.stringContaining("Up to 50 photos at a time."),
+        }),
+      ),
     );
     expect(
       screen.getByRole("button", { name: "Add 50 photos" }),
@@ -155,8 +165,13 @@ describe("Add photos (#7694)", () => {
       [jpeg("one.jpg"), new File(["x"], "notes.txt", { type: "text/plain" })],
       { applyAccept: false },
     );
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Some photos weren't added.",
+    await vi.waitFor(() =>
+      expect(said.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tone: "error",
+          line: expect.stringContaining("Some photos weren't added."),
+        }),
+      ),
     );
     expect(
       screen.getByRole("button", { name: "Add 1 photo" }),
@@ -170,8 +185,13 @@ describe("Add photos (#7694)", () => {
       jpeg("one.jpg"),
     ]);
     await userEvent.click(screen.getByRole("button", { name: "Add 1 photo" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't add the photos.",
+    await vi.waitFor(() =>
+      expect(said.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tone: "error",
+          line: expect.stringContaining("Couldn't add the photos."),
+        }),
+      ),
     );
     expect(onDone).not.toHaveBeenCalled();
     expect(
@@ -186,8 +206,13 @@ describe("Add photos (#7694)", () => {
       Array.from({ length: 50 }, (_, i) => jpeg(`p${i}.jpg`)),
     );
     await pickChannelPhoto("Photo 1 of 2");
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Up to 50 photos at a time.",
+    await vi.waitFor(() =>
+      expect(said.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tone: "error",
+          line: expect.stringContaining("Up to 50 photos at a time."),
+        }),
+      ),
     );
     expect(
       screen.getByRole("button", { name: "Photo 1 of 2" }),

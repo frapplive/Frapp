@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createFrappClient } from "@repo/api-sdk";
 import { DEFAULT_CALENDAR_PICKS, FrappClientProvider } from "@repo/hooks";
@@ -14,8 +14,12 @@ import { DEFAULT_CALENDAR_PICKS, FrappClientProvider } from "@repo/hooks";
  */
 const nav = vi.hoisted(() => ({
   address: "/events",
+  /** Every address the browser's Back would walk, the one open last. */
+  entries: ["/events"],
   listeners: new Set<() => void>(),
-  go(to: string) {
+  go(to: string, how: "push" | "replace" = "push") {
+    if (how === "replace") this.entries.pop();
+    this.entries.push(to);
     this.address = to;
     this.listeners.forEach((listener) => listener());
   },
@@ -31,12 +35,17 @@ vi.mock("next/navigation", () => {
     );
   const router = {
     push: (to: string) => nav.go(to),
-    replace: (to: string) => nav.go(to),
+    replace: (to: string) => nav.go(to, "replace"),
   };
   return {
     useRouter: () => router,
     usePathname: () => useAddress().split("?")[0]!,
-    useSearchParams: () => new URLSearchParams(useAddress().split("?")[1]),
+    // The same object for the same address, as Next's is, so an effect that
+    // depends on it doesn't run again on every render.
+    useSearchParams: () => {
+      const search = useAddress().split("?")[1];
+      return useMemo(() => new URLSearchParams(search), [search]);
+    },
   };
 });
 
@@ -81,10 +90,32 @@ vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
 }));
 vi.mock("./use-window-form", () => ({ useWindowForm: () => "wide" }));
-vi.mock("../events/event-page", () => ({ EventPage: () => <p>An event</p> }));
-vi.mock("../tasks/task-page", () => ({ TaskPage: () => <p>A task</p> }));
+/** An event or a task, with only its way out: its X, or its back arrow. */
+const withWayOut = vi.hoisted(() => async (what: string) => {
+  const { usePanelBack } = await import("../calendar/calendar-panel");
+  return function Page({ side }: { side?: boolean }) {
+    const back = usePanelBack(side ? undefined : () => "/events");
+    return (
+      <>
+        <p>{what}</p>
+        <button type="button" onClick={back.onBack}>
+          Close to {back.to}
+        </button>
+      </>
+    );
+  };
+});
+vi.mock("../events/event-page", async () => ({
+  EventPage: await withWayOut("An event"),
+}));
+vi.mock("../tasks/task-page", async () => ({
+  TaskPage: await withWayOut("A task"),
+}));
 vi.mock("../calendar/day-pane", () => ({ DayPane: () => <p>A day</p> }));
-vi.mock("../tasks/posting-page", () => ({ PostingPage: () => null }));
+vi.mock("../tasks/posting-page", async () => {
+  const Posting = await withWayOut("A posting");
+  return { PostingPage: () => <Posting side /> };
+});
 vi.mock("../events/event-form", () => ({
   NewEventPane: ({
     onClose,
@@ -122,9 +153,12 @@ import {
   coverAt,
   isPassing,
   useGoToPlace,
+  useLeadOn,
   useOpenedFrom,
   usePlaceLink,
+  useRecordBack,
   useReturnTo,
+  useSettleHere,
 } from "./place-address";
 
 /** A place's row, as the sidebar draws it (`PlaceLink`). */
@@ -155,11 +189,43 @@ function SettingsOver() {
   );
 }
 
+/** A member open over the Directory's list, and a row of the list. */
+function Members() {
+  const back = useRecordBack({
+    to: "Directory",
+    onBack: () => nav.go(PLACE_PATHS.directory),
+  });
+  const settle = useSettleHere();
+  return (
+    <>
+      <ul onClickCapture={settle}>
+        <li>
+          <button
+            type="button"
+            onClick={() => nav.go("/members?tab=alumni&member=m2")}
+          >
+            Another member
+          </button>
+        </li>
+      </ul>
+      <button type="button" onClick={back.onBack}>
+        Close to {back.to}
+      </button>
+    </>
+  );
+}
+
 /** A file's or minutes' own page: only its back arrow. */
 function Record() {
   const from = useOpenedFrom();
+  const leadOn = useLeadOn();
+  // `m1` is minutes, which open on their event.
+  const minutes = nav.address.endsWith("document=m1");
+  useEffect(() => {
+    if (minutes) nav.go(leadOn("/events?event=e1"));
+  }, [minutes, leadOn]);
   return from ? (
-    <button type="button" onClick={() => nav.go(from.goBack())}>
+    <button type="button" onClick={from.goBack}>
       Back to {from.title}
       {from.through === null ? "" : ` through ${from.through}`}
     </button>
@@ -187,6 +253,8 @@ function App() {
         <EventsPlace />
       ) : path === PAGE_PATHS.settings ? (
         <SettingsOver />
+      ) : path === PLACE_PATHS.directory || path === PAGE_PATHS.profile ? (
+        <Members />
       ) : path === PLACE_PATHS.resources ? (
         <Record />
       ) : (
@@ -225,6 +293,7 @@ const view = () =>
 
 beforeEach(() => {
   nav.address = "/events";
+  nav.entries = ["/events"];
 });
 afterEach(cleanup);
 
@@ -349,6 +418,209 @@ describe("Calendar is as it was left (#8644)", () => {
   });
 });
 
+describe("what another page opened closes to it (#8669)", () => {
+  /** March in Month, then a channel, then `address` from the channel. */
+  async function fromChannel(address: string) {
+    await openMarch();
+    go("/chat?channel=c1");
+    go(address);
+  }
+
+  it("an event opened from a channel closes to the channel, by its X or Escape", async () => {
+    await fromChannel("/events?event=e1");
+    expect(month()).toBe("March 2027");
+    await userEvent.keyboard("{Escape}");
+    expect(nav.address).toBe("/chat?channel=c1");
+    go("/events?event=e1");
+    await press("Close to Chat");
+    expect(nav.address).toBe("/chat?channel=c1");
+  });
+
+  it("the browser's Back doesn't open it again once it is closed", async () => {
+    await fromChannel("/events?event=e1");
+    expect(nav.entries).toContain("/events?event=e1");
+    await press("Close to Chat");
+    expect(nav.entries).not.toContain("/events?event=e1");
+  });
+
+  it("a posting closes to the channel", async () => {
+    await fromChannel("/events?posting=p1");
+    expect(screen.getByText("A posting")).toBeTruthy();
+    await press("Close to Chat");
+    expect(nav.address).toBe("/chat?channel=c1");
+  });
+
+  it("Calendar is then as it was left: its month, its view and nothing open", async () => {
+    await fromChannel("/events?task=t1");
+    expect(view()).toBe("Tasks");
+    await press("Close to Chat");
+    expect(row()).toBe("/events");
+    await pressRow();
+    expect(view()).toBe("Month");
+    expect(month()).toBe("March 2027");
+    expect(screen.queryByText("A task")).toBeNull();
+  });
+
+  it("the day Calendar was left at is still open after an event from a channel", async () => {
+    await openMarch();
+    go("/events?day=2027-03-09");
+    go("/chat?channel=c1");
+    go("/events?event=e1");
+    await press("Close to Chat");
+    expect(row()).toBe("/events?day=2027-03-09");
+  });
+
+  it("once the list beside it is used, it closes to Calendar as it is now", async () => {
+    await fromChannel("/events?event=e1");
+    await press("Next month");
+    await press("Close to Calendar");
+    expect(nav.address).toBe("/events");
+    expect(month()).toBe("April 2027");
+    go("/chat?channel=c1");
+    await pressRow();
+    expect(month()).toBe("April 2027");
+  });
+
+  it("Escape closes to Calendar too, once the list beside it is used", async () => {
+    await fromChannel("/events?event=e1");
+    await press("Close to Chat");
+    go("/events?event=e1");
+    await press("Next month");
+    await userEvent.keyboard("{Escape}");
+    expect(nav.address).toBe("/events");
+    expect(month()).toBe("April 2027");
+  });
+
+  it("one left open in Calendar still closes to the list there, whatever opened it since", async () => {
+    await openMarch();
+    go("/events?event=e1");
+    go("/chat?channel=c1");
+    go("/events?event=e1");
+    await press("Close to Chat");
+    await pressRow();
+    expect(nav.address).toBe("/events?event=e1");
+    await press("Close to Calendar");
+    expect(nav.address).toBe("/events");
+  });
+
+  it("two that opened each other close to where the first was opened from", async () => {
+    draw();
+    go("/chat?channel=c1");
+    go("/events?event=e1");
+    go("/profile");
+    go("/members?member=m1");
+    go("/events?event=e1");
+    await press("Close to Chat");
+    expect(nav.address).toBe("/chat?channel=c1");
+  });
+
+  it("Tasks stays when the member went on using it", async () => {
+    await fromChannel("/events?task=t1");
+    await userEvent.click(screen.getByRole("tab", { name: "Tasks" }));
+    go("/chat?channel=c1");
+    await pressRow();
+    expect(view()).toBe("Tasks");
+    expect(screen.getByText("A task")).toBeTruthy();
+  });
+
+  it("stepping to the next row with Down is using the list", async () => {
+    await fromChannel("/events?event=e1");
+    const list = document.createElement("div");
+    list.setAttribute("data-panel-list", "");
+    list.innerHTML =
+      '<a href="/events?event=e1">1</a><a href="/events?event=e2">2</a>';
+    document.body.append(list);
+    await userEvent.keyboard("{ArrowDown}");
+    list.remove();
+    expect(nav.address).toBe("/events?event=e2");
+    await press("Close to Calendar");
+    expect(nav.address).toBe("/events");
+  });
+
+  it("one opened from Calendar's own list closes to the list", async () => {
+    await openMarch();
+    go("/events?event=e1");
+    await press("Close to Calendar");
+    expect(nav.address).toBe("/events");
+  });
+
+  it("the same event opened from the list later closes to the list", async () => {
+    await fromChannel("/events?event=e1");
+    await press("Close to Chat");
+    await pressRow();
+    go("/events?event=e1");
+    expect(
+      screen.getByRole("button", { name: "Close to Calendar" }),
+    ).toBeTruthy();
+  });
+
+  it("one a link opened closes to Calendar", async () => {
+    nav.address = "/events?event=e1";
+    draw();
+    await press("Close to Calendar");
+    expect(nav.address).toBe("/events");
+  });
+
+  it("its own page, its tabs and its Edit still go back to the channel", async () => {
+    await fromChannel("/events?event=e1");
+    go("/events?event=e1&tab=people");
+    go("/events?event=e1&edit=1");
+    go("/events?event=e1&full=1");
+    await press("Close to Chat");
+    expect(nav.address).toBe("/chat?channel=c1");
+  });
+
+  it("a task opened from inside the event closes to the channel too", async () => {
+    await fromChannel("/events?event=e1");
+    go("/events?task=t1");
+    await press("Close to Chat");
+    expect(nav.address).toBe("/chat?channel=c1");
+  });
+
+  it("the event is still the channel's after its minutes were read", async () => {
+    await fromChannel("/events?event=e1");
+    go("/events?event=e1&part=transcript");
+    go("/events?event=e1");
+    await press("Close to Chat");
+    expect(nav.address).toBe("/chat?channel=c1");
+  });
+
+  it("an event made from a channel closes to the channel", async () => {
+    draw();
+    go("/chat?channel=c1");
+    go("/events?new=1");
+    await press("Create event");
+    expect(nav.address).toBe("/events?event=e1");
+    await press("Close to Chat");
+    expect(nav.address).toBe("/chat?channel=c1");
+  });
+
+  it("a file that is minutes only leads on, so its event closes to the channel", async () => {
+    draw();
+    go("/chat?channel=c1");
+    go("/documents?document=m1");
+    expect(nav.address).toBe("/events?event=e1");
+    await press("Close to Chat");
+    expect(nav.address).toBe("/chat?channel=c1");
+  });
+
+  it("a member and your Profile close to the channel; one from the list closes to it", async () => {
+    draw();
+    go("/chat?channel=c1");
+    go("/members?member=m1");
+    await press("Close to Chat");
+    expect(nav.address).toBe("/chat?channel=c1");
+    go("/profile");
+    go("/profile?open=points");
+    await press("Close to Chat");
+    expect(nav.address).toBe("/chat?channel=c1");
+    go("/profile");
+    await press("Another member");
+    await press("Close to Directory");
+    expect(nav.address).toBe("/members");
+  });
+});
+
 describe("what is open over a page closes to it (#8644)", () => {
   it("Settings closes to the file it was opened over", async () => {
     draw();
@@ -408,6 +680,7 @@ describe("what is open over a page closes to it (#8644)", () => {
 
   it("the Directory is left on its tab, without the card over it", () => {
     draw();
+    go("/members?tab=alumni");
     go("/members?tab=alumni&member=m1");
     go("/chat");
     expect(row("Directory row")).toBe("/members?tab=alumni");

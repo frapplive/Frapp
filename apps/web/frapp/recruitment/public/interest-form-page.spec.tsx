@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InterestFormPage } from "./interest-form-page";
 
@@ -13,6 +19,8 @@ const state = vi.hoisted(() => ({
   startMutate: vi.fn(),
   verifyMutate: vi.fn(),
   submitMutate: vi.fn(),
+  toast: vi.fn(),
+  down: vi.fn(),
   refetch: vi.fn(),
   form: {
     isPending: false,
@@ -51,6 +59,14 @@ const FORM = {
     agree_label: "I agree, and I'm 18 or older",
   },
 };
+
+vi.mock("../../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(
+    state.toast,
+    state.down,
+  ),
+}));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -117,6 +133,7 @@ describe("the public interest form in the new look", () => {
     state.startMutate.mockReset();
     state.verifyMutate.mockReset();
     state.submitMutate.mockReset();
+    state.toast.mockReset();
     state.refetch.mockReset();
     state.form = {
       isPending: false,
@@ -169,7 +186,9 @@ describe("the public interest form in the new look", () => {
       data: undefined,
       refetch: state.refetch,
     };
-    const { rerender } = render(<InterestFormPage slug="k3mz8qpt2a" src={null} />);
+    const { rerender } = render(
+      <InterestFormPage slug="k3mz8qpt2a" src={null} />,
+    );
     expect(screen.getByText("Couldn't open the form")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(state.refetch).toHaveBeenCalledTimes(1);
@@ -212,6 +231,20 @@ describe("the public interest form in the new look", () => {
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
+  it("takes a send that failed down once the address is changed", () => {
+    state.startMutate.mockImplementation((_email, options) =>
+      options.onError(new TypeError("Failed to fetch")),
+    );
+    render(<InterestFormPage slug="k3mz8qpt2a" src="tabling-quad" />);
+    const email = screen.getByLabelText("School email");
+    fireEvent.change(email, { target: { value: "pta@rpi.edu" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
+    expect(state.toast).toHaveBeenCalledOnce();
+    expect(state.down).not.toHaveBeenCalled();
+    fireEvent.change(email, { target: { value: "pat@rpi.edu" } });
+    expect(state.down).toHaveBeenCalledOnce();
+  });
+
   it("fixes one digit without losing the rest", () => {
     sendCode();
     fireEvent.paste(screen.getByLabelText("Code, digit 1 of 6"), {
@@ -249,6 +282,62 @@ describe("the public interest form in the new look", () => {
     expect(document.activeElement).toBe(first);
     expect((first as HTMLInputElement).value).toBe("");
     expect(state.verifyMutate).not.toHaveBeenCalled();
+  });
+
+  it("says a wrong code beside the boxes, and a check that couldn't run in the error toast", () => {
+    state.verifyMutate.mockImplementation((_body, options) =>
+      options.onError({
+        status: 400,
+        code: "interest_form.code.invalid",
+        message: "That code didn't match.",
+      }),
+    );
+    sendCode();
+    const paste = () =>
+      fireEvent.paste(screen.getByLabelText("Code, digit 1 of 6"), {
+        clipboardData: { getData: () => "123456" },
+      });
+    paste();
+    expect(screen.getByText("That code didn't match.")).toBeTruthy();
+    expect(state.toast).not.toHaveBeenCalled();
+
+    state.verifyMutate.mockImplementation((_body, options) =>
+      options.onError(new TypeError("Failed to fetch")),
+    );
+    paste();
+    expect(screen.queryByText("That code didn't match.")).toBeNull();
+    const said = state.toast.mock.calls[0]![0];
+    expect(said).toMatchObject({
+      tone: "error",
+      line: "Couldn't check the code. No connection.",
+    });
+    const tries = state.verifyMutate.mock.calls.length;
+    act(() => said.retry());
+    expect(state.verifyMutate).toHaveBeenCalledTimes(tries + 1);
+    expect(state.verifyMutate.mock.lastCall![0]).toEqual({
+      email: "pat@rpi.edu",
+      code: "123456",
+    });
+  });
+
+  it("says a form that didn't send in the error toast, and Try again sends it", () => {
+    verify();
+    fillDetails();
+    fireEvent.click(screen.getByLabelText("I agree, and I'm 18 or older"));
+    state.submitMutate.mockImplementation((_body, options) =>
+      options.onError(new TypeError("Failed to fetch")),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    const said = state.toast.mock.calls[0]![0];
+    expect(said).toMatchObject({
+      tone: "error",
+      line: "Couldn't send the form. No connection.",
+    });
+    act(() => said.retry());
+    expect(state.submitMutate).toHaveBeenCalledTimes(2);
+    expect(state.submitMutate.mock.calls[1]![0]).toEqual(
+      state.submitMutate.mock.calls[0]![0],
+    );
   });
 
   it("waits before another code can be sent", () => {
@@ -344,9 +433,9 @@ describe("the public interest form in the new look", () => {
       clipboardData: { getData: () => "654321" },
     });
 
-    expect((screen.getByLabelText("First name") as HTMLInputElement).value).toBe(
-      "Pat",
-    );
+    expect(
+      (screen.getByLabelText("First name") as HTMLInputElement).value,
+    ).toBe("Pat");
     expect((screen.getByLabelText("Last name") as HTMLInputElement).value).toBe(
       "Smith",
     );
@@ -423,9 +512,9 @@ describe("the public interest form in the new look", () => {
       clipboardData: { getData: () => "654321" },
     });
 
-    expect((screen.getByLabelText("First name") as HTMLInputElement).value).toBe(
-      "",
-    );
+    expect(
+      (screen.getByLabelText("First name") as HTMLInputElement).value,
+    ).toBe("");
     expect((screen.getByLabelText("Last name") as HTMLInputElement).value).toBe(
       "",
     );

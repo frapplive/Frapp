@@ -23,12 +23,8 @@ vi.mock("react-native", async () => {
   return reactNativeStub;
 });
 vi.mock("../ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ui/toast")>()),
-  toast: state.toast,
-}));
-vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/frapp/ui/toast")>()),
-  toast: state.toast,
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -156,7 +152,7 @@ describe("TimeOutSheet", () => {
     });
   });
 
-  it("keeps the sheet open and shows the server error on failure", async () => {
+  it("keeps the sheet open and says the server error in an error toast", async () => {
     const onClose = vi.fn();
     state.timeOut.mockRejectedValueOnce({
       status: 403,
@@ -167,7 +163,12 @@ describe("TimeOutSheet", () => {
     await act(async () => pressable(CHAT_TIMEOUT_COPY.commit).props.onPress());
 
     expect(onClose).not.toHaveBeenCalled();
-    expect(screenText(tree!)).toContain("Rank too high");
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: "Couldn't time them out. Rank too high.",
+      }),
+    );
   });
 
   it("shows the out-of-reach alert, hides duration, and sends nothing when viewer_can_timeout is false", async () => {
@@ -249,7 +250,7 @@ describe("MuteSheet", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps the sheet open and shows the server error on mute failure", async () => {
+  it("keeps the sheet open and says the server error on mute failure", async () => {
     const onClose = vi.fn();
     state.mute.mockRejectedValueOnce({ status: 403, message: "Rank too high" });
     const target = { ...SAM, channel: { id: "c1", name: "general" } };
@@ -258,7 +259,12 @@ describe("MuteSheet", () => {
     await act(async () => pressable(CHAT_MUTE_COPY.commit).props.onPress());
 
     expect(onClose).not.toHaveBeenCalled();
-    expect(screenText(tree!)).toContain("Rank too high");
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: "Couldn't mute them. Rank too high.",
+      }),
+    );
   });
 
   it("shows the out-of-reach alert, hides scope and reason, and sends nothing when viewer_can_mute is false", async () => {

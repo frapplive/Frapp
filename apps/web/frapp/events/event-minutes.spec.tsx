@@ -96,6 +96,7 @@ vi.mock("@repo/hooks/use-point-words", () => ({
 }));
 
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/events",
   useRouter: () => ({ push: state.routerPush, replace: state.routerReplace }),
   useSearchParams: () => state.params,
 }));
@@ -276,7 +277,11 @@ vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => {
     useMinutesReadersView: () => view,
   };
 });
-vi.mock("../ui/toast", () => ({ toast: state.toast, Toaster: () => null }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+  Toaster: () => null,
+}));
 // New event itself is its own spec's (`event-form.spec.tsx`); here only that
 // Create event opens it on the card's seed.
 vi.mock("./event-form", async (importOriginal) => ({

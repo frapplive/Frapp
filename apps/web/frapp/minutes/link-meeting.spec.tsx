@@ -18,7 +18,9 @@ const state = vi.hoisted(() => ({
   unlink: vi.fn(),
   toast: vi.fn(),
 }));
-vi.mock("../ui/toast", () => ({ toast: state.toast }));
+vi.mock("../ui/toast", async () => ({
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+}));
 vi.mock("@repo/hooks/new-minutes", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/new-minutes")>()),
   useNewMinutes: () => state.list,

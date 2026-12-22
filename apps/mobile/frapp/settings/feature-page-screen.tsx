@@ -1,3 +1,4 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import { useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
@@ -23,7 +24,7 @@ import { Screen } from "../ui/screen";
 import { Tabs } from "../ui/segments";
 import { SectionHeader } from "../ui/section-header";
 import { Switch } from "../ui/switch";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 import { PermissionScreen, WhoCanGroup } from "./who-can";
 
@@ -207,12 +208,12 @@ function SwitchGroup({
                 disabled={module.pending}
                 onCheckedChange={(next) =>
                   // The switch is the confirmation; only a failure is said.
-                  void module.set(next).then((landed) => {
-                    if (!landed) {
-                      toast({
-                        line: FEATURE_PAGE_WORDS.switchFailed(
-                          settings.label,
-                          next,
+                  void module.set(next).then((error) => {
+                    if (error) {
+                      errorToast({
+                        line: failureLine(
+                          error,
+                          FEATURE_PAGE_WORDS.switchFailed(settings.label, next),
                         ),
                         track: "feature-page-screen: switch failed",
                       });

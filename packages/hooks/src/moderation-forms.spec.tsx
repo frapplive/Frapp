@@ -104,7 +104,11 @@ describe("useTimeOutForm", () => {
       result.current.setDuration("1w");
       result.current.submit();
     });
-    await waitFor(() => expect(result.current.failure).toBe("Server refused"));
+    await waitFor(() =>
+      expect(result.current.failure?.line).toBe(
+        "Couldn't time them out. Server refused.",
+      ),
+    );
 
     rerender({ target: ALEX });
     expect(result.current.duration).toBe("1h");
@@ -181,7 +185,11 @@ describe("useTimeOutForm", () => {
     act(() => {
       result.current.liftTimeout();
     });
-    await waitFor(() => expect(result.current.failure).toBe("Rank changed"));
+    await waitFor(() =>
+      expect(result.current.failure?.line).toBe(
+        "Couldn't lift the timeout. Rank changed.",
+      ),
+    );
     expect(onClose).not.toHaveBeenCalled();
 
     act(() => {
@@ -296,7 +304,7 @@ describe("useMuteForm", () => {
       result.current.submit();
     });
     await waitFor(() =>
-      expect(result.current.failure).toBe(CHAT_MUTE_COPY.failed),
+      expect(result.current.failure?.line).toBe(CHAT_MUTE_COPY.failed),
     );
     expect(result.current.changed).toBe(true);
 

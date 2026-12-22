@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
@@ -24,7 +25,7 @@ import { SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Tabs } from "../ui/segments";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 import { PermissionView, WhoCanGroup } from "./who-can";
 
@@ -246,12 +247,15 @@ function SwitchSection({
                   disabled={module.pending || isOffline}
                   onCheckedChange={(next) =>
                     // The switch is the confirmation; only a failure is said.
-                    void module.set(next).then((landed) => {
-                      if (!landed) {
-                        toast({
-                          line: FEATURE_PAGE_WORDS.switchFailed(
-                            settings.label,
-                            next,
+                    void module.set(next).then((error) => {
+                      if (error) {
+                        errorToast({
+                          line: failureLine(
+                            error,
+                            FEATURE_PAGE_WORDS.switchFailed(
+                              settings.label,
+                              next,
+                            ),
                           ),
                           track: "feature-page: switch failed",
                         });

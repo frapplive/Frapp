@@ -8,6 +8,7 @@ import { joinUrlFor } from "../../directory/my-link";
 import { Button } from "../../ui/button";
 import { copyText } from "../../ui/copy";
 import { Dialog } from "../../ui/dialog";
+import { useFailureToast } from "../../ui/failure-toast";
 import { Field, TextField } from "../../ui/field";
 
 /**
@@ -57,6 +58,12 @@ export function ShareSheet({
       : link.state === "waiting"
         ? FOUND_WORDS.noLink
         : null;
+
+  // The buttons stay grey, with the same words, once it is closed.
+  useFailureToast(
+    open && link.state === "failed" ? FOUND_WORDS.linkFailed : null,
+    { track: "share-sheet: link failed" },
+  );
 
   const share = async () => {
     if (!link.url) return;
@@ -135,14 +142,6 @@ export function ShareSheet({
           >
             {FOUND_WORDS.moreWays}
           </Button>
-          {link.state === "failed" ? (
-            <p
-              role="alert"
-              className="fr:m-0 fr:text-center fr:text-meta fr:text-bad"
-            >
-              {FOUND_WORDS.linkFailed}
-            </p>
-          ) : null}
         </div>
       </div>
     </Dialog>

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useSetPickedRole } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { MORE_CARD_WORDS } from "@repo/validation";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /**
  * Joining or leaving a role members pick themselves (#4958), one write at
@@ -21,8 +21,8 @@ export function usePickRole() {
       { id, join },
       {
         onError: (error) =>
-          toast({
-            line: errorCopy(
+          errorToast({
+            line: failureLine(
               error,
               join
                 ? MORE_CARD_WORDS.joinFailed(name)

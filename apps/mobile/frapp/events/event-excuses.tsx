@@ -20,13 +20,16 @@ import { EVENT_EXCUSE_REASON_MAX } from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Face } from "../ui/face";
+import { useFailureToast } from "../ui/failure-toast";
 import { TextArea } from "../ui/field";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Sheet } from "../ui/sheet";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { DraftRestored } from "../ui/unsaved-guard";
+
+const tell = tellAs("event-excuses: line");
 
 /**
  * The organizer's excuses (R3Phones, the third phone), web's
@@ -43,7 +46,7 @@ export function EventExcuses({
   const { busy, pending, decide } = useEventExcuseDecisions(
     useDecideEventExcuse(),
     eventId,
-    (line) => toast({ line, track: "event-excuses: line" }),
+    tell,
   );
 
   function onDecide(row: EventPageExcuse, decision: "APPROVED" | "DECLINED") {
@@ -114,9 +117,7 @@ export function MyExcuse({
   mine: EventPageMyExcuse;
   onAsk: () => void;
 }) {
-  const withdraw = withdrawMyExcuse(useWithdrawEventExcuse(), eventId, (line) =>
-    toast({ line, track: "event-excuses: line" }),
-  );
+  const withdraw = withdrawMyExcuse(useWithdrawEventExcuse(), eventId, tell);
   if (mine.kind === "none") return null;
   if (mine.kind === "offer") {
     return (
@@ -185,12 +186,12 @@ export function AskExcuseSheet({
 
   const close = () => {
     if (write.isPending) return;
-    ask.clearProblem();
+    ask.clearFailure();
     onClose();
   };
   const submit = () => {
     if (!trimmed || write.isPending) return;
-    ask.clearProblem();
+    ask.clearFailure();
     write.mutate(
       { eventId, reason: trimmed },
       {
@@ -202,6 +203,10 @@ export function AskExcuseSheet({
       },
     );
   };
+  useFailureToast(ask.failure, {
+    track: "event-excuses: send failed",
+    retry: submit,
+  });
 
   return (
     <Sheet
@@ -231,11 +236,6 @@ export function AskExcuseSheet({
           maxLength={EVENT_EXCUSE_REASON_MAX}
           onChangeText={ask.type}
         />
-        {ask.problem ? (
-          <Text accessibilityLiveRegion="polite" style={styles.problem}>
-            {ask.problem}
-          </Text>
-        ) : null}
       </View>
     </Sheet>
   );
@@ -263,5 +263,4 @@ const styles = StyleSheet.create({
   meta: { ...text("meta"), color: color.textMuted },
   actions: { flexDirection: "row", gap: space[2], marginTop: space[2] },
   sheet: { gap: space[3], paddingBottom: space[2] },
-  problem: { ...text("meta"), color: color.bad },
 });

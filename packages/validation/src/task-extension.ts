@@ -138,7 +138,7 @@ export const TASK_EXTENSION_COPY = {
   /** A missing or wrong field, before sending, and a send that failed. */
   reasonMissing: "Say why you need more time.",
   dueNotLater: "Pick a due later than this one.",
-  askFailed: "Couldn't send it. Try again.",
+  askFailed: "Couldn't send it.",
   /** The officer's actions. */
   approve: "Approve",
   decline: "Decline",
@@ -146,9 +146,9 @@ export const TASK_EXTENSION_COPY = {
   declineReasonLabel: "Why not?",
   declineReasonPlaceholder: "The event is Friday, so it can't move",
   declineReasonMissing: "Say why it can't move.",
-  approveFailed: "Couldn't approve it. Try again.",
-  declineFailed: "Couldn't decline it. Try again.",
-  restoreFailed: "Couldn't restore extension requests. Try again.",
+  approveFailed: "Couldn't approve it.",
+  declineFailed: "Couldn't decline it.",
+  restoreFailed: "Couldn't restore extension requests.",
   /** Where the officer finds a blocked member. */
   restore: "Restore extension requests",
   restored: "Extension requests restored",

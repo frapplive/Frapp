@@ -10,12 +10,14 @@ import { ContextMenu, type MenuEntry } from "../ui/menu";
 import { pressAttributes } from "../ui/press-name";
 import { ProgressRing } from "../ui/progress";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellNoticeAs } from "../ui/toast";
 import { PAGE_PATHS } from "./pages";
+
+const sayHide = tellNoticeAs("setup-row: line");
 
 /** Hide setup: the row's right click, and the page's dots. */
 export function useHideSetupEntry(): MenuEntry {
-  const hide = useHideSetup(toast);
+  const hide = useHideSetup(sayHide);
   return {
     label: SETUP_CHECKLIST_WORDS.hide,
     icon: <S.hide />,

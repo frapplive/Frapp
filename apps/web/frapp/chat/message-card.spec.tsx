@@ -114,8 +114,8 @@ vi.mock("next/link", () => ({
 }));
 vi.mock("./message-files", () => ({ MessageFiles: () => null }));
 vi.mock("../ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ui/toast")>()),
-  toast: data.toast,
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(data.toast),
 }));
 
 const VIEWER = "viewer-1";
@@ -788,6 +788,7 @@ describe("the task card", () => {
     options.onError(new Error("boom"));
     expect(data.toast).toHaveBeenCalledWith({
       line: CHAT_CARD_WORDS.startFailed,
+      tone: "error",
     });
   });
 
@@ -846,6 +847,7 @@ describe("the task card", () => {
     options.onError(new Error("boom"));
     expect(data.toast).toHaveBeenCalledWith({
       line: CHAT_CARD_WORDS.confirmFailed,
+      tone: "error",
     });
   });
 

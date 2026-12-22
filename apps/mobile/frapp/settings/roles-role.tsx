@@ -74,7 +74,7 @@ import { EmptyLine } from "../ui/states";
 import { Sheet } from "../ui/sheet";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs, toast } from "../ui/toast";
 import {
   ColorDot,
   ConfirmDelete,
@@ -400,7 +400,7 @@ function RoleChannels({
   const channels = useRoleChannels(role, {
     permissions,
     isOffline,
-    tell: (line) => toast({ line, track: "roles-role: line" }),
+    tell: tellAs("roles-role: line"),
     failed,
     wildcard,
     lockedReason,

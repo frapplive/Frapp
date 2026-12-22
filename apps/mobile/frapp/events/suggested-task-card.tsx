@@ -28,7 +28,7 @@ import { HoverWord } from "../ui/hover-word";
 import { SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
 import { Symbol } from "../ui/symbol";
-import { toast, toastLine } from "../ui/toast";
+import { errorToast, toast, toastLine } from "../ui/toast";
 import { asRoute } from "@/lib/href";
 import { eventPath, suggestionEventPath, taskPath } from "../shell/places";
 import { ActionItemWhoChip } from "./action-item-who";
@@ -50,7 +50,7 @@ function say(
 ) {
   if (!outcome) return;
   if (!outcome.ok) {
-    toast({
+    errorToast({
       line: toastLine(outcome.line, outcome.detail),
       track: "suggested-task-card: toast line",
     });

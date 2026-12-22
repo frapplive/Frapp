@@ -40,6 +40,7 @@ const state = vi.hoisted(() => ({
   remove: vi.fn(),
   closeTo: vi.fn(),
   routerPush: vi.fn(),
+  goBack: vi.fn(),
   toast: vi.fn(),
   params: new URLSearchParams("minutes=m1"),
   /** Where the minutes were opened from (`useOpenedFrom`). */
@@ -77,7 +78,10 @@ vi.mock("@/lib/address/address", () => ({
   replaceAddress: vi.fn(),
   pushAddressHref: vi.fn(),
 }));
-vi.mock("../ui/toast", () => ({ toast: state.toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+}));
 vi.mock("../calendar/calendar-page", () => ({
   CalendarPage: () => <p>Calendar page</p>,
 }));
@@ -289,6 +293,7 @@ beforeEach(() => {
     handlers.onSuccess(),
   );
   state.routerPush.mockReset();
+  state.goBack.mockReset();
   state.from = null;
   state.toast.mockReset();
 });
@@ -506,16 +511,16 @@ describe("writing minutes by hand", () => {
         path: "/chat",
         address: "/chat?channel=c1",
         through,
-        goBack: () => "/chat?channel=c1",
+        goBack: state.goBack,
       };
       render(<EventsPlace />);
       await userEvent.click(screen.getByRole("button", { name: /^Back to/ }));
       if (to === "Chat") {
-        expect(state.routerPush).toHaveBeenCalledWith("/chat?channel=c1");
+        expect(state.goBack).toHaveBeenCalled();
         expect(state.closeTo).not.toHaveBeenCalled();
       } else {
         expect(state.closeTo).toHaveBeenCalledWith(to);
-        expect(state.routerPush).not.toHaveBeenCalled();
+        expect(state.goBack).not.toHaveBeenCalled();
       }
     },
   );
@@ -573,6 +578,7 @@ describe("writing minutes by hand", () => {
       () =>
         expect(state.toast).toHaveBeenCalledWith({
           line: MINUTES_EDITOR_COPY.saveFailedTitle,
+          tone: "error",
         }),
       { timeout: 3000 },
     );

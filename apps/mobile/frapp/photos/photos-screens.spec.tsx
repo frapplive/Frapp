@@ -21,11 +21,16 @@ const h = vi.hoisted(() => ({
   deleteAlbum: vi.fn<(id: string) => Promise<unknown>>(),
   removePhoto: vi.fn<(input: unknown) => Promise<unknown>>(),
   save: vi.fn(),
+  saving: new Set<string>(),
   copied: [] as string[],
-  saveStates: {} as Record<string, unknown>,
   addSheet: vi.fn(),
 }));
 
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("react-native", async () => {
   const { reactNativeStub, RenderingFlatList } =
     await import("@/test/react-native-stub");
@@ -81,7 +86,7 @@ vi.mock("@/lib/use-save-photos", () => ({
   useSavePhotos: () => ({
     available: h.saveAvailable,
     save: h.save,
-    stateFor: (key: string) => h.saveStates[key] ?? null,
+    saving: h.saving,
   }),
 }));
 // Add photos has its own spec; here it only says whether it is open.
@@ -101,6 +106,7 @@ import {
 import { AlbumScreen } from "@/frapp/photos/album-screen";
 import { PhotosScreen } from "@/frapp/photos/photos-screen";
 import { FrappUi } from "@/frapp/ui/provider";
+import { keptList } from "@/test/kept-list";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 
@@ -174,7 +180,7 @@ beforeEach(() => {
   h.albumError = null;
   h.offline = null;
   h.saveAvailable = true;
-  h.saveStates = {};
+  h.saving = new Set();
   h.copied = [];
   h.create.mockResolvedValue(summary({ id: "a-new", title: "Homecoming" }));
   h.update.mockResolvedValue({});
@@ -187,6 +193,13 @@ afterEach(() => {
 });
 
 describe("Photos on the phone", () => {
+  it("keeps where the albums, and each album, were scrolled (#8669)", async () => {
+    await draw(<PhotosScreen />);
+    expect(keptList(tree!)).toBe("photos");
+    await draw(<AlbumScreen albumId="a-formal" addOnArrival={false} />);
+    expect(keptList(tree!)).toBe("photos:a-formal");
+  });
+
   it("lists the albums two to a line, each with its title and count", async () => {
     await draw(<PhotosScreen />);
     expect(text()).toContain("Spring formal");
@@ -273,7 +286,7 @@ describe("Photos on the phone", () => {
     expect(router().push).toHaveBeenCalledWith("/photo-album?id=a-new&add=1");
   });
 
-  it("says why a new album wasn't made, under its field", async () => {
+  it("says why a new album wasn't made in an error toast", async () => {
     h.create.mockRejectedValue({ status: 500 });
     await draw(<PhotosScreen />);
     await press(PHOTOS_COPY.newAlbum);
@@ -284,7 +297,12 @@ describe("Photos on the phone", () => {
     )[0]!;
     await act(async () => field.props.onChangeText("Homecoming"));
     await press(PHOTOS_COPY.createAlbum);
-    expect(text()).toContain("Couldn't create the album.");
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: expect.stringContaining("Couldn't create the album."),
+      }),
+    );
     expect(router().push).not.toHaveBeenCalled();
   });
 
@@ -478,7 +496,7 @@ describe("An album on the phone", () => {
     expect(find(/^Save to /)).not.toHaveLength(0);
   });
 
-  it("saves the photo shown from the viewer, and says how that photo's save went", async () => {
+  it("saves the photo shown from the viewer, and holds Save for that photo alone while it saves", async () => {
     await drawAlbum();
     await press("Photo 2 of 3");
     const [save] = find(/^Save to /).slice(-1);
@@ -486,13 +504,18 @@ describe("An album on the phone", () => {
     const [key, photos] = h.save.mock.calls.at(-1)!;
     expect(photos).toHaveLength(1);
     expect(key).toBe(photos[0].id);
-    h.saveStates = {
-      [key]: { key, status: "saved", message: "Saved to Photos" },
-    };
+    const saveBusy = () =>
+      tree!.root.findAll(
+        (node) =>
+          /^Save to /.test(String(node.props.accessibilityLabel)) &&
+          node.props.accessibilityState?.busy === true,
+      ).length > 0;
+    expect(saveBusy()).toBe(false);
+    h.saving = new Set([key]);
     await drawAlbum();
     await press("Photo 2 of 3");
-    expect(text()).toContain("Saved to Photos");
+    expect(saveBusy()).toBe(true);
     await press("Photo 1 of 3");
-    expect(text()).not.toContain("Saved to Photos");
+    expect(saveBusy()).toBe(false);
   });
 });

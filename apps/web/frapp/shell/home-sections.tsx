@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  failureLine,
   shownNeedsYou,
   SIDEBAR_SAVE_FAILED_LINE,
   useNeedsYou,
@@ -28,7 +29,7 @@ import { IconButton } from "../ui/icon-button";
 import { ContextMenu, type MenuEntry } from "../ui/menu";
 import { pressAttributes } from "../ui/press-name";
 import { S, type SymbolIcon } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, tellNoticeAs } from "../ui/toast";
 import { AwayCard } from "./away-card";
 import { HOME_ROW_CLASS, HOME_ROW_SYMBOL_CLASS, QuietLine } from "./home-row";
 import { LIST_HEADING_CLASS, ListHeading } from "./list-heading";
@@ -47,8 +48,15 @@ const KIND: Record<NeedsYouRow["kind"], { icon: SymbolIcon; track: string }> = {
 };
 
 const SAVE_FAILED = {
-  onError: () => toast({ line: SIDEBAR_SAVE_FAILED_LINE }),
+  onError: (error: unknown) =>
+    errorToast({
+      line: failureLine(error, SIDEBAR_SAVE_FAILED_LINE),
+      track: "home-sections: sidebar save failed line",
+    }),
 };
+
+/** What a row's own actions say, or why one failed. */
+const sayWrite = tellNoticeAs("home-sections: line");
 
 /** A due reminder's day, which its tick takes the place of. */
 const DAY_UNDER_TICK_CLASS =
@@ -164,7 +172,7 @@ function NeedsYou() {
   const list = useNeedsYou({ tasks });
   const folded = useSidebarPreferences().collapsed.has("needs-you");
   const fold = useSetSidebarSectionCollapsed(SAVE_FAILED);
-  const writes = useNeedsYouWrites(toast);
+  const writes = useNeedsYouWrites(sayWrite);
   const [all, setAll] = useState(false);
   const [ahead, setAhead] = useState(false);
   /** The reminder a day and time is being picked for. */

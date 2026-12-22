@@ -61,7 +61,7 @@ import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 import { StudyZoneEditor } from "./zone-editor";
 
@@ -81,9 +81,7 @@ import { StudyZoneEditor } from "./zone-editor";
  * the model, words and checks are `@repo/hooks/points-tools`.
  */
 
-function tell(line: string) {
-  toast({ line, track: "points-tools: line" });
-}
+const tell = tellAs("points-tools: line");
 
 function Opens() {
   return (

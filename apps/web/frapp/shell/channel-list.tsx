@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   useCallback,
   useEffect,
@@ -62,7 +63,7 @@ import { scrollWithin } from "../ui/scroll-within";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { useChannelRowMenus } from "./channel-menu";
 import { HomeSections } from "./home-sections";
 import { ListHeading } from "./list-heading";
@@ -80,7 +81,11 @@ import {
  * and this says so, in today's words.
  */
 const SAVE_FAILED = {
-  onError: () => toast({ line: SIDEBAR_SAVE_FAILED_LINE }),
+  onError: (error: unknown) =>
+    errorToast({
+      line: failureLine(error, SIDEBAR_SAVE_FAILED_LINE),
+      track: "channel-list: sidebar save failed line",
+    }),
 };
 
 /** Each filter entry's glyph (the entries are `channelListFilterMenu`'s). */

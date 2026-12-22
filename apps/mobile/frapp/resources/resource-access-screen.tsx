@@ -35,6 +35,7 @@ import {
 import { color, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
+import { useFailureToast } from "../ui/failure-toast";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
@@ -202,7 +203,11 @@ function FolderAccessForm({
       onClose();
     },
   });
-  const { state, covers, failure } = form;
+  const { state, covers } = form;
+  useFailureToast(form.failure, {
+    track: "resource-access: folder save failed",
+    retry: form.submit,
+  });
   // Who Everyone else covers, and how many can open it, as the rows stand
   // now (#7891): both change as a row's level does.
   const counts = folderAudienceCounts(state, options);
@@ -261,11 +266,6 @@ function FolderAccessForm({
         <Text style={styles.heading} accessibilityRole="header">
           {ACCESS_WORDS.title}
         </Text>
-        {failure ? (
-          <Text accessibilityRole="alert" style={styles.failure}>
-            {failure}
-          </Text>
-        ) : null}
       </View>
       <Group>
         <Row
@@ -367,7 +367,11 @@ function FileAccessForm({
       onClose();
     },
   });
-  const { mode, failure } = form;
+  const { mode } = form;
+  useFailureToast(form.failure, {
+    track: "resource-access: file save failed",
+    retry: form.submit,
+  });
 
   return (
     <Frame
@@ -388,11 +392,6 @@ function FileAccessForm({
         <Text style={styles.heading} accessibilityRole="header">
           {ACCESS_WORDS.fileTitle}
         </Text>
-        {failure ? (
-          <Text accessibilityRole="alert" style={styles.failure}>
-            {failure}
-          </Text>
-        ) : null}
       </View>
       <RadioGroup
         label={ACCESS_WORDS.fileTitle}
@@ -442,6 +441,5 @@ const styles = StyleSheet.create({
   checks: { paddingHorizontal: size.screenInset, gap: space[3] },
   heading: { ...text("heading"), color: color.text },
   fixed: { ...text("label"), color: color.textMuted },
-  failure: { ...text("meta"), color: color.bad },
   total: { ...text("label", "semibold"), color: color.textMuted },
 });

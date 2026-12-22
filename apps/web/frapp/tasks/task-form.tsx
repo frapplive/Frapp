@@ -107,6 +107,7 @@ import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
 import { TextArea, TextField } from "../ui/field";
 import { Face } from "../ui/face";
+import type { ActionFailure } from "../ui/failure-toast";
 import {
   FormPane,
   FormTitle,
@@ -431,7 +432,7 @@ function SeededTaskPane({
   const [draft, setDraft] = useState<TaskFormDraft>(start);
   const [changed, setChanged] = useState(false);
   const [problem, setProblem] = useState<TaskFormProblem>(null);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
 
   const submit = async () => {
     const checked = checkSeededTaskForm(draft, start, new Date());
@@ -715,7 +716,7 @@ function TaskFormFrame({
   width?: "side" | "fill";
   restored: boolean;
   onDiscard: () => void;
-  failure: string | null;
+  failure: ActionFailure | null;
   changed: boolean;
   /** A one-off task starts no series on an edit. */
   repeatEditable?: boolean;

@@ -37,7 +37,7 @@ import { AddLine, Sortable } from "../ui/sortable";
 import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
 
 /**
@@ -49,9 +49,7 @@ import { ReadOnlyLine } from "./chapter-profile-field";
  * confirm, added at the foot. `rush:manage` changes them. The phone's are
  * `apps/mobile/frapp/settings/recruitment-lists.tsx`.
  */
-function tell(line: string) {
-  toast({ line, track: "recruitment-lists: line" });
-}
+const tell = tellAs("recruitment-lists: line");
 
 /** A section's footnote, under its group. */
 export function Footnote({ children }: { children: ReactNode }) {

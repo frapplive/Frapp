@@ -39,9 +39,15 @@ import { RecordAsk, StatusRow } from "../minutes/recorder-parts";
 import { eventPath, minutesPath } from "../shell/places";
 import { AudioRow } from "../ui/audio-row";
 import { Button } from "../ui/button";
+import { useFailureToast } from "../ui/failure-toast";
 import { LinkButton } from "../ui/section-header";
 import { useUi } from "../ui/provider";
-import { actionToastMillis, dismissToast, toast } from "../ui/toast";
+import {
+  actionToastMillis,
+  dismissToast,
+  errorToast,
+  toast,
+} from "../ui/toast";
 
 export interface EventRecorder {
   /**
@@ -260,7 +266,7 @@ export function useEventRecorder({
     if (press.current !== mine) return;
     if (refusal !== null) {
       close();
-      toast({ line: refusal, track: "event-recorder: refusal" });
+      errorToast({ line: refusal, track: "event-recorder: refusal" });
       return;
     }
     await run.current("record");
@@ -296,13 +302,13 @@ export function useEventRecorder({
   const canNote = screen.canNote;
   const compose = canNote ? () => setComposing(true) : undefined;
 
-  // A refused microphone leaves with the page: the bar that said so is not
-  // the only way to the meeting's minutes the next time it is opened.
+  // A refused start leaves with the page, so opening it again neither shows
+  // the microphone's bar in place of Start minutes nor says it a second time.
   const refused = useRef(false);
-  const micOff = view?.kind === "mic_off";
+  const wasRefused = state.phase === "idle" && state.refusal != null;
   useEffect(() => {
-    refused.current = micOff;
-  }, [micOff]);
+    refused.current = wasRefused;
+  }, [wasRefused]);
   useEffect(
     () => () => {
       if (refused.current) recorder?.clearRefusal();
@@ -351,6 +357,7 @@ export function useEventRecorder({
   // notification permission, the recorder didn't open).
   const line = recorderLine(state, meetingId, row.view);
   const problem = line?.problem && !view ? line.text : null;
+  useFailureToast(problem, { track: "event-recorder: start refused" });
   // A recording kept on this phone, or one that didn't go: its line, its
   // sound where it stays on the phone, and its ways on (Try again, Write it
   // out, Delete), each asking first where it can't be undone.
@@ -377,14 +384,9 @@ export function useEventRecorder({
         )
       : [];
   const status =
-    steps || problem || kept || quiet.length > 0 ? (
+    steps || kept || button || quiet.length > 0 ? (
       <View style={styles.status}>
         {steps ? <StatusRow status={steps} /> : null}
-        {problem ? (
-          <Text accessibilityLiveRegion="polite" style={styles.problem}>
-            {problem}
-          </Text>
-        ) : null}
         {kept && row.view.text && !waiting ? (
           <Text style={styles.line}>{row.view.text}</Text>
         ) : null}
@@ -495,7 +497,6 @@ async function endMeeting(recorder: MeetingRecorderController): Promise<void> {
 
 const styles = StyleSheet.create({
   status: { gap: space[2], paddingHorizontal: size.screenInset },
-  problem: { ...text("body"), color: color.bad },
   line: { ...text("meta"), color: color.textMuted },
   actions: {
     flexDirection: "row",

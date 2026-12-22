@@ -27,7 +27,7 @@ import { ConfirmStep } from "../tasks/task-sheets";
 import { copyText } from "../ui/copy";
 import type { MenuEntry } from "../ui/menu";
 import type { SymbolName } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { MinutesDetailsSheet } from "./minutes-details";
 
 const SYMBOLS: Record<MinutesMenuKey, SymbolName> = {
@@ -41,7 +41,7 @@ const SYMBOLS: Record<MinutesMenuKey, SymbolName> = {
   delete: "delete",
 };
 
-const tell = (line: string) => toast({ line, track: "minutes-menu: line" });
+const tell = tellAs("minutes-menu: line");
 
 /**
  * The minutes' ⋯ on the phone (#7897 row 11), web's

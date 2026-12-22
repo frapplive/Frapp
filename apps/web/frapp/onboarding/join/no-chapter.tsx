@@ -27,6 +27,7 @@ import {
 } from "../../routes";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
+import { useFailureToast } from "../../ui/failure-toast";
 import { ErrorCard } from "../../ui/states";
 import { House } from "../house";
 import { JoinHolding } from "./invite-flow";
@@ -71,6 +72,14 @@ export function NoChapter() {
   const [asks, setAsks] = useState(0);
   const [leaveFailed, setLeaveFailed] = useState(false);
   const leave = useLeaveAccount({ onFailed: () => setLeaveFailed(true) });
+  const signOut = () => {
+    setLeaveFailed(false);
+    void leave.signOut();
+  };
+  useFailureToast(
+    leaveFailed ? { line: TERMS_PROMPT_COPY.signOutFailed, retry: true } : null,
+    { track: "no-chapter: sign out failed", retry: signOut },
+  );
 
   const memberships = Array.isArray(chapters.data) ? chapters.data : [];
   // School chapters draw with the page, never under its buttons after.
@@ -135,11 +144,7 @@ export function NoChapter() {
         pasting={pasting}
         onPaste={() => setPasting(true)}
         leaving={leave.leaving === "sign-out"}
-        leaveFailed={leaveFailed}
-        onSignInAnotherWay={() => {
-          setLeaveFailed(false);
-          void leave.signOut();
-        }}
+        onSignInAnotherWay={signOut}
       />
     );
   }
@@ -245,21 +250,10 @@ export function NoChapter() {
             size="small"
             className="fr:self-center fr:border-transparent fr:bg-transparent"
             pending={leave.leaving === "sign-out"}
-            onClick={() => {
-              setLeaveFailed(false);
-              void leave.signOut();
-            }}
+            onClick={signOut}
           >
             {SHELL_WORDS.signOut}
           </Button>
-          {leaveFailed ? (
-            <p
-              role="alert"
-              className="fr:m-0 fr:text-center fr:text-meta fr:text-bad"
-            >
-              {TERMS_PROMPT_COPY.signOutFailed}
-            </p>
-          ) : null}
         </>
       }
     />
@@ -278,14 +272,12 @@ function RelayAccount({
   pasting,
   onPaste,
   leaving,
-  leaveFailed,
   onSignInAnotherWay,
 }: {
   email: string;
   pasting: boolean;
   onPaste: () => void;
   leaving: boolean;
-  leaveFailed: boolean;
   onSignInAnotherWay: () => void;
 }) {
   return (
@@ -335,14 +327,6 @@ function RelayAccount({
           >
             <a href={FOUND_PATH}>{JOIN_WORDS.startChapter}</a>
           </Button>
-          {leaveFailed ? (
-            <p
-              role="alert"
-              className="fr:m-0 fr:text-center fr:text-meta fr:text-bad"
-            >
-              {TERMS_PROMPT_COPY.signOutFailed}
-            </p>
-          ) : null}
         </>
       }
     />

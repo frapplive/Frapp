@@ -13,7 +13,13 @@ import {
   type LineDuration,
 } from "@repo/hooks/member-status";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
+import { failureLine } from "@repo/hooks/error-copy";
 import { color, size, space, text } from "../theme";
+import {
+  actionFailure,
+  type ActionFailure,
+  useFailureToast,
+} from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { Picker, PickerList } from "../ui/picker";
 import { Sheet } from "../ui/sheet";
@@ -55,6 +61,7 @@ function StatusBody({ onClose }: { onClose: () => void }) {
   // Done just closes, and a changed Clear after alone is written.
   const [touchedClearAfter, setTouchedClearAfter] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
   const problem = lineProblem(line, CUSTOM_STATUS_MAX);
   const trimmed = line.trim();
   const changed = trimmed !== (current ?? "").trim() || touchedClearAfter;
@@ -73,8 +80,14 @@ function StatusBody({ onClose }: { onClose: () => void }) {
       return;
     }
     setSaving(true);
-    own.setLine(next.line, next.endsAt).then(onClose, () => setSaving(false));
+    setFailure(null);
+    // A failure stays open on what was typed, so nothing is lost.
+    own.setLine(next.line, next.endsAt).then(onClose, (error: unknown) => {
+      setSaving(false);
+      setFailure(actionFailure(error, failureLine(error, WORDS.statusFailed)));
+    });
   };
+  useFailureToast(failure, { track: "status-sheet: not saved", retry: done });
 
   return (
     <Sheet

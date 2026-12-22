@@ -3,6 +3,7 @@ import { buildWebSentryOptions, webSentryDsn } from "@/lib/sentry/options";
 import { sentryEnvelopeScrubIntegration } from "@repo/observability/next";
 import { withPostHogSentryCorrelation } from "@repo/observability/identified-posthog";
 import { initWebPostHog } from "@/lib/posthog/client";
+import { noteOpening } from "@/frapp/shell/opening";
 
 /**
  * Browser Sentry + PostHog initialization for apps/web.
@@ -59,5 +60,11 @@ if (dsn) {
  * The URL becomes a breadcrumb message, so it goes through the free-text sweep
  * with everything else — query strings on a navigation are exactly the place a
  * token or an email turns up.
+ *
+ * The page being left hears of it too (`frapp/shell/opening.ts`).
  */
-export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;
+export const onRouterTransitionStart: typeof Sentry.captureRouterTransitionStart =
+  (href, navigationType) => {
+    noteOpening(href);
+    Sentry.captureRouterTransitionStart(href, navigationType);
+  };

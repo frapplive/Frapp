@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ChapterRole } from "./chapter-roles";
-import { MEMBER_ROLES_WORDS, useMemberRoles } from "./member-roles";
+import { useMemberRoles } from "./member-roles";
 import { createHookWrapper } from "./test-utils";
 
 /**
@@ -108,8 +108,10 @@ describe("useMemberRoles (#7898 row 1)", () => {
     act(() => result.current.toggle("social"));
     await settle();
     expect(held("social")).toBe(false);
-    expect(say.toast).toHaveBeenCalledWith("You can't give Social");
-    expect(say.toast).not.toHaveBeenCalledWith(MEMBER_ROLES_WORDS.failed);
+    expect(say.toast).toHaveBeenCalledExactlyOnceWith(
+      "You can't give Social",
+      "failed",
+    );
   });
 
   it("takes from a fresh read, keeping a role the stale copy lacks", async () => {

@@ -136,8 +136,8 @@ vi.mock("../settings/reports-export", () => ({
   exportReportRows: data.exportRows,
 }));
 vi.mock("../ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ui/toast")>()),
-  toast: data.toast,
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(data.toast),
 }));
 
 const VIEWER = "viewer-1";
@@ -448,9 +448,12 @@ describe("the sign-up card's Export (#7590)", () => {
       screen.getByRole("menuitem", { name: REPORTS_PAGE_WORDS.sheets }),
     );
     await waitFor(() =>
-      expect(data.toast).toHaveBeenLastCalledWith({
-        line: REPORTS_PAGE_WORDS.copyFailed,
-      }),
+      expect(data.toast).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          line: REPORTS_PAGE_WORDS.copyFailed,
+          tone: "error",
+        }),
+      ),
     );
   });
 
@@ -779,7 +782,11 @@ describe("the role picker card", () => {
       screen.getByRole("button", { name: "Join Intramurals" }),
     );
     expect(data.setPicked).toHaveBeenCalledWith({ id: "r1", join: true });
-    expect((await screen.findByRole("alert")).textContent).toBeTruthy();
+    await vi.waitFor(() =>
+      expect(data.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ tone: "error", line: expect.any(String) }),
+      ),
+    );
   });
 
   it("waits for the viewer's own roles before offering a button", () => {

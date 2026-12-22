@@ -19,7 +19,7 @@ import { PickerPill } from "../ui/picker";
 import { LinkButton } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { resourceAccessPath } from "../shell/places";
 import { AudienceMark } from "../resources/resource-rows";
 import { MoveResourceSheet } from "../resources/resource-move";
@@ -144,7 +144,8 @@ function ReadersList({
     if (!row.tickable || !picker.canChange || picker.saving) return;
     selectionHaptic();
     const failure = await picker.toggle(row.entry);
-    if (failure) toast({ line: failure, track: "minutes-readers: failure" });
+    if (failure)
+      errorToast({ line: failure, track: "minutes-readers: failure" });
   };
   const folder = view.folder;
   return (

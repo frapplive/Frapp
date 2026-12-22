@@ -2,23 +2,24 @@
 
 import { useCallback } from "react";
 import { CHANNELS_HOME_WORDS, TOAST_UNDO_WORD } from "@repo/validation";
+import { failureLine } from "./error-copy";
 import { useHideFromNeedsYou, type NeedsYouAskRow } from "./needs-you";
+import type { Notice } from "./use-failure-line";
 import { useClearMessageReminder, useRemindMe } from "./use-message-reminders";
 
-/** What a write says: the shape of both apps' `toast`. */
-export type NeedsYouNotice = {
-  line: string;
-  track?: string;
-  action?: { label: string; onAction: () => void };
-};
+/** A write that didn't save, for the error toast (#8544). */
+const notSaved = (error: unknown): Notice => ({
+  line: failureLine(error, CHANNELS_HOME_WORDS.failed),
+  failed: true,
+});
 
 /**
  * What a row in Needs you does in place, one set for both apps (#8301):
  * hides a card, with one Undo; clears a reminder (its tick, its X, or Done
  * in its menu); moves a reminder to a later time. `notify` is the app's
- * `toast`.
+ * `tellNoticeAs`, made once.
  */
-export function useNeedsYouWrites(notify: (notice: NeedsYouNotice) => void): {
+export function useNeedsYouWrites(notify: (notice: Notice) => void): {
   hide: (row: Pick<NeedsYouAskRow, "kind" | "messageId">) => void;
   clear: (messageId: string) => void;
   remind: (messageId: string, at: Date) => void;
@@ -30,7 +31,7 @@ export function useNeedsYouWrites(notify: (notice: NeedsYouNotice) => void): {
   const remind = useRemindMe(notify);
   const hide = useCallback(
     (row: Pick<NeedsYouAskRow, "kind" | "messageId">) => {
-      const failed = () => notify({ line: CHANNELS_HOME_WORDS.failed });
+      const failed = (error: unknown) => notify(notSaved(error));
       void setHidden({ row, hidden: true }).then(() => {
         let undone = false;
         notify({
@@ -50,8 +51,8 @@ export function useNeedsYouWrites(notify: (notice: NeedsYouNotice) => void): {
   );
   const clear = useCallback(
     (messageId: string) =>
-      void clearReminder(messageId).catch(() =>
-        notify({ line: CHANNELS_HOME_WORDS.failed }),
+      void clearReminder(messageId).catch((error: unknown) =>
+        notify(notSaved(error)),
       ),
     [clearReminder, notify],
   );

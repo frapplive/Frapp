@@ -32,6 +32,7 @@ An error says three things: what failed, why if that is known, and what to do ne
   Don't reword such a sentence in `apps/api` to improve what a member reads: change the map's words instead, because phone builds already installed still match the old sentence.
 - A message client code wrote for members is thrown as `MemberFacingError`. A plain `Error`'s message is never shown.
 - Name the cause the app knows, never a guess.
+- A failed action says what failed, then why, in one line in an error toast ([`frapp-ui.md` § Toast](frapp-ui.md#toast), which lists the failures that stay in place instead). When there is no reason a member could use, say only what failed.
 - Offer Try again only when sending the same write again may go through (`canTryAgain`).
   A refusal the API decided shows its reason and no button, because pressing it would be refused again.
 - Name a permission with its words in [`permission-registry.ts`](../../../packages/validation/src/permission-registry.ts), never its key (`roles:manage`).

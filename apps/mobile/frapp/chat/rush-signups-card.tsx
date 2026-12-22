@@ -14,7 +14,7 @@ import { LinkButton } from "../ui/section-header";
 import { Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { useChapterModules, usePaidWriteHold } from "./chapter-modules";
 import { useShowFromTop } from "./show-from-top";
 
@@ -46,7 +46,7 @@ export function RushSignupsCard({
   const card = useRushSignupsCard(payload, {
     recruitmentOff: modules.status === "ready" && !modules.isEnabled("rush"),
     onRefused: (line) =>
-      toast({ line, track: "rush-signups-card: claim refused" }),
+      errorToast({ line, track: "rush-signups-card: claim refused" }),
   });
   const more = card.state === "ready" ? card.more : null;
   const toggleMore = () => {

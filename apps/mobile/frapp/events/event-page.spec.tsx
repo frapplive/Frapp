@@ -128,6 +128,7 @@ vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
 vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../ui/toast")>()),
   toast: state.toast,
+  errorToast: (said: object) => state.toast({ ...said, tone: "error" }),
 }));
 vi.mock("@repo/hooks/start-minutes", () => ({
   MinutesStartError: class extends Error {},

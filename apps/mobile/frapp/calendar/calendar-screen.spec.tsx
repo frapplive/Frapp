@@ -50,8 +50,10 @@ vi.mock("@/frapp/chat/open-link", () => ({
   openBodyLink: (href: string) => state.opened.push(href),
 }));
 vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/frapp/ui/toast")>()),
-  toast: (message: (typeof state.toasts)[number]) => state.toasts.push(message),
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(
+    (message: (typeof state.toasts)[number]) => state.toasts.push(message),
+  ),
 }));
 vi.mock("expo-router", () => ({
   router: { push: (path: string) => state.pushed.push(path) },

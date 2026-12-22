@@ -35,6 +35,7 @@ import {
   usePendingConfigKeys,
 } from "./use-org-config";
 import { useRoles } from "./use-roles";
+import type { Tell } from "./use-failure-line";
 
 /**
  * Settings › Chapter › Members and invites (cutover 3F6, #7448;
@@ -262,7 +263,7 @@ export function useDefaultInviteRole(
  * rather than racing it; a failure drops the queue and puts the saved order
  * back. Web's and the phone's Member fields both read it.
  */
-export function useMemberFieldOrder(onFailed: () => void) {
+export function useMemberFieldOrder(onFailed: (error: unknown) => void) {
   const read = useCustomFields();
   const update = useUpdateCustomField();
   const [pending, setPending] = useState<ChapterCustomField[] | null>(null);
@@ -295,9 +296,9 @@ export function useMemberFieldOrder(onFailed: () => void) {
           sorts.set(patch.id, patch.sort);
         }
       }
-    } catch {
+    } catch (error) {
       wanted.current = null;
-      onFailed();
+      onFailed(error);
     } finally {
       saving.current = false;
       setPending(null);
@@ -321,7 +322,7 @@ export function useMemberFieldOrder(onFailed: () => void) {
  */
 export function usePledgeClassOrder(
   options: { enabled: boolean },
-  onFailed: () => void,
+  onFailed: (error: unknown) => void,
 ) {
   const read = usePledgeClasses({ enabled: options.enabled });
   const reorder = useReorderPledgeClasses();
@@ -341,9 +342,9 @@ export function usePledgeClassOrder(
         wanted.current = null;
         await reorder.mutateAsync(ids);
       }
-    } catch {
+    } catch (error) {
       wanted.current = null;
-      onFailed();
+      onFailed(error);
     } finally {
       saving.current = false;
       setPending(null);
@@ -368,7 +369,7 @@ export function useNicknamesSetting({
   tell,
 }: {
   enabled: boolean;
-  tell: (line: string) => void;
+  tell: Tell;
 }) {
   const config = useOrgConfig({ enabled });
   const patch = usePatchOrgConfig();
@@ -398,6 +399,7 @@ export function useNicknamesSetting({
           on
             ? MEMBERS_PAGE_WORDS.nicknamesOnFailed
             : MEMBERS_PAGE_WORDS.nicknamesOffFailed,
+          "failed",
         );
         return false;
       }

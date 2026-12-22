@@ -450,8 +450,7 @@ export const MEETING_RECORDER_COPY = {
     `Frapp closed while it was recording. About ${recordingLengthInWords(seconds)} was kept on this phone.`,
   uploadFailed:
     "The connection dropped and the upload didn't finish. The recording is safe on this phone.",
-  uploadRefused:
-    "The upload was refused. The recording is safe on this phone. Try again.",
+  uploadRefused: "The upload was refused. The recording is safe on this phone.",
   maxReached: (maxSeconds: number) =>
     `Recording stopped at ${recordingLengthInWords(maxSeconds)}, the longest Frapp takes.`,
   storageStopped:

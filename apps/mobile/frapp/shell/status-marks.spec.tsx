@@ -78,6 +78,7 @@ const toast = vi.hoisted(() => vi.fn());
 vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   toast,
+  errorToast: (said: object) => toast({ ...said, tone: "error" }),
 }));
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 vi.mock("@/frapp/face-paint", () => ({

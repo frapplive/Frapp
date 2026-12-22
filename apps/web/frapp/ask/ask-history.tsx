@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   askHistoryRowMeta,
@@ -30,7 +31,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S, type SymbolIcon } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /** The column every part of Ask keeps to (R11History). */
 const COLUMN_CLASS = "fr:mx-auto fr:w-full fr:max-w-ask-column";
@@ -110,7 +111,13 @@ export function AskHistoryPane({
     if (!name || name === row.title) return;
     rename.mutate(
       { id: row.id, title: name },
-      { onError: () => toast({ line: ASK_HISTORY_COPY.renameFailed }) },
+      {
+        onError: (error) =>
+          errorToast({
+            line: failureLine(error, ASK_HISTORY_COPY.renameFailed),
+            track: "ask-history: rename failed",
+          }),
+      },
     );
   }
 
@@ -122,7 +129,11 @@ export function AskHistoryPane({
         setDeleting(null);
         if (row.id === currentId) onCurrentDeleted();
       },
-      onError: () => toast({ line: ASK_HISTORY_COPY.deleteFailed }),
+      onError: (error) =>
+        errorToast({
+          line: failureLine(error, ASK_HISTORY_COPY.deleteFailed),
+          track: "ask-history: delete failed",
+        }),
     });
   }
 

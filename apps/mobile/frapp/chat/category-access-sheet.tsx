@@ -10,9 +10,11 @@ import { space } from "../theme";
 import { Group } from "../ui/row";
 import { Sheet } from "../ui/sheet";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
-import { toast } from "../ui/toast";
+import { tellNoticeAs } from "../ui/toast";
 import { RolePills } from "./role-pills";
 import { Fact } from "./fact";
+
+const TELL_SAVED = tellNoticeAs("category-access-sheet: list");
 
 /**
  * A category's who can see and who can post on the phone (#7899 row 11), as
@@ -46,7 +48,7 @@ export function CategoryAccessSheet({
 }
 
 function CategoryAccess({ category }: { category: ChapterCategoryRow }) {
-  const edit = useCategoryAccessEdit(category, toast);
+  const edit = useCategoryAccessEdit(category, TELL_SAVED);
   let body: ReactNode;
   if (edit.failed) {
     body = <ErrorCard title={WORDS.loadFailed} onRetry={edit.retry} />;

@@ -82,8 +82,11 @@ vi.mock("next/navigation", () => ({
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
 }));
-vi.mock("../ui/toast", () => ({
-  toast: (message: (typeof state.toasts)[number]) => state.toasts.push(message),
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(
+    (message: (typeof state.toasts)[number]) => state.toasts.push(message),
+  ),
 }));
 vi.mock("../ui/scroll-within", () => ({
   scrollWithin: (node: Element | null) =>

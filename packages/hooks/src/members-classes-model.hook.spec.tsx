@@ -57,6 +57,9 @@ describe("usePledgeClassMentions", () => {
     const { result, say } = render([], failing);
     await act(async () => result.current.setMention("g1", true));
     expect(failing).toHaveBeenCalledWith({ id: "g1", mentionable: true });
-    expect(say).toHaveBeenCalledWith(CLASS_MENTION_COPY.saveFailed);
+    expect(say).toHaveBeenCalledWith(
+      `${CLASS_MENTION_COPY.saveFailed}.`,
+      "failed",
+    );
   });
 });

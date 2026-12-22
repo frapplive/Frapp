@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import {
   useCurrentUser,
   useHouse,
@@ -24,6 +24,7 @@ import { Button } from "../../ui/button";
 import { Checkbox } from "../../ui/checkbox";
 import { cn } from "../../ui/cn";
 import { Face } from "../../ui/face";
+import { useFailureToast } from "../../ui/failure-toast";
 import { Field, TextField } from "../../ui/field";
 import { ErrorCard } from "../../ui/states";
 import { S } from "../../ui/symbol";
@@ -77,20 +78,9 @@ export function YourRoom({
   const updateUser = useUpdateUser();
   const classLine = yourRoomClassLine(house.data);
 
-  if (!me) {
-    return userQuery.isError ? (
-      <ErrorCard
-        error={userQuery.error}
-        retrying={userQuery.isFetching}
-        onRetry={() => void userQuery.refetch()}
-      />
-    ) : null;
-  }
+  const { locked, name, ready, shown, type } = room;
 
-  const { locked, name, ready, shown, saveError, type } = room;
-
-  async function leave(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function leave() {
     if (leaving || !ready) return;
     setLeaving(true);
     if (!(await room.save(updateUser.mutateAsync, keepNickname.mutateAsync))) {
@@ -105,6 +95,20 @@ export function YourRoom({
       }
     }
     onDone();
+  }
+  useFailureToast(room.failure, {
+    track: "your-room: save failed",
+    retry: () => void leave(),
+  });
+
+  if (!me) {
+    return userQuery.isError ? (
+      <ErrorCard
+        error={userQuery.error}
+        retrying={userQuery.isFetching}
+        onRetry={() => void userQuery.refetch()}
+      />
+    ) : null;
   }
 
   return (
@@ -170,7 +174,10 @@ export function YourRoom({
       </div>
       <form
         noValidate
-        onSubmit={(event) => void leave(event)}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void leave();
+        }}
         className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:gap-4"
       >
         <div className="fr:flex fr:flex-col fr:gap-1">
@@ -203,16 +210,9 @@ export function YourRoom({
             onLeave={() => room.leaveBox("last")}
           />
         </div>
-        {locked || saveError ? (
-          <p
-            role={saveError ? "alert" : undefined}
-            className={
-              saveError
-                ? "fr:-mt-2 fr:mb-0 fr:text-meta fr:text-bad"
-                : "fr:-mt-2 fr:mb-0 fr:text-meta fr:text-text-muted"
-            }
-          >
-            {saveError ?? NAME_LOCK_COPY.lockedLine}
+        {locked ? (
+          <p className="fr:-mt-2 fr:mb-0 fr:text-meta fr:text-text-muted">
+            {NAME_LOCK_COPY.lockedLine}
           </p>
         ) : null}
         {room.keepOld ? (

@@ -455,7 +455,10 @@ export function useEventAgenda(
           writing: suggestions.writing,
           failed: suggestions.refreshFailed && !suggestions.writing,
           canRefresh: suggestions.aiAvailable && !suggestions.writing,
-          refresh: suggestions.refresh,
+          refresh: () =>
+            void suggestions
+              .refresh()
+              .catch(() => onProblem(AGENDA_WORDS.suggestFailed)),
           busy: busySuggestion,
           add: (id: string) => void actOnSuggestion(id, "add"),
           dismiss: (id: string) => void actOnSuggestion(id, "dismiss"),

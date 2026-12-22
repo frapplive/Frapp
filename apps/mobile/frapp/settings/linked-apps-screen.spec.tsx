@@ -93,7 +93,11 @@ vi.mock("@/frapp/ui/toast", async () => {
     await vi.importActual<typeof import("@/frapp/ui/toast")>(
       "@/frapp/ui/toast",
     );
-  return { ...actual, toast: state.toast };
+  return {
+    ...actual,
+    toast: state.toast,
+    errorToast: (said: object) => state.toast({ ...said, tone: "error" }),
+  };
 });
 
 import { LinkedAppsScreen } from "@/frapp/settings/linked-apps-screen";

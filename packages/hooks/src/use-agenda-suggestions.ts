@@ -52,9 +52,14 @@ export function useAgendaSuggestions(
     enabled,
   });
 
-  const refresh = useMutation({
+  const refresh = useMutation<
+    AgendaSuggestionList,
+    unknown,
+    // Whether the screen asked by itself, or the member pressed Suggest again.
+    "first" | "again"
+  >({
     mutationKey: ["agenda-suggestions-refresh", eventId],
-    mutationFn: async (): Promise<AgendaSuggestionList> => {
+    mutationFn: async () => {
       const { data, error } = await client.POST(
         "/v1/events/{id}/agenda-suggestions/refresh",
         { params: { path: { id: eventId } } },
@@ -73,7 +78,7 @@ export function useAgendaSuggestions(
     if (!enabled || asked.current || !data) return;
     if (data.ai_available && data.generated_at === null) {
       asked.current = true;
-      mutate();
+      mutate("first");
     }
   }, [enabled, data, mutate]);
 
@@ -83,9 +88,10 @@ export function useAgendaSuggestions(
     loading: query.isPending && enabled,
     /** The model is writing suggestions now. */
     writing: refresh.isPending,
-    refreshFailed: refresh.isError,
-    /** Ask the model again (Suggest again). */
-    refresh: () => refresh.mutate(),
+    /** The first suggestions, which nobody pressed for, didn't come. */
+    refreshFailed: refresh.isError && refresh.variables !== "again",
+    /** Ask the model again (Suggest again); rejects when it fails. */
+    refresh: () => refresh.mutateAsync("again"),
   };
 }
 

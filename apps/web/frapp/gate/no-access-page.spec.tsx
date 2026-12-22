@@ -13,6 +13,11 @@ const leave = vi.hoisted(() => ({
   onFailed: null as null | ((line: string, signOutFailed?: boolean) => void),
 }));
 
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("./use-leave-account", () => ({
   useLeaveAccount: ({
     onFailed,
@@ -60,8 +65,13 @@ describe("the no-access page", () => {
   it("says so when signing out fails", async () => {
     render(<NoAccessPage checking={false} onCheckAgain={vi.fn()} />);
     act(() => leave.onFailed?.("", true));
-    expect((await screen.findByRole("alert")).textContent).toBe(
-      TERMS_PROMPT_COPY.signOutFailed,
+    await vi.waitFor(() =>
+      expect(said.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tone: "error",
+          line: TERMS_PROMPT_COPY.signOutFailed,
+        }),
+      ),
     );
   });
 

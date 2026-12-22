@@ -40,8 +40,7 @@ export const BLANK_NAME_REFUSAL = "Enter a name.";
 export const SERVER_BUSY_COPY =
   "Frapp is busy right now. Try again in a moment.";
 
-export const OFFLINE_COPY =
-  "Couldn't reach Frapp. Check your connection and try again.";
+export const OFFLINE_COPY = "No connection.";
 /** A module gate's refusal, for any module without copy of its own. */
 export const MODULE_OFF_COPY =
   "That part of Frapp is turned off for your chapter right now. An officer can turn it back on.";
@@ -50,11 +49,12 @@ const SUBSCRIPTION_LAPSED =
 
 /** What a status alone says, for the statuses that mean the same everywhere. */
 export const STATUS_ERROR_COPY: Readonly<Record<number, string>> = {
-  401: "You've been signed out. Sign in again and retry.",
-  403: "Your role can't do this. Ask an officer if you need it.",
-  404: "It may have been deleted. Refresh and try again.",
+  401: "You've been signed out.",
+  403: "Your role can't do this.",
+  404: "It may have been deleted.",
   410: "This is no longer available.",
   413: "That file is too large.",
+  415: "That type of file can't be uploaded.",
   // The same sentence as chat-core's RATE_LIMITED_COPY.
   429: "Too many requests in a short time. Wait a minute, then try again.",
 };

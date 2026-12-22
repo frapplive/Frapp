@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { openedFrom } from "@/tests/opened-from";
 import { POSTING_PAGE_WORDS } from "@repo/hooks/posting-page";
 import { TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
 import { PostingPage } from "./posting-page";
@@ -28,6 +29,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/events",
   useRouter: () => ({ push: state.push, replace: state.replace }),
   useSearchParams: () =>
     new URLSearchParams("view=tasks&whose=chapter&posting=open-1"),
@@ -35,7 +37,10 @@ vi.mock("next/navigation", () => ({
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
 }));
-vi.mock("../ui/toast", () => ({ toast: state.toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+}));
 vi.mock("@repo/hooks/use-now", () => ({ useNow: () => NOW.getTime() }));
 vi.mock("@repo/hooks/use-point-words", () => ({
   usePointWords: () => ({ point: "point", points: "points" }),
@@ -197,6 +202,13 @@ describe("reading it", () => {
       screen.getByRole("button", { name: POSTING_PAGE_WORDS.backToTasks }),
     );
     expect(state.push).toHaveBeenCalledWith("/events?view=tasks&whose=chapter");
+  });
+
+  it("closes to the page that opened it (#8669)", async () => {
+    openedFrom("posting=open-1", "/chat?channel=c1");
+    draw();
+    await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
+    expect(state.replace).toHaveBeenCalledWith("/chat?channel=c1");
   });
 
   it("draws its head: Up for grabs, the name, the due, who and how many", () => {

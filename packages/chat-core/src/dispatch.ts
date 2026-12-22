@@ -261,7 +261,7 @@ export function postPoll(
     channelId,
     "poll",
     poll,
-    "Couldn't post that poll. Try again.",
+    "Couldn't post that poll.",
     mentionPicks,
   );
 }
@@ -281,7 +281,7 @@ export function postFindTime(
     channelId,
     "find_time",
     card,
-    "Couldn't post Find a time. Try again.",
+    "Couldn't post Find a time.",
   );
 }
 

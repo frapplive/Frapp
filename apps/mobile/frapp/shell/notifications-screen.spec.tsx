@@ -28,6 +28,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@/frapp/ui/toast", () => ({
+  errorToast: (...args: unknown[]) => state.toast(...args),
   toast: (...args: unknown[]) => state.toast(...args),
 }));
 
@@ -382,7 +383,7 @@ describe("the phone's notifications", () => {
     });
   });
 
-  it("shows a plain toast when Mark all read fails (#8376)", async () => {
+  it("says a failed Mark all read in the error toast, with Try again (#8376)", async () => {
     state.markAllRead.mockImplementationOnce(
       (_vars: unknown, options?: { onError?: (error: unknown) => void }) => {
         options?.onError?.(new TypeError("Failed to fetch"));
@@ -390,9 +391,17 @@ describe("the phone's notifications", () => {
     );
     await draw([row("a")]);
     await press(NOTIFICATIONS_WORDS.markAllRead);
-    expect(state.toast).toHaveBeenCalledWith({
-      line: expect.stringContaining(NOTIFICATIONS_WORDS.markAllReadFailed),
-    });
+    expect(state.toast).toHaveBeenCalledOnce();
+    const said = state.toast.mock.calls[0]![0] as {
+      line: string;
+      retry: () => void;
+    };
+    expect(said.line).toBe(
+      `${NOTIFICATIONS_WORDS.markAllReadFailed} No connection.`,
+    );
+    const tries = state.markAllRead.mock.calls.length;
+    said.retry();
+    expect(state.markAllRead).toHaveBeenCalledTimes(tries + 1);
   });
 
   it("opens chat, DM, thread reply, event, task, and open-task posting rows on the item itself (#8376)", async () => {

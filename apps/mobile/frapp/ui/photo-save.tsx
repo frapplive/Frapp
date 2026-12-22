@@ -1,11 +1,12 @@
-import { StyleSheet, Text } from "react-native";
 import { CAMERA_ROLL_NAME, type SavablePhoto } from "@/lib/save-photos";
-import type { SaveState, useSavePhotos } from "@/lib/use-save-photos";
-import { color, radius, space, text } from "../theme";
-import { Glass } from "./glass";
+import { useSavePhotos } from "@/lib/use-save-photos";
 import type { PhotoAction } from "./photo-pages";
+import { tellAs } from "./toast";
 
-type Saver = ReturnType<typeof useSavePhotos>;
+const tell = tellAs("photo-save: line");
+
+/** `useSavePhotos`, saying how each save went in this app's toasts. */
+export const usePhotoSaver = () => useSavePhotos(tell);
 
 /**
  * Save, in a photo viewer's glass bar and menu (`PhotoPages` `actions`):
@@ -15,7 +16,7 @@ type Saver = ReturnType<typeof useSavePhotos>;
  * save runs.
  */
 export function savePhotoAction(
-  saver: Saver,
+  saver: ReturnType<typeof usePhotoSaver>,
   /** What the save is keyed by in `useSavePhotos`: the photo shown. */
   saveKey: string | null,
   photos: readonly SavablePhoto[],
@@ -25,35 +26,7 @@ export function savePhotoAction(
     symbol: "download",
     label: `Save to ${CAMERA_ROLL_NAME}`,
     track: "Save photo",
-    busy: saver.stateFor(saveKey)?.status === "saving",
+    busy: saver.saving.has(saveKey),
     onPress: () => void saver.save(saveKey, photos),
   };
 }
-
-/**
- * Over the viewer's glass bar (`PhotoPages` `note`), in glass of its own so
- * it reads over a bright photo: how saving the photo shown went.
- */
-export function PhotoSaveLine({ state }: { state: SaveState | null }) {
-  if (!state?.message) return null;
-  return (
-    <Glass style={styles.pill}>
-      <Text
-        accessibilityLiveRegion="polite"
-        style={[styles.line, state.status === "failed" && styles.failed]}
-      >
-        {state.message}
-      </Text>
-    </Glass>
-  );
-}
-
-const styles = StyleSheet.create({
-  pill: {
-    borderRadius: radius.full,
-    paddingHorizontal: space[3],
-    paddingVertical: space[1.5],
-  },
-  line: { ...text("meta"), color: color.text },
-  failed: { color: color.bad },
-});

@@ -978,7 +978,7 @@ describe("useNotificationPreferencesSync", () => {
     ).toHaveLength(0);
   });
 
-  it("surfaces retry state when server PATCH fails", async () => {
+  it("says each change that didn't save, and does it again", async () => {
     mockState.secureStoreToken = "test-token";
 
     const patch = vi.fn().mockResolvedValue({
@@ -986,23 +986,44 @@ describe("useNotificationPreferencesSync", () => {
       error: new Error("Network down"),
     });
     const client = createMockClient({ PATCH: patch });
+    const onSaving = vi.fn();
+    const onNotSaved = vi.fn();
 
-    const { result } = renderHook(() => useNotificationPreferencesSync(), {
-      wrapper: createWrapper(client, "chapter-1", makeQueryClient()),
-    });
+    const { result } = renderHook(
+      () => useNotificationPreferencesSync({ onSaving, onNotSaved }),
+      { wrapper: createWrapper(client, "chapter-1", makeQueryClient()) },
+    );
 
     await waitFor(() => {
       expect(result.current.isHydrated).toBe(true);
       expect(result.current.isAuthenticated).toBe(true);
     });
 
+    // Quiet hours failing first must not hide a switch that fails after it.
+    act(() => result.current.setQuietHoursEnabled(false));
+    await waitFor(() => expect(onNotSaved).toHaveBeenCalledOnce());
+    expect(onNotSaved.mock.lastCall![0].category).toBeUndefined();
+
+    // Nor may a later flip hide an earlier one's failure.
     act(() => {
       result.current.setCategory("events", false);
+      result.current.setCategory("tasks", false);
     });
+    await waitFor(() => expect(onNotSaved).toHaveBeenCalledTimes(3));
+    expect(
+      onNotSaved.mock.calls.slice(1).map(([said]) => said.category),
+    ).toEqual([
+      { key: "events", on: false },
+      { key: "tasks", on: false },
+    ]);
 
-    await waitFor(() => {
-      expect(result.current.categorySync).toBe("retry");
-    });
+    // Trying again sends the same change.
+    patch.mockResolvedValue({ data: {}, error: null });
+    act(() => onNotSaved.mock.lastCall![0].again());
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(4));
+    expect(patch.mock.calls[3]).toEqual(patch.mock.calls[2]);
+    expect(onSaving).toHaveBeenCalledTimes(4);
+    expect(onNotSaved).toHaveBeenCalledTimes(3);
   });
 
   it("holds the category switches while signed in with no chapter (#5104)", async () => {
@@ -1299,9 +1320,11 @@ describe("useNotificationPreferencesSync — server reconciliation (#312)", () =
       PATCH: patch,
     });
 
-    const { result } = renderHook(() => useNotificationPreferencesSync(), {
-      wrapper: createWrapper(client, "chapter-1", makeQueryClient()),
-    });
+    const onNotSaved = vi.fn();
+    const { result } = renderHook(
+      () => useNotificationPreferencesSync({ onNotSaved }),
+      { wrapper: createWrapper(client, "chapter-1", makeQueryClient()) },
+    );
 
     // Wait for the *server's* answer, not the catalog default — `points` is
     // enabled by default, so asserting `true` alone would pass at first render
@@ -1324,7 +1347,7 @@ describe("useNotificationPreferencesSync — server reconciliation (#312)", () =
     });
 
     await waitFor(() => {
-      expect(result.current.categorySync).toBe("retry");
+      expect(onNotSaved).toHaveBeenCalledOnce();
     });
 
     // The switch springs back rather than sitting on a value the server never

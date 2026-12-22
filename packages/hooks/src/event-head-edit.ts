@@ -13,9 +13,8 @@ import {
   type EventEditScope,
   type EventEditTarget,
 } from "@repo/validation";
-import { errorCopy } from "./error-copy";
 import { useEventEditTarget, type EditableEvent } from "./event-edit-target";
-import { saveEventEdit } from "./event-form";
+import { eventEditErrorCopy, saveEventEdit } from "./event-form";
 import { useUpdateEvent } from "./use-events";
 import { useActiveChapterId } from "./use-frapp-client";
 
@@ -46,11 +45,6 @@ export const EVENT_HEAD_EDIT_WORDS = {
   saving: "Saving…",
   /** The when editor, for a screen reader. */
   whenEditor: "When",
-  /**
-   * A name, where or details the server wouldn't take. The form's own
-   * fallback names the times, which this change may not have touched.
-   */
-  cantSave: "That change wasn't saved. Try again.",
   /** A problem with a part the head doesn't show: who, Repeats, points. */
   elsewhere: (problem: string) => `${problem} Fix it in Edit event.`,
 } as const;
@@ -116,8 +110,9 @@ type Pending = {
  * repeating meeting first asks "Change which events?" (`asking`, answered
  * with `answer` or `cancel`), and `save` waits on that answer, so the part
  * stays open on what was typed until the change lands or is given up. The
- * page shows the change at once and puts it back if the server refuses it,
- * saying why under the part (`problem`). A series save that rebuilds the
+ * page shows the change at once and puts it back if the server refuses it
+ * (`failure`, the error toast's); what can't be sent as typed says so under
+ * the part (`problem`). A series save that rebuilds the
  * meeting on screen calls `onLeave`, as Edit's form does.
  *
  * `enabled` is whether this viewer may edit at all: without it the series'
@@ -142,6 +137,9 @@ export function useEventHeadEdit(
     field: EventHeadField;
     text: string;
   } | null>(null);
+  // The server said no: the part stays open on what was typed, where Enter
+  // or Save sends it again.
+  const [failure, setFailure] = useState<string | null>(null);
   const [asking, setAsking] = useState<Pending | null>(null);
   const [pending, setPending] = useState<EventHeadField | null>(null);
   // The answer to a series question goes with the change it was asked for,
@@ -173,10 +171,10 @@ export function useEventHeadEdit(
       await queryClient.cancelQueries({ queryKey: key, exact: true });
       queryClient.setQueryData(key, eventWithSaved(before, request.body));
     }
+    setFailure(null);
     setPending(field);
     try {
       const leave = await saveEventEdit({ target, patch, scope, update });
-      setProblem(null);
       if (leave) onLeave();
       return true;
     } catch (error) {
@@ -186,17 +184,17 @@ export function useEventHeadEdit(
         // change over `before`: the server's copy settles both.
         void queryClient.invalidateQueries({ queryKey: key, exact: true });
       }
-      setProblem({
-        field,
-        text: errorCopy(
+      setFailure(
+        eventEditErrorCopy(
           error,
           askedFirst && scope === "series"
             ? EVENT_FORM_LABELS.seriesRefused
             : field === "when"
               ? EVENT_FORM_LABELS.cantSave
-              : EVENT_HEAD_EDIT_WORDS.cantSave,
+              : // `cantSave` names the times, which this didn't touch.
+                EVENT_FORM_LABELS.notSaved,
         ),
-      });
+      );
       return false;
     } finally {
       setPending(null);
@@ -208,7 +206,10 @@ export function useEventHeadEdit(
     ready: target !== null,
     /** The stored event as Edit's form opens on it: the when editor's start. */
     draft,
+    /** What stops a part being saved as typed, said under it. */
     problem,
+    /** Why the last save failed, for the error toast. */
+    failure,
     /** The part whose save is on its way. */
     pending,
     /** "Change which events?", with its line and the meeting's day. */
@@ -220,7 +221,7 @@ export function useEventHeadEdit(
       : null,
     /**
      * Saves one part's change. `false` when it was refused (the reason is
-     * `problem`), the server said no, or "Change which events?" was
+     * `problem`), the server said no (`failure`), or "Change which events?" was
      * cancelled; `true` once it landed or there was nothing to send.
      */
     save: async (
@@ -249,6 +250,7 @@ export function useEventHeadEdit(
         return false;
       }
       setProblem(null);
+      setFailure(null);
       if (outcome.kind === "unchanged") return true;
       const next = { field, patch: outcome.patch, draft: changed };
       if (outcome.scope === "ask") {
@@ -275,6 +277,9 @@ export function useEventHeadEdit(
       waiting?.settle(false);
     },
     /** Takes a part's problem away, as it is opened again or left. */
-    clearProblem: () => setProblem(null),
+    clearProblem: () => {
+      setProblem(null);
+      setFailure(null);
+    },
   };
 }

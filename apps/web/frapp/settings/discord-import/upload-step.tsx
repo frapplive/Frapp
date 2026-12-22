@@ -10,11 +10,11 @@ import {
   type UploadTicket,
   type UploadUrlRequest,
 } from "@repo/hooks/discord-import/export-upload";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { Button } from "../../ui/button";
 import { Group, Row } from "../../ui/row";
 import { ErrorCard } from "../../ui/states";
-import { toast } from "../../ui/toast";
+import { errorToast, tellAs } from "../../ui/toast";
 
 export type { UploadTicket };
 
@@ -98,7 +98,7 @@ export function UploadStep({
             settled: (count) => setUploaded((prev) => prev + count),
             mintRefused: setMintFailure,
             unattempted: setUnattempted,
-            tell: (line) => toast({ line, track: "upload-step: line" }),
+            tell: tellAs("upload-step: line"),
           },
         });
         setStatus("done");
@@ -108,8 +108,8 @@ export function UploadStep({
         // leave the screen frozen with the picker held, no error and no way
         // forward, after the admin had already uploaded gigabytes.
         setStatus("idle");
-        toast({
-          line: errorCopy(
+        errorToast({
+          line: failureLine(
             error,
             EXPORT_UPLOAD_COPY.failed,
             DISCORD_ROUTES_WRITE_FOR_MEMBERS,

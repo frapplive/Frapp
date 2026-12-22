@@ -49,19 +49,15 @@ export async function keepShape(set: ShapeSetName): Promise<boolean> {
 
 /**
  * A pick made here: saved to the account, then kept on this phone, then the
- * app starts again so every style is built with it. `notSaved` when the
+ * app starts again so every style is built with it. It rejects when the
  * account didn't take it, and nothing changes; `saved` when it did but the
  * app couldn't start itself again: the caller says which.
  */
 export async function chooseShape(
   set: ShapeSetName,
   save: (set: ShapeSetName) => Promise<unknown>,
-): Promise<"restarting" | "saved" | "notSaved"> {
-  try {
-    await save(set);
-  } catch {
-    return "notSaved";
-  }
+): Promise<"restarting" | "saved"> {
+  await save(set);
   // A keychain that refuses is not a failed pick: the account has it, and
   // `useShapeFollow` writes the copy again the next time Frapp opens.
   if (!(await keepShape(set))) return "saved";

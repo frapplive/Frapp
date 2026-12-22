@@ -19,7 +19,7 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
-import { toast, toastLine } from "../ui/toast";
+import { tellAs, toastLine } from "../ui/toast";
 import { copyText } from "../ui/copy";
 
 /**
@@ -33,7 +33,7 @@ import { copyText } from "../ui/copy";
 export function InvitedList({ dir }: { dir: Directory }) {
   const { invited } = dir;
   const list = useInvitedList({
-    toast: (line) => toast({ line, track: "invited-list: line" }),
+    toast: tellAs("invited-list: line"),
     failedLine: (title, error) => toastLine(title, errorCopy(error)),
     copyLink: (row) =>
       copyText(
