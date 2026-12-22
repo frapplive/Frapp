@@ -470,7 +470,12 @@ export interface PickedImage {
 export type ImagePickResult =
   | { status: "cancelled" }
   | { status: "picked"; image: PickedImage }
-  | { status: "refused"; reason: string };
+  | {
+      status: "refused";
+      reason: string;
+      /** The file it was, for a caller that names it in its own words. */
+      file?: { name: string; problem: "size" | "type" };
+    };
 
 /** The upload finished; the object is in the bucket at `storagePath`. */
 export interface UploadedImage {

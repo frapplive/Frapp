@@ -272,6 +272,10 @@ export async function pickDocumentFile(): Promise<ImagePickResult> {
           inspected.reason === "size"
             ? DOCUMENT_SIZE_REFUSAL
             : DOCUMENT_FILE_TYPE_REFUSAL,
+        file: {
+          name: uploadable.filename,
+          problem: inspected.reason === "size" ? "size" : "type",
+        },
       };
     }
     return {

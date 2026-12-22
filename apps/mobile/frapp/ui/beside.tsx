@@ -35,9 +35,15 @@ export function besidePosition(
   bubble: { width: number; height: number },
   frame: { width: number; height: number },
   inset: { top: number; bottom: number; side: number },
+  /** `middle` centres it on the pill: a header's title. */
+  align: "end" | "middle" = "end",
 ): { left: number; top: number } {
+  const start =
+    align === "middle"
+      ? pill.x + (pill.width - bubble.width) / 2
+      : pill.x + pill.width - bubble.width;
   const left = Math.min(
-    Math.max(pill.x + pill.width - bubble.width, inset.side),
+    Math.max(start, inset.side),
     Math.max(inset.side, frame.width - inset.side - bubble.width),
   );
   const below = pill.y + pill.height + BESIDE_GAP;
@@ -136,6 +142,7 @@ export function Beside({
   children,
   style,
   wide = false,
+  align,
 }: {
   at: Box | null;
   label: string | undefined;
@@ -149,6 +156,7 @@ export function Beside({
    * suggested task's who chip (`events/action-item-who.tsx`).
    */
   wide?: boolean;
+  align?: "end" | "middle";
 }) {
   const frame = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -158,11 +166,17 @@ export function Beside({
   );
   const grow = useGrow(box !== null && at !== null);
   if (!at) return null;
-  const place = besidePosition(at, box ?? { width: 0, height: 0 }, frame, {
-    top: insets.top + space[2],
-    bottom: Math.max(insets.bottom, keyboard) + space[2],
-    side: size.screenInset,
-  });
+  const place = besidePosition(
+    at,
+    box ?? { width: 0, height: 0 },
+    frame,
+    {
+      top: insets.top + space[2],
+      bottom: Math.max(insets.bottom, keyboard) + space[2],
+      side: size.screenInset,
+    },
+    align,
+  );
   // It grows from the side the pill is on, under the pill's middle.
   const drawn = box ?? { width: 0, height: 0 };
   const origin = {

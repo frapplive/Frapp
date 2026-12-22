@@ -17,6 +17,19 @@ const state = vi.hoisted(() => ({
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
+// What the facts say is `@repo/hooks/file-facts`' own spec.
+vi.mock("@repo/hooks/file-facts", () => ({
+  useFileFacts: () => ({
+    facts: [
+      { label: "Event", value: "Chapter meeting", eventId: "e1" },
+      { label: "Added by", value: "Morgan Ellis", eventId: null },
+    ],
+    readers: [
+      { key: "r1", name: "Active Member", look: null },
+      { key: "u1", name: "Alex Rivera", look: { src: null, tint: null } },
+    ],
+  }),
+}));
 vi.mock("@/lib/more/document-file", () => ({
   shareDocumentFile: vi.fn(async () => true),
 }));
@@ -327,6 +340,30 @@ describe("the phone's file viewer", () => {
     expect(screenText(tree!)).toContain("Text files can't be previewed yet");
     expect(readPdfBase64).not.toHaveBeenCalled();
     expect(state.documentOptions.at(-1)).toEqual({ enabled: false });
+  });
+
+  it("says from its name where it is and who can see it, so More has no Details (#7974)", async () => {
+    await draw("bylaws");
+    await press("More for Chapter bylaws");
+    expect(named("Save or share")).toBeDefined();
+    expect(named("Details")!.props.accessibilityRole).toBe("button");
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityRole === "menuitem" &&
+          node.props.accessibilityLabel === "Details",
+      ),
+    ).toEqual([]);
+    await press("Close");
+    await press("Details");
+    const text = screenText(tree!);
+    expect(text).toContain("Morgan Ellis");
+    expect(text).toContain("Who can see");
+    expect(text).toContain("Active Member");
+    expect(text).toContain("Alex Rivera");
+    await press("Chapter meeting");
+    expect(router.push).toHaveBeenCalledWith("/event?id=e1");
+    expect(screenText(tree!)).not.toContain("Who can see");
   });
 
   it("goes back to the file's folder", async () => {
