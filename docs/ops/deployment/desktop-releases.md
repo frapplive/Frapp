@@ -2,7 +2,7 @@
 
 How the two desktop apps, **Frapp Staging** and **Frapp** (`apps/desktop`, [ADR-29](../../../spec/architecture/adr/adr-29.md)) are signed, published and updated ([#4843](https://github.com/frapplive/Frapp/issues/4843)). The app itself is described in [`spec/architecture/README.md` § 3.4a](../../../spec/architecture/README.md#34a-desktop-appsdesktop).
 
-> **First signed release 2026-11-30.** Frapp Staging 0.1.0 for Windows was built, signed by Azure Artifact Signing as "Paul Carlson", uploaded and served through `api-staging.frapp.live` by a run by hand ([46518474620](https://github.com/frapplive/Frapp/actions/runs/46518474620)). The automatic path below ([#6409](https://github.com/frapplive/Frapp/issues/6409)) reuses those jobs. Its first run follows the staging deploy of its own merge: the release workflow is part of the wrapper's fingerprint, and no release before it recorded one, so that run builds both apps and gives Frapp Staging to everyone. Deploy production's `desktop` job has not run yet.
+> **First signed release 2026-11-30.** Frapp Staging 0.1.0 for Windows was built, signed by Azure Artifact Signing as "Paul Carlson", uploaded and served through `api-staging.frapp.live` by a run by hand ([46518474620](https://github.com/frapplive/Frapp/actions/runs/46518474620)). The automatic path below ([#6409](https://github.com/frapplive/Frapp/issues/6409)) reuses those jobs. Its first run follows the staging deploy of its own merge: the release workflow is part of the wrapper's fingerprint, and no release before it recorded one, so that run builds both apps and gives Frapp Staging to everyone.
 
 ## Two apps
 
@@ -80,9 +80,13 @@ Since [#6409](https://github.com/frapplive/Frapp/issues/6409) (Paul, 2026-11-30:
 
 **Pulled-back releases stay pulled back.** Pointing `latest` back at an older version ([below](#promoting-staging-and-pulling-a-release)) writes `hold.json` in that app's bucket, naming the wrapper it moved away from. Automatic runs (Frapp Staging's plan and Deploy production's `desktop` job) leave a held wrapper alone with a notice, so a web-only merge doesn't put it back. The hold lasts until the wrapper changes (the fix merges) or `latest` is pointed at that wrapper again by hand. Each app has its own hold: pulling a release back from Frapp Staging doesn't stop Deploy production publishing the same wrapper to Frapp, so ship production only after the fix.
 
-**Failures email the owner.** The `alert` job (and Deploy production's `desktop-outcome`) raise an `incident` issue assigned to Paul through `scripts/ci/mobile-release-alert.mjs`, as a failed phone build does: one email per change in what fails, closed by the next automatic run whose jobs all succeed.
+**Failures email the owner.** The `alert` job (and Deploy production's `desktop-outcome`) raise an `incident` issue assigned to Paul through `scripts/ci/mobile-release-alert.mjs`, as a failed phone build does: one email per change in what fails, closed by the next automatic run whose jobs all succeed. A job that never got a machine counts as failed.
 
-**When Deploy production has no signed build.** The `desktop` job fails for that OS and says so, naming the shipped commit (the artifact expired, or no staging run built that wrapper). Run **Desktop release** by hand with `environment` `production` and `commit` set to that commit, approve it, then `point` latest at the version it printed. Don't leave `commit` blank: that builds `main`'s tip, whose wrapper production may not have shipped.
+**When Deploy production has no signed build.** It depends on whether one is still coming.
+
+- **Late.** A Desktop release, or the staging deploy it follows, hasn't finished. The `desktop` job stays green with a warning naming that run, the OS keeps the version it has, and the next Deploy production publishes the build. Nothing to do. A production deploy soon after a merge can always get there first, because signing starts only after staging's deploy and GitHub is sometimes short of Macs.
+- **Lost.** Nothing running will sign it: the build expired after 90 days, or its signing failed or never got a machine. The job fails for that OS. Open the last Desktop release and choose **Re-run failed jobs**; the next Deploy production publishes what it signs. The next merge that deploys to staging signs a missing build too.
+- **It can't wait for the next Deploy production.** Run **Desktop release** by hand with `environment` `production` and `commit` set to the shipped commit, approve it, then `point` latest at the version it printed. Don't leave `commit` blank: that builds `main`'s tip, whose wrapper production may not have shipped.
 
 ## One-time setup
 

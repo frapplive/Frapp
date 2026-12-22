@@ -96,6 +96,7 @@ import { appendFileSync } from "node:fs";
 
 import {
   ALERT_LOOKUP_LABEL,
+  FAILED_RESULTS,
   defineAlert,
   findAlertIssues as findAlertIssuesByIdentity,
   findAlertIssuesDetailed,
@@ -332,11 +333,6 @@ export function resolveAlertConfig(name) {
 export function alertJobNames(config = DEFAULT_ALERT_CONFIG) {
   return config.gateJob ? [config.gateJob, ...config.deployJobs] : [...config.deployJobs];
 }
-
-// Results that mean the job did not do its work. `cancelled` and `timed_out`
-// are included deliberately: a cancelled deploy is not a deploy, and treating it
-// as benign is precisely the "green history" failure this script exists to end.
-export const FAILED_RESULTS = new Set(["failure", "cancelled", "timed_out"]);
 
 /**
  * Pure classifier over the `needs` context's job results.

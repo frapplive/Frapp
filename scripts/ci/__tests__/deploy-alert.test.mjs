@@ -336,8 +336,8 @@ test("a failed gate job classifies as failed even though nothing deployed", () =
   assert.deepEqual(result.failed, ["check-changes"]);
 });
 
-test("cancelled and timed_out count as failures, not as benign", () => {
-  for (const badResult of ["cancelled", "timed_out"]) {
+test("cancelled, timed_out and abandoned count as failures, not as benign", () => {
+  for (const badResult of ["cancelled", "timed_out", "abandoned"]) {
     const needs = apiShapedFailedNeeds();
     needs["deploy-staging"].result = badResult;
     assert.equal(classify(needs, API_SHAPED_CONFIG).outcome, "failed", `${badResult} should alert`);
