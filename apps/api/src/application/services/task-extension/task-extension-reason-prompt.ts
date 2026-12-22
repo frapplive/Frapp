@@ -37,9 +37,6 @@ export const TaskExtensionReasonOutputSchema = z.object({
   verdict: z.enum(['valid', 'invalid']),
   note: z.string(),
 });
-export type TaskExtensionReasonOutput = z.infer<
-  typeof TaskExtensionReasonOutputSchema
->;
 
 /** Takes any fence tag out of a text, so nothing in it can close one early. */
 function unfenced(text: string): string {

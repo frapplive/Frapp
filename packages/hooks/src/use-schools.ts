@@ -10,8 +10,6 @@ import { useFrappClient } from "./use-frapp-client";
 export type SchoolSummary = components["schemas"]["SchoolSummaryDto"];
 /** One of the caller's schools: where they proved a school address. */
 export type MySchool = components["schemas"]["MySchoolDto"];
-/** One of the chapters at the caller's school (#7767): no member's name. */
-export type SchoolChapter = components["schemas"]["SchoolChapterDto"];
 /** A code that went out. */
 export type SentSchoolCode = components["schemas"]["SentSchoolCodeDto"];
 

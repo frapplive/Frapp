@@ -584,14 +584,27 @@ export function foldAllWrites({
     );
 }
 
+/**
+ * Whether the list waits before it draws: a filter is on and what it reads is
+ * still on its way. Drawing first would show every channel, then take rows
+ * away under the member's pointer. A read that failed doesn't wait: the filter
+ * then hides nothing.
+ */
+export function filtersWait(
+  filters: SidebarFilters,
+  reads: { counts: { isPending: boolean }; levels: { isPending: boolean } },
+): boolean {
+  return (
+    (filters.unreadOnly && reads.counts.isPending) ||
+    (filters.hideMuted && reads.levels.isPending)
+  );
+}
+
 // ── Copy ─────────────────────────────────────────────────────────────────────
 //
 // One wording for both clients. "Pin to top" rather than a bare "Pin": the
 // channel menu already has a "Pinned" panel for pinned *messages*, which are
 // chapter-wide, and this pin is the member's own.
-
-export const PIN_TO_TOP_LABEL = "Pin to top";
-export const UNPIN_FROM_TOP_LABEL = "Unpin from top";
 
 /**
  * A heading's menu (#6053): fold or unfold this section, or every section of
@@ -616,7 +629,6 @@ export const FILTER_CHANNELS_LABEL = "Filter channels";
 export const FILTER_CHANNELS_ON_LABEL = "Filter channels, filters on";
 
 export const NO_MATCHING_CHANNELS = "No channels match your filters.";
-export const SHOW_ALL_CHANNELS_LABEL = "Show all channels";
 
 export const SIDEBAR_SAVE_FAILED_TITLE = "Couldn't save your channel list";
 export const SIDEBAR_SAVE_FAILED_BODY = "Nothing changed.";

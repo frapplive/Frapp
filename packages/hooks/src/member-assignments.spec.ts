@@ -3,7 +3,6 @@ import {
   ASSIGN_CAPTIONS,
   CHIP_PREVIEW_COUNT,
   cutChips,
-  memberAboutChips,
   memberAssignmentSections,
   matchesRoleFilter,
   memberRoleChips,
@@ -472,43 +471,6 @@ describe("memberRoleChips", () => {
       ["Rush Chair", true],
       ["Past Cor Sec", true],
     ]);
-  });
-});
-
-describe("memberAboutChips (#6290)", () => {
-  // 2026-11-30 is in the 2026-27 academic year: 2027's class are seniors.
-  const NOW = new Date("2026-11-30T12:00:00Z");
-
-  it("shows pledge class, class year with its standing, then major", () => {
-    expect(
-      memberAboutChips(
-        {
-          pledgeClassName: "Fall 2025",
-          graduationYear: 2029,
-          major: "  Mechanical   Engineering ",
-        },
-        NOW,
-      ).map((c) => [c.kind, c.name, c.removable, c.color]),
-    ).toEqual([
-      ["about", "Fall 2025", false, null],
-      ["about", "Sophomores · Class of 2029", false, null],
-      ["about", "Mechanical Engineering", false, null],
-    ]);
-  });
-
-  it("says only the year for a class with no standing, and leaves out what isn't set", () => {
-    expect(
-      memberAboutChips(
-        { pledgeClassName: "  ", graduationYear: 2020, major: null },
-        NOW,
-      ).map((c) => c.name),
-    ).toEqual(["Class of 2020"]);
-    expect(
-      memberAboutChips(
-        { pledgeClassName: null, graduationYear: null, major: "" },
-        NOW,
-      ),
-    ).toEqual([]);
   });
 });
 

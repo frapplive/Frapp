@@ -616,8 +616,6 @@ export function canAnswerFindTime(
 
 // ── Scheduling ──────────────────────────────────────────────────────────
 
-/** Close asks first, in the same words on web and the phone. */
-export const CLOSE_FIND_TIME_LABEL = "Close";
 export const CLOSE_FIND_TIME_CONFIRM_TITLE = "Close Find a time?";
 export const CLOSE_FIND_TIME_CONFIRM_BODY =
   "No one can answer or change their answers after it closes, and it can't be reopened. You can still schedule a time.";

@@ -19,16 +19,3 @@ export const FRAPP_CREST_PATH =
  * sides are 5:6.
  */
 export const FRAPP_CREST_VIEW_BOX = "151 110 720 864";
-
-/**
- * Frapp Intelligence's send arrow, transcribed from `canvas-screens.dc.html`
- * s17: on the end of the phone's New field (`ask-entry.tsx`, #5983) and on
- * the conversation's send button, so they are one mark (#5476 moved it here
- * from the phone's `ask-bar.tsx`, since deleted, when web's bar took it too).
- * A stroke, not a fill.
- */
-export const ASK_SEND_GLYPH = {
-  viewBox: "0 0 17 17",
-  path: "M2.5 8.5h9M8 3.5l6 5-6 5",
-  strokeWidth: 1.9,
-} as const;

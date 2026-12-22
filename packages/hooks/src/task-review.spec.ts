@@ -2,11 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { LiveTask } from "./task-card";
 import {
   isAwaitingReview,
-  sendBackReasonChips,
   taskAwaitsReview,
   taskHandedInLine,
-  taskReview,
-  withReasonChip,
   type TaskReviewer,
 } from "./task-review";
 
@@ -35,54 +32,6 @@ function submitted(overrides: Partial<LiveTask> = {}): LiveTask {
   };
 }
 
-describe("taskReview", () => {
-  it("says who-when, on time, and what Confirm pays", () => {
-    const review = taskReview(
-      submitted({
-        completion_note: "  Vacuumed and made the bed ",
-        photos: [
-          { id: "r", kind: "reference", storage_path: "a" },
-          { id: "p", kind: "proof", storage_path: "b" },
-        ],
-      }),
-      NOW,
-    );
-    expect(review).toMatchObject({
-      resubmitted: false,
-      timing: "on time",
-      confirmLabel: "Confirm · +10 pts",
-      sentBackReason: null,
-      note: "Vacuumed and made the bed",
-    });
-    // The clock is the machine's zone; the words around it are the point.
-    expect(review.submitted).toMatch(/^Submitted today at \d/);
-    expect(review.proofPhotos.map((photo) => photo.id)).toEqual(["p"]);
-    expect(review.referencePhotos.map((photo) => photo.id)).toEqual(["r"]);
-  });
-
-  it("reads a resubmission with the reason it answers, and a late one", () => {
-    const review = taskReview(
-      submitted({
-        due: "2026-11-03",
-        sent_back_at: "2026-11-03T20:00:00.000Z",
-        sent_back_reason: "Floor still dirty",
-      }),
-      NOW,
-    );
-    expect(review.submitted).toMatch(/^Resubmitted today at \d/);
-    expect(review.sentBackReason).toBe("Floor still dirty");
-    expect(review.timing).toBe("late");
-  });
-
-  it("says nothing of timing without a due date, and Confirm alone with no points", () => {
-    const review = taskReview(
-      submitted({ due: undefined, point_reward: null }),
-    );
-    expect(review.timing).toBeNull();
-    expect(review.confirmLabel).toBe("Confirm");
-  });
-});
-
 describe("isAwaitingReview", () => {
   it("is a completion with no sign-off yet", () => {
     expect(isAwaitingReview(submitted())).toBe(true);
@@ -98,25 +47,6 @@ describe("isAwaitingReview", () => {
 
   it("goes by the stored status, not an OVERDUE display", () => {
     expect(isAwaitingReview(submitted({ status: "OVERDUE" }))).toBe(true);
-  });
-});
-
-describe("send-back reasons", () => {
-  it("offers reasons that fit the proof asked for", () => {
-    expect(sendBackReasonChips("photo")).toContain("Wrong photo");
-    expect(sendBackReasonChips("link")).toContain("Link doesn't open");
-    expect(sendBackReasonChips("none")).toEqual([
-      "Not finished",
-      "Needs another look",
-    ]);
-  });
-
-  it("fills an empty reason and adds to a typed one, once", () => {
-    expect(withReasonChip("  ", "Not finished")).toBe("Not finished");
-    expect(withReasonChip("Floor is sticky.", "Wrong photo")).toBe(
-      "Floor is sticky. Wrong photo",
-    );
-    expect(withReasonChip("Wrong photo", "wrong photo")).toBe("Wrong photo");
   });
 });
 

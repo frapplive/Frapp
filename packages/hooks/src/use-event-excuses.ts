@@ -12,9 +12,9 @@ import {
   type EventAttendanceFields,
 } from "@repo/validation";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import { useWhileOut, type KeptShell } from "./kept-shell";
 import { useListChapters } from "./use-chapters";
 import { useRoles } from "./use-roles";
-import { useMyAttendance } from "./use-attendance";
 import { useViewerUserId } from "./use-user";
 
 /**
@@ -209,8 +209,11 @@ export function useRequiredOfViewer(): (
  * `invited` is whether the event asks them at all, required or optional,
  * which the Calendar's Mine shows (#7002). An alumnus the default alone
  * invites is not invited, as the server holds them to nothing then.
+ *
+ * `kept` is what this device kept of the viewer (`useKeptShell`), for a list
+ * drawn from its saved copy: each part stands in while its own read is out.
  */
-export function useAttendanceOfViewer(): {
+export function useAttendanceOfViewer(kept?: KeptShell | null): {
   required: (event: EventAttendanceFields) => boolean;
   invited: (event: EventAttendanceFields) => boolean;
 } {
@@ -218,17 +221,19 @@ export function useAttendanceOfViewer(): {
   const chapters = useListChapters();
   const roles = useRoles();
   // Named one by one, the viewer's own pick beats their roles' (#6304).
-  const viewerId = useViewerUserId();
+  const viewerId = useViewerUserId() ?? kept?.me?.id ?? null;
+  const keptRoleIds = useWhileOut(chapters, kept?.roleIds);
   const roleIds = useMemo(
     () =>
       chapters.data?.find((membership) => membership.chapter_id === chapterId)
-        ?.role_ids ?? [],
-    [chapters.data, chapterId],
+        ?.role_ids ?? [...(keptRoleIds ?? [])],
+    [chapters.data, chapterId, keptRoleIds],
   );
+  const keptAlumniId = useWhileOut(roles, kept?.alumniRoleId);
   const alumni = useMemo(() => {
-    const alumniId = alumniRoleIdOf(roles.data);
+    const alumniId = alumniRoleIdOf(roles.data) ?? keptAlumniId;
     return alumniId !== undefined && roleIds.includes(alumniId);
-  }, [roles.data, roleIds]);
+  }, [roles.data, keptAlumniId, roleIds]);
   // Stable while the roles hold, so a list filter that depends on it
   // (the web Events page's) doesn't recompute on every render.
   return useMemo(() => {
@@ -468,58 +473,12 @@ export interface ExcuseCardEvent extends EventAttendanceFields {
  * Whether a chat event card's event requires the viewer: the card's own
  * `viewer_required` when it carries one, else its role fields through
  * `requiredOf` ({@link useRequiredOfViewer}; a card posted before them goes
- * by `is_mandatory`). The card's Mandatory badge (#4132) and its Can't make
- * it offer ({@link useEventCardExcuse}) both read it, so they never disagree.
+ * by `is_mandatory`). The card's Mandatory badge (#4132)
+ * reads it.
  */
 export function eventCardRequiresViewer(
   card: Pick<ExcuseCardEvent, "viewer_required"> & EventAttendanceFields,
   requiredOf: (event: EventAttendanceFields) => boolean,
 ): boolean {
   return card.viewer_required ?? requiredOf(card);
-}
-
-/**
- * The excuse view for a chat event card (#4660): {@link myExcuseView} over
- * the card's snapshot, so the card offers Can't make it, or says where an
- * excuse stands, as the event page would while the excuse window is open.
- * Once it closes the card says nothing more about excuses (the event page
- * still shows a sent one), so an old card in a long history never reads.
- *
- * A channel holds many cards, so whether the event requires the viewer comes
- * from the card itself: `viewer_required` when it carries one, else its role
- * fields through `requiredOf`, the card's own {@link useRequiredOfViewer} (a
- * card posted before them goes by `is_mandatory`), which its Mandatory badge
- * reads too (#4132), so the card asks once. That rule reads the viewer's
- * memberships and the chapter's roles, one shared cached read each. The two
- * reads the view needs (the viewer's excuse and attendance row) run only for
- * a card that requires them, until its excuse window closes. Pass `null` for
- * a card whose payload didn't read.
- */
-export function useEventCardExcuse(
-  card: ExcuseCardEvent | null,
-  now: Date,
-  requiredOf: (event: EventAttendanceFields) => boolean,
-): MyExcuseView {
-  const end = card ? new Date(card.end_time) : null;
-  const windowOpen =
-    !!end &&
-    !isNaN(end.getTime()) &&
-    now.getTime() <= eventExcuseClosesAt(end).getTime();
-  const required =
-    !!card && windowOpen && eventCardRequiresViewer(card, requiredOf);
-  const eventId = required ? card.event_id : "";
-  const mine = useMyEventExcuse(eventId, { enabled: required });
-  const own = useMyAttendance(eventId, { enabled: required });
-  if (!required) return { kind: "none" };
-  return myExcuseView({
-    required,
-    mine: mine.data,
-    mineUnanswered: mine.data === undefined,
-    ownAttendance: own.data,
-    ownUnanswered: own.data === undefined,
-    start: card.start_time,
-    end: card.end_time,
-    opensMinutes: card.check_in_opens_minutes,
-    now,
-  });
 }

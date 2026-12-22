@@ -94,6 +94,7 @@ vi.mock("@repo/hooks", async () => ({
 }));
 
 import { createFrappClient } from "@repo/api-sdk";
+import { accessHoldFor } from "@repo/hooks/access-hold";
 import {
   memberHashHue,
   type MemberAvatarPaint,
@@ -219,6 +220,14 @@ describe("FrappProvider — API token (#3907)", () => {
     const [config] = vi.mocked(createFrappClient).mock.calls.at(-1)!;
     await expect(config.getAuthToken?.()).resolves.toBe("fresh");
     expect(getSession).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("FrappProvider — the access hold (#8691)", () => {
+  it("holds the client's requests while the access check is out", () => {
+    renderAt("chapter-a");
+    const [config] = vi.mocked(createFrappClient).mock.calls.at(-1)!;
+    expect(config.holdFor).toBe(accessHoldFor);
   });
 });
 

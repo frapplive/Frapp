@@ -88,7 +88,7 @@ export const JOIN_WORDS = {
    * The Terms line under the buttons, in pieces so each app links "Terms" and
    * "Privacy Policy" (Paul, 2026-12-12, card 330: "By continuing, you agree
    * to…"). Pressing a button above it is the acceptance (`joinRedeemBody`).
-   * The age tail is kept from the approved line (`termsLine`, #5625, #5627):
+   * The age tail is kept from the approved line (#5625, #5627):
    * the acceptance it sends covers the Terms' Eligibility section.
    */
   terms: {

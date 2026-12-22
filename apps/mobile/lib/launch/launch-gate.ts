@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 /**
  * When the launch logo lifts (#5449, `spec/ui/mobile/navigation.md` § Launch).
@@ -160,22 +160,6 @@ export const launchGate: LaunchGate = createLaunchGate({
 /** Why the gate lifted, or null while the logo still covers the screen. */
 export function useLaunchLifted(gate: LaunchGate = launchGate): LaunchLift | null {
   return useSyncExternalStore(gate.subscribe, gate.lifted, gate.lifted);
-}
-
-/**
- * Reports a screen's ready flag to the gate: `null` while the screen isn't
- * focused. `ScreenReady` calls it, so every screen that times its full display
- * holds the logo the same way.
- */
-export function useLaunchReport(
-  ready: boolean | null,
-  gate: LaunchGate = launchGate,
-): void {
-  const [key] = useState<object>(() => ({}));
-  useEffect(() => {
-    gate.report(key, ready);
-  }, [gate, key, ready]);
-  useEffect(() => () => gate.report(key, null), [gate, key]);
 }
 
 /** Keeps the logo up while `active` is true. */

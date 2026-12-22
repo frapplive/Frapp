@@ -41,6 +41,7 @@ import {
 import { getRealtimeClient } from "@/lib/realtime/supabase-realtime";
 import { useChannelDraft } from "./use-channel-draft";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
+import { accessHold } from "@repo/hooks/access-hold";
 import { useToast } from "@/lib/hooks/use-toast";
 import { AnalyticsContext } from "@/lib/providers/analytics-provider";
 import {
@@ -453,6 +454,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       queryClient,
       apiClient,
       supabase,
+      holdDirectWrite: accessHold,
       userId,
       toast,
       track: track ?? undefined,

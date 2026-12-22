@@ -227,9 +227,6 @@ export const INTEREST_FORM_REFUSAL = {
   noReferrer: "interest_form.referrer.gone",
 } as const;
 
-export type InterestFormRefusalCode =
-  (typeof INTEREST_FORM_REFUSAL)[keyof typeof INTEREST_FORM_REFUSAL];
-
 /** The public page's words. PNM-facing copy says "recruitment" (§ Words). */
 export const INTEREST_FORM_COPY = {
   closedTitle: "Recruitment isn't open",

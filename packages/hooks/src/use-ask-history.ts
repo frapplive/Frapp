@@ -12,8 +12,6 @@ import { ASK_HISTORY_COPY } from "@repo/validation";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
-export type AskConversationSummary =
-  components["schemas"]["AskConversationSummaryDto"];
 /** One row of History: the chat, its count of questions, what it made. */
 export type AskConversationRow =
   components["schemas"]["AskConversationListItemDto"];

@@ -24,10 +24,15 @@ import { myPermissionsQueryKey } from "./use-user";
 export type CreateRoleBody = components["schemas"]["CreateRoleDto"];
 export type UpdateRoleBody = components["schemas"]["UpdateRoleDto"];
 
+/** The key `useRoles` reads. */
+export function rolesQueryKey(chapterId: string | null) {
+  return ["roles", chapterId] as const;
+}
+
 /** The read useRoles makes, for a screen that loads it ahead (#7605). */
 export function rolesQuery(client: FrappClient, chapterId: string | null) {
   return queryOptions({
-    queryKey: ["roles", chapterId],
+    queryKey: rolesQueryKey(chapterId),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/roles", { signal });
       if (error) throw error;

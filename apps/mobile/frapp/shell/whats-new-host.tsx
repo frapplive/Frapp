@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
+import { useGateOpen } from "@repo/hooks/kept-gate";
 import {
   WHATS_NEW_HOST_WORDS,
   formatReleaseNoteDate,
@@ -27,8 +28,9 @@ export { WHATS_NEW_OPEN_DELAY_MS } from "@/lib/whats-new-decision";
  * the account's own record (#4043), so a tester who moves between the two
  * apps is shown an entry once.
  *
- * The layout mounts it inside the gate (`AppGate`), so nothing is decided
- * until the account may see the app.
+ * The layout mounts it inside the gate (`AppGate`), and it waits for the
+ * gate to open (`useGateOpen`), so nothing is decided until the account may
+ * see the app.
  *
  * Drawn as the system's sheet, with web's words (`WHATS_NEW_HOST_WORDS`):
  * the first few changes under their dates, the phone's own and the latest
@@ -37,6 +39,10 @@ export { WHATS_NEW_OPEN_DELAY_MS } from "@/lib/whats-new-decision";
  * drag down, Android's back or a screen reader's escape.
  */
 export function WhatsNewHost() {
+  return useGateOpen() ? <WhatsNew /> : null;
+}
+
+function WhatsNew() {
   const router = useRouter();
   const fresh = useFreshReleaseLines();
   const { shown, presented, close } = useWhatsNewDecision();

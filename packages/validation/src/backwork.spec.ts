@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  ASSIGNMENT_TYPES,
-  BACKWORK_TYPE_COLOR,
   backworkCourseCode,
   backworkFileTitle,
   backworkTerm,
@@ -41,13 +39,5 @@ describe("how a backwork file is named (#5209)", () => {
     expect(backworkCourseCode("15", "151")).toBe("15 151");
     expect(backworkTerm({ semester: "Fall", year: 2025 })).toBe("Fall 2025");
     expect(backworkTerm({ semester: null, year: null })).toBeNull();
-  });
-});
-
-describe("backwork type tags (#5580)", () => {
-  it("give every assignment type its own colour", () => {
-    const colors = ASSIGNMENT_TYPES.map((type) => BACKWORK_TYPE_COLOR[type]);
-    expect(colors.every(Boolean)).toBe(true);
-    expect(new Set(colors).size).toBe(ASSIGNMENT_TYPES.length);
   });
 });

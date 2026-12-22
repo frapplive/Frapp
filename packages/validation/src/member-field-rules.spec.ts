@@ -7,7 +7,6 @@ import {
   createFieldBody,
   EMPTY_FIELD_DRAFT,
   moveChoice,
-  moveFieldPatches,
   newFieldBlocker,
   parseMaxLength,
   withChoices,
@@ -74,20 +73,6 @@ describe("a new member field (#6029)", () => {
 });
 
 describe("moving and editing fields", () => {
-  const fields = [
-    { id: "a", sort: 0 },
-    { id: "b", sort: 0 },
-    { id: "c", sort: 0 },
-  ];
-
-  it("writes the sorts a move needs, and nothing at an end", () => {
-    expect(moveFieldPatches(fields, "c", -1)).toEqual([
-      { id: "c", sort: 1 },
-      { id: "b", sort: 2 },
-    ]);
-    expect(moveFieldPatches(fields, "a", -1)).toEqual([]);
-  });
-
   it("adds, refuses a repeat of, and moves an option", () => {
     expect(addChoice(["S"], " M ")).toEqual(["S", "M"]);
     expect(addChoice(["S"], "s")).toEqual(["S"]);

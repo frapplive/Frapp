@@ -4,13 +4,13 @@ import {
   useMyChatTimeout,
   useOwnAvatarTint,
 } from "@repo/hooks";
+import { useShellLook } from "@repo/hooks/shell-look";
 import { useChatTabCounts, useDueTaskCount } from "@repo/hooks/tab-counts";
 import { TAB_COUNT_WORDS } from "@repo/validation";
 import { Face } from "../ui/face";
 import { GlassTabBar, type Tab } from "../ui/glass-tab-bar";
 import { PlusSheet } from "./plus-sheet";
 import { TAB_KEYS, TABS, type TabKey } from "./places";
-import { useShellAccess } from "./use-shell-access";
 import { useShellNav } from "./use-shell-nav";
 
 /**
@@ -37,7 +37,8 @@ export function ShellTabBar({
   onTab: (key: TabKey) => void;
 }) {
   const open = useShellNav();
-  const { places } = useShellAccess();
+  // As this phone last saw them until the live answers land (#8691).
+  const { places } = useShellLook();
   const [plus, setPlus] = useState(false);
   const user = useCurrentUser().data as
     | { id?: string; display_name?: string | null; avatar_url?: string | null }

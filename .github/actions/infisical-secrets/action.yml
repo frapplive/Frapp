@@ -65,34 +65,6 @@ inputs:
       `warn` keeps the preflight advisory at both sites.
     required: false
     default: error
-  preserve-nonempty:
-    description: >
-      Comma-separated env names. After this injection, any of those names that
-      are empty are restored to the values they had immediately before it.
-
-      Only the production backup jobs pass this, and only on the `prod`
-      inject: Infisical `prod` documents BACKUP_S3_* as leave-empty, and the
-      secrets-action exports empty keys as empty GITHUB_ENV values, which
-      would wipe the staging destination injected in the previous step.
-      Non-empty prod values still win (the separate-bucket target). The
-      helper never prints the values. Pinned by
-      `scripts/ci/__tests__/infisical-secrets-action.test.mjs`.
-    required: false
-    default: ""
-  export-file:
-    description: >
-      Empty (the default): inject into the job environment, as every other call
-      site does. Set to a path under the workspace, starting with a slash: write
-      the environment's secrets to that file instead, and touch no job variable.
-
-      Only production's deploy job passes it, for Infisical `staging`, whose
-      offsite backup destination (the four BACKUP_S3 names) production's
-      pre-migration backup needs (_deploy.yml, #7639). Injected into the job,
-      staging's whole store would reach production's builds. The step after
-      the call keeps those four names, masks them and deletes the file. The
-      file is written unmasked: nothing may print it.
-    required: false
-    default: ""
 
 runs:
   using: composite
@@ -157,13 +129,7 @@ runs:
     #
     # `include-imports: true` is not a default -- it was written at every original
     # call site and is kept here for all of them.
-    - name: Snapshot env names this injection must not blank
-      if: ${{ inputs.preserve-nonempty != '' }}
-      shell: bash
-      env:
-        PRESERVE_NONEMPTY: ${{ inputs.preserve-nonempty }}
-      run: bash "$GITHUB_ACTION_PATH/preserve-nonempty-env.sh" snapshot
-
+    #
     # Pinned to a commit, not the tag (#2647): this step receives the machine
     # identity and exports every secret of the environment it logs into, `prod`
     # included, and a tag its publisher re-points would run new code with them
@@ -188,12 +154,3 @@ runs:
         env-slug: ${{ inputs.env-slug }}
         secret-path: "/"
         include-imports: true
-        export-type: ${{ inputs.export-file != '' && 'file' || 'env' }}
-        file-output-path: ${{ inputs.export-file != '' && inputs.export-file || '/.env' }}
-
-    - name: Restore snapshotted env names this injection left empty
-      if: ${{ inputs.preserve-nonempty != '' }}
-      shell: bash
-      env:
-        PRESERVE_NONEMPTY: ${{ inputs.preserve-nonempty }}
-      run: bash "$GITHUB_ACTION_PATH/preserve-nonempty-env.sh" restore

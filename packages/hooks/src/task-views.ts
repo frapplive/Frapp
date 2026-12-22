@@ -48,15 +48,6 @@ export const TASK_DUE_BUCKET_LABELS: Record<TaskDueBucket, string> = {
   earlier: "Earlier",
 };
 
-/** The Due filter's choices, in order; `earlier` is never one. */
-export const TASK_DUE_FILTERS: readonly Exclude<TaskDueBucket, "earlier">[] = [
-  "overdue",
-  "today",
-  "week",
-  "later",
-  "none",
-];
-
 export function taskDueBucket(
   task: {
     due_date: string | null | undefined;
@@ -93,7 +84,6 @@ export function taskDueBucket(
   if (days === 0) return "today";
   return days < THIS_WEEK_DAYS ? "week" : "later";
 }
-
 
 /**
  * Order inside a group: overdue first, then by due day, then by time within

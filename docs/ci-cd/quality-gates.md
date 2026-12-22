@@ -55,7 +55,7 @@ A new screen is walked only once you add it to the lists in `tests/visual/app-wa
 
 ## The emulator walk
 
-[`mobile-emulator-proof.yml`](../../.github/workflows/mobile-emulator-proof.yml) signs in, opens channels and sends a message in the phone app on an Android emulator. Deploy production runs it for the commit it ships, and no phone update goes out unless it passed: [`mobile.md` § 6.7](../ops/deployment/mobile.md#67-ota-updates) says what to do when it didn't.
+[`mobile-emulator-proof.yml`](../../.github/workflows/mobile-emulator-proof.yml) signs in, opens channels and sends a message and two photos in the phone app on an Android emulator, then checks the server has them. Deploy production runs it for the commit it ships, and no phone update goes out unless it passed: [`mobile.md` § 6.7](../ops/deployment/mobile.md#67-ota-updates) says what to do when it didn't.
 
 It doesn't run on phone pull requests (Paul, 2026-12-22, #8687). There it was advisory, on its way to becoming a required check. From 2026-12-18 to 2026-12-22 it made 177 walks in 98 machine-hours; 18 were red, none for a bug that nothing else saw. Its one real catch, [#8168](https://github.com/frapplive/Frapp/issues/8168), merged anyway. So a phone change that moves what the walk taps is found only at the next update, unless its author walks the branch by hand ([`testing.md`](../mobile/testing.md#the-emulator-proof-on-githubs-runners-8066)).
 

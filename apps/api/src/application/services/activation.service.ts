@@ -37,6 +37,14 @@ import { reportCaughtFailure } from '../../infrastructure/observability/report-c
 export class ActivationService {
   private readonly logger = new Logger(ActivationService.name);
 
+  /**
+   * The `chapter:milestone` pairs this process knows are recorded. A milestone
+   * is reached once and its row never goes away, so asking again only costs a
+   * database write: a chapter's every message used to make one. Another
+   * instance asks once for itself; the table's unique key still decides.
+   */
+  private readonly recorded = new Set<string>();
+
   constructor(
     @Inject(ACTIVATION_MILESTONE_REPOSITORY)
     private readonly milestones: IActivationMilestoneRepository,
@@ -59,8 +67,11 @@ export class ActivationService {
     milestone: ActivationMilestone,
     properties?: AnalyticsProperties,
   ): Promise<boolean> {
+    const pair = `${chapterId}:${milestone}`;
+    if (this.recorded.has(pair)) return false;
     try {
       const isFirst = await this.milestones.recordFirst(chapterId, milestone);
+      this.recorded.add(pair);
       if (!isFirst) return false;
 
       // Only first occurrences are emitted, so the provider sees at most one

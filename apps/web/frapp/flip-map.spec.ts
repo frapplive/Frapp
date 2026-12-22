@@ -7,7 +7,6 @@ import {
   prepareDestination,
 } from "next/dist/shared/lib/router/utils/prepare-destination";
 import { GOOGLE_CALENDAR_RETURN_PARAMS } from "@repo/hooks";
-import { FOUND_PATH } from "@repo/hooks/founding";
 import {
   studyZoneOutlineAddress,
   studyZonesAddress,
@@ -22,9 +21,7 @@ import {
   settingsPageById,
   settingsPagePath,
 } from "@repo/hooks/settings-pages";
-import { CHAT_DETAILS_PANE } from "@repo/validation/web-addresses";
 import nextConfig from "../next.config.js";
-import { CREATE_CHAPTER_PATH } from "@/lib/auth/join-visit";
 import { rootTarget } from "@/lib/auth/root-redirect";
 import { answeredHere } from "@/lib/release-ring.js";
 import {
@@ -46,7 +43,7 @@ import {
   BACKWORK_VIEW_PATH,
 } from "./resources/backwork/backwork-paths";
 import { MINUTES_PATH, NEW_MINUTES_PATH } from "./resources/resource-paths";
-import { HOME_PATH, NO_ACCESS_PATH, SIGN_IN_PATH } from "./routes";
+import { HOME_PATH } from "./routes";
 import { profilePath } from "./shell/pages";
 import { NEW_TASK_INTENT, calendarPostingPath } from "./tasks/task-paths";
 
@@ -448,16 +445,6 @@ describe("the map's addresses match the modules that spell them", () => {
     expect(by("/meetings")["new=1"]).toBe(NEW_MINUTES_PATH);
   });
 
-  it("writes Chat's moves as their constants spell them", () => {
-    const chat = by("/chat");
-    expect(`/chat?${Object.keys(chat)[1]}`).toBe(CREATE_CHAPTER_PATH);
-    expect(chat["setup=chapter"]).toBe(FOUND_PATH);
-    expect(by("/settings").channel).toBe(
-      `/chat?channel=:channel&pane=${CHAT_DETAILS_PANE}`,
-    );
-    expect(by("/chat-admin").channel).toBe(by("/settings").channel);
-  });
-
   it("returns an outside sign-in to the Settings pages that finish it", () => {
     expect(PREFERENCES_RETURNS).toEqual({
       apps: settingsPagePath(settingsPageById("linked-apps")),
@@ -465,12 +452,4 @@ describe("the map's addresses match the modules that spell them", () => {
     });
   });
 
-  it("sends sign-up to sign-in, and No access to the app's first page", () => {
-    expect(AUTH_FLIP_MAP["/sign-up"]).toEqual(
-      expect.objectContaining({ kind: "redirect", to: SIGN_IN_PATH }),
-    );
-    expect(AUTH_FLIP_MAP[NO_ACCESS_PATH]).toEqual(
-      expect.objectContaining({ kind: "redirect", to: HOME_PATH }),
-    );
-  });
 });

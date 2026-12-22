@@ -30,6 +30,10 @@ const state = vi.hoisted(() => ({
   tasks: [] as Record<string, unknown>[],
 }));
 
+vi.mock("@repo/hooks/shell-look", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useShellLook: () => ({ access: { permissions: [] } }),
+}));
 vi.mock("@repo/hooks/use-task-nudges", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-task-nudges")>()),
   useNudgeTask: () => ({ mutate: state.nudge, isPending: false }),

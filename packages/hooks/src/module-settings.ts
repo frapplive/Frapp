@@ -136,34 +136,6 @@ export function goalMetricOfPage(
 }
 
 /**
- * A Goals row's value: "No goal", "120 points", "4 hours a week", and how many
- * roles are held to a different goal ("20 hours, 2 roles differ"). Hours are
- * stored as minutes and shown in whole hours, as the goal form types them.
- */
-export function goalSummary(
-  metric: GoalMetric,
-  goal: { everyone: number | null; roles: readonly unknown[] } | undefined,
-): string {
-  const differ = goal?.roles.length ?? 0;
-  const unit = GOAL_UNIT[metric];
-  const base =
-    goal?.everyone == null
-      ? "No goal"
-      : (() => {
-          const amount = Math.round(goal.everyone / unit.per);
-          return `${amount.toLocaleString("en-US")} ${amount === 1 ? unit.one : unit.many}`;
-        })();
-  if (differ === 0) return base;
-  return `${base}, ${differ} ${differ === 1 ? "role differs" : "roles differ"}`;
-}
-
-/** "6 stages", "1 tag", "None": a count row's value. */
-export function countSummary(count: number, one: string, many: string): string {
-  if (count === 0) return "None";
-  return `${count.toLocaleString("en-US")} ${count === 1 ? one : many}`;
-}
-
-/**
  * The modules that have a page in Chapter settings (#4073), in rail order,
  * on web and the phone alike (#6030): web's rail and the phone's Modules group
  * list the same rows in the same order and words.
@@ -301,18 +273,6 @@ const MODULE_SETTINGS_BY_KEY: ReadonlyMap<string, ModuleSettings> = new Map(
 
 export function moduleSettingsFor(key: string): ModuleSettings | undefined {
   return MODULE_SETTINGS_BY_KEY.get(key);
-}
-
-export function isModuleSettingsTab(tab: string): boolean {
-  return MODULE_SETTINGS_BY_KEY.has(tab);
-}
-
-/**
- * Modules with a page this release. A module that is off for every chapter in
- * the beta (`BETA_OFF_MODULES`) has none.
- */
-export function shownModuleSettings(): readonly ModuleSettings[] {
-  return MODULE_SETTINGS.filter((module) => !isBetaOffModule(module.key));
 }
 
 /**

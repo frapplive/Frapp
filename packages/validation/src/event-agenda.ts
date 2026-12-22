@@ -665,49 +665,6 @@ export const AGENDA_STALE_COPY =
 export const AGENDA_NEW_BUSINESS_EMPTY_COPY =
   "Items raised at the meeting go here";
 
-/** Why an agenda's checkboxes wait, said where they are. */
-export const AGENDA_CHECK_OFF_LOCKED_COPY =
-  "Items can be checked off once the meeting starts.";
-
-/**
- * The list with the entry at `from` moved to `to`, as a drag drops it. An
- * index off either end returns the list unchanged.
- */
-export function reorderEventEntry<T>(
-  items: readonly T[],
-  from: number,
-  to: number,
-): T[] {
-  if (
-    from < 0 ||
-    from >= items.length ||
-    to < 0 ||
-    to >= items.length ||
-    from === to
-  ) {
-    return [...items];
-  }
-  const next = [...items];
-  next.splice(to, 0, ...next.splice(from, 1));
-  return next;
-}
-
-/**
- * The agenda with the line still in its add field put on the end, when it
- * would be taken: a form's Create sends what was typed even if Return was
- * never pressed (both apps' New event Agenda row). A line the list would
- * refuse (too long, or a full list) is left out, as the field leaves it.
- */
-export function agendaWithPending(
-  agenda: readonly EventAgendaItem[],
-  pending: string,
-  newId: () => string,
-): EventAgendaItem[] {
-  const text = normalizeAgendaText(pending);
-  if (!text || agendaProblem([...agenda, { text }])) return [...agenda];
-  return [...agenda, { id: newId(), text, done: false }];
-}
-
 /**
  * The fields of an agenda item this build reads ({@link readEventAgenda}),
  * tied to {@link EventAgendaItem} so a field added there can't be missed

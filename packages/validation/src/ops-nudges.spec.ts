@@ -1,9 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  isOpsNudgeModuleKey,
-  OPS_NUDGE_MODULES,
-  selectOpsNudge,
-} from "./ops-nudges";
+import { OPS_NUDGE_MODULES } from "./ops-nudges";
 
 // These pin the nudge rule itself, so the beta list is emptied: `dues` leads
 // the priority order and would otherwise never be offered while it is beta-off.
@@ -72,82 +68,5 @@ describe("OPS_NUDGE_MODULES", () => {
     for (const module of OPS_NUDGE_MODULES) {
       expect(module).not.toHaveProperty("label");
     }
-  });
-});
-
-describe("isOpsNudgeModuleKey", () => {
-  it("accepts the catalog's keys", () => {
-    expect(isOpsNudgeModuleKey("dues")).toBe(true);
-    expect(isOpsNudgeModuleKey("points")).toBe(true);
-  });
-
-  // `members.dismissed_ops_nudges` is an unconstrained `text[]`, so this guard
-  // is the only thing standing between a client and a permanent junk entry.
-  it("rejects anything else, including other real module keys", () => {
-    expect(isOpsNudgeModuleKey("hours")).toBe(false);
-    expect(isOpsNudgeModuleKey("chat")).toBe(false);
-    expect(isOpsNudgeModuleKey("")).toBe(false);
-    expect(isOpsNudgeModuleKey(null)).toBe(false);
-    expect(isOpsNudgeModuleKey(undefined)).toBe(false);
-    expect(isOpsNudgeModuleKey(42)).toBe(false);
-  });
-});
-
-describe("selectOpsNudge", () => {
-  it("offers the highest-priority disabled module", () => {
-    expect(selectOpsNudge({ dues: false, points: false })?.key).toBe("dues");
-    expect(selectOpsNudge({ tasks: false, points: false })?.key).toBe("tasks");
-  });
-
-  // The whole point of the priority order: never two at once.
-  it("returns one module even when all four are disabled", () => {
-    const nudge = selectOpsNudge({
-      dues: false,
-      events: false,
-      tasks: false,
-      points: false,
-    });
-    expect(nudge?.key).toBe("dues");
-  });
-
-  it("skips a dismissed module and offers the next one down", () => {
-    expect(selectOpsNudge({ dues: false, events: false }, ["dues"])?.key).toBe(
-      "events",
-    );
-    expect(
-      selectOpsNudge({ dues: false, events: false }, ["dues", "events"]),
-    ).toBeNull();
-  });
-
-  // The load-bearing one. `enabled_modules[key] !== false` is the repo-wide
-  // "enabled unless explicitly false" contract that `isModuleEnabled`, the
-  // sidebar gate and Settings → Modules all read. Writing this predicate as
-  // `!enabledModules[key]` — the obvious-looking version — would nudge every
-  // chapter whose map simply has no entry for a module, which is every chapter
-  // that never customised its archetype.
-  it("treats a missing key as enabled, not as disabled", () => {
-    expect(selectOpsNudge({})).toBeNull();
-    expect(selectOpsNudge({ dues: true, events: true })).toBeNull();
-    // Explicitly false is the only thing that qualifies.
-    expect(selectOpsNudge({ dues: false })?.key).toBe("dues");
-  });
-
-  // A module the catalog does not nudge for must not become a nudge just by
-  // being off — `hours`, `polls`, `rush` and the rest are all switchable.
-  it("ignores disabled modules that have no nudge", () => {
-    expect(
-      selectOpsNudge({ hours: false, polls: false, rush: false }),
-    ).toBeNull();
-  });
-
-  // Config in flight. Returning a nudge here would flash a card in and out on
-  // every chat mount while `useOrgConfig` resolves.
-  it("returns null while the chapter config is unresolved", () => {
-    expect(selectOpsNudge(undefined)).toBeNull();
-    expect(selectOpsNudge(undefined, ["dues"])).toBeNull();
-  });
-
-  it("defaults the dismissed list, so an older server's absent field is safe", () => {
-    expect(selectOpsNudge({ dues: false })?.key).toBe("dues");
   });
 });

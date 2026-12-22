@@ -5,7 +5,7 @@ import { exportFileName, rowsToCsv } from "@repo/formatting";
 /**
  * Hands rows to the system share sheet as a `.csv` file (#3926 step 4): the
  * phone's Export for a form's responses and a sign-up's list, where the web
- * dashboard downloads the same rows (`downloadCsv`). From the sheet a member
+ * dashboard downloads the same rows. From the sheet a member
  * saves it to Files, sends it in Mail or Messages, or opens it in Sheets or
  * Numbers.
  *

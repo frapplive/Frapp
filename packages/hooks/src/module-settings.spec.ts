@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   ONLY_THE_PRESIDENT,
-  countSummary,
   goalMetricOfPage,
   goalPageId,
   goalPerUnit,
-  goalSummary,
   goalToStored,
   goalToTyped,
   goalTypedMax,
@@ -91,32 +89,6 @@ describe("module settings rows", () => {
     expect(
       whoCanSummary(["Exec board", "Officers", "Members", "Pledges"]),
     ).toBe("Exec board, Officers and 2 more");
-  });
-
-  it("says a goal in the unit it's typed in, and how many roles differ", () => {
-    expect(goalSummary("points", undefined)).toBe("No goal");
-    expect(goalSummary("points", { everyone: null, roles: [] })).toBe(
-      "No goal",
-    );
-    expect(goalSummary("points", { everyone: 1, roles: [] })).toBe("1 point");
-    expect(goalSummary("points", { everyone: 1200, roles: [{}] })).toBe(
-      "1,200 points, 1 role differs",
-    );
-    expect(goalSummary("service", { everyone: 1200, roles: [{}, {}] })).toBe(
-      "20 hours, 2 roles differ",
-    );
-    expect(goalSummary("study", { everyone: 240, roles: [] })).toBe(
-      "4 hours a week",
-    );
-    expect(goalSummary("study", { everyone: 60, roles: [] })).toBe(
-      "1 hour a week",
-    );
-  });
-
-  it("counts a list, or says None", () => {
-    expect(countSummary(0, "tag", "tags")).toBe("None");
-    expect(countSummary(1, "tag", "tags")).toBe("1 tag");
-    expect(countSummary(6, "stage", "stages")).toBe("6 stages");
   });
 });
 

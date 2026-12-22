@@ -22,9 +22,8 @@ inputs:
       Three things hang off it — the expected SUPABASE_PROJECT_REF is looked up
       in `.github/environments.json` and asserted against the injected one, the
       dump lands under this prefix in the bucket, and the retention prune is
-      scoped to the same prefix. The assertion is the load-bearing part: a
-      production job injects TWO Infisical environments (see db-backup.yml), and
-      this is what proves the project actually linked is the one the job claims.
+      scoped to the same prefix. The assertion is the load-bearing part: it
+      proves the project actually linked is the one the job claims.
     required: true
 
 runs:
@@ -32,9 +31,8 @@ runs:
   steps:
     # Checked BEFORE the dump so an unconfigured destination fails in seconds
     # rather than after several minutes of pg_dump, and the project ref is
-    # asserted against `.github/environments.json` BEFORE anything links: a
-    # production job injects TWO Infisical environments (see db-backup.yml), and
-    # this is what proves the project linked is the one the job claims. A
+    # asserted against `.github/environments.json` BEFORE anything links: this
+    # is what proves the project linked is the one the job claims. A
     # backup job that goes green without writing a backup anywhere is the
     # precise illusion #852 exists to destroy. scripts/ci/db-offsite-backup.sh
     # holds the sequence, which the deploy's pre-migration backup runs too (#7639).

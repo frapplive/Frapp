@@ -10,6 +10,7 @@ import {
   compareLatestFirst,
   orderConversations,
   countsLookUnread,
+  filtersWait,
   foldAllWrites,
   foldSectionLabel,
   quietsPlainUnread,
@@ -82,6 +83,24 @@ const layout = (result: ReturnType<typeof arrange>) =>
     (s) =>
       `${s.key}${s.collapsed ? " (folded)" : ""}: ${s.rows.map((r) => r.id).join(", ")}`,
   );
+
+describe("filtersWait", () => {
+  const out = { isPending: true };
+  const landed = { isPending: false };
+
+  it("waits only for what a filter that is on reads", () => {
+    const unreadOnly = { unreadOnly: true, hideMuted: false };
+    const hideMuted = { unreadOnly: false, hideMuted: true };
+    const none = { unreadOnly: false, hideMuted: false };
+    expect(filtersWait(unreadOnly, { counts: out, levels: landed })).toBe(true);
+    expect(filtersWait(unreadOnly, { counts: landed, levels: out })).toBe(
+      false,
+    );
+    expect(filtersWait(hideMuted, { counts: landed, levels: out })).toBe(true);
+    expect(filtersWait(hideMuted, { counts: out, levels: landed })).toBe(false);
+    expect(filtersWait(none, { counts: out, levels: out })).toBe(false);
+  });
+});
 
 describe("arrangeChannelSidebar", () => {
   describe("sort", () => {

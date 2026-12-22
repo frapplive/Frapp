@@ -9,6 +9,7 @@ import {
   FrappClientProvider,
   PermissionPreviewProvider,
 } from "@repo/hooks";
+import { accessHoldFor } from "@repo/hooks/access-hold";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { desktopClientVersion } from "@/lib/desktop/client-version";
 import {
@@ -62,8 +63,8 @@ keepChatBackgroundsInThisBrowser();
  *
  * Kept form drafts (`@repo/hooks/kept-drafts`) are dropped here too.
  *
- * So is the shell cache (`lib/shell-cache/`, #5049): the last roster,
- * permissions, chapter head, events list, Activity's own lists (#6131) and
+ * So is the shell cache (`lib/shell-cache/`, #5049): the last answers the
+ * shell and the Calendar draw from (`KEPT_SHELL_PARTS` in `@repo/hooks`) and
  * the member's own name and photo, kept per auth uid and chapter so a revisit
  * paints them first. Like the first chunk, keying is the boundary
  * and this clear is hygiene; unlike it, the clear is synchronous.
@@ -151,6 +152,9 @@ export function FrappProvider({
       // Every failed call is recorded beside the presses that led to it
       // (#8313): its route pattern, status and error code, never its data.
       onFailedRequest: recordFailedRequest,
+      // While a saved copy is drawn and the access check is out, only the
+      // check's own reads go (#8691).
+      holdFor: accessHoldFor,
     });
     // "View as a role" (#4072) is for looking: while it runs, a write the
     // officer starts is answered here with a refusal the error map words

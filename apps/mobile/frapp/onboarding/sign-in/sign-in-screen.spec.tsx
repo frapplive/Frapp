@@ -29,10 +29,7 @@ vi.mock("@/lib/auth-session", () => ({
 // The crest is a bundled PNG, which only Metro can load.
 vi.mock("../../chat/system-avatar", () => ({ systemAvatar: () => 1 }));
 
-import {
-  EMAIL_CODE_COPY,
-  OAUTH_MEMBERSHIP_HINT,
-} from "@repo/hooks/auth-error-copy";
+import { EMAIL_CODE_COPY } from "@repo/hooks/auth-error-copy";
 import { SIGN_IN_WORDS } from "@repo/hooks/sign-in";
 import { FIRST_SCREEN_SCENE, JOIN_WORDS } from "@repo/validation";
 import {
@@ -129,7 +126,6 @@ describe("the phone's sign-in", () => {
       tree!.root.findAll((node) => node.props.accessibilityRole === "header"),
     ).toHaveLength(0);
     expect(words).not.toMatch(/joining a chapter|paste/i);
-    expect(words).not.toContain(OAUTH_MEMBERSHIP_HINT);
     expect(words).not.toMatch(/old phone/i);
   });
 

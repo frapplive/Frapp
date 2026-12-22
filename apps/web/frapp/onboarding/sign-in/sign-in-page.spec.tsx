@@ -7,14 +7,10 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  EMAIL_CODE_COPY,
-  OAUTH_MEMBERSHIP_HINT,
-} from "@repo/hooks/auth-error-copy";
+import { EMAIL_CODE_COPY } from "@repo/hooks/auth-error-copy";
 import { SIGN_IN_WORDS } from "@repo/hooks/sign-in";
 import {
   FIRST_SCREEN_SCENE,
-  INVITE_PASTE_COPY,
   JOIN_WORDS,
 } from "@repo/validation";
 
@@ -108,9 +104,8 @@ describe("SignInPage", () => {
     ]);
     // Password sign-up is gone (Paul, 2026-12-17, #6460).
     expect(screen.queryByText(/with a password/i)).toBeNull();
-    // No paste row and no university note (Paul, 2026-12-18).
-    expect(screen.queryByText(OAUTH_MEMBERSHIP_HINT)).toBeNull();
-    expect(screen.queryByText(INVITE_PASTE_COPY.title)).toBeNull();
+    // No paste row (Paul, 2026-12-18).
+    expect(screen.queryByText(/paste/i)).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.getByRole("link", { name: "Terms" })).toBeInTheDocument();
     expect(screen.queryByText(/old phone/i)).toBeNull();

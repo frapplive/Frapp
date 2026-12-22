@@ -868,6 +868,20 @@ export interface Database {
         }[];
       };
       /**
+       * `20261222155801`. Marks read the chat notifications a channel read, or
+       * with `p_thread_root_id` a thread read, covers.
+       */
+      clear_chat_channel_notifications: {
+        Args: {
+          p_chapter_id: string;
+          p_user_id: string;
+          p_channel_id: string;
+          p_read_through: string;
+          p_thread_root_id?: string | null;
+        };
+        Returns: undefined;
+      };
+      /**
        * `20261125005308` (#5977). Checks a code typed on an interest form and,
        * on a match, stores the hash of the proof the submission spends.
        */
@@ -1494,6 +1508,33 @@ export interface Database {
           signed_in_at: string | null;
           last_seen_at: string | null;
         }[];
+      };
+      /**
+       * `20261222155801`. Stamps the member's read receipt and clears the chat
+       * notifications the read covers, with the counts it replaced when asked.
+       * Only a failed receipt is an error; the other two come back as text.
+       * Checks no access: the service authorizes the channel first.
+       */
+      mark_channel_read: {
+        Args: {
+          p_chapter_id: string;
+          p_user_id: string;
+          p_channel_id: string;
+          p_read_at: string;
+          p_with_previous?: boolean;
+        };
+        Returns: {
+          receipt: ChannelReadReceipt;
+          previous: {
+            channel_id: string;
+            unread_count: number;
+            mention_count: number;
+            last_read_at: string | null;
+            first_unread_at: string | null;
+          } | null;
+          previous_error: string | null;
+          clear_error: string | null;
+        };
       };
       /**
        * `20261202135954` (#6449). "Mark all here": `set_event_attendance_mark`

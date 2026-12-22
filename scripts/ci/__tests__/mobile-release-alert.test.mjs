@@ -123,7 +123,7 @@ test("an update the walk stopped emails the owner with what to do, and the next 
   const stopped = classify(PRODUCTION_MOBILE_CONFIG, needsOf({ "mobile-plan": "success", walk: "failure", mobile: "skipped", ota: "skipped" }), "update");
   assert.deepEqual([stopped.verdict, stopped.failed], ["failed", ["walk"]]);
   const body = buildIssueBody(PRODUCTION_MOBILE_CONFIG, stopped);
-  assert.match(body, /`walk`: could not open the shipped app on an Android emulator, sign in and send a message, so this run gives no phone an update\./);
+  assert.match(body, /`walk`: could not open the shipped app on an Android emulator, sign in and send a message and two photos, so this run gives no phone an update\./);
   assert.match(body, /Re-run failed jobs/);
   const green = needsOf({ "mobile-plan": "success", walk: "success", mobile: "skipped", ota: "success" });
   assert.equal(classify(PRODUCTION_MOBILE_CONFIG, green, "update").verdict, "recovered");

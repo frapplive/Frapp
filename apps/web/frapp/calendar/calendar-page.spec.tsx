@@ -69,6 +69,10 @@ const state = vi.hoisted(() => ({
     vi.fn<(vars: unknown, options: { onSuccess: () => void }) => void>(),
 }));
 
+vi.mock("@repo/hooks/shell-look", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useShellLook: () => ({ access: { permissions: state.permissions } }),
+}));
 vi.mock("@repo/hooks/use-task-nudges", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-task-nudges")>()),
   useNudgeTask: () => ({ mutate: state.nudge, isPending: false }),
@@ -312,6 +316,16 @@ function draw() {
 }
 
 describe("Schedule", () => {
+  it("says today is empty only once the tasks are read", () => {
+    const none = { events: [], tasks: [], birthdays: [] };
+    state.data = calendar({}, { ...none, tasksLoading: true });
+    const drawn = draw();
+    expect(screen.queryByText("Nothing on today.")).toBeNull();
+    state.data = calendar({}, none);
+    drawn.rerender(<CalendarPage />);
+    expect(screen.getByText("Nothing on today.")).toBeTruthy();
+  });
+
   it("opens on Today with its tasks, the overdue row, and Mine's events", () => {
     draw();
     expect(

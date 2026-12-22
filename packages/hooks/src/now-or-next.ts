@@ -7,10 +7,16 @@ import {
   formatTimeOfDay,
   parseInstant,
 } from "@repo/formatting";
-import { CHANNELS_HOME_WORDS } from "@repo/validation";
+import {
+  CHANNELS_HOME_WORDS,
+  eventOnAt,
+  eventTimingFieldsOf,
+} from "@repo/validation";
+import { records } from "./narrow";
 import { formatEventTime, selectNextEvent } from "./up-next";
 import { useEvents } from "./use-events";
 import { eventsOnNow, useEventsNow, type EventNow } from "./use-events-now";
+import { useKeptShell, useWhileOut } from "./kept-shell";
 import { useNowDate } from "./use-now";
 
 /** An event that is on, as its row in Now says it. */
@@ -80,21 +86,44 @@ export function nowOrNext(
   };
 }
 
+/** Whether one of these events is under way, by its own times. */
+function anyOnNow(events: readonly unknown[], now: Date): boolean {
+  return records(events).some((row) =>
+    eventOnAt(
+      row.start_time,
+      row.end_time,
+      0,
+      now.getTime(),
+      eventTimingFieldsOf(row),
+    ),
+  );
+}
+
 /**
  * `nowOrNext` over the chapter's events, moving with the clock: an event
- * takes the place as it starts and gives it back as it ends. `null` until
- * what is on is known, so Up next never shows for a moment over an event
- * that is on. Pass `enabled: false` for a council, which has no events.
+ * takes the place as it starts and gives it back as it ends. Until what is on
+ * is known it draws Up next from the events this device kept (#8691), and
+ * `null` when it kept none or one of them is on now, so Up next never shows
+ * for a moment over an event that is on. Pass `enabled: false` for a council, which has no events.
  */
 export function useNowOrNext({
   enabled = true,
 }: { enabled?: boolean } = {}): NowOrNext | null {
   const onNow = useEventsNow({ enabled });
-  const events = useEvents({ enabled }).data;
+  const eventsQuery = useEvents({ enabled });
+  const keptEvents = useKeptShell()?.events;
+  const drawable = useWhileOut(eventsQuery, keptEvents);
+  const events = eventsQuery.data ?? drawable;
+  // Kept events drew it, so the live ones go on drawing it when they land
+  // before what is on now does.
+  const drawsAhead = Boolean(keptEvents);
   const now = useNowDate();
-  const known = onNow.data !== undefined || onNow.isError;
-  return useMemo(
-    () => (enabled && known ? nowOrNext(onNow.data, events, now) : null),
-    [enabled, known, onNow.data, events, now],
-  );
+  const answered = onNow.data !== undefined || onNow.isError;
+  return useMemo(() => {
+    if (!enabled) return null;
+    if (answered) return nowOrNext(onNow.data, events, now);
+    return drawsAhead && Array.isArray(events) && !anyOnNow(events, now)
+      ? nowOrNext([], events, now)
+      : null;
+  }, [enabled, answered, onNow.data, events, drawsAhead, now]);
 }

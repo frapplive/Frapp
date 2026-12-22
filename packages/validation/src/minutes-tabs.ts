@@ -65,10 +65,6 @@ const TAB_OF: Record<MeetingSectionKey, MinutesTab> = {
   attendees: "people",
 };
 
-export function minutesTabOf(key: MeetingSectionKey): MinutesTab {
-  return TAB_OF[key];
-}
-
 /**
  * A section's heading under the tabs: the boards' own word where they have
  * one, else the template's label.

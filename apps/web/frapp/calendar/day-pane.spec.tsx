@@ -1,9 +1,4 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -162,9 +157,7 @@ describe("DayPane", () => {
       expect.stringContaining("Morning coffee"),
       expect.stringContaining("Evening chapter"),
     ]);
-    expect(links[0]!.getAttribute("href")).toBe(
-      `/events?day=${TODAY}&task=t1`,
-    );
+    expect(links[0]!.getAttribute("href")).toBe(`/events?day=${TODAY}&task=t1`);
     expect(links[1]!.getAttribute("href")).toBe(
       `/events?day=${TODAY}&event=e-early`,
     );
@@ -244,6 +237,18 @@ describe("DayPane", () => {
       </CalendarPanelHost>,
     );
     expect(screen.getByText("Nothing on today.")).toBeTruthy();
+  });
+
+  it("doesn't say a day is empty before its tasks are read", () => {
+    state.params = new URLSearchParams(`day=${TODAY}`);
+    state.data = { ...(state.data as object), tasksLoading: true };
+    const { container } = render(
+      <CalendarPanelHost open={{ kind: "day", id: TODAY }}>
+        <DayPane day={TODAY} />
+      </CalendarPanelHost>,
+    );
+    expect(screen.queryByText("Nothing on today.")).toBeNull();
+    expect(container.querySelector("svg[viewBox='0 0 176 160']")).toBeNull();
   });
 
   it("gates New task and New event by permissions and greys both under the paid-write hold", () => {
@@ -327,7 +332,9 @@ describe("DayPane", () => {
     // Open item is on the open day: Down steps to the day's next row and keeps `day`,
     // Up steps to the day's previous row and keeps `day`.
     state.params = new URLSearchParams(`day=${TODAY}&event=e-early`);
-    const { rerender } = render(<Host open={{ kind: "event", id: "e-early" }} />);
+    const { rerender } = render(
+      <Host open={{ kind: "event", id: "e-early" }} />,
+    );
 
     fireEvent.keyDown(window, { key: "ArrowDown" });
     expect(state.replace).toHaveBeenLastCalledWith(

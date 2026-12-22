@@ -195,31 +195,6 @@ export function eventOthersInvited(event: EventAttendanceFields): boolean {
   return (event.required_role_ids?.length ?? 0) === 0;
 }
 
-/**
- * The roles an event invites, by name ("Exec, Brothers"), or `null` when
- * everyone is invited or no listed role is known. Minutes are read by those
- * the event invited, so this names who can read them (#5562).
- */
-export function eventInvitedRoleNames(
-  event: EventAttendanceFields,
-  roles: readonly { id: string; name: string }[],
-  tiers: readonly { id: string; name: string }[] = [],
-): string | null {
-  if (eventOthersInvited(event)) return null;
-  // As picked, so a tier reads "Cabinet" rather than each of its roles.
-  const picks = event.attendance_picks;
-  const nameOf = attendanceEntryName(roles, tiers);
-  const names = [
-    ...new Set([
-      ...(picks?.required ?? event.required_role_ids ?? []),
-      ...(picks?.optional ?? event.optional_role_ids ?? []),
-    ]),
-  ]
-    .map((id) => nameOf(id))
-    .filter((name): name is string => !!name);
-  return names.length > 0 ? names.join(", ") : null;
-}
-
 /** The default status for a member who holds none of the listed roles. */
 export function eventDefaultAttendance(
   event: EventAttendanceFields,
@@ -619,15 +594,6 @@ export const EVENT_ATTENDANCE_ANSWERS = [
   "not_invited",
 ] as const satisfies readonly EventAttendanceAnswer[];
 
-/** The words a picker shows for each answer. */
-export const EVENT_ATTENDANCE_ANSWER_LABELS: Record<
-  EventAttendanceAnswer,
-  string
-> = {
-  ...EVENT_ATTENDANCE_LABELS,
-  calendar_only: EVENT_CALENDAR_ONLY_LABEL,
-};
-
 /** Everyone else's answer under a draft. */
 export function everyoneAnswer(
   draft: EventAttendanceDraft,
@@ -746,9 +712,6 @@ export function withRoleAnswer(
   return withRole(draft, roleId, answer, tierEntry);
 }
 
-/** Past this many roles an editor's list gets a search field. */
-export const ATTENDANCE_SEARCH_FROM = 8;
-
 /**
  * The answers a row offers. `allowRequired` false drops Required, for a
  * member who may make events but not require attendance, except on a row
@@ -805,9 +768,6 @@ export function alumniRoleIdOf(roles: unknown): string | undefined {
   }
   return undefined;
 }
-
-/** The line under the Alumni row while it follows Everyone else. */
-export const ALUMNI_FOLLOWING_NOTE = "Left out unless set here";
 
 /**
  * A row's answer under a draft: its own when set apart, else its tier's when

@@ -33,7 +33,7 @@ export interface ChapterMembershipSummary {
    * checklist (`MEMBER_DISMISSAL_KEYS`). Optional here for the same reason the rest of this
    * interface warns about: `useListChapters` *asserts* the response into this
    * type, so a server older than the column returns `undefined` at runtime with
-   * nothing failing to say so. `selectOpsNudge` defaults it.
+   * nothing failing to say so.
    */
   dismissed_ops_nudges?: string[];
   /**
@@ -89,10 +89,15 @@ export function currentChapterQueryKey(chapterId: string | null | undefined) {
   return chapterQueryKey("current", chapterId);
 }
 
+/** The key {@link useListChapters} reads: the member's own, whatever chapter is open. */
+export function accessibleChaptersKey() {
+  return chapterQueryKey("accessible");
+}
+
 /** The read useListChapters / useAccessibleChapters makes, for prefetching (#7605). */
 export function accessibleChaptersQuery(client: FrappClient) {
   return queryOptions({
-    queryKey: chapterQueryKey("accessible"),
+    queryKey: accessibleChaptersKey(),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/chapters", { signal });
       if (error) throw error;

@@ -38,6 +38,7 @@ import {
   useViewerUserId,
   type ChatActivity,
 } from "@repo/hooks";
+import { accessHold } from "@repo/hooks/access-hold";
 import type { OutboxStore } from "@repo/chat-core/adapters";
 import type { ChatActionContext } from "@repo/chat-core/chat-client";
 import { flushOutbox } from "@repo/chat-core/chat-client";
@@ -276,6 +277,7 @@ export function useChatActionContext(): ChatRuntime {
       queryClient,
       apiClient,
       supabase,
+      holdDirectWrite: accessHold,
       userId: viewerId,
       outbox,
       net: chatNetworkState,

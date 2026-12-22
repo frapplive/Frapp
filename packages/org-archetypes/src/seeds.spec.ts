@@ -2,12 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   ARCHETYPES,
   CUSTOM_FIELDS_SEED,
-  MODULE_CATALOG,
   VOCABULARY_DEFAULTS,
   WORKFLOWS_SEED,
   buildChapterConfigFromArchetype,
   getArchetype,
-  getModuleCatalogEntry,
 } from "./index";
 
 // The API's specs mock this package (its dist is ESM-only under jest), so the
@@ -27,20 +25,6 @@ describe("getArchetype", () => {
 
   it("doesn't resolve inherited object keys", () => {
     expect(getArchetype("toString")).toBe(ARCHETYPES.ifc);
-  });
-});
-
-describe("getModuleCatalogEntry", () => {
-  it("returns the catalog entry for a known key", () => {
-    for (const entry of MODULE_CATALOG) {
-      expect(getModuleCatalogEntry(entry.key)).toBe(entry);
-    }
-  });
-
-  it("falls back to the always-on chat entry for an unknown key", () => {
-    const fallback = getModuleCatalogEntry("not-a-module");
-    expect(fallback.key).toBe("chat");
-    expect(fallback).toBe(MODULE_CATALOG[0]);
   });
 });
 

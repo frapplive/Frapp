@@ -27,7 +27,6 @@ import {
   roleColorLabel,
   roleColorOrNull,
   roleColorPickNote,
-  roleColorPreviewName,
   topRoleColor,
 } from "./role-colors";
 
@@ -398,13 +397,5 @@ describe("commitRoleColorHex", () => {
     const shown = pickRoleColor("#FF0000")!.hex;
     const pick = commitRoleColorHex("#FF0000", shown);
     expect(pick).toEqual(pickRoleColor("#FF0000"));
-  });
-});
-
-describe("roleColorPreviewName", () => {
-  it("names the role, or the color while the role has no name", () => {
-    expect(roleColorPreviewName("  Rush chair ", "#F2994A")).toBe("Rush chair");
-    expect(roleColorPreviewName("  ", "#F2994A")).toBe("Orange");
-    expect(roleColorPreviewName("", null)).toBe("No color");
   });
 });

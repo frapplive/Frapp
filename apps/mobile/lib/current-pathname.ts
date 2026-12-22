@@ -1,6 +1,5 @@
 import { useEffect } from "react";
-import { useGlobalSearchParams, usePathname } from "expo-router";
-import { replaceablePathname } from "@/lib/notifications/targets";
+import { usePathname } from "expo-router";
 
 /**
  * The focused route's path, for code that opens a link outside a component
@@ -10,31 +9,15 @@ import { replaceablePathname } from "@/lib/notifications/targets";
  * stack layout keeps it current (`useTrackCurrentPathname`).
  */
 let current: string | undefined;
-let currentThreadRootId: string | string[] | undefined;
 
 export function currentPathname(): string | undefined {
   return current;
 }
 
-/**
- * The focused path as `openHref` may replace it: `undefined` over a message
- * thread, which shares its channel's path, so a link tapped in a thread
- * pushes over the thread instead of replacing it (`replaceablePathname`).
- */
-export function currentReplaceablePathname(): string | undefined {
-  return current === undefined
-    ? undefined
-    : replaceablePathname(current, currentThreadRootId);
-}
-
 /** Mounted once, in `app/(app)/_layout.tsx`. */
 export function useTrackCurrentPathname(): void {
   const pathname = usePathname();
-  const { threadRootId } = useGlobalSearchParams<{
-    threadRootId?: string | string[];
-  }>();
   useEffect(() => {
     current = pathname;
-    currentThreadRootId = threadRootId;
-  }, [pathname, threadRootId]);
+  }, [pathname]);
 }

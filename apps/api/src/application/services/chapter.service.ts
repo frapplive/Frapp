@@ -1053,7 +1053,7 @@ export class ChapterService {
       // row read back by a client older than the migration, or from a test
       // fixture that predates it, has no key here. The web contract declares a
       // plain array, so normalizing at the boundary keeps `undefined` from
-      // reaching `selectOpsNudge`.
+      // reaching a client.
       dismissed_ops_nudges: member.dismissed_ops_nudges ?? [],
       chapter: toChapterMemberView(chapter),
       slug,

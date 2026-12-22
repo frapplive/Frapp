@@ -146,10 +146,6 @@ export const ASK_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
  */
 export const ASK_PHOTO_PATH_PATTERN =
   /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp|gif)$/;
-export const AskPhotoPathSchema = z
-  .string()
-  .max(200)
-  .regex(ASK_PHOTO_PATH_PATTERN);
 /** The photo types Ask takes; every client sends a JPEG it made itself. */
 export const ASK_PHOTO_TYPES = [
   "image/jpeg",
@@ -219,75 +215,6 @@ export const ASK_ATTACH_COPY = {
   [key: string]: unknown;
 };
 
-/** `POST /v1/ai/ask`. */
-export const AskRequestSchema = z.object({
-  question: z.string().trim().min(1).max(ASK_QUESTION_MAX_LENGTH),
-  /**
-   * The conversation so far, oldest first, so "and the one after that?"
-   * means something. Nothing is kept on the server between questions: the
-   * client holds the conversation and sends it (`ai.md` § One conversation).
-   */
-  history: z.array(AskHistoryTurnSchema).max(ASK_HISTORY_MAX_TURNS).optional(),
-  /**
-   * The client can show a proposal card. With it, a member who may have
-   * Frapp act gets a `proposal` event instead of an answer when what they
-   * typed asks for something to be done. Without it the stream only ever
-   * answers, which is what every build before the conversation expects.
-   */
-  actions: z.boolean().optional(),
-  /**
-   * The client draws the cards an answer comes with (`AskAnswer.proposals`),
-   * so one turn can be an answer with cards under it, or several cards.
-   * Read only with `actions`, and only by a server that answers through the
-   * tool loop (#4899). Without it a turn comes with at most one card, sent
-   * as a `proposal` event in place of the answer, which is all a build from
-   * before this can draw.
-   */
-  answer_cards: z.boolean().optional(),
-  /**
-   * With `answer_cards`: the client draws up to {@link ASK_PROPOSALS_MAX}
-   * cards and the event shapes of #6099 (all day, time TBD, tentative, on
-   * the calendar only, a guessed end). Without it a turn comes with at most
-   * {@link ASK_PROPOSALS_LEGACY_MAX} and only timed event cards.
-   */
-  card_shapes: z.boolean().optional(),
-  /**
-   * With `card_shapes`: the client draws Ask's edits to an existing event
-   * (#7997: `agenda_items` and `event_change`). Without it Ask is not
-   * offered them, so a build that can't draw one is never sent one.
-   */
-  card_edits: z.boolean().optional(),
-  /**
-   * Where the member asked from ({@link ASK_DOORS}). Counted, never read:
-   * the answer is the same from every door. Left out by builds before #4713,
-   * which only have the Ask screen.
-   */
-  door: z.enum(ASK_DOORS).optional(),
-  /**
-   * What the member had open ({@link AskFromSchema}), so "this channel" and
-   * "this event" mean something. Unlike `door` it is read, by a server that
-   * answers through the tool loop (#4899, `AskFromService`). A channel's
-   * `@Frapp` sends it; Ask's page and panel sent it for the record beside
-   * them until `attached` (2026-12-19), so builds from before then still do.
-   */
-  from: AskFromSchema.nullish(),
-  /**
-   * Records attached to the question ({@link AskAttachedSchema}): the field's
-   * chips, the record a screen opened Ask with first. Read like `from`, and
-   * kept with the turn in History. A build that sends these sends no `from`.
-   */
-  attached: z.array(AskAttachedSchema).max(ASK_ATTACHED_MAX).optional(),
-  /**
-   * Photos attached to the question ({@link AskPhotoPathSchema}), uploaded
-   * first. The model sees them with this question only; a saved turn keeps
-   * them with its chat.
-   */
-  photos: z.array(AskPhotoPathSchema).max(ASK_PHOTOS_MAX).optional(),
-  /** {@link ASK_EFFORTS}. Left out means `default`. */
-  effort: z.enum(ASK_EFFORTS).optional(),
-});
-export type AskRequest = z.infer<typeof AskRequestSchema>;
-
 /**
  * Dictation in Ask's field (#5276, `ai.md` § Frapp Intelligence, Dictation): the
  * phone's own recogniser turns speech into raw words, and
@@ -335,7 +262,6 @@ export const ASK_ANSWER_STATUSES = [
   "refused",
   "unavailable",
 ] as const;
-export type AskAnswerStatus = (typeof ASK_ANSWER_STATUSES)[number];
 
 export const ASK_UNAVAILABLE_REASONS = [
   /** The member has not turned Frapp Intelligence on. Show Meet Frapp Intelligence. */
@@ -476,7 +402,6 @@ export const AskContactSchema = z.object({
   email: z.string().nullable(),
   phone: z.string().nullable(),
 });
-export type AskContact = z.infer<typeof AskContactSchema>;
 
 /** The most contact cards one answer carries. */
 export const ASK_CONTACTS_MAX = 3;
@@ -1060,19 +985,6 @@ export function readChannelAsk(input: {
   return reason === null
     ? { kind: "ask", question }
     : { kind: "refused", reason };
-}
-
-/**
- * Why a thread's reply box refuses `text`, or `null` to send it. A thread
- * has nowhere private to draw an answer, so a reply naming `@Frapp` is
- * refused for a member with Ask, and while that is unknown.
- */
-export function replyAskRefusal(
-  text: string,
-  names: readonly string[],
-  access: AskAccess,
-): string | null {
-  return askElsewhereRefusal(text, names, access, "reply");
 }
 
 /**

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  JUMP_MORE_FROM_LETTERS,
   JUMP_RECENT_LIMIT,
   JUMP_UNREAD_LIMIT,
   RECENT_CHANNELS_CAP,
@@ -209,13 +208,5 @@ describe("recently opened on the device", () => {
     expect(parseRecentChannels("not json")).toEqual([]);
     expect(parseRecentChannels('{"a":1}')).toEqual([]);
     expect(parseRecentChannels('["a", 2, "b"]')).toEqual(["a", "b"]);
-  });
-});
-
-describe("copy", () => {
-  it("names the letters a search needs", () => {
-    expect(JUMP_MORE_FROM_LETTERS(3)).toBe(
-      "Messages, events and more from 3 letters.",
-    );
   });
 });

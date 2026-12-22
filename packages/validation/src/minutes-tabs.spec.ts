@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_MEETING_SECTIONS,
   EMPTY_MEETING_CONTENT,
-  MEETING_SECTION_KEYS,
   type MeetingContent,
 } from "./meetings";
 import { minutesReadSections } from "./minutes-read";
@@ -10,7 +9,6 @@ import {
   MINUTES_TABS,
   minutesNotesLayout,
   minutesSummarySections,
-  minutesTabOf,
   minutesTabSectionLabel,
   minutesTabs,
   minutesTasksCount,
@@ -75,22 +73,6 @@ describe("the tabs a meeting's page shows", () => {
 });
 
 describe("which tab a section sits in", () => {
-  it("puts every section in exactly one tab", () => {
-    for (const key of MEETING_SECTION_KEYS) {
-      expect(MINUTES_TABS).toContain(minutesTabOf(key));
-    }
-  });
-
-  it("keeps the gist on Summary, the record on Notes, and the rest apart", () => {
-    expect(minutesTabOf("tldr")).toBe("summary");
-    expect(minutesTabOf("dates")).toBe("summary");
-    expect(minutesTabOf("decisions")).toBe("notes");
-    expect(minutesTabOf("tabled")).toBe("notes");
-    expect(minutesTabOf("discussion_log")).toBe("notes");
-    expect(minutesTabOf("action_items")).toBe("tasks");
-    expect(minutesTabOf("attendees")).toBe("people");
-  });
-
   it("splits what the read view draws between Summary and Notes, losing only the action items", () => {
     const read = minutesReadSections(DEFAULT_MEETING_SECTIONS, recorded);
     const notes = minutesNotesLayout(DEFAULT_MEETING_SECTIONS, recorded, false);

@@ -21,7 +21,7 @@ export type FakeChannel = {
 export const chatList = {
   channels: undefined as FakeChannel[] | undefined,
   channelsError: false,
-  categories: [] as { id: string; name: string }[],
+  categories: [] as { id: string; name: string }[] | undefined,
   unread: [] as {
     channel_id: string;
     unread_count: number;

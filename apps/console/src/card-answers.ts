@@ -188,12 +188,3 @@ export async function quietAnswers(db: Db, now: Date, limit = 20): Promise<numbe
 export async function resumeChecked(db: Db, id: number, now: Date): Promise<void> {
   await db.query("update console.agent_cards set resume_checked_at = $2 where id = $1", [id, now]);
 }
-
-/** The card's resume, when one holds it (`RESUME_HELD`) or waits in the start queue for it. */
-export async function resumeOf(db: Db, id: number): Promise<"held" | "waiting" | null> {
-  const { rows } = await db.query<{ held: boolean; waiting: boolean }>(
-    `select ${RESUME_HELD} as held, exists (select 1 from console.agent_queue q where q.resume_card = c.id and q.state in ('needs_yes', 'waiting', 'held', 'starting')) as waiting from console.agent_cards c where c.id = $1`,
-    [id],
-  );
-  return rows[0]?.held ? "held" : rows[0]?.waiting ? "waiting" : null;
-}

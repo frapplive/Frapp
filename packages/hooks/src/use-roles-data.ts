@@ -101,27 +101,9 @@ export function useRolesDataFrom({
 export type RolesData = ReturnType<typeof useRolesDataFrom>;
 
 /**
- * Why nothing on a tier's or a role's page can change, said once at the top,
- * or null when the caller may edit it. `what` names the thing ("role", or the
- * chapter's word for a tier).
- */
-export function lockedReasonFor(
-  data: Pick<RolesData, "canManage" | "reach">,
-  editable: boolean,
-  what: string,
-): string | null {
-  if (!data.canManage) return "Your role can't change permissions.";
-  if (!data.reach.known) return "Checking what your role can change.";
-  if (!editable) {
-    return `This ${what} ranks at or above yours, so your role can't change it.`;
-  }
-  return null;
-}
-
-/**
- * The same as `lockedReasonFor`, as the lock's hover word in the new look:
+ * Why a role is locked, as the lock's hover word:
  * it names the fact and never explains the rule (`hover-words.ts` in
- * `@repo/validation`). Legacy screens keep the sentence.
+ * `@repo/validation`).
  */
 export function lockedWordFor(
   data: Pick<RolesData, "canManage" | "reach">,

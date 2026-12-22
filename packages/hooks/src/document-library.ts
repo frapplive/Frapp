@@ -27,14 +27,6 @@ import { fuzzyMatchWords, normalizeWords } from "./fuzzy-match";
  * hid Shawn's oldest imported files).
  */
 
-/** The delete confirm, both apps: title, body and confirm label. */
-export function deleteDocumentTitle(title: string): string {
-  return `Delete ${title}?`;
-}
-export const DELETE_DOCUMENT_BODY =
-  "This removes the file from chapter storage immediately and cannot be undone.";
-export const DELETE_DOCUMENT_LABEL = "Delete document";
-
 /**
  * The fields of a `GET /v1/documents` row the library reads. Structural, so
  * web's `ChapterDocument` and mobile's narrowed rows both fit.
@@ -106,18 +98,6 @@ export function minutesDocumentFacts(minutes: DocumentMinutes): string[] {
  */
 export type FileKind =
   "minutes" | "pdf" | "word" | "slides" | "spreadsheet" | "image" | "other";
-
-/** The groups in the order the filter offers them. */
-const FILE_KIND_OPTIONS: readonly { value: FileKind; label: string }[] = [
-  // A meeting's posted minutes, filed as a row with no file (#5949).
-  { value: "minutes", label: "Minutes" },
-  { value: "pdf", label: "PDF" },
-  { value: "word", label: "Word" },
-  { value: "slides", label: "Slides" },
-  { value: "spreadsheet", label: "Spreadsheet" },
-  { value: "image", label: "Image" },
-  { value: "other", label: "Other" },
-];
 
 /**
  * The words a member types to mean a group. They match a query word exactly
@@ -308,17 +288,7 @@ export function fileKind(
   return classifyFile(doc).kind;
 }
 
-/** One choice in the Uploaded by filter. */
-export type UploaderOption = { value: string; label: string };
-
 export type DocumentSort = "name" | "newest" | "oldest" | "uploader";
-
-export const SORT_OPTIONS: readonly { value: DocumentSort; label: string }[] = [
-  { value: "name", label: "Name A–Z" },
-  { value: "newest", label: "Newest first" },
-  { value: "oldest", label: "Oldest first" },
-  { value: "uploader", label: "Uploader A–Z" },
-];
 
 export type DateFilter =
   | { preset: "semester" }
@@ -404,42 +374,6 @@ export function toLibraryDocuments<D extends LibrarySourceDocument>(
       kind: fileKind(doc),
     };
   });
-}
-
-/**
- * "Uploaded Sep 26 by Ryan Castellano", dropping whichever half is unknown:
- * the lead of each app's row meta line. A copy of a file in the chapter's
- * Google Drive folder (#5157) says where it came from instead of who filed
- * it, since the officer who connected the folder didn't pick each file:
- * "From Google Drive, added Sep 26".
- */
-export function uploadedLine(
-  day: string | null,
-  uploader: string | null,
-  fromDrive = false,
-): string | null {
-  if (fromDrive) {
-    return day ? `From Google Drive, added ${day}` : "From Google Drive";
-  }
-  if (!day && !uploader) return null;
-  return ["Uploaded", day, uploader ? `by ${uploader}` : null]
-    .filter(Boolean)
-    .join(" ");
-}
-
-/**
- * "Effective September 26", left out when it is the day the file was uploaded: the
- * upload panel starts the date on Today and the phone sends the upload day
- * (#5207), so a matching date says nothing the Uploaded line doesn't. Both
- * apps' rows say it after the folder and type (2026-11-19; the phone's row
- * left it off until then). Takes the two days already formatted.
- */
-export function effectiveLine(
-  effectiveDay: string | null,
-  uploadedDay: string | null,
-): string | null {
-  if (!effectiveDay || effectiveDay === uploadedDay) return null;
-  return `Effective ${effectiveDay}`;
 }
 
 /** Everything a member might type to find a document. */
@@ -658,125 +592,6 @@ function matchKindWord(
   return { score, hit: null };
 }
 
-/**
- * The File type filter's choices: only the groups in `kinds` (the library's,
- * plus any kept pick), in the fixed order.
- */
-export function kindOptions(
-  kinds: Iterable<FileKind>,
-): { value: FileKind; label: string }[] {
-  const present = new Set(kinds);
-  return FILE_KIND_OPTIONS.filter((option) => present.has(option.value));
-}
-
-/** The Uploaded by chip's choices: only people who have uploaded something. */
-export function uploaderOptions(
-  rows: readonly LibraryDocument[],
-): UploaderOption[] {
-  const people = new Map<string, string>();
-  for (const row of rows) {
-    if (
-      row.doc.uploaded_by &&
-      row.uploader &&
-      !people.has(row.doc.uploaded_by)
-    ) {
-      people.set(row.doc.uploaded_by, row.uploader);
-    }
-  }
-  return [...people]
-    .map(([value, label]) => ({ value, label }))
-    .sort((a, b) => a.label.localeCompare(b.label));
-}
-
-/**
- * The three tiers Documents lists folders and files in (#3934,
- * `spec/behavior/chapter-docs.md` § Pinned and starred): what officers pinned
- * for the whole chapter, then what this member starred, then the rest. Each
- * tier keeps the order it was given, so the officers' folder order and the
- * member's chosen sort still apply inside it. A pinned item the member also
- * starred sits in Pinned only, so nothing is listed twice.
- */
-export type MarkTiers<T> = { pinned: T[]; starred: T[]; rest: T[] };
-
-export function tierByMarks<T>(
-  items: readonly T[],
-  isPinned: (item: T) => boolean,
-  isStarred: (item: T) => boolean,
-): MarkTiers<T> {
-  const tiers: MarkTiers<T> = { pinned: [], starred: [], rest: [] };
-  for (const item of items) {
-    if (isPinned(item)) tiers.pinned.push(item);
-    else if (isStarred(item)) tiers.starred.push(item);
-    else tiers.rest.push(item);
-  }
-  return tiers;
-}
-
-/** A pinned or starred thing above the list: a folder, or a single file. */
-export type MarkedItem<F, D> =
-  { kind: "folder"; folder: F; count: number } | { kind: "document"; doc: D };
-
-/**
- * The Pinned and Starred groups both apps draw above All files (#3934): the
- * chapter's folders, each with how many loaded files it holds, then the files
- * shown, split by `tierByMarks`. One builder, so web's cards and s12's can't
- * come to disagree on what counts or in what order.
- */
-export function markedItems<
-  F extends { id: string; name: string; pinned_at?: string | null },
-  D extends { id: string; folder: string | null; pinned_at?: string | null },
->({
-  folders,
-  library,
-  shown,
-  starredFolders,
-  starredDocuments,
-}: {
-  /** The chapter's folders, in the officers' order. */
-  folders: readonly F[];
-  /** Every loaded file, for the folder counts. */
-  library: readonly D[];
-  /** The files shown, in the list's order. */
-  shown: readonly D[];
-  starredFolders: ReadonlySet<string>;
-  starredDocuments: ReadonlySet<string>;
-}): { pinned: MarkedItem<F, D>[]; starred: MarkedItem<F, D>[] } {
-  const counts = new Map<string, number>();
-  for (const doc of library) {
-    if (doc.folder) counts.set(doc.folder, (counts.get(doc.folder) ?? 0) + 1);
-  }
-  const items: MarkedItem<F, D>[] = [
-    ...folders.map((folder): MarkedItem<F, D> => ({
-      kind: "folder",
-      folder,
-      count: counts.get(folder.name) ?? 0,
-    })),
-    ...shown.map((doc): MarkedItem<F, D> => ({ kind: "document", doc })),
-  ];
-  const { pinned, starred } = tierByMarks(
-    items,
-    (item) =>
-      item.kind === "folder" ? !!item.folder.pinned_at : !!item.doc.pinned_at,
-    (item) =>
-      item.kind === "folder"
-        ? starredFolders.has(item.folder.id)
-        : starredDocuments.has(item.doc.id),
-  );
-  return { pinned, starred };
-}
-
-/** A list's rows with pinned files first, then starred, then the rest. */
-export function tierRows<
-  R extends { doc: { id: string; pinned_at?: string | null } },
->(rows: readonly R[], starredDocuments: ReadonlySet<string>): R[] {
-  const tiers = tierByMarks(
-    rows,
-    (row) => !!row.doc.pinned_at,
-    (row) => starredDocuments.has(row.doc.id),
-  );
-  return [...tiers.pinned, ...tiers.starred, ...tiers.rest];
-}
-
 /** Whether a document is a copy of a file in the chapter's Drive folder (#5157). */
 export function isDriveCopy(doc: { drive_file_id?: string | null }): boolean {
   return typeof doc.drive_file_id === "string" && doc.drive_file_id !== "";
@@ -915,14 +730,8 @@ export function canSetDocumentAccess(
  */
 export const RENAME_IN_DRIVE_LABEL = "Rename in Google Drive";
 
-/** The Rename question's commit, and its title on both apps. */
-export const RENAME_DOCUMENT_TITLE = "Rename file";
-
 /** The Move question's title on both apps. */
 export const MOVE_DOCUMENT_TITLE = "Move to folder";
-
-/** The no-folder choice: the folder rail's row, the upload and import folder picks, and Move to folder. */
-export const NO_FOLDER_LABEL = "No folder";
 
 /**
  * A Drive file's page in Google Drive (#6055), where its working copy is, or
@@ -933,16 +742,6 @@ export function driveLink(doc: { drive_url?: string | null }): string | null {
   const url = doc.drive_url;
   return typeof url === "string" && url.startsWith("https://") ? url : null;
 }
-
-/** Under a folder's Who can see list: who passes it anyway (#3642 piece 1). */
-export const FOLDER_ALWAYS_LINE = "The President can always see it.";
-
-/** Under a file's list: its uploader passes too (a Drive copy has none). */
-export const FILE_ALWAYS_LINE =
-  "The President and whoever uploaded it can always see it.";
-
-/** What the lock on a file not everyone can see says to a screen reader. */
-export const LIMITED_LABEL = "Not everyone can see this";
 
 type AccessListed = { who_can_see?: readonly string[] | null };
 
@@ -981,27 +780,4 @@ export function moveAccessNote(
   return ownList
     ? "Everyone on the file's own list will see it."
     : "Everyone in the chapter will see it.";
-}
-
-/**
- * Which files draw the lock (#5216), on web and the phone alike: a file with
- * its own list, one in a folder with a list, and one in a folder this member
- * can't see. The last is a file they uploaded before losing that folder
- * (`isOwnUpload` in the API): every folder a document names is registered
- * (an upload registers it, and the folders table was backfilled), so a
- * folder missing from the member's own list is one a list hides from them.
- * Until the folders load (`null`), only a file's own list counts, so nothing
- * draws a lock it then loses.
- */
-export function limitedDocumentCheck(
-  folders: readonly ({ name: string } & AccessListed)[] | null,
-): (doc: { folder: string | null } & AccessListed) => boolean {
-  const limited = new Map(
-    (folders ?? []).map((folder) => [folder.name, folder.who_can_see != null]),
-  );
-  return (doc) => {
-    if (doc.who_can_see != null) return true;
-    if (!doc.folder || folders === null) return false;
-    return limited.get(doc.folder) ?? true;
-  };
 }

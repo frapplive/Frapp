@@ -369,7 +369,7 @@ function carriesPreviewMask(
  * row's echo (a pin, an edit of the comment) carries the copy raw. The copy
  * never changes but to be blanked, so the carry holds while it is still the
  * same original's. The body is the echo's; `hiddenForwardedText` reads the
- * verdict, as `threadPreviewVisible` reads a preview's.
+ * verdict.
  */
 function carriesForwardMask(
   overwritten: ChatMessage | undefined,

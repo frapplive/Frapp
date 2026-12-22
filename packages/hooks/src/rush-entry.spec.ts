@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  rushAppliedTags,
-  rushOpenProspectCount,
-  rushTagOverflow,
-} from "./rush-pipeline";
+import { rushAppliedTags, rushOpenProspectCount } from "./rush-pipeline";
 import { rushCandidateFixture, rushStageFixture } from "./rush-fixtures";
 import type { RushStage } from "./use-rush-pipeline";
 import { RUSH_FOLLOW_UP_TAB, rushListTabs, rushStageTabs } from "./rush-entry";
@@ -100,14 +96,6 @@ describe("a row's tags", () => {
     expect(
       rushAppliedTags(["t3", "gone", "t1"], tags).map((t) => t.label),
     ).toEqual(["Tag 1", "Tag 3"]);
-  });
-
-  it("shows two, then a count of the rest", () => {
-    expect(rushTagOverflow(["a", "b"])).toEqual({ shown: ["a", "b"], more: 0 });
-    expect(rushTagOverflow(["a", "b", "c", "d"])).toEqual({
-      shown: ["a", "b"],
-      more: 2,
-    });
   });
 });
 

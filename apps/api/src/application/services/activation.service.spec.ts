@@ -71,6 +71,29 @@ describe('ActivationService', () => {
     expect(mockAnalytics.trackForChapter).not.toHaveBeenCalled();
   });
 
+  it('asks the database once per chapter and milestone, however many calls', async () => {
+    await service.record('ch-1', 'activation-first-chat-message');
+    await expect(
+      service.record('ch-1', 'activation-first-chat-message'),
+    ).resolves.toBe(false);
+    expect(mockRepo.recordFirst).toHaveBeenCalledTimes(1);
+    expect(mockAnalytics.trackForChapter).toHaveBeenCalledTimes(1);
+
+    // Another chapter, and another milestone, are their own questions.
+    await service.record('ch-2', 'activation-first-chat-message');
+    await service.record('ch-1', 'activation-first-invite-created');
+    expect(mockRepo.recordFirst).toHaveBeenCalledTimes(3);
+  });
+
+  it('asks again after a failed write', async () => {
+    mockRepo.recordFirst.mockRejectedValueOnce(new Error('db down'));
+
+    await service.record('ch-1', 'activation-first-chat-message');
+    await expect(
+      service.record('ch-1', 'activation-first-chat-message'),
+    ).resolves.toBe(true);
+  });
+
   it('merges caller properties alongside the funnel step', async () => {
     await service.record('ch-1', 'activation-first-paid-module-enabled', {
       module: 'events',

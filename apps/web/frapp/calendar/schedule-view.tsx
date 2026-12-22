@@ -51,6 +51,7 @@ export function ScheduleDayView({
   onOverdue,
   showHeading = true,
   empty,
+  waiting = false,
   menu,
 }: {
   entry: ScheduleDay;
@@ -61,6 +62,8 @@ export function ScheduleDayView({
   showHeading?: boolean;
   /** Drawn when the day has no rows, birthdays or overdue row. */
   empty?: ReactNode;
+  /** The day's tasks aren't read yet, so an empty day doesn't say it is. */
+  waiting?: boolean;
   /** Shared event menu host when rendering many days in Schedule. */
   menu: ReturnType<typeof useEventMenu>;
 }) {
@@ -145,11 +148,11 @@ export function ScheduleDayView({
         {rows.map(rowOf)}
       </DayGroup>
     ) : birthdays.length === 0 ? (
-      empty !== undefined ? (
+      empty !== undefined && !waiting ? (
         empty
       ) : (
         <Group>
-          <EmptyLine>
+          <EmptyLine waiting={waiting}>
             {isToday
               ? CALENDAR_WORDS.nothingToday
               : CALENDAR_WORDS.nothingThisDay}
@@ -217,6 +220,7 @@ export function ScheduleView({
               isToday={isToday}
               overdue={isToday ? schedule.overdue : null}
               onOverdue={onOverdue}
+              waiting={data.tasksLoading}
               menu={menu}
             />
           );

@@ -5,7 +5,7 @@ import type { ErrorCopyOptions } from "@repo/hooks/error-copy";
  * reading it ("Name the new role for Rush Chair.", "Frapp cannot read
  * #announcements in Discord. Allow the Frapp role on the channel…"), and the
  * import wizard depends on those sentences to say which step to fix, so their
- * screens let a refusal through `getErrorMessage` when it reads as a sentence.
+ * screens let a refusal through when it reads as a sentence.
  */
 export const DISCORD_ROUTES_WRITE_FOR_MEMBERS: ErrorCopyOptions = {
   serverWritesForMembers: true,

@@ -3,17 +3,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import {
   hasTaskMention,
-  isModuleEnabled,
   remindedTimesLabel,
   TASK_MENTION_HIDDEN_LABEL,
   TASK_MENTION_RESOLVE_MAX,
   taskMentionSuggestions,
-  taskPickLabel,
   type TaskMentionCandidate,
 } from "@repo/validation";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { useChapterScope } from "./chapter-scope";
-import { useCurrentChapter } from "./use-chapters";
 import { localTaskStatus, taskDueLine } from "./task-card";
 import { createTickBatcher } from "./tick-batch";
 import { useMemberDisplayNames } from "./use-members";
@@ -208,19 +205,6 @@ export function useTaskMentionOptions(query: string | null): {
   return { options, isLoading: open && tasks.isLoading };
 }
 
-/**
- * Whether the composer's `+` offers tasks: the chapter has Tasks on. Off
- * until the chapter is read, so `+` never opens a list that then vanishes.
- * Both apps.
- */
-export function useTaskMentionsOn(): boolean {
-  const chapter = useCurrentChapter();
-  return (
-    chapter.data !== undefined &&
-    isModuleEnabled(chapter.data?.enabled_modules, "tasks")
-  );
-}
-
 /** What a task mention's chip says for one read of its task, on both apps. */
 export interface TaskMentionShown {
   title: string;
@@ -265,28 +249,4 @@ export function taskMentionShown(
   const reminded = remindedTimesLabel(mention.reminder_count);
   if (reminded) facts.push({ text: reminded, overdue: false });
   return { title: mention.title, facts, muted: false, done, opens: true };
-}
-
-/**
- * The label an edit shows in place of a task's token (#6509), both apps: the
- * `+` pick's label of what this reader's chip says, read from the chip's
- * cache, so the box says "+Book the venue" where the message showed that
- * chip. A task this reader can't see reads "+a task", and one not read yet
- * "+Task"; each still saves as its own token (`taskTokensAsLabels`).
- */
-export function useTaskMentionLabelFor(): (taskId: string) => string {
-  const queryClient = useQueryClient();
-  const chapterId = useActiveChapterId();
-  return useCallback(
-    (taskId: string) =>
-      taskPickLabel(
-        taskMentionShown(
-          queryClient.getQueryData<TaskMention | null>(
-            taskMentionKeys.one(chapterId, taskId),
-          ),
-          new Date(),
-        ).title,
-      ),
-    [queryClient, chapterId],
-  );
 }

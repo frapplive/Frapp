@@ -21,9 +21,6 @@ export type ProfileCorrectionResult =
       message: string;
     };
 
-/** The profile `⋯` row that opens the editor, on web and mobile alike. */
-export const CORRECTION_MENU_LABEL = "Edit name and graduation year";
-
 export const CORRECTION_NAME_REQUIRED_MESSAGE = "Enter their name.";
 /** The refusal for a graduation year the API won't take, on every form that sets one. */
 export const GRADUATION_YEAR_MESSAGE = `Use a year between ${GRADUATION_YEAR_MIN} and ${GRADUATION_YEAR_MAX}, like 2027.`;

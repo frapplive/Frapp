@@ -10,65 +10,8 @@ import type { MeetingSectionKey } from "./meetings";
  * `chapter-settings-copy.ts`.
  */
 
-/** The line a viewer reads where they can read a setting but not change it. */
-export const ROLE_CANT_CHANGE_THESE = "Your role can't change these.";
-
-/** The switch row's line for a viewer who can't switch modules. */
-export const ROLE_CANT_SWITCH_MODULES =
-  "Your role can't switch modules on or off.";
-
 /** What an always-on module (Chat, Announcements) says where a switch would be. */
 export const MODULE_ALWAYS_ON = "Always on";
-
-/**
- * The module switch row's line: what being off takes away, then the role's
- * line. Empty for an on module a viewer can switch, so the row draws none.
- */
-export function moduleSwitchLine(module: {
-  on: boolean;
-  alwaysOn: boolean;
-  offNote: string;
-  canManage: boolean;
-}): string | undefined {
-  const parts: string[] = [];
-  if (!module.on && !module.alwaysOn) {
-    parts.push(
-      `Off. ${module.offNote} Turning it back on brings everything back; nothing was deleted.`,
-    );
-  }
-  if (!module.alwaysOn && !module.canManage)
-    parts.push(ROLE_CANT_SWITCH_MODULES);
-  return parts.length > 0 ? parts.join(" ") : undefined;
-}
-
-/**
- * A module's tier as a person reads it, on web's module page and the phone's
- * module screen (#6030).
- *
- * `writing.md` §5 fixes the vocabulary for the six states it names and none of
- * these is among them, so `subscription-status.ts`'s disposition for Stripe's
- * tokens applies: a vocabulary with no §5 row maps to plain language **once**,
- * here, rather than being re-cased at each call site. These are the two strings
- * the modules tab already shipped from its ternary; a repaint must not quietly
- * change user-visible copy.
- *
- * `paid` reads as "Chapter Pro" rather than "Paid" deliberately — `PAID` is one
- * of the six tokens §5 *does* fix, and it means a settled invoice. The same
- * word on a module would state the opposite of what it states on `/billing`.
- */
-export function moduleTierLabel(tier: string): string {
-  return tier === "paid" ? "Chapter Pro" : "Free";
-}
-
-/**
- * The footnote under a module's Rules: they're logged, and whether the viewer
- * can change them, after the module's own lead line when it has one.
- */
-export function moduleRulesFootnote(canManage: boolean, lead?: string): string {
-  const logged = "Changes are recorded in Logs.";
-  const said = lead ? `${lead} ${logged}` : logged;
-  return canManage ? said : `${said} ${ROLE_CANT_CHANGE_THESE}`;
-}
 
 /** A number typed into a rule, its unit after the field. */
 export type NumberRuleCopy = {
@@ -108,24 +51,6 @@ export const SERVICE_RULES_COPY = {
   },
 } as const;
 
-/** "6 hours", "1 hour", "1.5 hours". */
-function hoursWord(hours: number): string {
-  const shown = Number.isInteger(hours) ? String(hours) : hours.toFixed(1);
-  return `${shown} ${hours === 1 ? "hour" : "hours"}`;
-}
-
-/**
- * The point rate's line, worked for a real member: "A 3-hour shift earns 6
- * points, and 10 points take 5 hours. Entries already approved keep theirs."
- */
-export function serviceRateHint(
-  shiftPoints: number,
-  minutesPerPoint: number,
-): string {
-  const points = `${shiftPoints.toLocaleString("en-US")} ${shiftPoints === 1 ? "point" : "points"}`;
-  return `A 3-hour shift earns ${points}, and 10 points take ${hoursWord((10 * minutesPerPoint) / 60)}. Entries already approved keep theirs.`;
-}
-
 /** Each goal's words: its row, its field's line and unit, and its save. */
 export const GOAL_METRIC_COPY: Readonly<
   Record<GoalMetric, NumberRuleCopy & { saved: string }>
@@ -157,11 +82,6 @@ export const GOAL_PAGE_COPY = {
   findRole: "Find a role",
   removedRole: "Removed role",
 } as const;
-
-/** The line under a role's own goal. */
-export function goalRoleHint(roleName: string): string {
-  return `Members who hold ${roleName} work toward this instead. Leave it empty to hold them to no goal.`;
-}
 
 /** Meetings → Sections in the minutes: what each section holds. */
 export const MEETING_SECTION_HINTS: Readonly<
@@ -200,38 +120,6 @@ export const ANNOUNCEMENTS_CHANNEL_COPY = {
   label: "Announcements channel",
   footnote: "Who can post is set on the channel.",
 } as const;
-
-/**
- * The phone's module screens end with this where the viewer holds a module's
- * officer tool (Chat admin, Discord import, the points ledger, service
- * history, Study zones, Export a report, web's `SETTINGS_TOOLS`): those stay
- * on the web dashboard (Paul's pick, #6030). Said once, as a footnote, not on
- * every row. `permission` is the tool's own gate.
- */
-export const MODULE_TOOLS_ON_WEB: Readonly<
-  Record<string, { permission: string; line: string }>
-> = {
-  chat: {
-    permission: "channels:manage",
-    line: "Chat admin and Discord import are on the web dashboard.",
-  },
-  points: {
-    permission: "points:view_all",
-    line: "The points ledger is on the web dashboard.",
-  },
-  hours: {
-    permission: "service:approve",
-    line: "Service history is on the web dashboard.",
-  },
-  geofences: {
-    permission: "geofences:manage",
-    line: "Zones are drawn on the web dashboard.",
-  },
-  reports: {
-    permission: "reports:export",
-    line: "Reports are exported on the web dashboard.",
-  },
-};
 
 /**
  * A bounded whole number as typed into a rule or a goal, or the sentence
