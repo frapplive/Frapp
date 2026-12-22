@@ -276,6 +276,7 @@ export * from "./use-semesters";
 export * from "./use-service-entries";
 export * from "./use-settings-pages";
 export * from "./use-settings-search-report";
+export * from "./use-setup-checklist";
 export * from "./use-smooth-text";
 export * from "./use-study";
 // Asking for more time on a task (#6096).

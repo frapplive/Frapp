@@ -324,7 +324,7 @@ the chapter accent in a back-row slot (2026-11-05).
 
 | Semantic intent | Glyph | Drawn by | Web counterpart |
 |---|---|---|---|
-| Dismiss, close, remove | `CloseGlyph` (an ×) | the network banner, the thread's error banner, the composer's reply strip (16px) and photo thumbnails (12px on a dark disc), the photo pager albums, tasks and chat open in (24px), the service-hours proof row, Chat home's setup-checklist hide (16px), the glass close on member check-in (s18) and host QR (s22) (18px, `glass-close-button.tsx`) | Lucide `X` |
+| Dismiss, close, remove | `CloseGlyph` (an ×) | the network banner, the thread's error banner, the composer's reply strip (16px) and photo thumbnails (12px on a dark disc), the photo pager albums, tasks and chat open in (24px), the service-hours proof row, the glass close on member check-in (s18) and host QR (s22) (18px, `glass-close-button.tsx`) | Lucide `X` |
 | Try again | `RetryGlyph` (a circling arrow) | a chat photo that didn't upload, in the composer's box (22px, destructive ink) | Lucide `RotateCw` |
 | Edit | `PencilGlyph` | Messages' new-message button, Event details' Edit, and the minutes ⋯ menu's Edit minutes (#4412) (Profile's back row until #3711) | Lucide `Pencil` |
 | Edit details (a record's facts, not its words) | `SlidersGlyph` (two sliders) | the minutes ⋯ menu's Edit details: type, visibility, linked event (#4412) | Lucide `SlidersHorizontal` |

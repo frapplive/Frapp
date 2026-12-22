@@ -21,8 +21,9 @@ import {
   directorySearchWords,
   directoryViews,
 } from "@repo/hooks/directory-views";
+import { useOpenWhenAsked } from "@repo/hooks/use-open-when-asked";
 import { profileAddressProps } from "@repo/hooks/use-profile-opening";
-import { WEB_ADDRESS_PARAMS } from "@repo/validation";
+import { ONE_SHOT_ADDRESS_PARAMS, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import {
   closeAddress,
   pushAddress,
@@ -118,6 +119,13 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
   });
   const { list } = dir;
   const [inviting, setInviting] = useState(false);
+  // The setup checklist's first line lands here with Invite open (`?new=1`).
+  // On your own Profile the same mark is Log hours', so it is left alone.
+  useOpenWhenAsked(
+    !own && dir.can.invite && params.get(ONE_SHOT_ADDRESS_PARAMS.new) !== null,
+    () => setInviting(true),
+    () => replaceAddress({ [ONE_SHOT_ADDRESS_PARAMS.new]: null }),
+  );
   const mode = useGiveRoleMode(dir);
 
   // Your Profile (#7437) is this page at `/profile`, with your own pane

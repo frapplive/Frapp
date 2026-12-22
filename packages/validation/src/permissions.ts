@@ -292,7 +292,7 @@ export function mayEditEvent(
  *
  * **The one spelling.** Code that reads it: mobile's `useCanCreateEvents`
  * (`new-event-sheet.tsx`) and quick actions (`quick-actions.ts`), the setup
- * checklist's event step (`packages/hooks/src/setup-checklist.ts`), web's
+ * checklist's event step (`setupLinesFor`), web's
  * Events page create controls, and the chat + menu's Event row and `/event`
  * form on both surfaces (`PLUS_MENU_PERMISSIONS` in `@repo/chat-core/plus-menu`).
  */

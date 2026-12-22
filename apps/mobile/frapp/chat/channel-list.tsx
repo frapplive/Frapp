@@ -180,6 +180,7 @@ export function ChannelList({
   const setFilter = useSetSidebarFilter(SAVE_FAILED);
   const setCollapsed = useSetSidebarSectionCollapsed(SAVE_FAILED);
   const filterMenu = useMenu();
+  const filterButton = useRef<View>(null);
   const categoryRows = useMemo(
     () => (categoriesQuery.data ?? []) as ChapterCategoryRow[],
     [categoriesQuery.data],
@@ -319,14 +320,16 @@ export function ChannelList({
           onPress={menus.newChannel}
         />
       ) : null}
-      <IconButton
-        symbol="filter"
-        size="base"
-        label={filtersOn ? FILTER_CHANNELS_ON_LABEL : FILTER_CHANNELS_LABEL}
-        tone={filtersOn ? "on" : "plain"}
-        held={filterMenu.at !== null}
-        onPress={filterMenu.openAt}
-      />
+      <View ref={filterButton} collapsable={false}>
+        <IconButton
+          symbol="filter"
+          size="base"
+          label={filtersOn ? FILTER_CHANNELS_ON_LABEL : FILTER_CHANNELS_LABEL}
+          tone={filtersOn ? "on" : "plain"}
+          held={filterMenu.at !== null}
+          onPress={(event) => filterMenu.openAt(event, filterButton.current)}
+        />
+      </View>
       <Menu at={filterMenu.at} entries={listMenu} onClose={filterMenu.close} />
       {menus.node}
     </View>

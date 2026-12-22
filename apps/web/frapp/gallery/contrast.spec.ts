@@ -52,7 +52,8 @@ const TYPE_ROLES = new Set([
   "caption",
 ]);
 /** Alignment and wrapping utilities that also start `text-`. */
-const TEXT_LAYOUT = /^(left|right|center|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip)$/;
+const TEXT_LAYOUT =
+  /^(left|right|center|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip)$/;
 
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -68,7 +69,9 @@ function textColoursUsed(): Map<string, string> {
   const used = new Map<string, string>();
   for (const file of sources(path.resolve(__dirname, ".."))) {
     const source = readFileSync(file, "utf8");
-    for (const match of source.matchAll(/fr:(?:[\w\-[\]=&>*]+:)*text-([a-z0-9-]+)/g)) {
+    for (const match of source.matchAll(
+      /fr:(?:[\w\-[\]=&>*]+:)*text-([a-z0-9-]+)/g,
+    )) {
       const name = match[1] ?? "";
       if (TYPE_ROLES.has(name) || TEXT_LAYOUT.test(name)) continue;
       if (!used.has(name)) used.set(name, path.basename(file));
