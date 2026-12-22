@@ -8,9 +8,8 @@ import {
   type CSSProperties,
 } from "react";
 import { useRouter } from "next/navigation";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
-  CHAPTER_DIRECTORY_KEY,
   houseKey,
   houseQuery,
   useChannels,
@@ -76,7 +75,6 @@ type Channel = {
  */
 export function FoundPage() {
   const router = useRouter();
-  const queryClient = useQueryClient();
   const me = useCurrentUser();
   const onboard = useOnboardChapter();
   const selectChapter = useSelectChapter();
@@ -156,9 +154,8 @@ export function FoundPage() {
       if (isAlreadyOnFrapp(error)) {
         // Someone founded this row while the founder picked a colour: back
         // to Find, where its row now leads to joining once the search is
-        // asked again.
+        // asked again (`useOnboardChapter` reads the directory again).
         holdFoundingChoice(null);
-        void queryClient.invalidateQueries({ queryKey: CHAPTER_DIRECTORY_KEY });
         toast({ line: FOUND_WORDS.alreadyOnFrapp });
         toFind();
         return;

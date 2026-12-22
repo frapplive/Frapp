@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   act,
   create,
@@ -13,6 +14,7 @@ vi.mock("@repo/hooks", async () => {
 });
 vi.mock("../../chat/system-avatar", () => ({ systemAvatar: () => 1 }));
 
+import { addChapterDraft } from "@repo/hooks/find-chapter";
 import { choiceByHand } from "@repo/hooks/founding";
 import { FIND_CHAPTER_WORDS } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
@@ -46,15 +48,24 @@ describe("the phone's Add your chapter", () => {
     tree = undefined;
   });
 
+  /** The page around the form, which holds what is typed in it. */
+  function Held({ initialOrg }: { initialOrg: string }) {
+    const [draft, setDraft] = useState(() => addChapterDraft(initialOrg, null));
+    return (
+      <AddChapter
+        draft={draft}
+        onChange={setDraft}
+        onBack={onBack}
+        onChoose={onChoose}
+      />
+    );
+  }
+
   function draw(initialOrg = "Kappa Tau Gamma") {
     act(() => {
       tree = create(
         <FrappUi>
-          <AddChapter
-            initialOrg={initialOrg}
-            onBack={onBack}
-            onChoose={onChoose}
-          />
+          <Held initialOrg={initialOrg} />
         </FrappUi>,
         {
           // A field's handle, for the rows that hand the cursor on.

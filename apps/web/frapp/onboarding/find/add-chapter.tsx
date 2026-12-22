@@ -1,12 +1,11 @@
 "use client";
 
-import { useState } from "react";
 import {
-  choiceByHand,
-  foundingChoiceIsComplete,
-  type FoundingChoice,
-} from "@repo/hooks/founding";
-import { ARCHETYPES, type ArchetypeKey } from "@repo/org-archetypes";
+  ADD_CHAPTER_KINDS,
+  addChapterChoice,
+  type AddChapterDraft,
+} from "@repo/hooks/find-chapter";
+import type { FoundingChoice } from "@repo/hooks/founding";
 import {
   CHAPTER_NAME_MAX_LENGTH,
   CHAPTER_UNIVERSITY_MAX_LENGTH,
@@ -14,15 +13,8 @@ import {
 } from "@repo/validation";
 import { Button } from "../../ui/button";
 import { Field, TextField } from "../../ui/field";
-import { Picker, type PickerOption } from "../../ui/picker";
+import { Picker } from "../../ui/picker";
 import { FindFrame } from "./find-frame";
-
-const KINDS: readonly PickerOption<ArchetypeKey>[] = Object.values(
-  ARCHETYPES,
-).map((archetype) => ({
-  value: archetype.key as ArchetypeKey,
-  label: archetype.label,
-}));
 
 /**
  * Add your chapter, on web (#8311): a chapter the directory doesn't know,
@@ -31,29 +23,31 @@ const KINDS: readonly PickerOption<ArchetypeKey>[] = Object.values(
  * phone's `add-chapter.tsx`. It opens with what was searched for as the
  * organization and the cursor on the next thing to type. Continue sits
  * under them at the trailing edge, grey until the three the chapter can't
- * be made without are in (`choiceByHand`); Enter in a field presses it. A
+ * be made without are in (`addChapterChoice`); Enter in a field presses it. A
  * name that names a known organization takes its letters rule and first
  * colour.
+ *
+ * What is typed is the page's (`draft`), not the form's: Back to the search
+ * and Add again finds it as it was left, as does coming back from the
+ * founder's colour step (`addChapterDraft`).
  *
  * It replaced "Describe your chapter", the form behind "Not listed" (Paul,
  * 2026-12-19).
  */
 export function AddChapter({
-  initialOrg,
+  draft,
+  onChange,
   onBack,
   onChoose,
 }: {
-  /** What was typed into the search. */
-  initialOrg: string;
+  draft: AddChapterDraft;
+  onChange: (next: AddChapterDraft) => void;
   onBack: () => void;
   onChoose: (choice: FoundingChoice) => void;
 }) {
-  const [org, setOrg] = useState(initialOrg);
-  const [chapter, setChapter] = useState("");
-  const [school, setSchool] = useState("");
-  const [kind, setKind] = useState<ArchetypeKey | null>(null);
-  const choice = choiceByHand({ org, chapter, school, archetype: kind ?? "" });
-  const complete = kind !== null && foundingChoiceIsComplete(choice);
+  const { choice, complete } = addChapterChoice(draft);
+  // The cursor starts on the next thing to type.
+  const named = draft.org.length > 0;
   return (
     <FindFrame
       label={FIND_CHAPTER_WORDS.addTitle}
@@ -74,9 +68,11 @@ export function AddChapter({
               placeholder={FIND_CHAPTER_WORDS.orgExample}
               maxLength={CHAPTER_NAME_MAX_LENGTH}
               autoCapitalize="words"
-              autoFocus={initialOrg.length === 0}
-              value={org}
-              onChange={(event) => setOrg(event.target.value)}
+              autoFocus={!named}
+              value={draft.org}
+              onChange={(event) =>
+                onChange({ ...draft, org: event.target.value })
+              }
             />
           </Field>
           <Field label={FIND_CHAPTER_WORDS.chapter}>
@@ -84,9 +80,11 @@ export function AddChapter({
               placeholder={FIND_CHAPTER_WORDS.chapterExample}
               maxLength={CHAPTER_NAME_MAX_LENGTH}
               autoCapitalize="words"
-              autoFocus={initialOrg.length > 0}
-              value={chapter}
-              onChange={(event) => setChapter(event.target.value)}
+              autoFocus={named}
+              value={draft.chapter}
+              onChange={(event) =>
+                onChange({ ...draft, chapter: event.target.value })
+              }
             />
           </Field>
           <Field label={FIND_CHAPTER_WORDS.school}>
@@ -94,15 +92,17 @@ export function AddChapter({
               placeholder={FIND_CHAPTER_WORDS.schoolExample}
               maxLength={CHAPTER_UNIVERSITY_MAX_LENGTH}
               autoCapitalize="words"
-              value={school}
-              onChange={(event) => setSchool(event.target.value)}
+              value={draft.school}
+              onChange={(event) =>
+                onChange({ ...draft, school: event.target.value })
+              }
             />
           </Field>
           <Field label={FIND_CHAPTER_WORDS.kind}>
             <Picker
-              value={kind}
-              options={KINDS}
-              onChange={setKind}
+              value={draft.kind}
+              options={ADD_CHAPTER_KINDS}
+              onChange={(kind) => onChange({ ...draft, kind })}
               placeholder={FIND_CHAPTER_WORDS.kindExample}
               className="fr:self-start"
             />

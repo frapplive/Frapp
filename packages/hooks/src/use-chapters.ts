@@ -14,6 +14,7 @@ import {
 import { markLegalAcceptanceRecorded } from "./legal-acceptance";
 import { putSignedUpload } from "./put-signed-upload";
 import { isAlreadyOnFrapp } from "./founding";
+import { CHAPTER_DIRECTORY_KEY } from "./use-chapter-directory";
 import {
   readSignedUpload,
   type CouncilType,
@@ -194,7 +195,7 @@ export function useOnboardChapter() {
       // still says it isn't on Frapp, so a retyped search would lead back
       // into founding it. Read the directory again.
       if (isAlreadyOnFrapp(error)) {
-        queryClient.invalidateQueries({ queryKey: ["chapter-directory"] });
+        queryClient.invalidateQueries({ queryKey: CHAPTER_DIRECTORY_KEY });
       }
     },
   });

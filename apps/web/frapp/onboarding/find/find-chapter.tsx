@@ -1,11 +1,9 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ACCOUNT_PAGE_WORDS,
-  DIRECTORY_MIN_QUERY_LENGTH,
-  isApplePrivateRelay,
   SIGN_IN_WORDS,
   useChapterDirectorySearch,
   useDebouncedValue,
@@ -16,12 +14,22 @@ import {
   type ChapterDirectoryResult,
 } from "@repo/hooks";
 import {
+  addChapterDraft,
+  addChapterDraftFromChoice,
+  findChapterPage,
+  findChapterWaiting,
+  useDirectoryAnswer,
+  useFindOver,
+  type AddChapterDraft,
+  type DirectoryAnswer,
+  type FindOver,
+} from "@repo/hooks/find-chapter";
+import {
   choiceFromDirectoryRow,
   directoryRowName,
   directoryRowTitle,
   heldFoundingChoice,
   holdFoundingChoice,
-  organizationFromSearch,
   type FoundingChoice,
 } from "@repo/hooks/founding";
 import { timing } from "@repo/theme/tokens";
@@ -58,28 +66,54 @@ import { OtherLinkForm } from "../join/other-link-form";
 import { AddChapter } from "./add-chapter";
 import { FindFrame } from "./find-frame";
 
-/** A chapter that is on Frapp, as its card names it. */
-type OnFrapp = { name: string; school: string | null };
-/** What is open over the page: a chapter's card, or Paste an invite link. */
-type Over = { chapter: OnFrapp | null };
-
 /**
  * Where the address keeps what is typed in the search, so coming back from
  * the founder's path (its Back, the browser's) or a reload finds the search
  * as it was left, as the phone's page does by staying under `/found`.
  */
 const SEARCH_KEY = "q";
+/**
+ * Add your chapter's address: the search's, with this. It draws its own
+ * Back, so it is an entry of its own (rulebook § 8): the browser's Back
+ * lands on the search, and Back from the founder's colour step on the form.
+ */
+const ADD_KEY = "add";
+/** Marks the entry Add your chapter pushed, so its Back knows the search is under it. */
+const ADD_PUSHED = "frappFindAdd";
+
+/** This page's address with the search and Add your chapter as given. */
+function addressWith(query: string, adding: boolean): URL {
+  const url = new URL(window.location.href);
+  if (query) url.searchParams.set(SEARCH_KEY, query);
+  else url.searchParams.delete(SEARCH_KEY);
+  if (adding) url.searchParams.set(ADD_KEY, "1");
+  else url.searchParams.delete(ADD_KEY);
+  return url;
+}
 
 /** A row's leading symbol, and the arrow at a row's end. */
 const LEAD_CLASS = "fr:size-icon fr:text-text-muted";
 const OPEN_CLASS = "fr:size-icon-small fr:text-text-faint";
 
 /**
+ * The form an address with Add your chapter opens on when the page has none
+ * of its own: the one the founder's choice was made from, or a new one for
+ * what was searched.
+ */
+function draftToComeBackTo(query: string): AddChapterDraft {
+  return addChapterDraft(
+    query,
+    addChapterDraftFromChoice(heldFoundingChoice(), query),
+  );
+}
+
+/**
  * Find your chapter, on web (#8311): `/join` with no invite in hand, for
  * someone signed in with no chapter. The phone's `find-chapter.tsx`.
  *
  * One search, at the top of the column under the title, with the cursor in
- * it when it is all the page is for. Before anything is typed the page
+ * it when it is all the page is for. What it shows and when is
+ * `@repo/hooks/find-chapter`'s, as the phone's is. Before anything is typed the page
  * shows what is already waiting: an invite sent to the account's verified
  * email, each with its Join, and the chapters on Frapp at the person's
  * school. Under them, the other ways in: Paste an invite link, and Start a
@@ -126,36 +160,74 @@ export function FindChapter() {
   const permissions = useMyPermissions({ enabled: signedIn && mightSkip });
 
   const [query, setQuery] = useState(() => searchParams.get(SEARCH_KEY) ?? "");
-  const search = (next: string) => {
+  const type = (next: string) => {
     setQuery(next);
     // In place: typing adds no entry to go back through.
-    const url = new URL(window.location.href);
-    if (next) url.searchParams.set(SEARCH_KEY, next);
-    else url.searchParams.delete(SEARCH_KEY);
-    window.history.replaceState(null, "", url);
+    window.history.replaceState(null, "", addressWith(next, false));
   };
-  const [over, setOver] = useState<Over | null>(null);
-  const [adding, setAdding] = useState<string | null>(null);
-  // What the directory is asked: what is typed, once typing has paused. Held
-  // here, not in `Results`, which mounts on the keystroke that makes the
-  // query long enough to ask: a wait started there would begin at that
-  // keystroke's value and ask for it at once.
-  const asked = useDebouncedValue(query, timing.searchDebounce);
+  const [over, setOver] = useState<FindOver | null>(null);
+  // Add your chapter is open (the address says so), and what is typed in
+  // it, which Back to the search keeps. A page that comes back from the
+  // founder's path was taken down meanwhile: its form is read back from the
+  // choice it made.
+  const [adding, setAdding] = useState(() => searchParams.has(ADD_KEY));
+  const [draft, setDraft] = useState<AddChapterDraft | null>(() =>
+    searchParams.has(ADD_KEY) ? draftToComeBackTo(query) : null,
+  );
+  useEffect(() => {
+    // The browser's Back and Forward between the search and the form.
+    const moved = () => {
+      const params = new URL(window.location.href).searchParams;
+      const on = params.has(ADD_KEY);
+      if (on) {
+        setDraft(
+          (kept) => kept ?? draftToComeBackTo(params.get(SEARCH_KEY) ?? ""),
+        );
+      }
+      setAdding(on);
+    };
+    window.addEventListener("popstate", moved);
+    return () => window.removeEventListener("popstate", moved);
+  }, []);
+  const openAdd = () => {
+    setDraft(addChapterDraft(query, draft));
+    setAdding(true);
+    window.history.pushState(
+      { [ADD_PUSHED]: true },
+      "",
+      addressWith(query, true),
+    );
+  };
+  const closeAdd = useCallback(() => {
+    // Opened from the search on this visit: the search is the entry under
+    // it. Otherwise (a reload's address pasted elsewhere) it becomes it.
+    if (window.history.state?.[ADD_PUSHED]) window.history.back();
+    else {
+      window.history.replaceState(null, "", addressWith(query, false));
+      setAdding(false);
+    }
+  }, [query]);
 
   const leave = useLeaveAccount({
     onFailed: (line, signOutFailed) =>
       toast({ line: signOutFailed ? TERMS_PROMPT_COPY.signOutFailed : line }),
   });
   const leaving = leave.leaving !== null;
+  useEffect(() => {
+    // What was searched for was this account's: it leaves the address, so
+    // the browser's Back after signing out can't hand it to the next one.
+    if (leaving) window.history.replaceState(null, "", addressWith("", false));
+  }, [leaving]);
 
-  // The offers' and the school's reads are allowed to fail: the search and
-  // Paste an invite link still work.
-  const settled =
-    known &&
-    (!userId || !offers.isPending || offers.isError) &&
-    (Boolean(current) || !school.isPending) &&
-    !permissions.isLoading;
-  const waiting = settled ? (offers.data ?? []) : [];
+  const { settled, waiting } = findChapterWaiting({
+    known,
+    current,
+    userId,
+    offers,
+    school,
+    // A member who might step aside is held until their role is read.
+    holding: permissions.isLoading,
+  });
   const skip =
     settled &&
     shouldSkipJoinForMember({
@@ -186,17 +258,31 @@ export function FindChapter() {
     router.push(FOUND_PATH);
   };
 
+  // A member on their way to their chapter sees the page still loading.
+  const ready = settled && !skip;
+  const { title, atSchool, relay, searching, focusSearch } = findChapterPage({
+    ready,
+    current,
+    email,
+    waiting,
+    school,
+    query,
+  });
+  // What the directory is asked: what is typed, once typing has paused.
+  const typed = query.trim();
+  const asked = useDebouncedValue(typed, timing.searchDebounce);
+  const search = useChapterDirectorySearch(asked, { enabled: searching });
+  const answer = useDirectoryAnswer({ on: searching, typed, asked, search });
+
+  // Signing out ends on a full page load (`useLeaveAccount`), which takes
+  // the chapter picked to start with it.
   const more: MenuEntry[] = [
     {
       label: SHELL_WORDS.signOut,
       detail: email ?? undefined,
       icon: <S.leave />,
       disabled: leaving,
-      onSelect: () => {
-        // The chapter picked to start was this account's, not the next one's.
-        holdFoundingChoice(null);
-        void leave.signOut();
-      },
+      onSelect: () => void leave.signOut(),
     },
     {
       label: ACCOUNT_PAGE_WORDS.deleteAccount,
@@ -207,11 +293,12 @@ export function FindChapter() {
     },
   ];
 
-  if (adding !== null) {
+  if (adding && draft) {
     return (
       <AddChapter
-        initialOrg={adding}
-        onBack={() => setAdding(null)}
+        draft={draft}
+        onChange={setDraft}
+        onBack={closeAdd}
         onChoose={found}
       />
     );
@@ -239,22 +326,6 @@ export function FindChapter() {
     );
   }
 
-  // A member on their way to their chapter sees the page still loading.
-  const ready = settled && !skip;
-  const invited = waiting.map((offer) => offer.chapter_id);
-  const atSchool =
-    ready && !current && !school.isError
-      ? (school.data ?? []).filter((chapter) => !invited.includes(chapter.id))
-      : [];
-  const relay =
-    ready && !current && waiting.length === 0 && isApplePrivateRelay(email);
-
-  const searching =
-    !current && query.trim().length >= DIRECTORY_MIN_QUERY_LENGTH;
-  const title = current
-    ? FIND_CHAPTER_WORDS.anotherTitle
-    : FIND_CHAPTER_WORDS.title;
-
   return (
     <FindFrame
       label={title}
@@ -270,14 +341,12 @@ export function FindChapter() {
         current ? null : (
           <SearchField
             value={query}
-            onChange={search}
+            onChange={type}
             label={FIND_CHAPTER_WORDS.searchLabel}
             placeholder={FIND_CHAPTER_WORDS.searchPlaceholder}
             disabled={!ready}
             // The cursor is in it when the search is all the page is for.
-            autoFocus={
-              ready && !relay && waiting.length === 0 && atSchool.length === 0
-            }
+            autoFocus={focusSearch}
             // Remounted once the reads are in, so `autoFocus` is read then.
             key={ready ? "ready" : "holding"}
           />
@@ -293,8 +362,11 @@ export function FindChapter() {
         </Skeleton>
       ) : searching ? (
         <Results
-          query={query}
-          asked={asked}
+          typed={typed}
+          answer={answer}
+          failure={search.error}
+          retrying={search.isFetching}
+          onRetry={() => void search.refetch()}
           onJoin={(row) =>
             setOver({
               chapter: { name: directoryRowName(row), school: row.university },
@@ -303,7 +375,7 @@ export function FindChapter() {
           onStart={(row) =>
             found(choiceFromDirectoryRow(row, heldFoundingChoice()))
           }
-          onAdd={(typed) => setAdding(organizationFromSearch(typed))}
+          onAdd={openAdd}
         />
       ) : (
         <>
@@ -418,48 +490,56 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /**
- * The directory's answer for what is typed. The skeleton shows only before
- * the first answer: after that, typing more keeps the last answer on
- * screen, dimmed in place while the next one is on its way (P4.2). The
- * search waits `timing.searchDebounce` after the last key before it asks
- * (`asked` is `query` after that wait).
+ * The directory's answer for what is typed, as `useDirectoryAnswer` reads
+ * it. The skeleton shows only before the first answer: after that, typing
+ * more keeps the last answer on screen, dimmed in place until the next one
+ * lands (P4.2). A search that failed says so and offers to ask again.
  * The last row is always Add with what was typed, so a chapter the
  * directory doesn't know is one press away whatever it answered.
  */
 function Results({
-  query,
-  asked,
+  typed,
+  answer,
+  failure,
+  retrying,
+  onRetry,
   onJoin,
   onStart,
   onAdd,
 }: {
-  query: string;
-  asked: string;
+  typed: string;
+  answer: DirectoryAnswer;
+  failure: unknown;
+  retrying: boolean;
+  onRetry: () => void;
   onJoin: (row: ChapterDirectoryResult) => void;
   onStart: (row: ChapterDirectoryResult) => void;
-  onAdd: (typed: string) => void;
+  onAdd: () => void;
 }) {
-  const search = useChapterDirectorySearch(asked);
-  const typed = query.trim();
   const add = (
     <Group>
       <Row
         lead={<S.plus aria-hidden="true" className={LEAD_CLASS} />}
         title={FIND_CHAPTER_WORDS.add(typed)}
-        onOpen={() => onAdd(typed)}
+        onOpen={onAdd}
       />
     </Group>
   );
-  if (search.isError) {
+  if (answer.kind === "failed") {
     return (
       <>
-        <EmptyLine>{FIND_CHAPTER_WORDS.searchFailed}</EmptyLine>
+        <ErrorCard
+          title={FIND_CHAPTER_WORDS.searchFailed}
+          error={failure}
+          retrying={retrying}
+          onRetry={onRetry}
+        />
         {add}
       </>
     );
   }
   // Before the first answer, and while what is typed has not been asked yet.
-  if (search.isPending) {
+  if (answer.kind !== "rows" && answer.kind !== "nothing") {
     return (
       <>
         <Skeleton label={FIND_CHAPTER_WORDS.searching}>
@@ -472,31 +552,27 @@ function Results({
       </>
     );
   }
-  const rows = Array.isArray(search.data)
-    ? (search.data as ChapterDirectoryResult[])
-    : [];
-  // An earlier query's answer, kept while this one's is out.
-  const stale = search.isPlaceholderData && search.isFetching;
+  const dimmed = answer.kind === "rows" && answer.behind;
   return (
     <>
       <div
         data-testid="find-results"
-        aria-busy={stale}
-        className={stale ? "fr:opacity-in-flight" : undefined}
+        aria-busy={answer.behind}
+        className={dimmed ? "fr:opacity-in-flight" : undefined}
       >
-        {rows.length === 0 ? (
+        {answer.kind === "nothing" ? (
           // An earlier query's empty answer says nothing about this one: the
           // line holds its place unseen until this query is answered.
           <div
             data-testid="find-nothing"
-            aria-hidden={search.isPlaceholderData || undefined}
-            className={search.isPlaceholderData ? "fr:invisible" : undefined}
+            aria-hidden={answer.behind || undefined}
+            className={answer.behind ? "fr:invisible" : undefined}
           >
             <EmptyLine>{FIND_CHAPTER_WORDS.nothing}</EmptyLine>
           </div>
         ) : (
           <Group>
-            {rows.map((row) => {
+            {answer.rows.map((row) => {
               const name = directoryRowName(row);
               return row.on_frapp ? (
                 <Row
@@ -548,29 +624,18 @@ function Results({
 }
 
 /**
- * What opens over the page: a chapter that is already on Frapp, which says
- * joining takes an invite and leads to pasting one, or Paste an invite link
- * straight away. The dialog keeps the last chapter while it closes, so its
- * words don't empty on the way out.
+ * What opens over the page (`useFindOver`): a chapter that is already on
+ * Frapp, which says joining takes an invite and leads to pasting one, or
+ * Paste an invite link straight away.
  */
 function LinkDialog({
   over,
   onClose,
 }: {
-  over: Over | null;
+  over: FindOver | null;
   onClose: () => void;
 }) {
-  const [shown, setShown] = useState<Over>({ chapter: null });
-  const [pasting, setPasting] = useState(false);
-  const [was, setWas] = useState<Over | null>(null);
-  if (over !== was) {
-    setWas(over);
-    if (over) {
-      setShown(over);
-      setPasting(over.chapter === null);
-    }
-  }
-  const chapter = pasting ? null : shown.chapter;
+  const { chapter, paste } = useFindOver(over);
   return (
     <Dialog
       open={over !== null}
@@ -585,11 +650,7 @@ function LinkDialog({
             <Button size="small" onClick={onClose}>
               {FIND_CHAPTER_WORDS.close}
             </Button>
-            <Button
-              size="small"
-              variant="main"
-              onClick={() => setPasting(true)}
-            >
+            <Button size="small" variant="main" onClick={paste}>
               {FIND_CHAPTER_WORDS.pasteLink}
             </Button>
           </>

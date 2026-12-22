@@ -3,7 +3,6 @@ import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   CHANNEL_LIST_KEY,
-  CHAPTER_DIRECTORY_KEY,
   useActiveChapterId,
   useChannels,
   useConfirmChapterLogo,
@@ -200,9 +199,8 @@ export function FoundFlow() {
       if (isAlreadyOnFrapp(caught)) {
         // Someone founded this row while the founder picked a colour: back
         // to Find, where its row now leads to joining once the search is
-        // asked again.
+        // asked again (`useOnboardChapter` reads the directory again).
         holdFoundingChoice(null);
-        void queryClient.invalidateQueries({ queryKey: CHAPTER_DIRECTORY_KEY });
         toast({ line: FOUND_WORDS.alreadyOnFrapp });
         toFind();
         return;

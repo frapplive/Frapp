@@ -24,6 +24,8 @@ type Search = {
   isError: boolean;
   isFetching: boolean;
   isPlaceholderData: boolean;
+  error?: unknown;
+  refetch?: () => Promise<unknown>;
 };
 
 const state = vi.hoisted(() => ({
@@ -213,6 +215,7 @@ describe("the phone's Find your chapter", () => {
     state.search = answer([]);
     state.asked = [];
     state.signOut.mockImplementation(async () => undefined);
+    inFront = true;
     vi.mocked(router.canGoBack).mockReturnValue(false);
     resetRememberedInviteForTests();
     holdFoundingChoice(null);
@@ -225,10 +228,11 @@ describe("the phone's Find your chapter", () => {
   });
 
   // The page's screen on the stack, for the iOS swipe Add your chapter holds.
+  let inFront = true;
   const navigation = {
     setOptions: vi.fn(),
     getParent: () => undefined,
-    isFocused: () => true,
+    isFocused: () => inFront,
     addListener: () => () => undefined,
   };
   const page = () => (
@@ -358,9 +362,11 @@ describe("the phone's Find your chapter", () => {
       );
     const newest = live[live.length - 1];
     if (!newest) throw new Error("Nothing answers back");
+    let answered = false;
     await act(async () => {
-      (newest.handler as () => boolean)();
+      answered = (newest.handler as () => boolean)();
     });
+    return answered;
   }
   const swipeHeld = () =>
     navigation.setOptions.mock.calls.at(-1)?.[0]?.gestureEnabled === false;
@@ -551,19 +557,8 @@ describe("the phone's Find your chapter", () => {
       expect(toasted()).toEqual([]);
     });
 
-    it("Sign out forgets a chapter picked to start: the next account starts clean", async () => {
-      holdFoundingChoice(
-        choiceByHand({
-          org: "Kappa Tau Gamma",
-          chapter: "",
-          school: "Cyprus-Rhodes University",
-          archetype: "ifc",
-        }),
-      );
-      draw();
-      await pick(`${SHELL_WORDS.signOut}. jordan@state.edu`);
-      expect(heldFoundingChoice()).toBeNull();
-    });
+    // The chapter picked to start goes with every sign-out, whichever screen
+    // it is made from: `clearProductQueryCache` (`lib/query-client.spec.ts`).
 
     it("says so when signing out fails", async () => {
       state.signOut.mockRejectedValueOnce(new Error("offline"));
@@ -788,13 +783,76 @@ describe("the phone's Find your chapter", () => {
       expect(words()).toContain(FIND_CHAPTER_WORDS.nothing);
     });
 
-    it("says the search isn't working when it fails, and still offers Add", async () => {
-      state.search = { ...answer([]), data: undefined, isError: true };
+    it("dims the last answer as soon as more is typed, before the directory is asked again", async () => {
+      state.search = answer([NORTHFIELD, LAKEVIEW]);
+      draw();
+      await look("Kappa");
+      expect(results().props.accessibilityState).toEqual({ busy: false });
+      // Typed, the debounce still running: these rows answered "Kappa".
+      await type("Kappa T");
+      expect(state.asked).toEqual(["Kappa"]);
+      expect(rows()).toContain(LAKEVIEW_ROW);
+      expect(results().props.accessibilityState).toEqual({ busy: true });
+      expect(flatStyle(results().props.style)).toMatchObject({
+        opacity: opacity.inFlight,
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(timing.searchDebounce);
+      });
+      expect(results().props.accessibilityState).toEqual({ busy: false });
+      expect(flatStyle(results().props.style).opacity).toBeUndefined();
+    });
+
+    it("never says nothing was found for words still being typed", async () => {
+      state.search = answer([]);
+      draw();
+      await look("Zeta");
+      expect(words()).toContain(FIND_CHAPTER_WORDS.nothing);
+      await type("Zeta Xi");
+      const nothing = tree!.root.find(
+        (node) =>
+          typeof node.type === "string" && node.props.testID === "find-nothing",
+      );
+      expect(flatStyle(nothing.props.style)).toMatchObject({
+        opacity: opacity.hidden,
+      });
+      expect(nothing.props.accessibilityElementsHidden).toBe(true);
+    });
+
+    it("starts from the bars after the search was cleared, never the answer to the search before", async () => {
+      state.search = answer([NORTHFIELD]);
+      draw();
+      await look("Sigma");
+      expect(rows()).toHaveLength(2);
+      // Cleared and typed again before the debounce: "Sigma" is still what
+      // was last asked, and its answer is still in hand.
+      await type("");
+      await type("Ka");
+      expect(loading(FIND_CHAPTER_WORDS.searching)).not.toHaveLength(0);
+      expect(rows()).toEqual([FIND_CHAPTER_WORDS.add("Ka")]);
+      await act(async () => {
+        vi.advanceTimersByTime(timing.searchDebounce);
+      });
+      expect(state.asked).toEqual(["Sigma", "Ka"]);
+      expect(rows()).toHaveLength(2);
+    });
+
+    it("says the search isn't working when it fails, offers to try again, and still offers Add", async () => {
+      const refetch = vi.fn(async () => undefined);
+      state.search = {
+        ...answer([]),
+        data: undefined,
+        isError: true,
+        error: { statusCode: 500 },
+        refetch,
+      };
       draw();
       await look("Kappa");
       expect(words()).toContain(FIND_CHAPTER_WORDS.searchFailed);
       expect(words()).not.toContain(FIND_CHAPTER_WORDS.nothing);
       expect(rows()).toEqual([FIND_CHAPTER_WORDS.add("Kappa")]);
+      await press.press(ERROR_CARD_WORDS.retry);
+      expect(refetch).toHaveBeenCalledTimes(1);
     });
 
     it("puts the other ways in away while there are results", async () => {
@@ -959,6 +1017,65 @@ describe("the phone's Find your chapter", () => {
       await press.press(FIND_CHAPTER_WORDS.back);
       expect(search().props.value).toBe("Kappa");
       expect(router.back).not.toHaveBeenCalled();
+    });
+
+    const addField = (label: string) => {
+      const [found] = tree!.root.findAll(
+        (node) =>
+          isHost(node, "TextInput") && node.props.accessibilityLabel === label,
+      );
+      if (!found) throw new Error(`Add your chapter has no ${label}`);
+      return found;
+    };
+
+    it("keeps what was typed there when Back goes to the search and Add opens it again", async () => {
+      state.search = answer([]);
+      draw();
+      await look("kappa tau");
+      await press.press(FIND_CHAPTER_WORDS.add("kappa tau"));
+      await act(async () =>
+        addField(FIND_CHAPTER_WORDS.org).props.onChangeText("Kappa Tau Gamma"),
+      );
+      await act(async () =>
+        addField(FIND_CHAPTER_WORDS.school).props.onChangeText(
+          "Cyprus-Rhodes University",
+        ),
+      );
+      await press.press(FIND_CHAPTER_WORDS.back);
+      await press.press(FIND_CHAPTER_WORDS.add("kappa tau"));
+      // The same search: the form as it was left, its organization too.
+      expect(addField(FIND_CHAPTER_WORDS.org).props.value).toBe(
+        "Kappa Tau Gamma",
+      );
+      expect(addField(FIND_CHAPTER_WORDS.school).props.value).toBe(
+        "Cyprus-Rhodes University",
+      );
+
+      // Another search: its words are the organization, the rest stays.
+      await press.press(FIND_CHAPTER_WORDS.back);
+      await look("omega chi");
+      await press.press(FIND_CHAPTER_WORDS.add("omega chi"));
+      expect(addField(FIND_CHAPTER_WORDS.org).props.value).toBe("Omega Chi");
+      expect(addField(FIND_CHAPTER_WORDS.school).props.value).toBe(
+        "Cyprus-Rhodes University",
+      );
+    });
+
+    it("leaves Android's back alone while the founder's path is over it", async () => {
+      state.search = answer([]);
+      draw();
+      await look("Kappa");
+      await press.press(FIND_CHAPTER_WORDS.add("Kappa"));
+      // `/found` is pushed over this screen, which stays mounted under it
+      // with Add your chapter open: back there is the navigator's.
+      inFront = false;
+      expect(await pressBack()).toBe(false);
+      expect(textHeadings(tree!).map((node) => node.props.children)).toEqual([
+        FIND_CHAPTER_WORDS.addTitle,
+      ]);
+      inFront = true;
+      expect(await pressBack()).toBe(true);
+      expect(search().props.value).toBe("Kappa");
     });
 
     it("Continue there holds the chapter typed by hand and goes to the founder's path", async () => {

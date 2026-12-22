@@ -8,7 +8,6 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  CHAPTER_DIRECTORY_KEY,
   accentSwatchGroups,
   houseKey,
   type ChapterDirectoryResult,
@@ -59,7 +58,6 @@ const state = vi.hoisted(() => ({
   realtime: vi.fn(),
   replace: vi.fn(),
   back: vi.fn(),
-  invalidate: vi.fn(async () => undefined),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -81,7 +79,6 @@ vi.mock("@tanstack/react-query", async (importOriginal) => ({
       ? { data: state.house }
       : { data: undefined };
   },
-  useQueryClient: () => ({ invalidateQueries: state.invalidate }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -352,10 +349,6 @@ describe("The colour", () => {
     expect(state.back).toHaveBeenCalledTimes(1);
     expect(heldFoundingChoice()).toBeNull();
     expect(state.select).not.toHaveBeenCalled();
-    // The directory's answers are stale: Find's row stops offering Start.
-    expect(state.invalidate).toHaveBeenCalledWith({
-      queryKey: CHAPTER_DIRECTORY_KEY,
-    });
     history.mockRestore();
   });
 

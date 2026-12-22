@@ -82,7 +82,6 @@ vi.mock("@/lib/onboarding/chapter-wizard/chapter-logo", () => ({
   setPickedChapterLogo: () => state.setLogo(),
 }));
 
-import { CHAPTER_DIRECTORY_KEY } from "@repo/hooks";
 import {
   choiceByHand,
   choiceFromDirectoryRow,
@@ -400,21 +399,6 @@ describe("the phone's founder's path", () => {
     expect(router.back).not.toHaveBeenCalled();
     expect(state.select).not.toHaveBeenCalled();
     expect(words()).not.toContain(FOUND_WORDS.openTitle("Northfield"));
-  });
-
-  it("marks the directory's answers stale then, so Find's row stops offering Start", async () => {
-    state.onboard.mockRejectedValueOnce({
-      statusCode: 409,
-      code: "chapter.already_on_frapp",
-      message: "Already on Frapp",
-    });
-    await toColour();
-    const asked = [...CHAPTER_DIRECTORY_KEY, "search", "north", null];
-    client.setQueryData(asked, []);
-    client.setQueryData(["house"], {});
-    await press.press(FOUND_WORDS.open("Northfield"));
-    expect(client.getQueryState(asked)?.isInvalidated).toBe(true);
-    expect(client.getQueryState(["house"])?.isInvalidated).toBe(false);
   });
 
   it("lets go of the choice once the chapter is made, even when it can't be made the active one", async () => {

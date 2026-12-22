@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { queryClient, retryQuery } from "./query-client";
+import {
+  choiceByHand,
+  heldFoundingChoice,
+  holdFoundingChoice,
+} from "@repo/hooks/founding";
+import {
+  clearProductQueryCache,
+  queryClient,
+  retryQuery,
+} from "./query-client";
 
 /**
  * A busy server's 429 (Cloud Run's `Rate exceeded.` when every copy of the
@@ -57,5 +66,25 @@ describe("query retry", () => {
       expect(retry(0, { statusCode, message: "no" })).toBe(false);
     }
     expect(retry(0, throttled)).toBe(false);
+  });
+});
+
+/**
+ * Signing out, by any road, and an account changing in place both end here.
+ * The chapter picked to start on Find your chapter (#8311) is held outside
+ * the query cache, and `/found` opens on it: it goes with the account.
+ */
+describe("clearProductQueryCache", () => {
+  it("lets go of the chapter the last account picked to start", () => {
+    holdFoundingChoice(
+      choiceByHand({
+        org: "Kappa Tau Gamma",
+        chapter: "Alpha",
+        school: "Cyprus-Rhodes University",
+        archetype: "ifc",
+      }),
+    );
+    clearProductQueryCache();
+    expect(heldFoundingChoice()).toBeNull();
   });
 });

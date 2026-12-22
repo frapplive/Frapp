@@ -9,7 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACCOUNT_PAGE_WORDS, SIGN_IN_WORDS } from "@repo/hooks";
 import {
-  choiceFromDirectoryRow,
+  choiceByHand,
   heldFoundingChoice,
   holdFoundingChoice,
 } from "@repo/hooks/founding";
@@ -83,6 +83,8 @@ const state = vi.hoisted(() => ({
   push: vi.fn(),
   signOut: vi.fn(async () => undefined),
   askToDelete: vi.fn(),
+  refetch: vi.fn(async () => undefined),
+  leaving: null as null | "sign-out" | "delete",
   leaveFailed: null as null | ((line: string, signOutFailed?: boolean) => void),
 }));
 
@@ -103,7 +105,22 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     state.waits.push(wait);
     return state.settled ?? value;
   },
-  useChapterDirectorySearch: (query: string) => {
+  useChapterDirectorySearch: (
+    query: string,
+    options?: { enabled?: boolean },
+  ) => {
+    // As the real one: a search that is switched off asks nothing.
+    if (options?.enabled === false) {
+      return {
+        data: undefined,
+        isError: false,
+        isPending: true,
+        isFetching: false,
+        isPlaceholderData: false,
+        error: null,
+        refetch: state.refetch,
+      };
+    }
     state.asked.push(query);
     return {
       data: state.searchError || state.searchPending ? undefined : state.rows,
@@ -111,6 +128,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
       isPending: state.searchPending,
       isFetching: state.searchPending || state.searchStale,
       isPlaceholderData: state.searchStale,
+      // A server that failed: trying again can work.
+      error: state.searchError ? { statusCode: 503 } : null,
+      refetch: state.refetch,
     };
   },
 }));
@@ -132,7 +152,7 @@ vi.mock("../../gate/use-leave-account", () => ({
     return {
       signOut: state.signOut,
       askToDelete: state.askToDelete,
-      leaving: null,
+      leaving: state.leaving,
       confirmDialog: null,
     };
   },
@@ -176,6 +196,7 @@ beforeEach(() => {
   state.asked = [];
   state.settled = null;
   state.waits = [];
+  state.leaving = null;
   state.params = new URLSearchParams();
   window.history.replaceState(null, "", "/join");
 });
@@ -392,16 +413,15 @@ describe("Find your chapter on web", () => {
       expect(state.askToDelete).not.toHaveBeenCalled();
     });
 
-    it("Sign out forgets a chapter picked to start: the next account starts clean", async () => {
-      holdFoundingChoice(choiceFromDirectoryRow(row() as never, null));
-      render(<FindChapter />);
-      await userEvent.click(
-        screen.getByRole("button", { name: WORDS.account }),
-      );
-      await userEvent.click(
-        screen.getByRole("menuitem", { name: new RegExp(SHELL_WORDS.signOut) }),
-      );
-      expect(heldFoundingChoice()).toBeNull();
+    it("takes the search out of the address as the account leaves: Back can't hand it to the next one", async () => {
+      const { rerender } = render(<FindChapter />);
+      await type("Kappa Tau");
+      expect(window.location.search).not.toBe("");
+      // Signing out, or deleting the account, is under way.
+      state.leaving = "sign-out";
+      rerender(<FindChapter />);
+      expect(window.location.pathname).toBe("/join");
+      expect(window.location.search).toBe("");
     });
 
     it("says so when signing out fails", async () => {
@@ -649,12 +669,69 @@ describe("Find your chapter on web", () => {
       ).toBeInTheDocument();
     });
 
-    it("says the search isn't working when it fails, and still offers Add", async () => {
+    it("dims the last answer as soon as more is typed, before the directory is asked again", async () => {
+      const page = render(<FindChapter />);
+      await type("Kappa");
+      expect(screen.getByTestId("find-results")).toHaveAttribute(
+        "aria-busy",
+        "false",
+      );
+      // More typed, the wait still running: these rows answered "Kappa".
+      state.settled = "Kappa";
+      await type(" T");
+      const results = screen.getByTestId("find-results");
+      expect(results).toHaveAttribute("aria-busy", "true");
+      expect(results.className).toContain("fr:opacity-in-flight");
+      expect(screen.getByText(KAPPA_TAU)).toBeInTheDocument();
+      // The wait over, this query answered: the dim goes.
+      state.settled = null;
+      page.rerender(<FindChapter />);
+      expect(screen.getByTestId("find-results")).toHaveAttribute(
+        "aria-busy",
+        "false",
+      );
+    });
+
+    it("never says no chapter by that name of words still being typed", async () => {
+      state.rows = [];
+      render(<FindChapter />);
+      await type("Zeta");
+      expect(screen.getByTestId("find-nothing")).not.toHaveAttribute(
+        "aria-hidden",
+      );
+      state.settled = "Zeta";
+      await type(" Xi");
+      const unanswered = screen.getByTestId("find-nothing");
+      expect(unanswered).toHaveAttribute("aria-hidden", "true");
+      expect(unanswered.className).toContain("fr:invisible");
+    });
+
+    it("starts from the bars after the search was cleared, never the answer to the search before", async () => {
+      render(<FindChapter />);
+      await type("Sigma");
+      expect(screen.getByTestId("find-results")).toBeInTheDocument();
+      // Cleared and typed again inside the wait: "Sigma" is still what was
+      // last asked, and its answer is still in hand.
+      state.settled = "Sigma";
+      await userEvent.clear(searchBox());
+      await type("Ka");
+      expect(
+        screen.getByRole("status", { name: WORDS.searching }),
+      ).toBeInTheDocument();
+      expect(screen.queryByTestId("find-results")).toBeNull();
+      expect(rowTitles()).toEqual([WORDS.add("Ka")]);
+    });
+
+    it("says the search isn't working when it fails, offers to try again, and still offers Add", async () => {
       state.searchError = true;
       render(<FindChapter />);
       await type();
-      expect(screen.getByText(WORDS.searchFailed)).toBeInTheDocument();
+      expect(screen.getByRole("alert")).toHaveTextContent(WORDS.searchFailed);
       expect(rowTitles()).toEqual([WORDS.add("Kappa")]);
+      await userEvent.click(
+        screen.getByRole("button", { name: ERROR_CARD_WORDS.retry }),
+      );
+      expect(state.refetch).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -837,10 +914,100 @@ describe("Find your chapter on web", () => {
       await toAdd();
       await userEvent.click(screen.getByRole("button", { name: WORDS.back }));
       expect(
-        screen.getByRole("heading", { name: WORDS.title }),
+        await screen.findByRole("heading", { name: WORDS.title }),
       ).toBeInTheDocument();
       expect(searchBox()).toHaveValue("Kappa Tau");
       expect(heldFoundingChoice()).toBeNull();
+    });
+
+    const address = () => new URLSearchParams(window.location.search);
+
+    it("has an address of its own, over the search's: the browser's Back lands on the search", async () => {
+      await toAdd();
+      expect(window.location.pathname).toBe("/join");
+      expect(address().get("q")).toBe("Kappa Tau");
+      expect(address().has("add")).toBe(true);
+
+      window.history.back();
+      expect(
+        await screen.findByRole("heading", { name: WORDS.title }),
+      ).toBeInTheDocument();
+      expect(searchBox()).toHaveValue("Kappa Tau");
+      expect(address().has("add")).toBe(false);
+      expect(address().get("q")).toBe("Kappa Tau");
+
+      // And Forward is the form again.
+      window.history.forward();
+      expect(
+        await screen.findByRole("heading", { name: WORDS.addTitle }),
+      ).toBeInTheDocument();
+    });
+
+    it("keeps what was typed there when Back goes to the search and Add opens it again", async () => {
+      await toAdd("kappa tau");
+      await userEvent.clear(field(WORDS.org));
+      await userEvent.type(field(WORDS.org), "Kappa Tau Gamma");
+      await userEvent.type(field(WORDS.school), "Cyprus-Rhodes University");
+      await userEvent.click(screen.getByRole("button", { name: WORDS.back }));
+      await userEvent.click(
+        await screen.findByRole("button", { name: WORDS.add("kappa tau") }),
+      );
+      // The same search: the form as it was left, its organization too.
+      expect(field(WORDS.org)).toHaveValue("Kappa Tau Gamma");
+      expect(field(WORDS.school)).toHaveValue("Cyprus-Rhodes University");
+
+      // Another search: its words are the organization, the rest stays.
+      await userEvent.click(screen.getByRole("button", { name: WORDS.back }));
+      await screen.findByRole("heading", { name: WORDS.title });
+      await userEvent.clear(searchBox());
+      await type("omega chi");
+      await userEvent.click(
+        screen.getByRole("button", { name: WORDS.add("omega chi") }),
+      );
+      expect(field(WORDS.org)).toHaveValue("Omega Chi");
+      expect(field(WORDS.school)).toHaveValue("Cyprus-Rhodes University");
+    });
+
+    it("opens on the form as it was left when the address carries it (back from the founder's colour step)", async () => {
+      // The page was taken down while `/found` was open: the form is read
+      // back from the choice it made.
+      holdFoundingChoice(
+        choiceByHand({
+          org: "Kappa Tau Gamma",
+          chapter: "Eta Tau",
+          school: "Cyprus-Rhodes University",
+          archetype: "ifc",
+        }),
+      );
+      state.params = new URLSearchParams("q=kappa+tau&add=1");
+      window.history.replaceState(null, "", "/join?q=kappa+tau&add=1");
+      state.rows = [];
+      render(<FindChapter />);
+      expect(
+        screen.getByRole("heading", { name: WORDS.addTitle }),
+      ).toBeInTheDocument();
+      expect(field(WORDS.org)).toHaveValue("Kappa Tau Gamma");
+      expect(field(WORDS.chapter)).toHaveValue("Eta Tau");
+      expect(field(WORDS.school)).toHaveValue("Cyprus-Rhodes University");
+      expect(next()).not.toHaveAttribute("aria-disabled", "true");
+
+      // Its Back is the search, in place when nothing here pushed the form.
+      const entries = window.history.length;
+      await userEvent.click(screen.getByRole("button", { name: WORDS.back }));
+      expect(
+        await screen.findByRole("heading", { name: WORDS.title }),
+      ).toBeInTheDocument();
+      expect(searchBox()).toHaveValue("kappa tau");
+      expect(address().has("add")).toBe(false);
+      expect(window.history.length).toBe(entries);
+    });
+
+    it("opens the form for what was searched when the address carries it and nothing was chosen", () => {
+      state.params = new URLSearchParams("q=omega+chi&add=1");
+      window.history.replaceState(null, "", "/join?q=omega+chi&add=1");
+      render(<FindChapter />);
+      expect(field(WORDS.org)).toHaveValue("Omega Chi");
+      expect(field(WORDS.chapter)).toHaveValue("");
     });
   });
 
