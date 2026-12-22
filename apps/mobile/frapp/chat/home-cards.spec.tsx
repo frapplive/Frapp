@@ -4,75 +4,34 @@ import type { NowOrNext as NowOrNextShown } from "@repo/hooks";
 import { CHANNELS_HOME_WORDS } from "@repo/validation";
 
 /**
- * Chat home's two cards on the phone (#7872): "While you were away" lists
- * the channels with something new since the member was last here, a mention
- * first, and under it is the event that is on, or the one ahead (#8304).
- * Both draw nothing when there is nothing to show.
+ * The event that is on, or the one ahead, on chat home (#8304). It draws
+ * nothing when there is nothing to show.
  */
 const data = vi.hoisted(() => ({
-  stretch: null as null | {
-    key: string;
-    since: number;
-    ids: ReadonlySet<string> | null;
-    closed: boolean;
-  },
-  freeze: vi.fn(),
-  end: vi.fn(),
-  close: vi.fn(),
-  channels: [] as { id: string; name: string; type: string }[],
-  unread: [] as {
-    channel_id: string;
-    unread_count: number;
-    mention_count: number;
-  }[],
-  latest: [] as {
-    channel_id: string;
-    created_at: string;
-    body: string;
-    author_id: string;
-  }[],
   shown: null as NowOrNextShown | null,
   asked: vi.fn(),
   servesChapter: true,
-  now: new Date("2026-12-14T15:00:00Z"),
 }));
 
 vi.mock("react-native", async () => {
   const { reactNativeStub } = await import("@/test/react-native-stub");
   return reactNativeStub;
 });
-vi.mock("expo-router", () => ({ useIsFocused: () => true }));
 vi.mock("./use-home-reads", () => ({
   useHomeReads: () => ({
     events: data.servesChapter,
     tasks: data.servesChapter,
   }),
 }));
-vi.mock("@/lib/chat/use-chat-away", () => ({
-  useChatAway: () => ({
-    stretch: data.stretch,
-    freeze: data.freeze,
-    end: data.end,
-    close: data.close,
-  }),
-}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
-  useViewerUserId: () => "me",
-  useActiveChapterId: () => "chapter-1",
-  useChannels: () => ({ data: data.channels }),
-  useChannelUnreadCounts: () => ({ data: data.unread }),
-  useChannelNotificationPreferences: () => ({ data: [] }),
-  useChannelLatestMessages: () => ({ data: data.latest }),
-  useMemberDisplayNames: () => ({ nameFor: () => null }),
   useNowOrNext: (options: { enabled?: boolean }) => {
     data.asked(options);
     return data.shown;
   },
-  useNowDate: () => data.now,
 }));
 
-import { AwayCard, HOME_CARD_WORDS, NowOrNext } from "./home-cards";
+import { NowOrNext } from "./home-cards";
 
 let renderer: ReactTestRenderer | null = null;
 
@@ -91,75 +50,14 @@ function words(tree: ReactTestRenderer): string {
 }
 
 beforeEach(() => {
-  data.stretch = null;
-  data.channels = [];
-  data.unread = [];
-  data.latest = [];
   data.shown = null;
   data.servesChapter = true;
   data.asked.mockClear();
-  data.freeze.mockClear();
-  data.end.mockClear();
 });
 
 afterEach(() => {
   act(() => renderer?.unmount());
   renderer = null;
-});
-
-describe("While you were away (#7872)", () => {
-  const since = Date.parse("2026-12-14T09:00:00Z");
-
-  function away() {
-    data.stretch = { key: "me.chapter-1", since, ids: null, closed: false };
-    data.channels = [
-      { id: "c-quiet", name: "quiet", type: "text" },
-      { id: "c-general", name: "general", type: "text" },
-      { id: "c-mention", name: "house", type: "text" },
-    ];
-    data.unread = [
-      { channel_id: "c-general", unread_count: 4, mention_count: 0 },
-      { channel_id: "c-mention", unread_count: 1, mention_count: 2 },
-    ];
-    data.latest = [
-      {
-        channel_id: "c-general",
-        created_at: "2026-12-14T12:00:00Z",
-        body: "see you there",
-        author_id: "a",
-      },
-      {
-        channel_id: "c-mention",
-        created_at: "2026-12-14T11:00:00Z",
-        body: "can you cover",
-        author_id: "b",
-      },
-    ];
-  }
-
-  it("lists the unread channels since the member left, a mention first", () => {
-    away();
-    const opened: string[] = [];
-    const tree = draw(<AwayCard onOpen={(id) => opened.push(id)} />);
-    const said = words(tree);
-    expect(said).toContain(HOME_CARD_WORDS.away);
-    expect(said.indexOf("house")).toBeLessThan(said.indexOf("general"));
-    expect(said).not.toContain("quiet");
-    expect(data.freeze).toHaveBeenCalledWith(["c-mention", "c-general"]);
-  });
-
-  it("draws nothing without a stretch away", () => {
-    const tree = draw(<AwayCard onOpen={() => undefined} />);
-    expect(tree.toJSON()).toBeNull();
-  });
-
-  it("ends the stretch once nothing is left to read", () => {
-    away();
-    data.unread = [];
-    const tree = draw(<AwayCard onOpen={() => undefined} />);
-    expect(tree.toJSON()).toBeNull();
-    expect(data.end).toHaveBeenCalled();
-  });
 });
 
 describe("Now and Up next (#8304)", () => {

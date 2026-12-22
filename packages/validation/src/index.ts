@@ -47,6 +47,7 @@ export * from "./ask-source-chip";
 export * from "./ask-source-open";
 // Ask's working state as a list of steps (#5427).
 export * from "./ask-steps";
+export * from "./away-summary";
 export * from "./backwork";
 // ── Backwork course names and nicknames (#3848) ──
 export * from "./backwork-courses";
@@ -74,7 +75,6 @@ export * from "./chat-archive";
 export * from "./chat-audit-log";
 export * from "./chat-backgrounds";
 // Catch me up (#3946): a channel's new messages or a thread, summarized.
-export * from "./chat-catch-up";
 export * from "./chat-hints";
 export * from "./chat-message";
 export * from "./chat-message-flags";

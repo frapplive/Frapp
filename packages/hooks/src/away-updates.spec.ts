@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { AWAY_AFTER_MS } from "@repo/validation";
 import {
-  AWAY_AFTER_MS,
   announcementChannelIds,
+  awayFrom,
+  awayLines,
   awayRows,
-  awaySince,
   awaySinceLabel,
+  awaySummarySkip,
+  shownAwayLines,
 } from "./away-updates";
 
 const SINCE = Date.parse("2026-11-17T21:40:00");
@@ -30,7 +33,7 @@ const base = {
 };
 
 describe("awayRows", () => {
-  it("puts mentions first, then announcements, then the busiest, up to three", () => {
+  it("puts mentions first, then announcements, then the busiest", () => {
     const rows = awayRows({
       ...base,
       unread: new Map([
@@ -46,6 +49,7 @@ describe("awayRows", () => {
       ["exec", "mention", 2],
       ["ann", "announcement", 0],
       ["gen", "busy", 0],
+      ["intra", "busy", 0],
     ]);
     expect(rows[0]?.preview).toBe("Jordan: Is the budget final?");
   });
@@ -89,30 +93,18 @@ describe("awayRows", () => {
     expect(rows.map((row) => row.channelId)).toEqual(["ann"]);
   });
 
-  it("lists only the channels it opened with, so it never fills back up", () => {
-    const rows = awayRows({
-      ...base,
-      unread: new Map([
-        ["gen", counts(40)],
-        ["intra", counts(3)],
-      ]),
-      onlyIds: new Set(["intra"]),
-    });
-    expect(rows.map((row) => row.channelId)).toEqual(["intra"]);
-  });
-
   it("is empty once everything is read", () => {
     expect(awayRows({ ...base, unread: new Map() })).toEqual([]);
   });
 });
 
-describe("awaySince", () => {
+describe("awayFrom", () => {
   const now = Date.parse("2026-11-18T15:00:00");
   it("is the last visit after eight hours away, else nothing", () => {
-    expect(awaySince(now - AWAY_AFTER_MS, now)).toBe(now - AWAY_AFTER_MS);
-    expect(awaySince(now - AWAY_AFTER_MS + 1, now)).toBeNull();
-    expect(awaySince(null, now)).toBeNull();
-    expect(awaySince(Number.NaN, now)).toBeNull();
+    expect(awayFrom(now - AWAY_AFTER_MS, now)).toBe(now - AWAY_AFTER_MS);
+    expect(awayFrom(now - AWAY_AFTER_MS + 1, now)).toBeNull();
+    expect(awayFrom(null, now)).toBeNull();
+    expect(awayFrom(Number.NaN, now)).toBeNull();
   });
 
   it("says when, the way a person would", () => {
@@ -156,5 +148,50 @@ describe("announcementChannelIds", () => {
       ]),
     ).toEqual(new Set(["ann"]));
     expect(announcementChannelIds(undefined)).toEqual(new Set());
+  });
+});
+
+describe("the summary's lines", () => {
+  const point = (message_id: string, channel_id: string, kind = "date") => ({
+    kind,
+    text: `About ${message_id}`,
+    channel_id,
+    message_id,
+    thread_root_id: null,
+    author_name: "Jordan Park",
+  });
+
+  it("say where they came from, and leave out a channel the list lacks", () => {
+    const lines = awayLines(
+      [point("m1", "gen"), point("m2", "gone"), point("m1", "exec", "new")],
+      channels,
+    );
+    expect(lines.map((line) => [line.from, line.kind])).toEqual([
+      ["general · Jordan Park", "date"],
+      // A kind this build doesn't know is a topic.
+      ["exec · Jordan Park", "topic"],
+    ]);
+    expect(new Set(lines.map((line) => line.key)).size).toBe(2);
+  });
+
+  it("show three, and say how many more there are", () => {
+    const lines = awayLines(
+      ["a", "b", "c", "d", "e"].map((id) => point(id, "gen")),
+      channels,
+    );
+    expect(shownAwayLines(lines, false)).toMatchObject({ more: 2 });
+    expect(shownAwayLines(lines, false).lines).toHaveLength(3);
+    expect(shownAwayLines(lines, true).lines).toHaveLength(5);
+    expect(shownAwayLines(lines.slice(0, 3), false).more).toBe(0);
+  });
+});
+
+describe("awaySummarySkip", () => {
+  const on = { available: true, consented: true, unread: 10 };
+  it("asks only with Frapp Intelligence on and ten new messages", () => {
+    expect(awaySummarySkip(on)).toBeNull();
+    expect(awaySummarySkip({ ...on, unread: 9 })).toBe("few_messages");
+    expect(awaySummarySkip({ ...on, consented: false })).toBe("not_turned_on");
+    expect(awaySummarySkip({ ...on, available: false })).toBe("ai_off");
   });
 });

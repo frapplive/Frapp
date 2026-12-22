@@ -348,6 +348,8 @@ export function useMessageThread(
     followState: meta.data?.follow_state ?? null,
     metaError: meta.error,
     isLoading: meta.isLoading || replies.isLoading,
+    /** A read of the replies is out, the first or a later one. */
+    isReadingReplies: replies.isFetching,
     repliesError: replies.error,
     retryLoad: () => {
       void meta.refetch();

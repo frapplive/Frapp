@@ -181,7 +181,7 @@ describe('AiReportService', () => {
     else process.env.AI_STORED_TEXT_KEY = savedKey;
   });
 
-  describe('a channel summary (#3946)', () => {
+  describe('a summary of what a member missed (#3946)', () => {
     const SUMMARY_ID = '00000000-0000-4000-8000-000000000004';
     const summaryReceipt = (
       over: Partial<ChatSummaryReportReceipt> = {},
@@ -189,8 +189,6 @@ describe('AiReportService', () => {
       v: 1,
       summary_id: SUMMARY_ID,
       issued_at: NOW.toISOString(),
-      channel_id: 'channel-general',
-      thread_root_id: null,
       given:
         '<conversation>\n[m1] Dana: formal is at the boathouse\n</conversation>',
       written: [
@@ -210,10 +208,6 @@ describe('AiReportService', () => {
             quote: 'formal is at the boathouse',
           },
         ],
-        messages_read: 1,
-        messages_total: 1,
-        left_out_messages: 0,
-        unverified_points: 0,
       },
       model: 'claude-test',
       prompt_version: 'chat.catch-up@v1',
@@ -249,7 +243,6 @@ describe('AiReportService', () => {
       expect(opened(row)).toEqual(
         expect.objectContaining({
           subject: 'chat_summary',
-          channel_id: 'channel-general',
           given: expect.stringContaining('formal is at the boathouse'),
         }),
       );

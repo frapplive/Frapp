@@ -494,7 +494,7 @@ describe("createFrappClient request timeout (#3433)", () => {
       "a model call",
       () =>
         createFrappClient({ baseUrl: "http://api.test" }).POST(
-          "/v1/ai/catch-up",
+          "/v1/ai/away-summary",
           {
             body: {} as never,
           },

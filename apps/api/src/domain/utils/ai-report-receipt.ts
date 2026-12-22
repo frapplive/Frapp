@@ -218,9 +218,6 @@ export interface ChatSummaryReportReceipt {
   v: typeof CHAT_SUMMARY_REPORT_RECEIPT_VERSION;
   summary_id: string;
   issued_at: string;
-  channel_id: string;
-  /** Set when the summary was of one thread. */
-  thread_root_id: string | null;
   /** The conversation as the model was handed it. */
   given: string;
   /** What the model wrote, before Frapp's checks changed what was shown. */
@@ -238,15 +235,6 @@ export interface ChatSummaryReportReceipt {
       message_id: string;
       quote: string;
     }>;
-    messages_read: number;
-    messages_total: number;
-    left_out_messages: number;
-    /**
-     * Of `left_out_messages`, those imported from Discord by an author nobody
-     * linked (#8000). Absent on a receipt sealed before it was split.
-     */
-    unlinked_messages?: number;
-    unverified_points: number;
   };
   model: string;
   prompt_version: string;

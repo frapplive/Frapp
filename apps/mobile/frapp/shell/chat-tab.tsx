@@ -9,8 +9,9 @@ import {
   chapterPageLabel,
   hasCouncilChapters,
 } from "@repo/validation";
+import { AwayCard } from "../chat/away-card";
 import { ChannelList } from "../chat/channel-list";
-import { AwayCard, NowOrNext } from "../chat/home-cards";
+import { NowOrNext } from "../chat/home-cards";
 import { useLaunchChannel } from "../chat/launch-channel";
 import { NeedsYou } from "../chat/needs-you";
 import { NotificationsCard } from "../chat/notifications-card";
@@ -138,7 +139,7 @@ export function ChatTab() {
       {holding ? null : (
         <>
           <SetupRow onOpenPath={open} />
-          <AwayCard onOpen={(channelId) => open(channelPath(channelId))} />
+          <AwayCard onOpenPath={open} />
           <NotificationsCard />
           <NowOrNext onOpenPath={open} />
           <NeedsYou onOpenPath={open} />
