@@ -21,11 +21,8 @@
 // traffic):
 //   - /health/ready: ready, and serving the watched commit
 //     (verify-served-commit.mjs, with a short budget);
-//   - the client checks of smoke-deployed-api.mjs that the API answers itself:
-//     the two CORS preflights and GET /v1/client-policy per platform. The
-//     attachment-copy check is left out: it asks a Supabase Edge Function,
-//     which a traffic move can't change, so its failure would roll back a
-//     build that isn't at fault.
+//   - the client checks of smoke-deployed-api.mjs:
+//     the two CORS preflights and GET /v1/client-policy per platform.
 // Two failed rounds in a row roll back: one failed round can be a blip of the
 // balancer or the database that the old build would have hit too.
 //
@@ -472,7 +469,7 @@ export function quickFetch(url, init) {
   return fetchWithRetry(url, init, { retryMethods: SMOKE_RETRY_METHODS, attempts: 2, timeoutMs: 10_000, backoffMs: [1000] });
 }
 
-/** The probes one round makes: ready on the commit, and the client checks the API answers itself. */
+/** The probes one round makes: ready on the commit, and the client checks. */
 export function makeProbe({ healthUrl, sha, env, label, fetchImpl = quickFetch, logger = { log() {} } }) {
   return async () => {
     const failures = [];
@@ -486,7 +483,7 @@ export function makeProbe({ healthUrl, sha, env, label, fetchImpl = quickFetch, 
       logger,
     });
     if (served.status !== "success") failures.push(`served commit: ${served.message}`);
-    const results = await runSmokeChecks({ env: { ...env, API_HEALTHCHECK_URL: healthUrl }, fetchImpl, copyFunction: false });
+    const results = await runSmokeChecks({ env: { ...env, API_HEALTHCHECK_URL: healthUrl }, fetchImpl });
     for (const r of results) if (r.verdict === "fail") failures.push(`${r.check}: ${r.message}`);
     return { ok: failures.length === 0, failures };
   };

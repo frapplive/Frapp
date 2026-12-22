@@ -12,8 +12,8 @@
 #
 # ONE VERSION, EVERYWHERE (#723). CI installs the CLI through
 # .github/actions/supabase-cli/action.yml, the single supabase/setup-cli pin behind the staging
-# and production migration applies, the production rehearsal, the migration-replay gate, the
-# nightly backup's `db dump` and the Edge Function deploy. This constant must equal that pin:
+# and production migration applies, the production rehearsal, the migration-replay gate and
+# the nightly backup's `db dump`. This constant must equal that pin:
 # scripts/ci/__tests__/infisical-secrets-action.test.mjs asserts it, so a bump has to move both
 # and the failure names this file. It is a literal rather than parsed out of the YAML because
 # an empty parse here would install whatever "latest" is, silently, which is the bug this

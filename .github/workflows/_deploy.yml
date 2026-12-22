@@ -358,7 +358,6 @@ jobs:
         env:
           TARGET_ENVIRONMENT: staging
           CHECK_API_BOOT: ${{ steps.plan.outputs.deploy }}
-          DEPLOYS_FUNCTIONS: ${{ steps.plan.outputs.plan != 'stale' }}
           VERIFIES_API: ${{ steps.plan.outputs.verify_sha != '' }}
           BACKS_UP: ${{ steps.pending.outputs.count != '0' }}
           ENV_BASELINE: ${{ runner.temp }}/env-names-before-infisical.json
@@ -372,7 +371,6 @@ jobs:
         env:
           TARGET_ENVIRONMENT: production
           CHECK_API_BOOT: ${{ inputs.scope != 'migrations-only' }}
-          DEPLOYS_FUNCTIONS: ${{ inputs.scope != 'migrations-only' }}
           VERIFIES_API: "true"
           BACKS_UP: ${{ steps.pending.outputs.count != '0' }}
           ENV_BASELINE: ${{ runner.temp }}/env-names-before-infisical.json
@@ -726,8 +724,8 @@ jobs:
               echo ""
               echo "Still unrehearsed, and reachable only on a real run: the migration apply, the"
               echo "API deploy (the push to Google's registry, the new revision and its candidate"
-              echo "check), the served-commit check, the client checks (CORS, the minimum app"
-              echo "version, the attachment-copy function), and the Vercel upload."
+              echo "check), the served-commit check, the client checks (CORS and the minimum"
+              echo "app version), and the Vercel upload."
               echo ""
               echo "One difference inside the build itself: a real run compiles with"
               echo "\`SENTRY_AUTH_TOKEN\` when Infisical \`prod\` holds it, and then uploads source"
@@ -783,21 +781,6 @@ jobs:
       - name: Assert supabase config was not rewritten by link
         if: ${{ inputs.environment == 'production' && !inputs.dry_run }}
         run: git diff --quiet HEAD -- supabase/config.toml
-
-      # After the migrations, before the API that calls them (#2848, ADR-26). Never
-      # on `stale`, which would roll a function back. The hashFiles guard keeps a
-      # rollback to a commit from before the functions working.
-      - name: Deploy the Edge Functions (staging)
-        if: ${{ inputs.environment == 'staging' && steps.plan.outputs.plan != 'stale' && hashFiles('supabase/functions/*/index.ts') != '' }}
-        env:
-          TARGET_ENVIRONMENT: staging
-        run: node scripts/ci/deploy-edge-functions.mjs
-
-      - name: Deploy the Edge Functions (production)
-        if: ${{ inputs.environment == 'production' && !inputs.dry_run && inputs.scope != 'migrations-only' && hashFiles('supabase/functions/*/index.ts') != '' }}
-        env:
-          TARGET_ENVIRONMENT: production
-        run: node scripts/ci/deploy-edge-functions.mjs
 
       # The image built above, pushed to the project's own registry and deployed
       # as a new revision that takes traffic only once `candidate.<API host>`,
@@ -871,7 +854,7 @@ jobs:
           TRUSTED_CI: ${{ runner.temp }}/trusted-ci
         run: node "$TRUSTED_CI/verify-served-commit.mjs"
 
-      # What the API's clients ask (#3113, #2990), judged against the trusted ref:
+      # What the API's clients ask (#3113), judged against the trusted ref:
       # docs/ops/deployment/ci-cd.md § Deploy verification.
       - name: Check the API answers its clients (staging)
         if: steps.plan.outputs.verify_sha != ''

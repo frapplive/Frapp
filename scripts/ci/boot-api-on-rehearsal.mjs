@@ -33,8 +33,7 @@
 //    deadline (verify-served-commit.mjs's reading). It reads `chapters` and
 //    lists Storage buckets. A container that exits first fails at once.
 // 2. The deployed-API smoke (smoke-deployed-api.mjs): CORS for both
-//    dashboards and the client policy per platform. The copy-function check
-//    is reported not run: the stack starts no edge runtime.
+//    dashboards and the client policy per platform.
 //
 // This is a floor, not a walk: a migration that renames a column only some
 // other endpoint selects passes here. The made-up chapter walk (#7640) is what
@@ -276,7 +275,6 @@ export async function bootOnRehearsal({
     }
     const results = await smoke({
       env: { TARGET_ENVIRONMENT: environment, API_HEALTHCHECK_URL: `http://127.0.0.1:${port}/health`, TRUSTED_SHA: trustedSha },
-      copyFunction: false,
     });
     const { lines: smokeLines, failed } = report(results, `${label} build on the rehearsal`);
     lines.push(...smokeLines);
@@ -319,8 +317,7 @@ async function main() {
     supabaseCli: process.env.SUPABASE_CLI || "supabase",
   });
   for (const line of result.lines) console.log(line);
-  // The copy-function check never runs here (no edge runtime), so a pass says so.
-  const heading = `### Rehearsal boot, ${label} build: ${result.ok ? "PASS, with the copy-function check not run" : "FAIL"} in ${result.seconds}s`;
+  const heading = `### Rehearsal boot, ${label} build: ${result.ok ? "PASS" : "FAIL"} in ${result.seconds}s`;
   writeSummary(
     `${heading}\n\n${result.message}\n\nPending: ${pending.map((f) => `\`${f}\``).join(", ")}\n\n` +
       "Checks `/health/ready` (one read of `chapters`, a Storage listing) and the client checks. " +
