@@ -107,6 +107,11 @@
 //   the owner's pick on his decision card), because the window was deleted
 //   and Frapp keeps less than the page said, moved only the Privacy pin,
 //   pending his material-or-not ruling in its PR.
+//   Naming the reason a member gives for more time on a task, and that the
+//   request is kept with the task, in place of the two sentences about the
+//   Activity notes that were removed (2026-12-22, #8272; wording the owner
+//   approved), was ruled non-material by the owner on his decision card that
+//   day, so it moved only the Privacy pin.
 //
 // SCOPE. Reads source files, never the module, so the API specs' mocks of
 // `#domain/constants/legal` (`'test-version'`, `'current-version'`) can't
@@ -150,7 +155,7 @@ export const PINNED_PAGES = {
   privacy: {
     path: "apps/landing/app/privacy/page.tsx",
     lastUpdated: "November 2026",
-    fingerprint: "0a916a3b0d18ea60",
+    fingerprint: "33f6207aae302ec5",
   },
   ferpa: {
     path: "apps/landing/app/ferpa/page.tsx",

@@ -269,7 +269,7 @@ Frapp keeps the text of prompts and answers in these five places. The last, Ask 
 - The usage ledger has no text column. Every Ask turn leaves a trace, and each field in it is a code, checked in the API and again by the database.
 - Traces and thumbs go after 90 days, and sooner when the member leaves, deletes their account or says No. Nobody in the chapter reads them.
 - A provider may hold a request for a short time to check for abuse. Frapp can't delete that copy, so the privacy page says so.
-- The privacy page has to name what is stored. A new kind of stored text means changing it. It is behind now: it names neither suggested agenda items nor AI's note on a request for more time, and still describes the Activity notes that were removed. Changing it is Paul's call.
+- The privacy page has to name what is stored. A new kind of stored text means changing it. It is behind now: it doesn't name suggested agenda items. Changing it is Paul's call.
 - Reports hold no meeting audio or Standards material *(untested)*.
 - A posted answer is a chat message from then on, kept and deleted as one, because the asker chose to publish it.
 - A suggestion sent to the next agenda keeps a copy of its words for a day, so Undo can put it back.
