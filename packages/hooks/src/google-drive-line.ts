@@ -68,7 +68,7 @@ export function countOf(value: number, noun: string): string {
  * The Drive symbol in Resources' header (cutover 3C11, #7303; board
  * R4Sync), for whoever manages the connection: up to date, copying, or
  * can't reach the folder. Its words open on tap or hover, as every status
- * symbol's do (rulebook § 5).
+ * symbol's do.
  */
 export type DriveSyncState = "current" | "copying" | "lost";
 

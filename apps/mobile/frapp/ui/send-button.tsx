@@ -18,8 +18,8 @@ const FILL = composerAnatomy.send;
  * check while it saves an edit. Its corner is concentric with the box it
  * sits flush in (`sendCorner`, #7599).
  *
- * A grey Send still takes a press, so its owner can say why (principle
- * 13); `inert` is for one with nothing to say, because the reason is
+ * A grey Send still takes a press, so its owner can say why;
+ * `inert` is for one with nothing to say, because the reason is
  * already showing or something is on its way.
  */
 export function SendButton({

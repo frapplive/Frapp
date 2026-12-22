@@ -335,8 +335,8 @@ export function findTimeOptionLabel(
 }
 
 /**
- * An option in a few words, for the leading line, in full words as the
- * rulebook asks for dates: "Thursday, December 4 · 7 PM".
+ * An option in a few words, for the leading line, in full words as every
+ * date is: "Thursday, December 4 · 7 PM".
  */
 export function findTimeOptionShort(
   option: FindTimeOption,

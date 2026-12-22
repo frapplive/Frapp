@@ -5,7 +5,7 @@ import type { ChatNotificationLevel } from "./chat-notification-defaults";
  * `/settings?tab=chat&channel=<id>` and the phone's Channel settings screen,
  * in the shape of Discord's channel settings (Paul, 2026-11-20): the name and
  * description on top, then Access, Defaults and Moderation, then Delete
- * channel. One module, so the two pages can't drift (rulebook § 1.6).
+ * channel. One module, so the two pages can't drift.
  */
 export const CHANNEL_SETTINGS_COPY = {
   name: "Name",
@@ -79,7 +79,7 @@ export function matchCategoryLabel(categoryName: string): string {
  * The muted line under "Keep a photo album" (#6438): which album the photos
  * go to while it's on, and, for a channel not everyone can see, that the
  * album is just as private (#6439 A). Off says nothing, since the label
- * already does (rulebook § 4).
+ * already does.
  */
 export function channelAlbumLine(state: {
   following: boolean;

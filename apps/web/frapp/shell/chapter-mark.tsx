@@ -5,7 +5,7 @@ import { cn } from "../ui/cn";
  * `accent`: the space's own mark, on its colour. `neutral`: another
  * chapter's, listed in this space (a council's Chapters, #6071), on the
  * neutral tile a thing's face sits on: the space's colour marks only its
- * own mark and what is selected (rulebook § Colour), never another
+ * own mark and what is selected, never another
  * group's.
  */
 const MARK_TONE_CLASSES = {
@@ -26,7 +26,7 @@ const MARK_SIZE_CLASSES = {
  * what is selected. The letters follow the chapter's own rule
  * (`resolveChapterMark`: the short name or the letters it picked, else its
  * initials), never a person's initials, and an organization that never
- * shows its Greek letters keeps them out of it (P2.6). All of that is
+ * shows its Greek letters keeps them out of it. All of that is
  * `chapterMarkFor` in `@repo/hooks`, the function the current app's crest
  * reads too.
  */

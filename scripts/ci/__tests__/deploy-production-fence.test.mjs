@@ -33,6 +33,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "nod
 import { tmpdir } from "node:os";
 
 import { ALERT_CONFIGS } from "../deploy-alert.mjs";
+import { BETA_HOST } from "../../../apps/web/lib/release-ring.js";
 import { evaluate, workflowFiles, workflowJobs, workflowKeys, workflowSteps } from "./helpers/workflow-yaml.mjs";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
@@ -549,6 +550,7 @@ describe("production's steps run in the order that fails before it writes", () =
     "Verify production serves the commit",
     "Check the API answers its clients (production)",
     "Deploy the commit to Vercel production (web + landing)",
+    "Give the beta ring this web build",
   ];
 
   it("preflight, rehearse, build, boot both builds, stop on a dry run, then apply, API, verify, frontends", () => {
@@ -560,6 +562,35 @@ describe("production's steps run in the order that fails before it writes", () =
     for (let k = 1; k < ORDER.length; k += 1) {
       assert.ok(at[k - 1] < at[k], `"${ORDER[k - 1]}" must run before "${ORDER[k]}"`);
     }
+  });
+});
+
+// #7339: a beta member's browser is answered from this address, so a deploy
+// that moved another one would leave the ring on an old build with no error.
+describe("a production deploy gives the beta ring its web build", () => {
+  const find = (name) => sharedSteps().find((step) => step.name === name);
+  const beta = find("Give the beta ring this web build");
+
+  it("points the address the web app names at the deployment just uploaded", () => {
+    assert.equal(beta.env.get("VERCEL_ALIAS"), BETA_HOST);
+    const upload = find("Deploy the commit to Vercel production (web + landing)");
+    assert.match(upload.body, /id: upload-production/);
+    assert.match(upload.body, /"web_id=\$\(grep -oP '\^vercel_deployment_id\\\[frapp-web\\\]/);
+    assert.equal(
+      beta.env.get("VERCEL_DEPLOYMENT_ID"),
+      "${{ steps.upload-production.outputs.web_id }}",
+    );
+  });
+
+  it("warns, and passes, when the address can't be moved: production already ships the commit", () => {
+    const run = spawnSync("bash", ["-e", "-c", extractStepScript(SHARED, "Give the beta ring this web build")], {
+      cwd: REPO_ROOT,
+      encoding: "utf8",
+      // No key and no deployment id, as when the upload printed none.
+      env: { PATH: `${dirname(process.execPath)}:${process.env.PATH}` },
+    });
+    assert.equal(run.status, 0, run.stderr);
+    assert.match(run.stdout, /::warning::beta\.app\.frapp\.live was not moved/);
   });
 });
 
@@ -590,6 +621,7 @@ describe("the dry run rehearses the build and ships nothing", () => {
     "Verify production serves the commit",
     "Check the API answers its clients (production)",
     "Deploy the commit to Vercel production (web + landing)",
+    "Give the beta ring this web build",
   ];
 
   for (const name of REHEARSED) {
@@ -1149,7 +1181,6 @@ describe("SHA validation runs before the production environment (run 34234768094
       "deploy-production.yml desktop",
       "desktop-release.yml point",
       "desktop-release.yml publish",
-      "ring-proof.yml web",
     ]);
   });
 
@@ -1184,7 +1215,6 @@ describe("SHA validation runs before the production environment (run 34234768094
       ["deploy-production.yml", "desktop"],
       ["desktop-release.yml", "point", true],
       ["desktop-release.yml", "publish", true],
-      ["ring-proof.yml", "web"],
     ]) {
       const path = join(REPO_ROOT, ".github", "workflows", file);
       const steps = workflowSteps(path);
@@ -1361,47 +1391,7 @@ describe("the shared job is the only thing that migrates or ships production", (
       const other = withoutComments(readFileSync(join(dir, file), "utf8"));
       assert.doesNotMatch(other, /node scripts\/run-migration\.mjs/, `${file} applies migrations`);
       assert.doesNotMatch(other, /deploy-cloud-run\.mjs/, `${file} deploys the API`);
-      if (file === RING_PROOF) continue;
       assert.doesNotMatch(other, /DEPLOY_TARGET: production/, `${file} ships the production frontends`);
     }
   });
-
-  // The one exception, temporary: the ring proof (#7638, plan 307, approved by the owner
-  // 2026-12-11) builds the commit production already serves and stages it beside production
-  // with `--skip-domain`, behind production's approval, to learn whether Vercel lets #7340 move
-  // the domain later. It may ship no other commit. Deleted with the workflow.
-  it("lets the ring proof build only the commit production already serves", () => {
-    const text = withoutComments(readFileSync(join(REPO_ROOT, ".github", "workflows", RING_PROOF), "utf8"));
-    assert.match(text, /latestReleaseTag/, "it must build the latest v* tag, the commit production serves");
-    assert.match(text, /DEPLOY_SHA: \$\{\{ steps\.tag\.outputs\.sha \}\}/, "its build must name the tag's commit");
-    // The tree the build compiles is the tag's: its checkout comes after the last move to the
-    // trusted ref and before the build.
-    const build = text.indexOf("DEPLOY_PHASE: build");
-    const lastTrusted = text.lastIndexOf("git checkout --force --detach", build);
-    const tagCheckout = text.lastIndexOf('git checkout --detach "$TAG_SHA"', build);
-    assert.ok(build > 0 && tagCheckout > lastTrusted, "the tag must be checked out after the trusted ref and before the build");
-    // Every `vercel deploy` carries --skip-domain on its own command line.
-    const deploys = text.split("\n").filter((l) => /\bvc deploy\b/.test(l));
-    assert.ok(deploys.length > 0, "it uploads with `vc deploy`");
-    for (const line of deploys) assert.match(line, /--prod --skip-domain/, `"${line.trim()}" must leave the production domain where it is`);
-    assert.doesNotMatch(text, /DEPLOY_PHASE: upload/, "it must not upload through the deploy script, which moves the domain");
-    assert.match(text, /name: production\n/, "it must run in production's environment, whose secrets it reads");
-    // It promotes only when production serves the tag, and promotes the original back.
-    assert.match(text, /"\$ORIGINAL_SHA" != "\$TAG_SHA"/, "it must refuse to promote while production serves another commit");
-    assert.match(text, /vc promote "\$ORIGINAL_ID"/, "it must promote the original deployment back");
-    // The CLI version the proof answers for is the one production deploys with.
-    const pin = (t) => t.match(/npm install --global (vercel@\d+\.\d+\.\d+)/)?.[1];
-    const deployYml = readFileSync(join(REPO_ROOT, ".github", "workflows", "_deploy.yml"), "utf8");
-    assert.equal(pin(text), pin(deployYml), "the ring proof's Vercel CLI must be _deploy.yml's");
-  });
-
-  // Its mobile half holds EXPO_TOKEN and publishes; only ever to the ring channel.
-  it("lets the ring proof publish only to the staging-beta ring", () => {
-    const text = withoutComments(readFileSync(join(REPO_ROOT, ".github", "workflows", RING_PROOF), "utf8"));
-    const targets = [...text.matchAll(/--(?:channel|destination-channel|destination-branch)[ =]("?)([^\s"]+)\1/g)].map((m) => m[2]);
-    assert.ok(targets.length >= 2, "it publishes and republishes");
-    assert.deepEqual([...new Set(targets)], ["staging-beta"], "every publish and republish names staging-beta");
-  });
 });
-
-const RING_PROOF = "ring-proof.yml";

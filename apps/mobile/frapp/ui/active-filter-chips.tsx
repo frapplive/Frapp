@@ -13,7 +13,7 @@ import { LinkButton } from "./section-header";
 
 /**
  * A list's filters on the phone, as web's `ui/active-filter-chips.tsx` draws
- * them (rulebook § 9, "Filtering a list"), for a screen whose filters are
+ * them, for a screen whose filters are
  * `FilterRow`s from `@repo/hooks/filter-rows` (Backwork's, 3C12, #7304).
  *
  * `FilterRowsBody` is what the `FilterButton`'s sheet holds: a row per

@@ -259,6 +259,7 @@ export * from "./use-pledge-classes";
 export * from "./use-point-words";
 export * from "./use-points";
 export * from "./use-query-online";
+export * from "./use-release-ring";
 export * from "./use-reopen-conversation";
 export * from "./use-reports";
 export * from "./use-role-tiers";

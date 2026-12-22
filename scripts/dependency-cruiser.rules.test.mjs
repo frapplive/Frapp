@@ -480,7 +480,7 @@ test("new-ui-no-legacy: every named plumbing module is a module of web's lib/", 
   for (const name of WEB_PLUMBING_MODULES) {
     const base = path.join(REPO_ROOT, "apps/web/lib", name);
     assert.ok(
-      existsSync(`${base}.ts`) || existsSync(`${base}.tsx`),
+      [".ts", ".tsx", ".js"].some((ext) => existsSync(base + ext)),
       `apps/web/lib/${name} is named in web-plumbing-modules.cjs and is not a module`,
     );
   }

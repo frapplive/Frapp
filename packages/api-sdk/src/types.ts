@@ -8361,6 +8361,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/users/me/release-ring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the caller’s release ring
+         * @description The caller's own ring when an officer set one, else beta for an active member of a beta chapter, else stable. The apps read it with their first screen, as `GET /v1/bootstrap`'s `release_ring`.
+         */
+        get: operations["ReleaseRingController_get_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/members/{id}/release-ring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a member's release ring (officers)
+         * @description Needs roles:manage, and the reach of PATCH /v1/members/{id}/profile: refused (403) wherever that member's viewer_can_edit_profile is false.
+         */
+        get: operations["MemberReleaseRingController_get_v1"];
+        /**
+         * Give a member the beta or the stable build (officers)
+         * @description Refused as the GET is. Setting the ring the member would get anyway clears their own, so they follow their chapter again. The member's apps move the next time they are opened. A change is recorded in the chapter audit log as member_release_ring_set.
+         */
+        put: operations["MemberReleaseRingController_set_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ai/ask": {
         parameters: {
             query?: never;
@@ -19073,6 +19117,17 @@ export interface components {
              */
             announcement_seen?: true;
         };
+        ReleaseRingDto: {
+            /**
+             * @description Which build of the apps the caller gets: `beta` is the newest one, `stable` the last one released to everyone.
+             * @enum {string}
+             */
+            ring: "beta" | "stable";
+        };
+        SetReleaseRingDto: {
+            /** @enum {string} */
+            ring: "beta" | "stable";
+        };
         AskStatusDto: {
             /**
              * Format: date-time
@@ -20271,6 +20326,8 @@ export interface components {
             whats_new?: components["schemas"]["WhatsNewSeenDto"] | null;
             /** @description As `GET /v1/users/me/new-frapp`. */
             new_frapp_preview?: components["schemas"]["NewFrappPreviewDto"] | null;
+            /** @description As `GET /v1/users/me/release-ring`. */
+            release_ring?: components["schemas"]["ReleaseRingDto"] | null;
             /** @description As `GET /v1/chapters`. */
             chapters?: {
                 [key: string]: unknown;
@@ -38784,6 +38841,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NewFrappPreviewDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ReleaseRingController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseRingDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MemberReleaseRingController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseRingDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MemberReleaseRingController_set_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetReleaseRingDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseRingDto"];
                 };
             };
             /** @description Error */

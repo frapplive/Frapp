@@ -149,7 +149,7 @@ function Destinations({
         className={OPTION_SEARCH_CLASS}
       />
       {/* The list keeps its height as the search narrows it, so the dialog
-          doesn't jump under the pointer (P4.2). */}
+          doesn't jump under the pointer. */}
       <Command.List className={cn(OPTION_LIST_CLASS, "fr:h-picker-list")}>
         {failed ? (
           <ErrorCard

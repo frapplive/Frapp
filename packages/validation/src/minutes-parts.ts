@@ -111,7 +111,7 @@ export const MINUTES_PAGE_COPY = {
 /**
  * A Yours row's symbol and its word, by where its task stands: the green
  * check once done, the yellow clock until then, and the clock worded Overdue
- * once it is past its due (principle 7: status is a symbol, its word on
+ * once it is past its due (status is a symbol, its word on
  * tap or hover).
  */
 export const MINUTES_YOURS_STATUS = {

@@ -1,6 +1,6 @@
 /**
  * The words of the new Frapp's chat (cutover Stage 2, #6450), read by web
- * and the phone so the same moment says the same thing on both (P6.5).
+ * and the phone so the same moment says the same thing on both.
  *
  * The boards they come from: R6Chat (a channel), R6Menu (the menu on a
  * message), R6Composer (the composer, state by state), R6DMs (Messages) and
@@ -648,7 +648,7 @@ export const GIF_PICKER_WORDS = {
 /**
  * The plus's Poll, Event and Task (R6Composer, #6450 step 3c): each opens a
  * form beside the conversation, a borderless title over property rows, with
- * its one main button in the header naming the thing (rulebook § 2, § 9).
+ * its one main button in the header naming the thing.
  * The menu's rows themselves are `plusMenuModel`'s labels.
  */
 export const CREATE_CARD_WORDS = {
@@ -663,7 +663,7 @@ export const CREATE_CARD_WORDS = {
   removeOption: (n: number) => `Remove option ${n}`,
   closes: "Closes",
   multiple: "More than one answer",
-  /** Main, greyed until the form is ready, says why (principle 13). */
+  /** Main, greyed until the form is ready, says why. */
   needsQuestion: "Ask a question first",
   needsOptions: "Add two options first",
   /** Beside a plus row whose form holds a kept draft. */

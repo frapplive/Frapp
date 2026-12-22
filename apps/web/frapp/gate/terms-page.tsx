@@ -70,10 +70,10 @@ export function AcceptanceLabel() {
  * the account.
  *
  * The words are the ones the current prompt shows, from `@repo/validation`.
- * What differs is how it is drawn, by the principles: the one main action
- * is greyed until the box is ticked and says why (13), buttons are sized to
- * their words (12), and deleting the account, done once if ever, sits in
- * the "..." menu, last and red (11, 15).
+ * What differs is how it is drawn: the one main action
+ * is greyed until the box is ticked and says why, buttons are sized to
+ * their words, and deleting the account, done once if ever, sits in
+ * the "..." menu, last and red.
  */
 export function TermsPage() {
   const acceptTerms = useAcceptLegalTerms();

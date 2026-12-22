@@ -25,11 +25,11 @@ import {
 import { S } from "./symbol";
 
 /**
- * The one action menu (rulebook § 9): a short list on a solid floating
+ * The one action menu: a short list on a solid floating
  * layer, never glass. A thing's menu is written once, as a list of entries,
  * and drawn twice: under its "..." button (`Menu`) and on right click
  * (`ContextMenu`), so the right click always opens the same menu and is
- * never the only way in (principles 15 and 22).
+ * never the only way in.
  *
  * How to write one: the actions done most come first; every row has a
  * symbol; rare rows come last, after a line; the destructive row is red, last

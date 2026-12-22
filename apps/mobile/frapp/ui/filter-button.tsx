@@ -20,11 +20,11 @@ type FilterButtonProps = {
 };
 
 /**
- * The one Filter button (rulebook § 9): it opens the page's filters in a
+ * The one Filter button: it opens the page's filters in a
  * sheet, where web opens a popover. With filters on it wears the chapter's
- * colour and says how many, so nobody has to remember what they picked
- * (P4.6). The sheet has no Apply: each filter takes effect as it is set,
- * and Done closes it.
+ * colour and says how many, so nobody has to remember what they picked. The
+ * sheet has no Apply: each filter takes effect as it is set, and Done closes
+ * it.
  */
 export function FilterButton({
   count = 0,

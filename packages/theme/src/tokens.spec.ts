@@ -678,7 +678,7 @@ describe("what the browser and the system draw is styled from the tokens", () =>
     expect(thumb).toContain(`border: ${scrollbar.inset}px solid transparent`);
     expect(css).toContain(`background-color: ${scrollbar.thumb}`);
     expect(css).toContain(`background-color: ${scrollbar.thumbHover}`);
-    // Its own rules never read the chapter's palette (principle 25).
+    // Its own rules never read the chapter's palette.
     const bars = css.slice(css.indexOf("/* Scroll bars"));
     expect(bars).not.toContain("--accent-");
     expect(scrollbar.width - 2 * scrollbar.inset).toBeGreaterThan(0);

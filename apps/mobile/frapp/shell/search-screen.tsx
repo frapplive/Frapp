@@ -100,7 +100,7 @@ function Lead({ symbol }: { symbol: SymbolName }) {
  * Resources reads (`searchResources`), read once there are three letters
  * to look for; a result opens the file in Resources' viewer. Named in the PR as
  * not built, as on web: counts on the chips, and "Show all" under a kind. The board's Cancel beside the field
- * is the back arrow every pushed screen draws (P7.1).
+ * is the back arrow every pushed screen draws.
  */
 export function SearchScreen() {
   const router = useRouter();

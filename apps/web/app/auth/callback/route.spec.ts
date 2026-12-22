@@ -40,6 +40,14 @@ describe("GET /auth/callback", () => {
     expect(url.searchParams.get("token")).toBe("inv-1");
   });
 
+  it("lands on the members' address when the beta build answers (#7339)", async () => {
+    exchangeCodeForSession.mockResolvedValue({ error: null });
+    const response = await GET(
+      new Request("https://beta.app.frapp.live/auth/callback?code=abc&next=%2Fevents"),
+    );
+    expect(response.headers.get("location")).toBe(`${ORIGIN}/events`);
+  });
+
   it("defaults `next` to the dashboard", async () => {
     exchangeCodeForSession.mockResolvedValue({ error: null });
     const { url } = await callback("code=abc123");

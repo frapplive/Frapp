@@ -145,8 +145,8 @@ export function checkPollDraft(draft: PollDraft): PollDraftCheck {
 }
 
 /**
- * Why the new look's "Create poll" can't be pressed yet, or `null` (principle
- * 13): the check's own problem, else the question, else the options.
+ * Why the new look's "Create poll" can't be pressed yet, or `null`:
+ * the check's own problem, else the question, else the options.
  */
 export function pollDraftUnmet(
   draft: PollDraft,

@@ -11,7 +11,7 @@ import { errorToast } from "./toast";
  * email here"). Web's `ui/copy-button.tsx` on the phone: the copy symbol
  * turns into a check for two seconds and a screen reader hears "Copied"; a
  * clipboard that refuses says so in a toast with how to do it by hand. An
- * icon says Copy, so it carries no word (rulebook § 4).
+ * icon says Copy, so it carries no word.
  */
 export function CopyButton({
   value,

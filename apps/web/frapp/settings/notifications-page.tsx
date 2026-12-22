@@ -53,11 +53,11 @@ const CATEGORY_FAILED = "notifications-page: category failed";
 
 /**
  * Settings › Notifications in the new Frapp (3F2, #7444; R12You): every
- * row shows what it is set to and saves at once, with no Save (rulebook
- * § 9; Paul, 2026-11-20). Quiet hours first, then the chapter's group
- * under its name: Chat messages, Conversations you changed, and a switch
- * per kind of notification in the board's words. Slack keeps the level and
- * the schedule on one Notifications page the same way.
+ * row shows what it is set to and saves at once, with no Save (Paul,
+ * 2026-11-20). Quiet hours first, then the chapter's group under its name: Chat
+ * messages, Conversations you changed, and a switch per kind of notification in
+ * the board's words. Slack keeps the level and the schedule on one
+ * Notifications page the same way.
  *
  * The phone's page is `apps/mobile/frapp/settings/notifications-screen.tsx`:
  * the same rows in the same order and words, with its own Push switch on

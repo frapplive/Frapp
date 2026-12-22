@@ -178,7 +178,7 @@ function DraftsLine({ count }: { count: number }) {
   );
 }
 
-/** No backwork yet: one line, and Upload for whoever may add some (P1.3). */
+/** No backwork yet: one line, and Upload for whoever may add some. */
 function BackworkEmpty({ viewer }: { viewer: BackworkViewer }) {
   return (
     <div className="fr:flex fr:flex-col fr:items-center fr:gap-2 fr:pt-16 fr:text-center">

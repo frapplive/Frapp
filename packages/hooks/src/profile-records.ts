@@ -3,7 +3,7 @@
  * #7438; boards R9bRecord, R9bHours, R15Profile, R9bPhones): the words both
  * apps show and the lines they draw, so web's pane
  * (`apps/web/frapp/profile/`) and the phone's tab
- * (`apps/mobile/frapp/profile/`) say the same thing in the same order (P6).
+ * (`apps/mobile/frapp/profile/`) say the same thing in the same order.
  *
  * Pure: the reads are the existing hooks (`useMyPoints`,
  * `useActivityStanding`, `useServiceEntries`, `useStudySessions`), and
@@ -246,7 +246,7 @@ export function profileDoorFor(
 
 // ── Durations and figures ───────────────────────────────────────────────
 
-/** "1 hour 30 minutes", "2 hours", "40 minutes": a duration in words (principle 9). */
+/** "1 hour 30 minutes", "2 hours", "40 minutes": a duration in words. */
 export function durationWords(minutes: number): string {
   return meetingRecordingLengthLabel(Math.max(0, minutes) * 60);
 }
@@ -373,7 +373,7 @@ export function serviceEntries(data: unknown): ServiceEntryModel[] {
 }
 
 /**
- * Which symbol an entry wears, and its word (principle 7; MANIFEST's four
+ * Which symbol an entry wears, and its word (MANIFEST's four
  * symbols): approved a green check, waiting a yellow clock, not approved a
  * red cross.
  */
@@ -599,7 +599,7 @@ export function logDraftMinutes(draft: LogHoursDraft): number {
 }
 
 /**
- * Why Send can't be pressed yet, or `null` (principle 13): what you did,
+ * Why Send can't be pressed yet, or `null`: what you did,
  * how long, and proof when the chapter asks for it.
  */
 export function logHoursUnmet(

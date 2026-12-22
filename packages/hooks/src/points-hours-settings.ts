@@ -51,7 +51,7 @@ import { useMyPermissions } from "./use-user";
  * `chapter_points_config`, the point rate in `chapter_service_config`, the
  * proof switch `wf_hours_receipt`) and Goals (`module-goals.tsx`: everyone's
  * goal and any role's own, `PUT /v1/goals/:metric`). Every number saves on
- * its own when its field is left (rulebook § 9), and the page names points
+ * its own when its field is left, and the page names points
  * in the chapter's own word (#6531).
  */
 

@@ -90,7 +90,7 @@ function CategoryAccess({ category }: { category: ChapterCategoryRow }) {
       </Group>
     );
     if (edit.followingFailed) {
-      // Where the row would have been, with Try again (P5.9), as the roles'
+      // Where the row would have been, with Try again, as the roles'
       // failure is drawn.
       body = (
         <View style={styles.stack}>

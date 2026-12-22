@@ -45,7 +45,7 @@ For a PR that changes `apps/web/frapp/**` or `apps/mobile/frapp/**`: how the cha
 
 ## UI/UX quality gate (required for UI-touching PRs)
 
-- [ ] Ran `.claude/skills/ui-development/review-checklist.md` and filled its **UI self-review** section below: captures as member, chair, exec and empty on web and phone, comparable apps, the sibling sweep table, and any rulebook or P1 to P8 failures with how each was fixed or filed.
+- [ ] Did the check in `.claude/skills/ui-development/SKILL.md` § The rulebook, and the check before a PR opens, and wrote its few **UI self-review** lines in this body.
 - [ ] Web and phone change together in this PR, with the same structure, options and wording, or the PR names the issue that brings the other platform along.
 - [ ] Token-only styling for colors/spacing/radius/motion (no ad hoc visual values).
 - [ ] One clear primary action per touched screen/section.

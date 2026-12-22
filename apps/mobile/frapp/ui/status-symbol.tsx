@@ -32,7 +32,7 @@ type StatusSymbolProps = {
 };
 
 /**
- * Status as a symbol, with its word on a tap (principle 7): a green check
+ * Status as a symbol, with its word on a tap: a green check
  * circle, a yellow clock, a grey dash, a red cross, two yellow overlapping
  * circles. Never a text pill. The same names on the same glyphs as web,
  * where the word shows on hover.

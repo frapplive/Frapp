@@ -32,10 +32,11 @@ export type YourRoomAccount = {
  * dialog and the phone's screen: the boxes start from the account's own
  * name, else the offered one (`realNameStart`); a locked name shows
  * read-only; Continue is ready once both parts are a name
- * (`realNameReady`); a part's line shows once the member has left its box
- * (P4.5); and `save` sends both parts every time, changed or not, through
- * the screen's `useUpdateUser`, since that is what confirms the name. Called before the account has answered
- * too (hooks can't wait), when it reads as an empty, unlocked name.
+ * (`realNameReady`); a part's line shows once the member has left its box; and
+ * `save` sends both parts every time, changed or not, through the screen's
+ * `useUpdateUser`, since that is what confirms the name. Called before the
+ * account has answered too (hooks can't wait), when it reads as an empty,
+ * unlocked name.
  */
 export function useYourRoomName(
   me: YourRoomAccount | undefined,

@@ -13,8 +13,8 @@ import type { TenantKind } from "./tenant-slug";
  * Directory, Resources and Recruitment are on the chapter's page with
  * Chapter settings and Switch chapter). Photos joins More on web and the
  * chapter's page on the phone (Paul, 2026-12-11, the 3H sheet; #7694). Which of them a member has is one
- * rule, here, so neither app shows a door the other hides (P6) and neither
- * shows one that opens on a refusal (P1.4): a place a member can never use
+ * rule, here, so neither app shows a door the other hides and neither
+ * shows one that opens on a refusal: a place a member can never use
  * is not drawn.
  *
  * Each gate is the one the current app's navigation applies to the same

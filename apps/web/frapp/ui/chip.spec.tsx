@@ -7,7 +7,7 @@ afterEach(cleanup);
 
 /**
  * A picked chip's X is drawn one symbol big and answers a press across a
- * control's size (review checklist P7.5; #6674). jsdom lays nothing out, so
+ * control's size (#6674). jsdom lays nothing out, so
  * this reads the classes that make the reach; the sizes behind them are
  * tokens (`--spacing-control-small`, `--spacing-touch`).
  */

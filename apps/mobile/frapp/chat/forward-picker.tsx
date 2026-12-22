@@ -121,7 +121,7 @@ function Destinations({
         />
       </View>
       {/* The list keeps its height as the search narrows it, so the sheet
-          holds still under the thumb (P4.4). */}
+          holds still under the thumb. */}
       <View style={styles.list}>
         {failed ? (
           // In a flush sheet the card adds the screen's inset itself.

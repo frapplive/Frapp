@@ -500,7 +500,7 @@ export function useCarryRushDrafts(): (
 /**
  * The longer way to log a contact: which kind, which day (today back to
  * 120 days, `earliest` to `today`), and a note. Closing it keeps what was
- * typed for this prospect (rulebook § 4); logging drops it.
+ * typed for this prospect; logging drops it.
  */
 export function useRushContactDraft({
   candidate,

@@ -13,7 +13,7 @@ import { RUSH_FIELD_WORDS } from "./rush-work";
  * with the same words: Owner, Tag, Follow-up, then Stage on the list.
  *
  * R14Board draws them as a row of chips under the header, and R14List draws
- * the stages as tabs there. The rulebook (§ 2, and § 9's "Filtering a list") keeps
+ * the stages as tabs there. The page keeps
  * nothing between the header and the first row at rest, so they are rows of
  * the one Filter button, and the filters that are on show as removable chips
  * under the header. Today's All / Follow up switch is the Follow-up row: the

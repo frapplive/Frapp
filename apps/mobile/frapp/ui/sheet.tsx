@@ -141,7 +141,7 @@ type SheetProps = {
   /**
    * The form's commit, at the sheet's foot: one main pill in the middle
    * with its options beside it, as the action bar draws a screen's
-   * (principle 12; Paul, 2026-12-17). It stays outside the scroll and above
+   * (Paul, 2026-12-17). It stays outside the scroll and above
    * the keyboard.
    */
   commit?: SheetCommit;
@@ -291,7 +291,7 @@ export function Sheet({
         sharp={height === "short"}
       >
         {/* The sheet rides above the keyboard, so a search line or a field in
-          it is never typed into blind (P7.2). */}
+          it is never typed into blind. */}
         <KeyboardAvoidingArea style={styles.dock} pointerEvents="box-none">
           <Animated.View
             style={[

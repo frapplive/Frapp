@@ -17,7 +17,7 @@ import { settingMark } from "@repo/hooks/settings-search";
  * Settings › Chapter › Logs (3F10, #7452; R15Settings): the chapter's record
  * of officer changes, newest first, grouped by day, one change a row: who
  * did what to what, the fields it changed under it, the time at its end.
- * Filtered the one way a list filters (rulebook § 9): the Filter button
+ * Filtered the one way a list filters: the Filter button
  * with Kind, Person and When, and the filters that are on as chips under
  * it. GitHub's and Linear's audit logs read this way.
  *

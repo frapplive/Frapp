@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 /**
  * Whether a greyed control's reason shows, for its `HoverWord`'s `open` and
  * `onOpenChange`: on hover and keyboard focus as any word does, and on a
- * press too (principle 13). A tap in Safari brings no hover and no focus,
+ * press too. A tap in Safari brings no hover and no focus,
  * only a click, so the open is the control's own, not the tooltip's (#6972).
  * `Button` and `SendButton` share it.
  *

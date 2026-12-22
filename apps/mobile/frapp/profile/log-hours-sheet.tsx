@@ -47,9 +47,9 @@ type Proof = { image: PickedImage; path: string | null };
  * Log hours on the phone (#6454 step 3D6, #7438; R15Profile, "Logging
  * hours"): web's `apps/web/frapp/profile/log-hours-dialog.tsx` as a sheet,
  * the same fields in the same order. Send for approval is greyed until what,
- * how long and, when the chapter asks for it, proof are there (principle
- * 13): an officer's config says so up front, and for a member it greys for
- * proof once the API has said the chapter asks (`proofRequired`).
+ * how long and, when the chapter asks for it, proof are there: an officer's
+ * config says so up front, and for a member it greys for proof once the API has
+ * said the chapter asks (`proofRequired`).
  *
  * Proof is a photo, through today's pick and signed upload
  * (`lib/more/service-proof.ts`), sent up on Send and kept for a retry. A

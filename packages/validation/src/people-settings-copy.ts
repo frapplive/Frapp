@@ -1,7 +1,7 @@
 /**
  * Words both apps' People settings pages say (Roles, a tier's page, a
  * role's page), so web and the phone can't drift
- * (#6029, the settings-shape epic #5964; rulebook § 9). A footnote is the one
+ * (#6029, the settings-shape epic #5964). A footnote is the one
  * muted line under a group: what its rows share, never a second copy of a row's
  * own words.
  *

@@ -213,7 +213,7 @@ function Dim({
 /**
  * Draws `children` over the whole screen, in the host. `onBack` is what
  * Android's back button does while the layer is up (close it): the top
- * layer answers first, and the screen under it doesn't go back (P7.1).
+ * layer answers first, and the screen under it doesn't go back.
  *
  * `passive` is for something that only shows and never takes the screen: a
  * control's word, a toast. A screen reader still reaches the screen under

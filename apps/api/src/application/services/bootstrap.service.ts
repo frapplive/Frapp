@@ -20,6 +20,7 @@ import { NewFrappPreviewService } from './new-frapp-preview.service';
 import { NotificationService } from './notification.service';
 import { NotificationActionService } from './notification-action.service';
 import { RbacService } from './rbac.service';
+import { ReleaseRingService } from './release-ring.service';
 import { StudyService } from './study.service';
 import { UserService } from './user.service';
 
@@ -48,6 +49,7 @@ interface Caller {
 function sectionReaders(s: {
   users: UserService;
   newFrappPreview: NewFrappPreviewService;
+  releaseRings: ReleaseRingService;
   rbac: RbacService;
   legalAcceptance: LegalAcceptanceService;
   chapters: ChapterService;
@@ -81,6 +83,8 @@ function sectionReaders(s: {
     }),
     /** `GET /v1/users/me/new-frapp` */
     new_frapp_preview: ({ userId }: Caller) => s.newFrappPreview.state(userId),
+    /** `GET /v1/users/me/release-ring` */
+    release_ring: ({ userId }: Caller) => s.releaseRings.ringOf(userId),
     /** `GET /v1/chapters` */
     chapters: ({ userId }: Caller) => s.chapters.listForUser(userId),
     /** `GET /v1/chapters/current` */
@@ -167,6 +171,7 @@ export const BOOTSTRAP_SECTION_NAMES = [
   'legal_acceptance',
   'whats_new',
   'new_frapp_preview',
+  'release_ring',
   'chapters',
   'current_chapter',
   'settings',
@@ -204,8 +209,8 @@ void everyReaderIsListed;
  *
  * Sections returning account rows, settings, signed URLs, rosters, or chapter
  * roles (`user`, `settings`, `current_chapter`, `member_roster`, `chapters`,
- * `legal_acceptance`, `whats_new`, `new_frapp_preview`, `roles`,
- * `chat_background_default`, `documents`) must stay off this list.
+ * `legal_acceptance`, `whats_new`, `new_frapp_preview`,
+ * `release_ring`, `roles`, `chat_background_default`, `documents`) must stay off this list.
  */
 export const LOCAL_SAFE_BOOTSTRAP_SECTIONS = [
   'permissions',
@@ -280,6 +285,7 @@ export class BootstrapService {
   constructor(
     users: UserService,
     newFrappPreview: NewFrappPreviewService,
+    releaseRings: ReleaseRingService,
     rbac: RbacService,
     legalAcceptance: LegalAcceptanceService,
     chapters: ChapterService,
@@ -301,6 +307,7 @@ export class BootstrapService {
     this.readers = sectionReaders({
       users,
       newFrappPreview,
+      releaseRings,
       rbac,
       legalAcceptance,
       chapters,

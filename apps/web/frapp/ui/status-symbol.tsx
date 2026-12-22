@@ -7,7 +7,7 @@ import { HoverWord } from "./hover-word";
 import { S } from "./symbol";
 
 /**
- * Status as a symbol, with its word on hover, focus or tap (principle 7): a
+ * Status as a symbol, with its word on hover, focus or tap: a
  * green check circle, a yellow clock, a grey dash, a red cross, two yellow
  * overlapping circles. Never a text pill.
  *
