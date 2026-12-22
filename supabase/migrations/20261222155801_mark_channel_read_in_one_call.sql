@@ -56,7 +56,9 @@ $$;
 -- The receipt is the only part that may fail the call. The counts before it
 -- and the clear after it are best effort, each in its own block, so an error
 -- in one leaves the receipt standing and comes back as text for the API to
--- log. The counts are read first, because the stamp is what changes them.
+-- log. `others` leaves out a statement timeout (`query_canceled`), which would
+-- otherwise take the receipt with it. The counts are read first, because the
+-- stamp is what changes them.
 create or replace function public.mark_channel_read(
   p_chapter_id uuid,
   p_user_id uuid,
@@ -79,7 +81,7 @@ begin
     begin
       select to_jsonb(u) into v_previous
         from get_channel_unread_counts(p_chapter_id, p_user_id, p_channel_id) u;
-    exception when others then
+    exception when query_canceled or others then
       v_previous_error := sqlerrm;
     end;
   end if;
@@ -94,7 +96,7 @@ begin
     perform clear_chat_channel_notifications(
       p_chapter_id, p_user_id, p_channel_id, p_read_at
     );
-  exception when others then
+  exception when query_canceled or others then
     v_clear_error := sqlerrm;
   end;
 

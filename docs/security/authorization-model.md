@@ -68,7 +68,9 @@ process every ten minutes. A `GET` or `HEAD` keeps the store to its end. Any oth
 keeps it only through its guards: `RequestReadsInterceptor` seals it before the handler, so reads go
 to the database unless the handler opens an explicit `runWithSharedReads` scope around a read-only
 phase (and go straight to the database again once that scope ends); a handler that writes a
-membership or a role and reads it back reads the database. The store and any shared-read scope are
+membership or a role and reads it back reads the database. The exception is a route marked
+`@KeepsGuardReads()`, whose handler changes neither and keeps the store as a `GET` does; its spec
+lists them (sending, reacting, and marking a channel or thread read, #8695). The store and any shared-read scope are
 created per request and never outlive it; only the in-flight reads in the table above cross between
 requests.
 

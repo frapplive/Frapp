@@ -271,6 +271,35 @@ describeIntegration('Marking a channel read against live PostgREST', () => {
     }
   });
 
+  it('keeps the receipt when the clear runs into the statement timeout', async () => {
+    const admin = new Client({ connectionString: LOCAL_DATABASE_URL });
+    await admin.connect();
+    try {
+      await admin.query('begin');
+      await admin.query(`create or replace function
+        public.clear_chat_channel_notifications(
+          p_chapter_id uuid, p_user_id uuid, p_channel_id uuid,
+          p_read_through timestamptz, p_thread_root_id uuid default null
+        ) returns void language sql as 'select pg_sleep(5)'`);
+      await admin.query("set local statement_timeout = '300ms'");
+      const { rows } = await admin.query<{
+        answer: Record<string, unknown>;
+      }>('select mark_channel_read($1, $2, $3, $4) as answer', [
+        chapterId,
+        reader,
+        channelId,
+        READ_AT,
+      ]);
+      expect(rows[0].answer).toMatchObject({
+        receipt: { channel_id: channelId, user_id: reader },
+        clear_error: expect.stringContaining('statement timeout'),
+      });
+    } finally {
+      await admin.query('rollback');
+      await admin.end();
+    }
+  });
+
   it('a thread read clears that thread’s rows only', async () => {
     await notifications.markChatChannelRead(
       reader,

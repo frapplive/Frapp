@@ -1505,11 +1505,6 @@ export interface Database {
         }[];
       };
       /**
-       * `20261202135954` (#6449). "Mark all here": `set_event_attendance_mark`
-       * as PRESENT for each listed member who has no mark yet, in one
-       * transaction; the ids marked now.
-       */
-      /**
        * `20261222155801`. Stamps the member's read receipt and clears the chat
        * notifications the read covers, with the counts it replaced when asked.
        * Only a failed receipt is an error; the other two come back as text.
@@ -1536,6 +1531,11 @@ export interface Database {
           clear_error: string | null;
         };
       };
+      /**
+       * `20261202135954` (#6449). "Mark all here": `set_event_attendance_mark`
+       * as PRESENT for each listed member who has no mark yet, in one
+       * transaction; the ids marked now.
+       */
       mark_event_attendance_here: {
         Args: {
           p_event_id: string;
