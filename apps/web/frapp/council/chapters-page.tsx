@@ -6,9 +6,8 @@ import { useMemo, useState } from "react";
 import {
   chapterListingLine,
   chapterSettingsPages,
-  councilChapterRowMeta,
   councilChaptersEmpty,
-  councilChaptersMeta,
+  councilChapterStanding,
   councilChaptersView,
   councilMemberSteps,
   COUNCIL_MEMBER_STEP_WORDS,
@@ -73,8 +72,10 @@ import { toast } from "../ui/toast";
  * organization membership requests and Discord's server members lay out who
  * is waiting, who is in and who was invited the same way.
  *
- * Each chapter shows by its public listing only, its mark, name, kind and
- * school: a council never reads a chapter's data (#4068 decision 11). The
+ * Each chapter shows by its public listing only, its mark and name, with
+ * its kind and school in Invite a chapter, where they are searched: a
+ * council never reads a chapter's data (#4068 decision 11). The council's
+ * school is said once, in the header (#8570). The
  * mark is the chapter's own text mark (its short name or the letters it
  * shows, else its initials, #6071), on a neutral tile, never the council's
  * colour; its logo stays the chapter's (Paul's call, #8493). Every council
@@ -127,7 +128,7 @@ export function ChaptersPage() {
   );
 
   const name = council?.name ?? chapter?.name ?? "";
-  const meta = councilChaptersMeta(name, councilIdentity(council, chapter));
+  const { school } = councilIdentity(council, chapter);
 
   const more: MenuEntry[] = [];
   if (canInviteDelegates) {
@@ -148,13 +149,15 @@ export function ChaptersPage() {
   const nothing = councilChaptersEmpty(sets, canManage);
 
   // A member's menu, by the shared steps (`councilMemberSteps`), as the
-  // phone's.
+  // phone's. While its step runs the entries stay, held, so the "..." keeps
+  // its place and the focus.
   const memberEntries = (row: CouncilChapterRow): MenuEntry[] =>
     councilMemberSteps(row, canManage).flatMap((step): MenuEntry[] => {
       const entry: MenuEntry = {
         label: COUNCIL_MEMBER_STEP_WORDS[step].label,
         icon: MEMBER_STEP_ICONS[step],
         danger: COUNCIL_MEMBER_STEP_WORDS[step].danger || undefined,
+        disabled: steps.busy(row) || undefined,
         onSelect: () => steps.member(row, step),
       };
       return COUNCIL_MEMBER_STEP_WORDS[step].danger
@@ -169,9 +172,9 @@ export function ChaptersPage() {
     body = (
       <Skeleton label={COPY.candidatesLoading}>
         <div className="fr:flex fr:flex-col fr:gap-1">
-          <SkeletonRow />
-          <SkeletonRow />
-          <SkeletonRow />
+          <SkeletonRow lead="thing" size="compact" />
+          <SkeletonRow lead="thing" size="compact" />
+          <SkeletonRow lead="thing" size="compact" />
         </div>
       </Skeleton>
     );
@@ -291,7 +294,7 @@ export function ChaptersPage() {
       <Pane>
         <PaneHeader
           title={page.title}
-          meta={meta || undefined}
+          meta={school ?? undefined}
           action={
             view.invite ? (
               <InviteChapterPicker
@@ -343,8 +346,9 @@ const MEMBER_STEP_ICONS: Record<CouncilMemberStep, React.ReactNode> = {
 };
 
 /**
- * One chapter: its mark, its name, its public listing ("Suspended" after it
- * for a suspended member), and what can be done.
+ * One chapter: its mark, its name, "Suspended" beside it for a suspended
+ * member, and what can be done. One line each, so a council of 50 reads as
+ * a list of names.
  */
 function ChapterRow({
   row,
@@ -360,19 +364,43 @@ function ChapterRow({
   entries: readonly MenuEntry[];
   emphasis?: "read";
 }) {
-  const meta = councilChapterRowMeta(row);
+  const standing = councilChapterStanding(row);
   return (
     <Row
+      size="compact"
       lead={
         <ChapterMark
           name={row.chapter.name}
+          size="wide"
           tone="neutral"
           text={row.chapter.mark_text}
         />
       }
-      title={row.chapter.name}
-      meta={meta || undefined}
+      title={
+        standing ? (
+          // The word drops under the name where both don't fit, so the name
+          // is never what gives way.
+          <span className="fr:flex fr:flex-wrap fr:items-center fr:gap-x-3">
+            <span className="fr:max-w-full fr:truncate">
+              {row.chapter.name}
+            </span>
+            <span className="fr:flex fr:min-w-0 fr:max-w-full fr:items-center fr:gap-1.5 fr:text-meta fr:font-semibold fr:text-warn">
+              <S.block
+                aria-hidden="true"
+                className="fr:size-icon-small fr:shrink-0"
+              />
+              <span className="fr:truncate">{standing}</span>
+            </span>
+          </span>
+        ) : (
+          row.chapter.name
+        )
+      }
       emphasis={emphasis}
+      trailingFolds={action !== undefined}
+      // The "..."'s entries on a right click too, as the phone's long press.
+      menu={entries}
+      menuLabel={moreLabel(row.chapter.name)}
       trailing={
         action || entries.length > 0 ? (
           <span
@@ -381,10 +409,7 @@ function ChapterRow({
           >
             {action}
             {entries.length > 0 ? (
-              <MoreMenu
-                label={moreLabel(row.chapter.name)}
-                entries={busy ? [] : entries}
-              />
+              <MoreMenu label={moreLabel(row.chapter.name)} entries={entries} />
             ) : null}
           </span>
         ) : undefined
@@ -468,6 +493,7 @@ function InviteChapterPicker({
                   >
                     <ChapterMark
                       name={item.chapter.name}
+                      size="wide"
                       tone="neutral"
                       text={item.chapter.mark_text}
                     />

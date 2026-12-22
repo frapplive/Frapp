@@ -154,9 +154,8 @@ export function flattenMessageMarkdown(text: string): string {
  * reads as a rendering bug. Then real text. Then a file-only message. Then
  * the kind, for a card whose body lives in `payload`.
  *
- * The argument is a structural preview source, not `ChatMessage`, because
- * the Bookmarks panel serves a narrow projection with no `kind` or
- * `attachment_count`.
+ * The argument is a structural preview source, not `ChatMessage`: some reads
+ * serve a narrow projection with no `kind` or `attachment_count`.
  */
 export type MessagePreviewSource = {
   content?: string | null;
@@ -167,7 +166,7 @@ export type MessagePreviewSource = {
   gif?: MessageGif | null;
   /**
    * The same, from a read that serves the flag rather than the GIF: Chat
-   * home's latest message and a Bookmarks row (#4657).
+   * home's latest message (#4657).
    */
   has_gif?: boolean | null;
   /**

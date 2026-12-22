@@ -17,7 +17,6 @@ import {
   type FrappClient,
 } from "./use-frapp-client";
 import { createChapterQueryKeys } from "./chapter-query-keys";
-import { bookmarkKeys } from "./use-chat";
 import type { ChatReport } from "./use-chat-safety";
 
 // ── The officer report queue (#2257, #2311) ─────────────────────────────────
@@ -235,7 +234,6 @@ export interface RemovedMessageTarget {
  *   not known;
  * - **the message's attachment list** (`useMessageAttachments`,
  *   `["channels", channelId, "messages", messageId, …]`);
- * - **bookmarks** — each row carries its message ({@link bookmarkKeys});
  * - **search** — message hits carry a snippet (`useSearch`,
  *   `["search", chapterId, …]`).
  *
@@ -252,7 +250,6 @@ export function readsRemovedMessage(
     if (third === "pins") return inChannel;
     return inChannel && third === "messages" && fourth === target.messageId;
   }
-  if (root === bookmarkKeys.all[0]) return second === target.chapterId;
   return root === "search" && second === target.chapterId;
 }
 

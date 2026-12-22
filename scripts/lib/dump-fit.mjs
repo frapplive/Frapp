@@ -16,7 +16,6 @@
 // restore.
 //
 //   - The migration ledger is never loaded: `db push` wrote it.
-//   - A kept table (`--keep-table`) is neither emptied nor loaded.
 //   - An emptied table (`--empty-table`) is emptied and not loaded, whatever
 //     the dump holds for it.
 //   - A table the target lacks is left out when the dump holds no rows for
@@ -36,7 +35,7 @@
 //
 //   node scripts/lib/dump-fit.mjs --data <data.sql> --target <target-shape.txt>
 //       --out <data-only.sql> --truncate <tables.txt>
-//       [--keep-table <schema.table>]... [--empty-table <schema.table>]...
+//       [--empty-table <schema.table>]...
 //
 // <target-shape.txt> is the output of scripts/lib/target-shape.sql. Writes the
 // data file to load and the tables to empty first, one a line, and prints what
@@ -151,33 +150,25 @@ const byName = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
  *
  * @param {{ tables: Map<string, { rows: number, columns: string[] }>, sequences: string[] }} dump
  * @param {{ tables: Map<string, Set<string>>, sequences: Set<string> }} target
- * @param {{ keep?: string[], empty?: string[] }} [lists]
+ * @param {{ empty?: string[] }} [lists]
  * @returns {{ load: string[], truncate: string[], dropSequences: string[], notes: string[], problems: string[] }}
  *   `load`: the tables whose rows are loaded. `truncate`: the tables emptied
  *   first, in the same transaction. `notes`: what was left out and why.
  *   `problems`: why the load must not run at all.
  */
-export function planLoad(dump, target, { keep = [], empty = [] } = {}) {
-  const kept = new Set(keep);
+export function planLoad(dump, target, { empty = [] } = {}) {
   const emptied = new Set(empty);
   const load = [];
   const truncate = [];
   const notes = [];
   const problems = [];
 
-  for (const table of keep) {
-    notes.push(
-      dump.tables.has(table)
-        ? `keeping the target's own ${table}`
-        : `keeping the target's own ${table} (the dump carries no rows for it)`,
-    );
-  }
   for (const table of empty) {
     if (target.tables.has(table)) truncate.push(table);
     else notes.push(`not emptying ${table}: the target has no such table`);
   }
   for (const [table, { rows, columns }] of [...dump.tables].sort(([a], [b]) => byName(a, b))) {
-    if (table.startsWith(LEDGER_SCHEMA) || kept.has(table) || emptied.has(table)) continue;
+    if (table.startsWith(LEDGER_SCHEMA) || emptied.has(table)) continue;
     const has = target.tables.get(table);
     if (!has) {
       if (rows === 0) notes.push(`leaving out ${table}: the target has no such table, and the dump holds no rows for it`);
@@ -229,14 +220,13 @@ export const FIT_HELP =
 const TABLE_NAME = /^[a-z_]+\.[a-z0-9_]+$/;
 
 function parseArgs(argv) {
-  const opts = { keep: [], empty: [] };
+  const opts = { empty: [] };
   const single = { "--data": "data", "--target": "target", "--out": "out", "--truncate": "truncate" };
-  const many = { "--keep-table": "keep", "--empty-table": "empty" };
   for (let i = 0; i < argv.length; i += 2) {
     const [flag, value] = [argv[i], argv[i + 1]];
-    if (value === undefined || !(flag in single || flag in many)) return null;
+    if (value === undefined || !(flag in single || flag === "--empty-table")) return null;
     if (flag in single) opts[single[flag]] = value;
-    else if (TABLE_NAME.test(value)) opts[many[flag]].push(value);
+    else if (TABLE_NAME.test(value)) opts.empty.push(value);
     else return null;
   }
   return opts.data && opts.target && opts.out && opts.truncate ? opts : null;
@@ -249,7 +239,7 @@ if (isInvokedDirectly(import.meta.url)) {
   if (!opts) {
     console.error(
       "Usage: dump-fit.mjs --data <data.sql> --target <target-shape.txt> --out <data-only.sql> --truncate <tables.txt> " +
-        "[--keep-table <schema.table>]... [--empty-table <schema.table>]...",
+        "[--empty-table <schema.table>]...",
     );
     process.exit(2);
   }

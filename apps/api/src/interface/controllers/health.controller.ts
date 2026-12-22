@@ -5,6 +5,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import * as Sentry from '@sentry/nestjs';
 import { SUPABASE_CLIENT } from '../../infrastructure/supabase/supabase.provider';
 import type { FrappSupabaseClient } from '../../infrastructure/supabase/database.types';
 import { readDeployedCommit } from '../../infrastructure/observability/deployed-commit';
@@ -183,11 +184,18 @@ export class HealthController {
     }
   }
 
+  // Untraced. Sentry drops the health routes' own transactions, but a probe
+  // still running when its request ends (`withTimeout` lets it) was sent as a
+  // transaction of its own. So Sentry saw only the slowest probes, and one of
+  // them on a quiet morning was the whole database latency alert (#8177). An
+  // outage still shows as the 503, its error event and the uptime monitor.
   private async probe(timeoutMs = PROBE_TIMEOUT_MS): Promise<DependencyProbes> {
-    const [database, storage] = await Promise.all([
-      this.probeDatabase(timeoutMs),
-      this.probeStorage(timeoutMs),
-    ]);
+    const [database, storage] = await Sentry.suppressTracing(() =>
+      Promise.all([
+        this.probeDatabase(timeoutMs),
+        this.probeStorage(timeoutMs),
+      ]),
+    );
     return { database, storage };
   }
 

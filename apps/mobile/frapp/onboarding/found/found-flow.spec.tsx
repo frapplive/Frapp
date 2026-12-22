@@ -90,6 +90,7 @@ vi.mock("@/lib/onboarding/chapter-wizard/chapter-logo", () => ({
   setPickedChapterLogo: () => state.setLogo(),
 }));
 
+import * as Clipboard from "expo-clipboard";
 import { CONTROL_WORDS, FOUND_WORDS, JOIN_WORDS } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
@@ -537,9 +538,25 @@ describe("the phone's founder's path", () => {
     await press.press(FOUND_WORDS.open("Northfield"));
     await press.press(FOUND_WORDS.bringThemIn);
     await press.press(FOUND_WORDS.copy);
+    expect(Clipboard.setStringAsync).toHaveBeenCalledWith(
+      expect.stringContaining("/join?token="),
+    );
+    expect(words()).toContain("Copied");
     expect(words()).not.toContain(FOUND_WORDS.movingTitle);
     await press.press(CONTROL_WORDS.close);
     expect(words()).toContain(FOUND_WORDS.movingTitle);
+  });
+
+  it("doesn't count a refused copy as shared, and says so on the button (#8554)", async () => {
+    vi.mocked(Clipboard.setStringAsync).mockResolvedValueOnce(false);
+    await toColour();
+    state.house = newHouse();
+    await press.press(FOUND_WORDS.open("Northfield"));
+    await press.press(FOUND_WORDS.bringThemIn);
+    await press.press(FOUND_WORDS.copy);
+    expect(words()).toContain("Couldn't copy");
+    await press.press(CONTROL_WORDS.close);
+    expect(words()).not.toContain(FOUND_WORDS.movingTitle);
   });
 
   it("closes an unshared sheet back to the open house", async () => {

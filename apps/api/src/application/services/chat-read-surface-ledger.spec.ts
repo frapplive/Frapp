@@ -424,17 +424,14 @@ const HTTP_LEDGER: Record<string, Entry> = {
     },
   },
 
-  // ── Bookmarks ──────────────────────────────────────────────────────
+  // ── Saved messages (retired) ──────────────────────────────────────────────────────
   ChatBookmarkController_listBookmarks_v1: {
-    status: 'masked',
-    proof: {
-      spec: 'application/services/chat-bookmark.service.spec.ts',
-      test: 'masks a bookmarked message whose sender the caller has blocked',
-    },
+    status: 'no-foreign-content',
+    why: 'Retired (#8308): always an empty list.',
   },
   ChatBookmarkController_bookmarkMessage_v1: {
     status: 'no-foreign-content',
-    why: 'Returns the bookmark reference (ids), not the message.',
+    why: 'Retired (#8308): always 410 Gone.',
   },
   ChatBookmarkController_unbookmarkMessage_v1: {
     status: 'no-foreign-content',

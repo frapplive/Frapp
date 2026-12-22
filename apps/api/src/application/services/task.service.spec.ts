@@ -86,7 +86,7 @@ describe('TaskService', () => {
   let mockNotificationService: jest.Mocked<
     Pick<
       NotificationService,
-      'notifyUser' | 'notifyChapter' | 'retractTaskCompletion'
+      'notifyUser' | 'notifyChapter' | 'retractTaskCompletion' | 'timeZonesFor'
     >
   >;
   let mockChatService: jest.Mocked<Pick<ChatService, 'sendMessage'>>;
@@ -263,6 +263,7 @@ describe('TaskService', () => {
       notifyUser: jest.fn().mockResolvedValue(undefined),
       notifyChapter: jest.fn().mockResolvedValue(undefined),
       retractTaskCompletion: jest.fn().mockResolvedValue(undefined),
+      timeZonesFor: jest.fn().mockResolvedValue(new Map()),
     };
 
     mockStorage = {
@@ -4217,7 +4218,8 @@ describe('TaskService', () => {
 
     it('should display OVERDUE status for past-due tasks', async () => {
       const pastDue = new Date();
-      pastDue.setDate(pastDue.getDate() - 1);
+      // Two days: yesterday in UTC may still be today for the assignee.
+      pastDue.setDate(pastDue.getDate() - 2);
       const overdueTask: Task = {
         ...baseTask,
         status: TaskStatus.TODO,
@@ -4228,6 +4230,171 @@ describe('TaskService', () => {
       const result = await service.list('ch-1', 'user-1', true);
 
       expect(result[0].status).toBe(TaskStatus.OVERDUE);
+    });
+
+    /**
+     * 7:30 PM Monday, November 16 in New York, 4:30 PM in Los Angeles, and
+     * already Tuesday in UTC (#8008).
+     */
+    describe('on the evening of the due day, west of Greenwich', () => {
+      const EVENING = new Date('2026-11-17T00:30:00.000Z');
+      const dueToday = { due_date: '2026-11-16', due_at: null };
+
+      beforeEach(() => {
+        jest.useFakeTimers({ now: EVENING });
+        mockNotificationService.timeZonesFor.mockImplementation((ids) =>
+          Promise.resolve(
+            new Map(
+              ids.map((id) => [
+                id,
+                id === 'user-utc' ? 'UTC' : 'America/New_York',
+              ]),
+            ),
+          ),
+        );
+      });
+      afterEach(() => jest.useRealTimers());
+
+      it('keeps a task open until the day ends for its assignee, whoever reads it', async () => {
+        mockTaskRepo.findByChapter.mockResolvedValue([
+          { ...baseTask, id: 'mine', assignee_id: 'user-1', ...dueToday },
+          { ...baseTask, id: 'theirs', assignee_id: 'user-utc', ...dueToday },
+        ]);
+
+        const expected = [
+          ['mine', TaskStatus.TODO],
+          ['theirs', TaskStatus.OVERDUE],
+        ];
+        const shown = (views: { id: string; status: TaskStatus }[]) =>
+          views.map((view) => [view.id, view.status]);
+        expect(shown(await service.list('ch-1', 'admin-1', true))).toEqual(
+          expected,
+        );
+        // What Given by you counts its overdue from.
+        expect(shown(await service.listRows('ch-1', 'admin-1', true))).toEqual(
+          expected,
+        );
+
+        jest.setSystemTime(new Date('2026-11-17T05:00:00.000Z'));
+        const [mine] = await service.list('ch-1', 'admin-1', true);
+        expect(mine.status).toBe(TaskStatus.OVERDUE);
+      });
+
+      it("reads each copy of a group's task by its own member's day", async () => {
+        const copies = ['user-1', 'user-utc'].map((assignee_id) => ({
+          ...baseTask,
+          id: `copy-${assignee_id}`,
+          group_id: 'group-1',
+          assignee_id,
+          ...dueToday,
+        }));
+        mockTaskRepo.findByIds.mockResolvedValue([copies[0]]);
+        mockTaskRepo.findGroups.mockResolvedValue([
+          {
+            id: 'group-1',
+            chapter_id: 'ch-1',
+            created_by: 'admin-1',
+            audience: 'everyone' as const,
+            target_id: null,
+            target_name: null,
+            created_at: '2026-11-10T00:00:00.000Z',
+          },
+        ]);
+        mockTaskRepo.findGroupCopies.mockResolvedValue(copies);
+
+        // The group is late once any member's copy is.
+        const marks = await service.doneMarks('ch-1', ['copy-user-1']);
+        expect(marks.get('copy-user-1')?.overdue).toBe(true);
+
+        mockTaskRepo.findGroupCopies.mockResolvedValue([copies[0]]);
+        const early = await service.doneMarks('ch-1', ['copy-user-1']);
+        expect(early.get('copy-user-1')?.overdue).toBe(false);
+
+        // Given by you's group rows.
+        mockTaskRepo.findGroupCopyStates.mockResolvedValue(copies);
+        const given = await service.groupsWithCopies('ch-1', [copies[0]]);
+        expect(given.copies.get('group-1')?.map((copy) => copy.status)).toEqual(
+          [TaskStatus.TODO, TaskStatus.OVERDUE],
+        );
+      });
+
+      it("reads a group's copies in Activity by their own members' days, whoever else is on the page", async () => {
+        const copies = ['user-1', 'user-utc'].map((assignee_id) => ({
+          ...baseTask,
+          id: `copy-${assignee_id}`,
+          group_id: 'group-1',
+          assignee_id,
+          ...dueToday,
+        }));
+        const group = {
+          id: 'group-1',
+          chapter_id: 'ch-1',
+          created_by: 'admin-1',
+          audience: 'everyone' as const,
+          target_id: null,
+          target_name: null,
+          created_at: '2026-11-10T00:00:00.000Z',
+        };
+        // The members appear only in the copies' states.
+        mockTaskRepo.readActivityTasks.mockResolvedValue({
+          own: [],
+          waiting: [],
+          waiting_total: 0,
+          made: [],
+          singles: [],
+          made_groups: [group],
+          row_groups: [],
+          copy_states: copies,
+          shared: [copies[0]],
+          items_total: 1,
+          names: [],
+        });
+
+        const { items } = await service.activityLists('ch-1', 'admin-1', true, {
+          weekStart: new Date('2026-11-15T05:00:00.000Z'),
+          limit: 25,
+        });
+        expect(items).toHaveLength(1);
+        expect(
+          items[0].kind === 'group' &&
+            items[0].copies.map((copy) => copy.status),
+        ).toEqual([TaskStatus.TODO, TaskStatus.OVERDUE]);
+      });
+
+      it("answers isPastDue by the assignee's day, for a series' open copy", async () => {
+        const task = { ...baseTask, ...dueToday };
+        expect(
+          await service.isPastDue({ ...task, assignee_id: 'user-1' }),
+        ).toBe(false);
+        expect(
+          await service.isPastDue({ ...task, assignee_id: 'user-utc' }),
+        ).toBe(true);
+      });
+
+      it("shows a request for more time on a task by its assignee's day", async () => {
+        const tasks = ['user-1', 'user-utc'].map((assignee_id) => ({
+          ...baseTask,
+          id: `task-${assignee_id}`,
+          assignee_id,
+          ...dueToday,
+        }));
+        mockTaskRepo.findByIds.mockResolvedValue(tasks);
+        mockExtensionRepo.listPending.mockResolvedValue(
+          tasks.map((task) => ({
+            id: `request-${task.id}`,
+            task_id: task.id,
+            requester_id: task.assignee_id,
+            from_due_date: task.due_date,
+            from_due_at: null,
+          })),
+        );
+
+        const waiting = await service.waitingExtensions('ch-1', 'admin-1', 25);
+        expect(waiting.map(({ task }) => task.status)).toEqual([
+          TaskStatus.TODO,
+          TaskStatus.OVERDUE,
+        ]);
+      });
     });
 
     it('is never overdue with no due date (#5761)', async () => {
@@ -4273,7 +4440,7 @@ describe('TaskService', () => {
      */
     it('carries the stored status alongside a derived OVERDUE', async () => {
       const pastDue = new Date();
-      pastDue.setDate(pastDue.getDate() - 1);
+      pastDue.setDate(pastDue.getDate() - 2);
       const dueDate = pastDue.toISOString().slice(0, 10);
       mockTaskRepo.findByChapter.mockResolvedValue([
         { ...baseTask, id: 'a', status: TaskStatus.TODO, due_date: dueDate },

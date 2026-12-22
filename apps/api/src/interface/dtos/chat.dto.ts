@@ -2186,13 +2186,9 @@ export class ChatMessageDto {
 }
 
 /**
- * The message a bookmark points at, as the Bookmarks view renders it (#462).
- *
- * A narrow projection rather than the whole `ChatMessage`: the panel draws an
- * author, a timestamp and a preview, and jumps to the message in its channel.
- * Declaring it explicitly is what keeps the generated SDK from typing this
- * endpoint's response `never` — the defect #1049 tracks across the
- * member-facing reads that never got a response schema.
+ * What a saved message looked like (#462). Kept so the retired routes
+ * (`ChatBookmarkController`) still match the contract the phone builds in
+ * stores were made against; nothing sends one.
  */
 export class BookmarkedMessageDto {
   @ApiProperty({ format: 'uuid' })
@@ -2295,15 +2291,7 @@ export class SendMinutesResultDto extends ChatMessageDto {
   deduplicated: boolean;
 }
 
-/**
- * One of the caller's own bookmarks (#462).
- *
- * There is deliberately no `user_id` on the wire and no count of who else
- * bookmarked the message: every row this endpoint returns already belongs to
- * the caller, and `spec/behavior/chat/README.md` is explicit that nobody —
- * channel admins included — may see who bookmarked what. Putting an owner
- * field here would be the first step toward a client rendering one.
- */
+/** One saved message, kept as {@link BookmarkedMessageDto} is. */
 export class BookmarkDto {
   @ApiProperty({ format: 'uuid' })
   id: string;
@@ -2329,16 +2317,7 @@ export class BookmarkDto {
   message_available: boolean;
 }
 
-/**
- * What `POST /v1/bookmarks/messages/{id}` returns: the bookmark row itself,
- * with no joined message.
- *
- * Separate from {@link BookmarkDto} rather than reusing it with an optional
- * `message`, because the two really are different shapes and an optional field
- * would push the "is it there?" question onto every client. The caller already
- * holds the message it just bookmarked; re-sending it would be bytes for
- * nothing.
- */
+/** A saved message's own row, kept as {@link BookmarkedMessageDto} is. */
 export class BookmarkRefDto {
   @ApiProperty({ format: 'uuid' })
   id: string;

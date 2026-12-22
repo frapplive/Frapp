@@ -104,7 +104,8 @@ describe("taskMentionFacts (#6509)", () => {
         { done: false, due_date: "2026-12-20", status: "OVERDUE" },
         now,
       )[0]?.overdue,
-    ).toBe(true);
+      // By this device's day, as its own words are (#8008).
+    ).toBe(false);
   });
 
   it("says Done for a done task, and nothing for nobody and no due", () => {
