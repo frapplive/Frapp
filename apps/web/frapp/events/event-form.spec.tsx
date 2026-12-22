@@ -190,13 +190,19 @@ function main(name: string) {
 }
 
 beforeEach(() => {
+  // The clock stands still away from the hour: a new event starts at the next
+  // one, so a test that crossed it had its start pass before Create.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date().setMinutes(10, 0, 0) });
   forgetCreateDrafts();
   state.createEvent.mockClear();
   state.updateEvent.mockClear();
   state.createTask.mockClear();
   pointWords.current = { point: "point", points: "points" };
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe("New event", () => {
   it("stays grey until it has a name, then creates what the rows say", async () => {
