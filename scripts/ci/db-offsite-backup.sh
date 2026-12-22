@@ -62,7 +62,7 @@ check_destination() {
         for s in $missing; do echo "- \`$s\`"; done
         echo
         echo "These were provisioned on 2026-08-27 (#1287: Cloudflare R2 bucket +"
-        echo "bucket-scoped token) and live in Infisical \`staging\` at \`/\` — so this is"
+        echo "bucket-scoped token) and live in each environment's own Infisical — so this is"
         echo "a **regression**, not first-time setup. Do not re-provision the bucket."
         echo "Check that the four secrets still exist in Infisical and that the"
         echo "injection step(s) above authenticated; see"

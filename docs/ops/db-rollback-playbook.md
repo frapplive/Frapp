@@ -328,7 +328,7 @@ backups. The two now do different jobs:
 | Script | [`scripts/db-backup.sh`](../../scripts/db-backup.sh) |
 | Contents | three gzipped SQL files — roles, schema, data — plus a manifest carrying a SHA-256 per file. **A recovery pairs a database prefix with its Storage prefix**: `staging/<label>/` with `storage/`, `production/<label>/` with `storage-production/` |
 | Scope | **Both projects** since 2026-09-06. `frapp-staging` under the `staging/` prefix (jobs `backup-staging`, `backup-staging-storage`, `environment: staging`) and `frapp-prod` under `production/` (jobs `backup-production`, `backup-production-storage`). The production jobs run under a **`production-backup`** GitHub environment, not `production`; why, and how that environment must stay configured, is [`agent-infra.md` § GitHub environments and bootstrap secrets](../ci-cd/agent-infra.md#github-environments-and-bootstrap-secrets). Both environments share one code path: the [`db-offsite-backup`](../../.github/actions/db-offsite-backup/action.yml) and [`storage-offsite-backup`](../../.github/actions/storage-offsite-backup/action.yml) composite actions, each of which asserts the injected project ref / URL against `.github/environments.json` before touching anything, so a dump can never be filed under the wrong label. The org moved to Pro on 2026-09-28 (#1403); point-in-time recovery is not enabled. #1421 (hosted staging Storage restore rehearsal) passed 2026-09-07; a hosted production database restore is still unrehearsed. |
-| Destination | A private Cloudflare R2 bucket, outside Supabase on purpose — Supabase deletes its own backups with the project. Provisioned 2026-08-27 (#1287): scoped API token (object read/write on that one bucket), `BACKUP_S3_*` secrets in Infisical `staging` at `/` — see [`ENV_REFERENCE.md`](../internal/environment/ENV_REFERENCE.md) § Offsite Backup Secrets for today's shared bucket and the separate-production-bucket target (do not copy the staging token into `prod`). The production jobs read the same four from `staging` (injected first) and their source credentials from `prod` (injected second). Empty `prod` `BACKUP_S3_*` values keep the staging destination (`preserve-nonempty` on that inject in `db-backup.yml`); non-empty prod values still win. Storage mirrors: `storage/` (staging) and `storage-production/` |
+| Destination | A private Cloudflare R2 bucket, outside Supabase on purpose: Supabase deletes its own backups with the project. Provisioned 2026-08-27 (#1287) with an API token scoped to object read/write on that one bucket. Each job reads `BACKUP_S3_*` from its own Infisical environment, `staging` or `prod` (#8663); both name the same bucket ([`ENV_REFERENCE.md`](../internal/environment/ENV_REFERENCE.md) § Offsite Backup Secrets). Storage mirrors: `storage/` (staging) and `storage-production/` |
 | Retention | `BACKUP_RETENTION_DAYS`, default 30, pruned by the same workflow |
 | First verified run | Staging: [2026-08-27, run 1](https://github.com/pdcarlson/Frapp/actions/runs/33116113194) — upload plus independent read-back listing all 4 objects. **Production: `production/2026-09-06T22-22-57Z/`, taken 2026-09-06 by hand from an agent session** with the same `scripts/db-backup.sh --linked` the nightly job runs, uploaded with read-back (4 objects, manifest byte-identical to the local copy), plus the Storage mirror manifest under `storage-production/` (0 objects — production Storage was empty). That dump held 54 ledger rows and one `public.users` row (the migration-seeded system sender) and nothing else: production had no sign-ups yet. It exists so that the first scheduled production run (#1794) is not also the first production backup |
 
@@ -621,7 +621,7 @@ acting. Read the job's `::error::` line and match it:
 ### Restore
 
 Needs `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and the four `BACKUP_S3_*`
-values in the environment (all live in Infisical `staging` at `/`), plus
+values in the environment (all in that environment's Infisical at `/`), plus
 `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` / `AWS_DEFAULT_REGION=auto` set
 from the `BACKUP_S3_*` pair, exactly as the workflow does it.
 
@@ -699,6 +699,11 @@ diffs the rows **and** the managed objects (`realtime`/`storage` policies, the
 `supabase_realtime` publication membership, `storage.buckets`). It exits non-zero
 on any drift in pass B; pass A's missing managed objects are reported as the
 known limitation of a dump-only restore.
+
+To restore production's real dump instead, run Actions → **Nightly Backup** with
+**`restore_production`** ticked. After the night's dump it loads the newest one into a
+throwaway database on the runner, at production's own migrations and auth version, and
+compares every table's row count. It prints totals only, because the logs are public.
 
 | Date | Result | Notes |
 | --- | --- | --- |

@@ -259,8 +259,8 @@ the same day: a failed dump when it ends, normally before 07:00Z, and a missing 
 A missing one only reaches the freshness alert, the next day, when GitHub's late fallback doesn't
 back it up either; usually it does, and the Sentry issue is then the only signal. Two signals, one cause. The two staging freshness watches pair up the same way: both staging jobs
 run under `environment: staging` behind one Infisical injection, so one cause there opens both
-staging alerts. And every backup job writes to the one R2 bucket whose `BACKUP_S3_*` lives in
-Infisical `staging`, so a revoked bucket token fails all four jobs and opens all four freshness
+staging alerts. And every backup job writes to the one R2 bucket with the one token, held in
+both Infisical environments, so a revoked bucket token fails all four jobs and opens all four freshness
 alerts. The second: each
 project's Supabase token. `supabase-quota.yml` reads each project with the same read-only token
 that `staging-conformance.yml` reads `frapp-staging` with, and that `production-auth-conformance.yml`
