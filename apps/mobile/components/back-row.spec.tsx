@@ -181,7 +181,7 @@ describe("BackRow in (auth)", () => {
         ...[tree.root.findByType(GlassSurface).props.style].flat(Infinity),
       );
 
-    // `spec/ui/mobile/README.md` § Pressing a list row.
+    // A press on iOS lifts the surface one step, as a list row's does.
     act(() => {
       pressable(tree).props.onPressIn();
     });

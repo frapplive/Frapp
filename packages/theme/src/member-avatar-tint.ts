@@ -3,8 +3,8 @@ import { signetDarkTokens } from "./signet";
 
 /**
  * The legacy UI's paint for an initials avatar and for a hued lead tile
- * (#3860, Paul approved 2026-11-10; `spec/ui/design-system/components.md` §7
- * and §11): the hue at 14% over the card, initials in the hue.
+ * (#3860, Paul approved 2026-11-10): the hue at 14% over the card, initials in
+ * the hue.
  *
  * It lived in `@repo/hooks` until #6515, where it carried the legacy theme
  * into anything that imported the hooks, the new UI tree included. Who gets

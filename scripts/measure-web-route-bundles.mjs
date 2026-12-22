@@ -5,15 +5,15 @@
  *
  * ## Why this measurement, and not a stopwatch
  *
- * The framework board's first-paint contract (`spec/ui/web-dashboard/reference/`,
- * section `1s`) is written in milliseconds: shell visible ≤ 200ms, cached channel
- * readable ≤ 400ms, composer focusable ≤ 400ms. Those are the right budgets and
- * the wrong assertion. A wall-clock number measured on a shared CI runner varies
- * with whatever else that runner is doing, so a gate built on one either flaps or
- * gets a margin so wide it catches nothing. And the existing Playwright harness
- * boots `next dev` against no session (`apps/web/tests/visual/README.md`), which
- * is neither a production bundle nor a populated route — its `/chat` renders "No
- * chapter selected".
+ * The first-paint contract (`spec/ui/resilience/performance-budgets.md`, from
+ * the old web board's section `1s`) is written in milliseconds: shell visible ≤
+ * 200ms, cached channel readable ≤ 400ms, composer focusable ≤ 400ms. Those are
+ * the right budgets and the wrong assertion. A wall-clock number measured on a
+ * shared CI runner varies with whatever else that runner is doing, so a gate
+ * built on one either flaps or gets a margin so wide it catches nothing. And
+ * the existing Playwright harness boots `next dev` against no session
+ * (`apps/web/tests/visual/README.md`), which is neither a production bundle nor
+ * a populated route — its `/chat` renders "No chapter selected".
  *
  * Entry JS bytes are the term those milliseconds are mostly made of, and they are
  * exact: the same commit produces the same number on any machine, so a reviewer

@@ -10,11 +10,10 @@ import { Skeleton, SkeletonLine } from "../ui/states";
  * from the bottom up as messages are (Paul, 2026-12-08). Three list rows at
  * the top read as a list that loads downward, which no conversation does.
  *
- * Each shape is a run's first row in the channel's density (components.md
- * §11 § Density), from the shapes web draws too
- * (`CONVERSATION_SKELETON_SHAPES`): a face, the name line and its words; in
- * compact, which draws no face, a time bar and a name bar leading one line
- * of words.
+ * Each shape is a run's first row in the channel's density, from the shapes web
+ * draws too (`CONVERSATION_SKELETON_SHAPES`): a face, the name line and its
+ * words; in compact, which draws no face, a time bar and a name bar leading one
+ * line of words.
  */
 export function ConversationSkeleton({
   density,

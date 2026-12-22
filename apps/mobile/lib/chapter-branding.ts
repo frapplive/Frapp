@@ -89,7 +89,7 @@ function readHex(
  *
  * ## The accent comes from the generated scale, not the raw seed
  *
- * `accent-engine.md` §1 and `spec/ui/mobile/README.md` both say it outright:
+ * `accent-engine.md` §1 says it outright:
  * no component references the seed hex; only generated roles paint (§8 gates
  * the text roles, the solid fill and its hover shade, not the rest).
  * This used to paint `chapters.accent_color` — the seed itself — through a

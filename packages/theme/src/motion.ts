@@ -19,7 +19,8 @@ export const motionTokens = {
     /*
      * One piece of a signature moment (a row landing, a mark appearing). The
      * moment as a whole has its own budget in `./signature.ts`. Only a
-     * signature moment may use it (`spec/ui/design-system/README.md` §7).
+     * signature moment may use it: the one deliberate, fun animation a flow
+     * may have, for an accomplishment.
      */
     signature: 520,
   },

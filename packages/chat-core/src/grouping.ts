@@ -1,8 +1,7 @@
 /**
  * How a chat thread groups into runs: the one statement of the compact layout's
  * grouping rules, shared by web and mobile so the two surfaces cannot drift
- * (`spec/ui/design-system/components.md` §11 § Grouping, owner decision
- * 2026-09-29, #2873).
+ * (owner decision 2026-09-29, #2873).
  *
  * A **run** is consecutive messages from one author that draw one author line
  * (avatar, name, time) on their first row; the rows after it are just text.
@@ -106,8 +105,8 @@ export function dayDividerLabel(iso: string, now: Date = new Date()): string {
 
 /**
  * Whether `row` starts a new run after `prev` (the row drawn directly above
- * it), per the table in `components.md` §11 § Grouping. `startsDay` is passed
- * in because `decorateThread` has already worked it out for the divider.
+ * it). `startsDay` is passed in because `decorateThread` has already worked it
+ * out for the divider.
  */
 function startsRun(
   prev: GroupableRow | undefined,
@@ -168,8 +167,7 @@ export interface DecoratedRow<R extends GroupableRow> {
   startsRun: boolean;
   /**
    * The last row of its run: the next drawn row starts a run of its own, or
-   * there is none. Bubbles draws the avatar here, under the stack (§11 §
-   * Bubbles).
+   * there is none. Bubbles draws the avatar here, under the stack.
    */
   endsRun: boolean;
 }

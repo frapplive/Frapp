@@ -84,7 +84,7 @@ Frapp/
 
 ### 3.3 Mobile App (`apps/mobile`)
 
-- **Framework:** Expo (~57), React Native, Expo Router. Styling is typed `StyleSheet` factories over the `@repo/theme` Signet tokens — **not** NativeWind, which was removed and is banned on this surface (`spec/ui/design-system/README.md` §2, `spec/ui/mobile/README.md`).
+- **Framework:** Expo (~57), React Native, Expo Router. Styling is typed `StyleSheet` factories over the `@repo/theme` Signet tokens — **not** NativeWind, which was removed and is banned on this surface ([`ui-development` § Phone](../../.claude/skills/ui-development/SKILL.md)).
 - **Auth:** Supabase Auth (React Native client); session storage: [§ 6](#6-authentication-and-authorization).
 - **Data fetching:** TanStack Query + `@repo/api-sdk`.
 - **Push notifications:** Registers push token with API on login; receives via Expo Push.
@@ -735,7 +735,7 @@ The Signet answer is the one approach the measurements left standing — surface
 
 ### Monospace decision
 
-`--font-mono` is a deliberate system-monospace stack (`ui-monospace, SFMono-Regular, …, monospace`), **not** a bundled webfont. Ledger-line motifs and eyebrow labels render against the system stack. (`#chapter-audit` entries did too while they were cards; from 2026-11-06 they were plain audit lines with no mono, [`components.md`](../ui/design-system/components.md) §11, until the channel was removed on 2026-11-21.) Do not bundle a mono webfont unless brand explicitly revisits this — the "monospace family must be loaded" requirement is satisfied by a stack that needs no loading.
+`--font-mono` is a deliberate system-monospace stack (`ui-monospace, SFMono-Regular, …, monospace`), **not** a bundled webfont. Ledger-line motifs and eyebrow labels render against the system stack. (`#chapter-audit` entries did too while they were cards; from 2026-11-06 they were plain audit lines with no mono, until the channel was removed on 2026-11-21.) Do not bundle a mono webfont unless brand explicitly revisits this — the "monospace family must be loaded" requirement is satisfied by a stack that needs no loading.
 
 ---
 

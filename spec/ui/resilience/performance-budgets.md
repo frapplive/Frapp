@@ -15,10 +15,7 @@ rather than aspirational, and says how to re-measure it.
 
 ## First paint
 
-The chat first-paint contract is owned by the framework board, section `1s`
-([`spec/ui/web-dashboard/reference/`](../web-dashboard/reference/README.md)), which is rank 1 in
-the trust order and beats this file where the two meet. Restated here only so this page is not
-silently a second opinion:
+The chat first-paint contract. It came from section `1s` of the old framework board, deleted on 2026-12-01:
 
 | Milestone | Budget | Measurement |
 |-----------|--------|-------------|

@@ -78,9 +78,8 @@ function clockParts(at: Date): Intl.DateTimeFormatPart[] {
  *
  * What a run's author line prints, on web and mobile alike. It carries no date
  * on purpose: in the compact chat layout the date lives only in the day
- * divider (`components.md` §11, #2873), and {@link formatClock}'s
- * `"August 16 at 5:09 PM"` on every author line is exactly what that decision
- * removed.
+ * divider (#2873), and {@link formatClock}'s `"August 16 at 5:09 PM"` on every
+ * author line is exactly what that decision removed.
  */
 export function formatTimeOfDay(value: unknown): string {
   const parsed = readInstant(value);

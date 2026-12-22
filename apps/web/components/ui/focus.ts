@@ -1,13 +1,12 @@
 /**
  * The Signet focus recipes, spelled once.
  *
- * `spec/ui/design-system/components.md` §2: a 3px ring of the accent ring step
- * (`--ring`, accent-8) at ~25% opacity, with the control's border switching to
- * the accent text step (`--accent-text`, accent-11). It applies to *every*
- * focusable control, which is why these are constants rather than strings
- * copied into a dozen `cva` bases — the copies drift, and a focus indicator
- * missing on one control is an accessibility release gate failure (README §6),
- * not a cosmetic one.
+ * A 3px ring of the accent ring step (`--ring`, accent-8) at ~25% opacity, with
+ * the control's border switching to the accent text step (`--accent-text`,
+ * accent-11). It applies to *every* focusable control, which is why these are
+ * constants rather than strings copied into a dozen `cva` bases — the copies
+ * drift, and a focus indicator missing on one control is an accessibility
+ * release gate failure (README §6), not a cosmetic one.
  *
  * ## The border swap is the load-bearing half
  *

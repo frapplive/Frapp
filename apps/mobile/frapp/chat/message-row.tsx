@@ -94,8 +94,8 @@ export type { RowKit } from "./row-kit";
 
 /**
  * One message in a conversation on the phone (#6851, the phone's half of
- * R6Chat), in the member's density (`components.md` §11 § Density, the
- * rules in `@repo/chat-core/density` and `grouping`):
+ * R6Chat), in the member's density (the rules in `@repo/chat-core/density` and
+ * `grouping`):
  *
  * - **Cozy**: the sender's face, then their name, role mark and time on one
  *   line where a run of their messages starts, then the words. As tight as
@@ -499,7 +499,7 @@ const SentRow = memo(function SentRow({
     </Text>
   );
   // Compact's lead: the time, then the name one step above the words at
-  // 700 (§11 § Density, #6642), before the words' first line.
+  // 700 (#6642), before the words' first line.
   const lead =
     compact && startsRun ? (
       <Text>
@@ -774,9 +774,8 @@ const SentRow = memo(function SentRow({
     />
   ) : null;
 
-  // Bubbles' chips ride the bubble's lower corner (§11 § Bubbles, #8029)
-  // when they come straight under it; under a card, files or a line they
-  // sit below as in Cozy.
+  // Bubbles' chips ride the bubble's lower corner (#8029) when they come
+  // straight under it; under a card, files or a line they sit below as in Cozy.
   const chipsOnBubble =
     bubbles &&
     reactions.length > 0 &&
@@ -813,7 +812,7 @@ const SentRow = memo(function SentRow({
                 styles.bubble,
                 own ? { backgroundColor: accent.primary } : styles.bubbleTheirs,
                 tucked(own, startsRun, endsRun),
-                // A send in flight dims the bubble, not the row (§11).
+                // A send in flight dims the bubble, not the row.
                 sending && styles.bubbleSending,
                 chipsOnBubble && styles.bubbleUnderChips,
               ]}
@@ -1179,8 +1178,8 @@ function ReactionChips({
   own: boolean;
   /**
    * Bubbles, straight under the bubble: the chips ride its lower corner on
-   * the speaker's side, overlapping it by 8 (§11 § Bubbles, #8029), each on
-   * an opaque base so the bubble doesn't show through its tint.
+   * the speaker's side, overlapping it by 8 (#8029), each on an opaque base so
+   * the bubble doesn't show through its tint.
    */
   overlap?: boolean;
   enabled: boolean;
@@ -1292,7 +1291,7 @@ function ReactionChips({
  * The space above a row that starts a run, past the 2 each row's padding
  * already gives (Bubbles has none; a stacked bubble sits 2 below the one
  * above). Cozy's is the new tree's tight one (12 in all); Compact's runs sit
- * 8 apart and Bubbles' stacks 16, as §11 § Density and § Bubbles say.
+ * 8 apart and Bubbles' stacks 16.
  */
 const RUN_START = {
   cozy: { marginTop: space[2] },
@@ -1355,7 +1354,7 @@ const styles = StyleSheet.create({
   stackTheirs: { alignItems: "flex-start" },
   stackOwn: { alignItems: "flex-end" },
   bubble: {
-    // §11 § Bubbles: at most 80% of the row on the phone.
+    // At most 80% of the row on the phone.
     maxWidth: "80%",
     borderRadius: radius.bubble,
     paddingHorizontal: space[3],
@@ -1372,7 +1371,8 @@ const styles = StyleSheet.create({
   },
   bubbleTheirs: {
     backgroundColor: color.raised,
-    // Load-bearing: one step of the ladder alone is no edge (§11 § Surfaces).
+    // Load-bearing: raised on the pane is about 1.1:1, too faint to be an
+    // edge alone.
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: color.line,
   },
@@ -1383,8 +1383,8 @@ const styles = StyleSheet.create({
     marginTop: space[1.5],
   },
   reactionsOwn: { justifyContent: "flex-end" },
-  // §11 § Bubbles: on the bubble's lower corner, overlapping it by 8, set in
-  // from the corner's curve on the speaker's side.
+  // On the bubble's lower corner, overlapping it by 8, set in from the corner's
+  // curve on the speaker's side.
   reactionsOverlap: {
     marginTop: -space[2],
     paddingHorizontal: space[2],

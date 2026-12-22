@@ -65,9 +65,9 @@ The mark and logo **MUST NOT** take the chapter accent — ever. Chapter theming
 >
 > Changed in #5983 by pdcarlson, 2026-11-27 (Paul's decision 2 on #5943): on the phone that place is now the Frapp Intelligence field at the top of the + panel, which is New, beside the words "Frapp Intelligence"; the bar above the tab bar is gone. The exception itself is unchanged.
 >
-> Changed in #4904 by pdcarlson, 2026-11-17 (Paul's pick: "a big ... glowing logo and the chapter crest" when Ask opens): a fourth place, the opening of the conversation before its first turn, where the crest is drawn large over a glow of the accent ([`design-system/components.md`](design-system/components.md) §11). It is still Ask's icon inside Ask, not the brand's signature, but there the words "Ask Frapp" are on the bar or field that opened it and in the dialog's name rather than beside the crest. Everywhere else the rule above holds.
+> Changed in #4904 by pdcarlson, 2026-11-17 (Paul's pick: "a big ... glowing logo and the chapter crest" when Ask opens): a fourth place, the opening of the conversation before its first turn, where the crest is drawn large over a glow of the accent. It is still Ask's icon inside Ask, not the brand's signature, but there the words "Ask Frapp" are on the bar or field that opened it and in the dialog's name rather than beside the crest. Everywhere else the rule above holds.
 >
-> Added in #5476 by pdcarlson, 2026-11-18 (recording what was already drawn, not a new place): the crest also takes the accent as Frapp's own mark inside a channel, where a member asks it there ([`../behavior/ai.md` § Asking from a channel](../behavior/ai.md#asking-from-a-channel)): Frapp's row in a composer's `@` list, on the accent's tint where an avatar goes (#4713; the first row since #5476), and the mark beside an answer drawn in the channel (#4713). The phone's Search screen's "Frapp Intelligence: …" row is another (#5139). The full list of places is [`design-system/components.md`](design-system/components.md)'s bullet on the crest.
+> Added in #5476 by pdcarlson, 2026-11-18 (recording what was already drawn, not a new place): the crest also takes the accent as Frapp's own mark inside a channel, where a member asks it there ([`../behavior/ai.md` § Asking from a channel](../behavior/ai.md#asking-from-a-channel)): Frapp's row in a composer's `@` list, on the accent's tint where an avatar goes (#4713; the first row since #5476), and the mark beside an answer drawn in the channel (#4713). The phone's Search screen's "Frapp Intelligence: …" row is another (#5139).
 
 ### Banned logo vocabulary
 
@@ -143,8 +143,7 @@ The flip PR moves everyone over at once, and the sweep after it ([#6461](https:/
 | --- | --- | --- |
 | The Signet theme | `packages/theme/src/signet.ts`, `signet.css` and the Tailwind preset beside them | `packages/theme/src/tokens.ts` and the generated `frapp.css` |
 | The legacy components and screens | `apps/web/components/`, `apps/mobile/components/` and every route outside a `(frapp)` group | `apps/web/frapp/` and `apps/mobile/frapp/` |
-| The legacy design-system docs | [`design-system/foundations.md`](design-system/foundations.md), [`design-system/components.md`](design-system/components.md) and the sections [`design-system/README.md`](design-system/README.md) marks | [`design-system/tokens.md`](design-system/tokens.md), [`design-system/frapp-ui.md`](design-system/frapp-ui.md) |
-| The legacy screen specs | [`web-dashboard/`](web-dashboard/README.md) and [`mobile/`](mobile/README.md), except the sections each marks as kept | One spec per screen family, written with that family's screens |
+| The legacy design-system docs | [`design-system/foundations.md`](design-system/foundations.md), the last one left | [`design-system/tokens.md`](design-system/tokens.md), [`design-system/frapp-ui.md`](design-system/frapp-ui.md) |
 | The Signet name in code | `--signet-*` variables, `Signet*` identifiers, the mark's files (`signet-emblem-B*` in `packages/brand-assets/assets/`, [`assets.md`](assets.md)) | Frapp's own names; the mark's files become `frapp-mark-*`. The mark itself does not change. |
 
 **The marketing site is not part of the cutover.**

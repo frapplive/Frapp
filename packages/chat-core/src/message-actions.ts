@@ -234,7 +234,7 @@ export function channelAllowsReplies(channel: {
   return channel.can_post !== false;
 }
 
-/** The marker trailing a message edited since it was sent (§11 § What rides the row). */
+/** The marker trailing a message edited since it was sent. */
 export const EDITED_MARKER = "(edited)";
 
 /**

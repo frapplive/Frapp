@@ -126,9 +126,8 @@ opening a browser.
 | DEGRADED | "Slow connection" / "Slow connection. Some features may be delayed." (amber dot) | Enabled (with extended timeouts) | Enabled (from cache + refetch) |
 | OFFLINE | "Offline" / "You're offline. Showing cached data." (red dot); with a chat open, "You're offline. Messages you send go out when you reconnect. Photos and files need a connection." | **Labeled where a queue exists; refused with "Reconnect to make changes." where none does — usually by disabling the control, but not where its appearance carries state** — see below | Enabled (from cache) |
 
-**The copy above lost its leading ⚡ / 📡.** Those predate Signet's iconography
-rule, which governs glyphs on these surfaces and does not admit emoji
-([`design-system/iconography.md`](../design-system/iconography.md)), and the semantic
+**The copy above lost its leading ⚡ / 📡.** The app's own words carry no emoji
+([rulebook](../../../.claude/skills/ui-development/rulebook.md)), and the semantic
 color (the band's tint, now the pill's dot) already carries the severity they stood in for. The strings are otherwise
 verbatim and mobile ships them exactly. `apps/web` shipped a **third** variant until
 #1707 — `"You're offline. Showing cached data. Changes will sync when you reconnect."`

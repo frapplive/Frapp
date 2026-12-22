@@ -6,7 +6,7 @@ import {
 
 /**
  * Which color an initials avatar wears when a member has no photo (#3860, Paul
- * approved 2026-11-10; `spec/ui/design-system/components.md` §7 and §11).
+ * approved 2026-11-10).
  *
  * Officers whose role colors their name get that same role color, so avatar
  * and name always match and both change when the role does. Everyone else gets

@@ -17,7 +17,7 @@ import {
  * they mean.
  *
  * Each area is a key of the shared nav glyph set (`@repo/theme/nav-glyphs`),
- * so a card wears the silhouette the sidebar and the phone's tab bar give that
+ * so a card wears the silhouette the old sidebar and tab bar gave that
  * place. `@repo/validation` doesn't depend on the theme package; both apps
  * index `NAV_GLYPHS` with it, which the type checker holds to real keys.
  */

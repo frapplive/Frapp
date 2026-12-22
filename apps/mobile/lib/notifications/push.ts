@@ -22,7 +22,7 @@ import type {
 
 /**
  * Isolation module for `expo-notifications`
- * (`spec/ui/mobile/README.md` § Expo Go, `patterns.md` § Push notifications).
+ * (`spec/ui/mobile/README.md` § Run paths, `patterns.md` § Push notifications).
  *
  * Remote push was removed from Expo Go in SDK 53, and the package links native
  * modules at import, so an unguarded import crashes Go at launch. Nothing

@@ -16,12 +16,13 @@
  * ## And the rule about the clock
  *
  * `patterns.md` § Study sessions: "Credited time derives from server-recorded
- * timestamps, never an accumulated client-side timer — a clock the client owns
- * is a clock the client can inflate." So {@link creditedSeconds} reproduces the
- * server's own arithmetic rather than counting: `total_foreground_minutes` is
- * credited up to the `last_heartbeat_at` watermark, and the only thing added
- * locally is the wall-clock gap since that watermark. Nothing accumulates
- * across a pause, because the watermark stops moving.
+ * timestamps, never an accumulated client-side timer, because a clock the
+ * client owns is a clock the client can inflate." So {@link creditedSeconds}
+ * reproduces the server's own arithmetic rather than counting:
+ * `total_foreground_minutes` is credited up to the `last_heartbeat_at`
+ * watermark, and the only thing added locally is the wall-clock gap since that
+ * watermark. Nothing accumulates across a pause, because the watermark stops
+ * moving.
  */
 import { DEFAULT_POINT_WORDS, type PointWords } from "@repo/validation";
 import { isRecord, num, records, str } from "../narrow";

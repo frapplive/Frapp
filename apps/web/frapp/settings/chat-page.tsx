@@ -106,7 +106,7 @@ const DENSITY_OPTIONS = CHAT_DENSITY_OPTIONS.map((option) => ({
   detail: option.description,
 }));
 
-/** Density is kept on this browser (§11 § Density), so it needs no read. */
+/** Density is kept on this browser, so it needs no read. */
 function DensityRow() {
   const density = useChatDensity();
   return (
