@@ -23,7 +23,8 @@ name: Deploy staging
 # `9907e7e`, whose CI finished two seconds before it was created, and its jobs
 # and its `staging` deployment record carry `93ae125` too. So the title is the
 # one place the deployed commit can be read back, and the staging API watch
-# reads it there (`scripts/ci/lib/staging-run-title.mjs`). Every run gets the
+# (`scripts/ci/lib/staging-run-title.mjs`), Staging app and Desktop release
+# read it there, the last two as exactly `staging <sha>`. Every run gets the
 # title, including one whose CI failed or came from a fork's pull request: its
 # jobs all skip and it concludes `skipped`.
 #

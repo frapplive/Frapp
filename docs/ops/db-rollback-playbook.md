@@ -102,7 +102,7 @@ Use when:
 
 Action:
 1. Freeze writes (maintenance mode if needed).
-2. Restore from a backup. **If a deploy's migration caused it, look first for the dump that deploy took just before its apply** (since #7639, every deploy carrying a migration takes one): the run's summary names it under *Backup before the migration*, as `<environment>/<label>/` in the offsite bucket, and it is the newest dump there. Restore it as in [Restoring from an offsite dump](#restoring-from-an-offsite-dump); it is minutes old where the daily backups can be a day old. Otherwise, if the damage is inside the last 7 days, start with Supabase's own daily backup (dashboard **Database → Backups**; [Backup reality](#backup-reality) below):
+2. Restore from a backup. **If a deploy's migration caused it, look first for the dump that deploy took just before its apply** (since #8663, every deploy carrying a migration takes one; from #7639 on 2026-12-11 until then, only one whose migration removed or rewrote data): the run's summary names it under a *Backup before* heading, as `<environment>/<label>/` in the offsite bucket, and it is the newest dump there. Restore it as in [Restoring from an offsite dump](#restoring-from-an-offsite-dump); it is minutes old where the daily backups can be a day old. Otherwise, if the damage is inside the last 7 days, start with Supabase's own daily backup (dashboard **Database → Backups**; [Backup reality](#backup-reality) below):
    - **Restore to new project** (beta) when only some data is bad: it fills a separate project, and the rows can be copied back while the live project keeps every later write.
    - **Restore**, in place, when the whole database has to go back: the project is down while it runs, and every write since that backup is lost.
 
