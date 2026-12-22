@@ -5,7 +5,6 @@ import type { Event } from '#domain/entities/event.entity';
 import type { EventAttendance } from '#domain/entities/event-attendance.entity';
 import type { PointTransaction } from '#domain/entities/point-transaction.entity';
 import type { ServiceEntry } from '#domain/entities/service-entry.entity';
-import type { StudySession } from '#domain/entities/study.entity';
 
 const CHAPTER = 'chapter-1';
 const ME = 'user-me';
@@ -43,20 +42,12 @@ const entry = (overrides: Partial<ServiceEntry>): ServiceEntry =>
     ...overrides,
   }) as ServiceEntry;
 
-const session = (overrides: Partial<StudySession>): StudySession =>
-  ({
-    status: 'COMPLETED',
-    start_time: after(LAST_WEEK, 30 * HOUR),
-    total_foreground_minutes: 45,
-    ...overrides,
-  }) as StudySession;
-
 describe('ActivityRecapService', () => {
   const taskService = { count: jest.fn() };
   const eventService = { findByChapter: jest.fn() };
   const pointsService = { listTransactions: jest.fn() };
   const serviceEntryService = { findByChapterFiltered: jest.fn() };
-  const studyService = { listSessionsStartedSince: jest.fn() };
+  const studyHours = { minutesIn: jest.fn() };
   const attendanceRepo = { findByUserForEvents: jest.fn() };
   let service: ActivityRecapService;
   let report: jest.SpyInstance;
@@ -71,7 +62,7 @@ describe('ActivityRecapService', () => {
       eventService as never,
       pointsService as never,
       serviceEntryService as never,
-      studyService as never,
+      studyHours as never,
       attendanceRepo as never,
     );
     taskService.count.mockResolvedValue(0);
@@ -79,7 +70,7 @@ describe('ActivityRecapService', () => {
     attendanceRepo.findByUserForEvents.mockResolvedValue([]);
     pointsService.listTransactions.mockResolvedValue([]);
     serviceEntryService.findByChapterFiltered.mockResolvedValue([]);
-    studyService.listSessionsStartedSince.mockResolvedValue([]);
+    studyHours.minutesIn.mockResolvedValue(0);
   });
 
   afterEach(() => report.mockRestore());
@@ -190,21 +181,15 @@ describe('ActivityRecapService', () => {
     expect((await read()).service_minutes).toBe(90);
   });
 
-  it('counts study that started last week and has ended', async () => {
-    studyService.listSessionsStartedSince.mockResolvedValue([
-      session({}),
-      session({ status: 'ACTIVE', total_foreground_minutes: 20 }),
-      // This week's: started after last week ended.
-      session({ start_time: after(THIS_WEEK, HOUR) }),
-    ]);
+  it("counts last week's own study, up to where this week begins", async () => {
+    studyHours.minutesIn.mockResolvedValue(45);
 
     const recap = await read();
 
-    expect(studyService.listSessionsStartedSince).toHaveBeenCalledWith(
-      ME,
-      CHAPTER,
-      LAST_WEEK,
-    );
+    expect(studyHours.minutesIn).toHaveBeenCalledWith(CHAPTER, ME, {
+      from: LAST_WEEK,
+      to: THIS_WEEK,
+    });
     expect(recap.study_minutes).toBe(45);
   });
 
@@ -238,7 +223,7 @@ describe('ActivityRecapService', () => {
     expect(recap.service_minutes).toBeNull();
     expect(recap.study_minutes).toBeNull();
     expect(serviceEntryService.findByChapterFiltered).not.toHaveBeenCalled();
-    expect(studyService.listSessionsStartedSince).not.toHaveBeenCalled();
+    expect(studyHours.minutesIn).not.toHaveBeenCalled();
     expect(recap.events_attended).toBe(0);
     expect(recap.tasks_done).toBe(0);
     expect(recap.points).toBe(0);
@@ -258,11 +243,10 @@ describe('ActivityRecapService', () => {
     });
 
     expect(recap.start).toBe(lastSunday.toISOString());
-    expect(studyService.listSessionsStartedSince).toHaveBeenCalledWith(
-      ME,
-      CHAPTER,
-      lastSunday,
-    );
+    expect(studyHours.minutesIn).toHaveBeenCalledWith(CHAPTER, ME, {
+      from: lastSunday,
+      to: end,
+    });
     expect(serviceEntryService.findByChapterFiltered).toHaveBeenCalledWith(
       CHAPTER,
       { userId: ME, startDate: '2027-03-14', endDate: '2027-03-20' },

@@ -170,23 +170,6 @@ function nextDayStart(day: Date, timeZone: string): Date {
   );
 }
 
-/**
- * Sunday at midnight where the asker is: the week the Activity page counts
- * (`localWeekStart` in `packages/hooks/src/activity-standing.ts`). Without
- * it the standing read counts the UTC week, which starts hours early or late
- * for the member.
- */
-export function localWeekStart(context: AgentToolContext): Date {
-  const today = localDateIn(context.now, context.timeZone);
-  const [year, month, day] = today.split('-').map(Number);
-  // The weekday of a calendar day is the same wherever it is read.
-  const sunday = new Date(Date.UTC(year, month - 1, day));
-  sunday.setUTCDate(sunday.getUTCDate() - sunday.getUTCDay());
-  return (
-    dayStart(sunday.toISOString().slice(0, 10), context.timeZone) ?? context.now
-  );
-}
-
 export interface ReadWindow {
   start: Date;
   end: Date;

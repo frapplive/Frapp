@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
 import { getMetadataStorage, validate, ValidationTypes } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
 import { INT4_MAX } from '#domain/constants/field-limits';
@@ -63,6 +64,9 @@ function constraintsByProperty(
   }
   return byProp;
 }
+
+/** What a day field must refuse: a time zone away, it names another day. */
+const AN_INSTANT = '2026-12-20T05:00:00.000Z';
 
 describe('DTO constraint coverage (#849)', () => {
   const classes = loadDtoClasses();
@@ -197,9 +201,23 @@ describe('DTO constraint coverage (#849)', () => {
       'x'.repeat(65),
     ],
     ['StartStudySessionDto', 'geofence_id', 'non-uuid geofence', 'not-a-uuid'],
-    // The study rate is a ledger input too; the computed total is #948.
-    ['CreateGeofenceDto', 'points_per_interval', 'unbounded award rate', 2e9],
-    ['UpdateGeofenceDto', 'points_per_interval', 'unbounded award rate', 2e9],
+    // Study hours (#8758): a mark's minutes and what a member is set to owe.
+    ['SetAttendanceMarkDto', 'study_minutes', 'mark past 12 hours', 721],
+    ['SetAttendanceMarkDto', 'study_minutes', 'mark of nothing', 0],
+    ['SetStudyRequirementsDto', 'minutes', 'amount past 500 hours', 30_001],
+    ['SetStudyRequirementsDto', 'minutes', 'amount of nothing', 0],
+    ['SetStudyRequirementsDto', 'user_ids', 'empty list of members', []],
+    ['SetStudyRequirementsDto', 'user_ids', 'non-uuid member', ['not-a-uuid']],
+    [
+      'SetStudyRequirementsDto',
+      'user_ids',
+      'unbounded list of members',
+      Array.from({ length: 201 }, () => randomUUID()),
+    ],
+    ['SetStudyRequirementsDto', 'kind', 'unknown kind', 'monthly'],
+    ['SetStudyRequirementsDto', 'due_on', 'instant for a day', AN_INSTANT],
+    ['StudyWeekQueryDto', 'week', 'instant for a day', AN_INSTANT],
+    ['StudySemesterQueryDto', 'semester', 'non-uuid semester', 'not-a-uuid'],
     ['CreateServiceEntryDto', 'duration_minutes', 'unbounded award input', 2e9],
     // Each of these reached an int4 column, so 3e9 was a Postgres 500 (#3045).
     ['ConfirmBackworkUploadDto', 'year', 'int4 overflow', 3_000_000_000],
@@ -235,32 +253,6 @@ describe('DTO constraint coverage (#849)', () => {
     ['UpdateRoleDto', 'color', 'old President seed', '#FFD700'],
     ['CreateRoleDto', 'display_order', 'int4 overflow', 3_000_000_000],
     ['UpdateRoleDto', 'display_order', 'int4 overflow', 3_000_000_000],
-    ['CreateGeofenceDto', 'minutes_per_point', 'int4 overflow', 3_000_000_000],
-    [
-      'CreateGeofenceDto',
-      'min_session_minutes',
-      'int4 overflow',
-      3_000_000_000,
-    ],
-    [
-      'CreateGeofenceDto',
-      'pause_grace_minutes',
-      'int4 overflow',
-      3_000_000_000,
-    ],
-    ['UpdateGeofenceDto', 'minutes_per_point', 'int4 overflow', 3_000_000_000],
-    [
-      'UpdateGeofenceDto',
-      'min_session_minutes',
-      'int4 overflow',
-      3_000_000_000,
-    ],
-    [
-      'UpdateGeofenceDto',
-      'pause_grace_minutes',
-      'int4 overflow',
-      3_000_000_000,
-    ],
     ['VoteDto', 'option_indexes', 'option past the last', [10]],
     // A position stored at INT4_MAX would make the next `max + 1` overflow.
     [

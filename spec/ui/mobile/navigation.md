@@ -19,7 +19,7 @@ This page replaced a 22,415-word spec of the old look in December 2026 (#8487). 
 
 ## Chapter settings
 - The rank rules are web's, from one copy (`@repo/hooks/role-tiers`); the API stays the authority.
-- Reports and Study zones stay web-only for good: Study zones needs a map the phone doesn't ship.
+- Reports stay web-only for good.
 
 ## Global entries outside the tab bar
 - Whether a member has Ask is the server's answer, not the build's (`useAiSurfaces`), so web and the phone can't disagree. Without it there is no Ask surface anywhere, and the `ask` route goes to Chat home.

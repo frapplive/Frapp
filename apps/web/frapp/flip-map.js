@@ -64,8 +64,8 @@ export const PREFERENCES_RETURNS = Object.freeze({
  */
 const CHANNEL_SETTINGS = "/chat?channel=:channel&pane=details";
 
-/** Study zones in the new Settings, as `studyZonesAddress()` spells it. */
-const STUDY_ZONES = "/settings/chapter/points?tab=study&view=study-zones";
+/** Study hours in the new Settings, as `studyHoursAddress()` spells it. */
+const STUDY_HOURS = "/settings/chapter/points?tab=hours&view=study-hours";
 
 /**
  * Activity's links in Calendar (3A5, 3A8, 3A9): a posting opens its Up for
@@ -151,10 +151,8 @@ export const WEB_FLIP_MAP = Object.freeze({
     kind: "home",
     by: { hours: "/events?day=:hours", gcal: PREFERENCES_RETURNS.apps },
   },
-  // A zone's map editor opens on Study zones in the window (#7713).
-  "/geofences": redirect(STUDY_ZONES, {
-    by: { zone: `${STUDY_ZONES}&item=:zone` },
-  }),
+  // Study zones went with #8758; who managed them manages study hours.
+  "/geofences": redirect(STUDY_HOURS),
   // Posted minutes are Resources' Minutes view (3C13, #7305), and the old
   // `?new=1` its New minutes pane (#7713).
   "/meetings": redirect("/documents?type=minutes", {

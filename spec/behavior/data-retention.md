@@ -32,7 +32,7 @@ A line marked *(untested)* is built but no test pins it.
 
 - These are deleted and no test would notice if they stopped being *(untested)*:
   - notifications and both notification-preference tables, read cursors, message bookmarks and message reminders
-  - study sessions, which are a record of where someone was
+  - their own study timer sessions, and the study hours they were set to owe
   - current company and major on the user's row
   - nudge cards and the nudge switch, and the Activity card arrangement
   - drafted minutes the member asked for or whose notes fed them, and their own meeting notes

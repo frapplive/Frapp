@@ -51,8 +51,8 @@ import {
 } from '@repo/validation';
 import { IsRepeatRule } from '../decorators/is-repeat-rule.decorator';
 import type { Event } from '#domain/entities/event.entity';
-import type { GeofenceCoordinate } from '#domain/entities/study.entity';
-import { GeofenceCoordinateDto } from './study.dto';
+import type { GeofenceCoordinate } from '#domain/entities/geofence.entity';
+import { GeofenceCoordinateDto } from './geofence.dto';
 import { FrappLinkDto } from './frapp-link.dto';
 import type { AssertNever } from './drift-guard';
 import {
@@ -64,8 +64,6 @@ import {
 
 /**
  * Swagger/validation description shared by the create and update zone fields.
- * The polygon shape is identical to `study_geofences.coordinates` so one
- * `pointInPolygon` (`domain/utils/geofence.ts`) serves both features.
  */
 const CHECK_IN_ZONE_DESCRIPTION =
   'Optional check-in geofence: polygon vertices a member must stand inside to check in. At least 3 points; the closing edge is implicit. Omit for an event with no geofence.';

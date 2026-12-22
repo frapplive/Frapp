@@ -135,6 +135,7 @@ describe('SupabaseAttendanceRepository — tenant scope', () => {
         checkInTime: null,
         absentWhenCleared: true,
         keepOthersAbsent: true,
+        studyMinutes: 90,
       }),
     );
 
@@ -157,6 +158,7 @@ describe('SupabaseAttendanceRepository — tenant scope', () => {
         p_only_unmarked: false,
         p_absent_when_cleared: true,
         p_keep_others_absent: true,
+        p_study_minutes: 90,
       },
     });
   });
@@ -173,6 +175,7 @@ describe('SupabaseAttendanceRepository — tenant scope', () => {
       checkInTime: null,
       absentWhenCleared: false,
       keepOthersAbsent: false,
+      studyMinutes: null,
     });
 
     expect(harness.rpcCalls[0].args).toMatchObject({ p_status: null });
@@ -188,6 +191,7 @@ describe('SupabaseAttendanceRepository — tenant scope', () => {
         pointValue: 10,
         eventName: 'Chapter meeting',
         checkInTime: '2026-09-01T18:05:00.000Z',
+        studyMinutes: 120,
       }),
     );
 
@@ -198,6 +202,7 @@ describe('SupabaseAttendanceRepository — tenant scope', () => {
         p_event_id: EVENT_B,
         p_user_ids: [USER_SHARED],
         p_chapter_id: CHAPTER_B,
+        p_study_minutes: 120,
       },
     });
 
@@ -210,6 +215,7 @@ describe('SupabaseAttendanceRepository — tenant scope', () => {
         pointValue: 10,
         eventName: 'Chapter meeting',
         checkInTime: null,
+        studyMinutes: null,
       }),
     ).resolves.toEqual([]);
     expect(harness.rpcCalls).toHaveLength(1);

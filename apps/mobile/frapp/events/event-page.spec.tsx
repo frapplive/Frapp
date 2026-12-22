@@ -57,6 +57,8 @@ const state = vi.hoisted(() => ({
   page: { status: "loading" } as EventPage,
   minutes: { status: "none" } as EventMinutes,
   people: null as MinutesPeople | null,
+  /** The slot for minutes not posted yet (`useMinutesNotYet`). */
+  notYet: { status: "hidden" } as { status: "hidden" | "loading" },
   push: vi.fn(),
   send: vi.fn(),
   edit: vi.fn(),
@@ -238,7 +240,7 @@ vi.mock("@repo/hooks/minutes-tell", () => ({
 }));
 // The slot for minutes not posted yet is `minutes-not-yet.spec.tsx`'s.
 vi.mock("@repo/hooks/minutes-not-yet", () => ({
-  useMinutesNotYet: () => ({ status: "hidden" }),
+  useMinutesNotYet: () => state.notYet,
   useMinutesStartCard: () => null,
 }));
 // Send in chat's and To tell's picker read their list in the shared
@@ -330,6 +332,7 @@ import {
   MEETING_TRANSCRIPT_COPY,
   COMPOSER_CARD_WORDS,
   MINUTES_DRAFT_COPY,
+  MINUTES_NOT_YET_COPY,
   MINUTES_PAGE_COPY,
   SIMILAR_TASK_COPY,
   SUGGESTION_KIND_COPY,
@@ -370,6 +373,8 @@ function ready(overrides: Partial<Ready>): Ready {
     attendanceAction: null,
     attendanceComplete: false,
     cameLine: null,
+    ownStudy: null,
+    studySession: false,
     startNow: null,
     live: null,
     excuses: null,
@@ -684,6 +689,7 @@ describe("an event's screen on the phone", () => {
     state.liveRecordings = [];
     state.liveRecordingsRead = [];
     state.minutesBar = null;
+    state.notYet = { status: "hidden" };
     state.hold = null;
     state.card = null;
     state.readers = null;
@@ -1206,6 +1212,47 @@ describe("an event's screen on the phone", () => {
     });
     await draw();
     expect(labelled(EVENT_PAGE_WORDS.takeAttendance)).toHaveLength(0);
+  });
+
+  it("says the hours a study session gave you, after how many came (#8758)", async () => {
+    state.page = ready({
+      phase: "past",
+      cameLine: "9 of 11 came",
+      ownStudy: "Here · 1 hour",
+    });
+    await draw();
+    expect(screenText(tree!)).toContain("9 of 11 came · Here · 1 hour");
+    act(() => tree!.unmount());
+    // Someone who can't see how many came still sees their own.
+    state.page = ready({ phase: "past", ownStudy: "Here · 1 hour" });
+    await draw();
+    expect(screenText(tree!).split("\n")).toContain("Here · 1 hour");
+  });
+
+  it("is only its people at a study session: no Minutes card and no tabs (#8758)", async () => {
+    state.notYet = { status: "loading" };
+    const minutes = () =>
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel === MINUTES_NOT_YET_COPY.loading,
+      );
+    const event = {
+      phase: "past" as const,
+      canTakeAttendance: true,
+      attendanceAction: EVENT_PAGE_WORDS.editAttendance,
+    };
+    state.page = ready(event);
+    await draw();
+    expect(minutes()).not.toHaveLength(0);
+    act(() => tree!.unmount());
+
+    state.page = ready({ ...event, studySession: true });
+    await draw();
+    expect(minutes()).toHaveLength(0);
+    expect(
+      tree!.root.findAll((node) => node.props.accessibilityRole === "tab"),
+    ).toHaveLength(0);
+    expect(screenText(tree!)).toContain("Marking attendance");
   });
 
   it("marks attendance in People once the meeting is over, with no main button (#7976)", async () => {

@@ -10971,7 +10971,7 @@
     },
     "/v1/events/{eventId}/attendance/roster": {
       "get": {
-        "description": "Everyone the event invites, each with the mark that stands (Here is PRESENT, Late, Excused), who set it and when, and their excuse. Once check-in has closed, anyone left unmarked reads ABSENT. For an `events:update` holder, or whoever made the event while it carries no points (or while nobody in the chapter holds `events:update`); 403 `attendance.organizer_only` otherwise.",
+        "description": "Everyone the event invites, each with the mark that stands (Here is PRESENT, Late, Excused), who set it and when, and their excuse. Once check-in has closed, anyone left unmarked reads ABSENT. For an `events:update` holder, or whoever made the event while it carries no points and gives no study hours (or while nobody in the chapter holds `events:update`); an event that gives study hours and carries no points is also for a `geofences:manage` holder. 403 `attendance.organizer_only` otherwise.",
         "operationId": "AttendanceController_roster_v1",
         "parameters": [
           {
@@ -11018,7 +11018,7 @@
     },
     "/v1/events/{eventId}/attendance/marks/{userId}": {
       "put": {
-        "description": "Marks the member Here (PRESENT), Late or Excused, or clears the mark that stands (`status: null`), and answers their row as the list now shows it. Here and Late earn the event's points once; Excused and a cleared mark take them back. Excused approves the member's waiting excuse. A mark waits for check-in to open (400 `attendance.mark.not_open`). The organizer may mark themselves. 403 `attendance.organizer_only` for anyone who neither holds `events:update` nor made the event, and for a creator without the permission once the event carries points, unless nobody in the chapter holds it; 403 `attendance.mark.not_invited` for a member the event doesn't invite; 409 `attendance.mark.absent_by_officer` when a creator without the permission would change an ABSENT someone else set.",
+        "description": "Marks the member Here (PRESENT), Late or Excused, or clears the mark that stands (`status: null`), and answers their row as the list now shows it. Here and Late earn the event's points once; Excused and a cleared mark take them back. Excused approves the member's waiting excuse. A mark waits for check-in to open (400 `attendance.mark.not_open`). The organizer may mark themselves. 403 `attendance.organizer_only` for anyone who neither holds `events:update` nor made the event, and for a creator without the permission once the event carries points or gives study hours, unless nobody in the chapter holds it; a `geofences:manage` holder marks an event that gives study hours and carries no points; 403 `attendance.mark.not_invited` for a member the event doesn't invite; 409 `attendance.mark.absent_by_officer` when a creator without the permission would change an ABSENT someone else set.",
         "operationId": "AttendanceController_setMark_v1",
         "parameters": [
           {
@@ -20330,13 +20330,21 @@
         ]
       }
     },
-    "/v1/geofences": {
+    "/v1/study-hours/mine": {
       "get": {
-        "operationId": "StudyGeofenceController_list_v1",
+        "description": "What the caller owes, their minutes this week and this semester, their timer if it is running, and this semester’s sessions. A week is Sunday to Saturday where they are (`X-Time-Zone`).",
+        "operationId": "StudyHoursController_mine_v1",
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyStudyHoursDto"
+                }
+              }
+            }
           },
           "default": {
             "description": "Error",
@@ -20354,56 +20362,120 @@
             "bearer": []
           }
         ],
-        "summary": "List chapter geofences",
-        "tags": [
-          "Study Hours"
-        ]
-      },
-      "post": {
-        "operationId": "StudyGeofenceController_create_v1",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateGeofenceDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Create geofence (admin)",
+        "summary": "Get the caller’s study hours",
         "tags": [
           "Study Hours"
         ]
       }
     },
-    "/v1/geofences/{id}": {
-      "patch": {
-        "operationId": "StudyGeofenceController_update_v1",
+    "/v1/study-hours/week": {
+      "get": {
+        "operationId": "StudyHoursController_week_v1",
         "parameters": [
           {
-            "name": "id",
+            "name": "week",
+            "required": false,
+            "in": "query",
+            "description": "The Sunday the week starts on, `YYYY-MM-DD`. Omitted: this week where the caller is (`X-Time-Zone`).",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudyWeekDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`week` is not a Sunday."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List who owes study hours in a week",
+        "tags": [
+          "Study Hours"
+        ]
+      }
+    },
+    "/v1/study-hours/semester": {
+      "get": {
+        "operationId": "StudyHoursController_semester_v1",
+        "parameters": [
+          {
+            "name": "semester",
+            "required": false,
+            "in": "query",
+            "description": "A past semester, from `past`. Omitted: the semester running now.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudySemesterDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such semester in this chapter."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get everyone’s study hours in a semester",
+        "tags": [
+          "Study Hours"
+        ]
+      }
+    },
+    "/v1/study-hours/members/{userId}": {
+      "get": {
+        "operationId": "StudyHoursController_person_v1",
+        "parameters": [
+          {
+            "name": "userId",
             "required": true,
             "in": "path",
             "schema": {
@@ -20411,19 +20483,70 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudyPersonDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a member of this chapter."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get one member’s study hours, week by week",
+        "tags": [
+          "Study Hours"
+        ]
+      }
+    },
+    "/v1/study-hours/requirements": {
+      "put": {
+        "description": "The same amount for each member named, every week from this one or once by a date. It replaces what each owed; earlier weeks keep what was owed then. Members whose hours change get a push.",
+        "operationId": "StudyHoursController_setRequirements_v1",
+        "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateGeofenceDto"
+                "$ref": "#/components/schemas/SetStudyRequirementsDto"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetStudyRequirementsResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The amount is out of range, `once` has no day or one out of range, or someone named is not in the chapter."
           },
           "default": {
             "description": "Error",
@@ -20441,16 +20564,19 @@
             "bearer": []
           }
         ],
-        "summary": "Update geofence (admin)",
+        "summary": "Set the study hours members owe",
         "tags": [
           "Study Hours"
         ]
-      },
+      }
+    },
+    "/v1/study-hours/requirements/{userId}": {
       "delete": {
-        "operationId": "StudyGeofenceController_delete_v1",
+        "description": "From this week on. What they owed in earlier weeks, and every hour they did, stays.",
+        "operationId": "StudyHoursController_endRequirement_v1",
         "parameters": [
           {
-            "name": "id",
+            "name": "userId",
             "required": true,
             "in": "path",
             "schema": {
@@ -20459,8 +20585,11 @@
           }
         ],
         "responses": {
-          "200": {
+          "204": {
             "description": ""
+          },
+          "404": {
+            "description": "They owe no study hours."
           },
           "default": {
             "description": "Error",
@@ -20478,7 +20607,7 @@
             "bearer": []
           }
         ],
-        "summary": "Delete geofence (admin)",
+        "summary": "Take a member off the study hours list",
         "tags": [
           "Study Hours"
         ]
@@ -20486,6 +20615,7 @@
     },
     "/v1/study-sessions/start": {
       "post": {
+        "description": "Answers the one already running when there is one. The server keeps the time, and it stops itself at three hours.",
         "operationId": "StudySessionController_start_v1",
         "parameters": [],
         "requestBody": {
@@ -20500,7 +20630,17 @@
         },
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudySessionDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Alumni keep no study hours."
           },
           "default": {
             "description": "Error",
@@ -20518,119 +20658,7 @@
             "bearer": []
           }
         ],
-        "summary": "Start study session (with lat/lng)",
-        "tags": [
-          "Study Hours"
-        ]
-      }
-    },
-    "/v1/study-sessions/heartbeat": {
-      "post": {
-        "operationId": "StudySessionController_heartbeat_v1",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StudySessionHeartbeatDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Send heartbeat (with lat/lng)",
-        "tags": [
-          "Study Hours"
-        ]
-      }
-    },
-    "/v1/study-sessions/pause": {
-      "post": {
-        "description": "Credits foreground time up to now and starts the grace clock. The session stays ACTIVE until the geofence pause_grace_minutes window elapses, then auto-expires as PAUSED_EXPIRED.",
-        "operationId": "StudySessionController_pause_v1",
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": ""
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Pause the active session (app backgrounded / tab hidden)",
-        "tags": [
-          "Study Hours"
-        ]
-      }
-    },
-    "/v1/study-sessions/resume": {
-      "post": {
-        "description": "Resumes without resetting accumulated foreground minutes. If the grace window already elapsed, returns the session as PAUSED_EXPIRED.",
-        "operationId": "StudySessionController_resume_v1",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ResumeStudySessionDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Resume a paused session (with lat/lng)",
+        "summary": "Start the caller’s study timer",
         "tags": [
           "Study Hours"
         ]
@@ -20642,7 +20670,17 @@
         "parameters": [],
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudySessionDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The timer is not running."
           },
           "default": {
             "description": "Error",
@@ -20660,7 +20698,53 @@
             "bearer": []
           }
         ],
-        "summary": "Stop session and calculate points",
+        "summary": "Stop the caller’s study timer",
+        "tags": [
+          "Study Hours"
+        ]
+      }
+    },
+    "/v1/study-sessions/{id}": {
+      "delete": {
+        "description": "The caller’s own, or anyone’s for whoever manages study hours. The record stays and counts for nothing.",
+        "operationId": "StudySessionController_remove_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": "No such session, or not one the caller may take off."
+          },
+          "409": {
+            "description": "The timer is still running, or the session earned points before 2026-12-22."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take a session off its member’s study hours",
         "tags": [
           "Study Hours"
         ]
@@ -20668,11 +20752,23 @@
     },
     "/v1/study-sessions": {
       "get": {
+        "deprecated": true,
+        "description": "Use `GET /v1/study-hours/mine`.",
         "operationId": "StudySessionController_list_v1",
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StudySessionDto"
+                  }
+                }
+              }
+            }
           },
           "default": {
             "description": "Error",
@@ -20690,7 +20786,162 @@
             "bearer": []
           }
         ],
-        "summary": "List own study sessions",
+        "summary": "Deprecated: list the caller’s timer sessions",
+        "tags": [
+          "Study Hours"
+        ]
+      }
+    },
+    "/v1/study-sessions/heartbeat": {
+      "post": {
+        "deprecated": true,
+        "operationId": "StudySessionController_heartbeat_v1",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudySessionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Deprecated: answers the running session and changes nothing",
+        "tags": [
+          "Study Hours"
+        ]
+      }
+    },
+    "/v1/study-sessions/pause": {
+      "post": {
+        "deprecated": true,
+        "operationId": "StudySessionController_pause_v1",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudySessionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Deprecated: answers the running session and changes nothing",
+        "tags": [
+          "Study Hours"
+        ]
+      }
+    },
+    "/v1/study-sessions/resume": {
+      "post": {
+        "deprecated": true,
+        "operationId": "StudySessionController_resume_v1",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudySessionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Deprecated: answers the running session and changes nothing",
+        "tags": [
+          "Study Hours"
+        ]
+      }
+    },
+    "/v1/geofences": {
+      "get": {
+        "deprecated": true,
+        "operationId": "StudyZoneController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Deprecated: always empty (study zones were taken out)",
         "tags": [
           "Study Hours"
         ]
@@ -23493,7 +23744,7 @@
             "name": "week_start",
             "required": false,
             "in": "query",
-            "description": "Where the caller’s week begins, in their own time zone (the Study screen’s week: Sunday at midnight). Between eight days ago and a day from now: outside that, the standing answers 400 and `GET /v1/activity` counts the default week. Omitted: last Sunday at midnight UTC.",
+            "description": "Where the caller’s week begins, in their own time zone (Sunday at midnight). Between eight days ago and a day from now: outside that, the recap answers 400 and `GET /v1/activity` counts the default week. Omitted: last Sunday at midnight UTC.",
             "schema": {
               "format": "date-time",
               "type": "string"
@@ -23676,14 +23927,15 @@
     },
     "/v1/activity/standing": {
       "get": {
-        "description": "The standing at the top of the Activity page (`spec/behavior/activity.md` § Standing): the caller’s points this semester and their place on the board, the required events they attended, their approved and pending service hours this semester, and their study time this week. Each part is the caller’s own, read through the module that owns it; a module the chapter has off is served null, and a part that fails is served null and named in `unavailable`.",
+        "description": "The standing at the top of the Activity page (`spec/behavior/activity.md` § Standing): the caller’s points this semester and their place on the board, the required events they attended, their approved and pending service hours this semester, and their study hours this week, this semester and against what they owe (a week is Sunday to Saturday where they are, `X-Time-Zone`). Each part is the caller’s own, read through the module that owns it; a module the chapter has off is served null, and a part that fails is served null and named in `unavailable`.",
         "operationId": "ActivityController_getStanding_v1",
         "parameters": [
           {
             "name": "week_start",
             "required": false,
             "in": "query",
-            "description": "Where the caller’s week begins, in their own time zone (the Study screen’s week: Sunday at midnight). Between eight days ago and a day from now: outside that, the standing answers 400 and `GET /v1/activity` counts the default week. Omitted: last Sunday at midnight UTC.",
+            "deprecated": true,
+            "description": "Ignored: the week is worked out from `X-Time-Zone`. Still accepted from builds that send it.",
             "schema": {
               "format": "date-time",
               "type": "string"
@@ -23700,9 +23952,6 @@
                 }
               }
             }
-          },
-          "400": {
-            "description": "`week_start` is more than eight days back or a day ahead."
           },
           "default": {
             "description": "Error",
@@ -23776,7 +24025,7 @@
             "name": "week_start",
             "required": false,
             "in": "query",
-            "description": "Where the caller’s week begins, in their own time zone (the Study screen’s week: Sunday at midnight). Between eight days ago and a day from now: outside that, the standing answers 400 and `GET /v1/activity` counts the default week. Omitted: last Sunday at midnight UTC.",
+            "description": "Where the caller’s week begins, in their own time zone (Sunday at midnight). Between eight days ago and a day from now: outside that, the recap answers 400 and `GET /v1/activity` counts the default week. Omitted: last Sunday at midnight UTC.",
             "schema": {
               "format": "date-time",
               "type": "string"
@@ -24887,7 +25136,7 @@
             "bearer": []
           }
         ],
-        "summary": "The chapter's goals for points, service hours and study hours",
+        "summary": "The chapter's goals for points and service hours",
         "tags": [
           "Goals"
         ]
@@ -24924,7 +25173,7 @@
             "bearer": []
           }
         ],
-        "summary": "The caller's own goal on each measure (points, service and study minutes), null where none",
+        "summary": "The caller's own goal on each measure (points and service minutes), null where none",
         "tags": [
           "Goals"
         ]
@@ -24938,6 +25187,7 @@
             "name": "metric",
             "required": true,
             "in": "path",
+            "description": "`study` answers 410: what a member owes is set at `PUT /v1/study-hours/requirements`.",
             "schema": {
               "type": "string",
               "enum": [
@@ -24971,6 +25221,9 @@
           },
           "400": {
             "description": "A target out of range, a role named twice, or a role not in this chapter."
+          },
+          "410": {
+            "description": "Study hours are set for each member now, on the web in Settings."
           },
           "default": {
             "description": "Error",
@@ -31640,7 +31893,6 @@
               "rush",
               "backwork",
               "documents",
-              "geofences",
               "reports",
               "billing",
               "council",
@@ -39092,6 +39344,10 @@
             ],
             "description": "The type’s colour in the new look: one of eight keys (`EVENT_TYPE_COLOR_KEYS`), each a token in `@repo/theme/tokens` (`eventTypeColor`). Every type carries one. Separate from `color`, which only the screens before the new look read."
           },
+          "counts_study_hours": {
+            "type": "boolean",
+            "description": "Whether being marked Here or Late at an event of this type earns study hours."
+          },
           "position": {
             "type": "number",
             "description": "The type's place in the chapter's list, lowest first."
@@ -39113,6 +39369,7 @@
           "is_mandatory",
           "color",
           "color_key",
+          "counts_study_hours",
           "position",
           "created_at",
           "updated_at"
@@ -39162,6 +39419,10 @@
               "green"
             ],
             "description": "The type’s colour in the new look: one of eight keys (`EVENT_TYPE_COLOR_KEYS`), each a token in `@repo/theme/tokens` (`eventTypeColor`). Every type carries one. Separate from `color`, which only the screens before the new look read. Left out, the type takes the key the chapter’s types wear least, the first of the eight among equals."
+          },
+          "counts_study_hours": {
+            "type": "boolean",
+            "description": "Whether being marked Here or Late at an event of this type earns study hours."
           }
         },
         "required": [
@@ -39209,6 +39470,10 @@
               "green"
             ],
             "description": "The type’s colour in the new look: one of eight keys (`EVENT_TYPE_COLOR_KEYS`), each a token in `@repo/theme/tokens` (`eventTypeColor`). Every type carries one. Separate from `color`, which only the screens before the new look read."
+          },
+          "counts_study_hours": {
+            "type": "boolean",
+            "description": "Whether being marked Here or Late at an event of this type earns study hours."
           }
         }
       },
@@ -40527,6 +40792,11 @@
             "nullable": true,
             "description": "The officer whose roll-call tick made this row, or null for a member's own check-in and every other mark. Only such a row can be unticked."
           },
+          "study_minutes": {
+            "type": "number",
+            "nullable": true,
+            "description": "The study time a host's Here or Late gave, in minutes. Null when the event's type counts no study hours, and on a member's own check-in."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -40690,6 +40960,11 @@
             "nullable": true,
             "description": "When the member checked themselves in, or was marked Here while check-in was open."
           },
+          "study_minutes": {
+            "type": "number",
+            "nullable": true,
+            "description": "The study time the mark gave, in minutes. Null when it gave none, a member's own check-in included."
+          },
           "excuse": {
             "nullable": true,
             "description": "Their excuse for the event, if they sent one. A waiting one beside a Here or Late mark asks nothing until the mark is cleared.",
@@ -40712,6 +40987,7 @@
           "marked_by_name",
           "marked_at",
           "check_in_time",
+          "study_minutes",
           "excuse"
         ]
       },
@@ -40729,6 +41005,11 @@
           "counts": {
             "$ref": "#/components/schemas/AttendanceRosterCountsDto"
           },
+          "study_minutes": {
+            "type": "number",
+            "nullable": true,
+            "description": "What Here gives at this event unless the host changes it, in minutes: the whole session. Null when the event's type counts no study hours."
+          },
           "rows": {
             "description": "Everyone the event invites, and anyone else with a row, by name.",
             "type": "array",
@@ -40741,6 +41022,7 @@
           "event_id",
           "closed",
           "counts",
+          "study_minutes",
           "rows"
         ]
       },
@@ -40756,6 +41038,12 @@
             ],
             "nullable": true,
             "description": "PRESENT (Here), LATE or EXCUSED, or null to clear the mark that stands."
+          },
+          "study_minutes": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 720,
+            "description": "At an event whose type counts study hours, the study time this Here or Late gives, in minutes. Left out, it gives the whole session. Ignored for any other event and any other mark."
           }
         },
         "required": [
@@ -49148,176 +49436,511 @@
           "token"
         ]
       },
-      "GeofenceCircleDto": {
+      "StudyOwedDto": {
         "type": "object",
         "properties": {
-          "lat": {
-            "type": "number",
-            "minimum": -90,
-            "maximum": 90
+          "kind": {
+            "type": "string",
+            "enum": [
+              "weekly",
+              "once"
+            ]
           },
-          "lng": {
+          "minutes": {
             "type": "number",
-            "minimum": -180,
-            "maximum": 180
+            "description": "How much is owed, in minutes."
           },
-          "radius_m": {
+          "due_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "`once`: the last day to get them done."
+          },
+          "done_minutes": {
             "type": "number",
-            "minimum": 25,
-            "maximum": 5000,
-            "description": "Radius in meters."
+            "description": "Minutes that count toward it: that week’s for `weekly`, or everything from the week it was set for `once`."
           }
         },
         "required": [
-          "lat",
-          "lng",
-          "radius_m"
+          "kind",
+          "minutes",
+          "due_on",
+          "done_minutes"
         ]
       },
-      "CreateGeofenceDto": {
+      "RunningStudyTimerDto": {
         "type": "object",
         "properties": {
-          "name": {
-            "type": "string"
+          "id": {
+            "type": "string",
+            "format": "uuid"
           },
-          "coordinates": {
-            "description": "An outline's corners. Send exactly one of `circle` or `coordinates`. A circle is stored with the polygon the API derives from it; an outline clears any circle.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/GeofenceCoordinateDto"
-            }
-          },
-          "circle": {
-            "description": "A circle zone. Send exactly one of `circle` or `coordinates`. A circle is stored with the polygon the API derives from it; an outline clears any circle.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/GeofenceCircleDto"
-              }
-            ]
-          },
-          "is_active": {
-            "type": "boolean",
-            "default": true
-          },
-          "minutes_per_point": {
-            "type": "number",
-            "default": 30,
-            "maximum": 2147483647
-          },
-          "points_per_interval": {
-            "type": "number",
-            "default": 1
-          },
-          "min_session_minutes": {
-            "type": "number",
-            "default": 15,
-            "maximum": 2147483647
-          },
-          "pause_grace_minutes": {
-            "type": "number",
-            "default": 5,
-            "description": "Minutes a backgrounded session may stay paused before it auto-expires as PAUSED_EXPIRED.",
-            "maximum": 2147483647
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
-          "name"
+          "id",
+          "started_at"
         ]
       },
-      "UpdateGeofenceDto": {
+      "StudySessionLineDto": {
         "type": "object",
         "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "hosted",
+              "alone"
+            ],
+            "description": "`hosted`: a host marked them at an event. `alone`: they ran the timer."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The study session’s id when `alone`, for `DELETE /v1/study-sessions/{id}`; the attendance mark’s when `hosted`."
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
           "name": {
-            "type": "string"
+            "type": "string",
+            "nullable": true,
+            "description": "The event’s name; null when `alone`."
           },
-          "coordinates": {
-            "description": "An outline's corners. Send exactly one of `circle` or `coordinates`. A circle is stored with the polygon the API derives from it; an outline clears any circle.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/GeofenceCoordinateDto"
-            }
+          "location": {
+            "type": "string",
+            "nullable": true
           },
-          "circle": {
-            "description": "A circle zone. Send exactly one of `circle` or `coordinates`. A circle is stored with the polygon the API derives from it; an outline clears any circle.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/GeofenceCircleDto"
-              }
-            ]
+          "starts_at": {
+            "type": "string",
+            "format": "date-time"
           },
-          "is_active": {
-            "type": "boolean"
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           },
-          "minutes_per_point": {
-            "type": "number",
-            "maximum": 2147483647
-          },
-          "points_per_interval": {
+          "minutes": {
             "type": "number"
           },
-          "min_session_minutes": {
-            "type": "number",
-            "maximum": 2147483647
-          },
-          "pause_grace_minutes": {
-            "type": "number",
-            "description": "Minutes a backgrounded session may stay paused before it auto-expires as PAUSED_EXPIRED.",
-            "maximum": 2147483647
+          "marked_by_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who marked them; null when `alone`."
           }
-        }
+        },
+        "required": [
+          "kind",
+          "id",
+          "event_id",
+          "name",
+          "location",
+          "starts_at",
+          "ends_at",
+          "minutes",
+          "marked_by_name"
+        ]
+      },
+      "MyStudyHoursDto": {
+        "type": "object",
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "description": "The Sunday this week started on where the caller is."
+          },
+          "week_minutes": {
+            "type": "number"
+          },
+          "semester_minutes": {
+            "type": "number"
+          },
+          "owed": {
+            "nullable": true,
+            "description": "What the caller owes now, or null for nothing.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StudyOwedDto"
+              }
+            ]
+          },
+          "can_start": {
+            "type": "boolean",
+            "description": "Whether the caller can start the timer. Alumni keep no study hours."
+          },
+          "running": {
+            "nullable": true,
+            "description": "The caller’s timer while it runs, or null.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RunningStudyTimerDto"
+              }
+            ]
+          },
+          "sessions": {
+            "description": "This semester’s, newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudySessionLineDto"
+            }
+          }
+        },
+        "required": [
+          "week_start",
+          "week_minutes",
+          "semester_minutes",
+          "owed",
+          "can_start",
+          "running",
+          "sessions"
+        ]
+      },
+      "StudyWeekMemberDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "avatar_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "owed": {
+            "$ref": "#/components/schemas/StudyOwedDto"
+          },
+          "sessions": {
+            "description": "What counted toward it, newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudySessionLineDto"
+            }
+          }
+        },
+        "required": [
+          "user_id",
+          "display_name",
+          "avatar_url",
+          "owed",
+          "sessions"
+        ]
+      },
+      "StudyWeekDto": {
+        "type": "object",
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date"
+          },
+          "members": {
+            "description": "Everyone who owes hours in that week, by name.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudyWeekMemberDto"
+            }
+          }
+        },
+        "required": [
+          "week_start",
+          "members"
+        ]
+      },
+      "StudySemesterMemberDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "avatar_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "sessions": {
+            "type": "number"
+          },
+          "minutes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "user_id",
+          "display_name",
+          "avatar_url",
+          "sessions",
+          "minutes"
+        ]
+      },
+      "PastStudySemesterDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ]
+      },
+      "StudySemesterDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Null for the semester running now."
+          },
+          "label": {
+            "type": "string",
+            "nullable": true,
+            "description": "The past semester’s name; null for the one running now."
+          },
+          "hosted_sessions": {
+            "type": "number",
+            "description": "Events at which someone earned hours."
+          },
+          "people": {
+            "type": "number",
+            "description": "Members with any study time."
+          },
+          "minutes": {
+            "type": "number"
+          },
+          "members": {
+            "description": "Everyone in the chapter and anyone who has left but studied, most time first, then by name.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudySemesterMemberDto"
+            }
+          },
+          "past": {
+            "description": "Past semesters, newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PastStudySemesterDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "hosted_sessions",
+          "people",
+          "minutes",
+          "members",
+          "past"
+        ]
+      },
+      "StudyPersonWeekDto": {
+        "type": "object",
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date"
+          },
+          "minutes": {
+            "type": "number"
+          },
+          "owed": {
+            "nullable": true,
+            "description": "What they owed in that week, or null for nothing.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StudyOwedDto"
+              }
+            ]
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudySessionLineDto"
+            }
+          }
+        },
+        "required": [
+          "week_start",
+          "minutes",
+          "owed",
+          "sessions"
+        ]
+      },
+      "StudyPersonDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "avatar_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "owed": {
+            "nullable": true,
+            "description": "What they owe now, or null for nothing.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StudyOwedDto"
+              }
+            ]
+          },
+          "weeks": {
+            "description": "This semester’s weeks with study in them, or owed, newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudyPersonWeekDto"
+            }
+          }
+        },
+        "required": [
+          "user_id",
+          "display_name",
+          "avatar_url",
+          "owed",
+          "weeks"
+        ]
+      },
+      "SetStudyRequirementsDto": {
+        "type": "object",
+        "properties": {
+          "user_ids": {
+            "minItems": 1,
+            "maxItems": 200,
+            "description": "The members to set the same hours for.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "minutes": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 30000,
+            "description": "How much study each owes, in minutes."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "weekly",
+              "once"
+            ],
+            "description": "`weekly`: every week from this one. `once`: by `due_on`."
+          },
+          "due_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "`once` only, and needed then: the last day to get them done, `YYYY-MM-DD`."
+          }
+        },
+        "required": [
+          "user_ids",
+          "minutes",
+          "kind"
+        ]
+      },
+      "SetStudyRequirementsResultDto": {
+        "type": "object",
+        "properties": {
+          "changed": {
+            "type": "number",
+            "description": "How many members’ hours changed. Each of them but the caller is told."
+          }
+        },
+        "required": [
+          "changed"
+        ]
       },
       "StartStudySessionDto": {
         "type": "object",
         "properties": {
           "geofence_id": {
             "type": "string",
+            "format": "uuid",
+            "deprecated": true
+          },
+          "lat": {
+            "type": "number",
+            "deprecated": true
+          },
+          "lng": {
+            "type": "number",
+            "deprecated": true
+          }
+        }
+      },
+      "StudySessionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
             "format": "uuid"
           },
-          "lat": {
-            "type": "number"
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid"
           },
-          "lng": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "geofence_id",
-          "lat",
-          "lng"
-        ]
-      },
-      "StudySessionHeartbeatDto": {
-        "type": "object",
-        "properties": {
-          "lat": {
-            "type": "number"
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
           },
-          "lng": {
-            "type": "number"
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "COMPLETED",
+              "EXPIRED",
+              "PAUSED_EXPIRED",
+              "LOCATION_INVALID"
+            ],
+            "description": "`ACTIVE` while it runs, then `COMPLETED`. The others are only on sessions from before 2026-12-22."
           },
-          "accuracy_meters": {
+          "start_time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end_time": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "total_foreground_minutes": {
             "type": "number",
-            "description": "GPS accuracy in meters for this fix, per the device location API. Optional so older clients that never send it keep working; omitting it skips the accuracy check entirely rather than rejecting the heartbeat."
+            "description": "The minutes it counts for once stopped."
           }
         },
         "required": [
-          "lat",
-          "lng"
-        ]
-      },
-      "ResumeStudySessionDto": {
-        "type": "object",
-        "properties": {
-          "lat": {
-            "type": "number"
-          },
-          "lng": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "lat",
-          "lng"
+          "id",
+          "chapter_id",
+          "user_id",
+          "status",
+          "start_time",
+          "end_time",
+          "total_foreground_minutes"
         ]
       },
       "RequestDocumentUploadUrlDto": {
@@ -52802,7 +53425,7 @@
         "properties": {
           "minutes": {
             "type": "number",
-            "description": "Minutes from study sessions that started this week and have ended."
+            "description": "Study minutes that count this week, Sunday to Saturday where the caller is."
           },
           "week_start": {
             "type": "string",
@@ -52811,13 +53434,29 @@
           "goal_minutes": {
             "type": "number",
             "nullable": true,
-            "description": "The caller’s study goal for the week in minutes (#1062), or null for none."
+            "description": "What the caller owes every week in minutes, or null. `owed` also says what is owed once."
+          },
+          "semester_minutes": {
+            "type": "number",
+            "description": "Study minutes that count this semester."
+          },
+          "owed": {
+            "nullable": true,
+            "description": "What the caller owes now (#8758), or null for nothing.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StudyOwedDto"
+              }
+            ]
           }
         },
         "required": [
           "minutes",
           "week_start",
-          "goal_minutes"
+          "goal_minutes",
+          "semester_minutes",
+          "owed"
         ]
       },
       "ActivityStandingDto": {
@@ -53584,7 +54223,7 @@
           "target": {
             "type": "number",
             "nullable": true,
-            "description": "Points for a points goal; minutes for a service or study goal. Null holds the role to no goal."
+            "description": "Points for a points goal; minutes for a service goal. Null holds the role to no goal."
           }
         },
         "required": [
@@ -53633,7 +54272,8 @@
             ]
           },
           "study": {
-            "description": "Study minutes this week (Sunday to Saturday).",
+            "deprecated": true,
+            "description": "Always none: see `GET /v1/study-hours/week`.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/GoalSetDto"
@@ -53663,7 +54303,8 @@
           "study": {
             "type": "number",
             "nullable": true,
-            "description": "The caller's study minutes goal this week, or null."
+            "deprecated": true,
+            "description": "Always null: see `owed` in `GET /v1/study-hours/mine`."
           }
         },
         "required": [
@@ -57349,7 +57990,7 @@
               "additionalProperties": true
             },
             "nullable": true,
-            "description": "As `GET /v1/geofences`."
+            "description": "Always empty: study zones were taken out."
           },
           "documents": {
             "nullable": true,
@@ -58200,8 +58841,7 @@
           "members",
           "roles",
           "event",
-          "document",
-          "study-zone"
+          "document"
         ]
       },
       "ChapterSetupLineDto": {
@@ -58234,7 +58874,7 @@
           "name": {
             "type": "string",
             "nullable": true,
-            "description": "The name of the event, document or study zone that finished the line."
+            "description": "The name of the event or document that finished the line."
           },
           "starts_at": {
             "type": "string",

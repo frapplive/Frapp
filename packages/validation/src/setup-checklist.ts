@@ -12,7 +12,6 @@ export const SETUP_LINE_KEYS = [
   "roles",
   "event",
   "document",
-  "study-zone",
 ] as const;
 
 export type SetupLineKey = (typeof SETUP_LINE_KEYS)[number];
@@ -33,7 +32,6 @@ const SETUP_LINE_RULES: Readonly<
     module: "events",
   },
   document: { permissions: ["chapter_docs:upload"], module: "documents" },
-  "study-zone": { permissions: ["geofences:manage"], module: "geofences" },
 };
 
 /** The lines this officer can do, in the order an officer does them. */
@@ -71,7 +69,6 @@ export const SETUP_CHECKLIST_WORDS = {
     roles: "Give your exec their roles",
     event: "Schedule the first event",
     document: "Upload the bylaws",
-    "study-zone": "Add a study zone",
   } satisfies Record<SetupLineKey, string>,
   /** Said of a line by a screen reader, after its name. */
   lineDone: "done",
@@ -86,12 +83,8 @@ export const SETUP_CHECKLIST_WORDS = {
     count === 1 ? "1 person has one" : `${count} people have one`,
   noEvent: "Nothing on the calendar",
   noDocument: "Nothing in Resources",
-  noZone: "No zones yet",
-  /** The phone has no screen for zones: the line opens the web's. */
-  onTheWeb: "On the web",
   hide: "Hide setup",
   hidden: "Setup hidden",
   failed: "Setup didn't load",
   hideFailed: "Couldn't save that.",
-  openFailed: "Couldn't open Frapp on the web.",
 } as const;

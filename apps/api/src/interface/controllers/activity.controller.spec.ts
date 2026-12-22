@@ -216,37 +216,56 @@ describe('ActivityController', () => {
   });
 
   describe('standing', () => {
-    it('hands the service the chapter, the caller, the toggles and the week', async () => {
+    it('hands the service the chapter, the caller, the toggles and where the caller is', async () => {
       const standing = { unavailable: [] };
       standingService.getStanding.mockResolvedValue(standing);
-      const weekStart = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
       const enabledModules = { hours: false };
 
       const result = await controller.getStanding(
         'chapter-1',
         'user-1',
         enabledModules,
-        { week_start: weekStart.toISOString() },
+        'Pacific/Auckland',
+        {},
       );
 
       expect(standingService.getStanding).toHaveBeenCalledWith(
         'chapter-1',
         'user-1',
         enabledModules,
-        { weekStart, now: expect.any(Date) },
+        { now: expect.any(Date), timeZone: 'Pacific/Auckland' },
       );
       expect(result).toBe(standing);
     });
 
-    it('refuses a week start that would widen "this week"', async () => {
-      const yearAgo = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000);
+    it('answers an old build that names a week without reading it, however far off', async () => {
+      await controller.getStanding('chapter-1', 'user-1', null, undefined, {
+        week_start: '2020-01-05T05:00:00.000Z',
+      });
 
-      await expect(
-        controller.getStanding('chapter-1', 'user-1', null, {
-          week_start: yearAgo.toISOString(),
-        }),
-      ).rejects.toBeInstanceOf(BadRequestException);
-      expect(standingService.getStanding).not.toHaveBeenCalled();
+      expect(standingService.getStanding).toHaveBeenCalledWith(
+        'chapter-1',
+        'user-1',
+        null,
+        { now: expect.any(Date), timeZone: undefined },
+      );
+    });
+
+    it('drops a time zone nothing knows', async () => {
+      await controller.getStanding(
+        'chapter-1',
+        'user-1',
+        null,
+        'Mars/Olympus',
+        {},
+      );
+
+      expect(standingService.getStanding).toHaveBeenCalledWith(
+        'chapter-1',
+        'user-1',
+        null,
+        expect.objectContaining({ timeZone: undefined }),
+      );
     });
   });
 

@@ -139,7 +139,7 @@ export function pushUnavailableReason(): string | null {
 
 /**
  * Local notifications need the module but **not** the `projectId` — they never
- * leave the device. #1065's study pause notice rides this.
+ * leave the device. "Recording paused" (#8045) rides this.
  */
 function localOnlyModule(): NotificationsModule | null {
   return loadNotifications();

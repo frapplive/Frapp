@@ -5,7 +5,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { CreateKeyTakenError } from '#domain/repositories/create-key-taken.error';
+import { SystemPermissions } from '#domain/constants/permissions';
 import { Event } from '#domain/entities/event.entity';
+import type { EventType } from '#domain/entities/event-type.entity';
 import { EventSeriesService } from './event-series.service';
 import {
   baseEvent,
@@ -85,6 +87,54 @@ describe('EventService', () => {
       ).resolves.toEqual({
         can_take_attendance: true,
         can_decide_excuses: true,
+      });
+    });
+
+    // #8758: a mark at one of these is an hour of study, so it is held to the
+    // same rule as points.
+    describe('an event whose type counts study hours', () => {
+      const studyEvent = {
+        ...asCreator,
+        point_value: 0,
+        event_type_id: 'type-study',
+      };
+      beforeEach(() => {
+        mockEventTypeRepo.findById.mockImplementation(
+          async (id: string, chapterId: string) =>
+            ({
+              id,
+              chapter_id: chapterId,
+              name: 'Study',
+              counts_study_hours: true,
+            }) as EventType,
+        );
+      });
+
+      it('keeps its creator from taking it, points or none', async () => {
+        mockMemberRepo.findByUserAndChapter.mockResolvedValue(member);
+        await expect(
+          service.organizerPowers(studyEvent, 'ch-1', 'creator-1'),
+        ).resolves.toEqual({
+          can_take_attendance: false,
+          can_decide_excuses: true,
+        });
+      });
+
+      it('lets whoever manages study hours take it, and decides no excuses', async () => {
+        mockMemberRepo.findByUserAndChapter.mockResolvedValue({
+          user_id: 'chair-1',
+          role_ids: [],
+        });
+        mockRbacService.memberHasAnyPermission.mockImplementation(
+          async (_chapterId: string, _userId: string, wanted: string[]) =>
+            wanted.includes(SystemPermissions.STUDY_HOURS_MANAGE),
+        );
+        await expect(
+          service.organizerPowers(studyEvent, 'ch-1', 'chair-1'),
+        ).resolves.toEqual({
+          can_take_attendance: true,
+          can_decide_excuses: false,
+        });
       });
     });
 

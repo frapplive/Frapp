@@ -16,6 +16,7 @@ const type = (overrides: Partial<EventType> = {}): EventType => ({
   is_mandatory: true,
   color: null,
   color_key: 'amber',
+  counts_study_hours: false,
   position: 1,
   created_at: '2026-11-11T00:00:00.000Z',
   updated_at: '2026-11-11T00:00:00.000Z',
@@ -55,6 +56,7 @@ describe('EventTypeService', () => {
         color: null,
         // Amber and sky are worn, so the first of the eight still free.
         color_key: 'coral',
+        counts_study_hours: false,
         position: 8,
       });
     });
@@ -119,6 +121,14 @@ describe('EventTypeService', () => {
       );
     });
 
+    it('makes a type that counts study hours when asked to (#8758)', async () => {
+      repo.create.mockImplementation(async (data) => type(data));
+      await service.create('ch-1', { name: 'Study', counts_study_hours: true });
+      expect(repo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Study', counts_study_hours: true }),
+      );
+    });
+
     it('refuses a name the chapter already has', async () => {
       repo.create.mockResolvedValue(null);
       await expect(
@@ -168,6 +178,16 @@ describe('EventTypeService', () => {
       });
     });
 
+    it('turns study hours on and off, and nothing else', async () => {
+      repo.update.mockResolvedValue(type());
+      for (const counts_study_hours of [true, false]) {
+        await service.update('type-1', 'ch-1', { counts_study_hours });
+        expect(repo.update).toHaveBeenLastCalledWith('type-1', 'ch-1', {
+          counts_study_hours,
+        });
+      }
+    });
+
     it('keeps the colour it has when sent one off the list', async () => {
       repo.findById.mockResolvedValue(type());
       await service.update('type-1', 'ch-1', { color_key: 'mauve' });
@@ -209,6 +229,30 @@ describe('EventTypeService', () => {
         NotFoundException,
       );
       expect(repo.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('countsStudyHours', () => {
+    it.each([true, false])('says what the type says: %s', async (counts) => {
+      repo.findById.mockResolvedValue(type({ counts_study_hours: counts }));
+      await expect(service.countsStudyHours('type-1', 'ch-1')).resolves.toBe(
+        counts,
+      );
+      expect(repo.findById).toHaveBeenCalledWith('type-1', 'ch-1');
+    });
+
+    it('is no for an event with no type, without a read', async () => {
+      await expect(service.countsStudyHours(null, 'ch-1')).resolves.toBe(false);
+      await expect(service.countsStudyHours(undefined, 'ch-1')).resolves.toBe(
+        false,
+      );
+      expect(repo.findById).not.toHaveBeenCalled();
+    });
+
+    it('is no for a type since deleted', async () => {
+      await expect(service.countsStudyHours('gone', 'ch-1')).resolves.toBe(
+        false,
+      );
     });
   });
 

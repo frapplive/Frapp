@@ -40,6 +40,7 @@ import {
 } from "./fraternal-order";
 import { seriesCadenceOf, type SeriesEventLike } from "./event-series";
 import { memberLabel } from "./display-names";
+import { durationWords } from "./profile-records";
 import {
   selectOwnAttendance,
   useAttendance,
@@ -292,22 +293,6 @@ export function eventPageWhen(
   return when;
 }
 
-/**
- * The quiet line under the when: where, and once it has happened how many
- * came. "Third Floor Lounge · 9 of 11 came". How often and the points are
- * facts, drawn as symbols (`eventPageFacts`, #7897). `null` when there is
- * nothing to say.
- */
-export function eventPageMeta(parts: {
-  location?: string | null;
-  came?: string | null;
-}): string | null {
-  const line = [parts.location?.trim() || null, parts.came ?? null].filter(
-    (part): part is string => !!part,
-  );
-  return line.length > 0 ? line.join(" · ") : null;
-}
-
 export type EventPeopleFilter = "all" | "here" | "not_here";
 
 /** One person on the People list. */
@@ -386,10 +371,15 @@ export type EventPage =
       phase: EventPagePhase;
       /** The event type's name and colour key, when it has one. */
       type: { name: string; color: string | null } | null;
+      /**
+       * Its type counts study hours (#8758): people come to study, so nobody
+       * is offered an agenda or minutes. Ones already there still show.
+       */
+      studySession: boolean;
       /** The event requires the viewer: the head's Required fact. */
       required: boolean;
       when: string | null;
-      /** Where, and once it has happened how many came, as text. */
+      /** Where, as text; how many came is `cameLine`. */
       meta: string | null;
       /** Required, repeats, points, tentative: symbols with their words. */
       facts: EventPageFact[];
@@ -429,6 +419,12 @@ export type EventPage =
       attendanceComplete: boolean;
       /** After it, for whoever takes it: "9 of 11 came", beside Edit attendance. */
       cameLine: string | null;
+      /**
+       * After it, the viewer's own mark at a study session, "Here · 1 hour"
+       * (#8758): a host often marks as people leave. While it is on, the
+       * hours are in `live`.
+       */
+      ownStudy: string | null;
       /**
        * Start now's question, for whoever may edit an event that takes
        * attendance, in the two hours before check-in opens; else `null`.
@@ -740,17 +736,22 @@ export function useEventPage(eventId: string): EventPage {
   // A dated event (all day, time to be decided) has no end time to say:
   // its `end_time` is the saver's midnight.
   const endShown = eventTiming(event) === "timed" ? event.end_time : null;
+  const ownMark = selectOwnAttendance(own.data);
   let live: { title: string; detail: string } | null = null;
   if (phase === "live") {
     if (takes) {
       live = rosterPeople ? eventLiveLines(rosterPeople, endShown) : null;
     } else {
-      const status = selectOwnAttendance(own.data)?.status;
       live = {
-        title: status
-          ? EVENT_PAGE_WORDS.ownMark[status]
+        title: ownMark
+          ? EVENT_PAGE_WORDS.ownMark[ownMark.status]
           : EVENT_PAGE_WORDS.ownMark.none,
-        detail: liveDetail(endShown, 0),
+        detail: [
+          ownMark?.studyMinutes ? durationWords(ownMark.studyMinutes) : null,
+          liveDetail(endShown, 0),
+        ]
+          .filter(Boolean)
+          .join(" · "),
       };
     }
   }
@@ -854,9 +855,10 @@ export function useEventPage(eventId: string): EventPage {
     event,
     phase,
     type: type ? { name: type.name, color: type.color_key ?? null } : null,
+    studySession: type?.counts_study_hours ?? false,
     required,
     when: eventPageWhen(event, now),
-    meta: eventPageMeta({ location: event.location, came }),
+    meta: event.location?.trim() || null,
     facts: eventPageFacts(
       {
         required,
@@ -883,6 +885,10 @@ export function useEventPage(eventId: string): EventPage {
     attendanceComplete:
       showsRoster && attendanceComplete(roster.data?.rows ?? null),
     cameLine: came,
+    ownStudy:
+      phase === "past" && ownMark?.studyMinutes
+        ? `${EVENT_PAGE_WORDS.ownMark[ownMark.status]} · ${durationWords(ownMark.studyMinutes)}`
+        : null,
     startNow: eventStartNow(event, phase, canEdit, now),
     live,
     excuses: excuseRows

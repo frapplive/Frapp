@@ -108,6 +108,8 @@ export interface AttendanceMarkArgs {
    * then answers `changed: false` with that row.
    */
   keepOthersAbsent: boolean;
+  /** The study time a Here or Late gives (#8758), or null for none. */
+  studyMinutes: number | null;
 }
 
 /** What {@link IAttendanceRepository.markHereAtomic} writes. */

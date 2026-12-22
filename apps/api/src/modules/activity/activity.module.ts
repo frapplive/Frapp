@@ -76,10 +76,10 @@ import { TaskModule } from '../task/task.module';
     RbacModule,
     AuthModule,
     // The standing (`GET /v1/activity/standing`): the semester's points and
-    // board, and the member's own study sessions.
+    // board, and the member's own study hours.
     PointsModule,
     StudyModule,
-    // Each member's goal on points, service and study (#1062).
+    // Each member's goal on points and service (#1062).
     GoalsModule,
     NotificationModule,
     // To do's minutes rows (#5949).

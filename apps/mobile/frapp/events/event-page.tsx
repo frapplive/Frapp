@@ -622,7 +622,8 @@ function ReadyBody({
         onUnsavedNotes={onUnsavedNotes}
         onChangeSuggestion={onChangeSuggestion}
         onRecord={recorder.record}
-        startElsewhere={recorder.startsMinutes}
+        // A study session has no minutes to start (#8758).
+        startElsewhere={recorder.startsMinutes || page.studySession}
       />
       {page.excuses && page.excuses.rows.length > 0 ? (
         <EventExcuses eventId={page.event.id} excuses={page.excuses} />
@@ -682,7 +683,11 @@ function EventHead({
   const dot = eventTypeColorKeyOrNull(page.type?.color ?? null);
   const meta = [posted, page.meta].filter(Boolean).join(" · ");
   const live = page.phase === "live" ? page.live : null;
-  const came = page.phase === "past" ? page.cameLine : null;
+  // Your own hours after how many came, at a study session (#8758).
+  const came =
+    page.phase === "past"
+      ? [page.cameLine, page.ownStudy].filter(Boolean).join(" · ") || null
+      : null;
   return (
     <View style={[styles.inset, styles.head]}>
       {page.type || page.facts.length > 0 || readersMeeting ? (

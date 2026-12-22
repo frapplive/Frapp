@@ -61,7 +61,7 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
    * the client, even though the API would reject the equivalent request.
    *
    * C4 (#1039) closed the three keys it happened to touch (`useDocuments`,
-   * `useServiceEntries`, `useGeofences`) by threading the chapter id into each.
+   * `useServiceEntries`, study zones) by threading the chapter id into each.
    * That is a per-key patch, not the invariant: the next hook added without a
    * chapter id in its key reintroduces the leak silently. Dropping wholesale is
    * deliberate — enumerating the affected keys is exactly the list that is

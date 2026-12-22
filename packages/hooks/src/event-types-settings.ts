@@ -12,12 +12,14 @@ import {
   eventTypeDeleteConsequence,
   eventTypePoints,
   eventTypePointsInvalid,
+  isModuleEnabled,
   raised,
   tidyTypeName,
   type PointWords,
 } from "@repo/validation";
 import { CHAPTER_CHANNELS_WORDS } from "./chapter-channels";
 import { failureLine } from "./error-copy";
+import { useCurrentChapter } from "./use-chapters";
 import {
   useCreateEventType,
   useDeleteEventType,
@@ -53,6 +55,7 @@ export const EVENT_TYPES_WORDS = {
   attendance: "Attendance",
   optional: "Optional",
   required: "Required",
+  study: "Counts as study hours",
   add: "Add type",
   delete: "Delete type",
   deleteLine: eventTypeDeleteConsequence,
@@ -86,6 +89,7 @@ export type EventTypeFormDraft = {
   name: string;
   points: string;
   required: boolean;
+  study: boolean;
 };
 
 function draftOf(type: EventType | null): EventTypeFormDraft {
@@ -94,8 +98,9 @@ function draftOf(type: EventType | null): EventTypeFormDraft {
         name: type.name,
         points: String(type.point_value),
         required: type.is_mandatory,
+        study: type.counts_study_hours,
       }
-    : { name: "", points: "0", required: false };
+    : { name: "", points: "0", required: false, study: false };
 }
 
 /**
@@ -126,7 +131,8 @@ export function eventTypeDraftUnmet(
     type &&
     name === type.name &&
     points === type.point_value &&
-    draft.required === type.is_mandatory
+    draft.required === type.is_mandatory &&
+    draft.study === type.counts_study_hours
   ) {
     return EVENT_TYPES_WORDS.unchanged;
   }
@@ -152,6 +158,8 @@ export function useEventTypeForm({
   const create = useCreateEventType();
   const update = useUpdateEventType();
   const remove = useDeleteEventType();
+  const chapter = useCurrentChapter().data as
+    { enabled_modules?: Record<string, boolean> | null } | undefined;
   const words = usePointWords();
   const unmet = eventTypeDraftUnmet(draft, type, types, words);
   return {
@@ -163,8 +171,11 @@ export function useEventTypeForm({
     changed:
       draft.name.trim() !== opened.name.trim() ||
       draft.points.trim() !== opened.points ||
-      draft.required !== opened.required,
+      draft.required !== opened.required ||
+      draft.study !== opened.study,
     nameMax: EVENT_TYPE_NAME_MAX_LENGTH,
+    /** Counts as study hours is offered only where the chapter keeps hours. */
+    hoursOn: isModuleEnabled(chapter?.enabled_modules, "hours"),
     saving: create.isPending || update.isPending,
     deleting: remove.isPending,
     save: async (): Promise<boolean> => {
@@ -173,6 +184,7 @@ export function useEventTypeForm({
         name: tidyTypeName(draft.name),
         point_value: eventTypePoints(draft.points) ?? 0,
         is_mandatory: draft.required,
+        counts_study_hours: draft.study,
       };
       try {
         if (type) await update.mutateAsync({ id: type.id, body });

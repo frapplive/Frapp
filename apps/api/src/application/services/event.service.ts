@@ -305,7 +305,8 @@ export class EventService {
    * `visibleEventWithOrganizerRole` would save that read but let a failed
    * role lookup fail the whole read, so they stay apart. The chapter-wide
    * holders read runs only for a creator without `events:update` on a
-   * points event, which a member's own event never is (#3709).
+   * points event, which a member's own event never is (#3709), or on a study
+   * event (#8758).
    */
   async organizerPowers(
     event: Event,
@@ -313,14 +314,25 @@ export class EventService {
     viewerId: string,
   ): Promise<{ can_take_attendance: boolean; can_decide_excuses: boolean }> {
     try {
-      const role = await eventOrganizerRole(event, chapterId, viewerId, {
-        rbac: this.rbac,
-        memberRepo: this.memberRepo,
-      });
+      const [role, countsStudyHours] = await Promise.all([
+        eventOrganizerRole(event, chapterId, viewerId, {
+          rbac: this.rbac,
+          memberRepo: this.memberRepo,
+        }),
+        this.eventTypes.countsStudyHours(event.event_type_id, chapterId),
+      ]);
       return {
         can_take_attendance:
           eventTakesAttendance(event) &&
-          (await organizerTakesAttendance(event, role, chapterId, this.rbac)),
+          (await organizerTakesAttendance(
+            {
+              point_value: event.point_value,
+              counts_study_hours: countsStudyHours,
+            },
+            { role, userId: viewerId },
+            chapterId,
+            this.rbac,
+          )),
         can_decide_excuses: role !== null,
       };
     } catch (error) {

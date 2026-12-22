@@ -539,6 +539,6 @@ describe("an approver's logged-hours notice (#7897), as web's", () => {
         },
         [],
       ),
-    ).toMatch(/page=points-and-hours&view=service-review&tab=service$/);
+    ).toMatch(/page=points-and-hours&view=service-review&tab=hours$/);
   });
 });

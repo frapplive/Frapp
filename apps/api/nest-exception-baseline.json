@@ -120,7 +120,6 @@
     "src/application/services/school.service.ts",
     "src/application/services/semester-rollover.service.ts",
     "src/application/services/service-entry.service.ts",
-    "src/application/services/study.service.ts",
     "src/application/services/task-audience.service.ts",
     "src/application/services/task-extension/task-extension.service.ts",
     "src/application/services/task-input-checks.ts",

@@ -23,6 +23,8 @@ export function attendancePersonFixture(
     avatarUrl: null,
     mark,
     line: null,
+    minutes: null,
+    length: null,
     invited: true,
     ...over,
   };
@@ -47,6 +49,7 @@ export function takeAttendanceReadyFixture(
       people,
       numbered: true,
       notMarked: unmarked.length,
+      here: people.filter((entry) => entry.minutes !== null).length,
       markAllIds: unmarked.map((entry) => entry.userId),
       tally: "1 here · 1 late · 5 not marked",
       total: people.length,
@@ -54,6 +57,8 @@ export function takeAttendanceReadyFixture(
     filter: "everyone",
     shown: people,
     markingAll: false,
+    study: null,
+    give: () => {},
     ...rest,
   };
 }

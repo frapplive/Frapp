@@ -140,6 +140,7 @@ export async function createEventServiceFixture() {
       is_mandatory: true,
       color: null,
       color_key: 'amber',
+      counts_study_hours: false,
       position: 1,
       created_at: '2026-11-11T00:00:00.000Z',
       updated_at: '2026-11-11T00:00:00.000Z',

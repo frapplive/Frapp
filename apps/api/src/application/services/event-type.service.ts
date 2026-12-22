@@ -43,6 +43,7 @@ export class EventTypeService {
       is_mandatory?: boolean;
       color?: string | null;
       color_key?: string;
+      counts_study_hours?: boolean;
     },
   ): Promise<EventType> {
     const existing = await this.eventTypeRepo.findByChapter(chapterId);
@@ -63,6 +64,7 @@ export class EventTypeService {
       color_key:
         eventTypeColorKeyOrNull(input.color_key) ??
         nextEventTypeColorKey(existing.map((t) => t.color_key)),
+      counts_study_hours: input.counts_study_hours ?? false,
       position: last + 1,
     });
     if (!created) throw this.nameTaken(input.name);
@@ -78,14 +80,20 @@ export class EventTypeService {
       is_mandatory?: boolean;
       color?: string | null;
       color_key?: string;
+      counts_study_hours?: boolean;
     },
   ): Promise<EventType> {
-    // Rebuilt key by key, so only the five editable columns can reach the
+    // Rebuilt key by key, so only the six editable columns can reach the
     // write whatever the DTO instance carries.
     const patch: Partial<
       Pick<
         EventType,
-        'name' | 'point_value' | 'is_mandatory' | 'color' | 'color_key'
+        | 'name'
+        | 'point_value'
+        | 'is_mandatory'
+        | 'color'
+        | 'color_key'
+        | 'counts_study_hours'
       >
     > = {};
     if (input.name !== undefined) patch.name = input.name.trim();
@@ -101,6 +109,9 @@ export class EventTypeService {
     // isn't one of the eight leaves it as it was (the DTO refuses it first).
     const colorKey = eventTypeColorKeyOrNull(input.color_key);
     if (colorKey) patch.color_key = colorKey;
+    if (typeof input.counts_study_hours === 'boolean') {
+      patch.counts_study_hours = input.counts_study_hours;
+    }
     if (Object.keys(patch).length === 0) {
       const found = await this.eventTypeRepo.findById(id, chapterId);
       if (!found) throw new NotFoundException('Event type not found');
@@ -133,6 +144,19 @@ export class EventTypeService {
     if (id === null || id === undefined) return;
     const found = await this.eventTypeRepo.findById(id, chapterId);
     if (!found) throw new BadRequestException('Event type not found');
+  }
+
+  /**
+   * Whether an event of this type earns study hours (#8758). An event with no
+   * type, or one whose type has since been deleted, earns none.
+   */
+  async countsStudyHours(
+    id: string | null | undefined,
+    chapterId: string,
+  ): Promise<boolean> {
+    if (!id) return false;
+    const type = await this.eventTypeRepo.findById(id, chapterId);
+    return type?.counts_study_hours ?? false;
   }
 
   private nameTaken(name: string): ConflictException {

@@ -213,7 +213,7 @@ export class AttendanceController {
   @ApiOperation({
     summary: "Take attendance: the organizer's list",
     description:
-      'Everyone the event invites, each with the mark that stands (Here is PRESENT, Late, Excused), who set it and when, and their excuse. Once check-in has closed, anyone left unmarked reads ABSENT. For an `events:update` holder, or whoever made the event while it carries no points (or while nobody in the chapter holds `events:update`); 403 `attendance.organizer_only` otherwise.',
+      'Everyone the event invites, each with the mark that stands (Here is PRESENT, Late, Excused), who set it and when, and their excuse. Once check-in has closed, anyone left unmarked reads ABSENT. For an `events:update` holder, or whoever made the event while it carries no points and gives no study hours (or while nobody in the chapter holds `events:update`); an event that gives study hours and carries no points is also for a `geofences:manage` holder. 403 `attendance.organizer_only` otherwise.',
   })
   @ApiOkResponse({ type: AttendanceRosterDto })
   async roster(
@@ -233,13 +233,14 @@ export class AttendanceController {
   @ApiOperation({
     summary: "Take attendance: set or clear one person's mark",
     description:
-      "Marks the member Here (PRESENT), Late or Excused, or clears the mark that stands (`status: null`), and answers their row as the list now shows it. Here and Late earn the event's points once; Excused and a cleared mark take them back. Excused approves the member's waiting excuse. A mark waits for check-in to open (400 `attendance.mark.not_open`). The organizer may mark themselves. 403 `attendance.organizer_only` for anyone who neither holds `events:update` nor made the event, and for a creator without the permission once the event carries points, unless nobody in the chapter holds it; 403 `attendance.mark.not_invited` for a member the event doesn't invite; 409 `attendance.mark.absent_by_officer` when a creator without the permission would change an ABSENT someone else set.",
+      "Marks the member Here (PRESENT), Late or Excused, or clears the mark that stands (`status: null`), and answers their row as the list now shows it. Here and Late earn the event's points once; Excused and a cleared mark take them back. Excused approves the member's waiting excuse. A mark waits for check-in to open (400 `attendance.mark.not_open`). The organizer may mark themselves. 403 `attendance.organizer_only` for anyone who neither holds `events:update` nor made the event, and for a creator without the permission once the event carries points or gives study hours, unless nobody in the chapter holds it; a `geofences:manage` holder marks an event that gives study hours and carries no points; 403 `attendance.mark.not_invited` for a member the event doesn't invite; 409 `attendance.mark.absent_by_officer` when a creator without the permission would change an ABSENT someone else set.",
   })
   @ApiOkResponse({ type: AttendanceRosterRowDto })
   @FeatureEvent(
     'attendance-mark-set',
     ({ body }: FeatureEventInput<SetAttendanceMarkDto>) => ({
       status: body.status ?? 'CLEARED',
+      study_minutes_set: body.study_minutes != null,
     }),
   )
   async setMark(
@@ -255,6 +256,7 @@ export class AttendanceController {
       userId,
       dto.status,
       organizerId,
+      dto.study_minutes,
     );
   }
 

@@ -10,6 +10,7 @@ import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
+import { GoneError } from '#domain/errors/domain-error';
 import { GoalMetricParamDto, GoalSetDto } from '../dtos/goals.dto';
 
 describe('GoalsController', () => {
@@ -57,10 +58,10 @@ describe('GoalsController', () => {
   });
 
   it("serves the caller's own goals", async () => {
-    const mine = { points: 40, service: null, study: 360 };
-    goalService.goalsForUser.mockResolvedValue(mine);
-    await expect(controller.getMyGoals('chapter-1', 'user-1')).resolves.toBe(
-      mine,
+    goalService.goalsForUser.mockResolvedValue({ points: 40, service: null });
+    // `study` stays, always null, for the mobile builds already in the stores.
+    await expect(controller.getMyGoals('chapter-1', 'user-1')).resolves.toEqual(
+      { points: 40, service: null, study: null },
     );
     expect(goalService.goalsForUser).toHaveBeenCalledWith(
       'chapter-1',
@@ -82,11 +83,41 @@ describe('GoalsController', () => {
     );
   });
 
-  it('accepts only the three measures', async () => {
-    const bad = plainToInstance(GoalMetricParamDto, { metric: 'dues' });
-    expect(await validate(bad)).not.toHaveLength(0);
-    const good = plainToInstance(GoalMetricParamDto, { metric: 'study' });
-    expect(await validate(good)).toHaveLength(0);
+  it("serves the chapter's goals with no study goal", async () => {
+    const points = { everyone: 40, roles: [] };
+    const service = { everyone: 600, roles: [] };
+    goalService.getGoals.mockResolvedValue({ points, service });
+    await expect(controller.getGoals('chapter-1')).resolves.toEqual({
+      points,
+      service,
+      study: { everyone: null, roles: [] },
+    });
+  });
+
+  it('refuses a study goal as gone, saying where study hours are set now', async () => {
+    const refusal = controller.setGoals(
+      'chapter-1',
+      'user-1',
+      { metric: 'study' },
+      { everyone: 360, roles: [] },
+    );
+    await expect(refusal).rejects.toBeInstanceOf(GoneError);
+    await expect(refusal).rejects.toThrow(/set for each member/);
+    expect(goalService.setGoals).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['points', true],
+    ['service', true],
+    // Let through so an old build is told it is gone rather than refused as
+    // a bad request.
+    ['study', true],
+    ['dues', false],
+  ])('takes %s as a measure in the path: %s', async (metric, valid) => {
+    const errors = await validate(
+      plainToInstance(GoalMetricParamDto, { metric }),
+    );
+    expect(errors.length === 0).toBe(valid);
   });
 
   it('takes a null everyone, and refuses a zero or a bad role id', async () => {

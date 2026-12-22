@@ -296,8 +296,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     keywords: ["service hours", "study hours", "leaderboard", "goals"],
     tabs: [
       { id: "points", title: "Points" },
-      { id: "service", title: "Service hours" },
-      { id: "study", title: "Study hours" },
+      { id: "hours", title: "Hours" },
     ],
   },
   {
@@ -426,8 +425,7 @@ export function settingsPageView(
 
 /**
  * A `?item=` value: which tier, role or group a view opens (3F5, #7447),
- * or which study zone Study zones' map editor opens (`new` for a new one,
- * #7713), beside `?view=`. An id is opaque here; the page finds it or says it's gone.
+ * or whose study hours Study hours opens (#8758), beside `?view=`. An id is opaque here; the page finds it or says it's gone.
  */
 export function settingsPageItem(
   value: string | string[] | null | undefined,
@@ -588,7 +586,7 @@ export function chapterSettingsPages(
 }
 
 /**
- * "Points and hours · Service hours": where a setting lives, as the list
+ * "Points and hours · Hours": where a setting lives, as the list
  * names it. A tab the page's name already says is left off: "Chapter chat",
  * never "Chapter chat · Chat" (Paul's recording, 2026-12-19).
  */

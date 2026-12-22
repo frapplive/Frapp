@@ -194,6 +194,7 @@ export class SupabaseAttendanceRepository implements IAttendanceRepository {
         p_only_unmarked: false,
         p_absent_when_cleared: mark.absentWhenCleared,
         p_keep_others_absent: mark.keepOthersAbsent,
+        p_study_minutes: mark.studyMinutes,
       },
     );
     if (error) throw new SupabaseQueryError(error);
@@ -212,6 +213,7 @@ export class SupabaseAttendanceRepository implements IAttendanceRepository {
         p_point_value: mark.pointValue,
         p_event_name: mark.eventName,
         p_check_in_time: mark.checkInTime,
+        p_study_minutes: mark.studyMinutes,
       },
     );
     if (error) throw new SupabaseQueryError(error);

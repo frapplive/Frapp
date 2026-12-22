@@ -3,7 +3,6 @@ import {
   duration,
   fitRows,
   listSourceId,
-  localWeekStart,
   matchByName,
   matchPerson,
   People,
@@ -68,21 +67,6 @@ describe('readWindow', () => {
       '2026-11-02T05:00:00.000Z',
     ]);
     expect(window.shortened).toBe(false);
-  });
-
-  it('starts the week on Sunday where the asker is', () => {
-    expect(localWeekStart(context).toISOString()).toBe(
-      '2026-11-08T05:00:00.000Z',
-    );
-    // 5 PM Saturday in Los Angeles is already Sunday in UTC.
-    expect(
-      localWeekStart(
-        askerContext({
-          now: new Date('2026-11-15T01:00:00.000Z'),
-          timeZone: 'America/Los_Angeles',
-        }),
-      ).toISOString(),
-    ).toBe('2026-11-08T08:00:00.000Z');
   });
 
   it('never reads longer than the tool allows', () => {

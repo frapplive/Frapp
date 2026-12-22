@@ -10,15 +10,26 @@ import {
   type TakeAttendancePage,
   type TakeAttendancePerson,
 } from "@repo/hooks/take-attendance-page";
+import { studyHoursAddress } from "@repo/hooks/points-tools";
+import {
+  STUDY_MARKING_WORDS,
+  studyMarkingGroups,
+  studyMarkingLine,
+  studyMarkMenu,
+  type StudyMarking,
+} from "@repo/hooks/study-marking";
 import {
   takeAttendanceFilters,
   takeAttendanceMarkAllLabel,
   takeAttendanceMarkOptions,
   useTakeAttendanceFind,
 } from "@repo/hooks/take-attendance-view";
+import { useRouter } from "next/navigation";
+import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
+import { Menu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
@@ -29,6 +40,7 @@ import {
   SkeletonLine,
   SkeletonRow,
 } from "../ui/states";
+import { S } from "../ui/symbol";
 import { tellAs } from "../ui/toast";
 
 const tell = tellAs("take-attendance: line");
@@ -46,6 +58,11 @@ type Ready = Extract<TakeAttendancePage, { status: "ready" }>;
  * searches everyone. What it says, and in which order, is
  * `useTakeAttendancePage` (`@repo/hooks/take-attendance-page`), which the
  * phone reads too.
+ *
+ * At an event that counts study hours (#8758) a row is one press, Here,
+ * which gives the whole session, then the hours it gave, which open a menu
+ * to change them or take them back (`study-marking.ts`). Whoever owes hours
+ * that week comes first, for a host who manages study hours.
  */
 export function AttendanceMarking({ eventId }: { eventId: string }) {
   const page = useTakeAttendancePage(eventId, tell);
@@ -89,17 +106,23 @@ function TakeAttendanceBody({ page }: { page: TakeAttendancePage }) {
 /**
  * The tally, Find a name or number, then Everyone | Not marked with Mark all
  * N here, and the one list (or what was found). Rows never move on a mark.
+ * A study event has no tally and no Mark all: the switch counts who is here.
  */
 function RollCall({ page }: { page: Ready }) {
-  const { list } = page;
+  const { list, study } = page;
   const { query, setQuery, found } = useTakeAttendanceFind(list);
-  const filters = takeAttendanceFilters(list);
-  const markAll = takeAttendanceMarkAllLabel(list);
+  const filters = takeAttendanceFilters(list, study);
+  const markAll = study ? null : takeAttendanceMarkAllLabel(list);
   return (
     <>
-      <p className="fr:m-0 fr:text-label fr:text-text-muted" aria-live="polite">
-        {list.tally}
-      </p>
+      {study ? null : (
+        <p
+          className="fr:m-0 fr:text-label fr:text-text-muted"
+          aria-live="polite"
+        >
+          {list.tally}
+        </p>
+      )}
       {list.total === 0 ? (
         <EmptyLine>{TAKE_ATTENDANCE_WORDS.nobody}</EmptyLine>
       ) : (
@@ -141,7 +164,13 @@ function RollCall({ page }: { page: Ready }) {
                 ) : null}
               </div>
               {page.shown.length === 0 ? (
-                <EmptyLine>{TAKE_ATTENDANCE_WORDS.allMarked}</EmptyLine>
+                <EmptyLine>
+                  {study
+                    ? STUDY_MARKING_WORDS.nobodyHere
+                    : TAKE_ATTENDANCE_WORDS.allMarked}
+                </EmptyLine>
+              ) : study ? (
+                <StudyGroups page={page} study={study} />
               ) : (
                 <MarkList people={page.shown} page={page} />
               )}
@@ -153,16 +182,51 @@ function RollCall({ page }: { page: Ready }) {
   );
 }
 
+/** Who owes hours that week, then everyone else, each under its heading. */
+function StudyGroups({ page, study }: { page: Ready; study: StudyMarking }) {
+  const router = useRouter();
+  const groups = studyMarkingGroups(page.shown, study);
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-4">
+      {groups.map((group) => (
+        <section key={group.key}>
+          {group.title ? (
+            <SectionHeader
+              title={group.title}
+              count={group.people.length}
+              action={
+                // The page opens on this week, so an earlier one isn't linked.
+                group.key === "owe" && study.thisWeek ? (
+                  <LinkButton onClick={() => router.push(studyHoursAddress())}>
+                    {STUDY_MARKING_WORDS.seeWeek}
+                  </LinkButton>
+                ) : undefined
+              }
+            />
+          ) : null}
+          <MarkList
+            people={group.people}
+            page={page}
+            label={group.title ?? undefined}
+          />
+        </section>
+      ))}
+    </div>
+  );
+}
+
 /** The rows, in the list's order; each leads with its place when numbered. */
 function MarkList({
   people,
   page,
+  label,
 }: {
   people: TakeAttendancePerson[];
   page: Ready;
+  label?: string;
 }) {
   return (
-    <Group>
+    <Group aria-label={label}>
       {people.map((person) => (
         <MarkRow
           key={person.userId}
@@ -175,7 +239,10 @@ function MarkList({
   );
 }
 
-/** A person: face, name, the quiet line, and Here · Late · Excused. */
+/**
+ * A person: face, name, the quiet line, and Here · Late · Excused, or at a
+ * study event the one press, Here, and then their hours.
+ */
 function MarkRow({
   person,
   page,
@@ -186,7 +253,8 @@ function MarkRow({
   numbered: boolean;
 }) {
   const { avatarTintFor } = useMemberDisplayNames();
-  const options = takeAttendanceMarkOptions(person);
+  const { study } = page;
+  const line = study ? studyMarkingLine(person, study) : person.line;
   const face = (
     <Face
       name={person.fullName}
@@ -199,6 +267,8 @@ function MarkRow({
       // A narrow pane puts the three choices under the name, rather than
       // squeezing the name away (the choices wrap once the name has less than 4rem).
       className="fr:flex-wrap fr:gap-y-2 fr:[&>div:nth-child(2)]:basis-16"
+      // "8 of 10 hours by Saturday, January 9" is two lines in the side pane.
+      wrap={study !== null}
       lead={
         numbered ? (
           <span className="fr:flex fr:items-center fr:gap-3">
@@ -225,21 +295,84 @@ function MarkRow({
         </>
       }
       meta={
-        person.line ? (
-          <span className={cn(person.line.tone === "warn" && "fr:text-warn")}>
-            {person.line.text}
+        line ? (
+          <span className={cn(line.tone === "warn" && "fr:text-warn")}>
+            {line.text}
           </span>
         ) : undefined
       }
       trailing={
-        <Choice<TakeAttendanceMark>
-          track="take-attendance: mark of"
-          label={TAKE_ATTENDANCE_WORDS.markOf(person.fullName)}
-          options={options}
-          value={person.mark}
-          onChange={(mark) => page.tap(person.userId, mark)}
-          clearable
-        />
+        study ? (
+          <StudyMark person={person} study={study} give={page.give} />
+        ) : (
+          <Choice<TakeAttendanceMark>
+            track="take-attendance: mark of"
+            label={TAKE_ATTENDANCE_WORDS.markOf(person.fullName)}
+            options={takeAttendanceMarkOptions(person)}
+            value={person.mark}
+            onChange={(mark) => page.tap(person.userId, mark)}
+            clearable
+          />
+        )
+      }
+    />
+  );
+}
+
+/** Here, or the hours someone here was given, which open the other amounts. */
+function StudyMark({
+  person,
+  study,
+  give,
+}: {
+  person: TakeAttendancePerson;
+  study: StudyMarking;
+  give: Ready["give"];
+}) {
+  if (person.minutes === null || person.length === null) {
+    return (
+      <Button
+        size="small"
+        track="Study session: here"
+        aria-label={STUDY_MARKING_WORDS.hereFor(person.fullName)}
+        disabled={!person.invited}
+        onClick={() => give(person.userId, study.minutes)}
+      >
+        {STUDY_MARKING_WORDS.here}
+      </Button>
+    );
+  }
+  const amounts = studyMarkMenu(study, person);
+  const entries: MenuEntry[] = [
+    ...amounts.map((choice): MenuEntry => ({
+      label: choice.label,
+      track: "Study session: change hours",
+      icon: <S.time />,
+      checked: choice.checked,
+      onSelect: () => give(person.userId, choice.minutes),
+    })),
+    ...(amounts.length > 0 ? (["separator"] as const) : []),
+    {
+      label: STUDY_MARKING_WORDS.notHere,
+      icon: <S.absent />,
+      onSelect: () => give(person.userId, null),
+    },
+  ];
+  const label = STUDY_MARKING_WORDS.lengthFor(person.fullName, person.length);
+  return (
+    <Menu
+      label={label}
+      entries={entries}
+      trigger={
+        <Button
+          size="small"
+          variant="quietOk"
+          track="Study session: hours"
+          aria-label={label}
+        >
+          {person.length}
+          <S.expand aria-hidden="true" className="fr:size-icon-small" />
+        </Button>
       }
     />
   );

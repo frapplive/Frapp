@@ -11,26 +11,28 @@ const social = {
   name: "Social",
   point_value: 5,
   is_mandatory: false,
+  counts_study_hours: false,
 } as EventType;
 const chapter = {
   id: "t2",
   name: "Chapter meeting",
   point_value: 0,
   is_mandatory: true,
+  counts_study_hours: false,
 } as EventType;
 
 describe("event types in Settings (3F8, #7450)", () => {
   it("asks for a name and whole points", () => {
     expect(
       eventTypeDraftUnmet(
-        { name: "  ", points: "1", required: false },
+        { name: "  ", points: "1", required: false, study: false },
         null,
         [],
       ),
     ).toBe("Name needed");
     expect(
       eventTypeDraftUnmet(
-        { name: "Philanthropy", points: "1.5", required: false },
+        { name: "Philanthropy", points: "1.5", required: false, study: false },
         null,
         [],
       ),
@@ -40,14 +42,14 @@ describe("event types in Settings (3F8, #7450)", () => {
   it("refuses a name another type has, case-folded, but not the type's own", () => {
     expect(
       eventTypeDraftUnmet(
-        { name: "social", points: "0", required: false },
+        { name: "social", points: "0", required: false, study: false },
         null,
         [social],
       ),
     ).toBe(EVENT_TYPES_WORDS.nameTaken);
     expect(
       eventTypeDraftUnmet(
-        { name: "Social", points: "6", required: false },
+        { name: "Social", points: "6", required: false, study: false },
         social,
         [social, chapter],
       ),
@@ -57,10 +59,24 @@ describe("event types in Settings (3F8, #7450)", () => {
   it("holds an edit that changes nothing", () => {
     expect(
       eventTypeDraftUnmet(
-        { name: " Social ", points: "5", required: false },
+        { name: " Social ", points: "5", required: false, study: false },
         social,
         [social],
       ),
+    ).toBe(EVENT_TYPES_WORDS.unchanged);
+  });
+
+  it("saves a type whose only change is whether it counts as study hours", () => {
+    const draft = { name: "Social", points: "5", required: false };
+    expect(
+      eventTypeDraftUnmet({ ...draft, study: true }, social, [social]),
+    ).toBeNull();
+    const counting = { ...social, counts_study_hours: true } as EventType;
+    expect(
+      eventTypeDraftUnmet({ ...draft, study: false }, counting, [counting]),
+    ).toBeNull();
+    expect(
+      eventTypeDraftUnmet({ ...draft, study: true }, counting, [counting]),
     ).toBe(EVENT_TYPES_WORDS.unchanged);
   });
 

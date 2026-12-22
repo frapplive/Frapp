@@ -79,8 +79,6 @@ export function setupLineMeta(line: SetupLine, now: Date): string {
       return line.done ? eventMeta(line, now) : words.noEvent;
     case "document":
       return line.name ?? words.noDocument;
-    case "study-zone":
-      return line.name ?? words.noZone;
   }
 }
 

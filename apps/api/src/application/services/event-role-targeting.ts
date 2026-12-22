@@ -320,24 +320,39 @@ export async function filterVisibleEvents<E extends EventAttendanceFields>(
  * take it (Paul, 2026-12-02). The chapter's holders are read only for a
  * creator on a points event.
  *
+ * An event whose type counts study hours (#8758) is held to the same rule,
+ * points or none, because the mark is what proves an hour: a member who could
+ * make a session and mark themselves would be giving themselves hours. Whoever
+ * manages study hours takes any of them they can see that carries no points:
+ * managing hours is not the officers' say over points.
+ *
  * The one statement of the rule: `AttendanceMarkService` refuses by it, and
  * the event read's `can_take_attendance` says it, so the button and the
  * route can't disagree.
  */
 export async function organizerTakesAttendance(
-  event: { point_value: number },
-  role: EventOrganizerRole,
+  event: { point_value: number; counts_study_hours: boolean },
+  organizer: { role: EventOrganizerRole; userId: string },
   chapterId: string,
-  rbac: {
+  rbac: Pick<EventViewerLookups['rbac'], 'memberHasAnyPermission'> & {
     findUserIdsWithPermissions(
       chapterId: string,
       permissions: string[],
     ): Promise<string[]>;
   },
 ): Promise<boolean> {
-  if (role === 'officer') return true;
-  if (role !== 'creator') return false;
-  if (event.point_value === 0) return true;
+  if (organizer.role === 'officer') return true;
+  if (
+    event.counts_study_hours &&
+    event.point_value === 0 &&
+    (await rbac.memberHasAnyPermission(chapterId, organizer.userId, [
+      SystemPermissions.STUDY_HOURS_MANAGE,
+    ]))
+  ) {
+    return true;
+  }
+  if (organizer.role !== 'creator') return false;
+  if (event.point_value === 0 && !event.counts_study_hours) return true;
   const holders = await rbac.findUserIdsWithPermissions(chapterId, [
     SystemPermissions.EVENTS_UPDATE,
   ]);

@@ -84,7 +84,6 @@ const GOAL_UNIT: Record<
 > = {
   points: { per: 1, one: "point", many: "points" },
   service: { per: 60, one: "hour", many: "hours" },
-  study: { per: 60, one: "hour a week", many: "hours a week" },
 };
 
 /** Points are stored as points; hours as minutes, typed as whole hours. */
@@ -118,7 +117,7 @@ export const MODULE_GOAL_METRICS: Readonly<
   Record<string, readonly GoalMetric[]>
 > = {
   points: ["points"],
-  hours: ["service", "study"],
+  hours: ["service"],
 };
 
 /** The page a Goals row opens: `goal-points`. */
@@ -204,12 +203,6 @@ const MODULE_COPY: readonly ModuleCopy[] = [
       "Members log service and study hours; officers approve service for points.",
     offNote:
       "Members don't see service or study hours on their profile, and no hours can be logged.",
-  },
-  {
-    key: "geofences",
-    description:
-      "Places on the map where a study session counts, and what it earns.",
-    offNote: "Study sessions can't start, and the Study zones tool is hidden.",
   },
   {
     key: "tasks",

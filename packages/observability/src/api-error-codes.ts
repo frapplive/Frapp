@@ -315,10 +315,6 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // An Ask History chat (#7363) that is gone: deleted on another device,
   // past its 90 days, or the member answered No on the AI sheet.
   "ai.ask.conversation.not_found",
-  // Start pressed away from the study zone, or on a zone an officer turned
-  // off. The study screen says which.
-  "study.outside_zone",
-  "study.zone_inactive",
   // A check-in before the doors open or after they close, and a second scan
   // of one already counted.
   "attendance.check_in.window_closed",

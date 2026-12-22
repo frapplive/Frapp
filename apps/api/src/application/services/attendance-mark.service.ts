@@ -5,7 +5,11 @@ import {
   Inject,
   Injectable,
 } from '@nestjs/common';
-import { checkInWindowBounds } from '@repo/validation';
+import {
+  STUDY_MARK_MINUTES_MAX,
+  checkInWindowBounds,
+  studySessionMinutes,
+} from '@repo/validation';
 import { ATTENDANCE_REPOSITORY } from '#domain/repositories/attendance.repository.interface';
 import type { IAttendanceRepository } from '#domain/repositories/attendance.repository.interface';
 import { EVENT_REPOSITORY } from '#domain/repositories/event.repository.interface';
@@ -29,6 +33,7 @@ import type {
 import type { UserDisplayIdentity } from '#domain/entities/user.entity';
 import { assertTakesAttendance } from './attendance.service';
 import { EventExcuseService } from './event-excuse.service';
+import { EventTypeService } from './event-type.service';
 import {
   checkInAdmits,
   memberAttendance,
@@ -70,6 +75,8 @@ export interface AttendanceRosterRow {
   marked_at: string | null;
   /** When the member checked themselves in, or was ticked while check-in was open. */
   check_in_time: string | null;
+  /** The study time the mark gave (#8758), or null when it gave none. */
+  study_minutes: number | null;
   excuse: AttendanceRosterExcuse | null;
 }
 
@@ -84,6 +91,11 @@ export interface AttendanceRoster {
     absent: number;
     not_marked: number;
   };
+  /**
+   * What Here gives at this event before the host changes it, in minutes, or
+   * null when the event's type counts no study hours (#8758).
+   */
+  study_minutes: number | null;
   rows: AttendanceRosterRow[];
 }
 
@@ -102,7 +114,10 @@ type MemberRow = Awaited<
  * no `events:update` at the controller. Here and Late earn the event's points
  * (Paul, 2026-12-02), and attaching points is the officers' call
  * (`events.md` § Event Creation, #3709), so a creator without the permission
- * takes attendance only while the event carries none. The write that moves
+ * takes attendance only while the event carries none. At an event whose type
+ * counts study hours (#8758) Here and Late also give those, kept on the mark,
+ * so it is held to the same rule and whoever manages study hours takes it too.
+ * The write that moves
  * the row, the points and the member's excuse together is one database
  * transaction (`set_event_attendance_mark`), so nothing here reads a row and
  * then writes from what it read.
@@ -122,6 +137,7 @@ export class AttendanceMarkService {
     private readonly userRepo: IUserRepository,
     private readonly rbac: RbacService,
     private readonly excuses: EventExcuseService,
+    private readonly eventTypes: EventTypeService,
   ) {}
 
   /**
@@ -143,29 +159,38 @@ export class AttendanceMarkService {
     eventId: string,
     chapterId: string,
     callerId: string,
-  ): Promise<{ event: Event; role: 'officer' | 'creator' }> {
-    const { event, role } = await visibleEventWithOrganizerRole(
-      await this.eventRepo.findById(eventId, chapterId),
+  ): Promise<{ event: Event; officer: boolean; studyMinutes: number | null }> {
+    const found = await this.eventRepo.findById(eventId, chapterId);
+    const [{ event, role }, countsStudyHours] = await Promise.all([
+      visibleEventWithOrganizerRole(found, chapterId, callerId, {
+        rbac: this.rbac,
+        memberRepo: this.memberRepo,
+      }),
+      this.eventTypes.countsStudyHours(found?.event_type_id, chapterId),
+    ]);
+    const takes = await organizerTakesAttendance(
+      { point_value: event.point_value, counts_study_hours: countsStudyHours },
+      { role, userId: callerId },
       chapterId,
-      callerId,
-      { rbac: this.rbac, memberRepo: this.memberRepo },
+      this.rbac,
     );
-    if (!role) {
+    if (!takes) {
       throw new ForbiddenException({
         code: 'attendance.organizer_only',
         message:
-          'Only whoever made this event, or an officer who can edit events, takes its attendance.',
-      });
-    }
-    if (!(await organizerTakesAttendance(event, role, chapterId, this.rbac))) {
-      throw new ForbiddenException({
-        code: 'attendance.organizer_only',
-        message:
-          'This event carries points, so an officer who can edit events takes its attendance.',
+          event.point_value > 0 && (role || countsStudyHours)
+            ? 'This event carries points, so an officer who can edit events takes its attendance.'
+            : countsStudyHours
+              ? 'This event gives study hours, so an officer who can edit events, or whoever manages study hours, takes its attendance.'
+              : 'Only whoever made this event, or an officer who can edit events, takes its attendance.',
       });
     }
     assertTakesAttendance(event);
-    return { event, role };
+    return {
+      event,
+      officer: role === 'officer',
+      studyMinutes: countsStudyHours ? studySessionMinutes(event) : null,
+    };
   }
 
   private windowOf(event: Event): { opensAt: Date; closesAt: Date } {
@@ -224,6 +249,7 @@ export class AttendanceMarkService {
         ? (attendance?.marked_at ?? attendance?.created_at ?? null)
         : null,
       check_in_time: attendance?.check_in_time ?? null,
+      study_minutes: attendance?.study_minutes ?? null,
       excuse: excuse
         ? {
             status: excuse.status,
@@ -250,7 +276,11 @@ export class AttendanceMarkService {
     chapterId: string,
     callerId: string,
   ): Promise<AttendanceRoster> {
-    const { event } = await this.organized(eventId, chapterId, callerId);
+    const { event, studyMinutes } = await this.organized(
+      eventId,
+      chapterId,
+      callerId,
+    );
     const now = new Date();
     const [members, alumniRoleId, attendance, excuses] = await Promise.all([
       this.memberRepo.findByChapter(chapterId),
@@ -309,6 +339,7 @@ export class AttendanceMarkService {
       event_id: eventId,
       closed: now > this.windowOf(event).closesAt,
       counts,
+      study_minutes: studyMinutes,
       rows,
     };
   }
@@ -327,6 +358,11 @@ export class AttendanceMarkService {
    * they do for excuses (`events.md` § Excuses): a creator without it
    * doesn't excuse themselves, and doesn't change an ABSENT another person
    * set.
+   *
+   * At an event that counts study hours, Here and Late give `studyMinutes`,
+   * or the whole session when none are sent. Sent for any other event they
+   * are left out rather than refused: the type may have changed under an open
+   * list.
    */
   async setMark(
     eventId: string,
@@ -334,8 +370,13 @@ export class AttendanceMarkService {
     userId: string,
     status: AttendanceMark | null,
     callerId: string,
+    studyMinutes?: number,
   ): Promise<AttendanceRosterRow> {
-    const { event, role } = await this.organized(eventId, chapterId, callerId);
+    const {
+      event,
+      officer,
+      studyMinutes: sessionMinutes,
+    } = await this.organized(eventId, chapterId, callerId);
     const now = new Date();
     const { opensAt, closesAt } = this.windowOf(event);
     if (status !== null && now < opensAt) {
@@ -344,7 +385,7 @@ export class AttendanceMarkService {
         message: 'Attendance opens when check-in does.',
       });
     }
-    if (status === 'EXCUSED' && userId === callerId && role !== 'officer') {
+    if (status === 'EXCUSED' && userId === callerId && !officer) {
       throw new ForbiddenException({
         code: 'attendance.mark.own_excused',
         message:
@@ -381,7 +422,11 @@ export class AttendanceMarkService {
         member !== null &&
         memberAttendance(event, member.role_ids, alumniRoleId, userId) ===
           'required',
-      keepOthersAbsent: role !== 'officer',
+      keepOthersAbsent: !officer,
+      studyMinutes:
+        sessionMinutes === null
+          ? null
+          : Math.min(studyMinutes ?? sessionMinutes, STUDY_MARK_MINUTES_MAX),
     });
     if (
       status !== null &&
@@ -426,7 +471,7 @@ export class AttendanceMarkService {
    * transaction. It only fills in, so a mark another organizer set while the
    * list was open is kept (`already_marked`); a person the event doesn't
    * invite is left out (`not_invited`). Each one marked earns the points, as
-   * a single Here does.
+   * a single Here does, and the whole session's study time where it counts.
    */
   async markAllHere(
     eventId: string,
@@ -438,7 +483,11 @@ export class AttendanceMarkService {
     already_marked: number;
     not_invited: number;
   }> {
-    const { event } = await this.organized(eventId, chapterId, callerId);
+    const { event, studyMinutes } = await this.organized(
+      eventId,
+      chapterId,
+      callerId,
+    );
     const now = new Date();
     const { opensAt, closesAt } = this.windowOf(event);
     if (now < opensAt) {
@@ -466,6 +515,7 @@ export class AttendanceMarkService {
       pointValue: event.point_value,
       eventName: event.name,
       checkInTime: now <= closesAt ? now.toISOString() : null,
+      studyMinutes,
     });
 
     return {
