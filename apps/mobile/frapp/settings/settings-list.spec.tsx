@@ -12,7 +12,6 @@ const state = vi.hoisted(() => ({
   retry: vi.fn(),
   warm: vi.fn(),
   ring: undefined as string | undefined,
-  extra: undefined as { releaseVersion?: string } | undefined,
 }));
 
 // Recruitment's interest form draws a QR code (a JSX package vitest won't parse).
@@ -60,15 +59,6 @@ vi.mock("@repo/hooks", async () => {
     },
   };
 });
-vi.mock("expo-constants", () => ({
-  default: {
-    executionEnvironment: "storeClient",
-    get expoConfig() {
-      return { extra: state.extra };
-    },
-  },
-  ExecutionEnvironment: { StoreClient: "storeClient" },
-}));
 vi.mock("@/lib/tenant-kind", () => ({ useIsCouncil: () => state.council }));
 // Each search's report, as the analytics provider would send it.
 const tracked = vi.hoisted(() => vi.fn());
@@ -140,9 +130,10 @@ describe("the phone's Settings lists", () => {
     state.failed = undefined;
     state.retrying = false;
     state.ring = undefined;
-    state.extra = undefined;
+    vi.stubEnv("EXPO_PUBLIC_RELEASE_VERSION", undefined);
   });
   afterEach(() => {
+    vi.unstubAllEnvs();
     act(() => tree?.unmount());
     tree = undefined;
   });
@@ -505,7 +496,7 @@ describe("the phone's Settings lists", () => {
   });
 
   it("ends on its version, and Beta only for a member on it (#7339)", async () => {
-    state.extra = { releaseVersion: "0.52.0" };
+    vi.stubEnv("EXPO_PUBLIC_RELEASE_VERSION", "0.52.0");
     state.ring = "stable";
     await draw(<SettingsListScreen area="personal" />);
     expect(screenText(tree!)).toContain("Frapp 0.52.0");
@@ -528,7 +519,7 @@ describe("the phone's Settings lists", () => {
     await draw(<SettingsListScreen area="personal" />);
     expect(screenText(tree!)).toContain("Beta");
     act(() => tree!.unmount());
-    state.extra = { releaseVersion: "0.52.0" };
+    vi.stubEnv("EXPO_PUBLIC_RELEASE_VERSION", "0.52.0");
     await draw(<SettingsListScreen area="chapter" />);
     expect(screenText(tree!)).not.toContain("Frapp 0.52.0");
   });

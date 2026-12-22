@@ -288,7 +288,7 @@ A hosted build takes these from its profile in `apps/mobile/eas.json` and from t
 | `FRAPP_APP_VARIANT` | `eas.json`, staging only | `staging` makes the build Frapp Staging, and it then refuses production's addresses |
 | `FRAPP_STAGING_RUNTIME` | set by `npm run eas -- update`, or printed by `node scripts/staging-runtime.mjs` for a local build | Which installed builds an update reaches. Never store it in EAS |
 | `FRAPP_EAS_UPDATE_PROFILE`, `FRAPP_EAS_UPDATE_GIT_SHA` | set by `npm run eas -- update` | They make an update pass the same checks as a build. A bare `eas update` skips them, so use the wrapper |
-| `FRAPP_RELEASE_VERSION` | set by `npm run eas -- update` and `_mobile-build.yml` | The version Settings shows. Local and staging builds have none |
+| `EXPO_PUBLIC_RELEASE_VERSION` | set by `npm run eas -- update` and `_mobile-build.yml` | The version Settings shows. Local and staging builds have none |
 | `EAS_BUILD_PROFILE`, `EAS_BUILD_PLATFORM`, `EAS_BUILD_GIT_COMMIT_HASH` | set by EAS | Read by `app.config.js` |
 
 - **A production build refuses the legacy anon key**, though it is a client key. A store binary keeps the key it shipped with for years, and Supabase supports the legacy ones only until the end of 2026. It also refuses any Supabase or API address that isn't production's.

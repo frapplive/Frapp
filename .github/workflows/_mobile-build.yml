@@ -446,8 +446,8 @@ jobs:
           EAS_PLATFORM: IOS
           ARCHIVE: ${{ runner.temp }}/frapp.ipa
           DEPLOY_SHA: ${{ inputs.sha }}
-          # The foot of Settings shows it (`app.config.js`).
-          FRAPP_RELEASE_VERSION: ${{ steps.tag-before-build.outputs.version }}
+          # The foot of Settings shows it (`version-line.tsx`).
+          EXPO_PUBLIC_RELEASE_VERSION: ${{ steps.tag-before-build.outputs.version }}
         run: |
           set -uo pipefail
           mv .trusted-ci "$RUNNER_TEMP/trusted-ci" || exit 1
@@ -908,7 +908,7 @@ jobs:
           EAS_PLATFORM: ANDROID
           ARCHIVE: ${{ runner.temp }}/frapp.aab
           DEPLOY_SHA: ${{ inputs.sha }}
-          FRAPP_RELEASE_VERSION: ${{ steps.tag-before-build.outputs.version }}
+          EXPO_PUBLIC_RELEASE_VERSION: ${{ steps.tag-before-build.outputs.version }}
         run: |
           set -uo pipefail
           mv .trusted-ci "$RUNNER_TEMP/trusted-ci" || exit 1

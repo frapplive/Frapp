@@ -436,7 +436,7 @@ describe("the build jobs, one per platform", () => {
         EAS_PLATFORM: eas,
         ARCHIVE: ARCHIVES[id],
         DEPLOY_SHA: "${{ inputs.sha }}",
-        FRAPP_RELEASE_VERSION: "${{ steps.tag-before-build.outputs.version }}",
+        EXPO_PUBLIC_RELEASE_VERSION: "${{ steps.tag-before-build.outputs.version }}",
       });
     }
   });

@@ -22,7 +22,7 @@
 // variable, adds the profile's eas.json `env`, then that EAS environment's own `EXPO_PUBLIC_*`
 // variables, and sets `FRAPP_EAS_UPDATE_PROFILE`, which app.config.js reads as the profile for
 // its public-value fences, plus `FRAPP_EAS_UPDATE_GIT_SHA` for `extra.gitSha` and
-// `FRAPP_RELEASE_VERSION` for `extra.releaseVersion`.
+// `EXPO_PUBLIC_RELEASE_VERSION`, which the foot of Settings shows.
 //
 // The EAS variables are pulled first (`eas env:pull`, Plain text and Sensitive only, which is all
 // a local run ever gets) because eas-cli evaluates app.config.js several times before it merges
@@ -83,7 +83,7 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 export const UPDATE_PROFILE_ENV = "FRAPP_EAS_UPDATE_PROFILE";
 export const UPDATE_GIT_SHA_ENV = "FRAPP_EAS_UPDATE_GIT_SHA";
-export const RELEASE_VERSION_ENV = "FRAPP_RELEASE_VERSION";
+export const RELEASE_VERSION_ENV = "EXPO_PUBLIC_RELEASE_VERSION";
 /** The build profile of the staging variant (Frapp Staging), and the variable its runtime rides in. */
 export const STAGING_PROFILE = "staging";
 export const STAGING_RUNTIME_ENV = "FRAPP_STAGING_RUNTIME";
@@ -169,7 +169,7 @@ export function profileForChannel(easJson, channel) {
  * The env eas-cli runs with: the caller's, minus every `EXPO_PUBLIC_*` (a stray shell value would
  * be inlined into the bundle) and `EAS_BUILD_*` (an update is not a build), plus the profile's
  * eas.json `env`, then the EAS environment's `EXPO_PUBLIC_*` (`easVars`, which win as they do in
- * eas-cli's export), and the variables app.config.js reads for an update.
+ * eas-cli's export), the variables app.config.js reads for an update, and the release's version.
  */
 export function updateEnv(baseEnv, { profileName, profile, gitSha, version, easVars = {} }) {
   const stripped = [];
