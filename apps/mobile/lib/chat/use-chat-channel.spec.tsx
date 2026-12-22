@@ -1877,8 +1877,12 @@ describe("older history (#2772)", () => {
       added = await result.current.loadNewer();
     });
     expect(added).toBe(5);
-    expect(result.current.messages.map((m) => m.id)).toEqual(
-      history(1, 125).map((r) => r.id),
+    // The cache tells the hook a timer later, which can be after the read
+    // settles.
+    await waitFor(() =>
+      expect(result.current.messages.map((m) => m.id)).toEqual(
+        history(1, 125).map((r) => r.id),
+      ),
     );
     expect(GET).toHaveBeenLastCalledWith(
       expect.anything(),
