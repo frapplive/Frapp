@@ -6,8 +6,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
  * Sentry's `http.client` spans per `http.server` span count every outbound
  * HTTPS call, so "12 trips" on a read mixed database reads with Auth and
  * Storage calls. This counts them apart, for every request and with no
- * sampling: `db` is a PostgREST call (`/rest/v1/`, RPCs included) or a
- * statement on a direct Postgres connection, `auth` is Supabase Auth
+ * sampling: `db` is a PostgREST call (`/rest/v1/`, RPCs included), `auth` is Supabase Auth
  * (`/auth/v1/`), `storage` is Supabase Storage (`/storage/v1/`), and `other`
  * is anything else that went through the Supabase client's fetch.
  *
@@ -19,13 +18,12 @@ import { AsyncLocalStorage } from 'node:async_hooks';
  * Code outside a request (workers, crons) has no store and counts nothing.
  */
 export interface RequestTrips {
-  /** PostgREST calls and direct Postgres statements. */
+  /** PostgREST calls. */
   db: number;
   /**
    * Milliseconds spent waiting on `db` calls, summed (parallel calls overlap).
-   * A PostgREST call is timed to its response's headers, a direct Postgres
-   * statement to its whole result, so a large PostgREST body's transfer is
-   * not in it: compare ways by trips and by the request's own time.
+   * A call is timed to its response's headers, so a large body's transfer is
+   * not in it.
    */
   dbMs: number;
   auth: number;
@@ -36,8 +34,6 @@ export interface RequestTrips {
    * `LOG_REQUEST_TRIPS=1` (measuring on the local stack); otherwise empty.
    */
   calls: string[];
-  /** Which way a one-trip Resources read went (#7606), when one ran. */
-  readPath?: string;
   /**
    * When the count opened (`performance.now()`), for #7512's time split.
    */
@@ -238,23 +234,13 @@ export function noteHeldLookup(hit: boolean): void {
   else trips.heldMisses += 1;
 }
 
-/** Records which way a one-trip Resources read went (#7606). */
-export function noteReadPath(path: string): void {
-  const trips = storage.getStore();
-  if (trips) trips.readPath = path;
-}
-
 /** The span attributes a request's count becomes. */
 export function tripAttributes(
   trips: Readonly<
-    Pick<
-      RequestTrips,
-      'db' | 'dbMs' | 'auth' | 'storage' | 'other' | 'readPath'
-    >
+    Pick<RequestTrips, 'db' | 'dbMs' | 'auth' | 'storage' | 'other'>
   >,
-): Record<string, number | string> {
+): Record<string, number> {
   return {
-    ...(trips.readPath ? { 'resources.read_path': trips.readPath } : {}),
     'db.trips': trips.db,
     'db.ms': Math.round(trips.dbMs),
     'auth.calls': trips.auth,

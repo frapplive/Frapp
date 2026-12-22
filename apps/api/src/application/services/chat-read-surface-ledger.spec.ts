@@ -655,8 +655,7 @@ const DIRECT_READ_LEDGER: Record<string, Entry & { creates: number }> = {
     status: 'no-foreign-content',
     why: "`to supabase_auth_admin` only, as `auth_admin_can_read_users`: the token hook reads each membership's tenant kind (#5933).",
   },
-  // #7606, PROOF ONLY: Way B's read-only role. Deleted with the policies if
-  // Way B loses the pick.
+  // The Resources read trial's role (#7606).
   ...Object.fromEntries(
     [
       'members',
@@ -673,7 +672,7 @@ const DIRECT_READ_LEDGER: Record<string, Entry & { creates: number }> = {
       {
         creates: 1,
         status: 'no-foreign-content' as const,
-        why: "`to resources_reader` only, the API's direct read-only connection (#7606). `authenticator` is not a member of it, so no client role reaches it.",
+        why: '`to resources_reader` only, a role no client could assume. `20261222180257` drops the policy and the role.',
       },
     ]),
   ),

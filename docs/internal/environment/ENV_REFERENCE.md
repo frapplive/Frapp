@@ -110,14 +110,6 @@ With `ANTHROPIC_API_KEY`, the Vertex settings and `AI_PROVIDER=scripted` all mis
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | staging's | set | set | A member linking their own Discord account (Settings, Linked apps). It is offered only when both, `API_URL` and `APP_URL` are set. Staging and production share one Discord application, so resetting the secret for one breaks the other until both are updated ([`integrations.md` § 7A](../../ops/deployment/integrations.md#7a-discord-sign-in-for-linking-an-account)) |
 | `DEV_LOG_TOKEN_SHA256`, `DEV_LOG_CHAPTER_ID`, `DEV_LOG_CHANNEL_ID` | empty | set by Paul | empty | [§ Dev log channel](#dev-log-channel). All three together, or boot fails |
 
-**Resources read test ([#7606](https://github.com/frapplive/Frapp/issues/7606)).** Temporary: they go when Paul picks a way.
-
-| Variable | What it does, and its trap |
-| --- | --- |
-| `RESOURCES_READ_PATH` | `a` or `b` picks a test read path. Anything else, or unset, is the normal one |
-| `RESOURCES_PROOF_DATABASE_URL` | Way `b`'s connection, a login in the `resources_reader` role and never the service role's. `b` without it fails boot |
-| `RESOURCES_PROOF_DATABASE_CA` | Supabase's CA certificate. Without it the connection is encrypted but the server isn't verified |
-
 #### Key format
 
 `AI_STORED_TEXT_KEY`, `GOOGLE_CALENDAR_TOKEN_KEY` and `CALENDAR_FEED_TOKEN_KEY` share one: `<key id>:<base64 of 32 bytes>`, for example `k1:` followed by the output of `openssl rand -base64 32`. To rotate, put the new key first and keep the old ones after it, separated by commas. A malformed value fails boot. Give each environment its own.

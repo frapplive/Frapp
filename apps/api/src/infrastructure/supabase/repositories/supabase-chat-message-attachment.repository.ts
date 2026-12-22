@@ -7,7 +7,7 @@ import type {
 } from '#domain/repositories/chat.repository.interface';
 import { ChatMessageAttachment } from '#domain/entities/chat.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
-import { readMessageRowsShared } from '../request-reads';
+import { readCoveredRows } from '../request-reads';
 import { sharedReadKeys } from '../shared-read-keys';
 import { omitColumns } from '../supabase.utils';
 
@@ -97,8 +97,9 @@ export class SupabaseChatMessageAttachmentRepository implements IChatMessageAtta
     chapterId: string,
   ): Promise<(ChatMessageAttachment & { sender_id: string | null })[]> {
     if (messageIds.length === 0) return [];
-    return readMessageRowsShared(
+    return readCoveredRows(
       sharedReadKeys.messageAttachments(channelId),
+      'message_id',
       messageIds,
       () => this.findByMessagesQuery(channelId, messageIds, chapterId),
     );
