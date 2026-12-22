@@ -63,7 +63,7 @@ state — read [`--include-all`](#--include-all-recovery-only) instead.
 It reads only head-minus-base, which is what makes it safe to require: a change
 touching no migrations introduces nothing, so it makes zero network calls, and a
 PR that _fixes_ an ordering fault turns its own check green. It checks both
-environments because production is deployed manually and is routinely behind —
+environments because production can be behind —
 the environment furthest ahead refuses first, and that is usually staging, which
 is exactly why `migration-replay` (which rebuilds _production's_ state) was
 structurally blind to #1373.

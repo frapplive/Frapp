@@ -5,24 +5,22 @@
 //
 // The signed builds come from Desktop release's automatic runs, which sign a
 // production build of every new wrapper alongside Frapp Staging's and keep it
-// as an artifact (plan-desktop-release.mjs). This step only publishes one:
+// as an artifact (plan-desktop-release.mjs). This step only publishes one, and only
+// after the deploy job succeeded, so the desktop app never moves ahead of a production
+// that didn't ship:
 //
-//   1. waits for this run's deploy job, and does nothing unless it succeeded,
-//      so the desktop app never moves ahead of a production that didn't ship;
-//   2. per OS, reads which wrapper production's `latest` channel offers (the
+//   1. per OS, reads which wrapper production's `latest` channel offers (the
 //      `wrapper.json` kept with that version) and stops if it is this one;
-//   3. leaves the OS alone, with a notice, when this wrapper was pulled back
+//   2. leaves the OS alone, with a notice, when this wrapper was pulled back
 //      by hand (desktop-publish.mjs `hold.json`), or when production shipped
 //      an older commit than the one latest's version was built from (a
 //      rollback: installs never move to an older version);
-//   4. otherwise takes the newest kept signed build of this wrapper and
+//   3. otherwise takes the newest kept signed build of this wrapper and
 //      publishes it to beta and latest (desktop-publish.mjs `release`). A
 //      build older than what latest offers can't be published, and fails.
 //
 // The job names the `production` environment, which is what lets it write
-// production's bucket, and needs only `validate`, as the deploy job does: the
-// two wait at the reviewer gate together, and one review approves an
-// environment for every job of the run waiting on it.
+// production's bucket.
 //
 // No signed build of the wrapper has two meanings. While a run that signs one is
 // still going (Desktop release, or the Deploy staging it follows), the build is
@@ -35,8 +33,7 @@
 //
 // Env: SHA (the shipped commit), TREE (a checkout of it, read only), DESKTOP_BUCKET,
 // CLOUD_RUN_PROVIDER, CLOUD_RUN_DEPLOYER, GITHUB_TOKEN (`actions: read`),
-// GITHUB_REPOSITORY, GITHUB_REPOSITORY_ID, RUN_ID, RUN_ATTEMPT, DEPLOY_JOB
-// (the deploy job's name).
+// GITHUB_REPOSITORY, GITHUB_REPOSITORY_ID.
 //
 // Unit tests: scripts/ci/__tests__/desktop-production.test.mjs.
 
@@ -50,50 +47,10 @@ import { fingerprint as fingerprintOf } from "./desktop-fingerprint.mjs";
 import { OS_FEED, gcloudFor, heldWrapper, offeredWrapper, release } from "./desktop-publish.mjs";
 import { requireEnv } from "./lib/env.mjs";
 import { deployerAccessToken } from "./lib/gcp.mjs";
-import { ghRequest, runAttemptJobs } from "./lib/github.mjs";
+import { ghRequest } from "./lib/github.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
-import { createClock, pollUntilTerminal } from "./lib/polling.mjs";
 import { OSES, commitCount, signedName } from "./plan-desktop-release.mjs";
 import { trustedArtifact } from "./plan-staging-app.mjs";
-
-/**
- * Waits until every job named `jobName` (or, as a called workflow's jobs are
- * named, `jobName / ...`) in this run attempt has finished. Resolves
- * `{ status: "success" | "failure", message }`.
- */
-export async function waitForJob({
-  token,
-  repo,
-  runId,
-  attempt,
-  jobName,
-  fetchImpl = fetch,
-  clock = createClock(),
-  pollIntervalMs = 30_000,
-  // The deploy job's limit (160, _deploy.yml) plus 25 for its queue.
-  overallTimeoutMs = 185 * 60_000,
-  logger = console,
-}) {
-  return pollUntilTerminal({
-    clock,
-    pollIntervalMs,
-    overallTimeoutMs,
-    logger,
-    fetchOne: async () => {
-      const jobs = await runAttemptJobs({ token, repo, runId, attempt, fetchImpl });
-      if (!jobs) return null;
-      return jobs.filter((job) => job?.name === jobName || String(job?.name ?? "").startsWith(`${jobName} / `));
-    },
-    classify: (jobs) => {
-      if (!jobs || jobs.length === 0 || jobs.some((job) => job.status !== "completed")) return null;
-      const bad = jobs.find((job) => job.conclusion !== "success");
-      return bad
-        ? { status: "failure", message: `"${bad.name}" ended ${bad.conclusion}, so production didn't ship this commit.` }
-        : { status: "success", message: "The deploy succeeded." };
-    },
-    onTimeout: () => ({ status: "failure", message: `"${jobName}" hadn't finished after ${overallTimeoutMs / 60_000} minutes.` }),
-  });
-}
 
 /** Which OSes production's latest channel doesn't yet give this wrapper, with the version it offers. */
 export async function outdated({ gcloud, bucket, fingerprint }) {
@@ -150,7 +107,6 @@ export async function ship({
   env,
   fetchImpl = fetch,
   log = console.log,
-  wait = waitForJob,
   signIn = deployerAccessToken,
   makeGcloud = gcloudFor,
   fetchArtifact = download,
@@ -166,19 +122,6 @@ export async function ship({
   const token = requireEnv("GITHUB_TOKEN", { env });
   const sha = requireEnv("SHA", { env });
   const wrapper = fingerprint({ root: env.TREE ?? "." });
-
-  const deploy = await wait({
-    token,
-    repo,
-    runId: requireEnv("RUN_ID", { env }),
-    attempt: env.RUN_ATTEMPT,
-    jobName: requireEnv("DEPLOY_JOB", { env }),
-    fetchImpl,
-  });
-  if (deploy.status !== "success") {
-    log(`::error::Frapp's desktop app was not released: ${deploy.message}`);
-    return 1;
-  }
 
   const bucket = requireEnv("DESKTOP_BUCKET", { env });
   const gcloud = makeGcloud({

@@ -178,7 +178,7 @@ export const PRODUCTION_DESKTOP_CONFIG = {
     labels: ["area:ci", "P1"],
   }),
   impact:
-    "The web and the API shipped (or the deploy itself failed, which its own alert covers), but Frapp's " +
+    "The web and the API shipped, but Frapp's " +
     "desktop app did not get this commit's wrapper, so installed copies keep the one they have.",
   howToFix:
     `Open the failed step's log. "No signed Frapp build of wrapper ..." means no signed production build of ` +

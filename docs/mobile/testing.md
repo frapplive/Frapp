@@ -180,8 +180,8 @@ maestro test .maestro
 ### The emulator proof on GitHub's runners (#8066)
 
 `.github/workflows/mobile-emulator-proof.yml` is an advisory walk, started by hand or by a pull request that changes the phone app or the proof itself, of running the
-app on GitHub's free runners instead of Expo's: it builds a release APK on the runner (`expo
-prebuild`, then Gradle, no Expo account), boots an Android emulator, and runs
+app on GitHub's free runners instead of Expo's: it makes a release APK on the runner (no Expo
+account), boots an Android emulator, and runs
 `.maestro/proof/channel-hang.yaml` against a throwaway local stack (`scripts/ci/demo-stack.sh`,
 the same one the web walk uses) as the demo chapter's president, never against staging. The flow
 opens channels from Chat home six times and logs each open's time from tap to messages, then
@@ -196,7 +196,17 @@ phone pull request the walk is advisory: a red verdict warns, and the job stays 
 When it becomes a required check: [`quality-gates.md` § The emulator walk](../ci-cd/quality-gates.md#the-emulator-walk). The only build change is a cleartext allowance
 for the loopback names, written into the generated Android project by
 `scripts/ci/android-proof-cleartext.mjs`, so no store or OTA build has it. The flow lives
-outside `flows/`, so the device smoke run above never picks it up. What it measured as a one-day
+outside `flows/`, so the device smoke run above never picks it up.
+
+The APK is made in two parts ([#8636](https://github.com/frapplive/Frapp/issues/8636)). The base is
+the compiled native app (`expo prebuild`, then Gradle: `scripts/ci/emulator-base-apk.sh`), built once
+for each set of native inputs and kept in GitHub's cache. The key is the staging runtime version
+(`scripts/staging-runtime.mjs`), the same answer that decides whether an over-the-air update reaches
+a phone, plus the modules autolinking leaves out and the scripts that build the base. Every walk then puts its own tree's JS, assets and app config into the base with
+`@expo/repack-app` (`scripts/ci/emulator-repack.mjs`). A push to `main` that changes the phone app or
+the lockfile runs the `seed` leg, which builds the base when `main` has none, because a pull request
+can read only its own caches and `main`'s. A pull request that changes a native input compiles its
+own base, about 13 minutes more. What it measured as a one-day
 proof: [#8066](https://github.com/frapplive/Frapp/issues/8066).
 
 ## Unit tests

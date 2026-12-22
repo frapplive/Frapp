@@ -76,8 +76,8 @@ After changing an API endpoint, regenerate and commit both contract artifacts. C
 ## 4. Production
 
 - **Git branch:** none. Production is deployed from a **named commit on `main`** by
-  `.github/workflows/deploy-production.yml` (`workflow_dispatch`, typed confirmation,
-  and the `production` environment's Required reviewers), which calls the deploy job
+  `.github/workflows/deploy-production.yml` (after each merge while Deploy on merge is switched
+  on, or by hand with a typed confirmation and the owner's approval), which calls the deploy job
   staging shares (`_deploy.yml`) with production's layers switched on (#2805).
 - **Supabase:** Dedicated production project. Fully isolated users, database, storage.
 - **Web App:** `app.frapp.live` (Vercel, production deployment created by the workflow, which
@@ -209,28 +209,25 @@ If any required check fails, the PR cannot be merged. Branch protection rules en
 > [`../architecture/adr/adr-21.md`](../architecture/adr/adr-21.md) is the canonical record of the unlink,
 > the freeze points and the repairs.
 
-Staging deploy steps are gated by CI: after CI succeeds on `main`, `deploy-staging.yml` calls one shared job (`_deploy.yml`, #2804) that deploys the database, API, web and landing, with the frontends uploaded only after the API is verified. The step order is [`ci-cd.md` § How Deployments Are Gated](../../docs/ops/deployment/ci-cd.md#how-deployments-are-gated). Nothing about production is push-triggered — `deploy-production.yml` creates the API deploy (Cloud Run since #5228) and both Vercel production deployments itself, for one commit, named before a human approves the run: the one the dispatch pasted, or, when it leaves `sha` empty, the one the workflow picks (#3114; the rule is in [`promotion.md` § Production: one path, two scopes](../../docs/ops/database/promotion.md#production-one-path-two-scopes)).
+Staging deploy steps are gated by CI: after CI succeeds on `main`, `deploy-staging.yml` calls one shared job (`_deploy.yml`, #2804) that deploys the database, API, web and landing, with the frontends uploaded only after the API is verified. The step order is [`ci-cd.md` § How Deployments Are Gated](../../docs/ops/deployment/ci-cd.md#how-deployments-are-gated). Production ships through `deploy-production.yml`, which creates the API deploy (Cloud Run since #5228) and both Vercel production deployments itself for one commit ([`promotion.md` § Production: one path, two scopes](../../docs/ops/database/promotion.md#production-one-path-two-scopes)).
 
 ### Deploy Pipeline (on merge)
 
-Staging deploys on every merge whose CI passes; production deploys a commit a human dispatches and
-approves. Both run the same job, `_deploy.yml`, in the order
+Staging deploys on every merge whose CI passes; production does too while Deploy on merge is switched on (below), and otherwise deploys a commit a human dispatches and approves. Both run the same job, `_deploy.yml`, in the order
 [`ci-cd.md` § How Deployments Are Gated](../../docs/ops/deployment/ci-cd.md#how-deployments-are-gated)
 gives. **Corrected 2026-09-30 (#2489):** this section used to restate that order as a diagram. It
 had drifted twice (it left out the Supabase Edge Functions deploy and, when #2489 added it, the
 source-map check), so the order now lives only in `ci-cd.md`.
 
-Production deployments run only when a human dispatches **Deploy production** (with a
-commit SHA, or with `sha` empty for the workflow to pick one and name it before the
-approval), types the confirmation phrase, and approves the `production` environment.
-That environment approval is now the **single** human gate — it replaced the promotion
-PR's required review, and it fires at the moment of deploy rather than before anyone
-knew whether the migration applied. Evidence that the environment gate really does pause
-jobs is in `docs/ci-cd/agent-infra.md` § GitHub environments and bootstrap
-secrets.
+**Changed 2026-12-22 (#7341, Paul, 2026-12-21: "all changes roll out on PR merge").** A merge
+to `main` deploys production by itself once its checks are green, one deploy at a time and the
+newest merge winning, while the repository variable `PRODUCTION_AUTO_DEPLOY` is `on`; any other
+value pauses it. Merging is the approval. A deploy a person starts (an older commit, a rollback,
+a pasted SHA) still needs the typed confirmation and the owner's approval in the `promote`
+environment.
 
 One temporary exception (2026-12-11, #7638, deleted with it): the dispatch-only **Ring proof**
-workflow's `web` job, behind the same `production` approval, builds the commit production already
+workflow's `web` job, behind the same approval, builds the commit production already
 serves, stages it beside production with `--skip-domain`, promotes it, then promotes the original
 deployment back. It never migrates or ships the API.
 
@@ -276,7 +273,7 @@ deployment back. It never migrates or ships the API.
 
 - API deploys are gated behind CI success using `workflow_run` triggers.
 - Both environments deploy the API to Cloud Run since #5228 ([`cloud-run.md` § Deploys](../../docs/ops/deployment/cloud-run.md#deploys)): the deploy job builds the commit's image from `apps/api/Dockerfile`, deploys it as a revision tagged `candidate`, checks it through the load balancer, then moves traffic. Before 2026-11-17 the API ran on Render, deployed by calling the Render API with the commit.
-- Production: a human dispatches **Deploy production** → the workflow deploys the commit it validated (no deploy hook, and no push involved).
+- Production: **Deploy production**, dispatched by Deploy on merge or a person, deploys the commit it validated (no deploy hook).
 - Push to `main` (after CI) → `deploy-staging.yml` first plans from the commit staging serves, then builds web and landing when they will ship and runs the staging migration: when anything the API image is built from changed since the served commit, it deploys that push's commit and waits until `/health/ready` reports it; otherwise, when anything ships, it verifies the served commit. A run `main` has moved past deploys only forward (its commit newer than the served one), never an older commit; its migrations still run. No deploy hook (#2679).
 - Database migrations run automatically before deploy (see Section 8).
 - The Google side (projects, load balancers, secrets) is set up by `scripts/gcp/bootstrap.sh` and `scripts/gcp/load-balancer.sh`, recorded in [`cloud-run.md`](../../docs/ops/deployment/cloud-run.md).
@@ -400,14 +397,8 @@ Migrations run automatically as part of the deploy pipeline, after CI passes and
 2. **Dry run** (CD): `supabase db push --dry-run` shows what will change before applying.
 3. **Apply** (CD): `supabase db push` applies pending migrations.
 4. **Failure handling**: If migration fails, the pipeline stops — no app deploy happens.
-5. **Production gate**: ONE gate, deliberately. The `production` environment's Required
-   reviewers pause `deploy-production.yml` before it applies anything. There used to be
-   two — the `main` → `production` promotion PR's required review, and then this approval
-   after merge on a click nobody was paged for. The promotion PR went with the branch
-   (#1340); the environment approval stayed, because it is the one that happens while a
-   human is actually looking at the run. Evidence that it pauses jobs (it held a
-   one-migration apply for 29m52s) is in `docs/ci-cd/agent-infra.md` § GitHub
-   environments and bootstrap secrets.
+5. **Production gate**: none for a merge, whose migration the steps below have to pass; the
+   owner's approval for a deploy started by hand.
 6. **Production rehearsal**: before applying, `deploy-production.yml` runs
    `scripts/ci/check-migration-replay.mjs` against production's live applied state —
    rebuilding it on a disposable stack and running the pending tail through the same CLI

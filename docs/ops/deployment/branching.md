@@ -16,14 +16,14 @@
 **How it flows:**
 
 ```
-feature/xyz ──PR──▶ main (staging) ──Deploy production (dispatch a SHA)──▶ production
+feature/xyz ──PR──▶ main (staging) ──Deploy production──▶ production
 ```
 
 1. Feature branches are typically created from `main`.
 2. Feature PRs target `main`, or the branch of an open PR they stack on until it merges ([`AGENTS.md` § Stacked pull requests](../../../AGENTS.md#stacked-pull-requests)). Merging to `main` triggers staging deployments.
 3. Test on staging domains (e.g. `app.staging.frapp.live`).
-4. When ready for production, run the **Deploy production** workflow and give it the
-   commit SHA you want live.
+4. While `PRODUCTION_AUTO_DEPLOY` is `on`, the merge deploys production by itself. Otherwise
+   run the **Deploy production** workflow with the commit SHA you want live.
 5. The workflow refuses any SHA that is not an ancestor of `main` or whose CI was not
    green, then migrates, deploys, and tags that exact commit.
 

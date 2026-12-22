@@ -11,6 +11,8 @@
 //   only: does the app, with this change, still open channels in time. That
 //   leg is advisory: a red verdict warns and the job stays green
 //   (mobile-emulator-proof.yml's header says why).
+// - A push to main runs the seed leg, which walks nothing: it builds the base
+//   APK every pull request starts from, when main has none (#8636).
 //
 // Usage (the workflow's `legs` job): EVENT, PROOF_CHANGED ("true"/"false"),
 // REVERT and EXPECT in the environment; prints `matrix=<json>` for
@@ -20,14 +22,17 @@ import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 
 /**
  * @param {{ event: string, proofChanged: boolean, revert?: string, expect?: string }} input
- * @returns {Array<{ tree: string, revert: string, expect: string, advisory: boolean }>}
+ * @returns {Array<{ tree: string, walk: boolean, revert: string, expect: string, advisory: boolean }>}
  */
 export function legs({ event, proofChanged, revert = "", expect = "pass" }) {
   if (event === "workflow_dispatch") {
-    return [{ tree: "dispatched", revert, expect: expect === "fail" ? "fail" : "pass", advisory: false }];
+    return [{ tree: "dispatched", walk: true, revert, expect: expect === "fail" ? "fail" : "pass", advisory: false }];
+  }
+  if (event === "push") {
+    return [{ tree: "seed", walk: false, revert: "", expect: "pass", advisory: false }];
   }
   // A change to the proof itself is the proof's own business, so its leg stays red when it misses.
-  return [{ tree: "healthy", revert: "", expect: "pass", advisory: !proofChanged }];
+  return [{ tree: "healthy", walk: true, revert: "", expect: "pass", advisory: !proofChanged }];
 }
 
 if (isInvokedDirectly(import.meta.url)) {

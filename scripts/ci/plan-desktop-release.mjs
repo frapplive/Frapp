@@ -11,10 +11,8 @@
 //     version. A wrapper pulled back by hand (`hold.json`) is left alone.
 //   - Frapp, the production app, is built and signed beside each of those,
 //     and on each OS that has no signed production build of this fingerprint
-//     kept, but not published: Deploy production publishes it later, inside
-//     the approval it already has (scripts/ci/desktop-production.mjs).
-//     Production's GitHub environment would cost a second approval click
-//     here.
+//     kept, but not published: Deploy production publishes it later
+//     (scripts/ci/desktop-production.mjs).
 // A commit that changes no wrapper input builds nothing.
 //
 // MANUAL RUNS (`action: release`) build the app and OSes they name, every

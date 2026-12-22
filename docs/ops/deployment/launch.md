@@ -21,11 +21,11 @@
       Infisical, not from Vercel's env settings
       ([`vercel.md` § 4](vercel.md#4-vercel-setup)). There is no docs project.
 - [x] Staging deploys after CI goes green on every merge to `main` (`deploy-staging.yml`).
-- [x] Production deploys by dispatching **Deploy production** with a green `main` SHA
+- [x] Production deploys a green `main` SHA through **Deploy production**, by hand or after a merge
       ([`ci-cd.md`](ci-cd.md)). Each `full` ship mints a `v*` tag, so the newest
       [release](https://github.com/frapplive/Frapp/releases) names the last ship.
-- [x] **Required reviewers** on the `production` GitHub Environment, the only human gate. Last read
-      on 2026-09-02; re-check it with the
+- [ ] **Required reviewers** on the `promote` GitHub Environment, the owner's click on a deploy
+      started by hand; check it with the
       [runbook's Environments steps](../github-branch-protection-runbook.md#verification-checklist).
 - [x] In-repo uptime: `.github/workflows/production-uptime.yml` (see
       [`agent-infra.md`](../../ci-cd/agent-infra.md) § Scheduled conformance). A Sentry 60 s monitor

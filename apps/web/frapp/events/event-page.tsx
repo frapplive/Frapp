@@ -32,7 +32,7 @@ import {
 import { replaceAddress } from "@/lib/address/address";
 import {
   PANEL_MARK,
-  useClosePanel,
+  usePanelBack,
   usePanelDayBack,
 } from "../calendar/calendar-panel";
 import { SeriesQuestion } from "../calendar/series-question";
@@ -152,10 +152,11 @@ export function EventPage({
   const router = useRouter();
   const docked = side && !narrow;
   // Beside the list, leaving closes the panel over the list as it was; the
-  // event's own page goes back to Calendar.
-  const closePanel = useClosePanel();
+  // event's own page goes back to Calendar. Opened from another page, either
+  // goes back there.
+  const panelBack = usePanelBack(side ? undefined : () => PLACE_PATHS.calendar);
+  const leave = panelBack.onBack;
   const dayBack = usePanelDayBack();
-  const leave = () => (side ? closePanel() : router.push(PLACE_PATHS.calendar));
   const params = useSearchParams();
   const page = useEventPage(eventId);
   const minutes = useEventMinutes(eventId);
@@ -319,7 +320,7 @@ export function EventPage({
         back={
           docked
             ? dayBack
-            : dayBack ?? { to: EVENT_PAGE_WORDS.back, onBack: leave }
+            : dayBack ?? panelBack
         }
         action={
           page.status === "ready" && draft ? (

@@ -127,11 +127,9 @@ for production is `prod`.
 ### Production (App Review)
 
 **The usual way is a workflow.** Deploy production seeds the chapter by itself
-on a run that makes an iPhone store build (its `app-review-seed` job, once
-the app plan says the iPhone build will run). At any other time, such as
+on a run that makes an iPhone store build (its `app-review-seed` job). At any other time, such as
 before a resubmission with no new build, run **Actions → App Review
-seed → Run workflow** on `main`. Either way the owner approves the `production`
-environment, and the run does every step below in order, ending with `verify`.
+seed → Run workflow** on `main`. Either way the owner approves the run, and it does every step below in order, ending with `verify`.
 Both read the login from Infisical `prod`'s `APP_REVIEW_EMAIL` and
 `APP_REVIEW_PASSWORD` ([`ENV_REFERENCE.md` § App Review login](../internal/environment/ENV_REFERENCE.md#app-review-login))
 and set the login's password to that value on every run, so it must match App

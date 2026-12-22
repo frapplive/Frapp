@@ -30,13 +30,13 @@
 // build as missing. The next merge updates them.
 //
 // Env: GITHUB_TOKEN (contents: read, checks: read, pull-requests: read, actions: write, issues: write),
-// GITHUB_REPOSITORY, RUN_URL, GITHUB_STEP_SUMMARY. Needs full history and the `v*` tags.
+// GITHUB_REPOSITORY, GITHUB_RUN_ID, RUN_URL, GITHUB_STEP_SUMMARY. Needs full history and the `v*` tags.
 //
 // Unit tests: scripts/ci/__tests__/deploy-on-merge.test.mjs.
 
 import { appendFileSync } from "node:fs";
 
-import { defineAlert, findAlertIssuesDetailed, raiseAlert, resolveAlert } from "./lib/alert-issue.mjs";
+import { defineAlert, FAILED_RESULTS, findAlertIssuesDetailed, raiseAlert, resolveAlert } from "./lib/alert-issue.mjs";
 import { requireEnv } from "./lib/env.mjs";
 import { ghCaller } from "./lib/github.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
@@ -47,8 +47,8 @@ import { resolveDeploySha } from "./resolve-deploy-sha.mjs";
 
 export const DEPLOY_WORKFLOW = "deploy-production.yml";
 
-/** The name of Deploy production's `validate` job, as the jobs API lists it. */
-const VALIDATE_JOB = "Confirm and validate the SHA";
+/** The names of Deploy production's jobs ahead of `deploy`, as the jobs API lists them. */
+const EARLY_JOBS = ["Confirm and validate the SHA", "Wait for the owner if a person started this"];
 
 /** A run unfinished for this long is waiting for someone (an approval nobody gave), not deploying: one takes about 90 minutes. */
 const STALLED_AFTER_MS = 4 * 60 * 60_000;
@@ -127,10 +127,10 @@ export async function decide({ runs, resolve, diedEarly, ships = shipsSomething,
 }
 
 /** Dispatches the deploy, then waits until GitHub lists it, so the next run of this script sees it. */
-export async function dispatch({ gh, repo, sha, mobileBuild, sleep = (ms) => new Promise((done) => setTimeout(done, ms)), attempts = 12 }) {
+export async function dispatch({ gh, repo, sha, mobileBuild, runId, sleep = (ms) => new Promise((done) => setTimeout(done, ms)), attempts = 12 }) {
   await gh("POST", `/repos/${repo}/actions/workflows/${DEPLOY_WORKFLOW}/dispatches`, {
     ref: "main",
-    inputs: { sha, confirm: "DEPLOY TO PRODUCTION", mobile_build: mobileBuild },
+    inputs: { sha, confirm: "DEPLOY TO PRODUCTION", mobile_build: mobileBuild, merge_run: runId },
   });
   for (let i = 0; i < attempts; i += 1) {
     await sleep(5_000);
@@ -140,10 +140,14 @@ export async function dispatch({ gh, repo, sha, mobileBuild, sleep = (ms) => new
   throw new Error(`Dispatched Deploy production for ${sha}, but GitHub listed no such run within a minute.`);
 }
 
-/** Whether a run failed in Deploy production's `validate` job, which *Deploy production failed* never reports. */
-async function failedToValidate({ gh, repo, run }) {
+/**
+ * Whether a run failed before its deploy job, which *Deploy production failed* never reports.
+ * In a run a person started, a failed `approve` is a declined approval: their choice.
+ */
+async function failedEarly({ gh, repo, run }) {
+  const names = run.triggering_actor?.login === "github-actions[bot]" ? EARLY_JOBS : EARLY_JOBS.slice(0, 1);
   const data = await gh("GET", `/repos/${repo}/actions/runs/${run.id}/jobs?per_page=100`);
-  return (data?.jobs ?? []).some((job) => job.name === VALIDATE_JOB && job.conclusion === "failure");
+  return (data?.jobs ?? []).some((job) => names.includes(job.name) && FAILED_RESULTS.has(job.conclusion));
 }
 
 async function phoneMode({ gh, repo }) {
@@ -165,13 +169,13 @@ export async function main({ env = process.env, fetchImpl = fetch, resolve = res
   const decision = await decide({
     runs: await listRuns({ gh, repo }),
     resolve: () => resolve({ repo, token }),
-    diedEarly: (run) => failedToValidate({ gh, repo, run }),
+    diedEarly: (run) => failedEarly({ gh, repo, run }),
     ships,
     isAncestor,
   });
   let line = `${decision.action}: ${decision.reason}`;
   if (decision.action === "deploy") {
-    line += ` Started ${await dispatch({ gh, repo, sha: decision.sha, mobileBuild: await phoneMode({ gh, repo }), sleep })}`;
+    line += ` Started ${await dispatch({ gh, repo, sha: decision.sha, mobileBuild: await phoneMode({ gh, repo }), runId: requireEnv("GITHUB_RUN_ID", { env }), sleep })}`;
   }
   log(line);
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `### Deploy on merge\n\n${line}\n`);

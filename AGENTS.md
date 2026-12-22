@@ -88,7 +88,7 @@ Turborepo + npm workspaces: 5 apps, 13 shared packages. Product and architecture
 
 ## Branch model
 
-`main` is the only long-lived branch and the base of every PR that isn't stacked on another open one ([§ Stacked pull requests](#stacked-pull-requests)). Every merge deploys to staging; direct pushes are blocked. Production deploys by dispatching the **Deploy production** workflow with a commit SHA, which refuses any commit that isn't an ancestor of `main` with green CI. There is no `production` branch. Details: `CONTRIBUTING.md`; deploy architecture: [`docs/ops/deployment/`](docs/ops/deployment/).
+`main` is the only long-lived branch and the base of every PR that isn't stacked on another open one ([§ Stacked pull requests](#stacked-pull-requests)). Every merge deploys to staging; direct pushes are blocked. Production deploys through the **Deploy production** workflow, which refuses any commit that isn't an ancestor of `main` with green CI: after each merge while the `PRODUCTION_AUTO_DEPLOY` variable is `on`, or dispatched by hand with Paul's approval. There is no `production` branch. Details: `CONTRIBUTING.md`; deploy architecture: [`docs/ops/deployment/`](docs/ops/deployment/).
 
 ## Starting the dev environment
 
@@ -157,7 +157,7 @@ A task is done when its PR is green and review-clean, not when the code is pushe
 - A clean PR that is only behind `main` is left as it is. Merge `main` (with `npm run merge:main`) when a `PR base sync` comment or a conflict asks.
 - Queue your own PR once its checks are green, its review threads are settled, it has no conflict and its base is `main`: `gh api -X PUT repos/frapplive/Frapp/pulls/<n>/ccr/auto_merge -f merge_method=squash`, or `gh api -X PUT repos/frapplive/Frapp/pulls/<n>/merge-async` if that is refused. If both are refused, say so and stop.
 - Never queue a PR that, or whose issue, carries `parked` (the owner's hold): check the labels yourself, because the required check refuses only a held PR whose hold it can see ([`routines.md` § Label roster](docs/ci-cd/routines.md#label-roster)).
-- Never queue or merge anyone else's PR (Stitch's are the one exception: [`stitch.md` § Rules for sessions](docs/ci-cd/stitch.md#rules-for-sessions)), never go around the queue or a failing check, and never merge by hand. Deploying to production stays Paul's.
+- Never queue or merge anyone else's PR (Stitch's are the one exception: [`stitch.md` § Rules for sessions](docs/ci-cd/stitch.md#rules-for-sessions)), never go around the queue or a failing check, and never merge by hand. A session never dispatches Deploy production or touches `PRODUCTION_AUTO_DEPLOY`: both are Paul's.
 - Two tries, then eyes: when two shipped fixes for the same bug haven't fixed it, stop, say so, and wait until someone has watched it happen on a real phone or the emulator run before a third. A web bug you can watch yourself: reproduce it in a browser first.
 - No PR size cap: a PR is as big as the whole job, including the debt in its blast radius. Split only when part collides with a different open PR or must merge first. Give a size estimate in the plan or body.
 - Before branching, list the open PRs and check whether any touches your screen: its page, its DTO and service, or its spec section. When one does, stack on it, or add to it if it's yours; go parallel only when the overlap is small. Say which in chat.

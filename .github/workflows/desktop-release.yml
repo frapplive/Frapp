@@ -20,10 +20,9 @@ name: Desktop release
 #     are web changes, and the app is a window on the web app.
 #   - anything else: Frapp Staging is built, signed and given to everyone
 #     (beta and latest) with no click, and Frapp is built and signed beside it
-#     and kept for Deploy production, which publishes it inside its own
-#     approval (scripts/ci/desktop-production.mjs). Production's GitHub
-#     environment here would be a second approval click. A wrapper pulled
-#     back by hand stays off until it changes.
+#     and kept for Deploy production, which publishes it
+#     (scripts/ci/desktop-production.mjs). A wrapper pulled back by hand
+#     stays off until it changes.
 # The version is assigned: package.json's major.minor, and the commit count
 # of the released commit as the patch. Nobody raises it by hand.
 #
@@ -31,7 +30,7 @@ name: Desktop release
 #   release  builds the app `environment` names on the OSes `platforms` names,
 #            from `main`'s tip or the commit of main `commit` names, signs it,
 #            and points that app's BETA channel at it (for production, after
-#            Paul approves the `production` gate).
+#            Paul approves it, in the `approve` job).
 #   point    points a channel at a version already published: a promotion, a
 #            staged one, or pulling a release back to the one before.
 #
@@ -46,9 +45,9 @@ name: Desktop release
 #     (tools/desktop-release), with no install scripts.
 #   - `publish` and `point` run in the GitHub environment of the app they
 #     write, because each Google project accepts this repository's sign-in
-#     only from a job in its own environment (scripts/gcp/bootstrap.sh);
-#     `production` also brings its reviewer gate. The signing secrets never
-#     reach them.
+#     only from a job in its own environment (scripts/gcp/bootstrap.sh).
+#     The signing secrets never reach them. For production by hand, `approve`
+#     asks the owner first.
 #
 # Failures email the owner through an `incident` alert (`alert`, below).
 # Unsigned packaging on every PR stays in desktop-build.yml.
@@ -566,23 +565,51 @@ jobs:
           retention-days: ${{ matrix.variant == 'production' && 90 || 30 }}
           overwrite: true
 
+  # The owner's click for a run by hand that writes Frapp's own channels: the `promote`
+  # environment's Required reviewers (deploy-production.yml, The human gate).
+  approve:
+    name: wait for the owner
+    if: github.event_name == 'workflow_dispatch' && inputs.environment == 'production' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: promote
+      deployment: false
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      attempt: ${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/node-setup
+        with:
+          install: none
+      - name: Check that somebody was asked
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/ci/owner-click.mjs check
+
   # Puts out what signed. An automatic run gives Frapp Staging to everyone
   # (beta and latest) on each OS whose build signed, and records it; a run by
   # hand puts its app on beta. A version's files are never replaced once a
   # channel names it, and until then a re-run writes over a dead run's
   # leftovers (desktop-publish.mjs `release`), so "Re-run failed jobs" is the
-  # retry.
+  # retry (for production, "Re-run all jobs": it asks the owner again).
   publish:
     name: publish ${{ needs.plan.outputs.publish }}
-    needs: [plan, sign]
+    needs: [plan, sign, approve]
     # A run by hand publishes only when every OS it asked for signed, as
-    # before. An automatic one publishes whichever OSes signed, so one failing
-    # never holds the other back; the failed one is built again next time,
-    # because staging's latest still offers another wrapper there.
-    if: ${{ !cancelled() && needs.plan.outputs.publish != '' && (needs.sign.result == 'success' || (github.event_name == 'workflow_run' && needs.sign.result == 'failure')) }}
+    # before. An automatic one publishes whichever OSes signed, so one failing,
+    # or never getting a machine (`abandoned`, #8646), never holds the others back;
+    # it is built again next time, because staging's latest still offers another
+    # wrapper there. Production also needs the owner's click.
+    if: ${{ !cancelled() && needs.plan.outputs.publish != '' && (needs.plan.outputs.publish != 'production' || needs.approve.result == 'success') && (needs.sign.result == 'success' || (github.event_name == 'workflow_run' && needs.sign.result != 'skipped')) }}
     runs-on: ubuntu-latest
     # The only place the environment's Google project takes this repository's
-    # sign-in. For production (by hand only) it is also Paul's approval.
+    # sign-in.
     environment: ${{ needs.plan.outputs.publish }}
     timeout-minutes: 30
     permissions:
@@ -594,6 +621,13 @@ jobs:
       # (DESKTOP_RELEASES_BUCKET_* in scripts/gcp/lib.sh).
       DESKTOP_BUCKET: ${{ needs.plan.outputs.publish == 'production' && 'frapp-live-downloads' || 'frapp-live-downloads-staging' }}
     steps:
+      # Re-running one job keeps the approval of the first attempt, so nobody would be asked.
+      - name: Refuse a re-run the owner didn't approve
+        if: needs.plan.outputs.publish == 'production' && needs.approve.outputs.attempt != github.run_attempt
+        run: |
+          echo "::error::This job can't be re-run on its own: nobody would be asked. Use Re-run all jobs, which asks the owner again."
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@v7
 
@@ -635,7 +669,8 @@ jobs:
 
   point:
     name: point ${{ inputs.channel }} at ${{ inputs.version }}
-    if: inputs.action == 'point' && github.ref == 'refs/heads/main'
+    needs: approve
+    if: ${{ !cancelled() && inputs.action == 'point' && github.ref == 'refs/heads/main' && (inputs.environment != 'production' || needs.approve.result == 'success') }}
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
     timeout-minutes: 10
@@ -645,6 +680,13 @@ jobs:
     env:
       DESKTOP_BUCKET: ${{ inputs.environment == 'production' && 'frapp-live-downloads' || 'frapp-live-downloads-staging' }}
     steps:
+      # Re-running one job keeps the approval of the first attempt, so nobody would be asked.
+      - name: Refuse a re-run the owner didn't approve
+        if: inputs.environment == 'production' && needs.approve.outputs.attempt != github.run_attempt
+        run: |
+          echo "::error::This job can't be re-run on its own: nobody would be asked. Use Re-run all jobs, which asks the owner again."
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@v7
 

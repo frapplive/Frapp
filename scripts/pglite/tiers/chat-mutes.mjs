@@ -77,6 +77,9 @@ console.log("\n=== Functional: chat mutes and Moderator (20261130215135) ===");
         ('${CHANNEL}', '${CH}', 'general', 'PUBLIC');
     `);
 
+    // The migration comments on `reason`, dropped since (#8365): it is there
+    // for the replay only, and the rollback takes it away again.
+    await db.exec("alter table chat_mutes add column reason text");
     await db.exec(sql);
     await db.exec(sql);
 
@@ -173,22 +176,9 @@ console.log("\n=== Functional: chat mutes and Moderator (20261130215135) ===");
     );
 
     await db.query(
-      `insert into chat_mutes (channel_id, member_id, chapter_id, reason) values ($1, $2, $3, 'Spam')`,
+      `insert into chat_mutes (channel_id, member_id, chapter_id) values ($1, $2, $3)`,
       [CHANNEL, MEMBER_ROW, CH],
     );
-    let tooLong = false;
-    try {
-      await db.exec("savepoint long_reason");
-      await db.query(
-        `update chat_mutes set reason = repeat('x', 201) where channel_id = $1`,
-        [CHANNEL],
-      );
-    } catch {
-      tooLong = true;
-    } finally {
-      await db.exec("rollback to savepoint long_reason");
-    }
-    check("a reason over 200 characters is refused", tooLong, null);
     // One mute per member per channel, and one on every channel (null).
     const refused = async (sql, params) => {
       await db.exec("savepoint dup");

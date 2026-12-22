@@ -117,6 +117,7 @@ Comparables: Slack web and Discord web keep the open channel and thread in the a
 - **Replace:** moving through days and months, and changing the sort.
 - **Closing.** A back arrow, X or Escape on something opened in this tab goes Back, so Forward reopens it.
   On something that arrived from a link, a notification or a reload, it replaces the address with its parent.
+  A record another page opened is replaced by that page (§ Coming back to a page).
 - **One-shot marks erase themselves** with a replace once acted on: `?new=1`, `&message=` once the jump lands, `&excuse=1`, `?setting=`, and in the new look `&pane=details` on `/chat`, which opens the channel with its details beside it, where an old link to one channel's settings lands (#6450).
 - **A dead or forbidden id** opens the page with a short inline note in place of the record, and its parameter is replaced away.
 
@@ -130,11 +131,12 @@ Going back to a page finds it as it was left: its view, month, filters, search, 
 
 - **A form or a page opened over another closes to where it was opened from.** New event closes to the month and view under it, and Settings to the page it was opened on, an open file or minutes included. Opened from a link, it closes to its parent, as above.
 - **A file's or minutes' back arrow goes to where they were opened from,** through the next file or minutes too, whatever was visited in between.
+- **An event, a task, a posting, a member, an album or a prospect closes to the page that opened it,** a chat or the bell say, by its X or back arrow, and by Escape where Escape closes it. Its own place is then as it was left before the visit, and the browser's Back doesn't open it again ([#8669](https://github.com/frapplive/Frapp/issues/8669)). Once the list beside it is used, or for a member's card anything outside the card, the member is in that place, and it closes over the list. One opened from its own list, or by a link from outside, closes over the list too.
 - **A sidebar row opens its place at the address it was left at,** so an open folder is still open. It opens the list, never the file or minutes read from it. Pressing the row of the place you are on goes to the place itself, as a phone's tab does; its view and filters stay.
 - **A link says what it wants.** A day, a view, a list or an order in an address wins over what was kept, each time the link is followed, and a list it names shows whole. Coming back to that same address (Back, a row, closing what was over it) finds the page as it was left instead.
 - **Kept in memory, for this tab.** A reload keeps only the address. Signing out, another account or another chapter drops all of it.
 
-A new page keeps its state with `useKeptView` ([`kept-view.ts`](../../../packages/hooks/src/kept-view.ts), the phone's too) and its scroll with `PaneBody`'s `keep`; the addresses are [`place-address.ts`](../../../apps/web/frapp/shell/place-address.ts).
+A new page keeps its state with `useKeptView` ([`kept-view.ts`](../../../packages/hooks/src/kept-view.ts), the phone's too) and its scroll with `keep`, on web's `PaneBody` or the phone's `Screen`; the addresses are [`place-address.ts`](../../../apps/web/frapp/shell/place-address.ts).
 
 ### The table
 

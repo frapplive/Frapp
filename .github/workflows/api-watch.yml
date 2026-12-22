@@ -14,8 +14,7 @@ name: API watch (staging)
 # migration-snapshot, the PR re-checks). Here the watch holds no slot, so a
 # deploy finishes when it does today. It costs about 11 runner minutes per
 # deploy that moved the API. Production's watch is the last step of its deploy
-# job instead (`_deploy.yml`): a separate job there would need its own
-# `environment: production` and so a second approval.
+# job instead (`_deploy.yml`), so its failure is the deploy's.
 #
 # ── No concurrency group ────────────────────────────────────────────────────
 # Watches overlap freely. Each round reads the service first, and a watch
