@@ -504,7 +504,7 @@ export interface paths {
         };
         /**
          * Chapters at your school
-         * @description Live chapters at the caller's school, most members first, at most 10, for the no-chapter page (#7767). The school is where the caller verified a school address; with none, the school whose verified email domain covers the caller's verified email. Empty when no school is found. Names, letters and member counts only: never a member's name.
+         * @description Live chapters at the caller's school, most members first, at most 10, for Find your chapter (#7767). The school is where the caller verified a school address; with none, the school whose verified email domain covers the caller's verified email. Empty when no school is found. Names, letters and member counts only: never a member's name.
          */
         get: operations["SchoolController_listMyChapters_v1"];
         put?: never;
