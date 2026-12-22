@@ -52,6 +52,7 @@ vi.mock("@repo/hooks/use-frapp-links", () => ({
 }));
 
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/events",
   useRouter: () => ({ push: state.push }),
   useSearchParams: () => state.params,
 }));

@@ -28,6 +28,7 @@ export const ROUTE_WORDS: ReadonlySet<string> = new Set([
   "meetings",
   "members",
   "messages",
+  "new",
   "notes",
   "photos",
   "profile",

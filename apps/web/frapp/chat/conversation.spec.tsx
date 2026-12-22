@@ -275,6 +275,7 @@ const page = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/chat",
   useRouter: () => ({ push: page.push, replace: page.replace }),
   useSearchParams: () => page.params,
 }));

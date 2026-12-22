@@ -60,6 +60,7 @@ vi.mock("@repo/hooks/use-point-words", () => ({
 }));
 
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/events",
   useRouter: () => ({ push: state.push }),
   useSearchParams: () => new URLSearchParams("view=tasks&task=t1"),
 }));

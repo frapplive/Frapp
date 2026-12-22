@@ -308,7 +308,7 @@ export const config = {
     "/dashboard/:path*",
     {
       source:
-        "/((?:members|events|documents|backwork|chat|billing|profile|settings|ask|meetings|messages|rush|photos|whats-new|chapters|gallery)(?:/.*)?)",
+        "/((?:members|events|documents|backwork|chat|billing|profile|settings|ask|new|meetings|messages|rush|photos|whats-new|chapters|gallery)(?:/.*)?)",
       missing: [{ type: "header", key: "next-router-prefetch" }],
     },
   ],
