@@ -106,7 +106,7 @@ let nextPhoto = 0;
  * The field's photos (#8327). Each app picks a photo its own way and hands
  * its upload here, so both fields keep the same chips and the same rule for
  * Send: it waits while one is still going up, and while one failed, until
- * its X takes it off.
+ * its X takes it off or another try gets it up.
  */
 export function useAskPhotos() {
   const [chips, setChips] = useState<readonly AskPhotoChip[]>([]);

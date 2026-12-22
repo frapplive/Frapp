@@ -46,7 +46,8 @@ import { Button } from "../ui/button";
 import { Header, TitleMark } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { useLastFailure } from "@repo/hooks/toast-store";
+import { toast, toastStore } from "../ui/toast";
 import {
   ChannelMissing,
   ConversationFrame,
@@ -215,14 +216,16 @@ function Thread({
   );
 
   // A reply that didn't send stays as a row with Retry; the toast says why.
-  const notSent = useCallback((error: string | null) => {
-    if (error)
-      toast({
-        tone: "error",
-        line: `${SIDE_PANE_WORDS.replyNotSent} ${error}`,
-        track: "thread-screen: reply not sent",
-      });
-  }, []);
+  // It goes once a reply does.
+  const sayNotSent = useLastFailure(
+    toastStore,
+    "thread-screen: reply not sent",
+  );
+  const notSent = useCallback(
+    (error: string | null) =>
+      sayNotSent(error && `${SIDE_PANE_WORDS.replyNotSent} ${error}`),
+    [sayNotSent],
+  );
 
   const people = useRowPeople({
     channelId,

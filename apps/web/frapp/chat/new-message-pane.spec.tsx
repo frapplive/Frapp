@@ -86,11 +86,11 @@ vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: page.offline }),
 }));
 vi.mock("./emoji-picker", () => ({ EmojiPicker: () => null }));
-const toasts = vi.hoisted(() => ({
-  toast: vi.fn(),
-  useErrorToast: () => undefined,
+const toasts = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("../ui/toast", () => ({
+  toast: toasts.toast,
+  toastStore: { show: toasts.toast, revise: vi.fn(), dismiss: vi.fn() },
 }));
-vi.mock("../ui/toast", () => toasts);
 
 const DM_SAM: ChatChannel = {
   id: "dm-sam",

@@ -31,6 +31,7 @@ import {
   ASK_POST_COPY,
   COMPOSER_CARD_WORDS,
   COMPOSER_WORDS,
+  CONTROL_WORDS,
   CREATE_CARD_WORDS,
   GIF_PICKER_WORDS,
   TOAST_RETRY_WORD,
@@ -648,6 +649,33 @@ describe("photos waiting in the box", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
 
+  it("says one that failed after the member moved on, and not again on coming back", async () => {
+    let refuse: (error: Error) => void = () => undefined;
+    hooks.mint.mockImplementation(
+      () => new Promise((_, reject) => (refuse = reject)),
+    );
+    render(<Toaster />);
+    const { unmount } = render(<Harness />);
+    fireEvent.change(fileInput(), { target: { files: [photo()] } });
+    await waitFor(() => expect(hooks.mint).toHaveBeenCalled());
+    unmount();
+    await act(async () => refuse(new Error("Failed to fetch")));
+    await waitFor(() =>
+      expect(toasted()).toContain(COMPOSER_WORDS.uploadsFailed(1)),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: CONTROL_WORDS.dismiss }),
+    );
+    render(<Harness />);
+    expect(toasted()).toBe("");
+    // The tile still says it.
+    expect(
+      screen.getByRole("button", {
+        name: COMPOSER_WORDS.retryUpload("beach.png"),
+      }),
+    ).toBeVisible();
+  });
+
   it("tells a photo refused for good, with no Try again", async () => {
     hooks.mint.mockRejectedValue({
       statusCode: 403,
@@ -659,9 +687,7 @@ describe("photos waiting in the box", () => {
     await waitFor(() =>
       expect(toasted()).toContain(COMPOSER_WORDS.uploadsFailed(1)),
     );
-    expect(
-      screen.queryByRole("button", { name: TOAST_RETRY_WORD }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: TOAST_RETRY_WORD })).toBeNull();
   });
 
   it("stages a picked .mov with its poster, 0:42 length chip, progress ring, and Send waiting until uploaded", async () => {
@@ -1451,6 +1477,39 @@ describe("a GIF waiting in the box", () => {
   });
 });
 
+describe("an edit that didn't save (#8544)", () => {
+  it("stays open, says so with Try again, and gives the box back the cursor", async () => {
+    const onSaveEdit = vi
+      .fn(() => Promise.resolve())
+      .mockRejectedValueOnce({ statusCode: 503 });
+    const onCancelTarget = vi.fn();
+    render(<Toaster />);
+    render(
+      <Composer
+        placeholder="Message # general"
+        draft=""
+        onDraftChange={() => undefined}
+        target={composerStateTarget("edit")}
+        onCancelTarget={onCancelTarget}
+        onSaveEdit={onSaveEdit}
+        onTyping={() => undefined}
+        onSend={vi.fn()}
+      />,
+    );
+    const user = userEvent.setup();
+    const box = screen.getByRole("textbox");
+    await user.type(box, " now{Enter}");
+    await waitFor(() =>
+      expect(toasted()).toContain(COMPOSER_WORDS.editNotSaved),
+    );
+    expect(onCancelTarget).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: TOAST_RETRY_WORD }));
+    await waitFor(() => expect(onCancelTarget).toHaveBeenCalledOnce());
+    expect(onSaveEdit).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(box).toHaveFocus());
+  });
+});
+
 describe("a waiting card's foot and its failed Send (#8279)", () => {
   const drawCard = (
     onSend: () => Promise<void>,
@@ -1504,9 +1563,7 @@ describe("a waiting card's foot and its failed Send (#8279)", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: COMPOSER_WORDS.send }));
     await screen.findByText(/You can't post in this channel\./);
-    expect(
-      screen.queryByRole("button", { name: TOAST_RETRY_WORD }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: TOAST_RETRY_WORD })).toBeNull();
     // The card's own X is what takes it off.
     await user.click(
       screen.getByRole("button", { name: COMPOSER_CARD_WORDS.remove("poll") }),

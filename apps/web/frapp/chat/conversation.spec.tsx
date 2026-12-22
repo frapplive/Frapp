@@ -629,6 +629,11 @@ vi.mock("./read-cursor", () => ({
 }));
 vi.mock("../ui/toast", () => ({
   toast: (said: unknown) => page.toast(said),
+  toastStore: {
+    show: (said: unknown) => page.toast(said),
+    revise: () => undefined,
+    dismiss: () => undefined,
+  },
 }));
 vi.mock("./report-dialog", () => ({ ReportDialog: () => null }));
 vi.mock("./composer-mentions", () => ({

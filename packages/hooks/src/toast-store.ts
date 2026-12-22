@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
+import { TOAST_RETRY_WORD } from "@repo/validation";
 
 /**
  * What a toast is on both apps, and the rules both keep: which one shows,
@@ -20,7 +21,7 @@ export type ToastMessage = {
   /**
    * An action that failed (#8544): the problem symbol, the line, Try again
    * where trying again can work, and an X. It stays until it is acted on or
-   * closed, its caller takes it down (`useErrorToast`), or the second move
+   * closed, its caller takes it down (`useFailureToast`), or the second move
    * to another screen.
    */
   tone?: "error";
@@ -80,12 +81,14 @@ export function createToastStore() {
       changed();
       return shown.id;
     },
-    /** Changes the words of a toast still up, without showing it again. */
-    reword(id: number, line: string) {
-      if (error?.id === id && error.line !== line) error = { ...error, line };
-      else if (ordinary?.id === id && ordinary.line !== line) {
-        ordinary = { ...ordinary, line };
-      } else return;
+    /**
+     * Changes an error still up, its line or whether it offers its action,
+     * without showing or recording it again.
+     */
+    revise(id: number, to: Pick<ToastMessage, "line" | "action">) {
+      if (error?.id !== id) return;
+      if (error.line === to.line && !error.action === !to.action) return;
+      error = { ...error, line: to.line, action: to.action };
       changed();
     },
     /** Takes down one toast, or with no id every one. */
@@ -144,66 +147,95 @@ export function useSecondMoveDismiss(
   }, [waiting, path, dismiss]);
 }
 
-/** A failure a screen holds, said in an error toast while it lasts. */
+/** One app's toasts, for the pieces both apps say a failure with. */
+export type ErrorToasts = Pick<
+  ReturnType<typeof createToastStore>,
+  "show" | "revise" | "dismiss"
+>;
+
+/** A failure, as an error toast says it. */
 export type ToastedFailure = {
-  /**
-   * Changes when it is a new failure to say; the same one is said once. The
-   * failure's own object does, so one tried again that fails at once is new.
-   */
-  key: unknown;
   line: string;
   /** The name it is recorded under: its line is built at runtime. */
   track: string;
-  /** Tries it again, where that can work. */
+  /**
+   * Tries it again, where that can work now; without it there is no Try
+   * again. It may come and go while the toast is up (the phone goes offline).
+   */
   retry?: (() => void) | null;
 };
 
 /**
- * Says a failure in one error toast while it lasts: shown as it appears,
- * reworded in place as its line changes, and taken down when it clears or
- * its screen goes. One the member closed isn't said again until its `key`
- * changes. Try again runs the newest `retry`, so it sends what is on screen
- * now. Each app's `useErrorToast` is this over its own store.
+ * One failure's error toast: said once, revised in place as its words or its
+ * Try again change, and taken down when it clears. Closed by the member, it
+ * stays closed until it is said anew. Try again runs the newest `retry`.
+ */
+export function createFailureVoice(toasts: ErrorToasts) {
+  let id: number | null = null;
+  let latest: ToastedFailure | null = null;
+  const messageOf = (failure: ToastedFailure): ToastMessage => ({
+    tone: "error",
+    line: failure.line,
+    track: failure.track,
+    ...(failure.retry
+      ? {
+          action: {
+            label: TOAST_RETRY_WORD,
+            track: "toast: try again",
+            onAction: () => latest?.retry?.(),
+          },
+        }
+      : {}),
+  });
+  const clear = () => {
+    if (id !== null) toasts.dismiss(id);
+    id = null;
+    latest = null;
+  };
+  /** Says it, or keeps what was already said up to date. */
+  const say = (failure: ToastedFailure) => {
+    latest = failure;
+    if (id === null) id = toasts.show(messageOf(failure));
+    else toasts.revise(id, messageOf(failure));
+  };
+  /** Says it again, though the same failure was said and closed. */
+  const sayAnew = (failure: ToastedFailure) => {
+    clear();
+    say(failure);
+  };
+  return { say, sayAnew, clear };
+}
+
+/**
+ * Says a failure a screen holds while it lasts, and takes it down when it
+ * clears or the screen goes. `key` is the failure's own object, so one tried
+ * again that fails at once is new, and is said again.
  */
 export function useFailureToast(
-  store: Pick<
-    ReturnType<typeof createToastStore>,
-    "show" | "reword" | "dismiss"
-  >,
-  retryWord: string,
-  failure: ToastedFailure | null,
+  toasts: ErrorToasts,
+  failure: (ToastedFailure & { key: unknown }) | null,
 ): void {
-  const latest = useRef(failure);
-  const id = useRef<number | null>(null);
-  useEffect(() => {
-    latest.current = failure;
-  });
+  const [voice] = useState(() => createFailureVoice(toasts));
   const key = failure ? failure.key : null;
-  const line = failure?.line ?? "";
+  useEffect(() => voice.clear, [voice, key]);
   useEffect(() => {
-    const said = latest.current;
-    if (key === null || !said) return;
-    const shown = store.show({
-      tone: "error",
-      line: said.line,
-      track: said.track,
-      ...(said.retry
-        ? {
-            action: {
-              label: retryWord,
-              track: "toast: try again",
-              onAction: () => latest.current?.retry?.(),
-            },
-          }
-        : {}),
-    });
-    id.current = shown;
-    return () => {
-      id.current = null;
-      store.dismiss(shown);
-    };
-  }, [store, retryWord, key]);
-  useEffect(() => {
-    if (id.current !== null) store.reword(id.current, line);
-  }, [store, line]);
+    if (failure) voice.say(failure);
+  });
+}
+
+/**
+ * Says how the last of something a screen sends went (a reply, a GIF, a new
+ * conversation): a line where it failed, or `null` as it is tried again or
+ * goes through, which takes the last failure down. It outlives the screen,
+ * for a failure that lands after the member has left.
+ */
+export function useLastFailure(
+  toasts: ErrorToasts,
+  track: string,
+): (line: string | null) => void {
+  const [voice] = useState(() => createFailureVoice(toasts));
+  return useCallback(
+    (line) => (line ? voice.sayAnew({ line, track }) : voice.clear()),
+    [voice, track],
+  );
 }

@@ -1,19 +1,17 @@
 "use client";
 
 import * as RadixToast from "@radix-ui/react-toast";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import {
   createToastStore,
-  useFailureToast,
+  type ErrorToasts,
   useSecondMoveDismiss,
-  type ToastedFailure,
   type ToastMessage,
 } from "@repo/hooks/toast-store";
 import { timing } from "@repo/theme/tokens";
 import {
   CONTROL_WORDS,
-  TOAST_RETRY_WORD,
   TOAST_UNDO_WORD,
   toastSpokenLine,
 } from "@repo/validation";
@@ -37,7 +35,7 @@ import { isTextEntry } from "./text-entry";
  * An action that failed is an error toast (`tone: "error"`, #8544), as the
  * phone's: the problem symbol in the bad colour, what failed and why, Try
  * again where that can work, and an X. It stays until answered, until its
- * caller takes it down (`useErrorToast`), or until the second move to
+ * caller takes it down (`toastStore`, `useFailureToast`), or until the second move to
  * another page; an ordinary toast only covers it for its five seconds. It
  * stands at the top, under the page's header.
  *
@@ -51,6 +49,16 @@ import { isTextEntry } from "./text-entry";
  * the box's own undo.
  */
 const store = createToastStore();
+
+/** This app's toasts, for the shared pieces that say a failure. */
+export const toastStore: ErrorToasts = {
+  ...store,
+  // As any newer toast: Ctrl+Z reaches no Undo this one replaced.
+  show(message) {
+    lastUndo = null;
+    return store.show(message);
+  },
+};
 
 /** How long Ctrl+Z still reaches the newest Undo. */
 export const UNDO_KEY_MS = timing.undoKey;
@@ -84,14 +92,6 @@ export function toast(message: ToastMessage): number {
  */
 export function dismissToast(id?: number): void {
   store.dismiss(id);
-}
-
-/**
- * Says a failure in one error toast while it lasts (`useFailureToast`): a
- * photo that didn't upload, an edit that didn't save.
- */
-export function useErrorToast(failure: ToastedFailure | null): void {
-  useFailureToast(store, TOAST_RETRY_WORD, failure);
 }
 
 /**
@@ -164,8 +164,26 @@ export function Toaster() {
     return () => window.removeEventListener("keydown", onUndoKey);
   }, []);
   const waits = error || shown?.lasting === true;
+  // Where the member was before the toast took the focus (the message box,
+  // mid-sentence): answering it puts them back, unless the action moved on.
+  const before = useRef<Element | null>(null);
+  const answer = (id: number, press: "action" | "dismiss") => {
+    const back = before.current;
+    before.current = null;
+    store.press(id, press);
+    setTimeout(() => {
+      const nowhere = document.activeElement === document.body;
+      if (nowhere && back instanceof HTMLElement && back.isConnected) {
+        back.focus();
+      }
+    });
+  };
   return (
     <RadixToast.Provider
+      // One of its own per toast: Radix holds a toast's clock while it is
+      // hovered or focused, and one answered then would leave the next one's
+      // held for good.
+      key={shown?.id ?? "none"}
       duration={timing.toast}
       swipeDirection={error ? "up" : "down"}
     >
@@ -175,6 +193,16 @@ export function Toaster() {
           duration={waits ? Infinity : undefined}
           onOpenChange={(open) => {
             if (!open) store.dismiss(shown.id);
+          }}
+          onPointerDownCapture={(event) => {
+            const at = document.activeElement;
+            if (!event.currentTarget.contains(at)) before.current = at;
+          }}
+          onFocusCapture={(event) => {
+            const from = event.relatedTarget;
+            if (from && !event.currentTarget.contains(from)) {
+              before.current = from;
+            }
           }}
           className="fr:pointer-events-auto fr:flex fr:max-w-toast fr:items-center fr:gap-4 fr:rounded-group fr:border fr:border-lift-on-page-edge fr:bg-lift-on-page fr:py-2.5 fr:pr-3 fr:pl-4 fr:font-sans fr:text-label fr:font-medium fr:text-text fr:shadow-lift-on-page fr:transition-opacity fr:duration-standard fr:starting:opacity-hidden fr:motion-reduce:transition-none"
         >
@@ -199,7 +227,7 @@ export function Toaster() {
               altText={toastSpokenLine(shown.line, shown.action.label)}
               onClick={() => {
                 const { onAction } = shown.action!;
-                store.press(shown.id, "action");
+                answer(shown.id, "action");
                 onAction();
               }}
               className={cn(
@@ -215,7 +243,7 @@ export function Toaster() {
               <IconButton
                 label={CONTROL_WORDS.dismiss}
                 size="small"
-                onClick={() => store.press(shown.id, "dismiss")}
+                onClick={() => answer(shown.id, "dismiss")}
               >
                 <S.close aria-hidden="true" />
               </IconButton>

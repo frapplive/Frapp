@@ -11,17 +11,10 @@ import Animated, { FadeInUp, FadeOutUp } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   createToastStore,
-  useFailureToast,
   useSecondMoveDismiss,
-  type ToastedFailure,
   type ToastMessage,
 } from "@repo/hooks/toast-store";
-import {
-  CONTROL_WORDS,
-  TOAST_RETRY_WORD,
-  toastLine,
-  toastSpokenLine,
-} from "@repo/validation";
+import { CONTROL_WORDS, toastLine, toastSpokenLine } from "@repo/validation";
 import { color, lifted, motion, radius, size, space, text } from "../theme";
 import { IconButton } from "./button";
 import { Layer } from "./layer";
@@ -43,7 +36,7 @@ import { Symbol } from "./symbol";
  * An action that failed is an error toast (`tone: "error"`, #8544): the
  * problem symbol in the bad colour, what failed and why, Try again where
  * that can work, and an X. It stays until answered, or until its caller
- * takes it down (`useErrorToast`); an ordinary toast only covers it for its
+ * takes it down (`toastStore`, `useFailureToast`); an ordinary toast only covers it for its
  * five seconds. It stands under the header, so Back stays in reach. A screen that couldn't load is an error card instead, and a
  * field's check stays beside its field.
  *
@@ -63,7 +56,9 @@ import { Symbol } from "./symbol";
  * somewhere unrelated (#6898), with no time limit to beat. A `lasting` one
  * stays through any number of moves.
  */
-const store = createToastStore();
+/** This app's toasts, for the shared pieces that say a failure. */
+export const toastStore = createToastStore();
+const store = toastStore;
 
 export { toastLine };
 
@@ -81,14 +76,6 @@ export function toast(message: ToastMessage): number {
  */
 export function dismissToast(id?: number): void {
   store.dismiss(id);
-}
-
-/**
- * Says a failure in one error toast while it lasts (`useFailureToast`): a
- * photo that didn't upload, an edit that didn't save.
- */
-export function useErrorToast(failure: ToastedFailure | null): void {
-  useFailureToast(store, TOAST_RETRY_WORD, failure);
 }
 
 const TOAST_MILLISECONDS = 5000;

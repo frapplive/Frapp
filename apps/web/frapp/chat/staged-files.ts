@@ -18,8 +18,9 @@ import {
   isAllowedUploadMime,
 } from "@repo/validation";
 import { failureReason, type FailureReason } from "@repo/hooks/action-failure";
+import { createUploadsVoice } from "@repo/hooks/composer-failures";
 import { uploadChatFile, uploadChatVideo } from "@/lib/chat/chat-upload";
-import { toast } from "../ui/toast";
+import { toast, toastStore } from "../ui/toast";
 import { prepareChatVideo, VideoRefusedError } from "./video-prepare";
 
 /**
@@ -74,6 +75,46 @@ function change(
   if (rows.length === 0) waiting.delete(channelId);
   else waiting.set(channelId, rows);
   for (const listener of listeners) listener();
+  voiceOf(channelId).sync({
+    failed: rows.flatMap((row) => (row.failed ? [row.failed] : [])),
+    uploading: rows.some(goingUp),
+    noun: failedNoun(rows),
+    retry: () => {
+      for (const row of rowsOf(channelId)) {
+        if (row.failed?.retry) tryAgain(channelId, row.key);
+      }
+    },
+  });
+}
+
+const goingUp = (row: StagedFile) => !row.attachment && !row.failed;
+
+/** What those that didn't upload are called: photos, or files once one isn't. */
+const failedNoun = (rows: readonly StagedFile[]): "photo" | "file" =>
+  rows.every((row) => !row.failed || row.contentType.startsWith("image/"))
+    ? "photo"
+    : "file";
+
+/*
+ * Each conversation's say about its failed uploads (#8544), outside React as
+ * its files are: one that fails after the member moved on is still said, and
+ * coming back doesn't say it twice.
+ */
+const voices = new Map<string, ReturnType<typeof createUploadsVoice>>();
+
+function voiceOf(scope: string) {
+  let voice = voices.get(scope);
+  if (!voice) voices.set(scope, (voice = createUploadsVoice(toastStore)));
+  return voice;
+}
+
+/** Tries a file that didn't upload again. */
+function tryAgain(scope: string, key: string): void {
+  const upload = uploads.get(key);
+  const row = rowsOf(scope).find((entry) => entry.key === key);
+  if (!upload || !row?.failed) return;
+  patch(scope, key, { failed: null, progress: 0 });
+  upload();
 }
 
 function subscribe(listener: () => void): () => void {
@@ -105,6 +146,8 @@ export function resetStagedFilesForTests(): void {
   for (const controller of controllers.values()) controller.abort();
   controllers.clear();
   uploads.clear();
+  for (const voice of voices.values()) voice.stop();
+  voices.clear();
 }
 
 function scopeKey(
@@ -122,7 +165,7 @@ function scopeKey(
  * `inspectUploadFile("document")`, while a video takes its own path with the
  * `video` kind and its own size limit. Removing one drops it from the message;
  * one still uploading is forgotten when it lands. One that didn't upload stays
- * to be tried again (`retry`), and the composer's error toast says so (#8544).
+ * to be tried again (`retry`), and an error toast says so (#8544).
  *
  * Passing `threadRootId` isolates staged thread files from the parent channel
  * and passes `for_thread: true` when minting signed upload URLs so read-only
@@ -369,14 +412,15 @@ export function useStagedFiles(
   /** Tries a file that didn't upload again. */
   const retry = useCallback(
     (key: string) => {
-      const upload = uploads.get(key);
-      const row = rowsOf(scope).find((entry) => entry.key === key);
-      if (!scope || !upload || !row?.failed) return;
-      patch(scope, key, { failed: null, progress: 0 });
-      upload();
+      if (scope) tryAgain(scope, key);
     },
     [scope],
   );
+
+  /** Says the ones that didn't upload again: a press on the Send they hold. */
+  const sayFailed = useCallback(() => {
+    if (scope) voiceOf(scope).again();
+  }, [scope]);
 
   /** Empties the row once a send has taken what was waiting. */
   const clear = useCallback(() => {
@@ -424,14 +468,16 @@ export function useStagedFiles(
 
   return {
     files,
-    uploading: files.some((row) => !row.attachment && !row.failed),
+    uploading: files.some(goingUp),
     /** Those that didn't upload, each still in the box to try again. */
-    failed: files.filter((row) => row.failed),
+    failed: files.filter((row) => row.failed).length,
+    failedNoun: failedNoun(files),
     /** What a send carries now: every file the bucket already has. */
     ready: files.flatMap((row) => (row.attachment ? [row.attachment] : [])),
     add,
     remove,
     retry,
+    sayFailed,
     clear,
     take,
     putBack,

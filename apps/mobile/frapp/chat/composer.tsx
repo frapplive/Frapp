@@ -30,11 +30,16 @@ import {
 } from "@repo/hooks/composer-send-later";
 import { useCleanDictation } from "@repo/hooks/use-ask-dictation";
 import {
+  cardFailure,
   editFailure,
   forwardFailure,
-  uploadsFailure,
   type ActionFailure,
 } from "@repo/hooks/action-failure";
+import {
+  useSendFailureToasts,
+  useUploadsVoice,
+  useWaitingFailure,
+} from "@repo/hooks/composer-failures";
 import { plusCreateRows } from "@repo/chat-core/plus-menu";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import {
@@ -83,7 +88,7 @@ import { COMPOSER_QUIET_INK } from "../ui/on-wash";
 import { SendButton } from "../ui/send-button";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { Face } from "../ui/face";
-import { toast, useErrorToast } from "../ui/toast";
+import { toast, toastStore } from "../ui/toast";
 import { type Box, openBeside } from "../ui/beside";
 import { WhenMenu, type WhenStep } from "../ui/when-menu";
 import { SEND_LATER_TIMES } from "./when-times";
@@ -113,7 +118,6 @@ import { WaitingGif } from "./composer-gif";
 import type { WaitingCardWarn } from "@repo/hooks/use-event-reach";
 import {
   composerCardKey,
-  composerCardFailure,
   composerCardThing,
 } from "@repo/chat-core/composer-card";
 import { type ComposerMentions, useMentionList } from "./use-mention-list";
@@ -380,14 +384,12 @@ export function Composer({
   // message a forward failed for doesn't inherit the forward's line.
   const targetKey = target ? composerTargetKey(target) : null;
   const [held, setHeld] = useState<{ of: string; line: string } | null>(null);
-  // Why the card, the forward or the edit waiting here didn't go, in an
-  // error toast (#8544) with Try again where that can work. It is about the
-  // one that was sent, so another in its place starts clean.
-  const waitingKey = cardWaiting ? composerCardKey(cardWaiting) : targetKey;
-  const [failed, setFailed] = useState<(ActionFailure & { of: string }) | null>(
-    null,
+  // Why the card, the forward or the edit waiting here didn't go, said in an
+  // error toast (#8544).
+  const waitingFailure = useWaitingFailure(
+    toastStore,
+    cardWaiting ? composerCardKey(cardWaiting) : targetKey,
   );
-  if (failed && failed.of !== waitingKey) setFailed(null);
   // A Send later on its way: Send and the plus wait for its answer, so the
   // photos it took can't go twice.
   const [scheduleOut, setScheduleOut] = useState(false);
@@ -414,20 +416,9 @@ export function Composer({
   // while one is on its way.
   const waitingId = useRef<string | null>(null);
   const waitingNow = targetKey;
-  const waitingKeyNow = useRef<string | null>(null);
   useEffect(() => {
     waitingId.current = waitingNow;
-    waitingKeyNow.current = waitingKey;
-  }, [waitingNow, waitingKey]);
-  // One given up, or left behind, while it was on its way is still said:
-  // with nothing here to try again.
-  const failedToSend = (of: string, failure: ActionFailure) => {
-    if (mounted.current && waitingKeyNow.current === of) {
-      setFailed({ ...failure, of });
-    } else {
-      toast({ tone: "error", line: failure.line, track: "composer: not sent" });
-    }
-  };
+  }, [waitingNow]);
   // While editing, the field holds the message being changed, each `+`
   // link shown as the label a pick writes (web's `recordTokensAsLabels`);
   // the draft waits underneath. Filled as a new edit opens, set while
@@ -581,9 +572,19 @@ export function Composer({
   // tile holds their place, and Send waits for them as for one going up.
   const picking = attach?.picking === true;
   const failedPhotos = staged.filter((photo) => photo.status === "failed");
-  // Presses on the Send they hold grey: each says them again.
-  const [askedAgain, setAskedAgain] = useState(0);
-  if (failedPhotos.length === 0 && askedAgain > 0) setAskedAgain(0);
+  const sayFailedPhotos = useUploadsVoice(toastStore, {
+    failed: failedPhotos.map(({ reason, retry }) => ({
+      reason: reason ?? "",
+      retry,
+    })),
+    uploading: staged.some((photo) => photo.status === "uploading"),
+    noun: "photo",
+    retry: () => {
+      for (const photo of failedPhotos) {
+        if (photo.retry) attach?.retryPhoto(photo.key);
+      }
+    },
+  });
   // The forms' rows, by the shared model, as web's composer builds them.
   // Shown only where the model says the plus may add.
   const create = attach?.create ?? null;
@@ -688,7 +689,7 @@ export function Composer({
         setSaid(model.send.why);
         return;
       case "failed":
-        setAskedAgain((count) => count + 1);
+        sayFailedPhotos();
         return;
       case "send":
         break;
@@ -716,7 +717,7 @@ export function Composer({
         return;
       }
       setHeld(null);
-      setFailed(null);
+      waitingFailure.clear();
       setSending("edit");
       void onSaveEdit(id, body, list.picksFor(shown), list.rolePicksFor(shown))
         .then(() => {
@@ -725,7 +726,9 @@ export function Composer({
           if (waitingId.current === of) onCancelTarget?.();
         })
         // Still open, with why it didn't save.
-        .catch((error: unknown) => failedToSend(of, editFailure(error)))
+        .catch((error: unknown) =>
+          waitingFailure.report(of, editFailure(error)),
+        )
         .finally(() => setSending(null));
       return;
     }
@@ -812,7 +815,7 @@ export function Composer({
       }
       setHeld(null);
       setSaid(null);
-      setFailed(null);
+      waitingFailure.clear();
       setSending("forward");
       void card
         .onSend(note, list.picksFor(shown))
@@ -824,9 +827,9 @@ export function Composer({
         })
         // Both stay, with why, and nothing was made (#8187).
         .catch((error: unknown) =>
-          failedToSend(
+          waitingFailure.report(
             composerCardKey(cardWaiting),
-            composerCardFailure(error),
+            cardFailure(error),
           ),
         )
         .finally(() => setSending(null));
@@ -847,7 +850,7 @@ export function Composer({
         return;
       }
       setHeld(null);
-      setFailed(null);
+      waitingFailure.clear();
       setSending("forward");
       void onForward(id, note, list.picksFor(shown))
         .then(() => {
@@ -859,7 +862,9 @@ export function Composer({
           if (waitingId.current === of) onCancelTarget?.();
         })
         // Still waiting, with why it didn't go.
-        .catch((error: unknown) => failedToSend(of, forwardFailure(error)))
+        .catch((error: unknown) =>
+          waitingFailure.report(of, forwardFailure(error)),
+        )
         .finally(() => setSending(null));
       return;
     }
@@ -875,51 +880,13 @@ export function Composer({
     list.clearPicks();
   };
 
-  // What failed here, each in an error toast while it lasts (#8544). Try
-  // again is a press on Send as it stands, so words written since go too.
-  useErrorToast(
-    error && {
-      key: error,
-      line: error.line,
-      track: "composer: not queued",
-      retry: error.retry ? send : null,
-    },
-  );
-  useErrorToast(
-    failed && {
-      key: failed,
-      line: failed.line,
-      track: "composer: not sent",
-      retry: failed.retry ? send : null,
-    },
-  );
-  // Photos are said once the last of the pick has landed or failed, never
-  // once each, and again on a press on the grey Send they hold.
-  const photosFailed =
-    failedPhotos.length > 0 &&
-    (askedAgain > 0 || !staged.some((photo) => photo.status === "uploading"))
-      ? uploadsFailure(
-          failedPhotos.map(({ reason, retry }) => ({
-            reason: reason ?? "",
-            retry,
-          })),
-          "photo",
-        )
-      : null;
-  useErrorToast(
-    photosFailed && {
-      key: `photos:${askedAgain}`,
-      line: photosFailed.line,
-      track: "composer: photos failed",
-      retry: photosFailed.retry
-        ? () => {
-            for (const photo of failedPhotos) {
-              if (photo.retry) attach?.retryPhoto(photo.key);
-            }
-          }
-        : null,
-    },
-  );
+  useSendFailureToasts(toastStore, {
+    failed: waitingFailure.failed,
+    queued: error,
+    send,
+    ready: model.send.press === "send",
+    message: target === null || target.kind === "reply",
+  });
 
   // Send later, for a new message or a reply once there is something to
   // send: never an edit, a forward, a card or an answer to post.

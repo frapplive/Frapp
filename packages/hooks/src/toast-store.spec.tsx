@@ -1,9 +1,10 @@
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { TOAST_RETRY_WORD } from "@repo/validation";
 import {
   createToastStore,
   useFailureToast,
-  type ToastedFailure,
+  useLastFailure,
 } from "./toast-store";
 
 const sent = vi.hoisted(() => vi.fn());
@@ -50,26 +51,32 @@ describe("the toast store", () => {
 });
 
 describe("a failure said while it lasts", () => {
-  const failureOf = (over: Partial<ToastedFailure> = {}): ToastedFailure => ({
+  type Failure = NonNullable<Parameters<typeof useFailureToast>[1]>;
+  const failureOf = (over: Partial<Failure> = {}): Failure => ({
     key: "a",
-    line: "2 photos didn't upload",
-    track: "photos",
+    line: "Couldn't save your edit",
+    track: "edit",
     ...over,
   });
-  const draw = (first: ToastedFailure | null) => {
+  const draw = (first: Failure | null) => {
     const store = createToastStore();
     const view = renderHook(
-      ({ failure }: { failure: ToastedFailure | null }) =>
-        useFailureToast(store, "Try again", failure),
+      ({ failure }: { failure: Failure | null }) =>
+        useFailureToast(store, failure),
       { initialProps: { failure: first } },
     );
     return { store, view };
   };
 
-  it("is said once, reworded in place, and gone when it clears", () => {
+  it("is said once, revised in place, and gone when it clears", () => {
     const { store, view } = draw(failureOf());
-    view.rerender({ failure: failureOf({ line: "A photo didn't upload" }) });
-    expect(store.current()?.line).toBe("A photo didn't upload");
+    expect(store.current()?.action).toBeUndefined();
+    // Trying again became possible: Try again comes to the same toast.
+    view.rerender({ failure: failureOf({ line: "Why", retry: vi.fn() }) });
+    expect(store.current()?.line).toBe("Why");
+    expect(store.current()?.action?.label).toBe(TOAST_RETRY_WORD);
+    view.rerender({ failure: failureOf({ line: "Why", retry: null }) });
+    expect(store.current()?.action).toBeUndefined();
     expect(sent).toHaveBeenCalledOnce();
     view.rerender({ failure: null });
     expect(store.current()).toBeNull();
@@ -78,7 +85,7 @@ describe("a failure said while it lasts", () => {
   it("isn't said again once closed, until it is a new failure", () => {
     const { store, view } = draw(failureOf());
     store.press(store.current()!.id, "dismiss");
-    view.rerender({ failure: failureOf({ line: "A photo didn't upload" }) });
+    view.rerender({ failure: failureOf({ line: "Why" }) });
     expect(store.current()).toBeNull();
     view.rerender({ failure: failureOf({ key: "b" }) });
     expect(store.current()).not.toBeNull();
@@ -94,5 +101,17 @@ describe("a failure said while it lasts", () => {
     expect(old).not.toHaveBeenCalled();
     view.unmount();
     expect(store.current()).toBeNull();
+  });
+
+  it("the last send's failure goes once one goes through, and outlives its screen", () => {
+    const store = createToastStore();
+    const view = renderHook(() => useLastFailure(store, "reply"));
+    view.result.current("Your reply didn't send");
+    expect(store.current()?.tone).toBe("error");
+    view.result.current(null);
+    expect(store.current()).toBeNull();
+    view.result.current("Your reply didn't send");
+    view.unmount();
+    expect(store.current()).not.toBeNull();
   });
 });

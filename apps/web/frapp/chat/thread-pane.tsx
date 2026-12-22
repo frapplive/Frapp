@@ -48,7 +48,8 @@ import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { scrollWithin } from "../ui/scroll-within";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { useLastFailure } from "@repo/hooks/toast-store";
+import { toast, toastStore } from "../ui/toast";
 import { threadTitle } from "@repo/hooks/chat-row-facts";
 import { useComposerSendLater } from "@repo/hooks/use-scheduled-messages";
 import { S } from "../ui/symbol";
@@ -296,14 +297,13 @@ export function ThreadPane({
   const { isOffline } = useNetwork();
   const sendLater = useComposerSendLater(channelId, isOffline, rootId);
   // A reply that didn't send stays as a row with Retry; the toast says why.
-  const notSent = useCallback((error: string | null) => {
-    if (error)
-      toast({
-        tone: "error",
-        line: `${SIDE_PANE_WORDS.replyNotSent} ${error}`,
-        track: "thread-pane: reply not sent",
-      });
-  }, []);
+  // It goes once a reply does.
+  const sayNotSent = useLastFailure(toastStore, "thread-pane: reply not sent");
+  const notSent = useCallback(
+    (error: string | null) =>
+      sayNotSent(error && `${SIDE_PANE_WORDS.replyNotSent} ${error}`),
+    [sayNotSent],
+  );
   const {
     authorOf,
     nameOf,

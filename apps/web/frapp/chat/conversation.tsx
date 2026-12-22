@@ -155,7 +155,8 @@ import { PaneHeader } from "../ui/pane-header";
 import { copyText as copyWords } from "../ui/copy";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { ConversationSkeleton } from "./conversation-skeleton";
-import { toast } from "../ui/toast";
+import { useLastFailure } from "@repo/hooks/toast-store";
+import { toast, toastStore } from "../ui/toast";
 import { toastLine } from "../root/toast-bridge";
 import { MakeAlbumDialog } from "./album-offer";
 import { useChapterModules } from "./chapter-modules";
@@ -586,6 +587,8 @@ export function Conversation({
       chat.setDraftPicks(NO_DRAFT_PICKS);
     },
   });
+  // Why the last send couldn't be queued, until one goes.
+  const sayNotSent = useLastFailure(toastStore, "conversation: not sent");
   // Files dropped anywhere on the conversation join the message (3b).
   const pane = useRef<HTMLElement | null>(null);
   // A file dropped where nothing takes it (the thread beside, a read-only
@@ -1888,9 +1891,8 @@ export function Conversation({
               setTarget(null);
               void chat
                 .send(text, { replyToId, attachments, mentionPicks, rolePicks })
-                .catch((error: unknown) =>
-                  toast({ tone: "error", line: errorCopy(error) }),
-                );
+                .then(() => sayNotSent(null))
+                .catch((error: unknown) => sayNotSent(errorCopy(error)));
             }}
             uploadTo={channelId}
             dropZone={pane}
@@ -1901,9 +1903,8 @@ export function Conversation({
               if (replyToId) setTarget(null);
               void chat
                 .sendGif(gif, { replyToId })
-                .catch((error: unknown) =>
-                  toast({ tone: "error", line: errorCopy(error) }),
-                );
+                .then(() => sayNotSent(null))
+                .catch((error: unknown) => sayNotSent(errorCopy(error)));
             }}
             onSaveEdit={(messageId, text, mentionPicks, rolePicks) =>
               chat.edit(messageId, text, null, mentionPicks, rolePicks)

@@ -2,6 +2,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { responseStatusOf, statusOf } from "@repo/api-sdk";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import type { CaptureDate } from "@repo/validation";
 import { describeChatPhoto } from "./photo-preview";
@@ -581,7 +582,9 @@ export type CameraRefusal =
  * its own Retake and Use Photo, on iOS and on Android's camera apps, so what
  * comes back is a shot the member already chose to use.
  */
-async function launchCamera(cropSquare = false): Promise<
+async function launchCamera(
+  cropSquare = false,
+): Promise<
   | { status: "cancelled" }
   | CameraRefusal
   | { status: "picked"; asset: LibraryAsset }
@@ -1192,7 +1195,14 @@ export async function uploadChatPhoto(
     onProgress,
   );
   if (result.status !== "uploaded") {
-    return { status: "refused", ...failureReason(result.cause) };
+    const { reason, retry } = failureReason(result.cause);
+    // The phone's own uploader fails in the system's words, with no status:
+    // a dropped connection, which another try can get past.
+    const unanswered =
+      result.cause instanceof Error &&
+      statusOf(result.cause) === undefined &&
+      responseStatusOf(result.cause) === undefined;
+    return { status: "refused", reason, retry: retry || unanswered };
   }
   return {
     status: "attached",

@@ -198,12 +198,23 @@ vi.mock("@/lib/chat/attachment-upload", () => ({
     return { status: "cancelled" };
   },
 }));
-vi.mock("@/frapp/ui/toast", async () => ({
-  ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
-    "@/frapp/ui/toast",
-  )),
-  toast: (message: { line: string }) => state.toasts.push(message.line),
-}));
+vi.mock("@/frapp/ui/toast", async () => {
+  const actual =
+    await vi.importActual<typeof import("@/frapp/ui/toast")>(
+      "@/frapp/ui/toast",
+    );
+  return {
+    ...actual,
+    toast: (message: { line: string }) => state.toasts.push(message.line),
+    toastStore: {
+      ...actual.toastStore,
+      show: (message: Parameters<typeof actual.toastStore.show>[0]) => {
+        state.toasts.push(message.line);
+        return actual.toastStore.show(message);
+      },
+    },
+  };
+});
 
 import {
   ASK_COPY,
@@ -272,6 +283,7 @@ function photo(
 // Each test starts with a phone that can dictate, idle, and no camera shot.
 beforeEach(() => {
   dismissToast();
+  state.toasts = [];
   Object.assign(state.dictation, {
     available: true,
     phase: "idle",
@@ -1488,7 +1500,7 @@ describe("a reply or an edit waiting above the field on the phone", () => {
 
   it("stays open with why when the save is refused", async () => {
     const onSaveEdit = vi.fn(async () => {
-      throw new Error("refused");
+      throw Object.assign(new Error("down"), { statusCode: 503 });
     });
     const onCancelTarget = vi.fn();
     await draw({ target: EDIT, onSaveEdit, onCancelTarget });
@@ -1529,9 +1541,8 @@ describe("a reply or an edit waiting above the field on the phone", () => {
     await type("Count me out");
     await press(COMPOSER_WORDS.saveEdit);
     await draw({ target: null });
-    state.toasts = [];
     await act(async () => refuse());
-    expect(state.toasts).toEqual([COMPOSER_WORDS.editNotSaved]);
+    expect(said()).toContain(COMPOSER_WORDS.editNotSaved);
   });
 
   it("shows a linked task as its label, and saves it as its token", async () => {

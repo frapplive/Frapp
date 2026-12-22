@@ -13,6 +13,13 @@ import * as Haptics from "expo-haptics";
 import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { usePathname } from "expo-router";
 
+const ui = vi.hoisted(() => ({ sent: vi.fn() }));
+vi.mock("@repo/observability/identified-posthog", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@repo/observability/identified-posthog")
+  >()),
+  captureUiEvent: ui.sent,
+}));
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
@@ -1545,19 +1552,30 @@ describe("a toast", () => {
         vi.advanceTimersByTime(60_000);
       });
       expect(texts()).toEqual(["Couldn't save your edit", TOAST_RETRY_WORD]);
-      expect(tree!.root.findAllByProps({ name: "problem" })).not.toHaveLength(0);
+      expect(tree!.root.findAllByProps({ name: "problem" })).not.toHaveLength(
+        0,
+      );
       expect(pressables(CONTROL_WORDS.dismiss)).toHaveLength(1);
       // Under the header, so Back stays in reach while it does.
       expect(
         flat(tree!.root.findByProps({ testID: "toast" }).props.style).top,
       ).toBeGreaterThan(size.touch);
+      ui.sent.mockClear();
       act(() => pressable(TOAST_RETRY_WORD).props.onPress());
+      expect(ui.sent).toHaveBeenLastCalledWith(
+        "toast-pressed",
+        expect.objectContaining({ tone: "error", press: "action" }),
+      );
       expect(again).toHaveBeenCalledOnce();
       expect(texts()).toEqual([]);
       act(() => {
         toast(failed(again));
       });
       act(() => pressable(CONTROL_WORDS.dismiss).props.onPress());
+      expect(ui.sent).toHaveBeenLastCalledWith(
+        "toast-pressed",
+        expect.objectContaining({ tone: "error", press: "dismiss" }),
+      );
       expect(texts()).toEqual([]);
       expect(again).toHaveBeenCalledOnce();
     });
@@ -1620,8 +1638,8 @@ describe("a toast", () => {
       await withScreenReader();
       const undo = vi.fn();
       act(() => {
-      toast(deleted(undo));
-    });
+        toast(deleted(undo));
+      });
       act(() => {
         vi.advanceTimersByTime(30_000);
       });
@@ -1635,13 +1653,13 @@ describe("a toast", () => {
       await withScreenReader();
       const undo = vi.fn();
       act(() => {
-      toast(deleted(undo));
-    });
+        toast(deleted(undo));
+      });
       act(() => pressable(CONTROL_WORDS.dismiss).props.onPress());
       expect(texts()).toEqual([]);
       act(() => {
-      toast(deleted(undo));
-    });
+        toast(deleted(undo));
+      });
       act(() =>
         tree!.root
           .findByProps({ testID: "toast" })
@@ -1655,8 +1673,8 @@ describe("a toast", () => {
       Platform.OS = "android";
       await withScreenReader();
       await act(async () => {
-      toast(deleted());
-    });
+        toast(deleted());
+      });
       act(() => {
         vi.advanceTimersByTime(30_000);
       });
@@ -1670,8 +1688,8 @@ describe("a toast", () => {
     it("one with no action still leaves after five seconds, with no Dismiss", async () => {
       await withScreenReader();
       act(() => {
-      toast({ line: "Moved to Minutes" });
-    });
+        toast({ line: "Moved to Minutes" });
+      });
       expect(pressables(CONTROL_WORDS.dismiss)).toHaveLength(0);
       act(() => {
         vi.advanceTimersByTime(5100);
@@ -1976,9 +1994,9 @@ describe("a tap outside a dialog", () => {
     expect(Keyboard.dismiss).toHaveBeenCalled();
     act(() => close().props.onPress());
     expect(onClose).not.toHaveBeenCalled();
-    vi.mocked(Keyboard.addListener).mockImplementation(
-      (() => ({ remove: vi.fn() })) as unknown as typeof Keyboard.addListener,
-    );
+    vi.mocked(Keyboard.addListener).mockImplementation((() => ({
+      remove: vi.fn(),
+    })) as unknown as typeof Keyboard.addListener);
   });
 
   it("closes a choice that holds no field, its safe answer (the series question)", async () => {
@@ -2331,12 +2349,7 @@ describe("the overlay kit's lift", () => {
         <Sheet open onClose={vi.fn()} title="Sort by">
           <Text>Newest</Text>
         </Sheet>
-        <Dialog
-          open
-          title="Delete this?"
-          actions={null}
-          onClose={vi.fn()}
-        />
+        <Dialog open title="Delete this?" actions={null} onClose={vi.fn()} />
       </>,
     );
     const styles = modal();

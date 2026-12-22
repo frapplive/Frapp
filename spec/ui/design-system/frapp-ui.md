@@ -493,7 +493,7 @@ On both apps a `lasting` one stays until its Dismiss is pressed, and shows that 
 An action that failed (a send, a save, an upload) is an **error toast** (`tone: "error"`, [#8544](https://github.com/frapplive/Frapp/issues/8544), Paul, 2026-12-21): the same surface, the problem symbol in the bad colour, one line saying what failed and why, `Try again` only where trying again can work, and an X.
 It stays until it is acted on or closed, until the failure clears by itself, or until the second move to another screen; an ordinary toast only covers it, and it comes back when that one leaves.
 It stands at the top under the header on both apps, since one that stays would otherwise cover the message box it is about (web's foot) or Back and the title (the phone's top).
-A screen holds the failure and `useErrorToast` says it while it lasts, so a failure is said once: what is still on screen (a photo, a message) keeps its own mark and gets no line of its own.
+A screen holds the failure and `useFailureToast` (`@repo/hooks/toast-store`; the composer's through `composer-failures`) says it while it lasts, so a failure is said once: what is still on screen (a photo, a message) keeps its own mark and gets no line of its own.
 A field check stays beside its field, and a screen that couldn't load keeps its error card.
 The chat composer's failures are error toasts; the other screens' inline failure lines are moving to it.
 

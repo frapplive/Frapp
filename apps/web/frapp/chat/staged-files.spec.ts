@@ -44,6 +44,7 @@ vi.mock("./video-prepare", async (importOriginal) => ({
 
 vi.mock("../ui/toast", () => ({
   toast: mocks.toast,
+  toastStore: { show: mocks.toast, revise: vi.fn(), dismiss: vi.fn() },
 }));
 
 function makeFile(name: string, type: string, size: number): File {

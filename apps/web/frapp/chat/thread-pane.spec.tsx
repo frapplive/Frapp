@@ -77,6 +77,11 @@ const uploads = vi.hoisted(() => ({
 vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../ui/toast")>()),
   toast: (message: { line: string }) => toasts.lines.push(message.line),
+  toastStore: {
+    show: (message: { line: string }) => toasts.lines.push(message.line),
+    revise: () => undefined,
+    dismiss: () => undefined,
+  },
 }));
 // A poll card reads whether Polls is on; the thread's chapter has it on.
 const { taskLabelForStub, refreshTaskMentionsStub } = vi.hoisted(() => ({

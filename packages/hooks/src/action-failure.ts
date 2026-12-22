@@ -1,12 +1,15 @@
-import {
-  codeOf,
-  isRetryableFailure,
-  responseStatusOf,
-  statusOf,
-} from "@repo/api-sdk";
+import { codeOf, responseStatusOf, statusOf } from "@repo/api-sdk";
 import { definitiveRefusalMessage } from "@repo/chat-core/chat-client";
-import { COMPOSER_WORDS, toastLine, UNREACHED_COPY } from "@repo/validation";
 import {
+  COMPOSER_CARD_WORDS,
+  COMPOSER_WORDS,
+  OFFLINE_COPY,
+  STATUS_ERROR_COPY,
+  toastLine,
+  UNREACHED_COPY,
+} from "@repo/validation";
+import {
+  canTryAgain,
   errorCopy,
   MemberFacingError,
   SERVER_FAILURE_REASON,
@@ -17,7 +20,7 @@ import {
   FORWARD_UNAVAILABLE_BODY,
 } from "./forward-destinations";
 import { SignedUploadError } from "./put-signed-upload";
-import { isNetworkFailure } from "./resumable-upload";
+import { ResumableUploadError } from "./resumable-upload";
 
 /** What an error toast says of an action that failed (#8544). */
 export type ActionFailure = {
@@ -65,19 +68,30 @@ export function failureReason(error: unknown): FailureReason {
       ? error.cause
       : error,
   );
+  if (raw instanceof ResumableUploadError) {
+    if (raw.failure === "network")
+      return { reason: UNREACHED_COPY, retry: true };
+    return raw.failure === "too_large"
+      ? { reason: STATUS_ERROR_COPY[413]!, retry: false }
+      : { reason: "", retry: true };
+  }
+  const said =
+    definitiveRefusalMessage(raw) ??
+    errorCopy(raw, (statusOf(raw) ?? 0) >= 500 ? SERVER_FAILURE_REASON : "");
   return {
-    reason: isNetworkFailure(raw)
-      ? UNREACHED_COPY
-      : (definitiveRefusalMessage(raw) ??
-        errorCopy(
-          raw,
-          (statusOf(raw) ?? 0) >= 500 ? SERVER_FAILURE_REASON : "",
-        )),
-    retry:
-      raw instanceof SignedUploadError
-        ? raw.status !== 413
-        : isRetryableFailure(raw) || statusOf(raw) === 429,
+    reason: said === OFFLINE_COPY ? UNREACHED_COPY : said,
+    retry: canTryActionAgain(raw),
   };
+}
+
+/**
+ * `canTryAgain`, and the two it leaves out that a member's own press can
+ * still get through: the throttler's 429 once its minute is up, and an
+ * upload link that lapsed, since each try asks for a new one.
+ */
+function canTryActionAgain(raw: unknown): boolean {
+  if (raw instanceof SignedUploadError) return raw.status !== 413;
+  return canTryAgain(raw) || statusOf(raw) === 429;
 }
 
 /** An edit the server didn't take. */
@@ -95,6 +109,25 @@ export function forwardFailure(error: unknown): ActionFailure {
   if (status === 400) return { line: FORWARD_REFUSED_BODY, retry: false };
   const { reason, retry } = failureReason(error);
   return { line: toastLine(FORWARD_FAILED_TITLE, reason), retry };
+}
+
+/**
+ * A waiting card's Send that failed (#8187): the reason the write gave is
+ * the error's message, and the API's answer its `cause`
+ * (`composerCardSendError`). A refusal would be refused again (#8279); one
+ * with no answer to read may go through.
+ */
+export function cardFailure(error: unknown): ActionFailure {
+  const { message, cause } =
+    error instanceof Error ? error : { message: "", cause: undefined };
+  const reason = message.trim().replace(/\.$/, "");
+  return {
+    line: toastLine(
+      COMPOSER_CARD_WORDS.couldntSend,
+      reason ? `${reason}.` : "",
+    ),
+    retry: cause === undefined || canTryActionAgain(cause),
+  };
 }
 
 /**

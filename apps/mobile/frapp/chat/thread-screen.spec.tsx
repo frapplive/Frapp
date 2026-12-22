@@ -242,12 +242,23 @@ vi.mock("@repo/hooks", async () => {
 vi.mock("@repo/hooks/open-chat-transport", () => ({
   useReportOpenChatTransport: (status: unknown) => state.reported.push(status),
 }));
-vi.mock("@/frapp/ui/toast", async () => ({
-  ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
-    "@/frapp/ui/toast",
-  )),
-  toast: (message: { line: string }) => state.toasts.push(message.line),
-}));
+vi.mock("@/frapp/ui/toast", async () => {
+  const actual =
+    await vi.importActual<typeof import("@/frapp/ui/toast")>(
+      "@/frapp/ui/toast",
+    );
+  return {
+    ...actual,
+    toast: (message: { line: string }) => state.toasts.push(message.line),
+    toastStore: {
+      ...actual.toastStore,
+      show: (message: Parameters<typeof actual.toastStore.show>[0]) => {
+        state.toasts.push(message.line);
+        return actual.toastStore.show(message);
+      },
+    },
+  };
+});
 vi.mock("@/lib/chat/use-message-thread", () => ({
   useMessageThread: () => state.thread,
   useHeldChannelMessage: () => state.held,

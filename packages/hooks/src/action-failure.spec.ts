@@ -4,20 +4,35 @@ import {
   editMessage,
   type ChatActionContext,
 } from "@repo/chat-core/chat-client";
-import { COMPOSER_WORDS, UNREACHED_COPY } from "@repo/validation";
 import {
+  COMPOSER_CARD_WORDS,
+  COMPOSER_WORDS,
+  STATUS_ERROR_COPY,
+  UNREACHED_COPY,
+} from "@repo/validation";
+import { composerCardSendError } from "@repo/chat-core/composer-card";
+import {
+  cardFailure,
   editFailure,
   failureReason,
   forwardFailure,
   uploadsFailure,
 } from "./action-failure";
-import { MemberFacingError, SERVER_FAILURE_REASON } from "./error-copy";
+import {
+  errorCopy,
+  MemberFacingError,
+  SERVER_FAILURE_REASON,
+} from "./error-copy";
 import {
   FORWARD_FAILED_TITLE,
   FORWARD_REFUSED_BODY,
   FORWARD_UNAVAILABLE_BODY,
 } from "./forward-destinations";
-import { SignedUploadError } from "./put-signed-upload";
+import {
+  SignedUploadError,
+  SignedUploadTimeoutError,
+} from "./put-signed-upload";
+import { ResumableUploadError } from "./resumable-upload";
 
 const refusal = {
   statusCode: 403,
@@ -92,6 +107,60 @@ describe("why an action failed (#8544)", () => {
       line: `${FORWARD_FAILED_TITLE}. ${SERVER_FAILURE_REASON}`,
       retry: true,
     });
+  });
+
+  it("tells a dropped connection from a bug, and a timeout from both", () => {
+    const bug = new TypeError("Cannot read properties of undefined");
+    expect(failureReason(bug)).toEqual({ reason: "", retry: false });
+    const slow = failureReason(new SignedUploadTimeoutError(1));
+    expect(slow.reason).toBe(errorCopy(new SignedUploadTimeoutError(1)));
+    expect(slow.retry).toBe(true);
+  });
+
+  it("reads a video's upload as a photo's", () => {
+    expect(failureReason(new ResumableUploadError("network"))).toEqual({
+      reason: UNREACHED_COPY,
+      retry: true,
+    });
+    expect(failureReason(new ResumableUploadError("too_large"))).toEqual({
+      reason: STATUS_ERROR_COPY[413],
+      retry: false,
+    });
+    expect(failureReason(new ResumableUploadError("rejected")).retry).toBe(
+      true,
+    );
+  });
+
+  it("says why a card didn't send when the write gave a reason", () => {
+    expect(cardFailure(new Error("")).line).toBe(
+      COMPOSER_CARD_WORDS.couldntSend,
+    );
+    expect(cardFailure(new Error("That member left the chapter.")).line).toBe(
+      `${COMPOSER_CARD_WORDS.couldntSend}. That member left the chapter.`,
+    );
+  });
+
+  it("offers another try only where sending again could go through (#8279)", () => {
+    const refused = composerCardSendError({
+      error: "You can't post here",
+      cause: { statusCode: 403, message: "You can't post here" },
+    });
+    expect(cardFailure(refused)).toEqual({
+      line: `${COMPOSER_CARD_WORDS.couldntSend}. You can't post here.`,
+      retry: false,
+    });
+    expect(
+      cardFailure(
+        composerCardSendError({ error: "", cause: { statusCode: 503 } }),
+      ).retry,
+    ).toBe(true);
+    expect(
+      cardFailure(
+        composerCardSendError({ error: "", cause: { statusCode: 429 } }),
+      ).retry,
+    ).toBe(true);
+    // No answer at all: the network dropped it, so it may go next time.
+    expect(cardFailure(new Error("Network")).retry).toBe(true);
   });
 
   it("counts the uploads that failed, with why when it is one reason", () => {
