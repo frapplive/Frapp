@@ -181,13 +181,19 @@ function reasonOf(button: HTMLElement): string | null {
 }
 
 beforeEach(() => {
+  // The clock stands still away from the hour: a new event starts at the next
+  // one, so a test that crossed it had its start pass before Create.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date().setMinutes(10, 0, 0) });
   chapter.data = { enabled_modules: {} };
   createEvent.mockClear();
   createTask.mockClear();
   forgetCreateDrafts();
   toast.mockReset();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe("New poll", () => {
   it("is greyed with its reason until it has a question and two options", async () => {

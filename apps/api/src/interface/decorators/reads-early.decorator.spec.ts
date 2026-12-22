@@ -23,7 +23,11 @@ import { READS_EARLY_KEY } from './reads-early.decorator';
  * handler has to run inside `runWithEarlyReads` and judge the rows itself, so
  * the list is spelled out for a reviewer to see.
  */
-const ROSTER = ['GET channels/:id/open'];
+const ROSTER = [
+  'GET channels/:id/open',
+  'POST channels/:id/messages',
+  'POST channels/:id/read',
+];
 
 describe('@ReadsEarly() roster', () => {
   const routes = controllerRoutes().filter(
