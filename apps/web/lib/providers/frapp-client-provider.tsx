@@ -28,7 +28,6 @@ import {
   clearKeptChatBackgrounds,
   keepChatBackgroundsInThisBrowser,
 } from "@/lib/chat/kept-chat-backgrounds";
-import { clearCachedAccent } from "@/lib/theme/accent-cache";
 import { clearShellCache } from "@/lib/shell-cache/shell-cache-clear";
 import { ShellCacheSync } from "@/lib/shell-cache/shell-cache-sync";
 import {
@@ -61,15 +60,6 @@ keepChatBackgroundsInThisBrowser();
  * provider is on the shell path of every dashboard route and that module
  * imports Dexie — see that file's header for the bundle argument.
  *
- * The chapter accent cache (`lib/theme/accent-cache.ts`) is dropped on the same
- * two events and for the same reason, and carries the same caveat: it is
- * hygiene, not the boundary. That cookie is only ever *read* at the scope the
- * request's own access token names, so a row this clear misses — and a
- * navigation moments later can make it miss — is unreachable rather than
- * merely unread. Its module needs no bundle carve-out of its own: it is a
- * cookie, so the clear is three lines of string handling with no dependency
- * behind it.
- *
  * Kept form drafts (`@repo/hooks/kept-drafts`) are dropped here too.
  *
  * So is the shell cache (`lib/shell-cache/`, #5049): the last roster,
@@ -98,7 +88,6 @@ function dropCacheWhenIdentityChanges(
   if (previous === next) return;
   queryClient.clear();
   void wipeFirstChunkCache();
-  clearCachedAccent();
   clearShellCache();
   // Kept form drafts carry the chapter in their keys already; this drops
   // another account's or chapter's from memory too (#4593).

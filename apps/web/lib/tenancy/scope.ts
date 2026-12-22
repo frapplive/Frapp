@@ -8,14 +8,14 @@
  *
  *  - the chat first-chunk read cache and the outbound drafts/outbox database
  *    (`lib/chat/chat-scope.ts`, which re-exports this),
- *  - the chapter accent cache (`lib/theme/accent-cache.ts`), which paints a
- *    remembered accent before the network answers.
+ *  - the shell cache (`lib/shell-cache/`), which holds the last roster,
+ *    events and activity a member saw in a chapter.
  *
  * `chat-scope.ts` used to own the definition and said why in its own header:
  * "two derivations of 'who is this' would be two things that can drift apart —
  * and the drift would not look like a bug until a row written under one
  * definition was read under the other." That argument did not depend on chat;
- * it only ever lived there because chat was the first caller. The accent cache
+ * it only ever lived there because chat was the first caller. The shell cache
  * is on the **shell** path, which `lib/chat/` is not, so the definition moved
  * up to a neutral home rather than being copied into a second one.
  *
@@ -35,7 +35,7 @@ import { useMemo } from "react";
 import { useAuthUserId } from "@/lib/auth/use-auth-user-id";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 
-/** The member — and the chapter — a persisted row or a painted accent belongs to. */
+/** The member — and the chapter — a persisted row belongs to. */
 export interface TenantScope {
   /** Supabase auth uid (JWT subject) — not `users.id`. */
   userId: string;

@@ -1,10 +1,27 @@
 import { isMoveScreenName } from "@repo/observability";
+import {
+  ONE_SHOT_ADDRESS_PARAMS,
+  WEB_ADDRESS_PARAMS,
+} from "@repo/validation/web-addresses";
+
+/**
+ * The parameter names a route is known to open with. A link can carry any
+ * word as a parameter's name, so one that isn't here is left out rather
+ * than sent (as web keeps only its address table's).
+ */
+const KNOWN_PARAMS: ReadonlySet<string> = new Set<string>([
+  "id",
+  "kind",
+  "list",
+  ...Object.values(ONE_SHOT_ADDRESS_PARAMS),
+  ...Object.values(WEB_ADDRESS_PARAMS).flatMap((page) => Object.values(page)),
+]);
 
 /**
  * The name a move's span carries for a new-look phone route (#7604): its
  * route file's segments (expo-router's `useSegments`, so a
  * catch-all is `[missing]`, never the words it caught) and the names of the
- * parameters it was opened with, never their values.
+ * known parameters it was opened with, never their values.
  * `/channel?channel=…&thread=…` is `channel/thread`; the tabs' home is
  * `home`. `of`, the address as it is (`pathname` and the values), re-arms
  * the marker when the same route opens something else; it is never sent.
@@ -25,7 +42,7 @@ export function moveScreenFor(
     .filter((key) => params[key] !== undefined && params[key] !== "")
     .sort();
   const opens = keys.filter(
-    (key) => key !== last?.replace(/^\[(\w+)\]$/, "$1") && /^[a-z][a-z-]*$/.test(key),
+    (key) => key !== last?.replace(/^\[(\w+)\]$/, "$1") && KNOWN_PARAMS.has(key),
   );
   const parts = [...segments, ...opens];
   return {
