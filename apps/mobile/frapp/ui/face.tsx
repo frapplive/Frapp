@@ -62,7 +62,7 @@ type FaceProps = {
  * letter of each of the first two words of their name, the same letters on
  * both apps (`faceInitials`). A thing with no picture shows its symbol on a
  * neutral tile. With no name, no photo and no symbol it draws the bare
- * shape: the loading look, never a made-up identity (P2.4).
+ * shape: the loading look, never a made-up identity.
  *
  * A chapter's mark is not a face's initials: it has its own precedence
  * (logo, short name, letters), read through `resolveChapterMark`.

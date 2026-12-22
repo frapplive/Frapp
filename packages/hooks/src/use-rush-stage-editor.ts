@@ -11,13 +11,13 @@ import type { RushStage, useSaveRushStages } from "./use-rush-pipeline";
 /**
  * The recruitment stages editor's state and saves (`spec/behavior/rush.md`
  * § Stages), shared by web's Recruitment page and the phone's Stages screen
- * (#6030) so the two save the same way. Settings save on their own (rulebook
- * § 9): every change sends the whole list, as `PUT /v1/rush/stages` takes it,
- * once `rushStagesProblem` (the check the API runs) passes; a change it
- * refuses stays on screen with `problem`, and nothing is sent until it is
- * fixed. The caller passes the save (`useSaveRushStages()`, from its app's
- * `@repo/hooks` import) and says how a failed one reads (`onError`): a toast
- * on web, a line on the phone.
+ * (#6030) so the two save the same way. Settings save on their own: every
+ * change sends the whole list, as `PUT /v1/rush/stages` takes it, once
+ * `rushStagesProblem` (the check the API runs) passes; a change it refuses
+ * stays on screen with `problem`, and nothing is sent until it is fixed. The
+ * caller passes the save (`useSaveRushStages()`, from its app's `@repo/hooks`
+ * import) and says how a failed one reads (`onError`): a toast on web, a line
+ * on the phone.
  */
 export function useRushStageEditor(
   stages: readonly RushStage[],

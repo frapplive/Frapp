@@ -1,7 +1,7 @@
 /**
- * The words for a refused API call, shared by every client (principles.md
- * P2.3, writing.md §3): `@repo/hooks`' `errorCopy` reads a thrown error with
- * it on web and mobile, and `@repo/chat-core` words its chat refusals with it.
+ * The words for a refused API call, shared by every client (writing.md §3):
+ * `@repo/hooks`' `errorCopy` reads a thrown error with it on web and mobile,
+ * and `@repo/chat-core` words its chat refusals with it.
  *
  * Pure strings in, strings out, so a package without the SDK can use it. The
  * rule it holds: a server sentence reaches a member only through this file,

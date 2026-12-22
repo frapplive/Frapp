@@ -10,9 +10,9 @@ import { usePaneHeaderFold } from "./narrow";
 
 /**
  * A round button that is only a symbol. Its `label` is required: it is the
- * accessible name and the word shown on hover, so no control is a guess
- * (principle 17). Use it for a symbol everyone reads the same (close, more,
- * search, back); anything else gets a worded Button.
+ * accessible name and the word shown on hover, so no control is a guess. Use it
+ * for a symbol everyone reads the same (close, more, search, back); anything
+ * else gets a worded Button.
  *
  * `aria-pressed` is the held look for a toggle that is on; an open menu holds
  * it too. Pass `aria-disabled` and not `disabled` for a button that can lose

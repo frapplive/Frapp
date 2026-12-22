@@ -24,7 +24,7 @@ import { useMyPermissions } from "./use-user";
 /**
  * Settings › Chapter › Logs (3F10, #7452; R15Settings): the chapter's record
  * of officer changes, newest first, grouped by day, filtered the one way a
- * list filters (rulebook § 9): the Filter button with Kind, Person and When,
+ * list filters: the Filter button with Kind, Person and When,
  * and the filters that are on as chips under it. Web's page and the phone's
  * screen both draw this model; the rows and their reading are today's
  * (`chapter-logs.ts`, which web's Logs tab and the phone's Logs screen

@@ -87,8 +87,8 @@ export function useHasChapterSettings(): boolean {
  *
  * Not drawn: the board's line of member counts under the name ("47 actives ·
  * 212 alumni") and Recruitment's "14 prospects". Neither number is in
- * anything the shell already reads, and a made-up one is never shown
- * (P2.4); the Directory's and Recruitment's stages bring theirs.
+ * anything the shell already reads, and a made-up one is never shown; the
+ * Directory's and Recruitment's stages bring theirs.
  */
 export function ChapterPage() {
   const open = useShellNav();

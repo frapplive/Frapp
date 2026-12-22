@@ -281,7 +281,7 @@ export function Screen({
       keyboardDismissMode="on-drag"
       // The iPhone draws a black indicator for a light page (#6721).
       indicatorStyle={scrollbar.indicatorOnPhone}
-      // A field under the keyboard scrolls into view (P7.2): the scroll
+      // A field under the keyboard scrolls into view: the scroll
       // view insets itself on an iPhone, and the area around it lifts on
       // Android.
       automaticallyAdjustKeyboardInsets

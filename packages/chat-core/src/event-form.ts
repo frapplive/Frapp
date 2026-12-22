@@ -559,7 +559,7 @@ export function withEventFormDate(
 
 /**
  * The draft after its start moves: an event that ends the day it starts
- * keeps its length, as the quick form's does (rulebook § 4); a longer one
+ * keeps its length, as the quick form's does; a longer one
  * keeps its end as set.
  */
 export function withEventFormStart(

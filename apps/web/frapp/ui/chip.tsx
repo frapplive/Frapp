@@ -19,7 +19,7 @@ import { S } from "./symbol";
  *   a task's People row, a filter that is on) and is a pill with an X.
  *
  * `tone="on"` is the chapter's colour, for a chip that is selected or on.
- * Status is a symbol, never a chip (principle 7); `ok` is for the rare boxed
+ * Status is a symbol, never a chip; `ok` is for the rare boxed
  * state the boards draw (a type that is picked, a step that is complete).
  */
 const CHIP_BASE_CLASS =

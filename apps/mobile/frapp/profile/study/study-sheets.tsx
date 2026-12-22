@@ -18,7 +18,7 @@ import { STUDY_WORDS } from "./study-words";
 import { usePointWords } from "@repo/hooks/use-point-words";
 
 /**
- * The zone picker: the picker sheet every pick-one uses (rulebook § 9),
+ * The zone picker: the picker sheet every pick-one uses,
  * nearest first with how far, the way a store picker lists the closest
  * location first. Without a fix the rows stay as the zones came and say
  * only what each pays. Picking is the commit; the sheet closes.

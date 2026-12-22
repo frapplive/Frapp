@@ -20,8 +20,7 @@ export const CHANNEL_PHOTOS_PAGE = 60;
 
 /**
  * Photos' words, the same on web and the phone (`spec/behavior/photos.md`
- * § Screens; rulebook § 6, "the same moment has the same words on both
- * apps").
+ * § Screens).
  */
 export const PHOTOS_COPY = {
   title: "Photos",

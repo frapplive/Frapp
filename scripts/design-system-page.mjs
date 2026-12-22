@@ -65,8 +65,8 @@ const NAME = "Frapp";
  */
 const SECTIONS = [
   {
-    file: "1-principles.md",
-    source: ".claude/skills/ui-development/principles.md",
+    file: "1-rulebook.md",
+    source: ".claude/skills/ui-development/rulebook.md",
   },
   {
     file: "2-rulings.md",
@@ -863,7 +863,7 @@ function buildReadme({ sha, stamp }) {
     "",
     stamp,
     "",
-    `What follows is copied from the repo: the direction below from [\`${BRAND}\`](${REPO_URL}/blob/${sha}/${BRAND}) § 4, then the principles, Paul's rulings, the tokens and the components.`,
+    `What follows is copied from the repo: the direction below from [\`${BRAND}\`](${REPO_URL}/blob/${sha}/${BRAND}) § 4, then the UI rulebook, Paul's rulings, the tokens and the components.`,
     "",
     rewriteLinks(body, BRAND, sha),
     "",

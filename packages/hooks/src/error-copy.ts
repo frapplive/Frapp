@@ -24,7 +24,7 @@ import { ResumableUploadError } from "./resumable-upload";
 
 /**
  * The one map from a failed call to what a member reads, shared by web and
- * mobile (principles.md P2.3, writing.md §3).
+ * mobile (writing.md §3).
  *
  * A failure is told in the chapter's words, never the system's: no HTTP
  * status, no class-validator sentence (`name must be shorter than…`), no
@@ -150,7 +150,7 @@ export interface ErrorCopyOptions {
 
 const REFUSAL_STATUSES = new Set([400, 403, 409, 503]);
 
-/** A sentence with nothing of the system's in it (principles.md P2.1, P2.2). */
+/** A sentence with nothing of the system's in it. */
 function isMemberSentence(message: string): boolean {
   if (!/^[A-Z0-9#"]/.test(message)) return false;
   if (/\b[a-z-]+:[a-z-]+\b/.test(message)) return false; // permission keys

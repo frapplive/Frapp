@@ -65,7 +65,7 @@ const QUIET_WIDE_CLASS =
  * and the email code signs this tab in without leaving it (`onSignedIn`).
  * Sign-in (Cutover 4.6, #6564) adds today's password accounts, tucked as
  * a quiet "Have a password?" (`returning`). Full width, as a single-column
- * sign-in is (the rulebook's one exception to sized buttons). Apple first
+ * sign-in is (the one exception to sized buttons). Apple first
  * (App Store Guideline 4.8).
  */
 export function SignInWays({

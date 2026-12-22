@@ -54,7 +54,7 @@ const say = tellAs("members-page: line");
  * place. Members: "Member fields" with its count and the chapter's pledge
  * classes under the newest one's name, each opening as a view of this page
  * (`fields`, `classes`), and the switch for members changing their own
- * name. Every row saves at once (rulebook § 9), and a row the viewer can't
+ * name. Every row saves at once, and a row the viewer can't
  * change isn't drawn (`membersPageRows`).
  *
  * The phone's page is `apps/mobile/frapp/settings/members-screen.tsx`: the
@@ -181,7 +181,7 @@ function InvitedRow() {
 /**
  * The join link: On while any link works, opening a short dialog with its
  * switch and, while on, each live link with Copy link. Nobody is handed a
- * token (rulebook § 4): Copy link writes the whole join address.
+ * token: Copy link writes the whole join address.
  */
 function JoinLinkRow() {
   const [open, setOpen] = useState(false);

@@ -27,7 +27,7 @@ import { touchReach } from "@/frapp/ui/touch";
 import { flatStyle } from "@/test/flat-style";
 
 /**
- * Review checklist P7.5: nothing a finger is asked to hit answers across
+ * Nothing a finger is asked to hit answers across
  * less than 44 points (#6674). A control drawn smaller makes up the rest
  * with `hitSlop`, through `touchReach`.
  *

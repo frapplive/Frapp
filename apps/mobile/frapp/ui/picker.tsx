@@ -120,7 +120,7 @@ export type PickerOption<T extends string> = {
   group?: string;
 };
 
-/** Past this many options a picker shows its search line (rulebook § 9). */
+/** Past this many options a picker shows its search line. */
 export const PICKER_SEARCH_PAST = 8;
 
 /**
@@ -155,7 +155,7 @@ type PickerProps<T extends string> = {
 };
 
 /**
- * Picks one value from a list (rulebook § 9): the pill shows the current
+ * Picks one value from a list: the pill shows the current
  * value, and its choices list with a check on the current one. Picking is
  * the commit: the list closes, with no Save and no Cancel. Never the
  * system's picker wheel.
@@ -164,7 +164,7 @@ type PickerProps<T extends string> = {
  * opens under its pill and Expedia's sort opens under its own (Paul,
  * 2026-12-11: short pickers open beside the pill, not in a sheet). Past
  * eight a search line comes with them, so a long list (roles, members,
- * channels) opens in a sheet with room to type and scroll (P5.6).
+ * channels) opens in a sheet with room to type and scroll.
  */
 export function Picker<T extends string>({
   value,
@@ -340,7 +340,7 @@ export function PickerList<T extends string>({
         </View>
       ) : null}
       {/* With a search line the list keeps one height, so the sheet holds
-          still while what is typed narrows it (P4.4). */}
+          still while what is typed narrows it. */}
       <View style={searches ? styles.listSearched : undefined}>
         {shown.length === 0 ? (
           emptyLine ? (

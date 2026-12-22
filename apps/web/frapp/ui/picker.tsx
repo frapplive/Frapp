@@ -128,7 +128,7 @@ export const OPTION_SEARCH_CLASS =
 export const OPTION_EMPTY_CLASS =
   "fr:px-2.5 fr:py-2 fr:text-label fr:text-text-muted";
 
-/** Past this many options a picker shows its search line (rulebook § 9). */
+/** Past this many options a picker shows its search line. */
 export const PICKER_SEARCH_PAST = 8;
 
 /**
@@ -159,11 +159,11 @@ export type PickerOption<T extends string> = {
 };
 
 /**
- * Picks one value from a list (rulebook § 9): the pill shows the current
+ * Picks one value from a list: the pill shows the current
  * value, and its list marks the current one with a check. Picking is the
  * commit: there is no Save, no Cancel and no title. Past eight options a
  * search line appears, so a long list (roles, members, channels) is never a
- * flat list to scroll (P5.6). Never a native select.
+ * flat list to scroll. Never a native select.
  */
 export function Picker<T extends string>({
   value,
@@ -271,8 +271,8 @@ export function PickerList<T extends string>({
   const root = useFocusOnOpen<HTMLDivElement>(!searchable);
   // The match is ours, not cmdk's: its scorer finds letters in order anywhere
   // and re-sorts by its score. `optionMatchesSearch` is what the phone's
-  // `Picker` asks too, so the same letters leave the same rows in both apps
-  // (P6.3), in the order they were given.
+  // `Picker` asks too, so the same letters leave the same rows in both apps, in
+  // the order they were given.
   const shown = options.filter((option) => optionMatchesSearch(option, query));
   const isChecked = checked ?? ((option: T) => option === value);
   const emptyLine =

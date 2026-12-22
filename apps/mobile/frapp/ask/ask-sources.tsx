@@ -131,7 +131,7 @@ export function CitationMarker({
  * One source as a chip (R11Answer): the number its markers carry, its name
  * and when it is from. What kind of source it is goes in its accessible
  * name, so a long thread stays short. A file is dimmed in place while its
- * link is fetched: no spinner (P4.2).
+ * link is fetched: no spinner.
  */
 export function SourceChip({
   number,

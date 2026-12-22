@@ -365,7 +365,7 @@ const MONTHS = [
 
 /**
  * A recruitment day as the screens say it, relative to `today`, written out
- * as the rulebook's § Words and dates asks (no "Thu", no "Nov 3"): "Today",
+ * as every date is (writing.md § 5a; no "Thu", no "Nov 3"): "Today",
  * "Yesterday", "Tomorrow", the weekday within the coming week ("Thursday"),
  * else "November 3", with the year only when it differs. A past day is never
  * a weekday, so an overdue follow-up can't read like next week's, as

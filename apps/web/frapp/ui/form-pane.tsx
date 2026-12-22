@@ -17,11 +17,11 @@ import { Group } from "./row";
 import { DraftRestored, type useUnsavedGuard } from "./unsaved-guard";
 
 /**
- * A create form in a pane (rulebook § "Create forms are a borderless title
- * plus property rows"): the header with its title, its one main button and
- * its X, then the borderless title and the rows, each opening its picker in
- * place. Chat's plus docks it beside the conversation; Calendar opens New
- * event, Edit and New task in its own place (R15Calendar, #7008).
+ * A create form in a pane (frapp-ui.md § Create forms): the header with its
+ * title, its one main button and its X, then the borderless title and the rows,
+ * each opening its picker in place. Chat's plus docks it beside the
+ * conversation; Calendar opens New event, Edit and New task in its own place
+ * (R15Calendar, #7008).
  */
 
 /** The borderless title: the form's first and largest field. */
@@ -55,7 +55,7 @@ export function useFocusFirst<T extends HTMLElement = HTMLInputElement>(
 }
 
 /**
- * One property row: its name, then its value's control (rulebook § 2), with
+ * One property row: its name, then its value's control, with
  * what is wrong with it under, when something is.
  */
 export function PropertyRow({

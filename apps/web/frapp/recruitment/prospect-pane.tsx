@@ -671,7 +671,7 @@ function LogContact({
 
 /**
  * The longer way: which kind, which day (today back to 120 days), and a
- * note. Closing it keeps what was typed for this prospect (rulebook § 4);
+ * note. Closing it keeps what was typed for this prospect;
  * logging drops it.
  */
 function LogContactDialog({

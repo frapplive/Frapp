@@ -6,7 +6,7 @@ const COUNT_SIZE_CLASSES = {
   small: "fr:h-count-small fr:min-w-count-small",
 } as const;
 
-/** A count past this reads "99+": it stops growing (P5.5). */
+/** A count past this reads "99+": it stops growing. */
 // One rule with the phone's counts (#6851).
 export { countLabel };
 

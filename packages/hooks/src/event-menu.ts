@@ -157,8 +157,8 @@ export function eventMenuEntries<E>(
 
 /**
  * The one row of a menu that has only one, drawn as its own icon button
- * rather than behind a ⋯ (rulebook: "a menu of one or two items becomes
- * buttons"; #7897). A red row always stays in a menu, asked first.
+ * rather than behind a ⋯ (#7897). A red row always stays in a menu, asked
+ * first.
  */
 export function loneMenuRow<E extends { danger?: boolean }>(
   entries: readonly (E | "separator")[] | undefined,

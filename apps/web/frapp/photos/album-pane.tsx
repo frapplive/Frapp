@@ -102,7 +102,7 @@ export function AlbumPane({
   const [viewing, setViewing] = useState<number | null>(null);
   const [pickingCover, setPickingCover] = useState(false);
   const [removing, setRemoving] = useState<AlbumPhoto | null>(null);
-  // The photo a write is running on, dimmed in place (P4.2).
+  // The photo a write is running on, dimmed in place.
   const [busyPhoto, setBusyPhoto] = useState<string | null>(null);
   const title = album?.title ?? knownTitle ?? PHOTOS_COPY.title;
 

@@ -24,7 +24,7 @@ export type MainAction = {
 };
 
 type ActionBarProps = {
-  /** The screen's one main action: the commit (principle 13). */
+  /** The screen's one main action: the commit. */
   main: MainAction;
   /** A fact beside the commit: "38 of 50 here", "Until 7:48 PM". */
   summary?: { title: string; meta?: string };
@@ -38,7 +38,7 @@ type ActionBarProps = {
 /**
  * The phone's floating glass action bar: where a screen's commit lives
  * (R3Phones). One labelled main button with its options right beside it,
- * never a full-width button at the foot of the page (principle 12; Paul,
+ * never a full-width button at the foot of the page (Paul,
  * 2026-11-20). It sits where the tab bar sits, on a screen that has none.
  *
  * The glass hugs what it holds and sits in the middle, every control close

@@ -47,7 +47,7 @@ export function FrappNotFound() {
 /**
  * A page loading: its header is drawn at once, named for the page the
  * address belongs to when the shell knows it, and its body is the still
- * shape of its rows, so nothing jumps when they land (P4.3). Each page's own
+ * shape of its rows, so nothing jumps when they land. Each page's own
  * loading shape takes over once its code is in.
  */
 export function FrappLoading() {

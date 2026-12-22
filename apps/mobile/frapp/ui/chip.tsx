@@ -61,7 +61,7 @@ type ChipProps = {
  * - a **picked** chip is a value someone chose and can take away (a person
  *   on a task, a filter that is on) and is a pill with an X.
  *
- * Status is a symbol, never a chip (principle 7).
+ * Status is a symbol, never a chip.
  */
 export function Chip({
   label,

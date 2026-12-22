@@ -9,7 +9,7 @@ The boards' look shipped on 2026-12-17. For a screen that is built, the screens 
 
 1. Find your screen in the tables below and open the board's PNG and HTML.
 2. Read [Rulings after the boards](#rulings-after-the-boards) for that screen.
-3. Design a state no board draws from the [UI principles](../../../.claude/skills/ui-development/principles.md) and the existing components, and list it in your PR.
+3. Design a state no board draws from the [rulebook](../../../.claude/skills/ui-development/rulebook.md) and the existing components, and list it in your PR.
 
 | Status | Meaning |
 | --- | --- |
@@ -36,6 +36,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 ### The whole app
 
 - Dark only until after the beta (2026-11-30).
+- Turned down: a ladder of grey surfaces, and removing the pages beside chat.
 
 ### Navigation
 

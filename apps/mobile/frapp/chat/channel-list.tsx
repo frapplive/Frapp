@@ -103,7 +103,7 @@ export type ListedChannel = {
  *
  * A row shows a count only where something addresses the member (a
  * mention), a dot where there is something new, and nothing where the
- * counts could not be read: unknown is never drawn as read (P5.9). Direct
+ * counts could not be read: unknown is never drawn as read. Direct
  * messages are not here; they are the Messages tab.
  *
  * Unread only, Hide muted and Fold all are under the filter symbol at the
