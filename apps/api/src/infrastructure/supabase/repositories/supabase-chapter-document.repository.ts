@@ -246,10 +246,10 @@ export class SupabaseChapterDocumentRepository implements IChapterDocumentReposi
   }
 
   async findOpenPastFolder(chapterId: string): Promise<ChapterDocument[]> {
-    return fetchAllById((after) => {
+    return fetchAllById((after, withCount) => {
       let query = this.supabase
         .from('chapter_documents')
-        .select('*')
+        .select('*', withCount ? { count: 'exact' } : undefined)
         .eq('chapter_id', chapterId)
         .or('also_seen_by.not.is.null,event_id.not.is.null');
       if (after !== null) query = query.gt('id', after);

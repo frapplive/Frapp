@@ -1,7 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient, TablesInsert } from '../database.types';
-import type { IChannelReadReceiptRepository } from '#domain/repositories/chat.repository.interface';
+import type {
+  ChannelReadResult,
+  IChannelReadReceiptRepository,
+} from '#domain/repositories/chat.repository.interface';
 import {
   ChannelReadReceipt,
   ChannelUnreadCount,
@@ -59,18 +62,32 @@ export class SupabaseReadReceiptRepository implements IChannelReadReceiptReposit
     return (data ?? []).map(toUnreadCount);
   }
 
-  async getUnreadCount(
-    chapterId: string,
-    userId: string,
-    channelId: string,
-  ): Promise<ChannelUnreadCount | null> {
-    const { data, error } = await this.supabase.rpc(
-      'get_channel_unread_counts',
-      { p_chapter_id: chapterId, p_user_id: userId, p_channel_id: channelId },
-    );
+  /**
+   * The counts, the stamp and the notification clear in one call
+   * (`mark_channel_read`): a read is made on every channel open and as
+   * messages arrive, and each call is a round trip to the database.
+   */
+  async markRead(input: {
+    channelId: string;
+    chapterId: string;
+    userId: string;
+    readAt: string;
+    withPrevious: boolean;
+  }): Promise<ChannelReadResult> {
+    const { data, error } = await this.supabase.rpc('mark_channel_read', {
+      p_chapter_id: input.chapterId,
+      p_user_id: input.userId,
+      p_channel_id: input.channelId,
+      p_read_at: input.readAt,
+      p_with_previous: input.withPrevious,
+    });
     if (error) throw new SupabaseQueryError(error);
-    const row = data?.[0];
-    return row ? toUnreadCount(row) : null;
+    return {
+      receipt: data.receipt,
+      previous: data.previous ? toUnreadCount(data.previous) : null,
+      previousError: data.previous_error,
+      clearError: data.clear_error,
+    };
   }
 
   async hideDirectMessage(
