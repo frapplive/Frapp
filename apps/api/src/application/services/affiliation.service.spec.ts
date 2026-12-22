@@ -110,8 +110,27 @@ function setup() {
 }
 
 describe('AffiliationService — the chapter side', () => {
+  it("holds back the invite of a council that isn't approved yet (#8756)", async () => {
+    const { service, repo } = setup();
+    repo.findLiveLinksForChapter.mockResolvedValue([councilLink()]);
+
+    expect((await service.getForChapter(CHAPTER)).councils).toEqual([]);
+  });
+
+  it('still shows an unapproved council the chapter asked to join', async () => {
+    const { service, repo } = setup();
+    repo.findLiveLinksForChapter.mockResolvedValue([
+      councilLink({ proposed_by_side: 'chapter' }),
+    ]);
+
+    expect((await service.getForChapter(CHAPTER)).councils).toHaveLength(1);
+  });
+
   it("lists the chapter's school and the councils at it, with the link and offer", async () => {
     const { service, repo } = setup();
+    repo.findCouncilsAtSchools.mockResolvedValue([
+      { ...ifcListing, council_verified_at: '2026-12-22T00:00:00Z' },
+    ]);
     repo.findLiveLinksForChapter.mockResolvedValue([councilLink()]);
 
     const view = await service.getForChapter(CHAPTER);
@@ -127,7 +146,7 @@ describe('AffiliationService — the chapter side', () => {
     ]);
     expect(view.councils).toEqual([
       expect.objectContaining({
-        council: expect.objectContaining({ id: COUNCIL, verified: false }),
+        council: expect.objectContaining({ id: COUNCIL, verified: true }),
         link: expect.objectContaining({
           id: 'cl-1',
           proposed_by_side: 'council',

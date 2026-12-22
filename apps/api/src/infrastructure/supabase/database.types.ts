@@ -78,12 +78,16 @@ import type {
   ChatSidebarPin,
   ChatSidebarPreferences,
   ChatThreadFollow,
+  ClaimedCouncilReviewMail,
   ClassMemberOrder,
   CorpusCandidate,
   CorpusSource,
   CouncilChapter,
   CouncilPnmAccessLogRow,
   CouncilRecruitmentSeason,
+  CouncilReview,
+  CouncilReviewFacts,
+  DecideCouncilReviewResult,
   DiscordAuthorLink,
   DiscordOAuthState,
   Event,
@@ -314,6 +318,7 @@ export interface Database {
       council_chapters: TableDefinition<CouncilChapter>;
       council_pnm_access_log: TableDefinition<CouncilPnmAccessLogRow>;
       council_recruitment_seasons: TableDefinition<CouncilRecruitmentSeason>;
+      council_reviews: TableDefinition<CouncilReview>;
       discord_author_links: TableDefinition<DiscordAuthorLink>;
       discord_oauth_states: TableDefinition<DiscordOAuthState>;
       event_agenda_suggestion_runs: TableDefinition<EventAgendaSuggestionRun>;
@@ -789,6 +794,14 @@ export interface Database {
         Returns: CorpusSource[];
       };
       /**
+       * `20261222210842` (#8756). Council review emails that are due, each
+       * claimed for one try.
+       */
+      claim_council_review_mail: {
+        Args: { p_limit: number; p_council_id?: string };
+        Returns: ClaimedCouncilReviewMail[];
+      };
+      /**
        * `20261113040008` (#3322) — Google Calendar connections to sync or
        * clean up next, each leased; `returns setof google_calendar_connections`.
        */
@@ -923,6 +936,10 @@ export interface Database {
         };
         Returns: 'written' | 'other_chapter' | 'not_member' | 'missing';
       };
+      council_review_facts: {
+        Args: { p_council_id: string };
+        Returns: CouncilReviewFacts | null;
+      };
       /**
        * `20261202161540` (#6449) — `returns jsonb`. Makes a folder inside
        * another, named under it and starting with its three lists, under the
@@ -1015,6 +1032,10 @@ export interface Database {
           p_client_message_id?: string | null;
         };
         Returns: Task[];
+      };
+      decide_council_review: {
+        Args: { p_link_hash: string; p_actor: string; p_decision: string };
+        Returns: DecideCouncilReviewResult;
       };
       /**
        * `20261113040003` (#3735) — move a PENDING excuse to a decision and

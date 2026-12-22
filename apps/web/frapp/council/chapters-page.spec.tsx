@@ -163,7 +163,6 @@ describe("a council's Chapters", () => {
     expect(standing.closest(".fr\\:text-warn")).not.toBeNull();
     expect(standing.closest("[role=listitem]")).toHaveTextContent("Theta Xi");
     expect(within(section(/^Invited$/)).getByText("Omega Pi")).toBeTruthy();
-    expect(screen.getByText(/isn't verified yet/)).toBeInTheDocument();
   });
 
   it("leads each chapter with its own letters on a neutral tile, else its initials (#6071)", () => {
@@ -389,7 +388,6 @@ describe("a council's Chapters", () => {
       screen.queryByRole("button", { name: "Invite a chapter" }),
     ).toBeNull();
     expect(screen.queryByRole("button", { name: /More for/ })).toBeNull();
-    expect(screen.queryByText(/isn't verified yet/)).toBeNull();
   });
 
   it("says when there are no chapters yet, and how they join", () => {

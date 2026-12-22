@@ -1,4 +1,6 @@
+import type { CouncilReviewDecision } from '@repo/validation';
 import type { HouseCounts } from '@repo/validation/house';
+import type { CouncilReviewFacts } from '../entities/council-review.entity';
 
 export const EMAIL_PROVIDER = 'EMAIL_PROVIDER';
 
@@ -57,6 +59,24 @@ export interface SendInterestFormPushedUpEmailParams {
   to: string;
   chapterName: string;
   councilName: string;
+}
+
+/** A council waiting on the Frapp team's check (#8756), to the team. */
+export interface SendCouncilWaitingEmailParams {
+  review: CouncilReviewFacts;
+  /** The review page, its token in the fragment so no server logs it. */
+  reviewUrl: string;
+}
+
+/** The team's answer, to the person who started the council (#8756). */
+export interface SendCouncilDecisionEmailParams {
+  to: string;
+  decision: CouncilReviewDecision;
+  councilName: string;
+  schoolName: string;
+  /** Chapter invites that went out with the approval. */
+  invitesSent: number;
+  councilUrl: string;
 }
 
 /** The marketing site's waitlist confirmation (#7520). */
@@ -157,6 +177,17 @@ export interface IEmailProvider {
    * `false` when it didn't go out.
    */
   sendBidEmail(params: SendBidEmailParams): Promise<boolean>;
+  /**
+   * A council to check, to the Frapp team (#8756). Same contract: never
+   * throws, `false` when it didn't go out.
+   */
+  sendCouncilWaitingEmail(
+    params: SendCouncilWaitingEmailParams,
+  ): Promise<boolean>;
+  /** The team's answer about a council (#8756). Same contract. */
+  sendCouncilDecisionEmail(
+    params: SendCouncilDecisionEmailParams,
+  ): Promise<boolean>;
   /**
    * "You are on the Frapp waitlist", once per address (#7520). Same
    * contract: never throws, `false` when it didn't go out.

@@ -43,6 +43,8 @@ vi.mock("@/frapp/face-paint", () => ({
 }));
 // Chat home's sections have their own specs (`chat/home-cards`,
 // `away-card`, `needs-you`, `setup/setup`).
+// A council's notice has its own reads (`../council/chapters-screen.spec.tsx`).
+vi.mock("../council/council-notice", () => ({ CouncilNotice: () => null }));
 vi.mock("../setup/setup-row", () => ({ SetupRow: () => null }));
 vi.mock("../chat/home-cards", () => ({ NowOrNext: () => null }));
 vi.mock("../chat/away-card", () => ({ AwayCard: () => null }));

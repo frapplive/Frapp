@@ -16,8 +16,12 @@ const h = vi.hoisted(() => ({
   candidates: [] as unknown[],
   candidatesEnabled: [] as (boolean | undefined)[],
   chaptersEnabled: [] as (boolean | undefined)[],
-  council: { verified: false, council_type: "ifc", name: "RPI IFC" } as
-    Record<string, unknown> | undefined,
+  council: {
+    verified: false,
+    review: { status: "waiting", decided_at: null, notify_email: null },
+    council_type: "ifc",
+    name: "RPI IFC",
+  } as Record<string, unknown> | undefined,
   toast: vi.fn(),
   inviteSheet: vi.fn(),
   decide: vi.fn<(input: unknown) => Promise<unknown>>(),
@@ -87,6 +91,7 @@ vi.mock("@repo/hooks/use-council-chapters", async (importOriginal) => ({
 
 import {
   COUNCIL_CHAPTERS_COPY as COPY,
+  COUNCIL_NOTICE_WORDS,
   COUNCIL_HOME_COPY,
 } from "@repo/validation";
 import { ChaptersScreen } from "@/frapp/council/chapters-screen";
@@ -143,7 +148,12 @@ beforeEach(() => {
   h.candidates = [];
   h.candidatesEnabled = [];
   h.chaptersEnabled = [];
-  h.council = { verified: false, council_type: "ifc", name: "RPI IFC" };
+  h.council = {
+    verified: false,
+    review: { status: "waiting", decided_at: null, notify_email: null },
+    council_type: "ifc",
+    name: "RPI IFC",
+  };
   h.decide.mockResolvedValue({});
   h.invite.mockResolvedValue({});
 });
@@ -166,7 +176,8 @@ describe("a council's Chapters on the phone", () => {
     expect(shown).toContain("Northfield");
     expect(shown).toContain(COPY.invited);
     expect(shown).toContain("Omega Pi");
-    expect(shown).toContain(COPY.unverified);
+    // Pending approval is the notice's to say (#8756).
+    expect(shown).toContain(COUNCIL_NOTICE_WORDS.pending);
   });
 
   it("marks a suspended member alone, in the warning colour, and says it (#8570)", async () => {
@@ -297,7 +308,7 @@ describe("a council's Chapters on the phone", () => {
     expect(shown).toContain("Northfield");
     expect(shown).not.toContain("Sigma Tau");
     expect(shown).not.toContain("Omega Pi");
-    expect(shown).not.toContain(COPY.unverified);
+    expect(shown).toContain(COUNCIL_NOTICE_WORDS.pending);
     expect(find(COPY.invite)).toHaveLength(0);
     expect(find(/More for Northfield/)).toHaveLength(0);
   });

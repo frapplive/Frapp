@@ -279,12 +279,6 @@ export function ChaptersPage() {
             </Group>
           </section>
         ) : null}
-
-        {view.unverifiedNote && council && !council.verified ? (
-          <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-            {COPY.unverified}
-          </p>
-        ) : null}
       </>
     );
   }

@@ -162,8 +162,11 @@ export class AffiliationService {
           },
         ];
       }),
-      councils: councils.map((council) => {
+      councils: councils.flatMap((council) => {
         const link = linkByCouncil.get(council.id);
+        // A council the Frapp team hasn't approved reaches no chapter: its
+        // invite, and so the council, shows once it is (#8756).
+        if (link && heldInvite(link, council)) return [];
         return {
           council: {
             id: council.id,
@@ -365,6 +368,15 @@ export class AffiliationService {
     }
     return linkView(result.link);
   }
+}
+
+/** An invite from a council that isn't approved yet. */
+function heldInvite(link: CouncilChapter, council: TenantListing): boolean {
+  return (
+    link.status === 'proposed' &&
+    link.proposed_by_side === 'council' &&
+    council.council_verified_at === null
+  );
 }
 
 function linkView(link: CouncilChapter): CouncilLinkView {

@@ -151,8 +151,6 @@ export const COUNCIL_CHAPTERS_COPY = {
   reinstate: "Reinstate",
   remove: "Remove from council",
   cancelInvite: "Cancel invite",
-  unverified:
-    "Your council isn't verified yet. Chapters can still join; PNM records wait for verification.",
   noAccess: "Only your council's members can see its chapters.",
   loadFailedTitle: "Couldn't load your chapters",
   actionFailed: "Couldn't update that chapter.",

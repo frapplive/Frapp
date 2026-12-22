@@ -56,6 +56,11 @@ vi.mock("@repo/hooks", () => ({
   useUserSettings: () => state.settings,
 }));
 
+// The council's own notice has its own spec (`../council/council-notice-bar.spec.tsx`).
+vi.mock("../council/council-notice-bar", () => ({
+  CouncilNoticeBar: () => null,
+}));
+
 import { resetGetTheAppForTests } from "@/lib/get-the-app";
 import { resetGetTheDesktopAppForTests } from "@/lib/desktop/get-the-desktop-app";
 import { useChapterStore } from "@/lib/stores/chapter-store";
