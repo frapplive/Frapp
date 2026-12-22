@@ -114,7 +114,7 @@ jobs:
     # `deploy-staging-workflow.test.mjs` fails if they drift.
     #
     # `always()` rather than `!cancelled()`, deliberately: a CANCELLED deploy
-    # raises the alert, because `FAILED_RESULTS` in deploy-alert.mjs counts
+    # raises the alert, because `FAILED_RESULTS` in lib/alert-issue.mjs counts
     # `cancelled` as a failure ("a cancelled deploy is not a deploy"). One
     # exception (#2828): `_deploy.yml`'s concurrency group keeps one pending
     # run, so a third merge cancels the queued one before it runs a step. When

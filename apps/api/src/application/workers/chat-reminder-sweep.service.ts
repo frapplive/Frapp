@@ -16,7 +16,7 @@ import type {
 import type { ChatChannel } from '#domain/entities/chat.entity';
 import { ChannelAccessService } from '../services/channel-access.service';
 import { ChatBlockService } from '../services/chat-block.service';
-import { maskBlockedBookmarkMessage } from '../services/chat-block-mask';
+import { maskBlockedReminderMessage } from '../services/chat-block-mask';
 import { chatPushPreview } from '../services/chat-push-preview';
 import { NotificationService } from '../services/notification.service';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
@@ -125,7 +125,7 @@ export class ChatReminderSweepService {
         reminder.user_id,
       ),
     );
-    const message = maskBlockedBookmarkMessage(reminder.message, blocked);
+    const message = maskBlockedReminderMessage(reminder.message, blocked);
     const quoted = !message.is_deleted && !message.sender_blocked;
     const body = message.is_deleted
       ? 'The message you asked about was deleted'

@@ -1,21 +1,41 @@
-import { taskDueInstant } from './task-read';
+import { TaskStatus } from '../entities/task.entity';
+import { isTaskPastDue, taskDisplayStatus } from './task-read';
 
-describe('taskDueInstant', () => {
-  it('is the time when the task has one, else the end of its day', () => {
-    expect(taskDueInstant({ due_date: '2026-11-16', due_at: null })).toBe(
-      Date.parse('2026-11-17T00:00:00.000Z'),
-    );
-    expect(
-      taskDueInstant({
-        due_date: '2026-11-16',
-        due_at: '2026-11-16T22:00:00.000Z',
-      }),
-    ).toBe(Date.parse('2026-11-16T22:00:00.000Z'));
+const NOON = new Date('2026-11-17T12:00:00.000Z');
+
+describe('isTaskPastDue', () => {
+  it('reads a task due on a day by the date it is given, not the UTC one', () => {
+    const task = { due_date: '2026-11-16', due_at: null };
+    expect(isTaskPastDue(task, NOON, '2026-11-16')).toBe(false);
+    expect(isTaskPastDue(task, NOON, '2026-11-17')).toBe(true);
   });
 
-  it('is never for a task with no due date (#5761)', () => {
-    expect(taskDueInstant({ due_date: null, due_at: null })).toBe(
-      Number.POSITIVE_INFINITY,
-    );
+  it('reads a task due at a time by that minute, whatever the date (#4003)', () => {
+    const at = (due_at: string) =>
+      isTaskPastDue({ due_date: '2026-11-17', due_at }, NOON, '2026-11-18');
+    expect(at('2026-11-17T12:00:00.000Z')).toBe(true);
+    expect(at('2026-11-17T12:01:00.000Z')).toBe(false);
+  });
+
+  it('is never past due with no due date (#5761)', () => {
+    expect(
+      isTaskPastDue({ due_date: null, due_at: null }, NOON, '2026-11-17'),
+    ).toBe(false);
+  });
+});
+
+describe('taskDisplayStatus', () => {
+  it.each([
+    [TaskStatus.TODO, TaskStatus.OVERDUE],
+    [TaskStatus.IN_PROGRESS, TaskStatus.OVERDUE],
+    [TaskStatus.COMPLETED, TaskStatus.COMPLETED],
+  ])('shows a %s task past its due as %s', (status, shown) => {
+    expect(
+      taskDisplayStatus(
+        { status, due_date: '2026-11-16', due_at: null },
+        NOON,
+        '2026-11-17',
+      ),
+    ).toBe(shown);
   });
 });

@@ -133,7 +133,7 @@ afterEach(() => {
 });
 
 describe("a status symbol", () => {
-  it("draws five statuses on four glyphs: late is waiting's yellow clock", async () => {
+  it("draws each status its own glyph, but late: that is waiting's yellow clock", async () => {
     await draw(
       <>
         {STATUS_SYMBOLS.map((status) => (
@@ -151,8 +151,9 @@ describe("a status symbol", () => {
       ["waiting", color.warn],
       ["excused", color.textFaint],
       ["absent", color.bad],
+      ["possibleDuplicate", color.warn],
     ]);
-    expect(new Set(glyphs.map(([name]) => name)).size).toBe(4);
+    expect(new Set(glyphs.map(([name]) => name)).size).toBe(5);
   });
 
   it("is named by its word, and a tap shows the word and reads it out", async () => {

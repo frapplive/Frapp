@@ -53,6 +53,29 @@ describe("useChannelDraft", () => {
     vi.useRealTimers();
   });
 
+  describe("when the saved draft has been read (#8555)", () => {
+    it("says so for this channel alone, and again after a switch", async () => {
+      loadDraft.mockResolvedValue("half written");
+      const { result, rerender } = renderHook(({ id }) => useChannelDraft(id), {
+        initialProps: { id: "chan-1" as string | null },
+      });
+      expect(result.current.draftReady).toBe(false);
+      await waitFor(() => expect(result.current.draftReady).toBe(true));
+      expect(result.current.draft).toBe("half written");
+      rerender({ id: "chan-2" });
+      expect(result.current.draftReady).toBe(false);
+      await waitFor(() => expect(result.current.draftReady).toBe(true));
+    });
+
+    it("says so when it couldn't be read", async () => {
+      const warn = vi.spyOn(console, "warn").mockReturnValue(undefined);
+      loadDraft.mockRejectedValue(new Error("private mode"));
+      const { result } = renderHook(() => useChannelDraft("chan-1"));
+      await waitFor(() => expect(result.current.draftReady).toBe(true));
+      warn.mockRestore();
+    });
+  });
+
   describe("the composer shell handoff (#2176)", () => {
     it("keeps what the member types before any channel exists", () => {
       // `ComposerShell` renders before `GET /v1/channels` resolves, so this is

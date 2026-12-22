@@ -22,7 +22,6 @@ const state = vi.hoisted(() => ({
     store: { keyPrefix?: string };
   } | null,
   suggestions: [] as AskSuggestion[],
-  savedUntil: null as string | null,
   consent: { answer: "yes" } as { answer: string | null } | null,
   ask: vi.fn<(question: string, options?: object) => Promise<void>>(),
   retry: vi.fn<(id: string, options?: object) => Promise<void>>(),
@@ -36,6 +35,7 @@ const state = vi.hoisted(() => ({
   signal: vi.fn<(askId: string, signal: string) => void>(),
   toasts: [] as string[],
   copied: [] as string[],
+  opened: [] as string[],
 }));
 
 // The chapter's word for points (#7551): "points" unless a test sets its own.
@@ -47,6 +47,22 @@ vi.mock("@repo/hooks/use-point-words", () => ({
   pointWordsOf: () => pointWords.current,
 }));
 
+// A listed link's name and its card's actions read the server: the card has
+// its own spec (`ask-links-card.spec.tsx`), so here it only says where it is.
+vi.mock("@repo/hooks/use-ask-links", () => ({
+  useAskLinks: (given: AskAnswer | null) => given?.links ?? [],
+}));
+vi.mock("@/frapp/ask/ask-links-card", async () => {
+  const { Text } = await import("react-native");
+  return {
+    AskLinksCard: ({ links }: { links: { url: string }[] }) => (
+      <Text>{`Card for ${links.map(({ url }) => url).join()}`}</Text>
+    ),
+  };
+});
+vi.mock("@/frapp/chat/open-link", () => ({
+  openBodyLink: (url: string) => state.opened.push(url),
+}));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -119,10 +135,6 @@ vi.mock("@repo/hooks", async () => ({
     ask: state.ask,
     retry: state.retry,
     reset: state.reset,
-  }),
-  useAskStatus: () => ({
-    data: { saved_until: state.savedUntil },
-    refetch: async () => undefined,
   }),
   useAskSuggestions: () => ({ suggestions: state.suggestions }),
   useAskStarter: (input: {
@@ -257,12 +269,12 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     state.starterMode = "greeting";
     state.starterInput = null;
     state.suggestions = [];
-    state.savedUntil = null;
     state.consent = { answer: "yes" };
     state.rating = null;
     state.reason = null;
     state.toasts = [];
     state.copied = [];
+    state.opened = [];
     state.ask.mockResolvedValue(undefined);
     state.retry.mockResolvedValue(undefined);
     state.turnOn.mockResolvedValue(true);
@@ -416,16 +428,13 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     expect(words()).not.toContain(ASK_STARTER.channel);
   });
 
-  it("sends what is typed, through the consent gate, and says when answers are saved", async () => {
-    state.savedUntil = "2026-12-20T00:00:00Z";
+  it("sends what is typed, through the consent gate", async () => {
     await draw();
-    expect(words()).toMatch(/saved/i);
     await act(async () => field().props.onChangeText("who runs formal"));
     await press(ASK_COPY.send);
     expect(state.ask).toHaveBeenCalledWith(
       "who runs formal",
       expect.objectContaining({
-        savedNoticeShown: true,
         actions: false,
         gate: expect.any(Function),
         // Ask's own page keeps its turns in History (#7369).
@@ -770,6 +779,32 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     expect(words()).toContain("555-0100");
     await press("Copy email");
     expect(state.copied).toEqual(["avery@example.com"]);
+  });
+
+  it("names a listed link in the sentence, with its card under the words and over the notes (#8555)", async () => {
+    const url = "https://forms.gle/abc123";
+    state.exchanges = [
+      turn({
+        answer: answer({
+          text: `The link is ${url}`,
+          citations: [],
+          links: [
+            { url, title: "Retreat sign-up", source: 0, has_image: false },
+          ],
+          truncated: true,
+        } as Partial<AskAnswer>),
+      }),
+    ];
+    await draw();
+    const shown = words();
+    const at = ["Retreat sign-up", `Card for ${url}`, ASK_COPY.truncated].map(
+      (one) => shown.indexOf(one),
+    );
+    expect(at).not.toContain(-1);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    expect(shown.split(url)).toHaveLength(2);
+    await press("Retreat sign-up");
+    expect(state.opened).toEqual([url]);
   });
 
   it("asks Meet Frapp Intelligence at the first question, and Continue turns it on", async () => {

@@ -2215,30 +2215,23 @@ or column (#462).
 DROP TABLE IF EXISTS public.chat_message_bookmarks;
 ```
 
-**Order matters, and it is wider than the feature.** Two consumers, not one:
-
-1. `ChatBookmarkService` reads and writes this table on every `/v1/bookmarks*`
-   request, and the web chat shell loads the list on every chat page view. With
-   the table gone the Bookmarks panel renders its error state; the timeline
-   keeps working, because bookmark state is a separate query from messages.
-2. **`anonymize_user` deletes from this table** (migration `20260902160000`).
-   plpgsql resolves the relation at execution time, so dropping the table while
-   that function definition is installed makes every `anonymize_user` call raise
-   `42P01` — and `DELETE /v1/users/me` stops working entirely. That is an
-   outage of the account-deletion path, not a degraded panel.
+**Order matters.** Saved messages were taken out in #8308, so no route reads or
+writes this table once that API serves; an API older than it still does. One
+consumer is left: **`anonymize_user` deletes from this table** (migration
+`20260902160000`). plpgsql resolves the relation at execution time, so dropping
+the table while that function definition is installed makes every
+`anonymize_user` call raise `42P01`, and `DELETE /v1/users/me` stops working
+entirely.
 
 So the order is: **take the bookmark delete out of `anonymize_user`** (see the
-entry below) and ship a forward revert of #462, which can share one
-Deploy production run, then drop the table as a new migration in a later run
+entry below), then drop the table, both as new migrations
 ([§ 3) Undo one migration](#3-undo-one-migration)). Dropping first takes account deletion down with it.
 
 **Dropping destroys member data that cannot be re-derived.** A bookmark is a
 member's own private note-to-self; nothing else in the schema records it, and
 `chat_messages` carries no trace of who saved what (deliberately — see the
 migration's own comment on why the privacy guarantee lives in the absence of a
-policy). Prefer leaving the table in place if the rollback is only about hiding
-the feature: the surface is client-side, so a build without #462 simply stops
-reading it.
+policy).
 
 **Snapshot before dropping:**
 
@@ -3980,7 +3973,7 @@ alter table public.ai_suggestions add constraint ai_suggestions_source_type_chec
 
 Two new tables, `ai_diagnostics_windows` and `ai_diagnostics_exchanges`. No existing row or function changed. What they hold is sealed text that exists only to be deleted within 14 days, so nothing in them needs saving.
 
-**Turn it off first, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). To delete what was kept at once, the chapter's president turns saving off in Chapter settings **before** the setting is unset, because unsetting it hides the row. Then unsetting `AI_DIAGNOSTICS_CHAPTER_ID` in Infisical and redeploying the API stops anything more being kept and hides the setting. If the setting is already unset, nothing more is kept and the sweep still deletes what was kept at the window's end date; to delete it sooner, run:
+**Keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). The code that wrote, read and swept these tables was deleted on 2026-12-21 (#8580), so nothing adds a row and nothing deletes one at its end date. To delete any row that is there, run:
 
 ```sql
 delete from public.ai_diagnostics_windows;
@@ -3988,7 +3981,7 @@ delete from public.ai_diagnostics_windows;
 
 The exchanges go with the window (a cascade).
 
-**To remove the schema**, in a later forward migration after the code revert has shipped (the API's sweep reads `ai_diagnostics_windows` every 10 minutes):
+**To remove the schema**, in a later forward migration once production serves an API without that code (#8581), because the old API's sweep reads `ai_diagnostics_windows` every 10 minutes:
 
 ```sql
 drop table if exists public.ai_diagnostics_exchanges;

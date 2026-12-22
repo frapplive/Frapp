@@ -12,7 +12,7 @@ import {
   rushSignupUrl,
   type RushSignupCode,
 } from "@repo/hooks/rush-signups";
-import { RUSH_BOARD_WORDS } from "@repo/hooks/rush-work";
+import { RUSH_BOARD_WORDS, rushMayBeDuplicate } from "@repo/hooks/rush-work";
 import { useInterestFormSettings } from "@repo/hooks/use-interest-form";
 import { useRushPipeline } from "@repo/hooks/use-rush-pipeline";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
@@ -27,6 +27,7 @@ import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { StatusSymbol } from "../ui/status-symbol";
 import { toast } from "../ui/toast";
 
 /** How many of today's sign-ups show before "Show all", as on web. */
@@ -239,6 +240,11 @@ function TodaySignups({ onOpen }: { onOpen: (candidateId: string) => void }) {
               lead={<Face size="medium" name={candidate.display_name} />}
               title={candidate.display_name}
               meta={formatTimeOfDay(candidate.created_at)}
+              trailing={
+                rushMayBeDuplicate(candidate) ? (
+                  <StatusSymbol status="duplicate" />
+                ) : null
+              }
               onOpen={() => onOpen(candidate.id)}
             />
           ))}

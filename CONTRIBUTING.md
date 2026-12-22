@@ -223,8 +223,8 @@ to source (once `dist/` exists it reads `dist/*.d.ts`). So the breakage shows up
 resolution meets a dist-backed import: `apps/api`, and the CommonJS packages on
 `@repo/typescript-config/base.json` that import one (`packages/chapter-theme`). `packages/hooks` resolves
 with `Bundler` like the apps, because it too is consumed as source and has no build. The CI job
-`clean-checkout-typecheck` guards this: it installs and runs both checks with nothing prebuilt, so a
-regression here fails there while every other job (all of which prebuild the packages) stays green.
+`clean-checkout-typecheck` guards this: it is the one job that runs both checks, and it runs them with
+nothing prebuilt, so a regression here fails there while the jobs that prebuild the packages stay green.
 
 This applies to the **root** scripts, which go through turbo. A single-workspace invocation such as
 `npm run check-types -w apps/api` bypasses turbo and runs `tsc` directly, so on a cold clone it still

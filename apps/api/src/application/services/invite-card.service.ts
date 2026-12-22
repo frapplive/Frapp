@@ -17,7 +17,7 @@ import type { IRoleTierRepository } from '#domain/repositories/role-tier.reposit
 import type {
   AnonymousHouse,
   AnonymousHouseRoom,
-} from '@repo/validation/house-layout';
+} from '@repo/validation/house';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { HouseService, type House, type HouseClass } from './house.service';
 import { InviteService, type InviteDetails } from './invite.service';
@@ -43,7 +43,7 @@ export interface InviteSharer {
  * every name taken off, each room initials and a face only. Members come in
  * the Directory's fraternal order, since the client has no last names to sort
  * by. The shape is `@repo/validation`'s, which the bid page and the bid
- * email's picture draw from (`bidHouseInput`, #6566), so one declaration
+ * email's picture count from (`bidHouseCounts`, #6566), so one declaration
  * holds for all of them.
  */
 export type InviteHouseRoom = AnonymousHouseRoom;

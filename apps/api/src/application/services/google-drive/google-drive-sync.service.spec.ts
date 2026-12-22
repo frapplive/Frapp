@@ -165,6 +165,8 @@ describe('GoogleDriveSyncService', () => {
       delete: jest.fn().mockResolvedValue(undefined),
       findDriveCopies: jest.fn().mockResolvedValue([]),
       findLinkedDriveFileIds: jest.fn().mockResolvedValue(new Set()),
+      findByTitleWords: jest.fn(),
+      findLastFolderOf: jest.fn(),
       findByDriveFileId: jest.fn().mockResolvedValue(null),
       updateDriveCopy: jest.fn().mockResolvedValue(undefined),
       setPinnedAt: jest.fn(),

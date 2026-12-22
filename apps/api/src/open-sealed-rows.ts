@@ -3,8 +3,7 @@ import { AiTextCipherError, openAiText } from '#domain/utils/ai-text-cipher';
 import { aiStoredTextKeyRing } from './config/ai-stored-text-config';
 
 /**
- * The one reader behind `npm run ai:open-diagnostics`,
- * `npm run ai:open-reports` (#4315) and
+ * The one reader behind `npm run ai:open-reports` (#4315) and
  * `npm run ai:open-suggestion-changes`, for the Frapp team, on a team
  * member's own machine. How and when to use them: `docs/ops/ai-stored-text.md`.
  *

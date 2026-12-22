@@ -14,9 +14,9 @@ import {
   frappLinkUrlProblem,
   frappWebLinkTitle,
   isFrappRecordLink,
+  linkHost,
   normalizeFrappLinkUrl,
   parseFrappAppLink,
-  proofLinkDomain,
   readFrappLinks,
   withEventLinkTitles,
   withFrappLink,
@@ -575,7 +575,7 @@ export function useAttachPicker(
     return {
       kind: "web",
       url,
-      host: frappLinkTitle(proofLinkDomain(url)),
+      host: frappLinkTitle(linkHost(url)),
       unmet: frappLinksHold(links, { kind: "link", url })
         ? EVENT_ATTACHMENT_WORDS.held
         : null,

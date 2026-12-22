@@ -47,6 +47,7 @@ import {
   CHAT_CARD_PAYLOAD_MAX_CHARS,
   CHAT_FORM_CARD_PAYLOAD_MAX_CHARS,
   CHAT_MESSAGE_METADATA_MAX_CHARS,
+  MAX_ATTACHMENTS_PER_MESSAGE,
   MAX_GROUP_DM_MEMBERS,
 } from '#domain/constants/chat';
 import {
@@ -1138,7 +1139,8 @@ export class ReactionDto {
   emoji: string;
 }
 
-export class RequestChatUploadUrlDto extends RequestPresignedUploadUrlDto {
+/** One file a chat upload link is asked for. */
+export class ChatUploadFileDto extends RequestPresignedUploadUrlDto {
   @ApiProperty({ description: 'MIME content type (e.g. image/png)' })
   content_type: string;
 
@@ -1161,11 +1163,37 @@ export class RequestChatUploadUrlDto extends RequestPresignedUploadUrlDto {
   @IsInt()
   @Max(INT4_MAX)
   duration_seconds?: number;
+}
 
-  @ApiPropertyOptional({
+const FOR_THREAD_DESCRIPTION =
+  'The file is for a reply inside a message thread (#3785). Authorizes as a thread write, which a read-only channel allows, so mint and send agree for a thread reply under an announcement.';
+
+export class RequestChatUploadUrlDto extends ChatUploadFileDto {
+  @ApiPropertyOptional({ description: FOR_THREAD_DESCRIPTION })
+  @IsOptional()
+  @IsStrictBoolean()
+  for_thread?: boolean;
+}
+
+export class RequestChatUploadUrlsDto {
+  @ApiProperty({
+    type: [ChatUploadFileDto],
+    minItems: 1,
+    maxItems: MAX_ATTACHMENTS_PER_MESSAGE,
     description:
-      'The file is for a reply inside a message thread (#3785). Authorizes as a thread write, which a read-only channel allows, so mint and send agree for a thread reply under an announcement.',
+      'Every file of one pick, at most as many as a message carries. The answer’s tickets are in the same order.',
   })
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(MAX_ATTACHMENTS_PER_MESSAGE)
+  // Each entry an object: `ValidateNested` would otherwise walk into a nested
+  // array and let `[[…100 files]]` past the count, to crash the service.
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => ChatUploadFileDto)
+  files: ChatUploadFileDto[];
+
+  @ApiPropertyOptional({ description: FOR_THREAD_DESCRIPTION })
   @IsOptional()
   @IsStrictBoolean()
   for_thread?: boolean;
@@ -1221,6 +1249,14 @@ export class ChatUploadUrlResponseDto {
       'Only for a video: the same object for a resumable upload, which survives a dropped connection. Use it or upload_url, not both.',
   })
   resumable?: ChatResumableUploadDto;
+}
+
+export class ChatUploadTicketsDto {
+  @ApiProperty({
+    type: [ChatUploadUrlResponseDto],
+    description: 'One per file asked for, in the same order.',
+  })
+  tickets: ChatUploadUrlResponseDto[];
 }
 
 /**
@@ -2186,13 +2222,9 @@ export class ChatMessageDto {
 }
 
 /**
- * The message a bookmark points at, as the Bookmarks view renders it (#462).
- *
- * A narrow projection rather than the whole `ChatMessage`: the panel draws an
- * author, a timestamp and a preview, and jumps to the message in its channel.
- * Declaring it explicitly is what keeps the generated SDK from typing this
- * endpoint's response `never` — the defect #1049 tracks across the
- * member-facing reads that never got a response schema.
+ * What a saved message looked like (#462). Kept so the retired routes
+ * (`ChatBookmarkController`) still match the contract the phone builds in
+ * stores were made against; nothing sends one.
  */
 export class BookmarkedMessageDto {
   @ApiProperty({ format: 'uuid' })
@@ -2295,15 +2327,7 @@ export class SendMinutesResultDto extends ChatMessageDto {
   deduplicated: boolean;
 }
 
-/**
- * One of the caller's own bookmarks (#462).
- *
- * There is deliberately no `user_id` on the wire and no count of who else
- * bookmarked the message: every row this endpoint returns already belongs to
- * the caller, and `spec/behavior/chat/README.md` is explicit that nobody —
- * channel admins included — may see who bookmarked what. Putting an owner
- * field here would be the first step toward a client rendering one.
- */
+/** One saved message, kept as {@link BookmarkedMessageDto} is. */
 export class BookmarkDto {
   @ApiProperty({ format: 'uuid' })
   id: string;
@@ -2329,16 +2353,7 @@ export class BookmarkDto {
   message_available: boolean;
 }
 
-/**
- * What `POST /v1/bookmarks/messages/{id}` returns: the bookmark row itself,
- * with no joined message.
- *
- * Separate from {@link BookmarkDto} rather than reusing it with an optional
- * `message`, because the two really are different shapes and an optional field
- * would push the "is it there?" question onto every client. The caller already
- * holds the message it just bookmarked; re-sending it would be bytes for
- * nothing.
- */
+/** A saved message's own row, kept as {@link BookmarkedMessageDto} is. */
 export class BookmarkRefDto {
   @ApiProperty({ format: 'uuid' })
   id: string;

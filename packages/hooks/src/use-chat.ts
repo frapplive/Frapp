@@ -1294,8 +1294,21 @@ export function useMarkMessageUnread() {
   });
 }
 
+/** One file a chat upload link is asked for. */
+export type ChatUploadFileBody = {
+  filename: string;
+  content_type: string;
+  size_bytes?: number;
+  with_preview?: boolean;
+  /** A video's length in whole seconds; required for one (#3478). */
+  duration_seconds?: number;
+};
+
 /**
- * Mint a signed upload URL for a chat attachment.
+ * Signed upload URLs for every file of one pick, in one request (Paul,
+ * 2026-12-21, #8530): the link routes allow ten requests a minute, and a
+ * message holds ten photos. `pickUploadLinks` gathers a pick's asks into one
+ * call; a single file (a retry, a video) is a list of one.
  *
  * `size_bytes` is optional on the wire and optional here, but supply it when
  * you know it: the API's 25 MB check only runs when it is present, so omitting
@@ -1306,34 +1319,27 @@ export function useMarkMessageUnread() {
  * ceilings are the same number; the hosted per-object limit is deliberately
  * not claimed there.
  */
-export function useRequestChatUploadUrl() {
+export function useRequestChatUploadUrls() {
   const client = useFrappClient();
   return useMutation({
-    mutationKey: ["channels", "request-chat-upload-url"],
+    mutationKey: ["channels", "request-chat-upload-urls"],
     mutationFn: async ({
       id,
       body,
       signal,
     }: {
       id: string;
-      body: {
-        filename: string;
-        content_type: string;
-        size_bytes?: number;
-        with_preview?: boolean;
-        /** A video's length in whole seconds; required for one (#3478). */
-        duration_seconds?: number;
-      };
-      /** Aborted when the file is removed: it stops waiting and asks no more. */
+      body: { files: ChatUploadFileBody[]; for_thread?: boolean };
+      /** Aborted once every file asked for is removed: it stops waiting and asks no more. */
       signal?: AbortSignal;
     }) => {
-      // A link refused for the chat upload limit waits and asks again, so
-      // photos picked twice in a minute go up late instead of failing
+      // Refused for the limit anyway (a member adding picks fast), it waits
+      // and asks again, so the photos go up late instead of failing
       // (Paul, 2026-12-21: four of five photos failed on 429s, #8530).
       return waitOutRateLimit(
         async () => {
           const { data, error } = await client.POST(
-            "/v1/channels/{id}/upload-url",
+            "/v1/channels/{id}/upload-urls",
             { params: { path: { id } }, body, signal },
           );
           if (error) throw error;
@@ -1783,7 +1789,7 @@ export function useAuthorAvatars(
 
 /**
  * Performs the PUT to a Supabase Storage signed URL returned by
- * `useRequestChatUploadUrl`, through `putSignedUpload`, so the chat composer
+ * `useRequestChatUploadUrls`, through `putSignedUpload`, so the chat composer
  * gets TanStack Query's pending state and error handling on it.
  *
  * `contentType` is the type the upload URL was requested with, not
@@ -2059,105 +2065,6 @@ export function useReorderCategories() {
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: CATEGORY_LIST_KEY });
-    },
-  });
-}
-
-// ── Bookmarks (#462) ────────────────────────────────────────────────────────
-//
-// Personal and private, per `spec/behavior/chat/README.md` § Bookmarks. The API
-// derives the owner from the bearer token and never takes a user id, so there
-// is nothing viewer-scoped for these hooks to pass — but the *cache* is still
-// per-viewer-per-chapter data, so the key carries the chapter. An unscoped
-// `["bookmarks"]` would serve the outgoing chapter's rows across a switch, the
-// bug `chapter-query-keys.ts` exists to make untypeable.
-
-// Built with the shared factory rather than hand-rolled. `chapter-query-keys.ts`
-// exists precisely so a key missing its tenant scope cannot type-check, and its
-// docblock is explicit: "Do not add `string | null` back. A hook that has no
-// chapter yet should not build a key; it should leave the query `enabled:
-// false`." The first draft here hand-rolled a `string | null` signature while
-// citing that module — the exact drift it was written to prevent.
-export const bookmarkKeys = createChapterQueryKeys("bookmarks");
-
-/**
- * The viewer's own bookmarks in the active chapter, newest first, each with
- * its message.
- *
- * Deliberately one query rather than a per-message "is this bookmarked?" —
- * `useIsBookmarked` below derives that from this list, so the timeline renders
- * bookmark state for a whole page without a second round trip, and the popover
- * and the per-row toggle can never disagree about what is bookmarked.
- */
-export function useBookmarks() {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  return useQuery({
-    // `chapterId!` is safe under `enabled` below: the factory refuses a null
-    // chapter by design, and the query never runs without one.
-    queryKey: bookmarkKeys.list(chapterId!),
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET("/v1/bookmarks", { signal });
-      if (error) throw error;
-      return data;
-    },
-    enabled: !!chapterId,
-  });
-}
-
-/**
- * Set of bookmarked message ids for the active chapter.
- *
- * Memoized on the query data so the timeline's per-row lookup is O(1) and does
- * not rebuild on every render.
- */
-export function useBookmarkedMessageIds(): Set<string> {
-  const { data } = useBookmarks();
-  return useMemo(
-    () => new Set((data ?? []).map((bookmark) => bookmark.message_id)),
-    [data],
-  );
-}
-
-export function useBookmarkMessage() {
-  const client = useFrappClient();
-  const queryClient = useQueryClient();
-  const chapterId = useActiveChapterId();
-  return useMutation({
-    mutationKey: ["bookmarks", "bookmark-message"],
-    mutationFn: async (messageId: string) => {
-      const { data, error } = await client.POST(
-        "/v1/bookmarks/messages/{messageId}",
-        { params: { path: { messageId } } },
-      );
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: bookmarkKeys.lists(chapterId!),
-      });
-    },
-  });
-}
-
-export function useUnbookmarkMessage() {
-  const client = useFrappClient();
-  const queryClient = useQueryClient();
-  const chapterId = useActiveChapterId();
-  return useMutation({
-    mutationKey: ["bookmarks", "unbookmark-message"],
-    mutationFn: async (messageId: string) => {
-      const { error } = await client.DELETE(
-        "/v1/bookmarks/messages/{messageId}",
-        { params: { path: { messageId } } },
-      );
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: bookmarkKeys.lists(chapterId!),
-      });
     },
   });
 }

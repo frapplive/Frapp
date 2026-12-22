@@ -105,11 +105,15 @@ export const BID_WORDS = {
   /**
    * The words for the bid email's picture of the house, for a mail app
    * that shows no images and for a screen reader (#6566): "Northfield's
-   * house: 46 rooms, and a room waiting for you in the Spring 2027 class."
-   * `rooms` counts every room the picture draws, yours included.
+   * house: 30 of 47 are home, and a room waiting for you in the Spring 2027
+   * class."
    */
-  emailHouseAlt: (chapter: string, rooms: number, className: string | null) =>
-    `${chapter}'s house: ${rooms === 1 ? "1 room" : `${rooms} rooms`}, and a room waiting for you${className ? ` in the ${className} class` : ""}.`,
+  emailHouseAlt: (
+    chapter: string,
+    { home, total }: { home: number; total: number },
+    className: string | null,
+  ) =>
+    `${chapter}'s house: ${home} of ${total} are home, and a room waiting for you${className ? ` in the ${className} class` : ""}.`,
   /** Under the button: "Open until December 20 · Dev". */
   openUntil: (expiresAt: string | null, extender: string | null) =>
     [

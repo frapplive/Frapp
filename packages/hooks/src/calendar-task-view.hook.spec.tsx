@@ -211,8 +211,8 @@ describe("useDueTaskCount (#8448)", () => {
   });
 
   it("counts the same scoped rows as dueTaskCount, including a date-only task due today in the evening west of Greenwich (#8008)", async () => {
-    // 2026-12-03 21:00 local: west of Greenwich, UTC is already 2026-12-04 so
-    // the server sends `status: "OVERDUE"` alongside `stored_status: "TODO"`.
+    // 2026-12-03 21:00 local: west of Greenwich, UTC is already 2026-12-04. An
+    // API from before #8008 sends `status: "OVERDUE"` with `stored_status: "TODO"`.
     const evening = new Date(2026, 11, 3, 21, 0, 0);
     vi.useFakeTimers();
     vi.setSystemTime(evening);
@@ -220,7 +220,7 @@ describe("useDueTaskCount (#8448)", () => {
     const rows = [
       // Overdue
       taskRow("late", { due_date: localDay(2026, 11, 1) }),
-      // Date-only due today with server-synthesized UTC OVERDUE (#8008)
+      // Date-only, due today, that the server already calls OVERDUE
       taskRow("today-west", {
         due_date: localDay(2026, 11, 3),
         status: "OVERDUE",

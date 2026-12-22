@@ -88,6 +88,17 @@ export interface IChapterDocumentRepository {
     chapterId: string,
     driveFileId: string,
   ): Promise<ChapterDocument | null>;
+  /**
+   * The chapter's files in a folder whose title holds any of `words`, newest
+   * first (#8555); minutes are left out. A word is letters and digits only.
+   */
+  findByTitleWords(
+    chapterId: string,
+    words: readonly string[],
+    limit: number,
+  ): Promise<ChapterDocument[]>;
+  /** The folder of the last file `userId` added to one, minutes left out. */
+  findLastFolderOf(chapterId: string, userId: string): Promise<string | null>;
   /** The Drive file ids the chapter added by link (#5434). */
   findLinkedDriveFileIds(chapterId: string): Promise<Set<string>>;
   /**

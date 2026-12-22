@@ -1,7 +1,7 @@
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { router } from "expo-router";
-import { isOpenableHref } from "@repo/chat-core/links";
+import { isOpenableHref } from "@repo/validation";
 import { arrivalOf } from "@/frapp/flip-map";
 import { currentPathname } from "@/lib/current-pathname";
 import { webLinkTarget } from "@/lib/links/web-address-link";

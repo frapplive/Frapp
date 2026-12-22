@@ -7,7 +7,6 @@ import { ChapterDocumentService } from './chapter-document.service';
 import { ChapterService } from './chapter.service';
 import { ChatBackgroundService } from './chat-background.service';
 import { ChatBlockService } from './chat-block.service';
-import { ChatBookmarkService } from './chat-bookmark.service';
 import { ChatCategoryService } from './chat-category.service';
 import { ChatMentionService, toMentionRoleEntry } from './chat-mention.service';
 import { ChatNotificationPreferenceService } from './chat-notification-preference.service';
@@ -63,7 +62,6 @@ function sectionReaders(s: {
   gifs: GifService;
   backgrounds: ChatBackgroundService;
   blocks: ChatBlockService;
-  bookmarks: ChatBookmarkService;
   events: EventService;
   geofences: StudyService;
   documents: ChapterDocumentService;
@@ -123,9 +121,11 @@ function sectionReaders(s: {
       s.backgrounds.getChapterDefault(chapterId),
     /** `GET /v1/gifs/availability` */
     gif_availability: () => Promise.resolve(s.gifs.availability()),
-    /** `GET /v1/bookmarks` */
-    bookmarks: ({ userId, chapterId }: Caller) =>
-      s.bookmarks.listBookmarks(chapterId, userId),
+    /**
+     * Retired with saved messages (#8308): always empty, for the mobile
+     * builds in the stores that still ask (`ChatBookmarkController`).
+     */
+    bookmarks: () => Promise.resolve([]),
     /** `GET /v1/roles` */
     roles: ({ chapterId }: Caller) => s.rbac.findByChapter(chapterId),
     /** `GET /v1/events` */
@@ -294,7 +294,6 @@ export class BootstrapService {
     gifs: GifService,
     backgrounds: ChatBackgroundService,
     blocks: ChatBlockService,
-    bookmarks: ChatBookmarkService,
     events: EventService,
     geofences: StudyService,
     documents: ChapterDocumentService,
@@ -316,7 +315,6 @@ export class BootstrapService {
       gifs,
       backgrounds,
       blocks,
-      bookmarks,
       events,
       geofences,
       documents,

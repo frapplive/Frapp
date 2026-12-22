@@ -7,6 +7,7 @@ import {
   rushMemberOptions,
   rushMovableStages,
   rushMoveTargets,
+  rushMayBeDuplicate,
   rushOwnerProblem,
   rushRowMark,
   rushStageLabel,
@@ -36,6 +37,7 @@ import {
   formatRushDay,
   formatRushRatingAverage,
 } from "@repo/validation";
+import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
@@ -283,6 +285,9 @@ export function ProspectList({
                     >
                       {candidate.display_name}
                     </button>
+                    {rushMayBeDuplicate(candidate) ? (
+                      <StatusSymbol status="duplicate" className="fr:-ml-2" />
+                    ) : null}
                   </span>
                 </Cell>
                 <Cell muted>

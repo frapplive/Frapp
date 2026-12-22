@@ -1,6 +1,6 @@
 import type {
   ChatMessageReminder,
-  StoredBookmarkedMessage,
+  ReminderMessage,
 } from '../entities/chat.entity';
 
 export type { ChatMessageReminder };
@@ -8,20 +8,18 @@ export type { ChatMessageReminder };
 export const CHAT_MESSAGE_REMINDER_REPOSITORY =
   'CHAT_MESSAGE_REMINDER_REPOSITORY';
 
-/**
- * A reminder joined to its message. The message carries the same narrow
- * columns a bookmark's does, because a reminder row draws the same preview.
- */
+/** A reminder joined to its message. */
 export interface StoredChatMessageReminder extends ChatMessageReminder {
   message: StoredReminderMessage;
 }
 
 /**
- * A bookmark's columns plus `metadata`, which a message with no text needs
- * to say what was sent ("Sent an attachment", "Sent a GIF") the way its chat
+ * A reminder's message as the repository reads it, before any viewer's block
+ * list. It carries `metadata` too, which a message with no text needs to say
+ * what was sent ("Sent an attachment", "Sent a GIF") the way its chat
  * push does.
  */
-export type StoredReminderMessage = StoredBookmarkedMessage & {
+export type StoredReminderMessage = Omit<ReminderMessage, 'sender_blocked'> & {
   metadata?: Record<string, unknown> | null;
 };
 

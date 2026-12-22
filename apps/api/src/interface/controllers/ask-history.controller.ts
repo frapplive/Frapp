@@ -119,9 +119,8 @@ export class AskHistoryController {
 /**
  * Deleting kept chats (#7364). Its own controller, without `AiEnabledGuard`
  * or `ai:use`, so a member can delete what Frapp kept of theirs whatever the
- * server's AI setting is and whatever their role now holds, as the
- * diagnostics window's off switch can (#4504). It deletes only the caller's
- * own chats, in the chapter they act in.
+ * server's AI setting is and whatever their role now holds. It deletes only
+ * the caller's own chats, in the chapter they act in.
  */
 @ApiTags('AI')
 @ApiBearerAuth()

@@ -67,12 +67,9 @@
   --color-house-dark: #0c0b10;
   --color-house-dark-edge: rgba(255, 255, 255, 0.05);
   --color-house-edge: rgba(255, 255, 255, 0.12);
-  --color-house-roof-edge: rgba(255, 255, 255, 0.14);
   --color-house-door-top: #4a3d2c;
   --color-house-door-bottom: #2c241b;
   --color-house-door-edge: rgba(255, 226, 180, 0.22);
-  --color-house-grey: #232227;
-  --color-house-grey-edge: rgba(255, 255, 255, 0.1);
   --color-house-blueprint: rgba(255, 255, 255, 0.3);
   --color-focus: rgba(255, 255, 255, 0.7);
 

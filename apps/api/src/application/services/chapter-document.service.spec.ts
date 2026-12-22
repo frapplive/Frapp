@@ -150,6 +150,8 @@ describe('ChapterDocumentService', () => {
       delete: jest.fn(),
       findDriveCopies: jest.fn().mockResolvedValue([]),
       findLinkedDriveFileIds: jest.fn().mockResolvedValue(new Set()),
+      findByTitleWords: jest.fn(),
+      findLastFolderOf: jest.fn(),
       findByDriveFileId: jest.fn().mockResolvedValue(null),
       updateDriveCopy: jest.fn(),
       setPinnedAt: jest.fn(),
@@ -2654,6 +2656,37 @@ describe('ChapterDocumentService', () => {
       });
     });
 
+    it('says who among some people sees one file, by its folder and its own list', async () => {
+      mockFolderRepo.findByChapter.mockResolvedValue([
+        { ...baseFolder, name: 'Rush', who_can_see: ['tier:actives'] },
+      ]);
+      const file = { ...baseDocument, folder: 'Rush', who_can_see: null };
+      const people = [
+        {
+          user_id: 'brother',
+          permissions: new Set<string>(),
+          role_ids: [],
+          channel_access: holder(['tier:actives']),
+        },
+        {
+          user_id: 'alum',
+          permissions: new Set<string>(),
+          role_ids: [],
+          channel_access: holder(['tier:alumni']),
+        },
+      ];
+      await expect(service.seersOf('ch-1', file, people)).resolves.toEqual(
+        new Set(['brother']),
+      );
+      await expect(
+        service.seersOf(
+          'ch-1',
+          { ...file, who_can_see: ['tier:exec'] },
+          people,
+        ),
+      ).resolves.toEqual(new Set());
+    });
+
     it('is never among the files every reader of a channel can open', async () => {
       await expect(
         service.visibleToAll(
@@ -2817,6 +2850,24 @@ describe('ChapterDocumentService', () => {
       await expect(
         service.visibleTo('ch-1', 'user-1', [budget]),
       ).resolves.toEqual([]);
+    });
+
+    it('says who among some people sees it by the invite, not its folder', async () => {
+      const reader = (user_id: string) => ({
+        user_id,
+        permissions: new Set<string>(),
+        role_ids: [],
+        channel_access: holder(['tier:actives']),
+      });
+      mockEvents.visibleToEach.mockResolvedValue(
+        new Map([['invited', new Set(['event-1'])]]),
+      );
+      await expect(
+        service.seersOf('ch-1', budget, [
+          reader('invited'),
+          reader('left-out'),
+        ]),
+      ).resolves.toEqual(new Set(['invited']));
     });
 
     it('asks no event for a chapter whose files belong to none', async () => {

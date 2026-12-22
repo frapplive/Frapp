@@ -15,8 +15,6 @@ import type {
   ApiWake,
   AskConversationRow,
   AskConversationTurnRow,
-  AskDiagnosticsExchange,
-  AskDiagnosticsWindow,
   AskFeedbackRow,
   AskPhotoRow,
   AskTraceRow,
@@ -67,7 +65,6 @@ import type {
   ChatMessage,
   ChatMessageAction,
   ChatMessageAttachment,
-  ChatMessageBookmark,
   ChatMessageImportantSeen,
   ChatMessageLink,
   ChatMessageReminder,
@@ -258,8 +255,6 @@ export interface Database {
       ai_ask_photos: TableDefinition<AskPhotoRow>;
       ai_ask_trace_steps: TableDefinition<AskTraceStepRow>;
       ai_ask_traces: TableDefinition<AskTraceRow>;
-      ai_diagnostics_exchanges: TableDefinition<AskDiagnosticsExchange>;
-      ai_diagnostics_windows: TableDefinition<AskDiagnosticsWindow>;
       ai_reports: TableDefinition<AiReport>;
       ai_runs: TableDefinition<AiRun>;
       ai_suggestion_changes: TableDefinition<AiSuggestionChange>;
@@ -303,7 +298,6 @@ export interface Database {
       chat_member_blocks: TableDefinition<ChatMemberBlock>;
       chat_message_actions: TableDefinition<ChatMessageAction>;
       chat_message_attachments: TableDefinition<ChatMessageAttachment>;
-      chat_message_bookmarks: TableDefinition<ChatMessageBookmark>;
       chat_message_important_seen: TableDefinition<ChatMessageImportantSeen>;
       chat_message_links: TableDefinition<ChatMessageLink>;
       chat_message_reminders: TableDefinition<ChatMessageReminder>;

@@ -199,7 +199,10 @@ describe("rushSignUpRows", () => {
       rushSignUpRows({
         class_year: 2028,
         answers: [{ question: "Why us?", answer: "Friends" }],
-        referrer_suggestion: { display_name: "Cole Hartman" },
+        referrer_suggestion: {
+          user_id: "u-cole",
+          display_name: "Cole Hartman",
+        },
         referrer_text: "Cole",
         phone: "+15185550142",
         email: "owen@example.edu",
@@ -207,11 +210,20 @@ describe("rushSignUpRows", () => {
     ).toEqual([
       { key: "class", label: "Class", value: "2028" },
       { key: "answer-0", label: "Why us?", value: "Friends" },
-      { key: "referrer", label: "Referred by", value: "Cole Hartman" },
+      {
+        key: "referrer",
+        label: "Referred by",
+        value: "Cole Hartman",
+        referrer: {
+          member: { id: "u-cole", name: "Cole Hartman" },
+          typed: "Cole",
+          confirmed: false,
+        },
+      },
       {
         key: "phone",
         label: "Phone",
-        value: "+15185550142",
+        value: "(518) 555-0142",
         href: "tel:+15185550142",
       },
       {
@@ -229,5 +241,39 @@ describe("rushSignUpRows", () => {
         (row) => row.key,
       ),
     ).toEqual(["email"]);
+  });
+
+  it("leaves out what they typed when it is the member's own name", () => {
+    const referrer = (text: string | null, confirmed: boolean) =>
+      rushSignUpRows({
+        answers: [],
+        email: "owen@example.edu",
+        referrer_text: text,
+        referrer_suggestion: {
+          user_id: "u-cole",
+          display_name: "Cole Hartman",
+        },
+        referrer_confirmed: confirmed,
+      })[0]?.referrer;
+    expect(referrer("cole hartman ", true)).toEqual({
+      member: { id: "u-cole", name: "Cole Hartman" },
+      typed: null,
+      confirmed: true,
+    });
+  });
+
+  it("reads what they typed alone when no member matched", () => {
+    expect(
+      rushSignUpRows({
+        answers: [],
+        email: "owen@example.edu",
+        referrer_text: "Mike from my dorm",
+        referrer_suggestion: null,
+      })[0],
+    ).toEqual({
+      key: "referrer",
+      label: "Referred by",
+      value: "Mike from my dorm",
+    });
   });
 });
