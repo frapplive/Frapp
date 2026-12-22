@@ -402,6 +402,10 @@ const HTTP_LEDGER: Record<string, Entry> = {
     status: 'no-foreign-content',
     why: "A signed URL for the caller's own upload.",
   },
+  ChatController_requestUploadUrls_v1: {
+    status: 'no-foreign-content',
+    why: "Signed URLs for the caller's own uploads.",
+  },
 
   // ── Reactions ──────────────────────────────────────────────────────
   //

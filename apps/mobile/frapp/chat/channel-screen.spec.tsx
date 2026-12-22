@@ -396,7 +396,7 @@ vi.mock("@repo/hooks", async () => {
     useHouse: () => ({ data: undefined }),
     movedInArrivals: () => [],
     // The composer's plus (#6995): its own spec covers it.
-    useRequestChatUploadUrl: () => ({ mutateAsync: vi.fn() }),
+    useRequestChatUploadUrls: () => ({ mutateAsync: vi.fn() }),
     useGifAvailability: () => ({ available: false, provider: "" }),
     // Today's rows the sheet gained (#7590): the GIF star's reads and the
     // moderation forms' hooks, which a closed form still calls.

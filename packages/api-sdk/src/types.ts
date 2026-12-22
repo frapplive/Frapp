@@ -1515,8 +1515,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Generate a signed upload URL for a chat file attachment */
+        /** Generate a signed upload URL for one chat file attachment. Kept for app builds already in the stores; current clients use upload-urls */
         post: operations["ChatController_requestUploadUrl_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/channels/{id}/upload-urls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Signed upload URLs for every file of one pick, at most as many as a message carries, in the order asked */
+        post: operations["ChatController_requestUploadUrls_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11183,6 +11200,28 @@ export interface components {
             preview_storage_path?: string;
             /** @description Only for a video: the same object for a resumable upload, which survives a dropped connection. Use it or upload_url, not both. */
             resumable?: components["schemas"]["ChatResumableUploadDto"];
+        };
+        ChatUploadFileDto: {
+            /** @description Original filename */
+            filename: string;
+            /** @description MIME content type (e.g. image/png) */
+            content_type: string;
+            /** @description File size in bytes, if known. Rejected server-side against the upload size ceiling when present. */
+            size_bytes?: number;
+            /** @description Also mint an upload URL for a smaller JPEG copy of this photo, which readers draw in the timeline, or for a video’s first frame. Ignored unless content_type is an image or a video. */
+            with_preview?: boolean;
+            /** @description A video’s length in whole seconds, as the client measured it. Required for a video, with size_bytes, and refused under 1; ignored for any other file. */
+            duration_seconds?: number;
+        };
+        RequestChatUploadUrlsDto: {
+            /** @description Every file of one pick, at most as many as a message carries. The answer’s tickets are in the same order. */
+            files: components["schemas"]["ChatUploadFileDto"][];
+            /** @description The file is for a reply inside a message thread (#3785). Authorizes as a thread write, which a read-only channel allows, so mint and send agree for a thread reply under an announcement. */
+            for_thread?: boolean;
+        };
+        ChatUploadTicketsDto: {
+            /** @description One per file asked for, in the same order. */
+            tickets: components["schemas"]["ChatUploadUrlResponseDto"][];
         };
         ChannelReadStampDto: {
             /** Format: uuid */
@@ -23612,6 +23651,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChatUploadUrlResponseDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatController_requestUploadUrls_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestChatUploadUrlsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatUploadTicketsDto"];
                 };
             };
             /** @description Error */
