@@ -32,7 +32,12 @@ import {
 } from "@repo/chat-core/message-actions";
 import { mentionsViewer } from "@repo/chat-core/mentions-viewer";
 import { emojiFromActionType, type ChatMessage } from "@repo/chat-core/types";
-import { formatClockShort } from "@repo/formatting";
+import {
+  formatLastReplyWhen,
+  formatMessageTime,
+  formatTimeOfDay,
+} from "@repo/formatting";
+import { useLocalDay } from "@repo/hooks/use-now";
 import type { MessageAttachment } from "@repo/hooks";
 import { useMentionChips } from "@repo/hooks/mention-chips";
 import { useReplyQuote } from "@repo/hooks/reply-quotes";
@@ -221,7 +226,9 @@ function AuditLine({
 }) {
   const { phrase, detail } = auditLineText(audit);
   const actor = audit.actor_user_id ? kit.nameOf(audit.actor_user_id) : null;
-  const time = formatClockShort(message.created_at);
+  // Read so the day words move when the day turns (#8536).
+  useLocalDay();
+  const time = formatMessageTime(message.created_at);
   const pinned = !message.is_deleted && message.is_pinned;
   const { openActions } = kit;
   const opens = !!openActions && canOpenMessageActions(message, kit.viewerId);
@@ -293,7 +300,10 @@ const SentRow = memo(function SentRow({
   const failed = message._status === "failed";
   const sending = message._status === "pending";
   const author = kit.authorOf(message);
-  const time = formatClockShort(message.created_at);
+  // The author line's time, with its day before today (Paul, 2026-12-21),
+  // read again when the day turns.
+  useLocalDay();
+  const time = formatMessageTime(message.created_at);
   const words = tombstone
     ? TOMBSTONE_TEXT
     : message.is_deleted
@@ -508,12 +518,13 @@ const SentRow = memo(function SentRow({
       {author.name}
     </Text>
   );
-  // Compact's lead: the time, then the name one step above the words at
-  // 700 (§11 § Density, #6642), before the words' first line.
+  // Compact's lead: the clock, then the name one step above the words at
+  // 700 (§11 § Density, #6642), before the words' first line. The day stays
+  // on the day line above, as web's gutter of clocks keeps it.
   const lead =
     compact && startsRun ? (
       <Text>
-        <Text style={styles.time}>{time} </Text>
+        <Text style={styles.time}>{formatTimeOfDay(message.created_at)} </Text>
         {name(true)}
         {flair ? (
           <>
@@ -1014,7 +1025,7 @@ function threadReplies(
   const thread = message.thread;
   if (!kit.openThread || !thread || thread.reply_count <= 0) return null;
   const last = thread.last_reply_at
-    ? formatClockShort(thread.last_reply_at)
+    ? formatLastReplyWhen(thread.last_reply_at)
     : "";
   const count = MESSAGE_WORDS.replies(thread.reply_count);
   return {
@@ -1350,7 +1361,14 @@ const styles = StyleSheet.create({
   audit: { ...text("meta"), color: color.textMuted, flex: 1, minWidth: 0 },
   leadBubbles: { justifyContent: "flex-end" },
   words: { flex: 1, minWidth: 0 },
-  byline: { flexDirection: "row", alignItems: "baseline", gap: space[2] },
+  // A long name and a day's time (#8536) wrap the time under the name
+  // rather than cut the name short.
+  byline: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    columnGap: space[2],
+  },
   bylineOwn: { justifyContent: "flex-end" },
   name: { ...text("body", "semibold"), color: color.text, flexShrink: 1 },
   leadName: { ...text("title", "bold"), color: color.text },

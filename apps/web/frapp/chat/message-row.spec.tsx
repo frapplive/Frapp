@@ -1299,6 +1299,52 @@ describe("the replies a message started (#7602)", () => {
   });
 });
 
+describe("a message's time (Paul, 2026-12-21)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 21, 15, 0));
+  });
+  afterEach(() => vi.useRealTimers());
+  const sentAt = (day: number) => new Date(2026, 11, day, 14, 0).toISOString();
+
+  it("keeps its minutes on the hour today, and names the day before today", () => {
+    draw(message({ created_at: sentAt(21) }));
+    const today = screen.getByRole("listitem").querySelector("time");
+    expect(today?.textContent).toMatch(/^2:00\sPM$/);
+    cleanup();
+    draw(message({ created_at: sentAt(20) }));
+    const before = screen.getByRole("listitem").querySelector("time");
+    expect(before?.textContent).toMatch(/^Yesterday at 2:00\sPM$/);
+  });
+
+  it("keeps Compact's gutter to the clock, the day line naming the day", () => {
+    draw(message({ created_at: sentAt(20) }), { density: "compact" });
+    expect(
+      document.querySelector('[data-slot="compact-time"]')?.textContent,
+    ).toMatch(/^2:00\sPM$/);
+  });
+
+  it("says the last reply's day under an older thread", () => {
+    draw(
+      message({
+        created_at: sentAt(18),
+        thread: {
+          reply_count: 2,
+          last_reply_at: sentAt(19),
+          recent_sender_ids: ["member-3"],
+        },
+      } as Partial<ChatMessage>),
+      { openThread: vi.fn() },
+    );
+    expect(screen.getByRole("listitem")).toHaveTextContent(
+      "Last reply Saturday",
+    );
+    expect(screen.getByRole("listitem")).not.toHaveTextContent(
+      /Last reply Saturday at/,
+    );
+  });
+});
+
 describe("old cached rows and lazy menus", () => {
   it("renders a cached row whose mentions list is missing without throwing", () => {
     draw(

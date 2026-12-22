@@ -92,7 +92,7 @@ export function WelcomeBackFlow() {
           </Skeleton>
         }
         house={(width, height) => (
-          <House state="blueprint" width={width} height={height} />
+          <House state="empty" width={width} height={height} />
         )}
         panel={null}
       />
@@ -103,7 +103,7 @@ export function WelcomeBackFlow() {
     <WelcomeBackScreen
       chapter={data.chapter}
       name={data.name}
-      houseInput={data.houseInput}
+      houseCounts={data.houseCounts}
       cameWithYou={data.cameWithYou}
       away={data.away}
       rows={data.rows}

@@ -1,10 +1,9 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useGlobalSearchParams, useRouter } from "expo-router";
 import { statusOf } from "@repo/api-sdk";
 import {
-  bidArrivedInput,
-  bidHouseInput,
-  blueprintHouseInput,
+  bidArrivedCounts,
+  bidHouseCounts,
   classChannelId,
   inviteSharerName,
   joinErrorCopy,
@@ -17,7 +16,7 @@ import {
   useMyBids,
   type BidAcceptResult,
   type BidPreview,
-  type HouseInput,
+  type HouseCounts,
   type HouseState,
   type MyBid,
 } from "@repo/hooks";
@@ -58,58 +57,25 @@ type BidCard = Pick<
   | "expires_at"
 >;
 
-/** The account that has just said yes, for its face in its room. */
-type BidYou = {
-  id?: string | null;
-  display_name?: string | null;
-  avatar_url?: string | null;
-};
-
 /**
- * The house a bid draws, from the floor both apps share (`bidHouseInput`
- * in `@repo/hooks`): open, the class's ground floor with the yeses lit, the
- * bids still out dashed and your seat by the door, its lights coming on
- * (`building`); joined, your face in your room with its ring (`arriving`);
- * accepted on an earlier visit, the member's own house when they are signed
- * into the chapter (`accepted`, from `useAcceptedBidHouse`), else the
- * outline; closed, or no house sent (the API sends one only while the bid
- * is open), the greyed outline with your room no longer glowing.
+ * The house a bid draws, as web's bid page does: open, your window kept for
+ * you; joined, it lights last with its ring; accepted on an earlier visit,
+ * the member's own house when they are signed into the chapter (`accepted`,
+ * from `useAcceptedBidHouse`), else a dark one; closed, or no house sent
+ * (the API sends one only while the bid is open), greyed.
  */
 function bidHouse(
   bid: BidCard,
-  you: BidYou | null,
-  answer: { class_yes?: number; class_size?: number } = {},
-  accepted: HouseInput | null = null,
-): { input: HouseInput; state: HouseState } {
-  if (you && bid.house) {
-    return {
-      input: bidArrivedInput(
-        bid,
-        {
-          name: you.display_name ?? bid.first_name ?? null,
-          photo: you.avatar_url ?? null,
-          userId: you.id ?? null,
-        },
-        answer,
-      ),
-      state: "arriving",
-    };
-  }
-  if (bid.status === "open" && bid.house) {
-    return { input: bidHouseInput(bid), state: "building" };
-  }
-  if (bid.status === "accepted") {
-    return accepted
-      ? { input: accepted, state: "lit" }
-      : {
-          input: { ...blueprintHouseInput(), viewer: { seatClassId: null } },
-          state: "outline",
-        };
-  }
-  return {
-    input: { ...blueprintHouseInput(), viewer: { seatClassId: null } },
-    state: "greyed",
-  };
+  joined: { class_yes?: number; class_size?: number } | null,
+  accepted: HouseCounts | null = null,
+): { counts: HouseCounts | null; state: HouseState } {
+  if (joined && bid.house)
+    return { counts: bidArrivedCounts(bid, joined), state: "arriving" };
+  if (bid.status === "open" && bid.house)
+    return { counts: bidHouseCounts(bid), state: "lit" };
+  if (bid.status === "accepted")
+    return { counts: accepted, state: accepted ? "lit" : "empty" };
+  return { counts: null, state: "greyed" };
 }
 
 /** How the bid is answered: by its link's token, or by its id from the account's own bids. */
@@ -176,7 +142,7 @@ function MyBidsScreen() {
           />
         }
         house={(width, height) => (
-          <House state="outline" width={width} height={height} />
+          <House state="empty" width={width} height={height} />
         )}
         panel={
           <>
@@ -215,7 +181,7 @@ function MyBidsScreen() {
           />
         }
         house={(width, height) => (
-          <House state="outline" width={width} height={height} />
+          <House state="empty" width={width} height={height} />
         )}
         panel={null}
       />
@@ -269,7 +235,7 @@ function BidReadFailed({
       label={JOIN_WORDS.noChapterEyebrow}
       heading={null}
       house={(width, height) => (
-        <House state="outline" width={width} height={height} />
+        <House state="empty" width={width} height={height} />
       )}
       panel={<ErrorCard error={error} retrying={retrying} onRetry={onRetry} />}
     />
@@ -294,7 +260,7 @@ type Phase =
  *   in under "Sign in with your rush email, l•••@state.edu".
  * - Open, signed in: "You have a bid, Leo.", the class and the day, the
  *   house, the one-yes rule, Hold to accept and Say no under it.
- * - Joined: your room lights with your face and a ring; "Welcome home,
+ * - Joined: your window lights with a ring; "Welcome home,
  *   Leo." and the class's yeses; then Your room (filled in from the rush
  *   sign-up), Notifications if they aren't on, the front door once, and the
  *   class's channel.
@@ -418,12 +384,6 @@ function BidFlow({
     landInApp(router, id ? channelPath(id) : null);
   }, [channels.data, className, knownChannel, router]);
 
-  const you: BidYou | null = useMemo(() => {
-    if (phase.kind !== "welcome" && phase.kind !== "steps") return null;
-    const user = me.data as BidYou | undefined;
-    return user ?? { display_name: bid.first_name };
-  }, [bid.first_name, me.data, phase.kind]);
-
   if (phase.kind === "steps") {
     return (
       <WelcomeFlow
@@ -440,8 +400,7 @@ function BidFlow({
   const declined = phase.kind === "declined" || bid.status === "declined";
   const house = bidHouse(
     declined ? { ...bid, status: "declined" } : bid,
-    phase.kind === "welcome" ? you : null,
-    phase.kind === "welcome" ? phase.result : {},
+    phase.kind === "welcome" ? phase.result : null,
     acceptedHouse,
   );
   const face = extender ? (
@@ -463,7 +422,8 @@ function BidFlow({
       <JoinHeading
         eyebrow={chapter}
         title={BID_WORDS.welcomeHome(
-          (me.data as BidYou | undefined)?.display_name ?? bid.first_name,
+          (me.data as { display_name?: string | null } | undefined)
+            ?.display_name ?? bid.first_name,
         )}
         line={JOIN_WORDS.roomPlace(result.class?.name ?? className)}
       />
@@ -618,9 +578,9 @@ function BidFlow({
         heading={heading}
         house={(width, height) => (
           <House
-            input={house.input}
+            counts={house.counts}
             state={house.state}
-            chapter={{ name: chapter }}
+            chapter={{ name: chapter, accent: bid.chapter.accent_color }}
             width={width}
             height={height}
           />

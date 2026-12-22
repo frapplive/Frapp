@@ -4788,7 +4788,63 @@
             "bearer": []
           }
         ],
-        "summary": "Generate a signed upload URL for a chat file attachment",
+        "summary": "Generate a signed upload URL for one chat file attachment. Kept for app builds already in the stores; current clients use upload-urls",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
+    "/v1/channels/{id}/upload-urls": {
+      "post": {
+        "operationId": "ChatController_requestUploadUrls_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestChatUploadUrlsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatUploadTicketsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Signed upload URLs for every file of one pick, at most as many as a message carries, in the order asked",
         "tags": [
           "Chat"
         ]
@@ -26964,7 +27020,7 @@
     },
     "/v1/ai/ask": {
       "get": {
-        "description": "Whether questions and answers are being kept by the beta diagnostics window, which a client must show before it sends a question.",
+        "description": "Phones already in the stores ask this when Ask opens and show a line when `saved_until` is set. Nothing keeps a question or an answer that way any more, so it is always null.",
         "operationId": "AskController_status_v1",
         "parameters": [],
         "responses": {
@@ -27199,95 +27255,6 @@
           }
         ],
         "summary": "Tidy up words dictated into Ask",
-        "tags": [
-          "AI"
-        ]
-      }
-    },
-    "/v1/ai/ask/diagnostics": {
-      "post": {
-        "description": "The president’s yes: for 14 days from now, questions asked in Ask and their answers are kept, encrypted, for the Frapp team. Offered to one chapter only. The end date is fixed; the window turns itself off and deletes what it kept. Recorded in the audit log.",
-        "operationId": "AskController_startDiagnostics_v1",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AskDiagnosticsDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller is not the chapter’s president (`ai.ask.diagnostics.president_only`)."
-          },
-          "404": {
-            "description": "AI is off (`ai.not_available`), or the window is not offered to this chapter (`ai.ask.diagnostics.not_offered`)."
-          },
-          "409": {
-            "description": "A window is already on (`ai.ask.diagnostics.already_on`)."
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Turn on the beta diagnostics window (president only)",
-        "tags": [
-          "AI"
-        ]
-      },
-      "delete": {
-        "description": "Ends the window now and deletes everything it kept. Recorded in the audit log.",
-        "operationId": "AskDiagnosticsStopController_stopDiagnostics_v1",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AskDiagnosticsDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller is not the chapter’s president (`ai.ask.diagnostics.president_only`)."
-          },
-          "404": {
-            "description": "No window is open and none is offered to this chapter (`ai.ask.diagnostics.not_offered`). Answers the same whether or not AI is on."
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Turn off the beta diagnostics window (president only)",
         "tags": [
           "AI"
         ]
@@ -35400,6 +35367,71 @@
           "upload_url",
           "storage_path",
           "message_id"
+        ]
+      },
+      "ChatUploadFileDto": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string",
+            "description": "Original filename"
+          },
+          "content_type": {
+            "type": "string",
+            "description": "MIME content type (e.g. image/png)"
+          },
+          "size_bytes": {
+            "type": "number",
+            "description": "File size in bytes, if known. Rejected server-side against the upload size ceiling when present."
+          },
+          "with_preview": {
+            "type": "boolean",
+            "description": "Also mint an upload URL for a smaller JPEG copy of this photo, which readers draw in the timeline, or for a video’s first frame. Ignored unless content_type is an image or a video."
+          },
+          "duration_seconds": {
+            "type": "number",
+            "description": "A video’s length in whole seconds, as the client measured it. Required for a video, with size_bytes, and refused under 1; ignored for any other file."
+          }
+        },
+        "required": [
+          "filename",
+          "content_type"
+        ]
+      },
+      "RequestChatUploadUrlsDto": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "minItems": 1,
+            "maxItems": 10,
+            "description": "Every file of one pick, at most as many as a message carries. The answer’s tickets are in the same order.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatUploadFileDto"
+            }
+          },
+          "for_thread": {
+            "type": "boolean",
+            "description": "The file is for a reply inside a message thread (#3785). Authorizes as a thread write, which a read-only channel allows, so mint and send agree for a thread reply under an announcement."
+          }
+        },
+        "required": [
+          "files"
+        ]
+      },
+      "ChatUploadTicketsDto": {
+        "type": "object",
+        "properties": {
+          "tickets": {
+            "description": "One per file asked for, in the same order.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatUploadUrlResponseDto"
+            }
+          }
+        },
+        "required": [
+          "tickets"
         ]
       },
       "ChannelReadStampDto": {
@@ -48515,6 +48547,12 @@
             "type": "string",
             "nullable": true
           },
+          "possible_duplicate_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The other prospect of the same name, one added by hand and one from the sign-up form, until a member merges them or says they are different people (`/v1/rush/candidates/{id}/form/namesake`). Null for everyone else."
+          },
           "bid_state": {
             "type": "string",
             "enum": [
@@ -48617,6 +48655,7 @@
           "follow_up_note",
           "follow_up_user_id",
           "follow_up_user_name",
+          "possible_duplicate_id",
           "bid_state",
           "bid_extended_at",
           "bid_extended_by_name",
@@ -56498,30 +56537,6 @@
           }
         }
       },
-      "AskDiagnosticsDto": {
-        "type": "object",
-        "properties": {
-          "offered": {
-            "type": "boolean",
-            "description": "Whether this chapter is the one the beta diagnostics window may be turned on for."
-          },
-          "can_change": {
-            "type": "boolean",
-            "description": "Whether the caller may turn it on or off: the chapter’s president."
-          },
-          "ends_at": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true,
-            "description": "When the open window ends, or null when nothing is being kept."
-          }
-        },
-        "required": [
-          "offered",
-          "can_change",
-          "ends_at"
-        ]
-      },
       "AskStatusDto": {
         "type": "object",
         "properties": {
@@ -56529,15 +56544,11 @@
             "type": "string",
             "format": "date-time",
             "nullable": true,
-            "description": "While the beta diagnostics window is on for this chapter: questions and answers in Ask are kept until this time, and the client must say so before a question is sent. Null when nothing is kept."
-          },
-          "diagnostics": {
-            "$ref": "#/components/schemas/AskDiagnosticsDto"
+            "description": "Always null. Kept because phones already in the stores read it when Ask opens."
           }
         },
         "required": [
-          "saved_until",
-          "diagnostics"
+          "saved_until"
         ]
       },
       "AskSuggestionDto": {
@@ -56660,10 +56671,6 @@
             "example": "What do the bylaws say about quorum?",
             "maxLength": 1000
           },
-          "saved_notice_shown": {
-            "type": "boolean",
-            "description": "True when the client showed the \"answers are being saved\" line before sending. An exchange is kept by the beta diagnostics window only when this is true."
-          },
           "history": {
             "maxItems": 6,
             "description": "The conversation before this question, oldest first, so a follow-up is understood. The client holds the conversation and sends it; the server does not read a saved chat (`conversation_id`) back as history.",
@@ -56694,7 +56701,7 @@
               "ask",
               "chat_private"
             ],
-            "description": "Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer. A question from `chat_private` is never kept in the beta diagnostics window, whatever `saved_notice_shown` says, because a channel shows no notice. No door writes to a channel: this route never posts a message."
+            "description": "Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer. No door writes to a channel: this route never posts a message."
           },
           "save_history": {
             "type": "boolean",

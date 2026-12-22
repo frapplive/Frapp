@@ -1,46 +1,22 @@
 import { StyleSheet, Text, View } from "react-native";
-import { useReducedMotion } from "react-native-reanimated";
-import { type HouseInput, type HouseState } from "@repo/validation/house-layout";
+import type { HouseCounts } from "@repo/validation/house";
 import { catchUpRowWords, type CatchUpRow } from "@repo/hooks/welcome-back";
-import { useWelcomeBackHouse } from "@repo/hooks/welcome-back-gate";
 import {
   JOIN_WORDS,
   WELCOME_BACK_WORDS,
   type CameWithYou,
 } from "@repo/validation";
-import { color, house, motion, radius, space, text } from "../../theme";
+import { color, radius, space, text } from "../../theme";
 import { Button } from "../../ui/button";
-import { useUi } from "../../ui/provider";
 import { ChapterMark } from "../../shell/chapter-mark";
 import { House } from "../house";
 import { JoinFrame, JoinHeading, PanelLine } from "../join/join-frame";
 
 /**
- * The house's two beats on Welcome back: the rooms light one by one, then
- * your room lights last with its ring (`arriving`), or, back after a long
- * time, the faces who joined since are ringed (`newFaces`). Reduce Motion
- * shows the last beat still.
- */
-export function useLitHouse(
-  input: HouseInput | null,
-  longAway: boolean,
-): HouseState {
-  const systemReduce = useReducedMotion();
-  const reduced = useUi().reduceMotion || systemReduce;
-  return useWelcomeBackHouse(
-    input,
-    longAway,
-    reduced,
-    house,
-    motion.context.duration,
-  );
-}
-
-/**
  * Welcome back, on the phone (Cutover 4.6, #6564; `M-Phone` 3,
  * `N-PhoneStates` "Back after 41 days"): web's `welcome-back-screen.tsx`.
  * The chapter's mark over its eyebrow and "Welcome back, Jordan.", and the
- * house in the chapter's colour filling the space between, its rooms
+ * house in the chapter's colour filling the space between, its windows
  * lighting and yours last with a ring. Then what came with you, said as one
  * sentence (`WELCOME_BACK_WORDS.cameWithYou`), and Continue.
  *
@@ -52,7 +28,7 @@ export function useLitHouse(
 export function WelcomeBackScreen({
   chapter,
   name,
-  houseInput,
+  houseCounts,
   cameWithYou,
   away,
   rows,
@@ -69,7 +45,7 @@ export function WelcomeBackScreen({
   /** The member's name, for "Welcome back, Jordan." */
   name: string | null;
   /** The chapter's house, or null while it is read (or refused). */
-  houseInput: HouseInput | null;
+  houseCounts: HouseCounts | null;
   /** What came with the member, said as one sentence over Continue. */
   cameWithYou: readonly CameWithYou[];
   /** Back after a long time: days away and the faces new since. */
@@ -81,7 +57,9 @@ export function WelcomeBackScreen({
   onCatchUp: () => void;
   onSkip: () => void;
 }) {
-  const state = useLitHouse(houseInput, away !== null);
+  // Your window lights last, or, after a long time away, the faces who
+  // joined since do.
+  const state = !houseCounts ? "empty" : away ? "newFaces" : "arriving";
   const title = WELCOME_BACK_WORDS.title(name);
   const came = WELCOME_BACK_WORDS.cameWithYou(cameWithYou);
   return (
@@ -103,24 +81,15 @@ export function WelcomeBackScreen({
           }
         />
       }
-      house={(width, height) =>
-        houseInput ? (
-          <House
-            input={houseInput}
-            state={state}
-            chapter={chapter}
-            width={width}
-            height={height}
-          />
-        ) : (
-          <House
-            state="blueprint"
-            chapter={chapter}
-            width={width}
-            height={height}
-          />
-        )
-      }
+      house={(width, height) => (
+        <House
+          counts={houseCounts}
+          state={state}
+          chapter={chapter}
+          width={width}
+          height={height}
+        />
+      )}
       panel={
         away ? (
           <>

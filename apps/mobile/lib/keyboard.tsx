@@ -1,11 +1,22 @@
-import { useLayoutEffect, type ReactNode } from "react";
 import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type ReactNode,
+} from "react";
+import {
+  Keyboard,
   KeyboardAvoidingView as NativeKeyboardAvoidingView,
   Platform,
   View,
   type ViewProps,
 } from "react-native";
 import Animated, {
+  runOnUI,
   useAnimatedStyle,
   useSharedValue,
   type SharedValue,
@@ -80,7 +91,13 @@ export function KeyboardProviderGuarded({ children }: { children: ReactNode }) {
   }
 
   const { KeyboardProvider } = keyboardController;
-  return <KeyboardProvider>{children}</KeyboardProvider>;
+  return (
+    <KeyboardProvider>
+      <KeyboardSeat keyboardController={keyboardController}>
+        {children}
+      </KeyboardSeat>
+    </KeyboardProvider>
+  );
 }
 
 /**
@@ -133,7 +150,7 @@ export function KeyboardProviderGuarded({ children }: { children: ReactNode }) {
  * none until the finger lifts: the keyboard went down and the composer stayed
  * where it was, floating over nothing, until the member let go. The library
  * reports the keyboard's top on every frame of its animation and of the drag
- * (`useFollowedKeyboardHeight`), so the area follows both. Equal to what
+ * (`KeyboardSeat`), so the area follows both. Equal to what
  * React Native's view gave a screen in a bottom-padded `SafeAreaView` (its
  * overlap with the keyboard was the keyboard less that inset). Expo Go is
  * unchanged.
@@ -214,48 +231,189 @@ export function keyboardLift(keyboardHeight: number, bottomInset: number) {
 }
 
 /**
- * The keyboard's height on screen, frame by frame: through its open and close
- * animations, an interactive drag (iOS's `keyboardDismissMode="interactive"`)
- * and a resize alike. 0 while it is down.
+ * The keyboard's height on screen, frame by frame, for everything that sits
+ * on it (the conversation's lift, the composer's and Ask's foot): one value
+ * for the whole app, so two of them can never disagree. 0 while it is down.
  *
- * The library's own `useReanimatedKeyboardAnimation` is not enough on iOS:
- * there it jumps to the end value as an animation starts and leaves the
- * movement to the system's animation of a transform, which a padding (a
- * layout change) doesn't get. These are the events the library's own
- * avoiding view follows (`onMove` is every frame on both platforms, from a
- * display link on iOS), and its starting value is the context's, so an area
- * that mounts with the keyboard already up starts there.
+ * - It follows the keyboard through its open and close animations and a
+ *   resize (`onMove`, every frame on both platforms, from a display link on
+ *   iOS), and where each one ends (`onEnd`). The library's own
+ *   `useReanimatedKeyboardAnimation` is not enough on iOS: there it jumps to
+ *   the end value as an animation starts and leaves the movement to the
+ *   system's animation of a transform, which a padding doesn't get.
+ * - It follows a drag that pulls the keyboard down (`onInteractive`) only
+ *   while the member drags the messages and until the keyboard has come to
+ *   rest after it (`useKeyboardDrag`), the one gesture that moves it. The
+ *   library can report a move nobody made as interactive: on iOS 26 it reads
+ *   the keyboard's place off a hidden view it hangs on whichever screen is
+ *   on top, and hanging that view somewhere else (the photo picker closing)
+ *   can read as a place under the screen, with the keyboard at rest and
+ *   nothing after it to put the box back. That is the likely cause of the
+ *   box and the messages sitting behind an open keyboard after photos were
+ *   sent (Paul's iPhone, 2026-12-21, #8533): read from the library's source,
+ *   not seen happening.
+ * - So on an iPhone UIKit's own word on where the keyboard came to rest
+ *   (React Native's `keyboardDidShow` and `keyboardDidHide`) is heard too,
+ *   and the box doesn't depend on the library's events alone.
+ *
+ * Its starting value is the library's, so a screen that mounts with the
+ * keyboard already up starts there.
  */
-function useFollowedKeyboardHeight(
-  keyboardController: KeyboardControllerModule,
-): SharedValue<number> {
+type Seat = {
+  height: SharedValue<number>;
+  dragging: SharedValue<boolean>;
+  /** Puts the height back to where the keyboard rests, unless it is moving. */
+  settle: () => void;
+};
+
+const SeatContext = createContext<Seat | null>(null);
+
+/** Under a point apart is one height, as the library and UIKit each say it. */
+function samePlace(a: number, b: number) {
+  "worklet";
+  return Math.abs(a - b) <= 1;
+}
+
+/** After a drag is let go, how long the keyboard has to come to rest. */
+const DRAG_RESTS_MS = 500;
+
+function KeyboardSeat({
+  keyboardController,
+  children,
+}: {
+  keyboardController: KeyboardControllerModule;
+  children: ReactNode;
+}) {
   const { height: opened } =
     keyboardController.useReanimatedKeyboardAnimation();
   const height = useSharedValue(0);
+  const dragging = useSharedValue(false);
+  // Where the keyboard rests, or is on its way to: a move says so as it
+  // starts. Between its start and its end the frames say where it is.
+  const rest = useSharedValue(0);
+  const moving = useSharedValue(false);
   // Seeded once, outside render: reading a shared value while rendering
   // warns and can block on the UI thread. The library's own avoiding view
   // seeds the same way.
   useLayoutEffect(() => {
-    height.set(Math.max(0, -opened.get()));
-  }, [height, opened]);
+    const up = Math.max(0, -opened.get());
+    height.set(up);
+    rest.set(up);
+  }, [height, rest, opened]);
   keyboardController.useKeyboardHandler(
     {
+      onStart: (event) => {
+        "worklet";
+        moving.set(true);
+        rest.set(event.height);
+      },
       onMove: (event) => {
         "worklet";
         height.set(event.height);
       },
       onInteractive: (event) => {
         "worklet";
-        height.set(event.height);
+        if (dragging.get()) height.set(event.height);
       },
       onEnd: (event) => {
         "worklet";
+        moving.set(false);
+        rest.set(event.height);
         height.set(event.height);
       },
     },
     [],
   );
-  return height;
+  useEffect(() => {
+    if (Platform.OS !== "ios") return;
+    const restsAt = runOnUI((at: number) => {
+      "worklet";
+      // Late, about a move before the one now under way.
+      if (moving.get() && !samePlace(rest.get(), at)) return;
+      moving.set(false);
+      rest.set(at);
+      if (!samePlace(height.get(), at)) height.set(at);
+    });
+    const subscriptions = [
+      Keyboard.addListener("keyboardDidShow", (event) =>
+        restsAt(event.endCoordinates.height),
+      ),
+      Keyboard.addListener("keyboardDidHide", () => restsAt(0)),
+    ];
+    return () => subscriptions.forEach((subscription) => subscription.remove());
+  }, [height, rest, moving]);
+  const settle = useCallback(() => {
+    runOnUI(() => {
+      "worklet";
+      if (!moving.get()) height.set(rest.get());
+    })();
+  }, [height, rest, moving]);
+  const seat = useMemo(
+    () => ({ height, dragging, settle }),
+    [height, dragging, settle],
+  );
+  return <SeatContext.Provider value={seat}>{children}</SeatContext.Provider>;
+}
+
+/**
+ * The app's keyboard seat, or a seat of its own for a view drawn outside
+ * `KeyboardProviderGuarded` (a test), so the views below always have one.
+ */
+function WithSeat({
+  keyboardController,
+  children,
+}: {
+  keyboardController: KeyboardControllerModule;
+  children: (seat: Seat) => ReactNode;
+}) {
+  const seat = useContext(SeatContext);
+  if (seat) return <>{children(seat)}</>;
+  return (
+    <KeyboardSeat keyboardController={keyboardController}>
+      <SeatContext.Consumer>
+        {(own) => (own ? children(own) : null)}
+      </SeatContext.Consumer>
+    </KeyboardSeat>
+  );
+}
+
+/**
+ * For a list whose drag can pull the keyboard down (the timeline's
+ * `keyboardDismissMode="interactive"`): marks the drag, so the keyboard's
+ * interactive moves are followed only then and until it comes to rest.
+ * Without the native module, it marks nothing.
+ */
+export function useKeyboardDrag() {
+  const seat = useContext(SeatContext);
+  const resting = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onScrollBeginDrag = useCallback(() => {
+    if (resting.current) clearTimeout(resting.current);
+    resting.current = null;
+    seat?.dragging.set(true);
+  }, [seat]);
+  const onScrollEndDrag = useCallback(() => {
+    if (!seat) return;
+    // Let go part of the way, the keyboard goes back up or on down by
+    // itself, and the box goes with it. Going back up can end with no word
+    // that it did, so where it rests is checked once it has.
+    const rest = () => {
+      resting.current = null;
+      seat.dragging.set(false);
+      seat.settle();
+    };
+    if (resting.current) clearTimeout(resting.current);
+    resting.current = setTimeout(rest, DRAG_RESTS_MS);
+  }, [seat]);
+  useEffect(
+    () => () => {
+      // The seat outlives the list, which can close mid-drag or before the
+      // keyboard rested.
+      if (resting.current) clearTimeout(resting.current);
+      seat?.dragging.set(false);
+    },
+    [seat],
+  );
+  return { onScrollBeginDrag, onScrollEndDrag };
 }
 
 /**
@@ -265,15 +423,25 @@ function useFollowedKeyboardHeight(
  * and the loader caches its answer, so the hooks below run on every render.
  */
 function ScreenBottomKeyboardArea({
-  children,
-  style,
   keyboardController,
-  ...viewProps
+  ...props
 }: ViewProps & {
   children: ReactNode;
   keyboardController: KeyboardControllerModule;
 }) {
-  const keyboard = useFollowedKeyboardHeight(keyboardController);
+  return (
+    <WithSeat keyboardController={keyboardController}>
+      {(seat) => <LiftedArea {...props} keyboard={seat.height} />}
+    </WithSeat>
+  );
+}
+
+function LiftedArea({
+  children,
+  style,
+  keyboard,
+  ...viewProps
+}: ViewProps & { children: ReactNode; keyboard: SharedValue<number> }) {
   const { bottom } = useSafeAreaInsets();
   const lift = useAnimatedStyle(() => ({
     paddingBottom: keyboardLift(keyboard.get(), bottom),
@@ -370,17 +538,28 @@ export function ScreenBottomEdge({
 }
 
 function FollowedBottomEdge({
-  gap,
-  style,
   keyboardController,
-  children,
-  ...viewProps
+  ...props
 }: ViewProps & {
   gap: number;
   keyboardController: KeyboardControllerModule;
   children: ReactNode;
 }) {
-  const keyboard = useFollowedKeyboardHeight(keyboardController);
+  return (
+    <WithSeat keyboardController={keyboardController}>
+      {(seat) => <SeatedEdge {...props} seat={seat} />}
+    </WithSeat>
+  );
+}
+
+function SeatedEdge({
+  gap,
+  style,
+  seat,
+  children,
+  ...viewProps
+}: ViewProps & { gap: number; seat: Seat; children: ReactNode }) {
+  const keyboard = seat.height;
   const { bottom } = useSafeAreaInsets();
   const pad = useAnimatedStyle(() => ({
     paddingBottom: followedBottomPad(keyboard.get(), bottom, gap),

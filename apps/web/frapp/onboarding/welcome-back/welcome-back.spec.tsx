@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SignedInDevice } from "@repo/hooks/signed-in-devices";
@@ -38,12 +38,10 @@ vi.mock("../../ui/reduced-motion", () => ({
   usePrefersReducedMotion: () => state.reduced,
 }));
 
-const { SIGNED_IN_CARD_WORDS, WELCOME_BACK_WORDS } = await import(
-  "@repo/validation"
-);
-const { WelcomeBackPage, asksForSomewhere } = await import(
-  "./welcome-back-page"
-);
+const { SIGNED_IN_CARD_WORDS, WELCOME_BACK_WORDS } =
+  await import("@repo/validation");
+const { WelcomeBackPage, asksForSomewhere } =
+  await import("./welcome-back-page");
 const { SignedInCard } = await import("./signed-in-card");
 const memory = await import("./welcome-back-memory");
 
@@ -52,7 +50,7 @@ const base: WelcomeBackData = {
   userId: "u-jordan",
   name: "Jordan Reyes",
   chapter: { name: "Northfield", university: "State University" },
-  houseInput: null,
+  houseCounts: null,
   cameWithYou: ["profile", "channels", "settings"],
   away: null,
   rows: [],
@@ -79,8 +77,17 @@ beforeEach(() => {
   state.reduced = false;
   state.userId = "u-jordan";
   state.devices = [
-    device({ session_id: "here", app: "web", label: "Chrome on Mac", current: true }),
-    device({ session_id: "old", label: "iPhone 13", last_seen_at: "2026-11-02T12:00:00Z" }),
+    device({
+      session_id: "here",
+      app: "web",
+      label: "Chrome on Mac",
+      current: true,
+    }),
+    device({
+      session_id: "old",
+      label: "iPhone 13",
+      last_seen_at: "2026-11-02T12:00:00Z",
+    }),
   ];
 });
 afterEach(cleanup);
@@ -88,7 +95,9 @@ afterEach(cleanup);
 describe("Welcome back on the web (#6564)", () => {
   it("greets the member with what came with them, and no front door", () => {
     render(<WelcomeBackPage />);
-    expect(screen.getByText("Northfield · State University")).toBeInTheDocument();
+    expect(
+      screen.getByText("Northfield · State University"),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "Welcome back, Jordan." }),
     ).toBeInTheDocument();
@@ -146,9 +155,7 @@ describe("Welcome back on the web (#6564)", () => {
     expect(
       screen.getByRole("status", { name: WELCOME_BACK_WORDS.title(null) }),
     ).toBeInTheDocument();
-    expect(
-      document.querySelector('[data-house-state="blueprint"]'),
-    ).not.toBeNull();
+    expect(document.querySelector('[data-house-state="empty"]')).not.toBeNull();
   });
 
   it("back after a long time: the days, the new faces and what was missed", async () => {
@@ -193,32 +200,23 @@ describe("Welcome back on the web (#6564)", () => {
 
 describe("the house on Welcome back (#6564)", () => {
   const houseState = () =>
-    document.querySelector("[data-house-state]")?.getAttribute("data-house-state");
-  const input = {
-    classes: [{ id: "f", name: "Fall 2026" }],
-    residents: [{ id: "m1", name: "Jordan Reyes", photo: null, classId: "f", joinedAt: "2025-01-01T00:00:00Z" }],
-    invitedPending: 0,
-    viewer: { memberId: "m1" },
-  };
+    document
+      .querySelector("[data-house-state]")
+      ?.getAttribute("data-house-state");
+  const houseCounts = { home: 1, total: 1, yours: "home" as const };
 
-  it("lights the rooms, then your room last", () => {
-    vi.useFakeTimers();
-    try {
-      state.data = { ...base, houseInput: input };
-      render(<WelcomeBackPage />);
-      expect(houseState()).toBe("building");
-      act(() => {
-        vi.advanceTimersByTime(60_000);
-      });
-      expect(houseState()).toBe("arriving");
-    } finally {
-      vi.useRealTimers();
-    }
+  it("lights the house, then your window last", () => {
+    state.data = { ...base, houseCounts };
+    render(<WelcomeBackPage />);
+    expect(houseState()).toBe("arriving");
   });
 
-  it("Reduce Motion: the last beat, still", () => {
-    state.reduced = true;
-    state.data = { ...base, houseInput: input, away: { days: 40, newFaces: 0 } };
+  it("back after a long time: rings the new faces", () => {
+    state.data = {
+      ...base,
+      houseCounts: { ...houseCounts, home: 5, total: 5, arrived: 4 },
+      away: { days: 40, newFaces: 4 },
+    };
     render(<WelcomeBackPage />);
     expect(houseState()).toBe("newFaces");
   });
@@ -233,10 +231,13 @@ describe("Signed in on this browser (#6564)", () => {
   it("names the phone still signed in, and signs it out", async () => {
     memory.owesSignedInCard("u-jordan");
     state.mutate.mockImplementation(
-      (_id: string, handlers: { onSuccess: () => void }) => handlers.onSuccess(),
+      (_id: string, handlers: { onSuccess: () => void }) =>
+        handlers.onSuccess(),
     );
     const view = render(<SignedInCard hidden={false} />);
-    expect(screen.getByText(SIGNED_IN_CARD_WORDS.browserTitle)).toBeInTheDocument();
+    expect(
+      screen.getByText(SIGNED_IN_CARD_WORDS.browserTitle),
+    ).toBeInTheDocument();
     expect(
       screen.getByText("Your iPhone 13 is still signed in."),
     ).toBeInTheDocument();

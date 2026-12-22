@@ -195,12 +195,12 @@ describe("the bid page, signed out", () => {
     ).toBeNull();
   });
 
-  it("draws the class's floor: the yeses lit, the bids still out dashed, your room outlined", () => {
+  it("draws the chapter's house, your window kept for you", () => {
     const { container } = render(<BidFlow token="tok-1" />);
-    // Five in the class: two said yes (members), Leo's seat, two still out.
-    expect(container.querySelectorAll('[data-room="waiting"]')).toHaveLength(2);
-    expect(container.querySelectorAll("[data-room-seat]")).toHaveLength(1);
-    expect(screen.getByText("Spring 2027")).toBeInTheDocument();
+    expect(container.querySelector('[data-house-state="lit"]')).not.toBeNull();
+    expect(
+      screen.getByRole("img", { name: /^The chapter's house: \d+ of \d+/ }),
+    ).toBeInTheDocument();
   });
 
   it("keeps the link's token aside when a way in leaves for Apple", async () => {
@@ -453,29 +453,13 @@ describe("the bid link with no token", () => {
     state.preview = read(
       bid({ status: "accepted", house: null, class_yes: 0, class_out: 0 }),
     );
-    state.acceptedHouse = {
-      classes: [SPRING],
-      residents: [
-        {
-          id: "m1",
-          userId: "u9",
-          name: "Ava Vance",
-          photo: null,
-          classId: "s27",
-          joinedAt: "2027-02-08T00:00:00.000Z",
-        },
-      ],
-      invitedPending: 0,
-      viewer: null,
-      seenAt: null,
-    };
+    state.acceptedHouse = { home: 9, total: 9, yours: "home" };
     const { container } = render(<BidFlow token="tok-1" />);
     expect(
       screen.getByRole("heading", { name: "Welcome home, Leo." }),
     ).toBeInTheDocument();
     expect(screen.queryByText(/have said yes/)).toBeNull();
     expect(container.querySelector('[data-house-state="lit"]')).not.toBeNull();
-    expect(container.querySelector("[data-room-seat]")).toBeNull();
   });
 
   it("says when the account has no open bid", () => {

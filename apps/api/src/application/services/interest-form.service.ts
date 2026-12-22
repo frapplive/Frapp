@@ -2,6 +2,7 @@ import { randomBytes, randomInt } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   HttpException,
   HttpStatus,
   Inject,
@@ -200,6 +201,19 @@ function namesakeGone(): ConflictException {
     code: INTEREST_FORM_REFUSAL.noNamesake,
     message: 'That prospect is no longer offered as the same person.',
   });
+}
+
+/**
+ * Nobody answers about themself, as with notes and follow-ups: not on a
+ * prospect they are linked to, nor on the sign-up it may be the same as.
+ */
+function refuseSelf(
+  prospects: readonly { user_id: string | null }[],
+  actorId: string,
+): void {
+  if (prospects.some((prospect) => prospect.user_id === actorId)) {
+    throw new ForbiddenException("You can't answer this about yourself");
+  }
 }
 
 /** A form slug: 10 characters a printed QR code and a phone both read cleanly. */
@@ -452,7 +466,12 @@ export class InterestFormService {
   async linkNamesake(
     chapterId: string,
     candidateId: string,
+    actorId: string,
   ): Promise<{ candidate_id: string }> {
+    refuseSelf(
+      await this.forms.findProspectPair(chapterId, candidateId),
+      actorId,
+    );
     const result = await this.forms.linkNamesake(chapterId, candidateId);
     if (result.ok && result.candidate_id) {
       return { candidate_id: result.candidate_id };
@@ -472,7 +491,15 @@ export class InterestFormService {
   }
 
   /** "Not the same person": the offer goes, and both candidates stay. */
-  async dismissNamesake(chapterId: string, candidateId: string): Promise<void> {
+  async dismissNamesake(
+    chapterId: string,
+    candidateId: string,
+    actorId: string,
+  ): Promise<void> {
+    refuseSelf(
+      await this.forms.findProspectPair(chapterId, candidateId),
+      actorId,
+    );
     if (!(await this.forms.findNamesakeOffer(chapterId, candidateId))) {
       throw namesakeGone();
     }
@@ -489,6 +516,11 @@ export class InterestFormService {
     actorId: string,
     decision: 'confirm' | 'dismiss',
   ): Promise<void> {
+    const pair = await this.forms.findProspectPair(chapterId, candidateId);
+    refuseSelf(
+      pair.filter((prospect) => prospect.id === candidateId),
+      actorId,
+    );
     const submission = await this.forms.findLatestSubmission(
       chapterId,
       candidateId,

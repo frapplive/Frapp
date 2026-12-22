@@ -253,6 +253,19 @@ describe("the phone's join from an invite", () => {
     expect(router.replace).toHaveBeenCalledWith("/welcome");
   });
 
+  it("counts you in when your membership is read before the join is done", async () => {
+    state.status = "authenticated";
+    state.me = read({ id: "u-jordan", display_name: "Jordan Reyes" });
+    state.chapters = read([]);
+    state.select.mockImplementationOnce(async () => {
+      state.chapters = read([{ chapter_id: "ch-north", member_id: "m-new" }]);
+      state.activeChapter = "ch-north";
+    });
+    draw();
+    await press.press(JOIN_WORDS.join("Northfield"));
+    expect(screenText(tree!)).toContain(JOIN_WORDS.homeCount(4, 5));
+  });
+
   it("already a member: your room is here, Open Northfield, never a sign-in", async () => {
     state.status = "authenticated";
     state.me = read({ id: "u-jordan", display_name: "Jordan Reyes" });

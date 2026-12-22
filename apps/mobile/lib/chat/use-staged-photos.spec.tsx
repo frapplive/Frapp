@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { AttachmentPickResult } from "./attachment-upload";
 import { useStagedPhotos, type NewStagedPhoto } from "./use-staged-photos";
 
@@ -35,5 +35,22 @@ describe("useStagedPhotos (#8530)", () => {
     act(() => result.current.addPhotos([first.photo]));
     rerender({ scope: "chan-2" });
     expect(first.seen.signal?.aborted).toBe(true);
+  });
+
+  it("takes a photo still waiting for its turn out of its pick when it is removed", () => {
+    const { result } = renderHook(() => useStagedPhotos("chan-1"));
+    const photos = [1, 2, 3, 4].map(() => waitingUpload());
+    const cancel = vi.fn();
+    act(() =>
+      result.current.addPhotos(
+        photos.map((one, index) =>
+          index === 3 ? { ...one.photo, cancel } : one.photo,
+        ),
+      ),
+    );
+    // Three upload at once, so the fourth hasn't started.
+    expect(photos[3]!.seen.signal).toBeNull();
+    act(() => result.current.removePhoto(result.current.photos[3]!.key));
+    expect(cancel).toHaveBeenCalledTimes(1);
   });
 });

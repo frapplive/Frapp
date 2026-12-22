@@ -140,12 +140,8 @@ export function maybeSeeThrough(contentType: string | null): boolean {
   return SEE_THROUGH_TYPES.has(baseType(contentType) ?? "");
 }
 
-/**
- * How many photos and files one message carries, on web (today's composer
- * and the new tree's) and on the phone. A pick, paste or drop past it
- * keeps the first ones; iMessage and Discord both stop at 10.
- */
-export const CHAT_FILE_LIMIT = 10;
+/** How many photos and files one message carries: `@repo/validation`'s. */
+export { CHAT_FILE_LIMIT } from "@repo/validation";
 
 /**
  * The least change in an upload's progress worth drawing again: the ring

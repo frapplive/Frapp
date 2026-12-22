@@ -99,9 +99,10 @@ describe("bid night", () => {
     expect(screen.getByText(BID_WORDS.openBid)).toBeInTheDocument();
     expect(screen.getByText("frapp.live/bid")).toBeInTheDocument();
     expect(state.qr).toHaveBeenCalledWith("https://frapp.live/bid");
-    // The house is drawn, with the class's floor: three lit, two dashed.
-    expect(container.querySelector("[data-house-state]")).not.toBeNull();
-    expect(container.querySelectorAll('[data-room="waiting"]')).toHaveLength(2);
+    // The yeses are ringed on the house.
+    expect(
+      container.querySelector('[data-house-state="newFaces"]'),
+    ).not.toBeNull();
     // No face, no photo, no initials anywhere on the screen.
     expect(container.querySelector('img[src*="mh.png"]')).toBeNull();
     expect(screen.queryByText("MH")).toBeNull();

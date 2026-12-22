@@ -84,6 +84,8 @@ import {
   ChatMessageActionDto,
   RequestChatUploadUrlDto,
   ChatUploadUrlResponseDto,
+  RequestChatUploadUrlsDto,
+  ChatUploadTicketsDto,
   ChannelUnreadCountDto,
   ChannelReadStampDto,
   MarkChannelReadQueryDto,
@@ -1368,7 +1370,8 @@ export class ChatController {
   @Post(':id/upload-url')
   @ThrottleFanOutWrite()
   @ApiOperation({
-    summary: 'Generate a signed upload URL for a chat file attachment',
+    summary:
+      'Generate a signed upload URL for one chat file attachment. Kept for app builds already in the stores; current clients use upload-urls',
   })
   @ApiCreatedResponse({ type: ChatUploadUrlResponseDto })
   async requestUploadUrl(
@@ -1377,11 +1380,6 @@ export class ChatController {
     @CurrentUser('id') userId: string,
     @Body() dto: RequestChatUploadUrlDto,
   ): Promise<ChatUploadUrlResponseDto> {
-    // Same mapping as BackworkController.requestUploadUrl (#2129) — the
-    // service ticket is camelCase, the wire contract is snake_case. This 201
-    // used to pass the service object straight through with no response DTO,
-    // so OpenAPI documented it as empty and the composer had to read it
-    // through an `as unknown as` cast.
     const ticket = await this.attachments.requestChatUploadUrl(
       channelId,
       chapterId,
@@ -1393,23 +1391,40 @@ export class ChatController {
       dto.for_thread ?? false,
       dto.duration_seconds,
     );
-    if (!ticket.signedUrl || !ticket.storagePath) {
-      throw new InternalServerErrorException(
-        'Storage did not return a signed upload URL or storage path.',
-      );
-    }
-    return {
-      upload_url: ticket.signedUrl,
-      storage_path: ticket.storagePath,
-      message_id: ticket.messageId,
-      ...('previewSignedUrl' in ticket
-        ? {
-            preview_upload_url: ticket.previewSignedUrl,
-            preview_storage_path: ticket.previewStoragePath,
-          }
-        : {}),
-      ...(ticket.resumable ? { resumable: ticket.resumable } : {}),
-    };
+    return chatUploadTicketDto(ticket);
+  }
+
+  @Post(':id/upload-urls')
+  @HttpCode(200)
+  // Still ten requests a minute, as every upload link route is
+  // (`spec/behavior/README.md` § Per-route rate limits); one request now
+  // covers a whole pick (Paul, 2026-12-21, #8530).
+  @ThrottleFanOutWrite()
+  @ApiOperation({
+    summary:
+      'Signed upload URLs for every file of one pick, at most as many as a message carries, in the order asked',
+  })
+  @ApiOkResponse({ type: ChatUploadTicketsDto })
+  async requestUploadUrls(
+    @Param('id', ParseUUIDPipe) channelId: string,
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: RequestChatUploadUrlsDto,
+  ): Promise<ChatUploadTicketsDto> {
+    const tickets = await this.attachments.requestChatUploadUrls(
+      channelId,
+      chapterId,
+      userId,
+      dto.files.map((file) => ({
+        filename: file.filename,
+        contentType: file.content_type,
+        sizeBytes: file.size_bytes,
+        withPreview: file.with_preview ?? false,
+        durationSeconds: file.duration_seconds,
+      })),
+      dto.for_thread ?? false,
+    );
+    return { tickets: tickets.map(chatUploadTicketDto) };
   }
 
   // ── Read Receipts ────────────────────────────────────────────────────
@@ -1534,4 +1549,31 @@ export class ChatController {
       userId,
     );
   }
+}
+
+/**
+ * A minted chat upload as the wire has it. Same mapping as
+ * BackworkController.requestUploadUrl (#2129): the service ticket is
+ * camelCase, the wire contract is snake_case.
+ */
+function chatUploadTicketDto(
+  ticket: Awaited<ReturnType<ChatAttachmentService['requestChatUploadUrl']>>,
+): ChatUploadUrlResponseDto {
+  if (!ticket.signedUrl || !ticket.storagePath) {
+    throw new InternalServerErrorException(
+      'Storage did not return a signed upload URL or storage path.',
+    );
+  }
+  return {
+    upload_url: ticket.signedUrl,
+    storage_path: ticket.storagePath,
+    message_id: ticket.messageId,
+    ...('previewSignedUrl' in ticket
+      ? {
+          preview_upload_url: ticket.previewSignedUrl,
+          preview_storage_path: ticket.previewStoragePath,
+        }
+      : {}),
+    ...(ticket.resumable ? { resumable: ticket.resumable } : {}),
+  };
 }

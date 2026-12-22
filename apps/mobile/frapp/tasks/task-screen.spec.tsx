@@ -16,6 +16,8 @@ const state = vi.hoisted(() => ({
   reopen: vi.fn(() => Promise.resolve()),
   confirm: vi.fn(),
   approve: vi.fn(),
+  addPeople: vi.fn(),
+  members: [] as string[],
   reject: vi.fn(() => Promise.resolve()),
   pushed: [] as string[],
   canSave: true,
@@ -76,6 +78,18 @@ vi.mock("@/lib/tasks/task-photos", () => ({
 const askAccess = vi.hoisted(() => ({ current: "no" as "yes" | "no" }));
 vi.mock("@/frapp/ask/ask-access", () => ({
   useMayAsk: () => askAccess.current,
+}));
+vi.mock("@repo/hooks/use-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-tasks")>()),
+  useAddToTaskGroup: () => ({ mutateAsync: state.addPeople, isPending: false }),
+}));
+vi.mock("@repo/hooks/task-who-finder", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/task-who-finder")>()),
+  useTaskWhoChoices: () => ({
+    loading: false,
+    directory: { activeIds: state.members },
+    choices: state.members.map((id) => ({ kind: "person", id, name: id })),
+  }),
 }));
 vi.mock("@repo/hooks/use-task-page", async () => {
   const actual = await vi.importActual<
@@ -379,6 +393,56 @@ describe("a task's screen on the phone", () => {
     });
     await act(async () => rows[0]!.props.onOpen());
     expect(state.pushed).toEqual(["/task?id=t-2"]);
+  });
+
+  it("adds people from beside the heading, together on Add (#8303)", async () => {
+    const jordan = {
+      taskId: "t-1",
+      userId: "jordan",
+      name: "Jordan",
+      mark: null,
+      line: "To do",
+      tone: "outline" as const,
+      isViewer: false,
+      review: false,
+      extensionId: null,
+      removable: true,
+      nudge: false,
+      nudgeWaits: false,
+      photo: null,
+    };
+    state.members = ["jordan", "drew"];
+    state.page = ready(
+      { assignee_id: "jordan", group_id: "g-1" },
+      { people: { rows: [jordan], count: "1 person" } },
+      { viewerId: "me", canManage: true },
+    );
+    await draw();
+    await press("Add people");
+    expect(screenText(tree!)).toContain("On this task");
+    const line = (id: string) =>
+      tree!.root.find(
+        (node) =>
+          node.props.accessibilityRole === "checkbox" &&
+          node.props.accessibilityLabel === id &&
+          typeof node.props.onPress === "function",
+      );
+    // Someone on it already is ticked and fixed.
+    expect(line("jordan").props.accessibilityState).toEqual({
+      checked: true,
+      disabled: true,
+    });
+    await act(async () => line("drew").props.onPress());
+    state.addPeople.mockRejectedValueOnce(new Error("offline"));
+    await press("Add 1");
+    expect(screenText(tree!)).toContain("Couldn't add them. Try again.");
+    state.addPeople.mockResolvedValueOnce({ added: ["drew"] });
+    await press("Add 1");
+    expect(state.addPeople).toHaveBeenLastCalledWith({
+      id: "t-1",
+      assigneeIds: ["drew"],
+    });
+    expect(screenText(tree!)).not.toContain("On this task");
   });
 
   it("nudges one person of a task given to many from their row's menu (#8003)", async () => {
