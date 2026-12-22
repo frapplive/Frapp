@@ -329,7 +329,8 @@ The catalog names the models. This table is a dated observation, not a pin.
     so the step to HNSW waits on measured time, not on that count. The searches that were timing
     out were slow for two other reasons: each parsed the question again for every passage, and one
     whose pages were not in memory read every full vector from disk. The scan now compares half of
-    each vector and reads the full ones only for the nearest
+    each vector and reads the full ones only for the nearest, and the same pass ranks the words, so
+    the word half's GIN index is gone
     ([README § 13](../README.md#what-is-built-2026-11-12-720)).
 - **AI over vault content, rush data and backwork.** All three stay out.
   [`ai.md`](../../behavior/ai.md)'s list of sources is closed.
