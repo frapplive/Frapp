@@ -3896,45 +3896,6 @@ tbody .tr:first-child {
   font-size: 18px;
   letter-spacing: -0.02em;
 }
-.vs-move {
-  padding: 110px 80px 0;
-}
-.bc.move {
-  display: grid;
-  /* The headline keeps one line; the channels take what is left. */
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 40px;
-  align-items: center;
-  padding: 40px 44px;
-}
-.bc.move h2 {
-  font-size: 48px;
-  white-space: nowrap;
-}
-.bc.move p {
-  font-size: 17.5px;
-  line-height: 27px;
-  max-width: 44ch;
-  margin-top: 14px;
-}
-.chans {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  justify-content: flex-end;
-}
-.chan {
-  display: inline-flex;
-  align-items: center;
-  height: 36px;
-  padding: 0 14px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  font-size: 15px;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.86);
-}
 
 @media not all and (min-width: 1024px) {
   .chapters-first,
@@ -3942,8 +3903,7 @@ tbody .tr:first-child {
   .chapters-early,
   .apps-show,
   .vs-has,
-  .vs-table,
-  .vs-move {
+  .vs-table {
     padding: 72px 16px 0;
   }
   .chapters-first .pop,
@@ -4087,18 +4047,6 @@ tbody .tr:first-child {
   .tr.th .mk {
     font-size: 15px;
     gap: 5px;
-  }
-  .bc.move {
-    grid-template-columns: 1fr;
-    gap: 22px;
-    padding: 26px 22px;
-  }
-  .bc.move h2 {
-    font-size: 32px;
-    white-space: normal;
-  }
-  .chans {
-    justify-content: flex-start;
   }
 }
 
