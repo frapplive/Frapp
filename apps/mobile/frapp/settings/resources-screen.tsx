@@ -19,17 +19,13 @@ import { color, space } from "../theme";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Header } from "../ui/header";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, tellAs } from "../ui/toast";
 import { DocumentTypesScreen } from "./document-types";
-import {
-  FeaturePageScreen,
-  Footnote,
-  type FeatureTabParts,
-} from "./feature-page-screen";
+import { FeaturePageScreen, type FeatureTabParts } from "./feature-page-screen";
 
 /**
  * Settings › Chapter › Resources on the phone (3F8, #7450; R12Phones): the
@@ -63,9 +59,7 @@ export function ResourcesScreen({
 
 const RESOURCES_TITLE = featurePage("resources").title;
 
-function tell(line: string) {
-  toast({ line });
-}
+const tell = tellAs("resources-screen: line");
 
 function resourcesParts(tab: FeatureTab): FeatureTabParts {
   if (tab.id !== "documents") return {};
@@ -149,7 +143,7 @@ export function DriveScreen() {
       />
     );
   } else if (drive.status.data && !drive.available) {
-    body = <Footnote>{WORDS.unavailable}</Footnote>;
+    body = <GroupNote>{WORDS.unavailable}</GroupNote>;
   } else if (drive.status.data && !connection) {
     body = (
       <View style={styles.stack}>
@@ -165,7 +159,7 @@ export function DriveScreen() {
     const root = drive.rootFolder;
     const openFolder = () =>
       void WebBrowser.openBrowserAsync(connection.folder_url).catch(() =>
-        toast({ line: RESOURCES_WORDS.cantOpen }),
+        errorToast({ line: RESOURCES_WORDS.cantOpen }),
       );
     body = (
       <View style={styles.stack}>
@@ -229,6 +223,7 @@ export function DriveScreen() {
       />
       {confirming && connection ? (
         <Dialog
+          track="resources-screen: disconnect title"
           open
           title={WORDS.disconnectTitle(connection.folder_name)}
           line={WORDS.disconnectLine}

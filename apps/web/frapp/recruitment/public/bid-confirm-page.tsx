@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { statusOf } from "@repo/api-sdk";
+import { failureLine } from "@repo/hooks/error-copy";
 import { useRouter } from "next/navigation";
 import {
-  bidHouseInput,
+  bidHouseCounts,
   useConfirmRushBidByToken,
   useDisownBidConfirmation,
   usePendingInvites,
@@ -22,6 +23,7 @@ import { useJoinSession } from "../../onboarding/join/join-session";
 import { SignInWays } from "../../onboarding/join/sign-in-ways";
 import { JOIN_PATH } from "../../routes";
 import { Button } from "../../ui/button";
+import { actionFailure, useFailureToast } from "../../ui/failure-toast";
 import { ErrorCard, Skeleton, SkeletonLine } from "../../ui/states";
 import { useFragmentToken } from "./fragment-token";
 import { PublicNotice } from "./public-header";
@@ -147,6 +149,7 @@ function ConfirmBid({ token }: { token: string }) {
       pending={confirm.isPending}
       failure={confirm.isError ? confirm.error : undefined}
       onConfirm={() => confirm.mutate(token)}
+      onDisown={confirm.reset}
     />
   );
 }
@@ -173,6 +176,7 @@ function BidCard({
   pending,
   failure,
   onConfirm,
+  onDisown,
 }: {
   bid: RushBidConfirmationPreview;
   token: string;
@@ -180,8 +184,36 @@ function BidCard({
   /** Why the last tap failed, read through the shared words. */
   failure: unknown;
   onConfirm: () => void;
+  /** The other answer is on its way, so a Yes that failed is over. */
+  onDisown: () => void;
 }) {
   const disown = useDisownBidConfirmation();
+  const sayYes = () => {
+    disown.reset();
+    onConfirm();
+  };
+  const sayNotMe = () => {
+    onDisown();
+    disown.mutate(token);
+  };
+  useFailureToast(
+    failure === undefined
+      ? null
+      : actionFailure(failure, failureLine(failure, WORDS.confirmFailed)),
+    { track: "bid-confirm-page: confirm failed", retry: sayYes },
+  );
+  useFailureToast(
+    disown.isError
+      ? actionFailure(
+          disown.error,
+          failureLine(disown.error, BID_WORDS.disownFailed),
+        )
+      : null,
+    {
+      track: "bid-confirm-page: disown failed",
+      retry: sayNotMe,
+    },
+  );
   const title = WORDS.title(bid.chapter_name);
   if (disown.isSuccess) {
     return (
@@ -254,7 +286,7 @@ function BidCard({
           className="fr:w-full"
           pending={pending}
           disabled={disown.isPending}
-          onClick={onConfirm}
+          onClick={sayYes}
         >
           {BID_WORDS.confirmYes}
         </Button>
@@ -264,26 +296,10 @@ function BidCard({
           className="fr:w-full fr:border-transparent fr:bg-transparent"
           pending={disown.isPending}
           disabled={pending}
-          onClick={() => disown.mutate(token)}
+          onClick={sayNotMe}
         >
           {BID_WORDS.disown}
         </Button>
-        {failure !== undefined ? (
-          <ErrorCard
-            title={WORDS.confirmFailed}
-            error={failure}
-            onRetry={onConfirm}
-            retrying={pending}
-          />
-        ) : null}
-        {disown.isError ? (
-          <p
-            role="alert"
-            className="fr:m-0 fr:text-center fr:text-meta fr:text-bad"
-          >
-            {BID_WORDS.disownFailed}
-          </p>
-        ) : null}
       </div>
     </section>
   );
@@ -291,15 +307,15 @@ function BidCard({
 
 /**
  * The house, at the width a stacked join screen draws it (`JoinFrame`): the
- * chapter's with the class's floor and your seat (`bidHouseInput`, as the
- * bid page draws it), or Frapp's outline when none was sent.
+ * chapter's with your window kept for you (`bidHouseCounts`, as the bid page
+ * draws it), or an empty one when none was sent.
  */
 function confirmHouse(bid: RushBidConfirmationPreview, width: number) {
-  if (!bid.house) return <House state="outline" width={width} />;
+  if (!bid.house) return <House state="empty" width={width} />;
   const yes = bid.class_yes ?? 0;
   return (
     <House
-      input={bidHouseInput({
+      counts={bidHouseCounts({
         house: bid.house,
         class: bid.class ?? null,
         class_yes: yes,

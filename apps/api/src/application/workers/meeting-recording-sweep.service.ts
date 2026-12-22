@@ -2,13 +2,14 @@ import { Injectable, Logger } from '@nestjs/common';
 import { CronExpression } from '@nestjs/schedule';
 import { ReportedCron } from './reported-cron.decorator';
 import { MeetingRecordingService } from '../services/meeting-recording.service';
+import { MeetingService } from '../services/meeting.service';
 
 /**
  * Keeps meeting audio from outliving its use (`spec/behavior/meetings.md`
  * § Uploading a recording). The transcription deletes its own file when it
  * ends; these are for everything that didn't end that way.
  *
- * Both run whether or not `AI_ENABLED` is on: audio and transcripts stored
+ * The audio sweeps run whether or not the server has AI: audio and transcripts stored
  * while it was on still go after it is turned off. A failure is reported by
  * `@ReportedCron` and the next tick tries again.
  */
@@ -16,7 +17,20 @@ import { MeetingRecordingService } from '../services/meeting-recording.service';
 export class MeetingRecordingSweepService {
   private readonly logger = new Logger(MeetingRecordingSweepService.name);
 
-  constructor(private readonly recordings: MeetingRecordingService) {}
+  constructor(
+    private readonly recordings: MeetingRecordingService,
+    private readonly meetings: MeetingService,
+  ) {}
+
+  /**
+   * Minutes recorded with no meeting and linked to one since: the members it
+   * invites are told once Undo has passed (`meetings.md` § Recording notice).
+   * Not kept on a chapter's old copy, since it messages members.
+   */
+  @ReportedCron(CronExpression.EVERY_10_MINUTES)
+  async handleLinkedMinutesNotices(): Promise<void> {
+    await this.meetings.settleLinks();
+  }
 
   /**
    * Abandoned uploads, transcriptions whose run died, and any file in the

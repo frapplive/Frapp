@@ -1,4 +1,4 @@
-import type { HouseInput } from '@repo/validation/house-layout';
+import type { HouseCounts } from '@repo/validation/house';
 
 export const EMAIL_PROVIDER = 'EMAIL_PROVIDER';
 
@@ -107,10 +107,10 @@ export interface SendBidEmailParams {
 
 /** What the bid email's picture of the house is drawn from (#6566). */
 export interface BidEmailHouse {
-  /** The house with the names taken off (`bidHouseInput`), your room waiting. */
-  input: HouseInput;
+  /** Who is home (`bidHouseCounts`), your window kept for you. */
+  counts: HouseCounts;
   /**
-   * The chapter's mark for the gable, best first: its short name, then its
+   * The chapter's mark, best first: its short name, then its
    * initials. The picture draws the first its font can.
    */
   marks: string[];

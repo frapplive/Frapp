@@ -1,3 +1,5 @@
+import { recordPutFailure } from "./upload-record";
+
 /**
  * The one PUT to a Supabase Storage signed upload URL, shared by every web
  * upload surface (chat attachments, documents, backwork, service proof, the
@@ -34,6 +36,24 @@ export class SignedUploadError extends Error {
 }
 
 /**
+ * What the bucket refused an upload with. Storage answers most refusals with
+ * an HTTP 400 and puts the real status in the body
+ * (`{"statusCode":"415","error":"invalid_mime_type",...}`), so a file it
+ * will never take (413, 415) can be told from a link that lapsed (#8544).
+ */
+export function storageRefusalStatus(status: number, body: unknown): number {
+  if (typeof body !== "string") return status;
+  try {
+    const named = Number(
+      (JSON.parse(body) as { statusCode?: unknown } | null)?.statusCode,
+    );
+    return Number.isInteger(named) && named >= 400 ? named : status;
+  } catch {
+    return status;
+  }
+}
+
+/**
  * How long one PUT may take before it is given up on. `fetch` reports no
  * upload progress, so this caps the whole PUT rather than a quiet spell, and
  * is generous on purpose: a minute, plus a second for every 32 KB (about
@@ -54,8 +74,7 @@ export function signedUploadTimeoutMs(bytes: number, sharedBy = 1): number {
 }
 
 /** What a PUT that ran past its time says, written for members. */
-export const UPLOAD_TIMED_OUT_COPY =
-  "This upload stopped responding. Check your connection, then try again.";
+export const UPLOAD_TIMED_OUT_COPY = "The upload stopped responding.";
 
 /**
  * A PUT that got no answer within its time ({@link signedUploadTimeoutMs}).
@@ -109,7 +128,18 @@ export interface PutSignedUploadInput {
  * with no answer (the fetch is aborted). A network failure rejects with
  * `fetch`'s own error, and the caller's own abort with the signal's reason.
  */
-export async function putSignedUpload({
+export async function putSignedUpload(
+  input: PutSignedUploadInput,
+): Promise<void> {
+  try {
+    await putToSignedUrl(input);
+  } catch (error) {
+    recordPutFailure(error);
+    throw error;
+  }
+}
+
+async function putToSignedUrl({
   signedUrl,
   body,
   contentType,
@@ -160,10 +190,19 @@ export async function putSignedUpload({
     signal?.removeEventListener("abort", stop);
   }
   if (!response.ok) {
-    throw new SignedUploadError(
+    const status = storageRefusalStatus(
       response.status,
-      describeRejection(response.status),
+      await textOf(response),
     );
+    throw new SignedUploadError(status, describeRejection(status));
+  }
+}
+
+async function textOf(response: Response): Promise<string | null> {
+  try {
+    return await response.text();
+  } catch {
+    return null;
   }
 }
 
@@ -210,12 +249,11 @@ function putWithProgress({
         onProgress(1);
         resolve();
       } else {
-        reject(
-          new SignedUploadError(
-            request.status,
-            describeRejection(request.status),
-          ),
+        const status = storageRefusalStatus(
+          request.status,
+          request.responseText,
         );
+        reject(new SignedUploadError(status, describeRejection(status)));
       }
     };
     request.onerror = () => {

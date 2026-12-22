@@ -7,6 +7,7 @@ import type { ControlSize } from "./control-size";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { usePaneHeaderFold } from "./narrow";
 import { Picker } from "./picker";
+import { pressAttributes } from "./press-name";
 import { rovingTarget } from "./roving";
 
 /**
@@ -16,7 +17,7 @@ import { rovingTarget } from "./roving";
  *
  * - `ViewSwitch`: a page's views (Schedule, Month, Tasks; Mine, Whole
  *   chapter). It lives in the page header and nowhere
- *   else: a switcher sitting over a list stays banned (rulebook § 2).
+ *   else: a switcher sitting over a list stays banned.
  * - `Tabs`: sections inside one page, across the body at the page's width.
  * - `Choice`: two to four short answers that stay visible in a form or a row
  *   (Proof: None, Photo, Link; attendance: Here, Late, Excused).
@@ -111,6 +112,7 @@ function Segments<T extends string>({
   value,
   onChange,
   label,
+  track,
   size,
   stretch,
   clearable = false,
@@ -121,6 +123,8 @@ function Segments<T extends string>({
   value: T | null;
   onChange: (value: T) => void;
   label: string;
+  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  track?: string;
   size: SegmentSize;
   /** Share the width of what holds it, instead of sizing to its words. */
   stretch: boolean;
@@ -155,6 +159,8 @@ function Segments<T extends string>({
         return (
           <button
             key={option.value}
+            // The group's name and the option's value, both written in code.
+            {...pressAttributes(`${track ?? label}: ${option.value}`)}
             ref={refFor(option.value)}
             type="button"
             role={role === "tablist" ? "tab" : "radio"}
@@ -187,7 +193,7 @@ function Segments<T extends string>({
  * A page's views, for the page header. A page with one view draws no switch:
  * pass one option, or none, and nothing renders. In a header that has folded
  * to its narrow form, three or more views fold to one picker that shows the
- * current view, so the title keeps its room (rulebook § 2, 11-24); two views
+ * current view, so the title keeps its room; two views
  * stay a switch until the header folds tight (#7670), and then fold too.
  */
 export function ViewSwitch<T extends string>({
@@ -195,6 +201,7 @@ export function ViewSwitch<T extends string>({
   value,
   onChange,
   label,
+  track,
   size = "base",
   className,
 }: {
@@ -203,6 +210,8 @@ export function ViewSwitch<T extends string>({
   onChange: (value: T) => void;
   /** What the views are of, for a screen reader: "Calendar views". */
   label: string;
+  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  track?: string;
   size?: SegmentSize;
   className?: string;
 }) {
@@ -218,7 +227,9 @@ export function ViewSwitch<T extends string>({
         options={views.map((view) => ({
           value: view.value,
           label:
-            view.count === undefined ? view.label : `${view.label} ${view.count}`,
+            view.count === undefined
+              ? view.label
+              : `${view.label} ${view.count}`,
         }))}
       />
     );
@@ -230,6 +241,7 @@ export function ViewSwitch<T extends string>({
       value={value}
       onChange={onChange}
       label={label}
+      track={track}
       size={size}
       stretch={false}
       className={className}
@@ -243,6 +255,7 @@ export function Choice<T extends string>({
   value,
   onChange,
   label,
+  track,
   size = "small",
   clearable = false,
   className,
@@ -253,6 +266,8 @@ export function Choice<T extends string>({
   onChange: (value: T) => void;
   /** What is being answered, for a screen reader: "Proof". */
   label: string;
+  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  track?: string;
   size?: SegmentSize;
   /**
    * A press on the held answer takes it back (attendance's Here, Late,
@@ -270,6 +285,7 @@ export function Choice<T extends string>({
       value={value}
       onChange={onChange}
       label={label}
+      track={track}
       size={size}
       stretch={false}
       clearable={clearable}
@@ -288,6 +304,7 @@ export function Tabs<T extends string>({
   value,
   onChange,
   label,
+  track,
   className,
 }: {
   tabs: readonly (SegmentOption<T> & { content: ReactNode })[];
@@ -295,6 +312,8 @@ export function Tabs<T extends string>({
   onChange: (value: T) => void;
   /** What the sections are of, for a screen reader: "Maya Kim". */
   label: string;
+  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  track?: string;
   className?: string;
 }) {
   return (
@@ -303,10 +322,14 @@ export function Tabs<T extends string>({
       onValueChange={(next) => onChange(next as T)}
       className={cn("fr:flex fr:flex-col fr:gap-5", className)}
     >
-      <RadixTabs.List aria-label={label} className={cn(TRACK_CLASS, TRACK_SIZE_CLASSES.base, "fr:flex")}>
+      <RadixTabs.List
+        aria-label={label}
+        className={cn(TRACK_CLASS, TRACK_SIZE_CLASSES.base, "fr:flex")}
+      >
         {tabs.map((tab) => (
           <RadixTabs.Trigger
             key={tab.value}
+            {...pressAttributes(`${track ?? label}: ${tab.value}`)}
             value={tab.value}
             disabled={tab.disabled}
             // As the phone reads it: "Tasks, 5", never "Tasks5".

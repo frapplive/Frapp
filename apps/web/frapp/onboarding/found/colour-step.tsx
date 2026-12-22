@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type CSSProperties } from "react";
+import { useRef, type CSSProperties } from "react";
 import {
   CHAPTER_PROFILE_WORDS,
   accentSwatchGroups,
@@ -12,18 +12,22 @@ import {
   acceptAttribute,
   inspectUploadFile,
 } from "@repo/validation";
+import { FOUNDER_COUNTS } from "@repo/validation/house";
 import { Button } from "../../ui/button";
+import { errorToast, clearFailure } from "../../ui/toast";
 import { Swatch } from "../../settings/chapter-profile-look";
 import { House } from "../house";
 import { JoinFrame, JoinHeading } from "../join/join-frame";
 import { TermsLine } from "../join/sign-in-ways";
-import { FOUNDER_SEAT_HOUSE, foundingMark } from "./found-look";
+import { foundingMark } from "./found-look";
+
+const LOGO_REFUSED = "colour-step: logo refused";
 
 const sameHex = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /**
  * The colour (`mf1`): the house standing with the founder's room kept by the
- * door, the chapter's mark in the gable repainted the moment a colour is
+ * door, the chapter's mark over the door repainted the moment a colour is
  * tapped, the organization's own colours first, an optional logo that
  * waits in the browser until the chapter exists (the logo routes are the
  * chapter's), and Open <chapter> with the Terms line under it, which is the
@@ -35,7 +39,6 @@ export function ColourStep({
   logoUrl,
   accent,
   opening,
-  error,
   onAccent,
   onLogo,
   onBack,
@@ -43,12 +46,10 @@ export function ColourStep({
 }: {
   choice: FoundingChoice;
   logo: ChapterLogoUpload | null;
-  /** The waiting logo's preview address, for the gable. */
+  /** The waiting logo's preview address, for the mark. */
   logoUrl: string | null;
   accent: CSSProperties | undefined;
   opening: boolean;
-  /** Why the chapter didn't open; the founder stays here to try again. */
-  error: string | null;
   onAccent: (hex: string) => void;
   onLogo: (logo: ChapterLogoUpload | null) => void;
   onBack: () => void;
@@ -60,19 +61,20 @@ export function ColourStep({
   );
   const swatches = [...groups.organization, ...groups.more];
   const input = useRef<HTMLInputElement | null>(null);
-  const [logoError, setLogoError] = useState<string | null>(null);
 
   const take = (file: File) => {
     const inspected = inspectUploadFile("image", file);
     if (!inspected.ok) {
-      setLogoError(
-        inspected.reason === "size"
-          ? CHAPTER_PROFILE_WORDS.logoTooLarge
-          : CHAPTER_PROFILE_WORDS.logoWrongType,
-      );
+      errorToast({
+        line:
+          inspected.reason === "size"
+            ? CHAPTER_PROFILE_WORDS.logoTooLarge
+            : CHAPTER_PROFILE_WORDS.logoWrongType,
+        track: LOGO_REFUSED,
+      });
       return;
     }
-    setLogoError(null);
+    clearFailure(LOGO_REFUSED);
     onLogo({
       body: file,
       filename: file.name,
@@ -93,7 +95,7 @@ export function ColourStep({
       }
       house={(width) => (
         <House
-          input={FOUNDER_SEAT_HOUSE}
+          counts={FOUNDER_COUNTS}
           state="lit"
           chapter={foundingMark(choice, logoUrl)}
           width={width}
@@ -147,12 +149,8 @@ export function ColourStep({
               }}
             />
           </div>
-          {logoError ? (
-            <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-              {logoError}
-            </p>
-          ) : null}
           <Button
+            track="colour-step: opening"
             variant="main"
             className="fr:w-full"
             pending={opening}
@@ -160,14 +158,6 @@ export function ColourStep({
           >
             {opening ? FOUND_WORDS.opening(name) : FOUND_WORDS.open(name)}
           </Button>
-          {error ? (
-            <p
-              role="alert"
-              className="fr:m-0 fr:text-center fr:text-meta fr:text-bad"
-            >
-              {error}
-            </p>
-          ) : null}
           <TermsLine />
           <Button
             variant="quiet"

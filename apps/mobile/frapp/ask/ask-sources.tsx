@@ -7,12 +7,14 @@ import {
   askSourceChip,
   canOpenAskSource,
   type AskSource,
+  ASK_SOURCE_OPEN_FAILED,
 } from "@repo/validation";
 import { askSourceOpening } from "@/lib/ask/source-route";
 import { color, font, radius, size, space, text } from "../theme";
 import { Symbol } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
 import { usePointWords } from "@repo/hooks/use-point-words";
+import { errorToast } from "../ui/toast";
 
 /**
  * An answer's sources (R11Answer): the numbered marker at the end of each
@@ -52,6 +54,11 @@ const SourceOpened = createContext<(() => void) | null>(null);
 
 /** Counts each source opened under it (`source_opened`). */
 export const AskSourceOpened = SourceOpened.Provider;
+
+/** Counts one source opened, for a control that opens it another way. */
+export function useAskSourceOpened(): (() => void) | null {
+  return useContext(SourceOpened);
+}
 
 /** The openers the answers under it were given, if any. */
 export function useAskOpeners(): AskOpeners | null {
@@ -124,7 +131,7 @@ export function CitationMarker({
  * One source as a chip (R11Answer): the number its markers carry, its name
  * and when it is from. What kind of source it is goes in its accessible
  * name, so a long thread stays short. A file is dimmed in place while its
- * link is fetched: no spinner (P4.2).
+ * link is fetched: no spinner.
  */
 export function SourceChip({
   number,
@@ -328,3 +335,8 @@ const styles = StyleSheet.create({
   },
   chipWhen: { ...text("meta"), color: color.textMuted },
 });
+
+/** Says that a source didn't open (`useAskSourceOpener`'s `failed`). */
+export function sayCantOpenSource(): void {
+  errorToast({ line: ASK_SOURCE_OPEN_FAILED });
+}

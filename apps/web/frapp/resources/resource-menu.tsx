@@ -3,18 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useRef, type ReactNode } from "react";
 import { sharedDocumentCard } from "@repo/hooks/composer-form-cards";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
-  RESOURCES_WORDS,
   UPLOAD_WORDS,
   fileMenu,
   folderMenu,
   menuFolderOf,
   minutesOpeningWebHref,
   resourcePlaceOf,
-  selectDownloadUrl,
-  selectForcedDownloadUrl,
-  useDocumentDownloadUrl,
   useDocumentStars,
   useMinutesMeetings,
   useReplaceDocumentFile,
@@ -42,9 +38,9 @@ import { acceptAttribute, documentWebHref } from "@repo/validation";
 import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import type { MenuEntry } from "../ui/menu";
 import { toastLine } from "../root/toast-bridge";
-import { copyText } from "../ui/copy";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
+import { copyPageLink, useDownloadFile } from "./file-jobs";
 import { ResourceDetails } from "./resource-details";
 import {
   DeleteResourceDialog,
@@ -53,11 +49,7 @@ import {
   RenameResourceDialog,
 } from "./resource-dialogs";
 import { MoveResourceDialog } from "./resource-move";
-import {
-  accessPath,
-  folderPath,
-  uploadPath,
-} from "./resource-paths";
+import { accessPath, folderPath, uploadPath } from "./resource-paths";
 
 /** Each row's symbol (R4Menus). */
 const ICONS: Record<ResourceMenuAction, ReactNode> = {
@@ -88,6 +80,7 @@ export function menuEntries(
 ): MenuEntry[] {
   return resourceMenuEntries(rows, act, (row, onSelect) => ({
     label: row.label,
+    track: `Resource menu: ${row.action}`,
     icon: ICONS[row.action],
     onSelect,
     trailing:
@@ -96,15 +89,6 @@ export function menuEntries(
       ) : undefined,
     danger: row.destructive,
   }));
-}
-
-/** Copies an address in Frapp, whole, and says so. */
-function copyLink(path: string) {
-  copyText(
-    `${window.location.origin}${path}`,
-    RESOURCES_WORDS.linkCopied,
-    RESOURCES_WORDS.copyFailed,
-  );
 }
 
 /** Opens a page in a new tab, out of Frapp's reach. */
@@ -132,18 +116,19 @@ export function useResourceMenu(
   openFileId: string | null = null,
 ) {
   const router = useRouter();
-  const fetchUrl = useDocumentDownloadUrl();
   const requestVersionUrl = useRequestDocumentVersionUploadUrl();
   const replaceFile = useReplaceDocumentFile();
   // Which meeting each minutes row files, for where a press on it goes:
   // read only where some minutes are in the library.
-  const minutesMeetings = useMinutesMeetings({ enabled: libraryHasMinutes(data) });
+  const minutesMeetings = useMinutesMeetings({
+    enabled: libraryHasMinutes(data),
+  });
   const menu = useResourceMenuState({
     minutes: minutesMeetings,
     setPin: useSetDocumentPin(),
     setStar: useSetDocumentStar(),
     openPage: openTab,
-    copyLink,
+    copyLink: copyPageLink,
     toasts: RESOURCE_TOASTS,
   });
   // The member's own stars, for each menu's Star or Unstar: read only where
@@ -162,18 +147,24 @@ export function useResourceMenu(
     if (versioning.current) return;
     const inspected = inspectDocumentFile(file);
     if (!inspected.ok) {
-      toast({ line: toastLine(UPLOAD_WORDS.cantNewVersion, inspected.description) });
+      errorToast({
+        line: toastLine(UPLOAD_WORDS.cantNewVersion, inspected.description),
+        track: "resource-menu: toast line",
+      });
       return;
     }
     versioning.current = true;
     try {
-      const storagePath = await putDocumentFile(file, inspected.contentType, () =>
-        requestVersionUrl.mutateAsync({
-          id: doc.id,
-          filename: file.name,
-          content_type: inspected.contentType,
-          size_bytes: file.size,
-        }),
+      const storagePath = await putDocumentFile(
+        file,
+        inspected.contentType,
+        () =>
+          requestVersionUrl.mutateAsync({
+            id: doc.id,
+            filename: file.name,
+            content_type: inspected.contentType,
+            size_bytes: file.size,
+          }),
       );
       await replaceFile.mutateAsync({
         id: doc.id,
@@ -183,22 +174,14 @@ export function useResourceMenu(
       });
       toast({ line: UPLOAD_WORDS.newVersionDone });
     } catch (error) {
-      toast({
-        line: toastLine(
-          UPLOAD_WORDS.cantNewVersion,
-          errorCopy(error, undefined, { serverWritesForMembers: true }),
-        ),
+      errorToast({
+        line: failureLine(error, UPLOAD_WORDS.cantNewVersion, {
+          serverWritesForMembers: true,
+        }),
       });
     } finally {
       versioning.current = false;
     }
-  };
-
-  // The saved link; a server from before it has only the inline one, which
-  // Download opens instead (`chapter-docs.md` § Two links).
-  const savedUrl = async (doc: ResourceDocumentRow): Promise<string | null> => {
-    const read = await fetchUrl.mutateAsync(doc.id);
-    return selectForcedDownloadUrl(read) ?? selectDownloadUrl(read);
   };
 
   // A file opens in the viewer at its own address (3C7, `resource-file.tsx`):
@@ -212,27 +195,16 @@ export function useResourceMenu(
     router.push(fileHref(doc));
   };
 
-  const download = (doc: ResourceDocumentRow) => {
-    savedUrl(doc).then(
-      (url) => {
-        if (!url) {
-          toast({ line: RESOURCES_WORDS.cantDownload });
-          return;
-        }
-        const link = document.createElement("a");
-        link.href = url;
-        link.rel = "noopener";
-        link.click();
-      },
-      (error: unknown) =>
-        toast({ line: toastLine(RESOURCES_WORDS.cantDownload, errorCopy(error)) }),
-    );
-  };
+  const downloadFile = useDownloadFile();
+  const download = (doc: ResourceDocumentRow) => downloadFile(doc.id);
 
   const fileEntries = (
     index: ResourcesIndex,
     doc: ResourceDocumentRow,
-    /** The file is open already: its menu leaves Open out (R4File). */
+    /**
+     * The file is open already: its menu leaves out Open (R4File) and
+     * Details, which its name opens.
+     */
     options?: { opened?: boolean },
   ): MenuEntry[] => {
     const rows = fileMenu(doc, {
@@ -240,7 +212,10 @@ export function useResourceMenu(
       folders: data.folderRows,
       viewer: data.viewer,
       starred: starredOf(stars, { kind: "document", id: doc.id }),
-    }).filter((row) => !(options?.opened && row.action === "open"));
+    }).filter(
+      (row) =>
+        !options?.opened || (row.action !== "open" && row.action !== "details"),
+    );
     return menuEntries(rows, (action) =>
       menu.fileAction(doc, action, {
         open: openFile,
@@ -263,12 +238,12 @@ export function useResourceMenu(
         ),
       }),
       (action) =>
-      menu.folderAction(place, action, {
-        open: (at) => router.push(folderPath(at.folder?.name ?? at.key)),
-        uploadHere: (folder) => router.push(uploadPath(folder.name)),
-        access: (folder) => router.push(accessPath(folder.id, folder.name)),
-      }),
-  );
+        menu.folderAction(place, action, {
+          open: (at) => router.push(folderPath(at.folder?.name ?? at.key)),
+          uploadHere: (folder) => router.push(uploadPath(folder.name)),
+          access: (folder) => router.push(accessPath(folder.id, folder.name)),
+        }),
+    );
 
   const sending = menu.shown.sendInChat;
   const dialogs = (
@@ -318,7 +293,9 @@ export function useResourceMenu(
           // Deleting the folder the page stands in steps out of it.
           if (place.key === standingKey) {
             const parent = place.parent;
-            router.replace(folderPath(parent?.folder?.name ?? parent?.key ?? null));
+            router.replace(
+              folderPath(parent?.folder?.name ?? parent?.key ?? null),
+            );
           }
         }}
       />
@@ -337,7 +314,6 @@ export function useResourceMenu(
       <ResourceDetails
         doc={menu.shown.details}
         index={data.index}
-        audience={data.audience}
         onClose={menu.close}
       />
     </>

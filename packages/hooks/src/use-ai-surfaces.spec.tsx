@@ -2,7 +2,7 @@ import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * The one AI switch is the server's (`AI_ENABLED`): with it off
+ * The first gate is the server's: with no AI provider configured
  * `useAiConsent` reads `null` and no AI entry is drawn, so the app behaves as
  * it did before any of this. Nothing shows on a guess while a read is out.
  * One answer for web and the phone (#6455).

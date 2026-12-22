@@ -1,15 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
   firstOnStreet,
-  houseInputFrom,
+  houseCountsFrom,
   useChapterStreet,
   useCurrentUser,
   useListChapters,
   type ChapterMembershipSummary,
   type ChapterOnStreet,
 } from "@repo/hooks";
+import { readChapterAccent } from "@repo/hooks/use-chapter-accent";
 import {
   CHAPTER_STREET_WORDS,
   CHOOSE_CHAPTER_WORDS,
@@ -21,11 +22,12 @@ import { House } from "../onboarding/house";
 import { JoinFrame, JoinHeading } from "../onboarding/join/join-frame";
 import { JOIN_FLOW_PATH } from "../onboarding/join/join-paths";
 import { HOME_PATH } from "../shell/places";
-import { color, radius, space, text } from "../theme";
+import { accent as houseAccent, color, radius, space, text } from "../theme";
 import { Button } from "../ui/button";
-import { useAccent } from "../ui/provider";
+import { useFailureToast, type ActionFailure } from "../ui/failure-toast";
+import { AccentPreview, useAccent } from "../ui/provider";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /** Today's sign-in, for a visit here with no account. */
 const SIGN_IN_PATH = "/sign-in";
@@ -64,7 +66,9 @@ export function ChooseChapterScreen() {
   const selectChapter = useSelectChapter();
   const [chosen, setChosen] = useState<string | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
-  const [failed, setFailed] = useState<"failed" | "refused" | null>(null);
+  const [failure, setFailure] = useState<
+    (ActionFailure & { id: string }) | null
+  >(null);
   const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
@@ -83,7 +87,7 @@ export function ChooseChapterScreen() {
 
   async function open(id: string) {
     if (opening) return;
-    setFailed(null);
+    setFailure(null);
     setOpening(id);
     // Set by `onRefused`: the server said no, rather than not answering.
     const outcome = { refused: false };
@@ -100,18 +104,24 @@ export function ChooseChapterScreen() {
     if (outcome.refused) {
       // A retry can't take: read the list again, without that chapter.
       void chapters.refetch();
-      setFailed("refused");
+      setFailure({ line: CHOOSE_CHAPTER_WORDS.refused, retry: false, id });
       return;
     }
-    setFailed("failed");
+    setFailure({ line: CHOOSE_CHAPTER_WORDS.failed, retry: true, id });
   }
+  useFailureToast(failure, {
+    track: "choose-chapter-screen: open failed",
+    retry: () => {
+      if (failure) void open(failure.id);
+    },
+  });
 
   async function out() {
     setLeaving(true);
     try {
       await signOut();
     } catch {
-      toast({ line: TERMS_PROMPT_COPY.signOutFailed });
+      errorToast({ line: TERMS_PROMPT_COPY.signOutFailed });
     } finally {
       setLeaving(false);
     }
@@ -126,7 +136,9 @@ export function ChooseChapterScreen() {
     <JoinFrame
       label={CHAPTER_STREET_WORDS.eyebrow}
       keepHouse
-      heading={<JoinHeading eyebrow={CHAPTER_STREET_WORDS.eyebrow} title={title} />}
+      heading={
+        <JoinHeading eyebrow={CHAPTER_STREET_WORDS.eyebrow} title={title} />
+      }
       house={(width) =>
         chapters.isError ? (
           <ErrorCard
@@ -159,15 +171,9 @@ export function ChooseChapterScreen() {
       }
       panel={
         <>
-          {failed ? (
-            <Text accessibilityRole="alert" style={styles.failed}>
-              {failed === "refused"
-                ? CHOOSE_CHAPTER_WORDS.refused
-                : CHOOSE_CHAPTER_WORDS.failed}
-            </Text>
-          ) : null}
           {selectedRow ? (
             <Button
+              track="choose-chapter-screen: open"
               wide
               variant="main"
               label={CHAPTER_STREET_WORDS.open(selectedRow.chapter.name)}
@@ -210,6 +216,11 @@ function ChapterHouse({
 }) {
   const accent = useAccent();
   const chapter = membership.chapter;
+  // Each house in its own chapter's colour, not the current one's.
+  const palette = useMemo(
+    () => readChapterAccent(chapter.theme_palette),
+    [chapter.theme_palette],
+  );
   const house = onStreet?.house;
   const unread = onStreet?.unread ?? 0;
   const members = onStreet?.members ?? null;
@@ -225,16 +236,18 @@ function ChapterHouse({
         .filter(Boolean)
         .join(", ")}
       onPress={onPress}
-      style={[styles.lot, { width }]}
+      style={[styles.lot, { width }, selected && styles.lotSelected]}
       testID={`street-${membership.chapter_id}`}
     >
-      <House
-        input={house ? houseInputFrom(house) : null}
-        state={house ? "lit" : "blueprint"}
-        chapter={{ name: chapter.name, branding: chapter.branding ?? null }}
-        width={width - space[2] * 2}
-      />
-      <View style={[styles.sign, selected && styles.signSelected]}>
+      <AccentPreview accent={palette ?? houseAccent}>
+        <House
+          counts={house ? houseCountsFrom(house) : null}
+          state={house ? "lit" : "empty"}
+          chapter={{ name: chapter.name, branding: chapter.branding ?? null }}
+          width={width - space[3] * 2}
+        />
+      </AccentPreview>
+      <View style={styles.sign}>
         <Text style={styles.name} numberOfLines={2}>
           {chapter.name}
         </Text>
@@ -259,20 +272,20 @@ const styles = StyleSheet.create({
   street: {
     flexDirection: "row",
     flexWrap: "wrap",
-    alignItems: "flex-end",
+    alignItems: "stretch",
     gap: space[3],
   },
-  lot: { alignItems: "center", gap: space[2] },
-  sign: {
-    alignSelf: "stretch",
-    gap: space[1],
+  lot: {
+    alignItems: "center",
+    gap: space[3],
     padding: space[3],
     borderRadius: radius.group,
     borderWidth: 1,
     borderColor: color.line,
     backgroundColor: color.raised,
   },
-  signSelected: { borderColor: color.textMuted },
+  lotSelected: { borderColor: color.textMuted },
+  sign: { alignSelf: "stretch", gap: space[1] },
   name: { ...text("label", "semibold"), color: color.text },
   members: { ...text("meta"), color: color.textMuted },
   badge: {
@@ -283,5 +296,4 @@ const styles = StyleSheet.create({
     borderRadius: radius.chip,
   },
   badgeWords: { ...text("caption", "semibold") },
-  failed: { ...text("label"), color: color.bad },
 });

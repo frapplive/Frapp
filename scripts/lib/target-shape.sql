@@ -9,7 +9,7 @@
 -- table is missing.
 --
 -- Read by scripts/lib/dump-fit.mjs (`readTarget`), for `db-restore.sh
--- --data-only` and `chapter-move-run.mjs plan`.
+-- --data-only`.
 SELECT format('column %s.%s.%s', n.nspname, c.relname, a.attname)
   FROM pg_attribute a
   JOIN pg_class c ON c.oid = a.attrelid

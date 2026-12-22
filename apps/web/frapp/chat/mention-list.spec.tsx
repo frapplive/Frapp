@@ -41,7 +41,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useRecordMentionOptions: () => ({ options: [], isLoading: false }),
   useRecordMentionLabelFor: () => taskLabelForStub,
   useRefreshTaskMentionsAfterSend: () => refreshTaskMentionsStub,
-  useRequestChatUploadUrl: () => ({ mutateAsync: vi.fn() }),
+  useRequestChatUploadUrls: () => ({ mutateAsync: vi.fn() }),
   useUploadSignedUrl: () => ({ mutateAsync: vi.fn() }),
 }));
 
@@ -215,6 +215,55 @@ describe("the composer's @ list (R6Composer)", () => {
     expect(onSend).not.toHaveBeenCalled();
   });
 
+  it("keeps the list open across a space while the words still spell a role, so Enter picks the plural", async () => {
+    const onSend = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <Harness
+        onSend={onSend}
+        mentions={{
+          ...MENTIONS,
+          roles: [
+            ...MENTIONS.roles,
+            {
+              role_id: "7a1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e01",
+              name: "New member",
+              kind: "role",
+              mentionable: true,
+              member_count: 1,
+            },
+            {
+              role_id: "7a1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e02",
+              name: "New members",
+              kind: "role",
+              mentionable: true,
+              member_count: 9,
+            },
+          ],
+          spacedNames: [...MENTIONS.spacedNames, "New members", "New member"],
+        }}
+      />,
+    );
+    await user.type(field(), "@new members");
+    expect(options()).toHaveLength(1);
+    expect(options()[0]).toContain("New members");
+    await user.keyboard("{Enter}");
+    expect(field()).toHaveValue("@New members ");
+    await user.keyboard("clean up{Enter}");
+    expect(onSend).toHaveBeenCalledWith(
+      "@New members clean up",
+      [],
+      [],
+      [
+        {
+          kind: "role",
+          id: "7a1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e02",
+          label: "New members",
+        },
+      ],
+    );
+  });
+
   it("picks a role with a click, which keeps the cursor in the field and sends no person", async () => {
     const onSend = vi.fn();
     const user = userEvent.setup();
@@ -357,6 +406,111 @@ describe("the composer's @ list (R6Composer)", () => {
       [{ user_id: "u1", label: "Cole Hartman" }],
       [],
     );
+  });
+
+  it("draws a picked person and a picked role as their chips, over a field whose own words don't show (#8370)", async () => {
+    const user = userEvent.setup();
+    render(
+      <Harness
+        mentions={{
+          ...MENTIONS,
+          roles: [
+            {
+              role_id: ROLE_ID,
+              name: "Cabinet",
+              kind: "role",
+              mentionable: true,
+              member_count: 6,
+              color: "#8fa8ff",
+            },
+          ],
+        }}
+      />,
+    );
+    // Nothing picked: the field draws its own words.
+    await user.type(field(), "hi ");
+    expect(screen.queryByTestId("field-chips")).not.toBeInTheDocument();
+    expect(field().style.color).toBe("");
+    await user.type(field(), "@maya{Tab}and @cab{Tab}");
+    const layer = screen.getByTestId("field-chips");
+    expect(layer).toHaveAttribute("aria-hidden", "true");
+    expect(layer).toHaveTextContent("hi @Maya Kim and @Cabinet");
+    expect(field().style.color).toBe("transparent");
+    const person = layer.querySelector('[data-chip="person"]') as HTMLElement;
+    const role = layer.querySelector('[data-chip="role"]') as HTMLElement;
+    expect(person).toHaveTextContent("@Maya Kim");
+    expect(person).toHaveClass("fr:text-accent-text");
+    expect(person.style.color).toBe("");
+    expect(role).toHaveTextContent("@Cabinet");
+    expect(role).toHaveStyle({ color: "#8FA8FF" });
+    // A pick cut short is words again.
+    await user.type(field(), "{Backspace}{Backspace}");
+    expect(
+      screen.getByTestId("field-chips").querySelector('[data-chip="role"]'),
+    ).toBeNull();
+  });
+
+  it("opens an edit with the people and roles its message reached as picks, drawn and kept (#8371)", async () => {
+    const onSaveEdit = vi.fn(async () => undefined);
+    const user = userEvent.setup();
+    render(
+      <Harness
+        onSaveEdit={onSaveEdit}
+        mentions={{
+          ...MENTIONS,
+          roles: [
+            {
+              role_id: ROLE_ID,
+              name: "Cabinet",
+              kind: "role",
+              mentionable: true,
+              member_count: 6,
+            },
+          ],
+        }}
+        target={{
+          kind: "edit",
+          messageId: "m3",
+          text: "@Maya Kim and @Cabinet at 7",
+          mentioned: ["u3"],
+          rolePicks: [{ kind: "role", id: ROLE_ID, label: "Cabinet" }],
+        }}
+      />,
+    );
+    const layer = screen.getByTestId("field-chips");
+    expect(layer.querySelector('[data-chip="person"]')).toHaveTextContent(
+      "@Maya Kim",
+    );
+    expect(layer.querySelector('[data-chip="role"]')).toHaveTextContent(
+      "@Cabinet",
+    );
+    await user.type(field(), "!{Enter}");
+    expect(onSaveEdit).toHaveBeenCalledWith(
+      "m3",
+      "@Maya Kim and @Cabinet at 7!",
+      [{ user_id: "u3", label: "Maya Kim" }],
+      [{ kind: "role", id: ROLE_ID, label: "Cabinet" }],
+    );
+  });
+
+  it("reads an edit's picks again once the chapter's names come in (#8371)", async () => {
+    const target: ComposerTarget = {
+      kind: "edit",
+      messageId: "m4",
+      text: "@Maya Kim at 7",
+      mentioned: ["u3"],
+    };
+    const { rerender } = render(
+      <Harness
+        target={target}
+        mentions={{ ...MENTIONS, members: [], roles: [] }}
+      />,
+    );
+    expect(screen.queryByTestId("field-chips")).not.toBeInTheDocument();
+    rerender(<Harness target={target} mentions={MENTIONS} />);
+    expect(
+      screen.getByTestId("field-chips").querySelector('[data-chip="person"]'),
+    ).toHaveTextContent("@Maya Kim");
   });
 
   it("says who @everyone reaches rather than counting it", async () => {

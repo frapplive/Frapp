@@ -40,7 +40,6 @@ import {
   type AiCatalogEntry,
   type AiTokenCatalogEntry,
   type AiAgentTaskName,
-  type AiCitedTaskName,
   type AiEmbeddingTaskName,
   type AiStructuredTaskName,
   type AiTaskName,
@@ -60,7 +59,7 @@ import { ServerError } from '#domain/errors/domain-error';
 /**
  * Why a call was not made. Nothing reached a provider and nothing was spent.
  *
- * - `disabled`: the server switch is off (`AI_ENABLED`).
+ * - `disabled`: the server has no AI (`isAiEnabled`).
  * - `not_configured`: the task's provider has no credential here.
  * - `consent`: the chapter's switch is off, or the acting member has not said
  *   yes. `detail` says which.
@@ -89,23 +88,6 @@ export type AiObjectResult<T> =
   | { status: 'invalid_output' }
   | AiRefused
   | AiUnavailable;
-
-export type AiCitedResult =
-  | {
-      status: 'ok';
-      text: string;
-      /** Only citations whose quote is word for word in its source. */
-      citations: LanguageModelCitation[];
-      /** How many the check dropped, for the caller to mark unsupported claims. */
-      droppedCitations: number;
-      truncated: boolean;
-      usage: LanguageModelUsage;
-    }
-  | AiRefused
-  | AiUnavailable;
-
-export type AiCitedStreamEvent =
-  { type: 'text'; delta: string } | { type: 'end'; result: AiCitedResult };
 
 /** One round of a tool loop (#4899). */
 export type AiAgentRoundResult =
@@ -158,6 +140,13 @@ export interface AiPrompt {
   signal?: AbortSignal;
 }
 
+/**
+ * What one attached photo costs in input, for the reservation: a provider
+ * scales a photo to about a megapixel, which reads as about this many
+ * tokens (#8327).
+ */
+const IMAGE_INPUT_TOKENS = 1_600;
+
 /** The kinds of call this gateway makes; a transcription is not one. */
 type GatewayCallKind = AiTokenCatalogEntry['kind'];
 
@@ -190,6 +179,7 @@ const NO_USAGE: LanguageModelUsage = {
   inputTokens: 0,
   outputTokens: 0,
   cachedInputTokens: 0,
+  cacheCreationInputTokens: 0,
 };
 
 /**
@@ -198,12 +188,12 @@ const NO_USAGE: LanguageModelUsage = {
  * A feature names a catalog task and hands over its prompt; it never names a
  * provider or a model. Every call runs the same steps in the same order:
  *
- * 1. the server switch (`AI_ENABLED`), then the task's adapter;
+ * 1. the server switch (`isAiEnabled`: a provider is configured), then the task's adapter;
  * 2. the consent check (seam 1);
  * 3. the spend reservation against the caps (seam 2);
  * 4. the provider call, in its own Sentry span;
  * 5. Frapp's checks on what came back: the schema for a structured task, the
- *    word-for-word quote check for a cited one;
+ *    word-for-word quote check for a round of a tool loop;
  * 6. the usage record (seam 3), awaited before the result is returned, and a
  *    content-free PostHog event.
  *
@@ -292,65 +282,6 @@ export class AiGatewayService {
   }
 
   /**
-   * Prose, with the quotes it rests on. `sources` is exactly what the model
-   * may quote; a citation is kept only when its quote appears word for word
-   * in the source it names, and dropped otherwise (decision 4). With no
-   * sources, this is a plain prose call.
-   */
-  async generateCited(
-    task: AiCitedTaskName,
-    prompt: AiPrompt & { sources: LanguageModelSource[] },
-    context: AiCallContext,
-  ): Promise<AiCitedResult> {
-    const admitted = await this.admit(
-      task,
-      'cited',
-      prompt,
-      context,
-      prompt.sources,
-    );
-    if ('status' in admitted) return admitted;
-
-    const request = this.citedRequest(admitted, prompt);
-    return this.attempt(admitted, 'cited', async () =>
-      citedOutcome(await admitted.model.generate(request), prompt.sources),
-    );
-  }
-
-  /**
-   * {@link generateCited}, with the prose as it is written: `text` events,
-   * then one `end` carrying the same result `generateCited` would return,
-   * citations checked. A call that is not made yields only the `end`.
-   *
-   * The text is shown before the citations can be checked, so a client
-   * renders citations from `end`, never from the stream.
-   */
-  async *streamCited(
-    task: AiCitedTaskName,
-    prompt: AiPrompt & { sources: LanguageModelSource[] },
-    context: AiCallContext,
-  ): AsyncGenerator<AiCitedStreamEvent, void, void> {
-    const admitted = await this.admit(
-      task,
-      'cited',
-      prompt,
-      context,
-      prompt.sources,
-    );
-    if ('status' in admitted) {
-      yield { type: 'end', result: admitted };
-      return;
-    }
-
-    yield* this.streamed(
-      admitted,
-      this.citedRequest(admitted, prompt),
-      'cited',
-      (result) => citedOutcome(result, prompt.sources),
-    );
-  }
-
-  /**
    * One round of a tool loop the caller owns (#4899): the model is offered
    * `tools` and either asks for some to be run or writes the answer, as
    * `text` events and then one `end`. The gateway runs no tool. The caller
@@ -404,7 +335,6 @@ export class AiGatewayService {
       context: prompt.context,
       rounds: prompt.rounds,
       ...(prompt.mustAnswer ? { mustAnswer: true } : {}),
-      cache: true,
     };
     yield* this.streamed(admitted, request, 'agent', (result) =>
       agentOutcome(result, returned),
@@ -419,7 +349,7 @@ export class AiGatewayService {
   private async *streamed<R>(
     admitted: Admitted<GenerationCatalogEntry>,
     request: LanguageModelRequest,
-    kind: 'cited' | 'agent',
+    kind: 'agent',
     finish: (result: LanguageModelResult) => Finished<R>,
   ): AsyncGenerator<
     { type: 'text'; delta: string } | { type: 'end'; result: R },
@@ -441,7 +371,12 @@ export class AiGatewayService {
       }
     } catch (error) {
       settled = true;
-      await this.settle(admitted, startedAt, failure(error, kind, true));
+      await this.settleBestEffort(
+        admitted,
+        startedAt,
+        failure(error, kind, true),
+        'a failed call',
+      );
       throw sanitized(error, admitted.entry);
     } finally {
       // The consumer stopped reading (a closed connection) before the end.
@@ -449,25 +384,22 @@ export class AiGatewayService {
       // What the provider charged for the part it wrote is not known here:
       // the counts arrive with the end of the stream, which never came.
       if (final === null && !settled) {
-        await this.settle(admitted, startedAt, {
-          outcome: 'error',
-          errorKind: 'aborted',
-          usage: NO_USAGE,
-          shape: {
-            kind,
-            streamed: true,
-            citationsKept: 0,
-            citationsDropped: 0,
+        await this.settleBestEffort(
+          admitted,
+          startedAt,
+          {
+            outcome: 'error',
+            errorKind: 'aborted',
+            usage: NO_USAGE,
+            shape: {
+              kind,
+              streamed: true,
+              citationsKept: 0,
+              citationsDropped: 0,
+            },
           },
-        }).catch((error: unknown) => {
-          // Nobody is left to throw to. Say so, without the error's message:
-          // a reservation that was not settled is the ledger's to release.
-          this.logger.warn(
-            `AI usage record failed for an abandoned stream (task ${admitted.call.task}, ${
-              error instanceof Error ? error.name : 'unknown error'
-            })`,
-          );
-        });
+          'an abandoned stream',
+        );
       }
     }
 
@@ -579,13 +511,19 @@ export class AiGatewayService {
       };
     }
 
-    const inputTokens = estimateTokens(
-      [
-        prompt.system ?? '',
-        ...prompt.messages.map((message) => message.content),
-        ...extraInput.map((input) => input.text),
-      ].join('\n'),
-    );
+    const inputTokens =
+      estimateTokens(
+        [
+          prompt.system ?? '',
+          ...prompt.messages.map((message) => message.content),
+          ...extraInput.map((input) => input.text),
+        ].join('\n'),
+      ) +
+      IMAGE_INPUT_TOKENS *
+        prompt.messages.reduce(
+          (count, message) => count + (message.images?.length ?? 0),
+          0,
+        );
     const maxOutputTokens =
       entry.kind === 'embedding' ? 0 : entry.maxOutputTokens;
     const reservation = await this.spend.reserve(call, {
@@ -594,6 +532,9 @@ export class AiGatewayService {
       maxCostMicroUsd: aiCostMicroUsd(entry, {
         inputTokens,
         outputTokens: maxOutputTokens,
+        ...(entry.kind !== 'embedding' && entry.promptCaching
+          ? { cacheCreationInputTokens: inputTokens }
+          : {}),
       }),
     });
     if (!reservation.granted) {
@@ -627,7 +568,12 @@ export class AiGatewayService {
       try {
         finished = await run();
       } catch (error) {
-        await this.settle(admitted, startedAt, failure(error, kind));
+        await this.settleBestEffort(
+          admitted,
+          startedAt,
+          failure(error, kind),
+          'a failed call',
+        );
         throw sanitized(error, admitted.entry);
       }
       await this.settle(admitted, startedAt, {
@@ -637,6 +583,26 @@ export class AiGatewayService {
         shape: shapeOf(kind, finished.value),
       });
       return finished.value;
+    });
+  }
+
+  /**
+   * Step 6 on an error or abandoned-stream path: a failed usage record is
+   * logged without its message and never replaces the provider's error. A
+   * reservation that was not settled expires by the ledger's own rule.
+   */
+  private async settleBestEffort(
+    admitted: Admitted<AiTokenCatalogEntry>,
+    startedAt: number,
+    summary: CallSummary,
+    reason: 'an abandoned stream' | 'a failed call',
+  ): Promise<void> {
+    await this.settle(admitted, startedAt, summary).catch((error: unknown) => {
+      this.logger.warn(
+        `AI usage record failed for ${reason} (task ${admitted.call.task}, ${
+          error instanceof Error ? error.name : 'unknown error'
+        })`,
+      );
     });
   }
 
@@ -673,17 +639,7 @@ export class AiGatewayService {
       maxOutputTokens: admitted.entry.maxOutputTokens,
       effort: admitted.entry.effort,
       ...(prompt.signal === undefined ? {} : { signal: prompt.signal }),
-    };
-  }
-
-  private citedRequest(
-    admitted: Admitted<GenerationCatalogEntry>,
-    prompt: AiPrompt & { sources: LanguageModelSource[] },
-  ): LanguageModelRequest {
-    return {
-      ...this.baseRequest(admitted, prompt),
-      kind: 'cited',
-      sources: prompt.sources,
+      ...(admitted.entry.promptCaching ? { cache: true } : {}),
     };
   }
 }
@@ -694,27 +650,6 @@ function refusal(
   return {
     value: { status: 'refused', category: result.category },
     outcome: 'refused',
-    usage: result.usage,
-  };
-}
-
-/** Step 5 for a cited call: keep only the quotes that are in their source. */
-function citedOutcome(
-  result: LanguageModelResult,
-  sources: readonly LanguageModelSource[],
-): Finished<AiCitedResult> {
-  if (result.outcome === 'refused') return refusal(result);
-  const { kept, dropped } = verifyCitations(result.citations, sources);
-  return {
-    value: {
-      status: 'ok',
-      text: result.text,
-      citations: kept,
-      droppedCitations: dropped,
-      truncated: result.truncated,
-      usage: result.usage,
-    },
-    outcome: 'completed',
     usage: result.usage,
   };
 }
@@ -747,8 +682,8 @@ function shapeOf(
   value: unknown,
   streamed = false,
 ): AiCallShape {
-  const cited = value as Partial<Extract<AiCitedResult, { status: 'ok' }>>;
-  const cites = kind === 'cited' || kind === 'agent';
+  const cited = value as Partial<Extract<AiAgentRoundResult, { status: 'ok' }>>;
+  const cites = kind === 'agent';
   return {
     kind,
     streamed,

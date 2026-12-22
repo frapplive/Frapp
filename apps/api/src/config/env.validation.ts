@@ -87,11 +87,10 @@ const REQUIRED_ENV_VARS = [
 // "off" and hide the typo. Rules: validateDevLogEnv.
 //   - DEV_LOG_TOKEN_SHA256 / DEV_LOG_CHAPTER_ID / DEV_LOG_CHANNEL_ID
 //
-// Also optional (ADR-28): the AI features. Unset, every AI route answers 404
-// and the gateway makes no call. A value that IS set is checked here, because
-// a typo in a switch would read as "off", or as the live provider. Rules:
-// validateAiEnv (config/ai-config.ts).
-//   - AI_ENABLED         the server switch; on is exactly "true"
+// Also optional (ADR-28): the AI features. With no provider credential and no
+// AI_PROVIDER=scripted, every AI route answers 404 and the gateway makes no
+// call (isAiEnabled). A value that IS set is checked here, because a typo
+// would read as the wrong provider. Rules: validateAiEnv (config/ai-config.ts).
 //   - AI_PROVIDER        "live" (default) or "scripted" (canned, no network)
 //   - AI_SCRIPTED_PACE_MS  local only, beside "scripted": milliseconds the
 //                        canned reply waits, so a working state can be seen;
@@ -103,7 +102,6 @@ const REQUIRED_ENV_VARS = [
 //                        (K_SERVICE set) the project alone signs in as the
 //                        service's identity; the JSON must be a service
 //                        account's key file (checked at boot)
-//   - GOOGLE_VERTEX_LOCATION  optional, "global" when unset
 //   - ASSEMBLYAI_API_KEY  enables the AssemblyAI transcriber (meeting
 //                        recordings, #712); not checked at boot
 //   - AI_CHAPTER_MONTHLY_CAP_USD / AI_MEMBER_DAILY_CAP_USD /
@@ -111,12 +109,10 @@ const REQUIRED_ENV_VARS = [
 //     AI_ASSEMBLYAI_MONTHLY_CAP_USD
 //                        the spend caps in dollars; unset is the default in
 //                        config/ai-spend-config.ts (validateAiSpendEnv)
-//   - AI_STORED_TEXT_KEY  seals the AI text Frapp keeps (a reported exchange,
-//                        the Ask diagnostics window); unset, none is kept.
+//   - AI_STORED_TEXT_KEY  seals the AI text Frapp keeps (reports, Ask
+//                        History, the words in the suggestion change
+//                        record); unset, none is kept.
 //                        "<key id>:<base64 of 32 bytes>", checked at boot
-//   - AI_DIAGNOSTICS_CHAPTER_ID  the one chapter offered the 14-day Ask
-//                        diagnostics window; needs the key above
-//                        (config/ai-stored-text-config.ts)
 //
 // Optional, sealing calendar subscription links (config/calendar-feed-config.ts).
 // Unset, links already handed out keep working but none can be shown or made:

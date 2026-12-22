@@ -919,41 +919,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/channels/notification-preferences/kinds": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The caller's own per-message-kind notification overrides; level is null where none is set. For the level actually applied to a channel, read GET /v1/channels/notification-preferences. */
-        get: operations["ChatController_getKindNotificationPreferences_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/channels/notification-preferences/kinds/{kind}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Set the caller's notification level for one message kind */
-        put: operations["ChatController_setKindNotificationLevel_v1"];
-        post?: never;
-        /** Clear the caller's override for one message kind, returning it to the default */
-        delete: operations["ChatController_clearKindNotificationLevel_v1"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/channels/notification-preferences/chapter": {
         parameters: {
             query?: never;
@@ -1488,24 +1453,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/channels/messages/{messageId}/reactions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get reactions for a message */
-        get: operations["ChatController_getReactions_v1"];
-        put?: never;
-        /** Toggle reaction (add/remove) */
-        post: operations["ChatController_toggleReaction_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/channels/{id}/upload-url": {
         parameters: {
             query?: never;
@@ -1515,8 +1462,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Generate a signed upload URL for a chat file attachment */
+        /** Generate a signed upload URL for one chat file attachment. Kept for app builds already in the stores; current clients use upload-urls */
         post: operations["ChatController_requestUploadUrl_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/channels/{id}/upload-urls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Signed upload URLs for every file of one pick, at most as many as a message carries, in the order asked */
+        post: operations["ChatController_requestUploadUrls_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1638,7 +1602,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the caller's own bookmarked messages in this chapter */
+        /**
+         * Deprecated: always empty (saved messages were taken out)
+         * @deprecated
+         */
         get: operations["ChatBookmarkController_listBookmarks_v1"];
         put?: never;
         post?: never;
@@ -1657,9 +1624,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Bookmark a message (idempotent) */
+        /**
+         * Gone: saved messages were taken out
+         * @deprecated
+         */
         post: operations["ChatBookmarkController_bookmarkMessage_v1"];
-        /** Remove the caller’s bookmark (idempotent) */
+        /**
+         * Deprecated: does nothing (saved messages were taken out)
+         * @deprecated
+         */
         delete: operations["ChatBookmarkController_unbookmarkMessage_v1"];
         options?: never;
         head?: never;
@@ -2736,7 +2709,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Dismiss an ops-module setup nudge */
+        /** Dismiss an ops-module setup nudge, or bring it back */
         patch: operations["MemberController_dismissOpsNudge_v1"];
         trace?: never;
     };
@@ -2816,23 +2789,6 @@ export interface paths {
         get: operations["InviteController_getMyChapterLinkShare_v1"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/invites/batch": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Generate multiple invite tokens */
-        post: operations["InviteController_createBatch_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3371,7 +3327,8 @@ export interface paths {
         put?: never;
         /** Link minutes that have no event (started with no meeting, or whose event was deleted) to one, or make one after the fact (new_event). 409 `meeting.event_linked` when they have one, `meeting.already_started` when that event has minutes */
         post: operations["MeetingController_linkEvent_v1"];
-        delete?: never;
+        /** Undo linking these minutes to an event, just after linking them: they go back to no event, and an event the link made is deleted. 409 `meeting.link_settled` once it is too late */
+        delete: operations["MeetingController_unlinkEvent_v1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4385,8 +4342,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List tasks (own or all for admins)
-         * @description Newest first, by `created_at` then `id`. Send `limit` (and, for the next page, `before` and `before_id` from the last task received) to page; a page shorter than `limit` is the last. With neither, every task is returned, as before paging existed.
+         * List tasks (own or all for admins; own open only with scope=mine_open)
+         * @description Newest first, by `created_at` then `id`. Send `limit` (and, for the next page, `before` and `before_id` from the last task received) to page; a page shorter than `limit` is the last. Without paging, every matching task is returned, as before paging existed. With `scope=mine_open`, every caller (including admins) receives only their own non-COMPLETED bare task rows, without checklists, groups, series, or signed photo links.
          */
         get: operations["TaskController_list_v1"];
         put?: never;
@@ -5100,46 +5057,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/ai/runs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the caller's AI runs
-         * @description Runs the caller started or that act for them, in the current chapter, newest first. 404 `ai.not_available` while AI is off on this server.
-         */
-        get: operations["AiRunController_list_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/ai/runs/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get one AI run
-         * @description A run's status and outcome. Readable by the member who started it, the member it acts for, and members holding a permission its kind names; anyone else gets 404, as for a run that does not exist.
-         */
-        get: operations["AiRunController_get_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/pledge-classes": {
         parameters: {
             query?: never;
@@ -5237,8 +5154,7 @@ export interface paths {
         /** List the chapter's pledge classes, class years and majors that have members, with their members */
         get: operations["ChapterGroupController_list_v1"];
         put?: never;
-        /** Gone (#6290): groups are made as roles now */
-        post: operations["ChapterGroupController_create_v1"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5255,29 +5171,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Gone (#6290): groups are made as roles now */
-        delete: operations["ChapterGroupController_remove_v1"];
+        delete?: never;
         options?: never;
         head?: never;
         /** Switch whether anyone can @mention a pledge class, class year or major, or recolor it. A name change is Gone (#6290). */
         patch: operations["ChapterGroupController_update_v1"];
-        trace?: never;
-    };
-    "/v1/groups/{id}/members": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Gone (#6290): groups are made as roles now */
-        put: operations["ChapterGroupController_setMembers_v1"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/v1/groups/{id}/members/{userId}": {
@@ -6133,6 +6031,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rush/candidates/{id}/form/namesake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Same person: fold this form prospect into the hand-added one of the same name
+         * @description The hand-added prospect gains the PNM, the submissions, tags, notes, ratings, votes and contacts; this one is deleted. 409 `interest_form.namesake.gone` when no link is offered any more, `interest_form.namesake.has_bid` while this prospect's bid is open or accepted.
+         */
+        post: operations["InterestFormController_linkNamesake_v1"];
+        /**
+         * Not the same person: stop offering the hand-added namesake
+         * @description 409 `interest_form.namesake.gone` when no link is offered any more.
+         */
+        delete: operations["InterestFormController_dismissNamesake_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rush/candidates/{id}/form/referrer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm the member the "Who referred you?" answer names
+         * @description 409 `interest_form.referrer.gone` when the newest submission names no member.
+         */
+        post: operations["InterestFormController_confirmReferrer_v1"];
+        /**
+         * Not that member: drop the referrer match and keep the text
+         * @description 409 `interest_form.referrer.gone` when the newest submission names no member.
+         */
+        delete: operations["InterestFormController_dismissReferrer_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/interest-forms/withdrawal/preview": {
         parameters: {
             query?: never;
@@ -6904,23 +6850,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/channels/{channelId}/polls": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Create a poll in a channel */
-        post: operations["PollController_createPoll_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/polls/{messageId}/vote": {
         parameters: {
             query?: never;
@@ -6932,8 +6861,7 @@ export interface paths {
         put?: never;
         /** Cast vote on a poll */
         post: operations["PollController_vote_v1"];
-        /** Remove vote from a poll */
-        delete: operations["PollController_removeVote_v1"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6950,26 +6878,6 @@ export interface paths {
         put?: never;
         /** Manually close a poll early (its creator, or channels:manage): a REST poll or a chat-card poll */
         post: operations["PollController_close_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/polls": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List polls across the chapter
-         * @description Chapter-wide poll list for dashboards (requires polls:view_all; not part of the default Everyone role). Supports channel filter, active=true|false filter, and limit. Each entry includes aggregate results plus the caller's own selections.
-         */
-        get: operations["PollController_listPolls_v1"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7289,6 +7197,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/activity/needs-you": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get what waits on the caller in chat
+         * @description The chat half of Needs you on Channels (`spec/behavior/activity.md` § Needs you on Channels). `asks`: open polls, sign-up sheets, headcounts and forms from others, in channels the caller can read, that they haven’t answered; soonest to close first, those with no closing time last, at most 25. A card with no closing time is left out once it is 14 days old, and one the caller hid (`PUT /v1/activity/snoozes`) while that lasts. Polls are left out while the chapter has Polls off. `reminders`: the caller’s own message reminders, due ones newest first, then waiting ones soonest first. The caller’s tasks are not here; `GET /v1/tasks` serves them.
+         */
+        get: operations["ActivityController_getNeedsYou_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/activity/archive": {
         parameters: {
             query?: never;
@@ -7301,26 +7229,6 @@ export interface paths {
          * @deprecated
          */
         get: operations["ActivityController_getArchive_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/activity/given": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get the tasks the caller gave out
-         * @description What the Calendar’s "Given by you" draws (`spec/behavior/activity.md` § Given by you): the tasks the caller gave to others that wait on a sign-off, the ones still open with how many are overdue, the caller’s own postings nobody has claimed, and how many were marked done since `week_start`. A task for everyone is one open row. Everything is empty unless the caller holds `tasks:manage`, and when the chapter has Tasks off.
-         */
-        get: operations["ActivityController_getGiven_v1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8266,6 +8174,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/users/me/release-ring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the caller’s release ring
+         * @description The caller's own ring when an officer set one, else beta for an active member of a beta chapter, else stable. The apps read it with their first screen, as `GET /v1/bootstrap`'s `release_ring`.
+         */
+        get: operations["ReleaseRingController_get_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/members/{id}/release-ring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a member's release ring (officers)
+         * @description Needs roles:manage, and the reach of PATCH /v1/members/{id}/profile: refused (403) wherever that member's viewer_can_edit_profile is false.
+         */
+        get: operations["MemberReleaseRingController_get_v1"];
+        /**
+         * Give a member the beta or the stable build (officers)
+         * @description Refused as the GET is. Setting the ring the member would get anyway clears their own, so they follow their chapter again. The member's apps move the next time they are opened. A change is recorded in the chapter audit log as member_release_ring_set.
+         */
+        put: operations["MemberReleaseRingController_set_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ai/ask": {
         parameters: {
             query?: never;
@@ -8275,7 +8227,7 @@ export interface paths {
         };
         /**
          * What Ask needs to know before the first question
-         * @description Whether questions and answers are being kept by the beta diagnostics window, which a client must show before it sends a question.
+         * @description Phones already in the stores ask this when Ask opens and show a line when `saved_until` is set. Nothing keeps a question or an answer that way any more, so it is always null.
          */
         get: operations["AskController_status_v1"];
         put?: never;
@@ -8310,6 +8262,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ai/ask/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a link to upload a photo for a question
+         * @description A photo attached to an Ask question (#8327) is uploaded first: PUT it to `upload_url` with its Content-Type, then send `storage_path` in the question’s `photos`. Stored privately, for this member only. A photo a saved chat keeps is deleted with the chat; one no saved chat keeps is deleted a day after its upload.
+         */
+        post: operations["AskController_photoUploadUrl_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ai/ask/dictation": {
         parameters: {
             query?: never;
@@ -8325,30 +8297,6 @@ export interface paths {
          */
         post: operations["AskController_cleanDictation_v1"];
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/ai/ask/diagnostics": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Turn on the beta diagnostics window (president only)
-         * @description The president’s yes: for 14 days from now, questions asked in Ask and their answers are kept, encrypted, for the Frapp team. Offered to one chapter only. The end date is fixed; the window turns itself off and deletes what it kept. Recorded in the audit log.
-         */
-        post: operations["AskController_startDiagnostics_v1"];
-        /**
-         * Turn off the beta diagnostics window (president only)
-         * @description Ends the window now and deletes everything it kept. Recorded in the audit log.
-         */
-        delete: operations["AskDiagnosticsStopController_stopDiagnostics_v1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -8474,8 +8422,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Summarize a channel's new messages, or one thread
-         * @description Runs only when a member asks, for that member, and is not stored. Reads only messages whose authors agreed to AI reading their messages while the chapter has channel messages turned on as a source; `left_out_messages` counts the rest. Every point names the message it rests on with a quote the server found in it. Never reads a direct message or a group DM.
+         * Deprecated: always unavailable (see `POST /v1/ai/away-summary`)
+         * @deprecated
          */
         post: operations["ChatCatchUpController_catchUp_v1"];
         delete?: never;
@@ -8542,6 +8490,26 @@ export interface paths {
          * @description The answer comes from the receipt the server sealed into it for the caller, so only an answer Frapp sent can be posted, and only by the member it was sent to. Before anything is written, everything the answer drew on is checked against everyone who can read the channel; `restricted` lists what not all of them could open. With `confirm` false nothing is written. With `confirm` true the answer is posted, by the Frapp sender, only when `acknowledged` names every entry of `restricted`; otherwise `posted` is false and the current list comes back. A posted answer notifies nobody. Posting the same answer to the same channel twice writes one row; the second call is refused.
          */
         post: operations["AskPostController_post_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai/away-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Summarize what the member missed while they were away
+         * @description Reads the member's unread channels since `since`, never a direct message or a group DM, and a muted channel only when it names them. Reads only messages whose authors agreed to AI reading their messages while the chapter has channel messages turned on as a source. Every line names the message it rests on. Not stored.
+         */
+        post: operations["AwaySummaryController_summarize_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8973,6 +8941,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/google-drive-links/filing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Where the caller could file a Google Drive link found in an answer, and which folder to start on. Changes nothing. */
+        post: operations["GoogleDriveLinkController_filingOf_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/google-drive-links/{documentId}/sync": {
         parameters: {
             query?: never;
@@ -9214,7 +9199,7 @@ export interface paths {
         };
         /**
          * What a client's first screen reads, in one request
-         * @description The reads a client's first screen makes (the user, chapters, current chapter, permissions, settings, legal acceptance, What's new, channels and their unread counts, categories, notification levels, mention roles, sidebar, blocks, default background, GIF availability, bookmarks, roles, events, geofences, documents, whether any document exists, roster and the first inbox page), in one request (#4709). Each section is exactly the body of the route it names, `null` when that read failed, and absent when `include` left it out; read such a section from its own route.
+         * @description The reads a client's first screen makes (the user, chapters, current chapter, permissions, settings, legal acceptance, What's new, channels and their unread counts, categories, notification levels, mention roles, sidebar, blocks, default background, GIF availability, roles, events, geofences, documents, whether any document exists, roster and the first inbox page), in one request (#4709). Each section is exactly the body of the route it names, `null` when that read failed, and absent when `include` left it out; read such a section from its own route.
          */
         get: operations["BootstrapController_getBootstrap_v1"];
         put?: never;
@@ -9545,6 +9530,23 @@ export interface paths {
          * @description Their shared fields, and their phone only when they chose to share it. 404 `pnm.not_found` for any PNM not linked to this chapter.
          */
         get: operations["ChapterPnmController_get_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/chapters/current/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The setup checklist's lines the caller can do, and which are done */
+        get: operations["ChapterSetupController_read_v1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10546,44 +10548,13 @@ export interface components {
              */
             muted_until?: string | null;
         };
-        KindNotificationPreferenceDto: {
-            /**
-             * @description A `chat_messages.kind`. `imported` and `loading` are absent by design — the first is refused by the push worker before any preference is read, and the second is an internal optimistic placeholder rather than a category of message a member receives.
-             * @enum {string}
-             */
-            kind: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "announcement" | "signup" | "form" | "role_picker" | "find_time" | "minutes" | "bid_accepted";
-            /**
-             * @description The member's chapter-wide override for this kind, or null when they have set none. Null is not a level: what a kind falls back to depends on the channel a message lands in (the channel's own default: officer-set, else `all` in the announcements channel, #general and DMs, `mentions` elsewhere), so there is no single default to report here. For the effective level of a real message, read GET /v1/channels/notification-preferences.
-             * @enum {string|null}
-             */
-            level: "all" | "mentions" | "off" | null;
-        };
-        SetKindNotificationLevelDto: {
-            /**
-             * @description all = every message of this kind; mentions = only when you are mentioned; off = muted, though @mentions still notify — the one exception is the system_audit kind, whose off a mention does not lift. A channel-scoped preference outranks this one for messages in that channel. In a DM or group DM this applies only when it is louder than the DM default of all, so it cannot quiet a DM.
-             * @enum {string}
-             */
-            level: "all" | "mentions" | "off";
-        };
-        ClearedKindNotificationPreferenceDto: {
-            /**
-             * @description The kind whose override was cleared. Wider than the settable set on purpose — see the DELETE route.
-             * @enum {string}
-             */
-            kind: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "imported" | "loading" | "announcement" | "signup" | "form" | "ask_answer" | "role_picker" | "find_time" | "minutes" | "bid_accepted";
-            /**
-             * @description Always null: the override is gone, and what the kind now falls back to depends on the channel.
-             * @enum {string|null}
-             */
-            level: "all" | "mentions" | "off" | null;
-        };
         ChapterChatLevelDto: {
             /** @enum {string} */
             level: "every" | "all" | "mentions";
         };
         SetChapterChatLevelDto: {
             /**
-             * @description every = "Every message", where every member starts: every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported and ask_answer kinds stay off. all = "Each channel's default": each channel at its own default. mentions = "Mentions and DMs only": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins.
+             * @description every = "Every message", where every member starts: every ordinary channel acts as all, above an officer-set channel default; the system_audit, imported, ask_answer and rush_signups kinds stay off. all = "Each channel's default": each channel at its own default. mentions = "Mentions and DMs only": every ordinary channel acts as mentions, while DMs, group DMs and the announcements channel keep notifying. A level the member set on one channel, or on a message kind, still wins.
              * @enum {string}
              */
             level: "every" | "all" | "mentions";
@@ -10596,9 +10567,9 @@ export interface components {
              * @enum {string}
              */
             type: "PUBLIC" | "PRIVATE" | "ROLE_GATED";
-            /** @description Who can see the channel (#3722): null for everyone in the chapter, or the tiers, roles and groups named, each as `tier:<id>`, `role:<id>` or `group:<id>` from GET /v1/channels/access-options. Not empty. Left out, a new channel copies its category's list (everyone with no category). */
+            /** @description Who can see the channel (#3722, #8451): null for everyone in the chapter, or the tiers, roles, pledge classes and people named, each as `tier:<id>`, `role:<id>`, `group:<id>` or `user:<id>`. Not empty. Left out, a new channel copies its category's list (everyone with no category). */
             who_can_see?: string[] | null;
-            /** @description Who can post (#3722): null for everyone who can see it, or the tiers, roles and groups named, each as `tier:<id>`, `role:<id>` or `group:<id>`. Not empty. Someone on this list who cannot see the channel still cannot post. Left out, a new channel copies its category's list. */
+            /** @description Who can post (#3722, #8451): null for everyone who can see it, or the tiers, roles, pledge classes and people named, each as `tier:<id>`, `role:<id>`, `group:<id>` or `user:<id>`. Not empty. Someone on this list who cannot see the channel still cannot post. Left out, a new channel copies its category's list. */
             who_can_post?: string[] | null;
             /**
              * @deprecated
@@ -10617,9 +10588,9 @@ export interface components {
         UpdateChannelDto: {
             name?: string;
             description?: string;
-            /** @description Who can see the channel (#3722): null for everyone in the chapter, or the tiers, roles and groups named, each as `tier:<id>`, `role:<id>` or `group:<id>` from GET /v1/channels/access-options. Not empty. Left out, a new channel copies its category's list (everyone with no category). */
+            /** @description Who can see the channel (#3722, #8451): null for everyone in the chapter, or the tiers, roles, pledge classes and people named, each as `tier:<id>`, `role:<id>`, `group:<id>` or `user:<id>`. Not empty. Left out, a new channel copies its category's list (everyone with no category). */
             who_can_see?: string[] | null;
-            /** @description Who can post (#3722): null for everyone who can see it, or the tiers, roles and groups named, each as `tier:<id>`, `role:<id>` or `group:<id>`. Not empty. Someone on this list who cannot see the channel still cannot post. Left out, a new channel copies its category's list. */
+            /** @description Who can post (#3722, #8451): null for everyone who can see it, or the tiers, roles, pledge classes and people named, each as `tier:<id>`, `role:<id>`, `group:<id>` or `user:<id>`. Not empty. Someone on this list who cannot see the channel still cannot post. Left out, a new channel copies its category's list. */
             who_can_post?: string[] | null;
             /** @description Copy both lists from the channel's category (the one it ends up in, when `category_id` moves it in the same request), so it matches the category again and follows its later changes. Refused with `who_can_see` or `who_can_post`, and on a channel with no category. */
             match_category_access?: boolean;
@@ -10690,12 +10661,12 @@ export interface components {
             tier_rank: number | null;
         };
         ChannelAccessNameDto: {
-            /** @description The entry as the list stores it: `tier:<id>`, `role:<id>` or `group:<id>`. */
+            /** @description The entry as the list stores it: `tier:<id>`, `role:<id>`, `group:<id>` or `user:<id>`. */
             entry: string;
             /** @enum {string} */
-            kind: "tier" | "role" | "group";
+            kind: "tier" | "role" | "group" | "user";
             name: string;
-            /** @description A role's or group's color; null for a tier or an uncolored one. */
+            /** @description A role's or group's color; null for a tier, a person, or an uncolored one. */
             color: string | null;
         };
         AddChannelMemberDto: {
@@ -10785,7 +10756,7 @@ export interface components {
              * @description Null on rows written before the column existed; read as 'text'.
              * @enum {string|null}
              */
-            kind?: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "imported" | "loading" | "announcement" | "signup" | "form" | "ask_answer" | "role_picker" | "find_time" | "minutes" | "bid_accepted" | null;
+            kind?: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "imported" | "loading" | "announcement" | "signup" | "form" | "ask_answer" | "role_picker" | "find_time" | "minutes" | "bid_accepted" | "rush_signups" | null;
             /** @description Inline card payload for rich kinds. Null on a masked row — a points / task / event card is authored by the acting member and interpolates their free text — and on a deleted one, whose card data the delete removed (#1575). */
             payload?: Record<string, never> | null;
             client_message_id?: string | null;
@@ -10899,7 +10870,7 @@ export interface components {
             thumbhash?: string;
             /** @description The `preview_storage_path` the upload-url call returned, once the preview copy is uploaded. */
             preview_storage_path?: string;
-            /** @description A video’s length in whole seconds, as the client measured it. Kept only on a video, where one over 180 refuses the message and one under 1 is dropped; dropped on any other file. */
+            /** @description A video’s length in whole seconds, as the client measured it. Kept on a video when it is 1 or more and dropped under 1; dropped on any other file. */
             duration_seconds?: number;
         };
         MessageGifDto: {
@@ -10929,7 +10900,7 @@ export interface components {
             content: string;
             attachments?: components["schemas"]["MessageAttachmentDto"][];
             /** @enum {string} */
-            kind?: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "imported" | "loading" | "announcement" | "signup" | "form" | "ask_answer" | "role_picker" | "find_time" | "minutes" | "bid_accepted";
+            kind?: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "imported" | "loading" | "announcement" | "signup" | "form" | "ask_answer" | "role_picker" | "find_time" | "minutes" | "bid_accepted" | "rush_signups";
             gif?: components["schemas"]["MessageGifDto"];
             /** @description A rich card's data. Once checked, at most 16384 characters as JSON, or 65536 for a form. */
             payload?: Record<string, never>;
@@ -10995,7 +10966,7 @@ export interface components {
              * @description Null on rows written before the column existed; read as 'text'.
              * @enum {string|null}
              */
-            kind?: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "imported" | "loading" | "announcement" | "signup" | "form" | "ask_answer" | "role_picker" | "find_time" | "minutes" | "bid_accepted" | null;
+            kind?: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "imported" | "loading" | "announcement" | "signup" | "form" | "ask_answer" | "role_picker" | "find_time" | "minutes" | "bid_accepted" | "rush_signups" | null;
             /** @description Inline card payload for rich kinds. Null on a masked row — a points / task / event card is authored by the acting member and interpolates their free text — and on a deleted one, whose card data the delete removed (#1575). */
             payload?: Record<string, never> | null;
             client_message_id?: string | null;
@@ -11069,10 +11040,6 @@ export interface components {
             /** @description The vote, claim or answers (`{ option_id }`, `{ slot_ids, note? }` or `{ answers }`), at most 4096 characters as JSON. A reaction carries none and any sent is not stored. */
             payload?: Record<string, never>;
         };
-        ReactionDto: {
-            /** @description Emoji string (e.g. "👍") */
-            emoji: string;
-        };
         RequestChatUploadUrlDto: {
             /** @description Original filename */
             filename: string;
@@ -11082,7 +11049,7 @@ export interface components {
             size_bytes?: number;
             /** @description Also mint an upload URL for a smaller JPEG copy of this photo, which readers draw in the timeline, or for a video’s first frame. Ignored unless content_type is an image or a video. */
             with_preview?: boolean;
-            /** @description A video’s length in whole seconds, as the client measured it. Required for a video, with size_bytes, and refused under 1 or over 180; ignored for any other file. */
+            /** @description A video’s length in whole seconds, as the client measured it. Required for a video, with size_bytes, and refused under 1; ignored for any other file. */
             duration_seconds?: number;
             /** @description The file is for a reply inside a message thread (#3785). Authorizes as a thread write, which a read-only channel allows, so mint and send agree for a thread reply under an announcement. */
             for_thread?: boolean;
@@ -11106,6 +11073,28 @@ export interface components {
             preview_storage_path?: string;
             /** @description Only for a video: the same object for a resumable upload, which survives a dropped connection. Use it or upload_url, not both. */
             resumable?: components["schemas"]["ChatResumableUploadDto"];
+        };
+        ChatUploadFileDto: {
+            /** @description Original filename */
+            filename: string;
+            /** @description MIME content type (e.g. image/png) */
+            content_type: string;
+            /** @description File size in bytes, if known. Rejected server-side against the upload size ceiling when present. */
+            size_bytes?: number;
+            /** @description Also mint an upload URL for a smaller JPEG copy of this photo, which readers draw in the timeline, or for a video’s first frame. Ignored unless content_type is an image or a video. */
+            with_preview?: boolean;
+            /** @description A video’s length in whole seconds, as the client measured it. Required for a video, with size_bytes, and refused under 1; ignored for any other file. */
+            duration_seconds?: number;
+        };
+        RequestChatUploadUrlsDto: {
+            /** @description Every file of one pick, at most as many as a message carries. The answer’s tickets are in the same order. */
+            files: components["schemas"]["ChatUploadFileDto"][];
+            /** @description The file is for a reply inside a message thread (#3785). Authorizes as a thread write, which a read-only channel allows, so mint and send agree for a thread reply under an announcement. */
+            for_thread?: boolean;
+        };
+        ChatUploadTicketsDto: {
+            /** @description One per file asked for, in the same order. */
+            tickets: components["schemas"]["ChatUploadUrlResponseDto"][];
         };
         ChannelReadStampDto: {
             /** Format: uuid */
@@ -11907,7 +11896,10 @@ export interface components {
              * @description The muted channel, or null for every channel.
              */
             channel_id: string | null;
-            /** @description The reason the officer gave, shown to the member and to officers who can mute. */
+            /**
+             * @deprecated
+             * @description Always null since #8299. Kept for phone builds in stores.
+             */
             reason: string | null;
         };
         MemberProfileDto: {
@@ -11969,7 +11961,10 @@ export interface components {
              * @description Until when the member can't post or react in the chapter's channels. Set only for the member themselves and for a viewer who can time out; null otherwise and when there is no timeout.
              */
             chat_timeout_until?: string | null;
-            /** @description The reason the officer gave, under the same rule. */
+            /**
+             * @deprecated
+             * @description Always null: timeouts carry no reason since #8299. Kept for phone builds already in stores.
+             */
             chat_timeout_reason?: string | null;
             /** @description Whether the requesting viewer may mute or unmute this member in a channel (PUT/DELETE /v1/members/{id}/chat-mutes/{channelId}): they hold members:mute, it is not their own profile, the member is not the President, and the member ranks below them. Present only on single-member reads. */
             viewer_can_mute?: boolean;
@@ -12115,6 +12110,11 @@ export interface components {
              * @enum {string}
              */
             module_key: "dues" | "events" | "tasks" | "points" | "setup-checklist";
+            /**
+             * @description `false` brings the card back: the Undo beside "Setup hidden" (#6563).
+             * @default true
+             */
+            dismissed: boolean;
         };
         CreateInviteDto: {
             /** @description Role name to assign: one of the chapter's roles (400 otherwise), ranked below the caller and never one carrying `*` (403 otherwise; #1830). Omit to use the chapter's configured default invite role. */
@@ -12169,12 +12169,6 @@ export interface components {
         CreateChapterLinkDto: {
             /** @description The role the link grants. Role name to assign: one of the chapter's roles (400 otherwise), ranked below the caller and never one carrying `*` (403 otherwise; #1830). Omit to use the chapter's configured default invite role. Making a link for a role turns off that role's old link only. */
             role?: string;
-        };
-        BatchCreateInvitesDto: {
-            /** @description Role name to assign: one of the chapter's roles (400 otherwise), ranked below the caller and never one carrying `*` (403 otherwise; #1830). Omit to use the chapter's configured default invite role. */
-            role?: string;
-            /** @description Number of invites to generate */
-            count: number;
         };
         BulkEmailInviteDto: {
             /** @description Role name to assign: one of the chapter's roles (400 otherwise), ranked below the caller and never one carrying `*` (403 otherwise; #1830). Omit to use the chapter's configured default invite role. */
@@ -13352,7 +13346,7 @@ export interface components {
              * @description Null on rows written before the column existed; read as 'text'.
              * @enum {string|null}
              */
-            kind?: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "imported" | "loading" | "announcement" | "signup" | "form" | "ask_answer" | "role_picker" | "find_time" | "minutes" | "bid_accepted" | null;
+            kind?: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "imported" | "loading" | "announcement" | "signup" | "form" | "ask_answer" | "role_picker" | "find_time" | "minutes" | "bid_accepted" | "rush_signups" | null;
             /** @description Inline card payload for rich kinds. Null on a masked row — a points / task / event card is authored by the acting member and interpolates their free text — and on a deleted one, whose card data the delete removed (#1575). */
             payload?: Record<string, never> | null;
             client_message_id?: string | null;
@@ -15319,39 +15313,6 @@ export interface components {
             event_start_time: string;
             items: components["schemas"]["OpenActionItemDto"][];
         };
-        AiRunDto: {
-            /** Format: uuid */
-            id: string;
-            /**
-             * @description The run kind, `snake_case`.
-             * @example minutes_draft
-             */
-            kind: string;
-            /**
-             * @description What the run does, to show beside its status ("Drafting minutes"). The kind itself when this server has no handler for it.
-             * @example Drafting minutes
-             */
-            label: string;
-            /** @enum {string} */
-            status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
-            /** @description Tries so far, the one in progress included. */
-            attempt_count: number;
-            max_attempts: number;
-            /** @enum {string|null} */
-            failure_reason: "unknown_kind" | "ai_unavailable" | "not_permitted" | "source_gone" | "spend_limit" | "invalid_result" | "handler_failed" | "attempts_exhausted" | null;
-            /** @description The failure in plain words, for the screen. Null unless `status` is `failed`. */
-            failure_message: string | null;
-            /** @description What the run produced, by reference: ids and counts (`{ "draft_id": "…" }`). Never text. Null until it succeeds, and for kinds that produce nothing to point at. */
-            result_ref: {
-                [key: string]: unknown;
-            } | null;
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            started_at: string | null;
-            /** Format: date-time */
-            finished_at: string | null;
-        };
         PledgeClassDto: {
             /** Format: uuid */
             id: string;
@@ -15456,16 +15417,6 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
         };
-        CreateChapterGroupDto: {
-            /** @description The name, as the chapter writes it ("Third floor", "Live-ins"). Stored trimmed. No other role, tier or group of the chapter may be called the same, ignoring case and punctuation, and it may not read as @everyone or @here. */
-            name: string;
-            /** @description A role palette color (`ROLE_COLOR_PALETTE` in `@repo/validation`), or any custom `#RRGGBB` that reads at WCAG AA on every dark surface and is not red or gold (`isPaintableRoleColor`), in any letter case. A palette color is stored as listed, a custom one in uppercase; any other value is refused (`400`). Null clears the color. */
-            color?: string | null;
-            /** @description Whether any member may `@` it. Defaults to true. */
-            mentionable?: boolean;
-            /** @description Its first members, as `users.id`s of members of the chapter. Defaults to none. */
-            member_ids?: string[];
-        };
         UpdateChapterGroupDto: {
             /** @description Kept for phone builds in stores (#6290): a pledge class's, class year's or major's name follows its class, year or major, so any other name answers 410 Gone. The same name sent back is no change. */
             name?: string;
@@ -15473,10 +15424,6 @@ export interface components {
             color?: string | null;
             /** @description Whether any member may `@` it (#6317). Off, only a member who can manage channels or roles can. */
             mentionable?: boolean;
-        };
-        SetChapterGroupMembersDto: {
-            /** @description The group's whole member list, as `users.id`s of members of the chapter. Replaces the list, all or none. */
-            member_ids: string[];
         };
         AlbumPhotoImageDto: {
             /** @description Short-lived signed URL for the full photo. It forces a download when opened directly; draw it in an image element. */
@@ -15682,6 +15629,10 @@ export interface components {
              * @description Until when the caller can't post or react in the chapter's channels; null when they can.
              */
             until: string | null;
+            /**
+             * @deprecated
+             * @description Always null since #8299. Kept for phone builds in stores.
+             */
             reason: string | null;
             /** @description The caller's mutes: each a channel, or null for every channel, they can't post, reply or react in until an officer unmutes them. Empty when none. */
             mutes: components["schemas"]["ChatMuteEntryDto"][];
@@ -15692,7 +15643,10 @@ export interface components {
              * @enum {string}
              */
             duration: "5m" | "1h" | "1d" | "1w";
-            /** @description Shown to the member and to officers who can time out. Optional. */
+            /**
+             * @deprecated
+             * @description Ignored: timeouts and mutes carry no reason since #8299. Accepted so phone builds already in stores keep working.
+             */
             reason?: string | null;
         };
         MemberChatTimeoutDto: {
@@ -15701,12 +15655,19 @@ export interface components {
              * @description Until when the caller can't post or react in the chapter's channels; null when they can.
              */
             until: string | null;
+            /**
+             * @deprecated
+             * @description Always null since #8299. Kept for phone builds in stores.
+             */
             reason: string | null;
             /** Format: uuid */
             member_id: string;
         };
         SetChatMuteDto: {
-            /** @description Shown to the member and to officers who can mute. Optional. */
+            /**
+             * @deprecated
+             * @description Ignored: timeouts and mutes carry no reason since #8299. Accepted so phone builds already in stores keep working.
+             */
             reason?: string | null;
         };
         MemberChatMuteDto: {
@@ -15719,6 +15680,10 @@ export interface components {
             channel_id: string | null;
             /** @description Whether they are muted there now. */
             muted: boolean;
+            /**
+             * @deprecated
+             * @description Always null since #8299. Kept for phone builds in stores.
+             */
             reason: string | null;
         };
         RushCandidateViewDto: {
@@ -15840,6 +15805,17 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        RushSignUpDto: {
+            /**
+             * Format: date-time
+             * @description When they first signed up; sending the form again doesn’t move it.
+             */
+            at: string;
+            /** @description From their newest submission, as with the referrer. */
+            class_year: number | null;
+            /** @description Who referred them: the member the form matched, else the name as they typed it. */
+            referrer_name: string | null;
+        };
         RushPipelineCandidateDto: {
             /** Format: uuid */
             id: string;
@@ -15903,6 +15879,13 @@ export interface components {
              */
             follow_up_user_id: string | null;
             follow_up_user_name: string | null;
+            /**
+             * Format: uuid
+             * @description The other prospect of the same name, one added by hand and one from the sign-up form, until a member merges them or says they are different people (`/v1/rush/candidates/{id}/form/namesake`). Null for everyone else.
+             */
+            possible_duplicate_id: string | null;
+            /** @description Their sign-up on the interest form, one merged into a prospect added by hand too. Null for one who never signed up, or deleted their information. */
+            sign_up: components["schemas"]["RushSignUpDto"] | null;
             /**
              * @description The bid’s full state; `bid_status` is its two-value form for shipped clients. A recorded acceptance stays `extended`, with `bid_acceptance_recorded_at` set, until it is confirmed.
              * @enum {string}
@@ -16047,7 +16030,7 @@ export interface components {
             contacts_role_skipped: components["schemas"]["RushSettingsSkippedMemberDto"][];
             /**
              * Format: uuid
-             * @description Where an interest-form submission’s candidate card is posted, and a bid’s yes (#6561). Null posts none.
+             * @description Where the day’s sign-ups card is posted (#5985), and a bid’s yes (#6561). Null posts neither.
              */
             card_channel_id: string | null;
             /**
@@ -16124,6 +16107,8 @@ export interface components {
              * @description The new owner, or null to leave the prospect unowned. Claiming an unowned prospect or letting go of your own needs `rush:add`; anything else needs `rush:manage`.
              */
             owner_id: string | null;
+            /** @description Take the prospect only while nobody owns them, for a caller who saw nobody there: 409 when someone claimed them since, with `rush:manage` too. */
+            only_if_unowned?: boolean;
         };
         RushOwnerDto: {
             /** Format: uuid */
@@ -16452,6 +16437,11 @@ export interface components {
             user_id: string;
             display_name: string;
         };
+        CandidateFormNamesakeDto: {
+            /** Format: uuid */
+            candidate_id: string;
+            display_name: string;
+        };
         CandidateFormAnswerDto: {
             question: string;
             answer: string;
@@ -16469,11 +16459,22 @@ export interface components {
             referrer_text: string | null;
             /** @description The member the referrer text names, when exactly one does. */
             referrer_suggestion: components["schemas"]["CandidateFormReferrerDto"] | null;
+            /** @description Whether a member confirmed `referrer_suggestion`; false when there is none. */
+            referrer_confirmed: boolean;
+            /** @description A hand-added prospect of the same name the chapter is asked to link (`rush:add`); null for none. */
+            namesake: components["schemas"]["CandidateFormNamesakeDto"] | null;
             answers: components["schemas"]["CandidateFormAnswerDto"][];
         };
         CandidateFormDto: {
             /** @description The candidate's newest form submission; null for none. */
             submission: components["schemas"]["CandidateFormSubmissionDto"] | null;
+        };
+        LinkedCandidateDto: {
+            /**
+             * Format: uuid
+             * @description The hand-added prospect that remains; the form one is gone.
+             */
+            candidate_id: string;
         };
         InterestFormWithdrawTokenDto: {
             /** @description The token from the "Withdraw or delete my info" link in the confirmation email. */
@@ -16672,6 +16673,11 @@ export interface components {
             content_type: string;
             /** @description File size in bytes, if known. Rejected server-side against the upload size ceiling when present. */
             size_bytes?: number;
+            /**
+             * Format: uuid
+             * @description The event the file is for (#7974). Whoever can edit the event may upload to it, with no Documents permission.
+             */
+            event_id?: string;
         };
         DocumentUploadUrlResponseDto: {
             /** @description Short-lived signed URL; PUT the bytes to it. */
@@ -16708,6 +16714,11 @@ export interface components {
             effective_date?: string;
             /** @description Who can see the file (#3642): null or left out for the same as its folder, or the tiers, roles and groups named, which narrow the folder's (a member passes both). Not empty. The caller's own tier and every tier above it are always kept. */
             who_can_see?: string[] | null;
+            /**
+             * Format: uuid
+             * @description The event the file is uploaded to (#7974). It is filed in Event files and opened by whoever the event invites, as the event stands; `folder` and `who_can_see` are refused with it. Attaching it to the event is a separate write (`PATCH /v1/events/{id}`).
+             */
+            event_id?: string;
         };
         ConfirmDocumentUploadsDto: {
             /** @description One to 25 uploads to file, each as the single confirm route takes it */
@@ -16770,6 +16781,8 @@ export interface components {
             also_seen_by: string[] | null;
             /** @description Set on the row that files a meeting's posted minutes (#5949): the minutes' id, which the row opens instead of a file. Seen only by members the meeting invites who also pass the row's lists (#7889). */
             meeting_id: string | null;
+            /** @description The event this file was uploaded to (#7974), or null. Whoever the event invites opens it in place of its folder's list; the event may since have been deleted. */
+            event_id: string | null;
             /** @description On the list and a single read: what a minutes row shows of its minutes. Null on a file. */
             minutes?: components["schemas"]["DocumentMinutesDto"] | null;
         };
@@ -16929,7 +16942,7 @@ export interface components {
              * @description Null on rows written before the column existed; read as 'text'.
              * @enum {string|null}
              */
-            kind?: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "imported" | "loading" | "announcement" | "signup" | "form" | "ask_answer" | "role_picker" | "find_time" | "minutes" | "bid_accepted" | null;
+            kind?: "text" | "event" | "task" | "poll" | "dues" | "points" | "hours" | "rush" | "system_audit" | "imported" | "loading" | "announcement" | "signup" | "form" | "ask_answer" | "role_picker" | "find_time" | "minutes" | "bid_accepted" | "rush_signups" | null;
             /** @description Inline card payload for rich kinds. Null on a masked row — a points / task / event card is authored by the acting member and interpolates their free text — and on a deleted one, whose card data the delete removed (#1575). */
             payload?: Record<string, never> | null;
             client_message_id?: string | null;
@@ -17049,6 +17062,8 @@ export interface components {
             author: string | null;
             /** @description A document's folder, for its card in a conversation (#8187). Only on an `ok` document; absent on every other kind. */
             folder?: string | null;
+            /** @description The type a document's file is grouped by, for its row's kind word (#7974). Only on an `ok` document; absent on every other kind. */
+            content_type?: string | null;
         };
         ResolveFrappLinksResponseDto: {
             links: components["schemas"]["FrappLinkResolvedDto"][];
@@ -17069,25 +17084,6 @@ export interface components {
             windows: components["schemas"]["DesktopDownloadDto"] | null;
             mac: components["schemas"]["DesktopDownloadDto"] | null;
             linux: components["schemas"]["DesktopDownloadDto"] | null;
-        };
-        CreatePollDto: {
-            /** @description Poll question */
-            question: string;
-            /**
-             * @description Poll options (2-10)
-             * @example [
-             *       "Option A",
-             *       "Option B"
-             *     ]
-             */
-            options: string[];
-            /** @description Expiration time (ISO 8601) */
-            expires_at?: string;
-            /**
-             * @default single
-             * @enum {string}
-             */
-            choice_mode: "single" | "multi";
         };
         VoteDto: {
             /**
@@ -17896,6 +17892,44 @@ export interface components {
             /** @description Events on right now (from when check-in opens until the end, whether or not the caller checked in) that are the caller’s to see as on: invited and required of them, checked in to, or made by them, and every event on for a holder of `events:update`; never one the caller is excused from. `checked_in` and `checked_in_at` come from their attendance row: present or late counts as checked in. The one they checked in to first, then the latest start, at most 5. Empty while the chapter has Events off. */
             events: components["schemas"]["ActivityEventDto"][];
         };
+        NeedsYouAskDto: {
+            /**
+             * @description `signup` for a sign-up sheet of slots, `headcount` for a Going / Can’t make it sign-up. Hidden as `poll`, `signup` (the two sign-ups) or `form` on `PUT /v1/activity/snoozes`.
+             * @enum {string}
+             */
+            kind: "poll" | "signup" | "headcount" | "form";
+            /**
+             * Format: uuid
+             * @description The chat message that is the card, where it is answered.
+             */
+            message_id: string;
+            /**
+             * Format: uuid
+             * @description Set when the card is a thread reply, which the channel’s timeline doesn’t show: opening the row opens this thread.
+             */
+            thread_root_id: string | null;
+            /** Format: uuid */
+            channel_id: string;
+            /** @description The channel’s name. A direct message’s is server-generated, so label those from `channel_type`. */
+            channel_name: string;
+            /** @enum {string} */
+            channel_type: "PUBLIC" | "PRIVATE" | "ROLE_GATED" | "DM" | "GROUP_DM";
+            /** @description The poll’s question, or the card’s title. */
+            title: string;
+            /**
+             * Format: date-time
+             * @description When it stops taking answers. Null for a card with no end time.
+             */
+            closes_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        NeedsYouDto: {
+            /** @description The chat cards waiting on the caller’s answer, soonest to close first and those with no closing time last, at most 25. */
+            asks: components["schemas"]["NeedsYouAskDto"][];
+            /** @description The caller’s message reminders: due ones newest first, then waiting ones soonest first. */
+            reminders: components["schemas"]["ActivityReminderDto"][];
+        };
         ActivityArchiveDto: {
             /** @description Events that invited the caller whose check-in has closed (15 minutes after the end), ending in the last 30 days and starting after the caller joined, newest first, at most 25. Each meeting of a series is its own row. `checked_in` says whether the caller was marked present or late; `check_in_open` is always false. */
             events: components["schemas"]["ActivityEventDto"][];
@@ -17905,102 +17939,6 @@ export interface components {
             polls: components["schemas"]["ActivityPollDto"][];
             /** @description Sections that could not be read this time. Each is served empty; the others are unaffected. */
             unavailable: ("events" | "tasks" | "polls")[];
-        };
-        ActivityGivenWaitingTaskDto: {
-            /** Format: uuid */
-            id: string;
-            title: string;
-            /**
-             * Format: date
-             * @description Null for a task with no due date (#5761).
-             * @example 2026-11-20
-             */
-            due_date: string | null;
-            /**
-             * Format: date-time
-             * @description The moment it is due, when it has a time of day.
-             */
-            due_at: string | null;
-            /**
-             * @description Display status: OVERDUE for an open task past its due date.
-             * @enum {string}
-             */
-            status: "TODO" | "IN_PROGRESS" | "COMPLETED" | "OVERDUE";
-            /**
-             * @description The status actually stored, which the next transition is checked against.
-             * @enum {string}
-             */
-            stored_status: "TODO" | "IN_PROGRESS" | "COMPLETED" | "OVERDUE";
-            /** Format: uuid */
-            assignee_id: string;
-            /** @description Empty when the member cannot be resolved (they have left). */
-            assignee_name: string;
-            /** Format: uuid */
-            created_by: string;
-            /** @description Empty when the member cannot be resolved (they have left). */
-            created_by_name: string;
-            point_reward: number | null;
-            /** Format: date-time */
-            completed_at: string | null;
-            /**
-             * Format: date-time
-             * @description When an officer confirmed the completion; null until then. A completed task with no confirmation is still waiting on one.
-             */
-            confirmed_at: string | null;
-            /**
-             * Format: date-time
-             * @description When an officer last sent the completion back to the assignee; null if never.
-             */
-            sent_back_at: string | null;
-            /**
-             * @description What Mark done needs (#4635). A completed task with no `point_reward` and `none` needed no sign-off: it reads Done.
-             * @enum {string}
-             */
-            proof_kind: "none" | "photo" | "link";
-            /** @description On a task for everyone, its group (#5492), as every task read carries it: each member’s copy has the same `id`, and the counts say how far the group is. Null for a one-person task. */
-            group: components["schemas"]["TaskGroupSummaryDto"] | null;
-            /** @description A fixed deadline (#6096): no extensions, and its assignee’s row reads more urgent. */
-            fixed_deadline: boolean;
-            /** Format: date-time */
-            created_at: string;
-            /** @description Whether the caller hasn’t opened it from Activity since it started waiting on them: since it was assigned or last sent back, or for a confirmation since it was completed (`POST /v1/activity/reads`). Always false while `unread_since` is null, in `made_by_you`, and for a task the caller assigned to themselves that was never sent back. */
-            unread: boolean;
-            /**
-             * Format: date-time
-             * @description Until when the caller snoozed it (`PUT /v1/activity/snoozes`), while the snooze lasts; null when it isn’t snoozed. A snoozed row is not counted in `needs_you_count`; a client lists it apart and brings it back at that time, unread unless opened since. Always null in `made_by_you`.
-             */
-            snoozed_until: string | null;
-            /** @description How many proof photos came with the completion; each is read through `GET /v1/tasks/:id`. */
-            proof_photo_count: number;
-            /** @description The link sent as proof, or null. */
-            proof_link: string | null;
-        };
-        ActivityGivenWaitingDto: {
-            /** @description Tasks the caller gave that are marked done and wait on a sign-off, longest waiting first, at most 25. A copy of a task for everyone is its own row. */
-            items: components["schemas"]["ActivityGivenWaitingTaskDto"][];
-            /** @description How many wait in all, past the 25 served. */
-            total: number;
-        };
-        ActivityGivenOpenDto: {
-            /** @description At most 25, what is overdue first, then soonest due, one with no due date last. `kind: task` is a one-person task; `kind: group` is a task for everyone as one row, while any copy of it is not marked done, due when its soonest copy still owed is. */
-            items: (components["schemas"]["ActivityTaskItemTaskDto"] | components["schemas"]["ActivityTaskItemGroupDto"])[];
-            /** @description How many are open in all, a task for everyone counted once, past the 25 served. */
-            total: number;
-            /** @description How many of `total` are overdue; a task for everyone is overdue while any copy is. */
-            overdue: number;
-        };
-        ActivityGivenDoneDto: {
-            /** @description Tasks the caller gave that were marked done since `week_start` and still stand, each copy of a task for everyone counted. */
-            total: number;
-            /** @description Of `total`, those signed off. */
-            confirmed: number;
-        };
-        ActivityGivenDto: {
-            waiting: components["schemas"]["ActivityGivenWaitingDto"];
-            open: components["schemas"]["ActivityGivenOpenDto"];
-            /** @description The caller’s own postings nobody has claimed yet, oldest due first, as `GET /v1/open-tasks` returns them. */
-            up_for_grabs: components["schemas"]["OpenTaskDto"][];
-            done_this_week: components["schemas"]["ActivityGivenDoneDto"];
         };
         StandingPointsDto: {
             /** @description Points earned this semester. */
@@ -18789,24 +18727,23 @@ export interface components {
              */
             announcement_seen?: true;
         };
-        AskDiagnosticsDto: {
-            /** @description Whether this chapter is the one the beta diagnostics window may be turned on for. */
-            offered: boolean;
-            /** @description Whether the caller may turn it on or off: the chapter’s president. */
-            can_change: boolean;
+        ReleaseRingDto: {
             /**
-             * Format: date-time
-             * @description When the open window ends, or null when nothing is being kept.
+             * @description Which build of the apps the caller gets: `beta` is the newest one, `stable` the last one released to everyone.
+             * @enum {string}
              */
-            ends_at: string | null;
+            ring: "beta" | "stable";
+        };
+        SetReleaseRingDto: {
+            /** @enum {string} */
+            ring: "beta" | "stable";
         };
         AskStatusDto: {
             /**
              * Format: date-time
-             * @description While the beta diagnostics window is on for this chapter: questions and answers in Ask are kept until this time, and the client must say so before a question is sent. Null when nothing is kept.
+             * @description Always null. Kept because phones already in the stores read it when Ask opens.
              */
             saved_until: string | null;
-            diagnostics: components["schemas"]["AskDiagnosticsDto"];
         };
         AskSuggestionDto: {
             /**
@@ -18853,14 +18790,24 @@ export interface components {
              */
             task_id?: string;
         };
+        AskAttachedDto: {
+            /**
+             * @description What kind of record: a channel, an event or a task.
+             * @enum {string}
+             */
+            kind: "channel" | "event" | "task";
+            /**
+             * Format: uuid
+             * @description The record’s id.
+             */
+            id: string;
+        };
         AskRequestDto: {
             /**
              * @description The question, in the member’s own words.
              * @example What do the bylaws say about quorum?
              */
             question: string;
-            /** @description True when the client showed the "answers are being saved" line before sending. An exchange is kept by the beta diagnostics window only when this is true. */
-            saved_notice_shown?: boolean;
             /** @description The conversation before this question, oldest first, so a follow-up is understood. The client holds the conversation and sends it; the server does not read a saved chat (`conversation_id`) back as history. */
             history?: components["schemas"]["AskHistoryTurnDto"][];
             /** @description True when the client can show a proposal card. Then, for a caller who also holds `ai:act` and `members:view`, words that ask for something to be done end the stream with a `proposal` event in place of `done`. Nothing is changed by it: the card is confirmed with `POST /v1/ai/suggestions/{id}/accept`. */
@@ -18872,7 +18819,7 @@ export interface components {
             /** @description True when the client, with `card_shapes`, draws the cards that change an existing event (`agenda_items` and `event_change`, #7997). Without it Ask is not offered them. */
             card_edits?: boolean;
             /**
-             * @description Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer. A question from `chat_private` is never kept in the beta diagnostics window, whatever `saved_notice_shown` says, because a channel shows no notice. No door writes to a channel: this route never posts a message.
+             * @description Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer. No door writes to a channel: this route never posts a message.
              * @enum {string}
              */
             door?: "ask" | "chat_private";
@@ -18885,11 +18832,32 @@ export interface components {
             conversation_id?: string;
             /** @description What the member had open when they asked, so "this channel" or "this event" means something. Each id is looked up as the caller, and one they cannot open is dropped. Read by the tool loop: a channel’s `@Frapp` sends its channel, the web’s Frapp Intelligence beside a page sends the event, task or channel that page has open, and the phone’s sends the event, task or channel whose ⋯ opened it. */
             from?: components["schemas"]["AskFromDto"] | null;
+            /** @description Records attached to the question with the field’s +, the record a screen opened Ask with first. Each is looked up as the caller, as `from` is, and one they cannot open is dropped. A saved turn keeps them, named as the server read them (`attached` on a History turn). A build that sends these sends no `from`. */
+            attached?: components["schemas"]["AskAttachedDto"][];
             /**
              * @description How hard to work on the question: `default`, or `more` when the member asked Frapp to think harder. Accepted from any client; not read yet.
              * @enum {string}
              */
             effort?: "default" | "more";
+            /** @description Photos attached to the question, each by the `storage_path` `POST /v1/ai/ask/photos` returned once its upload finished. Only the caller’s own photos are read; one that is not theirs, never arrived or is not an image refuses the question with 400 before the stream opens. The model sees them with this question only. A saved turn keeps them with its chat (`photos` on a History turn) until the chat is deleted. */
+            photos?: string[];
+        };
+        AskPhotoUploadRequestDto: {
+            /**
+             * @description The photo’s type. A HEIC is turned into a JPEG first.
+             * @enum {string}
+             */
+            content_type: "image/jpeg" | "image/png" | "image/webp" | "image/gif";
+            /** @description The photo’s size in bytes, at most 5 MB. */
+            size_bytes: number;
+            /** @description The file’s name on the device. Not stored. */
+            filename?: string;
+        };
+        AskPhotoUploadResponseDto: {
+            /** @description PUT the photo here, with its Content-Type. */
+            upload_url: string;
+            /** @description Send this in `photos` with the question. */
+            storage_path: string;
         };
         AskDictationRequestDto: {
             /**
@@ -18937,6 +18905,18 @@ export interface components {
             /** @description The suggestion the card was, when one was made (`proposed`). Read it back by listing the caller’s waiting requests; one that is gone is no longer waiting. */
             suggestion_id: string | null;
         };
+        AskAttachedShownDto: {
+            /** @enum {string} */
+            kind: "channel" | "event" | "task";
+            /** Format: uuid */
+            id: string;
+            /** @description Its name when it was asked about. */
+            name: string;
+        };
+        AskConversationPhotoDto: {
+            /** @description A link to the photo that works for an hour. */
+            url: string;
+        };
         AskConversationTurnDto: {
             position: number;
             /** @description What the member asked, as they asked it. */
@@ -18949,6 +18929,10 @@ export interface components {
             card: components["schemas"]["AskConversationCardDto"] | null;
             /** @description The answer was taken out: it used channel messages whose author no longer shares them with AI, or, when the chat was opened, something the caller can no longer open (a channel, a message, a document, minutes, backwork, a live read their role no longer allows, or a member they have blocked). Its text is empty and it has no sources; the question and any card ids stay. A client shows `ASK_HISTORY_COPY.removedAnswer` in its place. When a check could not be read (a database error), the answer comes back the same way in that response only, and a later open may show it again. */
             removed: boolean;
+            /** @description The records attached to the question, named as they were when it was asked. Absent on turns from before attaching and on a turn whose answer was taken out. */
+            attached?: components["schemas"]["AskAttachedShownDto"][];
+            /** @description Photos attached to the question (#8327), shown over it. Each link works for an hour. Absent on turns with none; a photo whose link could not be made is left out. */
+            photos?: components["schemas"]["AskConversationPhotoDto"][];
             /** Format: date-time */
             created_at: string;
         };
@@ -19224,6 +19208,57 @@ export interface components {
             posted: boolean;
             /** @description What the answer drew on that not everyone who can read the channel could open, as of this call. */
             restricted: components["schemas"]["AskPostRestrictedDto"][];
+        };
+        AwaySummaryRequestDto: {
+            /**
+             * Format: date-time
+             * @description When the member was last in Frapp. Nothing older is read, and nothing older than 30 days.
+             */
+            since: string;
+        };
+        AwaySummaryPointDto: {
+            /**
+             * @description What the line is. One of for_you, decision, date, topic today; a client shows a kind it does not know as a topic.
+             * @example decision
+             */
+            kind: string;
+            /** @description One sentence, plain text. */
+            text: string;
+            /**
+             * Format: uuid
+             * @description The channel it was said in.
+             */
+            channel_id: string;
+            /**
+             * Format: uuid
+             * @description The message the line rests on, which it opens. The server found the words it was drawn from in that message.
+             */
+            message_id: string;
+            /**
+             * Format: uuid
+             * @description Set when that message is a thread reply: the thread to open.
+             */
+            thread_root_id: string | null;
+            /** @description Who wrote the message. */
+            author_name: string | null;
+        };
+        AwaySummaryDto: {
+            /**
+             * @description How the request ended: summarized, too_little, not_found, refused, unavailable. `summarized` carries points; every other status carries none, and a client then shows each channel's last message.
+             * @example summarized
+             */
+            status: string;
+            /** @description Why nothing was attempted, when `status` is `unavailable`: consent_required, chapter_off, chat_off, chapter_limit, member_limit, not_available. */
+            reason: string | null;
+            /** @description The lines, the reader's own first. */
+            points: components["schemas"]["AwaySummaryPointDto"][];
+            /**
+             * Format: uuid
+             * @description This summary's id, for `POST /v1/ai/reports` (subject `chat_summary`). Set only when `status` is `summarized`. Nothing is stored under it unless the member reports the summary.
+             */
+            summary_id: string | null;
+            /** @description The exchange, sealed by the server and opaque to clients, to hand back unchanged with a report. Null when the server cannot keep reported text. */
+            report_receipt: string | null;
         };
         BackworkDraftFillResponseDto: {
             /**
@@ -19657,6 +19692,64 @@ export interface components {
             /** @description Who can see the file (#3642): null or left out for the same as its folder, or the tiers, roles and groups named, which narrow the folder's (a member passes both). Not empty. The caller's own tier and every tier above it are always kept. */
             who_can_see?: string[] | null;
         };
+        GoogleDriveLinkFilingRequestDto: {
+            /**
+             * @description The Google Docs, Sheets, Slides or Drive file link
+             * @example https://docs.google.com/document/d/1AbC.../edit
+             */
+            link: string;
+            /**
+             * Format: uuid
+             * @description The channel it was posted in
+             */
+            channel_id?: string | null;
+            /**
+             * Format: uuid
+             * @description The document it was written in
+             */
+            document_id?: string | null;
+            /** @description What its page is called, for finding files like it */
+            title?: string | null;
+        };
+        GoogleDriveLinkDocumentDto: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+        };
+        /**
+         * @description Who a file there shows to, against who reads the channel the link was posted in, or the document it was written in: someone more, the same people, or only some of them. Null with neither.
+         * @enum {string}
+         */
+        DriveLinkReach: "wider" | "same" | "narrower";
+        GoogleDriveLinkPlaceDto: {
+            /**
+             * Format: uuid
+             * @description The folder, or null for the top of Documents
+             */
+            folder_id: string | null;
+            /** @description Who a file there shows to, against who reads the channel the link was posted in, or the document it was written in: someone more, the same people, or only some of them. Null with neither. */
+            reach: components["schemas"]["DriveLinkReach"] | null;
+        };
+        GoogleDriveLinkChannelDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description The `who_can_see` that shows a file to the people who read this channel and nobody else. Null when no list does. */
+            who_can_see: string[] | null;
+        };
+        GoogleDriveLinkFilingDto: {
+            /** @description The document it already is, when the caller sees that one */
+            document: components["schemas"]["GoogleDriveLinkDocumentDto"] | null;
+            /** @description Everywhere the caller may add it. Empty when they can’t. */
+            places: components["schemas"]["GoogleDriveLinkPlaceDto"][];
+            /**
+             * Format: uuid
+             * @description The folder to start on, never one more people can see than read the channel. Null when nothing fits.
+             */
+            suggested_folder_id: string | null;
+            /** @description The channel it was posted in, when the caller reads it */
+            channel: components["schemas"]["GoogleDriveLinkChannelDto"] | null;
+        };
         MeetingRecordingUploadDto: {
             /** Format: uuid */
             upload_id: string;
@@ -19843,6 +19936,8 @@ export interface components {
             whats_new?: components["schemas"]["WhatsNewSeenDto"] | null;
             /** @description As `GET /v1/users/me/new-frapp`. */
             new_frapp_preview?: components["schemas"]["NewFrappPreviewDto"] | null;
+            /** @description As `GET /v1/users/me/release-ring`. */
+            release_ring?: components["schemas"]["ReleaseRingDto"] | null;
             /** @description As `GET /v1/chapters`. */
             chapters?: {
                 [key: string]: unknown;
@@ -19873,7 +19968,10 @@ export interface components {
             chat_background_default?: components["schemas"]["ChapterChatBackgroundResponseDto"] | null;
             /** @description As `GET /v1/gifs/availability`. */
             gif_availability?: components["schemas"]["GifAvailabilityDto"] | null;
-            /** @description As `GET /v1/bookmarks`. */
+            /**
+             * @deprecated
+             * @description Always empty: saved messages were taken out (#8308). Kept for phone builds already in stores.
+             */
             bookmarks?: components["schemas"]["BookmarkDto"][] | null;
             /** @description As `GET /v1/roles`. */
             roles?: {
@@ -19997,6 +20095,11 @@ export interface components {
             org_archetype: string | null;
             /** @example Rensselaer Polytechnic Institute */
             university: string;
+            /**
+             * @description The chapter's text mark: its short name, else its Greek letters if it shows them, else null (draw its initials). Never letters the chapter hides, nor those of an organization that never displays them.
+             * @example FIJI
+             */
+            mark_text: string | null;
         };
         CouncilChapterDto: {
             link: components["schemas"]["CouncilLinkDto"];
@@ -20165,6 +20268,26 @@ export interface components {
             source: "interest_form" | "council_registration" | "council_import";
             /** @description Only when the PNM chose to share it. */
             phone: string | null;
+        };
+        /** @enum {string} */
+        SetupLineKey: "members" | "roles" | "event" | "document" | "study-zone";
+        ChapterSetupLineDto: {
+            key: components["schemas"]["SetupLineKey"];
+            done: boolean;
+            /** @description `members`: how many are in the chapter. `roles`: how many hold an office. Null on the other lines. */
+            count: number | null;
+            /** @description `members`: personal invites still waiting. Null on the other lines. */
+            waiting: number | null;
+            /** @description `roles`: the caller is the only one who holds an office. */
+            only_you: boolean;
+            /** @description The name of the event, document or study zone that finished the line. */
+            name: string | null;
+            /** @description `event`: when the named event starts, as an instant, or as a plain `YYYY-MM-DD` for one with no time. */
+            starts_at: string | null;
+        };
+        ChapterSetupDto: {
+            /** @description Only the lines the caller can do, while their module is on; empty for a member who can do none. */
+            lines: components["schemas"]["ChapterSetupLineDto"][];
         };
     };
     responses: never;
@@ -22065,98 +22188,6 @@ export interface operations {
             };
         };
     };
-    ChatController_getKindNotificationPreferences_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KindNotificationPreferenceDto"][];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    ChatController_setKindNotificationLevel_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                kind: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SetKindNotificationLevelDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KindNotificationPreferenceDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    ChatController_clearKindNotificationLevel_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                kind: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClearedKindNotificationPreferenceDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
     ChatController_getChapterChatLevel_v1: {
         parameters: {
             query?: never;
@@ -23352,66 +23383,6 @@ export interface operations {
             };
         };
     };
-    ChatController_getReactions_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                messageId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    ChatController_toggleReaction_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                messageId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReactionDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
     ChatController_requestUploadUrl_v1: {
         parameters: {
             query?: never;
@@ -23433,6 +23404,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChatUploadUrlResponseDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatController_requestUploadUrls_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestChatUploadUrlsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatUploadTicketsDto"];
                 };
             };
             /** @description Error */
@@ -23775,6 +23780,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BookmarkRefDto"];
                 };
+            };
+            /** @description Saved messages are no longer in Frapp. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {
@@ -26273,36 +26285,6 @@ export interface operations {
             };
         };
     };
-    InviteController_createBatch_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BatchCreateInvitesDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
     InviteController_createWithEmails_v1: {
         parameters: {
             query?: never;
@@ -27460,6 +27442,36 @@ export interface operations {
                 "application/json": components["schemas"]["LinkMeetingEventDto"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MeetingController_unlinkEvent_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
@@ -29539,6 +29551,8 @@ export interface operations {
     TaskController_list_v1: {
         parameters: {
             query?: {
+                /** @description Narrow the list to the caller's own open bare task rows (not `COMPLETED`), regardless of permissions. */
+                scope?: "mine_open";
                 /** @description Page size. Integers outside 1–200 are rejected. Sending `limit` or `before` pages the list (default 50); sending neither returns every task. */
                 limit?: number;
                 /** @description Cursor: the `created_at` of the last task of the previous page, fed back exactly as received. Tasks come newest first, by `created_at` then `id`. Requires `before_id`. */
@@ -31026,83 +31040,6 @@ export interface operations {
             };
         };
     };
-    AiRunController_list_v1: {
-        parameters: {
-            query?: {
-                /** @description Only runs of this kind (`minutes_draft`). */
-                kind?: string;
-                /** @description How many runs to return, newest first. 1 to 50; 20 when omitted. */
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiRunDto"][];
-                };
-            };
-            /** @description AI is off on this server (`ai.not_available`). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    AiRunController_get_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiRunDto"];
-                };
-            };
-            /** @description No such run in this chapter, not readable by the caller, or AI is off (`ai.not_available`). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
     PledgeClassController_list_v1: {
         parameters: {
             query?: never;
@@ -31349,81 +31286,6 @@ export interface operations {
             };
         };
     };
-    ChapterGroupController_create_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateChapterGroupDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChapterGroupDto"];
-                };
-            };
-            /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
-            410: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    ChapterGroupController_remove_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Never sent since #6293. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
-            410: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
     ChapterGroupController_update_v1: {
         parameters: {
             query?: never;
@@ -31453,47 +31315,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
-            410: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    ChapterGroupController_setMembers_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SetChapterGroupMembersDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChapterGroupDto"];
-                };
             };
             /** @description Groups are gone. Make a role with no permissions instead, in Chapter settings → Roles, and update the app. */
             410: {
@@ -33680,6 +33501,120 @@ export interface operations {
             };
         };
     };
+    InterestFormController_linkNamesake_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkedCandidateDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InterestFormController_dismissNamesake_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InterestFormController_confirmReferrer_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InterestFormController_dismissReferrer_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     PublicInterestFormController_previewWithdrawal_v1: {
         parameters: {
             query?: never;
@@ -34370,7 +34305,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ChapterDocumentDto"];
+                };
             };
             /** @description Error */
             default: {
@@ -35415,38 +35352,6 @@ export interface operations {
             };
         };
     };
-    PollController_createPoll_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                channelId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreatePollDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
     PollController_vote_v1: {
         parameters: {
             query?: never;
@@ -35463,34 +35368,6 @@ export interface operations {
         };
         responses: {
             201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    PollController_removeVote_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                messageId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -35525,39 +35402,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ChatMessageDto"];
                 };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    PollController_listPolls_v1: {
-        parameters: {
-            query?: {
-                /** @description Scope results to a single channel. */
-                channel_id?: string;
-                /** @description Filter by expiration. Boolean string: `true`, `false`, `1`, or `0`. True values return only polls that haven't expired; false values return only expired polls. */
-                active?: "true" | "false" | "1" | "0";
-                /** @description Max polls to return. Integers are clamped to 1–200 inclusive; omitted defaults to 50. */
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Error */
             default: {
@@ -36195,6 +36039,34 @@ export interface operations {
             };
         };
     };
+    ActivityController_getNeedsYou_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NeedsYouDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     ActivityController_getArchive_v1: {
         parameters: {
             query?: never;
@@ -36211,44 +36083,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ActivityArchiveDto"];
                 };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    ActivityController_getGiven_v1: {
-        parameters: {
-            query?: {
-                /** @description Where the caller’s week begins, in their own time zone (the Study screen’s week: Sunday at midnight). Between eight days ago and a day from now: outside that, the standing answers 400 and `GET /v1/activity` counts the default week. Omitted: last Sunday at midnight UTC. */
-                week_start?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ActivityGivenDto"];
-                };
-            };
-            /** @description `week_start` is more than eight days back or a day ahead. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Error */
             default: {
@@ -38124,6 +37958,98 @@ export interface operations {
             };
         };
     };
+    ReleaseRingController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseRingDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MemberReleaseRingController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseRingDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MemberReleaseRingController_set_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetReleaseRingDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseRingDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     AskController_status_v1: {
         parameters: {
             query?: never;
@@ -38241,6 +38167,52 @@ export interface operations {
             };
         };
     };
+    AskController_photoUploadUrl_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskPhotoUploadRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskPhotoUploadResponseDto"];
+                };
+            };
+            /** @description The caller has not said yes on the AI sheet (`ai.consent.required`), or the president has Ask turned off (`ai.chapter_off`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description AI is off on this server (`ai.not_available`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     AskController_cleanDictation_v1: {
         parameters: {
             query?: never;
@@ -38270,97 +38242,6 @@ export interface operations {
                 content?: never;
             };
             /** @description AI is off on this server (`ai.not_available`). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    AskController_startDiagnostics_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AskDiagnosticsDto"];
-                };
-            };
-            /** @description The caller is not the chapter’s president (`ai.ask.diagnostics.president_only`). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description AI is off (`ai.not_available`), or the window is not offered to this chapter (`ai.ask.diagnostics.not_offered`). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description A window is already on (`ai.ask.diagnostics.already_on`). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    AskDiagnosticsStopController_stopDiagnostics_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AskDiagnosticsDto"];
-                };
-            };
-            /** @description The caller is not the chapter’s president (`ai.ask.diagnostics.president_only`). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description No window is open and none is offered to this chapter (`ai.ask.diagnostics.not_offered`). Answers the same whether or not AI is on. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -38755,27 +38636,6 @@ export interface operations {
                     "application/json": components["schemas"]["ChatCatchUpDto"];
                 };
             };
-            /** @description Not exactly one of `thread_root_id`, `since` and `unread`, or the channel is a direct message (`ai.catch_up.not_a_channel`). */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The caller cannot open the channel, has not said yes on the AI sheet (`ai.consent.required`), or the president has summaries turned off (`ai.chapter_off`). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description AI is off on this server (`ai.not_available`), or the channel or thread does not exist in this chapter. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
             /** @description Error */
             default: {
                 headers: {
@@ -38945,6 +38805,52 @@ export interface operations {
                 content?: never;
             };
             /** @description AI is off on this server (`ai.not_available`), or the channel does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AwaySummaryController_summarize_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AwaySummaryRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AwaySummaryDto"];
+                };
+            };
+            /** @description The caller has not said yes on the AI sheet (`ai.consent.required`), or the president has summaries turned off (`ai.chapter_off`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description AI is off on this server (`ai.not_available`). */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -39960,6 +39866,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChapterDocumentDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    GoogleDriveLinkController_filingOf_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleDriveLinkFilingRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleDriveLinkFilingDto"];
                 };
             };
             /** @description Error */
@@ -41095,6 +41033,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChapterPnmDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChapterSetupController_read_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterSetupDto"];
                 };
             };
             /** @description Error */

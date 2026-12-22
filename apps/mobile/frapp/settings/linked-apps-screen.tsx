@@ -1,3 +1,4 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import { useState, type ReactNode } from "react";
 import { Linking, StyleSheet, View } from "react-native";
 import {
@@ -33,7 +34,7 @@ import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
 /**
@@ -105,7 +106,9 @@ export function LinkedAppsScreen() {
                 opens: true,
                 onSelect: () =>
                   void Linking.openURL(GOOGLE_CALENDAR_WEB).catch(() =>
-                    toast({ line: GOOGLE_CALENDAR_CONNECT_COPY.openFailed }),
+                    errorToast({
+                      line: GOOGLE_CALENDAR_CONNECT_COPY.openFailed,
+                    }),
                   ),
               },
           {
@@ -251,6 +254,7 @@ function AppRow({
           <LinkedMark tone={state.tone} />
           {action ? (
             <Button
+              track="linked-apps-screen: action label"
               size="base"
               label={action.label}
               accessibilityLabel={`${action.label} ${title}`}
@@ -314,7 +318,7 @@ function CalendarAppsRow() {
     setWanted(true);
     const data = link.data ?? (await link.refetch()).data;
     if (!data) {
-      toast({ line: CALENDAR_LINK_COPY.loadFailed });
+      errorToast({ line: CALENDAR_LINK_COPY.loadFailed });
       return null;
     }
     return { url: data.url, apps: calendarAppLinks(data) };
@@ -326,6 +330,7 @@ function CalendarAppsRow() {
     copyText(
       got.url,
       CALENDAR_LINK_COPY.copied,
+      "Copy calendar link",
       `${CALENDAR_LINK_COPY.copyFailedTitle}. ${CALENDAR_LINK_COPY.copyFailedLine}`,
     );
   }
@@ -343,8 +348,11 @@ function CalendarAppsRow() {
     try {
       await reset.mutateAsync();
       toast({ line: CALENDAR_LINK_COPY.resetDone });
-    } catch {
-      toast({ line: CALENDAR_LINK_COPY.resetFailed });
+    } catch (error) {
+      errorToast({
+        line: failureLine(error, CALENDAR_LINK_COPY.resetFailed),
+        track: "linked-apps-screen: reset failed",
+      });
     }
   }
 

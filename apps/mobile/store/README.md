@@ -262,7 +262,7 @@ record; each is a review-time or launch risk.
 | --- | --- |
 | [#2257](https://github.com/pdcarlson/Frapp/issues/2257) | Guideline 1.2 — member-level report and block ship on mobile only in a binary built from `main` after the #2257 member-side change merged; the officer queue that reads reports is on the web dashboard only (#2311). Filtering before posting: [`spec/behavior/chat/README.md` § No pre-post content filter](../../../spec/behavior/chat/README.md#no-pre-post-content-filter) |
 | ~~[#2258](https://github.com/pdcarlson/Frapp/issues/2258)~~ | Decided 2026-09-23 (owner): Backwork stays off mobile for the beta; the web dashboard keeps it. See § Content Rights for what that changes in the console |
-| ~~[#2259](https://github.com/pdcarlson/Frapp/issues/2259)~~ | Fixed in the repo 2026-09-22 (owner decision): with Ask off, Chat home and Events draw no ✦ pill, the sheet renders nothing, and `frapp://ask` redirects to Chat home, so **a reviewer is shown no Ask surface at all**. That is also why § Review notes says nothing about Ask: there is nothing on screen to explain. Live only in the next build. It needs `EXPO_PUBLIC_ASK_ENABLED` off in the EAS `production` environment, which the repo cannot see, and since 2026-09-22 an EAS `production` build refuses to evaluate its config when the flag is on (`apps/mobile/app.config.js`), so a set value fails the build instead of shipping Ask (§ Description's note) **Changed 2026-11-12 (#4415):** the build flag and its production fence are gone. Whether the app draws Ask is now the API's answer, so a reviewer sees no Ask while production runs with `AI_ENABLED` off, which is the default. Turning it on in production puts Ask, the AI sheet and minutes drafting in front of a reviewer in the binary already on the stores, so the listing, the review notes and the privacy answers must be updated first ([#3297](https://github.com/pdcarlson/Frapp/issues/3297)) |
+| ~~[#2259](https://github.com/pdcarlson/Frapp/issues/2259)~~ | Fixed in the repo 2026-09-22 (owner decision): with Ask off, Chat home and Events draw no ✦ pill, the sheet renders nothing, and `frapp://ask` redirects to Chat home, so **a reviewer is shown no Ask surface at all**. That is also why § Review notes says nothing about Ask: there is nothing on screen to explain. Live only in the next build. It needs `EXPO_PUBLIC_ASK_ENABLED` off in the EAS `production` environment, which the repo cannot see, and since 2026-09-22 an EAS `production` build refuses to evaluate its config when the flag is on (`apps/mobile/app.config.js`), so a set value fails the build instead of shipping Ask (§ Description's note) **Changed 2026-11-12 (#4415):** the build flag and its production fence are gone. Whether the app draws Ask is now the API's answer, so a reviewer sees no Ask while the production API has no AI provider configured. Configuring one in production puts Ask, the AI sheet and minutes drafting in front of a reviewer in the binary already on the stores, so the listing, the review notes and the privacy answers must be updated first ([#3297](https://github.com/pdcarlson/Frapp/issues/3297)) |
 | ~~[#2260](https://github.com/pdcarlson/Frapp/issues/2260)~~ | Closed 2026-09-18 — answered ("it is not set"), superseded by #2415 |
 | ~~[#2261](https://github.com/pdcarlson/Frapp/issues/2261)~~ | Fixed in the repo 2026-09-23 with #2302: the Terms say 18 or older and carry the zero-tolerance clause Guideline 1.2 expects. The server refuses to add anyone to a chapter until they accept (join, onboarding). A member from before #2302 is asked by the app's Terms prompt, which is a client gate, not a server one: [`spec/behavior/legal.md`](../../../spec/behavior/legal.md#acceptance-record) § Acceptance record says what it can't block. Live only after the next Deploy production (landing, API and web) and in a binary built after it merged |
 | ~~[#2262](https://github.com/pdcarlson/Frapp/issues/2262)~~ | Fixed in the repo 2026-09-22: the FERPA notice no longer points at a redaction tool. Live only after the next Deploy production |
@@ -287,19 +287,18 @@ the work; the detail lives there, not here.
 
 > Deliberately omits Ask. [`spec/ui/brand-identity.md`](../../../spec/ui/brand-identity.md)
 > gives the tagline as "Ask your chapter anything." and positions Frapp as the
-> AI-first operating system for Greek life, but Ask is off in production: the app
-> draws it only when the API says the server has AI on (`AI_ENABLED`, off by default;
+> AI-first operating system for Greek life, but Ask was off in production when this was written: the app
+> draws it only when the API says the server has AI on (an AI provider configured;
 > until 2026-11-12 a build flag, `EXPO_PUBLIC_ASK_ENABLED`, over a hand-written table,
 > both since deleted). Store metadata that
 > advertised it would be inaccurate under Guideline 2.3. **Use the tagline as the
 > subtitle once Ask genuinely ships** — the subtitle is editable on any new version.
 >
 > **The binary now agrees (2026-09-22).** The sign-in screen used to open on the brand
-> tagline, making in the app the claim this listing avoids. It now reads "Everything your
-> chapter needs is already in chat." ([#2298](https://github.com/pdcarlson/Frapp/issues/2298)),
+> tagline, making in the app the claim this listing avoids. It now reads "Your chapter,
+> on this phone." ([#2298](https://github.com/pdcarlson/Frapp/issues/2298)),
 > and the app draws no Ask entry for a member without Ask ([#2259](https://github.com/pdcarlson/Frapp/issues/2259)).
-> The copy lives in [`spec/ui/design-system/writing.md`](../../../spec/ui/design-system/writing.md)
-> § 7, Sign in. When Ask ships, move the listing subtitle and the sign-in line together.
+> The copy is `SIGN_IN_WORDS` in `packages/hooks/src/sign-in.ts`. When Ask ships, move the listing subtitle and the sign-in line together.
 
 **Paste this** (App Store Connect and Play Console; written 2026-12-18 for the new look,
 [#8191](https://github.com/frapplive/Frapp/issues/8191), not yet entered in either console):
@@ -765,18 +764,26 @@ Where each answer comes from:
   product depends on it. Be precise about what emits it, because "it is PostHog" was
   wrong on both halves: the client path is `POST /v1/analytics/events` via
   `lib/analytics-provider.tsx`. Since 2026-11-06 (#3164) the client sends named
-  events through it from two places: chat's outbox lifecycle (`outbox-*`, attempt
-  counts and timings) and the push prompt's answer (`push-prompt-answered`), all
-  content-free ([`observability.md` § Outbox
-  Telemetry](../../../spec/behavior/observability.md#outbox-telemetry), [§ Push
-  Prompt Telemetry](../../../spec/behavior/observability.md#push-prompt-telemetry)).
+  events through it from these places: chat's outbox lifecycle (`outbox-*`, attempt
+  counts and timings), the push prompt's answer (`push-prompt-answered`), the meeting
+  recorder (`recorder-*`) and, since 2026-12-19, Settings search
+  (`settings-searched`: the search's length and counts and the fixed id of what was
+  opened, never the typed words), all content-free ([`observability.md` § Outbox
+  Telemetry](../../../spec/behavior/observability.md#outbox-telemetry), [§
+  Recorder Telemetry](../../../spec/behavior/observability.md#recorder-telemetry), [§
+  Settings Search
+  Telemetry](../../../spec/behavior/observability.md#settings-search-telemetry)).
   The PostHog RN SDK (key present in
   `production` per #2415) sends `$identify`, `$groupidentify`,
   `$feature_flag_called` and, since #3382, one `$screen` per route visit (named by
   route template, never an id) plus the app lifecycle events
   (`captureAppLifecycleEvents` is on: Installed, Updated, Opened, Became Active,
   Backgrounded), all keyed to the same pseudonym and none while the chapter is opted
-  out. There is still no autocapture. So the row is justified by **server-side**
+  out. Since #8313 it also records presses (by the control's coded name only),
+  sheets opening and closing, toasts, copies and failed requests
+  ([`observability.md` § Interaction
+  events](../../../spec/behavior/observability.md#interaction-events)); still
+  product interaction, still Analytics, so the labels don't change. So the row is justified by **server-side**
   feature events, those client named events, **and** the SDK's screen and lifecycle
   events, all Analytics only; the declared category does not change ([`observability.md` § Route
   views](../../../spec/behavior/observability.md#route-views)).
@@ -854,7 +861,7 @@ Two of Play's definitions differ from Apple's, and they change answers:
 | Personal info → User IDs | Yes | No | Required | App functionality, Analytics | Kept as an anonymous tombstone; the analytics id is forgotten | Member and account ids; the pseudonymous analytics `distinct_id` (see *User ID carries Analytics* above) |
 | Messages → Other in-app messages | Yes | No | Optional | App functionality | **Kept, anonymised** | Chat channels and DMs |
 | Photos and videos → Photos | Yes | No | Optional | App functionality | **Mixed**: chat photos and service-hour proof photos are kept, anonymised, with their messages and entries; the profile photo is deleted; a chapter logo and document photos stay with the chapter | Chat photo attachments (`lib/chat/attachment-upload.ts`), kept with their messages; a photo a member attaches as proof to a service-hour entry (s20, `lib/more/service-proof.ts`), kept in the private service bucket with its entry: deleting a pending entry deletes its photo, but account deletion keeps the entry, anonymised, and its photo with it, since the deletion purge reaches only profile photos and generated reports ([`data-retention.md`](../../../spec/behavior/data-retention.md#individual-account-deletion); whether it should reach proof is [#3425](https://github.com/pdcarlson/Frapp/issues/3425)) (a photo uploaded for an entry that never saved stays unclaimed until [#2197](https://github.com/pdcarlson/Frapp/issues/2197)'s sweep); the chapter logo an officer adds in chapter setup (`lib/onboarding/chapter-wizard/chapter-logo.ts`, #3351), which belongs to the chapter and stays until an officer replaces or removes it; a photo a member holding `chapter_docs:upload` adds to the chapter's documents (`lib/more/document-upload.ts`, #3399), which is filed in the chapter's library and stays, attributed to "Deleted User" after its uploader's account is deleted, until an officer deletes the document; a photo an officer adds to a task, or an assignee adds as proof they finished it (`lib/tasks/task-photos.ts`, #4565), kept in the private tasks bucket with the task (#4611 named it in the privacy policy, 2026-11-16); and the member's profile photo (`lib/more/profile-photo.ts`, #2897), deleted when it is replaced or removed (best effort: a failed delete there is logged, not retried), when the member leaves the chapter, and on account deletion ([`data-retention.md`](../../../spec/behavior/data-retention.md#individual-account-deletion)). The owner entered this row in Play's Data safety form as written here, profile photo included, on 2026-11-05 (#2720, #2895). The camera takes a photo the member chooses to send in chat, add to an album or use as their profile photo (#6464, 2026-12-01), which then is a chat, album or profile photo like any other, so the answer to enter is unchanged. *2026-12-18:* the new look has no route to the in-app Scan code check-in scanner, so this row no longer names it (the 0.20.0 camera permission text dropped it, #8227); the answer to enter never changed |
-| App activity → App interactions | Yes | No | Required | Analytics | Forgotten (the analytics forget) | The server-side product events behind the App Store *Product Interaction* row, the client's named `outbox-*` and `push-prompt-answered` events (#3164), plus the SDK's `$screen` route views and app lifecycle events (#3382). Required because the only opt-out is a chapter setting, not the member's choice |
+| App activity → App interactions | Yes | No | Required | Analytics | Forgotten (the analytics forget) | The server-side product events behind the App Store *Product Interaction* row, the client's named `outbox-*` and `push-prompt-answered` events (#3164), plus the SDK's `$screen` route views and app lifecycle events (#3382), and presses, sheets, toasts, copies and failed requests (#8313). Required because the only opt-out is a chapter setting, not the member's choice |
 | App activity → In-app search history | Yes | **Yes** | Optional | App functionality | Nothing stored to delete | The directory and chapter-finder queries (`GET /v1/members/search`, `GET /v1/chapter-directory/search`). Ephemeral only while the App Store table's open question holds: if the API keeps query strings in its access logs, this answer is No |
 | App activity → Other user-generated content | Yes | No | Optional | App functionality | **Kept, anonymised** | Free text a member writes outside chat: service-hour entries, tasks they create, the details of a report they file (kept whole, as moderation history), and a chapter they create |
 | App activity → Other actions | Yes | No | Optional | App functionality | **Mixed**: event check-ins, task completions, poll votes and reactions are kept, anonymised; the Terms acceptance stays on the anonymised account record; study sessions, settings, notification preferences, read markers and the member's own blocks are deleted | Event check-ins (`event_attendance`), study sessions (`study_sessions`), task completions, poll votes, reactions, blocks, settings and notification preferences, read markers, and the Terms acceptance |
@@ -874,12 +881,15 @@ deleted".
 
 **Not collected:** Approximate location (the location permission grants coarse and fine together,
 but only precise fixes are sent, so declare only Precise *(rule unverified)*), Financial info (every
-type), Health and fitness, Emails, SMS or MMS, Videos, Music files and other audio files, Files and docs, Calendar,
+type), Health and fitness, Emails, SMS or MMS, Music files and other audio files, Calendar,
 Contacts, Installed apps, Web browsing, and the remaining Personal info types.
 
-- **Files and docs:** the documents screen uploads photos only, declared under Photos (#3399). A
-  PDF or Office document, a PDF service-hour proof, and backwork still upload only from the web
-  dashboard (see *Other User Content* above).
+- **Files and docs is declared** (2026-12-20): Collected, not shared, not ephemeral, Optional, App
+  functionality. The phone's Documents upload picks PDFs and Office files
+  (`lib/more/document-upload.ts`), and minutes can take a transcript file
+  (`frapp/minutes/transcript-file.ts`).
+- **Videos is declared too**, with the same answers. Paul ticked it in the same sitting; the phone
+  has no video upload today (the chat picker takes images only), so untick it if none arrives.
 - **Financial info is not collected, as on iOS.** Since #7928 the app has no dues, invoice or
   payment screen. If one comes back, re-answer Payment info and Purchase history in the same
   sitting as the App Store *Payment Info* and *Purchases* rows.

@@ -13,10 +13,10 @@ import { describe, expect, it, vi } from "vitest";
 import { signetDarkTokens } from "@repo/theme/signet";
 import { FrappThemeProvider, tint } from "@/lib/theme";
 
-// The empty tile takes the chapter accent (components.md §10), and resolving it
-// for real would drag `useCurrentChapter` — and therefore the API client and a
-// QueryClient — into a spec about styling. The accent value itself is covered
-// by `lib/chapter-branding.spec.tsx`.
+// The empty tile takes the chapter accent, and resolving it for real would drag
+// `useCurrentChapter` — and therefore the API client and a QueryClient — into a
+// spec about styling. The accent value itself is covered by
+// `lib/chapter-branding.spec.tsx`.
 vi.mock("@/lib/chapter-branding", () => ({
   useChapterBranding: () => ({
     accent: "#F4CB63",
@@ -40,10 +40,10 @@ import {
 } from "./state-block";
 
 /**
- * These pin the two rules §10 states that are easy to get wrong by copying the
- * nearest existing block: empty is accent-and-neutral only (a semantic hue
- * there reads as a fault when nothing is wrong), error carries the one
- * sanctioned semantic border and never the chapter accent.
+ * These pin the two rules that are easy to get wrong by copying the nearest
+ * existing block: empty is accent-and-neutral only (a semantic hue there reads
+ * as a fault when nothing is wrong), error carries the one sanctioned semantic
+ * border and never the chapter accent.
  *
  * The 44pt retry assertion is the reason this component exists at all — the
  * inline copies these replace ship a retry button with no `minHeight`.
@@ -151,7 +151,7 @@ describe("ErrorState", () => {
     expect(style.borderColor).toBe(
       tint(signetDarkTokens.color.semantic.destructive, 0.28),
     );
-    // §10: "Error surfaces MUST NOT use the chapter accent." The mocked accent
+    // An error surface never takes the chapter accent. The mocked accent
     // above is what a chapter would supply.
     expect(String(style.borderColor)).not.toContain("F4CB63");
   });
@@ -275,7 +275,7 @@ describe("SkeletonLines", () => {
       .filter((style) => typeof style.width === "string");
 
     expect(blocks).toHaveLength(3);
-    // §10: varied widths in the ~45–70% band, so the placeholder reads as text.
+    // Varied widths in the ~45–70% band, so the placeholder reads as text.
     expect(new Set(blocks.map((style) => style.width)).size).toBeGreaterThan(1);
     expect(
       tree.root.findAllByType(

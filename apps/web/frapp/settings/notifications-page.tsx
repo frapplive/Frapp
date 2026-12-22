@@ -43,15 +43,21 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
 import { TimeField } from "../ui/time-field";
-import { toast } from "../ui/toast";
+import { clearFailure, errorToast } from "../ui/toast";
+import { canTryAgain, failureLine } from "@repo/hooks/error-copy";
+
+/** The names their error toasts go by: a new try takes the last one down. */
+const QUIET_FAILED = "notifications-page: quiet hours failed";
+const LEVEL_FAILED = "notifications-page: chat level failed";
+const CATEGORY_FAILED = "notifications-page: category failed";
 
 /**
  * Settings › Notifications in the new Frapp (3F2, #7444; R12You): every
- * row shows what it is set to and saves at once, with no Save (rulebook
- * § 9; Paul, 2026-11-20). Quiet hours first, then the chapter's group
- * under its name: Chat messages, Conversations you changed, and a switch
- * per kind of notification in the board's words. Slack keeps the level and
- * the schedule on one Notifications page the same way.
+ * row shows what it is set to and saves at once, with no Save (Paul,
+ * 2026-11-20). Quiet hours first, then the chapter's group under its name: Chat
+ * messages, Conversations you changed, and a switch per kind of notification in
+ * the board's words. Slack keeps the level and the schedule on one
+ * Notifications page the same way.
  *
  * The phone's page is `apps/mobile/frapp/settings/notifications-screen.tsx`:
  * the same rows in the same order and words, with its own Push switch on
@@ -97,7 +103,7 @@ const opens = (
 function useRefuseOffline(): () => boolean {
   const { isOffline } = useNetwork();
   return () => {
-    if (isOffline) toast({ line: NOTIFICATION_PAGE_WORDS.offline });
+    if (isOffline) errorToast({ line: NOTIFICATION_PAGE_WORDS.offline });
     return isOffline;
   };
 }
@@ -133,9 +139,14 @@ function QuietHours() {
 
   const save = (patch: Partial<UserSettings>) => {
     if (refuseOffline()) return;
-    update
-      .mutateAsync(patch)
-      .catch(() => toast({ line: NOTIFICATION_PAGE_WORDS.quietHoursFailed }));
+    clearFailure(QUIET_FAILED);
+    update.mutateAsync(patch).catch((error: unknown) =>
+      errorToast({
+        line: failureLine(error, NOTIFICATION_PAGE_WORDS.quietHoursFailed),
+        track: QUIET_FAILED,
+        retry: canTryAgain(error) ? () => save(patch) : undefined,
+      }),
+    );
   };
 
   const turn = (next: boolean) => {
@@ -234,6 +245,7 @@ function QuietHours() {
                           {`Times are in ${timeZoneCity(zoneInForce)} time. This browser is on ${timeZoneCity(browserZone)} time.`}
                         </p>
                         <Button
+                          track="notifications-page: Use"
                           size="small"
                           disabled={update.isPending}
                           onClick={() => save({ quiet_hours_tz: browserZone })}
@@ -305,20 +317,33 @@ function ChapterGroup({
 
   const pickLevel = (next: ChatChapterLevel) => {
     if (next === shownLevel || refuseOffline()) return;
-    setLevel
-      .mutateAsync(next)
-      .catch(() => toast({ line: NOTIFICATION_PAGE_WORDS.chatLevelFailed }));
+    clearFailure(LEVEL_FAILED);
+    setLevel.mutateAsync(next).catch((error: unknown) =>
+      errorToast({
+        line: failureLine(error, NOTIFICATION_PAGE_WORDS.chatLevelFailed),
+        track: LEVEL_FAILED,
+        retry: canTryAgain(error) ? () => pickLevel(next) : undefined,
+      }),
+    );
   };
 
   const turn = (key: NotificationCategoryKey, label: string, on: boolean) => {
     if (refuseOffline()) return;
+    clearFailure(CATEGORY_FAILED);
     // The cache moves at once and puts this one switch back on a failure
     // (`useUpdateNotificationPreference`); `mutateAsync` so a later flip
     // can't swallow an earlier one's failure.
     updatePreference
       .mutateAsync({ chapter_id: chapterId, category: key, is_enabled: on })
-      .catch(() =>
-        toast({ line: NOTIFICATION_PAGE_WORDS.categoryFailed(label, on) }),
+      .catch((error: unknown) =>
+        errorToast({
+          line: failureLine(
+            error,
+            NOTIFICATION_PAGE_WORDS.categoryFailed(label, on),
+          ),
+          track: CATEGORY_FAILED,
+          retry: canTryAgain(error) ? () => turn(key, label, on) : undefined,
+        }),
       );
   };
 
@@ -348,6 +373,7 @@ function ChapterGroup({
           }
         />
         <Row
+          setting="conversations-you-changed"
           size="compact"
           title={NOTIFICATION_PAGE_WORDS.conversations}
           onOpen={onOpenConversations}
@@ -370,6 +396,7 @@ function ChapterGroup({
                 title={row.label}
                 trailing={
                   <Switch
+                    track="notifications-page: row label"
                     label={row.label}
                     checked={categories[row.key]}
                     onCheckedChange={(on) => turn(row.key, row.label, on)}
@@ -450,8 +477,11 @@ function ConversationsYouChanged({ onBack }: { onBack: () => void }) {
 }
 
 function ConversationLevelRow({ row }: { row: ChangedConversation }) {
-  const notify = useNotificationLevel(row.channelId, () =>
-    toast({ line: NOTIFICATION_PAGE_WORDS.conversationFailed }),
+  const notify = useNotificationLevel(row.channelId, (error) =>
+    errorToast({
+      line: failureLine(error, NOTIFICATION_PAGE_WORDS.conversationFailed),
+      track: "notifications-page: conversation failed",
+    }),
   );
   return (
     <Row

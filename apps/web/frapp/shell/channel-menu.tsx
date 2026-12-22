@@ -13,7 +13,7 @@ import {
   type ChannelRowActionKey,
 } from "@repo/hooks";
 import { useCategoryEditing } from "@repo/hooks/chapter-channels-model";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   CONVERSATION_MENU_WORDS,
   MESSAGE_MENU_WORDS,
@@ -31,7 +31,7 @@ import { notificationEntries } from "../chat/notification-entries";
 import type { MenuEntry } from "../ui/menu";
 import { copyText } from "../ui/copy";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, tellAs } from "../ui/toast";
 import { chatAddress, useOpenChannel } from "./open-channel";
 
 /** Each row's symbol; `on` is a pinned channel or a running mute. */
@@ -139,8 +139,9 @@ export function useChannelRowMenus({
   const [leaving, setLeaving] = useState<MenuChannel | null>(null);
   const [naming, setNaming] = useState<MenuChannel | null>(null);
   const [accessOf, setAccessOf] = useState<ChapterCategoryRow | null>(null);
-  const categoryActions = useCategoryActions(categories, (line) =>
-    toast({ line }),
+  const categoryActions = useCategoryActions(
+    categories,
+    tellAs("channel-menu: line"),
   );
   const editing = useCategoryEditing(categoryActions.remove);
   const leave = useLeaveChannel().mutate;
@@ -150,7 +151,11 @@ export function useChannelRowMenus({
   const model = useChannelRowMenuModel({
     categories,
     isUnread,
-    onError: () => toast({ line: SIDE_PANE_WORDS.notificationsFailed }),
+    onError: (error) =>
+      errorToast({
+        line: failureLine(error, SIDE_PANE_WORDS.notificationsFailed),
+        track: "channel-menu: notifications failed",
+      }),
     on: {
       // Its submenu opens itself.
       notifications: () => undefined,
@@ -164,10 +169,15 @@ export function useChannelRowMenus({
         copyText(
           `${window.location.origin}${chatAddress(channel.id)}`,
           MESSAGE_MENU_WORDS.linkCopied,
+          "Copy channel link",
         ),
       newChannel: (categoryId) => setCreatingIn(categoryId),
       delete: setDeleting,
-      pinFailed: () => toast({ line: SIDE_PANE_WORDS.pinToTopFailed }),
+      pinFailed: (error) =>
+        errorToast({
+          line: failureLine(error, SIDE_PANE_WORDS.pinToTopFailed),
+          track: "channel-menu: pin to top failed",
+        }),
       pinnedMessages: onPinnedMessages,
       people: onPeople,
       name: conversations ? setNaming : undefined,
@@ -180,6 +190,7 @@ export function useChannelRowMenus({
 
   const toEntry = (row: ChannelRowMenuRow, channelId?: string): MenuEntry => ({
     label: row.label,
+    track: "channel-menu: row label",
     // What Notifications does now, under its name: a menu is too narrow
     // for it beside, as the board draws it.
     detail: row.detail,
@@ -216,11 +227,11 @@ export function useChannelRowMenus({
     leave(channel.id, {
       onSuccess: () => conversations?.onLeft?.(channel.id),
       onError: (error) =>
-        toast({
+        errorToast({
           line:
             channel.type === "GROUP_DM"
-              ? errorCopy(error, CONVERSATION_MENU_WORDS.leaveFailed)
-              : HIDE_CONVERSATION_FAILED_TITLE,
+              ? failureLine(error, CONVERSATION_MENU_WORDS.leaveFailed)
+              : failureLine(error, HIDE_CONVERSATION_FAILED_TITLE),
         }),
     });
 

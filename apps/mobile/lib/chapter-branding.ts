@@ -89,8 +89,8 @@ function readHex(
  *
  * ## The accent comes from the generated scale, not the raw seed
  *
- * `accent-engine.md` §1 and `spec/ui/mobile/README.md` both say it outright:
- * no component references the seed hex; only generated roles paint (§8 gates
+ * `accent-engine.md` §1 says it outright:
+ * the seed never paints UI; only generated roles paint (§8 gates
  * the text roles, the solid fill and its hover shade, not the rest).
  * This used to paint `chapters.accent_color` — the seed itself — through a
  * runtime contrast check, because the API never checks a stored accent's
@@ -100,8 +100,8 @@ function readHex(
  *
  * ## Step 11, not step 9
  *
- * The role this value plays is `accent-text` — "accent-colored text and icons
- * on neutral or subtle-bg surfaces" (`accent-engine.md` §2). Almost every
+ * The role this value plays is `accent-text`, for accent-coloured text and
+ * icons (`accent-engine.md` §2). Almost every
  * consumer treats it as a foreground: the active tab tint
  * (`app/(app)/(tabs)/_layout.tsx`), the state-block glyph, chip labels.
  *

@@ -21,7 +21,10 @@ const state = vi.hoisted(() => ({
   offline: false,
 }));
 
-vi.mock("../ui/toast", () => ({ toast: vi.fn() }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(vi.fn()),
+}));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
 }));
@@ -47,13 +50,17 @@ vi.mock("@repo/hooks", async () => {
       remove: state.remove,
       move: state.move,
     }),
+    useMemberDisplayNames: () => ({
+      byId: {},
+      nameFor: (id: string) => id,
+      avatarFor: () => null,
+      avatarTintFor: () => null,
+    }),
     useNewChannelForm: () => ({
       name: "study",
       setName: vi.fn(),
       categoryId: "none",
       setCategoryId: vi.fn(),
-      isPrivate: false,
-      setPrivate: vi.fn(),
       problem: null,
       unmet: null,
       sending: false,

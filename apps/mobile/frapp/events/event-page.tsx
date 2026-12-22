@@ -312,7 +312,13 @@ export function EventScreen({
         recorder.bar ??
         (recorder.holding || minutesUnderWay ? (
           attendLabel ? (
-            <ActionBar main={{ label: attendLabel, onPress: openPeople }} />
+            <ActionBar
+              main={{
+                label: attendLabel,
+                track: "event-page: attend label",
+                onPress: openPeople,
+              }}
+            />
           ) : undefined
         ) : minutesStart ? (
           <>
@@ -326,11 +332,16 @@ export function EventScreen({
               }
               options={
                 attendLabel ? (
-                  <Button label={attendLabel} onPress={openPeople} />
+                  <Button
+                    track="event-page: attend label"
+                    label={attendLabel}
+                    onPress={openPeople}
+                  />
                 ) : undefined
               }
               main={{
                 label: minutesStart.label,
+                track: "event-page: minutes start label",
                 symbol:
                   minutesStart.records && !minutesStart.draftId
                     ? "mic"
@@ -351,7 +362,11 @@ export function EventScreen({
                 // Still on (Start minutes is not this reader's): Take
                 // attendance has no other way in, so it stays beside Post.
                 attendLabel ? (
-                  <Button label={attendLabel} onPress={openPeople} />
+                  <Button
+                    track="event-page: attend label"
+                    label={attendLabel}
+                    onPress={openPeople}
+                  />
                 ) : undefined
               }
               main={{
@@ -373,7 +388,11 @@ export function EventScreen({
           (attend && attendLabel ? (
             <ActionBar
               summary={attend.summary}
-              main={{ label: attendLabel, onPress: openPeople }}
+              main={{
+                label: attendLabel,
+                track: "event-page: attend label",
+                onPress: openPeople,
+              }}
             />
           ) : undefined))
         ))
@@ -389,6 +408,7 @@ export function EventScreen({
               <View style={styles.actions}>
                 {lone ? (
                   <IconButton
+                    track="event-page: lone label"
                     size="base"
                     symbol={lone.icon}
                     label={lone.label}
@@ -591,7 +611,7 @@ function ReadyBody({
       {minutes.status === "draft" ? (
         <NotPostedFlag saved={minutes.savedLine} meeting={minutes.meeting} />
       ) : null}
-      <EventAttachments links={page.attachments} />
+      <EventAttachments page={page} agenda={agenda} />
       <EventMinutes
         minutes={minutes}
         event={{

@@ -14,7 +14,7 @@ import { IconButton } from "../ui/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { Viewer, ViewerClose } from "../ui/viewer";
 
 /** Where the public form lives: this app's own origin. */
@@ -44,7 +44,7 @@ function useQr(url: string): { data: string | null; failed: boolean } {
       .catch(() => {
         if (!live) return;
         setDrawn({ url, data: null });
-        toast({ line: WORDS.qrFailed });
+        errorToast({ line: WORDS.qrFailed });
       });
     return () => {
       live = false;
@@ -109,7 +109,16 @@ export function CodeCard({
             {WORDS.fullScreen}
           </Button>
           <div className="fr:flex fr:flex-wrap fr:justify-center fr:gap-2">
-            <Button onClick={() => copyText(url, WORDS.copied, WORDS.copyFailed)}>
+            <Button
+              onClick={() =>
+                copyText(
+                  url,
+                  WORDS.copied,
+                  "Copy sign-up link",
+                  WORDS.copyFailed,
+                )
+              }
+            >
               {WORDS.copyLink}
             </Button>
             <Button

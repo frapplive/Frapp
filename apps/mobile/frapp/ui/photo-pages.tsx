@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -17,17 +17,13 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { gesture } from "@repo/theme/tokens";
-import {
-  MESSAGE_WORDS,
-  PHOTO_LOAD_FAILED,
-} from "@repo/validation";
+import { MESSAGE_WORDS, PHOTO_LOAD_FAILED } from "@repo/validation";
 import type { Size } from "@/lib/chat/image-zoom";
 import { pressHaptic } from "@/lib/haptics";
 import { PhotoImage, type PhotoSource } from "@/lib/photo-image";
-import { color, motion, opacity, size, space, text } from "../theme";
+import { color, motion, opacity, space, text } from "../theme";
 import { FloatingBar } from "./action-bar";
 import { IconButton } from "./button";
-import { useFloatingBarRoom } from "./glass-tab-bar";
 import { Header } from "./header";
 import { Layer } from "./layer";
 import { Menu, type MenuEntry, type MenuPoint } from "./menu";
@@ -66,6 +62,8 @@ export type PhotoAction = {
   onPress: () => void;
   /** It is running (a save, a share): the button is busy. */
   busy?: boolean;
+  /** Its recorded name (#8313), where its label is built. */
+  track?: string;
 };
 
 /**
@@ -87,8 +85,7 @@ export type PhotoAction = {
  * - A long press opens the actions as a menu, with a firm tap you can feel.
  *
  * A photo that can't load says so in the words every phone photo viewer
- * uses. `note` is a line over the glass bar (how a save went), shown
- * while the glass is hidden too.
+ * uses. How a save went is said in a toast, which draws over the viewer.
  */
 export function PhotoPages({
   pages,
@@ -98,7 +95,6 @@ export function PhotoPages({
   title,
   meta,
   actions = [],
-  note,
 }: {
   pages: readonly PhotoPage[];
   /** The photo shown, or null while the viewer is closed. */
@@ -110,7 +106,6 @@ export function PhotoPages({
   /** Under it, before "2 of 3": when it was sent. */
   meta?: string | null;
   actions?: readonly PhotoAction[];
-  note?: ReactNode;
 }) {
   const index = openId ? pages.findIndex((page) => page.id === openId) : -1;
   if (index === -1) return null;
@@ -124,7 +119,6 @@ export function PhotoPages({
         title={title}
         meta={meta}
         actions={actions}
-        note={note}
       />
     </Layer>
   );
@@ -138,7 +132,6 @@ function Pages({
   title,
   meta,
   actions,
-  note,
 }: {
   pages: readonly PhotoPage[];
   index: number;
@@ -147,10 +140,8 @@ function Pages({
   title: string;
   meta?: string | null;
   actions: readonly PhotoAction[];
-  note?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
-  const noteBottom = useFloatingBarRoom();
   const { width, height } = useWindowDimensions();
   const pager = useRef<ScrollView>(null);
   const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
@@ -200,6 +191,7 @@ function Pages({
 
   const entries: MenuEntry[] = actions.map((action) => ({
     label: action.label,
+    track: action.track ?? action.label,
     icon: action.symbol,
     onSelect: action.onPress,
   }));
@@ -331,6 +323,7 @@ function Pages({
                 surface="inGlass"
                 symbol={action.symbol}
                 label={action.label}
+                track={action.track ?? action.label}
                 busy={action.busy}
                 onPress={action.onPress}
               />
@@ -338,11 +331,6 @@ function Pages({
           </FloatingBar>
         </Animated.View>
       ) : null}
-      {/* Over the bar, and up while the glass is hidden: how a save from
-          the long-press menu went still shows. */}
-      <View pointerEvents="none" style={[styles.note, { bottom: noteBottom }]}>
-        {note}
-      </View>
       <Menu at={menuAt} entries={entries} onClose={() => setMenuAt(null)} />
     </View>
   );
@@ -352,12 +340,6 @@ const styles = StyleSheet.create({
   viewer: { flex: 1 },
   ground: { backgroundColor: color.ground },
   top: { position: "absolute", top: 0, left: 0, right: 0 },
-  note: {
-    position: "absolute",
-    left: size.screenInset,
-    right: size.screenInset,
-    alignItems: "center",
-  },
   picture: { flex: 1 },
   failed: {
     ...text("body"),

@@ -42,7 +42,8 @@ import { useClientScopeIfAny } from "./use-frapp-client";
 const drafts = new Map<string, unknown>();
 const panels = new Map<string, unknown>();
 
-function scoped(
+/** One member's key in one chapter, for anything kept in memory. */
+export function keptKey(
   userId: string | null,
   chapterId: string | null,
   name: string,
@@ -120,7 +121,8 @@ export function readKeptSend<T>(key: string): T | undefined {
 
 /**
  * Told when every draft goes at once, so a reader that shows which drafts
- * are kept (the chat plus's Draft marks, `create-drafts.ts`) shows none.
+ * are kept (the chat plus's Draft marks, `create-drafts.ts`) shows none, and
+ * how pages were left goes too (`kept-view.ts`).
  */
 const dropAllListeners = new Set<() => void>();
 
@@ -155,8 +157,8 @@ export function useKeptDraftKeys(): {
   const { userId, chapterId } = useClientScopeIfAny();
   return useMemo(
     () => ({
-      draft: (form: string) => scoped(userId, chapterId, `draft:${form}`),
-      panel: (page: string) => scoped(userId, chapterId, `panel:${page}`),
+      draft: (form: string) => keptKey(userId, chapterId, `draft:${form}`),
+      panel: (page: string) => keptKey(userId, chapterId, `panel:${page}`),
     }),
     [userId, chapterId],
   );

@@ -28,7 +28,7 @@ const REGISTRATION_COLUMNS = 'id, pnm_id, council_id, term, status, created_at';
 /** Rows per page: the server's row cap (`max_rows`, 1000). */
 const PAGE_SIZE = 1000;
 const INTEREST_COLUMNS =
-  'id, pnm_id, chapter_id, registration_id, source, source_label, created_at, withdrawn_at';
+  'id, pnm_id, chapter_id, registration_id, source, source_label, created_at, withdrawn_at, push_up_email_due_at, push_up_email_attempts';
 
 /**
  * PNM records (#5974, `school-layer.md` § 2.5 and § 4.2 rule 4). Council

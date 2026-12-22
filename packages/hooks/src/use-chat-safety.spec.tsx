@@ -10,11 +10,11 @@ import {
   useUnblockMember,
 } from "./use-chat-safety";
 import {
-  bookmarkKeys,
   CHANNEL_LIST_KEY,
   CHANNEL_LATEST_MESSAGES_KEY,
   CHANNEL_UNREAD_COUNTS_KEY,
 } from "./use-chat";
+import { needsYouKeys } from "./needs-you";
 import { notificationKeys } from "./use-notifications";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
@@ -220,7 +220,7 @@ describe("useBlockMember / useUnblockMember", () => {
     );
   }
 
-  it("posts the target id, applies it at once, and re-reads the list, bookmarks and unread counts", async () => {
+  it("posts the target id, applies it at once, and re-reads the list and unread counts", async () => {
     const GET = vi
       .fn()
       .mockResolvedValueOnce(blockList([BOB]))
@@ -240,9 +240,6 @@ describe("useBlockMember / useUnblockMember", () => {
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: chatBlockKeys.lists(CHAPTER),
     });
-    expect(invalidate).toHaveBeenCalledWith({
-      queryKey: bookmarkKeys.lists(CHAPTER),
-    });
     // The counts skip a blocked sender server-side (#2521), so the badges
     // re-read now rather than at the next unrelated refetch.
     expect(invalidate).toHaveBeenCalledWith({
@@ -259,6 +256,9 @@ describe("useBlockMember / useUnblockMember", () => {
     // The in-app list withholds a blocked member's chat rows (#2715).
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: notificationKeys.lists(CHAPTER),
+    });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: needsYouKeys.chapter(CHAPTER),
     });
     await waitFor(() => expect(GET).toHaveBeenCalledTimes(2));
     await waitFor(() =>

@@ -1,15 +1,15 @@
-import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   CHANNEL_DESCRIPTION_MAX,
   CHANNEL_EDIT_WORDS,
   CHAPTER_CHANNELS_WORDS as WORDS,
-  IN_NO_CATEGORY,
   channelAccessPills,
+  useMemberDisplayNames,
   useNewChannelForm,
   usePermissionList,
   type ChapterCategoryRow,
 } from "@repo/hooks";
+import { channelAccessSummaryLine } from "@repo/hooks/channel-access";
 import {
   CHANNEL_SETTINGS_COPY,
   OFFLINE_WORD,
@@ -22,19 +22,16 @@ import { Field, TextArea, TextField } from "../ui/field";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";
-import { Switch } from "../ui/switch";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { Fact } from "./fact";
 import { RolePills } from "./role-pills";
 
-function tell(line: string) {
-  toast({ line });
-}
+const tell = tellAs("new-channel-sheet: line");
 
 /**
- * New channel on the phone (#7449, #7833, #7899 row 12), as web's
- * `NewChannelDialog`, in the same order: a name, what it's for, a category
- * and Private, in a sheet, and for whoever may manage channels who can see
+ * New channel on the phone (#7449, #7833, #7899 row 12, #8451), as web's
+ * `NewChannelDialog`, in the same order: a name, what it's for, and a
+ * category in a sheet, and for whoever may manage channels who can see
  * and who can post, as the details' role pills, showing the category's until
  * they're changed (`useNewChannelForm`). Opened from Settings › Channels,
  * from the + over the Chat tab's list, and from a channel's or a category's
@@ -78,6 +75,7 @@ function NewChannelForm({
   onClose: (channelId: string | null) => void;
 }) {
   const { isOffline } = useConnection();
+  const { byId } = useMemberDisplayNames();
   const form = useNewChannelForm({
     categories,
     tell,
@@ -85,21 +83,13 @@ function NewChannelForm({
     startCategoryId,
     canSetAccess: can("channels:manage", usePermissionList()),
   });
-  // Who can see and who can post are typed work too, once changed.
-  const [accessTouched, setAccessTouched] = useState(false);
   const access = form.access;
-  const changed =
-    form.name !== "" ||
-    form.description !== "" ||
-    form.isPrivate ||
-    form.categoryId !== (startCategoryId ?? IN_NO_CATEGORY) ||
-    accessTouched;
   return (
     <Sheet
       open
       onClose={() => onClose(null)}
       title={WORDS.newChannel}
-      changed={changed}
+      changed={form.changed}
       commit={{
         label: WORDS.create,
         onPress: form.save,
@@ -144,18 +134,6 @@ function NewChannelForm({
               />
             }
           />
-          <Row
-            size="compact"
-            title={WORDS.private}
-            meta={WORDS.privateLine}
-            trailing={
-              <Switch
-                label={WORDS.private}
-                checked={form.isPrivate}
-                onCheckedChange={form.setPrivate}
-              />
-            }
-          />
         </Group>
         {access ? (
           <Group>
@@ -163,26 +141,42 @@ function NewChannelForm({
               <RolePills
                 question="see"
                 everyone={access.see === null}
-                pills={channelAccessPills(access.see, access.options)}
+                pills={channelAccessPills(
+                  access.see,
+                  access.options,
+                  byId,
+                  form.viewerId,
+                )}
                 options={access.options}
                 disabled={!access.known}
-                onChange={(next) => {
-                  setAccessTouched(true);
-                  access.setSee(next);
-                }}
+                summary={channelAccessSummaryLine(
+                  "see",
+                  access.see,
+                  access.options,
+                  access.known,
+                )}
+                onChange={access.setSee}
               />
             </Fact>
             <Fact label={SIDE_PANE_WORDS.whoCanPost}>
               <RolePills
                 question="post"
                 everyone={access.post === null}
-                pills={channelAccessPills(access.post, access.options)}
+                pills={channelAccessPills(
+                  access.post,
+                  access.options,
+                  byId,
+                  form.viewerId,
+                )}
                 options={access.options}
                 disabled={!access.known}
-                onChange={(next) => {
-                  setAccessTouched(true);
-                  access.setPost(next);
-                }}
+                summary={channelAccessSummaryLine(
+                  "post",
+                  access.post,
+                  access.options,
+                  access.known,
+                )}
+                onChange={access.setPost}
               />
             </Fact>
           </Group>

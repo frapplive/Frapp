@@ -16,6 +16,7 @@ import {
   type AskConversation,
   type AskExchange,
 } from "@repo/hooks";
+import { useAskLinks } from "@repo/hooks/use-ask-links";
 import { askPlainWords, type AskMarker } from "@repo/chat-core/ask-markdown";
 import {
   AI_REPORT_COPY,
@@ -34,17 +35,21 @@ import {
   moreLabel,
   type AiReportReason,
   type AskAnswer,
+  type AskLink,
   type AskSource,
 } from "@repo/validation";
+import { ownOrigins } from "../chat/own-link";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { copyText } from "../ui/copy";
+import { useFailureToast } from "../ui/failure-toast";
 import { FOCUS_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { S, type SymbolIcon } from "../ui/symbol";
 import { AskAnswerCards, AskCardFold, AskProposalCard } from "./ask-card";
+import { AskLinksCard } from "./ask-links-card";
 import { AskMarkdown, AskPreviewMarkdown } from "./ask-markdown";
 import { AskSteps } from "./ask-steps";
 import { ReportAnswerDialog } from "./report-answer-dialog";
@@ -55,6 +60,7 @@ import {
   CitationMarker,
   SourceOpened,
 } from "./ask-sources";
+import { AskAttachedChips, AskQuestionPhotos } from "./ask-attach";
 
 /** An answer with no sources to fold. */
 const NO_SOURCES: readonly AskSource[] = [];
@@ -218,7 +224,15 @@ export function AskTurn({
   return (
     <article className="fr:flex fr:flex-col fr:gap-3">
       {quoted ? null : (
-        <AskQuestionBubble>{exchange.question}</AskQuestionBubble>
+        <div className="fr:flex fr:flex-col fr:gap-1.5">
+          {/* What went with the question, over it (the canvas's screen 17). */}
+          <AskQuestionPhotos photos={exchange.photos} />
+          <AskAttachedChips
+            chips={exchange.attached ?? []}
+            className="fr:ml-auto fr:max-w-4/5 fr:justify-end"
+          />
+          <AskQuestionBubble>{exchange.question}</AskQuestionBubble>
+        </div>
       )}
       <div aria-live="polite" className="fr:flex fr:flex-col fr:gap-3">
         {exchange.removed ? (
@@ -345,6 +359,7 @@ function AnswerBody({
   /** Set where this answer offers Think harder. */
   onThinkHarder?: () => void;
 }) {
+  const links = useAskLinks(answer, ownOrigins());
   if (answer.status === "unavailable") {
     return (
       <UnavailableNotice
@@ -399,12 +414,13 @@ function AnswerBody({
   }
   const body = (
     <>
-      {answer.text ? <AnswerText answer={answer} /> : null}
+      {answer.text ? <AnswerText answer={answer} links={links} /> : null}
       {answer.own_words ? (
         <p className="fr:m-0 fr:text-meta fr:text-text-muted">
           {ASK_COPY.own_words}
         </p>
       ) : null}
+      {links.length > 0 ? <AskLinksCard answer={answer} links={links} /> : null}
       <Notes answer={answer} />
       <AskContacts answer={answer} />
       {cards}
@@ -455,7 +471,13 @@ function CountSourceOpens({
 }
 
 /** The answer's words, with a marker at each cited sentence. */
-function AnswerText({ answer }: { answer: AskAnswer }) {
+function AnswerText({
+  answer,
+  links,
+}: {
+  answer: AskAnswer;
+  links: readonly AskLink[];
+}) {
   const entities = askAnswerEntities(answer);
   const names = entities.some((entity) => entity.type === "channel");
   const channels: unknown = useChannels({ enabled: names }).data;
@@ -485,6 +507,7 @@ function AnswerText({ answer }: { answer: AskAnswer }) {
         text={answer.text}
         citations={answer.citations}
         entities={entities}
+        links={links}
         marker={marker}
         canOpenChannel={canOpenChannel}
       />
@@ -557,9 +580,10 @@ function ContactLine({
         {value}
       </a>
       <IconButton
+        track="ask-answer: Copy"
         size="small"
         label={`Copy ${label.toLowerCase()}`}
-        onClick={() => copyText(value, ASK_COPY.copied_answer)}
+        onClick={() => copyText(value, ASK_COPY.copied_answer, "Copy answer")}
       >
         <S.copy aria-hidden="true" />
       </IconButton>
@@ -594,6 +618,10 @@ function AnswerActions({
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const sourceListId = useId();
   const thumbs = useAskThumbs(answer.ask_id);
+  useFailureToast(thumbs.failure, {
+    track: "Ask thumbs: failed",
+    retry: thumbs.retry,
+  });
   // Report this is open, on the reason a thumbs down already gave, if any.
   const [reporting, setReporting] = useState<{
     reason: AiReportReason | null;
@@ -633,7 +661,11 @@ function AnswerActions({
             size="small"
             label={ASK_COPY.copy_answer}
             onClick={() =>
-              copyText(askPlainWords(answer.text), ASK_COPY.copied_answer)
+              copyText(
+                askPlainWords(answer),
+                ASK_COPY.copied_answer,
+                "Copy answer",
+              )
             }
           >
             <S.copy aria-hidden="true" />
@@ -683,11 +715,7 @@ function AnswerActions({
       {sourcesOpen && sources.length > 0 ? (
         <AskSourceList sources={sources} id={sourceListId} />
       ) : null}
-      {thumbs.failed ? (
-        <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-          {ASK_FEEDBACK_COPY.failed}
-        </p>
-      ) : rating === "up" ? (
+      {rating === "up" ? (
         <p className="fr:m-0 fr:text-meta fr:text-text-muted">
           {ASK_FEEDBACK_COPY.thanks}
         </p>

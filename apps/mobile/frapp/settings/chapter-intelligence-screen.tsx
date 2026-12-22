@@ -7,17 +7,14 @@ import { AI_SETTINGS_COPY } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { space } from "../theme";
 import { Header } from "../ui/header";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { toast } from "../ui/toast";
-import { Footnote } from "./feature-page-screen";
+import { tellAs } from "../ui/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
-function tell(line: string) {
-  toast({ line });
-}
+const tell = tellAs("chapter-intelligence-screen: line");
 
 /**
  * Settings › Chapter › Frapp Intelligence on the phone (3F9, #7451;
@@ -26,8 +23,6 @@ function tell(line: string) {
  * model (`@repo/hooks/chapter-intelligence-settings`). Every officer who
  * opens it reads them; only the president changes them. A failed save says
  * so in a toast and the switch stays where the server has it.
- *
- * Diagnostics stays on web only, as today (Paul, 2026-11-27).
  */
 export function ChapterIntelligenceScreen({
   straight = false,
@@ -76,6 +71,7 @@ export function ChapterIntelligenceScreen({
                 emphasis={row.muted ? "read" : "normal"}
                 trailing={
                   <Switch
+                    track="chapter-intelligence-screen: row label"
                     label={row.label}
                     checked={row.checked}
                     disabled={ai.pending || isOffline || row.waits}
@@ -96,7 +92,7 @@ export function ChapterIntelligenceScreen({
             );
           })}
         </Group>
-        {ai.footnote ? <Footnote>{ai.footnote}</Footnote> : null}
+        {ai.footnote ? <GroupNote>{ai.footnote}</GroupNote> : null}
       </View>
     );
   }

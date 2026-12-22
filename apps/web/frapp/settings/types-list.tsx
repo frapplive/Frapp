@@ -2,15 +2,21 @@
 
 import { useState, type ReactNode } from "react";
 import { TYPES_LIST_WORDS as SHARED } from "@repo/hooks";
+import type { Tell } from "@repo/hooks/use-failure-line";
 import { CONTROL_WORDS, OFFLINE_WORD } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
-import { Dialog } from "../ui/dialog";
+import {
+  Dialog,
+  DialogCancel,
+  useDialogBusy,
+  useDialogChanged,
+} from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { Group, Row } from "../ui/row";
 import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
 import { RowValue } from "./notifications-page";
 
@@ -66,6 +72,7 @@ export type TypeFormView = {
   unmet: string | null;
   saving: boolean;
   deleting: boolean;
+  changed: boolean;
   save: () => Promise<boolean>;
   remove: () => Promise<boolean>;
   /** Under Delete's question: what deleting does. */
@@ -78,7 +85,7 @@ export type TypeFormView = {
 export type UseTypeForm<T extends ListedType> = (args: {
   type: T | null;
   types: readonly T[];
-  tell: (line: string) => void;
+  tell: Tell;
 }) => TypeFormView;
 
 /** The row that opens a kind's list: how many types, opening it. */
@@ -112,9 +119,7 @@ export function TypesRow({
   );
 }
 
-function tell(line: string) {
-  toast({ line });
-}
+const tell = tellAs("types-list: line");
 
 /** The list, opened as a view inside the window. */
 export function TypesListView<T extends ListedType>({
@@ -238,6 +243,8 @@ function TypeForm<T extends ListedType>({
   const form = useForm({ type, types, tell });
   const [confirming, setConfirming] = useState(false);
   const unmet = isOffline ? OFFLINE_WORD : form.unmet;
+  useDialogChanged(form.changed);
+  useDialogBusy(form.saving || form.deleting);
 
   if (confirming && type) {
     return (
@@ -292,15 +299,18 @@ function TypeForm<T extends ListedType>({
       {form.fields}
       <div className="fr:flex fr:items-center fr:gap-2">
         {type ? (
-          <Button variant="quiet" onClick={() => setConfirming(true)}>
+          <Button
+            track="types-list: delete"
+            variant="quiet"
+            onClick={() => setConfirming(true)}
+          >
             {words.delete}
           </Button>
         ) : null}
         <span className="fr:flex-1" />
-        <Button variant="quiet" onClick={onClose}>
-          {CONTROL_WORDS.cancel}
-        </Button>
+        <DialogCancel />
         <Button
+          track="types-list: save"
           type="submit"
           variant="main"
           unmet={unmet ?? undefined}

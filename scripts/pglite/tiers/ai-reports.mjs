@@ -97,6 +97,10 @@ console.log("\n=== Functional: Report this (20261112220000) ===");
     // The cards an Ask History turn ended in or came with: suggestion ids,
     // so the list can say what a chat made (20261211161622, #7369).
     "ai_ask_conversation_turns.suggestion_ids",
+    // Which saved chat keeps which Ask photo: an object path made of the
+    // chapter id, user id and a random id (20261219151213, #8327). The photo
+    // itself is in the private bucket and goes with the chat.
+    "ai_ask_photos.storage_path",
     "ai_ask_feedback.rating",
     "ai_ask_feedback.reason",
     "ai_ask_trace_steps.kind",
@@ -145,6 +149,10 @@ console.log("\n=== Functional: Report this (20261112220000) ===");
     "ai_usage_events.provider",
     "ai_usage_events.status",
     "ai_usage_events.task",
+    // The row a search compares for each passage (20261222131053, #8551): the
+    // same ids and model name as the passage's own.
+    "corpus_search_rows.author_ids",
+    "corpus_search_rows.embedding_model",
     "corpus_chunks.author_ids",
     "corpus_chunks.embedding_model",
     "corpus_sources.index_fingerprint",
@@ -293,6 +301,9 @@ console.log("\n=== Functional: Report this (20261112220000) ===");
           and (table_name like 'ai\\_%' or table_name like 'corpus\\_%'
                or table_name in ('meeting_drafts', 'meeting_notes', 'user_ai_consents', 'chapter_ai_settings'))
           and data_type in ('text', 'jsonb', 'json', 'character varying', 'ARRAY')
+          -- A part of a split table has the columns of the whole.
+          and not (select c.relispartition from pg_class c
+                    where c.oid = format('public.%I', table_name)::regclass)
         order by 1`,
     );
     const unexplained = columns

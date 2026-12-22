@@ -32,7 +32,6 @@ const useDocumentTypeFormView: UseTypeForm<DocumentTypeRow> = (args) => {
   const form = useDocumentTypeForm(args);
   return {
     ...form,
-    changed: form.name !== (args.type?.name ?? ""),
     deleteLine: WORDS.deleteLine,
   };
 };

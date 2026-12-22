@@ -24,7 +24,7 @@ import { ConfirmStep } from "../tasks/task-sheets";
 import { copyText } from "../ui/copy";
 import type { MenuEntry } from "../ui/menu";
 import type { SymbolName } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 
 export type { EventMenuEvent } from "@repo/hooks/event-menu-model";
 
@@ -62,7 +62,7 @@ export function useEventMenu({
     ),
     held: usePaidWriteHold().hold !== null,
     remove: useDeleteEvent(),
-    tell: (line) => toast({ line }),
+    tell: tellAs("event-menu: line"),
     onDeleted,
     make: (key, row) => ({ ...row, icon: SYMBOLS[key] }),
     moves: {
@@ -72,6 +72,7 @@ export function useEventMenu({
         copyText(
           `${webAppOrigin()}${eventWebHref(id)}`,
           EVENT_MENU_WORDS.linkCopied,
+          "Copy event link",
           EVENT_MENU_WORDS.copyFailed,
         ),
       sendInChat: setSending,

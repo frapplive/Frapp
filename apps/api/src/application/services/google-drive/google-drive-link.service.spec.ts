@@ -15,10 +15,7 @@ import type { IChapterDriveLinkRepository } from '#domain/repositories/chapter-d
 import type { ChapterDocument } from '#domain/entities/chapter-document.entity';
 import type { ChapterDriveLink } from '#domain/entities/chapter-drive-link.entity';
 import type { ChapterDocumentService } from '../chapter-document.service';
-import {
-  GoogleDriveLinkService,
-  parseDriveFileLink,
-} from './google-drive-link.service';
+import { GoogleDriveLinkService } from './google-drive-link.service';
 import {
   CLEAN_PHOTO,
   GEOTAGGED_PHOTO,
@@ -76,6 +73,7 @@ const doc = (over: Partial<ChapterDocument> = {}): ChapterDocument => ({
   also_seen_by: null,
   who_can_see: null,
   meeting_id: null,
+  event_id: null,
   ...over,
 });
 
@@ -92,48 +90,6 @@ const link = (over: Partial<ChapterDriveLink> = {}): ChapterDriveLink => ({
   last_error: null,
   created_at: NOW.toISOString(),
   ...over,
-});
-
-describe('parseDriveFileLink', () => {
-  it.each([
-    [DOC_LINK, FILE_ID],
-    [`https://docs.google.com/spreadsheets/d/${FILE_ID}/edit#gid=0`, FILE_ID],
-    [`https://docs.google.com/presentation/u/1/d/${FILE_ID}/edit`, FILE_ID],
-    [`https://drive.google.com/file/d/${FILE_ID}/view?usp=drive_link`, FILE_ID],
-    [`https://drive.google.com/open?id=${FILE_ID}`, FILE_ID],
-    [`https://drive.google.com/uc?id=${FILE_ID}&export=download`, FILE_ID],
-    [`  ${FILE_ID}  `, FILE_ID],
-  ])('reads the file id in %s', (input, id) => {
-    expect(parseDriveFileLink(input)).toEqual({
-      kind: 'file',
-      fileId: id,
-      resourceKey: null,
-    });
-  });
-
-  it('keeps a resource key the link carries', () => {
-    expect(
-      parseDriveFileLink(
-        `https://drive.google.com/file/d/${FILE_ID}/view?resourcekey=0-AbC_d`,
-      ),
-    ).toEqual({ kind: 'file', fileId: FILE_ID, resourceKey: '0-AbC_d' });
-  });
-
-  it('tells a folder link apart', () => {
-    expect(
-      parseDriveFileLink(`https://drive.google.com/drive/folders/${FILE_ID}`),
-    ).toEqual({ kind: 'folder' });
-  });
-
-  it.each([
-    'https://example.com/document/d/1AbCdEfGhIjKlMnOp/edit',
-    'https://docs.google.com/document/d/e/2PACX-1vPublished/pub',
-    'javascript:alert(1)',
-    'not a link',
-    `https://drive.google.com/drive/my-drive?id=${FILE_ID}`,
-  ])('refuses %s', (input) => {
-    expect(parseDriveFileLink(input)).toBeNull();
-  });
 });
 
 describe('GoogleDriveLinkService', () => {

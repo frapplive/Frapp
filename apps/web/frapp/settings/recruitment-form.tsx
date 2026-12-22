@@ -46,7 +46,7 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { AddLine } from "../ui/sortable";
 import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
 import { Footnote } from "./recruitment-lists";
 import { SavedField } from "./saved-field";
@@ -60,9 +60,7 @@ import { SavedField } from "./saved-field";
  * own; `rush:manage` changes them. The phone's is
  * `apps/mobile/frapp/settings/recruitment-form.tsx`.
  */
-function tell(line: string) {
-  toast({ line });
-}
+const tell = tellAs("recruitment-form: line");
 
 /** A form link in full, on this app's own origin. */
 function fullUrl(path: string): string {
@@ -100,7 +98,7 @@ function LinkTools({
   onRemove?: { run: () => void; disabled: boolean };
 }) {
   const qr = () =>
-    void downloadQr(path, name).catch(() => tell(WORDS.qrFailed));
+    void downloadQr(path, name).catch(() => tell(WORDS.qrFailed, "failed"));
   return (
     <span className="fr:inline-flex fr:items-center fr:gap-1">
       <CopyButton
@@ -502,6 +500,7 @@ function QuestionStep({
                 onBlur={() => question.commit(draft)}
               />
               <IconButton
+                track="recruitment-form: remove option"
                 size="small"
                 label={WORDS.removeOption(at + 1)}
                 disabled={locked || question.options.length <= 1}

@@ -29,7 +29,7 @@ import {
   type DmSearchMember,
   conversationTitle,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
@@ -52,7 +52,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { scrollWithin } from "../ui/scroll-within";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { Composer } from "./composer";
 import {
   keepNewMessageDraft,
@@ -93,7 +93,7 @@ type Option =
  * sent there, through the outbox every send goes through
  * (`stageFirstMessage`). Until the conversation has queued them the box keeps
  * them, dimmed while it starts, and they stay the kept draft. Closing keeps
- * the people and the words for the pencil to bring back (principle 21), and
+ * the people and the words for the pencil to bring back, and
  * a start that answers after the pane closed sends nothing.
  */
 export function NewMessagePane({
@@ -259,7 +259,7 @@ export function NewMessagePane({
       setPicked(picked.slice(0, -1));
     } else if (event.key === "Escape") {
       event.preventDefault();
-      // The first Escape belongs to the name being typed (P7.3).
+      // The first Escape belongs to the name being typed.
       if (query) setQuery("");
       else (back?.onBack ?? onClose)();
     }
@@ -299,11 +299,12 @@ export function NewMessagePane({
         if (!open.current) return;
         // The words are still in the box: nothing was sent.
         setStarting(false);
-        toast({
+        errorToast({
           line:
             picked.length === 1
-              ? errorCopy(error, NEW_MESSAGE_WORDS.startFailed)
+              ? failureLine(error, NEW_MESSAGE_WORDS.startFailed)
               : newGroupFailedBody(error, NEW_MESSAGE_WORDS.startFailed),
+          track: "new-message-pane: error copy",
         });
       }
     })();
@@ -401,7 +402,12 @@ export function NewMessagePane({
           : ""}
       </p>
       {/* A block that scrolls around a list that doesn't. */}
-      <div className={cn("fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:pb-2", edgeClass)}>
+      <div
+        className={cn(
+          "fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:pb-2",
+          edgeClass,
+        )}
+      >
         {/* Rows and lines draw their text 10 in (`px-2.5`) so a row's hover
             bleeds past the edge and its words start on it (#6769). */}
         <div className="fr:-mx-2.5">
@@ -511,7 +517,9 @@ export function NewMessagePane({
               {note.line}
             </EmptyLine>
           ) : result.full ? (
-            <EmptyLine className="fr:px-2.5">{NEW_MESSAGE_WORDS.full}</EmptyLine>
+            <EmptyLine className="fr:px-2.5">
+              {NEW_MESSAGE_WORDS.full}
+            </EmptyLine>
           ) : searching && options.length === 0 ? (
             <EmptyLine className="fr:px-2.5">
               {dmSearchNoMatches(query)}

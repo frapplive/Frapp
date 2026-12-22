@@ -138,7 +138,7 @@ export const TASK_EXTENSION_COPY = {
   /** A missing or wrong field, before sending, and a send that failed. */
   reasonMissing: "Say why you need more time.",
   dueNotLater: "Pick a due later than this one.",
-  askFailed: "Couldn't send it. Try again.",
+  askFailed: "Couldn't send it.",
   /** The officer's actions. */
   approve: "Approve",
   decline: "Decline",
@@ -146,9 +146,9 @@ export const TASK_EXTENSION_COPY = {
   declineReasonLabel: "Why not?",
   declineReasonPlaceholder: "The event is Friday, so it can't move",
   declineReasonMissing: "Say why it can't move.",
-  approveFailed: "Couldn't approve it. Try again.",
-  declineFailed: "Couldn't decline it. Try again.",
-  restoreFailed: "Couldn't restore extension requests. Try again.",
+  approveFailed: "Couldn't approve it.",
+  declineFailed: "Couldn't decline it.",
+  restoreFailed: "Couldn't restore extension requests.",
   /** Where the officer finds a blocked member. */
   restore: "Restore extension requests",
   restored: "Extension requests restored",
@@ -158,15 +158,3 @@ export const TASK_EXTENSION_COPY = {
   /** The row in an officer's Needs you. */
   asks: (name: string) => `${name} asks for more time`,
 } as const;
-
-/** Why a request waits on an officer, as the officer's row says it. */
-export const TASK_EXTENSION_NEEDS_OFFICER_LABELS: Record<
-  TaskExtensionNeedsOfficer,
-  string
-> = {
-  over_a_day: "More than a day",
-  second_request: "Second request on this task",
-  back_to_back: "Extended last time too",
-  reason_invalid: "Reason may not hold up",
-  ai_unavailable: "Needs your call",
-};

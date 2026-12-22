@@ -14,11 +14,12 @@ import {
 } from "@repo/validation";
 import { Button } from "../ui/button";
 import { DateField } from "../ui/date-field";
-import { Dialog } from "../ui/dialog";
+import { Dialog, DialogCancel } from "../ui/dialog";
+import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { Choice } from "../ui/segments";
 import { TimeField } from "../ui/time-field";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 
 const WORDS = MINUTES_READ_COPY.details;
 const CANCEL = MINUTES_PAGE_EDITOR_COPY.cancel;
@@ -47,10 +48,14 @@ export function MinutesDetailsDialog({
   const details = useMinutesDetailsForm(meeting, {
     saveType,
     eventFields,
-    tell: (line) => toast({ line }),
+    tell: tellAs("minutes-details: line"),
     onSaved: onClose,
   });
   const { draft, problem } = details;
+  useFailureToast(details.failure, {
+    track: "minutes-details: not saved",
+    retry: () => void details.submit(),
+  });
 
   return (
     <Dialog
@@ -58,6 +63,8 @@ export function MinutesDetailsDialog({
       onOpenChange={(next) => {
         if (!next && !details.saving) onClose();
       }}
+      changed={details.changed}
+      busy={details.saving}
       title={details.eventFields ? WORDS.title : WORDS.typeTitle}
       line={
         !details.eventFields
@@ -69,9 +76,9 @@ export function MinutesDetailsDialog({
       size="wide"
       actions={
         <>
-          <Button size="small" onClick={onClose} disabled={details.saving}>
+          <DialogCancel size="small" disabled={details.saving}>
             {CANCEL}
-          </Button>
+          </DialogCancel>
           <Button
             size="small"
             variant="main"

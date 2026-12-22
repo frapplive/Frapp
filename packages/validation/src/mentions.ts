@@ -463,6 +463,18 @@ export function mentionPicksIn(
   }));
 }
 
+/**
+ * The picks' labels that hold a space, longest first, so a draft's read
+ * takes "@Jane Doe" whole before "@Jane". The one list behind a send's read
+ * of its picks ({@link labelsWrittenIn}) and a field's ({@link pickedMentionSpans}).
+ */
+function spacedPickNames(labels: Iterable<string>): string[] {
+  return [...labels]
+    .map(spacedPickLabel)
+    .filter((name): name is string => name !== null)
+    .sort((a, b) => b.length - a.length);
+}
+
 /** Which of `labels` `content` still writes as a whole `@` token. */
 function labelsWrittenIn(
   content: string,
@@ -470,13 +482,9 @@ function labelsWrittenIn(
 ): Set<string> {
   if (labels.length === 0) return new Set();
   const wanted = new Set(labels);
-  const names = [...wanted]
-    .map(spacedPickLabel)
-    .filter((name): name is string => name !== null)
-    .sort((a, b) => b.length - a.length);
   return new Set(
     findMentionSpans(content, {
-      names,
+      names: spacedPickNames(wanted),
       accept: (token) => !token.includes(" ") || wanted.has(token),
     }).map((span) => span.token),
   );
@@ -674,6 +682,99 @@ export function rolePicksIn(
     id: pick.id,
     label: pick.label,
   }));
+}
+
+/** Where a picked `@` stands in a draft, and what it picked. */
+export interface PickedMentionSpan extends MentionSpan {
+  /** A person (`MentionPick`) or a role, tier or group (`MentionRolePick`). */
+  pick: "person" | "role";
+  /** The person's `users.id`, or the role's, tier's or group's id. */
+  id: string;
+}
+
+/**
+ * Each `@` in `content` that writes one of the draft's picks whole, with its
+ * place, so a field can draw it as the chip the sent message will draw. Read
+ * the way {@link mentionPicksIn} and {@link rolePicksIn} read the draft for
+ * its send: a pick whose words were changed or cut is no longer a chip, and
+ * a typed `@` that was never picked stays words. A label a person and a role
+ * share is the role's, as the message draws it (chat-core's
+ * markdown-mentions looks a token up among the role chips first).
+ */
+export function pickedMentionSpans(
+  content: string,
+  people: readonly MentionPick[],
+  roles: readonly MentionRolePick[],
+): PickedMentionSpan[] {
+  if (people.length === 0 && roles.length === 0) return [];
+  const byLabel = new Map<string, { pick: "person" | "role"; id: string }>();
+  for (const person of people) {
+    byLabel.set(person.label, { pick: "person", id: person.user_id });
+  }
+  // The role's after the person's, so it wins a shared label.
+  for (const role of roles) {
+    byLabel.set(role.label, { pick: "role", id: role.id });
+  }
+  return findMentionSpans(content, {
+    names: spacedPickNames(byLabel.keys()),
+    accept: (token) => byLabel.has(token),
+  }).map((span) => ({ ...span, ...byLabel.get(span.token)! }));
+}
+
+/**
+ * The picks an edit of a saved message starts from, so the `@`s it already
+ * wrote draw as chips and stay picks (#8371). People: its stored picks, and
+ * each member it reached (`mentioned`, the server's resolve) by the label a
+ * pick writes for them (`mentionPickLabel`). Roles: its saved role picks, or,
+ * where none were saved (a scheduled message keeps none), each role the
+ * viewer may ping by the label a pick writes for it, as its send reaches it
+ * by name. Only what the words still write whole is kept.
+ */
+export function editMentionPicks(
+  content: string,
+  saved: {
+    people?: readonly MentionPick[] | null;
+    mentioned?: readonly string[] | null;
+    rolePicks?: readonly MentionRolePick[] | null;
+  },
+  roster: {
+    members: readonly MentionCandidate[];
+    roles: readonly {
+      role_id: string;
+      name: string;
+      mentionable: boolean;
+      kind?: string;
+    }[];
+  },
+): { people: MentionPick[]; roles: MentionRolePick[] } {
+  const reached = new Set(saved.mentioned ?? []);
+  // A label two members share can't say which one was picked (`mentioned`
+  // also holds a reply's quoted author and whom a role reached), so it stays
+  // the server's: the message's own stored pick keeps it.
+  const named = roster.members
+    .filter((member) => !member.alias)
+    .map((member) => ({
+      user_id: member.user_id,
+      label: mentionPickLabel(member.display_name),
+    }));
+  const shared = new Set(
+    named
+      .map((pick) => pick.label)
+      .filter((label, at, all) => all.indexOf(label) !== at),
+  );
+  const people = mentionPicksIn(content, [
+    ...(saved.people ?? []),
+    ...named.filter(
+      (pick) => reached.has(pick.user_id) && !shared.has(pick.label),
+    ),
+  ]);
+  const rolePicks = saved.rolePicks?.length
+    ? saved.rolePicks
+    : roster.roles
+        .filter((role) => role.mentionable)
+        .map((role) => rolePickFor(role, mentionPickLabel(role.name)))
+        .filter((pick): pick is MentionRolePick => pick !== null);
+  return { people, roles: rolePicksIn(content, rolePicks) };
 }
 
 /** A message's resolve: who it pings, and the sets it reached by name. */
@@ -1065,8 +1166,8 @@ export function mentionLabelFor(displayName: string): string {
  *
  * The name as written resolves through the exact-name tier, since the
  * resolver builds the same name list from the same roster. Shared by both
- * composers' pickers (web's tiptap suggestion, mobile's `ChatComposer`), so a
- * member picked on either sends the same body.
+ * composers' pickers (web and phone), so a member picked on either sends the
+ * same body.
  */
 export function mentionPickLabel(displayName: string): string {
   return spacedMentionName(displayName) ?? mentionLabelFor(displayName);
@@ -1224,7 +1325,15 @@ export function mentionPickerEntries<
     member,
     label,
   }));
-  return [...memberRows, ...special, ...roleRows];
+  const rows = [...memberRows, ...special, ...roleRows];
+  // A name typed out in full is the row Enter or return picks, even when
+  // a longer one ("New members" for "New member") comes first by order.
+  const exact = needle
+    ? rows.filter((row) => matchable(row.label) === needle)
+    : [];
+  return exact.length === 0
+    ? rows
+    : [...exact, ...rows.filter((row) => !exact.includes(row))];
 }
 
 /** A picker's row for Frapp itself, beside its members and roles. */
@@ -1344,24 +1453,60 @@ export interface ActiveMentionQuery {
 const ACTIVE_MENTION =
   /(?<![\p{L}\p{N}\p{M}_@])@((?:\p{L}[\p{L}\p{M}\p{N}_'’.-]*)?)$/u;
 
+/**
+ * An `@` the tokenizer would accept, then a run of words with a space in it,
+ * up to the end of the string: "@New m" on the way to "@New members".
+ */
+const ACTIVE_SPACED_MENTION =
+  /(?<![\p{L}\p{N}\p{M}_@])@(\p{L}[\p{L}\p{M}\p{N}_'’.-]*(?: [\p{L}\p{M}\p{N}_'’.-]+)+)$/u;
+
+/**
+ * The `@`-query being typed into a name with a space in it (#3825), as
+ * `ACTIVE_MENTION` would match it: `null` unless what follows the `@` opens
+ * one of `names` ("@New m" for "New members"). Without it the list closed at
+ * the space, so the plural of "New member" could only be picked by scrolling
+ * for it, and a return typed to pick it wrote a new line instead. A space
+ * just typed keeps it closed until the next letter, and words that stop
+ * spelling a name close it again: "@Paul can" is past "Paul Carlson".
+ */
+function spacedMentionQuery(
+  before: string,
+  names: readonly string[],
+  picked: readonly string[],
+): RegExpExecArray | null {
+  if (names.length === 0) return null;
+  const match = ACTIVE_SPACED_MENTION.exec(before);
+  if (!match) return null;
+  const typed = matchable(match[1] ?? "");
+  // A name already picked ends at its space: the words after it are the
+  // message, not more of a name ("@Paul ok" beside "Paul Okafor").
+  if (picked.some((label) => typed.startsWith(`${matchable(label)} `))) {
+    return null;
+  }
+  return names.some((name) => matchable(name).startsWith(typed)) ? match : null;
+}
+
 /** The rest of a handle after the caret: what a token's body can hold. */
 const HANDLE_TAIL = /^[\p{L}\p{M}\p{N}_'’.-]*/u;
 
 /**
  * The mention being typed at `caret`, or `null` when the caret is not in one.
  *
- * A plain text input has no editor plugin to say this (web's tiptap
- * suggestion does), so mobile's composer asks here on every change of text or
- * selection. The query never spans whitespace, as tiptap's default doesn't;
- * `names` (`spacedMentionNames`) only widens what a pick replaces.
+ * A plain text input has no editor plugin to say this, so the composers ask
+ * here on every change of text or selection. The query spans a space only while it still opens one of
+ * `names` (`spacedMentionNames`), which also widen what a pick replaces,
+ * and never past a label in `picked`, the draft's picks so far.
  */
 export function activeMentionQuery(
   text: string,
   caret: number,
   names: readonly string[] = [],
+  picked: readonly string[] = [],
 ): ActiveMentionQuery | null {
   if (caret < 1 || caret > text.length) return null;
-  const match = ACTIVE_MENTION.exec(text.slice(0, caret));
+  const match =
+    ACTIVE_MENTION.exec(text.slice(0, caret)) ??
+    spacedMentionQuery(text.slice(0, caret), names, picked);
   if (!match) return null;
   const query = match[1] ?? "";
   if (query.length > MAX_TOKEN_LENGTH) return null;

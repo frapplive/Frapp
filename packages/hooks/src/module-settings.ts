@@ -14,10 +14,10 @@ import {
 import type { TierRow, TieredRole } from "./role-tiers";
 
 /*
- * A module page of Chapter settings in the settings-rows shape (#6030,
- * `spec/ui/design-system/components.md` § Settings rows): the values its rows
- * show and the pages those rows open. Pure, with no React and no request, so
- * web and the phone read the same words (`@repo/hooks/module-settings`).
+ * A module page of Chapter settings in the settings-rows shape (#6030): the
+ * values its rows show and the pages those rows open. Pure, with no React and
+ * no request, so web and the phone read the same words
+ * (`@repo/hooks/module-settings`).
  */
 
 /** The `?page=` prefix of a permission's page, opened from a Who can row. */

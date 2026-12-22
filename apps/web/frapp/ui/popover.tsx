@@ -1,7 +1,8 @@
 "use client";
 
 import * as RadixPopover from "@radix-ui/react-popover";
-import { useMemo, type KeyboardEvent, type ReactNode } from "react";
+import { useMemo, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { type SheetCloseHow, SheetRecord } from "@repo/hooks/sheet-record";
 import { float } from "@repo/theme/tokens";
 import { cn } from "./cn";
 import { useFloatLayerClass, useLayerHost } from "./layer-host";
@@ -19,7 +20,7 @@ import { useFloatLayerClass, useLayerHost } from "./layer-host";
  * outside closes it. Escape gives focus back to its button, as does a
  * close its owner makes (a `Picker`'s pick); a click outside leaves focus
  * where the click put it, and an anchored popover says where focus goes
- * (`onCloseAutoFocus`). It carries no title and no Cancel (rulebook § 4).
+ * (`onCloseAutoFocus`). It carries no title and no Cancel.
  * It is not a side card and not a dialog: a record or a form opens its own
  * page or pane.
  */
@@ -121,8 +122,10 @@ export function Popover({
   label,
   className,
   onInteractOutside,
+  focusPanel = false,
   onCloseAutoFocus,
   onEscapeKeyDown,
+  track,
   children,
 }: {
   /** The button that opens it. It must take a ref and spread its props. */
@@ -151,16 +154,28 @@ export function Popover({
   /** A press or focus outside, before it closes: prevent it to stay open. */
   onInteractOutside?: (event: Event) => void;
   /**
+   * Opens with the focus on the panel, so the first Tab goes to its first
+   * control. For one whose first control would be a wrong start: a close
+   * mark, which Enter would press and whose word would show.
+   */
+  focusPanel?: boolean;
+  /**
    * As it closes, before the focus goes back to its button. An anchored
    * popover has no button, so it says where the focus goes instead.
    */
   onCloseAutoFocus?: (event: Event) => void;
   /** Escape, before it closes: a panel that saves as it closes skips it then. */
   onEscapeKeyDown?: (event: globalThis.KeyboardEvent) => void;
+  /**
+   * The name it is recorded under when it opens and closes (#8313), when
+   * its title or label is built at runtime. Fixed wording needs none.
+   */
+  track?: string;
   children: ReactNode;
 }) {
   const host = useLayerHost();
   const layerClass = useFloatLayerClass();
+  const closeHowRef = useRef<SheetCloseHow>("app");
   const virtualRef = useMemo(
     () => (anchorElement ? { current: anchorElement } : null),
     [anchorElement],
@@ -187,9 +202,20 @@ export function Popover({
           // "always" holds it inside the window's edge.
           sticky="always"
           aria-label={label}
-          onInteractOutside={onInteractOutside}
+          onInteractOutside={(event) => {
+            onInteractOutside?.(event);
+            if (!event.defaultPrevented) closeHowRef.current = "outside";
+          }}
+          onOpenAutoFocus={(event) => {
+            if (!focusPanel) return;
+            event.preventDefault();
+            (event.currentTarget as HTMLElement).focus();
+          }}
           onCloseAutoFocus={onCloseAutoFocus}
-          onEscapeKeyDown={onEscapeKeyDown}
+          onEscapeKeyDown={(event) => {
+            onEscapeKeyDown?.(event);
+            if (!event.defaultPrevented) closeHowRef.current = "back";
+          }}
           onKeyDown={holdTab}
           className={cn(
             FLOAT_SURFACE_CLASS,
@@ -201,6 +227,10 @@ export function Popover({
             className,
           )}
         >
+          <SheetRecord
+            name={track ?? label ?? "Popover"}
+            closeHowRef={closeHowRef}
+          />
           {children}
         </RadixPopover.Content>
       </RadixPopover.Portal>

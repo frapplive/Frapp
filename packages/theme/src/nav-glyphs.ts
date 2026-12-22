@@ -1,19 +1,14 @@
 /*!
  * @license MIT (Phosphor Icons path data; notice below)
  *
- * The nav glyph set: one shape per navigation intent, shared by the web shell
- * (`apps/web/components/layout/nav-glyphs.tsx`) and the mobile tab bar and the
- * You tab's rows (`apps/mobile/components/tab-glyphs.tsx`, `more/more-glyphs.tsx`), so a
- * destination draws the same silhouette on both surfaces. The web in-screen
- * families re-export the nav glyphs, and the few web glyphs drawn right beside
- * them (folder, schedule, invite, and Activity's link and confirm)
- * live here too, so those lists draw one family. The remaining stroke-recipe glyphs move here under #3491.
+ * The nav glyph set: one two-tone shape per place in the app. The marketing
+ * site draws it, on its pages and its changelog. The apps' own icons are
+ * `symbols.ts`.
  *
  * Each glyph is two filled paths on a 256 grid, from Phosphor's duotone weight:
  * `back` is the silhouette, painted in the glyph's own hue at
  * {@link GLYPH_BACK_OPACITY}, and `front` is the outline and details at full
- * strength. The recipe and the intent → glyph map are
- * `spec/ui/design-system/iconography.md` §1 and §6.
+ * strength.
  *
  * Path data is copied verbatim from `@phosphor-icons/core` 2.1.1
  * (`assets/duotone/<name>-duotone.svg`; the name is on each entry). To swap or
@@ -248,7 +243,7 @@ export type NavGlyphName = keyof typeof NAV_GLYPHS;
 
 /**
  * The pin and the star Documents marks folders and files with (#3934), on
- * the §1 stroke recipe's 24 grid rather than this set's 256 one: no Phosphor
+ * the old stroke recipe's 24 grid rather than this set's 256 one: no Phosphor
  * entry here covers them, and chat's pin was drawn on that grid first. One
  * copy of the path data for web (`chat-glyphs.tsx`'s `PinGlyph`, which
  * Documents re-exports, and `resources-glyphs.tsx`'s `StarGlyph`; both fill

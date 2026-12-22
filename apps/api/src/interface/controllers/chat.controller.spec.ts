@@ -47,7 +47,10 @@ describe('ChatController', () => {
     >
   >;
   let attachments: jest.Mocked<
-    Pick<ChatAttachmentService, 'requestChatUploadUrl'>
+    Pick<
+      ChatAttachmentService,
+      'requestChatUploadUrl' | 'requestChatUploadUrls'
+    >
   >;
   let categories: jest.Mocked<
     Pick<
@@ -57,7 +60,7 @@ describe('ChatController', () => {
   >;
   let reactions: jest.Mocked<Pick<ChatReactionService, 'recordMessageAction'>>;
   let rbacService: jest.Mocked<Pick<RbacService, 'memberHasAnyPermission'>>;
-  let mentions: jest.Mocked<Pick<ChatMentionService, 'listMentionRoles'>>;
+  let mentions: jest.Mocked<Pick<ChatMentionService, 'listMentionRolesScoped'>>;
   let accessLists: jest.Mocked<Pick<ChannelAccessListService, 'listOptions'>>;
   let gifs: jest.Mocked<Pick<GifService, 'messageGif' | 'recordShare'>>;
   let findTimes: jest.Mocked<Pick<ChatFindTimeService, 'schedule'>>;
@@ -67,7 +70,10 @@ describe('ChatController', () => {
     gifs = { messageGif: jest.fn(), recordShare: jest.fn() };
     findTimes = { schedule: jest.fn() };
     rbacService = { memberHasAnyPermission: jest.fn() };
-    attachments = { requestChatUploadUrl: jest.fn() };
+    attachments = {
+      requestChatUploadUrl: jest.fn(),
+      requestChatUploadUrls: jest.fn(),
+    };
     categories = {
       updateCategory: jest.fn(),
       deleteCategory: jest.fn(),
@@ -97,7 +103,7 @@ describe('ChatController', () => {
     };
 
     mentions = {
-      listMentionRoles: jest.fn().mockResolvedValue([
+      listMentionRolesScoped: jest.fn().mockResolvedValue([
         {
           role_id: 'r-1',
           name: 'Officers',
@@ -231,10 +237,21 @@ describe('ChatController', () => {
         },
       ]);
       expect(rows[0]).not.toHaveProperty('member_ids');
-      expect(mentions.listMentionRoles).toHaveBeenCalledWith(
+      expect(mentions.listMentionRolesScoped).toHaveBeenCalledWith(
         'chapter-1',
         'user-1',
         undefined,
+      );
+    });
+
+    it('calls listMentionRolesScoped with query.channel_id', async () => {
+      await controller.getMentionRoles('chapter-1', 'user-1', {
+        channel_id: 'chan-1',
+      });
+      expect(mentions.listMentionRolesScoped).toHaveBeenCalledWith(
+        'chapter-1',
+        'user-1',
+        'chan-1',
       );
     });
   });
@@ -625,10 +642,7 @@ describe('ChatController', () => {
   describe('category followers (#7906)', () => {
     it('requires channels:manage on top of the class floor', () => {
       expect(
-        Reflect.getMetadata(
-          PERMISSIONS_KEY,
-          controller.getCategoryFollowers as object,
-        ),
+        Reflect.getMetadata(PERMISSIONS_KEY, controller.getCategoryFollowers),
       ).toEqual([SystemPermissions.CHANNELS_MANAGE]);
     });
 
@@ -661,7 +675,7 @@ describe('ChatController', () => {
       '%s requires channels:manage on top of the class floor',
       (handler) => {
         expect(
-          Reflect.getMetadata(PERMISSIONS_KEY, controller[handler] as object),
+          Reflect.getMetadata(PERMISSIONS_KEY, controller[handler]),
         ).toEqual([SystemPermissions.CHANNELS_MANAGE]);
       },
     );
@@ -971,6 +985,103 @@ describe('ChatController', () => {
 
       await expect(
         controller.requestUploadUrl('chan-1', 'ch-1', 'user-1', dto),
+      ).rejects.toBeInstanceOf(InternalServerErrorException);
+    });
+  });
+  describe('requestUploadUrls (one request per pick, #8530)', () => {
+    it("maps the service's camelCase files and tickets, in order", async () => {
+      (attachments.requestChatUploadUrls as jest.Mock).mockResolvedValue([
+        {
+          signedUrl: 'https://storage.example/put-1',
+          storagePath: 'chapters/ch-1/chat/chan-1/msg-1/one.jpg',
+          messageId: 'msg-1',
+          previewSignedUrl: 'https://storage.example/put-1-preview',
+          previewStoragePath:
+            'chapters/ch-1/chat/chan-1/msg-1/preview/preview.jpg',
+        },
+        {
+          signedUrl: 'https://storage.example/put-2',
+          storagePath: 'chapters/ch-1/chat/chan-1/msg-2/two.pdf',
+          messageId: 'msg-2',
+        },
+      ]);
+
+      const result = await controller.requestUploadUrls(
+        'chan-1',
+        'ch-1',
+        'user-1',
+        {
+          files: [
+            {
+              filename: 'one.jpg',
+              content_type: 'image/jpeg',
+              size_bytes: 1200,
+              with_preview: true,
+            },
+            { filename: 'two.pdf', content_type: 'application/pdf' },
+          ],
+          for_thread: true,
+        },
+      );
+
+      expect(attachments.requestChatUploadUrls).toHaveBeenCalledWith(
+        'chan-1',
+        'ch-1',
+        'user-1',
+        [
+          {
+            filename: 'one.jpg',
+            contentType: 'image/jpeg',
+            sizeBytes: 1200,
+            withPreview: true,
+            durationSeconds: undefined,
+          },
+          {
+            filename: 'two.pdf',
+            contentType: 'application/pdf',
+            sizeBytes: undefined,
+            withPreview: false,
+            durationSeconds: undefined,
+          },
+        ],
+        true,
+      );
+      expect(result).toEqual({
+        tickets: [
+          {
+            upload_url: 'https://storage.example/put-1',
+            storage_path: 'chapters/ch-1/chat/chan-1/msg-1/one.jpg',
+            message_id: 'msg-1',
+            preview_upload_url: 'https://storage.example/put-1-preview',
+            preview_storage_path:
+              'chapters/ch-1/chat/chan-1/msg-1/preview/preview.jpg',
+          },
+          {
+            upload_url: 'https://storage.example/put-2',
+            storage_path: 'chapters/ch-1/chat/chan-1/msg-2/two.pdf',
+            message_id: 'msg-2',
+          },
+        ],
+      });
+    });
+
+    it('fails closed when any ticket lacks its signed URL', async () => {
+      (attachments.requestChatUploadUrls as jest.Mock).mockResolvedValue([
+        {
+          signedUrl: 'https://storage.example/put-1',
+          storagePath: 'chapters/ch-1/chat/chan-1/msg-1/one.jpg',
+          messageId: 'msg-1',
+        },
+        { signedUrl: '', storagePath: 'x', messageId: 'msg-2' },
+      ]);
+
+      await expect(
+        controller.requestUploadUrls('chan-1', 'ch-1', 'user-1', {
+          files: [
+            { filename: 'one.jpg', content_type: 'image/jpeg' },
+            { filename: 'two.jpg', content_type: 'image/jpeg' },
+          ],
+        }),
       ).rejects.toBeInstanceOf(InternalServerErrorException);
     });
   });

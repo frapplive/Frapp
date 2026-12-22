@@ -7,7 +7,7 @@ description: >
   components, ShadCN/Radix composites, Tailwind styling, theme tokens, TanStack Query data hooks,
   or draft-and-check form models and shared validation limits — anywhere under apps/mobile, apps/web, apps/landing, or
   packages/{theme,hooks,validation}. Also use before designing, proposing or reviewing any screen:
-  it carries the owner's UI rulebook and the self-review every UI PR passes before it opens.
+  it carries the owner's UI rulebook and the check every UI PR passes before it opens.
 ---
 
 # UI Development
@@ -18,10 +18,9 @@ Paul, 2026-12-14, after finding four kinds of picker on one phone form, a tap on
 whole task editor, two task editors, and a past meeting whose main button was Edit attendance: "you
 can't define rules around how a screen should look necessarily but you can define heuristics that
 are reusable." Heuristics beat rigid rules. A rule pins today's look and goes stale when the look
-moves; a heuristic still decides the next screen nobody has drawn yet. The rulebook below records
-what Paul has ruled, and [`principles.md`](principles.md) the P-checks a screen is reviewed against;
-these are how to decide what neither covers. Where one of these and an older written rule disagree,
-say so in the PR instead of quietly picking one.
+moves; a heuristic still decides the next screen nobody has drawn yet. [`rulebook.md`](rulebook.md)
+holds the defaults particular to Frapp; these are how to decide what it doesn't cover. Where the two
+disagree, say so in the PR instead of quietly picking one.
 
 1. **Follow what the person meant.** A tap edits the thing tapped, in place: tapping Who edits who,
    not the whole record, and the cursor goes nowhere the person did not put it.
@@ -36,7 +35,7 @@ say so in the PR instead of quietly picking one.
 4. **Same job, same behaviour.** Everything that picks one value from a few works one way; everything
    typed is typed in place. A form that mixes four ways of choosing is four things to learn.
 5. **Decide what gives way.** When space runs out, choose on purpose what shrinks or moves. The name
-   of a thing never shrinks; a value that does not fit moves under it, or is written shorter by a
+   of a thing gives way last; a value that does not fit moves under it, or is written shorter by a
    rule (written-out dates stay written out).
 6. **The old app is evidence, not a template.** Legacy screens show what a feature must still do,
    never how the new look should do it. Copying a legacy pattern into the new tree brings its bugs
@@ -50,36 +49,40 @@ say so in the PR instead of quietly picking one.
    action is what most visits come to do, and that can change with state (a meeting being held wants
    Take attendance; one from yesterday is opened to read). Rare actions live in ⋯.
 
-## Read this first: the rulebook and the self-review
+## The rulebook, and the check before a PR opens
 
-Paul, 2026-11-19: "I'M SO SO TIRED OF TELLING YOU THE SAME STUFF EVERY FUCKING TIME AND ITERATING ON
-EVERY FUCKING UI CHANGE … it's like a never ending loop of fix one problem and find 4 more that you fix
-to a mediocre level." Every thread builds its screen from its own brief, so a ruling he gave one thread
-never reached the next. These files are where his rulings now live, and every UI change follows them
-without being told:
+[`rulebook.md`](rulebook.md) is one page: Paul's sentence on what a screen is for, the defaults
+particular to Frapp, and the six steps of a UI change. Read it before designing.
 
-1. **Before designing, read [`principles.md`](principles.md)** (what good UI means for Frapp, and the
-   P1 to P8 checks) **and [`rulebook.md`](rulebook.md) in full** (Paul's rulings, by theme). The look
-   comes from the picked reference boards in `spec/ui/reference/` with their `MANIFEST.md`; new UI goes
-   only in the new tree (`apps/*/frapp/`), which never imports legacy
-   ([`spec/ui/cutover.md` § The fence](../../../spec/ui/cutover.md#the-fence)). A
-   brief that contradicts a ruling is built only when Paul asked for it, or when Shawn, Winston or Evan
-   is deliberately trying something new as `AGENTS.md` § ADR discipline allows; either way the PR names
-   the ruling it changes and edits its line. A coordinator's brief that contradicts one by accident
-   follows the ruling.
-2. **Build on both apps in one PR**, from the shared components below, never a hand-built copy of one.
-3. **Before the PR opens, run [`review-checklist.md`](review-checklist.md)**: captures as member, chair,
-   exec and empty on web and phone; the sibling sweep (fix the pattern everywhere, never only where Paul
-   saw it); the rulebook walk; using it as a member would. Its evidence goes in the PR body.
-4. **A rule a syntax tree can see becomes lint** in `packages/eslint-config/ui-rules.js`, with the
-   remaining sites grandfathered by file in the app's eslint config (that list only shrinks).
-5. **When Paul gives a new UI ruling,** the PR that acts on it changes the spec that owns the detail and
-   adds or edits its one-line entry in `rulebook.md`, so the next thread starts with it.
+- **The look** comes from the picked boards in `spec/ui/reference/` and the rulings in their
+  `MANIFEST.md`. New UI goes only in the new tree (`apps/*/frapp/`), which never imports legacy
+  ([`spec/ui/cutover.md` § The fence](../../../spec/ui/cutover.md#the-fence)).
+- **When Paul gives a new UI ruling,** the PR that acts on it edits the rulebook's line, or the spec
+  or component that owns the detail. A brief that contradicts a line by accident follows the line.
+- **A rule a syntax tree can see becomes lint** in `packages/eslint-config/ui-rules.js`, with the
+  remaining sites grandfathered by file in the app's eslint config (that list only shrinks).
+
+Before the PR opens:
+
+1. **Look at it running, beside its board,** as each of the four people, on web and the phone. The demo
+   chapter signs in as the exec ([`demo-data.md`](../../../docs/guides/demo-data.md)); read the
+   other layouts from the role gates where you can't sign in as them. Where the phone can't run, say
+   what stood in for it.
+2. **Try it at the extremes:** 150 members, 110 roles with names up to 28 characters, 60 channels,
+   4,000 messages in one channel, and a web pane 375 px wide.
+3. **Sweep for the same problem.** Name it as a pattern, find every place on both apps, fix what this
+   PR's screens own and file the rest, one issue per pattern.
+4. **Loading uses the shared `Skeleton`** (or `HoldContent` beside a shape of its own), so the click to
+   content time stays true, and a new read is in `scripts/request-budgets.json`
+   ([`quality-gates.md` § Request budgets](../../../docs/ci-cd/quality-gates.md#request-budgets)).
+5. **Say it in the PR body** under **UI self-review**, in a few lines: the board and what differs from
+   it, who looked and on what, the apps you borrowed from, where else the problem was, and any
+   rulebook line you broke and why.
 
 ### Shared components, by job
 
 Reach for the kit before writing markup: web `apps/web/frapp/ui/`, phone `apps/mobile/frapp/ui/`. A
-screen that hand-builds one of these jobs fails P8. Each component's job and rules are in
+screen never hand-builds one of these jobs. Each component's job and rules are in
 [`spec/ui/design-system/frapp-ui.md`](../../../spec/ui/design-system/frapp-ui.md); the code holds every
 value. `apps/web/components/` and `apps/mobile/components/` are legacy: no page routes to them since the
 flip, so never import, copy or cite them (the few root pieces still live are listed in
@@ -94,6 +97,7 @@ flip, so never import, copy or cite them (the few root pieces still live are lis
 | Date and time                | `date-field.tsx` `DateField`, `time-field.tsx` `TimeField`        | `date-field.tsx` `DateField`, `TimeField`                        |
 | Grouped list                 | `row.tsx` `Group`, `Row`; `section-header.tsx`                    | `row.tsx` `Group`, `Row`; `section-header.tsx`                   |
 | Loading, empty, error        | `states.tsx` `Skeleton`, `EmptyLine`, `ErrorCard`                 | `states.tsx` `Skeleton`, `EmptyLine`, `ErrorCard`                |
+| A failed action              | `failure-toast.ts` `useFailureToast`, `toast.tsx` `errorToast`    | `failure-toast.ts` `useFailureToast`, `toast.tsx` `errorToast`   |
 | A question or a destructive confirm | `dialog.tsx` `Dialog`                                      | `dialog.tsx` `Dialog`                                            |
 | Unsaved work                 | `unsaved-guard.tsx` `useUnsavedGuard`                             | `unsaved-guard.tsx` `useUnsavedGuard`; `Sheet`'s `changed`       |
 | A page's views, a short pick | `segments.tsx` `ViewSwitch`, `Choice`, `Tabs`                     | `segments.tsx` `ViewSwitch`, `Choice`, `Tabs`                    |
@@ -234,7 +238,7 @@ this section is the how-to.
   from `AppProviders` (`apps/web/app/providers.tsx`) through `CurrentAppRoot`, which stands aside
   for the `(frapp)` group, and the new tree mounts its own in `frapp/root/frapp-root.tsx`. A page
   under either inherits its app's set, so don't re-wrap; a provider both apps need is added to
-  both ([`spec/ui/cutover.md` § The new tree's root](../../../spec/ui/cutover.md)). There is no
+  both ([`spec/ui/cutover.md` § The new tree's own root](../../../spec/ui/cutover.md#the-new-trees-own-root)). There is no
   theme provider.
 - **Forms:** a form's rules live in a pure draft-and-check model in a shared package
   (`packages/chat-core/src/event-form.ts` is the one to copy), reading shared limits from

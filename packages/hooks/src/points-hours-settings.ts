@@ -27,7 +27,7 @@ import {
   type GoalSet,
 } from "./chapter-goals";
 import { toRoleOptions, type RoleOption } from "./chapter-roles";
-import { errorCopy } from "./error-copy";
+import { failureLine } from "./error-copy";
 import { goalToStored, goalToTyped, goalTypedMax } from "./module-settings";
 import type { SettingsPageView, SettingsTabId } from "./settings-search";
 import {
@@ -51,7 +51,7 @@ import { useMyPermissions } from "./use-user";
  * `chapter_points_config`, the point rate in `chapter_service_config`, the
  * proof switch `wf_hours_receipt`) and Goals (`module-goals.tsx`: everyone's
  * goal and any role's own, `PUT /v1/goals/:metric`). Every number saves on
- * its own when its field is left (rulebook § 9), and the page names points
+ * its own when its field is left, and the page names points
  * in the chapter's own word (#6531).
  */
 
@@ -88,7 +88,7 @@ export const POINTS_HOURS_WORDS = {
   proofLabel: SERVICE_RULES_COPY.proof.label,
   proofHint: SERVICE_RULES_COPY.proof.hint,
   proofFailed: (on: boolean) =>
-    `Couldn't make proof ${on ? "required" : "optional"}. Try again in a moment.`,
+    `Couldn't make proof ${on ? "required" : "optional"}.`,
   /** Under a section's rows. */
   logged: "Changes are recorded in Logs.",
   /** The lock's word on each row a role can't change, never a line here. */
@@ -298,7 +298,7 @@ export function usePointsHoursRules() {
       await patch.mutateAsync(diff);
       return true;
     } catch (error) {
-      return errorCopy(error, failed);
+      return failureLine(error, failed);
     }
   };
   return {
@@ -459,7 +459,7 @@ export function useGoalSettings(metric: GoalMetric) {
     return settled.then(
       () => true as const,
       (error: unknown) =>
-        errorCopy(error, POINTS_HOURS_WORDS.goalFailed(label)),
+        failureLine(error, POINTS_HOURS_WORDS.goalFailed(label)),
     );
   }
 

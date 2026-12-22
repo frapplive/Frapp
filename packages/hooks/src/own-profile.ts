@@ -91,7 +91,7 @@ export const OWN_PROFILE_WORDS = {
   howLong: "How long",
   clearStatus: "Clear status",
   done: "Done",
-  statusFailed: "Your status didn't change. Check your connection.",
+  statusFailed: "Your status didn't change.",
   // The photo (R15Profile's photo menu).
   photoUpdated: "Photo updated",
   photoRemoved: "Photo removed",

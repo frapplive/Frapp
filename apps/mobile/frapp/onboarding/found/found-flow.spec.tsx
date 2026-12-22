@@ -24,6 +24,11 @@ const state = vi.hoisted(() => ({
   toast: vi.fn(),
 }));
 
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("@repo/hooks", async () => {
   const actual =
     await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
@@ -89,6 +94,7 @@ import {
   heldFoundingChoice,
   holdFoundingChoice,
 } from "@repo/hooks/founding";
+import * as Clipboard from "expo-clipboard";
 import { CONTROL_WORDS, FOUND_WORDS, JOIN_WORDS } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
@@ -212,8 +218,8 @@ describe("the phone's founder's path", () => {
   /** Whether the swipe is held right now, by the last word on it. */
   const swipeHeld = () =>
     navigation.setOptions.mock.calls.at(-1)?.[0]?.gestureEnabled === false;
-  /** The chapter the house's gable draws, wherever a house is on screen. */
-  const gableNames = () =>
+  /** The chapter the house's mark draws, wherever a house is on screen. */
+  const markNames = () =>
     tree!.root
       .findAll(
         (node) =>
@@ -323,7 +329,7 @@ describe("the phone's founder's path", () => {
     expect(hex.length).toBeGreaterThan(0);
     const before = painted(swatchFill);
     await act(async () => swatch!.props.onPress());
-    // The gable's mark takes the colour too.
+    // The house's mark takes the colour too.
     expect(painted(swatchFill)).toBeGreaterThan(before);
     state.house = newHouse();
     state.channels = [
@@ -456,18 +462,32 @@ describe("the phone's founder's path", () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it("draws the gable's chapter as chapters.name will name it, on every step", async () => {
+  it("draws the mark's chapter as chapters.name will name it, on every step", async () => {
     await toColour();
     // The heading is the chapter's; the mark is the organization's name.
     expect(words()).toContain(FOUND_WORDS.colourTitle("Northfield"));
-    expect(gableNames()).toEqual(["Phi Gamma Delta"]);
+    expect(markNames()).toEqual(["Phi Gamma Delta"]);
     state.house = newHouse();
     await press.press(FOUND_WORDS.open("Northfield"));
-    expect(gableNames()).toEqual(["Phi Gamma Delta"]);
+    expect(markNames()).toEqual(["Phi Gamma Delta"]);
     await press.press(FOUND_WORDS.bringThemIn);
-    expect(new Set(gableNames())).toEqual(new Set(["Phi Gamma Delta"]));
+    expect(new Set(markNames())).toEqual(new Set(["Phi Gamma Delta"]));
     await press.press(FOUND_WORDS.share);
-    expect(gableNames()).toEqual(["Phi Gamma Delta"]);
+    expect(markNames()).toEqual(["Phi Gamma Delta"]);
+  });
+
+  it("previews the link's own house, a window waiting for whoever opens it", async () => {
+    await toColour();
+    state.house = newHouse();
+    await press.press(FOUND_WORDS.open("Northfield"));
+    await press.press(FOUND_WORDS.bringThemIn);
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel ===
+          "The chapter's house: 1 of 2 are home",
+      ),
+    ).not.toHaveLength(0);
   });
 
   it("watches the house on the share sheet and while they move in, not before", async () => {
@@ -488,9 +508,25 @@ describe("the phone's founder's path", () => {
     await press.press(FOUND_WORDS.open("Northfield"));
     await press.press(FOUND_WORDS.bringThemIn);
     await press.press(FOUND_WORDS.copy);
+    expect(Clipboard.setStringAsync).toHaveBeenCalledWith(
+      expect.stringContaining("/join?token="),
+    );
+    expect(words()).toContain("Copied");
     expect(words()).not.toContain(FOUND_WORDS.movingTitle);
     await press.press(CONTROL_WORDS.close);
     expect(words()).toContain(FOUND_WORDS.movingTitle);
+  });
+
+  it("doesn't count a refused copy as shared, and says so on the button (#8554)", async () => {
+    vi.mocked(Clipboard.setStringAsync).mockResolvedValueOnce(false);
+    await toColour();
+    state.house = newHouse();
+    await press.press(FOUND_WORDS.open("Northfield"));
+    await press.press(FOUND_WORDS.bringThemIn);
+    await press.press(FOUND_WORDS.copy);
+    expect(words()).toContain("Couldn't copy");
+    await press.press(CONTROL_WORDS.close);
+    expect(words()).not.toContain(FOUND_WORDS.movingTitle);
   });
 
   it("closes an unshared sheet back to the open house", async () => {
@@ -509,7 +545,9 @@ describe("the phone's founder's path", () => {
     state.house = newHouse();
     await press.press(FOUND_WORDS.open("Northfield"));
     await press.press(FOUND_WORDS.bringThemIn);
-    expect(words()).toContain(FOUND_WORDS.linkFailed);
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ tone: "error", line: FOUND_WORDS.linkFailed }),
+    );
     await press.press(FOUND_WORDS.share);
     expect(Share.share).not.toHaveBeenCalled();
   });

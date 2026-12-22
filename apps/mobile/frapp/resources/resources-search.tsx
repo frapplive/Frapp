@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   RESOURCES_WORDS,
@@ -10,6 +10,7 @@ import {
   type ResourcesPlace,
 } from "@repo/hooks";
 import type { LibraryDocument } from "@repo/hooks/document-library";
+import { useKeptShowAll } from "@repo/hooks/kept-view";
 import { formatChangedDay } from "@repo/formatting";
 import { nothingForLine } from "@repo/validation";
 import { size, space } from "../theme";
@@ -66,7 +67,10 @@ export function ResourcesSearch({
   menu: ReturnType<typeof useResourceMenu>;
   now: Date;
 }) {
-  const [all, setAll] = useState(false);
+  const [all, showAll] = useKeptShowAll(
+    "resources:all",
+    `${place?.key ?? ""}\u0000${query.trim()}`,
+  );
   // Once per query, not per render: a search over a library of thousands
   // takes tens of milliseconds, and the field's keys must not wait on it.
   const rows = useMemo(
@@ -85,8 +89,9 @@ export function ResourcesSearch({
         action={
           rows.length > shown.length ? (
             <LinkButton
+              track="resources-search: show all"
               label={RESOURCES_WORDS.showAll(rows.length)}
-              onPress={() => setAll(true)}
+              onPress={showAll}
             />
           ) : undefined
         }

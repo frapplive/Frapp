@@ -5,6 +5,7 @@ import { COMPOSER_GLYPH } from "./composer-glyphs";
 import { cn } from "./cn";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
+import { pressAttributes } from "./press-name";
 import { useGreyedReason } from "./use-greyed-reason";
 
 /**
@@ -22,6 +23,7 @@ import { useGreyedReason } from "./use-greyed-reason";
  */
 export function SendButton({
   label,
+  track,
   blocked,
   reason,
   reasonId,
@@ -30,6 +32,8 @@ export function SendButton({
   onClick,
 }: {
   label: string;
+  /** Its recorded name when its words are built at runtime (`press-name.ts`). */
+  track?: string;
   blocked: boolean;
   /**
    * Why it is grey, shown on hover, focus and a tap and read with it; null
@@ -60,6 +64,7 @@ export function SendButton({
       steady
     >
       <button
+        {...pressAttributes(track ?? label, blocked ? "greyed" : undefined)}
         type="button"
         aria-label={label}
         aria-disabled={blocked}

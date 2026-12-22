@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from "react-native";
-import { houseInputFrom, type House as HouseRead } from "@repo/hooks";
+import { houseCountsFrom, type House as HouseRead } from "@repo/hooks";
 import { foundingArrival } from "@repo/hooks/founding";
 import { FOUND_WORDS, JOIN_WORDS } from "@repo/validation";
 import { color, radius, size, space, text } from "../../theme";
@@ -30,7 +30,7 @@ export function MovingStep({
   school: string;
   logoUrl: string | null;
   /**
-   * The gable's chapter, as `chapters.name` will name it
+   * The mark's chapter, as `chapters.name` will name it
    * (`foundingMarkChapter`); `name` is the headings' own.
    */
   mark: { name: string; branding: Record<string, unknown> };
@@ -63,15 +63,16 @@ export function MovingStep({
       }
       house={(width, height) => (
         <House
-          input={house ? houseInputFrom(house, { seenAt: openedAt }) : null}
+          counts={house ? houseCountsFrom(house, { seenAt: openedAt }) : null}
           state={
             !house
-              ? "blueprint"
+              ? "empty"
               : arrival && arrival.arrivedIds.length > 0
                 ? "newFaces"
                 : "lit"
           }
-          width={width} height={height}
+          width={width}
+          height={height}
           chapter={{ ...mark, logoUrl }}
         />
       )}
@@ -97,6 +98,7 @@ export function MovingStep({
       panel={
         <>
           <Button
+            track="moving-step: open chapter"
             wide
             variant="main"
             label={FOUND_WORDS.openChapter(name)}

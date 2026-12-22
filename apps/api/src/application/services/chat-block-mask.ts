@@ -1,9 +1,9 @@
 import type {
-  BookmarkedMessage,
   ChatForwardedMessage,
   ChatMessage,
-  StoredBookmarkedMessage,
+  ReminderMessage,
 } from '#domain/entities/chat.entity';
+import type { StoredReminderMessage } from '#domain/repositories/chat-message-reminder.repository.interface';
 import type {
   MaskedPollMetadata,
   PollWithResults,
@@ -15,7 +15,7 @@ import type {
  *
  * **Module-level pure functions rather than methods on a service**, because
  * every read surface that serves message rows to a named viewer owes the same
- * guarantee: the timeline, pins, search, bookmarks, and any future digest or
+ * guarantee: the timeline, pins, search, reminders, and any future digest or
  * export (the full list is `chat-read-surface-ledger.spec.ts`). Two copies of a
  * masking rule is exactly the drift that leaves one surface honest and the
  * other leaking.
@@ -73,8 +73,7 @@ export function isFromBlockedSender(
 /**
  * Rebuild one message with every author-supplied field withheld.
  *
- * **An allowlist, not a denylist**, for the reason `redactBookmarkedMessage`
- * gives: a column added to `ChatMessage` later is withheld by default and has to
+ * **An allowlist, not a denylist**: a column added to `ChatMessage` later is withheld by default and has to
  * be let through deliberately, where a denylist would serve it to a blocker
  * automatically with nothing failing.
  *
@@ -160,14 +159,14 @@ function maskMessage(message: ChatMessage): MaskedChatMessage {
 }
 
 /**
- * The same rule over the bookmarks endpoint's **narrow projection**.
+ * The same rule over a reminder message's **narrow projection**.
  *
  * A separate function rather than a call to {@link maskBlockedMessages}, and
- * the reason is the projection itself. `BookmarkedMessage` is narrow as a
+ * the reason is the projection itself. `ReminderMessage` is narrow as a
  * disclosure control, not as a size optimization: serving the whole
  * `ChatMessage` there once shipped the `payload` of a deleted poll or event
  * card on an endpoint whose declared type says the message reads
- * `[message deleted]`. Routing bookmarks through the timeline's masker would
+ * `[message deleted]`. Routing reminders through the timeline's masker would
  * hand every row eleven extra fields and undo that, which is a worse leak than
  * the one being fixed.
  *
@@ -178,12 +177,12 @@ function maskMessage(message: ChatMessage): MaskedChatMessage {
  *
  * `sender_id` survives here as it does above — the blocker owns their own list
  * — and so does `is_deleted`, which is not author-controlled content and which
- * the panel needs to render the row at all.
+ * the reminder needs to say the message was deleted.
  */
-export function maskBlockedBookmarkMessage(
-  message: StoredBookmarkedMessage,
+export function maskBlockedReminderMessage(
+  message: StoredReminderMessage,
   blockedUserIds: ReadonlySet<string>,
-): BookmarkedMessage {
+): ReminderMessage {
   if (!isFromBlockedSender(message.sender_id, blockedUserIds)) {
     return {
       ...message,
@@ -208,7 +207,6 @@ export function maskBlockedBookmarkMessage(
     thread_root_id: message.thread_root_id,
     // What the blocked member put in front of the blocker, as above.
     forwarded_from: null,
-    has_gif: false,
     sender_blocked: true,
   };
 }
@@ -463,17 +461,16 @@ function withPinnerMasked(
 }
 
 /**
- * The same rule over the **poll routes' projection** (#2495): `GET /v1/polls`
- * and `GET /v1/polls/{messageId}` serve a poll's message reshaped with its
+ * The same rule over the **poll route's projection** (#2495):
+ * `GET /v1/polls/{messageId}` serves a poll's message reshaped with its
  * tallies, which {@link maskBlockedMessages} does not fit, for the reason
- * {@link maskBlockedBookmarkMessage} gives. What is shared is the same: the
+ * {@link maskBlockedReminderMessage} gives. What is shared is the same: the
  * sentinel, `isFromBlockedSender` (so an unlinked imported row is never masked), the
  * allowlist construction, and `sender_blocked` on every row.
  *
  * **Masked in place, not left out.** The tallies are chapter state, which a
  * block counts rather than hides (`spec/behavior/chat/README.md` § What a block
- * does and does not hide), and dropping the row would change the list's counts
- * and paging. So a masked poll keeps its ids, timing, expiry, every
+ * does and does not hide). So a masked poll keeps its ids, timing, expiry, every
  * `voteCount` and the caller's own `userVotes`, and loses the question, the
  * option text and `content`.
  */

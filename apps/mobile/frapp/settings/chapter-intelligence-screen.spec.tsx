@@ -15,7 +15,10 @@ const toast = vi.hoisted(() => vi.fn());
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@/frapp/ui/toast", () => ({ toast }));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),
 }));
@@ -116,9 +119,11 @@ describe("the phone's Chapter › Frapp Intelligence", () => {
       switchNamed("More time on tasks").props.onValueChange(false),
     );
     expect(state.update).toHaveBeenCalledWith({ nudges: false });
-    expect(toast).toHaveBeenCalledWith({
-      line: expect.stringMatching(/^Couldn't change the AI setting\. /),
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: expect.stringMatching(/^Couldn't change the AI setting\. /),
+      }),
+    );
   });
 
   it("holds channel messages until Questions and requests is on", async () => {

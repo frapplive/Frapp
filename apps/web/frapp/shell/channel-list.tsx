@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   useCallback,
   useEffect,
@@ -20,7 +21,6 @@ import {
   channelListFilterMenu,
   countsLookUnread,
   MANAGE_CHANNELS_PERMISSION,
-  foldSectionLabel,
   groupChannelsByCategory,
   landingChannelId,
   quietsPlainUnread,
@@ -61,10 +61,16 @@ import { IconButton } from "../ui/icon-button";
 import { ContextMenu, Menu, type MenuEntry } from "../ui/menu";
 import { scrollWithin } from "../ui/scroll-within";
 import { LinkButton } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
+import { EmptyLine, ErrorCard } from "../ui/states";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { useChannelRowMenus } from "./channel-menu";
+import {
+  CHANNEL_ROW_BASE_CLASS,
+  ChannelListSkeleton,
+} from "./channel-list-skeleton";
+import { HomeSections } from "./home-sections";
+import { ListHeading } from "./list-heading";
 import { useOpenChannel } from "./open-channel";
 import { listsThread, ThreadRows } from "./thread-rows";
 import { Count, UnreadDot } from "./count";
@@ -79,7 +85,11 @@ import {
  * and this says so, in today's words.
  */
 const SAVE_FAILED = {
-  onError: () => toast({ line: SIDEBAR_SAVE_FAILED_LINE }),
+  onError: (error: unknown) =>
+    errorToast({
+      line: failureLine(error, SIDEBAR_SAVE_FAILED_LINE),
+      track: "channel-list: sidebar save failed line",
+    }),
 };
 
 /** Each filter entry's glyph (the entries are `channelListFilterMenu`'s). */
@@ -101,18 +111,12 @@ export type ListedChannel = {
   can_post?: boolean;
 };
 
-const CHANNEL_ROW_BASE_CLASS =
-  "fr:flex fr:h-nav-row-dense fr:w-full fr:shrink-0 fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-control fr:border-0 fr:px-3 fr:text-left fr:text-body";
-
 /** A whole list per state: `cn` joins and never merges. */
 const CHANNEL_ROW_CLASSES = {
   current: "fr:bg-accent-subtle-bg fr:font-semibold fr:text-accent-text",
   unread: "fr:bg-transparent fr:font-bold fr:text-text fr:hover:bg-fill-hover",
   read: "fr:bg-transparent fr:font-regular fr:text-text-muted fr:hover:bg-fill-hover",
 } as const;
-
-const SECTION_BUTTON_CLASS =
-  "fr:mt-1.5 fr:flex fr:h-chip fr:w-full fr:shrink-0 fr:cursor-pointer fr:items-center fr:gap-1.5 fr:rounded-chip fr:border-0 fr:bg-transparent fr:pr-3 fr:pl-2.5 fr:text-left fr:text-small fr:font-semibold fr:text-text-muted fr:hover:text-text";
 
 /**
  * The channel list in the sidebar (R6Side, at four sizes): a chapter on day
@@ -129,7 +133,7 @@ const SECTION_BUTTON_CLASS =
  *
  * A row shows a count only where something addresses the member (a
  * mention), a dot where there is something new, and nothing where the
- * counts could not be read: unknown is never drawn as read (P5.9).
+ * counts could not be read: unknown is never drawn as read.
  *
  * Under a channel sit its active threads, as Discord's list draws them
  * (`ThreadRows`, #5277; Paul, 2026-12-17). A thread's replies never count
@@ -139,8 +143,11 @@ const SECTION_BUTTON_CLASS =
  * reads the server's counts.
  * Direct messages are not here; they are the Messages page.
  *
+ * Over the channels, in the same scroll, is what is on or next and what
+ * waits on the member (`HomeSections`, #8304, #8301).
+ *
  * Unread only, Hide muted and Fold all are under the filter symbol at the
- * right end of the line over the list, and a right click on the list's
+ * right end of the line over the channels, and a right click on the list's
  * empty space opens the same entries as a shortcut (no board draws where
  * they are turned on; #6670). The symbol wears the chapter's colour while a
  * filter is on. A right click on a channel opens that channel's own menu
@@ -151,17 +158,10 @@ const SECTION_BUTTON_CLASS =
 export function ChannelList({
   openChannelId,
   onOpen,
-  rule = true,
 }: {
   /** The channel on screen, when chat is. */
   openChannelId: string | null;
   onOpen: (channelId: string) => void;
-  /**
-   * Draw the line that parts the list from the pages above it, with the
-   * filter symbol at its end. Off where the list opens on its own (the
-   * rail's popover), which keeps the symbol alone at the right.
-   */
-  rule?: boolean;
 }) {
   const channelsQuery = useChannels();
   const categoriesQuery = useCategories();
@@ -281,6 +281,7 @@ export function ChannelList({
       ? entry
       : {
           label: entry.label,
+          track: `Channel filter: ${entry.kind}`,
           icon: FILTER_ICON[entry.kind],
           checked: entry.checked,
           onSelect: entry.onSelect,
@@ -289,11 +290,7 @@ export function ChannelList({
   const filtersOn = filterMenu.filtersOn;
   const head = (
     <div className="fr:flex fr:shrink-0 fr:items-center fr:gap-1 fr:pl-1">
-      {rule ? (
-        <span aria-hidden="true" className="fr:h-px fr:flex-1 fr:bg-line" />
-      ) : (
-        <span className="fr:flex-1" />
-      )}
+      <span aria-hidden="true" className="fr:h-px fr:flex-1 fr:bg-line" />
       {canCreate ? (
         <IconButton
           size="small"
@@ -329,12 +326,7 @@ export function ChannelList({
         className="fr:mx-1 fr:mt-2"
       />
     ) : (
-      <Skeleton label={CHANNEL_LIST_WORDS.loading} className="fr:px-3 fr:pt-3">
-        <SkeletonLine width="short" size="meta" />
-        <SkeletonLine width="long" />
-        <SkeletonLine width="medium" />
-        <SkeletonLine width="long" />
-      </Skeleton>
+      <ChannelListSkeleton />
     );
     return (
       <>
@@ -354,6 +346,7 @@ export function ChannelList({
       >
         {UNREAD_ONLY_LABEL}
         <LinkButton
+          track="channel-list: show all label"
           size="meta"
           onClick={() => setFilter.mutate({ unread_only: false })}
         >
@@ -365,30 +358,19 @@ export function ChannelList({
   for (const section of arranged.sections) {
     // Unread only is one flat list: its headings would be all it kept.
     if (!preferences.filters.unreadOnly) {
-      const Chevron = section.collapsed ? S.open : S.expand;
       const headingMenu = menus.sectionEntriesFor(section.key);
       const heading = (
-        <button
+        <ListHeading
           key={`section-${section.key}`}
-          type="button"
-          aria-expanded={!section.collapsed}
-          aria-label={foldSectionLabel(section.label, section.collapsed)}
+          title={section.label}
+          collapsed={section.collapsed}
           onClick={() =>
             setCollapsed.mutate({
               sectionKey: section.key,
               collapsed: !section.collapsed,
             })
           }
-          className={cn(SECTION_BUTTON_CLASS, FOCUS_CLASS)}
-        >
-          <Chevron
-            aria-hidden="true"
-            className="fr:size-icon-small fr:shrink-0"
-          />
-          <span aria-hidden="true" className="fr:truncate">
-            <EmojiText text={section.label} />
-          </span>
-        </button>
+        />
       );
       // A category's heading offers New channel there to whoever may make
       // one; any other heading keeps the list's filters on a right click.
@@ -440,6 +422,7 @@ export function ChannelList({
               onClick={() => onOpen(channel.id)}
               className={cn(
                 CHANNEL_ROW_BASE_CLASS,
+                "fr:cursor-pointer",
                 CHANNEL_ROW_CLASSES[state],
                 FOCUS_CLASS,
               )}
@@ -477,9 +460,10 @@ export function ChannelList({
 
   return (
     <>
-      {head}
       {menus.dialogs}
       <ChannelScroller menu={listMenu} label={CHANNEL_LIST_WORDS.list}>
+        <HomeSections />
+        {head}
         {rows}
         {drag.live}
         {listed.length === 0 ? (

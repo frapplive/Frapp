@@ -57,7 +57,7 @@ export const OUTSIDE_TIERS_FALLBACK_LABEL = "Everyone else";
  *
  * Grouped by tier rather than by presence because tiers are known with the
  * first read: a list that regroups into Online and Offline once presence
- * arrives moves every name (`principles.md` P4.4). An offline member keeps
+ * arrives moves every name. An offline member keeps
  * their place; presence changes a dot, never a row's place.
  *
  * Grouped by tier rather than by each member's role because a chapter's
@@ -141,7 +141,7 @@ export function channelMemberTitle(
 /**
  * Past this many readers the list gets a search field. A DM or a small
  * committee channel fits on screen and needs no box; #general in a 66-member
- * chapter does not (principles.md P5.2).
+ * chapter does not.
  */
 export const MEMBER_SEARCH_THRESHOLD = 12;
 

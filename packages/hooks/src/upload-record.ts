@@ -1,0 +1,52 @@
+import { codeOf, responseStatusOf, statusOf } from "@repo/api-sdk";
+import { deadFetchMessage } from "@repo/observability";
+import { captureUiEvent } from "@repo/observability/identified-posthog";
+
+/** What a signed link's PUT failed with, recorded as it failed. */
+const putFailures = new WeakSet<object>();
+
+/**
+ * Records one file that didn't upload (`upload-failed`, #8706), where its
+ * upload settles: once per file, though the files of one pick share the error
+ * of the one request that asked for their links. On 2026-12-22 five photo
+ * picks failed before any request went out, and PostHog held only that photos
+ * were picked.
+ *
+ * An upload its member stopped is not a failure. The error's message is never
+ * sent: a platform's can hold a file's path.
+ */
+export function recordUploadFailure(error: unknown): void {
+  // An abort on a phone can carry no reason at all.
+  if (typeof error !== "object" || error === null) return;
+  const { name, failure } = error as { name?: unknown; failure?: unknown };
+  if (name === "AbortError" || putFailures.has(error)) return;
+  const status = statusOf(error) ?? responseStatusOf(error);
+  // `ResumableUploadError` says which way a video's upload failed.
+  const reason = typeof failure === "string" ? failure : undefined;
+  captureUiEvent("upload-failed", {
+    kind: uploadFailureKind(error, status, reason),
+    status: status ?? "none",
+    code: codeOf(error) ?? reason ?? (typeof name === "string" ? name : null),
+  });
+}
+
+/**
+ * Records a failed PUT to a signed link, which every web upload makes. Each
+ * PUT fails with an error of its own, so a surface that also records where its
+ * upload settles doesn't record it again.
+ */
+export function recordPutFailure(error: unknown): void {
+  recordUploadFailure(error);
+  if (typeof error === "object" && error !== null) putFailures.add(error);
+}
+
+function uploadFailureKind(
+  error: object,
+  status: number | undefined,
+  reason: string | undefined,
+): "network" | "refused" | "error" {
+  if (reason === "network" || deadFetchMessage(error) !== undefined) {
+    return "network";
+  }
+  return status !== undefined || reason !== undefined ? "refused" : "error";
+}

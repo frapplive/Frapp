@@ -4,6 +4,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   deriveDisplayStatus,
+  invalidateTask,
   readAllTaskPages,
   TASK_PAGE_SIZE,
   taskKeys,
@@ -11,6 +12,7 @@ import {
   subtaskProgress,
   taskPhotoReadLink,
   useDeleteSubtask,
+  useOwnOpenTasks,
   useRejectTask,
   useRemoveFromTaskGroup,
   useRemoveStepWithUndo,
@@ -125,13 +127,29 @@ describe("deriveDisplayStatus", () => {
     // Only TODO and IN_PROGRESS derive; the others pass through untouched.
     ["COMPLETED", "2026-08-16", "2026-08-17", "COMPLETED"],
     ["OVERDUE", "2026-08-16", "2026-08-17", "OVERDUE"],
-  ] as const)("%s due %s on %s → %s", (stored, dueDate, today, expected) => {
-    expect(deriveDisplayStatus(stored, dueDate, today)).toBe(expected);
+  ] as const)("%s due %s on %s → %s", (stored, due_date, today, expected) => {
+    // 9:30 PM on the device: already tomorrow in UTC west of Greenwich (#8008).
+    expect(
+      deriveDisplayStatus(stored, { due_date }, new Date(`${today}T21:30:00`)),
+    ).toBe(expected);
+  });
+
+  it("reads a task due at a time by that moment, whatever the day (#4003)", () => {
+    const due = {
+      due_date: "2026-08-17",
+      due_at: new Date("2026-08-17T17:00:00").toISOString(),
+    };
+    expect(
+      deriveDisplayStatus("TODO", due, new Date("2026-08-17T16:59:00")),
+    ).toBe("TODO");
+    expect(
+      deriveDisplayStatus("TODO", due, new Date("2026-08-17T17:01:00")),
+    ).toBe("OVERDUE");
   });
 
   it("passes through when the due date is missing or blank", () => {
-    expect(deriveDisplayStatus("TODO", undefined, "2026-08-17")).toBe("TODO");
-    expect(deriveDisplayStatus("TODO", "", "2026-08-17")).toBe("TODO");
+    expect(deriveDisplayStatus("TODO", undefined)).toBe("TODO");
+    expect(deriveDisplayStatus("TODO", { due_date: "" })).toBe("TODO");
   });
 });
 
@@ -881,6 +899,102 @@ describe("readAllTaskPages", () => {
       .mockResolvedValueOnce({ data: undefined, error: failure });
 
     await expect(readAllTaskPages({ GET } as never)).rejects.toBe(failure);
+  });
+
+  it("sends scope on every page, cursor pages included (#8448)", async () => {
+    const pages = [
+      Array.from({ length: TASK_PAGE_SIZE }, (_, i) => row(i)),
+      [row(TASK_PAGE_SIZE)],
+    ];
+    const GET = vi.fn();
+    for (const page of pages) {
+      GET.mockResolvedValueOnce({ data: page, error: undefined });
+    }
+
+    const rows = await readAllTaskPages({ GET } as never, undefined, {
+      scope: "mine_open",
+    });
+
+    expect(rows).toHaveLength(TASK_PAGE_SIZE + 1);
+    expect(GET).toHaveBeenCalledTimes(2);
+    expect(GET).toHaveBeenNthCalledWith(1, "/v1/tasks", {
+      params: { query: { scope: "mine_open", limit: TASK_PAGE_SIZE } },
+    });
+    expect(GET).toHaveBeenNthCalledWith(2, "/v1/tasks", {
+      params: {
+        query: {
+          scope: "mine_open",
+          limit: TASK_PAGE_SIZE,
+          before: "2026-01-01T00:00:00.123456+00:00",
+          before_id: `task-${TASK_PAGE_SIZE - 1}`,
+        },
+      },
+    });
+  });
+});
+
+describe("useOwnOpenTasks (#8448)", () => {
+  const ownOpenKey = taskKeys.ownOpen(CHAPTER);
+
+  it("reads GET /v1/tasks with scope=mine_open and refetches on invalidateTask", async () => {
+    const GET = vi.fn().mockResolvedValue({
+      data: [{ id: TASK, created_at: "2026-01-01T00:00:00.000Z" }],
+      error: undefined,
+    });
+    const queryClient = createTestQueryClient();
+
+    const { result } = renderHook(() => useOwnOpenTasks(), {
+      wrapper: createWrapper({ GET }, queryClient),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(GET).toHaveBeenCalledTimes(1);
+    expect(GET).toHaveBeenCalledWith(
+      "/v1/tasks",
+      expect.objectContaining({
+        params: { query: { scope: "mine_open", limit: TASK_PAGE_SIZE } },
+      }),
+    );
+
+    await act(async () => {
+      invalidateTask(queryClient, CHAPTER, TASK);
+    });
+    await waitFor(() => expect(GET).toHaveBeenCalledTimes(2));
+  });
+
+  it("applies and reverts optimistic status patches on both the full list and own-open list", async () => {
+    const queryClient = createTestQueryClient();
+    const row = seedTask(queryClient, { stored_status: "TODO" });
+    queryClient.setQueryData(ownOpenKey, [{ ...row }]);
+
+    const patch = deferredCalls();
+    const { result } = renderHook(() => useUpdateTaskStatus(), {
+      wrapper: createWrapper({ PATCH: patch.fn }, queryClient),
+    });
+
+    act(() => {
+      result.current.mutate({ id: TASK, body: { status: "COMPLETED" } });
+    });
+
+    await waitFor(() =>
+      expect(cachedListRow(queryClient).status).toBe("COMPLETED"),
+    );
+    const ownOpenAfterPatch = (
+      queryClient.getQueryData(ownOpenKey) as Record<string, unknown>[]
+    ).find((item) => item.id === TASK)!;
+    expect(ownOpenAfterPatch.status).toBe("COMPLETED");
+    expect(ownOpenAfterPatch.stored_status).toBe("COMPLETED");
+
+    await act(async () => {
+      await patch.fail(0);
+    });
+
+    await waitFor(() => expect(cachedListRow(queryClient).status).toBe("TODO"));
+    const ownOpenAfterRevert = (
+      queryClient.getQueryData(ownOpenKey) as Record<string, unknown>[]
+    ).find((item) => item.id === TASK)!;
+    expect(ownOpenAfterRevert.status).toBe("TODO");
+    expect(ownOpenAfterRevert.stored_status).toBe("TODO");
   });
 });
 

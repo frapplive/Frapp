@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import type { TextInput } from "react-native";
+import { Platform, type TextInput } from "react-native";
 import {
   useNowDate,
   useRecordMentionOptions,
@@ -14,6 +14,7 @@ import {
   draftWithTaskPick,
   mentionPickerRows,
   mentionPicksIn,
+  pickedMentionSpans,
   NO_DRAFT_PICKS,
   recordPickLabel,
   rolePickFor,
@@ -23,6 +24,8 @@ import {
   withRecordPicksApplied,
   withRolePick,
   type DraftPicks,
+  type MentionPick,
+  type MentionRolePick,
   type MentionCandidate,
   type MentionPickerRow,
   type RecordMentionPick,
@@ -122,6 +125,25 @@ export const mentionRowKey = (row: MentionRow) =>
 
 type Selection = { nativeEvent: { selection: { start: number; end: number } } };
 
+/** What an edit's picks start from: what the message already holds. */
+function editSeed(
+  edit:
+    | {
+        links: readonly RecordMentionPick[];
+        people?: readonly MentionPick[];
+        roles?: readonly MentionRolePick[];
+      }
+    | null
+    | undefined,
+): DraftPicks {
+  return {
+    ...NO_DRAFT_PICKS,
+    people: [...(edit?.people ?? [])],
+    links: [...(edit?.links ?? [])],
+    ...(edit?.roles?.length ? { roles: [...edit.roles] } : {}),
+  };
+}
+
 /**
  * The lists' state, read off the field's text and where its caret is.
  * `text` is what the field shows; `write` puts new text in it (the field's
@@ -157,7 +179,14 @@ export function useMentionList({
    * link (`recordTokensAsLabels`), and end with it. The draft's wait
    * untouched underneath.
    */
-  edit?: { key: string; links: readonly RecordMentionPick[] } | null;
+  edit?: {
+    key: string;
+    links: readonly RecordMentionPick[];
+    /** The people the message already picked, so they draw as chips and stay picked. */
+    people?: readonly MentionPick[];
+    /** The roles it already picked, likewise (`editMentionPicks`). */
+    roles?: readonly MentionRolePick[];
+  } | null;
 }) {
   const linksOn = useRecordMentionsOn().any;
   const now = useNowDate();
@@ -178,7 +207,7 @@ export function useMentionList({
   if (edit && editHeld?.key !== edit.key) {
     setEditHeld({
       key: edit.key,
-      picks: { ...NO_DRAFT_PICKS, links: [...edit.links] },
+      picks: editSeed(edit),
     });
   } else if (!edit && editHeld) {
     setEditHeld(null);
@@ -186,10 +215,7 @@ export function useMentionList({
   const keeper =
     editKey !== null
       ? {
-          picks:
-            editHeld?.key === editKey
-              ? editHeld.picks
-              : { ...NO_DRAFT_PICKS, links: [...(edit?.links ?? [])] },
+          picks: editHeld?.key === editKey ? editHeld.picks : editSeed(edit),
           change: (change: (was: DraftPicks) => DraftPicks) =>
             setEditHeld((was) =>
               was && was.key === editKey
@@ -213,6 +239,20 @@ export function useMentionList({
     if (target === null || target > text.length) return;
     pendingCaret.current = null;
     field.current?.setSelection?.(target, target);
+    if (Platform.OS !== "android") return;
+    // Android runs a field's commands before the words its runs carry reach
+    // it, so while a chip is drawn the caret above lands in the old words:
+    // set it again once they have (#8369). A keystroke first cancels it.
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() =>
+        field.current?.setSelection?.(target, target),
+      );
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
   }, [field, text]);
 
   // No selection event yet (a restored draft) reads as a caret at the end.
@@ -220,7 +260,10 @@ export function useMentionList({
   const typing = focused && typedText === text;
   const active =
     typing && mentions
-      ? activeMentionQuery(text, at, mentions.spacedNames)
+      ? activeMentionQuery(text, at, mentions.spacedNames, [
+          ...keeper.picks.people.map((pick) => pick.label),
+          ...(keeper.picks.roles ?? []).map((pick) => pick.label),
+        ])
       : null;
   // A `+` list only while no `@` one is open, so the two never both open.
   const taskActive =
@@ -243,6 +286,19 @@ export function useMentionList({
       : taskActive
         ? linkOptions
         : [];
+
+  /** Whether picking `row` would change the words, not just the caret. */
+  const changesWords = (row: MentionRow) => {
+    if (isRecordRow(row)) {
+      if (!taskActive) return false;
+      const record = recordOf(row);
+      const label = recordPickLabel(record.name, row.kind);
+      return draftWithTaskPick(text, taskActive, { label }).text !== text;
+    }
+    return (
+      !!active && draftWithMentionPick(text, active, row.label).text !== text
+    );
+  };
 
   const pick = (row: MentionRow) => {
     let next: { text: string; caret: number };
@@ -295,12 +351,25 @@ export function useMentionList({
     write(next.text);
   };
 
+  const top = (active ?? taskActive)?.query ? rows[0] : undefined;
+  const returnPicks = top && changesWords(top) ? top : null;
+
   return {
     open: rows.length > 0,
     rows,
     pick,
     /** The picks `content` still writes, for its send (`mentionPicksIn`). */
     picksFor: (content: string) => mentionPicksIn(content, keeper.picks.people),
+    /**
+     * Where each pick `content` still writes stands, so the field draws it as
+     * the chip the message will (`pickedMentionSpans`).
+     */
+    chipsIn: (content: string) =>
+      pickedMentionSpans(
+        content,
+        keeper.picks.people,
+        keeper.picks.roles ?? [],
+      ),
     /** The role picks `content` still writes, for its send (`rolePicksIn`). */
     rolePicksFor: (content: string) =>
       rolePicksIn(content, keeper.picks.roles ?? []),
@@ -331,6 +400,15 @@ export function useMentionList({
       onChangeText: (next: string) => {
         setTypedText(next);
         write(next);
+      },
+      // Return while the list is open picks its top row, as Enter does on
+      // web, and never reaches the field as a new line (a new line written
+      // first and taken back stays in the field's height). Not on a bare `@`
+      // or `+`, where nothing names a row yet, nor on a handle already
+      // written whole, where the pick would change nothing.
+      submitBehavior: returnPicks ? ("submit" as const) : ("newline" as const),
+      onSubmitEditing: () => {
+        if (returnPicks) pick(returnPicks);
       },
       onSelectionChange: (event: Selection) => {
         const { start, end } = event.nativeEvent.selection;

@@ -20,11 +20,11 @@ type FilterButtonProps = {
 };
 
 /**
- * The one Filter button (rulebook § 9): it opens the page's filters in a
+ * The one Filter button: it opens the page's filters in a
  * sheet, where web opens a popover. With filters on it wears the chapter's
- * colour and says how many, so nobody has to remember what they picked
- * (P4.6). The sheet has no Apply: each filter takes effect as it is set,
- * and Done closes it.
+ * colour and says how many, so nobody has to remember what they picked. The
+ * sheet has no Apply: each filter takes effect as it is set, and Done closes
+ * it.
  */
 export function FilterButton({
   count = 0,
@@ -41,6 +41,7 @@ export function FilterButton({
           surface="glass"
           symbol="filter"
           label={filterButtonLabel(count)}
+          track="Filter"
           tone={on ? "on" : "plain"}
           held={open}
           onPress={() => setOpen(true)}
@@ -56,7 +57,12 @@ export function FilterButton({
           onPress={() => setOpen(true)}
         />
       )}
-      <Sheet open={open} onClose={() => setOpen(false)} title={title}>
+      <Sheet
+        track="filter-button: title"
+        open={open}
+        onClose={() => setOpen(false)}
+        title={title}
+      >
         <View style={styles.filters}>{children}</View>
       </Sheet>
     </>

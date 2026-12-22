@@ -16,6 +16,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { GoogleDriveLinkFilingService } from '../../application/services/google-drive/google-drive-link-filing.service';
 import { GoogleDriveLinkService } from '../../application/services/google-drive/google-drive-link.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
@@ -30,6 +31,8 @@ import {
 import { SystemPermissions } from '#domain/constants/permissions';
 import {
   AddGoogleDriveLinkDto,
+  GoogleDriveLinkFilingDto,
+  GoogleDriveLinkFilingRequestDto,
   GoogleDriveLinkInfoDto,
 } from '../dtos/google-drive.dto';
 import { ChapterDocumentDto } from '../dtos/chapter-document.dto';
@@ -51,7 +54,10 @@ import { ChapterDocumentDto } from '../dtos/chapter-document.dto';
 @RequireModule('documents')
 @Controller('google-drive-links')
 export class GoogleDriveLinkController {
-  constructor(private readonly links: GoogleDriveLinkService) {}
+  constructor(
+    private readonly links: GoogleDriveLinkService,
+    private readonly filing: GoogleDriveLinkFilingService,
+  ) {}
 
   @Get()
   @ApiOperation({
@@ -79,6 +85,22 @@ export class GoogleDriveLinkController {
     @Body() body: AddGoogleDriveLinkDto,
   ): Promise<ChapterDocumentDto> {
     return this.links.add(chapterId, userId, body);
+  }
+
+  /** A read: a link and its title belong in a body, not in a logged address. */
+  @Post('filing')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Where the caller could file a Google Drive link found in an answer, and which folder to start on. Changes nothing.',
+  })
+  @ApiOkResponse({ type: GoogleDriveLinkFilingDto })
+  filingOf(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Body() body: GoogleDriveLinkFilingRequestDto,
+  ): Promise<GoogleDriveLinkFilingDto> {
+    return this.filing.filingOf(chapterId, userId, body);
   }
 
   @Post(':documentId/sync')

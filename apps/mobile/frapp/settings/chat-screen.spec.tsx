@@ -60,6 +60,8 @@ vi.mock("@repo/hooks", async () => {
     useMemberDisplayNames: () => ({
       nameFor: (id: string) =>
         ({ u1: "Devin Okafor", u2: "Sam Whitlock" })[id] ?? null,
+      avatarFor: (id: string) => (id === "u1" ? "https://x.test/u1.png" : null),
+      avatarTintFor: () => null,
     }),
   };
 });
@@ -69,10 +71,13 @@ vi.mock("@tanstack/react-query", async (importOriginal) => ({
   useQueryClient: () => ({}),
 }));
 // `use-frapp-client` is a .tsx module the package's `./*` export doesn't map.
-vi.mock("../../../../packages/hooks/src/use-frapp-client", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  useFrappClient: () => ({}),
-}));
+vi.mock(
+  "../../../../packages/hooks/src/use-frapp-client",
+  async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    useFrappClient: () => ({}),
+  }),
+);
 vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat-safety")>()),
   useUnblockMember: () => ({ mutateAsync: state.unblock, isPending: false }),
@@ -182,6 +187,19 @@ describe("the phone's Chat settings", () => {
     expect(state.unblock).not.toHaveBeenCalled();
     await press("Unblock");
     expect(state.unblock).toHaveBeenCalledWith("u2");
+  });
+
+  it("leads each blocked member's row with their face", async () => {
+    await draw(<BlockedMembersScreen />);
+    const faces = tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "View" &&
+        node.props.accessibilityRole === "image",
+    );
+    expect(faces.map((face) => face.props.accessibilityLabel)).toEqual([
+      "Devin Okafor",
+      "Sam Whitlock",
+    ]);
   });
 
   it("says so with nobody blocked", async () => {

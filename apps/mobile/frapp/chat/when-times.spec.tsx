@@ -172,7 +172,7 @@ describe("a day and time of your own to send at", () => {
     expect(screenText(tree!)).not.toContain(SCHEDULE_COPY.scheduleMessage);
   });
 
-  it("stays open when the schedule is refused, and says why inside itself", async () => {
+  it("stays open when the schedule is refused, leaving why to whoever schedules", async () => {
     const onPick = vi.fn(async () => {
       throw new Error(SCHEDULE_COPY.offline);
     });
@@ -180,16 +180,7 @@ describe("a day and time of your own to send at", () => {
     await act(async () => pressable(SCHEDULE_COPY.schedule).props.onPress());
     expect(onPick).toHaveBeenCalledOnce();
     expect(tree!.root.findAllByType(DateField)).toHaveLength(1);
-    expect(alertLine()).toBe(SCHEDULE_COPY.offline);
-  });
-
-  it("says it couldn't schedule when the refusal gives no reason", async () => {
-    const onPick = vi.fn(async () => {
-      throw new Error("");
-    });
-    await draw("pick", onPick);
-    await act(async () => pressable(SCHEDULE_COPY.schedule).props.onPress());
-    expect(alertLine()).toBe(SCHEDULE_COPY.failed);
+    expect(alertLine()).toBeUndefined();
   });
 
   it("holds Schedule for a time that has passed, and says why", async () => {
@@ -218,9 +209,9 @@ describe("a day and time of your own to send at", () => {
     expect(tree!.root.findAllByType(TimeField)).toHaveLength(1);
   });
 
-  it("closes from the dim, with no Cancel of its own", async () => {
+  it("closes from the dim and from the sheet's Cancel", async () => {
     await draw("pick", vi.fn());
-    expect(screenText(tree!)).not.toContain(SCHEDULE_COPY.cancel);
+    expect(screenText(tree!)).toContain(CONTROL_WORDS.cancel);
     await act(async () => pressable(CONTROL_WORDS.close).props.onPress());
     expect(screenText(tree!)).not.toContain(SCHEDULE_COPY.scheduleMessage);
   });
@@ -256,6 +247,7 @@ describe("a day and time of your own to be reminded at", () => {
     await remind("pick", onPick);
     const text = screenText(tree!).split("\n");
     expect(text[0]).toBe(REMINDER_WORDS.title);
+    expect(text[1]).toBe(CONTROL_WORDS.cancel);
     expect(text).toEqual(
       expect.arrayContaining([
         REMINDER_WORDS.day,

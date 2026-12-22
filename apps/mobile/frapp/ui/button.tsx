@@ -14,17 +14,13 @@ import { BrandMark } from "./brand-marks";
 import type { ControlSize } from "./control-size";
 import { Glass } from "./glass";
 import { holdHoverWord, useHoverWord } from "./hover-word";
+import { pressState, pressTag } from "./press-name";
 import { useAccent } from "./provider";
 import { Symbol, type SymbolName } from "./symbol";
 import { touchReach } from "./touch";
 
 type ButtonVariant =
-  | "main"
-  | "quiet"
-  | "danger"
-  | "quietOn"
-  | "quietDanger"
-  | "plain";
+  "main" | "quiet" | "danger" | "quietOn" | "quietDanger" | "plain";
 
 export type ButtonProps = {
   /** The words: a verb and its thing ("Mark done", "New event"). */
@@ -61,9 +57,15 @@ export type ButtonProps = {
   /** What a screen reader hears, when it is more than the words. */
   accessibilityLabel?: string;
   /**
+   * The name its presses are recorded under (#8313), when the label is built
+   * at runtime and could carry a member's name or a title. Fixed wording
+   * needs none: the label is the name (`press-name.ts`).
+   */
+  track?: string;
+  /**
    * Why the action can't be done yet ("Add the link first"). The button is
-   * greyed and stays pressable: a press says the reason instead of acting
-   * (principle 13). `null` or absent: it can be done.
+   * greyed and stays pressable: a press says the reason instead of acting.
+   * `null` or absent: it can be done.
    */
   unmet?: string | null;
   /** A request is in flight: dimmed in place, and a press does nothing. */
@@ -71,7 +73,7 @@ export type ButtonProps = {
   /**
    * Fills its column. Only for a single-column sign-in's stacked ways in,
    * as the picked join boards draw them (`M-Join`, `N-InviteStates`) and
-   * web's join does: the one exception to sized buttons (principle 12).
+   * web's join does: the one exception to sized buttons.
    */
   wide?: boolean;
 };
@@ -90,13 +92,12 @@ const FILLED: Record<ButtonVariant, boolean> = {
 };
 
 /**
- * A button, sized to its words, never stretched (principle 12). A press on
+ * A button, sized to its words, never stretched. A press on
  * the main action, or on the danger button that confirms, is a commit, and
  * is felt.
  *
  * Held back (greyed until its requirement is met, or dimmed while its work
- * is in flight) it changes colour, as web's does, never its size or place
- * (principle 14).
+ * is in flight) it changes colour, as web's does, never its size or place.
  */
 export function Button({
   label,
@@ -107,6 +108,7 @@ export function Button({
   brand,
   count,
   accessibilityLabel,
+  track,
   unmet = null,
   pending = false,
   wide = false,
@@ -129,13 +131,13 @@ export function Button({
       ? color.text
       : variant === "plain"
         ? color.textMuted
-      : variant === "quietDanger"
-        ? color.bad
-        : variant === "quietOn"
-          ? accent.text
-          : variant === "danger"
-            ? color.onBad
-            : color.onMainButton;
+        : variant === "quietDanger"
+          ? color.bad
+          : variant === "quietOn"
+            ? accent.text
+            : variant === "danger"
+              ? color.onBad
+              : color.onMainButton;
 
   const press = (event: GestureResponderEvent) => {
     if (pending) return;
@@ -161,6 +163,7 @@ export function Button({
       style={[styles.wrap, wide && styles.wide]}
     >
       <Pressable
+        {...pressTag(track ?? label, pressState(greyed, pending))}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? label}
         accessibilityHint={unmet ?? undefined}
@@ -215,7 +218,7 @@ export function Button({
 }
 
 /**
- * The one create control (P8.2): the white main button, worded "New
+ * The one create control: the white main button, worded "New
  * <thing>", the same on every page and on both apps. A page whose main
  * action isn't "New" uses a main `Button` that names the thing.
  */
@@ -226,7 +229,15 @@ export function NewButton({
   /** What it makes, in lower case: "event", "task", "folder". */
   thing: string;
 }) {
-  return <Button variant="main" label={newThingLabel(thing)} {...props} />;
+  // Its name is fixed wording whenever `thing` is (the coverage spec checks).
+  return (
+    <Button
+      variant="main"
+      label={newThingLabel(thing)}
+      {...props}
+      track={props.track ?? newThingLabel(thing)}
+    />
+  );
 }
 
 type IconButtonProps = {
@@ -235,6 +246,8 @@ type IconButtonProps = {
   label: string;
   /** What follows the press, when the label alone doesn't say: Dismiss's "It returns…". */
   hint?: string;
+  /** Its recorded name when the label is built at runtime (see `Button`'s). */
+  track?: string;
   /** Takes the press, so a More button can open its menu where it was pressed. */
   onPress: (event: GestureResponderEvent) => void;
   /**
@@ -242,9 +255,10 @@ type IconButtonProps = {
    * bar's plus. `plain` sits on a pane or inside a bar. `inGlass` sits
    * inside a piece of glass that is already there (a floating header's
    * round glass, #7834): no glass of its own, so glass never sits on glass, and
-   * the full text colour a glass button has.
+   * the full text colour a glass button has. `edged` has a round edge: the
+   * one thing a row does in place (a due reminder's tick, #8301).
    */
-  surface?: "glass" | "plain" | "inGlass";
+  surface?: "glass" | "plain" | "inGlass" | "edged";
   /** `on`: its thing is on, so it wears the chapter's colour. */
   tone?: "plain" | "on";
   /** Its menu or panel is open. */
@@ -262,11 +276,12 @@ type IconButtonProps = {
   size?: Extract<ControlSize, "base" | "large"> | "bar";
 };
 
-/** A round button that is only a symbol everyone reads the same (principle 18). */
+/** A round button that is only a symbol everyone reads the same. */
 export function IconButton({
   symbol,
   label,
   hint,
+  track,
   onPress,
   surface = "plain",
   tone = "plain",
@@ -292,6 +307,7 @@ export function IconButton({
         : color.textMuted;
   const face = (
     <Pressable
+      {...pressTag(track ?? label)}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={hint}
@@ -304,6 +320,7 @@ export function IconButton({
       style={({ pressed }) => [
         shape,
         styles.iconCentre,
+        surface === "edged" && styles.iconEdged,
         (pressed || held || busy) && styles.iconHeld,
       ]}
     >
@@ -351,6 +368,11 @@ const styles = StyleSheet.create({
   iconBar: {
     width: size.floatingBar,
     height: size.floatingBar,
+    borderRadius: radius.full,
+  },
+  iconEdged: {
+    borderWidth: 1,
+    borderColor: color.controlEdge,
     borderRadius: radius.full,
   },
   iconCentre: { alignItems: "center", justifyContent: "center" },

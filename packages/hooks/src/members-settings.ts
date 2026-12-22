@@ -35,6 +35,7 @@ import {
   usePendingConfigKeys,
 } from "./use-org-config";
 import { useRoles } from "./use-roles";
+import type { Tell } from "./use-failure-line";
 
 /**
  * Settings › Chapter › Members and invites (cutover 3F6, #7448;
@@ -63,8 +64,8 @@ export const MEMBERS_PAGE_WORDS = {
   /** The join link's one line in its control, under the switch. */
   joinLinkLine:
     "Anyone with the link joins for 7 days. Turning it off stops every join link you can see.",
-  /** One live link, by its role: "As New Member · Works until Friday, December 18". */
-  joinLinkRow: (role: string, until: string) => `As ${role} · ${until}`,
+  /** One live link, by its role: "As New Member", over when it stops working. */
+  joinLinkRow: (role: string) => `As ${role}`,
   /** The caller can invite into no role, so no link can be made. */
   joinLinkNoRole: "Your role can't make a join link.",
   joinLinkOnFailed: "Couldn't turn the join link on",
@@ -72,8 +73,6 @@ export const MEMBERS_PAGE_WORDS = {
   joinLinkLoadFailed: "Couldn't load the join link",
   done: "Done",
   copyLink: "Copy link",
-  linkCopied: "Link copied",
-  copyLinkFailed: "Couldn't copy the link",
   defaultRole: "Role for new invites",
   noDefaultRole: PEOPLE_SETTINGS_COPY.noDefaultInviteRole,
   /** The configured role is no longer one of the chapter's. */
@@ -264,7 +263,7 @@ export function useDefaultInviteRole(
  * rather than racing it; a failure drops the queue and puts the saved order
  * back. Web's and the phone's Member fields both read it.
  */
-export function useMemberFieldOrder(onFailed: () => void) {
+export function useMemberFieldOrder(onFailed: (error: unknown) => void) {
   const read = useCustomFields();
   const update = useUpdateCustomField();
   const [pending, setPending] = useState<ChapterCustomField[] | null>(null);
@@ -297,9 +296,9 @@ export function useMemberFieldOrder(onFailed: () => void) {
           sorts.set(patch.id, patch.sort);
         }
       }
-    } catch {
+    } catch (error) {
       wanted.current = null;
-      onFailed();
+      onFailed(error);
     } finally {
       saving.current = false;
       setPending(null);
@@ -323,7 +322,7 @@ export function useMemberFieldOrder(onFailed: () => void) {
  */
 export function usePledgeClassOrder(
   options: { enabled: boolean },
-  onFailed: () => void,
+  onFailed: (error: unknown) => void,
 ) {
   const read = usePledgeClasses({ enabled: options.enabled });
   const reorder = useReorderPledgeClasses();
@@ -343,9 +342,9 @@ export function usePledgeClassOrder(
         wanted.current = null;
         await reorder.mutateAsync(ids);
       }
-    } catch {
+    } catch (error) {
       wanted.current = null;
-      onFailed();
+      onFailed(error);
     } finally {
       saving.current = false;
       setPending(null);
@@ -370,7 +369,7 @@ export function useNicknamesSetting({
   tell,
 }: {
   enabled: boolean;
-  tell: (line: string) => void;
+  tell: Tell;
 }) {
   const config = useOrgConfig({ enabled });
   const patch = usePatchOrgConfig();
@@ -400,6 +399,7 @@ export function useNicknamesSetting({
           on
             ? MEMBERS_PAGE_WORDS.nicknamesOnFailed
             : MEMBERS_PAGE_WORDS.nicknamesOffFailed,
+          "failed",
         );
         return false;
       }

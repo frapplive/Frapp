@@ -1,8 +1,7 @@
 import { matchesWordStarts, normalizeWords } from "./fuzzy-match";
 
 /**
- * One filter of a list, as both apps draw it (rulebook § 9,
- * `spec/ui/design-system/components.md` § 13 Filter bar): web's `FilterMenu`
+ * One filter of a list, as both apps draw it: web's `FilterMenu`
  * gives each a menu row that opens its options, and the phone's `FilterSheet`
  * gives each a sheet row that opens them in place. A screen on both apps
  * builds its rows in one shared function (the Directory's is
@@ -39,8 +38,8 @@ export type FilterRowOption = {
 
 /**
  * Past this many options (the "any" option not counted), a filter's list
- * gets a type-to-filter field. 8 is Frapp's number (`components.md` § 13
- * Picker); NN/g finds lists past about 15 hard to scan.
+ * gets a type-to-filter field. 8 is Frapp's number; NN/g finds lists past about
+ * 15 hard to scan.
  */
 export const FILTER_SEARCH_THRESHOLD = 8;
 

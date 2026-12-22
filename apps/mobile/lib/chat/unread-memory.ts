@@ -3,8 +3,8 @@
  * has counts to show before the request answers (#4006), and beside it the
  * last `GET /v1/channels/notification-preferences` answer, so those counts are
  * drawn quiet where the member muted the channel (#6471). What reads them and
- * when: `unread-first-paint.ts`. Their row in the cache table:
- * `spec/ui/resilience/caching.md`.
+ * when: `unread-first-paint.ts`. The rules for what is kept on
+ * a device: `spec/ui/resilience/caching.md` § Cache Layers.
  *
  * Apart from that file so `lib/query-client.ts` can forget it on sign-out
  * without importing `lib/auth-session.tsx`, which imports the query client.

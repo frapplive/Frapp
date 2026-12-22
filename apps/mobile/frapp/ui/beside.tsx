@@ -24,6 +24,33 @@ export type Box = { x: number; y: number; width: number; height: number };
 const BESIDE_GAP = space[2];
 
 /**
+ * How far down something `height` tall opens beside `thing`, off it by the
+ * gap: under it by default, over it when only that fits (`over` asks for
+ * over it first), otherwise on the side with more room, pulled back between
+ * `ceiling` and `floor`.
+ */
+export function besideTop(
+  thing: Pick<Box, "y" | "height">,
+  height: number,
+  ceiling: number,
+  floor: number,
+  over = false,
+): number {
+  const below = thing.y + thing.height + BESIDE_GAP;
+  const above = thing.y - BESIDE_GAP - height;
+  const fitsBelow = below + height <= floor;
+  const fitsAbove = above >= ceiling;
+  const roomBelow = floor - below;
+  const roomAbove = thing.y - BESIDE_GAP - ceiling;
+  const under =
+    fitsAbove && (over || !fitsBelow)
+      ? false
+      : fitsBelow || roomBelow >= roomAbove;
+  const y = under ? below : above;
+  return Math.min(Math.max(y, ceiling), Math.max(ceiling, floor - height));
+}
+
+/**
  * Where a picker's bubble goes (its top left corner): right under its pill
  * and lined up with the pill's trailing edge, as Apple Calendar's time and
  * date open under the value tapped, or right over the pill when there is
@@ -35,24 +62,22 @@ export function besidePosition(
   bubble: { width: number; height: number },
   frame: { width: number; height: number },
   inset: { top: number; bottom: number; side: number },
+  /** `middle` centres it on the pill: a header's title. */
+  align: "end" | "middle" = "end",
 ): { left: number; top: number } {
+  const start =
+    align === "middle"
+      ? pill.x + (pill.width - bubble.width) / 2
+      : pill.x + pill.width - bubble.width;
   const left = Math.min(
-    Math.max(pill.x + pill.width - bubble.width, inset.side),
+    Math.max(start, inset.side),
     Math.max(inset.side, frame.width - inset.side - bubble.width),
   );
-  const below = pill.y + pill.height + BESIDE_GAP;
-  const above = pill.y - BESIDE_GAP - bubble.height;
-  const floor = frame.height - inset.bottom;
-  const fitsBelow = below + bubble.height <= floor;
-  const fitsAbove = above >= inset.top;
-  // Under the pill by default; over it when only that fits; otherwise the
-  // side with more room, pulled back inside the window.
-  const roomBelow = floor - below;
-  const roomAbove = pill.y - BESIDE_GAP - inset.top;
-  const y = fitsBelow || (!fitsAbove && roomBelow >= roomAbove) ? below : above;
-  const top = Math.min(
-    Math.max(y, inset.top),
-    Math.max(inset.top, floor - bubble.height),
+  const top = besideTop(
+    pill,
+    bubble.height,
+    inset.top,
+    frame.height - inset.bottom,
   );
   return { left, top };
 }
@@ -136,6 +161,7 @@ export function Beside({
   children,
   style,
   wide = false,
+  align,
 }: {
   at: Box | null;
   label: string | undefined;
@@ -149,6 +175,7 @@ export function Beside({
    * suggested task's who chip (`events/action-item-who.tsx`).
    */
   wide?: boolean;
+  align?: "end" | "middle";
 }) {
   const frame = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -158,11 +185,17 @@ export function Beside({
   );
   const grow = useGrow(box !== null && at !== null);
   if (!at) return null;
-  const place = besidePosition(at, box ?? { width: 0, height: 0 }, frame, {
-    top: insets.top + space[2],
-    bottom: Math.max(insets.bottom, keyboard) + space[2],
-    side: size.screenInset,
-  });
+  const place = besidePosition(
+    at,
+    box ?? { width: 0, height: 0 },
+    frame,
+    {
+      top: insets.top + space[2],
+      bottom: Math.max(insets.bottom, keyboard) + space[2],
+      side: size.screenInset,
+    },
+    align,
+  );
   // It grows from the side the pill is on, under the pill's middle.
   const drawn = box ?? { width: 0, height: 0 };
   const origin = {

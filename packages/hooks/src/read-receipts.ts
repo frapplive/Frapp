@@ -16,7 +16,7 @@ export const READ_RECEIPTS_COPY = {
   label: "Read receipts",
   description:
     "Show people when you've read their direct messages. Turned off, you won't see when they've read yours.",
-  saveFailed: "Couldn't change read receipts. Try again.",
+  saveFailed: "Couldn't change read receipts.",
 } as const;
 
 /**

@@ -35,6 +35,7 @@ export function notificationEntries(
 ): MenuEntry[] {
   const entries: MenuEntry[] = notify.levels.map((level) => ({
     label: level.label,
+    track: "notification-entries: level label",
     detail: level.detail,
     icon: LEVEL_ICONS[level.value],
     checked: level.value === notify.picked,
@@ -54,6 +55,7 @@ export function notificationEntries(
       onSelect: () => undefined,
       submenu: notify.muteLengths.map((length) => ({
         label: length.label,
+        track: "notification-entries: length label",
         icon: <S.time />,
         onSelect: () => writes.muteFor(length.ms),
       })),

@@ -4,13 +4,14 @@ import { color, radius, size } from "../theme";
 import { HoverWord } from "./hover-word";
 import { Symbol, type SymbolName } from "./symbol";
 
-/** Five statuses on four glyphs: late is the same yellow clock as waiting. */
+/** Late is the same yellow clock as waiting. */
 const GLYPH: Record<StatusSymbolName, SymbolName> = {
   done: "done",
   waiting: "waiting",
   late: "waiting",
   excused: "excused",
   absent: "absent",
+  duplicate: "possibleDuplicate",
 };
 
 const TINT: Record<StatusSymbolName, string> = {
@@ -19,6 +20,7 @@ const TINT: Record<StatusSymbolName, string> = {
   late: color.warn,
   excused: color.textFaint,
   absent: color.bad,
+  duplicate: color.warn,
 };
 
 type StatusSymbolProps = {
@@ -30,10 +32,10 @@ type StatusSymbolProps = {
 };
 
 /**
- * Status as a symbol, with its word on a tap (principle 7): a green check
- * circle, a yellow clock, a grey dash, a red cross. Never a text pill. The
- * same five names on the same four glyphs as web, where the word shows on
- * hover.
+ * Status as a symbol, with its word on a tap: a green check
+ * circle, a yellow clock, a grey dash, a red cross, two yellow overlapping
+ * circles. Never a text pill. The same names on the same glyphs as web,
+ * where the word shows on hover.
  *
  * `late` and `waiting` are one glyph (R7Phones' Late is R9bHours' Waiting
  * for approval), and the word is what tells them apart. It is a button, so

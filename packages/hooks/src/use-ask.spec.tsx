@@ -18,9 +18,7 @@ import {
   askTurnsInChannel,
   placeAskTurns,
   useAsk,
-  useAskStatus,
   useAskSuggestions,
-  useSetAskDiagnostics,
   type AskExchange,
 } from "./use-ask";
 import { FrappClientProvider } from "./use-frapp-client";
@@ -150,7 +148,7 @@ describe("applyAskEvent", () => {
     });
   });
 
-  it("keeps the one-shot path's reads as steps once the answer lands", () => {
+  it("keeps the loop's reads as steps once the answer lands", () => {
     let exchange = applyAskEvent(WORKING, {
       v,
       type: "status",
@@ -160,8 +158,9 @@ describe("applyAskEvent", () => {
       v,
       type: "status",
       step: "reading",
-      reads: ["events"],
-      found: 2,
+      tool: "events",
+      label: "Reading the events calendar",
+      call: 1,
     });
     exchange = applyAskEvent(exchange, { v, type: "status", step: "writing" });
     exchange = applyAskEvent(exchange, { v, type: "done", answer: ANSWER });
@@ -169,9 +168,8 @@ describe("applyAskEvent", () => {
     expect(
       exchange.steps?.map((step) => [step.key, step.state, step.found]),
     ).toEqual([
-      ["search", "done", 2],
       // Read and used, but never counted: no "Nothing found" under it.
-      ["read:events", "done", null],
+      ["call:1", "done", null],
     ]);
   });
 
@@ -664,24 +662,6 @@ describe("the Ask hooks", () => {
     });
   });
 
-  it("says the saved notice was shown only when the caller says it was", async () => {
-    const POST = vi
-      .fn()
-      .mockImplementation(() =>
-        Promise.resolve(streamed([{ v, type: "done", answer: ANSWER }])),
-      );
-    const { result } = renderHook(() => useAsk(), {
-      wrapper: wrapper({ POST }),
-    });
-    await act(() => result.current.ask("One?"));
-    await act(() => result.current.ask("Two?", { savedNoticeShown: true }));
-    expect(POST.mock.calls[0]![1].body).toEqual({ question: "One?" });
-    expect(POST.mock.calls[1]![1].body).toMatchObject({
-      question: "Two?",
-      saved_notice_shown: true,
-    });
-  });
-
   it.each([
     ["ai.consent.required", "consent_required"],
     ["ai.chapter_off", "chapter_off"],
@@ -999,7 +979,51 @@ describe("the Ask hooks", () => {
   });
 
   describe("asked beside a page (#7997)", () => {
-    it("sends what the page has open on Ask's own door, and keeps it for Try again", async () => {
+    it("sends what the field attached on Ask's own door, and keeps it for Try again", async () => {
+      const POST = vi
+        .fn()
+        .mockImplementation(() =>
+          Promise.resolve(streamed([{ v, type: "done", answer: ANSWER }])),
+        );
+      const { result } = renderHook(() => useAsk(), {
+        wrapper: wrapper({ POST }),
+      });
+      const attached = [{ kind: "event" as const, id: "e1", name: "Formal" }];
+      await act(() => result.current.ask("Add the fan to this", { attached }));
+      await act(() => result.current.retry(result.current.exchanges[0]!.id));
+      for (const [, init] of POST.mock.calls) {
+        // The ids go; the names are the chips' own.
+        expect(init.body).toMatchObject({
+          attached: [{ kind: "event", id: "e1" }],
+        });
+        expect(init.body.attached[0]).not.toHaveProperty("name");
+        expect(init.body).not.toHaveProperty("from");
+        expect(init.body).not.toHaveProperty("door");
+      }
+      expect(result.current.exchanges[0]!.attached).toEqual(attached);
+    });
+  });
+
+  describe("with photos (#8327)", () => {
+    it("sends each photo by its path, draws it from the device, and keeps it for Try again", async () => {
+      const POST = vi
+        .fn()
+        .mockImplementation(() =>
+          Promise.resolve(streamed([{ v, type: "done", answer: ANSWER }])),
+        );
+      const { result } = renderHook(() => useAsk(), {
+        wrapper: wrapper({ POST }),
+      });
+      const photos = [{ url: "blob:one", storagePath: "c/u/one.jpg" }];
+      await act(() => result.current.ask("What is this flyer?", { photos }));
+      await act(() => result.current.retry(result.current.exchanges[0]!.id));
+      for (const [, init] of POST.mock.calls) {
+        expect(init.body.photos).toEqual(["c/u/one.jpg"]);
+      }
+      expect(result.current.exchanges[0]!.photos).toEqual(photos);
+    });
+
+    it("sends none from a channel", async () => {
       const POST = vi
         .fn()
         .mockImplementation(() =>
@@ -1009,16 +1033,13 @@ describe("the Ask hooks", () => {
         wrapper: wrapper({ POST }),
       });
       await act(() =>
-        result.current.ask("Add the fan to this", {
-          from: { event_id: "e1" },
+        result.current.ask("And this?", {
+          channelId: "c1",
+          photos: [{ url: "blob:one", storagePath: "c/u/one.jpg" }],
         }),
       );
-      await act(() => result.current.retry(result.current.exchanges[0]!.id));
-      for (const [, init] of POST.mock.calls) {
-        expect(init.body).toMatchObject({ from: { event_id: "e1" } });
-        expect(init.body).not.toHaveProperty("door");
-      }
-      expect(result.current.exchanges[0]!.from).toEqual({ event_id: "e1" });
+      expect(POST.mock.calls[0]![1].body).not.toHaveProperty("photos");
+      expect(result.current.exchanges[0]!.photos).toBeUndefined();
     });
   });
 
@@ -1329,53 +1350,5 @@ describe("the Ask hooks", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(result.current.suggestions).toEqual([]);
     });
-  });
-
-  it("reads a server with AI off as no status, not as a failure", async () => {
-    const GET = vi
-      .fn()
-      .mockResolvedValue(
-        refusedWith({ statusCode: 404, code: "ai.not_available" }),
-      );
-    const { result } = renderHook(() => useAskStatus(), {
-      wrapper: wrapper({ GET }),
-    });
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toBeNull();
-  });
-
-  it("writes a started window into the status Ask reads", async () => {
-    const off = { offered: true, can_change: true, ends_at: null };
-    const on = { ...off, ends_at: "2026-11-26T12:00:00.000Z" };
-    const ok = (data: unknown) => ({
-      data,
-      error: undefined,
-      response: { status: 200, ok: true },
-    });
-    const client = {
-      GET: vi
-        .fn()
-        .mockResolvedValue(ok({ saved_until: null, diagnostics: off })),
-      POST: vi.fn().mockResolvedValue(ok(on)),
-      DELETE: vi.fn().mockResolvedValue(ok(off)),
-    };
-    const { result } = renderHook(
-      () => ({ status: useAskStatus(), change: useSetAskDiagnostics() }),
-      { wrapper: wrapper(client) },
-    );
-    await waitFor(() => expect(result.current.status.isSuccess).toBe(true));
-    await act(() => result.current.change.mutateAsync(true));
-    expect(client.POST).toHaveBeenCalledWith("/v1/ai/ask/diagnostics");
-    await waitFor(() =>
-      expect(result.current.status.data).toEqual({
-        saved_until: on.ends_at,
-        diagnostics: on,
-      }),
-    );
-    await act(() => result.current.change.mutateAsync(false));
-    expect(client.DELETE).toHaveBeenCalledWith("/v1/ai/ask/diagnostics");
-    await waitFor(() =>
-      expect(result.current.status.data?.saved_until).toBeNull(),
-    );
   });
 });

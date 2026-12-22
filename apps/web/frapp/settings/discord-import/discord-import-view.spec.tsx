@@ -18,7 +18,10 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
-vi.mock("../../ui/toast", () => ({ toast }));
+vi.mock("../../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
 }));
@@ -249,7 +252,9 @@ describe("Discord import's view (#7697)", () => {
     const { rerender } = render(<Harness />);
     rerender(<Harness />);
     expect(toast).toHaveBeenCalledTimes(1);
-    expect(toast).toHaveBeenCalledWith({ line: "Discord is connected." });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: "Discord is connected." }),
+    );
   });
 
   it("never shows a code it doesn't know", () => {
@@ -289,7 +294,9 @@ describe("Discord import's view (#7697)", () => {
     render(<Harness />);
     await userEvent.click(screen.getByText("Stop import"));
     expect(state.cancel).toHaveBeenCalledWith({ id: "i1" });
-    expect(toast).toHaveBeenCalledWith({ line: "Stopping the import." });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: "Stopping the import." }),
+    );
   });
 
   it("resumes a failed import where it stopped", async () => {
@@ -298,7 +305,9 @@ describe("Discord import's view (#7697)", () => {
     render(<Harness />);
     await userEvent.click(screen.getByText("Resume"));
     expect(state.start).toHaveBeenCalledWith({ id: "i1" });
-    expect(toast).toHaveBeenCalledWith({ line: "Resuming the import." });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: "Resuming the import." }),
+    );
   });
 
   it("dismisses the last deleted import", async () => {
@@ -331,9 +340,11 @@ describe("Discord import's view (#7697)", () => {
     await act(async () => {
       await userEvent.click(screen.getByText("Stop import"));
     });
-    expect(toast).toHaveBeenCalledWith({
-      line: expect.any(String),
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: expect.any(String),
+      }),
+    );
   });
 
   it("opens what didn't come over, and back to the import", async () => {

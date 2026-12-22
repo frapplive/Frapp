@@ -54,9 +54,9 @@ export function MoveQuestion({
 /**
  * The question a move to Closed asks (`useRushMoveRequest`), web's
  * `ClosedReasonDialog` as a sheet: why, and first which Closed stage when
- * the move could land in more than one. On the phone a pick is the commit
- * (rulebook § 4), so the reason's pick sends the move; closing the sheet
- * leaves the prospect where they were, as web's Cancel does.
+ * the move could land in more than one. On the phone a pick is the commit, so
+ * the reason's pick sends the move; closing the sheet leaves the prospect where
+ * they were, as web's Cancel does.
  *
  * Keyed by its question by the caller, so a new one opens on no answer.
  */
@@ -75,6 +75,7 @@ export function ClosedReasonSheet({
   const stage = asksStage ? picked : (stages[0]?.key ?? null);
   return (
     <Sheet
+      track="move-sheet: pick stage"
       scrolls={false}
       edge="flush"
       open={asking !== null}

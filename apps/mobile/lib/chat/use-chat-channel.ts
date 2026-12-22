@@ -124,12 +124,10 @@ import {
   type ChatMessage,
   type OutgoingGif,
 } from "@repo/chat-core/types";
-import { nextUploadProgress } from "@repo/chat-core/attachments";
 import {
   sendComposerCard,
   type ComposerCard,
 } from "@repo/chat-core/composer-card";
-import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import type { PollPayload } from "@repo/chat-core/polls";
 import type { FindTimePayload } from "@repo/chat-core/find-times";
 import {
@@ -145,7 +143,6 @@ import {
   type TaskInput,
 } from "@repo/chat-core/dispatch";
 import { randomClientId } from "@repo/api-sdk";
-import type { AttachmentPickResult, UploadProgress } from "./attachment-upload";
 import {
   attachmentMatchKey,
   forgetLocalPhotos,
@@ -160,7 +157,11 @@ import {
 import { dismissDeletedMessagePushes } from "@/lib/notifications/push";
 
 import { getSupabaseClient } from "@/lib/supabase";
-import { CHANNEL_MESSAGES_GC_TIME, takeReadAhead } from "./prefetch-channel";
+import {
+  CHANNEL_MESSAGES_GC_TIME,
+  CHANNEL_REREAD_AFTER_MS,
+} from "./channel-cache-life";
+import { takeReadAhead } from "./prefetch-channel";
 import { bootChatAdapters, useChatRuntime } from "./use-chat-runtime";
 
 // A message cache some writer left out of order is drawn sorted and reported
@@ -171,49 +172,12 @@ setCacheOrderReporter(sentryCacheOrderReporter(Sentry));
 /** Matches web's debounce so a draft write never rides every keystroke. */
 const DRAFT_SAVE_DEBOUNCE_MS = 400;
 
-/** How many photo uploads run at once: enough to fill LTE, few enough to finish in order. */
-const PHOTO_UPLOAD_CONCURRENCY = 3;
-
-/** A photo just picked, with the upload that turns it into a claim. */
-interface NewStagedPhoto {
-  previewUri: string;
-  width: number | null;
-  height: number | null;
-  /**
-   * Never rejects (`uploadChatPhoto`); `cancelled` reads as failed. Tells
-   * `onProgress` how much has gone up as it goes.
-   */
-  upload: (onProgress: UploadProgress) => Promise<AttachmentPickResult>;
-}
-
-/**
- * A photo waiting in the composer for the next send (#8179). It goes up as
- * soon as it is picked, and Send waits until every one is `ready`: a
- * message never leaves before its photos.
- */
-export interface StagedPhoto {
-  key: string;
-  previewUri: string;
-  width: number | null;
-  height: number | null;
-  status: "uploading" | "ready" | "failed";
-  /** How much has gone up, from 0 to 1: the ring over the photo. */
-  progress: number;
-  attachment: OutboxAttachment | null;
-  /** Why it failed, in a sentence. */
-  reason: string | null;
-}
-
-interface PhotoJob {
-  upload: NewStagedPhoto["upload"];
-  /** Which attempt this is: a queued attempt whose job was replaced or removed is skipped. */
-  token: object;
-}
-
-/** Couldn't upload, with no reason given back. */
-const PHOTO_FAILED = "A photo didn't upload. Tap it to try again.";
-
-let photoKeySeq = 0;
+import {
+  useStagedPhotos,
+  type NewStagedPhoto,
+  type StagedPhoto,
+} from "./use-staged-photos";
+export type { StagedPhoto };
 
 export interface SendOptions {
   /**
@@ -252,17 +216,17 @@ export interface SendOptions {
  * chat-core says nothing.
  */
 export function closeCardFailure(kind: ClosableCardKind): string {
-  if (kind === "form") return "Couldn't close the form. Try again.";
-  if (kind === "find_time") return "Couldn't close Find a time. Try again.";
-  return "Couldn't close sign-ups. Try again.";
+  if (kind === "form") return "Couldn't close the form.";
+  if (kind === "find_time") return "Couldn't close Find a time.";
+  return "Couldn't close sign-ups.";
 }
 
 /** What a failed link of a made event to its Find a time card says (#6335). */
 export const SCHEDULE_FIND_TIME_FAILURE =
-  "Couldn't link the event to Find a time. Try again.";
+  "Couldn't link the event to Find a time.";
 
 /**
- * Runs a chat-core edit or delete and turns its failure into an `Error`
+ * Runs a chat-core delete or other row write and turns its failure into an `Error`
  * carrying the member-facing description chat-core classified, since mobile
  * has no toast to show it (#999).
  */
@@ -484,6 +448,11 @@ export interface UseChatChannelResult {
   retryPhoto: (key: string) => void;
   draft: string;
   /**
+   * This channel's saved draft has been read, so words put after it (Send in
+   * chat on a link, `staged-words`) aren't replaced by it.
+   */
+  draftReady: boolean;
+  /**
    * Sets the draft's words. Emptying it spends the picks in it too, whatever
    * emptied it (a schedule, a question for Frapp, the member erasing it), so
    * a pick never outlives its words into the next message. `picks` puts a
@@ -589,8 +558,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     queryKey: channelId ? chatMessagesKey(channelId) : ["chat", "none"],
     enabled: !!channelId,
     staleTime: Infinity,
-    // Kept for half an hour after the screen leaves, not TanStack's default
-    // five minutes (2026-11-07). Opening a channel from a push eight minutes
+    // Kept after the screen leaves (`CHANNEL_MESSAGES_GC_TIME`, four hours
+    // since 2026-12-19), not TanStack's default five minutes (2026-11-07). Opening a channel from a push eight minutes
     // after last reading it found the cache collected and drew the skeleton
     // for the whole cold read (3 s on prod that evening, the read queued
     // behind the resume burst). Kept, the rows paint at once and the
@@ -621,11 +590,32 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   // here behind the rows already shown: nothing kept it current while no
   // thread had the channel open, and this read, through the pager, is the one
   // that records where a short channel's history starts.
+  //
+  // The same for a copy kept from an earlier visit once it is older than
+  // `CHANNEL_REREAD_AFTER_MS`: the join's backfill adds the rows that arrived
+  // since, but not the votes, reactions, reply counts and pins that changed
+  // on rows already kept, and a channel is now kept for hours. Behind the
+  // rows, never in place of them, so a member opening it during a network
+  // outage still reads what was there.
   const hasData = query.data !== undefined;
   useEffect(() => {
     if (!channelId || !hasData) return;
-    if (takeReadAhead(channelId)) void refetch();
-  }, [channelId, hasData, refetch]);
+    if (takeReadAhead(channelId)) {
+      void refetch();
+      return;
+    }
+    const keptSince = queryClient.getQueryState(
+      chatMessagesKey(channelId),
+    )?.dataUpdatedAt;
+    if (
+      keptSince !== undefined &&
+      Date.now() - keptSince > CHANNEL_REREAD_AFTER_MS
+    ) {
+      // Joins a read already out (a seeded copy's own refresh) rather than
+      // restarting it.
+      void refetch({ cancelRefetch: false });
+    }
+  }, [channelId, hasData, refetch, queryClient]);
 
   // Older history (#2772), one page per call, merged into the same cache the
   // realtime merge, the outbox and the reconnect backfill write to. It only
@@ -810,6 +800,11 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
 
   // Draft: load once per channel, debounce writes.
   const [draftState, setDraftState] = useState("");
+  /** Which saved draft was read last: whose, and which channel's. */
+  const [draftRead, setDraftRead] = useState<{
+    channelId: string;
+    drafts: typeof drafts;
+  } | null>(null);
   /**
    * The composer's text as of the last keystroke, readable from inside a send
    * that is still awaiting its POST. A send settling reads this to tell the
@@ -820,16 +815,6 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   const [draftPicksState, setDraftPicksState] =
     useState<DraftPicks>(NO_DRAFT_PICKS);
   const latestDraftPicksRef = useRef<DraftPicks>(NO_DRAFT_PICKS);
-  const [photos, setPhotos] = useState<StagedPhoto[]>([]);
-  /**
-   * The upload behind each staged photo, by key. A ref, because a send reads
-   * the claims at the moment of the tap, and a status landing between the
-   * tap and the next render must not be missed.
-   */
-  const photoJobsRef = useRef(new Map<string, PhotoJob>());
-  /** Uploads waiting for a slot, oldest first, and how many are running. */
-  const photoQueueRef = useRef<(() => void)[]>([]);
-  const photoRunningRef = useRef(0);
   /** How many sends are in flight; see the re-entry guard in `send`. */
   const sendsOutRef = useRef(0);
   /**
@@ -847,6 +832,20 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   const composerChanged = useCallback(() => {
     composerRevisionRef.current += 1;
   }, []);
+  /** Last send failure, surfaced by the composer since mobile has no toast. */
+  const [sendError, setSendError] = useState<string | null>(null);
+  const clearSendError = useCallback(() => setSendError(null), []);
+  const {
+    photos,
+    setPhotos,
+    addPhotos,
+    removePhoto,
+    retryPhoto,
+    forgetJobs: forgetPhotoJobs,
+  } = useStagedPhotos(channelId, {
+    onMutate: composerChanged,
+    onRetry: clearSendError,
+  });
   useEffect(() => {
     if (!channelId) return;
     let cancelled = false;
@@ -857,6 +856,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       setDraftState(body);
       latestDraftPicksRef.current = picks;
       setDraftPicksState(picks);
+      setDraftRead({ channelId, drafts });
     });
     return () => {
       cancelled = true;
@@ -864,9 +864,11 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   }, [channelId, drafts, composerChanged]);
   const draft = channelId ? draftState : "";
   const draftPicks = channelId ? draftPicksState : NO_DRAFT_PICKS;
+  const draftReady =
+    channelId !== null &&
+    draftRead?.channelId === channelId &&
+    draftRead.drafts === drafts;
 
-  /** Last send failure, surfaced by the composer since mobile has no toast. */
-  const [sendError, setSendError] = useState<string | null>(null);
   /** Last react/unreact failure, surfaced the same way (#999). */
   const [reactionError, setReactionError] = useState<string | null>(null);
   const clearReactionError = useCallback(() => setReactionError(null), []);
@@ -892,14 +894,6 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     if (sendError !== null) setSendError(null);
     if (reactionError !== null) setReactionError(null);
     if (actionError !== null) setActionError(null);
-    // Staged attachments are per-channel exactly as the draft is. Unlike the
-    // draft they are NOT persisted and restored per channel: the bytes are in
-    // the bucket but the claim is in memory, so switching away abandons it and
-    // leaves the object an orphan (nothing collects an upload no message
-    // claimed until #2197). Carrying it across the switch
-    // would be the worse failure — the photo would ride the next message in a
-    // channel it was never meant for.
-    if (photos.length > 0) setPhotos([]);
   }
   /**
    * Always the current `channelId`, for the generation check below. Refs
@@ -1203,9 +1197,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         });
         // A send confirmed live may have a hint for its sender (#6299).
         if (result.sent) void askChatHint(apiClient, result.sent);
-        for (const photo of staged) {
-          photoJobsRef.current.delete(photo.key);
-        }
+        forgetPhotoJobs(staged.map((photo) => photo.key));
         queued = true;
         // Only when the composer is still empty. A member who started the
         // next message while this POST was out has text on screen and a
@@ -1235,7 +1227,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
             // typing and say plainly that the earlier message is gone, as
             // web's toast does.
             setSendError(
-              "Your last message couldn't be queued and was discarded. Re-enter it to try again.",
+              "Your last message couldn't be queued and was discarded.",
             );
           } else {
             const restored = options?.restoreText ?? body;
@@ -1251,9 +1243,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
             if (staged.length > 0) {
               setPhotos((current) => [...staged, ...current]);
             }
-            setSendError(
-              errorCopy(error, "Couldn't queue that message. Try again."),
-            );
+            setSendError(errorCopy(error, "Couldn't queue that message"));
           }
         }
       } finally {
@@ -1261,7 +1251,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       }
       return queued;
     },
-    [alreadySent, apiClient, photos, cancelDraftTimer, channelId, ctx, drafts],
+    [alreadySent, apiClient, forgetPhotoJobs, photos, cancelDraftTimer, channelId, ctx, drafts, setPhotos],
   );
   const sendInFlight = useCallback(
     () => alreadySent(currentChannelIdRef.current),
@@ -1393,16 +1383,17 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       rolePicks?: readonly MentionRolePick[],
     ) => {
       if (!channelId || !ctx) {
-        throw new MemberFacingError("Couldn't edit message. Try again.");
+        throw new MemberFacingError("Couldn't edit message.");
       }
-      await withFailureMessage(
-        (onError) =>
-          editMessage(
-            { ...ctx, onError },
-            { channelId, messageId, content, mentionPicks, rolePicks },
-          ),
-        "Couldn't edit message. Try again.",
-      );
+      // Rejects with the API's answer, which the composer words and offers
+      // to try again (#8544).
+      await editMessage(ctx, {
+        channelId,
+        messageId,
+        content,
+        mentionPicks,
+        rolePicks,
+      });
     },
     [channelId, ctx],
   );
@@ -1410,12 +1401,12 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   const remove = useCallback(
     async (messageId: string) => {
       if (!channelId || !ctx) {
-        throw new MemberFacingError("Couldn't delete message. Try again.");
+        throw new MemberFacingError("Couldn't delete message.");
       }
       await withFailureMessage(
         (onError) =>
           deleteMessage({ ...ctx, onError }, { channelId, messageId }),
-        "Couldn't delete message. Try again.",
+        "Couldn't delete message.",
       );
     },
     [channelId, ctx],
@@ -1424,12 +1415,12 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   const removePreview = useCallback(
     async (messageId: string) => {
       if (!channelId || !ctx) {
-        throw new MemberFacingError("Couldn't remove preview. Try again.");
+        throw new MemberFacingError("Couldn't remove preview.");
       }
       await withFailureMessage(
         (onError) =>
           removeLinkPreview({ ...ctx, onError }, { channelId, messageId }),
-        "Couldn't remove preview. Try again.",
+        "Couldn't remove preview.",
       );
     },
     [channelId, ctx],
@@ -1438,12 +1429,12 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   const closePoll = useCallback(
     async (messageId: string) => {
       if (!channelId || !ctx) {
-        throw new MemberFacingError("Couldn't close poll. Try again.");
+        throw new MemberFacingError("Couldn't close poll.");
       }
       await withFailureMessage(
         (onError) =>
           closePollAction({ ...ctx, onError }, { channelId, messageId }),
-        "Couldn't close poll. Try again.",
+        "Couldn't close poll.",
       );
     },
     [channelId, ctx],
@@ -1481,9 +1472,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
 
   const flag = useCallback(
     async (messageId: string, next: ChatMessageFlag | null) => {
-      const failure = next
-        ? "Couldn't flag message. Try again."
-        : "Couldn't remove flag. Try again.";
+      const failure = next ? "Couldn't flag message." : "Couldn't remove flag.";
       if (!channelId || !ctx) throw new MemberFacingError(failure);
       await withFailureMessage(
         (onError) =>
@@ -1500,8 +1489,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   const setPinned = useCallback(
     async (messageId: string, pinned: boolean) => {
       const failure = pinned
-        ? "Couldn't pin message. Try again."
-        : "Couldn't unpin message. Try again.";
+        ? "Couldn't pin message."
+        : "Couldn't unpin message.";
       if (!channelId || !ctx) throw new MemberFacingError(failure);
       await withFailureMessage(
         (onError) =>
@@ -1518,126 +1507,6 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       });
     },
     [channelId, ctx, queryClient],
-  );
-
-  const updatePhoto = useCallback(
-    (key: string, patch: Partial<StagedPhoto>) => {
-      setPhotos((current) =>
-        current.map((photo) =>
-          photo.key === key ? { ...photo, ...patch } : photo,
-        ),
-      );
-    },
-    [],
-  );
-
-  const pumpPhotoQueue = useCallback(() => {
-    while (
-      photoRunningRef.current < PHOTO_UPLOAD_CONCURRENCY &&
-      photoQueueRef.current.length > 0
-    ) {
-      const next = photoQueueRef.current.shift()!;
-      photoRunningRef.current += 1;
-      next();
-    }
-  }, []);
-
-  /**
-   * Puts a photo in the upload queue. Its ring follows the bytes as they go,
-   * in steps (`nextUploadProgress`), and it lands ready with its claim or
-   * failed with why.
-   */
-  const startPhotoJob = useCallback(
-    (key: string, upload: NewStagedPhoto["upload"]) => {
-      const token = {};
-      photoQueueRef.current.push(() => {
-        // Removed from the composer, left behind by a channel switch, or
-        // replaced by a retry while it waited: costs no request.
-        if (photoJobsRef.current.get(key)?.token !== token) {
-          photoRunningRef.current -= 1;
-          pumpPhotoQueue();
-          return;
-        }
-        let shown = 0;
-        const onProgress: UploadProgress = (sent) => {
-          if (photoJobsRef.current.get(key)?.token !== token) return;
-          const now = nextUploadProgress(shown, sent);
-          if (now === null) return;
-          shown = now;
-          updatePhoto(key, { progress: now });
-        };
-        void upload(onProgress)
-          .then((result) => {
-            if (photoJobsRef.current.get(key)?.token !== token) return;
-            if (result.status === "attached") {
-              updatePhoto(key, {
-                status: "ready",
-                progress: 1,
-                attachment: result.attachment,
-                reason: null,
-              });
-            } else {
-              updatePhoto(key, {
-                status: "failed",
-                reason:
-                  result.status === "refused" ? result.reason : PHOTO_FAILED,
-              });
-            }
-          })
-          .finally(() => {
-            photoRunningRef.current -= 1;
-            pumpPhotoQueue();
-          });
-      });
-      photoJobsRef.current.set(key, { upload, token });
-      pumpPhotoQueue();
-    },
-    [pumpPhotoQueue, updatePhoto],
-  );
-
-  const addPhotos = useCallback(
-    (picked: NewStagedPhoto[]) => {
-      const staged = picked.map<StagedPhoto>((photo) => ({
-        key: `photo-${++photoKeySeq}`,
-        previewUri: photo.previewUri,
-        width: photo.width,
-        height: photo.height,
-        status: "uploading",
-        progress: 0,
-        attachment: null,
-        reason: null,
-      }));
-      composerRevisionRef.current += 1;
-      setPhotos((current) => [...current, ...staged]);
-      staged.forEach((photo, index) =>
-        startPhotoJob(photo.key, picked[index]!.upload),
-      );
-    },
-    [startPhotoJob],
-  );
-
-  // Photos left in a channel's composer are abandoned on a switch (it
-  // resets above): drop their jobs, so queued ones never start and one
-  // going up lands nowhere.
-  useEffect(() => {
-    photoJobsRef.current.clear();
-  }, [channelId]);
-
-  const removePhoto = useCallback((key: string) => {
-    composerRevisionRef.current += 1;
-    photoJobsRef.current.delete(key);
-    setPhotos((current) => current.filter((photo) => photo.key !== key));
-  }, []);
-
-  const retryPhoto = useCallback(
-    (key: string) => {
-      const job = photoJobsRef.current.get(key);
-      if (!job) return;
-      setSendError(null);
-      updatePhoto(key, { status: "uploading", progress: 0, reason: null });
-      startPhotoJob(key, job.upload);
-    },
-    [startPhotoJob, updatePhoto],
   );
 
   const react = useCallback(
@@ -1765,6 +1634,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     removePhoto,
     retryPhoto,
     draft,
+    draftReady,
     setDraft,
     draftPicks,
     setDraftPicks,

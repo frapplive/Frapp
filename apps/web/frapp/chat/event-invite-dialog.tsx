@@ -6,12 +6,12 @@ import {
   useInviteToEvent,
   type EventChannelReach,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { EVENT_INVITE_WORDS } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Choice } from "../ui/segments";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 
 type InviteAs = "optional" | "required";
 
@@ -65,15 +65,19 @@ export function EventInviteDialog({
       { eventId, userIds: sheet.userIds, as: picked },
       {
         onSuccess: () => {
-          toast({ line: EVENT_INVITE_WORDS.invited(sheet.who) });
+          toast({
+            line: EVENT_INVITE_WORDS.invited(sheet.who),
+            track: "event-invite-dialog: invited",
+          });
           onClose();
         },
         onError: (error) =>
-          toast({ line: errorCopy(error, EVENT_INVITE_WORDS.failed) }),
+          errorToast({ line: failureLine(error, EVENT_INVITE_WORDS.failed) }),
       },
     );
   return (
     <Dialog
+      track="event-invite-dialog: sheet title"
       open={open}
       onOpenChange={(next) => (next ? undefined : onClose())}
       title={sheet.title}
@@ -84,7 +88,12 @@ export function EventInviteDialog({
             <Button variant="quiet" onClick={onClose}>
               {EVENT_INVITE_WORDS.notNow}
             </Button>
-            <Button variant="main" pending={invite.isPending} onClick={commit}>
+            <Button
+              track="event-invite-dialog: sheet commit"
+              variant="main"
+              pending={invite.isPending}
+              onClick={commit}
+            >
               {sheet.commit}
             </Button>
           </>

@@ -26,7 +26,12 @@ import { db, miss } from "../harness.mjs";
 //   - a passage found by both halves carries both ranks; an exact word the
 //     vector knows nothing about is found by the word half alone;
 //   - a source that is not indexed at its current revision is not read, and
-//     passages from another embedding model stay out of the nearest list.
+//     passages from another embedding model stay out of the nearest list;
+//   - the question is parsed once per search, not once per passage (#8551);
+//   - a search compares `corpus_search_rows`, which holds one small row per
+//     passage and is split by chapter, reads its chapter's part once and in
+//     order, and reads a full vector only for the nearest of those; the full
+//     vectors decide the order (#8551).
 //
 //   FOLLOWING THE SOURCES
 //   - a new document waits to be indexed; a changed one loses its passages
@@ -56,9 +61,11 @@ console.log("\n=== Functional: the AI corpus (20261112165050, #720) ===");
   const MODEL = "gemini-embedding-001";
   const FP = `${MODEL}.1536.p1`;
 
-  // A 1,536-wide unit vector along one axis, as pgvector reads it from text.
-  const axis = (i) =>
-    `[${Array.from({ length: 1536 }, (_, n) => (n === i ? 1 : 0)).join(",")}]`;
+  // A 1,536-wide vector, as pgvector reads it from text: `at` has its numbers
+  // that aren't zero, by position.
+  const vector = (at) =>
+    `[${Array.from({ length: 1536 }, (_, n) => at[n] ?? 0).join(",")}]`;
+  const axis = (i) => vector({ [i]: 1 });
   const SAME = axis(0);
   const OTHER = axis(1);
 
@@ -104,11 +111,11 @@ console.log("\n=== Functional: the AI corpus (20261112165050, #720) ===");
         [sourceRowId, revision, FP, title, count, skip],
       )
     )[0].ok;
-  const match = (chapter, user, query, embedding = SAME, model = MODEL) =>
+  const match = (chapter, user, query, embedding = SAME, model = MODEL, limit = 40) =>
     rows(
-      `select * from match_corpus_chunks($1, $2, $3, $4, $5, 40)
+      `select * from match_corpus_chunks($1, $2, $3, $4, $5, $6)
         order by dense_rank nulls last, sparse_rank nulls last`,
-      [chapter, user, query, embedding, model],
+      [chapter, user, query, embedding, model, limit],
     );
   const chunk = (index, content, embedding, heading = null) => ({
     chunk_index: index,
@@ -307,6 +314,149 @@ console.log("\n=== Functional: the AI corpus (20261112165050, #720) ===");
         (await match(CH_A, U_A, "")).length === 2,
       {},
     );
+
+    // The question's vector and words come in as text. Read from that text
+    // inside the scan, they are parsed again for every passage, which took a
+    // search of 22,000 passages to the statement timeout (#8551). Postgres
+    // plans a SQL function's body without its arguments' values, so the same
+    // plan is asked for here, and it says which steps read the text.
+    const [search] = await rows(
+      `select prosrc as body, proargnames[1:pronargs] as names,
+              array(select format_type(a.t, null)
+                      from unnest(proargtypes) with ordinality as a(t, n)
+                     order by a.n) as types
+         from pg_proc where oid = $1::regprocedure`,
+      [fns[0]],
+    );
+    const numbered = search.names.reduce(
+      (sql, name, i) =>
+        sql.replaceAll(new RegExp(`\\b${name}\\b`, "g"), `$${i + 1}`),
+      search.body,
+    );
+    await db.exec("savepoint search_plan");
+    await db.exec("set local search_path = public, extensions, pg_temp");
+    await db.exec("set local plan_cache_mode = force_generic_plan");
+    await db.exec(
+      `prepare corpus_search (${search.types.join(", ")}) as ${numbered}`,
+    );
+    const [explained] = await rows(
+      `explain (verbose, format json) execute corpus_search
+         ('${CH_A}', '${U_A}', 'dues', '${SAME}', '${MODEL}', 40,
+          null, null, null, null, null)`,
+    );
+    await db.exec("deallocate corpus_search");
+    await db.exec("rollback to savepoint search_plan");
+    const parsers = [];
+    // Steps that work out a distance from a full vector, and whether each is
+    // fed by a limit, which is the short list of the nearest.
+    const fullVector = [];
+    // Steps that read the table a search compares, one part of which holds the
+    // chapter's passages.
+    const scans = [];
+    const limited = ({ "Node Type": type, Plans: children = [] }) =>
+      type === "Limit" || children.some(limited);
+    const visit = ({ Plans: children = [], ...step }) => {
+      const text = JSON.stringify(step);
+      if (/::(extensions\.)?vector|plainto_tsquery/.test(text)) {
+        parsers.push(step["Subplan Name"] ?? step["Node Type"]);
+      }
+      if (/\.embedding (<=>|OPERATOR)/.test(text)) {
+        fullVector.push({ step: step["Node Type"], short: children.some(limited) });
+      }
+      if (step["Relation Name"]?.startsWith("corpus_search_rows")) {
+        scans.push(step["Node Type"]);
+      }
+      children.forEach(visit);
+    };
+    visit(explained["QUERY PLAN"][0].Plan);
+    check(
+      "a search parses its question once, not once for every passage",
+      parsers.length === 1 && parsers[0] === "CTE asked",
+      { parsers },
+    );
+    // Every full vector in a chapter is some 6 KB a passage: read from disk,
+    // they took the first search after a quiet spell to the statement timeout.
+    check(
+      "a search reads a full vector only for the nearest passages, not for every one",
+      fullVector.length > 0 && fullVector.every((s) => s.short),
+      { fullVector },
+    );
+    // Reading through an index fetches the table a page at a time, which took
+    // most of the time a cold search has.
+    check(
+      "a search reads its chapter's part of the search table once, in order",
+      JSON.stringify(scans) === JSON.stringify(["Seq Scan"]),
+      { scans },
+    );
+    const outside = await rows(
+      `select c.relname || '.' || a.attname as attname
+         from pg_class c join pg_attribute a on a.attrelid = c.oid
+        where c.relkind in ('r', 'p') and c.relname like 'corpus\\_search\\_rows%'
+          and a.attnum > 0 and not a.attisdropped
+          and a.attstorage not in ('p', 'm')`,
+    );
+    check(
+      "what a search compares is stored in the row it scans",
+      outside.length === 0,
+      { outside: outside.map((r) => r.attname) },
+    );
+
+    // The nearest passage by the whole vector is third by the first 768
+    // numbers, behind two that the rest of the vector puts far away. The other
+    // 40 are far by the first 768.
+    await db.exec("savepoint short_list");
+    await write(srcA.id, 1, [
+      chunk(0, "Alike at first.", vector({ 0: 1, 1000: 1 })),
+      chunk(1, "Also alike at first.", vector({ 0: 1, 1100: 1 })),
+      {
+        ...chunk(2, "Nearest.", vector({ 0: 1, 1: 0.3, 900: 1 }), "Regalia"),
+        author_ids: [U_A],
+        anchor_at: "2026-03-04T05:06:07Z",
+      },
+      ...Array.from({ length: 40 }, (_, i) =>
+        chunk(3 + i, "Far.", vector({ [2 + i]: 1, 900: 1 })),
+      ),
+    ]);
+    await finish(srcA.id, 1, 43, "Bylaws");
+    const nearest = await match(CH_A, U_A, "", vector({ 0: 1, 900: 1 }), MODEL, 1);
+    check(
+      "the nearest passage is found among the short list, by its full vector",
+      nearest.length === 1 &&
+        nearest[0].content === "Nearest." &&
+        Math.abs(Number(nearest[0].distance) - 0.0218) < 0.001,
+      { nearest: nearest.map((r) => [r.content, r.distance]) },
+    );
+    const outOfStep = async () =>
+      (
+        await rows(
+          `select count(*)::int as n
+             from corpus_chunks c
+             full join corpus_search_rows k on k.chunk_id = c.id
+            where (k.chapter_id, k.corpus_source_id, k.embedding_model, k.author_ids,
+                   k.anchor_at, k.embedding_head::text, k.words)
+                  is distinct from
+                  (c.chapter_id, c.corpus_source_id, c.embedding_model, c.author_ids,
+                   c.anchor_at,
+                   extensions.subvector(c.embedding, 1, 768)::extensions.halfvec(768)::text,
+                   setweight(to_tsvector('english', coalesce(c.heading, '')), 'B')
+                     || to_tsvector('english', c.content))`,
+        )
+      )[0].n;
+    const written = await outOfStep();
+    const byHeading = await match(CH_A, U_A, "regalia", ZERO, "");
+    await write(srcA.id, 1, [chunk(1, "Lanterns.", OTHER)], false);
+    await finish(srcA.id, 1, 2, "Bylaws");
+    const rewritten = await outOfStep();
+    check(
+      "a passage's search row is written, replaced and deleted with it",
+      written === 0 &&
+        rewritten === 0 &&
+        byHeading.length === 1 &&
+        (await match(CH_A, U_A, "lanterns", ZERO, "")).length === 1 &&
+        (await match(CH_A, U_A, "regalia", ZERO, "")).length === 0,
+      { written, rewritten, byHeading: byHeading.length },
+    );
+    await db.exec("rollback to savepoint short_list");
 
     // ── Following the sources: change and delete ─────────────────────────
     await db.query(`update chapter_documents set folder = 'Governance' where id = $1`, [DOC_A]);
@@ -557,12 +707,13 @@ console.log("\n=== Functional: the AI corpus (20261112165050, #720) ===");
     await db.query(`delete from chapters where id = $1`, [CH_B]);
     const [left] = await rows(
       `select (select count(*) from corpus_sources where chapter_id = $1)::int as sources,
-              (select count(*) from corpus_chunks where chapter_id = $1)::int as chunks`,
+              (select count(*) from corpus_chunks where chapter_id = $1)::int as chunks,
+              (select count(*) from corpus_search_rows where chapter_id = $1)::int as searched`,
       [CH_B],
     );
     check(
       "deleting a chapter leaves none of its sources or passages",
-      left.sources === 0 && left.chunks === 0,
+      left.sources === 0 && left.chunks === 0 && left.searched === 0,
       { left },
     );
   } catch (e) {

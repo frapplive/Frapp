@@ -1,8 +1,10 @@
+import type { ComposerHold } from "@repo/chat-core/composer-hold";
 import {
   sharedDocumentCard,
   sharedEventCard,
 } from "@repo/hooks/composer-form-cards";
 import { stageCard, takeStagedCard } from "@repo/chat-core/staged-card";
+import { stageWords } from "@repo/chat-core/staged-words";
 import { minutesComposerCard } from "@repo/chat-core/composer-card";
 import { minutesArrivalRoute } from "../resources/open-file";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
@@ -11,6 +13,8 @@ import { CHANNEL_MEETING_WORDS } from "@repo/hooks/channel-meeting";
 import type { ChatMessage } from "@repo/chat-core/types";
 
 const state = vi.hoisted(() => ({
+  /** What holds the composer (`useComposerHold`, #8299). */
+  hold: null as ComposerHold | null,
   /** The Important strip (`useImportantMessages`), #7871. */
   important: {
     total: 0,
@@ -70,11 +74,14 @@ const state = vi.hoisted(() => ({
     >(),
   markUnread: vi.fn(),
   copied: [] as string[],
+  copiedPhotos: [] as unknown[],
   /** The channel's members `useChannelMembers` read, and whether it ran. */
   members: undefined as unknown[] | undefined,
   membersEnabled: [] as boolean[],
   /** The kit each card was drawn with (`MessageCard` is stood in for). */
   cardKits: [] as Array<Record<string, unknown>>,
+  /** What a card asks when it opens (`useShowFromTop`). */
+  showFromTop: undefined as ((messageId: string) => void) | undefined,
   /** What `useChatBackground` resolved for the channel, by channel id. */
   background: {} as Record<string, { paint: string; photo_url: null }>,
   /** The chapter default's read, while a guess asks for it. */
@@ -96,18 +103,11 @@ const state = vi.hoisted(() => ({
   /** What the merge made of a loaded cache, and of none. */
   mergedInto: [] as unknown[],
   offline: false,
-  /** Remind me (#7038): the write, which answers as `remindFails` says. */
-  remindFails: false,
   /** Save to Photos (#7567): each message's files, and what was saved. */
   attachments: {} as Record<string, unknown[]>,
   savedPhotos: [] as unknown[],
-  setReminder:
-    vi.fn<
-      (
-        input: { messageId: string; remindAt: Date },
-        handlers: { onSuccess: () => void; onError: (error: unknown) => void },
-      ) => void
-    >(),
+  /** Remind me (#7038). */
+  setReminder: vi.fn<(messageId: string, at: Date) => void>(),
 }));
 
 vi.mock("react-native", async () => {
@@ -119,6 +119,14 @@ vi.mock("react-native", async () => {
     SectionList: RenderingSectionList,
   };
 });
+const keyboardDrag = vi.hoisted(() => ({
+  onScrollBeginDrag: vi.fn(),
+  onScrollEndDrag: vi.fn(),
+}));
+vi.mock("@/lib/keyboard", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/keyboard")>()),
+  useKeyboardDrag: () => keyboardDrag,
+}));
 const lastChannel = vi.hoisted(() => ({ keep: vi.fn() }));
 vi.mock("@/lib/chat/last-channel", () => ({
   useKeepLastChannel: lastChannel.keep,
@@ -176,20 +184,30 @@ vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
 vi.mock("./new-channel-sheet", () => ({ NewChannelSheet: () => null }));
 vi.mock("./category-access-sheet", () => ({ CategoryAccessSheet: () => null }));
 vi.mock("./category-dialogs", () => ({ CategoryDialogs: () => null }));
-vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
-  // The Forward picker's names, read in the shared hook (#7062), and who
-  // is typing's (`useTypingRow`).
-  useMemberDisplayNames: () => ({
-    byId: { u1: "Jordan Ellis", u2: "Sam Rivera", u3: "Ava Stone" },
-    typistLabelFor: (id: string) =>
-      ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
-    nicknameFor: () => null,
-    avatarFor: () => null,
-    avatarTintFor: () => null,
-  }),
-  useRosterCatchUp: () => undefined,
-}));
+/** On, the names and the roster catch-up are the real hooks (#8288). */
+const liveRoster = vi.hoisted(() => ({ on: false }));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@repo/hooks/use-members")>();
+  return {
+    ...real,
+    // The Forward picker's names, read in the shared hook (#7062), and who
+    // is typing's (`useTypingRow`).
+    useMemberDisplayNames: () =>
+      liveRoster.on
+        ? real.useMemberDisplayNames()
+        : {
+            byId: { u1: "Jordan Ellis", u2: "Sam Rivera", u3: "Ava Stone" },
+            typistLabelFor: (id: string) =>
+              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+            nicknameFor: () => null,
+            avatarFor: () => null,
+            avatarTintFor: () => null,
+          },
+    useRosterCatchUp: (...args: Parameters<typeof real.useRosterCatchUp>) => {
+      if (liveRoster.on) real.useRosterCatchUp(...args);
+    },
+  };
+});
 // The crest is a bundled image, which only Metro reads.
 vi.mock("./system-avatar", () => ({ systemAvatar: () => 1 }));
 
@@ -223,6 +241,7 @@ vi.mock("../ask/ask-in-channel", () => ({
 const askWire = vi.hoisted(() => ({
   setTarget: null as ((target: unknown) => void) | null,
   askPost: null as object | null,
+  failure: null as { line: string; retry: boolean } | null,
   cancel: vi.fn(),
 }));
 // The background's reads (`@repo/hooks/conversation-background`).
@@ -282,6 +301,9 @@ vi.mock("@repo/hooks/use-chapters", async () => ({
   useCurrentChapter: () => ({ data: undefined }),
 }));
 vi.mock("@repo/hooks", async () => {
+  const members = await import("@repo/hooks/use-members");
+  const { FrappClientProvider } =
+    await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
   const names = await vi.importActual<
     typeof import("@repo/hooks/display-names")
   >("@repo/hooks/display-names");
@@ -318,12 +340,19 @@ vi.mock("@repo/hooks", async () => {
     ASK_TURNS_ABOVE_ALL: "",
     // Send later's hook schedules through the API (`scheduled.spec.tsx`).
     useComposerSendLater: () => ({ offline: false, schedule: vi.fn() }),
+    useComposerHold: () => state.hold,
     useImportantMessages: () => state.important,
     // Asking Frapp here has its own spec (`ask/ask-in-channel.spec`).
     useAskPostStage: () => ({
       turnId: null,
       turn: null,
-      flow: { stage: "idle", restricted: [], changed: false, error: null },
+      flow: {
+        stage: "idle",
+        restricted: [],
+        changed: false,
+        failure: askWire.failure,
+        start: () => undefined,
+      },
       posted: 0,
       stage: () => undefined,
       cancel: () => undefined,
@@ -371,7 +400,7 @@ vi.mock("@repo/hooks", async () => {
     useHouse: () => ({ data: undefined }),
     movedInArrivals: () => [],
     // The composer's plus (#6995): its own spec covers it.
-    useRequestChatUploadUrl: () => ({ mutateAsync: vi.fn() }),
+    useRequestChatUploadUrls: () => ({ mutateAsync: vi.fn() }),
     useGifAvailability: () => ({ available: false, provider: "" }),
     // Today's rows the sheet gained (#7590): the GIF star's reads and the
     // moderation forms' hooks, which a closed form still calls.
@@ -407,16 +436,21 @@ vi.mock("@repo/hooks", async () => {
       isFetching: false,
       refetch: state.refetchChannels,
     }),
-    useMemberDisplayNames: () => ({
-      byId: { u1: "Jordan Ellis", u2: "Sam Rivera", u3: "Ava Stone" },
-      nameFor: (id: string) =>
-        ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
-      chatNameFor: (id: string) =>
-        ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
-      avatarFor: () => null,
-      avatarTintFor: () => null,
-      roleColorFor: (id: string) => state.roleColors[id] ?? null,
-    }),
+    FrappClientProvider,
+    useRosterCatchUp: members.useRosterCatchUp,
+    useMemberDisplayNames: () =>
+      liveRoster.on
+        ? members.useMemberDisplayNames()
+        : {
+            byId: { u1: "Jordan Ellis", u2: "Sam Rivera", u3: "Ava Stone" },
+            nameFor: (id: string) =>
+              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+            chatNameFor: (id: string) =>
+              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+            avatarFor: () => null,
+            avatarTintFor: () => null,
+            roleColorFor: (id: string) => state.roleColors[id] ?? null,
+          },
     useHolidayFlair: () => state.flairOn,
     useHanukkahCandles: () => null,
     useChapterRoster: () => ({ data: [] }),
@@ -472,17 +506,30 @@ vi.mock("@repo/hooks", async () => {
     useConversationOpenMark: () => state.mark,
   };
 });
-vi.mock("@tanstack/react-query", async () => ({
-  ...(await vi.importActual<typeof import("@tanstack/react-query")>(
+vi.mock("@tanstack/react-query", async () => {
+  const real = await vi.importActual<typeof import("@tanstack/react-query")>(
     "@tanstack/react-query",
-  )),
-  useQueryClient: () => ({
-    setQueryData: (key: unknown, update: (cache: unknown) => unknown) => {
-      state.merged.push(key);
-      state.mergedInto.push(update({ loaded: true }), update(undefined));
-    },
-  }),
-}));
+  );
+  return {
+    ...real,
+    useQueryClient: () =>
+      liveRoster.on
+        ? real.useQueryClient()
+        : {
+            setQueryData: (
+              key: unknown,
+              update: (cache: unknown) => unknown,
+            ) => {
+              state.merged.push(key);
+              state.mergedInto.push(
+                update({ loaded: true }),
+                update(undefined),
+              );
+            },
+          },
+  };
+});
+
 // The merge itself is chat-core's (`cache.spec`); here, that the forward's
 // row is handed to it.
 vi.mock("@repo/chat-core/cache", async () => ({
@@ -504,7 +551,7 @@ vi.mock("@repo/hooks/use-message-reminders", async () => ({
   ...(await vi.importActual<typeof import("@repo/hooks/use-message-reminders")>(
     "@repo/hooks/use-message-reminders",
   )),
-  useSetMessageReminder: () => ({ mutate: state.setReminder }),
+  useRemindMe: () => state.setReminder,
 }));
 /** The channel's next meeting (#7689), and its "Add to agenda". */
 const meetingState = vi.hoisted(() => ({
@@ -527,17 +574,23 @@ vi.mock("@/lib/save-photos", () => ({
     return { kind: "saved", saved: photos.length };
   },
 }));
-vi.mock("@/frapp/ui/toast", async () => ({
-  ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
-    "@/frapp/ui/toast",
-  )),
-  toast: (message: {
-    line: string;
-    action?: { label: string; onAction: () => void };
-  }) => {
-    state.toasts.push(message.line);
-    albumState.toastAction = message.action ?? null;
+vi.mock("@/frapp/ui/copy-image", () => ({
+  copyImage: async (photo: { id: string }) => {
+    state.copiedPhotos.push(photo.id);
   },
+  useCopyImageAction: () => null,
+}));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(
+    (message: {
+      line: string;
+      action?: { label: string; onAction: () => void };
+    }) => {
+      state.toasts.push(message.line);
+      albumState.toastAction = message.action ?? null;
+    },
+  ),
 }));
 /** The album offer under a burst of the viewer's photos (#6892). */
 const albumState = vi.hoisted(() => ({
@@ -602,12 +655,16 @@ vi.mock("@/lib/chat/use-jump-to-message", async () => {
     },
   };
 });
-vi.mock("./message-card", () => ({
-  MessageCard: ({ kit }: { kit: Record<string, unknown> }) => {
-    state.cardKits.push(kit);
-    return null;
-  },
-}));
+vi.mock("./message-card", async () => {
+  const { useShowFromTop } = await import("./show-from-top");
+  return {
+    MessageCard: ({ kit }: { kit: Record<string, unknown> }) => {
+      state.cardKits.push(kit);
+      state.showFromTop = useShowFromTop();
+      return null;
+    },
+  };
+});
 vi.mock("@/lib/chat/use-chat-channel", async () => {
   const { useReducer } = await import("react");
   return {
@@ -657,6 +714,7 @@ import {
   FIRST_MESSAGE_WORDS,
   MESSAGES_PAGE_WORDS,
   moreLabel,
+  PHOTOS_COPY,
   REACTORS_WORDS,
   REMINDER_WORDS,
   SIDE_PANE_WORDS,
@@ -689,10 +747,7 @@ import {
   DELETE_CHANNEL_LABEL,
   EDIT_CHANNEL_LABEL,
 } from "@repo/hooks/channel-row-actions";
-import {
-  MESSAGE_REMINDER_PRESETS,
-  reminderSetDescription,
-} from "@repo/hooks/use-message-reminders";
+import { MESSAGE_REMINDER_PRESETS } from "@repo/hooks/use-message-reminders";
 import {
   NavigationContext,
   NavigationRouteContext,
@@ -734,6 +789,9 @@ import {
   channelAlbumLine,
 } from "@repo/validation";
 import { albumPath, askAboutPath } from "@/frapp/shell/places";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { FrappClientProvider } from "@repo/hooks";
 import { ChannelScreen } from "@/frapp/chat/channel-screen";
 import { CONVERSATION_QUIET_INK } from "@/frapp/ui/on-wash";
 import { requestJump, resetJumpRequests } from "@/frapp/chat/jump-request";
@@ -795,6 +853,34 @@ function message(
   } as unknown as ChatMessage;
 }
 
+const ROSTER = [
+  { user_id: "u1", display_name: "Jordan Ellis", avatar_url: null },
+  { user_id: "u2", display_name: "Sam Rivera", avatar_url: null },
+];
+const JOINED = {
+  user_id: "new-joiner",
+  display_name: "Alex Kim",
+  avatar_url: null,
+};
+/** The chapter's real roster read, answered by `get`. */
+function withRoster(get: ReturnType<typeof vi.fn>, chapterId: string) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const client = { GET: get } as unknown as Parameters<
+    typeof FrappClientProvider
+  >[0]["client"];
+  return function Roster({ children }: { children: ReactNode }) {
+    return (
+      <FrappClientProvider client={client} chapterId={chapterId} userId="u1">
+        <QueryClientProvider client={queryClient}>
+          {children}
+        </QueryClientProvider>
+      </FrappClientProvider>
+    );
+  };
+}
+
 /**
  * One channel on the phone (#6851): today's chat underneath
  * (`useChatChannel`, the block list, the read cursor), drawn in the new
@@ -805,6 +891,7 @@ describe("a channel on the phone", () => {
   let tree: ReactTestRenderer | undefined;
   beforeEach(() => {
     state.refreshedMentions = [];
+    state.hold = null;
     state.important.total = 0;
     state.important.next = null;
     vi.clearAllMocks();
@@ -845,6 +932,7 @@ describe("a channel on the phone", () => {
     state.cardKits = [];
     state.attachments = {};
     state.savedPhotos = [];
+    state.copiedPhotos = [];
     state.chat = {
       messages: [
         message("u1", "Who's driving Friday?", "2026-12-04T18:00:00Z"),
@@ -864,6 +952,7 @@ describe("a channel on the phone", () => {
       viewerId: "u2",
       canSend: true,
       draft: "",
+      draftReady: true,
       setDraft: vi.fn(),
       photos: [],
       draftPicks: { people: [], links: [] },
@@ -919,6 +1008,78 @@ describe("a channel on the phone", () => {
     screenText(tree!)
       .split("\n")
       .filter((line) => line === words).length;
+
+  describe("someone who joined after the roster loaded (#8288)", () => {
+    beforeEach(() => {
+      liveRoster.on = true;
+    });
+    afterEach(() => {
+      liveRoster.on = false;
+    });
+    const drawWith = async (
+      get: ReturnType<typeof vi.fn>,
+      chapterId: string,
+    ) => {
+      const Roster = withRoster(get, chapterId);
+      await act(async () => {
+        tree = create(
+          <Roster>
+            <FrappUi>
+              <ChannelScreen channelId="ch1" />
+            </FrappUi>
+          </Roster>,
+        );
+      });
+    };
+    const post = async (sender: string, words: string, minute: number) => {
+      state.chat = {
+        ...state.chat,
+        messages: [
+          ...(state.chat.messages as ChatMessage[]),
+          message(
+            sender,
+            words,
+            `2026-12-04T19:${String(minute).padStart(2, "0")}:00Z`,
+          ),
+        ],
+      };
+      await act(async () => {
+        state.rerender();
+        await new Promise((resolve) => setTimeout(resolve, 2));
+      });
+    };
+
+    it("is named above their message a moment after they post", async () => {
+      const get = vi
+        .fn()
+        .mockResolvedValueOnce({ data: ROSTER, error: null })
+        .mockResolvedValue({ data: [...ROSTER, JOINED], error: null });
+      await drawWith(get, "phone-joined");
+      await vi.waitFor(() => expect(get).toHaveBeenCalled());
+      // The seeded senders are all on this roster, so nothing re-read it.
+      expect(get).toHaveBeenCalledTimes(1);
+      await post("new-joiner", "hi all", 1);
+      await vi.waitFor(() => expect(screenText(tree!)).toContain("Alex Kim"));
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ["removed", []],
+      ["removed and blocked", ["gone-member"]],
+    ])(
+      "re-reads the roster once for a %s member, however busy the channel is",
+      async (_who, blocked: string[]) => {
+        const unblocked = state.blockState;
+        state.blockState = { ...unblocked, ids: new Set(blocked) };
+        const get = vi.fn().mockResolvedValue({ data: ROSTER, error: null });
+        await drawWith(get, `phone-busy-${blocked.length}`);
+        for (let n = 1; n < 12; n += 1)
+          await post(n % 2 ? "gone-member" : "u1", `line ${n}`, n);
+        expect(get).toHaveBeenCalledTimes(2);
+        state.blockState = unblocked;
+      },
+    );
+  });
 
   it("goes quiet once drawn (#8114)", () =>
     expectSettles(
@@ -988,6 +1149,57 @@ describe("a channel on the phone", () => {
     expect(padded.paddingBottom).toBe(space[2] + 100 + space[2]);
   });
 
+  it("leaves the @ list out of the messages' room, so its rows never move them (#8369)", async () => {
+    await draw();
+    const byTestId = (id: string) =>
+      tree!.root.findAll(
+        (node) => typeof node.type === "string" && node.props.testID === id,
+      )[0]!;
+    const padding = () => {
+      const list = tree!.root.findAll(
+        (node) =>
+          node.props.inverted === true && node.props.contentContainerStyle,
+      )[0]!;
+      return (
+        Object.assign(
+          {},
+          ...[list.props.contentContainerStyle].flat(Infinity).filter(Boolean),
+        ) as { paddingTop?: number }
+      ).paddingTop;
+    };
+    const blur = () =>
+      (
+        Object.assign(
+          {},
+          ...[byTestId("edge-blur-bottom").props.style]
+            .flat(Infinity)
+            .filter(Boolean),
+        ) as { height?: number }
+      ).height;
+    // The list opens: the foot grows by it and the gap under it, and the
+    // list says how much of that floats.
+    await act(async () => {
+      byTestId("conversation-foot").props.onLayout({
+        nativeEvent: { layout: { height: 90 + 200 + space[2] } },
+      });
+      byTestId("composer-list-over").props.onLayout({
+        nativeEvent: { layout: { height: 200 } },
+      });
+    });
+    expect(padding()).toBe(90);
+    expect(blur()).toBe(90);
+    // It closes: the foot and the list shrink in the same pass.
+    await act(async () => {
+      byTestId("conversation-foot").props.onLayout({
+        nativeEvent: { layout: { height: 90 } },
+      });
+      byTestId("composer-list-over").props.onLayout({
+        nativeEvent: { layout: { height: 0 } },
+      });
+    });
+    expect(padding()).toBe(90);
+  });
+
   it("blurs what scrolls under the composer, as under the header (#8185)", async () => {
     await draw();
     const byTestId = (id: string) =>
@@ -1041,6 +1253,34 @@ describe("a channel on the phone", () => {
         } as Partial<ChatMessage>),
       );
     const lastKit = () => state.cardKits[state.cardKits.length - 1]!;
+
+    it("shows a card its reader opened from its top, once it has drawn taller", async () => {
+      withPoll();
+      await draw();
+      const card = (state.chat.messages as ChatMessage[]).at(-1)!;
+      const rows = tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.collapsable === false &&
+          typeof node.props.onLayout === "function",
+      );
+      const grow = (row: (typeof rows)[number], height: number) =>
+        act(() => row.props.onLayout({ nativeEvent: { layout: { height } } }));
+      for (const row of rows) grow(row, 60);
+      state.scrolledTo = [];
+      state.placements = [];
+
+      act(() => state.showFromTop!(card.id));
+      expect(state.scrolledTo).toEqual([]);
+      for (const row of rows) grow(row, 900);
+      expect(state.scrolledTo).toEqual([card.id]);
+      expect(state.placements).toEqual([
+        expect.objectContaining({ viewPosition: 1, animated: false }),
+      ]);
+      // Only the once: a later change of height is not the member's press.
+      for (const row of rows) grow(row, 960);
+      expect(state.scrolledTo).toEqual([card.id]);
+    });
 
     it("sends a vote through the channel's own act, and counts its readers", async () => {
       state.members = [{}, {}, {}];
@@ -1171,7 +1411,13 @@ describe("a channel on the phone", () => {
 
   it("is kept as the channel the next launch opens (#7153)", async () => {
     await draw();
-    expect(lastChannel.keep).toHaveBeenCalledWith("u2", "ch1");
+    expect(lastChannel.keep).toHaveBeenLastCalledWith("u2", "ch1", true);
+  });
+
+  it("is kept out of Search's Recently opened when it is a direct conversation", async () => {
+    state.channels = [{ id: "ch1", name: "Sam Rivera", type: "DM" }];
+    await draw();
+    expect(lastChannel.keep).toHaveBeenLastCalledWith("u2", "ch1", false);
   });
 
   it("is the viewed channel, and reports its connection, only while in front", async () => {
@@ -1425,6 +1671,25 @@ describe("a channel on the phone", () => {
       tree!.root.findAll((node) => (node.type as unknown) === "TextInput"),
     ).toEqual([]);
     expect(screenText(tree!)).toContain("read-only");
+  });
+
+  // #8299: timed out here, the composer gives way to the box, which says
+  // how long is left.
+  it("draws the held box in place of the composer while timed out", async () => {
+    state.hold = {
+      kind: "timeout",
+      title: "Timed out",
+      detail: "42 minutes left",
+      label: "Timed out, 42 minutes left",
+      endsAt: Date.now() + 42 * 60_000,
+    };
+    await draw();
+    expect(
+      tree!.root.findAll((node) => (node.type as unknown) === "TextInput"),
+    ).toEqual([]);
+    const box = tree!.root.findByProps({ testID: "composer-held" });
+    expect(box.props.accessibilityLabel).toBe("Timed out, 42 minutes left");
+    expect(screenText(tree!)).toContain("42 minutes left");
   });
 
   it("adds a reaction on someone else's chip and takes back the member's own", async () => {
@@ -1694,38 +1959,21 @@ describe("a channel on the phone", () => {
         expect(screenText(tree!)).toContain(REMINDER_WORDS.title);
       });
 
-      it("reminds at the time a preset names, worked out as it is pressed, and says when", async () => {
+      it("reminds at the time a preset names, worked out as it is pressed", async () => {
         vi.useFakeTimers({ toFake: ["Date"] });
         vi.setSystemTime(new Date(2026, 10, 14, 15, 0));
-        state.setReminder.mockImplementation((_input, handlers) =>
-          handlers.onSuccess(),
-        );
         await draw();
         await holdOn("Who's driving Friday?");
         await press(MESSAGE_MENU_WORDS.remindMe);
         // Pressed ten minutes after the sheet opened.
         vi.setSystemTime(new Date(2026, 10, 14, 15, 10));
         await press("In 20 minutes");
-        const at = new Date(2026, 10, 14, 15, 30);
         expect(state.setReminder).toHaveBeenCalledWith(
-          { messageId: "m1", remindAt: at },
-          expect.anything(),
+          "m1",
+          new Date(2026, 10, 14, 15, 30),
         );
-        expect(state.toasts).toContain(reminderSetDescription(at));
         expect(rows()).toEqual([]);
         vi.useRealTimers();
-      });
-
-      it("says why when the reminder couldn't be set", async () => {
-        const refused = new Error("down");
-        state.setReminder.mockImplementation((_input, handlers) =>
-          handlers.onError(refused),
-        );
-        await draw();
-        await holdOn("Who's driving Friday?");
-        await press(MESSAGE_MENU_WORDS.remindMe);
-        await press("Tomorrow");
-        expect(state.toasts).toEqual([errorCopy(refused)]);
       });
 
       it("opens a day and time of your own, and sets tomorrow at 9:00 AM from it", async () => {
@@ -1738,8 +1986,8 @@ describe("a channel on the phone", () => {
         expect(rows()).toEqual([]);
         await press(REMINDER_WORDS.set);
         expect(state.setReminder).toHaveBeenCalledWith(
-          { messageId: "m1", remindAt: new Date(2026, 10, 15, 9, 0) },
-          expect.anything(),
+          "m1",
+          new Date(2026, 10, 15, 9, 0),
         );
         // Set closes the sheet.
         expect(screenText(tree!)).not.toContain(REMINDER_WORDS.set);
@@ -1821,10 +2069,19 @@ describe("a channel on the phone", () => {
       await draw();
       await holdOn("From Saturday");
       const listed = rows();
-      // After Copy text, before Save; the PDF isn't a photo.
+      // After Copy text and Copy Image, before Save; the PDF isn't a photo.
       expect(listed.indexOf("Save to Photos")).toBe(
-        listed.indexOf(MESSAGE_MENU_WORDS.copyText) + 1,
+        listed.indexOf(MESSAGE_MENU_WORDS.copyText) + 2,
       );
+      // Held on the PDF, there is no picture to copy (#8634).
+      const pdf = tree!.root.findAll(
+        (node) =>
+          node.props.testID === "message-file" &&
+          typeof node.props.onLongPress === "function",
+      )[0]!;
+      await act(async () => pdf.props.onLongPress());
+      expect(rows()).toContain("Save to Photos");
+      expect(rows()).not.toContain(PHOTOS_COPY.copyImage);
       await press("Save to Photos");
       expect(state.savedPhotos).toEqual([
         {
@@ -1838,10 +2095,54 @@ describe("a channel on the phone", () => {
       expect(state.toasts).toContain("Saved to Photos");
     });
 
-    it("offers no Save to Photos on a message without photos", async () => {
+    it("offers no Save to Photos or Copy Image on a message without photos", async () => {
       await draw();
       await holdOn("Who's driving Friday?");
       expect(rows().join()).not.toContain("Photos");
+      expect(rows()).not.toContain(PHOTOS_COPY.copyImage);
+    });
+
+    it("copies a message's only photo, or the one of several that was held (#8634)", async () => {
+      const sent = (id: string, count: number) => ({
+        [id]: Array.from({ length: count }, (_, i) => ({
+          id: `${id}-${i + 1}`,
+          message_id: id,
+          filename: `IMG_${i + 1}.jpg`,
+          content_type: "image/jpeg",
+          download_url: `https://storage.example.test/${id}-${i + 1}`,
+        })),
+      });
+      const one = message("u1", "The one photo", "2026-12-04T18:00:00Z", {
+        attachment_count: 1,
+      });
+      const two = message("u1", "From Saturday", "2026-12-04T18:01:00Z", {
+        attachment_count: 2,
+      });
+      state.chat = { ...state.chat, messages: [one, two] };
+      state.attachments = { ...sent(one.id, 1), ...sent(two.id, 2) };
+      await draw();
+
+      await holdOn("The one photo");
+      expect(rows().indexOf(PHOTOS_COPY.copyImage)).toBe(
+        rows().indexOf(MESSAGE_MENU_WORDS.copyText) + 1,
+      );
+      await press(PHOTOS_COPY.copyImage);
+      expect(state.copiedPhotos).toEqual([`${one.id}-1`]);
+
+      // Held on its words, a message with two photos has no one to copy.
+      await holdOn("From Saturday");
+      expect(rows()).not.toContain(PHOTOS_COPY.copyImage);
+      const held = tree!.root.findAll(
+        (node) =>
+          node.props.testID === "message-photo" &&
+          typeof node.props.onLongPress === "function" &&
+          typeof node.type === "string",
+      );
+      expect(held).toHaveLength(3);
+      // The list draws the newest message first, so this is its second photo.
+      await act(async () => held[1]!.props.onLongPress());
+      await press(PHOTOS_COPY.copyImage);
+      expect(state.copiedPhotos).toEqual([`${one.id}-1`, `${two.id}-2`]);
     });
 
     it("copies the message's link and says so", async () => {
@@ -2385,7 +2686,14 @@ describe("a channel on the phone", () => {
   describe("an answer waiting to be posted here (#7370)", () => {
     afterEach(() => {
       askWire.askPost = null;
+      askWire.failure = null;
       askWire.cancel.mockReset();
+    });
+
+    it("says in an error toast that it couldn't be posted", async () => {
+      askWire.failure = { line: "Couldn't check who can see it", retry: true };
+      await draw();
+      expect(state.toasts).toContain("Couldn't check who can see it");
     });
 
     it("waits in the composer's strip, Send posts it, and its remove gives it up", async () => {
@@ -2747,6 +3055,45 @@ describe("a channel on the phone", () => {
       expect(expoRouter.useRouter().push).toHaveBeenCalledWith(
         "/resource-file?id=doc-1",
       );
+    });
+  });
+
+  describe("a link sent here from a Frapp Intelligence answer (#8555)", () => {
+    const LINK = "https://forms.gle/abc";
+
+    it("goes after the saved draft, once that is in the box", async () => {
+      const setDraft = vi.fn();
+      state.chat = { ...state.chat, draftReady: false, setDraft };
+      stageWords("ch1", LINK);
+      await draw();
+      expect(setDraft).not.toHaveBeenCalled();
+      state.chat = {
+        ...state.chat,
+        draft: "Please fill this out:",
+        draftReady: true,
+      };
+      await act(async () =>
+        tree!.update(
+          <FrappUi>
+            <ChannelScreen channelId="ch1" />
+          </FrappUi>,
+        ),
+      );
+      expect(setDraft).toHaveBeenCalledExactlyOnceWith(
+        `Please fill this out: ${LINK}`,
+      );
+    });
+
+    it("says so where the member can't post", async () => {
+      const setDraft = vi.fn();
+      state.chat = { ...state.chat, setDraft };
+      state.channels = [
+        { id: "ch1", name: "general", type: "TEXT", can_post: false },
+      ];
+      stageWords("ch1", LINK);
+      await draw();
+      expect(setDraft).not.toHaveBeenCalled();
+      expect(state.toasts).toContain(COMPOSER_CARD_WORDS.unavailable);
     });
   });
 
@@ -3338,7 +3685,7 @@ describe("a channel on the phone", () => {
       await openMore("Jordan Ellis");
       await press(HIDE_CONVERSATION_LABEL);
       await press(HIDE_CONVERSATION_CONFIRM_ACTION);
-      expect(state.toasts).toEqual([HIDE_CONVERSATION_FAILED_TITLE]);
+      expect(state.toasts).toEqual([`${HIDE_CONVERSATION_FAILED_TITLE}.`]);
       act(() => tree?.unmount());
 
       state.toasts = [];
@@ -3569,6 +3916,17 @@ describe("a channel on the phone", () => {
       };
       await act(async () => state.rerender());
       expect(state.scrolledTo).not.toContain("m-old");
+    });
+
+    it("marks the drag that can pull the keyboard down, from its start to its end (#8028, #8533)", async () => {
+      await draw();
+      keyboardDrag.onScrollBeginDrag.mockClear();
+      keyboardDrag.onScrollEndDrag.mockClear();
+      act(() => timelineList().props.onScrollBeginDrag());
+      expect(keyboardDrag.onScrollBeginDrag).toHaveBeenCalledOnce();
+      expect(keyboardDrag.onScrollEndDrag).not.toHaveBeenCalled();
+      act(() => timelineList().props.onScrollEndDrag());
+      expect(keyboardDrag.onScrollEndDrag).toHaveBeenCalledOnce();
     });
 
     it("opens as any open does from a tap on the list", async () => {

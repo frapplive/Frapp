@@ -3,7 +3,7 @@
 Playwright tests that drive the app's routes against a real server. The
 signed-out suites run in the **required** `web-responsive-floor` job; since the
 flip (#6460), when every page past sign-in became the new Frapp, whose gate draws
-nothing without a signed-in chapter, the layout floors run signed in with the app
+only an empty frame without a signed-in chapter, the layout floors run signed in with the app
 walk, in the **required** `web-app-walk` job (`signed-in.ts`), and skip in
 `web-responsive-floor`:
 
@@ -23,8 +23,8 @@ the old app's chat side panel at the flip.
 
 | Walk | Covers |
 | --- | --- |
-| `app-walk.spec.ts` | signed in to the demo chapter on a disposable Supabase, the API and a production build: eighteen screens of the new look show their content, with no error and inside the app's 5 s stall line, and a sent message is there for a second browser (#8054). **Required**, in `web-app-walk` (`scripts/ci/web-walk-stack.sh app-walk`); skips everywhere else. What it covers and what it cannot see: [`quality-gates.md` § The app walk](../../../../docs/ci-cd/quality-gates.md#the-app-walk) |
-| `request-budget.spec.ts` | on the same stack, what each move asks of the network, against `scripts/request-budgets.json` (#7604). Advisory, in `web-request-budget`: [`quality-gates.md` § Request budgets](../../../../docs/ci-cd/quality-gates.md#request-budgets) |
+| `app-walk.spec.ts` | signed in to the demo chapter on a disposable Supabase, the API and a production build: eighteen screens of the new look show their content, with no error and inside the app's 5 s stall line, and a sent message is there for a second browser (#8054). **Required**, in `web-app-walk` (`scripts/ci/web-walk.sh app-walk`); skips everywhere else. What it covers and what it cannot see: [`quality-gates.md` § The app walk](../../../../docs/ci-cd/quality-gates.md#the-app-walk) |
+| `request-budget.spec.ts` | on the same stack, what each move asks of the network, against `scripts/request-budgets.json` (#7604). Advisory, a step of `web-app-walk`: [`quality-gates.md` § Request budgets](../../../../docs/ci-cd/quality-gates.md#request-budgets) |
 
 `moves.ts` holds what the two walks share: the sign-in, and reading a move from the app's own timer.
 

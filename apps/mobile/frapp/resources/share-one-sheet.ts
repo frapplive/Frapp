@@ -1,7 +1,7 @@
 import { useRef } from "react";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { shareDocumentFile } from "@/lib/more/document-file";
-import { toast, toastLine } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /**
  * Hands a file to the share sheet, saved or opened in an app the member
@@ -25,10 +25,14 @@ export function useShareOneSheet(cantLine: string) {
       )
       .then(
         (shared) => {
-          if (!shared && sharing.current === id) toast({ line: cantLine });
+          if (!shared && sharing.current === id)
+            errorToast({ line: cantLine, track: "share-one-sheet: cant line" });
         },
         (error: unknown) =>
-          toast({ line: toastLine(cantLine, errorCopy(error)) }),
+          errorToast({
+            line: failureLine(error, cantLine),
+            track: "share-one-sheet: toast line",
+          }),
       )
       .finally(() => {
         if (sharing.current === id) sharing.current = null;

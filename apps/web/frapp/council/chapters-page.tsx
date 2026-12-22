@@ -4,39 +4,43 @@ import { Command } from "cmdk";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
-  affiliationErrorCopy,
   chapterListingLine,
   chapterSettingsPages,
+  councilChaptersEmpty,
+  councilChapterStanding,
+  councilChaptersView,
+  councilMemberSteps,
+  COUNCIL_MEMBER_STEP_WORDS,
+  councilIdentity,
   groupCouncilChapters,
+  inviteCandidateGroups,
+  inviteCandidatesStatus,
   useCouncil,
   useCouncilChapters,
+  useCouncilChapterSteps,
   useCouncilInviteCandidates,
   useCurrentChapter,
-  useDecideCouncilChapter,
-  useInviteChapter,
   useSettingsPages,
   type CouncilChapterRow,
+  type CouncilMemberStep,
   type InviteCandidate,
 } from "@repo/hooks";
-import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import {
   COUNCIL_CHAPTERS_COPY as COPY,
   COUNCIL_HOME_COPY,
   CONTROL_WORDS,
   can,
-  councilLinkLabel,
+  hasCouncilChapters,
   moreLabel,
   nothingMatchesLine,
-  type CouncilLinkDecision,
 } from "@repo/validation";
 import { InviteDialog } from "../directory/invite-dialog";
+import { ChapterMark } from "../shell/chapter-mark";
 import { S } from "../ui/symbol";
-import { councilIdentity } from "./council-identity";
 import { CHAT_PATH, PAGE_PATHS, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useShellAccess } from "../shell/use-shell-access";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
-import { Face } from "../ui/face";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
@@ -51,52 +55,7 @@ import { Popover } from "../ui/popover";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
-
-/**
- * A step the council is about to take on a chapter, asked first: suspend or
- * remove a member, decline a request, cancel an invite.
- */
-type Asking = {
-  row: CouncilChapterRow;
-  step: "suspend" | "remove" | "decline" | "cancel";
-};
-
-/** What each asked step sends, its question, its line and its button. */
-const ASKED: Record<
-  Asking["step"],
-  {
-    to: CouncilLinkDecision;
-    title: (name: string) => string;
-    line: string;
-    confirm: string;
-  }
-> = {
-  suspend: {
-    to: "suspended",
-    title: COPY.suspendTitle,
-    line: COPY.suspendBody,
-    confirm: COPY.suspend,
-  },
-  remove: {
-    to: "ended",
-    title: COPY.removeTitle,
-    line: COPY.removeBody,
-    confirm: COPY.remove,
-  },
-  decline: {
-    to: "declined",
-    title: COPY.declineTitle,
-    line: COPY.declineBody,
-    confirm: COPY.decline,
-  },
-  cancel: {
-    to: "ended",
-    title: COPY.cancelInviteTitle,
-    line: COPY.cancelInviteBody,
-    confirm: COPY.cancelInvite,
-  },
-};
+import { errorToast } from "../ui/toast";
 
 /**
  * A council's Chapters in the new Frapp (3H step 3, #7695; board
@@ -113,8 +72,13 @@ const ASKED: Record<
  * organization membership requests and Discord's server members lay out who
  * is waiting, who is in and who was invited the same way.
  *
- * Each chapter shows by its public listing only, name, kind and school: a
- * council never reads a chapter's data (#4068 decision 11). Every council
+ * Each chapter shows by its public listing only, its mark and name, with
+ * its kind and school in Invite a chapter, where they are searched: a
+ * council never reads a chapter's data (#4068 decision 11). The council's
+ * school is said once, in the header (#8570). The
+ * mark is the chapter's own text mark (its short name or the letters it
+ * shows, else its initials, #6071), on a neutral tile, never the council's
+ * colour; its logo stays the chapter's (Paul's call, #8493). Every council
  * member reads the list (`members:view`); only `council:chapters_manage`
  * invites, answers and suspends or removes, so a delegate sees the member
  * chapters alone. The header's "..." holds Invite delegates (the
@@ -135,9 +99,12 @@ export function ChaptersPage() {
     chapterSettingsPages(useSettingsPages("web").pages).length > 0;
   // Held until the space is known to be a council, so a chapter's typed
   // visit never sends a read the API refuses before the gate moves it on.
-  const chaptersQuery = useCouncilChapters({
-    enabled: isCouncil && can("members:view", permissions),
+  const view = councilChaptersView({
+    council: isCouncil,
+    read: hasCouncilChapters(access),
+    canManage,
   });
+  const chaptersQuery = useCouncilChapters({ enabled: view.read });
   const chapter = useCurrentChapter().data as
     | {
         id?: string;
@@ -147,10 +114,12 @@ export function ChaptersPage() {
       }
     | undefined;
   const { data: council } = useCouncil(chapter?.id, { enabled: isCouncil });
-  const decide = useDecideCouncilChapter();
-  const invite = useInviteChapter();
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [asking, setAsking] = useState<Asking | null>(null);
+  // What each press does is the phone's too (`useCouncilChapterSteps`).
+  const steps = useCouncilChapterSteps({
+    report: (line) =>
+      errorToast({ line, track: "chapters-page: affiliation error copy" }),
+  });
+  const { asking } = steps;
   const [invitingDelegates, setInvitingDelegates] = useState(false);
 
   const sets = useMemo(
@@ -158,33 +127,8 @@ export function ChaptersPage() {
     [chaptersQuery.data],
   );
 
-  async function run(
-    key: string,
-    step: () => Promise<unknown>,
-    fallback: string,
-  ) {
-    setBusyId(key);
-    try {
-      await step();
-    } catch (error) {
-      toast({ line: affiliationErrorCopy(error, fallback) });
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  const decideLink = (row: CouncilChapterRow, status: CouncilLinkDecision) =>
-    run(
-      row.link.id,
-      () => decide.mutateAsync({ linkId: row.link.id, status }),
-      COPY.actionFailed,
-    );
-
   const name = council?.name ?? chapter?.name ?? "";
-  const { typeName, school } = councilIdentity(council, chapter);
-  const meta = [name, typeName, school]
-    .filter((part, index, all) => !!part && all.indexOf(part) === index)
-    .join(" · ");
+  const { school } = councilIdentity(council, chapter);
 
   const more: MenuEntry[] = [];
   if (canInviteDelegates) {
@@ -202,18 +146,35 @@ export function ChaptersPage() {
     });
   }
 
-  const nothing =
-    sets.members.length === 0 &&
-    (!canManage || (sets.requests.length === 0 && sets.invited.length === 0));
+  const nothing = councilChaptersEmpty(sets, canManage);
+
+  // A member's menu, by the shared steps (`councilMemberSteps`), as the
+  // phone's. While its step runs the entries stay, held, so the "..." keeps
+  // its place and the focus.
+  const memberEntries = (row: CouncilChapterRow): MenuEntry[] =>
+    councilMemberSteps(row, canManage).flatMap((step): MenuEntry[] => {
+      const entry: MenuEntry = {
+        label: COUNCIL_MEMBER_STEP_WORDS[step].label,
+        icon: MEMBER_STEP_ICONS[step],
+        danger: COUNCIL_MEMBER_STEP_WORDS[step].danger || undefined,
+        disabled: steps.busy(row) || undefined,
+        onSelect: () => steps.member(row, step),
+      };
+      return COUNCIL_MEMBER_STEP_WORDS[step].danger
+        ? ["separator", entry]
+        : [entry];
+    });
 
   let body;
-  if (chaptersQuery.isPending) {
+  if (isCouncil && !view.read) {
+    body = <EmptyLine>{COPY.noAccess}</EmptyLine>;
+  } else if (chaptersQuery.isPending) {
     body = (
       <Skeleton label={COPY.candidatesLoading}>
         <div className="fr:flex fr:flex-col fr:gap-1">
-          <SkeletonRow />
-          <SkeletonRow />
-          <SkeletonRow />
+          <SkeletonRow lead="thing" size="compact" />
+          <SkeletonRow lead="thing" size="compact" />
+          <SkeletonRow lead="thing" size="compact" />
         </div>
       </Skeleton>
     );
@@ -229,7 +190,7 @@ export function ChaptersPage() {
   } else {
     body = (
       <>
-        {canManage && sets.requests.length > 0 ? (
+        {view.requests && sets.requests.length > 0 ? (
           <section className="fr:flex fr:flex-col fr:gap-2">
             <SectionHeader title={COPY.requests} count={sets.requests.length} />
             <Group>
@@ -237,14 +198,14 @@ export function ChaptersPage() {
                 <ChapterRow
                   key={row.link.id}
                   row={row}
-                  busy={busyId === row.link.id}
+                  busy={steps.busy(row)}
                   action={
                     <>
                       <Button
                         size="small"
-                        pending={busyId === row.link.id}
+                        pending={steps.busy(row)}
                         aria-label={`${COPY.accept}: ${row.chapter.name}`}
-                        onClick={() => void decideLink(row, "accepted")}
+                        onClick={() => steps.accept(row)}
                       >
                         {COPY.accept}
                       </Button>
@@ -254,8 +215,8 @@ export function ChaptersPage() {
                         size="small"
                         label={`${COPY.decline}: ${row.chapter.name}`}
                         word={COPY.decline}
-                        disabled={busyId === row.link.id}
-                        onClick={() => setAsking({ row, step: "decline" })}
+                        disabled={steps.busy(row)}
+                        onClick={() => steps.ask(row, "decline")}
                       >
                         <S.close aria-hidden="true" />
                       </IconButton>
@@ -279,56 +240,19 @@ export function ChaptersPage() {
             </EmptyLine>
           ) : (
             <Group>
-              {sets.members.map((row) => {
-                const suspended = row.link.status === "suspended";
-                return (
-                  <ChapterRow
-                    key={row.link.id}
-                    row={row}
-                    busy={busyId === row.link.id}
-                    status={
-                      suspended
-                        ? councilLinkLabel(
-                            row.link.status,
-                            row.link.proposed_by_side,
-                          )
-                        : null
-                    }
-                    entries={
-                      canManage
-                        ? [
-                            suspended
-                              ? {
-                                  label: COPY.reinstate,
-                                  icon: <S.retry aria-hidden="true" />,
-                                  onSelect: () =>
-                                    void decideLink(row, "accepted"),
-                                }
-                              : {
-                                  label: COPY.suspend,
-                                  icon: <S.block aria-hidden="true" />,
-                                  onSelect: () =>
-                                    setAsking({ row, step: "suspend" }),
-                                },
-                            "separator",
-                            {
-                              label: COPY.remove,
-                              icon: <S.close aria-hidden="true" />,
-                              danger: true,
-                              onSelect: () =>
-                                setAsking({ row, step: "remove" }),
-                            },
-                          ]
-                        : []
-                    }
-                  />
-                );
-              })}
+              {sets.members.map((row) => (
+                <ChapterRow
+                  key={row.link.id}
+                  row={row}
+                  busy={steps.busy(row)}
+                  entries={memberEntries(row)}
+                />
+              ))}
             </Group>
           )}
         </section>
 
-        {canManage && sets.invited.length > 0 ? (
+        {view.invited && sets.invited.length > 0 ? (
           <section className="fr:flex fr:flex-col fr:gap-2">
             <SectionHeader title={COPY.invited} count={sets.invited.length} />
             <Group>
@@ -336,15 +260,15 @@ export function ChaptersPage() {
                 <ChapterRow
                   key={row.link.id}
                   row={row}
-                  busy={busyId === row.link.id}
+                  busy={steps.busy(row)}
                   emphasis="read"
                   action={
                     <IconButton
                       size="small"
                       label={`${COPY.cancelInvite}: ${row.chapter.name}`}
                       word={COPY.cancelInvite}
-                      disabled={busyId === row.link.id}
-                      onClick={() => setAsking({ row, step: "cancel" })}
+                      disabled={steps.busy(row)}
+                      onClick={() => steps.ask(row, "cancel")}
                     >
                       <S.close aria-hidden="true" />
                     </IconButton>
@@ -356,7 +280,7 @@ export function ChaptersPage() {
           </section>
         ) : null}
 
-        {canManage && council && !council.verified ? (
+        {view.unverifiedNote && council && !council.verified ? (
           <p className="fr:m-0 fr:text-meta fr:text-text-muted">
             {COPY.unverified}
           </p>
@@ -370,18 +294,12 @@ export function ChaptersPage() {
       <Pane>
         <PaneHeader
           title={page.title}
-          meta={meta || undefined}
+          meta={school ?? undefined}
           action={
-            canManage && isCouncil ? (
+            view.invite ? (
               <InviteChapterPicker
-                busy={invite.isPending}
-                onPick={(candidate) =>
-                  void run(
-                    candidate.chapter.id,
-                    () => invite.mutateAsync(candidate.chapter.id),
-                    COPY.inviteFailed,
-                  )
-                }
+                busy={steps.inviting}
+                onPick={steps.invite}
               />
             ) : undefined
           }
@@ -391,25 +309,20 @@ export function ChaptersPage() {
         <PaneBody>{body}</PaneBody>
       </Pane>
       <Dialog
+        track="chapters-page: title"
         open={asking !== null}
-        onOpenChange={(open) => !open && setAsking(null)}
-        title={asking ? ASKED[asking.step].title(asking.row.chapter.name) : ""}
-        line={asking ? ASKED[asking.step].line : undefined}
+        onOpenChange={(open) => !open && steps.dismiss()}
+        title={asking ? asking.words.title(asking.row.chapter.name) : ""}
+        line={asking?.words.line}
         actions={
           <>
-            <Button onClick={() => setAsking(null)}>
-              {CONTROL_WORDS.cancel}
-            </Button>
+            <Button onClick={steps.dismiss}>{CONTROL_WORDS.cancel}</Button>
             <Button
               variant="danger"
-              onClick={() => {
-                if (!asking) return;
-                const { row, step } = asking;
-                setAsking(null);
-                void decideLink(row, ASKED[step].to);
-              }}
+              track="Confirm chapter step"
+              onClick={steps.confirm}
             >
-              {asking ? ASKED[asking.step].confirm : ""}
+              {asking?.words.confirm ?? ""}
             </Button>
           </>
         }
@@ -425,32 +338,69 @@ export function ChaptersPage() {
   );
 }
 
-/** One chapter: its mark, its name, its public listing, and what can be done. */
+/** Each member step's symbol on web. */
+const MEMBER_STEP_ICONS: Record<CouncilMemberStep, React.ReactNode> = {
+  reinstate: <S.retry aria-hidden="true" />,
+  suspend: <S.block aria-hidden="true" />,
+  remove: <S.close aria-hidden="true" />,
+};
+
+/**
+ * One chapter: its mark, its name, "Suspended" beside it for a suspended
+ * member, and what can be done. One line each, so a council of 50 reads as
+ * a list of names.
+ */
 function ChapterRow({
   row,
   busy,
-  status = null,
   action,
   entries,
   emphasis,
 }: {
   row: CouncilChapterRow;
   busy: boolean;
-  /** "Suspended", beside the listing. */
-  status?: string | null;
   action?: React.ReactNode;
   /** The row's "..." entries; none draws no "...". */
   entries: readonly MenuEntry[];
   emphasis?: "read";
 }) {
-  const listing = chapterListingLine(row.chapter);
-  const meta = [listing || null, status].filter(Boolean).join(" · ");
+  const standing = councilChapterStanding(row);
   return (
     <Row
-      lead={<Face name={row.chapter.name} shape="thing" size="medium" />}
-      title={row.chapter.name}
-      meta={meta || undefined}
+      size="compact"
+      lead={
+        <ChapterMark
+          name={row.chapter.name}
+          size="wide"
+          tone="neutral"
+          text={row.chapter.mark_text}
+        />
+      }
+      title={
+        standing ? (
+          // The word drops under the name where both don't fit, so the name
+          // is never what gives way.
+          <span className="fr:flex fr:flex-wrap fr:items-center fr:gap-x-3">
+            <span className="fr:max-w-full fr:truncate">
+              {row.chapter.name}
+            </span>
+            <span className="fr:flex fr:min-w-0 fr:max-w-full fr:items-center fr:gap-1.5 fr:text-meta fr:font-semibold fr:text-warn">
+              <S.block
+                aria-hidden="true"
+                className="fr:size-icon-small fr:shrink-0"
+              />
+              <span className="fr:truncate">{standing}</span>
+            </span>
+          </span>
+        ) : (
+          row.chapter.name
+        )
+      }
       emphasis={emphasis}
+      trailingFolds={action !== undefined}
+      // The "..."'s entries on a right click too, as the phone's long press.
+      menu={entries}
+      menuLabel={moreLabel(row.chapter.name)}
       trailing={
         action || entries.length > 0 ? (
           <span
@@ -459,10 +409,7 @@ function ChapterRow({
           >
             {action}
             {entries.length > 0 ? (
-              <MoreMenu
-                label={moreLabel(row.chapter.name)}
-                entries={busy ? [] : entries}
-              />
+              <MoreMenu label={moreLabel(row.chapter.name)} entries={entries} />
             ) : null}
           </span>
         ) : undefined
@@ -487,21 +434,8 @@ function InviteChapterPicker({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const candidates = useCouncilInviteCandidates({ enabled: open });
-  const items = candidates.data ?? [];
-  const shown = items.filter((item) =>
-    optionMatchesSearch({ label: item.chapter.name }, query),
-  );
-  const groups = [
-    { heading: COPY.offered, items: shown.filter((item) => item.offered) },
-    { heading: COPY.others, items: shown.filter((item) => !item.offered) },
-  ].filter((group) => group.items.length > 0);
-  const status = candidates.isPending
-    ? COPY.candidatesLoading
-    : candidates.isError && !candidates.data
-      ? COPY.candidatesFailed
-      : items.length === 0
-        ? COPY.noCandidates
-        : null;
+  const groups = inviteCandidateGroups(candidates.data ?? [], query);
+  const status = inviteCandidatesStatus(candidates);
   return (
     <Popover
       open={open}
@@ -557,7 +491,12 @@ function InviteChapterPicker({
                     }}
                     className={OPTION_ROW_CLASS}
                   >
-                    <Face name={item.chapter.name} shape="thing" size="small" />
+                    <ChapterMark
+                      name={item.chapter.name}
+                      size="wide"
+                      tone="neutral"
+                      text={item.chapter.mark_text}
+                    />
                     <span className="fr:min-w-0 fr:flex-1">
                       <span className="fr:block fr:truncate">
                         {item.chapter.name}

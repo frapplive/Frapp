@@ -52,12 +52,18 @@ const WEB_PLUMBING_MODULES = [
   // Where this browser keeps each channel's last background (#8037), set up
   // and dropped by the same provider; it imports only `@repo/hooks`.
   "chat/kept-chat-backgrounds",
-  "theme/accent-cache",
+  "shell-cache/frame-copy",
   "shell-cache/shell-cache",
   "shell-cache/shell-cache-clear",
   "shell-cache/shell-cache-sync",
   // Error and usage reporting.
   "sentry/options",
+  // Which ring's build this browser is served, and moving it to its member's
+  // (#7339): one cookie for the whole origin, which the proxy, the rewrite in
+  // `next.config.js` and the reporting above read too.
+  "follow-release-ring",
+  "ring-cookie",
+  "release-ring",
   "sentry/trace-targets",
   "sentry/query-errors",
   "sentry/auth-failures",

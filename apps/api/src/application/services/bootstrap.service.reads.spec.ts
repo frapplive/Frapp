@@ -226,7 +226,6 @@ const READS = {
   chat_channel_categories: 1,
   chat_channels: 1,
   chat_member_blocks: 1,
-  chat_message_bookmarks: 1,
   chat_notification_preferences: 1,
   chat_sidebar_pins: 1,
   chat_sidebar_preferences: 1,
@@ -239,6 +238,7 @@ const READS = {
   roles: 1,
   'rpc/get_channel_unread_counts': 1,
   'rpc/get_hidden_channel_ids': 1,
+  'rpc/release_ring_of': 1,
   study_geofences: 1,
   tenant_slugs: 1,
   user_settings: 1,
@@ -260,6 +260,7 @@ async function boot(options: Partial<TenantHarnessOptions> = {}) {
         data: [{ channel_id: 'a-general', unread_count: 2 }],
       },
       get_hidden_channel_ids: { data: [] },
+      release_ring_of: { data: [{ own_ring: null, default_ring: 'beta' }] },
     },
     ...options,
   });

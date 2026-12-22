@@ -40,7 +40,7 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 
 /**
  * Chapter profile › School and council's School and Councils on web
@@ -61,7 +61,9 @@ import { toast } from "../ui/toast";
  * `apps/mobile/frapp/settings/chapter-profile-affiliations.tsx`.
  */
 export function SchoolAndCouncil() {
-  const page = useSchoolAndCouncil((line) => toast({ line }));
+  const page = useSchoolAndCouncil(
+    tellAs("chapter-profile-affiliations: line"),
+  );
   const { isOffline } = useNetwork();
   if (!page.reads) return null;
   const { query } = page;
@@ -101,7 +103,7 @@ export function SchoolAndCouncil() {
             action={
               manages ? (
                 <SchoolPicker
-                  busy={page.busyId === "link-school"}
+                  busy={page.isBusy("link-school")}
                   disabled={isOffline}
                   onPick={(school) => page.pickSchool(school.id)}
                 />
@@ -113,7 +115,7 @@ export function SchoolAndCouncil() {
         ) : (
           <Group>
             {schools.map((link) => {
-              const busy = page.busyId === link.link_id;
+              const busy = page.isBusy(link.link_id);
               const proposed = link.status === "proposed";
               let trailing = null;
               if (manages && proposed) {
@@ -213,6 +215,7 @@ export function SchoolAndCouncil() {
       </section>
 
       <Dialog
+        track="chapter-profile-affiliations: asked title"
         open={page.asking !== null}
         onOpenChange={(open) => !open && page.ask(null)}
         title={asked?.title ?? ""}
@@ -222,7 +225,11 @@ export function SchoolAndCouncil() {
             <Button onClick={() => page.ask(null)}>
               {CONTROL_WORDS.cancel}
             </Button>
-            <Button variant="danger" onClick={page.confirm}>
+            <Button
+              track="chapter-profile-affiliations: confirm"
+              variant="danger"
+              onClick={page.confirm}
+            >
               {asked?.confirm ?? ""}
             </Button>
           </>

@@ -4,6 +4,7 @@ import { extractInviteTokenFromQuery } from "@repo/validation";
 import { createRefreshRefusalLogger } from "@repo/observability";
 import { assignResolvedRedirect } from "./lib/auth/redirect";
 import { authLinkTarget, rootTarget } from "./lib/auth/root-redirect";
+import { RING_COOKIE, isHandedToBeta, memberUrl } from "./lib/release-ring.js";
 import { reportServerAuthFailure } from "./lib/sentry/auth-failures";
 
 export const AUTH_ROUTES = ["/sign-in"];
@@ -35,6 +36,7 @@ export const PROTECTED_ROUTE_PREFIXES = [
   "/photos",
   "/whats-new",
   "/chapters",
+  "/setup",
   "/gallery",
   "/join",
   "/welcome",
@@ -176,6 +178,18 @@ function createSupabaseProxyClient(
 }
 
 export async function proxy(request: NextRequest) {
+  // A beta browser's request goes on to the beta build, whose own proxy
+  // makes every decision below, so the session is checked once. The Host
+  // header, because that is what the rewrite itself is matched on.
+  if (
+    isHandedToBeta(
+      request.headers.get("host"),
+      request.cookies.get(RING_COOKIE)?.value,
+    )
+  ) {
+    return NextResponse.next();
+  }
+
   const responseHolder: ResponseHolder = {
     current: NextResponse.next({
       request: {
@@ -185,6 +199,7 @@ export async function proxy(request: NextRequest) {
   };
 
   const { pathname } = request.nextUrl;
+  const at = memberUrl(request.nextUrl.href);
   const env = readSupabaseEnv();
 
   // Environments without Supabase credentials, or with SUPABASE_AUTH_BYPASS
@@ -201,7 +216,7 @@ export async function proxy(request: NextRequest) {
   const atRoot = pathname === "/";
   if (atRoot) {
     const link = authLinkTarget(request.nextUrl.searchParams);
-    if (link) return NextResponse.redirect(new URL(link, request.url));
+    if (link) return NextResponse.redirect(new URL(link, at));
   }
 
   const supabase = createSupabaseProxyClient(env, request, responseHolder);
@@ -212,23 +227,20 @@ export async function proxy(request: NextRequest) {
   if (atRoot) {
     // The headers carry any cookies a refresh just set.
     return NextResponse.redirect(
-      new URL(
-        rootTarget(request.nextUrl.searchParams, session !== null),
-        request.url,
-      ),
+      new URL(rootTarget(request.nextUrl.searchParams, session !== null), at),
       { headers: responseHolder.current.headers },
     );
   }
 
   if (needsAuth(pathname) && !session && !isInviteVisit(request)) {
-    const signInUrl = buildSignInRedirectUrl(request.nextUrl);
+    const signInUrl = buildSignInRedirectUrl(at);
     return NextResponse.redirect(signInUrl, {
       headers: responseHolder.current.headers,
     });
   }
 
   if (session && isAuthRoute(pathname)) {
-    const destination = request.nextUrl.clone();
+    const destination = new URL(at);
     assignResolvedRedirect(
       destination,
       request.nextUrl.searchParams.get("redirectTo"),
@@ -307,7 +319,7 @@ export const config = {
     "/dashboard/:path*",
     {
       source:
-        "/((?:members|events|documents|backwork|chat|billing|profile|settings|ask|meetings|messages|rush|photos|whats-new|chapters|gallery)(?:/.*)?)",
+        "/((?:members|events|documents|backwork|chat|billing|profile|settings|ask|meetings|messages|rush|photos|whats-new|chapters|setup|gallery)(?:/.*)?)",
       missing: [{ type: "header", key: "next-router-prefetch" }],
     },
   ],

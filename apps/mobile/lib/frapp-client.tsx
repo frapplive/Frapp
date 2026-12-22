@@ -25,6 +25,7 @@ import { createRejectedSessionHandler } from "./rejected-session";
 import { createFreshAuthTokenReader } from "./fresh-auth-token";
 import { rolePreviewStore, useRolePreview } from "./role-preview-store";
 import { getSupabaseClient } from "./supabase";
+import { recordFailedRequest } from "@repo/observability/identified-posthog";
 
 /** The hue at 14% over the card: the legacy theme's initials paint. */
 const LEGACY_MEMBER_AVATAR_PAINT = memberAvatarPaintByHue(memberAvatarTint);
@@ -144,6 +145,9 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
       // `GET /v1/bootstrap` covers go out together, the shell's and the page's
       // as two calls at once (#4709, #3728, #5049).
       batchFirstScreenReads: true,
+      // Every failed call is recorded beside the presses that led to it
+      // (#8313): its route pattern, status and error code, never its data.
+      onFailedRequest: recordFailedRequest,
     });
     // "View as a role" (#4072, #7552) is for looking: while it runs, a write
     // the officer starts is answered here with a refusal the error map words
@@ -152,8 +156,7 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
     created.use(
       refuseWritesWhilePreviewing(
         () =>
-          activePreview(rolePreviewStore.get(), chapterIdRef.current) !==
-          null,
+          activePreview(rolePreviewStore.get(), chapterIdRef.current) !== null,
       ),
     );
     return created;

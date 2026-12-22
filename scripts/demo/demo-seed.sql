@@ -58,7 +58,17 @@ BEGIN
       JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
      WHERE c.contype = 'f' AND c.confrelid = 'public.users'::regclass
        AND array_length(c.conkey, 1) = 1
-       AND t.relname NOT IN ('users', 'push_tokens', 'user_settings')
+       AND t.relname <> 'users'
+       AND NOT (c.confdeltype = 'c'
+         AND NOT EXISTS (
+             SELECT 1 FROM pg_attribute x
+              WHERE x.attrelid = c.conrelid AND x.attname = 'chapter_id' AND NOT x.attisdropped)
+         AND NOT EXISTS (
+             SELECT 1 FROM pg_constraint o
+               JOIN pg_class k ON k.oid = o.confrelid
+               JOIN pg_namespace n ON n.oid = k.relnamespace
+              WHERE o.conrelid = c.conrelid AND o.contype = 'f' AND o.oid <> c.oid
+                AND NOT (o.confdeltype = 'c' AND n.nspname = 'auth' AND k.relname = 'sessions')))
   LOOP
     EXECUTE format('SELECT EXISTS (SELECT 1 FROM %s WHERE %I::text LIKE %L)', r.tbl, r.col, 'c0ffee00-0000-4000-8000-1000%') INTO hit;
     IF hit THEN
@@ -79,9 +89,9 @@ DELETE FROM users WHERE id::text LIKE 'c0ffee00-0000-4000-8000-1000%';
 -- same value. `theme_palette` is left for the sweep to write within the hour.
 --
 -- `subscription_status 'active'` is load-bearing for the reviewer: an
--- `incomplete` chapter has every paid-ops write refused. Which mobile screens
--- explain that refusal is listed in spec/ui/design-system/README.md
--- § What "fail fast" means concretely (#2297).
+-- `incomplete` chapter has every paid-ops write refused. The phone's
+-- words for that refusal are in apps/mobile/lib/subscription-refusal.ts
+-- (#2297).
 INSERT INTO chapters (id, name, university, org_archetype, accent_color, branding,
                       subscription_status, enabled_modules, created_at)
 VALUES ('c0ffee00-0000-4000-8000-000000000001', 'Beta Theta Omega', 'Westfield University', 'ifc', '#EFB63B',
@@ -169,8 +179,8 @@ INSERT INTO roster (n, name, grad, city, company, role_key, bio) VALUES
 
 -- Addresses are on example.com, never a plausible campus domain: this seed runs
 -- against production for App Review, and a real domain's `first.last@` could be
--- a real person (spec/engineering.md, "No real identifiers in fixtures or seed
--- data"). The directory's member sheet shows them, so they are visible, too.
+-- a real person (spec/engineering.md, "Privacy in fixtures and seeds").
+-- The directory's member sheet shows them, so they are visible, too.
 UPDATE roster SET
   uid   = ('c0ffee00-0000-4000-8000-1000' || lpad(n::text, 8, '0'))::uuid,
   email = lower(regexp_replace(split_part(name,' ',1),'[^a-z]','','gi')) || '.' ||
@@ -241,7 +251,17 @@ BEGIN
       JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
      WHERE c.contype = 'f' AND c.confrelid = 'public.users'::regclass
        AND array_length(c.conkey, 1) = 1
-       AND t.relname NOT IN ('users', 'push_tokens', 'user_settings')
+       AND t.relname <> 'users'
+       AND NOT (c.confdeltype = 'c'
+         AND NOT EXISTS (
+             SELECT 1 FROM pg_attribute x
+              WHERE x.attrelid = c.conrelid AND x.attname = 'chapter_id' AND NOT x.attisdropped)
+         AND NOT EXISTS (
+             SELECT 1 FROM pg_constraint o
+               JOIN pg_class k ON k.oid = o.confrelid
+               JOIN pg_namespace n ON n.oid = k.relnamespace
+              WHERE o.conrelid = c.conrelid AND o.contype = 'f' AND o.oid <> c.oid
+                AND NOT (o.confdeltype = 'c' AND n.nspname = 'auth' AND k.relname = 'sessions')))
     LOOP
       EXECUTE format('SELECT EXISTS (SELECT 1 FROM %s WHERE %I = %L)', r.tbl, r.col, v_owner) INTO hit;
       IF hit THEN

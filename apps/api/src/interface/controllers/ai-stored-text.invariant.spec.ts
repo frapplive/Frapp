@@ -6,17 +6,15 @@
  *
  * It runs Ask, the AI feature that reads the most (a question, chapter
  * passages, a member's chat, live data, and the model's answer), through the
- * product's own gateway, spend ledger, telemetry and diagnostics window, with
- * the scripted adapter standing in for a model. Every piece of text that
+ * product's own gateway, spend ledger and telemetry, with the scripted
+ * adapter standing in for a model. Every piece of text that
  * enters or leaves the model carries a canary. Then it searches everything
  * those layers wrote for any canary:
  *
  * - **Database:** every call that reaches the Supabase client (the spend
- *   ledger's holds and settlements, the diagnostics window's reads), through
- *   a client that records each argument. The diagnostics window is the one
- *   built-in place Ask can store text; it is left off here, as it is for
- *   every chapter but one, and the server holds a sealing key, so a report
- *   could be made and none is.
+ *   ledger's holds and settlements), through a client that records each
+ *   argument. The server holds a sealing key, so a report could be made and
+ *   none is.
  * - **Logs:** everything written to stdout and stderr, and every console
  *   call, which is where Nest's logger and `reportCaughtFailure` write.
  * - **Sentry:** every call into `@sentry/nestjs` (exceptions, messages,
@@ -46,16 +44,13 @@ import type {
 import { SystemPermissions } from '#domain/constants/permissions';
 import { ScriptedLanguageModel } from '../../infrastructure/ai/scripted-language-model';
 import { SupabaseAiUsageRepository } from '../../infrastructure/supabase/repositories/supabase-ai-usage.repository';
-import { SupabaseAskDiagnosticsRepository } from '../../infrastructure/supabase/repositories/supabase-ask-diagnostics.repository';
 import { AskController } from './ask.controller';
-import type { CorpusPassage } from '../../application/services/corpus/corpus-retrieval.service';
-import { AskDiagnosticsService } from '../../application/services/ask/ask-diagnostics.service';
-import type { AskTool } from '../../application/services/ask/ask-tool';
 import { AskConversationService } from '../../application/services/ask/ask-conversation.service';
 import { AgentLoopService } from '../../application/services/ask/agent/agent-loop.service';
 import type { AgentReadTool } from '../../application/services/ask/agent/agent-tool';
 import { AskTraceService } from '../../application/services/ask/observe/ask-trace.service';
 import { SupabaseAskTraceRepository } from '../../infrastructure/supabase/repositories/supabase-ask-trace.repository';
+import { AskLinksService } from '../../application/services/ask/ask-links.service';
 import { AskService } from '../../application/services/ask/ask.service';
 import { AiGatewayService } from '../../application/services/ai/ai-gateway.service';
 import { AiSpendLedgerService } from '../../application/services/ai/ai-spend-ledger.service';
@@ -126,28 +121,6 @@ const CANARIES = Object.values(CANARY);
 
 const QUESTION = `When is the ${CANARY.question} formal?`;
 const DOCUMENT_TEXT = `The ${CANARY.document} formal is on March 3.`;
-
-function passage(over: Partial<CorpusPassage>): CorpusPassage {
-  return {
-    id: 'p-doc',
-    sourceType: 'chapter_document',
-    sourceId: 'doc-1',
-    title: 'Social calendar',
-    heading: null,
-    text: DOCUMENT_TEXT,
-    pageStart: 1,
-    pageEnd: 1,
-    sourceAt: '2026-10-01T00:00:00.000Z',
-    score: 1,
-    matchedBy: ['semantic'],
-    channelId: null,
-    messageId: null,
-    authorIds: [],
-    messageCount: null,
-    facts: null,
-    ...over,
-  };
-}
 
 /** Everything any layer under test handed to the outside. */
 interface Captured {
@@ -226,20 +199,6 @@ function captureOutput(output: string[]): () => void {
 /** The scripted model: it reads the sources and repeats them in its answer. */
 function scriptedModel(): ScriptedLanguageModel {
   return new ScriptedLanguageModel({
-    'ask.plan': () => ({
-      text: JSON.stringify({ tools: ['roster'] }),
-      object: { tools: ['roster'] },
-    }),
-    'ask.answer': (request: LanguageModelRequest) => {
-      const sources = request.kind === 'cited' ? request.sources : [];
-      const doc = sources.find((source) => source.text === DOCUMENT_TEXT);
-      return {
-        text: `The ${CANARY.answer} formal is on March 3. ${sources
-          .map((source) => source.text)
-          .join(' ')}`,
-        citations: doc ? [{ sourceId: doc.id, quote: DOCUMENT_TEXT }] : [],
-      };
-    },
     // The tool loop: it asks for both reads, with the question in a tool's
     // arguments, then repeats everything it was handed.
     'ask.agent': (request: LanguageModelRequest) => {
@@ -393,53 +352,7 @@ function build(model: ILanguageModel, captured: Captured) {
     ledger,
     telemetry,
   );
-  const diagnostics = new AskDiagnosticsService(
-    new SupabaseAskDiagnosticsRepository(supabase as never),
-    { findByChapterAndSystemKey: () => Promise.resolve(null) } as never,
-    { findByUserAndChapter: () => Promise.resolve(null) } as never,
-    consent as never,
-    { record: () => Promise.resolve() } as never,
-  );
-  const roster: AskTool = {
-    name: 'roster',
-    description: 'Who is in the chapter.',
-    kind: 'roster',
-    title: 'Roster',
-    page: 'members',
-    reach: 'chapter',
-    permission: SystemPermissions.MEMBERS_VIEW,
-    module: null,
-    effect: 'read',
-    run: () =>
-      Promise.resolve({
-        chapterId: CHAPTER,
-        text: `Social chair: ${CANARY.tool}`,
-      }),
-  };
-  const retrieval = {
-    retrieve: () =>
-      Promise.resolve({
-        status: 'ok',
-        leftOutMessages: 0,
-        passages: [
-          passage({}),
-          passage({
-            id: 'p-chat',
-            sourceType: 'chat_message',
-            sourceId: 'window-1',
-            title: 'general',
-            text: `Dana: the ${CANARY.chat} bus leaves at 6.`,
-            channelId: 'channel-1',
-            messageId: 'message-1',
-            authorIds: ['dana'],
-            messageCount: 1,
-          }),
-        ],
-      }),
-  };
   const ask = new AskService(
-    retrieval as never,
-    gateway,
     consent as never,
     {
       getEffectivePermissions: () =>
@@ -460,10 +373,7 @@ function build(model: ILanguageModel, captured: Captured) {
       findDisplayIdentitiesByIds: () =>
         Promise.resolve([{ id: USER, display_name: `Sam ${CANARY.asker}` }]),
     } as never,
-    diagnostics,
-    [roster],
-    // The tool loop reads the same sources through its tools, and is on
-    // only for the case that sets `ASK_AGENT`.
+    // The tool loop reads the chapter's sources through its tools.
     new AgentLoopService(gateway),
     agentTools(),
     // The real recorder, so what a turn's trace writes is read for leaks
@@ -485,13 +395,15 @@ function build(model: ILanguageModel, captured: Captured) {
     { read: () => Promise.resolve([]) } as never,
     // No card is offered.
     [],
+    new AskLinksService({
+      findCards: () => Promise.resolve(new Map()),
+    } as never),
   );
   return new AskController(
     ask,
     // The request lane is never reached: these asks do not send `actions`.
     // Nor is History: these asks do not send `save_history`.
-    new AskConversationService(ask, {} as never, {} as never),
-    diagnostics,
+    new AskConversationService(ask, {} as never),
     // The opening suggestions call no model and store nothing.
     {} as never,
     // The door count is one more thing sent to PostHog, so it is read for
@@ -503,6 +415,8 @@ function build(model: ILanguageModel, captured: Captured) {
       },
     } as never,
     // Dictation's cleanup is not asked here.
+    {} as never,
+    // These asks attach no photos.
     {} as never,
   );
 }
@@ -586,10 +500,11 @@ describe('Stored AI text: an AI call with no report made keeps no text (#4315)',
   const savedEnv = { ...process.env };
   beforeEach(() => {
     // A sealing key is set, so the only thing between this call and stored
-    // text is that nobody reported it and no diagnostics window is open.
+    // text is that nobody reported it.
     process.env.AI_STORED_TEXT_KEY = `k1:${Buffer.alloc(32, 3).toString('base64')}`;
-    delete process.env.AI_DIAGNOSTICS_CHAPTER_ID;
-    process.env.AI_ENABLED = 'true';
+    // AI is on through the scripted switch; the model is the one `build`
+    // hands the gateway.
+    process.env.AI_PROVIDER = 'scripted';
   });
   afterEach(() => {
     process.env = { ...savedEnv };
@@ -598,39 +513,25 @@ describe('Stored AI text: an AI call with no report made keeps no text (#4315)',
   it('an answer leaves no text in the database, the logs, Sentry or PostHog', async () => {
     const { captured, body } = await askThrough(scriptedModel());
 
-    // The call really ran and the text really flowed: the member got an
-    // answer quoting the sources, and the gateway wrote its ledger rows and
-    // its telemetry.
-    expect(body).toContain(CANARY.answer);
-    expect(body).toContain(CANARY.document);
-    expect(
-      captured.database.some((call) => call[1] === 'reserve_ai_spend'),
-    ).toBe(true);
-    expect(
-      captured.database.some((call) => call[1] === 'settle_ai_spend'),
-    ).toBe(true);
-    expect(captured.analytics.length).toBeGreaterThan(0);
-    expect(captured.sentry.some((call) => call[0] === 'startSpan')).toBe(true);
-
-    expect(leaks(captured)).toEqual([]);
-  });
-
-  it('an answer through the tool loop leaves none either', async () => {
-    process.env.ASK_AGENT = 'on';
-    const { captured, body } = await askThrough(scriptedModel());
-
-    // Both reads ran and what they returned reached the model and the
-    // member: the document, the chat message, the roster and the asker.
+    // The call really ran and the text really flowed. Both reads ran and
+    // what they returned reached the model and the member: the document,
+    // the chat message, the roster and the asker.
     expect(body).toContain(CANARY.answer);
     expect(body).toContain(CANARY.document);
     expect(body).toContain(CANARY.chat);
     expect(body).toContain(CANARY.tool);
     expect(body).toContain(CANARY.asker);
     expect(body).toContain('"status":"answered"');
-    // One ledger row for each of the two rounds.
+    // A hold and one ledger row for each of the two rounds, and their
+    // telemetry. A streamed round opens no span of its own
+    // (`AiTelemetryService`), so Sentry is reached by the failure cases below.
+    expect(
+      captured.database.filter((call) => call[1] === 'reserve_ai_spend'),
+    ).toHaveLength(2);
     expect(
       captured.database.filter((call) => call[1] === 'settle_ai_spend'),
     ).toHaveLength(2);
+    expect(captured.analytics.length).toBeGreaterThan(0);
     // The turn's trace was written, steps and all, and the answer names it.
     expect(captured.database).toContainEqual(['from', 'ai_ask_trace_steps']);
     const frames = body

@@ -28,10 +28,7 @@ export {
 } from "./sentry-scrubbing";
 export { sentryDataCollection } from "./sentry-data-collection";
 export { postgrestSpanTarget } from "./postgrest-shape";
-export type {
-  ScrubbableEvent,
-  SentryPseudonymizer,
-} from "./sentry-scrubbing";
+export type { ScrubbableEvent, SentryPseudonymizer } from "./sentry-scrubbing";
 
 export {
   DEFAULT_TRACES_SAMPLE_RATE,
@@ -68,7 +65,10 @@ export {
   DEFAULT_POSTHOG_LOGS_SAMPLE_RATE,
 } from "./policy";
 
-export { analyticsRouteTemplate, pathOnlyAnalyticsPath } from "./analytics-path";
+export {
+  analyticsRouteTemplate,
+  pathOnlyAnalyticsPath,
+} from "./analytics-path";
 
 export {
   FIRST_PARTY_API_ORIGINS,
@@ -86,6 +86,7 @@ export {
 } from "./api-error-codes";
 export {
   createQueryErrorReporter,
+  deadFetchMessage,
   RETRIES_RATE_LIMIT_META,
 } from "./query-errors";
 export { createReportOnce } from "./report-once";
@@ -116,3 +117,15 @@ export type {
   StallRecord,
   StallWatch,
 } from "./move-timer";
+
+export {
+  AUTOCAPTURE_ELEMENT_KEYS,
+  PHONE_PRESS_NAME_PROP,
+  PHONE_PRESS_STATE_PROP,
+  WEB_PRESS_NAME_ATTRIBUTE,
+  WEB_PRESS_STATE_ATTRIBUTE,
+  foldPressTarget,
+  codeWordName,
+  pressName,
+} from "./ui-events";
+export type { PressState, UiEventName } from "./ui-events";

@@ -67,18 +67,17 @@ import { LockMark, LockedValue, ViewOnly } from "../ui/locked";
 import { MenuSheet } from "../ui/menu";
 import { Picker, PickerPill } from "../ui/picker";
 import { useAccent } from "../ui/provider";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
 import { Sheet } from "../ui/sheet";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs, toast } from "../ui/toast";
 import {
   ColorDot,
   ConfirmDelete,
-  Footnote,
   PermissionSwitches,
   RowValue,
   ScreenFallback,
@@ -143,7 +142,9 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
       }
     >
       <View style={rolesStyles.groups}>
-        {everyone ? <Footnote>{ROLES_PAGE_WORDS.everyoneLine}</Footnote> : null}
+        {everyone ? (
+          <GroupNote>{ROLES_PAGE_WORDS.everyoneLine}</GroupNote>
+        ) : null}
         {lockedReason ? <ReadOnlyLine why={lockedReason} /> : null}
         <SavedField
           label={ROLES_PAGE_WORDS.name}
@@ -216,6 +217,7 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
             title={view.mentionWords}
             trailing={
               <Switch
+                track="roles-role: mention words"
                 label={view.mentionWords}
                 checked={role.mentionable}
                 disabled={isOffline || view.saving}
@@ -328,7 +330,11 @@ function Holders({
         roles: parseChapterRoles(data.rolesQuery.data),
       })
       .then(
-        () => toast({ line: ROLE_HOLDER_WORDS.removed(name, role.name) }),
+        () =>
+          toast({
+            line: ROLE_HOLDER_WORDS.removed(name, role.name),
+            track: "roles-role: removed",
+          }),
         (error: unknown) => failed(MEMBER_ROLES_WORDS.failed, error),
       )
       .finally(() =>
@@ -355,6 +361,7 @@ function Holders({
           member,
         }) ? (
           <IconButton
+            track="roles-role: remove"
             size="base"
             symbol="close"
             label={ROLE_HOLDER_WORDS.remove(name, role.name)}
@@ -393,7 +400,7 @@ function RoleChannels({
   const channels = useRoleChannels(role, {
     permissions,
     isOffline,
-    tell: (line) => toast({ line }),
+    tell: tellAs("roles-role: line"),
     failed,
     wildcard,
     lockedReason,
@@ -441,6 +448,7 @@ function RoleChannels({
                   <LockMark why={ROLE_CHANNELS_WORDS.onlyOne} />
                 ) : writable && !pending.has(row.id) ? (
                   <IconButton
+                    track="roles-role: remove"
                     size="base"
                     symbol="close"
                     label={ROLE_CHANNELS_WORDS.remove(row.name, role.name)}
@@ -900,12 +908,14 @@ function OverrideList({
         </View>
       ))}
       <MenuSheet
+        track="roles-role: asking label"
         open={asking !== null}
         onClose={() => setAsking(null)}
         title={asking?.label}
         label={asking?.label ?? ROLES_PAGE_WORDS.permissions}
         entries={(askingRow?.options ?? []).map((option) => ({
           label: option.label,
+          track: "roles-role: option label",
           detail: "detail" in option ? option.detail : undefined,
           icon:
             option.value === "tier" ? ("people" as const) : ("check" as const),

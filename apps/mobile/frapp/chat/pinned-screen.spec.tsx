@@ -77,6 +77,13 @@ vi.mock("@/frapp/ui/toast", async () => ({
   ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
     "@/frapp/ui/toast",
   )),
+  errorToast: (message: {
+    line: string;
+    action?: { label: string; onAction: () => void };
+  }) => {
+    state.toasts.push(message.line);
+    if (message.action) state.actions.push(message.action);
+  },
   toast: (message: {
     line: string;
     action?: { label: string; onAction: () => void };
@@ -293,7 +300,9 @@ describe("a conversation's pinned messages on the phone", () => {
     await draw();
     await press(moreLabel(SIDE_PANE_WORDS.pinOf("Person u2")));
     await press(MESSAGE_MENU_WORDS.unpin);
-    expect(state.toasts).toEqual(["You can't unpin in this channel."]);
+    expect(state.toasts).toEqual([
+      `${SIDE_PANE_WORDS.unpinFailed} You can't unpin in this channel.`,
+    ]);
   });
 
   it("leaves out a blocked member's pin and a deleted one, and counts only the first", async () => {

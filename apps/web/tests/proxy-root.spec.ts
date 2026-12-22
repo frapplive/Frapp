@@ -76,10 +76,7 @@ describe("proxy(): / is answered in the proxy (#7463)", () => {
     );
   });
 
-  test.each([
-    ["code=abc123"],
-    ["error=access_denied&error_code=otp_expired"],
-  ])(
+  test.each([["code=abc123"], ["error=access_denied&error_code=otp_expired"]])(
     "hands a sign-in return GoTrue sent to the Site URL to the callback (%s), before reading a session",
     async (query) => {
       const response = await visit(`https://app.frapp.live/?${query}`);
@@ -106,5 +103,35 @@ describe("proxy(): / is answered in the proxy (#7463)", () => {
     vi.stubEnv("SUPABASE_AUTH_BYPASS", "true");
     const response = await visit("https://app.frapp.live/");
     expect(response.headers.get("location")).toBeNull();
+  });
+
+  // #7339: the beta build is asked at its own host, and a redirect that kept
+  // it would take the member off the address their sign-in is on.
+  test("the beta build redirects to the members' address", async () => {
+    const at = async (url: string) =>
+      (await visit(url)).headers.get("location");
+    expect(await at("https://beta.app.frapp.live/members?q=a")).toBe(
+      "https://app.frapp.live/sign-in?redirectTo=%2Fmembers%3Fq%3Da",
+    );
+    getSession.mockResolvedValue({ data: { session: { user: { id: "u" } } } });
+    expect(await at("https://beta.app.frapp.live/")).toBe(
+      "https://app.frapp.live/messages",
+    );
+    expect(
+      await at("https://beta.app.frapp.live/sign-in?redirectTo=%2Fevents"),
+    ).toBe("https://app.frapp.live/events");
+  });
+
+  test("a beta browser's request goes on to the beta build with no session check", async () => {
+    const { proxy } = await import("../proxy");
+    const { NextRequest } = await import("next/server");
+    const response = await proxy(
+      new NextRequest("https://app.frapp.live/members", {
+        headers: { host: "app.frapp.live", cookie: "frapp_ring=beta" },
+      }),
+    );
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+    expect(response.headers.get("location")).toBeNull();
+    expect(getSession).not.toHaveBeenCalled();
   });
 });

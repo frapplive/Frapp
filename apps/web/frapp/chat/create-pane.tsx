@@ -5,6 +5,7 @@ import type {
   EventInput,
   TaskInput,
 } from "@repo/chat-core/dispatch";
+import { canSendAgain } from "@repo/chat-core/failed-send-notice";
 import {
   addPollOption,
   canAddPollOption,
@@ -34,7 +35,12 @@ import { S } from "../ui/symbol";
 import type { PostFindTime } from "./find-time-pane";
 import { NewTaskPane, type TaskFormChat } from "../tasks/task-form";
 import { TextField } from "../ui/field";
-import { FormPane, FormTitle, PropertyRow, useFocusFirst } from "../ui/form-pane";
+import {
+  FormPane,
+  FormTitle,
+  PropertyRow,
+  useFocusFirst,
+} from "../ui/form-pane";
 import { IconButton } from "../ui/icon-button";
 import { Picker } from "../ui/picker";
 import { LinkButton } from "../ui/section-header";
@@ -47,7 +53,10 @@ export type CreatePosts = {
   poll: (poll: {
     content: string;
     payload: PollPayload;
-  }) => Promise<{ ok: true; warning?: string } | { ok: false; error: string }>;
+  }) => Promise<
+    | { ok: true; warning?: string }
+    | { ok: false; error: string; cause?: unknown }
+  >;
   event: (input: EventInput) => Promise<DispatchResult>;
   task: (input: TaskInput) => Promise<DispatchResult>;
   /** Find a time, inside New event. */
@@ -57,19 +66,18 @@ export type CreatePosts = {
 /**
  * The plus's Poll, Event and Task (R6Composer, #6450 step 3c), each in the
  * pane beside the conversation, where a thread or the details open: a form
- * docks in place, never over the chat (rulebook § 2, "No overlay side
- * cards"), and a dialog is for a short question only (frapp-ui.md § Dialog).
- * No board draws the forms, so each follows the rulebook's create form: a
- * borderless title, then property rows, each opening its picker in place,
- * and one main button in the header that names the thing ("Create poll"),
- * greyed with its reason until the form is ready (rulebook § 9, principle
- * 13). They post what today's plus posts, through the same writes, so the
- * cards 3a draws read them: a poll through the outbox like a message, an
- * event and a task as `/event` and `/task` make them.
+ * docks in place, never over the chat, and a dialog is for a short question
+ * only (frapp-ui.md § Dialog). No board draws the forms, so each is the one
+ * create form: a borderless title, then property rows, each opening its picker
+ * in place, and one main button in the header that names the thing ("Create
+ * poll"), greyed with its reason until the form is ready. They post what
+ * today's plus posts, through the same writes, so the cards 3a draws read them:
+ * a poll through the outbox like a message, an event and a task as `/event` and
+ * `/task` make them.
  *
  * The draft is kept per conversation while the form is away (a thread takes
  * the pane, another conversation opens) and says "Draft restored" when it
- * comes back; the X asks before it throws work away (principle 21).
+ * comes back; the X asks before it throws work away.
  */
 export function CreatePane({
   kind,
@@ -197,16 +205,26 @@ function PollForm({
           multiple: draft.multiple,
         }),
       );
-      if (!result.ok) return result.error || CREATE_CARD_WORDS.postFailed;
+      if (!result.ok)
+        return {
+          line: result.error || CREATE_CARD_WORDS.postFailed,
+          retry: canSendAgain(result.cause),
+        };
       // Posted, but this device couldn't finish saving it: said until
       // closed, so nobody posts it twice.
-      if (result.warning) toast({ line: result.warning, lasting: true });
+      if (result.warning)
+        toast({
+          line: result.warning,
+          track: "create-pane: result warning",
+          lasting: true,
+        });
       return null;
     });
   };
 
   return (
     <FormPane
+      track="Create in chat: submit"
       heading={
         editing
           ? COMPOSER_CARD_WORDS.editTitle.poll
@@ -264,6 +282,7 @@ function PollForm({
               />
               {canRemovePollOption(draft) ? (
                 <IconButton
+                  track="create-pane: remove option"
                   size="small"
                   label={CREATE_CARD_WORDS.removeOption(index + 1)}
                   onClick={() =>

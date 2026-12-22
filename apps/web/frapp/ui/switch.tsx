@@ -5,15 +5,16 @@ import { LOCKED_WORDS } from "@repo/validation";
 import { cn } from "./cn";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { LockedValue } from "./locked";
+import { pressAttributes } from "./press-name";
 
 /**
  * A switch: one setting that is on or off, and takes effect the moment it
- * is pressed (rulebook § 9, "Settings save on their own"). The boards' `.tg`,
+ * is pressed, with no Save. The boards' `.tg`,
  * first needed by a channel's details ("Pinned to the top of your list",
  * R15Messages).
  *
  * On wears the chapter's colour, because a switch that is on is a thing
- * that is on (principle 25); off is a quiet track. It is a button with
+ * that is on; off is a quiet track. It is a button with
  * `role="switch"`, so Space and Enter flip it and a screen reader says which
  * way it is. It has no words of its own: the row it sits in names it, and
  * `label` says the same to a screen reader.
@@ -45,6 +46,7 @@ export function Switch({
   checked,
   onCheckedChange,
   label,
+  track,
   locked,
   className,
   ...props
@@ -53,6 +55,8 @@ export function Switch({
   onCheckedChange: (checked: boolean) => void;
   /** What it turns on, for a screen reader: the words of its row. */
   label: string;
+  /** Its recorded name when its words are built at runtime (`press-name.ts`). */
+  track?: string;
   /** The viewer can't change it: why, or `true` for the plain reason. */
   locked?: string | boolean | null;
 }) {
@@ -69,6 +73,7 @@ export function Switch({
   const state = checked ? "on" : "off";
   return (
     <button
+      {...pressAttributes(track ?? label)}
       type="button"
       role="switch"
       aria-checked={checked}

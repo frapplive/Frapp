@@ -341,6 +341,181 @@ try {
     [CH_A, jordan1.candidate_id],
   );
 
+  // ── Confirming a namesake link (#5985) ──
+  // Jordan 2's form prospect folds into the hand-added Jordan Ray: the PNM,
+  // the submission, a note and the ratings move; the hand-added rating wins.
+  const manualJordan = (
+    await one(
+      `select id from rush_candidates where chapter_id = $1 and origin = 'manual' and name_key = 'jordan ray'`,
+      [CH_A],
+    )
+  ).id;
+  await db.query(
+    `insert into rush_candidate_ratings (candidate_id, chapter_id, rater_id, rating)
+     values ($1, $3, $4, 2), ($2, $3, $4, 5), ($2, $3, $5, 4)`,
+    [manualJordan, jordan2.candidate_id, CH_A, USER, REFERRER],
+  );
+  await db.query(
+    `insert into rush_candidate_notes (candidate_id, chapter_id, author_id, body)
+     values ($1, $2, $3, 'Met at tabling')`,
+    [jordan2.candidate_id, CH_A, USER],
+  );
+  // A logged contact, a vote and a tag on the form one; its owner, where the
+  // hand-added one has none.
+  await db.query(
+    `insert into rush_candidate_contacts (candidate_id, chapter_id, logged_by, kind, contacted_on)
+     values ($1, $2, $3, 'text', '2026-12-18')`,
+    [jordan2.candidate_id, CH_A, USER],
+  );
+  await db.query(
+    `insert into rush_candidate_votes (candidate_id, chapter_id, voter_id) values ($1, $2, $3)`,
+    [jordan2.candidate_id, CH_A, USER],
+  );
+  const tag = (
+    await one(
+      `insert into rush_tags (chapter_id, label) values ($1, 'Legacy') returning id`,
+      [CH_A],
+    )
+  ).id;
+  await db.query(
+    `insert into rush_candidate_tags (candidate_id, tag_id, chapter_id) values ($1, $2, $3)`,
+    [jordan2.candidate_id, tag, CH_A],
+  );
+  await db.query(`update rush_candidates set owner_id = $2 where id = $1`, [
+    jordan2.candidate_id,
+    REFERRER,
+  ]);
+  // Alpha's stages: the hand-added Jordan sits in New, the form one in Met,
+  // with a later logged contact and a follow-up the hand-added one lacks.
+  await db.query(
+    `insert into rush_stages (chapter_id, key, label, category, position)
+     values ($1, 'new', 'New', 'new', 0), ($1, 'met', 'Met', 'met', 1)
+     on conflict (chapter_id, key) do nothing`,
+    [CH_A],
+  );
+  await db.query(
+    `update rush_candidates set stage = 'met', last_contact_on = '2026-12-18',
+            last_contact_by = $2, follow_up_on = '2026-12-24', follow_up_note = 'Coffee'
+      where id = $1`,
+    [jordan2.candidate_id, USER],
+  );
+  await db.query(
+    `update rush_candidates set stage = 'new', last_contact_on = '2026-12-01' where id = $1`,
+    [manualJordan],
+  );
+  await db.query(
+    `update rush_candidates set bid_state = 'extended' where id = $1`,
+    [jordan2.candidate_id],
+  );
+  const link = (chapter, candidate) =>
+    fn(`select public.link_interest_form_namesake($1, $2)`, [
+      chapter,
+      candidate,
+    ]);
+  const linkWithBid = await link(CH_A, jordan2.candidate_id);
+  // Rescinded: the state never returns to 'none', and a closed bid is no bar.
+  await db.query(
+    `update rush_candidates set bid_state = 'rescinded' where id = $1`,
+    [jordan2.candidate_id],
+  );
+  const linkOtherChapter = await link(CH_B, jordan2.candidate_id);
+  const linked = await link(CH_A, jordan2.candidate_id);
+  const linkedAgain = await link(CH_A, jordan2.candidate_id);
+  // Read before Jordan 1's own link is tried, which would clear its stale
+  // offer itself: the link has to have cleared it already.
+  const afterLink = await one(
+    `select
+       (select pnm_id = $3 from rush_candidates where id = $1) as manual_has_pnm,
+       (select count(*)::int from rush_candidates where id = $2) as form_row,
+       (select count(*)::int from interest_form_submissions where candidate_id = $1) as submissions,
+       (select count(*)::int from interest_form_submissions
+         where chapter_id = $4 and link_candidate_id is not null) as offers_left,
+       (select count(*)::int from rush_candidate_notes where candidate_id = $1) as notes,
+       (select string_agg(rating::text, ',' order by rating) from rush_candidate_ratings
+         where candidate_id = $1) as ratings,
+       (select stage || ':' || last_contact_on::text || ':' || follow_up_note
+          from rush_candidates where id = $1) as carried,
+       (select owner_id = $5 from rush_candidates where id = $1) as owner_carried,
+       (select count(*)::int from rush_candidate_contacts where candidate_id = $1) as contacts,
+       (select count(*)::int from rush_candidate_votes where candidate_id = $1) as votes,
+       (select count(*)::int from rush_candidate_tags where candidate_id = $1) as tags`,
+    [manualJordan, jordan2.candidate_id, jordan2.pnm_id, CH_A, REFERRER],
+  );
+  const jordan1Stale = await link(CH_A, jordan1.candidate_id);
+
+  // ── A re-submission after a link (#8496) ──
+  // At a school: Jordan 2 sends the form again under another hand-added
+  // prospect's name. The linked hand-added row keeps its typed name, and the
+  // submission goes through rather than breaking the hand-added name index.
+  await db.query(
+    `insert into rush_candidates (chapter_id, display_name, created_by) values ($1, 'Taylor Ray', $2)`,
+    [CH_A, USER],
+  );
+  const jordanAgain = await submit(
+    FORM_A,
+    await verified(FORM_A, "jordan2@fts-tier.edu", "proof-j3"),
+    "proof-j3",
+    "Taylor",
+    "Ray",
+  );
+  // With no school: a hand-added Lee, linked, then Lee sends the form again.
+  await db.query(
+    `insert into rush_candidates (chapter_id, display_name, created_by) values ($1, 'Lee Lone', $2)`,
+    [CH_LONE, USER],
+  );
+  const leeFirst = await submit(
+    FORM_LONE,
+    await verified(FORM_LONE, "lee@gmail.com", "proof-lee1"),
+    "proof-lee1",
+    "Lee",
+    "Lone",
+  );
+  // Before the link, a repeat lands on Lee's form prospect, never on the
+  // hand-added namesake still on offer.
+  const leeOpenOffer = await submit(
+    FORM_LONE,
+    await verified(FORM_LONE, "lee@gmail.com", "proof-lee0"),
+    "proof-lee0",
+    "Lee",
+    "Lone",
+  );
+  const leeLinked = await link(CH_LONE, leeFirst.candidate_id);
+  const leeAgain = await submit(
+    FORM_LONE,
+    await verified(FORM_LONE, "lee@gmail.com", "proof-lee2"),
+    "proof-lee2",
+    "Lee",
+    "Lone",
+  );
+  // Another Lee Lone, another address: the linked hand-added row is no
+  // namesake to offer any more.
+  const otherLee = await submit(
+    FORM_LONE,
+    await verified(FORM_LONE, "lee2@gmail.com", "proof-lee3"),
+    "proof-lee3",
+    "Lee",
+    "Lone",
+  );
+  const afterResubmit = await one(
+    `select
+       (select display_name from rush_candidates where id = $1) as jordan_name,
+       (select count(*)::int from rush_candidates where chapter_id = $2 and name_key = 'lee lone') as lees,
+       (select count(*)::int from interest_form_submissions
+         where chapter_id = $2 and email = 'lee@gmail.com' and link_candidate_id is not null) as lee_offers,
+       (select count(*)::int from interest_form_submissions
+         where chapter_id = $2 and email = 'lee2@gmail.com' and link_candidate_id is not null) as other_lee_offers`,
+    [manualJordan, CH_LONE],
+  );
+  // Lee's rows go, so the no-school checks below count only their own.
+  await db.query(
+    `delete from interest_form_submissions where chapter_id = $1 and email in ('lee@gmail.com', 'lee2@gmail.com')`,
+    [CH_LONE],
+  );
+  await db.query(
+    `delete from rush_candidates where chapter_id = $1 and name_key = 'lee lone'`,
+    [CH_LONE],
+  );
+
   // ── Pending link, then accepted ──
   // Pat is on the list already through Alpha; Bo only through Beta.
   const pending = await submit(
@@ -363,15 +538,74 @@ try {
     [CH_B],
   );
   await councilLink(CH_B, "chapter", "accepted");
-  const pushed = await fn(`select public.push_up_chapter_form_interests($1)`, [
-    CH_B,
-  ]);
+  const pushed = await fn(
+    `select public.push_up_chapter_form_interests($1, true)`,
+    [CH_B],
+  );
   const pushedAgain = await fn(
     `select public.push_up_chapter_form_interests($1)`,
     [CH_B],
   );
   const afterAccept = await one(
     `select count(*)::int as n from pnm_interests where chapter_id = $1 and registration_id is not null`,
+    [CH_B],
+  );
+
+  // ── A push-up email that didn't go out is owed, and claimed to retry (#5985) ──
+  const boOwed = () =>
+    one(
+      `select round(extract(epoch from i.push_up_email_due_at - now()) / 60)::int as due_in_min,
+              i.push_up_email_attempts as attempts
+         from pnm_interests i join pnms p on p.id = i.pnm_id
+        where i.chapter_id = $1 and p.school_email = 'bo@fts-tier.edu'`,
+      [CH_B],
+    );
+  const boInterest = `(select i.id from pnm_interests i join pnms p on p.id = i.pnm_id
+     where i.chapter_id = $1 and p.school_email = 'bo@fts-tier.edu')`;
+  const makeDue = (attempts) =>
+    db.query(
+      `update pnm_interests set push_up_email_due_at = now() - interval '1 minute',
+              push_up_email_attempts = coalesce($2, push_up_email_attempts)
+        where id = ${boInterest}`,
+      [CH_B, attempts],
+    );
+  const claim = () => fn(`select public.claim_push_up_emails(10)`, []);
+  const owedAfterPush = await boOwed();
+  const claimNotDue = await claim();
+  await makeDue(null);
+  const claimed = await claim();
+  const claimedAgain = await claim();
+  const owedAfterClaim = await boOwed();
+  await makeDue(null);
+  await claim();
+  const owedAfterSecond = await boOwed();
+  await makeDue(null);
+  await db.query(
+    `update pnm_interests set withdrawn_at = now() where id = ${boInterest}`,
+    [CH_B],
+  );
+  const claimWithdrawn = await claim();
+  await db.query(
+    `update pnm_interests set withdrawn_at = null where id = ${boInterest}`,
+    [CH_B],
+  );
+  await db.query(
+    `update pnm_council_registrations set status = 'withdrawn'
+      where id = (select registration_id from pnm_interests where id = ${boInterest})`,
+    [CH_B],
+  );
+  const claimNoCouncil = await claim();
+  await db.query(
+    `update pnm_council_registrations set status = 'registered'
+      where id = (select registration_id from pnm_interests where id = ${boInterest})`,
+    [CH_B],
+  );
+  await makeDue(5);
+  const claimLast = await claim();
+  await makeDue(null);
+  const claimSpent = await claim();
+  await db.query(
+    `update pnm_interests set push_up_email_due_at = null where chapter_id = $1`,
     [CH_B],
   );
 
@@ -466,7 +700,9 @@ try {
           ('public.start_interest_form_code(uuid, text, text, text, text, integer, integer, integer, integer, integer)'),
           ('public.confirm_interest_form_code(uuid, uuid, text, text, integer, integer)'),
           ('public.submit_interest_form(uuid, uuid, text, text, text, text, smallint, text, jsonb, text, text, text, text[], text, integer)'),
-          ('public.push_up_chapter_form_interests(uuid)'),
+          ('public.push_up_chapter_form_interests(uuid, boolean)'),
+          ('public.claim_push_up_emails(integer)'),
+          ('public.link_interest_form_namesake(uuid, uuid)'),
           ('public.interest_form_push_target(uuid, uuid)'),
           ('public.interest_form_school_for(uuid, text)'),
           ('public.replace_interest_form(uuid, text, uuid)'),
@@ -647,6 +883,67 @@ try {
       ],
     },
     {
+      name: "confirming a namesake folds the form prospect into the hand-added one, once, in its own chapter only, never over a bid, carrying its progress",
+      got: [
+        reason(linkWithBid),
+        reason(linkOtherChapter),
+        linked.candidate_id === manualJordan,
+        reason(linkedAgain),
+        reason(jordan1Stale),
+        afterLink,
+      ],
+      want: [
+        "has_bid",
+        "not_found",
+        true,
+        "not_found",
+        "no_namesake",
+        {
+          manual_has_pnm: true,
+          form_row: 0,
+          submissions: 1,
+          offers_left: 0,
+          notes: 1,
+          ratings: "2,4",
+          carried: "met:2026-12-18:Coffee",
+          owner_carried: true,
+          contacts: 1,
+          votes: 1,
+          tags: 1,
+        },
+      ],
+    },
+    {
+      name: "a re-submission after a link updates the hand-added prospect, keeps and answers its typed name, and offers no link again; before a link it never lands on the namesake, and a linked one is offered to nobody else (#8496)",
+      got: [
+        reason(jordanAgain),
+        jordanAgain.candidate_id === manualJordan,
+        jordanAgain.display_name,
+        leeOpenOffer.candidate_id === leeFirst.candidate_id,
+        otherLee.candidate_created,
+        reason(leeLinked),
+        reason(leeAgain),
+        leeAgain.candidate_id === leeLinked.candidate_id,
+        afterResubmit,
+      ],
+      want: [
+        "ok",
+        true,
+        "Jordan Ray",
+        true,
+        true,
+        "ok",
+        "ok",
+        true,
+        {
+          jordan_name: "Jordan Ray",
+          lees: 2,
+          lee_offers: 0,
+          other_lee_offers: 0,
+        },
+      ],
+    },
+    {
       name: "a pending council link feeds only the chapter; accepting it pushes up once, emailing only the newly listed",
       got: [
         pending.pushed_up,
@@ -656,6 +953,39 @@ try {
         afterAccept.n,
       ],
       want: [false, 0, ["bo@fts-tier.edu"], 0, 2],
+    },
+    {
+      name: "a newly listed PNM's push-up email is owed; the sweep claims it once when due, backs off, skips a withdrawn interest, names no withdrawn council, and stops after the sixth try",
+      got: [
+        owedAfterPush,
+        claimNotDue.length,
+        claimed.map((c) => [
+          c.email,
+          c.chapter_name,
+          c.council_name,
+          c.attempts,
+          c.last_try,
+        ]),
+        claimedAgain.length,
+        owedAfterClaim,
+        owedAfterSecond,
+        claimWithdrawn.length,
+        claimNoCouncil.map((c) => c.council_name),
+        claimLast.map((c) => [c.attempts, c.last_try]),
+        claimSpent.length,
+      ],
+      want: [
+        { due_in_min: 30, attempts: 1 },
+        0,
+        [["bo@fts-tier.edu", "Form Beta", "Form IFC", 2, false]],
+        0,
+        { due_in_min: 30, attempts: 2 },
+        { due_in_min: 60, attempts: 3 },
+        0,
+        [null],
+        [[6, true]],
+        0,
+      ],
     },
     {
       name: "a chapter with no school matches its own submissions, with no school-wide record",

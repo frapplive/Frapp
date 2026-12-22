@@ -17,7 +17,7 @@ import {
   useToggleGifFavorite,
   type GifResult,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { GIF_PICKER_WORDS } from "@repo/validation";
 import { pressHaptic } from "@/lib/haptics";
 import { color, opacity, radius, scrollbar, size, space } from "../theme";
@@ -27,7 +27,7 @@ import { ViewSwitch } from "../ui/segments";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 type GifTab = "search" | "favorites";
 
@@ -106,8 +106,13 @@ function GifPanel({
       { gif, starred },
       {
         onError: (error) =>
-          toast({
-            line: `${starred ? GIF_PICKER_WORDS.starFailed : GIF_PICKER_WORDS.unstarFailed}. ${errorCopy(error)}`,
+          errorToast({
+            line: failureLine(
+              error,
+              starred
+                ? GIF_PICKER_WORDS.starFailed
+                : GIF_PICKER_WORDS.unstarFailed,
+            ),
           }),
       },
     );

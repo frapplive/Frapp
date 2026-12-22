@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { openedFrom } from "@/tests/opened-from";
 import { buildResourceIndex, type ResourcesData } from "@repo/hooks";
 import {
   houseFileRow,
@@ -64,7 +65,16 @@ vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
 }));
 
+// What the facts say is `@repo/hooks/file-facts`' own spec.
+vi.mock("@repo/hooks/file-facts", () => ({
+  useFileFacts: () => ({
+    facts: [{ label: "Folder", value: "House", eventId: null }],
+    readers: [{ key: "everyone", name: "Everyone", look: null }],
+  }),
+}));
+
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/documents",
   useRouter: () => ({ push: state.push, replace: state.replace }),
   useSearchParams: () => state.params,
 }));
@@ -176,6 +186,21 @@ function draw() {
   );
 }
 
+/**
+ * Dispatches an event the file's own listener must take. The listener is
+ * added in an effect, which can run after the controls first show on a busy
+ * machine; one nobody hears changes nothing, so it is sent until it is heard.
+ */
+async function sendUntilHeard(to: EventTarget, make: () => Event) {
+  await waitFor(() => {
+    const event = make();
+    act(() => {
+      to.dispatchEvent(event);
+    });
+    expect(event.defaultPrevented).toBe(true);
+  });
+}
+
 const fetchSpy = vi.fn();
 
 beforeEach(() => {
@@ -207,39 +232,64 @@ afterEach(() => {
 });
 
 describe("opening a file by its address", () => {
-  it("draws the 56 row: Back to its folder, the name, the Drive mark and the kind (R4File)", async () => {
+  it("draws the 56 row: Back to its folder, the name and the Drive mark (R4File)", async () => {
     open("d-letters");
     draw();
+    const title = screen.getByRole("heading", { level: 1 });
+    expect(title).toHaveTextContent("How to Order Letters");
     expect(
-      screen.getByRole("heading", { level: 1, name: "How to Order Letters" }),
+      within(title).getByRole("img", { name: "From Google Drive" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "From Google Drive" })).toBeInTheDocument();
-    expect(screen.getByText("PDF")).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "Open in Google Drive" }),
-    ).toHaveAttribute("href", "https://drive.google.com/file/d/letters/view");
-    expect(screen.getByRole("button", { name: "Download" })).toBeInTheDocument();
     await screen.findByText(`Page 1 of ${PAGES}`);
 
     await userEvent.click(screen.getByRole("button", { name: "Back to House" }));
     expect(state.push).toHaveBeenCalledWith("/documents?folder=House");
   });
 
-  it("shows Open in Google Drive only on a Drive copy", async () => {
-    open("d-bylaws");
+  it("goes back to the page that opened it, and names it (#8669)", async () => {
+    openedFrom("document=d-letters", "/chat?channel=c1");
+    open("d-letters");
     draw();
-    await screen.findByText(`Page 1 of ${PAGES}`);
-    expect(screen.queryByRole("link", { name: "Open in Google Drive" })).toBeNull();
-    expect(screen.queryByRole("img", { name: "From Google Drive" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Back to Chat" }));
+    expect(state.replace).toHaveBeenCalledWith("/chat?channel=c1");
   });
 
-  it("keeps Details in More, and leaves Open out", async () => {
+  const menuOf = async (name: string) => {
+    await userEvent.click(
+      screen.getByRole("button", { name: `More for ${name}` }),
+    );
+    return screen
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent ?? "");
+  };
+
+  it("holds Download and Open in Google Drive in More, that one only on a Drive copy", async () => {
+    open("d-letters");
+    draw();
+    expect(await menuOf("How to Order Letters")).toEqual(
+      expect.arrayContaining(["Download", "Open in Google Drive"]),
+    );
+    cleanup();
     open("d-bylaws");
     draw();
-    await userEvent.click(screen.getByRole("button", { name: "More for Bylaws" }));
-    const menu = screen.getByRole("menu");
-    expect(within(menu).queryByRole("menuitem", { name: "Open" })).toBeNull();
-    expect(within(menu).getByRole("menuitem", { name: "Details" })).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "From Google Drive" })).toBeNull();
+    const items = await menuOf("Bylaws");
+    expect(items).toContain("Download");
+    expect(items).not.toContain("Open in Google Drive");
+  });
+
+  it("says where it is and who can see it from its name, so More has neither Open nor Details (#7974)", async () => {
+    open("d-bylaws");
+    draw();
+    const items = await menuOf("Bylaws");
+    expect(items).not.toContain("Open");
+    expect(items).not.toContain("Details");
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(
+      within(screen.getByRole("heading", { level: 1 })).getByRole("button"),
+    );
+    const facts = screen.getByRole("dialog", { name: "Details" });
+    expect(within(facts).getByText("Who can see")).toBeInTheDocument();
   });
 
   it("says so for a file that isn't there or isn't the member's", () => {
@@ -268,8 +318,9 @@ describe("a PDF", () => {
       "https://storage/inline",
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
+    // The pages draw just after the toolbar is on screen, not with it.
+    await waitFor(() => expect(pdf.drawPdfPage).toHaveBeenCalled());
     const draws = pdf.drawPdfPage.mock.calls.length;
-    expect(draws).toBeGreaterThan(0);
 
     const user = userEvent.setup();
     await user.click(within(controls).getByRole("button", { name: "Zoom in" }));
@@ -303,11 +354,10 @@ describe("a PDF", () => {
     open("d-bylaws");
     draw();
     const controls = await screen.findByRole("toolbar", { name: "Page and zoom" });
-    const plus = new KeyboardEvent("keydown", { key: "=", ctrlKey: true, cancelable: true });
-    act(() => {
-      window.dispatchEvent(plus);
-    });
-    expect(plus.defaultPrevented).toBe(true);
+    await sendUntilHeard(
+      window,
+      () => new KeyboardEvent("keydown", { key: "=", ctrlKey: true, cancelable: true }),
+    );
     expect(within(controls).getByRole("button", { name: "110%, Back to fit" })).toBeInTheDocument();
     act(() => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "0", ctrlKey: true }));
@@ -370,18 +420,16 @@ describe("other files", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("offers a Sheet in Google Drive first, with Download beside it, and asks for no link", () => {
+  it("offers a Sheet in Google Drive, with Download beside it, and asks for no link", () => {
     open("d-sheet");
     draw();
     expect(
       screen.getByText("Excel spreadsheets can't be previewed yet"),
     ).toBeInTheDocument();
-    const drives = screen.getAllByRole("link", { name: "Open in Google Drive" });
-    // The row's, and the notice's main button.
-    expect(drives).toHaveLength(2);
     expect(
-      screen.getAllByRole("button", { name: "Download" }).length,
-    ).toBeGreaterThanOrEqual(2);
+      screen.getByRole("link", { name: "Open in Google Drive" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download" })).toBeInTheDocument();
     expect(state.queried.every((query) => !query.enabled)).toBe(true);
   });
 
@@ -488,11 +536,10 @@ describe("following the reader", () => {
     const stage = screen
       .getAllByRole("img", { name: /^Bylaws, page / })[0]!
       .closest<HTMLElement>("[tabindex='0']")!;
-    const pinch = new WheelEvent("wheel", { deltaY: -60, ctrlKey: true, cancelable: true });
-    act(() => {
-      stage.dispatchEvent(pinch);
-    });
-    expect(pinch.defaultPrevented).toBe(true);
+    await sendUntilHeard(
+      stage,
+      () => new WheelEvent("wheel", { deltaY: -60, ctrlKey: true, cancelable: true }),
+    );
     expect(within(controls).getByRole("button", { name: "110%, Back to fit" })).toBeInTheDocument();
     // A plain wheel scrolls, as ever.
     const scroll = new WheelEvent("wheel", { deltaY: -60, cancelable: true });

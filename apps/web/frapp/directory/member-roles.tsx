@@ -4,10 +4,7 @@ import { useState } from "react";
 import type { Directory } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
-import {
-  MEMBER_ROLES_WORDS,
-  useMemberRoles,
-} from "@repo/hooks/member-roles";
+import { MEMBER_ROLES_WORDS, useMemberRoles } from "@repo/hooks/member-roles";
 import { nothingMatchesLine } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -15,11 +12,11 @@ import { Dialog } from "../ui/dialog";
 import { SearchField } from "../ui/field";
 import { AboutMark } from "../ui/about-mark";
 import { PICKER_SEARCH_PAST } from "../ui/picker";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 
 /** Web's toasts: the title, then why. */
 const SAY = {
-  toast: (line: string) => toast({ line }),
+  toast: tellAs("member-roles: line"),
   failedLine: (title: string, error: unknown) =>
     `${title}. ${errorCopy(error)}`,
 };
@@ -86,7 +83,8 @@ export function RoleToggleList({
             >
               {row.locked ? (
                 <span className="fr:flex fr:min-w-0 fr:items-center fr:gap-3">
-                  <AboutMark mark="lock"
+                  <AboutMark
+                    mark="lock"
                     word={lockedWord ?? MEMBER_ROLES_WORDS.lockedWord}
                     className="fr:-mx-1"
                   />
@@ -96,6 +94,7 @@ export function RoleToggleList({
                 </span>
               ) : (
                 <Checkbox
+                  track="member-roles: row name"
                   checked={row.held}
                   disabled={pending.has(row.id)}
                   onCheckedChange={() => onToggle(row.id)}

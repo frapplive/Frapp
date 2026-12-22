@@ -87,31 +87,6 @@ describe('SupabaseInviteRepository — tenant scope', () => {
     expect(created.chapter_id).toBe(CHAPTER_B);
   });
 
-  it('createMany issues every invite under the caller chapter', async () => {
-    const created = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.createMany([
-        {
-          id: '0b000000-0000-4000-8000-000000000012',
-          token: 't1',
-          chapter_id: CHAPTER_B,
-          role: 'MEMBER',
-          created_by: USER_SHARED,
-          expires_at: '2099-01-01T00:00:00.000Z',
-        },
-        {
-          id: '0b000000-0000-4000-8000-000000000013',
-          token: 't2',
-          chapter_id: CHAPTER_B,
-          role: 'MEMBER',
-          created_by: USER_SHARED,
-          expires_at: '2099-01-01T00:00:00.000Z',
-        },
-      ]),
-    );
-
-    expect(created.every((i) => i.chapter_id === CHAPTER_B)).toBe(true);
-  });
-
   describe('emailed invites under the daily ceilings', () => {
     it('createEmailed hands the batch, the chapter and the limits to the RPC', async () => {
       const harness = createTenantHarness({

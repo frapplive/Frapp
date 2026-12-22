@@ -6,6 +6,7 @@ import {
   chatHintNamesWhen,
   chatHintTodo,
   extractMentionTokens,
+  isDirectChannel,
   taskWhoSuggestionFields,
   type TaskWho,
   type TaskWhoTarget,
@@ -92,9 +93,9 @@ const NONE: ChatHintResult = { status: 'none' };
  * answer is for them alone, and nothing is made until they confirm:
  *
  * 1. **Their own message, just sent.** The caller wrote it, it is plain text
- *    in a channel they can read in this chapter, it was sent in the last few
- *    minutes, and it passes the shared gate. Anything else is "none", with
- *    no model call.
+ *    in a channel they can read in this chapter and not a direct message, it
+ *    was sent in the last few minutes, and it passes the shared gate. Anything
+ *    else is "none", with no model call.
  * 2. **Read once.** A message already read returns what it made; one whose
  *    proposal was decided has no hint left.
  * 3. **Only what they could make by hand.** An event only for a member
@@ -145,6 +146,16 @@ export class ChatHintService {
     );
     if (!this.isReadable(message, member.userId, now)) return NONE;
 
+    // Never a direct message (#8576): the Privacy Policy says the AI doesn't
+    // get them. Checked here, not in the apps, so every shipped build is held
+    // to it.
+    const channel = await this.channelAccess.assertChannelAccess(
+      message.channel_id,
+      member.chapterId,
+      member.userId,
+    );
+    if (isDirectChannel(channel)) return NONE;
+
     const key = chatHintKey(message.id);
     const earlier = await this.earlierCard(member, key);
     if (earlier) return this.answerFrom(earlier, member, message.id);
@@ -175,7 +186,7 @@ export class ChatHintService {
       now,
     );
     if (read?.action === 'create_task' && offer.task) {
-      return this.taskHint(member, offer, offer.task, read, message);
+      return this.taskHint(member, offer, offer.task, read, message, now);
     }
     if (read?.action !== 'create_event' || !offer.event) return NONE;
     const tool = offer.event;
@@ -263,6 +274,7 @@ export class ChatHintService {
     tool: ActTool,
     read: ActPlan,
     message: ChatMessage,
+    now: Date,
   ): Promise<ChatHintResult> {
     const key = chatHintKey(message.id);
     const draft = await this.act.draftChatHint(
@@ -270,6 +282,7 @@ export class ChatHintService {
       offer,
       tool,
       taskFromTheMessage(read),
+      now,
     );
     if (draft.status !== 'draft') return NONE;
     const who = taskWhoOf(
@@ -277,6 +290,8 @@ export class ChatHintService {
       member.userId,
       await this.audience.options(member.chapterId, { groups: true }),
     );
+    // A task up for grabs needs a day (`act-tools.ts`, `spec/behavior/tasks.md` § Up for grabs).
+    if (who?.kind === 'someone' && !readDueDate(draft.payload)) return NONE;
     const withWho: ActDraft = who
       ? {
           ...draft,
@@ -809,4 +824,9 @@ function readStart(payload: unknown): Date | null {
 function readName(payload: unknown): string | null {
   const value = (payload as { name?: unknown } | null)?.name;
   return typeof value === 'string' ? value : null;
+}
+
+function readDueDate(payload: unknown): string | null {
+  const value = (payload as { due_date?: unknown } | null)?.due_date;
+  return typeof value === 'string' && value.length > 0 ? value : null;
 }

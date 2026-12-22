@@ -45,6 +45,7 @@ const mocks = vi.hoisted(() => {
     loadThreadReplies: vi.fn(),
     backfillThreadReplies: vi.fn(),
     sendThreadReply: vi.fn(),
+    discardThreadReply: vi.fn(),
     markThreadRead: vi.fn(async () => undefined),
     applyThreadRealtimeRow: vi.fn(),
   };
@@ -85,6 +86,7 @@ vi.mock("@repo/chat-core/threads", async (importOriginal) => {
     loadThreadReplies: mocks.loadThreadReplies,
     backfillThreadReplies: mocks.backfillThreadReplies,
     sendThreadReply: mocks.sendThreadReply,
+    discardThreadReply: mocks.discardThreadReply,
     markThreadRead: mocks.markThreadRead,
     applyThreadRealtimeRow: mocks.applyThreadRealtimeRow,
   };
@@ -233,6 +235,79 @@ describe("useMessageThread", () => {
     await waitFor(() => expect(result.current.followState).toBe("following"));
   });
 
+  it("forwards attachments to sendThreadReply and delegates Retry and Discard to chat-core", async () => {
+    const key = ["chat", "c1", "thread", "root", "replies"];
+    writeConversationCache(queryClient, key, () =>
+      cacheFromPage(
+        [
+          {
+            ...ROOT,
+            id: "r-att",
+            client_message_id: "c-att",
+            content: "",
+            thread_root_id: "root",
+          } as RawChatMessage,
+        ],
+        [],
+      ),
+    );
+    const attachments = [
+      {
+        storagePath: "chapters/c1/shot.jpg",
+        filename: "shot.jpg",
+        contentType: "image/jpeg",
+        byteSize: 1200,
+      },
+    ];
+    mocks.sendThreadReply.mockResolvedValueOnce({ error: "Offline" });
+    const { result } = open();
+    await waitFor(() => expect(result.current.messages).toHaveLength(1));
+
+    await act(async () => {
+      await result.current.send(
+        "",
+        "c-att",
+        undefined,
+        undefined,
+        undefined,
+        attachments,
+      );
+    });
+    expect(mocks.sendThreadReply).toHaveBeenCalledWith(
+      queryClient,
+      expect.anything(),
+      expect.objectContaining({
+        clientMessageId: "c-att",
+        attachments,
+      }),
+    );
+
+    mocks.sendThreadReply.mockClear();
+    mocks.sendThreadReply.mockResolvedValueOnce({ error: null });
+    await act(async () => {
+      await result.current.retry("c-att");
+    });
+    // Retry delegates to chat-core with the same clientMessageId so chat-core
+    // re-attaches the held claims without duplicating state in the hook.
+    expect(mocks.sendThreadReply).toHaveBeenCalledWith(
+      queryClient,
+      expect.anything(),
+      expect.objectContaining({
+        clientMessageId: "c-att",
+      }),
+    );
+
+    act(() => {
+      result.current.discard("c-att");
+    });
+    expect(mocks.discardThreadReply).toHaveBeenCalledWith(
+      queryClient,
+      "c1",
+      "root",
+      "c-att",
+    );
+  });
+
   it("leaves the follow alone when the reply fails, or the viewer chose one", async () => {
     mocks.sendThreadReply.mockResolvedValueOnce({ error: "Network" });
     const { result } = open();
@@ -289,51 +364,52 @@ describe("useMessageThread", () => {
     );
   });
 
-  it("sends a reply's @ picks, and again on its Retry after a remount (#6532)", async () => {
+  it("sends a reply's @ picks and delegates Retry after a remount to chat-core's hold (#6532)", async () => {
     const pick = { user_id: "u-alice", label: "Alice Chen" };
     mocks.sendThreadReply.mockResolvedValueOnce({ error: "Network" });
     const { result, unmount } = open();
     await waitFor(() => expect(result.current.root).not.toBeNull());
     await act(async () => {
-      await result.current.send("@Alice Chen drive?", undefined, [pick]);
+      await result.current.send("@Alice Chen drive?", "c-pick-1", [pick]);
     });
     const first = mocks.sendThreadReply.mock.calls.at(-1)![2] as {
       clientMessageId: string;
       mentionPicks: unknown;
     };
+    expect(first.clientMessageId).toBe("c-pick-1");
     expect(first.mentionPicks).toEqual([pick]);
-    // The failed row keeps only its text; the picks are held by its id.
+    // The failed row stays in the cache; chat-core holds its picks by its id.
     act(() => {
       queryClient.setQueryData(["chat", "c1", "thread", "root", "replies"], {
         byId: {
-          [first.clientMessageId]: {
+          "c-pick-1": {
             ...ROOT,
-            id: first.clientMessageId,
-            client_message_id: first.clientMessageId,
+            id: "c-pick-1",
+            client_message_id: "c-pick-1",
             content: "@Alice Chen drive?",
             _status: "failed",
           },
         },
-        order: [first.clientMessageId],
+        order: ["c-pick-1"],
         actionIndex: {},
       });
     });
     // The panel remounting (closed and reopened, or moved) is a new hook,
-    // and the failed row is still in the cache: its Retry keeps the picks.
+    // and Retry passes the failed row's clientMessageId to chat-core.
     unmount();
     const reopened = open();
     await waitFor(() =>
       expect(reopened.result.current.messages).toHaveLength(1),
     );
     await act(async () => {
-      await reopened.result.current.retry(first.clientMessageId);
+      await reopened.result.current.retry("c-pick-1");
     });
     expect(mocks.sendThreadReply).toHaveBeenLastCalledWith(
       queryClient,
       expect.anything(),
       expect.objectContaining({
-        clientMessageId: first.clientMessageId,
-        mentionPicks: [pick],
+        clientMessageId: "c-pick-1",
+        content: "@Alice Chen drive?",
       }),
     );
   });

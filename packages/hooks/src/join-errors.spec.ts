@@ -13,8 +13,7 @@ import {
 } from "./join-errors";
 
 /**
- * Web `/join` and mobile s02 both render these, and `writing.md` § 7's "Join
- * chapter" table is where the strings are written down. `/join` once rendered
+ * Web `/join` and mobile s02 both render these. `/join` once rendered
  * every failure as one string, `getErrorMessage(error, "Something went wrong.
  * Please try again.")`, which `writing.md` § 1 bans by name, on a screen whose
  * two most likely failures need opposite next actions.
@@ -61,13 +60,15 @@ describe("joinErrorCopy", () => {
     ).toBe("Internal server error");
   });
 
+  it("never shows the thrown error's own words when nothing answered", () => {
+    expect(joinErrorCopy(new TypeError("Failed to fetch"))).toBe(
+      "Couldn't join that chapter. No connection.",
+    );
+  });
+
   it("falls back without the banned generic when there is no message", () => {
-    expect(joinErrorCopy({})).toBe(
-      "Couldn't join that chapter. Check the invite and try again.",
-    );
-    expect(joinErrorCopy(undefined)).toBe(
-      "Couldn't join that chapter. Check the invite and try again.",
-    );
+    expect(joinErrorCopy({})).toBe("Couldn't join that chapter.");
+    expect(joinErrorCopy(undefined)).toBe("Couldn't join that chapter.");
     expect(joinErrorCopy({})).not.toMatch(/something went wrong/i);
   });
 

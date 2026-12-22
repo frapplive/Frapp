@@ -24,7 +24,10 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
 }));
@@ -207,9 +210,11 @@ describe("OrderView", () => {
     grip("Aaron Blake").focus();
     await userEvent.keyboard("{ArrowDown}");
     await vi.waitFor(() =>
-      expect(toast).toHaveBeenCalledWith({
-        line: "Someone changed this order. Reload and try again.",
-      }),
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Someone changed this order. Reload and try again.",
+        }),
+      ),
     );
   });
 

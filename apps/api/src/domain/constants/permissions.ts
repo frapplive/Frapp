@@ -148,7 +148,7 @@ export const SystemPermissions = {
   COUNCIL_PNM_GROUP_VIEW: 'council:pnm_group_view',
 } as const;
 
-/** Shown in the catalog only on a server with `AI_ENABLED` on. */
+/** Shown in the catalog only on a server with AI (`isAiEnabled`). */
 export const AI_PERMISSIONS: ReadonlySet<string> = new Set([
   SystemPermissions.AI_USE,
   SystemPermissions.AI_ACT,
@@ -543,8 +543,7 @@ export type SeededChannelAccess = {
  * admin. Migration `20261105210000_default_channel_descriptions.sql` wrote the
  * same lines into chapters created before they were seeded. Changing one
  * here only reaches new chapters: to change existing ones, add a new forward
- * migration (never edit the shipped one), and update the Channel header row in
- * `spec/ui/design-system/writing.md`.
+ * migration (never edit the shipped one).
  */
 export const DEFAULT_CHANNELS = [
   {

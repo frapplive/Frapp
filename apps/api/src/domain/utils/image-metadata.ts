@@ -431,12 +431,11 @@ function stripWebp(bytes: Uint8Array): Rewrite | null {
     }
     i = end;
   }
-  // Only the extended format can carry metadata, so a simple WebP is done.
-  if (!extended) return { bytes: bytes.subarray(0, riffEnd), identifying };
-
-  extended[8] = extended[8] & ~(VP8X_EXIF_FLAG | VP8X_XMP_FLAG);
-  const data = keptTiff(orientation, taken);
-  if (data) {
+  // Only the extended format may carry metadata. A simple file that does
+  // anyway loses it all, because it has no flag to say an orientation is there.
+  if (extended) extended[8] &= ~(VP8X_EXIF_FLAG | VP8X_XMP_FLAG);
+  const data = extended ? keptTiff(orientation, taken) : null;
+  if (extended && data) {
     const chunk = new Uint8Array(8 + data.length);
     chunk.set(
       Uint8Array.from('EXIF', (c) => c.charCodeAt(0)),
@@ -446,7 +445,7 @@ function stripWebp(bytes: Uint8Array): Rewrite | null {
     chunk.set(data, 8);
     // EXIF goes after the image data, as the container spec orders it.
     chunks.push(chunk);
-    extended[8] = extended[8] | VP8X_EXIF_FLAG;
+    extended[8] |= VP8X_EXIF_FLAG;
   }
 
   const body = concat(chunks);

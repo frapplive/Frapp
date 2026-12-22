@@ -19,7 +19,7 @@ backup" is a legitimate recipe and the honest one.
 
 Migrations are now applied automatically in the deploy pipeline:
 - **Staging:** Runs automatically on merge to `main` (no approval needed), in `.github/workflows/deploy-staging.yml`
-- **Production:** Never automatic. `deploy-production.yml` applies migrations for one named commit, and **pauses on the `production` environment's required reviewer** before it applies (`docs/ci-cd/agent-infra.md` § GitHub environments and bootstrap secrets). That approval is the only human gate since #1340 retired the `main` → `production` promotion PR. Before applying, the workflow rehearses the migration against production's live applied state with `check-migration-replay.mjs`. The code-free path — apply migrations without shipping code — is now the same workflow run with `scope: migrations-only`, so it rehearses too; the separate `Migrate production` workflow that skipped the rehearsal (and SHA validation, and the guardrail preflight, and the working-tree fence) has been deleted. (The old justification for saying the environment did not gate anything — Enterprise-only environment rules *on private repos* — was corrected 2026-08-21: this repo is public. See `docs/ci-cd/agent-infra.md` § GitHub environments and bootstrap secrets.)
+- **Production:** `deploy-production.yml` applies migrations for one named commit: one the owner approved, or, while Deploy on merge is switched on, the newest green merge with no click ([`ci-cd.md`](deployment/ci-cd.md#how-deployments-are-gated)). Before applying, the workflow rehearses the migration against production's live applied state with `check-migration-replay.mjs`. The code-free path — apply migrations without shipping code — is now the same workflow run with `scope: migrations-only`, so it rehearses too; the separate `Migrate production` workflow that skipped the rehearsal (and SHA validation, and the guardrail preflight, and the working-tree fence) has been deleted.
 
 If an automated migration fails, the entire deploy pipeline halts: no API deploy happens, and no web or landing upload. Check the GitHub Actions run for the error output.
 
@@ -102,7 +102,7 @@ Use when:
 
 Action:
 1. Freeze writes (maintenance mode if needed).
-2. Restore from a backup. **If a deploy's migration caused it, look first for the dump that deploy took just before its apply** (since #7639, every deploy carrying a migration that removes or rewrites data takes one): the run's summary names it under *Backup before a migration that removes data*, as `<environment>/<label>/` in the offsite bucket, and it is the newest dump there. Restore it as in [Restoring from an offsite dump](#restoring-from-an-offsite-dump); it is minutes old where the daily backups can be a day old. Otherwise, if the damage is inside the last 7 days, start with Supabase's own daily backup (dashboard **Database → Backups**; [Backup reality](#backup-reality) below):
+2. Restore from a backup. **If a deploy's migration caused it, look first for the dump that deploy took just before its apply** (since #8663, every deploy carrying a migration takes one; from #7639 on 2026-12-11 until then, only one whose migration removed or rewrote data): the run's summary names it under a *Backup before* heading, as `<environment>/<label>/` in the offsite bucket, and it is the newest dump there. Restore it as in [Restoring from an offsite dump](#restoring-from-an-offsite-dump); it is minutes old where the daily backups can be a day old. Otherwise, if the damage is inside the last 7 days, start with Supabase's own daily backup (dashboard **Database → Backups**; [Backup reality](#backup-reality) below):
    - **Restore to new project** (beta) when only some data is bad: it fills a separate project, and the rows can be copied back while the live project keeps every later write.
    - **Restore**, in place, when the whole database has to go back: the project is down while it runs, and every write since that backup is lost.
 
@@ -125,10 +125,10 @@ re-applied, it means what this section says.
 reverts the code using the change (the API, and web or mobile where they use it)
 and **keeps every migration file**, then ship that commit's own SHA with Deploy
 production (`scope: full`). A plain `git revert` of the PR that added the
-migration deletes the file and its entries here and in
-[`database/promotion-log.md`](database/promotion-log.md), so restore all three in
-the revert commit: `check:migration-safety` fails without the entries, and this
-file's entry holds the SQL for the second run. Never deploy an older commit for
+migration deletes that file, and with it the opening comment that holds the SQL
+to undo it, so restore the file in the revert commit. For a migration older than
+2026-12-18, also restore its page or entry under [`database/`](database/README.md).
+Never deploy an older commit for
 this. Production has applied a migration that an older commit's tree lacks. The
 rehearsal (`scripts/ci/check-migration-replay.mjs`, run by `_deploy.yml` before
 anything is applied) puts that version in `foreign` and fails the run as
@@ -324,7 +324,7 @@ backups. The two now do different jobs:
 
 | | |
 | --- | --- |
-| Producer | [`.github/workflows/db-backup.yml`](../../.github/workflows/db-backup.yml) — nightly 06:30 UTC, plus `workflow_dispatch`. Also the deploy job ([`_deploy.yml`](../../.github/workflows/_deploy.yml), #7639), just before it applies a migration that removes or rewrites data, under the same prefix, by the same [`db-offsite-backup.sh`](../../scripts/ci/db-offsite-backup.sh); it mirrors no Storage, and none is needed to undo a migration |
+| Producer | [`.github/workflows/db-backup.yml`](../../.github/workflows/db-backup.yml) — nightly 06:30 UTC, plus `workflow_dispatch`. Also the deploy job ([`_deploy.yml`](../../.github/workflows/_deploy.yml), #7639), just before it applies a migration, under the same prefix, by the same [`db-offsite-backup.sh`](../../scripts/ci/db-offsite-backup.sh); it mirrors no Storage, and none is needed to undo a migration |
 | Script | [`scripts/db-backup.sh`](../../scripts/db-backup.sh) |
 | Contents | three gzipped SQL files — roles, schema, data — plus a manifest carrying a SHA-256 per file. **A recovery pairs a database prefix with its Storage prefix**: `staging/<label>/` with `storage/`, `production/<label>/` with `storage-production/` |
 | Scope | **Both projects** since 2026-09-06. `frapp-staging` under the `staging/` prefix (jobs `backup-staging`, `backup-staging-storage`, `environment: staging`) and `frapp-prod` under `production/` (jobs `backup-production`, `backup-production-storage`). The production jobs run under a **`production-backup`** GitHub environment, not `production`; why, and how that environment must stay configured, is [`agent-infra.md` § GitHub environments and bootstrap secrets](../ci-cd/agent-infra.md#github-environments-and-bootstrap-secrets). Both environments share one code path: the [`db-offsite-backup`](../../.github/actions/db-offsite-backup/action.yml) and [`storage-offsite-backup`](../../.github/actions/storage-offsite-backup/action.yml) composite actions, each of which asserts the injected project ref / URL against `.github/environments.json` before touching anything, so a dump can never be filed under the wrong label. The org moved to Pro on 2026-09-28 (#1403); point-in-time recovery is not enabled. #1421 (hosted staging Storage restore rehearsal) passed 2026-09-07; a hosted production database restore is still unrehearsed. |
@@ -1356,12 +1356,12 @@ After any rollback event:
   DROP INDEX IF EXISTS public.idx_chat_notif_prefs_kind_unique;
   ```
 * **Order**: **take the API off it first, then the database**: a forward revert, then the SQL as a new migration in a later run ([§ 3) Undo one migration](#3-undo-one-migration)). Same shape as the
-  channel entry below. The index exists so
-  `PUT /v1/channels/notification-preferences/kinds/:kind` can name it as an
-  `ON CONFLICT` target; dropping it under a running post-change API makes every
+  channel entry below. The index existed so
+  `PUT /v1/channels/notification-preferences/kinds/:kind` could name it as an
+  `ON CONFLICT` target. That route was deleted on 2026-12-22, so an API from
+  after that never needs the index. Under an older one, dropping it makes every
   per-kind write fail with `42P10 there is no unique or exclusion constraint
-  matching the ON CONFLICT specification`. The reverted code has no
-  per-kind write path at all and does not reference it.
+  matching the ON CONFLICT specification`.
 * **Note**: **nothing is lost, and no constraint is loosened.** Additive, and it
   duplicates for the `kind` arm only an invariant `idx_chat_notif_prefs_unique`
   (20260527120000) already enforces on both arms. Dropping it leaves the
@@ -2215,30 +2215,23 @@ or column (#462).
 DROP TABLE IF EXISTS public.chat_message_bookmarks;
 ```
 
-**Order matters, and it is wider than the feature.** Two consumers, not one:
-
-1. `ChatBookmarkService` reads and writes this table on every `/v1/bookmarks*`
-   request, and the web chat shell loads the list on every chat page view. With
-   the table gone the Bookmarks panel renders its error state; the timeline
-   keeps working, because bookmark state is a separate query from messages.
-2. **`anonymize_user` deletes from this table** (migration `20260902160000`).
-   plpgsql resolves the relation at execution time, so dropping the table while
-   that function definition is installed makes every `anonymize_user` call raise
-   `42P01` — and `DELETE /v1/users/me` stops working entirely. That is an
-   outage of the account-deletion path, not a degraded panel.
+**Order matters.** Saved messages were taken out in #8308, so no route reads or
+writes this table once that API serves; an API older than it still does. One
+consumer is left: **`anonymize_user` deletes from this table** (migration
+`20260902160000`). plpgsql resolves the relation at execution time, so dropping
+the table while that function definition is installed makes every
+`anonymize_user` call raise `42P01`, and `DELETE /v1/users/me` stops working
+entirely.
 
 So the order is: **take the bookmark delete out of `anonymize_user`** (see the
-entry below) and ship a forward revert of #462, which can share one
-Deploy production run, then drop the table as a new migration in a later run
+entry below), then drop the table, both as new migrations
 ([§ 3) Undo one migration](#3-undo-one-migration)). Dropping first takes account deletion down with it.
 
 **Dropping destroys member data that cannot be re-derived.** A bookmark is a
 member's own private note-to-self; nothing else in the schema records it, and
 `chat_messages` carries no trace of who saved what (deliberately — see the
 migration's own comment on why the privacy guarantee lives in the absence of a
-policy). Prefer leaving the table in place if the rollback is only about hiding
-the feature: the surface is client-side, so a build without #462 simply stops
-reading it.
+policy).
 
 **Snapshot before dropping:**
 
@@ -3777,9 +3770,9 @@ Take `MeetingModule` out of `app.module.ts` in the same release, or every meetin
 
 * **Migration**: `20261112165000_ai_runs.sql`
 
-One new table, `ai_runs`, with four indexes, and three functions: `ai_run_ref_is_ids_only` (the table's ids-only check), `enqueue_ai_run` and `claim_ai_run`. No existing row changed. With `AI_ENABLED` off, which is every environment until Paul switches it on, nothing reads or writes the table.
+One new table, `ai_runs`, with four indexes, and three functions: `ai_run_ref_is_ids_only` (the table's ids-only check), `enqueue_ai_run` and `claim_ai_run`. No existing row changed. On a server with no AI provider configured, nothing reads or writes the table.
 
-**Turn it off first, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). Unsetting `AI_ENABLED` in Infisical and redeploying the API stops the worker from claiming and makes `/v1/ai/runs` answer 404 `ai.not_available`; runs left queued wait, untouched, until it is on again. Reverting the API code removes the worker and the routes the same way.
+**Turn it off first, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). Removing the AI provider keys (`ANTHROPIC_API_KEY`, `GOOGLE_VERTEX_*`) in Infisical and redeploying the API stops the worker from claiming and makes `/v1/ai/runs` answer 404 `ai.not_available`; runs left queued wait, untouched, until a key is back. Reverting the API code removes the worker and the routes the same way.
 
 **To remove the schema**, in a later forward migration after the code revert has shipped. This loses every run's status and outcome, which features read by reference, so remove the features that enqueue runs first:
 
@@ -3794,9 +3787,9 @@ drop function if exists public.ai_run_ref_is_ids_only(jsonb);
 
 * **Migration**: `20261112165020_ai_usage_ledger.sql`
 
-One new table, `ai_usage_events`, with four indexes, and five functions: `ai_usage_charge`, `reserve_ai_spend`, `settle_ai_spend`, `expire_ai_spend_holds` and `ai_chapter_usage`. No existing row changed. With `AI_ENABLED` off, which is every environment until Paul switches it on, nothing reads or writes the table.
+One new table, `ai_usage_events`, with four indexes, and five functions: `ai_usage_charge`, `reserve_ai_spend`, `settle_ai_spend`, `expire_ai_spend_holds` and `ai_chapter_usage`. No existing row changed. On a server with no AI provider configured, nothing reads or writes the table.
 
-**Turn it off first, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). Unsetting `AI_ENABLED` in Infisical and redeploying the API stops every AI call, and with it every hold. Reverting the API code alone is not enough while `AI_ENABLED` is on: the gateway's seams would fall back to no caps at all, so turn AI off before reverting.
+**Turn it off first, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). Removing the AI provider keys (`ANTHROPIC_API_KEY`, `GOOGLE_VERTEX_*`) in Infisical and redeploying the API stops every AI call, and with it every hold. Reverting the API code alone is not enough while the server has AI: the gateway's seams would fall back to no caps at all, so turn AI off before reverting.
 
 **To remove the schema**, in a later forward migration after the code revert has shipped. This loses the spend record every allowance, overage and reconciliation is computed from, so export it first if any chapter has used AI:
 
@@ -3815,9 +3808,9 @@ drop function if exists public.ai_usage_charge(text, bigint, bigint);
 
 * **Migration**: `20261112165030_ai_suggestions.sql`
 
-One new table, `ai_suggestions`, and one trigger function fired after deletes on `events` and `chat_channels`. It writes nothing on apply, and only the API reads or writes the table, and only with AI switched on (`AI_ENABLED`).
+One new table, `ai_suggestions`, and one trigger function fired after deletes on `events` and `chat_channels`. It writes nothing on apply, and only the API reads or writes the table, and only on a server with an AI provider configured.
 
-**Revert the API forward, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). With `AI_ENABLED` unset every suggestion route answers 404 and nothing writes the table, so turning the switch off is the first step. Waiting suggestions are AI proposals no one has accepted; tasks already accepted from them are ordinary `tasks` rows and stay.
+**Revert the API forward, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). With the AI provider keys removed every suggestion route answers 404 and nothing writes the table, so removing them is the first step. Waiting suggestions are AI proposals no one has accepted; tasks already accepted from them are ordinary `tasks` rows and stay.
 
 To remove it all, in a later forward migration. Since `20261112165040_ai_consent.sql`, `anonymize_user` also clears the member's quotes in this table, so first redefine it without that update, or account deletion fails once the table is gone:
 
@@ -3832,9 +3825,9 @@ drop table if exists public.ai_suggestions;
 
 * **Migration**: `20261112165040_ai_consent.sql`
 
-Two new tables, `chapter_ai_settings` and `user_ai_consents`, and `anonymize_user` redefined to also delete `user_ai_consents` and clear the member's quotes from `ai_suggestions`. No existing row changed. With `AI_ENABLED` off, which is every environment until Paul switches it on, nothing reads or writes either table.
+Two new tables, `chapter_ai_settings` and `user_ai_consents`, and `anonymize_user` redefined to also delete `user_ai_consents` and clear the member's quotes from `ai_suggestions`. No existing row changed. On a server with no AI provider configured, nothing reads or writes either table.
 
-**Turn it off first, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). Unsetting `AI_ENABLED` in Infisical and redeploying the API makes every AI route answer 404 `ai.not_available` and stops every model call. Switches and answers stay as they were, and hold again when it is on. Do not roll back to an API whose consent seam allows every call while `AI_ENABLED` is on: that build sends member data to a model without the chapter's switch or the member's Yes.
+**Turn it off first, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). Removing the AI provider keys (`ANTHROPIC_API_KEY`, `GOOGLE_VERTEX_*`) in Infisical and redeploying the API makes every AI route answer 404 `ai.not_available` and stops every model call. Switches and answers stay as they were, and hold again when AI is back. Do not roll back to an API whose consent seam allows every call while the server has AI: that build sends member data to a model without the chapter's switch or the member's Yes.
 
 **To remove the schema**, in a later forward migration after the code revert has shipped. This loses every chapter's switches and every member's answer, so every chapter starts with AI off and every member is asked again. First redefine `anonymize_user` without its `user_ai_consents` delete (the `20261112150000_users_phone.sql` body, which keeps the `phone = null` line, plus the `ai_suggestions` quote update if that table stays; corrected 2026-11-12, it named the older `20261111235900` body, which would stop clearing phone numbers), or account deletion fails once the table is gone:
 
@@ -3849,7 +3842,7 @@ drop table if exists public.chapter_ai_settings;
 
 Two new tables, `corpus_sources` and `corpus_chunks`, four functions the API calls, and two triggers, one on `chapter_documents` and one on `meetings`. On apply it wrote one waiting `corpus_sources` row per existing document and per posted meeting. No existing row changed. Everything in both tables is derived: it can be deleted and rebuilt from the documents and minutes at the cost of embedding them again.
 
-**Turn it off first, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). Unsetting `AI_ENABLED` in Infisical and redeploying the API stops the indexer and every retrieval. The triggers keep writing `corpus_sources` rows on document and minutes changes, which is harmless and is what lets indexing resume where it left off.
+**Turn it off first, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). Removing the AI provider keys (`ANTHROPIC_API_KEY`, `GOOGLE_VERTEX_*`) in Infisical and redeploying the API stops the indexer and every retrieval. The triggers keep writing `corpus_sources` rows on document and minutes changes, which is harmless and is what lets indexing resume where it left off.
 
 **If a trigger is what is failing** (a document upload or a minutes post errors inside `corpus_follow_chapter_document` or `corpus_follow_meeting`), drop the triggers alone in a forward migration. Uploads and posts work again at once; the index stops following changes, so also clear it, or retrieval could return a passage of a document that has since been deleted:
 
@@ -3882,7 +3875,7 @@ drop table if exists public.corpus_sources;
 
 One new table, `corpus_chat_windows`, new columns on `corpus_sources` and `corpus_chunks`, four triggers (three on `chat_messages`, one on `chapter_ai_settings`) and new functions; four corpus functions were redefined. No chat message, setting or consent row changed. Everything it wrote is derived and can be rebuilt by turning a chapter's chat switch off and on.
 
-**Turn it off first, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). Unsetting `AI_ENABLED` stops indexing and retrieval; a president turning "chat as a source" off deletes that chapter's chat index at once. To take the schema out, run the block below, then re-run sections "Indexing" and "Retrieval" and the grants block of `20261112165050_ai_corpus.sql` to restore the earlier `claim_corpus_sources`, `write_corpus_chunks`, `finish_corpus_source` and `match_corpus_chunks`, and deploy an API without the chat source.
+**Turn it off first, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). Removing the AI provider keys stops indexing and retrieval; a president turning "chat as a source" off deletes that chapter's chat index at once. To take the schema out, run the block below, then re-run sections "Indexing" and "Retrieval" and the grants block of `20261112165050_ai_corpus.sql` to restore the earlier `claim_corpus_sources`, `write_corpus_chunks`, `finish_corpus_source` and `match_corpus_chunks`, and deploy an API without the chat source.
 
 ```sql
 drop trigger if exists trg_chat_messages_corpus_insert on public.chat_messages;
@@ -3922,9 +3915,9 @@ alter table public.corpus_sources add constraint corpus_sources_type_allowed
 
 * **Migration**: `20261112180000_meeting_drafts.sql`
 
-One new table, `meeting_drafts`, and two trigger functions: one fired when minutes are posted, one when an account is deleted. It writes nothing on apply, and only the API reads or writes the table, and only with AI switched on (`AI_ENABLED`).
+One new table, `meeting_drafts`, and two trigger functions: one fired when minutes are posted, one when an account is deleted. It writes nothing on apply, and only the API reads or writes the table, and only on a server with an AI provider configured.
 
-**Turn it off first, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). With `AI_ENABLED` unset every draft route answers 404 and nothing writes the table. Minutes already drafted are ordinary `meetings` rows and stay. Rows left in `meeting_drafts` hold officers' pasted notes: the daily sweep deletes each 30 days after it was asked for, with the switch on or off.
+**Turn it off first, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). With the AI provider keys removed every draft route answers 404 and nothing writes the table. Minutes already drafted are ordinary `meetings` rows and stay. Rows left in `meeting_drafts` hold officers' pasted notes: the daily sweep deletes each 30 days after it was asked for, with AI on or off.
 
 To remove it all, in a later forward migration:
 
@@ -3942,7 +3935,7 @@ drop table if exists public.meeting_drafts;
 
 One nullable column and its unique index on `ai_suggestions`, and a delete trigger on `meetings`. It writes nothing on apply.
 
-**Turn it off first, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). With `AI_ENABLED` unset, or the chapter's meeting notes switch off, posting minutes proposes nothing. Suggestions already waiting expire after 14 days as any do, and tasks already accepted are ordinary `tasks` rows and stay.
+**Turn it off first, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). With the AI provider keys removed, or the chapter's meeting notes switch off, posting minutes proposes nothing. Suggestions already waiting expire after 14 days as any do, and tasks already accepted are ordinary `tasks` rows and stay.
 
 To remove it all, in a later forward migration (the API from this release must be rolled back first, because it writes the column):
 
@@ -3958,7 +3951,7 @@ alter table public.ai_suggestions drop column if exists dedupe_key;
 
 Two widened checks and one index on `ai_suggestions`, and a delete trigger on `tasks`. It writes nothing on apply.
 
-**Turn it off first, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). With `AI_ENABLED` unset, or the chapter's Ask switch off, no weekly check is queued and nothing is proposed. Suggestions already waiting expire after 14 days as any do, and events and tasks already made from one are ordinary rows and stay.
+**Turn it off first, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). With the AI provider keys removed, or the chapter's Ask switch off, no weekly check is queued and nothing is proposed. Suggestions already waiting expire after 14 days as any do, and events and tasks already made from one are ordinary rows and stay.
 
 To remove it all, in a later forward migration (the API from this release must be rolled back first, because it writes both new values). The deletes come first: the narrower checks refuse rows that hold `event` or `task`.
 
@@ -3980,7 +3973,7 @@ alter table public.ai_suggestions add constraint ai_suggestions_source_type_chec
 
 Two new tables, `ai_diagnostics_windows` and `ai_diagnostics_exchanges`. No existing row or function changed. What they hold is sealed text that exists only to be deleted within 14 days, so nothing in them needs saving.
 
-**Turn it off first, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). To delete what was kept at once, the chapter's president turns saving off in Chapter settings **before** the setting is unset, because unsetting it hides the row. Then unsetting `AI_DIAGNOSTICS_CHAPTER_ID` in Infisical and redeploying the API stops anything more being kept and hides the setting. If the setting is already unset, nothing more is kept and the sweep still deletes what was kept at the window's end date; to delete it sooner, run:
+**Keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). The code that wrote, read and swept these tables was deleted on 2026-12-21 (#8580), so nothing adds a row and nothing deletes one at its end date. To delete any row that is there, run:
 
 ```sql
 delete from public.ai_diagnostics_windows;
@@ -3988,7 +3981,7 @@ delete from public.ai_diagnostics_windows;
 
 The exchanges go with the window (a cascade).
 
-**To remove the schema**, in a later forward migration after the code revert has shipped (the API's sweep reads `ai_diagnostics_windows` every 10 minutes):
+**To remove the schema**, in a later forward migration once production serves an API without that code (#8581), because the old API's sweep reads `ai_diagnostics_windows` every 10 minutes:
 
 ```sql
 drop table if exists public.ai_diagnostics_exchanges;
@@ -4000,7 +3993,7 @@ drop table if exists public.ai_diagnostics_windows;
 
 One new bucket (`meeting-audio`), one new table (`meeting_recordings`) with two trigger functions, an `audio_seconds` column on `ai_usage_events`, `assemblyai` in that table's provider check, `settle_ai_spend` and `ai_chapter_usage` recreated to carry the seconds, and a wider length check on `meeting_drafts.notes`. It writes nothing on apply.
 
-**Turn it off first, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). With `AI_ENABLED` unset every `/v1/meetings/{id}/recording` route answers 404 and nothing is uploaded or transcribed. The two sweeps keep running with the switch off: one, every 30 minutes, deletes the audio of every ended recording and any file no row names, and ends an upload or a transcription left unfinished once it is six hours old, so audio caught mid-upload when the switch went off can sit in the bucket that long; the other deletes each `meeting_recordings` row 30 days after its upload. The ledger changes are additive, and the API from before this migration works against them unchanged.
+**Turn it off first, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). With the AI provider keys removed every `/v1/meetings/{id}/recording` route answers 404 and nothing is uploaded or transcribed. The two sweeps keep running with AI off: one, every 30 minutes, deletes the audio of every ended recording and any file no row names, and ends an upload or a transcription left unfinished once it is six hours old, so audio caught mid-upload when AI went off can sit in the bucket that long; the other deletes each `meeting_recordings` row 30 days after its upload. The ledger changes are additive, and the API from before this migration works against them unchanged.
 
 To remove the recording table and bucket, in a later forward migration. Empty the bucket first (the audio sweep does, or delete its objects through the Storage API; a bucket with objects cannot be deleted, and deleting `storage.objects` rows in SQL orphans the files):
 
@@ -4023,7 +4016,7 @@ Leave the ledger as it is unless there is a reason to narrow it: `audio_seconds`
 
 One new table, `ai_reports`, with an insert trigger of its own, and one trigger on `users`. No existing row or function changed. What the table holds is sealed text that exists only to be deleted within 30 days, so nothing in it needs saving.
 
-**Turn it off first, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). Unsetting `AI_ENABLED` hides every Report this button and refuses the route; the hourly sweep still deletes reports at their date. To delete every report at once, run:
+**Turn it off first, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). Removing the AI provider keys hides every Report this button and refuses the route; the hourly sweep still deletes reports at their date. To delete every report at once, run:
 
 ```sql
 delete from public.ai_reports;
@@ -4045,7 +4038,7 @@ drop function if exists public.ai_reports_refuse_deleted_users();
 
 One check constraint on `ai_reports` allows a fourth subject, `chat_summary`. No column, table or function changed.
 
-**Turn it off first, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). Unsetting `AI_ENABLED` hides Catch me up and its Report this, so no such report is written. Leaving the wider check in place harms nothing.
+**Turn it off first, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). Removing the AI provider keys hides Catch me up and its Report this, so no such report is written. Leaving the wider check in place harms nothing.
 
 **To narrow the check again**, in a later forward migration after the code revert has shipped. It can only be narrowed once no report names a summary, so delete those first (they are sealed text that exists only to be deleted within 30 days):
 
@@ -4064,7 +4057,7 @@ alter table public.ai_reports validate constraint ai_reports_subject_type_allowe
 
 Two checks on `ai_suggestions` widened: `kind` also allows `points` and `new_event`, and `source_type` also allows `request`. It writes nothing on apply.
 
-**Turn it off first, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). With `AI_ENABLED` unset every `/v1/ai/act` route answers 404 and no row with the new values is written. Taking `ai:act` away from every role does the same for one chapter. A card that was waiting expires within a day and the hourly sweep clears it. Points, tasks and events made by confirming a card are ordinary rows and stay.
+**Turn it off first, and keep the migration file** ([§ 3) Undo one migration](#3-undo-one-migration)). With the AI provider keys removed every `/v1/ai/act` route answers 404 and no row with the new values is written. Taking `ai:act` away from every role does the same for one chapter. A card that was waiting expires within a day and the hourly sweep clears it. Points, tasks and events made by confirming a card are ordinary rows and stay.
 
 To narrow the checks again, in a later forward migration after the code revert has shipped, delete the rows that use the new values first (they are unconfirmed proposals, or decided rows that hold no text):
 

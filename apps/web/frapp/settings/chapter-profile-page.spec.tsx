@@ -28,7 +28,10 @@ const toast = vi.hoisted(() => vi.fn());
 vi.mock("./chapter-profile-affiliations", () => ({
   SchoolAndCouncil: () => null,
 }));
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
 }));
@@ -119,14 +122,19 @@ describe("Chapter profile", () => {
     expect(state.update).not.toHaveBeenCalled();
   });
 
-  it("says a failed save under the field and puts the stored text back", async () => {
+  it("says a failed save in an error toast and puts the stored text back", async () => {
     state.update.mockRejectedValue(new Error("nope"));
     render(<ChapterProfilePage />);
     await userEvent.clear(field("Name"));
     await userEvent.type(field("Name"), "Northfield Alpha{Enter}");
-    expect(
-      await screen.findByText("Couldn't save. Try again."),
-    ).toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tone: "error",
+          line: "Couldn't save.",
+        }),
+      ),
+    );
     expect(field("Name")).toHaveValue("Northfield");
     expect(screen.queryByRole("img", { name: "Saved" })).toBeNull();
   });
@@ -399,9 +407,11 @@ describe("Chapter profile", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Switch archetype" }),
     );
-    expect(toast).toHaveBeenCalledWith({
-      line: "Couldn't switch the organization type. Try again.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't switch the organization type.",
+      }),
+    );
   });
 
   it("saves each word on its own, Points term's two included", async () => {
@@ -419,9 +429,11 @@ describe("Chapter profile", () => {
     render(<ChapterProfilePage view="accent" />);
     await userEvent.click(screen.getByRole("button", { name: "Crimson" }));
     expect(state.update).toHaveBeenCalledWith({ accent_color: "#A6192E" });
-    expect(toast).toHaveBeenCalledWith({
-      line: "Couldn't save the accent color. Try again.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't save the accent color.",
+      }),
+    );
   });
 
   it("saves a background at once, and the holiday switch", async () => {

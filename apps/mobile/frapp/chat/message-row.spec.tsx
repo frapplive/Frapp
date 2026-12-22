@@ -56,7 +56,7 @@ import {
   taskMentionToken,
 } from "@repo/validation";
 import { CHAT_DENSITY_OPTIONS } from "@repo/chat-core/density";
-import { formatClockShort } from "@repo/formatting";
+import { formatMessageTime } from "@repo/formatting";
 import {
   accent,
   color,
@@ -466,6 +466,50 @@ describe("a message on the phone, in the new look", () => {
     expect(openThread).toHaveBeenCalledTimes(2);
   });
 
+  describe("its time (Paul, 2026-12-21)", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(2026, 11, 21, 15, 0));
+    });
+    afterEach(() => vi.useRealTimers());
+    const sentAt = (day: number) =>
+      new Date(2026, 11, day, 14, 0).toISOString();
+
+    it("keeps its minutes on the hour, and names the day before today", () => {
+      const today = draw(message("On the hour", { created_at: sentAt(21) }));
+      expect(screenText(today)).toMatch(/2:00\sPM/);
+      expect(screenText(today)).not.toContain("Yesterday");
+      const before = draw(message("A day back", { created_at: sentAt(20) }));
+      expect(screenText(before)).toMatch(/Yesterday at 2:00\sPM/);
+      const row = before.root.findAllByProps({ accessible: true })[0]!;
+      expect(row.props.accessibilityLabel).toMatch(/Yesterday at 2:00\sPM/);
+    });
+
+    it("leads Compact with the clock alone, the day line naming the day", () => {
+      const drawn = draw(message("Compact", { created_at: sentAt(20) }), {
+        density: "compact",
+      });
+      expect(screenText(drawn)).toMatch(/2:00\sPM/);
+      expect(screenText(drawn)).not.toContain("Yesterday at");
+    });
+
+    it("says the last reply's day under an older thread", () => {
+      const drawn = draw(
+        message("Who has the keys?", {
+          created_at: sentAt(18),
+          thread: {
+            reply_count: 2,
+            last_reply_at: sentAt(19),
+            recent_sender_ids: ["u2"],
+          },
+        } as Partial<ChatMessage>),
+        { openThread: vi.fn(), nameOf: (id) => `Name ${id}` },
+      );
+      expect(screenText(drawn)).toContain("Last reply Saturday");
+      expect(screenText(drawn)).not.toContain("Last reply Saturday at");
+    });
+  });
+
   it("draws no summary under a blocked member's one line, so their thread can't be opened from it", () => {
     const openThread = vi.fn();
     const asked = message("Hidden words", {
@@ -705,7 +749,7 @@ describe("a message on the phone, in the new look", () => {
   });
 
   describe("over a chat background", () => {
-    const at = formatClockShort("2026-12-04T18:00:00Z");
+    const at = formatMessageTime("2026-12-04T18:00:00Z");
     const over = (row: ChatMessage, kitOver: Partial<RowKit> = {}) => {
       overBackground = true;
       try {
@@ -890,7 +934,7 @@ describe("a message on the phone, in the new look", () => {
         words.indexOf("Count me in"),
       );
       // The role mark holds in Compact, on a name one step above the words
-      // at 700 (§11 § Density).
+      // at 700.
       const nameStyle = styleOf(drawn, "Jordan Ellis");
       expect(nameStyle.color).toBe(ROLE_COLOR);
       expect(nameStyle.fontSize).toBe(text("title").fontSize);
@@ -1014,7 +1058,7 @@ describe("a message on the phone, in the new look", () => {
       // No name and no face for the viewer's own; the time stays.
       expect(screenText(drawn)).not.toContain("Jordan Ellis");
       expect(screenText(drawn)).toContain(
-        formatClockShort("2026-12-04T18:00:00Z"),
+        formatMessageTime("2026-12-04T18:00:00Z"),
       );
       expect(drawn.root.findAllByType(Face)).toHaveLength(0);
       // The words, and a link in them, take the accent's own text colour; code

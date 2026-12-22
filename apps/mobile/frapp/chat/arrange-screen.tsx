@@ -1,3 +1,4 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
@@ -24,7 +25,7 @@ import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
 import { Sortable, type SortableRow } from "../ui/sortable";
 import { EmptyLine, ErrorCard } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /**
  * Arrange channels on the phone, in the new tree (cutover 3H step 4, #7696;
@@ -119,7 +120,12 @@ function ArrangeList() {
     setPending(moved.entries);
     reorder
       .mutateAsync(moved.write)
-      .catch(() => toast({ line: WORDS.saveFailed }))
+      .catch((error: unknown) =>
+        errorToast({
+          line: failureLine(error, WORDS.saveFailed),
+          track: "arrange-screen: save failed",
+        }),
+      )
       .finally(() => setPending(null));
     return movedAnnouncement(
       moved.entries,
@@ -140,7 +146,12 @@ function ArrangeList() {
     );
     reorderCategories
       .mutateAsync(next)
-      .catch(() => toast({ line: WORDS.categoryFailed }))
+      .catch((error: unknown) =>
+        errorToast({
+          line: failureLine(error, WORDS.categoryFailed),
+          track: "arrange-screen: category failed",
+        }),
+      )
       .finally(() => setPending(null));
     return categoryMovedAnnouncement(next, held.label, held.categoryId);
   };

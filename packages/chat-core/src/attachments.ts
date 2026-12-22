@@ -45,15 +45,15 @@ export function isViewableImage(contentType: string | null): boolean {
 
 /**
  * True when an attachment's declared content type is a video a client plays
- * in place (#3478): exactly what live chat accepts, the `video` upload kind,
+ * (#3478; on web in the viewer, #8280): exactly what live chat accepts, the `video` upload kind,
  * read from `@repo/validation` so the two can't drift. An imported archive
  * also carries `avi` and `mkv`, which no browser and neither phone plays, so
  * those stay file rows.
  *
  * A rendering choice, as {@link isViewableImage} is, and under the same rule:
  * the type is the sender's word, so a client hands the URL only to a video
- * element, which never runs a response as a document, and falls back to the
- * file row when the element can't decode what it was given.
+ * element, which never runs a response as a document, and says so when the
+ * element can't decode what it was given (web's viewer, with its Download).
  */
 export function isPlayableVideo(contentType: string | null): boolean {
   const base = baseType(contentType);
@@ -117,11 +117,31 @@ export function viewerImages(
 }
 
 /**
- * How many photos and files one message carries, on web (today's composer
- * and the new tree's) and on the phone. A pick, paste or drop past it
- * keeps the first ones; iMessage and Discord both stop at 10.
+ * The photo a message's Copy Image copies (#8634). The clipboard holds one
+ * picture, so it is the photo the menu was opened on. `pressedId` is
+ * whichever of the message's files was pressed: a video or a document has no
+ * picture to copy, even beside a photo. Opened on no file (the message's
+ * words, its "..."), it is the message's only photo, and with several there
+ * is no one photo to mean, so the row isn't offered.
  */
-export const CHAT_FILE_LIMIT = 10;
+export function photoToCopy(
+  photos: readonly ViewerImage[],
+  pressedId: string | null,
+): ViewerImage | null {
+  if (pressedId === null) return photos.length === 1 ? photos[0]! : null;
+  return photos.find((photo) => photo.id === pressedId) ?? null;
+}
+
+/** The types that may be see-through, which a JPEG would fill in black. */
+const SEE_THROUGH_TYPES = new Set(["image/png", "image/webp", "image/gif"]);
+
+/** Whether a picture of this type may be see-through, so it stays a PNG. */
+export function maybeSeeThrough(contentType: string | null): boolean {
+  return SEE_THROUGH_TYPES.has(baseType(contentType) ?? "");
+}
+
+/** How many photos and files one message carries: `@repo/validation`'s. */
+export { CHAT_FILE_LIMIT } from "@repo/validation";
 
 /**
  * The least change in an upload's progress worth drawing again: the ring

@@ -16,9 +16,9 @@ import {
   LIVE_RECORDING_STALE_MS,
   type Meeting,
   type MeetingLiveRecording,
+  type MeetingSummary,
   type MeetingTemplate,
   type MeetingWithoutTranscript,
-  type PostedMeetingSummary,
 } from '#domain/entities/meeting.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
@@ -62,7 +62,7 @@ export class SupabaseMeetingRepository implements IMeetingRepository {
   async findPostedSummaries(
     chapterId: string,
     ids: readonly string[],
-  ): Promise<PostedMeetingSummary[]> {
+  ): Promise<MeetingSummary[]> {
     if (ids.length === 0) return [];
     // Every column but `transcript`, and the ids that have one as a second,
     // id-only read: PostgREST can't select "is not null" as a column.
@@ -83,13 +83,7 @@ export class SupabaseMeetingRepository implements IMeetingRepository {
     ]);
     if (rows.error) throw new SupabaseQueryError(rows.error);
     if (transcribed.error) throw new SupabaseQueryError(transcribed.error);
-    const withTranscript = new Set(
-      (transcribed.data ?? []).map((row) => row.id),
-    );
-    return ((rows.data ?? []) as MeetingWithoutTranscript[]).map((row) => ({
-      ...row,
-      has_transcript: withTranscript.has(row.id),
-    }));
+    return this.toSummaries(rows.data ?? [], transcribed.data ?? []);
   }
 
   async findByEvent(
@@ -106,16 +100,46 @@ export class SupabaseMeetingRepository implements IMeetingRepository {
     return data;
   }
 
-  async findByChapter(chapterId: string, limit: number): Promise<Meeting[]> {
-    const { data, error } = await this.supabase
-      .from('meetings')
-      .select('*')
-      .eq('chapter_id', chapterId)
-      .order('event_start_time', { ascending: false })
-      .order('created_at', { ascending: false })
-      .limit(limit);
-    if (error) throw new SupabaseQueryError(error);
-    return data ?? [];
+  async findByChapter(
+    chapterId: string,
+    limit: number,
+  ): Promise<MeetingSummary[]> {
+    // Every column but `transcript`, and the ids that have one as a second,
+    // id-only read with the same total ordering and limit so a tie at the
+    // cutoff cannot drop a row's flag.
+    const [rows, transcribed] = await Promise.all([
+      this.supabase
+        .from('meetings')
+        .select(SUMMARY_COLUMNS)
+        .eq('chapter_id', chapterId)
+        .order('event_start_time', { ascending: false })
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: true })
+        .limit(limit),
+      this.supabase
+        .from('meetings')
+        .select('id')
+        .eq('chapter_id', chapterId)
+        .not('transcript', 'is', null)
+        .order('event_start_time', { ascending: false })
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: true })
+        .limit(limit),
+    ]);
+    if (rows.error) throw new SupabaseQueryError(rows.error);
+    if (transcribed.error) throw new SupabaseQueryError(transcribed.error);
+    return this.toSummaries(rows.data ?? [], transcribed.data ?? []);
+  }
+
+  private toSummaries(
+    rows: readonly MeetingWithoutTranscript[],
+    transcribed: readonly { id: string }[],
+  ): MeetingSummary[] {
+    const withTranscript = new Set(transcribed.map((row) => row.id));
+    return rows.map((row) => ({
+      ...row,
+      has_transcript: withTranscript.has(row.id),
+    }));
   }
 
   async findDrafts(chapterId: string, limit: number): Promise<Meeting[]> {
@@ -128,6 +152,19 @@ export class SupabaseMeetingRepository implements IMeetingRepository {
       .order('event_start_time', { ascending: false })
       .order('created_at', { ascending: false })
       .limit(limit);
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
+  async findLinkedBetween(after: string, before: string): Promise<Meeting[]> {
+    const { data, error } = await this.supabase
+      .from('meetings')
+      .select('*')
+      .eq('status', 'draft')
+      .not('event_id', 'is', null)
+      .gt('event_linked_at', after)
+      .lte('event_linked_at', before)
+      .order('event_linked_at', { ascending: true });
     if (error) throw new SupabaseQueryError(error);
     return data ?? [];
   }

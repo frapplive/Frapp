@@ -92,6 +92,10 @@ export const MAX_RUN_ATTEMPTS = 3;
 export const JOB_TIMEOUT_ANNOTATION =
   /has exceeded the maximum execution time of (.+?)\.?$/;
 
+// What queue-group-live.sh prints when it stops a job of a group the merge
+// queue has thrown out. Such a job says nothing about the code.
+export const THROWN_OUT_ANNOTATION = /^The merge queue threw this group out/;
+
 // Per-workflow marker: each watched workflow owns exactly one live comment,
 // so verdicts from different workflows never overwrite each other.
 export const WAKE_COMMENT_MARKER_PREFIX = "<!-- frapp-ci-wake:";
@@ -383,8 +387,40 @@ export async function fetchTimedOutJobs({ token, repo, jobs, fetchImpl }) {
   const candidates = jobs.filter(
     (job) => job.conclusion === "cancelled" && (job.steps ?? []).length > 0,
   );
-  const timedOut = [];
-  for (const job of candidates) {
+  const matches = await annotated({
+    token,
+    repo,
+    jobs: candidates,
+    pattern: JOB_TIMEOUT_ANNOTATION,
+    fetchImpl,
+  });
+  return matches?.map(({ job, match }) => ({ name: job.name, limit: match[1] })) ?? null;
+}
+
+/**
+ * A queue run's jobs without the ones that stopped themselves because their
+ * group was gone (queue-group-live.sh). When an annotation can't be read every
+ * job stays in: the wake then names a job too many rather than staying silent.
+ */
+export async function withoutThrownOutJobs({ token, repo, jobs, fetchImpl }) {
+  const matches = await annotated({
+    token,
+    repo,
+    jobs: jobs.filter((job) => job.conclusion === "failure"),
+    pattern: THROWN_OUT_ANNOTATION,
+    fetchImpl,
+  });
+  const thrownOut = new Set((matches ?? []).map(({ job }) => job));
+  return jobs.filter((job) => !thrownOut.has(job));
+}
+
+/**
+ * The jobs with a check-run annotation that matches `pattern`, as
+ * `{ job, match }`, or null when any read fails.
+ */
+async function annotated({ token, repo, jobs, pattern, fetchImpl }) {
+  const found = [];
+  for (const job of jobs) {
     const { ok, data } = await ghRequest({
       token,
       fetchImpl,
@@ -392,14 +428,14 @@ export async function fetchTimedOutJobs({ token, repo, jobs, fetchImpl }) {
     });
     if (!ok || !Array.isArray(data)) return null;
     for (const annotation of data) {
-      const match = JOB_TIMEOUT_ANNOTATION.exec(annotation?.message ?? "");
+      const match = pattern.exec(annotation?.message ?? "");
       if (match) {
-        timedOut.push({ name: job.name, limit: match[1] });
+        found.push({ job, match });
         break;
       }
     }
   }
-  return timedOut;
+  return found;
 }
 
 /**
@@ -604,8 +640,15 @@ export const QUEUE_RECHECK_MS = 20_000;
  * requeues (see above). Unknowns lean toward commenting, because here the
  * wake is the only signal there is, and the queue-state check in
  * {@link processQueueRun} keeps a wake off a PR that is still queued.
+ * `thrownOut` says `jobs` is missing some that stopped themselves
+ * ({@link withoutThrownOutJobs}).
  */
-export function classifyQueueRun({ run, jobs = [], timedOut = [] }) {
+export function classifyQueueRun({
+  run,
+  jobs = [],
+  timedOut = [],
+  thrownOut = false,
+}) {
   const silent = (verdict, reason) => ({
     verdict,
     shouldRerun: false,
@@ -644,13 +687,11 @@ export function classifyQueueRun({ run, jobs = [], timedOut = [] }) {
           "from a deliberate dequeue: open the run before re-adding it.",
       );
     }
-    // The queue cancels an entry's run when it regroups (an entry ahead
-    // failed or was removed) and the PR stays queued, and a person who
-    // dequeues the PR knows they did. Neither needs a wake.
+    // Whoever cancelled the run or took the PR out of the queue knows they
+    // did. (A regroup leaves the old run going: queue-group-live.sh.)
     return silent(
       "ignored",
-      "Queue run cancelled without a timeout: the queue regrouped or the " +
-        "PR was dequeued.",
+      "Queue run cancelled without a timeout: by hand, or the PR was dequeued.",
     );
   }
 
@@ -663,6 +704,18 @@ export function classifyQueueRun({ run, jobs = [], timedOut = [] }) {
       );
     }
     const failedJobs = jobs.filter((job) => job.conclusion === "failure");
+    // A cancelled job (its timeout, or no machine ever took it) can be what
+    // dropped the PR, so with one of those the run is judged below.
+    if (
+      thrownOut &&
+      !jobs.some((job) => ["failure", "cancelled"].includes(job.conclusion))
+    ) {
+      return silent(
+        "thrown-out",
+        "Every failed job stopped itself because the queue had thrown its " +
+          "group out; the run that dropped the PR has its own wake.",
+      );
+    }
     if (failedJobs.some(jobFailedInRealStep)) {
       return wake(
         "queue-code-failure",
@@ -802,10 +855,14 @@ export async function processQueueRun({
   }
   const marker = wakeMarkerFor(run.name);
 
-  const jobs =
+  const allJobs =
     run.conclusion === "failure" || run.conclusion === "cancelled"
       ? await fetchLatestJobs({ token, repo, run, fetchImpl })
       : [];
+  const jobs =
+    allJobs !== null && run.conclusion === "failure"
+      ? await withoutThrownOutJobs({ token, repo, jobs: allJobs, fetchImpl })
+      : allJobs;
   // Annotations are read only where the verdict turns on them: a cancel
   // after a job started, or a failure with no repo-step failure.
   const consultsTimeouts =
@@ -819,7 +876,12 @@ export async function processQueueRun({
   const timedOut = consultsTimeouts
     ? await fetchTimedOutJobs({ token, repo, jobs, fetchImpl })
     : [];
-  const classification = classifyQueueRun({ run, jobs, timedOut });
+  const classification = classifyQueueRun({
+    run,
+    jobs,
+    timedOut,
+    thrownOut: jobs !== null && jobs.length < allJobs.length,
+  });
   logger.log?.(
     `[ci-wake] ${run.name} #${run.id} (merge queue, PR #${prNumber}): ` +
       `${run.conclusion} → ${classification.verdict} (${classification.reason})`,

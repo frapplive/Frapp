@@ -29,7 +29,10 @@ vi.mock("expo-image", () => ({ Image: "Image" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@/frapp/ui/toast", () => ({ toast }));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),
 }));
@@ -147,11 +150,16 @@ describe("the phone's Chapter profile", () => {
     ).toBeGreaterThan(0);
   });
 
-  it("says a failed save under the field and puts the stored text back", async () => {
+  it("says a failed save in an error toast and puts the stored text back", async () => {
     state.update.mockRejectedValue(new Error("nope"));
     await draw(<ChapterProfilePageScreen />);
     await typeAndLeave("Name", "Northfield Alpha");
-    expect(screenText(tree!)).toContain("Couldn't save. Try again.");
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: "Couldn't save.",
+      }),
+    );
     expect(input("Name").props.value).toBe("Northfield");
   });
 
@@ -269,9 +277,11 @@ describe("the phone's Chapter profile", () => {
     await draw(<ChapterProfilePageScreen view="accent" />);
     await press("Crimson");
     expect(state.update).toHaveBeenCalledWith({ accent_color: "#A6192E" });
-    expect(toast).toHaveBeenCalledWith({
-      line: "Couldn't save the accent color. Try again.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't save the accent color.",
+      }),
+    );
   });
 
   it("saves a background at once", async () => {
@@ -298,8 +308,10 @@ describe("the phone's Chapter profile", () => {
     });
     await draw(<ChapterProfilePageScreen view="mark" />);
     await press("Upload logo");
-    expect(toast).toHaveBeenCalledWith({
-      line: "Couldn't upload the logo. Logos can be JPEG, PNG, GIF or WebP.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't upload the logo. Logos can be JPEG, PNG, GIF or WebP.",
+      }),
+    );
   });
 });

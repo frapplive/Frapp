@@ -1,8 +1,9 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useGlobalSearchParams, useRouter } from "expo-router";
 import { statusOf } from "@repo/api-sdk";
 import {
-  bidHouseInput,
+  bidHouseCounts,
   joinErrorCopy,
   useConfirmRushBidByToken,
   useDisownBidConfirmation,
@@ -15,6 +16,11 @@ import { useAuthSession } from "@/lib/auth-session";
 import { successHaptic } from "@/lib/haptics";
 import { firstParam } from "@/lib/route-params";
 import { Button } from "../../ui/button";
+import {
+  actionFailure,
+  type ActionFailure,
+  useFailureToast,
+} from "../../ui/failure-toast";
 import { ErrorCard } from "../../ui/states";
 import { House } from "../house";
 import {
@@ -42,7 +48,9 @@ export function BidConfirmScreen() {
             line={BID_WORDS.goneLine}
           />
         }
-        house={(width, height) => <House state="greyed" width={width} height={height} />}
+        house={(width, height) => (
+          <House state="greyed" width={width} height={height} />
+        )}
         panel={null}
       />
     );
@@ -79,7 +87,9 @@ export function BidConfirm({ token }: { token: string }) {
   const confirm = useConfirmRushBidByToken();
   const disown = useDisownBidConfirmation();
   const [answer, setAnswer] = useState<Answer>("none");
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<
+    (ActionFailure & { of: "yes" | "notMe" }) | null
+  >(null);
   const answering = useRef(false);
 
   // The tap's answer names the seat's chapter and masked address too.
@@ -108,7 +118,7 @@ export function BidConfirm({ token }: { token: string }) {
   const yes = useCallback(async () => {
     if (answering.current) return;
     answering.current = true;
-    setError(null);
+    setFailure(null);
     try {
       const result = await confirm.mutateAsync(token);
       if (result?.status === "closed") {
@@ -121,22 +131,32 @@ export function BidConfirm({ token }: { token: string }) {
       setAnswer("confirmed");
     } catch (caught) {
       answering.current = false;
-      setError(joinErrorCopy(caught));
+      setFailure({
+        ...actionFailure(caught, joinErrorCopy(caught)),
+        of: "yes",
+      });
     }
   }, [confirm, preview, token]);
 
   const notMe = useCallback(async () => {
     if (answering.current) return;
     answering.current = true;
-    setError(null);
+    setFailure(null);
     try {
       await disown.mutateAsync(token);
       setAnswer("disowned");
     } catch (caught) {
       answering.current = false;
-      setError(joinErrorCopy(caught));
+      setFailure({
+        ...actionFailure(caught, failureLine(caught, BID_WORDS.disownFailed)),
+        of: "notMe",
+      });
     }
   }, [disown, token]);
+  useFailureToast(failure, {
+    track: "bid-confirm: answer failed",
+    retry: () => void (failure?.of === "notMe" ? notMe() : yes()),
+  });
 
   if (preview.isPending || status === "hydrating") return <JoinHolding />;
   if (preview.isError && answer === "none") {
@@ -152,7 +172,9 @@ export function BidConfirm({ token }: { token: string }) {
               line={BID_WORDS.goneLine}
             />
           }
-          house={(width, height) => <House state="greyed" width={width} height={height} />}
+          house={(width, height) => (
+            <House state="greyed" width={width} height={height} />
+          )}
           panel={null}
         />
       );
@@ -161,7 +183,9 @@ export function BidConfirm({ token }: { token: string }) {
       <JoinFrame
         label={JOIN_WORDS.noChapterEyebrow}
         heading={null}
-        house={(width, height) => <House state="outline" width={width} height={height} />}
+        house={(width, height) => (
+          <House state="empty" width={width} height={height} />
+        )}
         panel={
           <ErrorCard
             error={preview.error}
@@ -182,11 +206,9 @@ export function BidConfirm({ token }: { token: string }) {
     card?.recorded_by_name ?? null,
     card?.recorded_at ?? null,
   );
-  // The house with the class's floor and your seat while the confirm waits
-  // (`N-BidStates`, "Paper bid, confirm it"); Frapp's outline without one.
-  let houseState: "outline" | "greyed" | "lit" = card?.house
-    ? "lit"
-    : "outline";
+  // The house with your window kept while the confirm waits (`N-BidStates`,
+  // "Paper bid, confirm it"); an empty one when none was sent.
+  let houseState: "empty" | "greyed" | "lit" = card?.house ? "lit" : "empty";
 
   if (answer === "disowned") {
     title = BID_WORDS.disownedTitle;
@@ -245,7 +267,6 @@ export function BidConfirm({ token }: { token: string }) {
           pending={busy}
           onPress={() => void notMe()}
         />
-        {error ? <PanelLine tone="bad">{error}</PanelLine> : null}
       </>
     );
   }
@@ -255,9 +276,9 @@ export function BidConfirm({ token }: { token: string }) {
       label={chapter}
       heading={<JoinHeading eyebrow={chapter} title={title} line={line} />}
       house={(width, height) =>
-        card?.house && houseState !== "outline" ? (
+        card?.house && houseState !== "empty" ? (
           <House
-            input={bidHouseInput({
+            counts={bidHouseCounts({
               house: card.house,
               class: card.class ?? null,
               class_yes: card.class_yes ?? 0,
@@ -267,8 +288,9 @@ export function BidConfirm({ token }: { token: string }) {
               ),
             })}
             state={houseState}
-            chapter={{ name: chapter }}
-            width={width} height={height}
+            chapter={{ name: chapter, accent: null }}
+            width={width}
+            height={height}
           />
         ) : (
           <House state={houseState} width={width} height={height} />

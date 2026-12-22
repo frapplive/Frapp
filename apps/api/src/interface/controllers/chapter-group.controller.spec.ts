@@ -48,15 +48,12 @@ describe('ChapterGroupController (#4076, #6293, #6317)', () => {
     });
   });
 
-  // Manual groups are gone (#6290). Phone builds already in stores still
-  // call these, so they stay in the contract and say what to do instead.
-  it('answers every other write 410 Gone, naming roles as the way now', () => {
+  // Manual groups are gone (#6290). A phone build already in stores still
+  // calls these two, so they stay in the contract and say what to do instead.
+  it('answers a membership write 410 Gone, naming roles as the way now', () => {
     const calls = [
-      () => controller.create({ name: 'Live-ins' }),
-      () => controller.setMembers('g-1', { member_ids: ['u-2'] }),
       () => controller.addMember('g-1', 'u-3'),
       () => controller.removeMember('g-1', 'u-4'),
-      () => controller.remove('g-1'),
     ];
     for (const call of calls) {
       expect(call).toThrow(GoneException);

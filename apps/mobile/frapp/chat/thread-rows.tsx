@@ -12,7 +12,7 @@ import { openArrival } from "@/lib/notifications/open-arrival";
 import { color, radius, size, space, text } from "../theme";
 import { emojiText } from "../ui/emoji";
 import { channelPath, threadPath } from "../shell/places";
-import { UnreadDot } from "./unread-marks";
+import { UnreadDot } from "../ui/unread-marks";
 
 /**
  * A conversation's active threads, indented under its row on chat home and

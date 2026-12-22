@@ -37,7 +37,9 @@ export const AGENT_MAX_ROUNDS = 6;
 /**
  * Reads in one turn, across its rounds. Propose calls are not among them
  * (#6099): a message listing ten dates is one read and ten cards, and a
- * card must never be lost to the reads before it.
+ * card must never be lost to the reads before it. Once reads are spent,
+ * further reads are refused while propose calls stay open (#8409); a round
+ * that asks only for reads after they are spent ends the turn.
  */
 export const AGENT_MAX_CALLS = 10;
 
@@ -145,6 +147,7 @@ export interface AgentRoundTrace {
   inputTokens: number;
   outputTokens: number;
   cachedInputTokens: number;
+  cacheCreationInputTokens: number;
   ms: number;
   calls: AgentCallTrace[];
 }
@@ -152,7 +155,11 @@ export interface AgentRoundTrace {
 export type AgentStop =
   /** The model wrote its answer. */
   | 'answered'
-  /** A limit took the tools away, and it wrote with what it had. */
+  /**
+   * A limit ended tool use (round limit, read budget, exhausted proposals, or
+   * exhausted reads with no propose calls left or after a read-only round),
+   * and it wrote with what it had.
+   */
   | 'round_limit'
   | 'call_limit'
   | 'time_limit'
@@ -252,8 +259,11 @@ interface RanCall {
  * - **Bounded.** {@link AGENT_MAX_ROUNDS} model calls, {@link AGENT_MAX_CALLS}
  *   reads, `maxCards` plus {@link AGENT_PROPOSE_SLACK} propose calls, a size
  *   cap on every result, and a read budget that no read
- *   is waited for past. When one is spent the tools are taken away and the
- *   model answers with what it has.
+ *   is waited for past. Round limit, read budget, and exhausted proposals
+ *   take the tools away so the model answers with what it has; spent reads
+ *   refuse further reads while propose calls stay open, ending the turn if no
+ *   propose tool is offered, the card cap is reached, or a round asks only
+ *   for reads after reads are already spent (#8409).
  * - **Every round is metered.** The gateway admits each round against the
  *   caps and records it. A round that is not admitted ends the turn.
  * - **What a tool read is data.** A result goes back as sources and a note
@@ -275,6 +285,9 @@ export class AgentLoopService {
     const more = input.effort === 'more';
     const startedAt = clock();
     const offered = new Map(input.tools.map((tool) => [tool.name, tool]));
+    const hasProposeTools = input.tools.some(
+      (tool) => tool.effect === 'propose',
+    );
     const tools = input.tools.map(toModelTool);
 
     const rounds: LanguageModelAgentRound[] = [];
@@ -282,6 +295,9 @@ export class AgentLoopService {
     const sources = new Map<string, AgentSource>();
     const entities = new Map<string, AgentEntity>();
     const contacts = new Map<string, AgentContact>();
+    // Reads that succeeded in an earlier round of this turn only (never
+    // shared across turns, members or chapters).
+    const seenReads = new Set<string>();
     // Per tool, the most it reported in one call: two calls of one tool can
     // reach the same conversation, and a count cannot be de-duplicated. The
     // unlinked Discord imports among them (#8000) come from that same call.
@@ -363,6 +379,7 @@ export class AgentLoopService {
             inputTokens: 0,
             outputTokens: 0,
             cachedInputTokens: 0,
+            cacheCreationInputTokens: 0,
             ms: clock() - roundStartedAt,
             calls: [],
           });
@@ -381,6 +398,7 @@ export class AgentLoopService {
         inputTokens: result.usage.inputTokens,
         outputTokens: result.usage.outputTokens,
         cachedInputTokens: result.usage.cachedInputTokens,
+        cacheCreationInputTokens: result.usage.cacheCreationInputTokens,
         ms: clock() - roundStartedAt,
         calls: [],
       };
@@ -396,6 +414,8 @@ export class AgentLoopService {
       }
 
       if (wrote) yield { type: 'discard' };
+      const readsSpentAtStart = readsRun >= limits.calls;
+      let roundProposed = false;
       const ran: RanCall[] = [];
       // In order, so "the first ten" is the first ten the model asked for,
       // and announced one by one. The reads themselves run together.
@@ -403,6 +423,9 @@ export class AgentLoopService {
       // Each pending read's number, when it was announced as one (`tool`).
       const announced: (number | null)[] = [];
       const announcedNames: (string | null)[] = [];
+      // Dedup keys for non-duplicate valid reads in this round, recorded into
+      // `seenReads` at the end of the round if they succeed.
+      const roundReadKeys: (string | null)[] = [];
       for (const call of result.toolCalls) {
         const tool = offered.get(call.name);
         const proposes = tool?.effect === 'propose';
@@ -416,19 +439,42 @@ export class AgentLoopService {
                 'over_limit',
                 proposes
                   ? 'The limit on cards was reached.'
-                  : 'The limit on reads was reached.',
+                  : hasProposeTools && cardsMade < maxCards
+                    ? 'The limit on reads was reached. You can still propose cards, or answer.'
+                    : 'The limit on reads was reached.',
               ),
             ),
           );
           announced.push(null);
           announcedNames.push(null);
+          roundReadKeys.push(null);
           continue;
         }
         callsRun += 1;
-        if (proposes) proposalsRun += 1;
-        else readsRun += 1;
+        if (proposes) {
+          proposalsRun += 1;
+          roundProposed = true;
+        } else {
+          readsRun += 1;
+        }
+        let dedupKey: string | null = null;
+        if (tool?.effect === 'read') {
+          const parsed = tool.input.safeParse(call.input ?? {});
+          if (parsed.success) {
+            const key = readKey(tool.name, parsed.data);
+            if (seenReads.has(key)) {
+              pending.push(Promise.resolve(repeatedRead(call, tool.name)));
+              announced.push(null);
+              announcedNames.push(null);
+              roundReadKeys.push(null);
+              continue;
+            }
+            dedupKey = key;
+          }
+        }
         announced.push(tool?.effect === 'read' ? callsRun : null);
         announcedNames.push(tool?.name ?? null);
+        roundReadKeys.push(dedupKey);
         if (tool) {
           yield {
             type: 'tool',
@@ -534,7 +580,12 @@ export class AgentLoopService {
       // there is no outcome to hand anyone.
       if (input.signal?.aborted) return;
 
-      for (const call of ran) {
+      for (let i = 0; i < ran.length; i += 1) {
+        const call = ran[i];
+        const key = roundReadKeys[i];
+        if (key !== null && call.trace.outcome === 'ok') {
+          seenReads.add(key);
+        }
         trace.calls.push(call.trace);
         const most = leftOut.get(call.trace.tool);
         if (!most || call.leftOutMessages > most.count) {
@@ -569,7 +620,14 @@ export class AgentLoopService {
         })),
       });
 
-      if (readsRun >= limits.calls || proposalsRun >= maxProposals) {
+      if (proposalsRun >= maxProposals) {
+        limit = 'call_limit';
+      } else if (
+        readsRun >= limits.calls &&
+        (!hasProposeTools ||
+          cardsMade >= maxCards ||
+          (readsSpentAtStart && !roundProposed))
+      ) {
         limit = 'call_limit';
       } else if (clock() - startedAt >= limits.readBudgetMs) {
         limit = 'time_limit';
@@ -802,6 +860,57 @@ function badArguments(
     `The arguments were not accepted (${faults}).`,
     tool,
   );
+}
+
+function repeatedRead(call: LanguageModelToolCall, tool: string): RanCall {
+  return {
+    result: {
+      callId: call.id,
+      sources: [],
+      note: 'Same as an earlier read this turn; its results are above.',
+    },
+    sources: [],
+    entities: [],
+    leftOutMessages: 0,
+    unlinkedMessages: 0,
+    trace: {
+      tool,
+      outcome: 'ok',
+      argBytes: argBytes(call),
+      sources: 0,
+      chars: 0,
+      cut: false,
+      ms: 0,
+    },
+  };
+}
+
+function readKey(tool: string, parsedData: unknown): string {
+  return `${tool}\0${canonicalJson(parsedData)}`;
+}
+
+function canonicalJson(value: unknown): string {
+  if (value !== null && typeof value === 'object') {
+    const withToJson = value as { toJSON?: unknown };
+    if (typeof withToJson.toJSON === 'function') {
+      return canonicalJson((withToJson as { toJSON(): unknown }).toJSON());
+    }
+    if (Array.isArray(value)) {
+      return `[${value
+        .map((item) => (item === undefined ? 'null' : canonicalJson(item)))
+        .join(',')}]`;
+    }
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, entryValue]) => entryValue !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries
+      .map(
+        ([key, entryValue]) =>
+          `${JSON.stringify(key)}:${canonicalJson(entryValue)}`,
+      )
+      .join(',')}}`;
+  }
+  return JSON.stringify(value);
 }
 
 function notRun(

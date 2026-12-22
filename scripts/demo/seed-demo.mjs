@@ -3,7 +3,7 @@
 // Seed Frapp's demo chapter into any Supabase project — the local stack, staging,
 // or (with the owner's approval) production — and prove the result signs in.
 //
-//   node scripts/demo/seed-demo.mjs sql     --namespace <hex8> [--reviewer] [--remove] [--copied-login]
+//   node scripts/demo/seed-demo.mjs sql     --namespace <hex8> [--reviewer] [--remove]
 //   node scripts/demo/seed-demo.mjs auth    --namespace <hex8> [--remove]
 //   node scripts/demo/seed-demo.mjs storage --namespace <hex8> [--remove]
 //   node scripts/demo/seed-demo.mjs verify  --namespace <hex8> [--reviewer] [--api-url <url>]
@@ -179,10 +179,17 @@ export function renderSeedSql({ template, namespace, loginEmail, reviewer = fals
  * The foreign keys onto `users` that deleting an account would act on, whatever the action:
  * cascade takes the referencing rows with it, restrict fails the delete, and set null rewrites
  * the row, which in another chapter means its audit log losing the actor or its legal
- * acceptance losing who accepted, with no error. So every one counts, except the tables a
- * user owns outright, `push_tokens` and `user_settings`, which go with the account. Read from
- * the catalog, so a table added later is covered with no edit. demo-seed.sql uses this query
- * twice (the reset guard and the login adoption), and a test holds its copies to this one.
+ * acceptance losing who accepted, with no error. So every one counts, except a table whose
+ * rows an account owns outright, which go with the account: its key onto `users` cascades, it
+ * has no `chapter_id` column, and its only other foreign key, if any, cascades onto
+ * `auth.sessions` (the account's own session, as `member_devices` has). `push_tokens`,
+ * `user_settings`, `member_app_seen` and `gif_favorites` are such tables. A sign-in writes two
+ * of them, so naming them in a list here refused every re-seed of a chapter someone had
+ * signed in to once a new one was added (#8316). The rule is read from the catalog and errs
+ * toward refusing: a new table tied to anything else is guarded with no edit, and one that
+ * ties a row to another person or chapter without a foreign key needs a look here.
+ * demo-seed.sql uses this query twice (the reset guard and the login adoption), and a test
+ * holds its copies to this one.
  */
 export const USER_REF_FKS_SQL =
   `    SELECT c.conrelid::regclass AS tbl, a.attname AS col\n` +
@@ -191,7 +198,17 @@ export const USER_REF_FKS_SQL =
   `      JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]\n` +
   `     WHERE c.contype = 'f' AND c.confrelid = 'public.users'::regclass\n` +
   `       AND array_length(c.conkey, 1) = 1\n` +
-  `       AND t.relname NOT IN ('users', 'push_tokens', 'user_settings')\n`;
+  `       AND t.relname <> 'users'\n` +
+  `       AND NOT (c.confdeltype = 'c'\n` +
+  `         AND NOT EXISTS (\n` +
+  `             SELECT 1 FROM pg_attribute x\n` +
+  `              WHERE x.attrelid = c.conrelid AND x.attname = 'chapter_id' AND NOT x.attisdropped)\n` +
+  `         AND NOT EXISTS (\n` +
+  `             SELECT 1 FROM pg_constraint o\n` +
+  `               JOIN pg_class k ON k.oid = o.confrelid\n` +
+  `               JOIN pg_namespace n ON n.oid = k.relnamespace\n` +
+  `              WHERE o.conrelid = c.conrelid AND o.contype = 'f' AND o.oid <> c.oid\n` +
+  `                AND NOT (o.confdeltype = 'c' AND n.nspname = 'auth' AND k.relname = 'sessions')))\n`;
 
 /**
  * The check that runs between the demo chapter's delete and its people's (#2308).
@@ -239,69 +256,6 @@ export function renderRemoveSql({ namespace }) {
     `DELETE FROM chapters WHERE id = '${chapterId}';\n` +
     accountGuardSql(userIdLike) +
     `DELETE FROM users WHERE id::text LIKE '${userIdLike}';\n` +
-    `COMMIT;\n`
-  );
-}
-
-/**
- * Removes a login with DEMO_EMAIL that `auth` did not make, with the chapter it
- * was set up in (#7334). The chapter move copies staging's data into
- * production, and staging's App Review login was made by hand in an "App
- * Review" chapter of its own, so it lands on production unmarked, where `auth`
- * refuses it. The owner chose on 2026-12-18 to remove both and let production
- * seed its own.
- *
- * Nothing happens when no login has the address, or when the login carries
- * this namespace's marker (the seed's own). Otherwise, in one transaction: every
- * chapter the login is a member of must be named exactly "App Review", or it
- * refuses before deleting anything, because that name is what tells staging's
- * test chapter from a real one; those chapters go, their rows with them by the
- * chapter cascade; the account guard refuses if anything outside them still
- * references the login's `users` row; then the `users` row and the auth user
- * go. The chapter's files stay in Storage, unreferenced.
- */
-export function renderRemoveCopiedLoginSql({ namespace, email }) {
-  validateNamespace(namespace);
-  const address = validateEmail(email);
-  return (
-    `-- Generated by scripts/demo/seed-demo.mjs sql --copied-login: removes a login with the App Review address\n` +
-    `-- that \`auth --namespace ${namespace}\` did not make, and its "App Review" chapter.\n` +
-    `BEGIN;\n` +
-    `DO $copied$\n` +
-    `DECLARE\n` +
-    `  v_auth uuid;\n` +
-    `  v_ours boolean;\n` +
-    `  v_user uuid;\n` +
-    `  r record;\n` +
-    `  hit boolean;\n` +
-    `BEGIN\n` +
-    `  SELECT id, coalesce(raw_app_meta_data ->> '${AUTH_MARKER_KEY}', '') = ${sqlLiteral(namespace)}\n` +
-    `    INTO v_auth, v_ours\n` +
-    `    FROM auth.users WHERE lower(email) = ${sqlLiteral(address)};\n` +
-    `  IF v_auth IS NULL OR v_ours THEN\n` +
-    `    RAISE NOTICE 'no copied login to remove';\n` +
-    `    RETURN;\n` +
-    `  END IF;\n` +
-    `  SELECT id INTO v_user FROM users WHERE supabase_auth_id = v_auth;\n` +
-    `  IF v_user IS NOT NULL THEN\n` +
-    `    IF EXISTS (SELECT 1 FROM members m JOIN chapters ch ON ch.id = m.chapter_id\n` +
-    `                WHERE m.user_id = v_user AND ch.name IS DISTINCT FROM 'App Review') THEN\n` +
-    `      RAISE EXCEPTION 'the copied App Review login is a member of a chapter not named App Review; refusing to delete anything';\n` +
-    `    END IF;\n` +
-    `    DELETE FROM chapters WHERE id IN (SELECT chapter_id FROM members WHERE user_id = v_user);\n` +
-    `    FOR r IN\n` +
-    USER_REF_FKS_SQL.replace(/^ {4}/gm, "      ") +
-    `    LOOP\n` +
-    `      EXECUTE format('SELECT EXISTS (SELECT 1 FROM %s WHERE %I = %L)', r.tbl, r.col, v_user) INTO hit;\n` +
-    `      IF hit THEN\n` +
-    `        RAISE EXCEPTION 'the copied App Review login is still referenced from %.% outside its App Review chapter; refusing to delete it', r.tbl, r.col;\n` +
-    `      END IF;\n` +
-    `    END LOOP;\n` +
-    `    DELETE FROM users WHERE id = v_user;\n` +
-    `  END IF;\n` +
-    `  DELETE FROM auth.users WHERE id = v_auth;\n` +
-    `  RAISE NOTICE 'removed the copied App Review login';\n` +
-    `END $copied$;\n` +
     `COMMIT;\n`
   );
 }
@@ -867,14 +821,13 @@ export const COMMANDS = ["sql", "auth", "storage", "verify"];
 export function parseArgs(argv) {
   const [command, ...rest] = argv;
   if (!COMMANDS.includes(command)) {
-    throw new Error(`usage: seed-demo.mjs <${COMMANDS.join("|")}> --namespace <hex8> [--reviewer] [--remove] [--copied-login] [--api-url <url>]`);
+    throw new Error(`usage: seed-demo.mjs <${COMMANDS.join("|")}> --namespace <hex8> [--reviewer] [--remove] [--api-url <url>]`);
   }
-  const options = { command, reviewer: false, remove: false, copiedLogin: false, namespace: undefined, apiUrl: undefined };
+  const options = { command, reviewer: false, remove: false, namespace: undefined, apiUrl: undefined };
   for (let i = 0; i < rest.length; i += 1) {
     const arg = rest[i];
     if (arg === "--reviewer") options.reviewer = true;
     else if (arg === "--remove") options.remove = true;
-    else if (arg === "--copied-login") options.copiedLogin = true;
     else if (arg === "--namespace" || arg === "--api-url") {
       const value = rest[i + 1];
       if (!value || value.startsWith("--")) throw new Error(`${arg} needs a value`);
@@ -886,9 +839,6 @@ export function parseArgs(argv) {
   }
   validateNamespace(options.namespace);
   if (options.remove && options.command === "verify") throw new Error("verify is read-only; it takes no --remove");
-  if (options.copiedLogin && (options.command !== "sql" || options.remove || options.reviewer)) {
-    throw new Error("--copied-login goes with sql alone, with no --remove or --reviewer");
-  }
   if (options.reviewer && !["sql", "verify"].includes(options.command)) {
     throw new Error(`--reviewer applies to sql and verify, not ${options.command}`);
   }
@@ -916,11 +866,6 @@ export async function main(argv, env = process.env, io = { out: process.stdout, 
   const say = (line) => io.err.write(`${line}\n`);
 
   if (options.command === "sql") {
-    if (options.copiedLogin) {
-      const email = needEnv(env, io, "DEMO_EMAIL", "--copied-login removes the login with this address.");
-      io.out.write(renderRemoveCopiedLoginSql({ namespace, email }));
-      return;
-    }
     if (options.remove) {
       io.out.write(renderRemoveSql({ namespace }));
       return;

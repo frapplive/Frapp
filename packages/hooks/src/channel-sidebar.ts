@@ -340,6 +340,32 @@ export function addressedUnreadTotal(
   return total;
 }
 
+/**
+ * The counts the phone's Chat and Messages tabs wear, and web's Messages row
+ * (#8300; Paul, 2026-12-19): `pings`, the mentions the chapter's channel rows
+ * count, and `conversations`, how many direct conversations address the
+ * member, one each however long. A channel that is only unread adds nothing.
+ * Both 0 while the channels or the counts are unknown: an unknown count is
+ * never drawn as a number.
+ */
+export function chatTabCounts(
+  channels: readonly Pick<SidebarChannelLike, "id" | "type">[] | undefined,
+  unread: ReadonlyMap<string, SidebarUnreadCounts> | undefined,
+): { pings: number; conversations: number } {
+  const counts = { pings: 0, conversations: 0 };
+  if (!channels || !unread) return counts;
+  for (const channel of channels) {
+    const row = unread.get(channel.id);
+    if (!row) continue;
+    if (isDirectChannel(channel)) {
+      if (isAddressed(channel, row)) counts.conversations += 1;
+    } else {
+      counts.pings += row.mentionCount;
+    }
+  }
+  return counts;
+}
+
 /** `isAddressed` for a caller that knows only whether the row is a DM. */
 export function countsAddressMember(
   isDirect: boolean,
@@ -560,8 +586,7 @@ export function foldAllWrites({
 
 // ── Copy ─────────────────────────────────────────────────────────────────────
 //
-// One wording for both clients, rostered in `spec/ui/design-system/writing.md`
-// § Arrange the channel list. "Pin to top" rather than a bare "Pin": the
+// One wording for both clients. "Pin to top" rather than a bare "Pin": the
 // channel menu already has a "Pinned" panel for pinned *messages*, which are
 // chapter-wide, and this pin is the member's own.
 
@@ -594,8 +619,7 @@ export const NO_MATCHING_CHANNELS = "No channels match your filters.";
 export const SHOW_ALL_CHANNELS_LABEL = "Show all channels";
 
 export const SIDEBAR_SAVE_FAILED_TITLE = "Couldn't save your channel list";
-export const SIDEBAR_SAVE_FAILED_BODY =
-  "Nothing changed. Check your connection and try again.";
+export const SIDEBAR_SAVE_FAILED_BODY = "Nothing changed.";
 
 /**
  * The two as one line, for a toast: what the new tree on web and on the

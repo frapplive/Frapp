@@ -1,12 +1,15 @@
 import type {
   ChapterInterestForm,
   ChapterInterestFormLabel,
+  ClaimedPushUpEmail,
   ConfirmInterestFormCodeResult,
   InterestFormSubmission,
   InterestFormVerification,
   InterestFormWithdrawalPreview,
   InterestFormWithdrawalResult,
   InterestFormWithdrawalScope,
+  InterestFormNamesake,
+  LinkInterestFormNamesakeResult,
   PushUpChapterFormResult,
   StartInterestFormCodeResult,
   SubmitInterestFormResult,
@@ -151,6 +154,61 @@ export interface IInterestFormRepository {
   ): Promise<InterestFormWithdrawalResult>;
 
   pushUpChapter(chapterId: string): Promise<PushUpChapterFormResult>;
+
+  /**
+   * The owed push-up emails that are due, up to `limit`, each claimed for
+   * one try (its count raised, its next try pushed back) so one replica
+   * sends it (#5985).
+   */
+  claimPushUpEmails(limit: number): Promise<ClaimedPushUpEmail[]>;
+
+  /** Clears what the chapter owes these PNMs: the push-up email went. */
+  markPushUpEmailed(chapterId: string, pnmIds: string[]): Promise<void>;
+
+  /**
+   * The hand-added namesake a candidate's submission offered to link, while
+   * it is still one: hand-added, in the chapter, and linked to nobody (no
+   * PNM, and no submission pointing at it).
+   */
+  findNamesakeOffer(
+    chapterId: string,
+    candidateId: string,
+  ): Promise<InterestFormNamesake | null>;
+
+  /**
+   * A candidate and the hand-added one its form offers, with the member
+   * each is linked to, if any.
+   */
+  findProspectPair(
+    chapterId: string,
+    candidateId: string,
+  ): Promise<{ id: string; user_id: string | null }[]>;
+
+  /** Folds the form-created candidate into its offered namesake. */
+  linkNamesake(
+    chapterId: string,
+    candidateId: string,
+  ): Promise<LinkInterestFormNamesakeResult>;
+
+  /** "Not the same person": the candidate's submissions offer no link. */
+  dismissNamesake(chapterId: string, candidateId: string): Promise<void>;
+
+  /**
+   * Confirms or dismisses the member a submission's referrer text named.
+   * Answers false when the submission names nobody (any more).
+   */
+  confirmReferrer(
+    chapterId: string,
+    submissionId: string,
+    actorId: string,
+  ): Promise<boolean>;
+  dismissReferrer(chapterId: string, submissionId: string): Promise<boolean>;
+
+  /** When a candidate first signed up: their oldest submission still stored. */
+  findFirstSubmission(
+    chapterId: string,
+    candidateId: string,
+  ): Promise<{ id: string; created_at: string } | null>;
 
   /** A candidate's newest submission at the chapter, or null. */
   findLatestSubmission(

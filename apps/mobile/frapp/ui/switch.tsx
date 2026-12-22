@@ -3,17 +3,18 @@ import { LOCKED_WORDS } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
 import { color } from "../theme";
 import { LockedValue } from "./locked";
+import { pressTag } from "./press-name";
 import { useAccent } from "./provider";
 
 /**
  * A switch: one setting that is on or off, and takes effect the moment it
- * is pressed (rulebook § 9, "Settings save on their own"). The boards' `.tg`,
+ * is pressed, with no Save. The boards' `.tg`,
  * first needed on the phone by a channel's details ("Pinned to the top of
  * your list", #7038), as on web.
  *
  * It is the phone's own switch, the one a thumb already knows from its
  * Settings, painted in the new look: on wears the chapter's colour, because
- * a switch that is on is a thing that is on (principle 25); off is a quiet
+ * a switch that is on is a thing that is on; off is a quiet
  * track. It has no words of its own: the row it sits in names it, and
  * `label` says the same to a screen reader.
  *
@@ -26,6 +27,7 @@ export function Switch({
   checked,
   onCheckedChange,
   label,
+  track,
   disabled = false,
   locked,
 }: {
@@ -33,6 +35,8 @@ export function Switch({
   onCheckedChange: (checked: boolean) => void;
   /** What it turns on, for a screen reader: the words of its row. */
   label: string;
+  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  track?: string;
   disabled?: boolean;
   /** The viewer can't change it: why, or `true` for the plain reason. */
   locked?: string | boolean | null;
@@ -47,6 +51,7 @@ export function Switch({
   }
   return (
     <NativeSwitch
+      {...pressTag(track ?? label)}
       accessibilityRole="switch"
       accessibilityLabel={label}
       accessibilityState={{ checked, disabled }}

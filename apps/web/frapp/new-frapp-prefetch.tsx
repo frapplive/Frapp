@@ -11,6 +11,7 @@ import {
   currentUserQuery,
   legalAcceptanceQuery,
   myPermissionsQuery,
+  myReleaseRingQuery,
   notificationsQuery,
   useFrappClient,
   useFrappClientIfAny,
@@ -24,8 +25,8 @@ import { useChapterStore } from "@/lib/stores/chapter-store";
  * `FIRST_SCREEN_BATCH_WINDOW_MS` wave instead of serializing across
  * sequential round trips.
  *
- * Renders `null` (zero DOM): `AppGate` remains fail-closed and draws nothing
- * of the shell or page until `resolveAppGate` returns `"open"`.
+ * Renders `null` (zero DOM): `AppGate` stays fail-closed and draws only the
+ * empty frame, never a page, until `resolveAppGate` returns `"open"`.
  *
  * Conversation `/open` prefetching deliberately runs after both gates resolve
  * (inside `useNamedConversation` in `chat-pages.tsx`), so we never spend an
@@ -52,6 +53,10 @@ function NewFrappPrefetchActive() {
     void queryClient.prefetchQuery(legalAcceptanceQuery(client));
     // The gate's real-name question (#8209), and the shell's `user` section.
     void queryClient.prefetchQuery(currentUserQuery(client));
+
+    // Before the shell opens, so a move to the other build reloads nothing
+    // the member has started (`lib/follow-release-ring.ts`).
+    void queryClient.prefetchQuery(myReleaseRingQuery(client));
 
     // No chapter-scoped gate or shell prefetches without an active chapter.
     if (!activeChapterId) return;

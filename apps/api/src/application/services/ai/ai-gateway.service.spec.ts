@@ -22,7 +22,7 @@ import { buildSentryOptions } from '../../../infrastructure/observability/sentry
 import type { AnalyticsService } from '../analytics.service';
 import {
   AiGatewayService,
-  type AiCitedStreamEvent,
+  type AiAgentStreamEvent,
 } from './ai-gateway.service';
 import {
   AI_CALL_EVENT,
@@ -31,16 +31,10 @@ import {
 } from './ai-telemetry.service';
 
 const CONTEXT = { chapterId: 'chapter-1', actingUserId: 'user-1' };
-const BYLAWS = { id: 'doc-bylaws', title: 'Bylaws', text: 'Dues are $450.' };
 const MINUTES = {
   id: 'doc-minutes',
   title: 'Minutes',
   text: 'Formal is April 12.',
-};
-const ASK = {
-  promptVersion: 'ask@v1',
-  messages: [{ role: 'user' as const, content: 'When is formal?' }],
-  sources: [BYLAWS, MINUTES],
 };
 const DraftSchema = z.object({
   title: z.string(),
@@ -52,6 +46,49 @@ const DRAFT = {
   messages: [{ role: 'user' as const, content: 'notes' }],
   schema: DraftSchema,
 };
+const DRAFTED = {
+  text: '{}',
+  object: { title: 'Chapter', motions: ['Adjourn'] },
+};
+const TOOL = {
+  name: 'search_messages',
+  description: 'Finds messages.',
+  inputSchema: { type: 'object', properties: {} },
+};
+const QUESTION = {
+  promptVersion: 'ask.agent@v1',
+  system: 'You are Frapp Intelligence.',
+  messages: [{ role: 'user' as const, content: 'What do I owe?' }],
+  tools: [TOOL],
+  context: [{ id: 'asker', title: 'The member asking', text: 'Jordan.' }],
+  rounds: [],
+};
+const CALL = { id: 'call-1', name: 'search_messages', input: { q: 'x' } };
+
+/**
+ * The settings `isAiEnabled` reads. A spec turns AI on with the scripted
+ * adapter, and off by clearing every one, and puts them back afterwards.
+ */
+const AI_SETTINGS = [
+  'AI_PROVIDER',
+  'ANTHROPIC_API_KEY',
+  'GOOGLE_VERTEX_PROJECT',
+  'GOOGLE_VERTEX_CREDENTIALS_JSON',
+] as const;
+
+function saveAiSettings(): () => void {
+  const saved = AI_SETTINGS.map((name) => [name, process.env[name]] as const);
+  return () => {
+    for (const [name, value] of saved) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  };
+}
+
+function turnAiOff(): void {
+  for (const name of AI_SETTINGS) delete process.env[name];
+}
 
 interface Harness {
   gateway: AiGatewayService;
@@ -146,62 +183,55 @@ function modelOf(h: { registry: { resolve: unknown } }): ILanguageModel {
 }
 
 async function collect(
-  stream: AsyncIterable<AiCitedStreamEvent>,
-): Promise<AiCitedStreamEvent[]> {
-  const events: AiCitedStreamEvent[] = [];
+  stream: AsyncIterable<AiAgentStreamEvent>,
+): Promise<AiAgentStreamEvent[]> {
+  const events: AiAgentStreamEvent[] = [];
   for await (const event of stream) events.push(event);
   return events;
 }
 
 describe('AiGatewayService', () => {
-  const originalEnabled = process.env.AI_ENABLED;
+  let restoreAiSettings: () => void;
+  beforeAll(() => {
+    restoreAiSettings = saveAiSettings();
+  });
   beforeEach(() => {
-    process.env.AI_ENABLED = 'true';
+    process.env.AI_PROVIDER = 'scripted';
   });
-  afterAll(() => {
-    if (originalEnabled === undefined) delete process.env.AI_ENABLED;
-    else process.env.AI_ENABLED = originalEnabled;
-  });
+  afterAll(() => restoreAiSettings());
 
   describe('deciding whether a call is made', () => {
-    it.each([undefined, 'false'])(
-      'makes no call and asks no seam when AI_ENABLED is %p',
-      async (value) => {
-        if (value === undefined) delete process.env.AI_ENABLED;
-        else process.env.AI_ENABLED = value;
-        const h = harness();
+    it('makes no call and asks no seam when the server has no AI', async () => {
+      turnAiOff();
+      const h = harness();
 
-        await expect(
-          h.gateway.generateCited('ask.answer', ASK, CONTEXT),
-        ).resolves.toEqual({ status: 'unavailable', reason: 'disabled' });
-        await expect(
-          h.gateway.generateObject('minutes.draft', DRAFT, CONTEXT),
-        ).resolves.toEqual({ status: 'unavailable', reason: 'disabled' });
-        await expect(
-          h.gateway.embed(
-            'corpus.embed',
-            { texts: ['a'], promptVersion: 'embed@v1' },
-            CONTEXT,
-          ),
-        ).resolves.toEqual({ status: 'unavailable', reason: 'disabled' });
-        await expect(
-          collect(h.gateway.streamCited('ask.answer', ASK, CONTEXT)),
-        ).resolves.toEqual([
-          {
-            type: 'end',
-            result: { status: 'unavailable', reason: 'disabled' },
-          },
-        ]);
+      await expect(
+        h.gateway.generateObject('minutes.draft', DRAFT, CONTEXT),
+      ).resolves.toEqual({ status: 'unavailable', reason: 'disabled' });
+      await expect(
+        h.gateway.embed(
+          'corpus.embed',
+          { texts: ['a'], promptVersion: 'embed@v1' },
+          CONTEXT,
+        ),
+      ).resolves.toEqual({ status: 'unavailable', reason: 'disabled' });
+      await expect(
+        collect(h.gateway.streamAgentRound('ask.agent', QUESTION, CONTEXT)),
+      ).resolves.toEqual([
+        {
+          type: 'end',
+          result: { status: 'unavailable', reason: 'disabled' },
+        },
+      ]);
 
-        expect(h.registry.resolve).not.toHaveBeenCalled();
-        expect(h.steps).toEqual([]);
-      },
-    );
+      expect(h.registry.resolve).not.toHaveBeenCalled();
+      expect(h.steps).toEqual([]);
+    });
 
     it('is not available when the task has no adapter here, before asking any seam', async () => {
       const h = harness({}, { model: null });
       await expect(
-        h.gateway.generateCited('ask.answer', ASK, CONTEXT),
+        h.gateway.generateObject('minutes.draft', DRAFT, CONTEXT),
       ).resolves.toEqual({ status: 'unavailable', reason: 'not_configured' });
       expect(h.registry.resolve).toHaveBeenCalledWith('anthropic');
       expect(h.steps).toEqual([]);
@@ -220,11 +250,11 @@ describe('AiGatewayService', () => {
     it.each(['chapter_off', 'member_declined'] as const)(
       'stops at consent (%s): nothing reserved, sent or recorded',
       async (reason) => {
-        const h = harness({ 'ask.answer': () => ({ text: 'x' }) });
+        const h = harness({ 'minutes.draft': () => DRAFTED });
         h.consent.check.mockResolvedValue({ allowed: false, reason });
 
         await expect(
-          h.gateway.generateCited('ask.answer', ASK, CONTEXT),
+          h.gateway.generateObject('minutes.draft', DRAFT, CONTEXT),
         ).resolves.toEqual({
           status: 'unavailable',
           reason: 'consent',
@@ -238,11 +268,11 @@ describe('AiGatewayService', () => {
     it.each(['chapter_cap', 'member_cap', 'platform_cap'] as const)(
       'stops at the caps (%s): nothing sent or recorded',
       async (reason) => {
-        const h = harness({ 'ask.answer': () => ({ text: 'x' }) });
+        const h = harness({ 'minutes.draft': () => DRAFTED });
         h.spend.reserve.mockResolvedValue({ granted: false, reason });
 
         await expect(
-          h.gateway.generateCited('ask.answer', ASK, CONTEXT),
+          h.gateway.generateObject('minutes.draft', DRAFT, CONTEXT),
         ).resolves.toEqual({
           status: 'unavailable',
           reason: 'spend_cap',
@@ -256,16 +286,16 @@ describe('AiGatewayService', () => {
     it('refuses a task asked for the wrong kind of result', async () => {
       const h = harness();
       await expect(
-        h.gateway.generateCited('minutes.draft' as never, ASK, CONTEXT),
-      ).rejects.toThrow('AI task minutes.draft is structured, not cited');
+        h.gateway.generateObject('ask.agent' as never, DRAFT, CONTEXT),
+      ).rejects.toThrow('AI task ask.agent is agent, not structured');
       expect(h.steps).toEqual([]);
     });
   });
 
   describe('a call that is made', () => {
     it('runs consent, the reservation, the model, the ledger, then the event', async () => {
-      const h = harness({ 'ask.answer': () => ({ text: 'April 12.' }) });
-      await h.gateway.generateCited('ask.answer', ASK, CONTEXT);
+      const h = harness({ 'minutes.draft': () => DRAFTED });
+      await h.gateway.generateObject('minutes.draft', DRAFT, CONTEXT);
       expect(h.steps).toEqual([
         'consent',
         'reserve',
@@ -276,8 +306,8 @@ describe('AiGatewayService', () => {
     });
 
     it('describes the call to each seam from the catalog, with no text', async () => {
-      const h = harness({ 'ask.answer': () => ({ text: 'April 12.' }) });
-      await h.gateway.generateCited('ask.answer', ASK, {
+      const h = harness({ 'minutes.draft': () => DRAFTED });
+      await h.gateway.generateObject('minutes.draft', DRAFT, {
         ...CONTEXT,
         runId: 'run-9',
       });
@@ -286,21 +316,21 @@ describe('AiGatewayService', () => {
         chapterId: 'chapter-1',
         actingUserId: 'user-1',
         runId: 'run-9',
-        task: 'ask.answer',
-        family: 'ask',
+        task: 'minutes.draft',
+        family: 'meetings',
         // The adapter that answered, which here is the scripted one: a canned
         // reply is not recorded as Anthropic's.
         provider: 'scripted',
-        model: 'claude-sonnet-5-5',
-        promptVersion: 'ask@v1',
+        model: 'claude-opus-5-5',
+        promptVersion: 'minutes-draft@v1',
       };
       expect(h.consent.check).toHaveBeenCalledWith(call);
-      // "When is formal?" + both sources, at four characters a token; the
-      // ceiling is the catalog's 4,000 at $10/M on top of the input at $2/M.
+      // "Draft minutes." and "notes", at four characters a token; the ceiling
+      // is the catalog's 32,000 at $20/M on top of the input at $4/M.
       expect(h.spend.reserve).toHaveBeenCalledWith(call, {
-        inputTokens: 13,
-        maxOutputTokens: 4000,
-        maxCostMicroUsd: 40_026,
+        inputTokens: 5,
+        maxOutputTokens: 32_000,
+        maxCostMicroUsd: 640_020,
       });
       expect(h.records).toEqual([
         {
@@ -308,15 +338,15 @@ describe('AiGatewayService', () => {
           reservationId: 'res-1',
           outcome: 'completed',
           errorKind: null,
-          inputTokens: 13,
-          outputTokens: 3,
+          inputTokens: 5,
+          outputTokens: 1,
           cachedInputTokens: 0,
-          costMicroUsd: 56,
+          costMicroUsd: 40,
           latencyMs: expect.any(Number) as number,
         },
       ]);
       expect(h.telemetry.callFinished).toHaveBeenCalledWith(h.records[0], {
-        kind: 'cited',
+        kind: 'structured',
         streamed: false,
         citationsKept: 0,
         citationsDropped: 0,
@@ -324,16 +354,56 @@ describe('AiGatewayService', () => {
     });
 
     it('builds the request from the catalog, not from the caller', async () => {
-      const h = harness({ 'ask.answer': () => ({ text: 'x' }) });
-      await h.gateway.generateCited('ask.answer', ASK, CONTEXT);
+      const h = harness({ 'minutes.draft': () => DRAFTED });
+      await h.gateway.generateObject('minutes.draft', DRAFT, CONTEXT);
       expect(h.requests[0]).toEqual({
-        kind: 'cited',
-        task: 'ask.answer',
-        model: 'claude-sonnet-5-5',
-        messages: ASK.messages,
-        maxOutputTokens: 4000,
-        effort: 'low',
-        sources: [BYLAWS, MINUTES],
+        kind: 'structured',
+        task: 'minutes.draft',
+        model: 'claude-opus-5-5',
+        system: 'Draft minutes.',
+        messages: DRAFT.messages,
+        maxOutputTokens: 32_000,
+        effort: 'high',
+        schema: z.toJSONSchema(DraftSchema),
+      });
+      expect(h.requests[0]).not.toHaveProperty('cache');
+    });
+
+    it('settles cached reads and cache writes at the catalog cache rates', async () => {
+      const cached: ILanguageModel = {
+        provider: 'anthropic',
+        generate: () =>
+          Promise.resolve({
+            outcome: 'completed',
+            text: '{}',
+            object: { title: 'Formal', motions: [] },
+            citations: [],
+            truncated: false,
+            usage: {
+              // 1,000 uncached ($2/M) + 2,000 write ($2.50/M) + 14,000 read ($0.10/M)
+              // + 500 output ($10/M) = 2,000 + 5,000 + 1,400 + 5,000 = 13,400 micro-USD.
+              inputTokens: 17_000,
+              outputTokens: 500,
+              cachedInputTokens: 14_000,
+              cacheCreationInputTokens: 2_000,
+            },
+          }),
+        // eslint-disable-next-line require-yield
+        stream: async function* () {
+          await Promise.resolve();
+        },
+        embed: () => Promise.reject(new Error('unused')),
+      };
+      const h = harness({}, { model: cached });
+
+      // A Sonnet task, priced at Sonnet's rates.
+      await h.gateway.generateObject('chat.catch-up', DRAFT, CONTEXT);
+
+      expect(h.records[0]).toMatchObject({
+        inputTokens: 17_000,
+        outputTokens: 500,
+        cachedInputTokens: 14_000,
+        costMicroUsd: 13_400,
       });
     });
   });
@@ -372,7 +442,42 @@ describe('AiGatewayService', () => {
           required: ['title', 'motions'],
         },
       });
+      expect(h.requests[0]).not.toHaveProperty('cache');
       expect(h.records[0]).toMatchObject({ outcome: 'completed' });
+    });
+
+    it('passes cache: true and reserves estimated input at the write rate for backwork.fill', async () => {
+      const h = harness({
+        'backwork.fill': () => ({
+          text: '{}',
+          object: { title: 'Exam 1', motions: [] },
+        }),
+      });
+
+      await h.gateway.generateObject(
+        'backwork.fill',
+        {
+          promptVersion: 'backwork-fill@v1',
+          system: 'a'.repeat(400),
+          messages: [{ role: 'user', content: 'b'.repeat(400) }],
+          schema: DraftSchema,
+        },
+        CONTEXT,
+      );
+
+      expect(h.requests[0]).toMatchObject({
+        kind: 'structured',
+        task: 'backwork.fill',
+        cache: true,
+      });
+      // 801 chars ("aaa...\nbbb...") -> ceil(801 / 4) = 201 input tokens at
+      // Sonnet's $2.50/M write rate (502.5) + 800 output at $10/M (8,000)
+      // = 8,502.5 -> ceil = 8,503 micro-USD.
+      expect(h.spend.reserve).toHaveBeenCalledWith(expect.any(Object), {
+        inputTokens: 201,
+        maxOutputTokens: 800,
+        maxCostMicroUsd: 8_503,
+      });
     });
 
     it('answers invalid_output when the value does not match, and still records the cost', async () => {
@@ -410,6 +515,7 @@ describe('AiGatewayService', () => {
                 inputTokens: 900,
                 outputTokens: 16_000,
                 cachedInputTokens: 0,
+                cacheCreationInputTokens: 0,
               },
             }),
           ),
@@ -444,52 +550,12 @@ describe('AiGatewayService', () => {
       ).rejects.toThrow();
       expect(h.steps).toEqual([]);
     });
-  });
-
-  describe('generateCited', () => {
-    it('keeps only the quotes that are word for word in the source they name', async () => {
-      const grounded = {
-        sourceId: 'doc-minutes',
-        quote: 'Formal is April 12.',
-      };
-      const h = harness({
-        'ask.answer': () => ({
-          text: 'Formal is April 12.',
-          citations: [
-            grounded,
-            // A quote the source does not contain.
-            { sourceId: 'doc-minutes', quote: 'Formal is April 19.' },
-            // A real quote hung on the wrong document.
-            { sourceId: 'doc-bylaws', quote: 'Formal is April 12.' },
-            // A document the model was never given.
-            { sourceId: 'doc-other-chapter', quote: 'Dues are $450.' },
-          ],
-        }),
-      });
-
-      const result = await h.gateway.generateCited('ask.answer', ASK, CONTEXT);
-
-      expect(result).toMatchObject({
-        status: 'ok',
-        text: 'Formal is April 12.',
-        citations: [grounded],
-        droppedCitations: 3,
-        truncated: false,
-      });
-      expect(h.telemetry.callFinished).toHaveBeenCalledWith(expect.anything(), {
-        kind: 'cited',
-        streamed: false,
-        citationsKept: 1,
-        citationsDropped: 3,
-      });
-    });
-
     it('returns a provider refusal as a result, and records what it cost', async () => {
       const h = harness({
-        'ask.answer': () => ({ refuse: { category: 'policy' } }),
+        'minutes.draft': () => ({ refuse: { category: 'policy' } }),
       });
       await expect(
-        h.gateway.generateCited('ask.answer', ASK, CONTEXT),
+        h.gateway.generateObject('minutes.draft', DRAFT, CONTEXT),
       ).resolves.toEqual({ status: 'refused', category: 'policy' });
       expect(h.records[0]).toMatchObject({
         outcome: 'refused',
@@ -499,10 +565,10 @@ describe('AiGatewayService', () => {
     });
 
     it('throws a provider failure, after settling the reservation', async () => {
-      const h = harness({ 'ask.answer': () => ({ fail: 'rate_limited' }) });
+      const h = harness({ 'minutes.draft': () => ({ fail: 'rate_limited' }) });
 
       const error = await h.gateway
-        .generateCited('ask.answer', ASK, CONTEXT)
+        .generateObject('minutes.draft', DRAFT, CONTEXT)
         .catch((e: unknown) => e);
 
       expect(error).toBeInstanceOf(LanguageModelError);
@@ -530,7 +596,7 @@ describe('AiGatewayService', () => {
       const broken: ILanguageModel = {
         provider: 'anthropic',
         generate: () =>
-          Promise.reject(new TypeError('prompt was: When is formal?')),
+          Promise.reject(new TypeError('prompt was: notes from chapter')),
         stream: () => {
           throw new Error('unused');
         },
@@ -539,175 +605,53 @@ describe('AiGatewayService', () => {
       const h = harness({}, { model: broken });
 
       const error = await h.gateway
-        .generateCited('ask.answer', ASK, CONTEXT)
+        .generateObject('minutes.draft', DRAFT, CONTEXT)
         .catch((e: unknown) => e);
 
       expect(error).toBeInstanceOf(LanguageModelError);
       expect(error).toMatchObject({ kind: 'unknown', provider: 'anthropic' });
-      expect((error as Error).message).not.toContain('formal');
+      expect((error as Error).message).not.toContain('notes');
       expect(h.records[0]).toMatchObject({
         outcome: 'error',
         errorKind: 'unknown',
       });
     });
-  });
 
-  describe('streamCited', () => {
-    it('yields the text as it is written, then the checked result, and records once', async () => {
-      const h = harness({
-        'ask.answer': () => ({
-          text: 'Formal is April 12.',
-          citations: [
-            { sourceId: 'doc-minutes', quote: 'Formal is April 12.' },
-            { sourceId: 'doc-minutes', quote: 'made up' },
-          ],
-        }),
-      });
-
-      const events = await collect(
-        h.gateway.streamCited('ask.answer', ASK, CONTEXT),
-      );
-
-      const text = events.flatMap((e) => (e.type === 'text' ? [e.delta] : []));
-      expect(text.join('')).toBe('Formal is April 12.');
-      expect(events.at(-1)).toEqual({
-        type: 'end',
-        result: expect.objectContaining({
-          status: 'ok',
-          citations: [
-            { sourceId: 'doc-minutes', quote: 'Formal is April 12.' },
-          ],
-          droppedCitations: 1,
-        }) as unknown,
-      });
-      expect(h.records).toHaveLength(1);
-      expect(h.records[0]).toMatchObject({ outcome: 'completed' });
-    });
-
-    it('settles the reservation when the reader leaves before the end', async () => {
-      const h = harness({
-        'ask.answer': () => ({ text: 'one two three four' }),
-      });
-
-      for await (const event of h.gateway.streamCited(
-        'ask.answer',
-        ASK,
-        CONTEXT,
-      )) {
-        expect(event.type).toBe('text');
-        break;
-      }
-
-      expect(h.records).toEqual([
-        expect.objectContaining({
-          reservationId: 'res-1',
-          outcome: 'error',
-          errorKind: 'aborted',
-        }),
-      ]);
-    });
-
-    it('says so, without the error text, when an abandoned stream cannot be recorded', async () => {
+    it('keeps the sanitized provider error and logs a warning when recording a failed call rejects (#8387)', async () => {
       const warn = jest
         .spyOn(Logger.prototype, 'warn')
         .mockImplementation(() => undefined);
-      const h = harness({
-        'ask.answer': () => ({ text: 'one two three four' }),
-      });
-      h.recorder.record.mockRejectedValue(new Error('row for user-1 failed'));
+      const h = harness({ 'minutes.draft': () => ({ fail: 'overloaded' }) });
+      h.recorder.record.mockRejectedValue(
+        new RangeError('row for user-1 failed'),
+      );
 
-      for await (const event of h.gateway.streamCited(
-        'ask.answer',
-        ASK,
-        CONTEXT,
-      )) {
-        expect(event.type).toBe('text');
-        break;
-      }
+      const error = await h.gateway
+        .generateObject('minutes.draft', DRAFT, CONTEXT)
+        .catch((e: unknown) => e);
 
+      expect(error).toBeInstanceOf(LanguageModelError);
+      expect(error).toMatchObject({ kind: 'overloaded', retryable: true });
       expect(warn).toHaveBeenCalledTimes(1);
       expect(warn.mock.calls[0][0]).toBe(
-        'AI usage record failed for an abandoned stream (task ask.answer, Error)',
+        'AI usage record failed for a failed call (task minutes.draft, RangeError)',
       );
+      expect(warn.mock.calls[0][0]).not.toContain('row for user-1 failed');
       warn.mockRestore();
     });
 
-    it('marks its event as streamed, so its counts stay off the request span', async () => {
-      const h = harness({ 'ask.answer': () => ({ text: 'April 12.' }) });
-      await collect(h.gateway.streamCited('ask.answer', ASK, CONTEXT));
-      expect(h.telemetry.inSpan).not.toHaveBeenCalled();
-      expect(h.telemetry.callFinished).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({ kind: 'cited', streamed: true }),
-      );
-    });
+    it('still throws when recording a completed call rejects (#8387)', async () => {
+      const h = harness({ 'minutes.draft': () => DRAFTED });
+      const dbError = new Error('ledger write failed');
+      h.recorder.record.mockRejectedValue(dbError);
 
-    it('throws a failure mid-stream, recorded once', async () => {
-      const h = harness({ 'ask.answer': () => ({ fail: 'overloaded' }) });
       await expect(
-        collect(h.gateway.streamCited('ask.answer', ASK, CONTEXT)),
-      ).rejects.toMatchObject({ kind: 'overloaded' });
-      expect(h.records).toEqual([
-        expect.objectContaining({ outcome: 'error', errorKind: 'overloaded' }),
-      ]);
-    });
-
-    it('replaces an error that is not the port’s own, mid-stream too', async () => {
-      const leaky: ILanguageModel = {
-        provider: 'anthropic',
-        generate: () => Promise.reject(new Error('unused')),
-        // eslint-disable-next-line require-yield
-        stream: async function* () {
-          await Promise.resolve();
-          throw new TypeError('cannot read "When is formal?"');
-        },
-        embed: () => Promise.reject(new Error('unused')),
-      };
-      const h = harness({}, { model: leaky });
-      const error = await collect(
-        h.gateway.streamCited('ask.answer', ASK, CONTEXT),
-      ).catch((e: unknown) => e);
-      expect(error).toBeInstanceOf(LanguageModelError);
-      expect(error).toMatchObject({ kind: 'unknown' });
-      expect((error as Error).message).not.toContain('formal');
-      expect(h.records).toEqual([
-        expect.objectContaining({ outcome: 'error', errorKind: 'unknown' }),
-      ]);
-    });
-
-    it('treats a stream that ends without its result as a failure', async () => {
-      const silent: ILanguageModel = {
-        provider: 'anthropic',
-        generate: () => Promise.reject(new Error('unused')),
-        // eslint-disable-next-line require-yield
-        stream: async function* () {
-          await Promise.resolve();
-        },
-        embed: () => Promise.reject(new Error('unused')),
-      };
-      const h = harness({}, { model: silent });
-      await expect(
-        collect(h.gateway.streamCited('ask.answer', ASK, CONTEXT)),
-      ).rejects.toMatchObject({ kind: 'unknown' });
-      expect(h.records).toHaveLength(1);
+        h.gateway.generateObject('minutes.draft', DRAFT, CONTEXT),
+      ).rejects.toBe(dbError);
     });
   });
 
   describe('streamAgentRound', () => {
-    const TOOL = {
-      name: 'search_messages',
-      description: 'Finds messages.',
-      inputSchema: { type: 'object', properties: {} },
-    };
-    const QUESTION = {
-      promptVersion: 'ask.agent@v1',
-      system: 'You are Frapp Intelligence.',
-      messages: [{ role: 'user' as const, content: 'What do I owe?' }],
-      tools: [TOOL],
-      context: [{ id: 'asker', title: 'The member asking', text: 'Jordan.' }],
-      rounds: [],
-    };
-    const CALL = { id: 'call-1', name: 'search_messages', input: { q: 'x' } };
     const agentEvents = async (stream: AsyncIterable<unknown>) => {
       const events: { type: string; result?: unknown }[] = [];
       for await (const event of stream) events.push(event as never);
@@ -747,6 +691,20 @@ describe('AiGatewayService', () => {
         'record',
         'event',
       ]);
+      // Estimated input is reserved at Sonnet's $2.50/M cache-write rate,
+      // plus 4,000 maxOutputTokens at $10/M (40,000 micro-USD).
+      const [, reserved] = h.spend.reserve.mock.calls[0] as [
+        unknown,
+        {
+          inputTokens: number;
+          maxOutputTokens: number;
+          maxCostMicroUsd: number;
+        },
+      ];
+      expect(reserved.maxOutputTokens).toBe(4_000);
+      expect(reserved.maxCostMicroUsd).toBe(
+        Math.ceil(reserved.inputTokens * 2.5 + 4_000 * 10),
+      );
     });
 
     it('runs a round the member asked more thought of at the catalog’s higher effort', async () => {
@@ -821,6 +779,57 @@ describe('AiGatewayService', () => {
         toolCalls: [],
         citations: [{ sourceId: 'message:m1', quote: 'dues are $450' }],
         droppedCitations: 2,
+      });
+      expect(h.telemetry.callFinished).toHaveBeenCalledWith(expect.anything(), {
+        kind: 'agent',
+        streamed: true,
+        citationsKept: 1,
+        citationsDropped: 2,
+      });
+    });
+
+    it('keeps a citation whose quote is a whole short line of a returned source', async () => {
+      const h = harness({
+        'ask.agent': () => ({
+          text: 'The front door code is 4821#.',
+          citations: [{ sourceId: 'message:m1', quote: '4821#' }],
+        }),
+      });
+
+      const events = await agentEvents(
+        h.gateway.streamAgentRound(
+          'ask.agent',
+          {
+            ...QUESTION,
+            rounds: [
+              {
+                replay: { calls: [CALL] },
+                results: [
+                  {
+                    callId: 'call-1',
+                    note: null,
+                    sources: [
+                      {
+                        id: 'message:m1',
+                        title: '#house',
+                        text: 'Door code:\n4821#\nPlease lock up.',
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+          CONTEXT,
+        ),
+      );
+
+      expect(events.at(-1)?.result).toMatchObject({
+        status: 'ok',
+        text: 'The front door code is 4821#.',
+        toolCalls: [],
+        citations: [{ sourceId: 'message:m1', quote: '4821#' }],
+        droppedCitations: 0,
       });
     });
 
@@ -902,15 +911,204 @@ describe('AiGatewayService', () => {
       expect(h.steps).not.toContain('model');
     });
 
-    it('marks its event as an agent round', async () => {
-      const h = harness({ 'ask.agent': () => ({ text: 'ok' }) });
-      await agentEvents(
-        h.gateway.streamAgentRound('ask.agent', QUESTION, CONTEXT),
-      );
-      expect(h.telemetry.callFinished.mock.calls[0][1]).toMatchObject({
-        kind: 'agent',
-        streamed: true,
+    it('yields the text as it is written, then the checked result, and records once', async () => {
+      const h = harness({
+        'ask.agent': () => ({
+          text: 'Formal is April 12.',
+          citations: [
+            { sourceId: 'doc-minutes', quote: 'Formal is April 12.' },
+            { sourceId: 'doc-minutes', quote: 'made up' },
+          ],
+        }),
       });
+
+      const events = await collect(
+        h.gateway.streamAgentRound(
+          'ask.agent',
+          {
+            ...QUESTION,
+            rounds: [
+              {
+                replay: { calls: [CALL] },
+                results: [{ callId: 'call-1', note: null, sources: [MINUTES] }],
+              },
+            ],
+          },
+          CONTEXT,
+        ),
+      );
+
+      const text = events.flatMap((e) => (e.type === 'text' ? [e.delta] : []));
+      expect(text.join('')).toBe('Formal is April 12.');
+      expect(events.at(-1)).toEqual({
+        type: 'end',
+        result: expect.objectContaining({
+          status: 'ok',
+          citations: [
+            { sourceId: 'doc-minutes', quote: 'Formal is April 12.' },
+          ],
+          droppedCitations: 1,
+        }) as unknown,
+      });
+      expect(h.records).toHaveLength(1);
+      expect(h.records[0]).toMatchObject({ outcome: 'completed' });
+    });
+
+    it('returns a provider refusal as a result, and records what it cost', async () => {
+      const h = harness({
+        'ask.agent': () => ({ refuse: { category: 'policy' } }),
+      });
+      await expect(
+        collect(h.gateway.streamAgentRound('ask.agent', QUESTION, CONTEXT)),
+      ).resolves.toEqual([
+        { type: 'end', result: { status: 'refused', category: 'policy' } },
+      ]);
+      expect(h.records[0]).toMatchObject({
+        outcome: 'refused',
+        outputTokens: 0,
+      });
+      expect(h.records[0].inputTokens).toBeGreaterThan(0);
+    });
+
+    it('settles the reservation when the reader leaves before the end', async () => {
+      const h = harness({
+        'ask.agent': () => ({ text: 'one two three four' }),
+      });
+
+      for await (const event of h.gateway.streamAgentRound(
+        'ask.agent',
+        QUESTION,
+        CONTEXT,
+      )) {
+        expect(event.type).toBe('text');
+        break;
+      }
+
+      expect(h.records).toEqual([
+        expect.objectContaining({
+          reservationId: 'res-1',
+          outcome: 'error',
+          errorKind: 'aborted',
+        }),
+      ]);
+    });
+
+    it('says so, without the error text, when an abandoned stream cannot be recorded', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const h = harness({
+        'ask.agent': () => ({ text: 'one two three four' }),
+      });
+      h.recorder.record.mockRejectedValue(new Error('row for user-1 failed'));
+
+      for await (const event of h.gateway.streamAgentRound(
+        'ask.agent',
+        QUESTION,
+        CONTEXT,
+      )) {
+        expect(event.type).toBe('text');
+        break;
+      }
+
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0][0]).toBe(
+        'AI usage record failed for an abandoned stream (task ask.agent, Error)',
+      );
+      warn.mockRestore();
+    });
+
+    it('marks its event as a streamed agent round, so its counts stay off the request span', async () => {
+      const h = harness({ 'ask.agent': () => ({ text: 'ok' }) });
+      await collect(h.gateway.streamAgentRound('ask.agent', QUESTION, CONTEXT));
+      expect(h.telemetry.inSpan).not.toHaveBeenCalled();
+      expect(h.telemetry.callFinished).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ kind: 'agent', streamed: true }),
+      );
+    });
+
+    it('throws a failure mid-stream, recorded once', async () => {
+      const h = harness({ 'ask.agent': () => ({ fail: 'overloaded' }) });
+      await expect(
+        collect(h.gateway.streamAgentRound('ask.agent', QUESTION, CONTEXT)),
+      ).rejects.toMatchObject({ kind: 'overloaded' });
+      expect(h.records).toEqual([
+        expect.objectContaining({ outcome: 'error', errorKind: 'overloaded' }),
+      ]);
+    });
+
+    it('keeps the sanitized provider error and logs a warning when recording a failed stream rejects (#8387)', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const h = harness({ 'ask.agent': () => ({ fail: 'overloaded' }) });
+      h.recorder.record.mockRejectedValue(
+        new TypeError('row for user-1 failed'),
+      );
+
+      const error = await collect(
+        h.gateway.streamAgentRound('ask.agent', QUESTION, CONTEXT),
+      ).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(LanguageModelError);
+      expect(error).toMatchObject({ kind: 'overloaded', retryable: true });
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0][0]).toBe(
+        'AI usage record failed for a failed call (task ask.agent, TypeError)',
+      );
+      expect(warn.mock.calls[0][0]).not.toContain('row for user-1 failed');
+      warn.mockRestore();
+    });
+
+    it('still throws when recording a completed stream rejects (#8387)', async () => {
+      const h = harness({ 'ask.agent': () => ({ text: 'ok' }) });
+      const dbError = new Error('ledger write failed');
+      h.recorder.record.mockRejectedValue(dbError);
+
+      await expect(
+        collect(h.gateway.streamAgentRound('ask.agent', QUESTION, CONTEXT)),
+      ).rejects.toBe(dbError);
+    });
+
+    it('replaces an error that is not the port’s own, mid-stream too', async () => {
+      const leaky: ILanguageModel = {
+        provider: 'anthropic',
+        generate: () => Promise.reject(new Error('unused')),
+        // eslint-disable-next-line require-yield
+        stream: async function* () {
+          await Promise.resolve();
+          throw new TypeError('cannot read "What do I owe?"');
+        },
+        embed: () => Promise.reject(new Error('unused')),
+      };
+      const h = harness({}, { model: leaky });
+      const error = await collect(
+        h.gateway.streamAgentRound('ask.agent', QUESTION, CONTEXT),
+      ).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(LanguageModelError);
+      expect(error).toMatchObject({ kind: 'unknown' });
+      expect((error as Error).message).not.toContain('owe');
+      expect(h.records).toEqual([
+        expect.objectContaining({ outcome: 'error', errorKind: 'unknown' }),
+      ]);
+    });
+
+    it('treats a stream that ends without its result as a failure', async () => {
+      const silent: ILanguageModel = {
+        provider: 'anthropic',
+        generate: () => Promise.reject(new Error('unused')),
+        // eslint-disable-next-line require-yield
+        stream: async function* () {
+          await Promise.resolve();
+        },
+        embed: () => Promise.reject(new Error('unused')),
+      };
+      const h = harness({}, { model: silent });
+      await expect(
+        collect(h.gateway.streamAgentRound('ask.agent', QUESTION, CONTEXT)),
+      ).rejects.toMatchObject({ kind: 'unknown' });
+      expect(h.records).toHaveLength(1);
     });
   });
 
@@ -1032,7 +1230,7 @@ describe('AiGatewayService leaves no text behind', () => {
   const ANSWER = 'ANSWER-CANARY Smith owes $900';
   const CANARIES = ['PROMPT-CANARY', 'SOURCE-CANARY', 'ANSWER-CANARY'];
 
-  const originalEnabled = process.env.AI_ENABLED;
+  let restoreAiSettings: () => void;
   const originalSalt = process.env.ANALYTICS_HMAC_SALT;
   let envelopes: unknown[] = [];
   let logged: unknown[] = [];
@@ -1040,6 +1238,7 @@ describe('AiGatewayService leaves no text behind', () => {
   let seamInputs: unknown[] = [];
 
   beforeAll(() => {
+    restoreAiSettings = saveAiSettings();
     process.env.ANALYTICS_HMAC_SALT = 'ai-gateway-spec-salt';
     Sentry.init({
       ...buildSentryOptions('https://fixturekey@o0.ingest.example.invalid/1'),
@@ -1062,7 +1261,7 @@ describe('AiGatewayService leaves no text behind', () => {
   });
 
   beforeEach(() => {
-    process.env.AI_ENABLED = 'true';
+    process.env.AI_PROVIDER = 'scripted';
     envelopes = [];
     logged = [];
     tracked = [];
@@ -1086,8 +1285,7 @@ describe('AiGatewayService leaves no text behind', () => {
 
   afterAll(async () => {
     await Sentry.close(2000);
-    if (originalEnabled === undefined) delete process.env.AI_ENABLED;
-    else process.env.AI_ENABLED = originalEnabled;
+    restoreAiSettings();
     if (originalSalt === undefined) delete process.env.ANALYTICS_HMAC_SALT;
     else process.env.ANALYTICS_HMAC_SALT = originalSalt;
   });
@@ -1125,10 +1323,29 @@ describe('AiGatewayService leaves no text behind', () => {
   }
 
   const prompt = {
-    promptVersion: 'ask@v1',
+    promptVersion: 'minutes-draft@v1',
     system: PROMPT,
     messages: [{ role: 'user' as const, content: PROMPT }],
-    sources: [{ id: 'doc-1', title: 'Hearing', text: SOURCE }],
+    schema: DraftSchema,
+  };
+  const round = {
+    promptVersion: 'ask.agent@v1',
+    system: PROMPT,
+    messages: [{ role: 'user' as const, content: PROMPT }],
+    tools: [TOOL],
+    context: [],
+    rounds: [
+      {
+        replay: { calls: [CALL] },
+        results: [
+          {
+            callId: 'call-1',
+            note: null,
+            sources: [{ id: 'doc-1', title: 'Hearing', text: SOURCE }],
+          },
+        ],
+      },
+    ],
   };
 
   async function everythingThatLeft(): Promise<string> {
@@ -1136,20 +1353,42 @@ describe('AiGatewayService leaves no text behind', () => {
     return JSON.stringify({ envelopes, logged, tracked, seamInputs });
   }
 
+  /** An adapter bug: an error that quotes the request, the worst case. */
+  function leakyModel(): ILanguageModel {
+    return {
+      provider: 'anthropic',
+      generate: (request) =>
+        Promise.reject(
+          new Error(`400 ${JSON.stringify(request)} partial answer ${ANSWER}`),
+        ),
+      // eslint-disable-next-line require-yield
+      stream: async function* (request) {
+        await Promise.resolve();
+        throw new Error(
+          `400 ${JSON.stringify(request)} partial answer ${ANSWER}`,
+        );
+      },
+      embed: () => Promise.reject(new Error('unused')),
+    };
+  }
+
   it('on a call that succeeds', async () => {
     const gateway = realGateway(
       new ScriptedLanguageModel({
-        'ask.answer': () => ({
+        'minutes.draft': () => ({
           text: ANSWER,
-          citations: [{ sourceId: 'doc-1', quote: SOURCE }],
+          object: { title: ANSWER, motions: [ANSWER] },
         }),
       }),
     );
 
-    const result = await Sentry.startSpan({ name: 'POST /v1/ask' }, () =>
-      gateway.generateCited('ask.answer', prompt, CONTEXT),
+    const result = await Sentry.startSpan({ name: 'POST /v1/minutes' }, () =>
+      gateway.generateObject('minutes.draft', prompt, CONTEXT),
     );
-    expect(result).toMatchObject({ status: 'ok', text: ANSWER });
+    expect(result).toMatchObject({
+      status: 'ok',
+      value: { title: ANSWER },
+    });
 
     const left = await everythingThatLeft();
     // The sinks were really reached: an event, and a transaction whose
@@ -1157,28 +1396,48 @@ describe('AiGatewayService leaves no text behind', () => {
     expect(tracked).toHaveLength(1);
     expect(tracked[0]).toMatchObject({ name: AI_CALL_EVENT });
     expect(left).toContain('ai.gateway.call');
-    expect(left).toContain('"ai.task":"ask.answer"');
+    expect(left).toContain('"ai.task":"minutes.draft"');
     expect(left).toContain('"ai.outcome":"completed"');
     for (const canary of CANARIES) expect(left).not.toContain(canary);
   });
 
-  it('on a call that fails', async () => {
-    // The worst case: an adapter bug throws an error that quotes the request.
-    const leaky: ILanguageModel = {
-      provider: 'anthropic',
-      generate: (request) =>
-        Promise.reject(
-          new Error(`400 ${JSON.stringify(request)} partial answer ${ANSWER}`),
-        ),
-      stream: () => {
-        throw new Error('unused');
-      },
-      embed: () => Promise.reject(new Error('unused')),
-    };
-    const gateway = realGateway(leaky);
+  it('on a round of a tool loop that succeeds, with its sources', async () => {
+    const gateway = realGateway(
+      new ScriptedLanguageModel({
+        'ask.agent': () => ({
+          text: ANSWER,
+          citations: [{ sourceId: 'doc-1', quote: SOURCE }],
+        }),
+      }),
+    );
 
-    const error = await Sentry.startSpan({ name: 'POST /v1/ask' }, () =>
-      gateway.generateCited('ask.answer', prompt, CONTEXT),
+    const events = await Sentry.startSpan({ name: 'POST /v1/ask' }, () =>
+      collect(gateway.streamAgentRound('ask.agent', round, CONTEXT)),
+    );
+    expect(events.at(-1)).toMatchObject({
+      type: 'end',
+      result: {
+        status: 'ok',
+        citations: [{ sourceId: 'doc-1', quote: SOURCE }],
+      },
+    });
+
+    const left = await everythingThatLeft();
+    expect(tracked).toHaveLength(1);
+    expect(tracked[0]).toMatchObject({
+      name: AI_CALL_EVENT,
+      options: {
+        properties: { task: 'ask.agent', kind: 'agent', citations_kept: 1 },
+      },
+    });
+    for (const canary of CANARIES) expect(left).not.toContain(canary);
+  });
+
+  it('on a call that fails', async () => {
+    const gateway = realGateway(leakyModel());
+
+    const error = await Sentry.startSpan({ name: 'POST /v1/minutes' }, () =>
+      gateway.generateObject('minutes.draft', prompt, CONTEXT),
     ).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(LanguageModelError);
     // What the API's exception filter does with an error it did not expect.
@@ -1191,6 +1450,24 @@ describe('AiGatewayService leaves no text behind', () => {
     });
     expect(left).toContain('AI provider call failed: unknown');
     expect(left).toContain('"ai.outcome":"error"');
+    for (const canary of CANARIES) expect(left).not.toContain(canary);
+  });
+
+  it('on a round that fails mid-stream', async () => {
+    const gateway = realGateway(leakyModel());
+
+    const error = await Sentry.startSpan({ name: 'POST /v1/ask' }, () =>
+      collect(gateway.streamAgentRound('ask.agent', round, CONTEXT)),
+    ).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(LanguageModelError);
+    Sentry.captureException(error);
+    new Logger('AllExceptionsFilter').error(error);
+
+    const left = await everythingThatLeft();
+    expect(tracked[0]).toMatchObject({
+      options: { properties: { outcome: 'error', error_kind: 'unknown' } },
+    });
+    expect(left).toContain('AI provider call failed: unknown');
     for (const canary of CANARIES) expect(left).not.toContain(canary);
   });
 });

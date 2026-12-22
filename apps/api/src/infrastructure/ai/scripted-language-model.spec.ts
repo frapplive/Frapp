@@ -1,18 +1,33 @@
 import {
   LanguageModelError,
-  type CitedLanguageModelRequest,
+  type AgentLanguageModelRequest,
   type LanguageModelStreamEvent,
   type StructuredLanguageModelRequest,
 } from '#domain/adapters/language-model.interface';
 import { ScriptedLanguageModel } from './scripted-language-model';
 
-const cited: CitedLanguageModelRequest = {
-  kind: 'cited',
-  task: 'ask.answer',
+const agent: AgentLanguageModelRequest = {
+  kind: 'agent',
+  task: 'ask.agent',
   model: 'any',
   messages: [{ role: 'user', content: 'When is formal?' }],
   maxOutputTokens: 100,
-  sources: [{ id: 'minutes', title: 'Minutes', text: 'Formal is April 12.' }],
+  tools: [],
+  context: [],
+  rounds: [
+    {
+      replay: null,
+      results: [
+        {
+          callId: 'call-1',
+          note: null,
+          sources: [
+            { id: 'minutes', title: 'Minutes', text: 'Formal is April 12.' },
+          ],
+        },
+      ],
+    },
+  ],
 };
 
 const structured: StructuredLanguageModelRequest = {
@@ -27,13 +42,13 @@ const structured: StructuredLanguageModelRequest = {
 describe('ScriptedLanguageModel', () => {
   it('answers a task from its script, which may read the request', async () => {
     const model = new ScriptedLanguageModel({
-      'ask.answer': (request) => ({
+      'ask.agent': (request) => ({
         text: 'Formal is April 12.',
         citations:
-          request.kind === 'cited'
+          request.kind === 'agent'
             ? [
                 {
-                  sourceId: request.sources[0].id,
+                  sourceId: request.rounds[0].results[0].sources[0].id,
                   quote: 'Formal is April 12.',
                 },
               ]
@@ -41,12 +56,19 @@ describe('ScriptedLanguageModel', () => {
       }),
     });
 
-    await expect(model.generate(cited)).resolves.toEqual({
+    await expect(model.generate(agent)).resolves.toEqual({
       outcome: 'completed',
       text: 'Formal is April 12.',
       citations: [{ sourceId: 'minutes', quote: 'Formal is April 12.' }],
+      toolCalls: [],
+      replay: { text: 'Formal is April 12.', calls: [] },
       truncated: false,
-      usage: { inputTokens: 9, outputTokens: 5, cachedInputTokens: 0 },
+      usage: {
+        inputTokens: 10,
+        outputTokens: 5,
+        cachedInputTokens: 0,
+        cacheCreationInputTokens: 0,
+      },
     });
   });
 
@@ -66,28 +88,28 @@ describe('ScriptedLanguageModel', () => {
 
   it('plays a refusal and a failure', async () => {
     const refusing = new ScriptedLanguageModel({
-      'ask.answer': () => ({ refuse: { category: 'policy' } }),
+      'ask.agent': () => ({ refuse: { category: 'policy' } }),
     });
-    await expect(refusing.generate(cited)).resolves.toMatchObject({
+    await expect(refusing.generate(agent)).resolves.toMatchObject({
       outcome: 'refused',
       category: 'policy',
     });
 
     const failing = new ScriptedLanguageModel({
-      'ask.answer': () => ({ fail: 'rate_limited' }),
+      'ask.agent': () => ({ fail: 'rate_limited' }),
     });
-    await expect(failing.generate(cited)).rejects.toMatchObject({
+    await expect(failing.generate(agent)).rejects.toMatchObject({
       kind: 'rate_limited',
       provider: 'scripted',
       retryable: true,
     });
   });
 
-  it('answers an unscripted cited task with a marker and no citations', async () => {
-    const result = await new ScriptedLanguageModel().generate(cited);
+  it('answers an unscripted agent task with a marker and no citations', async () => {
+    const result = await new ScriptedLanguageModel().generate(agent);
     expect(result).toMatchObject({
       outcome: 'completed',
-      text: 'Scripted reply for ask.answer.',
+      text: 'Scripted reply for ask.agent.',
       citations: [],
     });
   });
@@ -100,21 +122,21 @@ describe('ScriptedLanguageModel', () => {
 
   it('never lets a broken script throw its own error through the port', async () => {
     const model = new ScriptedLanguageModel({
-      'ask.answer': (request) => {
+      'ask.agent': (request) => {
         throw new Error(`boom: ${request.messages[0].content}`);
       },
     });
-    const error = await model.generate(cited).catch((e: unknown) => e);
+    const error = await model.generate(agent).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(LanguageModelError);
     expect((error as Error).message).not.toContain('formal');
   });
 
   it('streams the text in pieces, then the whole result once', async () => {
     const model = new ScriptedLanguageModel({
-      'ask.answer': () => ({ text: 'Formal is April 12.' }),
+      'ask.agent': () => ({ text: 'Formal is April 12.' }),
     });
     const events: LanguageModelStreamEvent[] = [];
-    for await (const event of model.stream(cited)) events.push(event);
+    for await (const event of model.stream(agent)) events.push(event);
 
     const text = events.flatMap((e) => (e.type === 'text' ? [e.delta] : []));
     expect(text.length).toBeGreaterThan(1);
@@ -132,11 +154,11 @@ describe('ScriptedLanguageModel', () => {
 
     it('takes that long to start a reply, and spaces a stream out', async () => {
       const model = new ScriptedLanguageModel(
-        { 'ask.answer': () => ({ text: 'Formal is April 12.' }) },
+        { 'ask.agent': () => ({ text: 'Formal is April 12.' }) },
         1000,
       );
       let replied = false;
-      const reply = model.generate(cited).then(() => {
+      const reply = model.generate(agent).then(() => {
         replied = true;
       });
       await jest.advanceTimersByTimeAsync(999);
@@ -147,7 +169,7 @@ describe('ScriptedLanguageModel', () => {
 
       const events: LanguageModelStreamEvent[] = [];
       const streamed = (async () => {
-        for await (const event of model.stream(cited)) events.push(event);
+        for await (const event of model.stream(agent)) events.push(event);
       })();
       await jest.advanceTimersByTimeAsync(1000);
       expect(events).toHaveLength(0);
@@ -161,7 +183,7 @@ describe('ScriptedLanguageModel', () => {
     it('stops waiting when the request is aborted', async () => {
       const model = new ScriptedLanguageModel({}, 5000);
       const controller = new AbortController();
-      const reply = model.generate({ ...cited, signal: controller.signal });
+      const reply = model.generate({ ...agent, signal: controller.signal });
       const failed = expect(reply).rejects.toMatchObject({ kind: 'aborted' });
       controller.abort();
       await failed;

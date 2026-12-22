@@ -176,15 +176,6 @@ export const LINK_NOT_WORKING_CAPTION = "not a working link";
 /** The same, as a screen reader hears it ahead of the address. */
 export const LINK_NOT_WORKING_LABEL = "not a working web address";
 
-/** The domain a proof link chip shows ("docs.google.com"). */
-export function proofLinkDomain(link: string): string {
-  try {
-    return new URL(link).hostname.replace(/^www\./, "");
-  } catch {
-    return link;
-  }
-}
-
 /** Mark done's line for a typed link that isn't a full web address. */
 export const TASK_PROOF_LINK_INVALID_MESSAGE =
   "Use a full web link, like https://photos.google.com/…";

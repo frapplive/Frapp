@@ -108,12 +108,15 @@ describe("a recording's notes on the phone", () => {
   it("greys a note the server doesn't hold yet, with nothing else said", () => {
     draw([row("7:02 PM", "Kitchen crews vote", "waiting")]);
     const time = tree!.root.findAll(
-      (node) => typeof node.type === "string" && node.props.children === "7:02 PM",
+      (node) =>
+        typeof node.type === "string" && node.props.children === "7:02 PM",
     )[0]!;
     expect(flat(time.props.style).color).toBe(color.textMuted);
     expect(screenText(tree!)).not.toContain("Not saved");
     expect(
-      tree!.root.findAll((node) => node.props.accessibilityLabel === "Try again"),
+      tree!.root.findAll(
+        (node) => node.props.accessibilityLabel === "Try again",
+      ),
     ).toEqual([]);
   });
 
@@ -142,11 +145,20 @@ describe("a recording's notes on the phone", () => {
   });
 
   it("says why on a note the server refused, with its words to copy and no Try again", () => {
-    draw([row("7:02 PM", "Kitchen crews vote", "refused", "These minutes are posted.")]);
+    draw([
+      row(
+        "7:02 PM",
+        "Kitchen crews vote",
+        "refused",
+        "These minutes are posted.",
+      ),
+    ]);
     const words = screenText(tree!);
     expect(words).toContain("These minutes are posted.");
     expect(
-      tree!.root.findAll((node) => node.props.accessibilityLabel === "Try again"),
+      tree!.root.findAll(
+        (node) => node.props.accessibilityLabel === "Try again",
+      ),
     ).toEqual([]);
     // Its menu: the row's own "..." (`moreLabel`).
     expect(
@@ -160,7 +172,17 @@ describe("a recording's notes on the phone", () => {
   });
 
   it("keeps the list and drops Add a note where notes can no longer be taken", () => {
-    draw([row("7:02 PM", "Kitchen crews vote", "refused", "These minutes are posted.")], false);
+    draw(
+      [
+        row(
+          "7:02 PM",
+          "Kitchen crews vote",
+          "refused",
+          "These minutes are posted.",
+        ),
+      ],
+      false,
+    );
     expect(screenText(tree!)).toContain("Kitchen crews vote");
     expect(addButton()).toBeUndefined();
   });

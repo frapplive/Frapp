@@ -7,7 +7,7 @@
  * no person is behind it (a task, an event, a bill), a tile in the kind's own
  * hue. A row that mentions the viewer wears the @ badge in the mention chip's
  * fixed gold; it is not tinted (Shawn's pick, 2026-11-11: the list stays
- * flat, `components.md` § A list inside a drawer or popover is flat).
+ * flat).
  *
  * Pure: no query. The caller passes the roster it already holds
  * (`useChapterRoster`, cached app-wide), so the notifications path adds no
@@ -278,8 +278,7 @@ export function notificationLook(row: NotificationRowInput): NotificationLook {
     }
     // The server's answer only (`data.mentioned`, from the message's resolved
     // `mentions`), never the body re-read: a row written before #4346 doesn't
-    // say, so it draws as a plain message (`components.md` § A row that
-    // mentions you, "The list is the server's").
+    // say, so it draws as a plain message.
     const mentioned = data.mentioned === true;
     const chatKind = stringAt(data, "chatKind");
     const kind: NotificationKind = mentioned
@@ -558,6 +557,37 @@ export function notificationChatTarget(row: {
   if (!target || stringAt(target, "screen") !== "chat") return null;
   const channelId = stringAt(target, "channelId");
   return channelId ? { channelId, ...notificationMessagePlace(row) } : null;
+}
+
+/**
+ * The event, task, or open-task posting a notification names in `data.target`,
+ * or `null` when it names none (or is about chat or another screen). Both
+ * web's bell and the phone's notifications screen read it to open the item
+ * itself instead of the bare tab (#8376).
+ */
+export type NotificationItemTarget =
+  | { kind: "event"; eventId: string }
+  | { kind: "task"; taskId: string }
+  | { kind: "posting"; postingId: string };
+
+export function notificationItemTarget(row: {
+  data?: unknown;
+}): NotificationItemTarget | null {
+  const data = isRecord(row.data) ? row.data : null;
+  const target = data && isRecord(data.target) ? data.target : null;
+  if (!target) return null;
+  const screen = stringAt(target, "screen");
+  if (screen === "events") {
+    const eventId = stringAt(target, "eventId");
+    return eventId ? { kind: "event", eventId } : null;
+  }
+  if (screen === "tasks") {
+    const taskId = stringAt(target, "taskId");
+    if (taskId) return { kind: "task", taskId };
+    const postingId = stringAt(target, "openTaskId");
+    if (postingId) return { kind: "posting", postingId };
+  }
+  return null;
 }
 
 /**

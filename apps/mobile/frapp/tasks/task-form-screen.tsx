@@ -4,13 +4,11 @@ import * as Sentry from "@sentry/react-native";
 import { postFromForm } from "@repo/chat-core/create-form";
 import type { DispatchResult, TaskInput } from "@repo/chat-core/dispatch";
 import {
-  checkTaskForm,
   TASK_FORM_LABELS,
   TASK_FORM_PROOF_CHOICES,
   taskFormDraftFrom,
   taskFormDraftOfSeed,
   taskFormDraftOf,
-  taskFormCreate,
   taskFormSave,
   postingFormDraftOf,
   postingFormSave,
@@ -43,8 +41,19 @@ import {
   type OpenTask,
   useMemberDisplayNames,
 } from "@repo/hooks";
-import { claimLost } from "@repo/hooks/open-task-lines";
 import { POSTING_PAGE_WORDS, usePostingPage } from "@repo/hooks/posting-page";
+import {
+  checkSeededTaskForm,
+  createTaskFromForm,
+  postOpenTaskFromForm,
+  savePostingEdit,
+  saveTaskEdit,
+  submitSeededTaskForm,
+  taskFormFirstDue,
+  taskFormNewStep,
+  taskFormStages,
+  type TaskFormProblem,
+} from "@repo/hooks/task-form-submit";
 import { useCreateDraft } from "@repo/hooks/create-drafts";
 import { taskFormComposerCard } from "@repo/hooks/composer-form-cards";
 import type { ComposerCard } from "@repo/chat-core/composer-card";
@@ -59,7 +68,6 @@ import {
   suggestionEditsFromForm,
 } from "@repo/hooks/suggested-task-card";
 import type { TaskSuggestionEdits } from "@repo/hooks/use-ai-suggestions";
-import { errorCopy } from "@repo/hooks/error-copy";
 import {
   TASK_WHO_FINDER_WORDS,
   taskFormKeep,
@@ -89,8 +97,6 @@ import {
   TASK_SUBTASK_TITLE_MAX_LENGTH,
   TASK_SUBTASKS_MAX,
   TASK_TITLE_MAX_LENGTH,
-  taskFirstDue,
-  taskSeriesBody,
   type TaskProofKind,
   COMPOSER_CARD_WORDS,
 } from "@repo/validation";
@@ -110,6 +116,7 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { calendarFormKey } from "@repo/chat-core/event-form";
 import { color, entryText, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
+import { useFailureToast, type ActionFailure } from "../ui/failure-toast";
 import { Header } from "../ui/header";
 import { useAccent } from "../ui/provider";
 import { Group, Row } from "../ui/row";
@@ -119,8 +126,6 @@ import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { formProblemText } from "@repo/chat-core/points-input";
-
-type Problem = { field: TaskFormField; text: string } | null;
 
 /** Where a new task's card goes, when New task opens from a conversation. */
 export type TaskFormChat = {
@@ -185,91 +190,76 @@ export function NewTaskScreen({
   );
   // A draft kept by an older build lacks the newer rows' fields.
   const draft = withTaskFormDefaults(kept.draft);
-  const [problem, setProblem] = useState<Problem>(null);
+  const [problem, setProblem] = useState<TaskFormProblem>(null);
   const { nameFor } = useMemberDisplayNames();
   const editing = chat?.editing !== undefined;
   // One person's task waits in the composer as a card (#8187); a task for
   // several people, or a role, is given at once with no card.
-  const preview = chat?.stage
-    ? taskFormCreate({ ...draft, upForGrabs: false }, new Date())
-    : null;
-  const stages =
-    preview !== null &&
-    (!preview.ok ||
-      (preview.value.route !== "open-tasks" &&
-        Boolean(preview.value.body.assignee_id)));
+  const stages = Boolean(chat?.stage) && taskFormStages(draft, new Date());
   // Made at once from Edit task, the card it was is taken out of the box.
   const madeInstead = () => {
     if (editing) chat?.stage?.(null);
   };
 
   const submit = (sent: TaskFormDraft = draft) => {
-    const checked = taskFormCreate(
-      chat ? { ...sent, upForGrabs: false } : sent,
-      new Date(),
-    );
-    if (!checked.ok) {
-      setProblem({ field: checked.field, text: checked.problem });
+    const step = taskFormNewStep(sent, {
+      inChat: Boolean(chat),
+      canStage: Boolean(chat?.stage),
+      now: new Date(),
+    });
+    if (step.kind === "refused") {
+      setProblem(step.problem);
       return;
     }
     setProblem(null);
-    if (checked.value.route === "open-tasks") {
-      const open = checked.value.body;
-      void kept.send(async () => {
-        try {
-          await createOpen.mutateAsync(open);
-          toast({ line: TASK_FORM_LABELS.posted(open.title) });
-          return null;
-        } catch (error) {
-          return errorCopy(error, CREATE_CARD_WORDS.postFailed);
-        }
-      });
+    if (step.kind === "open") {
+      void kept.send(() =>
+        postOpenTaskFromForm(step.body, {
+          create: createOpen.mutateAsync,
+          toast,
+          track: "task-form-screen",
+        }),
+      );
       return;
     }
-    const body = checked.value.body;
-    if (chat?.stage && body.assignee_id) {
+    if (step.kind === "stage" && chat?.stage) {
       const stage = chat.stage;
-      const input: TaskInput = { ...body, assignee_id: body.assignee_id };
       const card = taskFormComposerCard(
-        input,
-        nameFor(body.assignee_id),
+        step.input,
+        nameFor(step.input.assignee_id),
         new Date(),
       );
       kept.stage((held) => stage({ ...card, draft: held }));
       return;
     }
-    if (chat && body.assignee_id) {
-      const input: TaskInput = { ...body, assignee_id: body.assignee_id };
+    if (step.kind === "post" && chat) {
       void kept.send(() =>
         postFromForm(
-          () => chat.post(input),
+          () => chat.post(step.input),
           CREATE_CARD_WORDS.taskUnconfirmed,
           {
             report: (error) =>
               Sentry.captureException(error, {
                 tags: { plus_menu_form: "task" },
               }),
-            lasting: (line) => toast({ line, lasting: true }),
+            lasting: (line) =>
+              toast({ line, track: "task-form-screen: line", lasting: true }),
           },
         ),
       );
       return;
     }
-    void kept.send(async () => {
-      try {
-        await create.mutateAsync(body);
-        madeInstead();
-        toast({
-          line:
-            chat && body.assignee_ids
-              ? TASK_FORM_LABELS.givenNoCard(body.assignee_ids.length)
-              : TASK_FORM_LABELS.given(body.title),
-        });
-        return null;
-      } catch (error) {
-        return errorCopy(error, CREATE_CARD_WORDS.postFailed);
-      }
-    });
+    if (step.kind === "create") {
+      void kept.send(() =>
+        createTaskFromForm(step.body, {
+          create: create.mutateAsync,
+          inChat: Boolean(chat),
+          madeInstead,
+          toast,
+          track: "task-form-screen",
+        }),
+      );
+    }
   };
 
   return (
@@ -411,26 +401,31 @@ function SeededTaskScreen({
   const paid = usePaidWriteHold();
   const [start] = useState<TaskFormDraft>(() => taskFormDraftOfSeed(seed));
   const [draft, setDraft] = useState(start);
-  const [problem, setProblem] = useState<Problem>(null);
+  const [problem, setProblem] = useState<TaskFormProblem>(null);
   const [pending, setPending] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
 
   const submit = async (sent: TaskFormDraft = draft) => {
-    // The day it opened on stands even once it has passed: the minutes'
-    // own day for an older meeting, which the server takes (#6062).
-    const checked = checkTaskForm(sent, new Date(), start);
+    const checked = checkSeededTaskForm(sent, start, new Date());
     if (!checked.ok) {
-      setProblem({ field: checked.field, text: checked.problem });
+      setProblem(checked.problem);
       return;
     }
     setProblem(null);
     setFailure(null);
     setPending(true);
     try {
-      toast({ line: await save(checked.value, sent) });
+      const error = await submitSeededTaskForm(checked.body, sent, {
+        save,
+        refusal,
+        toast,
+        track: "task-form-screen",
+      });
+      if (error !== null) {
+        setFailure(error);
+        return;
+      }
       onClose();
-    } catch (error) {
-      setFailure(refusal(error));
     } finally {
       setPending(false);
     }
@@ -532,24 +527,16 @@ export function EditTaskScreen({
     () => taskFormDraftOf(stored),
   );
   const draft = withTaskFormDefaults(kept.draft);
-  const [problem, setProblem] = useState<Problem>(null);
+  const [problem, setProblem] = useState<TaskFormProblem>(null);
   const [asking, setAsking] = useState<TaskFormEdit | null>(null);
 
   const send = (body: TaskFormEdit, scope: "instance" | "series") => {
-    void kept.send(async () => {
-      try {
-        await update.mutateAsync({
-          id: task.id,
-          body: (scope === "series"
-            ? taskSeriesBody(body)
-            : body) as Parameters<typeof update.mutateAsync>[0]["body"],
-        });
-        toast({ line: TASK_FORM_LABELS.saved });
-        return null;
-      } catch (error) {
-        return errorCopy(error);
-      }
-    });
+    void kept.send(() =>
+      saveTaskEdit(task, body, scope, {
+        update: update.mutateAsync,
+        toast,
+      }),
+    );
   };
 
   const submit = (sent: TaskFormDraft = draft) => {
@@ -698,7 +685,7 @@ function EditPostingScreen({
     () => postingFormDraftOf(stored),
   );
   const draft = withTaskFormDefaults(kept.draft);
-  const [problem, setProblem] = useState<Problem>(null);
+  const [problem, setProblem] = useState<TaskFormProblem>(null);
 
   const submit = (sent: TaskFormDraft = draft) => {
     const saved = postingFormSave(stored, sent, new Date());
@@ -712,19 +699,12 @@ function EditPostingScreen({
       onClose();
       return;
     }
-    void kept.send(async () => {
-      try {
-        await update.mutateAsync({ id: posting.id, body: saved.body });
-        toast({ line: POSTING_PAGE_WORDS.saved });
-        return null;
-      } catch (error) {
-        if (claimLost(error)) {
-          toast({ line: POSTING_PAGE_WORDS.claimedFirst });
-          return null;
-        }
-        return errorCopy(error);
-      }
-    });
+    void kept.send(() =>
+      savePostingEdit(posting.id, saved.body, {
+        update: update.mutateAsync,
+        toast,
+      }),
+    );
   };
 
   return (
@@ -785,7 +765,7 @@ function TaskFormFrame({
   actionLabel: string;
   draft: TaskFormDraft;
   update: (next: TaskFormDraft) => void;
-  problem: Problem;
+  problem: TaskFormProblem;
   hold: string | null;
   pending: boolean;
   /**
@@ -796,7 +776,7 @@ function TaskFormFrame({
   onClose: () => void;
   restored: boolean;
   onDiscard: () => void;
-  failure: string | null;
+  failure: ActionFailure | null;
   changed: boolean;
   /** A one-off task starts no series on an edit. */
   repeatEditable?: boolean;
@@ -815,13 +795,7 @@ function TaskFormFrame({
     problem && fields.includes(problem.field)
       ? formProblemText(problem, words)
       : null;
-  const first =
-    (draft.due
-      ? taskFirstDue(
-          draft.dueTime ? `${draft.due}T${draft.dueTime}` : draft.due,
-          draft.repeat.timeZone,
-        )
-      : null) ?? new Date();
+  const first = taskFormFirstDue(draft);
   const rows = taskFormRows(mode, draft, {
     managesTasks: can("tasks:manage", permissions),
     repeatEditable,
@@ -859,6 +833,12 @@ function TaskFormFrame({
     setStepTyped("");
     onAction(sent);
   };
+  useFailureToast(failure, {
+    track: "task-form-screen: failed",
+    retry: () => {
+      if (!unmet && !pending) act();
+    },
+  });
 
   return (
     <Screen
@@ -869,6 +849,7 @@ function TaskFormFrame({
           onLead={() => guard.attempt(onClose)}
           action={
             <Button
+              track="task-form-screen: action label"
               variant="main"
               size="base"
               label={actionLabel}
@@ -896,54 +877,49 @@ function TaskFormFrame({
               {problemOf("title")}
             </Text>
           ) : null}
-          {failure ? (
-            <Text accessibilityRole="alert" style={styles.failure}>
-              {failure}
-            </Text>
-          ) : null}
         </View>
         <Group>
           {rows.people ? (
-          <PickRow
-            title={TASK_FORM_LABELS.people}
-            value={who}
-            placeholder={TASK_FORM_LABELS.addPeople}
-          >
-            <WhoFinder
-              peopleOnly={!rows.peopleSets}
-              words={
-                rows.peopleSets
-                  ? {
-                      search: TASK_WHO_FINDER_WORDS.search,
-                      none: TASK_WHO_FINDER_WORDS.none,
-                    }
-                  : undefined
-              }
-              label={TASK_FORM_LABELS.people}
-              choices={people.choices}
-              loading={people.loading}
-              // A suggested task's meeting invitees (#7533) are a line of
-              // their own, kept until a pick replaces them.
-              everyone={
-                mode === "suggestion"
-                  ? {
-                      label: TASK_FORM_LABELS.everyoneInvited,
-                      on: invited,
-                      onToggle: (on) =>
-                        update(
-                          on
-                            ? withTaskFormAudience(draft)
-                            : withoutTaskFormAudience(draft),
-                        ),
-                    }
-                  : undefined
-              }
-              picked={(choice) => taskFormWhoPicked(draft, choice)}
-              onToggle={(choice, on) =>
-                update(toggleTaskFormWho(draft, choice, on, mode === "edit"))
-              }
-            />
-          </PickRow>
+            <PickRow
+              title={TASK_FORM_LABELS.people}
+              value={who}
+              placeholder={TASK_FORM_LABELS.addPeople}
+            >
+              <WhoFinder
+                peopleOnly={!rows.peopleSets}
+                words={
+                  rows.peopleSets
+                    ? {
+                        search: TASK_WHO_FINDER_WORDS.search,
+                        none: TASK_WHO_FINDER_WORDS.none,
+                      }
+                    : undefined
+                }
+                label={TASK_FORM_LABELS.people}
+                choices={people.choices}
+                loading={people.loading}
+                // A suggested task's meeting invitees (#7533) are a line of
+                // their own, kept until a pick replaces them.
+                everyone={
+                  mode === "suggestion"
+                    ? {
+                        label: TASK_FORM_LABELS.everyoneInvited,
+                        on: invited,
+                        onToggle: (on) =>
+                          update(
+                            on
+                              ? withTaskFormAudience(draft)
+                              : withoutTaskFormAudience(draft),
+                          ),
+                      }
+                    : undefined
+                }
+                picked={(choice) => taskFormWhoPicked(draft, choice)}
+                onToggle={(choice, on) =>
+                  update(toggleTaskFormWho(draft, choice, on, mode === "edit"))
+                }
+              />
+            </PickRow>
           ) : null}
           <WhenRow
             title={TASK_FORM_LABELS.due}
@@ -985,34 +961,34 @@ function TaskFormFrame({
         </Group>
         <ProblemLine problem={problemOf("people", "due", "repeat")} />
         {rows.proof || rows.points || rows.details ? (
-        <Group>
-          {rows.proof ? (
-            <ChoiceRow<TaskProofKind>
-              title={TASK_FORM_LABELS.proof}
-              value={draft.proof}
-              options={TASK_FORM_PROOF_CHOICES}
-              onChange={(proof) => update({ ...draft, proof })}
-            />
-          ) : null}
-          {rows.points ? (
-            <TypeRow
-              numeric
-              title={TASK_FORM_LABELS.points(words)}
-              placeholder="0"
-              value={draft.pointsInput}
-              onChange={(pointsInput) => update({ ...draft, pointsInput })}
-            />
-          ) : null}
-          {rows.details ? (
-            <TypeRow
-              long
-              title={TASK_FORM_LABELS.details}
-              placeholder={TASK_FORM_LABELS.detailsPlaceholder}
-              value={draft.description}
-              onChange={(description) => update({ ...draft, description })}
-            />
-          ) : null}
-        </Group>
+          <Group>
+            {rows.proof ? (
+              <ChoiceRow<TaskProofKind>
+                title={TASK_FORM_LABELS.proof}
+                value={draft.proof}
+                options={TASK_FORM_PROOF_CHOICES}
+                onChange={(proof) => update({ ...draft, proof })}
+              />
+            ) : null}
+            {rows.points ? (
+              <TypeRow
+                numeric
+                title={TASK_FORM_LABELS.points(words)}
+                placeholder="0"
+                value={draft.pointsInput}
+                onChange={(pointsInput) => update({ ...draft, pointsInput })}
+              />
+            ) : null}
+            {rows.details ? (
+              <TypeRow
+                long
+                title={TASK_FORM_LABELS.details}
+                placeholder={TASK_FORM_LABELS.detailsPlaceholder}
+                value={draft.description}
+                onChange={(description) => update({ ...draft, description })}
+              />
+            ) : null}
+          </Group>
         ) : null}
         <ProblemLine problem={problemOf("points")} />
         {rows.steps || rows.from || rows.fixedDeadline || rows.upForGrabs ? (
@@ -1086,7 +1062,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: size.screenInset,
   },
   // As a type row's name (`calendar/form-rows.tsx`): it never gives way.
-  stepName: { flexShrink: 0, ...text("bodyLarge", "semibold"), color: color.text },
+  stepName: {
+    flexShrink: 0,
+    ...text("bodyLarge", "semibold"),
+    color: color.text,
+  },
   step: {
     ...entryText("label"),
     color: color.text,
@@ -1138,6 +1118,7 @@ function StepsRows({
           title={step}
           trailing={
             <IconButton
+              track="task-form-screen: remove step"
               symbol="close"
               size="base"
               label={TASK_FORM_LABELS.removeStep(step)}

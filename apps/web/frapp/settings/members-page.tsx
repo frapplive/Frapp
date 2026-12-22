@@ -29,22 +29,21 @@ import { WEB_ADDRESS_PARAMS, can, mintJoinUrl } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { PLACE_PATHS } from "../shell/pages";
 import { Button } from "../ui/button";
-import { copyText } from "../ui/copy";
+import { useCopying } from "../ui/copy";
+import { CopyWordsButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { PledgeClassesView } from "./members-classes";
 import { MemberFieldsView } from "./members-fields";
 import { opens, useRefuseOffline } from "./members-parts";
 import { RowValue } from "./notifications-page";
 
-function say(line: string) {
-  toast({ line });
-}
+const say = tellAs("members-page: line");
 
 /**
  * Settings › Chapter › Members and invites in the new Frapp (3F6, #7448;
@@ -55,7 +54,7 @@ function say(line: string) {
  * place. Members: "Member fields" with its count and the chapter's pledge
  * classes under the newest one's name, each opening as a view of this page
  * (`fields`, `classes`), and the switch for members changing their own
- * name. Every row saves at once (rulebook § 9), and a row the viewer can't
+ * name. Every row saves at once, and a row the viewer can't
  * change isn't drawn (`membersPageRows`).
  *
  * The phone's page is `apps/mobile/frapp/settings/members-screen.tsx`: the
@@ -182,7 +181,7 @@ function InvitedRow() {
 /**
  * The join link: On while any link works, opening a short dialog with its
  * switch and, while on, each live link with Copy link. Nobody is handed a
- * token (rulebook § 4): Copy link writes the whole join address.
+ * token: Copy link writes the whole join address.
  */
 function JoinLinkRow() {
   const [open, setOpen] = useState(false);
@@ -193,7 +192,7 @@ function JoinLinkRow() {
     refuseOffline: useRefuseOffline(),
     say,
     mint: (token) => mintJoinUrl(window.location.origin, token),
-    copy: copyText,
+    copying: useCopying(open),
   });
   return (
     <>
@@ -253,14 +252,15 @@ function JoinLinkRow() {
                 <Row
                   key={entry.id}
                   size="compact"
+                  wrap
                   title={controls.rowTitle(entry)}
+                  meta={controls.rowMeta(entry)}
                   trailing={
-                    <Button
-                      size="small"
-                      onClick={() => controls.copyLink(entry)}
-                    >
-                      {WORDS.copyLink}
-                    </Button>
+                    <CopyWordsButton
+                      label={WORDS.copyLink}
+                      shown={controls.copyShown(entry)}
+                      onCopy={() => controls.copyLink(entry)}
+                    />
                   }
                 />
               ))}

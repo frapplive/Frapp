@@ -1,3 +1,4 @@
+import * as caughtFailure from '../../infrastructure/observability/report-caught-failure';
 import type { ConfigService } from '@nestjs/config';
 import {
   INTEREST_FORM_AGREE_BOX,
@@ -6,7 +7,11 @@ import {
 } from '@repo/validation';
 import type { IEmailProvider } from '#domain/adapters/email.interface';
 import type { Chapter } from '#domain/entities/chapter.entity';
-import type { ChapterInterestForm } from '#domain/entities/interest-form.entity';
+import type {
+  ChapterInterestForm,
+  ClaimedPushUpEmail,
+  InterestFormSubmission,
+} from '#domain/entities/interest-form.entity';
 import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
 import type { IInterestFormRepository } from '#domain/repositories/interest-form.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
@@ -17,7 +22,9 @@ import {
 } from './interest-form.service';
 import type { NotificationService } from './notification.service';
 import type { RbacService } from './rbac.service';
+import type { RushSignupsCardService } from './rush-signups-card.service';
 
+const SIGNED_UP = '2026-12-22T04:59:59.900Z';
 const CHAPTER = '11111111-1111-4111-8111-111111111111';
 const COUNCIL = '22222222-2222-4222-8222-222222222222';
 const ACTOR = 'user-officer';
@@ -100,6 +107,7 @@ function setup() {
     findPrefill: jest.fn().mockResolvedValue(null),
     submit: jest.fn().mockResolvedValue({
       ok: true,
+      submission_id: 'sub-1',
       candidate_id: 'cand-1',
       candidate_created: true,
       pushed_up: true,
@@ -116,7 +124,18 @@ function setup() {
     pushUpChapter: jest
       .fn()
       .mockResolvedValue({ council_id: null, pushed: [] }),
+    findFirstSubmission: jest
+      .fn()
+      .mockResolvedValue({ id: 'sub-1', created_at: SIGNED_UP }),
     findLatestSubmission: jest.fn().mockResolvedValue(null),
+    findNamesakeOffer: jest.fn().mockResolvedValue(null),
+    findProspectPair: jest.fn().mockResolvedValue([]),
+    linkNamesake: jest.fn(),
+    dismissNamesake: jest.fn().mockResolvedValue(undefined),
+    confirmReferrer: jest.fn().mockResolvedValue(true),
+    dismissReferrer: jest.fn().mockResolvedValue(true),
+    claimPushUpEmails: jest.fn().mockResolvedValue([]),
+    markPushUpEmailed: jest.fn().mockResolvedValue(undefined),
   } as unknown as jest.Mocked<IInterestFormRepository>;
   const chapters = {
     findById: jest
@@ -155,6 +174,7 @@ function setup() {
     notifyMembers: jest.fn().mockResolvedValue(undefined),
   };
   const config = { get: jest.fn().mockReturnValue('https://app.frapp.live') };
+  const signupsCard = { addSignUp: jest.fn().mockResolvedValue(undefined) };
   const service = new InterestFormService(
     forms,
     chapters as unknown as IChapterRepository,
@@ -163,9 +183,11 @@ function setup() {
     rbac as unknown as RbacService,
     notifications as unknown as NotificationService,
     config as unknown as ConfigService,
+    signupsCard as unknown as RushSignupsCardService,
   );
   return {
     service,
+    signupsCard,
     forms,
     chapters,
     rbac,
@@ -563,10 +585,44 @@ describe('InterestFormService — a submission', () => {
     );
   });
 
-  it('says "updated" for a repeat submission, which the database matched', async () => {
-    const { service, forms, notifications } = setup();
+  it('puts a sign-up on the card for the day it was stored (#5985)', async () => {
+    const { service, forms, signupsCard } = setup();
+    await service.submit(SLUG, SUBMISSION);
+    expect(forms.findFirstSubmission).toHaveBeenCalledWith(CHAPTER, 'cand-1');
+    expect(signupsCard.addSignUp).toHaveBeenCalledWith(
+      CHAPTER,
+      new Date(SIGNED_UP),
+    );
+  });
+
+  it('puts one who withdrew and signs up again on it, whose prospect is kept', async () => {
+    const { service, forms, signupsCard } = setup();
     forms.submit.mockResolvedValue({
       ok: true,
+      submission_id: 'sub-1',
+      candidate_id: 'cand-1',
+      candidate_created: false,
+      email: 'a@rpi.edu',
+    });
+    await service.submit(SLUG, SUBMISSION);
+    expect(signupsCard.addSignUp).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the submission when its card can't be worked out", async () => {
+    const { service, forms, email, signupsCard } = setup();
+    forms.findFirstSubmission.mockRejectedValue(new Error('read failed'));
+    await expect(service.submit(SLUG, SUBMISSION)).resolves.toEqual({
+      chapter_name: 'Phi Gamma Delta',
+    });
+    expect(signupsCard.addSignUp).not.toHaveBeenCalled();
+    expect(email.sendInterestFormReceiptEmail).toHaveBeenCalled();
+  });
+
+  it('says "updated" for a repeat submission, which the database matched', async () => {
+    const { service, forms, notifications, signupsCard } = setup();
+    forms.submit.mockResolvedValue({
+      ok: true,
+      submission_id: 'sub-2',
       candidate_id: 'cand-1',
       candidate_created: false,
       pushed_up: false,
@@ -578,6 +634,7 @@ describe('InterestFormService — a submission', () => {
     expect(notifications.notifyMembers.mock.calls[0][2].title).toBe(
       'Interest form updated',
     );
+    expect(signupsCard.addSignUp).not.toHaveBeenCalled();
   });
 
   it('keeps the submission when telling the chapter fails', async () => {
@@ -616,6 +673,312 @@ describe('InterestFormService — the push-up', () => {
     const { service, forms } = setup();
     forms.pushUpChapter.mockRejectedValue(new Error('db down'));
     await expect(service.pushUpChapter(CHAPTER)).resolves.toBe(0);
+  });
+
+  it('clears only the emails that went; the rest stay owed for the sweep', async () => {
+    const { service, forms, email } = setup();
+    forms.pushUpChapter.mockResolvedValue({
+      council_id: COUNCIL,
+      pushed: [
+        { pnm_id: 'p1', email: 'a@rpi.edu', first_name: 'Alex' },
+        { pnm_id: 'p2', email: 'b@rpi.edu', first_name: 'Bo' },
+      ],
+    });
+    email.sendInterestFormPushedUpEmail
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+    await expect(service.pushUpChapter(CHAPTER)).resolves.toBe(2);
+    expect(forms.markPushUpEmailed).toHaveBeenCalledWith(CHAPTER, ['p1']);
+  });
+
+  it('still counts the push when clearing the sent emails fails', async () => {
+    const { service, forms } = setup();
+    forms.pushUpChapter.mockResolvedValue({
+      council_id: COUNCIL,
+      pushed: [{ pnm_id: 'p1', email: 'a@rpi.edu', first_name: 'Alex' }],
+    });
+    forms.markPushUpEmailed.mockRejectedValueOnce(new Error('db blip'));
+    await expect(service.pushUpChapter(CHAPTER)).resolves.toBe(1);
+  });
+});
+
+describe('InterestFormService — retrying push-up emails (#5985)', () => {
+  const owed = (
+    over: Partial<ClaimedPushUpEmail> = {},
+  ): ClaimedPushUpEmail => ({
+    interest_id: 'i1',
+    pnm_id: 'p1',
+    chapter_id: CHAPTER,
+    email: 'a@rpi.edu',
+    first_name: 'Alex',
+    chapter_name: 'Phi Gamma Delta',
+    council_name: 'RPI IFC',
+    attempts: 2,
+    last_try: false,
+    ...over,
+  });
+
+  it('sends each claimed email and clears the ones that went, by chapter', async () => {
+    const { service, forms, email } = setup();
+    forms.claimPushUpEmails.mockResolvedValue([
+      owed(),
+      owed({ interest_id: 'i2', pnm_id: 'p2', email: 'b@rpi.edu' }),
+      owed({ interest_id: 'i3', pnm_id: 'p3', chapter_id: 'other' }),
+    ]);
+    email.sendInterestFormPushedUpEmail
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
+    await expect(service.retryPushUpEmails()).resolves.toEqual({
+      sent: 2,
+      failed: 1,
+    });
+    expect(email.sendInterestFormPushedUpEmail).toHaveBeenCalledWith({
+      to: 'a@rpi.edu',
+      chapterName: 'Phi Gamma Delta',
+      councilName: 'RPI IFC',
+    });
+    expect(forms.markPushUpEmailed).toHaveBeenCalledWith(CHAPTER, ['p1']);
+    expect(forms.markPushUpEmailed).toHaveBeenCalledWith('other', ['p3']);
+    expect(forms.markPushUpEmailed).toHaveBeenCalledTimes(2);
+  });
+
+  it('owes nothing once the registration is gone: no council to name', async () => {
+    const { service, forms, email } = setup();
+    forms.claimPushUpEmails.mockResolvedValue([owed({ council_name: null })]);
+    await expect(service.retryPushUpEmails()).resolves.toEqual({
+      sent: 1,
+      failed: 0,
+    });
+    expect(email.sendInterestFormPushedUpEmail).not.toHaveBeenCalled();
+    expect(forms.markPushUpEmailed).toHaveBeenCalledWith(CHAPTER, ['p1']);
+  });
+
+  it('reports a failed try as tried again, and the last one as recorded not sent', async () => {
+    const report = jest
+      .spyOn(caughtFailure, 'reportCaughtFailure')
+      .mockImplementation(() => undefined);
+    const { service, forms, email } = setup();
+    email.sendInterestFormPushedUpEmail.mockResolvedValue(false);
+    forms.claimPushUpEmails.mockResolvedValueOnce([owed()]);
+    await service.retryPushUpEmails();
+    expect(report).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        site: 'interest-form-push-up-email-retry',
+        message: expect.stringContaining('each is tried again later'),
+      }),
+    );
+    forms.claimPushUpEmails.mockResolvedValueOnce([
+      owed({ attempts: 6, last_try: true }),
+    ]);
+    await service.retryPushUpEmails();
+    expect(report).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        message: expect.stringContaining(
+          '1 reached the last try and stay recorded as not sent',
+        ),
+      }),
+    );
+    expect(forms.markPushUpEmailed).not.toHaveBeenCalled();
+    report.mockRestore();
+  });
+
+  it("a clear that fails doesn't stop the other chapters' clears", async () => {
+    const { service, forms } = setup();
+    forms.claimPushUpEmails.mockResolvedValue([
+      owed(),
+      owed({ interest_id: 'i3', pnm_id: 'p3', chapter_id: 'other' }),
+    ]);
+    forms.markPushUpEmailed.mockRejectedValueOnce(new Error('db blip'));
+    await expect(service.retryPushUpEmails()).resolves.toEqual({
+      sent: 2,
+      failed: 0,
+    });
+    expect(forms.markPushUpEmailed).toHaveBeenCalledWith('other', ['p3']);
+  });
+
+  it('does nothing when nothing is due', async () => {
+    const { service, forms, email } = setup();
+    await expect(service.retryPushUpEmails()).resolves.toEqual({
+      sent: 0,
+      failed: 0,
+    });
+    expect(forms.claimPushUpEmails).toHaveBeenCalledWith(50);
+    expect(email.sendInterestFormPushedUpEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe("InterestFormService — a prospect's page: namesake and referrer (#5985)", () => {
+  const CANDIDATE = 'cand-form';
+  const latest = (over: Partial<InterestFormSubmission> = {}) =>
+    ({
+      id: 'sub-2',
+      chapter_id: CHAPTER,
+      candidate_id: CANDIDATE,
+      created_at: '2026-12-01T00:00:00Z',
+      email: 'a@rpi.edu',
+      first_name: 'Alex',
+      last_name: 'Smith',
+      preferred_name: null,
+      class_year: 2030,
+      phone: null,
+      source_label: null,
+      referrer_text: 'Sam Lee',
+      referrer_user_id: 'sam',
+      referrer_confirmed_at: null,
+      referrer_confirmed_by: null,
+      link_candidate_id: null,
+      answers: {},
+      questions: [],
+      ...over,
+    }) as InterestFormSubmission;
+
+  it('offers the hand-added namesake and says whether the referrer is confirmed', async () => {
+    const { service, forms, users } = setup();
+    forms.findLatestSubmission.mockResolvedValue(
+      latest({ referrer_confirmed_at: '2026-12-02T00:00:00Z' }),
+    );
+    forms.findNamesakeOffer.mockResolvedValue({
+      id: 'cand-manual',
+      display_name: 'Alex Smith',
+    });
+    users.findById.mockResolvedValue({ id: 'sam', display_name: 'Sam Lee' });
+    const view = await service.candidateForm(CHAPTER, CANDIDATE);
+    expect(view).toMatchObject({
+      referrer_suggestion: { user_id: 'sam', display_name: 'Sam Lee' },
+      referrer_confirmed: true,
+      namesake: { candidate_id: 'cand-manual', display_name: 'Alex Smith' },
+    });
+    expect(forms.findNamesakeOffer).toHaveBeenCalledWith(CHAPTER, CANDIDATE);
+  });
+
+  it('links the namesake and answers the prospect that remains', async () => {
+    const { service, forms } = setup();
+    forms.linkNamesake.mockResolvedValue({
+      ok: true,
+      candidate_id: 'cand-manual',
+    });
+    await expect(
+      service.linkNamesake(CHAPTER, CANDIDATE, 'me'),
+    ).resolves.toEqual({
+      candidate_id: 'cand-manual',
+    });
+  });
+
+  it('refuses a link no longer offered, and an unknown prospect', async () => {
+    const { service, forms } = setup();
+    forms.linkNamesake.mockResolvedValueOnce({
+      ok: false,
+      reason: 'no_namesake',
+    });
+    await expect(
+      service.linkNamesake(CHAPTER, CANDIDATE, 'me'),
+    ).rejects.toMatchObject({
+      response: { code: 'interest_form.namesake.gone' },
+    });
+    forms.linkNamesake.mockResolvedValueOnce({ ok: false, reason: 'has_bid' });
+    await expect(
+      service.linkNamesake(CHAPTER, CANDIDATE, 'me'),
+    ).rejects.toMatchObject({
+      response: { code: 'interest_form.namesake.has_bid' },
+    });
+    forms.linkNamesake.mockResolvedValueOnce({
+      ok: false,
+      reason: 'not_found',
+    });
+    await expect(
+      service.linkNamesake(CHAPTER, CANDIDATE, 'me'),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('dismisses an offered namesake, and refuses when none is offered', async () => {
+    const { service, forms } = setup();
+    await expect(
+      service.dismissNamesake(CHAPTER, CANDIDATE, 'me'),
+    ).rejects.toMatchObject({
+      response: { code: 'interest_form.namesake.gone' },
+    });
+    expect(forms.dismissNamesake).not.toHaveBeenCalled();
+    forms.findNamesakeOffer.mockResolvedValue({
+      id: 'cand-manual',
+      display_name: 'Alex Smith',
+    });
+    await service.dismissNamesake(CHAPTER, CANDIDATE, 'me');
+    expect(forms.dismissNamesake).toHaveBeenCalledWith(CHAPTER, CANDIDATE);
+  });
+
+  it.each([
+    ['their own prospect', 'me', null],
+    ['the hand-added one', null, 'me'],
+  ])(
+    'refuses a member linked to %s an answer about themself',
+    async (_which, signedUpAs, addedAs) => {
+      const { service, forms } = setup();
+      forms.findProspectPair.mockResolvedValue([
+        { id: CANDIDATE, user_id: signedUpAs },
+        { id: 'cand-manual', user_id: addedAs },
+      ]);
+      forms.findLatestSubmission.mockResolvedValue(latest());
+      forms.findNamesakeOffer.mockResolvedValue({
+        id: 'cand-manual',
+        display_name: 'Alex Smith',
+      });
+      await expect(
+        service.linkNamesake(CHAPTER, CANDIDATE, 'me'),
+      ).rejects.toMatchObject({ status: 403 });
+      await expect(
+        service.dismissNamesake(CHAPTER, CANDIDATE, 'me'),
+      ).rejects.toMatchObject({ status: 403 });
+      expect(forms.linkNamesake).not.toHaveBeenCalled();
+      expect(forms.dismissNamesake).not.toHaveBeenCalled();
+    },
+  );
+
+  it('refuses a referrer answer on their own prospect only', async () => {
+    const { service, forms } = setup();
+    forms.findLatestSubmission.mockResolvedValue(latest());
+    forms.findProspectPair.mockResolvedValue([
+      { id: CANDIDATE, user_id: 'me' },
+    ]);
+    for (const decision of ['confirm', 'dismiss'] as const) {
+      await expect(
+        service.decideReferrer(CHAPTER, CANDIDATE, 'me', decision),
+      ).rejects.toMatchObject({ status: 403 });
+    }
+    expect(forms.confirmReferrer).not.toHaveBeenCalled();
+    expect(forms.dismissReferrer).not.toHaveBeenCalled();
+    // Whether the sign-up is them is still unanswered.
+    forms.findProspectPair.mockResolvedValue([
+      { id: CANDIDATE, user_id: null },
+      { id: 'cand-manual', user_id: 'me' },
+    ]);
+    await service.decideReferrer(CHAPTER, CANDIDATE, 'me', 'confirm');
+    expect(forms.confirmReferrer).toHaveBeenCalled();
+  });
+
+  it('confirms or dismisses the referrer on the newest submission', async () => {
+    const { service, forms } = setup();
+    forms.findLatestSubmission.mockResolvedValue(latest());
+    await service.decideReferrer(CHAPTER, CANDIDATE, 'me', 'confirm');
+    expect(forms.confirmReferrer).toHaveBeenCalledWith(CHAPTER, 'sub-2', 'me');
+    await service.decideReferrer(CHAPTER, CANDIDATE, 'me', 'dismiss');
+    expect(forms.dismissReferrer).toHaveBeenCalledWith(CHAPTER, 'sub-2');
+  });
+
+  it('refuses a referrer decision when no member is named, or no submission', async () => {
+    const { service, forms } = setup();
+    await expect(
+      service.decideReferrer(CHAPTER, CANDIDATE, 'me', 'confirm'),
+    ).rejects.toMatchObject({ status: 404 });
+    forms.findLatestSubmission.mockResolvedValue(latest());
+    forms.confirmReferrer.mockResolvedValueOnce(false);
+    await expect(
+      service.decideReferrer(CHAPTER, CANDIDATE, 'me', 'confirm'),
+    ).rejects.toMatchObject({
+      response: { code: 'interest_form.referrer.gone' },
+    });
   });
 });
 

@@ -28,7 +28,7 @@ import { HoverWord } from "../ui/hover-word";
 import { SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
 import { Symbol } from "../ui/symbol";
-import { toast, toastLine } from "../ui/toast";
+import { errorToast, toast, toastLine } from "../ui/toast";
 import { asRoute } from "@/lib/href";
 import { eventPath, suggestionEventPath, taskPath } from "../shell/places";
 import { ActionItemWhoChip } from "./action-item-who";
@@ -50,12 +50,16 @@ function say(
 ) {
   if (!outcome) return;
   if (!outcome.ok) {
-    toast({ line: toastLine(outcome.line, outcome.detail) });
+    errorToast({
+      line: toastLine(outcome.line, outcome.detail),
+      track: "suggested-task-card: toast line",
+    });
     return;
   }
   const target = outcome.open;
   toast({
     line: outcome.line,
+    track: "suggested-task-card: outcome line",
     ...(target && open
       ? { action: { label: KIND.open, onAction: () => open(target) } }
       : {}),
@@ -295,6 +299,7 @@ function CardView({ card, onChange }: { card: Card; onChange: () => void }) {
 function KindSwitch({ card }: { card: Card }) {
   const choice = (
     <Choice<SuggestionKind>
+      track="suggested-task-card: switch label"
       label={KIND.switchLabel(card.title)}
       value={card.kind}
       onChange={card.setKind}
@@ -405,6 +410,7 @@ function CardMenu({ card, onChange }: { card: Card; onChange: () => void }) {
                         line: outcome.detail
                           ? `${outcome.line}. ${outcome.detail}`
                           : outcome.line,
+                        track: "suggested-task-card: outcome line",
                         action: {
                           label: AI_SUGGESTION_COPY.undo,
                           onAction: () =>

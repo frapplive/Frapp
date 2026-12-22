@@ -254,9 +254,6 @@ const HTTP_LEDGER: Record<string, Entry> = {
   // A mute for a while on the caller's own channel row (#7833).
   ChatController_muteChannel_v1: OWN_PREFERENCES,
   ChatController_unmuteChannel_v1: OWN_PREFERENCES,
-  ChatController_getKindNotificationPreferences_v1: OWN_PREFERENCES,
-  ChatController_setKindNotificationLevel_v1: OWN_PREFERENCES,
-  ChatController_clearKindNotificationLevel_v1: OWN_PREFERENCES,
   ChatController_getChapterChatLevel_v1: OWN_PREFERENCES,
   ChatController_setChapterChatLevel_v1: OWN_PREFERENCES,
 
@@ -402,39 +399,29 @@ const HTTP_LEDGER: Record<string, Entry> = {
     status: 'no-foreign-content',
     why: "A signed URL for the caller's own upload.",
   },
+  ChatController_requestUploadUrls_v1: {
+    status: 'no-foreign-content',
+    why: "Signed URLs for the caller's own uploads.",
+  },
 
   // ── Reactions ──────────────────────────────────────────────────────
   //
-  // These are the API's reaction routes. The reaction chips both clients
+  // The API's reaction route. The reaction chips both clients
   // render come from `chat_message_actions`, read directly. That surface is in
   // DIRECT_READ_LEDGER below, masked at its policy.
   ChatController_recordMessageAction_v1: {
     status: 'no-foreign-content',
     why: "Returns the caller's own action row.",
   },
-  ChatController_toggleReaction_v1: {
-    status: 'no-foreign-content',
-    why: "Returns the caller's own reaction. Legacy `message_reactions`, retired by #879.",
-  },
-  ChatController_getReactions_v1: {
-    status: 'masked',
-    proof: {
-      spec: CHAT_REACTION_SERVICE_SPEC,
-      test: 'drops the reactions of a member the caller has blocked',
-    },
-  },
 
-  // ── Bookmarks ──────────────────────────────────────────────────────
+  // ── Saved messages (retired) ──────────────────────────────────────────────────────
   ChatBookmarkController_listBookmarks_v1: {
-    status: 'masked',
-    proof: {
-      spec: 'application/services/chat-bookmark.service.spec.ts',
-      test: 'masks a bookmarked message whose sender the caller has blocked',
-    },
+    status: 'no-foreign-content',
+    why: 'Retired (#8308): always an empty list.',
   },
   ChatBookmarkController_bookmarkMessage_v1: {
     status: 'no-foreign-content',
-    why: 'Returns the bookmark reference (ids), not the message.',
+    why: 'Retired (#8308): always 410 Gone.',
   },
   ChatBookmarkController_unbookmarkMessage_v1: {
     status: 'no-foreign-content',
@@ -472,28 +459,13 @@ const HTTP_LEDGER: Record<string, Entry> = {
   },
 
   // ── Polls ──────────────────────────────────────────────────────────
-  PollController_createPoll_v1: {
-    status: 'no-foreign-content',
-    why: "Returns the caller's own poll.",
-  },
   PollController_vote_v1: {
-    status: 'no-foreign-content',
-    why: 'Returns nothing.',
-  },
-  PollController_removeVote_v1: {
     status: 'no-foreign-content',
     why: 'Returns nothing.',
   },
   // Its creator's own poll, or (#4046) a `channels:manage` holder closing
   // anyone's, which is moderation as pinning is.
   PollController_close_v1: OFFICER_MODERATION,
-  PollController_listPolls_v1: {
-    status: 'masked',
-    proof: {
-      spec: POLL_SERVICE_SPEC,
-      test: 'masks a poll from a member the caller has blocked in place, keeping its tallies',
-    },
-  },
   PollController_getPoll_v1: {
     status: 'masked',
     proof: {
@@ -846,6 +818,15 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
       },
     ],
   },
+  'application/services/rush-signups-card.service.ts': {
+    calls: 1,
+    entries: [
+      {
+        status: 'no-foreign-content',
+        why: "Fixed text to rush:manage when the recruitment card channel is no longer private enough (#5985): it names the channel, never a member or a member's words.",
+      },
+    ],
+  },
   'application/services/invite.service.ts': {
     calls: 3,
     entries: [
@@ -887,7 +868,7 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
     entries: [
       {
         status: 'no-foreign-content',
-        why: 'Tells a member about their own timeout or mute: who set or lifted it, how long or which channel (one they read), and the reason the officer wrote for them. It quotes no chat message.',
+        why: 'Tells a member about their own timeout or mute: who set or lifted it, and how long or which channel (one they read). It quotes no chat message and no reason (#8299).',
       },
     ],
   },
@@ -1109,6 +1090,8 @@ const BUCKET_WRITERS = new Set([
   // and its `file_size_limit` goes to 100 MB. An `update` that does not name
   // `public`, so the bucket stays private.
   '20261208092804_chat_video.sql',
+  // Creates the private `ask-photos` bucket for Ask's photos (#8327); never `chat`.
+  '20261219151213_ask_photos.sql',
 ]);
 
 // ── Readers ──────────────────────────────────────────────────────────────

@@ -99,18 +99,6 @@ test("planLoad loads and empties a table the target has, extra target columns in
   });
 });
 
-test("planLoad neither empties nor loads a kept table", () => {
-  const plan = planLoad(dumpOf({ "public.waitlist_signups": shape(5, "id"), "public.chapters": shape(1, "id") }), TARGET, {
-    keep: ["public.waitlist_signups", "public.api_wake"],
-  });
-  assert.deepEqual(plan.load, ["public.chapters"]);
-  assert.deepEqual(plan.truncate, ["public.chapters"]);
-  assert.deepEqual(plan.notes, [
-    "keeping the target's own public.waitlist_signups",
-    "keeping the target's own public.api_wake (the dump carries no rows for it)",
-  ]);
-});
-
 // The first rehearsal on staging's real data, 2026-12-17: staging's auth
 // service had a table the runner's stack did not.
 test("planLoad leaves out an empty table the target lacks, and refuses one with rows", () => {
@@ -136,11 +124,11 @@ test("planLoad empties, and does not load, an empty table whose columns differ, 
   assert.match(filled.problems[0], /^auth\.users: the dump's 32 row\(s\) carry "new_one", "new_two", which the target's table lacks\.$/);
 });
 
-// Sessions are emptied on the move whatever they hold, so a column staging's
-// auth service has and production's lacks must not stop it.
+// The way past a refusal for a table whose rows can go, such as sessions: a
+// column only the source's auth service has must not stop the restore.
 test("planLoad empties an --empty-table and never judges it, whatever the dump holds for it", () => {
   const plan = planLoad(
-    dumpOf({ "auth.sessions": shape(40, "id", "column_only_staging_has"), "public.chapters": shape(1, "id") }),
+    dumpOf({ "auth.sessions": shape(40, "id", "column_only_the_dump_has"), "public.chapters": shape(1, "id") }),
     TARGET,
     { empty: ["auth.sessions", "auth.flow_state", "auth.not_in_target"] },
   );
@@ -237,7 +225,7 @@ test("the CLI refuses on lines the public-log filter shows, names no row, and wr
     assert.equal(existsSync(out), false);
     assert.equal(existsSync(tables), false);
 
-    assert.equal(cli(dir, [], ["--keep-table", "users; drop"]).run.status, 2);
+    assert.equal(cli(dir, [], ["--empty-table", "users; drop"]).run.status, 2);
 
     const cut = cli(dir, ['COPY "public"."chapters" ("id") FROM stdin;', "a"]);
     assert.equal(cut.run.status, 1);

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import {
   RUSH_MOVE_WORDS,
@@ -7,6 +6,7 @@ import {
   type RushPipelineCandidate,
   type RushStage,
 } from "@repo/hooks";
+import { useKeptView } from "@repo/hooks/kept-view";
 import { rushStageTabs } from "@repo/hooks/rush-entry";
 import { size, space } from "../theme";
 import { Chip } from "../ui/chip";
@@ -58,7 +58,10 @@ export function StageBoard({
     ...tab,
     candidates: tab.candidates.filter((candidate) => kept.has(candidate.id)),
   }));
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useKeptView<string | null>(
+    "recruitment:stage",
+    null,
+  );
   // The first chip until another is picked, and again if the picked one
   // leaves (an officer hid its stage while it was open).
   const tab = tabs.find((t) => t.id === picked) ?? tabs[0] ?? null;
@@ -67,6 +70,7 @@ export function StageBoard({
     ? (candidate: RushPipelineCandidate): MenuEntry[] =>
         rushMoveTargets(candidate, movable).map((stage) => ({
           label: `${RUSH_MOVE_WORDS.moveTo} ${stage.label}`,
+          track: "stage-board: move to",
           icon: "goTo",
           onSelect: () => onMove(candidate, [stage]),
         }))

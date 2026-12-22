@@ -9,7 +9,6 @@ import {
   type SchoolLinkDecision,
 } from "@repo/validation";
 import {
-  affiliationErrorCopy,
   useChapterAffiliations,
   useDecideChapterCouncil,
   useDecideChapterSchool,
@@ -18,7 +17,9 @@ import {
   type ChapterAffiliations,
   type ChapterCouncilRow,
 } from "./use-council-chapters";
+import { useAffiliationStepRunner } from "./council-chapter-steps";
 import { useMyPermissions } from "./use-user";
+import type { Tell } from "./use-failure-line";
 
 /**
  * A chapter's School and council (#5974, #7712; `school-layer.md` § 2.4) in
@@ -115,9 +116,9 @@ export function affiliationAskingWords(asking: AffiliationAsking): {
 
 /**
  * The page's read, its access and its steps. `say` hears a failed step's
- * words (the screen's toast). One step runs at a time per row (`busyId`).
+ * words (the screen's toast). One step runs at a time per row (`isBusy`).
  */
-export function useSchoolAndCouncil(say: (line: string) => void) {
+export function useSchoolAndCouncil(say: Tell) {
   const granted = useMyPermissions().data?.permissions as string[] | undefined;
   const reads = can("chapter-config:view", granted ?? []);
   const manages = can("chapter-config:manage", granted ?? []);
@@ -126,19 +127,11 @@ export function useSchoolAndCouncil(say: (line: string) => void) {
   const decideSchool = useDecideChapterSchool();
   const requestCouncil = useRequestCouncil();
   const decideCouncil = useDecideChapterCouncil();
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const runner = useAffiliationStepRunner(say);
+  const { isBusy } = runner;
   const [asking, setAsking] = useState<AffiliationAsking | null>(null);
-
-  async function run(key: string, step: () => Promise<unknown>) {
-    setBusyId(key);
-    try {
-      await step();
-    } catch (error) {
-      say(affiliationErrorCopy(error, COPY.actionFailed));
-    } finally {
-      setBusyId(null);
-    }
-  }
+  const run = (key: string, step: () => Promise<unknown>) =>
+    runner.run(key, step, COPY.actionFailed);
 
   const school = (linkId: string, status: SchoolLinkDecision) =>
     run(linkId, () => decideSchool.mutateAsync({ linkId, status }));
@@ -152,7 +145,8 @@ export function useSchoolAndCouncil(say: (line: string) => void) {
     manages,
     query,
     lists: schoolAndCouncilLists(query.data),
-    busyId,
+    /** Whether the step keyed by this link (or `link-school`) is on its way. */
+    isBusy,
     asking,
     ask: setAsking,
     /** Runs the step asked, once confirmed. */
@@ -174,6 +168,6 @@ export function useSchoolAndCouncil(say: (line: string) => void) {
       void council(linkId, status),
     /** Whether a council row's step is on its way. */
     councilBusy: (row: ChapterCouncilRow) =>
-      busyId === row.council.id || (row.link != null && busyId === row.link.id),
+      isBusy(row.council.id) || (row.link != null && isBusy(row.link.id)),
   };
 }

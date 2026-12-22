@@ -28,7 +28,7 @@ vi.mock("@/frapp/face-paint", () => ({
 }));
 vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  toast,
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
 const shareNamedFile = vi.hoisted(() => vi.fn(async () => true));
 vi.mock("@/lib/more/document-file", () => ({ shareNamedFile }));
@@ -69,8 +69,6 @@ vi.mock("@repo/hooks", async () => {
       setName: vi.fn(),
       categoryId: "none",
       setCategoryId: vi.fn(),
-      isPrivate: false,
-      setPrivate: vi.fn(),
       problem: null,
       unmet: null,
       sending: false,
@@ -121,7 +119,7 @@ describe("the phone's Chapter › Chat", () => {
     state.categories = [];
     state.reportsAsked = [];
     state.permissionsLoaded = true;
-    state.setModule.mockResolvedValue(true);
+    state.setModule.mockResolvedValue(null);
     state.resolve.mockResolvedValue({});
   });
   afterEach(() => {
@@ -194,13 +192,15 @@ describe("the phone's Chapter › Chat", () => {
   });
 
   it("turns Polls off at once and says only a failure", async () => {
-    state.setModule.mockResolvedValue(false);
+    state.setModule.mockResolvedValue(new TypeError("Network request failed"));
     await draw(<ChapterChatScreen tab="polls" />);
     await act(async () => switchNamed("Polls").props.onValueChange(false));
     expect(state.setModule).toHaveBeenCalledWith(false);
-    expect(toast).toHaveBeenCalledWith({
-      line: "Couldn't turn Polls off. Try again in a moment.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Couldn't turn Polls off. No connection.",
+      }),
+    );
   });
 
   it("opens one permission's Who can as its own screen", async () => {
@@ -372,9 +372,11 @@ describe("the phone's Chapter › Chat", () => {
       );
       await press("Remove message");
       expect(state.remove).toHaveBeenCalled();
-      expect(toast).toHaveBeenCalledWith({
-        line: "This message was already removed. The report is marked actioned.",
-      });
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "This message was already removed. The report is marked actioned.",
+        }),
+      );
     });
 
     it("offers Mark actioned, not Remove, once the message is gone", async () => {
@@ -411,7 +413,9 @@ describe("the phone's Chapter › Chat", () => {
       await act(async () => button.props.onPress());
       expect(state.resolve).toHaveBeenCalledTimes(1);
       await act(async () => finish({}));
-      expect(toast).toHaveBeenCalledWith({ line: "Report marked reviewed." });
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({ line: "Report marked reviewed." }),
+      );
     });
 
     it("says a role without the queue can't review it, and asks nothing", async () => {

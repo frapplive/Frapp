@@ -20,8 +20,7 @@ export const CHANNEL_PHOTOS_PAGE = 60;
 
 /**
  * Photos' words, the same on web and the phone (`spec/behavior/photos.md`
- * § Screens; rulebook § 6, "the same moment has the same words on both
- * apps").
+ * § Screens).
  */
 export const PHOTOS_COPY = {
   title: "Photos",
@@ -46,6 +45,14 @@ export const PHOTOS_COPY = {
   saveAll: "Save all photos",
   /** The web viewer's Download, beside its close: icon only, this its name. */
   download: "Download",
+  /**
+   * One photo to the clipboard, as a picture (#8634): a chat photo's menu,
+   * an album photo's, and every photo viewer. Paul's words for it.
+   */
+  copyImage: "Copy Image",
+  copyingImage: "Copying the image…",
+  imageCopied: "Image copied",
+  copyImageFailed: "Couldn't copy the image.",
   emptyChapter: "No albums yet",
   emptyAlbum: "No photos yet",
   loadFailed: "Couldn't load Photos",

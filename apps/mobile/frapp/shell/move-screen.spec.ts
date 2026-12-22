@@ -23,6 +23,14 @@ describe("moveScreenFor on the phone (#7604)", () => {
     expect(screen).not.toMatch(/jane|5f0c/);
   });
 
+  it("leaves out a parameter no route has, whose name a link could make anything", () => {
+    const { screen } = moveScreenFor(route("settings-page"), "/settings-page", {
+      page: "members",
+      "jane-doe": "1",
+    });
+    expect(screen).toBe("settings-page/page");
+  });
+
   it("re-arms on another conversation in the same route", () => {
     expect(moveScreenFor(route("channel"), "/channel", { channel: "a" }).of).not.toBe(
       moveScreenFor(route("channel"), "/channel", { channel: "b" }).of,

@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { EVENT_FORM_LABELS } from "@repo/chat-core/event-form";
 import { useEventHeadEdit } from "./event-head-edit";
 import { createHookWrapper } from "./test-utils";
 
@@ -84,7 +85,34 @@ describe("useEventHeadEdit and Change which events? (review, 2026-12-16)", () =>
     act(() => view.result.current.answer("series"));
     await expect(saved!).resolves.toBe(false);
     await waitFor(() =>
-      expect(view.result.current.problem?.field).toBe("where"),
+      expect(view.result.current.failure).toEqual(expect.any(String)),
     );
+  });
+
+  it("blames the times only for an edit the server refused, never for a fault on the way (#8544)", async () => {
+    const move = (status: number) => {
+      const patch = vi.fn().mockResolvedValue({
+        error: { statusCode: status },
+        response: { ok: false, status },
+      });
+      return setup(patch).view;
+    };
+    for (const [status, words] of [
+      [500, EVENT_FORM_LABELS.notSaved],
+      [400, EVENT_FORM_LABELS.cantSave],
+    ] as const) {
+      const view = move(status);
+      await waitFor(() => expect(view.result.current.ready).toBe(true));
+      act(() => {
+        void view.result.current.save("when", (draft) => ({
+          ...draft,
+          endTime: "23:30",
+        }));
+      });
+      await waitFor(() => expect(view.result.current.asking).not.toBeNull());
+      act(() => view.result.current.answer("instance"));
+      await waitFor(() => expect(view.result.current.failure).toBe(words));
+      view.unmount();
+    }
   });
 });

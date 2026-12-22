@@ -1,16 +1,14 @@
-# Behavior Specification: Frapp
+# Behavior rules
 
-This folder defines the rules, invariants, edge cases, and error behavior the system is **intended** to uphold.
+This folder holds the rules the system must keep, one file per topic, and this page holds the ones that cross topics. The code and its tests are the record of the rest. The old text is in Git history at `c731e38`.
 
 When shipped code disagrees with a file here, [`AGENTS.md` § Spec vs code](../../AGENTS.md#spec-vs-code) says what to do.
-
-Each topic lives in its own file. Cross-cutting concerns (visual themeing, error shape, security invariants) live in this README.
 
 ## Behavior, not layout
 
 A line here says what a member can do and what must hold: who may act, what gets saved, what each state means, what happens next. How a screen draws it does not belong here. That means no sheet or form, no size, no file that draws it, and no "on the phone it opens X". The look comes from the picked boards ([`../ui/reference/MANIFEST.md`](../ui/reference/MANIFEST.md)) and the `ui-development` skill (Paul, 2026-12-14: rules that pin today's screen go stale and box the next agent in).
 
-Many older lines here still describe the legacy app's screens, often with the history of how they changed. Until each topic is rewritten, read such a line for its intent (what the member needs) and nothing more, as [`../ui/README.md` § Precedence](../ui/README.md#precedence) says. When you touch a topic, rewrite the layout lines you meet as intent, and drop superseded history: git and the issue keep it. Keep the current rule and the date it was picked.
+The pages for rush, IFC recruitment, AI, permissions, billing, data retention, legal, campus spaces and council types haven't been shortened to this rule yet. Read a line there that describes a screen for what the member needs, and nothing more.
 
 ## Topics
 
@@ -24,14 +22,14 @@ the targets resolve — so add the row in the same change that adds the topic fi
 | RBAC, roles, presidency transfer                     | [`rbac.md`](rbac.md)                       |
 | Backwork (academic library)                          | [`backwork.md`](backwork.md)               |
 | Rush / recruitment / intake                          | [`rush.md`](rush.md)                       |
-| IFC recruitment (proposed)                           | [`ifc-recruitment.md`](ifc-recruitment.md) |
+| IFC recruitment (approved; being built)              | [`ifc-recruitment.md`](ifc-recruitment.md) |
 | Points ledger — security, audit, atomicity           | [`points.md`](points.md)                   |
 | Chapter billing (Stripe), grace periods, dues        | [`billing.md`](billing.md)                 |
 | Chat (channels, DMs, messages, slash commands)       | [`chat/`](chat/README.md)                  |
 | Notifications and chat push                          | [`notifications.md`](notifications.md)     |
 | Study sessions and geofences                         | [`study-sessions.md`](study-sessions.md)   |
 | Events, attendance, recurring events, calendar       | [`events.md`](events.md)                   |
-| Onboarding wizard + invites + walkthrough            | [`onboarding.md`](onboarding.md)           |
+| Onboarding, invites, signed-in devices               | [`onboarding.md`](onboarding.md)           |
 | Photos (chapter photo albums)                        | [`photos.md`](photos.md)                   |
 | Polls and voting                                     | [`polls.md`](polls.md)                     |
 | Predictions (API only, no screen; parked)            | [`predictions.md`](predictions.md)         |
@@ -44,6 +42,7 @@ the targets resolve — so add the row in the same change that adds the topic fi
 | Frapp links: what a task or event points at          | [`frapp-links.md`](frapp-links.md)         |
 | Chapter documents                                    | [`chapter-docs.md`](chapter-docs.md)       |
 | Semester rollover                                    | [`semester-rollover.md`](semester-rollover.md) |
+| Release rings (beta and stable)                      | [`release-rings.md`](release-rings.md)     |
 | Reports and export                                   | [`reports.md`](reports.md)                 |
 | Legal (ToS, Privacy, FERPA)                          | [`legal.md`](legal.md)                     |
 | Data retention                                       | [`data-retention.md`](data-retention.md)   |
@@ -56,120 +55,35 @@ the targets resolve — so add the row in the same change that adds the topic fi
 | Vault (encrypted private storage; parked, not built) | [`vault.md`](vault.md)                     |
 | AI features (corpus scope, citations, non-goals)     | [`ai.md`](ai.md)                           |
 | Chapter config endpoints                             | [`chapter-config.md`](chapter-config.md)   |
-| Council types: IFC, Panhellenic, NPHC, MGC (proposed) | [`council-types.md`](council-types.md)     |
-
-Each topic file is canonical **intended** behavior. Delivery (which is shipped vs. queued) is tracked in **GitHub Issues** (see [`docs/ci-cd/github-pm.md`](../../docs/ci-cd/github-pm.md)), not in this spec.
-
----
-
-## Dark Mode
-
-- **Every surface is dark-only**: the dark palette is the only one any of them ships, and none offers a theme control, so "support" here does not mean a choice exists. The landing site was the one exception and stopped being one at its token cutover ([#2366](https://github.com/pdcarlson/Frapp/issues/2366)) — see the bullet below.
-- Palette, typeface, and dark-first Signet tokens live in [`spec/ui/brand-identity.md`](../ui/brand-identity.md) and [`spec/ui/design-system/`](../ui/design-system/README.md) — do not duplicate values here. Both web surfaces ship Signet dark-only and neither has a theme control: the web dashboard since the #920 shell slice, the landing site since its token cutover ([#2366](https://github.com/pdcarlson/Frapp/issues/2366)). `signet.css` has a single `:root` and no light palette, so "dark-first" is the whole appearance rather than a default — the landing's old light bone palette went with the legacy tokens.
-
----
+| Council types: IFC, Panhellenic, NPHC, MGC (partly built) | [`council-types.md`](council-types.md)     |
 
 ## Error Handling Standards
-
-All API errors share one body, specified in [`architecture/README.md` § Error responses](../architecture/README.md#error-responses): `statusCode`, `error`, `message` and `requestId`, plus `code` when the refusal has one.
-
-- Internal errors (500) never expose database details or stack traces. The `requestId` enables support to locate the full error in logs.
-- Error logging is per status class, not uniform. A 5xx is logged as one flat JSON
-  object by `apps/api/src/interface/filters/all-exceptions.filter.ts`. A 401, 403 or
-  429 instead produces a `security_event` record, whose shape is built and owned by
-  `apps/api/src/infrastructure/observability/security-events.ts`. Other 4xx produce no
-  error record at all — only the per-request log, which is a third record, owned by
-  [`observability.md`](observability.md#structured-logging) § Structured Logging.
-- Validation errors (400) return the full list of field-level issues from the validation pipe.
-- Rate limit errors (429) include a `Retry-After` header.
-
----
+- A 500 never shows database details or a stack trace. It carries a `requestId` that finds the full error in the logs.
 
 ## Security Invariants
-
-- All API endpoints require authentication, except the health routes (`/health` and `/health/ready`), webhooks, the Discord
-  OAuth callback (`GET /v1/discord/connect/callback`), whose capability is its single-use `state`, and the mobile
-  minimum-version check (`GET /v1/client-policy`), which the app asks before anyone signs in and which returns only a store
-  link and whether the caller's own build is still served ([`../ui/mobile/patterns.md`](../ui/mobile/patterns.md) § Minimum version),
-  and the team's Dev log route (`POST /v1/integrations/dev-log`), whose caller is a workflow holding a token that can post
-  into one configured channel and nothing else ([`chat/integrations.md`](chat/integrations.md#the-teams-dev-log-channel)).
-- All data access is scoped by `chapter_id`. No cross-chapter data access is possible through any endpoint.
-- Webhook endpoints (Stripe) verify signatures before processing. Invalid signatures return 401 and are logged as security events.
-- File uploads are checked for allowed MIME types and extensions via `@repo/validation` before a signed URL is issued; storage buckets enforce the same MIME list and a size cap on the upload itself. Kinds: [`content-validation.md` § 1](../../docs/security/content-validation.md#1-allowed-content-types); the member-upload cap: [§ 3](../../docs/security/content-validation.md#3-size); per-bucket limits: [`spec/architecture/README.md` § 7](../architecture/README.md#7-storage-supabase-storage).
-- Rate limiting is applied per user per endpoint to prevent abuse. Default: 100 requests/minute for read endpoints, 30 requests/minute for write endpoints. Every handler holds its own counter per caller, so these are per-endpoint ceilings rather than one shared pool. A caller without a verified sign-in is counted by network address (an IPv6 address by its /64). Requests that send a sign-in token that does not verify also share one ceiling per address across every endpoint, 200 a minute, because each makes the API check the token with Supabase Auth; members whose sign-in verifies, calls that send no token, and tokens the API cannot check while it cannot read the project's signing keys never count against it. When a request over any of these limits carries a token the API found invalid (expired, malformed, a bad signature), it is answered `401`, the same answer the sign-in check gives, so the app refreshes or signs out as it would anyway; every other refusal is a `429` ([`architecture/README.md` § Security Note](../architecture/README.md#security-note-2024-03-26)). Selected routes carry stricter static limits (table below); the limits are **not** chapter-configurable — no product surface exposes them. Exception: `POST /v1/webhooks/stripe` is exempt from rate limiting — Stripe delivers bursts from a small shared IP pool and the route is unauthenticated, so IP-keyed throttling would 429 real billing events; signature verification (invalid → 401) is the abuse control on that route. So is `GET /v1/calendar-feed/feed.ics`, for the same shared-pool reason (Google's and Apple's calendar servers fetch every subscription): its control is the link's 256-bit token, a limit on failed lookups per address, and each link's calendar is rendered at most once every five minutes ([`events.md` § Calendar subscription](events.md#calendar-subscription)).
+- Every endpoint needs a sign-in. A new public one is a deliberate addition, and its token, signature or limit is its credential.
+- All data access is scoped by `chapter_id`. No endpoint reaches another chapter's data.
+- The Stripe webhook has no rate limit, because Stripe sends bursts from a few shared addresses and a 429 would drop billing events. Its signature is the control.
+- The calendar feed has no ordinary limit either, because calendar services share addresses the same way. Its token is the control, and only lookups that find no link are limited.
+- A request over a limit that carries an invalid sign-in token gets a 401 and not a 429, so the app refreshes or signs out as it would anyway.
+- Rate limits are not a chapter setting.
 
 ### Per-route rate limits
-
-Routes whose cost or blast radius is not proportional to the request. Everything not listed sits on the 100/30 default.
-
-| Route | Limit | Why |
-| --- | --- | --- |
-| `POST /v1/reports/attendance`, `/points`, `/roster`, `/service` | 5/min | Full-chapter aggregation plus export rendering. |
-| `POST /v1/invites/batch` | 5/min | Mints `count` invite tokens in one call. |
-| `POST /v1/members/give-role` | 5/min | Saves up to 100 members' roles in one call ([`rbac.md` § Rank](rbac.md#rank)). |
-| `POST /v1/invites/email` | 5/min | Mints a token and sends an email per address in one call. The daily ceilings below bound the total. |
-| `POST /v1/invites/redeem` | 10/min | Token-guessing surface. |
-| `POST /v1/events/:id/agenda-suggestions/refresh` | 5/min | One model call per request ([`events.md` § Suggested agenda items](events.md#suggested-agenda-items)). |
-| `POST /v1/events/:id/agenda-suggestions/:suggestionId/add`, `/dismiss` | 10/min | Add writes the event's agenda, as `PATCH /v1/events/:id` does. |
-| `POST /v1/invites/preview` | 10/min | Token-guessing surface, the same as redeem. |
-| `POST /v1/invites/details` | 120/min | Needs no account, so it counts per address. Higher than the default, not lower: a whole pledge class opens the chapter link at once on one campus network, and the token, not the rate, keeps a guess from finding anything ([`onboarding.md`](onboarding.md)). |
-| `POST /v1/invites/funnel` | 120/min | The invite card's funnel steps (#5663). Needs no account, so it counts per address, generously for the same campus-network reason as details; its own counter, so a visitor's steps never use up the card's reads ([`observability.md` § Invite Card Funnel](observability.md#invite-card-funnel)). |
-| `POST /v1/rush/bid-confirmations/preview`, `POST /v1/rush/bid-confirmations/confirm`, `POST /v1/rush/bid-confirmations/disown` | 120/min each | The PNM's one-tap bid confirmation (#5973). Needs no account, so it counts per address, generously for the same campus-network reason as invite details; the 256-bit token keeps a guess from finding anything ([`rush.md` § Bids](rush.md#bids)). |
-| `POST /v1/bids/preview`, `POST /v1/bids/decline` | 120/min each | A prospect's own bid link (#6561). Needs no account, so it counts per address, as the bid confirmation does; the 256-bit token keeps a guess from finding anything ([`ifc-recruitment.md` § Bids](ifc-recruitment.md#bids)). |
-| `POST /v1/bids/accept` | 10/min | A prospect's yes (#6561): signed in, and it joins a chapter, so it takes the redeem's limit. |
-| `POST /v1/waitlist` | 10/hour | The marketing site's chapter waitlist (#7520). Needs no account, so it counts per address; each new address is sent a mail, so the window is an hour, to keep a script from mailing strangers through it. Joining again sends nothing. |
-| `POST /v1/waitlist/details` | 5/min | Adds the school and organization to a sign-up; the token the join answered is the credential. |
-| `POST /v1/invites/ask-for-new-link` | 3/hour | Each call pushes a notification to the person who sent the invite, who never asked to hear from the caller. A real visitor asks once. |
-| `POST /v1/integrations/dev-log` | 10/min | Token-guessing surface, and each call writes a message into a channel. Counted per caller IP: its bearer token is not a member's ([`chat/integrations.md`](chat/integrations.md#the-teams-dev-log-channel)). |
-| `POST /v1/events`, `PATCH /v1/events/:id` | 10/min | Each one pushes a notification to every member of the chapter. |
-| `PUT /v1/events/:eventId/attendance/marks/:userId` | 240/min | Higher than the default, not lower: an organizer taking attendance taps once per person down the list, and a 50-person meeting marked at a tap a second would stop at the thirty-first name on the default 30. Each tap is one small write for one member ([`events.md` § Take attendance](events.md#take-attendance)). |
-| `POST /v1/chat/reports` | 10/min | Each new report notifies every officer who reviews reports. A member reporting a run of messages files ten a minute. |
-| `POST /v1/channels/group-dm` | 10/min | Each call makes a new conversation in every listed member's list. `POST /v1/channels/dm` keeps the default: it is get-or-create, and how a member reopens a DM. |
-| `POST /v1/ai/ask` | 10/min | Each question is a search and up to three model calls, held open as a stream, plus the request planning call for a member Frapp can act for ([`ai.md` § One conversation](ai.md#one-conversation)). The member's and the chapter's spend caps ([`ai.md`](ai.md#pricing)) bound the cost; this bounds the burst. |
-| `POST /v1/ai/ask/dictation` | 10/min | Each call tidies the words dictated into Ask with one model call ([`ai.md` § Frapp Intelligence](ai.md#frapp-intelligence)). The same spend caps bound the cost; this bounds the burst, at the same ceiling as the question it becomes. |
-| `POST /v1/backwork/drafts/:id/fill` | 10/min | Each fill reads one stored file of up to 25 MB and makes one model call ([`backwork.md` § AI Fill](backwork.md#ai-fill)). The spend caps bound the model cost; this bounds the reads. It matches `POST /v1/backwork/upload-url`, so the review table's fill keeps pace with a bulk upload. |
-| `POST /v1/ai/chat-hints` | 20/hour | Each call may read the member's own message with one small model call ([`ai.md` § Hints on your own message](ai.md#hints-on-your-own-message)). Clients ask only for a message the shared gate passed, so a member planning in chat stays under it; past it a hint is simply not shown. |
-| `POST /v1/ai/catch-up` | 10/min | Each summary reads up to 300 messages and makes one model call ([`ai.md` § Catch me up](ai.md#catch-me-up)). The same spend caps bound the cost; this bounds the burst. |
-| `POST /v1/ai/act`, `POST /v1/ai/act/event-audience` | 10/min | Asking Frapp to do something ([`ai.md`](ai.md#asking-frapp-to-do-something)): each request is one or two model calls and a roster read. A request sent here by an app build from before the conversation replaces the member's waiting proposal; an event pick made in the conversation (`keep_earlier`) leaves the others waiting. Confirm is the suggestion accept route, on the default. |
-| The signed-upload-URL routes — `POST /v1/documents/upload-url`, `/v1/documents/upload-urls` (up to 25 files a call, #2242), `/v1/documents/:id/version-upload-url` (a new version, #6055), `/v1/backwork/upload-url`, `/v1/channels/:id/upload-url`, `/v1/chapters/current/logo-url`, `/v1/service-entries/proof-upload-url`, `/v1/tasks/photo-upload-url`, `/v1/users/me/avatar-url` | 10/min | Mints signed object-storage URLs. The rule is per-mechanism rather than per-module, but it is a convention applied by hand at each handler — nothing inherits it, and `POST /v1/discord-imports/:id/upload-urls` currently mints signed URLs on the default ([#1709](https://github.com/pdcarlson/Frapp/issues/1709)). |
-| `POST /v1/documents/move` | 10/min | Moves up to 200 files a call (#5563), each one a row write and, for a folder the chapter doesn't have yet, a new folder. |
-| `POST /v1/documents/batch` | 10/min | Files up to 25 documents a call for a folder import (#2242), which gathers its filings for a few seconds per call, so up to 250 a minute, where the single confirm route's default write bucket would allow 30. |
-| `GET /v1/search` | 20/min | One full-text scan per search source, per call, and the message source runs one per 100 channels the caller can read ([`search.md`](search.md#global-search)). A message filter with no text is one call for every readable channel, each channel read through an index up to the limit ([`search.md`](search.md#message-filters)). |
-
-`POST /v1/points/adjust` is deliberately absent: its abuse control is the adjustments-per-hour anti-fraud rule in the points service, not the throttler. [`points.md`](points.md) § Anti-Fraud owns the limit and its scoping. `POST /v1/channels/:id/messages` also fans out push notifications but keeps the 30/min default — it is the chat send path, and a lower ceiling would degrade normal use.
-
-- Passwords are never stored by Frapp. Authentication is delegated entirely to Supabase Auth.
-- All secrets (Supabase keys, Stripe keys) are injected via environment variables. Never committed to version control. Never logged.
+- Routes a person uses with no account, such as an invite card or a bid link, have a limit above the default, because a whole pledge class opens the link at once on one campus network. The token stops guessing, not the rate. The waitlist is the exception and is far below it, because each new address is sent an email.
+- Marking attendance is above the default, because an organizer taps once per person down a list.
+- `POST /v1/points/adjust` has no entry on purpose. Its limit is the adjustments per hour in the points service.
+- Sending a chat message keeps the default although it sends pushes, because a lower one would get in the way of normal use. So does opening a DM, because that is also how a member reopens one.
+- A route that mints signed upload links gets the stricter limit by hand, since nothing passes it on. The Discord import's route doesn't have it yet (#1709).
 
 ### Daily limits
-
-Writes that reach people outside the chapter also have a rolling 24-hour ceiling, counted from the rows the database keeps, so it holds across API replicas and restarts where the per-minute throttle is per process. The database counts and writes in one step, one request per chapter, sender or starting account at a time, so requests sent together can't pass a ceiling between them. The numbers are product choices in `apps/api/src/domain/constants/daily-send-limits.ts`, set so normal use never meets them. Each refusal is `429` with a code and a sentence the apps show as written, saying how many are left and how long to wait.
-
-| What | Ceiling | Refusal code |
-| --- | --- | --- |
-| Emailed invites (`POST /v1/invites/email`), per chapter | 300 in any 24 hours | `invite.email_daily_limit` |
-| Emailed invites, per sender across every chapter | 300 in any 24 hours | `invite.email_daily_limit` |
-| Chapters and councils started (`POST /v1/chapters/onboard`, `POST /v1/councils` since #5933), per account, counted together | 3 in any 24 hours | `chapter.start_daily_limit` |
-
-- A new president inviting a whole 150-member chapter on day one sends 150 emails, and resends to mistyped or bounced addresses stay inside 300. A chapter at its ceiling can still share a join link, which sends no email, and the refusal says so.
-- Every emailed invite whose email was handed to the provider counts, revoked, replaced, used or not, because the email went out. One whose send failed stops counting once the batch finishes (its join link still works, shared by hand), so re-sending to the addresses that failed costs only what goes out. Share-link invites never count. A batch that would pass a ceiling is refused whole, before any token is made or email sent.
-- Starting a chapter keeps the default write throttle (30 a minute) and no tighter one, so a president who fixes the wizard's errors and resubmits isn't held up by the tries that were refused; only chapters actually made count.
-- There is no tighter ceiling for a chapter of one member: a real chapter is one on its first day too, so any ceiling that lets that president invite everyone is no tighter than these. The per-sender ceiling, which counts across chapters, and the chapters-started ceiling are what bound an account that starts chapters only to send email.
-- The chapter's starter is the account onboarding stamps as `legal_accepted_by`; a deleted chapter no longer counts.
+- The emailed invite limit is set so a new president can invite a chapter of 150 on the first day and send again to the addresses that bounced.
+- There is no lower limit for a chapter with one member, because a real chapter has one on its first day.
+- Every invite whose email went out counts, revoked or used, because the email was sent.
+- A batch that would pass the limit is refused whole, before any token or email.
+- The database counts and writes in one step, because two requests at once could otherwise both pass.
 
 ### School-email codes
-
-The one-time code that proves a school address (#5929, [`school-layer.md`](../architecture/school-layer.md) § 2.2) has its own ceilings, per mailbox, per IP and per account, over a rolling hour. The database counts and writes under a lock on each (`start_school_email_verification`), so they hold across API replicas, and the numbers live in `@repo/validation`'s `school-verification.ts`, which the API passes to it. The IP is stored as an unkeyed hash (an IPv6 address reduced to its `/64`, matching the general throttler), which keeps the raw address out of the table but isn't anonymous: anyone with the table could work an IPv4 address back out. Code rows older than a day are deleted when the next code is asked for, by anyone; nothing deletes them on a schedule.
-
-| What | Ceiling | Refusal |
-| --- | --- | --- |
-| Codes to one mailbox, from any account (a `+tag` counts as the same mailbox) | 5 an hour | `429 school.code.rate_limited` |
-| Codes from one IP (an IPv6 address by its `/64`), across accounts and addresses | 20 an hour (a campus network behind one IPv4 address or one `/64` shares a count) | `429 school.code.rate_limited` |
-| Codes one account asks for, across addresses and schools | 10 an hour | `429 school.code.rate_limited` |
-| Another code from the same account to the same school | one a minute | `429 school.code.cooldown` |
-| Wrong tries on one code | 5, then the code stops working | `429 school.code.too_many_attempts` |
-
-- A code works for 10 minutes and once. Only the account's newest code at a school is checked; a match closes the rest. A code whose email didn't go out is deleted, so it counts toward no ceiling and the code already sent keeps working.
-- Only a plain `local@domain` address gets a code (`400 school.email.invalid` otherwise), and its domain is read after its last `@`, so a quoted local part can't name one domain to the check and another to the mail server.
-- The three hourly ceilings answer with one sentence and one code, so a refusal doesn't say whose ceiling it was. Each says how long to wait.
-- Only an address on one of the school's verified domains is sent a code, and the domain is checked again when the code is typed. A mailbox another account already verified at the school (however a `+tag` spells it) is refused only after its code matches, so only the address's holder learns it is taken.
+- The three hourly limits give the same sentence and code, so a refusal doesn't say whose limit was reached.
+- A mailbox already verified by another account is refused only after its code matches, so only the person who holds the mailbox learns it is taken.
+- The domain is read after the last `@`, so a quoted address can't show one domain to the check and another to the mail server.
+- The stored IP hash has no key, so it is not anonymous. Never describe it as that.

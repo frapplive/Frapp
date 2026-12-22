@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { color, eventTypeColor, radius, size, space, text } from "../theme";
 import { emojiText } from "./emoji";
+import { pressTag } from "./press-name";
 import { useAccent } from "./provider";
 import { Symbol } from "./symbol";
 import { touchReach } from "./touch";
@@ -17,6 +18,12 @@ const REMOVE_REACH = touchReach(size.icon, { width: size.icon });
 
 type ChipProps = {
   label: string;
+  /**
+   * The name its presses are recorded under (#8313). A chip's words are
+   * often a member's name or a filter's value, so they never are: an
+   * unnamed chip is recorded unnamed.
+   */
+  track?: string;
   /** `on` is the chapter's colour: selected, or on. `ok` is the rare boxed state. */
   tone?: ChipTone;
   /** A dot in a type's colour (`EventDot`), a small face, a symbol. */
@@ -54,10 +61,11 @@ type ChipProps = {
  * - a **picked** chip is a value someone chose and can take away (a person
  *   on a task, a filter that is on) and is a pill with an X.
  *
- * Status is a symbol, never a chip (principle 7).
+ * Status is a symbol, never a chip.
  */
 export function Chip({
   label,
+  track,
   tone = "plain",
   lead,
   onPress,
@@ -118,6 +126,7 @@ export function Chip({
   if (onPress && !onRemove) {
     return (
       <Pressable
+        {...pressTag(track)}
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityState={{ selected: pressed }}
@@ -138,6 +147,7 @@ export function Chip({
       {words}
       {onRemove ? (
         <Pressable
+          {...pressTag(track ? `${track}: remove` : "Remove chip")}
           accessibilityRole="button"
           accessibilityLabel={removeLabel}
           hitSlop={REMOVE_REACH}

@@ -142,6 +142,16 @@ export function newestReleaseNote(source) {
   return { date: date[1], lines };
 }
 
+/** A test, a tool's config or a doc: no build holds it, whichever directory it sits in. */
+export function neverShipped(file) {
+  return (
+    /(^|\/)(test|tests|__tests__|e2e|__mocks__)\//.test(file) ||
+    /\.(spec|test)\.[cm]?[jt]sx?$/.test(file) ||
+    TOOL_CONFIG.test(file) ||
+    file.endsWith(".md")
+  );
+}
+
 /** Changed files a member could notice: shipped code, not its tests, tooling or notes. */
 export function memberFacingChanges(files) {
   return files.filter(
@@ -150,10 +160,7 @@ export function memberFacingChanges(files) {
       !TOOLING_PACKAGES.some((dir) => file.startsWith(dir)) &&
       file !== RELEASE_NOTES_PATH &&
       !file.startsWith("apps/mobile/store/") &&
-      !/(^|\/)(test|tests|__tests__|e2e|__mocks__)\//.test(file) &&
-      !/\.(spec|test)\.[cm]?[jt]sx?$/.test(file) &&
-      !TOOL_CONFIG.test(file) &&
-      !file.endsWith(".md"),
+      !neverShipped(file),
   );
 }
 

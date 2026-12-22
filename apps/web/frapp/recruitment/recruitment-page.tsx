@@ -37,13 +37,19 @@ import {
   type RushListSort,
 } from "@repo/hooks/rush-list";
 import { useListLayout } from "@repo/hooks/list-layout";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { matchesWordStarts } from "@repo/hooks/fuzzy-match";
+import { useKeptView } from "@repo/hooks/kept-view";
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import type { RushSignupCode } from "@repo/hooks/rush-signups";
 import { WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { useChapterModules, usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
+import {
+  useCameBack,
+  useRecordBack,
+  useSettleHere,
+} from "../shell/place-address";
 import { useWindowForm } from "../shell/use-window-form";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
@@ -52,7 +58,7 @@ import { LinkButton } from "../ui/section-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { Board } from "./board";
 import { CodeCard } from "./code-card";
 import { AddProspectDialog, ClosedReasonDialog } from "./dialogs";
@@ -90,8 +96,8 @@ const VIEWS = [
  * Filters (3G1b, #7472) are the header's one Filter button: Owner, Tag,
  * Follow-up, and Stage on the List (`@repo/hooks/rush-filter-rows`, which
  * the phone's 3G7 reads too), with the ones that are on as removable chips
- * under the header (rulebook § 2 and "Filtering a list"). R14Board draws
- * them as a chip row and R14List the stages as tabs; the rulebook keeps
+ * under the header. R14Board draws
+ * them as a chip row and R14List the stages as tabs; here there is
  * nothing under the header at rest. The header's "N closed" opens the List
  * on Closed (3G2, #7473). Today's Follow up view, `?view=follow-up`, opens
  * with the Follow-up filter on (#7713).
@@ -132,26 +138,43 @@ export function RecruitmentPage() {
   const pipeline = useRushPipeline({ enabled: access.view && moduleOn });
   const hold = usePaidWriteHold();
   const [layout, setLayout] = useListLayout("rush");
-  const [look, setLook] = useState<"summary" | "signups" | null>(null);
+  // A link's ask wins over how the page was left.
+  const cameBack = useCameBack();
+  const followUp =
+    !cameBack && params.get(VIEW_PARAM) === RUSH_FOLLOW_UP_VIEW
+      ? { ...RUSH_NO_FILTERS, followUp: true }
+      : undefined;
+  const [look, setLook] = useKeptView<"summary" | "signups" | null>(
+    "recruitment:look",
+    null,
+    followUp && null,
+  );
   const view: View = look ?? (layout === "grid" ? "board" : "list");
   const [openCode, setOpenCode] = useState<RushSignupCode | null>(null);
-  const [query, setQuery] = useState("");
-  // `?view=follow-up` (today's Follow up view) turns Follow-up on, once.
-  const [picks, setPicks] = useState<RushFilterPicks>(() =>
-    params.get(VIEW_PARAM) === RUSH_FOLLOW_UP_VIEW
-      ? { ...RUSH_NO_FILTERS, followUp: true }
-      : RUSH_NO_FILTERS,
+  const [query, setQuery] = useKeptView(
+    "recruitment:search",
+    "",
+    followUp && "",
   );
-  // Held here, not in the list, so it outlives the list while a narrow
-  // window shows a prospect in its place.
-  const [listSort, setListSort] = useState<RushListSort>(
+  // `?view=follow-up` (today's Follow up view) turns Follow-up on, once.
+  const [picks, setPicks] = useKeptView<RushFilterPicks>(
+    "recruitment:filters",
+    RUSH_NO_FILTERS,
+    followUp,
+  );
+  const [listSort, setListSort] = useKeptView<RushListSort>(
+    "recruitment:sort",
     RUSH_LIST_DEFAULT_SORT,
   );
   const [adding, setAdding] = useState(false);
   const mover = useRushMoveRequest<RushStage>({
     onError: (candidate, error) =>
-      toast({
-        line: `${RUSH_MOVE_WORDS.failed(candidate.display_name)}. ${errorCopy(error)}`,
+      errorToast({
+        line: failureLine(
+          error,
+          RUSH_MOVE_WORDS.failed(candidate.display_name),
+        ),
+        track: "recruitment-page: failed",
       }),
   });
   const today = localIsoDate(new Date());
@@ -166,7 +189,12 @@ export function RecruitmentPage() {
     if (openId) replaceAddress(changes);
     else pushAddress(changes);
   };
-  const closeProspect = () => closeAddress([PROSPECT_PARAM]);
+  const prospectBack = useRecordBack({
+    to: term,
+    onBack: () => closeAddress([PROSPECT_PARAM]),
+  });
+  const closeProspect = prospectBack.onBack;
+  const settle = useSettleHere();
   const setView = (next: View) => {
     if (next === "board" || next === "list") {
       setLook(null);
@@ -302,7 +330,7 @@ export function RecruitmentPage() {
           today={today}
           onMove={mover.request}
           onClose={closeProspect}
-          back={single ? { to: term, onBack: closeProspect } : undefined}
+          back={single ? prospectBack : undefined}
         />
       ) : (
         // Fills like the prospect it stands in for, so nothing jumps when
@@ -311,7 +339,7 @@ export function RecruitmentPage() {
           <PaneHeader
             title={term}
             compact
-            back={single ? { to: term, onBack: closeProspect } : undefined}
+            back={single ? prospectBack : undefined}
             onClose={single ? undefined : closeProspect}
           />
           <PaneBody>
@@ -373,6 +401,7 @@ export function RecruitmentPage() {
   return (
     <>
       <Pane
+        onClickCapture={settle}
         // The list fills, so the row reaches the window's right edge beside
         // the code card, a fixed side pane (#7636). Beside the prospect, which
         // fills too, the two share the room until the list reaches the narrow
@@ -388,6 +417,7 @@ export function RecruitmentPage() {
             data && closed > 0
               ? {
                   label: RUSH_BOARD_WORDS.closedCount(closed),
+                  track: "recruitment-page: closed count",
                   onSelect: showClosed,
                 }
               : undefined
@@ -429,7 +459,7 @@ export function RecruitmentPage() {
           }
           onClose={page.closes ? onClose : undefined}
         />
-        <PaneBody>
+        <PaneBody keep={`recruitment:${view}`}>
           {narrows ? <ActiveFilterChips filters={filters} /> : null}
           {body ??
             (data && view === "summary" ? (
@@ -469,7 +499,10 @@ export function RecruitmentPage() {
                     // Everyone is closed: the list holds the open ones.
                     <EmptyLine
                       action={
-                        <LinkButton onClick={showClosed}>
+                        <LinkButton
+                          track="recruitment-page: see closed"
+                          onClick={showClosed}
+                        >
                           {RUSH_BOARD_WORDS.seeClosed(closed)}
                         </LinkButton>
                       }

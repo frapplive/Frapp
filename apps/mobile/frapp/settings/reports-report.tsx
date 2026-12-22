@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import {
   REPORT_PREVIEW_ROWS,
   REPORTS_PAGE_WORDS as WORDS,
@@ -17,22 +17,20 @@ import { reportPreviewHeading, type ReportKindKey } from "@repo/validation";
 import { shareCsv } from "@/lib/chat/share-csv";
 import { shareNamedFile } from "@/lib/more/document-file";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { color, space, text } from "../theme";
+import { space, size } from "../theme";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
 import { Header } from "../ui/header";
 import { MenuSheet, type MenuEntry } from "../ui/menu";
 import { Picker } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 
-function tell(line: string) {
-  toast({ line });
-}
+const tell = tellAs("reports-report: line");
 
 /**
  * One report as its own screen on the phone (3F10, #7452;
@@ -57,7 +55,7 @@ export function ReportScreen({ kind }: { kind: ReportKindKey }) {
       <View style={styles.stack}>
         <View>
           <Filters report={report} />
-          <Text style={styles.footnote}>{WORDS.holds[kind]}</Text>
+          <GroupNote>{WORDS.holds[kind]}</GroupNote>
         </View>
         <View style={styles.action}>
           <Button
@@ -106,7 +104,7 @@ function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
     const rows = report.exportRows();
     if (rows.length === 0) return;
     void shareCsv(rows, kind, WORDS.kinds[kind]).then((shared) => {
-      if (!shared) return tell(WORDS.shareFailed);
+      if (!shared) return tell(WORDS.shareFailed, "failed");
       const notice = report.exportedNotice(false);
       if (notice) tell(notice);
     });
@@ -126,10 +124,11 @@ function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
         () => sharing.current === key,
       )
         .then((shared) => {
-          if (!shared && sharing.current === key) tell(WORDS.shareFailed);
+          if (!shared && sharing.current === key)
+            tell(WORDS.shareFailed, "failed");
           else if (envelope.truncated) tell(WORDS.pdfReady(kind, envelope));
         })
-        .catch(() => tell(WORDS.shareFailed))
+        .catch(() => tell(WORDS.shareFailed, "failed"))
         .finally(() => {
           if (sharing.current === key) sharing.current = null;
         });
@@ -211,10 +210,10 @@ function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
       />
       {truncation?.truncated ? (
         <View style={styles.cut}>
-          <Chip label={WORDS.incomplete} />
-          {report.cutLine ? (
-            <Text style={styles.footnote}>{report.cutLine}</Text>
-          ) : null}
+          <View style={styles.edge}>
+            <Chip label={WORDS.incomplete} />
+          </View>
+          {report.cutLine ? <GroupNote>{report.cutLine}</GroupNote> : null}
         </View>
       ) : null}
       {body}
@@ -231,12 +230,8 @@ function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
 
 const styles = StyleSheet.create({
   stack: { gap: space[4] },
-  action: { alignItems: "flex-start" },
+  // On the edge the groups and notes start on (2026-12-19).
+  action: { alignItems: "flex-start", paddingHorizontal: size.screenInset },
   cut: { gap: space[1], alignItems: "flex-start", marginBottom: space[2] },
-  footnote: {
-    ...text("meta"),
-    color: color.textMuted,
-    paddingHorizontal: space[1],
-    marginTop: space[1],
-  },
+  edge: { paddingHorizontal: size.screenInset },
 });

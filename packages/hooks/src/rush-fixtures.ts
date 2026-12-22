@@ -121,6 +121,8 @@ export function rushCandidateFixture(
     follow_up_note: null,
     follow_up_user_id: null,
     follow_up_user_name: null,
+    possible_duplicate_id: null,
+    sign_up: null,
     ...RUSH_NO_BID,
     ...over,
   };

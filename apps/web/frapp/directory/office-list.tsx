@@ -38,7 +38,11 @@ export function OfficeList({
             count={section.rows.length}
             action={
               showAll ? (
-                <LinkButton size="meta" onClick={showAll}>
+                <LinkButton
+                  track="office-list: show all"
+                  size="meta"
+                  onClick={showAll}
+                >
                   {WORDS.showAll(section.rows.length)}
                 </LinkButton>
               ) : undefined

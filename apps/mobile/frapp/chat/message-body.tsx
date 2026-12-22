@@ -14,7 +14,6 @@ import {
 } from "react-native";
 import Markdown, { defaultUrlTransform, type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
-import { isOpenableHref } from "@repo/chat-core/links";
 import {
   MESSAGE_EMOJI_ELEMENT,
   MESSAGE_RENDER_ELEMENTS,
@@ -32,7 +31,11 @@ import {
   type HastNode,
 } from "@repo/chat-core/markdown";
 import type { TypeRoleName } from "@repo/theme/tokens";
-import { MESSAGE_WORDS, recordMentionToken } from "@repo/validation";
+import {
+  isOpenableHref,
+  MESSAGE_WORDS,
+  recordMentionToken,
+} from "@repo/validation";
 import { color, font, italicFont, monoFont, text } from "../theme";
 import { Emoji } from "../ui/emoji";
 import { useAccent } from "../ui/provider";
@@ -333,8 +336,8 @@ function Mention({ node, children }: { node?: unknown; children?: ReactNode }) {
       style={{
         fontFamily: italic ? italicFont.bold : bold ? font.bold : font.semibold,
         color: typeof tint === "string" ? tint : accent.text,
-        // On the viewer's own bubble it paints an opaque pair of its own
-        // (§11 § Bubbles), never the accent's text on the accent.
+        // On the viewer's own bubble it paints an opaque pair of its own,
+        // never the accent's text on the accent.
         ...(onAccent ? { backgroundColor: color.raised } : null),
       }}
     >
@@ -509,6 +512,6 @@ const styles = StyleSheet.create({
   // paint, where a link inside code measures under AA
   // (`chat-background-contrast.spec.ts`).
   codeOpaque: { backgroundColor: color.raised },
-  // An opaque pair, never a see-through fill over the accent (§11 § Bubbles).
+  // An opaque pair, never a see-through fill over the accent.
   codeOnAccent: { backgroundColor: color.raised, color: color.text },
 });

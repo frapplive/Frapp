@@ -3,7 +3,6 @@ import { StyleSheet, Text, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import {
   INTELLIGENCE_PAGE_WORDS,
-  errorCopy,
   isSettingListed,
   settingEntryById,
   settingsPageById,
@@ -12,6 +11,7 @@ import {
   useCurrentChapter,
   useFrappAiChoice,
   useSettingsPages,
+  failureLine,
 } from "@repo/hooks";
 import { useDeleteAllAskConversations } from "@repo/hooks/use-ask-history";
 import {
@@ -24,17 +24,17 @@ import { PRIVACY_LINK } from "@/lib/more/legal";
 import { useMeetGate } from "../ask/meet-sheet";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, font, space, text } from "../theme";
+import { color, font, space } from "../theme";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Header } from "../ui/header";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
 /**
@@ -91,8 +91,8 @@ export function IntelligenceScreen() {
             choice.notNow().then(
               () => toast({ line: FRAPP_AI_COPY.turnedOff }),
               (error: unknown) =>
-                toast({
-                  line: `${FRAPP_AI_COPY.turnOffFailed}. ${errorCopy(error)}`,
+                errorToast({
+                  line: failureLine(error, FRAPP_AI_COPY.turnOffFailed),
                 }),
             )
           }
@@ -127,10 +127,16 @@ function IntelligenceRows({
     try {
       const count = await deleteAll.mutateAsync();
       setAsking(false);
-      toast({ line: INTELLIGENCE_PAGE_WORDS.deleted(count) });
-    } catch {
+      toast({
+        line: INTELLIGENCE_PAGE_WORDS.deleted(count),
+        track: "intelligence-screen: deleted",
+      });
+    } catch (error) {
       setAsking(false);
-      toast({ line: INTELLIGENCE_PAGE_WORDS.deleteFailed });
+      errorToast({
+        line: failureLine(error, INTELLIGENCE_PAGE_WORDS.deleteFailed),
+        track: "intelligence-screen: delete failed",
+      });
     }
   }
 
@@ -161,7 +167,7 @@ function IntelligenceRows({
             />
           ) : null}
         </Group>
-        <Text style={styles.footnote}>
+        <GroupNote>
           {FRAPP_AI_COPY.settingsFootnote}{" "}
           <Text
             accessibilityRole="link"
@@ -175,7 +181,7 @@ function IntelligenceRows({
             {FRAPP_AI_COPY.privacyLink}
           </Text>
           .
-        </Text>
+        </GroupNote>
       </View>
       {officer && chapterAi.data ? (
         <View>
@@ -226,12 +232,6 @@ function IntelligenceRows({
 
 const styles = StyleSheet.create({
   groups: { gap: space[4] },
-  footnote: {
-    ...text("meta"),
-    color: color.textMuted,
-    paddingHorizontal: space[1],
-    marginTop: space[1],
-  },
   link: {
     fontFamily: font.semibold,
     color: color.text,

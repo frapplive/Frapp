@@ -14,7 +14,7 @@ import {
   type PledgeClass,
 } from "@repo/hooks";
 import { usePledgeClassMentions } from "@repo/hooks/members-classes-model";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   CLASS_MENTION_COPY,
   PLEDGE_CLASS_NAME_MAX_LENGTH,
@@ -29,7 +29,7 @@ import { SectionHeader } from "../ui/section-header";
 import { AddLine } from "../ui/sortable";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { toast } from "../ui/toast";
+import { errorToast, tellAs } from "../ui/toast";
 import { BackLink, Footnote, opens, useRefuseOffline } from "./members-parts";
 
 /** This page's own words, until the phone's page says the same. */
@@ -161,7 +161,7 @@ function ClassSwitches({
     members,
     groups: groups.data,
     setMentionable: useSetGroupMentionable(),
-    say: (line) => toast({ line }),
+    say: tellAs("members-classes: line"),
   });
   return (
     <Group>
@@ -177,6 +177,7 @@ function ClassSwitches({
             trailing={
               mention ? (
                 <Switch
+                  track="members-classes: switch label"
                   label={CLASS_MENTION_COPY.switchLabel(entry.name)}
                   checked={mention.mentionable}
                   disabled={rows.mentionPending || isOffline}
@@ -210,11 +211,12 @@ function FirstClassLine({ classTerm }: { classTerm: string }) {
           onAdd={(typed) => {
             const name = typed.trim();
             if (!name || refuseOffline()) return false;
-            create
-              .mutateAsync(name)
-              .catch((error: unknown) =>
-                toast({ line: errorCopy(error, WORDS.addFailed(name)) }),
-              );
+            create.mutateAsync(name).catch((error: unknown) =>
+              errorToast({
+                line: failureLine(error, WORDS.addFailed(name)),
+                track: "members-classes: error copy",
+              }),
+            );
             return true;
           }}
         />

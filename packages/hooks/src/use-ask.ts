@@ -10,8 +10,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { codeOf, throwUnlessOk, type components } from "@repo/api-sdk";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { codeOf, throwUnlessOk } from "@repo/api-sdk";
 import type { AskConversationRead } from "./use-ask-history";
 import { askHistoryKeys } from "./use-ask-history";
 import {
@@ -20,14 +20,15 @@ import {
   askHistory,
   createAskStreamReader,
   type AskAnswer,
+  type AskAttachedShown,
   type AskEffort,
-  type AskFrom,
   askStepsOn,
   askStepsStopped,
   type AskStreamEvent,
   type AskSuggestion,
   type AskWorkStep,
 } from "@repo/validation";
+import type { AskPhotoAttached } from "./ask-attach";
 import { errorCopy } from "./error-copy";
 import type { ActResponse } from "./use-act";
 import type { AiSuggestion } from "./use-ai-suggestions";
@@ -57,36 +58,6 @@ import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
  * asked `@Frapp` from show the same thread (#4713), or, with no provider
  * above it, the screen that calls `useAsk`.
  */
-
-/** `GET /v1/ai/ask`: whether exchanges are being kept, and who may change that. */
-export type AskStatus = components["schemas"]["AskStatusDto"];
-
-const askStatusKey = (chapterId: string | null | undefined) =>
-  ["ai", "ask", "status", chapterId] as const;
-
-/**
- * What Ask needs before the first question, or `null` when the server has no
- * AI. Read again each time the panel opens (`staleTime` is short): the
- * "answers are being saved" line has to be true at the moment of asking.
- */
-export function useAskStatus(options?: { enabled?: boolean }) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  return useQuery({
-    queryKey: askStatusKey(chapterId),
-    queryFn: async ({ signal }): Promise<AskStatus | null> => {
-      const result = await client.GET("/v1/ai/ask", { signal });
-      if (isAiNotAvailable(result.error)) return null;
-      throwUnlessOk(result);
-      if (result.data === undefined) {
-        throw new Error("The Ask route returned no body.");
-      }
-      return result.data;
-    },
-    staleTime: 30_000,
-    enabled: (options?.enabled ?? true) && !!chapterId,
-  });
-}
 
 const askSuggestionsKey = (chapterId: string | null | undefined) =>
   ["ai", "ask", "suggestions", chapterId] as const;
@@ -123,41 +94,6 @@ export function useAskSuggestions(options?: { enabled?: boolean }): {
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
   return { suggestions: query.isFetching ? [] : (query.data ?? []) };
-}
-
-/**
- * The president turning the beta diagnostics window on (`on: true`) or off.
- * The server's answer is written into the cached status, so the settings row
- * and Ask's "being saved" line change together.
- */
-export function useSetAskDiagnostics() {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationKey: ["ai-ask", "diagnostics"],
-    retry: false,
-    mutationFn: async (on: boolean) => {
-      const result = on
-        ? await client.POST("/v1/ai/ask/diagnostics")
-        : await client.DELETE("/v1/ai/ask/diagnostics");
-      throwUnlessOk(result);
-      if (result.data === undefined) {
-        throw new Error("The Ask route returned no body.");
-      }
-      return result.data;
-    },
-    onSuccess: (diagnostics) => {
-      queryClient.setQueryData(askStatusKey(chapterId), (): AskStatus => ({
-        saved_until: diagnostics.ends_at,
-        diagnostics,
-      }));
-    },
-    onError: () => {
-      // Already on in another tab, or the presidency moved: read it again.
-      void queryClient.invalidateQueries({ queryKey: askStatusKey(chapterId) });
-    },
-  });
 }
 
 /** How a proposal card ended, so its turn can say so in the card's place. */
@@ -271,10 +207,17 @@ export interface AskExchange {
   /** Set when the turn was asked from a chat composer. */
   origin?: AskOrigin;
   /**
-   * What the member had open beside Ask when they asked (#7997): the page
-   * the panel's chip named on web, the screen Ask opened over on the phone.
+   * The records attached to the question: the field's chips, the page the
+   * web panel sits beside or the screen the phone opened Ask over first
+   * (#7997; Paul, 2026-12-19: the + attaches chats, events and tasks).
    */
-  from?: AskFrom;
+  attached?: readonly AskAttachedShown[];
+  /**
+   * Photos attached to the question (#8327), drawn over it: from the device
+   * in this sitting, or by a link that works for an hour once read back
+   * from History.
+   */
+  photos?: readonly AskPhotoAttached[];
   /** `more` when this is the answer to Think harder (#4904). */
   effort?: AskEffort;
   /**
@@ -449,8 +392,6 @@ function askHistoryOf(exchanges: readonly AskExchange[]) {
 }
 
 export interface AskOptions {
-  /** The "answers are being saved" line was on screen (`ask.ts`). */
-  savedNoticeShown?: boolean;
   /** This screen shows proposal cards, and the member may have Frapp act. */
   actions?: boolean;
   /**
@@ -479,13 +420,19 @@ export interface AskOptions {
   /** With `channelId`: the newest message there now (`AskOrigin.after`). */
   afterMessage?: string | null;
   /**
-   * What the member has open beside Ask (#7997): the event, task or
-   * channel the web panel's chip names, or the screen the phone opened Ask
-   * over. The server looks each id up as the member (`AskFromService`), so
-   * "this event" means it. Not with `channelId`, which says it itself. A
-   * turn asked again keeps what it was first asked with.
+   * The records attached to the question: the field's chips (the page or
+   * screen Ask opened beside first, #7997). The server looks each id up as
+   * the member (`AskFromService`), so "this event" means it. Not with
+   * `channelId`, which says it itself. A turn asked again keeps what it was
+   * first asked with.
    */
-  from?: AskFrom;
+  attached?: readonly AskAttachedShown[];
+  /**
+   * Photos attached to the question (#8327), each sent by the path its
+   * upload resolved. Not with `channelId`: a question from a channel carries
+   * none. A turn asked again keeps what it was first asked with.
+   */
+  photos?: readonly AskPhotoAttached[];
   /**
    * `more` for Think harder (#4904): passed to `retry`, it asks the turn's
    * question again in its place with more effort, and counts the tap against
@@ -517,6 +464,8 @@ export function exchangesOfKept(chat: AskConversationRead): AskExchange[] {
     failure: null,
     kept: true,
     ...(turn.removed ? { removed: true } : {}),
+    ...(turn.attached?.length ? { attached: turn.attached } : {}),
+    ...(turn.photos?.length ? { photos: turn.photos } : {}),
     ...(turn.card
       ? { keptCard: { suggestionId: turn.card.suggestion_id } }
       : {}),
@@ -785,7 +734,25 @@ function useAskConversation(): AskConversation {
             }
           : undefined;
       const effort = options?.effort ?? again?.effort;
-      const from = origin ? undefined : again ? again.from : options?.from;
+      const attached = origin
+        ? undefined
+        : again
+          ? again.attached
+          : options?.attached?.length
+            ? options.attached
+            : undefined;
+      // A turn asked again keeps its photos; one read back from History has
+      // no path to send them by, and is never asked again.
+      const photos = origin
+        ? undefined
+        : again
+          ? again.photos
+          : options?.photos?.length
+            ? options.photos
+            : undefined;
+      const photoPaths = photos?.flatMap((photo) =>
+        photo.storagePath ? [photo.storagePath] : [],
+      );
       // Kept only from Ask's own page: a turn from a channel never is. A
       // turn asked again (Try again, Think harder) is answered in its place,
       // but the server only adds turns at the end, so it is kept only when
@@ -828,7 +795,8 @@ function useAskConversation(): AskConversation {
           resolution: null,
           failure: null,
           ...(origin ? { origin } : {}),
-          ...(from ? { from } : {}),
+          ...(attached ? { attached } : {}),
+          ...(photos ? { photos } : {}),
           ...(effort === "more" ? { effort } : {}),
         },
         ...later,
@@ -891,20 +859,21 @@ function useAskConversation(): AskConversation {
                   ...(options.cardEdits ? { card_edits: true } : {}),
                 }
               : {}),
-            ...(options?.savedNoticeShown ? { saved_notice_shown: true } : {}),
             // Only the new door is named: a server from before #4713
             // refuses a field it does not know, and "ask" is its default.
             ...(origin ? { door: "chat_private" as const } : {}),
             // What the member had open, so "this channel" means something
-            // to the tool loop (#4904); beside a page, what its chip names
-            // (#7997). Ask's own page alone sends none. A server
-            // from before #4941 refuses the field; web deploys with the API
-            // and a phone build or update ships only after its API has.
+            // to the tool loop (#4904); on Ask's own field, the records its
+            // chips attach (#7997). A server from before `attached` refuses
+            // the field; web deploys with the API and a phone build or
+            // update ships only after its API has.
             ...(origin
               ? { from: { channel_id: origin.channelId } }
-              : from
-                ? { from }
+              : attached
+                ? { attached: attached.map(({ kind, id }) => ({ kind, id })) }
                 : {}),
+            // Photos (#8327): only ever sent by a build whose API takes them.
+            ...(photoPaths?.length ? { photos: photoPaths } : {}),
             // Only ever sent from an answer the tool loop wrote, so the
             // server that gets it knows the field.
             ...(effort === "more" ? { effort } : {}),

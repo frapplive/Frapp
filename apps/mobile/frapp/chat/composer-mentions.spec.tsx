@@ -89,6 +89,7 @@ import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
 import { menuParts } from "@/frapp/ui/menu";
 import { Symbol } from "@/frapp/ui/symbol";
 import { FrappUi } from "@/frapp/ui/provider";
+import { accent } from "@/frapp/theme";
 import { drawnText } from "@/test/screen-text";
 
 /**
@@ -187,7 +188,7 @@ function Harness({
         }}
         canSend
         error={null}
-        mentions={MENTIONS}
+        mentions={mentions}
         ask={ask}
         draftPicks={picks}
         onDraftPicksChange={(change) => {
@@ -202,8 +203,11 @@ function Harness({
 
 let tree: ReactTestRenderer | undefined;
 const onSend = vi.fn();
+/** The roster and roles the list reads; a test may swap them. */
+let mentions: ComposerMentions = MENTIONS;
 
 beforeEach(() => {
+  mentions = MENTIONS;
   kept = { draft: "", picks: NO_DRAFT_PICKS };
   onSend.mockReset();
   state.tasksOn = true;
@@ -237,6 +241,28 @@ const draw = async (ask: ComposerAsk | null = null) => {
 };
 const field = () =>
   tree!.root.find((node) => (node.type as unknown) === "TextInput");
+/**
+ * The field's words: its `value`, or its runs while a picked `@` is drawn
+ * in them as a chip.
+ */
+const words = () =>
+  (field().props.value as string | undefined) ?? drawnText(field());
+/** The `@`s the field draws as chips, and the colour each is drawn in. */
+const chips = () =>
+  tree!.root
+    .findAll(
+      (node) =>
+        node.props.testID === "composer-chip" &&
+        (node.type as unknown) === "Text",
+    )
+    .map((node) => ({
+      words: drawnText(node),
+      color: (
+        Object.assign({}, ...[node.props.style].flat(3)) as {
+          color?: string;
+        }
+      ).color,
+    }));
 const focus = async () => act(async () => field().props.onFocus());
 const blur = async () => act(async () => field().props.onBlur());
 /** Typing: the keyboard writes the words, the caret at their end. */
@@ -297,6 +323,43 @@ describe("the phone composer's @ list (R6Composer)", () => {
     expect(options()).toEqual([`everyone${mentionRoleHint("everyone")}`]);
   });
 
+  it("draws a typed @ that was never picked, or a pick cut short, as words", async () => {
+    await draw();
+    await focus();
+    await type("@Ben Castillo");
+    expect(chips()).toEqual([]);
+    expect(field().props.value).toBe("@Ben Castillo");
+    await type("ride with @be");
+    await pickRow(0);
+    expect(chips()).toHaveLength(1);
+    await type("ride with @Ben Castil");
+    expect(chips()).toEqual([]);
+    expect(field().props.value).toBe("ride with @Ben Castil");
+  });
+
+  it("stands the list on the box, out of the box, inside the foot so it scrolls on Android", async () => {
+    await draw();
+    await focus();
+    await type("ride with @be");
+    const over = tree!.root.findAll(
+      (node) => node.props.testID === "composer-list-over",
+    )[0]!;
+    // In flow, not drawn outside the foot's bounds, where Android's own
+    // touch handling never reaches a scroll view.
+    expect(
+      Object.assign({}, ...[over.props.style].flat(3).filter(Boolean)),
+    ).not.toHaveProperty("position");
+    expect(
+      over.findAll((node) => node.props.testID === "mention-list"),
+    ).not.toHaveLength(0);
+    const box = tree!.root.findAll(
+      (node) => node.props.testID === "composer-box",
+    )[0]!;
+    expect(
+      box.findAll((node) => node.props.testID === "mention-list"),
+    ).toHaveLength(0);
+  });
+
   it("narrows as the name is typed, and isn't drawn when nothing matches", async () => {
     await draw();
     await focus();
@@ -311,8 +374,11 @@ describe("the phone composer's @ list (R6Composer)", () => {
     await focus();
     await type("ride with @be");
     await pickRow(0);
-    expect(field().props.value).toBe("ride with @Ben Castillo ");
+    expect(words()).toBe("ride with @Ben Castillo ");
     expect(list()).toBeNull();
+    // Drawn in the box as its message will draw it: a chip in the chapter's
+    // colour (Paul, 2026-12-19).
+    expect(chips()).toEqual([{ words: "@Ben Castillo", color: accent.text }]);
     await type("ride with @Ben Castillo tomorrow");
     await send();
     expect(onSend).toHaveBeenCalledWith({
@@ -328,7 +394,9 @@ describe("the phone composer's @ list (R6Composer)", () => {
     await focus();
     await type("@cab");
     await pickRow(0);
-    expect(field().props.value).toBe("@Cabinet ");
+    expect(words()).toBe("@Cabinet ");
+    // In the role's own colour, as its chip in the message.
+    expect(chips()).toEqual([{ words: "@Cabinet", color: "#8FA8FF" }]);
     await send();
     expect(onSend).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -337,6 +405,83 @@ describe("the phone composer's @ list (R6Composer)", () => {
         rolePicks: [{ kind: "role", id: CABINET, label: "Cabinet" }],
       }),
     );
+  });
+
+  it("keeps the list open across a space while the words still spell a role, so the plural can be picked", async () => {
+    // A chapter with both "New member" and "New members" (Dec 21 report).
+    const NEW_MEMBER = "7a1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e01";
+    const NEW_MEMBERS = "7a1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e02";
+    mentions = {
+      ...MENTIONS,
+      roles: [
+        ...MENTIONS.roles,
+        {
+          role_id: NEW_MEMBER,
+          name: "New member",
+          mentionable: true,
+          member_count: 1,
+        },
+        {
+          role_id: NEW_MEMBERS,
+          name: "New members",
+          mentionable: true,
+          member_count: 9,
+        },
+      ],
+      spacedNames: [...MENTIONS.spacedNames, "New members", "New member"],
+    };
+    await draw();
+    await focus();
+    await type("Oh and @new");
+    expect(options().filter((row) => row.startsWith("New"))).toHaveLength(2);
+    // The space no longer closes it: "members" narrows it to the plural.
+    await type("Oh and @new members");
+    expect(list()).not.toBeNull();
+    expect(options()).toHaveLength(1);
+    expect(options()[0]).toContain("New members");
+    await pickRow(0);
+    expect(words()).toBe("Oh and @New members ");
+    await type("Oh and @New members clean up");
+    await send();
+    expect(onSend).toHaveBeenCalledWith(
+      expect.objectContaining({
+        rolePicks: [{ kind: "role", id: NEW_MEMBERS, label: "New members" }],
+      }),
+    );
+  });
+
+  it("picks the top row on return while the list is open, instead of a new line", async () => {
+    await draw();
+    await focus();
+    await type("@cab");
+    // Return submits rather than writing a new line while the list is open.
+    expect(field().props.submitBehavior).toBe("submit");
+    await act(async () => field().props.onSubmitEditing());
+    expect(words()).toBe("@Cabinet ");
+    expect(list()).toBeNull();
+    // With the list shut, return writes a new line again.
+    expect(field().props.submitBehavior).toBe("newline");
+  });
+
+  it("writes a new line on return after a name already written whole, as the pick would change nothing", async () => {
+    await draw();
+    await focus();
+    await type("@Cabinet hi");
+    await act(async () =>
+      field().props.onSelectionChange({
+        nativeEvent: { selection: { start: 8, end: 8 } },
+      }),
+    );
+    expect(list()).not.toBeNull();
+    expect(field().props.submitBehavior).toBe("newline");
+  });
+
+  it("writes a new line on return after a bare `@`, where no row is named yet", async () => {
+    await draw();
+    await focus();
+    await type("@");
+    expect(list()).not.toBeNull();
+    expect(field().props.submitBehavior).toBe("newline");
   });
 
   it("drops a role pick whose name was taken back out of the words", async () => {
@@ -394,7 +539,7 @@ describe("the phone composer's @ list (R6Composer)", () => {
     ]);
 
     await draw();
-    expect(field().props.value).toBe("@Cole Hartman ");
+    expect(words()).toBe("@Cole Hartman ");
     await send();
     expect(onSend).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -414,7 +559,7 @@ describe("the phone composer's @ list (R6Composer)", () => {
     });
     expect(options()).toEqual(["BCBen Castillo"]);
     await pickRow(0);
-    expect(field().props.value).toBe("@Ben Castillo hi");
+    expect(words()).toBe("@Ben Castillo hi");
   });
 
   it("isn't offered inside an email address", async () => {
@@ -463,9 +608,7 @@ describe("the phone composer's + list (R6Composer)", () => {
     await focus();
     await type("read this before saturday +ri");
     await pickRow(0);
-    expect(field().props.value).toBe(
-      "read this before saturday +Ride list for formal ",
-    );
+    expect(words()).toBe("read this before saturday +Ride list for formal ");
     expect(list()).toBeNull();
     // Typing on after a pick never reopens the list on the pick's `+`.
     await type("read this before saturday +Ride list for formal list");
@@ -502,7 +645,7 @@ describe("the phone composer's + list (R6Composer)", () => {
     ]);
 
     await draw();
-    expect(field().props.value).toBe("+Ride list for formal ");
+    expect(words()).toBe("+Ride list for formal ");
     await send();
     expect(onSend).toHaveBeenCalledWith(
       expect.objectContaining({ body: taskMentionToken(RIDE) }),
@@ -590,10 +733,10 @@ describe("events and documents in the phone's + list (#6843)", () => {
     await focus();
     await type("+risk c");
     await pickRow(0);
-    expect(field().props.value).toBe("+Risk committee meeting ");
+    expect(words()).toBe("+Risk committee meeting ");
     await type("+Risk committee meeting see +risk man");
     await pickRow(0);
-    expect(field().props.value).toBe(
+    expect(words()).toBe(
       "+Risk committee meeting see +Risk management policy ",
     );
     await send();
@@ -625,9 +768,9 @@ describe("Send later keeps the @ picks", () => {
     await focus();
     await type("@ben");
     await pickRow(0);
-    await type(`${field().props.value as string}and @cab`);
+    await type(`${words()}and @cab`);
     await pickRow(0);
-    await type(`${field().props.value as string}bring chairs`);
+    await type(`${words()}bring chairs`);
     const later = async () => {
       const button = tree!.root.find(
         (node) =>
@@ -643,7 +786,7 @@ describe("Send later keeps the @ picks", () => {
       await act(async () => row!.props.onPress());
     };
     await later();
-    expect(field().props.value).toBe("@Ben Castillo and @Cabinet bring chairs");
+    expect(words()).toBe("@Ben Castillo and @Cabinet bring chairs");
     expect(kept.picks.roles).toHaveLength(1);
     await later();
     expect(schedule).toHaveBeenCalledTimes(2);
@@ -671,6 +814,51 @@ describe("Frapp in the phone's @ list", () => {
     await type("@");
     expect(options().some((row) => row.includes(ASK_COPY.mention_hint))).toBe(
       false,
+    );
+  });
+  it("opens an edit with the people and roles its message reached as chips, and keeps them on save (#8371)", async () => {
+    const onSaveEdit = vi.fn(async () => undefined);
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <Composer
+            placeholder="Message # general"
+            draft=""
+            onDraft={vi.fn()}
+            onSend={vi.fn()}
+            canSend
+            error={null}
+            mentions={MENTIONS}
+            target={{
+              kind: "edit",
+              messageId: "m3",
+              text: "@Maya Kim and @Cabinet at 7",
+              mentioned: ["u3"],
+              rolePicks: [{ kind: "role", id: CABINET, label: "Cabinet" }],
+            }}
+            onCancelTarget={vi.fn()}
+            onSaveEdit={onSaveEdit}
+          />
+        </FrappUi>,
+      );
+    });
+    expect(chips()).toEqual([
+      { words: "@Maya Kim", color: accent.text },
+      { words: "@Cabinet", color: "#8FA8FF" },
+    ]);
+    await focus();
+    await type("@Maya Kim and @Cabinet at 7!");
+    const save = tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        node.props.accessibilityLabel === COMPOSER_WORDS.saveEdit,
+    );
+    await act(async () => save.props.onPress());
+    expect(onSaveEdit).toHaveBeenCalledWith(
+      "m3",
+      "@Maya Kim and @Cabinet at 7!",
+      [{ user_id: "u3", label: "Maya Kim" }],
+      [{ kind: "role", id: CABINET, label: "Cabinet" }],
     );
   });
 });

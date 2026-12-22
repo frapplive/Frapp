@@ -8,6 +8,7 @@ import { CONTROL_WORDS, CONVERSATION_MENU_WORDS } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
+import { useFailureToast } from "../ui/failure-toast";
 
 /**
  * Asks before a conversation leaves the member's list. Leaving a group
@@ -31,6 +32,7 @@ export function LeaveConversationDialog({
 }) {
   return (
     <Dialog
+      track="conversation-menu: leave title"
       open={open}
       onOpenChange={(next) => (next ? undefined : onClose())}
       title={
@@ -115,6 +117,10 @@ function NameConversationForm({
   onClose: () => void;
 }) {
   const form = useNameConversationForm({ channelId, name, onDone: onClose });
+  useFailureToast(form.failure, {
+    track: "conversation-menu: name not saved",
+    retry: form.retry,
+  });
   return (
     <form
       className="fr:flex fr:flex-col fr:gap-4"

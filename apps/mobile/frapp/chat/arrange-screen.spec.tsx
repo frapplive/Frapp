@@ -69,7 +69,10 @@ vi.mock("@repo/hooks", async () => {
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),
 }));
-vi.mock("@/frapp/ui/toast", () => ({ toast: state.toast }));
+vi.mock("@/frapp/ui/toast", () => ({
+  toast: state.toast,
+  errorToast: (said: object) => state.toast({ ...said, tone: "error" }),
+}));
 
 import { ARRANGE_CHANNELS_WORDS as WORDS } from "@repo/hooks/channel-arrange";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -323,11 +326,15 @@ describe("Arrange channels on the phone", () => {
     await drop(2, 1);
     expect(order()).not.toEqual(before);
     await act(async () => refuse(new Error("refused")));
-    expect(state.toast).toHaveBeenCalledWith({ line: WORDS.saveFailed });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: WORDS.saveFailed, tone: "error" }),
+    );
     expect(order()).toEqual(before);
     state.reorderCategories.mockRejectedValue(new Error("refused"));
     await drop(5, 3);
-    expect(state.toast).toHaveBeenCalledWith({ line: WORDS.categoryFailed });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: WORDS.categoryFailed, tone: "error" }),
+    );
   });
 
   it("holds the rows still while a save is out", async () => {

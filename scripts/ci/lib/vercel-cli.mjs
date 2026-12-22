@@ -29,16 +29,10 @@
 //
 // ── Why `--meta githubCommitSha` is not decoration ─────────────────────────
 // A `--prebuilt` deployment has no git metadata at all: nothing about the
-// upload tells Vercel which commit produced it. Two things in this repo read
-// the SHA back and would silently degrade without it:
-//
-//   * ADR-19 / #1340's guarantee that production is only ever deployed from a
-//     NAMED commit — the SHA has to be visible on the deployment for that claim
-//     to be checkable after the fact rather than merely asserted.
-//   * `ensure-vercel-staging-alias.mjs`, which finds the deployment to alias
-//     via `findVercelDeploymentBySha` — i.e. by `meta.githubCommitSha`. Without
-//     the meta flag it would find nothing and skip, leaving the staging
-//     hostname on the previous build.
+// upload tells Vercel which commit produced it. ADR-19 / #1340 guarantees that
+// production is only ever deployed from a NAMED commit, and the SHA has to be
+// visible on the deployment for that claim to be checkable after the fact
+// rather than merely asserted.
 //
 // `githubCommitRef` is set to the branch (default `main`) for the same reason
 // the old `gitSource.ref` was a branch and not the SHA: a branch-scoped lookup

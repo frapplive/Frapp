@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import { useState, type ReactNode } from "react";
 import { BIRTHDAY_POSTS_COPY } from "@repo/hooks/chapter-tab";
 import {
@@ -67,7 +68,7 @@ import { Choice } from "../ui/segments";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, tellAs } from "../ui/toast";
 import {
   FeaturePage,
   type FeatureTabParts,
@@ -349,7 +350,7 @@ function ReportsRow({ onOpen }: { onOpen: () => void }) {
 export function ReportQueue({ channelId }: { channelId?: string } = {}) {
   const { status, setStatus, tab, statusOptions, actions } = useReportQueue({
     timeline: reportedMessageTimeline,
-    tell: (line) => toast({ line }),
+    tell: tellAs("chapter-chat-page: line"),
   });
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">
@@ -460,6 +461,7 @@ function ReportList({
         </ul>
       )}
       <Dialog
+        track="chapter-chat-page: remove confirm title"
         open={confirming}
         onOpenChange={setConfirming}
         title={chatReportCopy.removeConfirm.title(asking?.author ?? "")}
@@ -471,7 +473,11 @@ function ReportList({
             <Button variant="quiet" onClick={() => setConfirming(false)}>
               {CONTROL_WORDS.cancel}
             </Button>
-            <Button variant="danger" onClick={removeIt}>
+            <Button
+              track="chapter-chat-page: confirm label"
+              variant="danger"
+              onClick={removeIt}
+            >
               {chatReportCopy.removeConfirm.confirmLabel}
             </Button>
           </>
@@ -554,6 +560,7 @@ function ReportItem({
             {reportItemActions({ gone, auditLogEntry, subject, reason }).map(
               ({ action, label, accessibilityLabel }) => (
                 <Button
+                  track="chapter-chat-page: label"
                   key={action}
                   size="small"
                   variant={action === "remove" ? "danger" : undefined}
@@ -637,7 +644,11 @@ function ReportAttachments({
     body = (
       <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
         <p className="fr:m-0 fr:text-meta fr:text-bad">{words.error}</p>
-        <Button size="small" onClick={() => void query.refetch()}>
+        <Button
+          track="chapter-chat-page: retry"
+          size="small"
+          onClick={() => void query.refetch()}
+        >
           {words.retry}
         </Button>
       </div>
@@ -693,6 +704,7 @@ function ReportAttachments({
       {open && !shown ? (
         <div>
           <Button
+            track="chapter-chat-page: show"
             size="small"
             aria-label={chatReportActionLabel.showAttachments(subject, reason)}
             onClick={() => setShown(true)}
@@ -780,8 +792,14 @@ function BirthdayPosts() {
                   onChange={(next) =>
                     patch
                       .mutateAsync(birthdayPostsPatch(next))
-                      .catch(() =>
-                        toast({ line: BIRTHDAY_POSTS_COPY.saveFailed }),
+                      .catch((error: unknown) =>
+                        errorToast({
+                          line: failureLine(
+                            error,
+                            BIRTHDAY_POSTS_COPY.saveFailed,
+                          ),
+                          track: "chapter-chat-page: save failed",
+                        }),
                       )
                   }
                 />

@@ -28,9 +28,11 @@ import {
   titleFromFilename,
 } from "@repo/hooks/document-file-upload";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { useFieldFailure } from "@repo/hooks/use-failure-line";
 import { localIsoDate } from "@repo/formatting";
 import { CONTROL_WORDS, acceptAttribute } from "@repo/validation";
 import { Button } from "../ui/button";
+import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { IconButton } from "../ui/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
@@ -93,12 +95,15 @@ export function ResourceUploadPane({
     const inspected = inspectDocumentFile(file);
     if (!inspected.ok) return inspected.description;
     try {
-      const storagePath = await putDocumentFile(file, inspected.contentType, () =>
-        requestUrl.mutateAsync({
-          filename: file.name,
-          content_type: inspected.contentType,
-          size_bytes: file.size,
-        }),
+      const storagePath = await putDocumentFile(
+        file,
+        inspected.contentType,
+        () =>
+          requestUrl.mutateAsync({
+            filename: file.name,
+            content_type: inspected.contentType,
+            size_bytes: file.size,
+          }),
       );
       await confirm.mutateAsync({
         storage_path: storagePath,
@@ -139,7 +144,7 @@ export function ResourceUploadPane({
       return;
     }
     const line = await queue.start(folder, { retry });
-    if (line) toast({ line });
+    if (line) toast({ line, track: "resource-upload: line" });
   };
 
   const unmet =
@@ -154,6 +159,7 @@ export function ResourceUploadPane({
         compact
         action={
           <Button
+            track="resource-upload: done"
             variant="main"
             size="small"
             unmet={unmet}
@@ -185,7 +191,9 @@ export function ResourceUploadPane({
                 label: choice.label,
                 detail: choice.path ?? undefined,
               }))}
-              onChange={(value) => setFolder(value === TOP_FOLDER_VALUE ? null : value)}
+              onChange={(value) =>
+                setFolder(value === TOP_FOLDER_VALUE ? null : value)
+              }
             />
           </div>
           {types.length > 0 ? (
@@ -263,7 +271,9 @@ function UploadFileRow({
   return (
     <div className="fr:border-t fr:border-line fr:first:border-t-0">
       <Row
-        lead={<FileLead doc={{ title: row.name, content_type: row.file.type }} />}
+        lead={
+          <FileLead doc={{ title: row.name, content_type: row.file.type }} />
+        }
         title={row.name}
         meta={row.reason ?? UPLOAD_WORDS.states[row.state]}
         trailing={
@@ -298,30 +308,50 @@ function DriveLinkField({ folder }: { folder: string | null }) {
   const info = useGoogleDriveLinkInfo();
   const addLink = useAddGoogleDriveLink();
   const [link, setLink] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  if (!info.data?.available) return null;
-  const email = info.data.service_account_email;
+  const problem = useFieldFailure();
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  const add = () => {
     const trimmed = link.trim();
     if (!trimmed || addLink.isPending) return;
+    problem.clear();
     addLink.mutate(
       { link: trimmed, folder },
       {
         onSuccess: (doc) => {
           setLink("");
-          setError(null);
-          toast({ line: UPLOAD_WORDS.driveLinkAdded(doc.title) });
+          toast({
+            line: UPLOAD_WORDS.driveLinkAdded(doc.title),
+            track: "resource-upload: drive link added",
+          });
         },
-        onError: (failure) => setError(errorCopy(failure, undefined, { serverWritesForMembers: true })),
+        onError: (error) =>
+          problem.say(
+            error,
+            errorCopy(error, UPLOAD_WORDS.cantAddLink, {
+              serverWritesForMembers: true,
+            }),
+            UPLOAD_WORDS.cantAddLink,
+          ),
       },
     );
   };
+  useFailureToast(problem.failure, {
+    track: "resource-upload: drive link not added",
+    retry: add,
+  });
+
+  if (!info.data?.available) return null;
+  const email = info.data.service_account_email;
 
   return (
-    <form onSubmit={submit} className="fr:flex fr:flex-col fr:gap-2">
-      <Field label={UPLOAD_WORDS.driveLink} error={error}>
+    <form
+      onSubmit={(event: FormEvent) => {
+        event.preventDefault();
+        add();
+      }}
+      className="fr:flex fr:flex-col fr:gap-2"
+    >
+      <Field label={UPLOAD_WORDS.driveLink} error={problem.error}>
         <div className="fr:flex fr:gap-2">
           <TextField
             size="base"
@@ -329,7 +359,7 @@ function DriveLinkField({ folder }: { folder: string | null }) {
             placeholder={UPLOAD_WORDS.driveLinkPlaceholder}
             onChange={(event) => {
               setLink(event.target.value);
-              setError(null);
+              problem.clear();
             }}
           />
           <Button

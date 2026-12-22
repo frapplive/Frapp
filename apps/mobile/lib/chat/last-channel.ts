@@ -55,10 +55,15 @@ export function writeLastChannel(
  * chapter's channel under the incoming chapter's key, and the next launch
  * there would find no channel to open. The chapter is read when the write
  * happens.
+ *
+ * `inSearch` is true once the conversation is known to be a channel rather
+ * than a direct message, which Search never lists: it then also joins
+ * Search's Recently opened group.
  */
 export function useKeepLastChannel(
   viewerId: string | null,
   channelId: string | null,
+  inSearch: boolean,
 ): void {
   const chapterId = useActiveChapterId();
   const chapterRef = useRef(chapterId);
@@ -71,6 +76,15 @@ export function useKeepLastChannel(
         writeLastChannel(viewerId, chapterRef.current, channelId);
       }
     }, [viewerId, channelId]),
+  );
+  // Its own effect: `inSearch` turns off as a chapter switch drops the
+  // channel from the list, which must not save the last channel again.
+  useFocusEffect(
+    useCallback(() => {
+      if (channelId && viewerId && inSearch) {
+        rememberRecentChannel(viewerId, chapterRef.current, channelId);
+      }
+    }, [viewerId, channelId, inSearch]),
   );
 }
 
@@ -86,10 +100,8 @@ let recentWrites: Promise<void> = Promise.resolve();
 
 /**
  * A channel opened is also a recently opened one, for Search's Recently
- * opened group (#6053; `@repo/hooks` `channel-jump.ts` owns the rule). The
- * thread calls it once the channel is known not to be a direct message, which
- * Search never lists. Best-effort: a failed read or write leaves the list as
- * it was.
+ * opened group (#6053; `@repo/hooks` `channel-jump.ts` owns the rule).
+ * Best-effort: a failed read or write leaves the list as it was.
  */
 export function rememberRecentChannel(
   userId: string,

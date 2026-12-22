@@ -8,6 +8,7 @@ import { joinUrlFor } from "../../directory/my-link";
 import { Button } from "../../ui/button";
 import { copyText } from "../../ui/copy";
 import { Dialog } from "../../ui/dialog";
+import { useFailureToast } from "../../ui/failure-toast";
 import { Field, TextField } from "../../ui/field";
 
 /**
@@ -58,6 +59,12 @@ export function ShareSheet({
         ? FOUND_WORDS.noLink
         : null;
 
+  // The buttons stay grey, with the same words, once it is closed.
+  useFailureToast(
+    open && link.state === "failed" ? FOUND_WORDS.linkFailed : null,
+    { track: "share-sheet: link failed" },
+  );
+
   const share = async () => {
     if (!link.url) return;
     const text = foundingShareText(message, link.url);
@@ -72,7 +79,7 @@ export function ShareSheet({
       } catch (error) {
         // Closing the device's sheet is no failure: the founder is still here.
         if (!(error instanceof Error && error.name === "AbortError")) {
-          copyText(text, FOUND_WORDS.copied);
+          copyText(text, FOUND_WORDS.copied, "Copy chapter link");
           onDone();
         }
       } finally {
@@ -80,7 +87,7 @@ export function ShareSheet({
       }
       return;
     }
-    copyText(text, FOUND_WORDS.copied);
+    copyText(text, FOUND_WORDS.copied, "Copy chapter link");
     onDone();
   };
 
@@ -129,20 +136,12 @@ export function ShareSheet({
             unmet={link.url ? null : linkLine}
             onClick={() => {
               if (!link.url) return;
-              copyText(link.url, FOUND_WORDS.copied);
+              copyText(link.url, FOUND_WORDS.copied, "Copy chapter link");
               onDone();
             }}
           >
             {FOUND_WORDS.moreWays}
           </Button>
-          {link.state === "failed" ? (
-            <p
-              role="alert"
-              className="fr:m-0 fr:text-center fr:text-meta fr:text-bad"
-            >
-              {FOUND_WORDS.linkFailed}
-            </p>
-          ) : null}
         </div>
       </div>
     </Dialog>

@@ -30,7 +30,7 @@ import {
   Sortable,
   type SortableRow,
 } from "../ui/sortable";
-import { toast, toastLine } from "../ui/toast";
+import { errorToast, toastLine } from "../ui/toast";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
 
@@ -63,7 +63,10 @@ export function EventAgenda({ page }: { page: Ready }) {
 export function useEventAgendaHere(page: Ready): EventAgenda {
   const hold = usePaidWriteHold();
   return useEventAgendaOnPage(page, hold.hold, (title, detail) =>
-    toast({ line: detail ? toastLine(title, detail) : title }),
+    errorToast({
+      line: detail ? toastLine(title, detail) : title,
+      track: "event-agenda: toast line",
+    }),
   );
 }
 
@@ -102,9 +105,7 @@ function AgendaBody({
             count={agendaHeadingCount(agenda)}
           />
         ) : agenda.progress ? (
-          <Text style={[styles.note, styles.progress]}>
-            {agenda.progress}
-          </Text>
+          <Text style={[styles.note, styles.progress]}>{agenda.progress}</Text>
         ) : null}
         <AgendaPart
           agenda={agenda}
@@ -233,6 +234,7 @@ function agendaRow(agenda: EventAgenda, row: AgendaRowView): SortableRow {
     lead = undefined;
     titleControl = (
       <Checkbox
+        track="event-agenda: item text"
         checked={item.done}
         disabled={agenda.waiting}
         onCheckedChange={(done) => agenda.setDone(item.id, done)}

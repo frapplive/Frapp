@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Share, StyleSheet, Text, View } from "react-native";
-import * as Clipboard from "expo-clipboard";
 import {
   chapterLinkExpiryLabel,
   DIRECTORY_WORDS as WORDS,
@@ -8,9 +7,10 @@ import {
   useChapterLinks,
   useCreateChapterLink,
   useEmailInvites,
+  useInviteLink,
   useInviteRoleChoices,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   dedupeEmails,
   isInviteEmail,
@@ -19,13 +19,15 @@ import {
 } from "@repo/validation";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { color, size, space, text } from "../theme";
-import { Button, IconButton } from "../ui/button";
+import { IconButton } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { TextField } from "../ui/field";
 import { PickerList, PickerPill } from "../ui/picker";
 import { LinkButton } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
-import { toast, toastLine } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
+import { useCopying } from "../ui/copy";
+import { CopyWordsButton } from "../ui/copy-button";
 
 /**
  * Inviting, on the phone (R15Directory's "Inviting"; the Invited list's
@@ -36,8 +38,9 @@ import { toast, toastLine } from "../ui/toast";
  * roles the viewer may invite into: pressed, the sheet shows the roles in
  * its place and a pick comes back. Under it, the other way in: the
  * chapter's link for that role, with when it stops working and Copy link,
- * or Make a link when the role has none. Nobody is ever handed a token
- * (rulebook § 4).
+ * or Make a link when the role has none, which copies the link it makes. The
+ * button itself says Copied or Couldn't copy (#8554). Nobody is ever handed a
+ * token.
  */
 export function InviteSheet({
   open,
@@ -60,11 +63,16 @@ export function InviteSheet({
   const send = useEmailInvites();
   const linksRead = useChapterLinks({ enabled: open });
   const links = useChapterLinkPicker(linksRead.data, roles);
-  const makeLink = useCreateChapterLink();
-  const link =
-    links.links.find(
-      (entry) => entry.role === picked && entry.status === "pending",
-    ) ?? null;
+  const { link, failed, button } = useInviteLink({
+    open,
+    role: picked,
+    read: linksRead,
+    create: useCreateChapterLink(),
+    copying: useCopying(open),
+    mint: webJoinUrl,
+    onMakeFailed: (error) =>
+      errorToast({ line: failureLine(error, WORDS.makeLinkFailed) }),
+  });
 
   const take = (words: string) => {
     const parts = splitAddresses(words);
@@ -123,11 +131,12 @@ export function InviteSheet({
               missed > 0
                 ? `${WORDS.sent(made)}. ${WORDS.someNotSent(missed)}`
                 : WORDS.sent(made),
+            track: "invite-sheet: sent",
           });
           close();
         },
         onError: (error) =>
-          toast({ line: toastLine(WORDS.sendFailed, errorCopy(error)) }),
+          errorToast({ line: failureLine(error, WORDS.sendFailed) }),
       },
     );
   };
@@ -138,28 +147,27 @@ export function InviteSheet({
       () => undefined,
     );
   };
-  const copyLink = () => {
-    if (!link) return;
-    Clipboard.setStringAsync(webJoinUrl(link.token)).then(
-      () => toast({ line: WORDS.linkCopied }),
-      () => toast({ line: WORDS.copyLinkFailed }),
-    );
-  };
 
   return (
     <Sheet
       // The role list scrolls itself; the invite around it scrolls here.
+      track="invite-sheet: as role"
       scrolls={!pickingRole}
       // The role list's rows carry the sheet's edge themselves.
       edge={pickingRole ? "flush" : "inset"}
       open={open}
       onClose={close}
       changed={emails.length > 0 || typed.trim().length > 0}
+      // Picking the role is a step inside the invite: its way back is the
+      // link under the title, and a Cancel beside "As Member" would read as
+      // leaving the step while closing the whole invite.
+      cancel={!pickingRole}
       commit={
         pickingRole
           ? undefined
           : {
               label: WORDS.send(bad.length === 0 ? all.length : 0),
+              track: "invite-sheet: send",
               unmet,
               pending: send.isPending,
               onPress: submit,
@@ -185,6 +193,7 @@ export function InviteSheet({
         <>
           <View style={styles.inset}>
             <LinkButton
+              track="invite-sheet: invite to"
               size="meta"
               label={WORDS.inviteTo(chapterName ?? WORDS.title)}
               onPress={() => setPickingRole(false)}
@@ -248,43 +257,31 @@ export function InviteSheet({
             <View style={styles.fill}>
               <Text style={styles.linkTitle}>{WORDS.linkTitle}</Text>
               {link ? (
-                <Text style={styles.linkLine} numberOfLines={1}>
+                <Text style={styles.linkLine} numberOfLines={2}>
                   {WORDS.linkLine(roleLabel, chapterLinkExpiryLabel(link))}
+                </Text>
+              ) : failed ? (
+                <Text style={styles.bad} accessibilityRole="alert">
+                  {WORDS.linkLoadFailed}
                 </Text>
               ) : null}
             </View>
+            <CopyWordsButton
+              label={button.label}
+              track={button.label}
+              shown={button.shown}
+              pending={button.pending}
+              unmet={button.unmet}
+              onCopy={button.press}
+            />
             {link ? (
-              <>
-                <Button
-                  size="base"
-                  variant="quiet"
-                  label={WORDS.copyLink}
-                  onPress={copyLink}
-                />
-                <IconButton
-                  size="base"
-                  symbol="share"
-                  label={WORDS.share}
-                  onPress={shareLink}
-                />
-              </>
-            ) : (
-              <Button
+              <IconButton
                 size="base"
-                variant="quiet"
-                label={WORDS.makeLink}
-                pending={makeLink.isPending}
-                unmet={picked ? null : WORDS.addAddressFirst}
-                onPress={() =>
-                  makeLink.mutate(picked ? { role: picked } : undefined, {
-                    onError: (error) =>
-                      toast({
-                        line: toastLine(WORDS.makeLinkFailed, errorCopy(error)),
-                      }),
-                  })
-                }
+                symbol="share"
+                label={WORDS.share}
+                onPress={shareLink}
               />
-            )}
+            ) : null}
           </View>
         </View>
       )}
@@ -292,7 +289,7 @@ export function InviteSheet({
   );
 }
 
-/** The share button's name: an icon says Share (rulebook § 4). */
+/** The share button's name: an icon says Share. */
 
 const styles = StyleSheet.create({
   inset: { paddingHorizontal: size.screenInset, paddingBottom: space[2] },

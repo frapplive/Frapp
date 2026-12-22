@@ -1,12 +1,7 @@
 import { isProductionSupabaseUrl } from '@repo/validation';
-import { isAiEnabled } from '#domain/utils/ai-enabled';
 import { runsOnCloudRun } from './runtime-platform';
 
 type Env = Record<string, unknown>;
-
-// The switch itself is domain code (`#domain/utils/ai-enabled`), so every
-// layer reads the same definition. Re-exported for this file's callers.
-export { isAiEnabled };
 
 /**
  * Which adapters serve the catalog's tasks.
@@ -24,7 +19,7 @@ export function aiProviderMode(env: Env = process.env): AiProviderMode {
 
 /**
  * Where the Google adapter sends its calls, or `null` when Google is not
- * configured here. All three are names on Google Cloud's paid platform
+ * configured here. Both are names on Google Cloud's paid platform
  * (Vertex AI): there is no API-key path, because AI Studio keys and the
  * free tier fall under terms that allow training on what they receive
  * (ADR-28 decision 3).
@@ -35,12 +30,9 @@ export function aiProviderMode(env: Env = process.env): AiProviderMode {
  *   signs in as the service's own identity, which has no key to leak.
  *   Anywhere else it is needed together with the project, and boot refuses
  *   one without the other.
- * - `GOOGLE_VERTEX_LOCATION`: optional, `global` when unset. Embeddings go
- *   to a region instead of `global` (`embeddingLocation` in the adapter).
  */
 export interface GoogleVertexEnvSettings {
   project: string;
-  location: string;
   /**
    * A service account's key file, parsed, or `null` to sign in as the
    * runtime's own identity (Application Default Credentials). Never an API
@@ -48,8 +40,6 @@ export interface GoogleVertexEnvSettings {
    */
   credentials: Record<string, unknown> | null;
 }
-
-const GOOGLE_VERTEX_DEFAULT_LOCATION = 'global';
 
 /** A variable's trimmed value, or null when it is unset or blank. */
 export function envSetting(env: Env, name: string): string | null {
@@ -92,13 +82,7 @@ export function googleVertexSettings(
   } else if (!runsOnCloudRun(env)) {
     return null;
   }
-  return {
-    project,
-    location:
-      envSetting(env, 'GOOGLE_VERTEX_LOCATION') ??
-      GOOGLE_VERTEX_DEFAULT_LOCATION,
-    credentials,
-  };
+  return { project, credentials };
 }
 
 /**
@@ -107,15 +91,6 @@ export function googleVertexSettings(
  */
 export function validateAiEnv(env: Env): string[] {
   const problems: string[] = [];
-  const enabled = env.AI_ENABLED;
-  if (
-    enabled !== undefined &&
-    enabled !== '' &&
-    enabled !== 'true' &&
-    enabled !== 'false'
-  ) {
-    problems.push('AI_ENABLED must be "true" or "false" when set.');
-  }
   const provider = env.AI_PROVIDER;
   if (
     provider !== undefined &&
@@ -154,21 +129,30 @@ export function validateAiEnv(env: Env): string[] {
 }
 
 /**
- * Whether Ask answers through its tool loop (`AskService`, epic #4898) or
- * through the one-shot search-and-answer it replaces.
+ * Whether this server has AI at all (ADR-28): a language model it can call.
+ * That is the scripted adapter (`AI_PROVIDER=scripted`), or a provider's
+ * credential: `ANTHROPIC_API_KEY`, or Google's settings as
+ * `googleVertexSettings` reads them. A laptop or CI run with none of these
+ * has no AI, and every AI route answers 404 `ai.not_available`, the gateway
+ * makes no call and the run worker never queries its table.
  *
- * Until the cutover the loop is on everywhere but production: staging and
- * local are where it is tested (Paul, 2026-11-15: "We are the ones testing
- * it. This is staging"), so they need no variable, and production keeps the
- * one-shot path. With no `SUPABASE_URL` at all (a unit test) it is off.
- * `ASK_AGENT=on` or `off` overrides either way, which is how production
- * turns it on for the cutover. The switch goes when the one-shot
- * path is deleted.
+ * These are the credentials `buildLanguageModelRegistry` reads (config
+ * can't import infrastructure, so a new provider is added in both).
+ * `ASSEMBLYAI_API_KEY` alone does not count: it only transcribes, and every
+ * AI feature needs a language model.
+ *
+ * It is the outermost of the gates, not the only one. A call still needs
+ * the credential of the provider its task is routed to, the chapter's
+ * switch and the member's yes (`spec/behavior/ai.md` § Consent), and room
+ * under the caps.
+ *
+ * Read on each call, not cached, so a test (or a restart with a new value)
+ * changes it without rebuilding anything.
  */
-export function askAgentEnabled(env: Env = process.env): boolean {
-  const setting = envSetting(env, 'ASK_AGENT');
-  if (setting === 'on') return true;
-  if (setting === 'off') return false;
-  const supabaseUrl = envSetting(env, 'SUPABASE_URL');
-  return !!supabaseUrl && !isProductionSupabaseUrl(supabaseUrl);
+export function isAiEnabled(env: Env = process.env): boolean {
+  return (
+    aiProviderMode(env) === 'scripted' ||
+    envSetting(env, 'ANTHROPIC_API_KEY') !== null ||
+    googleVertexSettings(env) !== null
+  );
 }

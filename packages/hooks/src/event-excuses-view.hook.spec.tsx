@@ -2,6 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { EVENT_PAGE_WORDS, type EventPageExcuse } from "./event-page";
 import {
+  useAskExcuse,
   useEventExcuseDecisions,
   withdrawMyExcuse,
 } from "./event-excuses-view";
@@ -60,6 +61,7 @@ describe("useEventExcuseDecisions", () => {
     act(() => callbacks().onError?.(new Error("boom")));
     expect(toast).toHaveBeenCalledWith(
       expect.stringContaining(EVENT_PAGE_WORDS.decideFailed),
+      "failed",
     );
   });
 });
@@ -78,6 +80,53 @@ describe("withdrawMyExcuse", () => {
     expect(mutate).toHaveBeenCalledWith({ eventId: "e1" }, expect.anything());
     expect(toast).toHaveBeenCalledWith(
       expect.stringContaining(EVENT_PAGE_WORDS.withdrawFailed),
+      "failed",
     );
+  });
+});
+
+describe("useAskExcuse", () => {
+  const send = { mutate: vi.fn(), isPending: false } as never;
+  const edit = { mutate: vi.fn(), isPending: false } as never;
+
+  it("marks restored when reopened onto typed text, and discard empties it", () => {
+    const { result, rerender } = renderHook(
+      ({ open, editing }: { open: boolean; editing: string | null }) =>
+        useAskExcuse(send, edit, editing, open),
+      { initialProps: { open: true, editing: null } },
+    );
+
+    expect(result.current.restored).toBe(false);
+    act(() => result.current.type("family thing"));
+    rerender({ open: false, editing: null });
+    rerender({ open: true, editing: null });
+
+    expect(result.current.restored).toBe(true);
+    expect(result.current.reason).toBe("family thing");
+
+    act(() => result.current.discard());
+    expect(result.current.restored).toBe(false);
+    expect(result.current.reason).toBe("");
+  });
+
+  it("does not mark restored when reopened empty or on an unchanged edit", () => {
+    const { result, rerender } = renderHook(
+      ({ open, editing }: { open: boolean; editing: string | null }) =>
+        useAskExcuse(send, edit, editing, open),
+      { initialProps: { open: true, editing: "Stored reason" } },
+    );
+
+    rerender({ open: false, editing: "Stored reason" });
+    rerender({ open: true, editing: "Stored reason" });
+    expect(result.current.restored).toBe(false);
+
+    act(() => result.current.type("Edited reason"));
+    rerender({ open: false, editing: "Stored reason" });
+    rerender({ open: true, editing: "Stored reason" });
+    expect(result.current.restored).toBe(true);
+
+    act(() => result.current.discard());
+    expect(result.current.restored).toBe(false);
+    expect(result.current.reason).toBe("Stored reason");
   });
 });

@@ -21,7 +21,7 @@ import { LayerHost } from "./layer";
  *   palette, or the tokens' default (the house gold run through the same
  *   engine) while none is loaded or stored. A component reads a role from
  *   here, never from the token module, or it would draw gold in a chapter
- *   that picked its own colour (P2.6).
+ *   that picked its own colour.
  * - `reduceTransparency`, `reduceMotion`: what the member asked their phone
  *   for. Glass goes solid under the first; movement becomes a fade or a cut
  *   under the second.

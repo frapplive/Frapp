@@ -2,9 +2,22 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AskExchange } from "@repo/hooks";
-import type { AskAnswer, AskSuggestion } from "@repo/validation";
+import {
+  ASK_COPY,
+  ASK_STARTER,
+  type AskAnswer,
+  type AskSuggestion,
+} from "@repo/validation";
 
 const state = vi.hoisted(() => ({
+  attachKinds: ["channel", "event", "task"] as string[],
+  choices: [] as {
+    kind: "channel" | "event" | "task";
+    id: string;
+    name: string;
+    detail: string | null;
+    section: "coming" | "earlier" | null;
+  }[],
   access: "yes" as "yes" | "no" | "unknown",
   exchanges: [] as AskExchange[],
   working: false,
@@ -13,7 +26,6 @@ const state = vi.hoisted(() => ({
   starterShown: vi.fn<() => void>(),
   starterInput: null as { canAct: boolean; store: unknown } | null,
   suggestions: [] as AskSuggestion[],
-  savedUntil: null as string | null,
   consent: { answer: "yes" } as { answer: string | null } | null,
   ask: vi.fn<(question: string, options?: object) => Promise<void>>(),
   retry: vi.fn<(id: string, options?: object) => Promise<void>>(),
@@ -42,10 +54,23 @@ vi.mock("@repo/hooks/use-point-words", () => ({
   pointWordsOf: () => pointWords.current,
 }));
 
+// A listed link's name and its card's actions read the server: the card has
+// its own spec (`ask-links-card.spec.tsx`), so here it only says where it is.
+vi.mock("@repo/hooks/use-ask-links", () => ({
+  useAskLinks: (given: AskAnswer | null) => given?.links ?? [],
+}));
+vi.mock("./ask-links-card", () => ({
+  AskLinksCard: ({ links }: { links: { url: string }[] }) => (
+    <section aria-label="Links">{links.map(({ url }) => url)}</section>
+  ),
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push }),
 }));
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("../ui/copy", () => ({ copyText }));
 // History's own pane is drawn by its spec; here, what the page hands it.
 vi.mock("./ask-history", () => ({
@@ -91,6 +116,15 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   // The card fold's words and links are the real ones.
   askCardResolutionLine: (await importOriginal<typeof import("@repo/hooks")>())
     .askCardResolutionLine,
+  // The field's chips are the real ones; only the lists the plus offers are set here.
+  useAskAttachments: (await importOriginal<typeof import("@repo/hooks")>())
+    .useAskAttachments,
+  useAskAttachKinds: () => state.attachKinds,
+  useRequestAskPhotoUpload: () => ({ mutateAsync: vi.fn() }),
+  useAskAttachChoices: (kind: string | null) => ({
+    rows: state.choices.filter((row) => row.kind === kind),
+    loading: false,
+  }),
   ASK_STARTER_KEY_PREFIX: { web: "web-prefix" },
   askStarterStore: (options: { keyPrefix: string }) => ({
     keyPrefix: options.keyPrefix,
@@ -106,12 +140,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     open: state.open,
     conversationId: state.conversationId,
   }),
-  useAskStatus: () => ({
-    data: { saved_until: state.savedUntil },
-    refetch: async () => undefined,
-  }),
   useAskSuggestions: () => ({ suggestions: state.suggestions }),
-  useActStatus: () => ({ data: ["task"] }),
+  useActStatus: (options?: { enabled?: boolean }) => ({
+    data: options?.enabled === false ? undefined : ["task"],
+  }),
   useMinutesMeetings: () => ({ byId: new Map() }),
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
   useCurrentChapter: () => ({ data: { enabled_modules: {} } }),
@@ -197,6 +229,8 @@ const send = () => screen.getByRole("button", { name: "Send" });
 
 describe("New and Frapp Intelligence (3E4)", () => {
   beforeEach(() => {
+    state.attachKinds = ["channel", "event", "task"];
+    state.choices = [];
     state.access = "yes";
     state.exchanges = [];
     state.working = false;
@@ -205,7 +239,6 @@ describe("New and Frapp Intelligence (3E4)", () => {
     state.starterShown.mockReset();
     state.starterInput = null;
     state.suggestions = [];
-    state.savedUntil = null;
     state.consent = { answer: "yes" };
     state.rating = null;
     state.reason = null;
@@ -250,6 +283,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
 
   it("is New, with the greeting and what they can start and no field, for a member without it (R15Ask)", () => {
     state.access = "no";
+    state.starterMode = "starter";
     render(<AskPage />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("New");
     expect(screen.getByText(/Jordan/)).toBeInTheDocument();
@@ -258,6 +292,8 @@ describe("New and Frapp Intelligence (3E4)", () => {
       within(starts).getByRole("link", { name: "New event" }),
     ).toHaveAttribute("href", "/events?new=1");
     expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByText(ASK_STARTER.answer)).toBeNull();
+    expect(screen.queryByText(ASK_STARTER.channel)).toBeNull();
   });
 
   it("holds the field's place while it isn't known whether the member has it", () => {
@@ -323,6 +359,17 @@ describe("New and Frapp Intelligence (3E4)", () => {
     expect(
       screen.getByRole("heading", { level: 3, name: "What can you do?" }),
     ).toBeInTheDocument();
+    const answerLine = screen.getByText(ASK_STARTER.answer);
+    const actLine = screen.getByText(ASK_STARTER.answer_act);
+    const channelLine = screen.getByText(ASK_STARTER.channel);
+    expect(
+      answerLine.compareDocumentPosition(actLine) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      actLine.compareDocumentPosition(channelLine) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(state.starterShown).toHaveBeenCalled();
     expect(state.starterInput?.canAct).toBe(true);
     expect(state.starterInput?.store).toMatchObject({
@@ -330,18 +377,27 @@ describe("New and Frapp Intelligence (3E4)", () => {
     });
   });
 
-  it("sends what is typed on Enter, through the consent gate, and says when answers are saved", async () => {
-    state.savedUntil = "2026-12-20T00:00:00Z";
+  it("draws the @Frapp channel line on the starter for a member who can't act, and leaves it off the greeting (#8457)", () => {
+    state.permissions = ["ai:use", "members:view"];
+    state.starterMode = "starter";
+    const { rerender } = render(<AskPage />);
+    expect(screen.getByText(ASK_STARTER.answer)).toBeInTheDocument();
+    expect(screen.queryByText(ASK_STARTER.answer_act)).toBeNull();
+    expect(screen.getByText(ASK_STARTER.channel)).toBeInTheDocument();
+
+    state.starterMode = "greeting";
+    rerender(<AskPage />);
+    expect(screen.queryByText(ASK_STARTER.answer)).toBeNull();
+    expect(screen.queryByText(ASK_STARTER.channel)).toBeNull();
+  });
+
+  it("sends what is typed on Enter, through the consent gate", async () => {
     render(<AskPage />);
-    expect(
-      screen.getByText(/saved for the Frapp team until/),
-    ).toBeInTheDocument();
     expect(send()).toHaveAttribute("aria-disabled", "true");
     await userEvent.type(field(), "who owes hours{Enter}");
     expect(state.ask).toHaveBeenCalledWith(
       "who owes hours",
       expect.objectContaining({
-        savedNoticeShown: true,
         gate: expect.any(Function),
         // Ask's own page keeps its conversation in History (#7369).
         save: true,
@@ -560,7 +616,11 @@ describe("New and Frapp Intelligence (3E4)", () => {
     ];
     render(<AskPage />);
     await userEvent.click(screen.getByRole("button", { name: "Copy answer" }));
-    expect(copyText).toHaveBeenCalledWith("Formal is April 11.", "Copied");
+    expect(copyText).toHaveBeenCalledWith(
+      "Formal is April 11.",
+      "Copied",
+      "Copy answer",
+    );
   });
 
   it("says so when a backwork file it found won't download", async () => {
@@ -585,9 +645,12 @@ describe("New and Frapp Intelligence (3E4)", () => {
     await userEvent.click(screen.getByRole("button", { name: /1 source$/ }));
     const sources = screen.getByRole("list", { name: "Sources" });
     await userEvent.click(within(sources).getByRole("button"));
-    expect(toast).toHaveBeenCalledWith({
-      line: "That source didn't open. Try again.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: "That source didn't open.",
+      }),
+    );
     opened.mockRestore();
   });
 
@@ -748,7 +811,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
     render(<AskPage />);
     expect(
       screen.getByText(
-        "I couldn't find that in your chapter's documents, minutes or records.",
+        "I couldn't find that in your chapter's documents, minutes or records, or in Frapp's help pages.",
       ),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Think harder" }));
@@ -778,6 +841,31 @@ describe("New and Frapp Intelligence (3E4)", () => {
     expect(
       within(card).getByRole("link", { name: "555-0100" }),
     ).toHaveAttribute("href", "tel:555-0100");
+  });
+
+  it("names a listed link in the sentence, with its card under the words and over the notes (#8555)", () => {
+    const url = "https://forms.gle/abc123";
+    state.exchanges = [
+      turn({
+        answer: answer({
+          text: `The link is ${url}`,
+          citations: [],
+          links: [
+            { url, title: "Retreat sign-up", source: 0, has_image: false },
+          ],
+          truncated: true,
+        }),
+      }),
+    ];
+    render(<AskPage />);
+    const pill = screen.getByRole("link", { name: "Retreat sign-up" });
+    expect(pill).toHaveAttribute("href", url);
+    const card = screen.getByRole("region", { name: "Links" });
+    expect(card).toHaveTextContent(url);
+    const note = screen.getByText(ASK_COPY.truncated);
+    const FOLLOWS = Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(pill.compareDocumentPosition(card) & FOLLOWS).toBeTruthy();
+    expect(card.compareDocumentPosition(note) & FOLLOWS).toBeTruthy();
   });
 
   it("asks Meet Frapp Intelligence at the first question, and Continue turns it on", async () => {
@@ -829,14 +917,121 @@ describe("New and Frapp Intelligence (3E4)", () => {
     expect(state.push).toHaveBeenCalledWith("/chat");
   });
 
+  describe("the plus (Paul, 2026-12-19)", () => {
+    beforeEach(() => {
+      state.choices = [
+        {
+          kind: "event",
+          id: "e1",
+          name: "Formal",
+          detail: "Saturday, February 6 · 8:00 PM",
+          section: "coming",
+        },
+        {
+          kind: "event",
+          id: "e0",
+          name: "Rush week",
+          detail: "Monday, September 7 · 6:00 PM",
+          section: "earlier",
+        },
+        {
+          kind: "channel",
+          id: "c1",
+          name: "general",
+          detail: null,
+          section: null,
+        },
+      ];
+    });
+
+    async function attach(kind: string, name: string) {
+      await userEvent.click(screen.getByRole("button", { name: "Attach" }));
+      await userEvent.click(
+        await screen.findByRole("menuitem", { name: kind }),
+      );
+      await userEvent.click(
+        await screen.findByRole("option", { name: new RegExp(name) }),
+      );
+    }
+
+    it("attaches an event and a chat, sends them with the question, then clears", async () => {
+      render(<AskPage />);
+      await attach("Event", "Formal");
+      await attach("Chat", "general");
+      expect(
+        screen.getByRole("button", { name: "Remove Formal" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Remove general" }),
+      ).toBeInTheDocument();
+      await userEvent.type(field(), "who needs a ride{Enter}");
+      expect(state.ask.mock.calls[0]?.[1]).toMatchObject({
+        attached: [
+          expect.objectContaining({ kind: "event", id: "e1", name: "Formal" }),
+          expect.objectContaining({
+            kind: "channel",
+            id: "c1",
+            name: "general",
+          }),
+        ],
+      });
+      expect(
+        screen.queryByRole("button", { name: "Remove Formal" }),
+      ).toBeNull();
+    });
+
+    it("lists events coming up, then earlier ones, under their headings", async () => {
+      render(<AskPage />);
+      await userEvent.click(screen.getByRole("button", { name: "Attach" }));
+      await userEvent.click(
+        await screen.findByRole("menuitem", { name: "Event" }),
+      );
+      expect(await screen.findByText("Coming up")).toBeInTheDocument();
+      expect(screen.getByText("Earlier")).toBeInTheDocument();
+      const names = screen.getAllByRole("option").map((row) => row.textContent);
+      expect(names[0]).toContain("Formal");
+      expect(names[1]).toContain("Rush week");
+    });
+
+    it("offers no Event or Task while the chapter has that part off", async () => {
+      state.attachKinds = ["channel"];
+      render(<AskPage />);
+      await userEvent.click(screen.getByRole("button", { name: "Attach" }));
+      expect(
+        await screen.findByRole("menuitem", { name: "Chat" }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("menuitem", { name: "Event" })).toBeNull();
+      expect(screen.queryByRole("menuitem", { name: "Task" })).toBeNull();
+    });
+
+    it("takes a chip off with its X before sending", async () => {
+      render(<AskPage />);
+      await attach("Event", "Formal");
+      await userEvent.click(
+        screen.getByRole("button", { name: "Remove Formal" }),
+      );
+      await userEvent.type(field(), "anything new{Enter}");
+      expect(state.ask.mock.calls[0]?.[1]).toMatchObject({ attached: [] });
+    });
+
+    it("shows what went with a question over its bubble", () => {
+      state.exchanges = [
+        turn({ attached: [{ kind: "event", id: "e1", name: "Formal" }] }),
+      ];
+      render(<AskPage />);
+      expect(screen.getByRole("list", { name: "Attached" })).toHaveTextContent(
+        "Formal",
+      );
+    });
+  });
+
   describe("beside a page (#7997)", () => {
     const fullPage = vi.fn();
     const close = vi.fn();
-    const from = {
-      key: "event:e1",
-      from: { event_id: "e1" },
-      label: "Work Week Day 1",
+    const opened = {
       kind: "event" as const,
+      id: "e1",
+      name: "Work Week Day 1",
     };
     const panel = (
       over: Partial<
@@ -845,7 +1040,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
     ) => (
       <AskConversationPane
         onClose={close}
-        panel={{ from, onFullPage: fullPage, back: null, ...over }}
+        panel={{ opened, onFullPage: fullPage, back: null, ...over }}
       />
     );
 
@@ -854,14 +1049,14 @@ describe("New and Frapp Intelligence (3E4)", () => {
       expect(screen.getByText("Work Week Day 1")).toBeInTheDocument();
       await userEvent.type(field(), "add the fan to this{Enter}");
       expect(state.ask.mock.calls[0]?.[1]).toMatchObject({
-        from: { event_id: "e1" },
+        attached: [opened],
       });
       await userEvent.click(
         screen.getByRole("button", { name: "Remove Work Week Day 1" }),
       );
       expect(screen.queryByText("Work Week Day 1")).toBeNull();
       await userEvent.type(field(), "and the lights{Enter}");
-      expect(state.ask.mock.calls[1]?.[1]).not.toHaveProperty("from");
+      expect(state.ask.mock.calls[1]?.[1]).toMatchObject({ attached: [] });
     });
 
     it("brings a removed chip back once another record was opened", async () => {
@@ -870,12 +1065,11 @@ describe("New and Frapp Intelligence (3E4)", () => {
         screen.getByRole("button", { name: "Remove Work Week Day 1" }),
       );
       const other = {
-        key: "event:e2",
-        from: { event_id: "e2" },
-        label: "Work Week Day 2",
         kind: "event" as const,
+        id: "e2",
+        name: "Work Week Day 2",
       };
-      rerender(panel({ from: other }));
+      rerender(panel({ opened: other }));
       expect(screen.getByText("Work Week Day 2")).toBeInTheDocument();
       rerender(panel());
       expect(screen.getByText("Work Week Day 1")).toBeInTheDocument();

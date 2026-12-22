@@ -1,3 +1,4 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   useCallback,
   useContext,
@@ -27,6 +28,7 @@ import {
 import {
   replyTarget,
   type ComposerTarget,
+  editTargetFor,
 } from "@repo/chat-core/composer-target";
 import {
   channelAllowsReplies,
@@ -46,9 +48,11 @@ import {
   otherMemberId,
   useMemberDisplayNames,
   useMyPermissions,
+  useRosterCatchUp,
   useViewerUserId,
   useComposerSendLater,
   useImportantMessages,
+  useComposerHold,
 } from "@repo/hooks";
 import { type CreateKind, useWaitingCard } from "@repo/hooks/create-drafts";
 import {
@@ -63,7 +67,6 @@ import {
   channelMeetingTitleLine,
   useChannelMeeting,
 } from "@repo/hooks/channel-meeting";
-import { errorCopy } from "@repo/hooks/error-copy";
 import { useNowDate } from "@repo/hooks/use-now";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
@@ -83,6 +86,7 @@ import {
   SIDE_PANE_WORDS,
   type MentionPick,
   type MentionRolePick,
+  MESSAGE_MENU_WORDS,
 } from "@repo/validation";
 import { postRefusalHint, selectPostCapability } from "@/lib/chat/channel-list";
 import { type StackRoute, screenBelowName } from "@/lib/back-target";
@@ -93,6 +97,7 @@ import { SeeReactionsContext } from "@/lib/chat/see-reactions";
 import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { blockListNotice } from "@repo/chat-core/block-copy";
 import { takeStagedCard } from "@repo/chat-core/staged-card";
+import { useStagedWords } from "@repo/hooks/use-staged-words";
 import { useDocumentChannelReach } from "@repo/hooks/use-documents";
 import {
   eventReachNotice,
@@ -117,16 +122,18 @@ import {
 } from "../shell/places";
 import { color, size, space, text } from "../theme";
 import { Face } from "../ui/face";
+import { useFailureToast } from "../ui/failure-toast";
 import { Header, TitleMark } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { useAskAboutRow } from "../ask/ask-from";
 import { useChapterModules } from "./chapter-modules";
 import { EmptyLine, ErrorCard } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast, tellAs, toast } from "../ui/toast";
 import { useConversationBackground } from "@repo/hooks/conversation-background";
 import { ChatBackground } from "./chat-background";
 import { useConnection } from "@/lib/connection/use-connection";
-import { Composer, ComposerRefusal, type ComposerSend } from "./composer";
+import { Composer, type ComposerSend } from "./composer";
+import { ComposerHeld, ComposerRefusal } from "./composer-box";
 import { EventInviteSheet } from "./event-invite-sheet";
 import { useComposerAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
@@ -238,12 +245,12 @@ export function ChannelScreen({
   const router = useRouter();
   const { channel, channels } = useScreenChannel(channelId);
   const viewerId = useViewerUserId();
-  // The channel the next launch opens, in either Frapp (#7153): on focus, as
-  // today's thread keeps it (`lib/chat/last-channel.ts`).
-  useKeepLastChannel(viewerId, channelId);
   const names = useMemberDisplayNames();
   const { byId } = names;
   const direct = channel !== null && isDirectChannel(channel);
+  // The channel the next launch opens (#7153), and one Search lists as
+  // recently opened, on focus (`lib/chat/last-channel.ts`).
+  useKeepLastChannel(viewerId, channelId, channel !== null && !direct);
   // A direct conversation goes by the name Messages shows it by.
   const backTo = useBackTo(direct);
   const name = channel
@@ -421,7 +428,10 @@ function Conversation({
   // so once, then clear it so the next refusal is heard too.
   useEffect(() => {
     if (!reactionError) return;
-    toast({ line: reactionError });
+    errorToast({
+      line: reactionError,
+      track: "channel-screen: reaction error",
+    });
     clearReactionError();
   }, [reactionError, clearReactionError]);
 
@@ -430,7 +440,7 @@ function Conversation({
   // once, then clear it, as the reaction's refusal is.
   useEffect(() => {
     if (!actionError) return;
-    toast({ line: actionError });
+    errorToast({ line: actionError, track: "channel-screen: action error" });
     clearActionError();
   }, [actionError, clearActionError]);
 
@@ -439,7 +449,10 @@ function Conversation({
   useReportOpenChatTransport(focused ? chat.connection : null);
 
   const onUnreadError = useCallback(
-    (error: unknown) => toast({ line: errorCopy(error) }),
+    (error: unknown) =>
+      errorToast({
+        line: failureLine(error, MESSAGE_MENU_WORDS.markUnreadFailed),
+      }),
     [],
   );
   const { markRead, markUnread, stamped } = useConversationReadCursor(
@@ -455,6 +468,8 @@ function Conversation({
   );
   const blockNotice = blockListNotice(blockList.status, thread.heldCount);
   const rows = useMemo(() => decorateThread(thread.rows), [thread.rows]);
+  // Someone who joined after the roster loaded is named above their message.
+  useRosterCatchUp([], chat.messages);
 
   // This phone's pick, the channel's own, or Cozy when it is Always formal.
   // The channel's own flag is read here too, so its first frame is already
@@ -467,11 +482,15 @@ function Conversation({
   const refusal = capability.isAuditLog
     ? AUDIT_LOG_COMPOSER_NOTE
     : postRefusalHint(capability);
+  // Timed out or muted here (#8299): the composer gives way to a box that
+  // says so, and posting, replying and reacting go with it, as on web. A DM
+  // is never held.
+  const held = useComposerHold(channel);
   // As on web: where the member can't post they can't react either.
-  const canReact = !refusal;
+  const canReact = !refusal && !held;
   const canPost = capability.isAuditLog
     ? false
-    : (channel.can_post ?? !channel.is_read_only);
+    : !held && (channel.can_post ?? !channel.is_read_only);
 
   // A thread is pushed over the conversation, which stays mounted under it,
   // so coming back finds the list where it was (#6979). Web's rule for where
@@ -562,6 +581,10 @@ function Conversation({
     store: channelAsk.store,
     dismiss: channelAsk.dismiss,
   });
+  useFailureToast(askPostStage.flow.failure, {
+    track: "Post an Ask answer: failed",
+    retry: askPostStage.flow.start,
+  });
   const [askTarget, setAskTarget] = useState<ComposerTarget | null>(null);
   const {
     send: sendNote,
@@ -576,7 +599,8 @@ function Conversation({
     // empties (`clearDraft`) only once the answer has posted.
     sendNote: (note, mentionPicks) =>
       void sendNote(note, { mentionPicks, keepDraft: true }).catch(
-        (error: unknown) => toast({ line: errorCopy(error) }),
+        (error: unknown) =>
+          errorToast({ line: failureLine(error, COMPOSER_WORDS.sendFailed) }),
       ),
     clearDraft: () => {
       setNoteDraft("");
@@ -620,7 +644,7 @@ function Conversation({
     (message: ChatMessage) => {
       cancelAskPost();
       cancelForward();
-      setStaged({ kind: "edit", messageId: message.id, text: message.content });
+      setStaged(editTargetFor(message));
     },
     [cancelAskPost, cancelForward],
   );
@@ -644,7 +668,7 @@ function Conversation({
   // Where the member can't post it says so.
   const waitWithCard = (card: ComposerCard) => {
     if (!canPost) {
-      toast({ line: COMPOSER_CARD_WORDS.unavailable });
+      errorToast({ line: COMPOSER_CARD_WORDS.unavailable });
       return;
     }
     setWaitingCard(card);
@@ -974,7 +998,7 @@ function Conversation({
   // kept draft, and go into this composer too when it is empty
   // (`sendFirstMessage`, #7064).
   const canSend = chat.canSend;
-  const { draft, setDraft } = chat;
+  const { draft, draftReady, setDraft } = chat;
   const draftNow = useRef(draft);
   useEffect(() => {
     draftNow.current = draft;
@@ -987,9 +1011,15 @@ function Conversation({
       send,
       composerEmpty: () => !draftNow.current.trim(),
       putInComposer: setDraft,
-      toast: (line) => toast({ line }),
+      toast: tellAs("channel-screen: line"),
     });
   }, [channelId, canSend, viewerId, send, setDraft]);
+  useStagedWords(channelId, focused && canSend && draftReady, {
+    canPost,
+    draft: () => draftNow.current,
+    setDraft,
+    refuse: () => toast({ line: COMPOSER_CARD_WORDS.unavailable }),
+  });
   const composerMentions = useComposerMentions(channel.id);
   // Scheduling is a write with no outbox: offline, Send later says so.
   const { isOffline } = useConnection();
@@ -1107,6 +1137,8 @@ function Conversation({
         // The composer keeps itself clear of the home bar (#7626); the
         // line in its place does the same.
         <ComposerRefusal line={refusal} />
+      ) : held ? (
+        <ComposerHeld hold={held} />
       ) : (
         <Composer
           placeholder={
@@ -1167,7 +1199,11 @@ function Conversation({
                 throw composerCardSendError(answer);
               }
               if ("warning" in answer && answer.warning) {
-                toast({ line: answer.warning, lasting: true });
+                toast({
+                  line: answer.warning,
+                  track: "channel-screen: answer warning",
+                  lasting: true,
+                });
               }
               setWaitingCard(null);
             },

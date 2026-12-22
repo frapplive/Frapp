@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { termsPromptErrorCopy, useAcceptLegalTerms } from "@repo/hooks";
 import {
   DELETE_ACCOUNT_WORDS,
@@ -11,6 +11,11 @@ import {
 import { PRIVACY_URL, TERMS_URL } from "../legal-links";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
+import {
+  actionFailure,
+  type ActionFailure,
+  useFailureToast,
+} from "../ui/failure-toast";
 import { MoreMenu } from "../ui/menu";
 import { S } from "../ui/symbol";
 import { GateFrame, GateLink } from "./gate-frame";
@@ -65,34 +70,66 @@ export function AcceptanceLabel() {
  * the account.
  *
  * The words are the ones the current prompt shows, from `@repo/validation`.
- * What differs is how it is drawn, by the principles: the one main action
- * is greyed until the box is ticked and says why (13), buttons are sized to
- * their words (12), and deleting the account, done once if ever, sits in
- * the "..." menu, last and red (11, 15).
+ * What differs is how it is drawn: the one main action
+ * is greyed until the box is ticked and says why, buttons are sized to
+ * their words, and deleting the account, done once if ever, sits in
+ * the "..." menu, last and red.
  */
 export function TermsPage() {
   const acceptTerms = useAcceptLegalTerms();
   const [accepted, setAccepted] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<
+    (ActionFailure & { of: "agree" | "sign-out" | "delete" }) | null
+  >(null);
   const leave = useLeaveAccount({
     onFailed: (line, signOutFailed) =>
-      setError(signOutFailed ? TERMS_PROMPT_COPY.signOutFailed : line),
+      setFailure(
+        signOutFailed
+          ? {
+              line: TERMS_PROMPT_COPY.signOutFailed,
+              retry: true,
+              of: "sign-out",
+            }
+          : { line, retry: true, of: "delete" },
+      ),
   });
   // Agreed and waiting for the gate to open counts as busy too: the page is
   // about to go, and a second press would only race it.
   const agreeing = acceptTerms.isPending || acceptTerms.isSuccess;
   const busy = agreeing || leave.leaving !== null;
 
-  async function agree(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function agree() {
     if (!accepted || busy) return;
-    setError(null);
+    setFailure(null);
     try {
       await acceptTerms.mutateAsync();
     } catch (caught) {
-      setError(termsPromptErrorCopy(caught));
+      setFailure({
+        ...actionFailure(caught, termsPromptErrorCopy(caught)),
+        of: "agree",
+      });
     }
   }
+
+  function signOut() {
+    setFailure(null);
+    void leave.signOut();
+  }
+
+  // Deleting asks again first, as the menu's row does.
+  function askToDelete() {
+    setFailure(null);
+    leave.askToDelete();
+  }
+
+  useFailureToast(failure, {
+    track: "terms-page: failed",
+    retry: () => {
+      if (failure?.of === "sign-out") signOut();
+      else if (failure?.of === "delete") askToDelete();
+      else void agree();
+    },
+  });
 
   return (
     <GateFrame label={TERMS_PROMPT_COPY.title}>
@@ -114,38 +151,33 @@ export function TermsPage() {
               icon: <S.delete aria-hidden="true" />,
               danger: true,
               disabled: busy,
-              onSelect: () => {
-                setError(null);
-                leave.askToDelete();
-              },
+              onSelect: askToDelete,
             },
           ]}
         />
       </header>
-      <form className="fr:flex fr:flex-col fr:gap-5" onSubmit={agree}>
+      <form
+        className="fr:flex fr:flex-col fr:gap-5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void agree();
+        }}
+      >
         <Checkbox
           checked={accepted}
           disabled={busy}
           onCheckedChange={(next) => {
             setAccepted(next);
-            setError(null);
+            setFailure(null);
           }}
         >
           <AcceptanceLabel />
         </Checkbox>
-        {error ? (
-          <p role="alert" className="fr:text-label fr:text-bad">
-            {error}
-          </p>
-        ) : null}
         <div className="fr:flex fr:items-center fr:justify-end fr:gap-2">
           <Button
             pending={leave.leaving === "sign-out"}
             disabled={busy && leave.leaving !== "sign-out"}
-            onClick={() => {
-              setError(null);
-              void leave.signOut();
-            }}
+            onClick={signOut}
           >
             <S.leave aria-hidden="true" className="fr:size-icon-small" />
             {TERMS_PROMPT_COPY.signOut}

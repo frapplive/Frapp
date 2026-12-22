@@ -51,6 +51,57 @@ globalThis.ExpoModulesCore_ExpoGlobal = {
 // @ts-expect-error mocking
 globalThis.ExpoModulesCore_NativeModulesProxy = {};
 
+// The root `expo-file-system` package calls `requireNativeModule("FileSystem")`
+// on import, which fails under Vitest. Kept beside the legacy mock below while
+// the remaining callers migrate off `expo-file-system/legacy`.
+vi.mock("expo-file-system", () => {
+  const joinUri = (parts: (string | { uri: string })[]) =>
+    parts
+      .map((part) => (typeof part === "string" ? part : part.uri))
+      .reduce((acc, part) => {
+        if (!acc) return part;
+        return `${acc.replace(/\/+$/, "")}/${part.replace(/^\/+/, "")}`;
+      }, "");
+
+  class Directory {
+    uri: string;
+    exists = true;
+    constructor(...uris: (string | { uri: string })[]) {
+      this.uri = joinUri(uris);
+    }
+  }
+  Object.assign(Directory.prototype, {
+    create: vi.fn(),
+    delete: vi.fn(),
+    list: vi.fn(() => []),
+  });
+
+  class File {
+    uri: string;
+    exists = true;
+    size = 1024;
+    constructor(...uris: (string | { uri: string })[]) {
+      this.uri = joinUri(uris);
+    }
+  }
+  Object.assign(File.prototype, {
+    text: vi.fn().mockResolvedValue(""),
+    base64: vi.fn().mockResolvedValue(""),
+    create: vi.fn(),
+    write: vi.fn(),
+    delete: vi.fn(),
+  });
+
+  return {
+    File,
+    Directory,
+    Paths: {
+      cache: new Directory("file:///cache/"),
+      document: new Directory("file:///document/"),
+    },
+  };
+});
+
 vi.mock("expo-file-system/legacy", () => ({
   cacheDirectory: "file:///cache/",
   documentDirectory: "file:///document/",
@@ -161,6 +212,7 @@ vi.mock("expo-location", () => ({
 // button, which reads `getStringAsync` on the tap (#5626).
 vi.mock("expo-clipboard", () => ({
   setStringAsync: vi.fn().mockResolvedValue(true),
+  setImageAsync: vi.fn().mockResolvedValue(undefined),
   getStringAsync: vi.fn().mockResolvedValue(""),
   isPasteButtonAvailable: false,
   ClipboardPasteButton: () => null,
@@ -509,8 +561,23 @@ vi.mock("react-native-reanimated", () => {
     // Which curve it moves on is the kit's; a spec reads only that it has one.
     easing: () => entering({ ...config, eased: true }),
   });
+  // Reads the updater afresh each time, as the UI thread would.
+  const live = <T extends object>(updater: () => T) =>
+    new Proxy({} as T, {
+      get: (_target, key) => updater()[key as keyof T],
+      ownKeys: () => Reflect.ownKeys(updater()),
+      getOwnPropertyDescriptor: (_target, key) => ({
+        configurable: true,
+        enumerable: true,
+        value: updater()[key as keyof T],
+      }),
+    });
   return {
-    default: { Image: "Animated.Image", View: "Animated.View" },
+    default: {
+      Image: "Animated.Image",
+      View: "Animated.View",
+      createAnimatedComponent: <C>(component: C) => component,
+    },
     useSharedValue: <T>(initial: T) =>
       React.useRef(
         (() => {
@@ -523,24 +590,20 @@ vi.mock("react-native-reanimated", () => {
           };
         })(),
       ).current,
-    useAnimatedStyle: <T extends object>(updater: () => T) =>
-      new Proxy({} as T, {
-        get: (_target, key) => updater()[key as keyof T],
-        ownKeys: () => Reflect.ownKeys(updater()),
-        getOwnPropertyDescriptor: (_target, key) => ({
-          configurable: true,
-          enumerable: true,
-          value: updater()[key as keyof T],
-        }),
-      }),
+    useAnimatedStyle: live,
+    useAnimatedProps: live,
     // A spec can read what an animation was asked for (the tab bar fold).
     withTiming: vi.fn(<T>(value: T) => value),
     withRepeat: vi.fn(<T>(value: T) => value),
     withDelay: vi.fn(<T>(_delay: number, value: T) => value),
     // A sequence lands on its last step, as the steps above land at once.
     withSequence: vi.fn(<T>(...steps: T[]) => steps[steps.length - 1]),
-    // There is one thread here: a gesture's call back to JS runs at once.
+    // There is one thread here: a call to the other one runs at once.
     runOnJS:
+      <A extends unknown[], R>(fn: (...args: A) => R) =>
+      (...args: A) =>
+        fn(...args),
+    runOnUI:
       <A extends unknown[], R>(fn: (...args: A) => R) =>
       (...args: A) =>
         fn(...args),

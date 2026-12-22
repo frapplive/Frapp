@@ -62,7 +62,7 @@ export interface AwardedPointsSource {
  * backfilled, or an API older than the field.
  *
  * Shared by web's History list and mobile's Service hours rows so the two
- * read the same. Copy: `spec/ui/design-system/writing.md` § Service Hours.
+ * read the same.
  */
 export function awardedPointsLabel(entry: AwardedPointsSource): string | null {
   const points = entry.awarded_points;

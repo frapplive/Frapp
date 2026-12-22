@@ -5,12 +5,11 @@
 --
 -- query_to_xml runs one count per table inside a single statement, so the
 -- whole picture is one snapshot and not a round trip per table. Ordinary
--- tables only: a partitioned parent has no rows of its own, and none exists
--- in these schemas today.
+-- tables only: a partitioned table has no rows of its own, so each of its
+-- parts is counted (`corpus_search_rows_00` to `_31`) and it is not.
 --
--- One home, two readers: `db-restore-rehearsal.sh` compares a restore against
--- its baseline with it, and `chapter-move-run.mjs` compares a move against the
--- dump. Run with `-f`: psql fills `:'schemas'` in a file, never in `-c`.
+-- `db-restore-rehearsal.sh` compares a restore against its baseline with it.
+-- Run with `-f`: psql fills `:'schemas'` in a file, never in `-c`.
 SELECT format('%s.%s=%s', n.nspname, c.relname,
          (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', n.nspname, c.relname), false, true, '')))[1]::text)
   FROM pg_class c

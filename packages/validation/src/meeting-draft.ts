@@ -233,7 +233,7 @@ export type MeetingDraftFailure = (typeof MEETING_DRAFT_FAILURES)[number];
 export const MEETING_DRAFT_OFF_WORD = "Drafting turned off";
 
 /**
- * Each failure in plain words (principles P2: no codes on screen). The notes
+ * Each failure in plain words (no codes on screen). The notes
  * are kept in every case, so each line says what to do next, not what broke.
  */
 export const MEETING_DRAFT_FAILURE_COPY: Readonly<
@@ -250,8 +250,7 @@ export const MEETING_DRAFT_FAILURE_COPY: Readonly<
     "The AI provider wouldn't draft from these notes. You can write the minutes yourself below.",
   not_permitted: "You can no longer edit these minutes.",
   stopped: "Stopped. Your notes are saved.",
-  failed:
-    "The draft didn't come through. Your notes are saved, so you can try again.",
+  failed: "The draft didn't come through. Your notes are saved.",
 };
 
 export function isMeetingDraftFailure(

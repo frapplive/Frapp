@@ -4,7 +4,7 @@ import { selectChannelAccessOptions } from "./channel-access";
 import { groupChannelsByCategory } from "./channel-sections";
 import { compareChannelOrder } from "./channel-sidebar";
 import { isSystemChannel } from "./channel-start";
-import { errorCopy } from "./error-copy";
+import { failureLine } from "./error-copy";
 import {
   useCategories,
   useChannelAccessOptions,
@@ -15,6 +15,8 @@ import {
   useReorderCategories,
   useUpdateCategory,
 } from "./use-chat";
+import { usePermissionList, useViewerUserId } from "./use-user";
+import type { Tell } from "./use-failure-line";
 
 /**
  * Settings › Chapter › Chat › Channels (3F7, #7449): the chapter's channels
@@ -83,8 +85,6 @@ export const CHAPTER_CHANNELS_WORDS = {
   channelName: "Channel name",
   channelNamePlaceholder: "e.g. study-group",
   category: "Category",
-  private: "Private",
-  privateLine: "Only the people you add can see it.",
   create: "Create channel",
   channelCreated: (name: string) => `#${name} created.`,
   channelFailed: "Couldn't create the channel.",
@@ -224,8 +224,6 @@ export function useChannelTree() {
   };
 }
 
-type Told = (line: string) => void;
-
 /**
  * New category, rename, delete and arrange, each saying how it went through
  * `tell` (the app's toast). Each answers whether it went through, so a
@@ -233,7 +231,7 @@ type Told = (line: string) => void;
  */
 export function useCategoryActions(
   categories: readonly ChapterCategoryRow[],
-  tell: Told,
+  tell: Tell,
 ) {
   const create = useCreateCategory();
   const update = useUpdateCategory();
@@ -257,7 +255,10 @@ export function useCategoryActions(
         .mutateAsync({ name, display_order: nextOrder })
         .then(() => tell(CHAPTER_CHANNELS_WORDS.created(name)))
         .catch((error: unknown) =>
-          tell(errorCopy(error, CHAPTER_CHANNELS_WORDS.createFailed)),
+          tell(
+            failureLine(error, CHAPTER_CHANNELS_WORDS.createFailed),
+            "failed",
+          ),
         );
       return true;
     },
@@ -269,7 +270,7 @@ export function useCategoryActions(
         tell(CHAPTER_CHANNELS_WORDS.renamed);
         return true;
       } catch (error) {
-        tell(errorCopy(error, CHAPTER_CHANNELS_WORDS.renameFailed));
+        tell(failureLine(error, CHAPTER_CHANNELS_WORDS.renameFailed), "failed");
         return false;
       }
     },
@@ -279,7 +280,7 @@ export function useCategoryActions(
         tell(CHAPTER_CHANNELS_WORDS.deleted(category.name));
         return true;
       } catch (error) {
-        tell(errorCopy(error, CHAPTER_CHANNELS_WORDS.deleteFailed));
+        tell(failureLine(error, CHAPTER_CHANNELS_WORDS.deleteFailed), "failed");
         return false;
       }
     },
@@ -294,7 +295,10 @@ export function useCategoryActions(
       reorder
         .mutateAsync(ids)
         .catch((error: unknown) =>
-          tell(errorCopy(error, CHAPTER_CHANNELS_WORDS.arrangeFailed)),
+          tell(
+            failureLine(error, CHAPTER_CHANNELS_WORDS.arrangeFailed),
+            "failed",
+          ),
         );
     },
   };
@@ -304,15 +308,15 @@ export const IN_NO_CATEGORY = "none";
 
 /**
  * New channel's form, for web's dialog and the phone's sheet (#7899 row 12,
- * as today's `create-channel-sheet.tsx` asks): a name, what it's for, a
- * category, Private, and, for whoever may manage channels, who can see and
- * who can post. The lists show the category's until they're changed, and
- * are sent only once they are, so an untouched channel copies its
- * category's answer on the server (#3722) and follows it; a channel in no
- * category is open to everyone. `canSetAccess` is whether the lists are
- * asked (`GET /v1/channels/access-options` asks `channels:manage`); every
- * way into the form today asks `canCreateChannel`, which includes it.
- * `onDone` gets the new channel's id.
+ * #8451): a name, what it's for, a category, and, for whoever may manage
+ * channels, who can see and who can post (which can name tiers, roles,
+ * pledge classes, and individual people). The lists show the category's
+ * until they're changed, and are sent only once they are, so an untouched
+ * channel copies its category's answer on the server (#3722) and follows it;
+ * a channel in no category is open to everyone. `canSetAccess` is whether
+ * the lists are asked (`GET /v1/channels/access-options` asks
+ * `channels:manage`); every way into the form today asks `canCreateChannel`,
+ * which includes it. `onDone` gets the new channel's id.
  */
 export function useNewChannelForm({
   categories,
@@ -322,7 +326,7 @@ export function useNewChannelForm({
   canSetAccess = false,
 }: {
   categories: readonly ChapterCategoryRow[];
-  tell: Told;
+  tell: Tell;
   onDone: (channelId: string | null) => void;
   /**
    * The category it opens on: the one a channel's or a category's right
@@ -333,6 +337,9 @@ export function useNewChannelForm({
   canSetAccess?: boolean;
 }) {
   const createChannel = useCreateChannel();
+  const viewerId = useViewerUserId();
+  const permissions = usePermissionList();
+  const isPresident = permissions.includes("*");
   const optionsQuery = useChannelAccessOptions(canSetAccess);
   const options = useMemo(
     () => selectChannelAccessOptions(optionsQuery.data),
@@ -343,7 +350,6 @@ export function useNewChannelForm({
   const [categoryId, setCategoryId] = useState<string>(
     startCategoryId ?? IN_NO_CATEGORY,
   );
-  const [isPrivate, setPrivate] = useState(false);
   // Until a list is changed, both show (and the server copies) the
   // category's; the first change takes both over.
   const [chosen, setChosen] = useState<{
@@ -357,6 +363,11 @@ export function useNewChannelForm({
   const post = chosen ? chosen.post : (category?.who_can_post ?? null);
   const descriptionTooLong =
     description.trim().length > CHANNEL_DESCRIPTION_MAX;
+  const changed =
+    name !== "" ||
+    description !== "" ||
+    categoryId !== (startCategoryId ?? IN_NO_CATEGORY) ||
+    chosen !== null;
   const unmet = !trimmed
     ? CHAPTER_CHANNELS_WORDS.nameFirst
     : tooLong
@@ -364,6 +375,30 @@ export function useNewChannelForm({
       : descriptionTooLong
         ? CHAPTER_CHANNELS_WORDS.nameTooLong(CHANNEL_DESCRIPTION_MAX)
         : null;
+  const setSee = (next: string[] | null) => {
+    let resolved = next;
+    if (
+      resolved !== null &&
+      !(see ?? []).some((entry) => entry.startsWith("user:")) &&
+      resolved.some((entry) => entry.startsWith("user:"))
+    ) {
+      // Wait for the viewer's id before taking the first person tick so a
+      // non-President creator cannot save a channel they cannot read.
+      if (!viewerId) return;
+      if (!isPresident) {
+        const selfEntry = `user:${viewerId}`;
+        const reached =
+          resolved.includes(selfEntry) ||
+          resolved.some((entry) =>
+            options
+              .find((option) => option.entry === entry)
+              ?.user_ids.includes(viewerId),
+          );
+        if (!reached) resolved = [selfEntry, ...resolved];
+      }
+    }
+    setChosen({ see: resolved, post });
+  };
   return {
     name,
     setName,
@@ -371,23 +406,22 @@ export function useNewChannelForm({
     setDescription,
     categoryId,
     setCategoryId,
-    isPrivate,
-    setPrivate,
+    viewerId,
+    changed,
     /**
-     * Who can see and who can post, for whoever may set them on a channel
-     * that isn't private; `null` otherwise. `null` lists are everyone.
+     * Who can see and who can post, for whoever may set them; `null`
+     * otherwise. `null` lists are everyone.
      */
-    access:
-      canSetAccess && !isPrivate
-        ? {
-            see,
-            post,
-            options,
-            known: optionsQuery.data !== undefined,
-            setSee: (next: string[] | null) => setChosen({ see: next, post }),
-            setPost: (next: string[] | null) => setChosen({ see, post: next }),
-          }
-        : null,
+    access: canSetAccess
+      ? {
+          see,
+          post,
+          options,
+          known: optionsQuery.data !== undefined && viewerId !== null,
+          setSee,
+          setPost: (next: string[] | null) => setChosen({ see, post: next }),
+        }
+      : null,
     problem: tooLong
       ? CHAPTER_CHANNELS_WORDS.nameTooLong(CHANNEL_NAME_MAX)
       : null,
@@ -403,12 +437,12 @@ export function useNewChannelForm({
     ],
     save: () => {
       if (unmet || createChannel.isPending) return;
-      const lists = !isPrivate && chosen !== null;
+      const lists = chosen !== null;
       createChannel
         .mutateAsync({
           name: trimmed,
           description: description.trim() || undefined,
-          type: isPrivate ? "PRIVATE" : see === null ? "PUBLIC" : "ROLE_GATED",
+          type: see === null ? "PUBLIC" : "ROLE_GATED",
           category_id: category ? category.id : undefined,
           ...(lists ? { who_can_see: see, who_can_post: post } : {}),
         })
@@ -418,7 +452,10 @@ export function useNewChannelForm({
           onDone(typeof id === "string" ? id : null);
         })
         .catch((error: unknown) =>
-          tell(errorCopy(error, CHAPTER_CHANNELS_WORDS.channelFailed)),
+          tell(
+            failureLine(error, CHAPTER_CHANNELS_WORDS.channelFailed),
+            "failed",
+          ),
         );
     },
   };

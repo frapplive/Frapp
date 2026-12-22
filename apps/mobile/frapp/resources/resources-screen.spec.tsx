@@ -134,6 +134,7 @@ import {
 } from "@repo/hooks/resources-fixtures";
 import { ResourcesScreen } from "@/frapp/resources/resources-screen";
 import { FrappUi } from "@/frapp/ui/provider";
+import { keptList } from "@/test/kept-list";
 import { screenText } from "@/test/screen-text";
 import { drawnSymbols } from "@/test/symbols";
 
@@ -229,6 +230,17 @@ describe("the phone's Resources", () => {
     );
   };
 
+  it("keeps where each place was scrolled, and Backwork apart (#8669)", async () => {
+    await draw();
+    const top = keptList(tree!);
+    expect(top).toMatch(/^resources:/);
+    await press("Backwork");
+    expect(keptList(tree!)).toBe("backwork");
+    await draw("House");
+    expect(keptList(tree!)).toMatch(/^resources:House/);
+    expect(keptList(tree!)).not.toBe(top);
+  });
+
   it("opens on Pinned, Changed lately and the first level's folders", async () => {
     await draw();
     const text = screenText(tree!);
@@ -245,6 +257,31 @@ describe("the phone's Resources", () => {
     const marks = drawnSymbols(tree!.root).map((symbol) => symbol.name);
     expect(marks).toContain("lock");
     expect(marks).toContain("everyone");
+  });
+
+  it("comes back to the view and the search it was left on, each place its own (#8644)", async () => {
+    const field = (label: string) =>
+      tree!.root.findAll(
+        (node) =>
+          typeof node.props.onChangeText === "function" &&
+          String(node.props.placeholder).startsWith(label),
+      )[0]!;
+    const reopen = async (folderKey: string | null = null) => {
+      await act(async () => tree!.unmount());
+      await draw(folderKey);
+    };
+    await draw();
+    await act(async () => field("Search").props.onChangeText("bylaws"));
+    await reopen("folder-3");
+    expect(field("Search").props.value).toBe("");
+    await reopen();
+    expect(field("Search").props.value).toBe("bylaws");
+    await press("Backwork");
+    await reopen();
+    expect(field("Search 1 file")).toBeTruthy();
+    // A folder's own address is Documents, whatever was open.
+    await reopen("folder-3");
+    expect(screenText(tree!)).toContain("2 files · Everyone");
   });
 
   it("steps into a folder, pushed so Back steps out", async () => {

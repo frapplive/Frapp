@@ -100,8 +100,8 @@ export const SCHOOL_STEP_COPY = {
   goToChat: "Go to chat",
   notAnEmail: "Enter your school email address.",
   codeIncomplete: `Enter the ${SCHOOL_CODE_LENGTH}-digit code from the email.`,
-  sendFailed: "Couldn't send the code. Check your connection and try again.",
-  verifyFailed: "Couldn't check the code. Check your connection and try again.",
+  sendFailed: "Couldn't send the code.",
+  verifyFailed: "Couldn't check the code.",
 } as const;
 
 /** "Enter the 6-digit code we sent to you@rpi.edu." */
@@ -159,7 +159,7 @@ export const SCHOOL_REFUSAL_COPY = {
   expired: "That code has expired. Send a new one.",
   wrongCode: "That code isn't right. Check the email and try again.",
   tooManyAttempts: "Too many wrong tries. Send a new code.",
-  sendFailed: "Couldn't send the code right now. Try again in a moment.",
+  sendFailed: "Couldn't send the code right now.",
   contextRequired: "Open a school page to do this.",
   contextInvalid: "You're not verified at that school.",
 } as const;

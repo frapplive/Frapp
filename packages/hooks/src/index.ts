@@ -1,16 +1,12 @@
-export * from "./activity-agenda";
-export * from "./activity-cards";
-export * from "./activity-count-chip";
-export * from "./activity-faces";
-export * from "./activity-recap";
 export * from "./activity-rows";
-export * from "./activity-snooze";
 export * from "./activity-standing";
 export * from "./ai-consent-prompt";
 export * from "./app-gate";
+export * from "./ask-attach";
 export * from "./ask-channel-turns";
 export * from "./ask-starter";
 export * from "./autoplay-gifs";
+export * from "./away-updates";
 export * from "./backwork-course-edit";
 export * from "./backwork-library";
 export * from "./backwork-upload";
@@ -44,6 +40,7 @@ export * from "./chat-record-writes";
 export * from "./coming-up-tracking";
 export * from "./composer-send-later";
 export * from "./conversation-read-cursor";
+export * from "./council-chapter-steps";
 export * from "./desktop-downloads";
 export * from "./directory-list";
 export * from "./directory-page";
@@ -74,8 +71,11 @@ export * from "./invite-role-choices";
 export * from "./join-errors";
 export * from "./join-invite";
 export * from "./join-steps";
+export * from "./kept-view";
 export * from "./landing-channel";
 export * from "./legal-acceptance";
+// Add to Documents on a link in an Ask answer (#8555).
+export * from "./link-filing";
 export * from "./linked-apps";
 export * from "./meeting-capture";
 export * from "./meeting-sections-settings";
@@ -87,16 +87,21 @@ export * from "./member-threads";
 export * from "./members-settings";
 export * from "./name-conversation";
 // The new Frapp preview switch (cutover Stage 0, #6443).
+export * from "./needs-you";
+export * from "./needs-you-writes";
 export * from "./new-messages";
 export * from "./new-minutes";
+export * from "./now-or-next";
 export * from "./open-chat-transport";
 // Your own custom-field values (#581).
 export * from "./own-custom-fields";
 export * from "./permission-preview";
+export * from "./pick-upload-links";
 export * from "./pledge-class-roster";
 // Claiming a vacant presidency from either app's shell (#7517).
 export * from "./presidency-claim";
 export * from "./put-signed-upload";
+export * from "./rate-limit-waits";
 export * from "./read-cursor";
 export * from "./read-receipts";
 // Mentioning an event or a document in chat with `+` (#6843).
@@ -151,11 +156,11 @@ export * from "./task-views";
 export * from "./types-list-words";
 export * from "./unloaded-reads";
 export * from "./unread-jump";
+export * from "./unsaved-guard";
 export * from "./unset-features";
 export * from "./use-act";
 export * from "./use-activity";
 export * from "./use-activity-links";
-export * from "./use-activity-snooze";
 export * from "./use-agenda-suggestions";
 export * from "./use-ai";
 export * from "./use-ai-report";
@@ -167,9 +172,13 @@ export * from "./use-ask-dictation";
 export * from "./use-ask-feedback";
 // Ask History (#7363): the member's kept chats.
 export * from "./use-ask-history";
+// The links in an answer (#8555).
+export * from "./use-ask-links";
 export * from "./use-ask-post";
 export * from "./use-ask-proposal-card";
 export * from "./use-attendance";
+export * from "./use-away-card";
+export * from "./use-away-stretch";
 export * from "./use-backwork";
 // A yes to a bid, in the house (Cutover 4.3, #6561).
 export * from "./use-bids";
@@ -199,6 +208,7 @@ export {
   useSidebarPreferencesRefetch,
 } from "./use-chat-sidebar";
 export * from "./use-chat-timeout";
+export * from "./use-copy-state";
 export * from "./use-council-chapters";
 export * from "./use-councils";
 export * from "./use-custom-fields";
@@ -227,9 +237,11 @@ export * from "./use-google-drive-links";
 export * from "./use-groups";
 export * from "./use-hidden-permissions";
 export * from "./use-house";
+export * from "./use-house-drawing";
 export * from "./use-important-messages";
 export * from "./use-interest-form";
 export * from "./use-invite-funnel";
+export * from "./use-invite-link";
 export * from "./use-invites";
 export * from "./use-mark-event-roster";
 export * from "./use-meeting-date-reminders";
@@ -253,6 +265,7 @@ export * from "./use-pledge-classes";
 export * from "./use-point-words";
 export * from "./use-points";
 export * from "./use-query-online";
+export * from "./use-release-ring";
 export * from "./use-reopen-conversation";
 export * from "./use-reports";
 export * from "./use-role-tiers";
@@ -266,6 +279,8 @@ export * from "./use-self-assignable-roles";
 export * from "./use-semesters";
 export * from "./use-service-entries";
 export * from "./use-settings-pages";
+export * from "./use-settings-search-report";
+export * from "./use-setup-checklist";
 export * from "./use-smooth-text";
 export * from "./use-study";
 // Asking for more time on a task (#6096).
@@ -279,7 +294,7 @@ export * from "./use-who-can";
 export * from "./welcome-back";
 export * from "./whats-new-seen";
 export * from "./your-room-name";
-// The house of rooms and the bid's house moved to @repo/validation so the
-// API's bid email draws the same house (#6566); still exported from here.
+// The chapter house and the bid's counts live in @repo/validation, so the
+// API's bid email draws the same house (#6566); exported from here too.
 export * from "@repo/validation/bid-house";
-export * from "@repo/validation/house-layout";
+export * from "@repo/validation/house";

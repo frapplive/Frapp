@@ -479,7 +479,7 @@ describe("a message written while an earlier send is out (#3464)", () => {
 
     expect(result.current.draft).toBe("");
     expect(result.current.sendError).toBe(
-      "Your last message couldn't be queued and was discarded. Re-enter it to try again.",
+      "Your last message couldn't be queued and was discarded.",
     );
   });
 
@@ -619,9 +619,7 @@ describe("send() failure", () => {
     });
 
     expect(result.current.draft).toBe("unsent text");
-    expect(result.current.sendError).toBe(
-      "Couldn't queue that message. Try again.",
-    );
+    expect(result.current.sendError).toBe("Couldn't queue that message");
   });
 
   it("restores the text the member typed, not the body with its task tokens (#6485)", async () => {
@@ -675,9 +673,7 @@ describe("send() failure", () => {
     await act(async () => {
       await result.current.send("delivered");
     });
-    expect(result.current.sendError).toBe(
-      "Couldn't queue that message. Try again.",
-    );
+    expect(result.current.sendError).toBe("Couldn't queue that message");
     expect(result.current.draft).toBe("delivered");
 
     await act(async () => {
@@ -709,9 +705,7 @@ describe("send() failure", () => {
     await act(async () => {
       await result.current.send("unsent text");
     });
-    expect(result.current.sendError).toBe(
-      "Couldn't queue that message. Try again.",
-    );
+    expect(result.current.sendError).toBe("Couldn't queue that message");
 
     rerender({ channelId: "channel-2" });
 
@@ -815,7 +809,7 @@ describe("send() and typing during a pending send (#4141)", () => {
 
     expect(result.current.draft).toBe("and the se");
     expect(result.current.sendError).toBe(
-      "Your last message couldn't be queued and was discarded. Re-enter it to try again.",
+      "Your last message couldn't be queued and was discarded.",
     );
   });
 });
@@ -1877,8 +1871,12 @@ describe("older history (#2772)", () => {
       added = await result.current.loadNewer();
     });
     expect(added).toBe(5);
-    expect(result.current.messages.map((m) => m.id)).toEqual(
-      history(1, 125).map((r) => r.id),
+    // The cache tells the hook a timer later, which can be after the read
+    // settles.
+    await waitFor(() =>
+      expect(result.current.messages.map((m) => m.id)).toEqual(
+        history(1, 125).map((r) => r.id),
+      ),
     );
     expect(GET).toHaveBeenLastCalledWith(
       expect.anything(),
@@ -2117,7 +2115,11 @@ describe("staged photos", () => {
     await waitFor(() => expect(result.current.canSend).toBe(true));
     await act(async () => {
       result.current.addPhotos([
-        newPhoto("a.jpg", async () => ({ status: "refused", reason: "nope" })),
+        newPhoto("a.jpg", async () => ({
+          status: "refused",
+          reason: "nope",
+          retryable: false,
+        })),
       ]);
     });
     expect(result.current.photos[0]).toMatchObject({
@@ -2142,7 +2144,7 @@ describe("staged photos", () => {
       result.current.addPhotos([
         newPhoto("a.jpg", async () =>
           ++attempts === 1
-            ? { status: "refused", reason: "nope" }
+            ? { status: "refused", reason: "nope", retryable: false }
             : { status: "attached", attachment: claim("a.jpg") },
         ),
       ]);
@@ -2601,5 +2603,42 @@ describe("the picks in a draft (#6844)", () => {
         PICKS,
       ),
     );
+  });
+});
+
+describe("a channel kept from an earlier visit (FRAPP-MOBILE-2C)", () => {
+  function keptFor(ageMs: number) {
+    const queryClient = newQueryClient();
+    queryClient.setQueryData(
+      chatMessagesKey(CHANNEL),
+      upsertOptimistic(emptyCache(), {
+        id: "kept-1",
+        channel_id: CHANNEL,
+        sender_id: "user-1",
+        content: "kept",
+        created_at: "2026-12-19T18:00:00.000Z",
+      } as never),
+      { updatedAt: Date.now() - ageMs },
+    );
+    const GET = vi.fn(async () => ({ data: [], error: null }));
+    const { result } = renderHook(() => useChatChannel(CHANNEL), {
+      wrapper: createWrapper(createClient(GET), queryClient),
+    });
+    const messageReads = () =>
+      GET.mock.calls.filter((call) =>
+        String((call as unknown[])[0]).includes("messages"),
+      ).length;
+    return { result, messageReads };
+  }
+
+  it("is read again behind its rows once it is older than half an hour", async () => {
+    const { messageReads } = keptFor(2 * 60 * 60_000);
+    await waitFor(() => expect(messageReads()).toBe(1));
+  });
+
+  it("is not read again when it was kept a moment ago", async () => {
+    const { result, messageReads } = keptFor(60_000);
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+    expect(messageReads()).toBe(0);
   });
 });

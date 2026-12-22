@@ -1,6 +1,7 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { openedFrom } from "@/tests/opened-from";
 import { takeStagedCard } from "@repo/chat-core/staged-card";
 import type { EventPage as EventPageData } from "@repo/hooks/event-page";
 import { EventPage } from "./event-page";
@@ -20,12 +21,11 @@ const state = vi.hoisted(() => ({
   edit: vi.fn(),
   withdraw: vi.fn(),
   replace: vi.fn(),
+  routerReplace: vi.fn(),
   push: vi.fn(),
   pushAddress: vi.fn(),
   minutes: { status: "none" } as unknown,
   go: vi.fn(),
-  resolved: new Map<string, unknown>(),
-  linksLoading: false,
   agenda: { visible: false } as unknown,
   /** The meetings a phone is recording now. */
   liveRecordings: [] as { event_id: string; user_id: string }[],
@@ -35,6 +35,8 @@ const state = vi.hoisted(() => ({
   /** The head's in-place saves (`useEventHeadEdit`, its own spec in hooks). */
   headSave: vi.fn(),
   headProblem: null as null | { field: string; text: string },
+  headFailure: null as string | null,
+  toast: vi.fn(),
   headDraft: null as unknown,
   /** The chapter's paid-write hold, or `null`. */
   hold: null as string | null,
@@ -44,15 +46,16 @@ const state = vi.hoisted(() => ({
 vi.mock("./minutes-start", () => ({
   useMinutesStartButton: () => ({ shown: false, node: null }),
 }));
-vi.mock("@repo/hooks/use-frapp-links", () => ({
-  useFrappLinks: () => ({
-    resolved: state.resolved,
-    isLoading: state.linksLoading,
-  }),
-}));
+// Attachments are `event-attachments.spec.tsx`'s.
+vi.mock("./event-attachments", () => ({ EventAttachments: () => null }));
 
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+}));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: state.push }),
+  usePathname: () => "/events",
+  useRouter: () => ({ push: state.push, replace: state.routerReplace }),
   useSearchParams: () => state.params,
 }));
 vi.mock("@/lib/address/address", () => ({
@@ -126,6 +129,7 @@ vi.mock("@repo/hooks/event-head-edit", async (importOriginal) => ({
     ready: true,
     draft: state.headDraft,
     problem: state.headProblem,
+    failure: state.headFailure,
     pending: null,
     asking: null,
     save: state.headSave,
@@ -236,6 +240,8 @@ beforeEach(() => {
   eventMenuState.permissions = [];
   state.minutes = { status: "none" };
   state.headProblem = null;
+  state.headFailure = null;
+  state.toast.mockReset();
   state.headDraft = null;
   state.headSave.mockReset();
   state.headSave.mockResolvedValue(true);
@@ -300,6 +306,25 @@ describe("the event page", () => {
       eventId: "e1",
       reason: "family thing",
     });
+  });
+
+  it("shows Draft restored on reopen after Escape, and Discard empties the reason", async () => {
+    state.page = ready();
+    const user = userEvent.setup();
+    render(<EventPage eventId="e1" />);
+    await user.click(screen.getByRole("button", { name: "Ask to be excused" }));
+    const first = screen.getByRole("dialog");
+    await user.type(within(first).getByRole("textbox"), "family thing");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Ask to be excused" }));
+    const reopened = screen.getByRole("dialog");
+    expect(within(reopened).getByText("Draft restored")).toBeInTheDocument();
+    expect(within(reopened).getByRole("textbox")).toHaveValue("family thing");
+    await user.click(within(reopened).getByRole("button", { name: "Discard" }));
+    expect(within(reopened).getByRole("textbox")).toHaveValue("");
+    expect(within(reopened).queryByText("Draft restored")).toBeNull();
   });
 
   it("opens the ask from a link's ?excuse=1, once", () => {
@@ -852,82 +877,6 @@ describe("the event's ⋯ (#7897)", () => {
     render(<EventPage eventId="e1" />);
     expect(screen.getByText("Bring dues and the formal form.")).toBeTruthy();
   });
-
-  it("lists what is attached, each opening, and locks a document the reader can't open (#7924)", () => {
-    state.resolved = new Map([
-      [
-        "document:d-1",
-        {
-          key: "document:d-1",
-          state: "ok",
-          title: "Rush budget",
-          date: null,
-          author: null,
-        },
-      ],
-      [
-        "document:d-2",
-        {
-          key: "document:d-2",
-          state: "hidden",
-          title: null,
-          date: null,
-          author: null,
-        },
-      ],
-    ]);
-    state.page = ready({
-      attachments: [
-        {
-          id: "a",
-          kind: "link",
-          url: "https://docs.google.com/x",
-          title: "Chapter agenda",
-        },
-        { id: "b", kind: "document", document_id: "d-1" },
-        { id: "c", kind: "document", document_id: "d-2" },
-      ],
-    });
-    render(<EventPage eventId="e1" />);
-    const section = screen.getByRole("region", { name: "Attachments" });
-    expect(within(section).getByText("3")).toBeTruthy();
-    expect(
-      within(section).getByRole("button", { name: "Chapter agenda" }),
-    ).toBeTruthy();
-    expect(within(section).getByText("docs.google.com")).toBeTruthy();
-    expect(
-      within(section).getByRole("link", { name: "Rush budget" }),
-    ).toBeTruthy();
-    expect(within(section).getByText("You don't have access")).toBeTruthy();
-    expect(
-      within(section).queryByRole("link", { name: "You don't have access" }),
-    ).toBeNull();
-    expect(
-      within(section).getByRole("button", { name: "Private document" }),
-    ).toBeTruthy();
-  });
-
-  it("leaves a record unpressable until its name is read (#7924)", () => {
-    state.resolved = new Map();
-    state.linksLoading = true;
-    state.page = ready({
-      attachments: [{ id: "b", kind: "document", document_id: "d-1" }],
-    });
-    try {
-      render(<EventPage eventId="e1" />);
-      const section = screen.getByRole("region", { name: "Attachments" });
-      expect(within(section).getByText("Document")).toBeTruthy();
-      expect(within(section).queryByRole("link")).toBeNull();
-    } finally {
-      state.linksLoading = false;
-    }
-  });
-
-  it("draws no Attachments when nothing is attached", () => {
-    state.page = ready();
-    render(<EventPage eventId="e1" />);
-    expect(screen.queryByRole("region", { name: "Attachments" })).toBeNull();
-  });
 });
 
 describe("changing the head in place (Paul, 2026-12-16)", () => {
@@ -1107,10 +1056,10 @@ describe("changing the head in place (Paul, 2026-12-16)", () => {
     });
   });
 
-  it("keeps a refused field open without pulling focus back from where the person went", async () => {
+  it("keeps a field whose save failed open, says so in an error toast, and leaves focus where the person went", async () => {
     state.page = editable();
     state.headSave.mockResolvedValue(false);
-    state.headProblem = { field: "where", text: "That change wasn't saved. Try again." };
+    state.headFailure = "That change wasn't saved.";
     const user = userEvent.setup();
     render(<EventPage eventId="e1" />);
     await user.click(
@@ -1122,6 +1071,9 @@ describe("changing the head in place (Paul, 2026-12-16)", () => {
     const where = screen.getByRole("textbox", { name: "Change where" });
     expect(where).toHaveProperty("value", "Third Floor Lounge B");
     expect(document.activeElement).not.toBe(where);
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ tone: "error", line: state.headFailure }),
+    );
   });
 
   it("reads as a member's while writes are held, with a greyed Edit that says why", () => {
@@ -1195,16 +1147,36 @@ describe("the agenda in its own tab (Paul, 2026-12-14)", () => {
 // Paul, 2026-12-16: "I'd like to be able to open events in the sidebar next
 // to the main calendar page" (#8138).
 describe("beside Calendar's list (#8138)", () => {
-  it("has an expand to its own page and an X, and no back arrow", async () => {
+  it("has an expand to its own page and an X, with no back arrow without day, and a weekday back crumb with day", async () => {
     state.page = ready();
-    state.params = new URLSearchParams("day=2026-12-06&event=e1");
+    state.params = new URLSearchParams("event=e1");
     render(<EventPage eventId="e1" side />);
     expect(screen.queryByRole("button", { name: /^Back/ })).toBeNull();
+    cleanup();
+    state.params = new URLSearchParams("day=2026-12-06&event=e1");
+    render(<EventPage eventId="e1" side />);
+    await userEvent.click(screen.getByRole("button", { name: "Back to Sunday" }));
+    expect(state.push).toHaveBeenLastCalledWith("/events?day=2026-12-06");
     await userEvent.click(screen.getByRole("button", { name: "Full page" }));
     expect(state.push).toHaveBeenLastCalledWith("/events?event=e1&full=1");
     await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
     // Closing keeps the list's day.
     expect(state.push).toHaveBeenLastCalledWith("/events?day=2026-12-06");
+  });
+
+  it("goes back to the page that opened it: its X, and a back arrow that names it (#8669)", async () => {
+    openedFrom("event=e1", "/chat?channel=c1");
+    state.page = ready();
+    state.params = new URLSearchParams("event=e1");
+    const { unmount } = render(<EventPage eventId="e1" side />);
+    await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
+    expect(state.routerReplace).toHaveBeenCalledWith("/chat?channel=c1");
+    unmount();
+    state.routerReplace.mockClear();
+    state.params = new URLSearchParams("event=e1&full=1");
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(screen.getByRole("button", { name: "Back to Chat" }));
+    expect(state.routerReplace).toHaveBeenCalledWith("/chat?channel=c1");
   });
 
   it("takes the list's place in a narrow window, with a back arrow to it", async () => {

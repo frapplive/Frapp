@@ -1,8 +1,7 @@
 /**
  * Copy and eligibility for hiding a 1:1 DM from your own list (#2303), shared
  * so mobile and web say the same thing. The behavior each string describes is
- * owned by `spec/behavior/chat/README.md` § Direct Messages; the strings are
- * rostered in `spec/ui/design-system/writing.md` § Hide a conversation.
+ * owned by `spec/behavior/chat/README.md` § Direct Messages.
  */
 
 /**
@@ -58,5 +57,3 @@ export const HIDE_CONVERSATION_CONFIRM_ACTION = "Hide";
 export const HIDE_CONVERSATION_FAILED_TITLE = "Couldn't hide the conversation";
 
 /** The same words the block failure uses: the write either landed or it didn't. */
-export const HIDE_CONVERSATION_FAILED_BODY =
-  "Nothing changed. Check your connection and try again.";

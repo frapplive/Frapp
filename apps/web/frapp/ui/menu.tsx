@@ -14,6 +14,7 @@ import { CONTROL_WORDS, menuOrder } from "@repo/validation";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
 import { IconButton } from "./icon-button";
+import { pressAttributes } from "./press-name";
 import { useFloatLayerClass, useLayerHost } from "./layer-host";
 import {
   FLOAT_ENTER_CLASS,
@@ -24,11 +25,11 @@ import {
 import { S } from "./symbol";
 
 /**
- * The one action menu (rulebook § 9): a short list on a solid floating
+ * The one action menu: a short list on a solid floating
  * layer, never glass. A thing's menu is written once, as a list of entries,
  * and drawn twice: under its "..." button (`Menu`) and on right click
  * (`ContextMenu`), so the right click always opens the same menu and is
- * never the only way in (principles 15 and 22).
+ * never the only way in.
  *
  * How to write one: the actions done most come first; every row has a
  * symbol; rare rows come last, after a line; the destructive row is red, last
@@ -41,6 +42,11 @@ export type MenuEntry =
   | {
       /** What it does. Sentence case, no ellipsis. */
       label: string;
+      /**
+       * The name its presses are recorded under (#8313), when the label is
+       * built at runtime. Fixed wording needs none (`press-name.ts`).
+       */
+      track?: string;
       /** Its symbol. Required: a symbol on every row. */
       icon: ReactNode;
       onSelect: () => void;
@@ -70,9 +76,7 @@ export type MenuEntry =
  * A menu's entries, either already built or produced lazily when the menu
  * opens so closed rows don't allocate entries on every render.
  */
-export type MenuEntries =
-  | readonly MenuEntry[]
-  | (() => readonly MenuEntry[]);
+export type MenuEntries = readonly MenuEntry[] | (() => readonly MenuEntry[]);
 
 const MENU_CLASS = cn(
   FLOAT_SURFACE_CLASS,
@@ -181,6 +185,7 @@ function MenuRows({
     ) : entry.submenu ? (
       <Parts.Sub key={entryKey(entry, index)}>
         <Parts.SubTrigger
+          {...pressAttributes(entry.track ?? entry.label)}
           disabled={entry.disabled}
           className={cn(
             MENU_ITEM_CLASS,
@@ -207,6 +212,10 @@ function MenuRows({
     ) : (
       <Parts.Item
         key={entryKey(entry, index)}
+        {...pressAttributes(
+          entry.track ?? entry.label,
+          entry.disabled ? "greyed" : undefined,
+        )}
         disabled={entry.disabled}
         onSelect={entry.onSelect}
         {...choiceProps(entry.checked)}
@@ -348,6 +357,7 @@ export function MoreMenu({
   size = "base",
   symbol = "more",
   onOpenChange,
+  onCloseAutoFocus,
 }: {
   /** Named for its thing: `moreLabel("Calendar")` is "More for Calendar". */
   label: string;
@@ -361,6 +371,8 @@ export function MoreMenu({
   size?: Extract<ControlSize, "base" | "small">;
   /** Told as it opens and closes: a row keeps itself lit while it's open. */
   onOpenChange?: (open: boolean) => void;
+  /** As it closes (`Menu`'s): a row that opens a layer of its own takes it. */
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   if (Array.isArray(entries) && entries.length === 0) return null;
   return (
@@ -368,10 +380,12 @@ export function MoreMenu({
       label={label}
       entries={entries}
       onOpenChange={onOpenChange}
+      onCloseAutoFocus={onCloseAutoFocus}
       trigger={
         <IconButton
           label={label}
           word={symbol === "settings" ? label : CONTROL_WORDS.more}
+          track={symbol === "settings" ? "Settings menu" : "More"}
           size={size}
         >
           {symbol === "settings" ? (
@@ -386,7 +400,8 @@ export function MoreMenu({
 }
 
 /** A row in a list a control opened: a menu's, or a picker's option. */
-const PICKED_ROW = '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"]';
+const PICKED_ROW =
+  '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"]';
 
 /**
  * The "..." a header too narrow for its controls folds some of them into
@@ -452,6 +467,7 @@ export function MoreTray({
   };
   return (
     <Popover
+      track="menu: label"
       open={open}
       onOpenChange={openChange}
       align="end"
@@ -497,7 +513,12 @@ export function MoreButton({
   onPress: () => void;
 }) {
   return (
-    <IconButton label={label} aria-pressed={pressed} onClick={onPress}>
+    <IconButton
+      label={label}
+      track="More"
+      aria-pressed={pressed}
+      onClick={onPress}
+    >
       <S.more aria-hidden="true" />
     </IconButton>
   );

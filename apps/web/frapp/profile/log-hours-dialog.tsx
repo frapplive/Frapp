@@ -9,7 +9,7 @@ import {
   usePermissionList,
   useRequestServiceProofUploadUrl,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   emptyLogDraft,
   LOG_HOURS_CHOICES,
@@ -32,11 +32,16 @@ import {
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { Dialog } from "../ui/dialog";
+import {
+  actionFailure,
+  useFailureToast,
+  type ActionFailure,
+} from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { DateField } from "../ui/date-field";
 import { Picker } from "../ui/picker";
 import { toast } from "../ui/toast";
-import { useUnsavedGuard } from "../ui/unsaved-guard";
+import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 
 /** A proof picked on this visit, and where its bytes went once they're up. */
 type Proof = { file: File; contentType: string; path: string | null };
@@ -44,10 +49,9 @@ type Proof = { file: File; contentType: string; path: string | null };
 /**
  * Log hours (#6454 step 3D6, #7438; R15Profile, "Logging hours"): what you
  * did, the day, how long, and proof. Send for approval stays greyed until
- * each is there, proof included when the chapter asks for it (principle
- * 13): an officer's config says so up front; a member can't read it, so for
- * them it is greyed for proof once the API has said the chapter asks
- * (`proofRequired`).
+ * each is there, proof included when the chapter asks for it: an officer's
+ * config says so up front; a member can't read it, so for them it is greyed for
+ * proof once the API has said the chapter asks (`proofRequired`).
  *
  * Leaving by Escape or a click away keeps what was typed for the next open
  * (the draft lives with the hook); Cancel with something typed asks first.
@@ -60,12 +64,21 @@ export function useLogHours() {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<LogHoursDraft>(() => emptyLogDraft());
   const [proof, setProof] = useState<Proof | null>(null);
+  const [restored, setRestored] = useState(false);
+  const empty = () => {
+    setDraft(emptyLogDraft());
+    setProof(null);
+    setRestored(false);
+  };
   return {
     /** Opens the form, on `from` when it is a new start ("Log it again"). */
     open: (from?: LogHoursDraft) => {
       if (from) {
         setDraft(from);
         setProof(null);
+        setRestored(false);
+      } else {
+        setRestored(draft.description.trim() !== "" || proof !== null);
       }
       setOpen(true);
     },
@@ -77,10 +90,11 @@ export function useLogHours() {
         onDraft={setDraft}
         proof={proof}
         onProof={setProof}
+        restored={restored}
+        onDiscard={empty}
         onSent={() => {
           setOpen(false);
-          setDraft(emptyLogDraft());
-          setProof(null);
+          empty();
         }}
       />
     ),
@@ -94,6 +108,8 @@ function LogHoursDialog({
   onDraft,
   proof,
   onProof,
+  restored,
+  onDiscard,
   onSent,
 }: {
   open: boolean;
@@ -102,6 +118,9 @@ function LogHoursDialog({
   onDraft: (draft: LogHoursDraft) => void;
   proof: Proof | null;
   onProof: (proof: Proof | null) => void;
+  /** It opened on a kept draft: offer to throw it away. */
+  restored: boolean;
+  onDiscard: () => void;
   onSent: () => void;
 }) {
   const permissions = usePermissionList();
@@ -111,7 +130,7 @@ function LogHoursDialog({
   const requestUpload = useRequestServiceProofUploadUrl();
   const create = useCreateServiceEntry();
   const [refusedForProof, setRefusedForProof] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | string | null>(null);
   const [sending, setSending] = useState(false);
   const input = useRef<HTMLInputElement | null>(null);
 
@@ -123,28 +142,28 @@ function LogHoursDialog({
   const changed = draft.description.trim() !== "" || proof !== null;
   const guard = useUnsavedGuard({ changed });
   const edit = (patch: Partial<LogHoursDraft>) => {
-    setProblem(null);
+    setFailure(null);
     onDraft({ ...draft, ...patch });
   };
 
   const pick = (file: File) => {
     const inspected = inspectUploadFile("proof", file);
     if (!inspected.ok) {
-      setProblem(
+      setFailure(
         inspected.reason === "size"
           ? `${WORDS.proofTooLarge}. Use one up to ${MAX_UPLOAD_LABEL}.`
           : WORDS.proofWrongType,
       );
       return;
     }
-    setProblem(null);
+    setFailure(null);
     onProof({ file, contentType: inspected.contentType, path: null });
   };
 
   const send = async () => {
     if (unmet || sending) return;
     setSending(true);
-    setProblem(null);
+    setFailure(null);
     try {
       let path = proof?.path ?? null;
       if (proof && !path) {
@@ -171,21 +190,30 @@ function LogHoursDialog({
         codeOf(error) === SERVICE_RECEIPT_REQUIRED_CODE
       ) {
         setRefusedForProof(true);
-        setProblem(WORDS.unmetProof);
+        setFailure(`${WORDS.sendFailed}. ${WORDS.unmetProof}.`);
       } else {
         // A path the API turned down (any other 400) can't win again: the
         // next Send uploads the file afresh, as the phone's sheet does.
         if (proof && statusOf(error) === 400) onProof({ ...proof, path: null });
-        setProblem(`${WORDS.sendFailed}. ${errorCopy(error)}`);
+        setFailure(actionFailure(error, failureLine(error, WORDS.sendFailed)));
       }
     } finally {
       setSending(false);
     }
   };
+  useFailureToast(failure, {
+    track: "log-hours: not sent",
+    retry: () => void send(),
+  });
 
+  // The form stays mounted while it is closed, so its failure goes with it.
+  const close = () => {
+    setFailure(null);
+    onOpenChange(false);
+  };
   const leave = () =>
     guard.attempt(() => {
-      onOpenChange(false);
+      close();
       onSent();
     });
 
@@ -193,10 +221,12 @@ function LogHoursDialog({
     <>
       <Dialog
         open={open}
+        busy={sending}
         onOpenChange={(next) => {
           // Escape and a click away keep the draft; nothing is asked.
           if (!next && sending) return;
-          onOpenChange(next);
+          if (next) onOpenChange(true);
+          else close();
         }}
         title={WORDS.logTitle}
         size="wide"
@@ -218,6 +248,7 @@ function LogHoursDialog({
         }
       >
         <div className="fr:flex fr:flex-col fr:gap-4">
+          {restored ? <DraftRestored onDiscard={onDiscard} /> : null}
           <Field label={WORDS.what}>
             <TextField
               size="base"
@@ -287,11 +318,6 @@ function LogHoursDialog({
               </dd>
             </div>
           </dl>
-          <div aria-live="polite">
-            {problem ? (
-              <p className="fr:m-0 fr:text-meta fr:text-bad">{problem}</p>
-            ) : null}
-          </div>
         </div>
         <input
           ref={input}

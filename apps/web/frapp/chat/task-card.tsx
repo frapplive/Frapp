@@ -19,13 +19,13 @@ import {
   viewerIsCardAssignee,
   subtaskProgress,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { can, CHAT_CARD_WORDS, isModuleEnabled } from "@repo/validation";
 import { taskPagePath } from "../tasks/task-paths";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { usePaidWriteHold } from "./chapter-modules";
 import {
   CardLine,
@@ -167,8 +167,8 @@ export function TaskCard({
                 { id: payload.task_id, body: { status: "IN_PROGRESS" } },
                 {
                   onError: (error) =>
-                    toast({
-                      line: errorCopy(error, CHAT_CARD_WORDS.startFailed),
+                    errorToast({
+                      line: failureLine(error, CHAT_CARD_WORDS.startFailed),
                     }),
                 },
               )
@@ -187,8 +187,8 @@ export function TaskCard({
                 { id: payload.task_id, body: { status: "COMPLETED" } },
                 {
                   onError: (error) =>
-                    toast({
-                      line: errorCopy(error, CHAT_CARD_WORDS.doneFailed),
+                    errorToast({
+                      line: failureLine(error, CHAT_CARD_WORDS.doneFailed),
                     }),
                 },
               )
@@ -205,8 +205,8 @@ export function TaskCard({
             onClick={() =>
               confirmTask.mutate(payload.task_id, {
                 onError: (error) =>
-                  toast({
-                    line: errorCopy(error, CHAT_CARD_WORDS.confirmFailed),
+                  errorToast({
+                    line: failureLine(error, CHAT_CARD_WORDS.confirmFailed),
                   }),
               })
             }

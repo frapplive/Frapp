@@ -47,6 +47,7 @@ describe("aiReportFailureLine", () => {
     expect(aiReportFailureLine("ai.report.not_found", "ask_answer")).toBe(
       AI_REPORT_COPY.gone,
     );
-    expect(aiReportFailureLine(null, "ask_answer")).toBe(AI_REPORT_COPY.failed);
+    // No words of its own: the caller says why instead.
+    expect(aiReportFailureLine(null, "ask_answer")).toBeNull();
   });
 });

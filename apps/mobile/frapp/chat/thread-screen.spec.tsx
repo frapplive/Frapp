@@ -1,4 +1,5 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import type { ComposerHold } from "@repo/chat-core/composer-hold";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CLOSE_SIGNUP_CONFIRM_LABEL,
@@ -7,6 +8,8 @@ import {
 import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
 
 const state = vi.hoisted(() => ({
+  /** What holds the composer (`useComposerHold`, #8299). */
+  hold: null as ComposerHold | null,
   channels: [] as Record<string, unknown>[],
   thread: {} as Record<string, unknown>,
   held: null as unknown,
@@ -48,6 +51,10 @@ const state = vi.hoisted(() => ({
       preview_url: null,
     },
   ],
+  requestUploadUrl: vi.fn(),
+  sendLaterSchedule: vi.fn(),
+  pickChatPhotos: vi.fn(),
+  uploadChatPhoto: vi.fn(),
 }));
 
 /** The channel's next meeting (#7689), and its "Add to agenda". */
@@ -75,7 +82,7 @@ vi.mock("@repo/hooks/use-message-reminders", async () => ({
   ...(await vi.importActual<typeof import("@repo/hooks/use-message-reminders")>(
     "@repo/hooks/use-message-reminders",
   )),
-  useSetMessageReminder: () => ({ mutate: vi.fn() }),
+  useRemindMe: () => vi.fn(),
 }));
 vi.mock("./forward-picker", () => ({
   ForwardPicker: (props: NonNullable<typeof state.forwardPicker>) => {
@@ -91,18 +98,31 @@ vi.mock("@/lib/ai/availability", () => ({
   useAiSurfaces: () => ({ askAccess: "no" }),
 }));
 // Who is typing reads the roster's names and faces (`useTypingRow`).
-vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
-  useMemberDisplayNames: () => ({
-    typistLabelFor: (id: string) =>
-      ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
-    nicknameFor: () => null,
-    avatarFor: () => null,
-    avatarTintFor: () => null,
-  }),
-  useRosterCatchUp: () => undefined,
-}));
+/** On, the names and the roster catch-up are the real hooks (#8288). */
+const liveRoster = vi.hoisted(() => ({ on: false }));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@repo/hooks/use-members")>();
+  return {
+    ...real,
+    useMemberDisplayNames: () =>
+      liveRoster.on
+        ? real.useMemberDisplayNames()
+        : {
+            typistLabelFor: (id: string) =>
+              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+            nicknameFor: () => null,
+            avatarFor: () => null,
+            avatarTintFor: () => null,
+          },
+    useRosterCatchUp: (...args: Parameters<typeof real.useRosterCatchUp>) => {
+      if (liveRoster.on) real.useRosterCatchUp(...args);
+    },
+  };
+});
 vi.mock("@repo/hooks", async () => {
+  const members = await import("@repo/hooks/use-members");
+  const { FrappClientProvider } =
+    await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
   const names = await vi.importActual<
     typeof import("@repo/hooks/display-names")
   >("@repo/hooks/display-names");
@@ -117,7 +137,11 @@ vi.mock("@repo/hooks", async () => {
     ...gates,
     useTypingRow: typing.useTypingRow,
     // Send later's hook schedules through the API (`scheduled.spec.tsx`).
-    useComposerSendLater: () => ({ offline: false, schedule: vi.fn() }),
+    useComposerHold: () => state.hold,
+    useComposerSendLater: () => ({
+      offline: false,
+      schedule: state.sendLaterSchedule,
+    }),
     useChapterAccent: () => null,
     useCurrentChapter: () => ({
       data: state.chapter,
@@ -139,7 +163,10 @@ vi.mock("@repo/hooks", async () => {
     useMuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
     useUnmuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
     useBlockMember: () => ({ isPending: false, mutate: vi.fn() }),
-    // The reply's plus opens the GIF picker itself (4g2).
+    useRequestChatUploadUrls: () => ({
+      mutateAsync: state.requestUploadUrl,
+    }),
+    // The reply's plus opens the photo + GIF menu.
     useGifAvailability: () => ({
       available: state.gifsAvailable,
       provider: "KLIPY",
@@ -182,18 +209,23 @@ vi.mock("@repo/hooks", async () => {
       refetch: vi.fn(),
     }),
     useViewerUserId: () => state.viewerId,
-    useMemberDisplayNames: () => ({
-      byId: { u1: "Jordan Ellis", u2: "Sam Rivera" },
-      isPending: false,
-      isError: false,
-      nameFor: (id: string) =>
-        ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
-      chatNameFor: (id: string) =>
-        ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
-      avatarFor: () => null,
-      avatarTintFor: () => null,
-      roleColorFor: () => null,
-    }),
+    FrappClientProvider,
+    useRosterCatchUp: members.useRosterCatchUp,
+    useMemberDisplayNames: () =>
+      liveRoster.on
+        ? members.useMemberDisplayNames()
+        : {
+            byId: { u1: "Jordan Ellis", u2: "Sam Rivera" },
+            isPending: false,
+            isError: false,
+            nameFor: (id: string) =>
+              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+            chatNameFor: (id: string) =>
+              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+            avatarFor: () => null,
+            avatarTintFor: () => null,
+            roleColorFor: () => null,
+          },
     useHolidayFlair: () => false,
     useHanukkahCandles: () => null,
     useChapterRoster: () => ({ data: [] }),
@@ -232,6 +264,7 @@ vi.mock("@/frapp/ui/toast", async () => ({
   ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
     "@/frapp/ui/toast",
   )),
+  errorToast: (message: { line: string }) => state.toasts.push(message.line),
   toast: (message: { line: string }) => state.toasts.push(message.line),
 }));
 vi.mock("@/lib/chat/use-message-thread", () => ({
@@ -240,6 +273,29 @@ vi.mock("@/lib/chat/use-message-thread", () => ({
 }));
 vi.mock("@/lib/chat/use-thread-row-writes", () => ({
   useThreadRowWrites: () => state.writes,
+}));
+vi.mock("@/lib/chat/attachment-upload", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/chat/attachment-upload")>()),
+  pickChatPhotos: (...args: unknown[]) => state.pickChatPhotos(...args),
+  // A pick's uploads: each photo runs this spec's own upload when its turn comes.
+  uploadChatPick: (
+    channelId: string,
+    picked: readonly unknown[],
+    requestUrl: unknown,
+    options?: { forThread?: boolean },
+  ) =>
+    picked.map(
+      (photo) => (onProgress: unknown) =>
+        state.uploadChatPhoto(
+          channelId,
+          photo,
+          requestUrl,
+          onProgress,
+          options,
+        ),
+    ),
+  takeChatPhotoFor: vi.fn(async () => ({ ok: false, reason: "cancelled" })),
+  recoverChatPhotos: vi.fn(async () => []),
 }));
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),
@@ -269,9 +325,14 @@ import {
   REACTORS_WORDS,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
+import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
 import * as expoRouter from "expo-router";
 import { takeStagedForward } from "@repo/chat-core/staged-forward";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { FrappClientProvider } from "@repo/hooks";
 import { ThreadScreen } from "@/frapp/chat/thread-screen";
+import { JumpLine } from "@/frapp/chat/timeline";
 import { channelPath } from "@/frapp/shell/places";
 import { Header } from "@/frapp/ui/header";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -316,6 +377,34 @@ function reply(
   return message(sender, content, { thread_root_id: "m1", ...extra });
 }
 
+const ROSTER = [
+  { user_id: "u1", display_name: "Jordan Ellis", avatar_url: null },
+  { user_id: "u2", display_name: "Sam Rivera", avatar_url: null },
+];
+const JOINED = {
+  user_id: "new-joiner",
+  display_name: "Alex Kim",
+  avatar_url: null,
+};
+/** The chapter's real roster read, answered by `get`. */
+function withRoster(get: ReturnType<typeof vi.fn>, chapterId: string) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const client = { GET: get } as unknown as Parameters<
+    typeof FrappClientProvider
+  >[0]["client"];
+  return function Roster({ children }: { children: ReactNode }) {
+    return (
+      <FrappClientProvider client={client} chapterId={chapterId} userId="u1">
+        <QueryClientProvider client={queryClient}>
+          {children}
+        </QueryClientProvider>
+      </FrappClientProvider>
+    );
+  };
+}
+
 /**
  * A thread on the phone (#6979), pushed over its channel: web's
  * `ThreadPane` (`apps/web/frapp/chat/thread-pane.spec.tsx`) as a screen.
@@ -325,6 +414,7 @@ function reply(
 describe("a thread on the phone", () => {
   let tree: ReactTestRenderer | undefined;
   beforeEach(() => {
+    state.hold = null;
     vi.clearAllMocks();
     state.pickerMembers = [];
     state.gifsAvailable = true;
@@ -342,6 +432,66 @@ describe("a thread on the phone", () => {
     state.toasts = [];
     state.refreshedMentions = [];
     state.forwardPicker = null;
+    state.requestUploadUrl = vi.fn(async () => ({
+      upload_url: "https://upload.test/put",
+      upload_token: "tok",
+      storage_key: "k1",
+    }));
+    state.sendLaterSchedule = vi.fn(async () => undefined);
+    state.pickChatPhotos = vi.fn(async () => ({
+      status: "picked" as const,
+      photos: [
+        {
+          uri: "file:///tmp/thread-shot.jpg",
+          previewUri: "file:///tmp/thread-shot.jpg",
+          filename: "thread-shot.jpg",
+          contentType: "image/jpeg",
+          byteSize: 2048,
+          width: 800,
+          height: 600,
+        },
+      ],
+    }));
+    state.uploadChatPhoto = vi.fn(
+      async (
+        channelId: string,
+        photo: {
+          filename: string;
+          contentType: string;
+          byteSize: number;
+          width: number | null;
+          height: number | null;
+        },
+        requestUrl: (arg: {
+          channelId: string;
+          filename: string;
+          contentType: string;
+          byteSize: number;
+          forThread?: boolean;
+        }) => Promise<{ storage_key: string; upload_token: string }>,
+        _onProgress?: (fraction: number) => void,
+        options?: { forThread?: boolean },
+      ) => {
+        const minted = await requestUrl({
+          channelId,
+          filename: photo.filename,
+          contentType: photo.contentType,
+          byteSize: photo.byteSize,
+          forThread: options?.forThread,
+        });
+        return {
+          status: "attached" as const,
+          attachment: {
+            storagePath: minted.storage_key,
+            filename: photo.filename,
+            contentType: photo.contentType,
+            byteSize: photo.byteSize,
+            width: photo.width ?? undefined,
+            height: photo.height ?? undefined,
+          },
+        };
+      },
+    );
     state.writes = {
       react: vi.fn(async () => undefined),
       unreact: vi.fn(async () => undefined),
@@ -358,6 +508,7 @@ describe("a thread on the phone", () => {
       followState: null,
       metaError: null,
       isLoading: false,
+      isReadingReplies: false,
       repliesError: null,
       retryLoad: vi.fn(),
       refreshRoot: vi.fn(),
@@ -379,13 +530,30 @@ describe("a thread on the phone", () => {
     tree = undefined;
   });
 
-  const draw = async (rootId = "m1") => {
+  const settled = vi.fn();
+  const scrolls: { y?: number }[] = [];
+  const screen = (rootId: string, messageId: string | null) => (
+    <FrappUi>
+      <ThreadScreen
+        channelId="ch1"
+        rootId={rootId}
+        messageId={messageId}
+        onMessageSettled={settled}
+      />
+    </FrappUi>
+  );
+  const draw = async (rootId = "m1", messageId: string | null = null) => {
+    scrolls.length = 0;
     await act(async () => {
-      tree = create(
-        <FrappUi>
-          <ThreadScreen channelId="ch1" rootId={rootId} />
-        </FrappUi>,
-      );
+      tree = create(screen(rootId, messageId), {
+        createNodeMock: (element) =>
+          element.type === "ScrollView"
+            ? {
+                scrollTo: (to: { y?: number }) => scrolls.push(to),
+                scrollToEnd: () => undefined,
+              }
+            : null,
+      });
     });
     return tree!;
   };
@@ -396,7 +564,9 @@ describe("a thread on the phone", () => {
       .findAll((each) => (each.type as unknown) === "Pressable")
       .find((each) => each.props.accessibilityLabel === label);
     if (!node) throw new Error(`No button "${label}"`);
-    await act(async () => node.props.onPress());
+    await act(async () =>
+      node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+    );
   };
   const field = () =>
     tree!.root.find(
@@ -411,6 +581,60 @@ describe("a thread on the phone", () => {
       .findAll((node) => (node.type as unknown) === "Pressable")
       .find((node) => node.props.accessibilityLabel === COMPOSER_WORDS.send)!;
   const more = () => tree!.root.findByType(Header).props.more;
+
+  describe("someone who joined after the roster loaded (#8288)", () => {
+    beforeEach(() => {
+      liveRoster.on = true;
+    });
+    afterEach(() => {
+      liveRoster.on = false;
+    });
+    const joined = () =>
+      vi
+        .fn()
+        .mockResolvedValueOnce({ data: ROSTER, error: null })
+        .mockResolvedValue({ data: [...ROSTER, JOINED], error: null });
+    const screen = () => (
+      <FrappUi>
+        <ThreadScreen channelId="ch1" rootId="m1" />
+      </FrappUi>
+    );
+
+    it("is named above their reply a moment after they post", async () => {
+      const get = joined();
+      const Roster = withRoster(get, "phone-reply");
+      await act(async () => {
+        tree = create(<Roster>{screen()}</Roster>);
+      });
+      await vi.waitFor(() => expect(get).toHaveBeenCalled());
+      expect(get).toHaveBeenCalledTimes(1);
+      state.thread = {
+        ...state.thread,
+        messages: [
+          ...(state.thread.messages as ChatMessage[]),
+          reply("new-joiner", "hi all"),
+        ],
+      };
+      await act(async () => tree!.update(<Roster>{screen()}</Roster>));
+      await vi.waitFor(() => expect(screenText(tree!)).toContain("Alex Kim"));
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it("is named above a first message the channel doesn't hold", async () => {
+      state.thread = {
+        ...state.thread,
+        root: {
+          ...(state.thread.root as ChatMessage),
+          sender_id: "new-joiner",
+        },
+      };
+      const Roster = withRoster(joined(), "phone-root");
+      await act(async () => {
+        tree = create(<Roster>{screen()}</Roster>);
+      });
+      await vi.waitFor(() => expect(screenText(tree!)).toContain("Alex Kim"));
+    });
+  });
 
   it("draws its title, the way back to the conversation, the first message, how many replied, and the replies", async () => {
     await draw();
@@ -603,7 +827,7 @@ describe("a thread on the phone", () => {
       await press("Important");
       expect(state.writes.flag).toHaveBeenLastCalledWith("m3", "important");
       state.writes.flag = vi.fn(async () => {
-        throw new Error("Couldn't flag message. Try again.");
+        throw new Error("Couldn't flag message.");
       });
       await act(async () => tree!.unmount());
       tree = undefined;
@@ -654,6 +878,7 @@ describe("a thread on the phone", () => {
       [],
       undefined,
       [],
+      [],
     );
     expect(field().props.value).toBe("");
     // The tasks a reply links are read again, as web's thread does (#7062).
@@ -671,13 +896,15 @@ describe("a thread on the phone", () => {
         (node.type as unknown) === "Pressable",
     );
     await act(async () => row.props.onPress());
-    expect(field().props.value).toBe("ride? @Jordan Ellis ");
+    // A picked @ is drawn as a chip: the field's words are its runs then.
+    expect(drawnText(field())).toBe("ride? @Jordan Ellis ");
     await act(async () => sendButton().props.onPress());
     expect(state.thread.send).toHaveBeenCalledWith(
       "ride? @Jordan Ellis",
       undefined,
       [{ user_id: "u1", label: "Jordan Ellis" }],
       undefined,
+      [],
       [],
     );
   });
@@ -712,6 +939,25 @@ describe("a thread on the phone", () => {
     await draw();
     await act(async () => more()[0].onSelect());
     expect(state.toasts).toContain(SIDE_PANE_WORDS.followFailed);
+  });
+
+  // #8299: timed out here, the composer gives way to the box, which says
+  // how long is left.
+  it("draws the held box in place of the composer while timed out", async () => {
+    state.hold = {
+      kind: "timeout",
+      title: "Timed out",
+      detail: "42 minutes left",
+      label: "Timed out, 42 minutes left",
+      endsAt: Date.now() + 42 * 60_000,
+    };
+    await draw();
+    expect(
+      tree!.root.findAll((node) => (node.type as unknown) === "TextInput"),
+    ).toEqual([]);
+    const box = tree!.root.findByProps({ testID: "composer-held" });
+    expect(box.props.accessibilityLabel).toBe("Timed out, 42 minutes left");
+    expect(screenText(tree!)).toContain("42 minutes left");
   });
 
   it("says where the member can't reply, in place of the box", async () => {
@@ -761,6 +1007,71 @@ describe("a thread on the phone", () => {
     };
     await draw();
     expect(screenText(tree!)).toContain(SIDE_PANE_WORDS.noReplies);
+  });
+
+  describe("opened at a reply (#8577)", () => {
+    const rowOf = (id: string) =>
+      tree!.root.findAll((node) => node.props.message?.id === id)[0]!;
+    /** The phone measuring: the list, and a reply at 900 in it. */
+    const measure = async (id: string) =>
+      act(async () => {
+        tree!.root
+          .find((node) => (node.type as unknown) === "ScrollView")
+          .props.onLayout({
+            nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 600 } },
+          });
+        rowOf(id).parent!.props.onLayout({
+          nativeEvent: { layout: { x: 0, y: 900, width: 390, height: 60 } },
+        });
+      });
+
+    it("goes to the reply once, lights it, and takes it off the route", async () => {
+      await draw("m1", "m2");
+      await measure("m2");
+      expect(rowOf("m2").props.lit).toBe(true);
+      expect(rowOf("m3").props.lit).toBe(false);
+      expect(scrolls).toHaveLength(1);
+      // In view: under the top of the list, not past it.
+      expect(scrolls[0]!.y).toBeGreaterThan(300);
+      expect(scrolls[0]!.y).toBeLessThan(900);
+      expect(settled).toHaveBeenCalled();
+      await measure("m2");
+      expect(scrolls).toHaveLength(1);
+    });
+
+    it("pages back for an older one, then goes to it", async () => {
+      const older = reply("u1", "From last week");
+      state.thread.hasOlder = true;
+      state.thread.loadOlder = vi.fn(async () => {
+        state.thread = {
+          ...state.thread,
+          hasOlder: false,
+          messages: [older, ...(state.thread.messages as ChatMessage[])],
+        };
+        return { error: null };
+      });
+      await draw("m1", older.id);
+      await act(async () => tree!.update(screen("m1", older.id)));
+      await measure(older.id);
+      expect(state.thread.loadOlder).toHaveBeenCalledTimes(1);
+      expect(scrolls).toHaveLength(1);
+      expect(rowOf(older.id).props.lit).toBe(true);
+    });
+
+    it("says why when the reply is gone", async () => {
+      await draw("m1", "deleted-long-ago");
+      expect(tree!.root.findByType(JumpLine).props.notice).toMatchObject({
+        seeking: false,
+      });
+      expect(scrolls).toHaveLength(0);
+    });
+
+    it("opens at the newest reply with none named", async () => {
+      await draw();
+      await measure("m2");
+      expect(scrolls).toHaveLength(0);
+      expect(settled).not.toHaveBeenCalled();
+    });
   });
 
   it("reacts through the thread's writes, which name the row's home", async () => {
@@ -981,11 +1292,10 @@ describe("a thread on the phone", () => {
     expect(screenText(tree!)).toMatch(/typing/);
   });
 
-  it("opens the GIF sheet straight from the reply's plus, and sends the pick in the thread (4g2)", async () => {
+  it("opens the GIF sheet from the reply's plus menu, and sends the pick in the thread", async () => {
     await draw();
-    // A GIF is all it holds, so there is no menu of one.
-    expect(labelled(COMPOSER_WORDS.add)).toHaveLength(0);
-    await press(COMPOSER_WORDS.sendGif);
+    await press(COMPOSER_WORDS.add);
+    await press(COMPOSER_WORDS.gif);
     expect(labelled(GIF_PICKER_WORDS.label)).not.toHaveLength(0);
     await press(GIF_PICKER_WORDS.send("Wave"));
     expect(state.thread.sendGif).toHaveBeenCalledWith({
@@ -1000,22 +1310,27 @@ describe("a thread on the phone", () => {
       sendGif: vi.fn(async () => ({ error: "No signal." })),
     };
     await draw();
-    await press(COMPOSER_WORDS.sendGif);
+    await press(COMPOSER_WORDS.add);
+    await press(COMPOSER_WORDS.gif);
     await press(GIF_PICKER_WORDS.send("Wave"));
     expect(state.toasts).toContain(
       `${SIDE_PANE_WORDS.replyNotSent} No signal.`,
     );
   });
 
-  it("offers no plus offline, or where GIF search isn't set up", async () => {
+  it("offers no plus offline, and keeps photo attach when GIF search isn't set up", async () => {
     state.offline = true;
     await draw();
+    expect(labelled(COMPOSER_WORDS.add)).toHaveLength(0);
     expect(labelled(COMPOSER_WORDS.sendGif)).toHaveLength(0);
     act(() => tree?.unmount());
     state.offline = false;
     state.gifsAvailable = false;
     await draw();
-    expect(labelled(COMPOSER_WORDS.sendGif)).toHaveLength(0);
+    expect(labelled(COMPOSER_WORDS.add)).not.toHaveLength(0);
+    await press(COMPOSER_WORDS.add);
+    expect(labelled(COMPOSER_WORDS.photo)).not.toHaveLength(0);
+    expect(labelled(COMPOSER_WORDS.gif)).toHaveLength(0);
   });
   it("answers a card in the thread through the channel's act, and counts its readers (#7036)", async () => {
     const actOnCard = vi.fn(async () => undefined);
@@ -1125,5 +1440,65 @@ describe("a thread on the phone", () => {
       );
     expect(option?.props.disabled).toBe(true);
     expect(actOnCard).not.toHaveBeenCalled();
+  });
+
+  it("uploads a photo with forThread in a read-only announcement channel's thread and sends it", async () => {
+    state.channels = [
+      {
+        id: "ch1",
+        name: "announcements",
+        type: "ANNOUNCEMENT",
+        is_read_only: true,
+        can_post: false,
+        allow_thread_replies: true,
+      },
+    ];
+    await draw();
+    await press(COMPOSER_WORDS.add);
+    await press(COMPOSER_WORDS.photo);
+    expect(state.requestUploadUrl).toHaveBeenCalledWith(
+      expect.objectContaining({
+        channelId: "ch1",
+        forThread: true,
+      }),
+    );
+    await act(async () => sendButton().props.onPress());
+    expect(state.thread.send).toHaveBeenCalledWith(
+      "",
+      undefined,
+      [],
+      undefined,
+      [],
+      [
+        expect.objectContaining({
+          storagePath: "k1",
+          filename: "thread-shot.jpg",
+        }),
+      ],
+    );
+  });
+
+  it("carries staged photos when Send later schedules a thread reply", async () => {
+    await draw();
+    await press(COMPOSER_WORDS.add);
+    await press(COMPOSER_WORDS.photo);
+    await type("Check this photo later");
+    await act(async () => sendButton().props.onLongPress());
+    const inAnHour = tree!.root
+      .findAll((node) => (node.type as unknown) === "Pressable")
+      .find((node) => drawnText(node).includes(SCHEDULE_COPY.inAnHour));
+    expect(inAnHour).toBeDefined();
+    await act(async () => inAnHour!.props.onPress());
+    expect(state.sendLaterSchedule).toHaveBeenCalledWith(
+      expect.objectContaining({
+        text: "Check this photo later",
+        attachments: [
+          expect.objectContaining({
+            storagePath: "k1",
+            filename: "thread-shot.jpg",
+          }),
+        ],
+      }),
+    );
   });
 });

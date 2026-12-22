@@ -275,7 +275,12 @@ describe("Recruitment's List (R14List)", () => {
       within(members).getByRole("menuitem", { name: "Brandon Yee" }),
     );
     expect(state.setOwner).toHaveBeenCalledWith(
-      { candidateId: "blake", ownerId: "u3", ownerName: "Brandon Yee" },
+      {
+        candidateId: "blake",
+        ownerId: "u3",
+        ownerName: "Brandon Yee",
+        onlyIfUnowned: false,
+      },
       expect.anything(),
     );
   });
@@ -296,7 +301,12 @@ describe("Recruitment's List (R14List)", () => {
       }),
     );
     expect(state.setOwner).toHaveBeenCalledWith(
-      { candidateId: "ada", ownerId: "u2", ownerName: "Adrian Soto" },
+      {
+        candidateId: "ada",
+        ownerId: "u2",
+        ownerName: "Adrian Soto",
+        onlyIfUnowned: true,
+      },
       expect.anything(),
     );
   });
@@ -330,6 +340,31 @@ describe("Recruitment's List (R14List)", () => {
     await screen.findByRole("menuitem", { name: "Open" });
     expect(screen.queryByRole("menuitem", { name: /^Move to/ })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: "Give to" })).toBeNull();
+  });
+
+  it("marks an open prospect who may be a duplicate, and not one whose work is over (#5985)", () => {
+    draw({
+      candidates: [
+        prospect("owen", {
+          display_name: "Owen Tran",
+          possible_duplicate_id: "form",
+        }),
+        prospect("ada", {
+          display_name: "Ada Lin",
+          bid_state: "accepted",
+          possible_duplicate_id: "form",
+        }),
+      ],
+    });
+    expect(
+      screen.getAllByRole("button", { name: "Possible duplicate" }),
+    ).toHaveLength(1);
+    expect(
+      within(screen.getByRole("row", { name: /Owen Tran/ })).getByRole(
+        "button",
+        { name: "Possible duplicate" },
+      ),
+    ).toBeInTheDocument();
   });
 
   it("draws nothing broken with no prospects", () => {

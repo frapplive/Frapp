@@ -15,7 +15,16 @@ export default defineConfig({
       },
       {
         // The React pages (web/), in a DOM. JSX is compiled the way web/tsconfig.json says.
-        test: { name: "web", environment: "jsdom", include: ["web/**/*.spec.{ts,tsx}"], setupFiles: ["web/testing/setup.ts"] },
+        // `npm test` runs this project apart from the server one: sharing a worker pool with the in-process Postgres
+        // specs starved the pages, and a find that waits 5 s ran past vitest's own 5 s cap (#7701). The cap sits
+        // above the 5 s wait in web/testing/setup.ts, so a slow find fails with its own message, not a timeout.
+        test: {
+          name: "web",
+          environment: "jsdom",
+          include: ["web/**/*.spec.{ts,tsx}"],
+          setupFiles: ["web/testing/setup.ts"],
+          testTimeout: 15_000,
+        },
       },
     ],
   },

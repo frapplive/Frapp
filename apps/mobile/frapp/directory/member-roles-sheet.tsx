@@ -2,7 +2,7 @@ import type { Directory } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { MEMBER_ROLES_WORDS, useMemberRoles } from "@repo/hooks/member-roles";
 import { Sheet } from "../ui/sheet";
-import { toast, toastLine } from "../ui/toast";
+import { tellAs, toastLine } from "../ui/toast";
 import { RoleTicks, roleTicksFind } from "./role-ticks";
 
 /**
@@ -16,7 +16,7 @@ import { RoleTicks, roleTicksFind } from "./role-ticks";
  */
 /** The phone's toasts: the title, then why. */
 const SAY = {
-  toast: (line: string) => toast({ line }),
+  toast: tellAs("member-roles-sheet: line"),
   failedLine: (title: string, error: unknown) =>
     toastLine(title, errorCopy(error)),
 };

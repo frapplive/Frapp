@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import {
   RESOURCES_WORDS,
   useMoveDocuments,
@@ -10,8 +10,9 @@ import {
   moveResourceTitle,
   useMoveResource,
 } from "@repo/hooks/use-resource-dialogs";
-import { color, space, text } from "../theme";
+import { space } from "../theme";
 import { Face } from "../ui/face";
+import { useFailureToast } from "../ui/failure-toast";
 import { SearchField } from "../ui/field";
 import { Group, Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";
@@ -38,6 +39,7 @@ export function MoveResourceSheet({
   const open = files.length > 0;
   return (
     <Sheet
+      track="resource-move: move resource title"
       open={open}
       onClose={onClose}
       height="tall"
@@ -67,7 +69,7 @@ function MoveList({
   onClose: () => void;
   onMoved?: () => void;
 }) {
-  const { query, setQuery, error, nowhere, shown, meta, pick } =
+  const { query, setQuery, failure, retry, nowhere, shown, meta, pick } =
     useMoveResource({
       files,
       data,
@@ -76,6 +78,7 @@ function MoveList({
       move: useMoveDocuments(),
       toasts: RESOURCE_TOASTS,
     });
+  useFailureToast(failure, { track: "resource-move: move failed", retry });
 
   if (nowhere) {
     return <EmptyLine line={RESOURCES_WORDS.nowhereToMove} />;
@@ -89,11 +92,6 @@ function MoveList({
           onChange={setQuery}
           placeholder={RESOURCES_WORDS.searchFolders}
         />
-        {error ? (
-          <Text accessibilityRole="alert" style={styles.failure}>
-            {error}
-          </Text>
-        ) : null}
       </View>
       {shown.length === 0 ? (
         <EmptyLine line={RESOURCES_WORDS.noFolderMatches} />
@@ -124,5 +122,4 @@ function MoveList({
 const styles = StyleSheet.create({
   body: { gap: space[3] },
   inset: { gap: space[2] },
-  failure: { ...text("meta"), color: color.bad },
 });

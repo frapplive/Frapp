@@ -32,11 +32,9 @@ export const START_COUNCIL_COPY = {
   titleRequired: "Pick your title.",
   customTitleRequired: "Type your title.",
   termsRequired: "Accept the Terms of Service and Privacy Policy to go on.",
-  createFailed:
-    "Couldn't start the council. Check your connection and try again.",
+  createFailed: "Couldn't start the council.",
   /** The council exists, but switching into it failed; Start retries the switch. */
-  openFailed: (name: string) =>
-    `${name} is set up, but it didn't open. Try again.`,
+  openFailed: (name: string) => `${name} is set up, but it didn't open.`,
   open: (name: string) => `Open ${name}`,
   inviteTitle: "Invite your delegates",
   finish: "Finish",
@@ -76,7 +74,7 @@ export const COUNCIL_SETTINGS_COPY = {
   verified: "Verified",
   unverified: "Unverified",
   saved: "Saved",
-  saveFailed: "Couldn't save the name. Try again in a moment.",
+  saveFailed: "Couldn't save the name.",
   nameRequired: "Name the council.",
   logo: "Logo",
   noAccess: "Your role can't change this.",

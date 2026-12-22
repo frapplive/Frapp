@@ -29,7 +29,8 @@
 // the wait for messages, or sat busy on Chat home over the CPU line).
 //
 // Fails when a run's Maestro exited non-zero, when a run logged fewer opens
-// than the flow makes (a run that measured nothing proves nothing), when
+// than the flow makes (a run that measured nothing proves nothing), when the
+// API never took the message the flow sent (the screen shows it first), when
 // any open took longer than the line, or when the idle sample was over the
 // CPU line, read nothing, or was not proven to be on Chat home. Writes a Markdown table to
 // $GITHUB_STEP_SUMMARY when set, and to stdout.
@@ -151,6 +152,9 @@ function onChatHome(dir) {
   return existsSync(file) && CHAT_HOME_MARK.test(readFileSync(file, "utf8"));
 }
 
+/** The flow's one message, as the API logged it (mobile-emulator-proof.sh's `api.txt`: count, method, path, status). */
+const MESSAGE_TAKEN = /^\s*\d+ POST \/v1\/channels\/[^/\s]+\/messages 2\d\d$/m;
+
 function readIf(path) {
   return existsSync(path) ? readFileSync(path, "utf8") : null;
 }
@@ -172,11 +176,13 @@ export function readRuns(resultsDir) {
       const exitFile = join(dir, "exit");
       const exit = existsSync(exitFile) ? Number(readFileSync(exitFile, "utf8").trim()) : NaN;
       const texts = filesUnder(dir).map((f) => readFileSync(f, "utf8"));
+      const api = readIf(join(dir, "api.txt"));
       return {
         name,
         exit,
         opens: opensIn(texts),
         reachedChatHome: hasFile(dir, /^proof-02-chat-home.*\.png$/),
+        ...(api === null ? {} : { sent: MESSAGE_TAKEN.test(api) }),
         openTimedOut: texts.some((text) => OPEN_WAIT_FAILED.test(text)),
         leftOnChatHome: onChatHome(dir),
         idleOn: idleOnIn(texts),
@@ -211,6 +217,7 @@ export function judge(runs, limitMs, opensPerRun, cpuLimit = 30) {
   if (runs.length === 0) problems.push("no runs were recorded");
   for (const run of runs) {
     if (run.exit !== 0) problems.push(`${run.name}: Maestro exited ${Number.isNaN(run.exit) ? "without an exit code" : run.exit}`);
+    else if (run.sent === false) problems.push(`${run.name}: the message showed on screen, but the API never took it`);
     if (run.opens.length < opensPerRun) {
       problems.push(`${run.name}: logged ${run.opens.length} of ${opensPerRun} opens`);
     }

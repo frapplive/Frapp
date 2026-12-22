@@ -46,6 +46,7 @@ export function AskHost() {
   const last = asked.buttons.length - 1;
   return (
     <Dialog
+      track="ask-host: asked title"
       open
       title={asked.title}
       line={asked.message || undefined}
@@ -62,6 +63,8 @@ export function AskHost() {
                 : "main"
           }
           label={button.text ?? "OK"}
+          // A system-style ask's buttons are named by their place.
+          track={`Ask button ${index + 1}`}
           onPress={() => answer(index)}
         />
       ))}

@@ -5,11 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
-import {
-  MAX_UPLOAD_BYTES,
-  MAX_VIDEO_SECONDS,
-  MAX_VIDEO_UPLOAD_BYTES,
-} from '@repo/validation';
+import { MAX_UPLOAD_BYTES, MAX_VIDEO_UPLOAD_BYTES } from '@repo/validation';
 import type { ReportedAttachment } from '#domain/entities/chat-moderation.entity';
 import { MEMBER_ACCESS_HOLDER } from '#domain/utils/channel-access';
 import {
@@ -1362,6 +1358,84 @@ describe('ChatAttachmentService', () => {
     });
   });
 
+  describe('requestChatUploadUrls (one request per pick, #8530)', () => {
+    it('mints one link per file, in the order asked, under the channel', async () => {
+      const tickets = await attachments.requestChatUploadUrls(
+        'ch-chan-1',
+        'ch-1',
+        'user-1',
+        [
+          { filename: 'one.jpg', contentType: 'image/jpeg' },
+          { filename: 'two.png', contentType: 'image/png' },
+          { filename: 'three.pdf', contentType: 'application/pdf' },
+        ],
+      );
+
+      expect(tickets.map((ticket) => ticket.storagePath)).toEqual([
+        expect.stringMatching(
+          /^chapters\/ch-1\/chat\/ch-chan-1\/.+\/one\.jpg$/,
+        ),
+        expect.stringMatching(/\/two\.png$/),
+        expect.stringMatching(/\/three\.pdf$/),
+      ]);
+      expect(new Set(tickets.map((ticket) => ticket.messageId)).size).toBe(3);
+    });
+
+    it('authorizes once for the whole pick', async () => {
+      await attachments.requestChatUploadUrls('ch-chan-1', 'ch-1', 'user-1', [
+        { filename: 'one.jpg', contentType: 'image/jpeg' },
+        { filename: 'two.jpg', contentType: 'image/jpeg' },
+      ]);
+
+      expect(mockChannelRepo.findById).toHaveBeenCalledTimes(1);
+    });
+
+    it('mints none when one file of the pick is refused', async () => {
+      await expect(
+        attachments.requestChatUploadUrls('ch-chan-1', 'ch-1', 'user-1', [
+          { filename: 'photo.png', contentType: 'image/png' },
+          { filename: 'virus.exe', contentType: 'application/x-msdownload' },
+        ]),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(mockStorageProvider.getSignedUploadUrl).not.toHaveBeenCalled();
+    });
+
+    it('refuses an empty pick and one longer than a message carries', async () => {
+      await expect(
+        attachments.requestChatUploadUrls('ch-chan-1', 'ch-1', 'user-1', []),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        attachments.requestChatUploadUrls(
+          'ch-chan-1',
+          'ch-1',
+          'user-1',
+          Array.from({ length: 11 }, (_, index) => ({
+            filename: `photo-${index}.jpg`,
+            contentType: 'image/jpeg',
+          })),
+        ),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockStorageProvider.getSignedUploadUrl).not.toHaveBeenCalled();
+    });
+
+    it('denies the whole pick before signing anything on a frozen channel', async () => {
+      mockChannelRepo.findById.mockResolvedValue({
+        ...baseChannel,
+        type: 'GROUP_DM',
+        member_ids: ['user-1', 'user-2'],
+        archived_at: '2026-01-02T00:00:00.000Z',
+      });
+
+      await expect(
+        attachments.requestChatUploadUrls('ch-chan-1', 'ch-1', 'user-1', [
+          { filename: 'photo.png', contentType: 'image/png' },
+        ]),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockStorageProvider.getSignedUploadUrl).not.toHaveBeenCalled();
+    });
+  });
+
   describe('persistAttachments', () => {
     it('rethrows the write error and reports a failed attachment_count cleanup once', async () => {
       const writeError = new Error('insert failed');
@@ -2107,14 +2181,13 @@ describe('ChatAttachmentService', () => {
         expect(result.resumable).toBeUndefined();
       });
 
-      it('takes a video at exactly 100 MB and three minutes', async () => {
+      it('takes a video at 100 MB and a 600-second video of 50 MB', async () => {
         await expect(
-          mint(
-            'clip.mp4',
-            'video/mp4',
-            MAX_VIDEO_UPLOAD_BYTES,
-            MAX_VIDEO_SECONDS,
-          ),
+          mint('clip.mp4', 'video/mp4', MAX_VIDEO_UPLOAD_BYTES, 180),
+        ).resolves.toMatchObject({ resumable: expect.any(Object) });
+
+        await expect(
+          mint('long-clip.mp4', 'video/mp4', 50 * 1024 * 1024, 600),
         ).resolves.toMatchObject({ resumable: expect.any(Object) });
       });
 
@@ -2124,12 +2197,6 @@ describe('ChatAttachmentService', () => {
           MAX_VIDEO_UPLOAD_BYTES + 1,
           42,
           'File exceeds the 100 MB upload limit',
-        ],
-        [
-          'one second over three minutes',
-          4_000_000,
-          MAX_VIDEO_SECONDS + 1,
-          'Videos can be at most 3 minutes long',
         ],
         [
           'no declared size',
@@ -2219,14 +2286,19 @@ describe('ChatAttachmentService', () => {
         });
       });
 
-      it('refuses a video claimed longer than three minutes', () => {
-        expect(() =>
+      it('accepts a 600-second video of 50 MB and keeps its length', () => {
+        const longClaim = {
+          ...claim,
+          byte_size: 50 * 1024 * 1024,
+          duration_seconds: 600,
+        };
+        expect(
           attachments.validateAttachmentInputs(
-            [{ ...claim, duration_seconds: MAX_VIDEO_SECONDS + 1 }],
+            [longClaim],
             'ch-1',
             'ch-chan-1',
           ),
-        ).toThrow('Videos can be at most 3 minutes long');
+        ).toEqual([longClaim]);
       });
 
       it('keeps no length on a file that is not a video', () => {

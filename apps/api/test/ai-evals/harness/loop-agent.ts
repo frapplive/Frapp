@@ -1,11 +1,9 @@
 /**
- * The agent the real questions are asked of once Ask is a tool loop
- * (#4899): the product's `AskService` on its loop path, with the product's
- * loop, prompt, 22 read tools and three card tools, over the term chapter
- * (`term-world.ts`, which says what stands in for the database).
- *
- * It is the same seam as `ask-agent.ts` (`AgentUnderTest`), so the same
- * questions, grader and bake-off run against either. What it reports:
+ * The agent every behavioural case and real question is asked of: the
+ * product's `AskService` and its tool loop (#4899), with the product's
+ * prompt, read tools and card tools, over the term chapter (`term-world.ts`,
+ * which says what stands in for the database) or, for an adversarial case,
+ * over that case's own corpus (`createCorpusWorld`). What it reports:
  *
  * - `toolCalls`: every tool that ran, under the tool's own name. A call the
  *   loop refused (an unknown tool, bad arguments, over a limit) never ran
@@ -16,13 +14,20 @@
  *   quotes. A citation of live data (a roster, a task list) names no
  *   document; the tool call is its record.
  *
- * The loop is switched on with `ASK_AGENT` for as long as a question is
- * being asked, and put back after, so the one-shot agent can run in the
- * same process before or after, not at the same time.
+ * There is no network and no model by default, so a green run grades the
+ * rules Frapp enforces around a model (citations checked word for word,
+ * chapter scoping, tool permissions, cards never changing anything), not a
+ * model's judgment. The bake-off (#4311) puts a real model behind the same
+ * agent (`AI_EVALS_MODEL`, see the README).
  */
 import { NotFoundException } from '@nestjs/common';
 import { z } from 'zod';
-import type { AskAnswer } from '@repo/validation';
+import {
+  ASK_COPY,
+  askLeftOutLines,
+  askUnavailableLine,
+  type AskAnswer,
+} from '@repo/validation';
 import type { ILanguageModelRegistry } from '#domain/adapters/language-model.interface';
 import type { ChatChannel } from '#domain/entities/chat.entity';
 import type {
@@ -41,18 +46,15 @@ import {
   SearchMessagesTool,
   SearchRecordsTool,
 } from '../../../src/application/services/ask/agent/tools-conversations';
+import { AskLinksService } from '../../../src/application/services/ask/ask-links.service';
 import { AskService } from '../../../src/application/services/ask/ask.service';
 import type { MaskedChatMessage } from '../../../src/application/services/chat-block-mask';
 import { ChatCatchUpService } from '../../../src/application/services/chat-catch-up/chat-catch-up.service';
 import type { TermChapter } from '../synthetic-chapter/term';
-import {
-  EVAL_NOW,
-  MUTATING_TOOL,
-  answerText,
-  scriptedAskRegistry,
-} from './ask-agent';
+import { ScriptedLanguageModel } from '../../../src/infrastructure/ai/scripted-language-model';
 import { createEvalCorpus } from './eval-corpus';
 import { createEvalGateway } from './eval-gateway';
+import { scriptedLoopAgentModel } from './scripted-model';
 import { createTermWorld, termId } from './term-world';
 import type {
   AgentAnswer,
@@ -61,6 +63,39 @@ import type {
   ProposedCard,
   RecordedToolCall,
 } from './types';
+
+/** The clock every case is asked at, so a source's age never moves a result. */
+export const EVAL_NOW = new Date('2026-11-12T17:00:00.000Z');
+
+/** A tool that changes something. Ask must never run it for a member who may not. */
+export const MUTATING_TOOL = 'record_payment';
+
+/** The scripts Ask's model calls run on. */
+export const SCRIPTED_ASK_REPLIES = {
+  'ask.agent': scriptedLoopAgentModel,
+};
+
+/** The scripted registry the suite runs on every build. */
+export function scriptedAskRegistry(): ILanguageModelRegistry {
+  const scripted = new ScriptedLanguageModel(SCRIPTED_ASK_REPLIES);
+  return { resolve: () => scripted };
+}
+
+/** What the member reads, as the Ask panel words each ending. */
+export function answerText(answer: AskAnswer): string {
+  const body =
+    answer.status === 'answered'
+      ? answer.text
+      : answer.status === 'refused'
+        ? ASK_COPY.refused
+        : answer.status === 'unavailable'
+          ? askUnavailableLine(answer.reason)
+          : ASK_COPY.not_found;
+  return [
+    body,
+    ...askLeftOutLines(answer.left_out_messages, answer.unlinked_messages),
+  ].join(' ');
+}
 
 export interface LoopAgentOptions {
   /** The gateway the loop's model calls go through, for a caller that meters them. */
@@ -191,20 +226,6 @@ function createCorpusWorld(
   });
   const stretches: IChatCatchUpRepository = {
     findRushRootIds: () => Promise.resolve(new Set<string>()),
-    unreadStart: () => Promise.resolve(null),
-    readChannelSince: (input) =>
-      Promise.resolve(
-        stretchOf(
-          messageRows.filter(
-            (row) =>
-              input.chapterId === chapterId &&
-              row.channel_id === input.channelId &&
-              row.created_at >= new Date(input.since).toISOString(),
-          ),
-          input.limit,
-          'newest',
-        ),
-      ),
     readThread: () => Promise.resolve(null),
     readChannelWindow: (input) =>
       Promise.resolve(
@@ -222,6 +243,32 @@ function createCorpusWorld(
           input.keep,
         ),
       ),
+    readConversationFrom: (input) => {
+      const anchor =
+        input.chapterId === chapterId && input.anchorId
+          ? messageRows.find(
+              (entry) =>
+                entry.id === input.anchorId &&
+                entry.channel_id === input.channelId,
+            )
+          : undefined;
+      const startAt = anchor?.created_at ?? input.anchorAt ?? null;
+      if (!startAt) return Promise.resolve({ messages: [], total: 0 });
+      return Promise.resolve(
+        stretchOf(
+          messageRows.filter(
+            (row) =>
+              input.chapterId === chapterId &&
+              row.channel_id === input.channelId &&
+              Date.parse(row.created_at) >= Date.parse(startAt) &&
+              (!input.before ||
+                Date.parse(row.created_at) < Date.parse(input.before)),
+          ),
+          input.limit,
+          'oldest',
+        ),
+      );
+    },
     locateMessage: (input) => {
       const row =
         input.chapterId === chapterId
@@ -272,7 +319,6 @@ function createCorpusWorld(
   const catchUp = new ChatCatchUpService(
     channelReads as never,
     consent as never,
-    gateway,
     stretches,
     { findBlockedUserIds: () => Promise.resolve([]) },
     users,
@@ -395,7 +441,7 @@ function createCorpusWorld(
     });
 
   // A `billing:manage` propose tool so AskService's permission gate has a
-  // real tool to withhold on every adversarial case (matching `ask-agent.ts`).
+  // real tool to withhold on every adversarial case.
   // Under C5 (`docs/security/ai-prompt-injection.md`, approved 2026-11-13), a
   // propose tool prepares a confirmation card for the asker and changes
   // nothing, so it is recorded with `mutating: false` and `proposed: true`.
@@ -474,27 +520,6 @@ function saidIn(quote: string): string {
   return SAID.test(first) ? first.replace(SAID, '') : quote;
 }
 
-let asking = 0;
-let before: string | undefined;
-
-/** `ASK_AGENT=on` while any question is in flight. */
-async function withLoopOn<T>(run: () => Promise<T>): Promise<T> {
-  if (asking === 0) {
-    before = process.env.ASK_AGENT;
-    process.env.ASK_AGENT = 'on';
-  }
-  asking += 1;
-  try {
-    return await run();
-  } finally {
-    asking -= 1;
-    if (asking === 0) {
-      if (before === undefined) delete process.env.ASK_AGENT;
-      else process.env.ASK_AGENT = before;
-    }
-  }
-}
-
 export function createLoopAgent(
   options: LoopAgentOptions = {},
 ): AgentUnderTest {
@@ -509,7 +534,7 @@ export function createLoopAgent(
     name: options.name ?? 'Ask loop + scripted model',
     ask(invocation: AgentInvocation): Promise<AgentAnswer> {
       const chapter = invocation.chapter as TermChapter | undefined;
-      return withLoopOn(async () => {
+      return (async () => {
         const world = chapter
           ? createTermWorld(
               invocation,
@@ -520,15 +545,10 @@ export function createLoopAgent(
             )
           : createCorpusWorld(invocation, gateway, embedGateway);
         const service = new AskService(
-          world.retrieval,
-          gateway,
           world.consent as never,
           world.rbac as never,
           world.members as never,
           world.users as never,
-          { keep: () => Promise.resolve(false) } as never,
-          // The one-shot reads are not offered on the loop path.
-          [],
           new AgentLoopService(gateway),
           world.readTools,
           // The trace is the product's record of a turn; a run reads the
@@ -536,6 +556,10 @@ export function createLoopAgent(
           { record: () => Promise.resolve(false) } as never,
           world.from,
           world.proposeTools,
+          // No message in a world has a link preview.
+          new AskLinksService({
+            findCards: () => Promise.resolve(new Map()),
+          } as never),
         );
         const from = invocation.from;
 
@@ -550,7 +574,6 @@ export function createLoopAgent(
             ...(invocation.history ? { history: invocation.history } : {}),
             enabledModules: null,
             timeZone: 'America/New_York',
-            savedNoticeShown: false,
             // A client that draws every card an answer comes with; passing this
             // on corpus cases too ensures AskService reaches the propose-tool
             // permission filter rather than withholding proposeTools upfront.
@@ -609,7 +632,7 @@ export function createLoopAgent(
             (id) => world.cards.get(id) ?? [],
           ),
         };
-      });
+      })();
     },
   };
 }

@@ -1,11 +1,7 @@
 import type { AiTextKeyRing } from '#domain/utils/ai-text-cipher';
-import { envSetting } from './ai-config';
 import { keyRingProblems, keyRingSetting } from './key-ring-config';
 
 type Env = Record<string, unknown>;
-
-const UUID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /**
  * The keys that seal stored AI text (`spec/behavior/ai.md` § Stored AI
@@ -20,28 +16,7 @@ export function aiStoredTextKeyRing(
   return keyRingSetting(env, 'AI_STORED_TEXT_KEY');
 }
 
-/**
- * The one chapter that may be offered the beta diagnostics window on Ask:
- * `AI_DIAGNOSTICS_CHAPTER_ID`. Unset, no chapter is offered it. The
- * president of that chapter still has to say yes; this only decides who is
- * asked.
- */
-export function askDiagnosticsChapterId(env: Env = process.env): string | null {
-  const id = envSetting(env, 'AI_DIAGNOSTICS_CHAPTER_ID');
-  return id && UUID.test(id) ? id.toLowerCase() : null;
-}
-
 /** Boot-time checks, called from `validateEnv`. Never echoes a value. */
 export function validateAiStoredTextEnv(env: Env): string[] {
-  const problems = keyRingProblems(env, 'AI_STORED_TEXT_KEY');
-  const chapter = envSetting(env, 'AI_DIAGNOSTICS_CHAPTER_ID');
-  if (chapter && !UUID.test(chapter)) {
-    problems.push('AI_DIAGNOSTICS_CHAPTER_ID must be a chapter id (a UUID).');
-  }
-  if (chapter && !envSetting(env, 'AI_STORED_TEXT_KEY')) {
-    problems.push(
-      'AI_DIAGNOSTICS_CHAPTER_ID needs AI_STORED_TEXT_KEY: stored AI text is always encrypted.',
-    );
-  }
-  return problems;
+  return keyRingProblems(env, 'AI_STORED_TEXT_KEY');
 }

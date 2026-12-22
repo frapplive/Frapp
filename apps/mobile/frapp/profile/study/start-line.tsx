@@ -5,7 +5,7 @@ import { proximityCopy, type ZoneProximity } from "@repo/hooks/study/proximity";
 import { color, size, space, text } from "../../theme";
 import { Button } from "../../ui/button";
 import { PickerPill } from "../../ui/picker";
-import { StudyLines } from "./study-lines";
+import { StudyNotice } from "./study-notice";
 import { STUDY_WORDS } from "./study-words";
 import { usePointWords } from "@repo/hooks/use-point-words";
 
@@ -19,8 +19,7 @@ import { usePointWords } from "@repo/hooks/use-point-words";
  *
  * Start is never waiting on the fix: the server checks the fix Start sends
  * (`patterns.md` § Study sessions). It greys only without a zone, or after a
- * refusal nothing on this phone can clear, and a press then says why
- * (principle 13).
+ * refusal nothing on this phone can clear, and a press then says why.
  */
 export function StartLine({
   zone,
@@ -30,7 +29,6 @@ export function StartLine({
   isStarting,
   refusal,
   notice,
-  failure,
   onChooseZone,
   onStart,
 }: {
@@ -39,16 +37,18 @@ export function StartLine({
   canChooseZone: boolean;
   zoneSheetOpen: boolean;
   isStarting: boolean;
-  /** Why Start is withdrawn (a subscription or module refusal), or null. */
-  refusal: string | null;
+  /**
+   * Why Start is withdrawn (a subscription or module refusal), or null: the
+   * reason, drawn under it, and the word a press on it says.
+   */
+  refusal: { word: string; why: string } | null;
   notice: string | null;
-  failure: string | null;
   onChooseZone: () => void;
   onStart: () => void;
 }) {
   const words = usePointWords();
   const where = proximity ? proximityCopy(proximity) : null;
-  const unmet = !zone ? STUDY_WORDS.pickZoneFirst : refusal;
+  const unmet = !zone ? STUDY_WORDS.pickZoneFirst : (refusal?.word ?? null);
   return (
     <View style={styles.block}>
       <View style={styles.line}>
@@ -95,7 +95,12 @@ export function StartLine({
           {zoneRewardCopy(zone, words)}
         </Text>
       ) : null}
-      <StudyLines notice={notice} failure={failure} />
+      {refusal ? (
+        <Text accessibilityLiveRegion="polite" style={styles.meta}>
+          {refusal.why}
+        </Text>
+      ) : null}
+      <StudyNotice notice={notice} />
     </View>
   );
 }

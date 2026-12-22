@@ -30,8 +30,9 @@ describe("Content-Security-Policy", () => {
       .filter((rule) => rule.source === "/:path*")
       .flatMap((rule) => rule.headers)
       .filter((header) => header.key === "Content-Security-Policy");
-    expect(csp).toEqual([
-      { key: "Content-Security-Policy", value: CONTENT_SECURITY_POLICY },
-    ]);
+    // One rule per ring's build (`answeredHere`), with the same policy.
+    expect(new Set(csp.map((header) => header.value))).toEqual(
+      new Set([CONTENT_SECURITY_POLICY]),
+    );
   });
 });

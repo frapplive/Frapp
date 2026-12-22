@@ -1,4 +1,10 @@
-import { render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -54,10 +60,18 @@ vi.mock("@repo/hooks", async (importOriginal) => {
         university: "Rensselaer Polytechnic Institute",
       },
     }),
-    useDecideCouncilChapter: () => ({ mutateAsync: state.decide }),
-    useInviteChapter: () => ({ mutateAsync: state.invite, isPending: false }),
   };
 });
+
+// The page's presses run through `useCouncilChapterSteps`, which reads the
+// mutations from their own module.
+vi.mock("@repo/hooks/use-council-chapters", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@repo/hooks/use-council-chapters")
+  >()),
+  useDecideCouncilChapter: () => ({ mutateAsync: state.decide }),
+  useInviteChapter: () => ({ mutateAsync: state.invite, isPending: false }),
+}));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push }),
@@ -84,6 +98,7 @@ const { ChaptersPage } = await import("./chapters-page");
 const listing = {
   org_archetype: "ifc",
   university: "Rensselaer Polytechnic Institute",
+  mark_text: null as string | null,
 };
 
 function row(
@@ -128,22 +143,62 @@ function section(title: RegExp) {
 }
 
 describe("a council's Chapters", () => {
-  it("names the council and lists requests, members and invites", () => {
+  it("says the school once and lists requests, members and invites", () => {
     render(<ChaptersPage />);
     expect(
       screen.getByRole("heading", { level: 1, name: "Chapters" }),
     ).toBeInTheDocument();
+    // The council's school is every chapter's: once, in the header (#8570).
     expect(
-      screen.getByText(/RPI IFC · Interfraternity Council/),
-    ).toBeInTheDocument();
+      screen.getAllByText(/Rensselaer Polytechnic Institute/),
+    ).toHaveLength(1);
+    expect(screen.queryByText(/IFC Fraternity/)).toBeNull();
     expect(
       within(section(/Waiting on you/)).getByText("Sigma Tau"),
     ).toBeTruthy();
     const members = section(/Member chapters/);
     expect(within(members).getByText("Northfield")).toBeTruthy();
-    expect(within(members).getByText(/Suspended/)).toBeTruthy();
+    // The one suspended member says so, in the warning colour.
+    const standing = within(members).getByText("Suspended");
+    expect(standing.closest(".fr\\:text-warn")).not.toBeNull();
+    expect(standing.closest("[role=listitem]")).toHaveTextContent("Theta Xi");
     expect(within(section(/^Invited$/)).getByText("Omega Pi")).toBeTruthy();
     expect(screen.getByText(/isn't verified yet/)).toBeInTheDocument();
+  });
+
+  it("leads each chapter with its own letters on a neutral tile, else its initials (#6071)", () => {
+    state.chapters.data = [
+      {
+        ...row("1", "Sigma Chi", "accepted"),
+        chapter: {
+          ...row("1", "Sigma Chi", "accepted").chapter,
+          mark_text: "ΣΧ",
+        },
+      },
+      row("3", "Northfield", "accepted"),
+    ];
+    render(<ChaptersPage />);
+    const members = section(/Member chapters/);
+    const letters = within(members).getByText("ΣΧ");
+    expect(within(members).queryByText("SC")).toBeNull();
+    expect(within(members).getByText("NO")).toBeTruthy();
+    // Another chapter's mark, never in the council's colour.
+    expect(letters.className).toContain("fr:bg-fill-active");
+    expect(letters.className).not.toContain("fr:bg-accent-primary");
+  });
+
+  it('opens a member\'s steps on a right click too, as its "..." does (#8570)', async () => {
+    render(<ChaptersPage />);
+    const members = section(/Member chapters/);
+    fireEvent.contextMenu(
+      within(members).getByText("Northfield").closest("[role=listitem]")!,
+    );
+    expect(
+      await screen.findByRole("menuitem", { name: /Suspend/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: /Remove/ }),
+    ).toBeInTheDocument();
   });
 
   it("accepts a request with its one button", async () => {
@@ -225,26 +280,33 @@ describe("a council's Chapters", () => {
     });
   });
 
-  it("offers nothing more on a row while its answer is on its way", async () => {
+  it('keeps a row\'s "..." in place, its steps held, while its answer is on its way (#8570)', async () => {
     let land: (value: unknown) => void = () => {};
     state.decide.mockReturnValue(new Promise((resolve) => (land = resolve)));
     const user = userEvent.setup();
     render(<ChaptersPage />);
-    await user.click(
-      screen.getByRole("button", { name: "More for Northfield" }),
-    );
+    const more = screen.getByRole("button", { name: "More for Northfield" });
+    await user.click(more);
     await user.click(await screen.findByRole("menuitem", { name: /Suspend/ }));
     const dialog = await screen.findByRole("dialog", {
       name: "Suspend Northfield?",
     });
     await user.click(within(dialog).getByRole("button", { name: "Suspend" }));
-    expect(
-      screen.queryByRole("button", { name: "More for Northfield" }),
-    ).toBeNull();
+    // The same button, never a new one: focus stays where it was.
+    expect(screen.getByRole("button", { name: "More for Northfield" })).toBe(
+      more,
+    );
+    await user.click(more);
+    for (const name of [/Suspend/, /Remove from council/]) {
+      const step = await screen.findByRole("menuitem", { name });
+      expect(step).toHaveAttribute("aria-disabled", "true");
+    }
     land({});
-    expect(
-      await screen.findByRole("button", { name: "More for Northfield" }),
-    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("menuitem", { name: /Suspend/ }),
+      ).not.toHaveAttribute("aria-disabled", "true"),
+    );
     expect(state.decide).toHaveBeenCalledTimes(1);
   });
 
@@ -277,7 +339,12 @@ describe("a council's Chapters", () => {
         offered: false,
       },
       {
-        chapter: { id: "chapter-8", name: "Alpha Kappa", ...listing },
+        chapter: {
+          id: "chapter-8",
+          name: "Alpha Kappa",
+          ...listing,
+          mark_text: "AK·Δ",
+        },
         offered: true,
       },
     ];
@@ -289,6 +356,9 @@ describe("a council's Chapters", () => {
       expect.stringContaining("Alpha Kappa"),
       expect.stringContaining("Delta Rho"),
     ]);
+    // Each by its own mark (#6071): its letters, else its initials.
+    expect(options[0]!.textContent).toContain("AK·Δ");
+    expect(options[1]!.textContent).toContain("DR");
     await user.click(options[1]!);
     expect(state.invite).toHaveBeenCalledWith("chapter-9");
   });

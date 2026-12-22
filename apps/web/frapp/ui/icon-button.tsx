@@ -5,13 +5,14 @@ import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
+import { pressAttributes } from "./press-name";
 import { usePaneHeaderFold } from "./narrow";
 
 /**
  * A round button that is only a symbol. Its `label` is required: it is the
- * accessible name and the word shown on hover, so no control is a guess
- * (principle 17). Use it for a symbol everyone reads the same (close, more,
- * search, back); anything else gets a worded Button.
+ * accessible name and the word shown on hover, so no control is a guess. Use it
+ * for a symbol everyone reads the same (close, more, search, back); anything
+ * else gets a worded Button.
  *
  * `aria-pressed` is the held look for a toggle that is on; an open menu holds
  * it too. Pass `aria-disabled` and not `disabled` for a button that can lose
@@ -92,6 +93,11 @@ export type IconButtonProps = Omit<
   tone?: keyof typeof ICON_BUTTON_TONE_CLASSES;
   /** Don't show the word on hover: for a control whose word is beside it. */
   quietLabel?: boolean;
+  /**
+   * Its recorded name (#8313) when `word` and `label` are built at runtime.
+   * Left out, the hover word, else the label.
+   */
+  track?: string;
   edge?: keyof typeof ICON_BUTTON_EDGE_CLASSES;
   /** `flush` for a button in a rounded box's corner, concentric with it. */
   corner?: keyof typeof ICON_BUTTON_CORNER_CLASSES;
@@ -100,6 +106,7 @@ export type IconButtonProps = Omit<
 export function IconButton({
   label,
   word,
+  track,
   size = "base",
   tone = "plain",
   quietLabel = false,
@@ -117,6 +124,7 @@ export function IconButton({
   return (
     <HoverWord word={quietLabel ? null : (word ?? label)}>
       <button
+        {...pressAttributes(track ?? word ?? label)}
         type={type ?? "button"}
         aria-label={label}
         // Read by a folding pane header, which never hides a control that
@@ -139,6 +147,7 @@ export function IconButton({
 export function IconLink({
   label,
   word,
+  track,
   href,
   download,
   children,
@@ -146,6 +155,8 @@ export function IconLink({
   label: string;
   /** The word on hover, when `label` names its thing too (`IconButton`). */
   word?: string;
+  /** Its recorded name when its words are built at runtime (`press-name.ts`). */
+  track?: string;
   href: string;
   /** The name the saved file takes, where the browser honours it. */
   download?: string;
@@ -154,6 +165,7 @@ export function IconLink({
   return (
     <HoverWord word={word ?? label}>
       <a
+        {...pressAttributes(track ?? word ?? label)}
         href={href}
         target="_blank"
         rel="noreferrer"

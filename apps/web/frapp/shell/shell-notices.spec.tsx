@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PRODUCTION_NATIVE_APP, type NativeApp } from "@repo/validation";
 
@@ -10,9 +16,15 @@ const state = vi.hoisted(() => ({
   phone: null as "ios" | "android" | null,
   app: null as NativeApp | null,
   downloads: undefined as
-    | Record<"windows" | "mac" | "linux", { version: string; file: string } | null>
+    | Record<
+        "windows" | "mac" | "linux",
+        { version: string; file: string } | null
+      >
     | undefined,
-  settings: { isPending: false, data: { desktop_app_mac: false } as Record<string, boolean> },
+  settings: {
+    isPending: false,
+    data: { desktop_app_mac: false } as Record<string, boolean>,
+  },
 }));
 
 const presidency = vi.hoisted(() => ({
@@ -30,7 +42,10 @@ vi.mock("@repo/hooks/presidency-claim", () => ({
   }),
 }));
 const toast = vi.hoisted(() => vi.fn());
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: state.push }) }));
 vi.mock("@/lib/use-phone-platform", () => ({
   usePhonePlatform: () => state.phone,
@@ -102,14 +117,18 @@ describe("ShellNotices", () => {
       "https://api.frapp.live/v1/desktop/downloads/mac",
     );
     fireEvent.click(download);
-    expect(screen.queryByRole("region", { name: "Get the desktop app" })).toBeNull();
+    expect(
+      screen.queryByRole("region", { name: "Get the desktop app" }),
+    ).toBeNull();
   });
 
   it("offers Open in the desktop app, with Download beside it, to an account that has it", () => {
     onComputer(MAC);
     state.settings = { isPending: false, data: { desktop_app_mac: true } };
     render(<ShellNotices />);
-    expect(screen.getByRole("link", { name: "Open in the desktop app" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Open in the desktop app" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Download" })).toBeInTheDocument();
   });
 
@@ -117,11 +136,15 @@ describe("ShellNotices", () => {
     onComputer(MAC);
     const first = render(<ShellNotices />);
     fireEvent.click(
-      screen.getByRole("button", { name: "Dismiss the Get the desktop app suggestion" }),
+      screen.getByRole("button", {
+        name: "Dismiss the Get the desktop app suggestion",
+      }),
     );
     first.unmount();
     render(<ShellNotices />);
-    expect(screen.queryByRole("region", { name: "Get the desktop app" })).toBeNull();
+    expect(
+      screen.queryByRole("region", { name: "Get the desktop app" }),
+    ).toBeNull();
   });
 
   it("names the role being previewed, and Exit preview goes back where it began", () => {
@@ -137,7 +160,9 @@ describe("ShellNotices", () => {
       },
     });
     render(<ShellNotices />);
-    expect(screen.getByRole("region", { name: "Viewing as Recruitment Chair" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Viewing as Recruitment Chair" }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /dismiss/i })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Exit preview" }));
     expect(useRolePreviewStore.getState().preview).toBeNull();
@@ -163,19 +188,31 @@ describe("ShellNotices", () => {
   it("offers the app on a phone, and its close holds", () => {
     state.phone = "ios";
     const first = render(<ShellNotices />);
-    expect(screen.getByRole("region", { name: "Frapp works best in the app" })).toBeInTheDocument();
-    // Store-facing words, kept as `writing.md` holds them.
     expect(
-      screen.getByText(/The app is in beta, so if the store says it isn't available yet, keep using Frapp here\./),
+      screen.getByRole("region", { name: "Frapp works best in the app" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Get the app" }).getAttribute("href")).toBe(
-      "https://apps.apple.com/app/id6812025642",
+    // Store-facing words, which Paul approves.
+    expect(
+      screen.getByText(
+        /The app is in beta, so if the store says it isn't available yet, keep using Frapp here\./,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Get the app" }).getAttribute("href"),
+    ).toBe("https://apps.apple.com/app/id6812025642");
+    expect(
+      screen.getByRole("link", { name: "Open the app" }).getAttribute("href"),
+    ).toBe("frapp://");
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Dismiss the Get the app suggestion",
+      }),
     );
-    expect(screen.getByRole("link", { name: "Open the app" }).getAttribute("href")).toBe("frapp://");
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss the Get the app suggestion" }));
     first.unmount();
     render(<ShellNotices />);
-    expect(screen.queryByRole("region", { name: "Frapp works best in the app" })).toBeNull();
+    expect(
+      screen.queryByRole("region", { name: "Frapp works best in the app" }),
+    ).toBeNull();
   });
 
   it("offers a vacant presidency to the officer who may claim it, and asks first (#7517)", async () => {
@@ -189,16 +226,24 @@ describe("ShellNotices", () => {
       line: "Couldn't claim presidency. Someone already claimed the presidency.",
     });
     render(<ShellNotices />);
-    const bar = screen.getByRole("region", { name: "This chapter needs a new President" });
+    const bar = screen.getByRole("region", {
+      name: "This chapter needs a new President",
+    });
     expect(bar.textContent).toContain("(Vice President)");
     fireEvent.click(screen.getByRole("button", { name: "Claim presidency" }));
     expect(presidency.claim).not.toHaveBeenCalled();
-    const dialog = await screen.findByRole("dialog", { name: "Claim the presidency?" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Claim presidency" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "Claim the presidency?",
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Claim presidency" }),
+    );
     await waitFor(() =>
-      expect(toast).toHaveBeenCalledWith({
-        line: "Couldn't claim presidency. Someone already claimed the presidency.",
-      }),
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Couldn't claim presidency. Someone already claimed the presidency.",
+        }),
+      ),
     );
     expect(presidency.claim).toHaveBeenCalledTimes(1);
   });
@@ -206,7 +251,8 @@ describe("ShellNotices", () => {
   it("shows nothing of the presidency to a member who can't claim it, or on a failed read", () => {
     onComputer(MAC);
     state.downloads = { windows: null, mac: null, linux: null };
-    presidency.line = "Only a member holding the Vice President role can claim it right now.";
+    presidency.line =
+      "Only a member holding the Vice President role can claim it right now.";
     const first = render(<ShellNotices />);
     expect(first.container).toBeEmptyDOMElement();
     first.unmount();

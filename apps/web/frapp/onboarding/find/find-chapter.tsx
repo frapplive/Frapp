@@ -74,7 +74,7 @@ import { FindFrame } from "./find-frame";
 const SEARCH_KEY = "q";
 /**
  * Add your chapter's address: the search's, with this. It draws its own
- * Back, so it is an entry of its own (rulebook § 8): the browser's Back
+ * Back, so it is an entry of its own (every page has its own address): the browser's Back
  * lands on the search, and Back from the founder's colour step on the form.
  */
 const ADD_KEY = "add";
@@ -493,7 +493,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
  * The directory's answer for what is typed, as `useDirectoryAnswer` reads
  * it. The skeleton shows only before the first answer: after that, typing
  * more keeps the last answer on screen, dimmed in place until the next one
- * lands (P4.2). A search that failed says so and offers to ask again.
+ * lands. A search that failed says so and offers to ask again.
  * The last row is always Add with what was typed, so a chapter the
  * directory doesn't know is one press away whatever it answered.
  */

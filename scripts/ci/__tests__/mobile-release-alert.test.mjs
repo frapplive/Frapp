@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   ALERT_CONFIGS,
+  DESKTOP_RELEASE_CONFIG,
   PRODUCTION_MOBILE_CONFIG,
   STAGING_APP_CONFIG,
   buildIssueBody,
@@ -70,15 +71,62 @@ test("classify: only an all-green auto run proves recovery", () => {
   // `none` publishes the update only: a platform that still can't build was never tried.
   assert.equal(classify(STAGING_APP_CONFIG, ALL_GREEN, "none").verdict, "unproven");
   assert.equal(classify(STAGING_APP_CONFIG, ALL_GREEN, "android").verdict, "unproven");
-  const cancelled = needsOf({ plan: "success", update: "cancelled", ios: "skipped", android: "skipped", confirm: "skipped" });
-  assert.equal(classify(STAGING_APP_CONFIG, cancelled, "auto").verdict, "unproven");
 });
 
-test("classify: production reads mobile-plan, mobile and ota", () => {
-  const failed = needsOf({ validate: "success", "mobile-plan": "success", mobile: "failure", ota: "skipped" });
+// The alert job runs only when the run itself wasn't cancelled, so either result means a job was lost:
+// `cancelled` to its own timeout, `abandoned` to GitHub having no machine for it.
+test("classify: a job that was lost fails the run", () => {
+  for (const lost of ["cancelled", "abandoned"]) {
+    const needs = needsOf({ plan: "success", build: "success", sign: lost, publish: "skipped" });
+    const classified = classify(DESKTOP_RELEASE_CONFIG, needs, "auto");
+    assert.equal(classified.verdict, "failed", lost);
+    assert.deepEqual(classified.failed, ["sign"], lost);
+  }
+});
+
+// A green desktop job that left a Mac waiting for its build must not close the alert about that Mac.
+test("a late desktop build neither raises nor closes the production alert", () => {
+  const needs = { validate: { result: "success" }, desktop: { result: "success", outputs: { late: "true" } } };
+  assert.equal(classify(ALERT_CONFIGS["production-desktop"], needs, "late").verdict, "unproven");
+  assert.equal(classify(ALERT_CONFIGS["production-desktop"], needs, "auto").verdict, "recovered");
+  const workflow = readFileSync(join(ROOT, ".github/workflows/deploy-production.yml"), "utf8");
+  assert.match(workflow, /^ {6}late: \$\{\{ steps\.publish\.outputs\.late \}\}$/m);
+  assert.match(workflow, /^ {8}id: publish\n(?: {8,}.*\n)*? {8}run: node scripts\/ci\/desktop-production\.mjs$/m);
+  assert.match(workflow, /BUILD: \$\{\{ needs\.desktop\.outputs\.late == 'true' && 'late' \|\| 'auto' \}\}/);
+});
+
+test("a job GitHub had no machine for says so in the alert", async () => {
+  // Desktop release 50958719902 on 2026-12-22: the Mac never came, and no alert went out.
+  const jobs = {
+    jobs: [
+      { name: "package and sign (production, windows)", conclusion: "success", steps: [{ name: "Upload", conclusion: "success" }] },
+      { name: "package and sign (production, mac)", conclusion: "cancelled", html_url: "https://github.com/o/r/job/3", steps: [] },
+      { name: "package and sign (staging, mac)", conclusion: "cancelled", steps: [{ name: "Notarize", conclusion: "cancelled" }] },
+    ],
+  };
+  const failedSteps = await readFailedSteps({ ...base, fetchImpl: makeFetchMock([{ method: "GET", path: "/actions/runs/", body: jobs }]).fetchImpl });
+  const classified = classify(DESKTOP_RELEASE_CONFIG, needsOf({ plan: "success", build: "success", sign: "abandoned", publish: "skipped" }), "auto");
+  const body = buildIssueBody(DESKTOP_RELEASE_CONFIG, classified, { failedSteps });
+  assert.match(body, /\[package and sign \(production, mac\)\]\(.*\): never started, because GitHub had no machine for it/);
+  assert.match(body, /package and sign \(staging, mac\): "Notarize"/);
+  assert.doesNotMatch(body, /windows/);
+});
+
+test("classify: production reads mobile-plan, walk, mobile and ota", () => {
+  const failed = needsOf({ validate: "success", "mobile-plan": "success", walk: "success", mobile: "failure", ota: "skipped" });
   assert.deepEqual(classify(PRODUCTION_MOBILE_CONFIG, failed, "auto").failed, ["mobile"]);
   const none = needsOf({ validate: "success", "mobile-plan": "skipped", mobile: "skipped", ota: "skipped" });
   assert.equal(classify(PRODUCTION_MOBILE_CONFIG, none, "none").verdict, "no-run");
+});
+
+test("an update the walk stopped emails the owner with what to do, and the next walked update closes it (#8687)", () => {
+  const stopped = classify(PRODUCTION_MOBILE_CONFIG, needsOf({ "mobile-plan": "success", walk: "failure", mobile: "skipped", ota: "skipped" }), "update");
+  assert.deepEqual([stopped.verdict, stopped.failed], ["failed", ["walk"]]);
+  const body = buildIssueBody(PRODUCTION_MOBILE_CONFIG, stopped);
+  assert.match(body, /`walk`: could not open the shipped app on an Android emulator, sign in and send a message, so this run gives no phone an update\./);
+  assert.match(body, /Re-run failed jobs/);
+  const green = needsOf({ "mobile-plan": "success", walk: "success", mobile: "skipped", ota: "success" });
+  assert.equal(classify(PRODUCTION_MOBILE_CONFIG, green, "update").verdict, "recovered");
 });
 
 test("a failed run files an alert naming the failed job, step, commit and runtime", async () => {
@@ -198,4 +246,12 @@ test("the desktop alert configs name the jobs their workflows' alert jobs wait o
   assert.deepEqual(Object.keys(production.jobs), needsOf("deploy-production.yml", "desktop-outcome").filter((job) => job !== "validate"));
   assert.match(readFileSync(join(ROOT, ".github/workflows/deploy-production.yml"), "utf8"), /ALERT_CONFIG: production-desktop$/m);
   assert.notEqual(release.alert.title, production.alert.title);
+});
+
+test("phones waiting for a store build raise the production alert, and a run that leaves none closes it", () => {
+  const green = { "mobile-plan": { result: "success" }, mobile: { result: "skipped" }, ota: { result: "success" } };
+  const held = classify(PRODUCTION_MOBILE_CONFIG, green, "update", "ios");
+  assert.deepEqual([held.verdict, held.failed], ["failed", ["held:ios"]]);
+  assert.match(buildIssueBody(PRODUCTION_MOBILE_CONFIG, held), /`ios` phones: could not get this ship's update/);
+  for (const none of ["none", ""]) assert.equal(classify(PRODUCTION_MOBILE_CONFIG, green, "update", none).verdict, "recovered");
 });

@@ -11,6 +11,8 @@ import {
   useStartSchoolVerification,
   type SchoolSummary,
 } from "@repo/hooks";
+import { canTryAgain } from "@repo/hooks/error-copy";
+import { useFieldFailure } from "@repo/hooks/use-failure-line";
 import { timing } from "@repo/theme/tokens";
 import {
   SCHOOL_CODE_LENGTH,
@@ -20,10 +22,16 @@ import {
   schoolEmailPlaceholder,
   schoolResendWaitLine,
   schoolVerifiedLine,
+  toastLine,
 } from "@repo/validation";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { CodeBoxes } from "../ui/code-boxes";
+import {
+  actionFailure,
+  type ActionFailure,
+  useFailureToast,
+} from "../ui/failure-toast";
 import { Field, SearchField, TextField } from "../ui/field";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 
@@ -254,23 +262,23 @@ function SchoolEmail({
   onSent: (sentTo: string, wait: number) => void;
 }) {
   const start = useStartSchoolVerification();
-  const [error, setError] = useState<string | null>(null);
+  const { error, failure, refuse, say, clear } = useFieldFailure();
   const field = useRef<HTMLInputElement>(null);
   // Sending holds the field, which lets go of the focus; a send that failed
   // gives it back, so the fix is typed straight in.
   useEffect(() => {
-    if (error && !start.isPending) field.current?.focus();
-  }, [error, start.isPending]);
+    if ((error || failure) && !start.isPending) field.current?.focus();
+  }, [error, failure, start.isPending]);
 
   async function send(event?: FormEvent) {
     event?.preventDefault();
     if (start.isPending) return;
     const address = email.trim();
     if (!address.includes("@")) {
-      setError(WORDS.notAnEmail);
+      refuse(WORDS.notAnEmail);
       return;
     }
-    setError(null);
+    clear();
     try {
       const sent = await start.mutateAsync({
         schoolId: school.id,
@@ -278,9 +286,17 @@ function SchoolEmail({
       });
       onSent(sent.email, sent.resend_after_seconds ?? SCHOOL_CODE_RESEND_SECONDS);
     } catch (caught) {
-      setError(schoolStepErrorCopy(caught, WORDS.sendFailed));
+      say(
+        caught,
+        schoolStepErrorCopy(caught, WORDS.sendFailed),
+        WORDS.sendFailed,
+      );
     }
   }
+  useFailureToast(failure, {
+    track: "school-verify: send code failed",
+    retry: () => void send(),
+  });
 
   return (
     <form
@@ -299,7 +315,7 @@ function SchoolEmail({
           disabled={start.isPending}
           onChange={(event) => {
             onEmail(event.target.value);
-            setError(null);
+            clear();
           }}
         />
       </Field>
@@ -336,7 +352,12 @@ function SchoolCode({
   const confirm = useConfirmSchoolVerification();
   const wait = useSendAgainCountdown(initialWait);
   const [code, setCode] = useState("");
+  // What the code itself got wrong, said under its boxes; anything else
+  // that failed is a toast, with what to do again.
   const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<
+    (ActionFailure & { of: "verify" | "send" }) | null
+  >(null);
   const [sentLine, setSentLine] = useState(sentTo);
   // A new send draws the boxes afresh, so they take the focus back from the
   // Send a new code button that the wait replaces.
@@ -348,19 +369,31 @@ function SchoolCode({
     if (value === lastTried.current) return;
     lastTried.current = value;
     setError(null);
+    setFailure(null);
     try {
       await confirm.mutateAsync({ schoolId: school.id, code: value });
       onVerified();
     } catch (caught) {
-      setError(schoolStepErrorCopy(caught, WORDS.verifyFailed));
-      setCode("");
       lastTried.current = null;
+      const line = schoolStepErrorCopy(caught, WORDS.verifyFailed);
+      if (canTryAgain(caught)) {
+        // The digits stay, so Try again sends the same ones.
+        setFailure({
+          line: toastLine(WORDS.verifyFailed, line),
+          retry: true,
+          of: "verify",
+        });
+        return;
+      }
+      setError(line);
+      setCode("");
     }
   }
 
   async function sendAgain() {
     if (start.isPending) return;
     setError(null);
+    setFailure(null);
     try {
       const sent = await start.mutateAsync({
         schoolId: school.id,
@@ -372,9 +405,22 @@ function SchoolCode({
       lastTried.current = null;
       wait.restart(sent.resend_after_seconds ?? SCHOOL_CODE_RESEND_SECONDS);
     } catch (caught) {
-      setError(schoolStepErrorCopy(caught, WORDS.sendFailed));
+      setFailure({
+        ...actionFailure(
+          caught,
+          toastLine(
+            WORDS.sendFailed,
+            schoolStepErrorCopy(caught, WORDS.sendFailed),
+          ),
+        ),
+        of: "send",
+      });
     }
   }
+  useFailureToast(failure, {
+    track: "school-verify: code step failed",
+    retry: () => void (failure?.of === "send" ? sendAgain() : verify(code)),
+  });
 
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">
@@ -394,6 +440,7 @@ function SchoolCode({
           onChange={(next) => {
             setCode(next);
             setError(null);
+            setFailure(null);
           }}
           onComplete={(value) => void verify(value)}
         />

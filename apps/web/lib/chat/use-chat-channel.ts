@@ -263,6 +263,8 @@ export interface UseChatChannelResult {
     threadRootId?: string | null,
   ) => Promise<void>;
   draft: string;
+  /** This channel's saved draft has been read (`useChannelDraft`). */
+  draftReady: boolean;
   setDraft: (body: string) => void;
   /** The `@` and `+` picks the draft holds, stored with its text (#6844). */
   draftPicks: DraftPicks;
@@ -694,6 +696,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   */
   const {
     draft,
+    draftReady,
     setDraft,
     picks: draftPicks,
     setPicks: setDraftPicks,
@@ -1105,6 +1108,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     closeCard: closeCardCb,
     flag: flagCb,
     draft,
+    draftReady,
     setDraft,
     draftPicks,
     setDraftPicks,

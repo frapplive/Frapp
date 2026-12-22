@@ -140,12 +140,11 @@ export function metersToFeet(meters: number): number {
 
 /**
  * What a study zone pays, in words a member would say: "5 points an hour ·
- * 30 minute minimum", "1 point every 30 minutes", never "min" (rulebook § 6,
- * #6031). The one line every zone list and
- * the live session card show, on web and phone, so the three never word it
- * three ways. The pause grace and the shape stay in the editor; a list row
- * says what the place is for, as a Places list in Life360 or Google Maps
- * gives one line.
+ * 30 minute minimum", "1 point every 30 minutes", never "min" (#6031). The one
+ * line every zone list and the live session card show, on web and phone, so the
+ * three never word it three ways. The pause grace and the shape stay in the
+ * editor; a list row says what the place is for, as a Places list in Life360 or
+ * Google Maps gives one line.
  *
  * A rule the row does not carry drops out of the line rather than printing a
  * default (page grammar, "An absent value is absent").

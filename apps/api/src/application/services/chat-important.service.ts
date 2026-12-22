@@ -45,7 +45,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * One request reads at most {@link IMPORTANT_READ_CEILING} candidates; past
  * that, the oldest flags in the window go uncounted.
  *
- * Its own service, as bookmarks are: it shares only the channel-access seam
+ * Its own service: it shares only the channel-access seam
  * and the block list with `ChatService`.
  */
 @Injectable()

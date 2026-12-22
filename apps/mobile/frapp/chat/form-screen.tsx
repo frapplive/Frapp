@@ -37,6 +37,7 @@ import { ActionBar } from "../ui/action-bar";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { emojiText } from "../ui/emoji";
+import { useFailureToast } from "../ui/failure-toast";
 import { TextArea, TextField } from "../ui/field";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
@@ -46,7 +47,7 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice, ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { rememberedFormRow } from "./form-rows";
 
@@ -119,8 +120,12 @@ function FormFillScreen({
 }) {
   const router = useRouter();
   const fill = useFormFill(messageId, payload, {
-    onSent: (line) => toast({ line }),
+    onSent: (line) => toast({ line, track: "form-screen: line" }),
     onDone: () => router.back(),
+  });
+  useFailureToast(fill.failure, {
+    track: "form-screen: send failed",
+    retry: () => void fill.send(),
   });
   // Answers changed and not sent: the back arrow asks first, and Discard
   // drops them. The swipe back and Android's back keep them for the next
@@ -188,6 +193,7 @@ function FormFillScreen({
           <ActionBar
             main={{
               label: fill.sendLabel,
+              track: "form-screen: send label",
               onPress: () => void fill.send(),
               unmet: fill.sendUnmet,
               pending: fill.sending,
@@ -308,6 +314,7 @@ function QuestionField({
       control = (
         <View style={styles.start}>
           <Choice<string>
+            track="form-screen: spoken"
             label={spoken}
             value={textValue || null}
             options={FORM_YES_NO_OPTIONS.map((option) => ({
@@ -351,6 +358,7 @@ function QuestionField({
             const checked = picked.includes(option.id);
             return (
               <Checkbox
+                track="form-screen: option label"
                 key={option.id}
                 checked={checked}
                 disabled={readOnly}
@@ -425,7 +433,7 @@ function FormResponsesScreen({
       FORM_RESPONSES_WORDS.exportTitle,
     );
     setExporting(false);
-    if (!shared) toast({ line: MORE_CARD_WORDS.exportFailed });
+    if (!shared) errorToast({ line: MORE_CARD_WORDS.exportFailed });
   };
 
   let body: ReactNode;

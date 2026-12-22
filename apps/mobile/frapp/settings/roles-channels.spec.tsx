@@ -16,7 +16,10 @@ vi.mock("react-native", async () => {
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@/frapp/ui/toast", () => ({ toast }));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 // The claim's own rules are `@repo/hooks/presidency-claim.spec.tsx`'s.
 const presidency = vi.hoisted(() => ({ line: null as string | null }));
 vi.mock("@repo/hooks/presidency-claim", () => ({
@@ -216,9 +219,11 @@ describe("the phone's role Channels", () => {
       id: "c-exec",
       body: { who_can_see: ["tier:t-exec", "group:g-fall", "role:r-rec"] },
     });
-    expect(toast).toHaveBeenCalledWith({
-      line: "Recruitment Chair can see #exec",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Recruitment Chair can see #exec",
+      }),
+    );
   });
 
   it("removes the role, keeping the rest of the list", async () => {

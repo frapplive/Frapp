@@ -2,7 +2,7 @@ import type {
   ChapterDocument,
   ChapterDocumentFolder,
 } from '../entities/chapter-document.entity';
-import type { PostedMeetingSummary } from '../entities/meeting.entity';
+import type { MeetingSummary } from '../entities/meeting.entity';
 import type { FolderLevel } from '../utils/document-access';
 
 /**
@@ -19,7 +19,7 @@ export type ResourcesReadPath = 'today' | 'a' | 'b';
 
 /** What a kept minutes row shows, as read (`postedMinutesFacts` builds it). */
 export type OneTripMinutes = Pick<
-  PostedMeetingSummary,
+  MeetingSummary,
   | 'id'
   | 'event_name'
   | 'event_start_time'

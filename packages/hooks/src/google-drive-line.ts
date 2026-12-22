@@ -58,7 +58,7 @@ export function driveShortfallNote(connection: DriveConnection): string | null {
  * What the folder's menu offers, one rule for web and the phone. Only the
  * connected folder has a menu: Sync now and Disconnect act on the whole
  * connection, so a folder below it offers just Open in Google Drive, as a
- * button (a menu of one becomes a button, `rulebook.md` § 9).
+ * button (a menu of one becomes a button).
  */
 export function driveFolderActions(
   connection: DriveConnection,
@@ -92,7 +92,7 @@ export function countOf(value: number, noun: string): string {
  * The Drive symbol in Resources' header (cutover 3C11, #7303; board
  * R4Sync), for whoever manages the connection: up to date, copying, or
  * can't reach the folder. Its words open on tap or hover, as every status
- * symbol's do (rulebook § 5).
+ * symbol's do.
  */
 export type DriveSyncState = "current" | "copying" | "lost";
 
@@ -142,7 +142,7 @@ export const DRIVE_STATUS_WORDS = {
   chooseFolder: "Choose a folder in Google Drive",
   untitledFolder: "Untitled folder",
   pickAgain: "Choose another folder",
-  cantPick: "Couldn't open Google's folder picker. Try again.",
+  cantPick: "Couldn't open Google's folder picker.",
   useLink: "Paste a folder link instead",
   usePicker: "Choose it in Google Drive instead",
   /** The one step Google leaves to the officer: share it with Frapp. */

@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { ViewerImage } from "@repo/chat-core/attachments";
@@ -8,6 +9,7 @@ import { visibleReactions, withForwardedMasked } from "@repo/chat-core/blocks";
 import {
   replyTarget,
   type ComposerTarget,
+  editTargetFor,
 } from "@repo/chat-core/composer-target";
 import { setChannelLocked } from "@repo/chat-core/density";
 import {
@@ -57,12 +59,12 @@ import {
   resolveAuthorLabel,
   useHouse,
   useChannelMembers,
-  reminderSetDescription,
   useChannels,
   useChapterRoster,
   useMemberDisplayNames,
   useMyPermissions,
-  useSetMessageReminder,
+  useRemindMe,
+  useRosterCatchUp,
   useViewerUserId,
   useImportantMessages,
   canSetChannelBackground,
@@ -72,6 +74,7 @@ import {
   useCategories,
   useChannelUnreadCounts,
   sidebarUnreadCounts,
+  useComposerHold,
   type ChapterCategoryRow,
 } from "@repo/hooks";
 import {
@@ -79,7 +82,6 @@ import {
   useChannelMeeting,
   useMessageToAgenda,
 } from "@repo/hooks/channel-meeting";
-import { errorCopy } from "@repo/hooks/error-copy";
 import {
   FORWARD_DONE_ANNOUNCEMENT,
   FORWARD_UNAVAILABLE_BODY,
@@ -90,6 +92,7 @@ import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import { useReplyQuotes } from "@repo/hooks/reply-quotes";
 import { useAlbumOffer } from "@repo/hooks/use-photo-burst-offer";
+import { useStagedWords } from "@repo/hooks/use-staged-words";
 import {
   CONTROL_WORDS,
   backLabel,
@@ -146,6 +149,7 @@ import {
 import { useChannelRowMenus } from "../shell/channel-menu";
 import { useWindowForm } from "../shell/use-window-form";
 import { Face } from "../ui/face";
+import { useFailureToast } from "../ui/failure-toast";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu } from "../ui/menu";
 import { Pane } from "../ui/pane";
@@ -153,7 +157,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { copyText as copyWords } from "../ui/copy";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { ConversationSkeleton } from "./conversation-skeleton";
-import { toast } from "../ui/toast";
+import { errorToast, tellAs, tellNoticeAs, toast } from "../ui/toast";
 import { toastLine } from "../root/toast-bridge";
 import { MakeAlbumDialog } from "./album-offer";
 import { useChapterModules } from "./chapter-modules";
@@ -169,6 +173,7 @@ import {
 import {
   Composer,
   ComposerClosed,
+  ComposerHeld,
   type ComposerCreate,
   type ComposerSlash,
 } from "./composer";
@@ -242,6 +247,9 @@ import { ThreadPane, type ThreadTools } from "./thread-pane";
 import { useComposerMentions } from "./composer-mentions";
 import { Timeline } from "./timeline";
 import { TypingRow } from "./typing-row";
+
+/** When a reminder will come, or why it couldn't be set. */
+const sayReminder = tellNoticeAs("conversation: reminder");
 
 /**
  * What closing a thread takes off the address: `thread=`, and the
@@ -343,19 +351,27 @@ export function Conversation({
   const canManage = can("channels:manage", permissions);
   const isAuditLog = channel.is_audit_log === true;
   const takesAnswers = channelTakesCardAnswers(channel);
-  const canPost = isAuditLog
-    ? false
-    : (channel.can_post ?? !channel.is_read_only);
+  // Timed out or muted here (#8299): the composer gives way to a box that
+  // says so, and posting, replying and reacting go with it, as the server
+  // refuses them. A DM is never held. A channel closed to the member anyway
+  // (read-only for their role, the audit log) keeps its own line, as on the
+  // phone: the box would promise a composer when the time is up.
+  const openToRole = !isAuditLog && (channel.can_post ?? !channel.is_read_only);
+  const hold = useComposerHold(channel);
+  const held = openToRole ? hold : null;
+  const canPost = openToRole && !held;
   const canReply = channelAllowsReplies({
     can_post: canPost,
     is_read_only: channel.is_read_only,
   });
   const threads = channelAllowsThreads(channel);
-  const canReplyInThread = channelAllowsThreadReplies({
+  const threadRepliesOpen = channelAllowsThreadReplies({
     can_post: channel.can_post,
     is_read_only: channel.is_read_only,
     is_audit_log: isAuditLog,
   });
+  const threadHeld = threadRepliesOpen ? hold : null;
+  const canReplyInThread = threadRepliesOpen && !threadHeld;
 
   // The pane beside: a thread the address names, else the one asked for
   // from the header (Search, Pinned, the channel's details), else Members
@@ -498,6 +514,8 @@ export function Conversation({
     viewerId,
   );
   const rows = useMemo(() => decorateThread(thread.rows), [thread.rows]);
+  // Someone who joined after the roster loaded is named above their message.
+  useRosterCatchUp([], chat.messages);
   // Who wrote each row and what its people open (#7602), and a reply's
   // quote of what it answers (#8205), each row reading its own parent.
   const people = useRowPeople({
@@ -560,6 +578,10 @@ export function Conversation({
     store: useChannelAskStore(),
     dismiss: useDismissChannelTurn(),
   });
+  useFailureToast(askPostStage.flow.failure, {
+    track: "Post an Ask answer: failed",
+    retry: askPostStage.flow.start,
+  });
   const { askPost, cancel: cancelAskPost } = useAskPostInComposer({
     stage: askPostStage,
     target,
@@ -569,7 +591,9 @@ export function Conversation({
     sendNote: (note, mentionPicks) =>
       void chat
         .send(note, { mentionPicks, keepDraft: true })
-        .catch((error: unknown) => toast({ line: errorCopy(error) })),
+        .catch((error: unknown) =>
+          errorToast({ line: failureLine(error, COMPOSER_WORDS.sendFailed) }),
+        ),
     clearDraft: () => {
       chat.setDraft("");
       chat.setDraftPicks(NO_DRAFT_PICKS);
@@ -693,18 +717,7 @@ export function Conversation({
     else go(chatDeepLink(hit));
   };
 
-  const setReminder = useSetMessageReminder().mutate;
-  const remind = useCallback(
-    (messageId: string, at: Date) =>
-      setReminder(
-        { messageId, remindAt: at },
-        {
-          onSuccess: () => toast({ line: reminderSetDescription(at) }),
-          onError: (error) => toast({ line: errorCopy(error) }),
-        },
-      ),
-    [setReminder],
-  );
+  const remind = useRemindMe(sayReminder);
 
   // The header's ⋯ (#7899): the same rows, order and questions as the
   // conversation's own right click in the sidebar and on Messages
@@ -743,7 +756,7 @@ export function Conversation({
   // its pick, the body the `@` list would have written (today's Mention).
   // The draft is read when Mention is picked, not as the menu is built, so
   // typing doesn't rebuild every row's menu.
-  const { draft, setDraft, draftPicks, setDraftPicks } = chat;
+  const { draft, draftReady, setDraft, draftPicks, setDraftPicks } = chat;
   const draftNow = useRef({ draft, draftPicks });
   useEffect(() => {
     draftNow.current = { draft, draftPicks };
@@ -764,7 +777,7 @@ export function Conversation({
       send,
       composerEmpty: () => !draftNow.current.draft.trim(),
       putInComposer: setDraft,
-      toast: (line) => toast({ line }),
+      toast: tellAs("conversation: line"),
     });
   }, [channelId, viewerId, send, setDraft]);
 
@@ -812,7 +825,7 @@ export function Conversation({
     // there is nowhere for the message to wait, and it says so rather than
     // dropping it unseen.
     if (!canPost) {
-      toast({ line: FORWARD_UNAVAILABLE_BODY });
+      errorToast({ line: FORWARD_UNAVAILABLE_BODY });
       return;
     }
     const { sender_id, author_name } = waiting.preview;
@@ -869,7 +882,7 @@ export function Conversation({
   // can't post, it says so.
   const waitWithCard = (card: ComposerCard) => {
     if (!canPost) {
-      toast({ line: COMPOSER_CARD_WORDS.unavailable });
+      errorToast({ line: COMPOSER_CARD_WORDS.unavailable });
       return;
     }
     setWaitingCard(card);
@@ -882,6 +895,12 @@ export function Conversation({
     const card = takeStagedCard(channelId);
     if (card) takeCard.current(card);
   }, [channelId]);
+  useStagedWords(channelId, draftReady, {
+    canPost,
+    draft: () => draftNow.current.draft,
+    setDraft,
+    refuse: () => toast({ line: COMPOSER_CARD_WORDS.unavailable }),
+  });
   // What a sent item's Open goes to: its own page, which already exists.
   const openSentItem = (card: ComposerCard) => {
     if (!card.recordId) return;
@@ -921,7 +940,11 @@ export function Conversation({
   );
 
   const menuOf = useCallback(
-    (message: ChatMessage, photos?: readonly ViewerImage[]) => {
+    (
+      message: ChatMessage,
+      photos?: readonly ViewerImage[],
+      pressedFileId?: string | null,
+    ) => {
       // The rules both apps share (#6997), Copy text's masking among them.
       const { actions, copyText, rows } = messageMenuInputFor(
         message,
@@ -955,6 +978,7 @@ export function Conversation({
         copyText,
         // Download (#7567): the photos of a message that is still there.
         photos: message.is_deleted ? [] : photos,
+        pressedFileId,
         sentAt: message.created_at,
         canClosePoll:
           !isAuditLog &&
@@ -975,13 +999,13 @@ export function Conversation({
           addToAgenda: () => addToAgenda(message),
           reply: () => startReply(message),
           thread: () => openThread(message),
-          edit: () =>
-            setTarget({
-              kind: "edit",
-              messageId: message.id,
-              text: message.content,
-            }),
-          copyText: () => copyWords(copyText ?? "", MESSAGE_MENU_WORDS.copied),
+          edit: () => setTarget(editTargetFor(message)),
+          copyText: () =>
+            copyWords(
+              copyText ?? "",
+              MESSAGE_MENU_WORDS.copied,
+              "Copy message",
+            ),
           togglePinned: () =>
             void setPinned(message.id, !message.is_pinned).catch(
               () => undefined,
@@ -1109,8 +1133,13 @@ export function Conversation({
         result = { ok: false };
       }
       const outcome = slashRunOutcome(result, command);
-      if (outcome.failure !== null) return outcome.failure;
-      if (outcome.lasting) toast({ line: outcome.lasting, lasting: true });
+      if (outcome.failure !== null) return outcome;
+      if (outcome.lasting)
+        toast({
+          line: outcome.lasting,
+          track: "conversation: lasting",
+          lasting: true,
+        });
       return null;
     },
   };
@@ -1276,6 +1305,7 @@ export function Conversation({
       canManage,
       canReply: canReplyInThread,
       canPost,
+      held: threadHeld,
       isAuditLog,
       react,
       unreact,
@@ -1283,7 +1313,7 @@ export function Conversation({
         editRow(id, text, root, picks, roles),
       remove: (id, root) => deleteRow(id, root),
       setPinned: (id, pinned) => setPinned(id, pinned),
-      copy: copyWords,
+      copy: (text, done) => copyWords(text, done, "Copy message"),
       copyLink: (messageId) => copyLink(channelId, messageId),
       remind,
       remindPick: setReminding,
@@ -1315,6 +1345,7 @@ export function Conversation({
       canManage,
       canReplyInThread,
       canPost,
+      threadHeld,
       isAuditLog,
       react,
       unreact,
@@ -1372,11 +1403,12 @@ export function Conversation({
     if (eventId) {
       void chat.scheduleFindTime({ ...link, eventId }).catch(() => undefined);
     } else if (name) {
-      toast({
+      errorToast({
         line: toastLine(
           FIND_TIME_LINK_FAILED_TITLE,
           findTimeNotLinkedLine(name),
         ),
+        track: "conversation: toast line",
       });
     }
   };
@@ -1845,7 +1877,11 @@ export function Conversation({
                   throw composerCardSendError(answer);
                 }
                 if ("warning" in answer && answer.warning) {
-                  toast({ line: answer.warning, lasting: true });
+                  toast({
+                    line: answer.warning,
+                    track: "conversation: answer warning",
+                    lasting: true,
+                  });
                 }
                 setWaitingCard(null);
               },
@@ -1861,7 +1897,12 @@ export function Conversation({
               setTarget(null);
               void chat
                 .send(text, { replyToId, attachments, mentionPicks, rolePicks })
-                .catch((error: unknown) => toast({ line: errorCopy(error) }));
+                .catch((error: unknown) =>
+                  errorToast({
+                    line: failureLine(error, COMPOSER_WORDS.sendFailed),
+                    track: "conversation: send refused",
+                  }),
+                );
             }}
             uploadTo={channelId}
             dropZone={pane}
@@ -1870,9 +1911,12 @@ export function Conversation({
               const replyToId =
                 target?.kind === "reply" ? target.messageId : null;
               if (replyToId) setTarget(null);
-              void chat
-                .sendGif(gif, { replyToId })
-                .catch((error: unknown) => toast({ line: errorCopy(error) }));
+              void chat.sendGif(gif, { replyToId }).catch((error: unknown) =>
+                errorToast({
+                  line: failureLine(error, COMPOSER_WORDS.gifFailed),
+                  track: "conversation: GIF refused",
+                }),
+              );
             }}
             onSaveEdit={(messageId, text, mentionPicks, rolePicks) =>
               chat.edit(messageId, text, null, mentionPicks, rolePicks)
@@ -1900,6 +1944,8 @@ export function Conversation({
             sendLater={sendLater}
             slash={slash}
           />
+        ) : held ? (
+          <ComposerHeld hold={held} />
         ) : (
           <ComposerClosed
             line={
@@ -1930,5 +1976,6 @@ function copyLink(channelId: string, messageId: string) {
   copyWords(
     `${window.location.origin}${chatDeepLink({ channelId, messageId })}`,
     MESSAGE_MENU_WORDS.linkCopied,
+    "Copy message link",
   );
 }

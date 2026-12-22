@@ -1,21 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
-import {
-  isAddressed,
-  sidebarUnreadCounts,
-  useChannelUnreadCounts,
-  useChannels,
-} from "@repo/hooks";
+import type { ComponentProps, ReactNode } from "react";
+import { useNowOrNext } from "@repo/hooks/now-or-next";
+import { useChatTabCounts, useDueTaskCount } from "@repo/hooks/tab-counts";
 import {
   CHANNEL_LIST_WORDS,
-  COUNCIL_CHAPTERS_COPY,
+  CHANNELS_HOME_WORDS,
+  channelsHomeReads,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
-  hasCouncilChapters,
-  isDirectChannel,
-  type ShellPlace,
+  TAB_COUNT_WORDS,
 } from "@repo/validation";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
@@ -25,97 +20,49 @@ import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { Menu } from "../ui/menu";
 import { Popover } from "../ui/popover";
-import { S, type SymbolIcon } from "../ui/symbol";
+import { pressAttributes } from "../ui/press-name";
+import { S } from "../ui/symbol";
 import { AccountMenu } from "./account-menu";
 import { ChannelList } from "./channel-list";
 import { ChapterButton } from "./chapter-button";
 import { ConnectionMark } from "./connection-mark";
 import { Count } from "./count";
+import { OnDot } from "./home-sections";
 import { RestartToUpdate } from "./restart-to-update";
 import { useShellAccess } from "./use-shell-access";
-import { PAGE_PATHS, PLACE_PATHS, type ShellRowId } from "./pages";
-
-/** A place's symbol and address. Its name is `SHELL_PLACE_NAMES`. */
-const PLACES: Record<
-  Exclude<ShellPlace, "chapterSettings">,
-  { href: string; icon: SymbolIcon; row: ShellRowId }
-> = {
-  messages: { href: PLACE_PATHS.messages, icon: S.messages, row: "messages" },
-  calendar: { href: PLACE_PATHS.calendar, icon: S.calendar, row: "calendar" },
-  resources: { href: PLACE_PATHS.resources, icon: S.folder, row: "resources" },
-  directory: { href: PLACE_PATHS.directory, icon: S.people, row: "more" },
-  recruitment: {
-    href: PLACE_PATHS.recruitment,
-    icon: S.recruitment,
-    row: "more",
-  },
-  photos: { href: PLACE_PATHS.photos, icon: S.photos, row: "more" },
-};
+import { useSidebarRows } from "./use-sidebar-rows";
+import {
+  NAV_ROW_BASE_CLASS,
+  NAV_ROW_CLASSES,
+  PLACES,
+  RAIL_LINE_CLASS,
+  RAIL_ROW_BASE_CLASS,
+  SIDEBAR_ACTIONS_CLASS,
+  SIDEBAR_HEAD_CLASS,
+} from "./sidebar-look";
+import { PLACE_PATHS, type ShellRowId } from "./pages";
+import { useGoToPlace, usePlaceLink } from "./place-address";
 
 /**
- * The sidebar's own rows; More holds the rest (Paul, 2026-11-30, 1:54 PM),
- * with Photos last (Paul, 2026-12-11, the 3H sheet; #7694).
+ * A row's link to its place, as the member left it (`usePlaceLink`). A
+ * component of its own because each row reads its own place's address.
  */
-const ROW_PLACES = ["messages", "calendar", "resources"] as const;
-
-/** A row the sidebar draws: one of the places, or a council's Chapters. */
-type NavRow = {
-  key: string;
+function PlaceLink({
+  href,
+  current,
+  ...props
+}: Omit<ComponentProps<typeof Link>, "href" | "onClick"> & {
   href: string;
-  icon: SymbolIcon;
-  row: ShellRowId;
-  name: string;
-};
-
-/**
- * A council's Chapters, its home (3H step 3, #7695): first after Messages,
- * as today's council sidebar has it, on web only (`hasCouncilChapters`).
- */
-const CHAPTERS_ROW: NavRow = {
-  key: "chapters",
-  href: PAGE_PATHS.chapters,
-  icon: S.council,
-  row: "chapters",
-  name: COUNCIL_CHAPTERS_COPY.title,
-};
-const MORE_PLACES = ["directory", "recruitment", "photos"] as const;
-
-const NAV_ROW_BASE_CLASS =
-  "fr:flex fr:h-nav-row fr:w-full fr:shrink-0 fr:cursor-pointer fr:items-center fr:gap-3 fr:rounded-control fr:border-0 fr:px-3 fr:text-left fr:text-body fr:font-semibold";
-
-/**
- * A whole list per state: `cn` joins and never merges. The current place is
- * on a neutral lens with its symbol and word in the chapter's colour, as the
- * phone's tab bar marks its tab (Paul's pick, 2026-12-03, #6707). The lens is
- * the solid held grey, so the chapter's colour on it keeps AA over any wash
- * (the engine measures accent text on `--popover`, the held grey's twin),
- * and it never matches an open menu's `fill-active`.
- */
-const NAV_ROW_CLASSES = {
-  current: "fr:bg-held fr:text-accent-text",
-  rest: "fr:bg-transparent fr:text-text-muted fr:hover:bg-fill-hover fr:hover:text-text fr:data-[state=open]:bg-fill-active",
-} as const;
-
-const RAIL_ROW_BASE_CLASS =
-  "fr:relative fr:grid fr:size-control fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:rounded-control fr:border-0";
-
-/**
- * How many direct conversations hold something for the member: the count
- * on the Messages row. A conversation, not a message, as the current app
- * counts it, so one long thread is one thing to open. `0` while the counts
- * can't be read: an unknown count is never drawn as a number.
- */
-export function useMessagesCount(): number {
-  const channels = useChannels().data as
-    { id: string; type: string }[] | undefined;
-  const unread = sidebarUnreadCounts(useChannelUnreadCounts());
-  if (!channels || !unread) return 0;
-  return channels.filter((channel) => {
-    if (!isDirectChannel(channel)) return false;
-    const counts = unread.get(channel.id);
-    // The shared rule today's Messages count reads (`useChatUnread`).
-    return counts ? isAddressed(channel, counts) : false;
-  }).length;
+  /** The place is the one open: the row is lit, and leads to its top. */
+  current: boolean;
+}) {
+  return (
+    <Link
+      {...props}
+      {...usePlaceLink(href, current)}
+      aria-current={current ? "page" : undefined}
+    />
+  );
 }
 
 /**
@@ -127,7 +74,8 @@ export function useMessagesCount(): number {
  *
  * A place the member doesn't have is not drawn (`shellPlaces` in
  * `@repo/validation`, the rule the phone's chapter page reads too), and
- * More is not drawn when it would hold nothing.
+ * More is not drawn when it would hold nothing. A row opens its place as it
+ * was left, its folder, record or tab with it (#8644).
  *
  * In a window too narrow for it the sidebar folds to a rail of symbols
  * (`form="rail"`): the same controls in the same order, each named on
@@ -159,29 +107,27 @@ export function Sidebar({
   /** The bell, with its panel. */
   bell: ReactNode;
 }) {
-  const messagesCount = useMessagesCount();
+  // Direct conversations with something new, and the member's own tasks
+  // overdue or due today: the phone's Messages and Calendar tabs' counts
+  // (#8300).
   const { access, places } = useShellAccess();
-  const rows: NavRow[] = ROW_PLACES.filter((place) => places.has(place)).map(
-    (place) => ({
-      key: place,
-      ...PLACES[place],
-      name: SHELL_PLACE_NAMES[place],
-    }),
-  );
-  if (hasCouncilChapters(access)) {
-    const after = rows.findIndex((entry) => entry.key === "messages") + 1;
-    rows.splice(after, 0, CHAPTERS_ROW);
-  }
-  const more = MORE_PLACES.filter((place) => places.has(place));
+  const messagesCount = useChatTabCounts().conversations;
+  const dueCount = useDueTaskCount({ enabled: places.has("calendar") });
+  const { rows, more } = useSidebarRows();
   const rail = form === "rail";
+  // The rail keeps the list behind its #, so that wears Now's green dot.
+  const eventOn =
+    useNowOrNext({ enabled: rail && channelsHomeReads(access).events })
+      ?.kind === "now";
   const moreState = currentRow === "more" ? "current" : "rest";
 
+  const goToPlace = useGoToPlace();
   const moreEntries = more.map((place) => {
     const Icon = PLACES[place].icon;
     return {
       label: SHELL_PLACE_NAMES[place],
       icon: <Icon aria-hidden="true" />,
-      onSelect: () => onNavigate(PLACES[place].href),
+      onSelect: () => onNavigate(goToPlace(PLACES[place].href)),
     };
   });
 
@@ -214,14 +160,11 @@ export function Sidebar({
           <IconButton label={SHELL_WORDS.search} onClick={onSearch}>
             <S.search aria-hidden="true" />
           </IconButton>
-          <span
-            aria-hidden="true"
-            className="fr:my-1.5 fr:h-px fr:w-6 fr:bg-line"
-          />
+          <span aria-hidden="true" className={RAIL_LINE_CLASS} />
         </>
       ) : (
         <>
-          <div className="fr:flex fr:h-12 fr:shrink-0 fr:items-center fr:gap-2.5 fr:px-2">
+          <div className={SIDEBAR_HEAD_CLASS}>
             <ChapterButton
               form="full"
               onOpenSettings={() => onNavigate(PLACE_PATHS.chapterSettings)}
@@ -230,7 +173,7 @@ export function Sidebar({
             <ConnectionMark />
             {bell}
           </div>
-          <div className="fr:flex fr:shrink-0 fr:items-center fr:gap-2 fr:px-1 fr:pt-2 fr:pb-2.5">
+          <div className={SIDEBAR_ACTIONS_CLASS}>
             <Button
               variant={newOpen ? "quietOn" : "quiet"}
               className="fr:flex-1"
@@ -253,13 +196,23 @@ export function Sidebar({
       {rows.map(({ key, href, icon: Icon, row, name }) => {
         const current = currentRow === row;
         const state = current ? "current" : "rest";
-        const count = key === "messages" ? messagesCount : 0;
+        const count =
+          key === "messages"
+            ? messagesCount
+            : key === "calendar"
+              ? dueCount
+              : 0;
+        const spoken =
+          key === "messages"
+            ? TAB_COUNT_WORDS.new(count)
+            : TAB_COUNT_WORDS.due(count);
         return rail ? (
           <HoverWord key={key} word={name} side="right" verbatim>
-            <Link
+            <PlaceLink
               href={href}
-              aria-label={name}
-              aria-current={current ? "page" : undefined}
+              current={current}
+              aria-label={count > 0 ? `${name}, ${spoken}` : name}
+              {...pressAttributes(`${key} row`)}
               className={cn(
                 RAIL_ROW_BASE_CLASS,
                 NAV_ROW_CLASSES[state],
@@ -274,13 +227,14 @@ export function Sidebar({
                   className="fr:absolute fr:-top-1 fr:-right-1"
                 />
               ) : null}
-            </Link>
+            </PlaceLink>
           </HoverWord>
         ) : (
-          <Link
+          <PlaceLink
             key={key}
             href={href}
-            aria-current={current ? "page" : undefined}
+            current={current}
+            {...pressAttributes(`${key} row`)}
             className={cn(
               NAV_ROW_BASE_CLASS,
               NAV_ROW_CLASSES[state],
@@ -292,10 +246,10 @@ export function Sidebar({
             {count > 0 ? (
               <>
                 <Count count={count} />
-                <span className="fr:sr-only">{`${count} with something new`}</span>
+                <span className="fr:sr-only">{`, ${spoken}`}</span>
               </>
             ) : null}
-          </Link>
+          </PlaceLink>
         );
       })}
 
@@ -352,11 +306,24 @@ export function Sidebar({
             align="start"
             width="content"
             padded={false}
+            // While you were away starts with its close mark.
+            focusPanel
             label={CHANNEL_LIST_WORDS.list}
             className="fr:flex fr:max-h-dvh fr:w-sidebar fr:flex-col fr:overflow-hidden"
             trigger={
-              <IconButton label={CHANNEL_LIST_WORDS.list}>
+              <IconButton
+                label={
+                  eventOn
+                    ? `${CHANNEL_LIST_WORDS.list}, ${CHANNELS_HOME_WORDS.eventOn}`
+                    : CHANNEL_LIST_WORDS.list
+                }
+                word={CHANNEL_LIST_WORDS.list}
+                className="fr:relative"
+              >
                 <S.channel aria-hidden="true" />
+                {eventOn ? (
+                  <OnDot className="fr:absolute fr:top-1 fr:right-1" />
+                ) : null}
               </IconButton>
             }
           >
@@ -364,7 +331,6 @@ export function Sidebar({
               <ChannelList
                 openChannelId={openChannelId}
                 onOpen={onOpenChannel}
-                rule={false}
               />
             </div>
           </Popover>

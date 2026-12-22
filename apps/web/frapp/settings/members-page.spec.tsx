@@ -55,7 +55,10 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
 }));
@@ -280,6 +283,43 @@ describe("Members and invites", () => {
     expect(state.turn).toHaveBeenCalledWith(false);
   });
 
+  it("copies one link, and that link's own button says how it went (#8554)", async () => {
+    state.joinLinks = [
+      {
+        id: "l1",
+        role: "Alumni",
+        token: "tok-alumni",
+        status: "pending",
+        expires_at: "2026-12-28T17:00:00Z",
+      },
+      {
+        id: "l2",
+        role: "New Member",
+        token: "tok-new",
+        status: "pending",
+        expires_at: "2026-12-28T17:00:00Z",
+      },
+    ];
+    const user = userEvent.setup();
+    const write = vi.spyOn(navigator.clipboard, "writeText");
+    render(<MembersPage context={context()} />);
+    await user.click(screen.getByRole("button", { name: "Join link" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const second = dialog.getAllByRole("button", { name: "Copy link" })[1]!;
+    await user.click(second);
+    expect(write).toHaveBeenCalledWith(
+      `${window.location.origin}/join?token=tok-new`,
+    );
+    await vi.waitFor(() => expect(second).toHaveTextContent("Copied"));
+    expect(dialog.getAllByRole("button", { name: "Copy link" })).toHaveLength(
+      1,
+    );
+
+    write.mockRejectedValueOnce(new Error("refused"));
+    await user.click(second);
+    await vi.waitFor(() => expect(second).toHaveTextContent("Couldn't copy"));
+  });
+
   it("says a join link that couldn't turn on", async () => {
     state.joinOn = false;
     state.turn.mockRejectedValueOnce(new Error("nope"));
@@ -290,9 +330,11 @@ describe("Members and invites", () => {
       within(dialog).getByRole("switch", { name: "Join link" }),
     );
     await vi.waitFor(() =>
-      expect(toast).toHaveBeenCalledWith({
-        line: "Couldn't turn the join link on",
-      }),
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Couldn't turn the join link on.",
+        }),
+      ),
     );
   });
 
@@ -366,9 +408,14 @@ describe("Members and invites", () => {
       const name = screen.getByRole("textbox", { name: "Name" });
       await userEvent.clear(name);
       await userEvent.type(name, "Home town{Enter}");
-      expect(
-        await screen.findByText("Couldn't rename Hometown"),
-      ).toBeInTheDocument();
+      await vi.waitFor(() =>
+        expect(toast).toHaveBeenCalledWith(
+          expect.objectContaining({
+            tone: "error",
+            line: "Couldn't rename Hometown.",
+          }),
+        ),
+      );
       expect(name).toHaveValue("Hometown");
     });
 

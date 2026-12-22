@@ -1,7 +1,7 @@
 import { blockActionLabel } from "@repo/chat-core/block-copy";
 import type { ClosableCardKind } from "@repo/chat-core/chat-client";
 import { flagChoices, flagPicked } from "@repo/chat-core/message-extras";
-import type { ViewerImage } from "@repo/chat-core/attachments";
+import { photoToCopy, type ViewerImage } from "@repo/chat-core/attachments";
 import type { MessageActions } from "@repo/chat-core/message-actions";
 import {
   MESSAGE_MENU_ROW_LABELS,
@@ -11,10 +11,6 @@ import {
   type MessageMenuRowId,
 } from "@repo/chat-core/message-menu";
 import {
-  MESSAGE_REMINDER_PRESETS,
-  messageReminderPresetTime,
-} from "@repo/hooks/use-message-reminders";
-import {
   captureDateToDate,
   jpegExif,
   MESSAGE_MENU_WORDS,
@@ -22,8 +18,10 @@ import {
 } from "@repo/validation";
 import { timing } from "@repo/theme/tokens";
 import { desktopBridge, type DesktopBridge } from "@/lib/desktop/bridge";
+import { canCopyImages, copyImage } from "../ui/copy-image";
 import { moreEntry, type MenuEntry } from "../ui/menu";
 import { S } from "../ui/symbol";
+import { remindEntry } from "./remind-entry";
 
 /** What the menu on one message may offer, and what each row does. */
 export type MessageMenuInput = {
@@ -37,6 +35,12 @@ export type MessageMenuInput = {
    * and its row has read them. Empty or absent: no Download row.
    */
   photos?: readonly ViewerImage[];
+  /**
+   * The file the menu was opened on, by a right click or a press and hold,
+   * for Copy Image (#8634): a photo, a video or a document. `null` or absent
+   * where it was opened elsewhere.
+   */
+  pressedFileId?: string | null;
   /**
    * When the message was sent (ISO): the date the desktop app gives a
    * downloaded photo that records none of its own (#7567).
@@ -150,9 +154,11 @@ export type MessageMenuInput = {
 export function messageMenu(input: MessageMenuInput): MenuEntry[] {
   const { on } = input;
   const photos = input.photos ?? [];
+  const photo = photoToCopy(photos, input.pressedFileId ?? null);
   const rows = messageMenuRows({
     ...input,
     canCopyText: !!input.copyText,
+    canCopyImage: photo !== null && canCopyImages(),
     canSavePhotos: photos.length > 0,
     closeCard: on.closeCard ? input.closeCard : null,
     canFlag: !!input.flag && !!on.flag,
@@ -178,9 +184,18 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
         return { label, icon: <S.thread />, onSelect: on.thread };
       case "copyText":
         return { label, icon: <S.copy />, onSelect: on.copyText };
+      case "copyImage":
+        return {
+          label,
+          icon: <S.copy />,
+          onSelect: () => {
+            if (photo) void copyImage(photo.url);
+          },
+        };
       case "savePhotos":
         return {
           label: savePhotosLabel({ app: "web" }, photos.length),
+          track: "message-menu: save photos label",
           icon: <S.download />,
           onSelect: () => downloadPhotos(photos, input.sentAt ?? null),
         };
@@ -225,6 +240,7 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
       case "block":
         return {
           label: blockActionLabel(input.blockName ?? null),
+          track: "message-menu: block action label",
           icon: <S.block />,
           onSelect: on.block ?? noop,
           danger: isDangerRow(id),
@@ -234,24 +250,11 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
       case "unpin":
         return { label, icon: <S.unpin />, onSelect: on.togglePinned };
       case "remindMe":
-        return {
+        return remindEntry({
           label,
-          icon: <S.remind />,
-          onSelect: () => undefined,
-          submenu: [
-            ...MESSAGE_REMINDER_PRESETS.map((preset): MenuEntry => ({
-              label: preset.label,
-              icon: <S.remind />,
-              onSelect: () => on.remind(messageReminderPresetTime(preset.id)),
-            })),
-            "separator",
-            {
-              label: MESSAGE_MENU_WORDS.remindPick,
-              icon: <S.remindAt />,
-              onSelect: on.remindPick,
-            },
-          ],
-        };
+          onRemind: on.remind,
+          onPick: on.remindPick,
+        });
       case "addToAgenda":
         return {
           label,
@@ -301,6 +304,7 @@ function flagEntry(input: MessageMenuInput): MenuEntry {
               choice.kind === "remove"
                 ? MESSAGE_MENU_WORDS.removeFlag
                 : choice.label,
+            track: "message-menu: remove flag",
             icon: choice.kind === "remove" ? <S.close /> : <S.tag />,
             checked: choice.kind === "flag" ? choice.checked : undefined,
             onSelect: () => pick(flagPicked(current, choice)),

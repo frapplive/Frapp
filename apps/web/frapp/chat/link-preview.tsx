@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { linkPreviewSiteLabel } from "@repo/chat-core/links";
 import type { LinkPreview } from "@repo/chat-core/types";
 import { useLinkPreviewImage } from "@repo/hooks";
 import { size } from "@repo/theme/tokens";
 import {
+  linkPreviewSiteLabel,
   videoEmbedIsPortrait,
   videoEmbedPlayerUrl,
   videoEmbedProviderName,
@@ -15,7 +15,7 @@ import {
 } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
-import { S } from "../ui/symbol";
+import { PlayMark } from "../ui/play-mark";
 
 /** The Open Graph image's shape, held before it loads so the row never jumps. */
 const OG_SHAPE = 1.91;
@@ -175,9 +175,7 @@ function VideoEmbedBox({
       style={shape}
     >
       {imageUrl ? <PreviewImage src={imageUrl} /> : null}
-      <span className="fr:absolute fr:inset-0 fr:m-auto fr:flex fr:size-control-large fr:items-center fr:justify-center fr:rounded-full fr:bg-float fr:text-text fr:shadow-bar">
-        <S.play aria-hidden="true" className="fr:size-icon-large" />
-      </span>
+      <PlayMark />
     </button>
   );
 }

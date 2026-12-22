@@ -12,8 +12,8 @@ import {
   TASK_TICK_LINGER_MS,
   useTaskTicks,
   type LingeringRow,
-  type TaskTickNotice,
 } from "./task-ticks";
+import type { Notice } from "./use-failure-line";
 
 const moves = vi.hoisted(() => ({
   markDone: vi.fn(),
@@ -97,8 +97,8 @@ describe("lingerInView", () => {
 });
 
 describe("useTaskTicks", () => {
-  let said: TaskTickNotice[];
-  const notify = (notice: TaskTickNotice) => said.push(notice);
+  let said: Notice[];
+  const notify = (notice: Notice) => said.push(notice);
 
   beforeEach(() => {
     vi.useFakeTimers();

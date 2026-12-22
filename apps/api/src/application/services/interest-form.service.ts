@@ -2,6 +2,7 @@ import { randomBytes, randomInt } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   HttpException,
   HttpStatus,
   Inject,
@@ -83,6 +84,7 @@ import { EMAIL_SEND_CONCURRENCY, mapWithConcurrency } from './email-send-pool';
 import { NotificationService } from './notification.service';
 import { hashCodeIp, hashSchoolCode } from './school.service';
 import { RbacService } from './rbac.service';
+import { RushSignupsCardService } from './rush-signups-card.service';
 
 /** The officer's view of the form on the Recruitment module page. */
 export interface InterestFormSettingsView {
@@ -170,6 +172,13 @@ export interface CandidateFormView {
   source_label: string | null;
   referrer_text: string | null;
   referrer_suggestion: { user_id: string; display_name: string } | null;
+  /** Whether a member confirmed `referrer_suggestion` (#5985). */
+  referrer_confirmed: boolean;
+  /**
+   * A hand-added candidate of the same name the chapter is asked to link
+   * (`rush:add`), while it still can be; null for none.
+   */
+  namesake: { candidate_id: string; display_name: string } | null;
   answers: { question: string; answer: string }[];
 }
 
@@ -182,6 +191,30 @@ export const hashInterestFormSecret = hashSchoolCode;
 /** The IP the form's ceilings count by, hashed (`hashCodeIp`'s caveat holds). */
 export function hashInterestFormIp(ip: string | undefined): string | null {
   return hashCodeIp(ip, 'interest-form-ip');
+}
+
+/** Owed push-up emails one sweep tick tries, across every chapter. */
+export const PUSH_UP_EMAIL_RETRY_BATCH = 50;
+
+/** The namesake offer is gone: linked, dismissed, or the row removed since. */
+function namesakeGone(): ConflictException {
+  return new ConflictException({
+    code: INTEREST_FORM_REFUSAL.noNamesake,
+    message: 'That prospect is no longer offered as the same person.',
+  });
+}
+
+/**
+ * Nobody answers about themself, as with notes and follow-ups: not on a
+ * prospect they are linked to, nor on the sign-up it may be the same as.
+ */
+function refuseSelf(
+  prospects: readonly { user_id: string | null }[],
+  actorId: string,
+): void {
+  if (prospects.some((prospect) => prospect.user_id === actorId)) {
+    throw new ForbiddenException("You can't answer this about yourself");
+  }
 }
 
 /** A form slug: 10 characters a printed QR code and a phone both read cleanly. */
@@ -270,6 +303,7 @@ export class InterestFormService {
     private readonly rbac: RbacService,
     private readonly notifications: NotificationService,
     private readonly config: ConfigService,
+    private readonly signupsCard: RushSignupsCardService,
   ) {}
 
   // The chapter's side ---------------------------------------------------------
@@ -398,9 +432,12 @@ export class InterestFormService {
     // The questions as the PNM saw them: an officer may have since retitled,
     // retyped or removed one, and the answers belong to the asked words.
     const questions = submission.questions ?? [];
-    const referrer = submission.referrer_user_id
-      ? await this.users.findById(submission.referrer_user_id)
-      : null;
+    const [referrer, namesake] = await Promise.all([
+      submission.referrer_user_id
+        ? this.users.findById(submission.referrer_user_id)
+        : Promise.resolve(null),
+      this.forms.findNamesakeOffer(chapterId, candidateId),
+    ]);
     return {
       submitted_at: submission.created_at,
       email: submission.email,
@@ -414,8 +451,93 @@ export class InterestFormService {
       referrer_suggestion: referrer
         ? { user_id: referrer.id, display_name: referrer.display_name }
         : null,
+      referrer_confirmed:
+        referrer !== null && !!submission.referrer_confirmed_at,
+      namesake: namesake
+        ? { candidate_id: namesake.id, display_name: namesake.display_name }
+        : null,
       answers: answerLines(questions, submission),
     };
+  }
+
+  /**
+   * "Same person": folds the form-created candidate into the hand-added one
+   * of the same name its submission offered (§ What a submission does, 3).
+   * Answers the candidate that remains, the hand-added one.
+   */
+  async linkNamesake(
+    chapterId: string,
+    candidateId: string,
+    actorId: string,
+  ): Promise<{ candidate_id: string }> {
+    refuseSelf(
+      await this.forms.findProspectPair(chapterId, candidateId),
+      actorId,
+    );
+    const result = await this.forms.linkNamesake(chapterId, candidateId);
+    if (result.ok && result.candidate_id) {
+      return { candidate_id: result.candidate_id };
+    }
+    if (result.reason === 'not_found') {
+      throw new NotFoundException('Prospect not found');
+    }
+    if (result.reason === 'has_bid') {
+      // A live bid is the chapter's word to the PNM: rescinded first.
+      throw new ConflictException({
+        code: INTEREST_FORM_REFUSAL.namesakeHasBid,
+        message:
+          'This prospect has an open or accepted bid. Rescind it before linking them.',
+      });
+    }
+    throw namesakeGone();
+  }
+
+  /** "Not the same person": the offer goes, and both candidates stay. */
+  async dismissNamesake(
+    chapterId: string,
+    candidateId: string,
+    actorId: string,
+  ): Promise<void> {
+    refuseSelf(
+      await this.forms.findProspectPair(chapterId, candidateId),
+      actorId,
+    );
+    if (!(await this.forms.findNamesakeOffer(chapterId, candidateId))) {
+      throw namesakeGone();
+    }
+    await this.forms.dismissNamesake(chapterId, candidateId);
+  }
+
+  /**
+   * Confirms or dismisses the member the newest submission's "Who referred
+   * you?" text named (§ Fields). Dismissing keeps the text.
+   */
+  async decideReferrer(
+    chapterId: string,
+    candidateId: string,
+    actorId: string,
+    decision: 'confirm' | 'dismiss',
+  ): Promise<void> {
+    const pair = await this.forms.findProspectPair(chapterId, candidateId);
+    refuseSelf(
+      pair.filter((prospect) => prospect.id === candidateId),
+      actorId,
+    );
+    const submission = await this.forms.findLatestSubmission(
+      chapterId,
+      candidateId,
+    );
+    if (!submission) throw new NotFoundException('Prospect not found');
+    const changed =
+      decision === 'confirm'
+        ? await this.forms.confirmReferrer(chapterId, submission.id, actorId)
+        : await this.forms.dismissReferrer(chapterId, submission.id);
+    if (!changed) {
+      throw new ConflictException({
+        code: INTEREST_FORM_REFUSAL.noReferrer,
+        message: 'The form names no member as the referrer any more.',
+      });
+    }
   }
 
   /**
@@ -432,6 +554,8 @@ export class InterestFormService {
         this.chapters.findById(chapterId),
         this.chapters.findById(result.council_id),
       ]);
+      // An email that doesn't go out here stays owed, and the sweep tries
+      // it again (`retryPushUpEmails`).
       if (chapter && council) {
         const sent = await mapWithConcurrency(
           result.pushed,
@@ -443,10 +567,14 @@ export class InterestFormService {
               councilName: council.name,
             }),
         );
+        await this.clearOwedPushUpEmails(
+          chapterId,
+          result.pushed.filter((_, i) => sent[i]).map((pnm) => pnm.pnm_id),
+        );
         const failed = sent.filter((ok) => !ok).length;
         if (failed > 0) {
           this.logger.warn(
-            `${failed} of ${sent.length} push-up emails did not go out (chapter ${chapterId})`,
+            `${failed} of ${sent.length} push-up emails did not go out (chapter ${chapterId}); each is tried again`,
           );
         }
       }
@@ -459,6 +587,76 @@ export class InterestFormService {
         error,
       });
       return 0;
+    }
+  }
+
+  /**
+   * The push-up emails still owed (#5985, item 6): each due one is claimed
+   * for a try (one replica sends it) and, once it goes, cleared. A try that
+   * fails is tried again later by the claim's back-off; after the last it is
+   * left owed, as the record, and reported. Returns how many went and how
+   * many didn't.
+   */
+  async retryPushUpEmails(
+    limit = PUSH_UP_EMAIL_RETRY_BATCH,
+  ): Promise<{ sent: number; failed: number }> {
+    const claimed = await this.forms.claimPushUpEmails(limit);
+    if (claimed.length === 0) return { sent: 0, failed: 0 };
+    const sent = await mapWithConcurrency(
+      claimed,
+      EMAIL_SEND_CONCURRENCY,
+      (owed) =>
+        // No council left to name (its season or registration is gone):
+        // nothing true to say, so nothing is owed.
+        owed.council_name === null
+          ? Promise.resolve(true)
+          : this.email.sendInterestFormPushedUpEmail({
+              to: owed.email,
+              chapterName: owed.chapter_name,
+              councilName: owed.council_name,
+            }),
+    );
+    const byChapter = new Map<string, string[]>();
+    claimed.forEach((owed, i) => {
+      if (!sent[i]) return;
+      byChapter.set(owed.chapter_id, [
+        ...(byChapter.get(owed.chapter_id) ?? []),
+        owed.pnm_id,
+      ]);
+    });
+    for (const [chapterId, pnmIds] of byChapter) {
+      await this.clearOwedPushUpEmails(chapterId, pnmIds);
+    }
+    const failed = claimed.filter((_, i) => !sent[i]);
+    const gaveUp = failed.filter((owed) => owed.last_try).length;
+    if (failed.length > 0) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'interest-form-push-up-email-retry',
+        message: `${failed.length} of ${claimed.length} owed push-up emails did not go out${gaveUp > 0 ? `; ${gaveUp} reached the last try and stay recorded as not sent` : '; each is tried again later'}`,
+      });
+    }
+    return { sent: claimed.length - failed.length, failed: failed.length };
+  }
+
+  /**
+   * Clears the push-up emails that went. Never throws: the emails are out,
+   * and a clear that fails only means the sweep sends them once more, so it
+   * is reported as that, not as a failed push-up.
+   */
+  private async clearOwedPushUpEmails(
+    chapterId: string,
+    pnmIds: string[],
+  ): Promise<void> {
+    try {
+      await this.forms.markPushUpEmailed(chapterId, pnmIds);
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'interest-form-push-up-email-clear',
+        message: `${pnmIds.length} sent push-up emails were not cleared (chapter ${chapterId}); the sweep will send them again`,
+        error,
+      });
     }
   }
 
@@ -737,6 +935,11 @@ export class InterestFormService {
       displayName: result.display_name ?? input.first_name,
       created: result.candidate_created === true,
     });
+    await this.cardSignUp(
+      chapter.id,
+      result.candidate_id,
+      result.submission_id,
+    );
     const council = result.council_id
       ? await this.chapters.findById(result.council_id).catch(() => null)
       : null;
@@ -819,6 +1022,36 @@ export class InterestFormService {
         level: 'warning',
         site: 'interest-form-notify',
         message: `Could not tell chapter ${chapter.id} about a form submission`,
+        error,
+      });
+    }
+  }
+
+  /**
+   * Puts a sign-up on its day's card (#5985), at the time the database
+   * stored it, so one made just before midnight goes on the day both apps
+   * list it under. Only a prospect's first stored submission is a sign-up:
+   * sending the form again changes answers, not who signed up, while one
+   * who withdrew, whose submissions are deleted, signs up anew. Never
+   * throws: the submission stands without the card.
+   */
+  private async cardSignUp(
+    chapterId: string,
+    candidateId: string,
+    submissionId: string | undefined,
+  ): Promise<void> {
+    try {
+      const first = await this.forms.findFirstSubmission(
+        chapterId,
+        candidateId,
+      );
+      if (!first || first.id !== submissionId) return;
+      await this.signupsCard.addSignUp(chapterId, new Date(first.created_at));
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'interest-form-signups-card',
+        message: `Could not read chapter ${chapterId}'s new sign-up for its card`,
         error,
       });
     }

@@ -13,7 +13,6 @@ import type { TaskRowModel } from "@repo/hooks/task-page";
 import { AI_SUGGESTION_COPY, TASK_SERIES_SCOPE_COPY } from "@repo/validation";
 import { POSTING_PAGE_WORDS } from "@repo/hooks/posting-page";
 import type { OpenTask } from "@repo/hooks";
-import { toast } from "../ui/toast";
 import {
   EditPostingPane,
   EditTaskPane,
@@ -26,6 +25,7 @@ import {
  * copy of a repeating task still to come it asks This task only or All
  * upcoming tasks, which go as the server's instance and series writes.
  */
+const toast = vi.hoisted(() => vi.fn());
 const state = vi.hoisted(() => ({
   updateTask: vi.fn<(args: unknown) => Promise<void>>(async () => undefined),
   accept: vi.fn<(args: unknown) => Promise<void>>(async () => undefined),
@@ -108,8 +108,8 @@ vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
 }));
 vi.mock("../ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ui/toast")>()),
-  toast: vi.fn(),
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
 
 /** A copy of a weekly series still to come, due a week out. */
@@ -130,6 +130,7 @@ function weekly(): TaskRowModel {
     displayStatus: "TODO",
     storedStatus: "TODO",
     createdAt: null,
+    groupId: null,
     series: {
       recurrence_rule: `FREQ=WEEKLY;BYDAY=SU;TZID=${Intl.DateTimeFormat().resolvedOptions().timeZone}`,
       next_due_date: day,
@@ -260,6 +261,33 @@ describe("Change before creating on Everyone invited (#7533)", () => {
       screen.getByRole("button", { name: AI_SUGGESTION_COPY.accept }),
     );
     expect(state.accept).not.toHaveBeenCalled();
+  });
+
+  it("says a server failure in an error toast, and a refused check beside its field", async () => {
+    state.accept.mockRejectedValueOnce(new Error("boom"));
+    const user = userEvent.setup();
+    render(
+      <SuggestionTaskPane seed={seed} onClose={vi.fn()} onCreated={vi.fn()} />,
+    );
+    await user.click(
+      screen.getByRole("button", { name: AI_SUGGESTION_COPY.accept }),
+    );
+    await vi.waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tone: "error",
+          line: AI_SUGGESTION_COPY.tryAgain,
+        }),
+      ),
+    );
+    await user.type(screen.getByRole("textbox", { name: "Points" }), "lots");
+    await user.click(
+      screen.getByRole("button", { name: AI_SUGGESTION_COPY.accept }),
+    );
+    expect(
+      await screen.findByText(/^Points must be a whole number/),
+    ).toBeTruthy();
+    expect(state.accept).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -397,6 +425,21 @@ describe("New task's Steps, From and Up for grabs (#7897)", () => {
     ).toBeNull();
     expect(screen.getByText(TASK_FORM_LABELS.steps)).toBeTruthy();
   });
+
+  it("keeps the web PostHog track prefix on task-form toasts", async () => {
+    toast.mockClear();
+    const user = userEvent.setup();
+    render(<NewTaskPane duplicate={seed()} onClose={vi.fn()} />);
+    await user.click(
+      screen.getByRole("button", { name: TASK_FORM_LABELS.give }),
+    );
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith({
+        line: TASK_FORM_LABELS.given("Sweep the porch"),
+        track: "task-form: given no card",
+      }),
+    );
+  });
 });
 
 // A posting up for grabs's Edit (#7840): the same form, in its `posting` mode.
@@ -416,7 +459,7 @@ describe("a posting's Edit", () => {
 
   beforeEach(() => {
     state.updateOpenTask.mockReset();
-    vi.mocked(toast).mockClear();
+    toast.mockClear();
   });
 
   it("has no People and no way to clear Due, and sends only what changed", async () => {

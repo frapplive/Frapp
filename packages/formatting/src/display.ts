@@ -6,9 +6,8 @@
  * ("November 6"), a weekday where the day matters ("Friday, November 6"), the
  * time after a middle dot ("Friday, November 6 · 5:00 PM"), and an en-dashed range that says the
  * day period once ("5:00 – 7:00 PM"). None prints seconds, and none prints a
- * numeric date ("11/6/2026"), which is what `formatLocaleDateTime` and
- * `formatLocaleDate` give. The year appears only when the date is outside the
- * current one.
+ * numeric date ("11/6/2026"), which is what a generic locale formatter gives.
+ * The year appears only when the date is outside the current one.
  *
  * Each takes a timestamp, a `Date` (the instant it is, #4976), or a bare
  * `YYYY-MM-DD` (read at local noon, so a `date` column keeps its calendar day
@@ -268,6 +267,50 @@ export function formatRelativeDayTime(
   if (days === -1) return `Yesterday · ${clock}`;
   if (days > 1 && days < 7) return `${weekdayName(at)} · ${clock}`;
   return `${monthDay(at, now)} · ${clock}`;
+}
+
+/**
+ * A chat message's time (Paul, 2026-12-21, #8536): the clock alone today,
+ * always with its minutes (`"2:00 PM"`, never `"2 PM"`), and before today the
+ * day first, in the past-day words of `writing.md` § 5a: `"Yesterday at 2:00
+ * PM"`, the weekday within the week (`"Friday at 2:00 PM"`), then the date
+ * (`"December 14 at 2:00 PM"`, with the year outside this one). A time ahead
+ * of the device clock reads as a clock. Empty when it doesn't parse.
+ */
+export function formatMessageTime(
+  value: unknown,
+  now: Date = new Date(),
+): string {
+  const at = toDate(value);
+  if (!at) return "";
+  const day = pastDayWords(at, now);
+  return day ? `${day} at ${time(at)}` : time(at);
+}
+
+/**
+ * When a thread's last reply came, after "Last reply": `"at 2:00 PM"` today,
+ * then the day alone (`"yesterday"`, `"Friday"`, `"December 14"`), short
+ * enough to share one line with the reply count on a phone. Empty when it
+ * doesn't parse.
+ */
+export function formatLastReplyWhen(
+  value: unknown,
+  now: Date = new Date(),
+): string {
+  const at = toDate(value);
+  if (!at) return "";
+  const day = pastDayWords(at, now);
+  if (!day) return `at ${time(at)}`;
+  return day === "Yesterday" ? "yesterday" : day;
+}
+
+/** A past day's words (§ 5a), or `null` for today or a time ahead of now. */
+function pastDayWords(at: Date, now: Date): string | null {
+  const days = dayDelta(at, now);
+  if (days <= 0) return null;
+  if (days === 1) return "Yesterday";
+  if (days < 7) return weekdayName(at);
+  return monthDay(at, now);
 }
 
 /**

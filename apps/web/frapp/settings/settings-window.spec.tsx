@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   push: vi.fn(),
   prefetch: vi.fn(),
   warm: vi.fn(),
+  ring: undefined as string | undefined,
 }));
 
 // The window reads where it is from the address (#7605): here, jsdom's own,
@@ -34,6 +35,7 @@ vi.mock("@repo/hooks", async () => {
     useCurrentUser: () => ({ data: { display_name: "Elias Brandt" } }),
     useCurrentChapter: () => ({ data: { name: "Northfield" } }),
     useWarmSettingsPages: () => state.warm,
+    useMyReleaseRing: () => ({ data: state.ring }),
     useSettingsPages: () => {
       const context = {
         permissions: state.permissions,
@@ -119,6 +121,7 @@ vi.mock("./chat-page", async () => {
 });
 
 import { BUILT_SETTINGS_PAGES } from "@repo/hooks";
+import { AnalyticsContext } from "@/lib/providers/analytics-provider";
 import { BUILT_PAGE_VIEWS, SettingsWindow } from "./settings-window";
 
 const MEMBER = ["members:view"];
@@ -135,6 +138,8 @@ describe("the Settings window", () => {
     state.council = false;
     state.aiKnown = true;
     state.failed = undefined;
+    state.ring = undefined;
+    vi.unstubAllEnvs();
     state.retry.mockReset();
     state.push.mockReset();
     state.prefetch.mockReset();
@@ -351,7 +356,7 @@ describe("the Settings window", () => {
     ).toBeInTheDocument();
   });
 
-  it("searches settings, titled by the count, under User and Chapter (R12Search)", async () => {
+  it("searches settings, titled by the count, the pages it names first (R12Search)", async () => {
     state.permissions = ["*"];
     render(<SettingsWindow area="personal" />);
     await userEvent.type(
@@ -360,15 +365,45 @@ describe("the Settings window", () => {
     );
     const title = screen.getByRole("heading", { level: 1 });
     expect(title.textContent).toMatch(/^\d+ results$/);
+    const yours = screen.getByRole("heading", { name: "Your settings" });
+    const chapter = screen.getByRole("heading", { name: "Chapter settings" });
+    // The groups keep one order while typing, and the page leads its group.
     expect(
-      screen.getByRole("heading", { name: "Your settings" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "Chapter settings" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getAllByText("Points and hours · Points").length,
-    ).toBeGreaterThan(0);
+      yours.compareDocumentPosition(chapter) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const rows = screen
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-label") ?? button.textContent);
+    expect(rows.indexOf("Points and hours")).toBeLessThan(
+      rows.indexOf("Points goal"),
+    );
+    // A tab the page's name already says isn't said twice.
+    expect(screen.queryByText("Points and hours · Points")).toBeNull();
+  });
+
+  it("reports each search once it ends, by its shape only", async () => {
+    const track = vi.fn();
+    render(
+      <AnalyticsContext.Provider value={track}>
+        <SettingsWindow area="personal" />
+      </AnalyticsContext.Provider>,
+    );
+    await userEvent.type(
+      screen.getByPlaceholderText("Search settings"),
+      "quiet",
+    );
+    expect(track).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: /Quiet hours/ }));
+    expect(track).toHaveBeenCalledTimes(1);
+    expect(track).toHaveBeenCalledWith(
+      "settings-searched",
+      expect.objectContaining({
+        surface: "window",
+        query_length: 5,
+        opened_kind: "setting",
+        opened_id: "quiet-hours",
+      }),
+    );
   });
 
   // #7573: the search stays put while the list scrolls under it.
@@ -557,5 +592,28 @@ describe("the Settings window", () => {
       screen.getByRole("button", { name: "Close settings" }),
     );
     expect(state.push).toHaveBeenCalledWith("/chat");
+  });
+
+  it("says its version at the foot of the list, and Beta only to a member on it (#7339)", () => {
+    vi.stubEnv("NEXT_PUBLIC_FRAPP_VERSION", "0.52.0");
+    state.ring = "stable";
+    const { rerender } = render(<SettingsWindow area="personal" />);
+    expect(list().getByText("Frapp 0.52.0")).toBeInTheDocument();
+    expect(list().queryByText("Beta")).toBeNull();
+    state.ring = "beta";
+    rerender(<SettingsWindow area="personal" />);
+    expect(list().getByText("Beta")).toBeInTheDocument();
+  });
+
+  it("leaves the line out of a build with no version (#7339)", () => {
+    vi.stubEnv("NEXT_PUBLIC_FRAPP_VERSION", "");
+    state.ring = "stable";
+    const { rerender } = render(<SettingsWindow area="personal" />);
+    expect(list().queryByText(/^Frapp( \d|$)/)).toBeNull();
+    // A member on beta still sees that they are.
+    state.ring = "beta";
+    rerender(<SettingsWindow area="personal" />);
+    expect(list().getByText("Frapp")).toBeInTheDocument();
+    expect(list().getByText("Beta")).toBeInTheDocument();
   });
 });

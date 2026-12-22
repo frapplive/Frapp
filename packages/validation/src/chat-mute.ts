@@ -13,9 +13,6 @@
 
 import { chatTimeoutApplies } from "./chat-timeout";
 
-/** The longest reason an officer can give. The column's check holds the same. */
-export const CHAT_MUTE_REASON_MAX = 200;
-
 /** The code on the API's 403 for a write a mute refuses. */
 export const CHAT_MUTED_CODE = "chat.muted";
 

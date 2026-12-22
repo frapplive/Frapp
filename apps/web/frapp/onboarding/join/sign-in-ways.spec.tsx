@@ -21,6 +21,11 @@ const state = vi.hoisted(() => ({
   startOAuth: vi.fn(async () => ({ error: null, handedOff: false })),
 }));
 
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("../../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("@/lib/supabase/client", () => ({
   createSupabaseBrowserClient: () => ({
     auth: {
@@ -172,6 +177,36 @@ describe("SignInWays", () => {
       screen.getByRole("button", { name: EMAIL_CODE_COPY.sendLabel }),
     );
     await enterCode("482913");
+    await waitFor(() => expect(said.toast).toHaveBeenCalled());
+    const failed = said.toast.mock.calls.at(-1)?.[0];
+    expect(failed).toMatchObject({
+      tone: "error",
+      retry: expect.any(Function),
+    });
+    act(() => failed.retry());
+    await waitFor(() => expect(given.onSignedIn).toHaveBeenCalled());
+    expect(state.verify).toHaveBeenLastCalledWith(
+      expect.objectContaining({ token: "482913" }),
+    );
+  });
+
+  it("sends the same digits again from the page, once the toast is closed", async () => {
+    state.verify
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce({ error: null });
+    const given = props();
+    render(<SignInWays {...given} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: JOIN_WORDS.email }),
+    );
+    await userEvent.type(
+      screen.getByRole("textbox", { name: JOIN_WORDS.emailLabel }),
+      "jordan@state.edu",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: EMAIL_CODE_COPY.sendLabel }),
+    );
+    await enterCode("482913");
     await userEvent.click(
       await screen.findByRole("button", { name: SIGN_IN_WORDS.tryAgain }),
     );
@@ -179,6 +214,32 @@ describe("SignInWays", () => {
     expect(state.verify).toHaveBeenLastCalledWith(
       expect.objectContaining({ token: "482913" }),
     );
+  });
+
+  it("says in a toast that the code couldn't be sent, and beside the field what is wrong with the address", async () => {
+    state.send.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    render(<SignInWays {...props()} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: JOIN_WORDS.email }),
+    );
+    const field = screen.getByRole("textbox", { name: JOIN_WORDS.emailLabel });
+    const send = screen.getByRole("button", {
+      name: EMAIL_CODE_COPY.sendLabel,
+    });
+    await userEvent.type(field, "jordan");
+    fireEvent.submit(field.closest("form")!);
+    expect(screen.getByText(EMAIL_CODE_COPY.invalidEmail)).toBeInTheDocument();
+    expect(said.toast).not.toHaveBeenCalled();
+
+    await userEvent.type(field, "@state.edu");
+    await userEvent.click(send);
+    await waitFor(() => expect(said.toast).toHaveBeenCalledOnce());
+    const failed = said.toast.mock.calls[0]?.[0];
+    expect(failed).toMatchObject({ tone: "error" });
+    expect(screen.queryByText(failed.line)).toBeNull();
+    act(() => failed.retry());
+    await firstBox();
+    expect(state.send).toHaveBeenCalledTimes(2);
   });
 
   it("draws six boxes for the code, the last filled one glowing gold, offered from Mail", async () => {

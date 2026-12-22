@@ -37,6 +37,9 @@ class ReadingGuard implements CanActivate {
   }
 }
 
+/** The held request: `begun` once its handler runs, which ends on `release`. */
+const held = { begun: () => {}, release: () => {} };
+
 @Controller('things')
 class ThingsController {
   @Get(':thingId')
@@ -51,7 +54,10 @@ class ThingsController {
 
   @Get('slow/:thingId')
   async slow(): Promise<{ ok: true }> {
-    await wait(300);
+    await new Promise<void>((resolve) => {
+      held.release = resolve;
+      held.begun();
+    });
     return { ok: true };
   }
 }
@@ -180,16 +186,19 @@ describe('requestTripsMiddleware feeding the speed recorder (#7512)', () => {
     const server = app.getHttpServer() as http.Server;
     if (!server.listening) await new Promise<void>((r) => server.listen(0, r));
     const { port } = server.address() as AddressInfo;
-    await new Promise<void>((resolve) => {
-      const req = http.get({ port, path: '/v1/things/slow/1' });
-      req.on('error', () => resolve());
-      setTimeout(() => {
-        req.destroy();
-        resolve();
-      }, 60);
-    });
-    await wait(400);
-    const route = routes().get('GET /v1/things/slow/:thingId');
+    // Hang up only once the handler is running, and look until the server has
+    // noticed: on a busy machine either can take longer than any fixed wait.
+    const begun = new Promise<void>((resolve) => (held.begun = resolve));
+    const req = http.get({ port, path: '/v1/things/slow/1' });
+    req.on('error', () => undefined);
+    await begun;
+    req.destroy();
+    let route: RouteMinute | undefined;
+    for (let tries = 0; !route && tries < 200; tries += 1) {
+      await wait(20);
+      route = routes().get('GET /v1/things/slow/:thingId');
+    }
+    held.release();
     expect(route?.calls).toEqual([0, 0, 1, 0]);
   });
 

@@ -28,7 +28,7 @@ import { Group } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 const C = MINUTES_READERS_COPY;
 
@@ -109,7 +109,8 @@ function ReadersPicker({
   const [open, setOpen] = useState(false);
   const toggle = async (entry: string) => {
     const failure = await picker.toggle(entry);
-    if (failure) toast({ line: failure });
+    if (failure)
+      errorToast({ line: failure, track: "minutes-readers: failure" });
   };
   return (
     <Popover
@@ -153,7 +154,11 @@ function ReadersPicker({
           {view.folderLine}
         </p>
         {onEditFolder ? (
-          <LinkButton size="meta" className="fr:shrink-0" onClick={onEditFolder}>
+          <LinkButton
+            size="meta"
+            className="fr:shrink-0"
+            onClick={onEditFolder}
+          >
             {C.editFolder}
           </LinkButton>
         ) : null}
@@ -165,7 +170,7 @@ function ReadersPicker({
 /**
  * One group in the list. A group that can be added or taken off is a
  * checkbox; one the folder or the rank rule keeps is a fact, its tick
- * drawn plain (rulebook § "A fact is not a control"); one the meeting
+ * drawn plain (frapp-ui.md § Locked); one the meeting
  * doesn't invite is greyed and says so.
  */
 function ReaderRow({
@@ -265,7 +270,9 @@ function FiledIn({
         {shown}
       </span>
       {draft ? (
-        <span className="fr:text-meta fr:text-text-muted">{C.filedInDraft}</span>
+        <span className="fr:text-meta fr:text-text-muted">
+          {C.filedInDraft}
+        </span>
       ) : null}
     </span>
   );

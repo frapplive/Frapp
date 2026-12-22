@@ -36,7 +36,7 @@ import {
 } from "@repo/hooks/rush-prospect-pane";
 import { RUSH_NOTE_MAX } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { color, radius, size, space, text } from "../theme";
+import { color, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
@@ -47,10 +47,12 @@ import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { ProspectStrip, useProspectBid } from "./bid-strip";
+import { DuplicateStrip } from "./duplicate";
 import { failed } from "./failed";
 import { KIND_SYMBOLS, LogContact } from "./log-contact-sheet";
 import { MoveQuestion, useRecruitmentMover } from "./move-sheet";
 import { ProspectDetailsSheet } from "./prospect-details-sheet";
+import { WarnStrip } from "./warn-strip";
 
 /**
  * A bid line's symbol: web's pane's icons in the phone's glyphs (R15Recruit). The
@@ -171,8 +173,9 @@ function Loading() {
  * or Reopen when they have one (`useProspectBid`), else the next stage
  * ("Move to Bid ready"), with Details beside it. Every other move is behind
  * the header's "...", with one Close prospect for the closed stages and
- * Rescind red and last. Under it, the bid's or closing's strip, a due
- * follow-up's strip with Done, then what has happened by day with the
+ * Rescind red and last. Under it, the strip that says someone else may be
+ * them, with Compare (`duplicate.tsx`), the bid's or closing's, a due
+ * follow-up's with Done, then what has happened by day with the
  * newest at the foot, then Log a contact and the note composer.
  *
  * Every write keeps today's gates: the role's key (`access`), and a paid
@@ -222,6 +225,7 @@ function ProspectBody({
     bid.action ??
     (next ? (
       <Button
+        track="prospect-screen: move to"
         variant="main"
         size="base"
         label={WORDS.moveTo(next.label)}
@@ -293,23 +297,32 @@ function Thread({
 
   return (
     <View style={styles.thread}>
+      <DuplicateStrip
+        candidate={candidate}
+        stages={stages}
+        access={access}
+        today={today}
+        viewerId={viewerId}
+        hold={hold}
+      />
       <ProspectStrip candidate={candidate} stages={stages} today={today} />
       {strip ? (
-        <View style={styles.followUp} testID="follow-up-strip">
-          <Symbol name="problem" tint={color.warn} />
-          <Text style={styles.stripLine}>
-            <Text style={styles.stripLead}>{strip.lead}</Text>
-            {strip.note ? ` · ${strip.note}` : null}
-          </Text>
-          {thread.canClear ? (
-            <Button
-              size="base"
-              label={WORDS.done}
-              pending={thread.clearing}
-              onPress={thread.clearFollowUp}
-            />
-          ) : null}
-        </View>
+        <WarnStrip
+          testID="follow-up-strip"
+          symbol="problem"
+          lead={strip.lead}
+          note={strip.note}
+          action={
+            thread.canClear ? (
+              <Button
+                size="base"
+                label={WORDS.done}
+                pending={thread.clearing}
+                onPress={thread.clearFollowUp}
+              />
+            ) : null
+          }
+        />
       ) : null}
 
       <ThreadItems
@@ -652,19 +665,6 @@ const styles = StyleSheet.create({
     gap: space[2],
   },
   thread: { gap: space[3], paddingHorizontal: size.screenInset },
-  followUp: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[3],
-    borderRadius: radius.group,
-    borderWidth: 1,
-    borderColor: color.warnEdge,
-    backgroundColor: color.warnWash,
-    paddingHorizontal: size.controlInset,
-    paddingVertical: space[2.5],
-  },
-  stripLine: { flex: 1, ...text("label"), color: color.text },
-  stripLead: { ...text("label", "semibold"), color: color.text },
   days: { gap: space[3] },
   day: { gap: space[2.5] },
   dayHead: { flexDirection: "row", alignItems: "center", gap: space[3] },

@@ -18,7 +18,7 @@ import { STUDY_WORDS } from "./study-words";
 import { usePointWords } from "@repo/hooks/use-point-words";
 
 /**
- * The zone picker: the picker sheet every pick-one uses (rulebook § 9),
+ * The zone picker: the picker sheet every pick-one uses,
  * nearest first with how far, the way a store picker lists the closest
  * location first. Without a fix the rows stay as the zones came and say
  * only what each pays. Picking is the commit; the sheet closes.
@@ -72,10 +72,10 @@ export function ZoneSheet({
 }
 
 /**
- * The location primer, on the first Start (`spec/ui/mobile/patterns.md` §
- * Study sessions: "shown on the first Start-session tap, explaining the zone
- * check, never at app launch"). iOS asks once, so the zone check is
- * explained before the system asks, and declining is a quiet Not now.
+ * The location primer, on the first Start (`spec/ui/mobile/patterns.md` § Study
+ * sessions: on the first press of Start, never at launch). iOS asks once, so
+ * the zone check is explained before the system asks, and declining is a quiet
+ * Not now.
  *
  * Once the system won't ask again, the only way on is Settings, so that
  * branch opens it and spells out the path (`locationSettingsPath`, which
@@ -119,6 +119,8 @@ export function PrimerSheet({
       open={open}
       onClose={onClose}
       title={STUDY_WORDS.primerTitle}
+      // Not now is this sheet's way out.
+      cancel={false}
       commit={commit}
       options={commit ? notNow : undefined}
     >

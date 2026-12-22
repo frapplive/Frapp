@@ -1,3 +1,4 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import { useMemo, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
@@ -17,6 +18,7 @@ import {
   useChapterChatBackground,
   useChatBackground,
   useChatReports,
+  useMemberDisplayNames,
   useNotificationLevel,
   usePermissionList,
   useRequestChatBackgroundPhotoUrl,
@@ -30,6 +32,7 @@ import {
 } from "@repo/hooks";
 import {
   CHANNEL_ACCESS_MODE_LABELS,
+  channelAccessSummaryLine,
   matchesCategoryAccess,
   takesChannelAccessLists,
   type ChannelAccessQuestion,
@@ -63,7 +66,7 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, tellNoticeAs } from "../ui/toast";
 import { SavedField } from "../settings/saved-field";
 import { channelLinksPath, settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
@@ -71,6 +74,8 @@ import { RolePills } from "./role-pills";
 import type { ScreenChannel } from "./screen-channel";
 import { Fact } from "./fact";
 import { NotificationSheet } from "./notification-sheet";
+
+const TELL_SAVED = tellNoticeAs("channel-details: edit");
 
 /**
  * A channel's details on the phone (#7038, the phone's half of web's
@@ -117,8 +122,11 @@ export function ChannelDetails({
   const editing = canManage && channel.is_audit_log !== true;
 
   // How it notifies you.
-  const notify = useNotificationLevel(channelId, () =>
-    toast({ line: SIDE_PANE_WORDS.notificationsFailed }),
+  const notify = useNotificationLevel(channelId, (error) =>
+    errorToast({
+      line: failureLine(error, SIDE_PANE_WORDS.notificationsFailed),
+      track: "channel-details: notifications failed",
+    }),
   );
   // One control for it, the sheet a row's long press opens (#7833).
   const [notifying, setNotifying] = useState(false);
@@ -127,11 +135,15 @@ export function ChannelDetails({
   const { pinnedIds } = useSidebarPreferences();
   const pinsKnown = useSidebarPinsKnown();
   const setPinned = useSetChannelPinned({
-    onError: () => toast({ line: SIDE_PANE_WORDS.pinToTopFailed }),
+    onError: (error) =>
+      errorToast({
+        line: failureLine(error, SIDE_PANE_WORDS.pinToTopFailed),
+        track: "channel-details: pin to top failed",
+      }),
   }).mutate;
 
   // The channel's own, changed in place by whoever may.
-  const edit = useChannelDetailsEdit(channel, toast);
+  const edit = useChannelDetailsEdit(channel, TELL_SAVED);
   const see = edit.shown("who_can_see");
   const post = edit.shown("who_can_post");
   const lists = takesChannelAccessLists(channel);
@@ -160,6 +172,7 @@ export function ChannelDetails({
   const reports = useChatReports("open", channelId, reviews);
   const nav = useShellNav();
 
+  const { byId } = useMemberDisplayNames();
   const changesLists = editing && lists;
   const access = (question: ChannelAccessQuestion) => {
     const list = question === "see" ? see : post;
@@ -180,7 +193,7 @@ export function ChannelDetails({
         />
       );
     }
-    const pills = channelAccessPills(list, names.options);
+    const pills = channelAccessPills(list, names.options, byId);
     // A private channel made read-only before #3722 kept the roles that
     // could post there; the pills' Open to everyone is only for channels
     // that take lists, so it opens to everyone in it from here (today's
@@ -205,6 +218,16 @@ export function ChannelDetails({
           pills={pills}
           options={names.options}
           disabled={edit.busy}
+          summary={
+            changesLists
+              ? channelAccessSummaryLine(
+                  question,
+                  list,
+                  names.options,
+                  names.known,
+                )
+              : undefined
+          }
           onChange={
             changesLists ? (next) => void edit.change(field, next) : undefined
           }
@@ -353,6 +376,7 @@ export function ChannelDetails({
                 />
                 {editing && !matches ? (
                   <LinkButton
+                    track="channel-details: match category label"
                     size="meta"
                     label={matchCategoryLabel(category.name)}
                     disabled={edit.busy}
@@ -496,7 +520,13 @@ function ChannelSettingsGroup({
                   onCheckedChange={(next) =>
                     void album.set(next).then((error) => {
                       if (error)
-                        toast({ line: CHANNEL_SETTINGS_COPY.photoAlbumFailed });
+                        errorToast({
+                          line: failureLine(
+                            error,
+                            CHANNEL_SETTINGS_COPY.photoAlbumFailed,
+                          ),
+                          track: "channel-details: photo album failed",
+                        });
                     })
                   }
                 />
@@ -582,8 +612,14 @@ function AlwaysFormalRow({
                 { id: channelId, locked: next },
                 {
                   onSuccess: () => setChannelLocked(channelId, next),
-                  onError: () =>
-                    toast({ line: CHANNEL_LOOK_WORDS.alwaysFormalFailed }),
+                  onError: (error) =>
+                    errorToast({
+                      line: failureLine(
+                        error,
+                        CHANNEL_LOOK_WORDS.alwaysFormalFailed,
+                      ),
+                      track: "channel-details: always formal failed",
+                    }),
                 },
               )
             }
@@ -626,7 +662,11 @@ function BackgroundRow({ channelId }: { channelId: string }) {
         set.mutateAsync({ channelId, background, storagePath }),
     });
     setPicking(null);
-    if (result.status === "refused") toast({ line: result.reason });
+    if (result.status === "refused")
+      errorToast({
+        line: result.reason,
+        track: "channel-details: result reason",
+      });
   };
   return (
     <>

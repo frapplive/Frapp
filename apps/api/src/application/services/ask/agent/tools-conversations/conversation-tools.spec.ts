@@ -252,6 +252,7 @@ describe('conversation and record tools', () => {
     // proves nothing: every call a tool makes on something
     // it holds is on this list, and a new one fails until it is read.
     const CALLS = new Set([
+      'catchUp.readConversation',
       'catchUp.readStretch',
       'catchUp.readableAmong',
       'channelReads.list',
@@ -379,6 +380,9 @@ describe('conversation and record tools', () => {
       const first = fitSources(five);
       expect(first.sources.map((kept) => kept.id)).toEqual(['a', 'b', 'c']);
       expect(first.sources[2].text).toHaveLength(2000);
+      // Marked, so half an address at the cut is never taken for a whole one.
+      expect(first.sources[2].text.endsWith('…')).toBe(true);
+      expect(first.sources[1].text.endsWith('…')).toBe(false);
       expect(first).toMatchObject({ dropped: 2, shortened: true, cut: true });
       const last = fitSources(five, { keep: 'last', whole: true });
       expect(last.sources.map((kept) => kept.id)).toEqual(['d', 'e']);
@@ -989,6 +993,10 @@ describe('conversation and record tools', () => {
           }),
         ),
         readStretch: jest.fn(async () => options.stretch ?? null),
+        readConversation: jest.fn(
+          async (_reader?: unknown, _req?: { anchorId?: string | null }) =>
+            options.stretch ?? null,
+        ),
       };
       const tool = new SearchMessagesTool(
         scope,
@@ -1284,14 +1292,15 @@ describe('conversation and record tools', () => {
         { ...args, query: 'bus for formal' },
         context,
       );
-      expect(catchUp.readStretch).toHaveBeenCalledTimes(1);
-      expect(catchUp.readStretch).toHaveBeenCalledWith(
+      expect(catchUp.readConversation).toHaveBeenCalledTimes(1);
+      expect(catchUp.readConversation).toHaveBeenCalledWith(
         { chapterId: CHAPTER, userId: ASKER },
         {
           channelId: GENERAL,
-          from: '2026-11-10T20:00:00.000Z',
-          limit: 4,
-          keep: 'oldest',
+          anchorId: MESSAGE,
+          anchorAt: '2026-11-10T20:00:00.000Z',
+          keep: 9,
+          readLimit: 60,
         },
       );
       expect(result.sources.map((source) => source.id)).toEqual([
@@ -1299,6 +1308,93 @@ describe('conversation and record tools', () => {
         `message:${second.id}`,
       ]);
       expect(result.leftOutMessages).toBe(2);
+    });
+
+    it('returns all 10 consenting messages of a 10-message passage, not 4', async () => {
+      const ten = Array.from({ length: 10 }, (_, index) =>
+        said(SAM, 'Sam Ortiz', `Message ${index + 1}`),
+      );
+      const { tool, catchUp } = build({
+        passages: [
+          {
+            channelId: GENERAL,
+            messageId: ten[0].id,
+            sourceAt: '2026-11-10T20:00:00.000Z',
+            messageCount: 10,
+          },
+        ],
+        stretch: {
+          channel: { id: GENERAL, name: 'general' },
+          messages: ten,
+          leftOut: 0,
+          withheld: [],
+          notRead: 0,
+          chatOff: false,
+        },
+      });
+      const result = await tool.run({ ...args, query: 'formal bus' }, context);
+      expect(catchUp.readConversation).toHaveBeenCalledWith(
+        { chapterId: CHAPTER, userId: ASKER },
+        {
+          channelId: GENERAL,
+          anchorId: ten[0].id,
+          anchorAt: '2026-11-10T20:00:00.000Z',
+          keep: 10,
+          readLimit: 60,
+        },
+      );
+      expect(result.sources.map((source) => source.id)).toEqual(
+        ten.map((message) => `message:${message.id}`),
+      );
+    });
+
+    it('returns a delayed thread reply right after its root with threadRootId intact', async () => {
+      const root = said(SAM, 'Sam Ortiz', 'Anyone book the bus?', {
+        id: MESSAGE,
+        createdAt: '2026-11-10T20:00:00.000Z',
+      });
+      const lateReply = said(DANA, 'Dana Reyes', 'Coach is booked for 7pm.', {
+        createdAt: '2026-11-10T23:45:00.000Z',
+        threadRootId: MESSAGE,
+      });
+      const laterTimeline = said(SAM, 'Sam Ortiz', 'Unrelated chatter.', {
+        createdAt: '2026-11-10T20:15:00.000Z',
+      });
+      const { tool } = build({
+        passages: [
+          {
+            channelId: GENERAL,
+            messageId: MESSAGE,
+            sourceAt: '2026-11-10T20:00:00.000Z',
+            messageCount: 3,
+          },
+        ],
+        stretch: {
+          channel: { id: GENERAL, name: 'general' },
+          messages: [root, lateReply, laterTimeline],
+          leftOut: 0,
+          withheld: [],
+          notRead: 0,
+          chatOff: false,
+        },
+      });
+      const result = await tool.run(
+        { ...args, query: 'bus for formal' },
+        context,
+      );
+      expect(result.sources.map((source) => source.id)).toEqual([
+        `message:${root.id}`,
+        `message:${lateReply.id}`,
+        `message:${laterTimeline.id}`,
+      ]);
+      expect(result.sources[1].text).toContain(
+        `replying in the thread of message ${MESSAGE}`,
+      );
+      expect(result.sources[1].target).toMatchObject({
+        type: 'message',
+        channel_id: GENERAL,
+        message_id: lateReply.id,
+      });
     });
 
     it('opens no conversation when the index could only match words: the word search already ran', async () => {
@@ -1319,25 +1415,28 @@ describe('conversation and record tools', () => {
         },
       });
       const result = await tool.run({ ...args, query: 'formal bus' }, context);
-      expect(catchUp.readStretch).not.toHaveBeenCalled();
+      expect(catchUp.readConversation).not.toHaveBeenCalled();
       expect(result.sources.length).toBeGreaterThan(0);
     });
 
-    it('keeps only the named member’s messages from a conversation the meaning search found', async () => {
-      const { tool } = build({
+    it('keeps only the named member’s messages from a conversation the meaning search found, capped at 15 per passage', async () => {
+      const danaMessages = Array.from({ length: 18 }, (_, index) =>
+        said(DANA, 'Dana Reyes', `Dana update ${index + 1}`),
+      );
+      const { tool, catchUp } = build({
         passages: [
           {
             channelId: GENERAL,
             messageId: MESSAGE,
             sourceAt: '2026-11-10T20:00:00.000Z',
-            messageCount: 9,
+            messageCount: 20,
           },
         ],
         stretch: {
           channel: { id: GENERAL, name: 'general' },
           messages: [
             said(SAM, 'Sam Ortiz', 'who has the deposit'),
-            said(DANA, 'Dana Reyes', 'I paid it Tuesday'),
+            ...danaMessages,
           ],
           leftOut: 0,
           withheld: [],
@@ -1349,9 +1448,20 @@ describe('conversation and record tools', () => {
         { ...args, query: 'deposit', from: 'Dana Reyes' },
         context,
       );
-      expect(result.sources.map((source) => source.detail)).toEqual([
-        'Dana Reyes',
-      ]);
+      expect(catchUp.readConversation).toHaveBeenCalledWith(
+        { chapterId: CHAPTER, userId: ASKER },
+        {
+          channelId: GENERAL,
+          anchorId: MESSAGE,
+          anchorAt: '2026-11-10T20:00:00.000Z',
+          keep: 60,
+          readLimit: 60,
+        },
+      );
+      expect(result.sources).toHaveLength(15);
+      expect(
+        result.sources.every((source) => source.detail === 'Dana Reyes'),
+      ).toBe(true);
     });
 
     it('still answers by words when the index is not available', async () => {
@@ -1437,6 +1547,58 @@ describe('conversation and record tools', () => {
         result.sources.reduce((sum, source) => sum + source.text.length, 0),
       ).toBeLessThanOrEqual(AGENT_RESULT_MAX_CHARS);
       expect(result.note).toMatch(/more matching messages are not shown/);
+    });
+
+    it('keeps all four meaning passages visible when 40 word hits precede them', async () => {
+      const wordHits = Array.from({ length: 40 }, (_, index) =>
+        hit({
+          id: `00000000-0000-4000-8000-0000000010${String(index).padStart(2, '0')}`,
+          content: `word hit ${index}`,
+        }),
+      );
+      const passageMessages = Array.from({ length: 4 }, (_, p) =>
+        Array.from({ length: 15 }, (_, m) =>
+          said(SAM, 'Sam Ortiz', `p${p}-m${m}`, {
+            id: `00000000-0000-4000-8000-000000002${p}${String(m).padStart(2, '0')}`,
+          }),
+        ),
+      );
+      const passages = passageMessages.map((messages, p) => ({
+        channelId: GENERAL,
+        messageId: messages[0].id,
+        sourceAt: `2026-11-10T2${p}:00:00.000Z`,
+        messageCount: 15,
+      }));
+      const byAnchor = new Map(
+        passageMessages.map((messages) => [messages[0].id, messages]),
+      );
+      const { tool, catchUp } = build({ hits: wordHits, passages });
+      catchUp.readConversation.mockImplementation(
+        async (_reader: unknown, req: { anchorId?: string | null }) => ({
+          channel: { id: GENERAL, name: 'general' },
+          messages: byAnchor.get(req.anchorId ?? '') ?? [],
+          leftOut: 0,
+          withheld: [],
+          notRead: 0,
+          chatOff: false,
+        }),
+      );
+
+      const result = await tool.run({ ...args, query: 'formal bus' }, context);
+
+      expect(result.sources).toHaveLength(AGENT_RESULT_MAX_SOURCES);
+      const ids = result.sources.map((source) => source.id);
+      for (const messages of passageMessages) {
+        // Each of the 4 passages gets an equal share (5 of the 20 remaining
+        // slots), kept contiguous in conversation order.
+        const kept = messages
+          .slice(0, 5)
+          .map((message) => `message:${message.id}`);
+        const firstIdx = ids.indexOf(kept[0]);
+        expect(firstIdx).toBeGreaterThanOrEqual(40);
+        expect(ids.slice(firstIdx, firstIdx + 5)).toEqual(kept);
+      }
+      expect(result.note).toMatch(/40 more matching messages are not shown/);
     });
   });
 

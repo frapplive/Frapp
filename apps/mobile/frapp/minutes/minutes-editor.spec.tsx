@@ -27,8 +27,7 @@ const state = vi.hoisted(() => ({
   picker: {} as Partial<MinutesReadersPicker>,
   /** `saveReaders` as the editor handed it to the picker. */
   saveReaders: undefined as
-    | ((list: string[] | null) => Promise<boolean>)
-    | undefined,
+    ((list: string[] | null) => Promise<boolean>) | undefined,
   /** What Move was opened with. */
   moving: [] as readonly unknown[],
   /** The phone's recorder, as `useMeetingRecorder` gives it. */
@@ -59,7 +58,11 @@ vi.mock("@/frapp/ui/toast", async () => {
     await vi.importActual<typeof import("@/frapp/ui/toast")>(
       "@/frapp/ui/toast",
     );
-  return { ...actual, toast: state.toast };
+  return {
+    ...actual,
+    toast: state.toast,
+    errorToast: (said: object) => state.toast({ ...said, tone: "error" }),
+  };
 });
 vi.mock("@repo/hooks/minutes-editor", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/minutes-editor")>()),
@@ -79,7 +82,9 @@ vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => {
       saveReaders?: (list: string[] | null) => Promise<boolean>,
     ): MinutesReadersPicker => {
       state.saveReaders = saveReaders;
-      const view = state.readers ? real.minutesReadersView(state.readers) : null;
+      const view = state.readers
+        ? real.minutesReadersView(state.readers)
+        : null;
       return {
         status: view ? "ready" : "loading",
         view,
@@ -127,6 +132,11 @@ vi.mock("@/frapp/events/event-recorder", async () => {
       };
     },
   };
+});
+// Its sheet is `link-meeting.spec.tsx`'s.
+vi.mock("@/frapp/minutes/link-meeting", async () => {
+  const { Text } = await import("react-native");
+  return { LinkMeeting: () => <Text>Link pill</Text> };
 });
 vi.mock("@/frapp/resources/resource-move", () => ({
   MoveResourceSheet: ({ files }: { files: readonly unknown[] }) => {
@@ -203,7 +213,6 @@ import { drawnSymbols } from "@/test/symbols";
 
 type Ready = Extract<MinutesEditorRead, { status: "ready" }>;
 
-
 const CONTENT: MeetingContent = {
   ...EMPTY_MEETING_CONTENT,
   tldr: "Formal moves to Saturday, February 20.",
@@ -256,6 +265,8 @@ function ready(
     clearFailure: vi.fn(),
     saveType: vi.fn(async () => true),
     saveReaders: vi.fn(async () => true),
+    linkEvent: vi.fn(),
+    unlinkEvent: vi.fn(),
     ...overrides,
   };
 }
@@ -377,9 +388,11 @@ describe("the minutes editor on the phone", () => {
     });
     state.read = read;
     await draw();
-    expect(state.toast).toHaveBeenCalledWith({
-      line: expect.stringContaining(MEETING_COPY.postFailed),
-    });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: expect.stringContaining(MEETING_COPY.postFailed),
+      }),
+    );
     await press(MINUTES_PAGE_EDITOR_COPY.post);
     expect(state.back).not.toHaveBeenCalled();
   });
@@ -450,10 +463,12 @@ describe("the minutes editor on the phone", () => {
     state.read = read;
     await draw();
     const text = screenText(tree!);
-    expect(text).toContain(MINUTES_PAGE_EDITOR_COPY.linkFirst);
     expect(text).toContain(MINUTES_PAGE_EDITOR_COPY.noMeeting);
-    expect(text).not.toContain(MINUTES_PAGE_EDITOR_COPY.post);
-    await press(MINUTES_PAGE_EDITOR_COPY.linkFirst);
+    // The pill is where the date goes; readers and folder wait for a meeting.
+    expect(text).toContain("Link pill");
+    expect(text).not.toContain("November 29");
+    expect(text).not.toContain(MINUTES_READERS_COPY.filedIn);
+    await press(MINUTES_PAGE_EDITOR_COPY.post);
     expect(read.post).not.toHaveBeenCalled();
   });
 
@@ -671,15 +686,32 @@ describe("the minutes editor on the phone", () => {
 
   describe("who can read them, and where they're filed (#7891)", () => {
     const C = MINUTES_READERS_COPY;
-    const readers = (over: Partial<MinutesReadersDto> = {}): MinutesReadersDto => ({
+    const readers = (
+      over: Partial<MinutesReadersDto> = {},
+    ): MinutesReadersDto => ({
       folder: { id: "f1", name: "Minutes / Chapter Meeting" },
       folder_open_to_everyone: false,
       readers_added: null,
       groups: [
-        { entry: "role:new", label: "New members", count: 9, state: "invited_off" },
+        {
+          entry: "role:new",
+          label: "New members",
+          count: 9,
+          state: "invited_off",
+        },
         { entry: "tier:top", label: "President", count: 1, state: "always" },
-        { entry: "role:actives", label: "Actives", count: 37, state: "on_folder" },
-        { entry: "role:alumni", label: "Alumni", count: 0, state: "not_invited" },
+        {
+          entry: "role:actives",
+          label: "Actives",
+          count: 37,
+          state: "on_folder",
+        },
+        {
+          entry: "role:alumni",
+          label: "Alumni",
+          count: 0,
+          state: "not_invited",
+        },
       ],
       total: 38,
       ...over,
@@ -691,8 +723,7 @@ describe("the minutes editor on the phone", () => {
           typeof node.props.accessibilityLabel === "string" &&
           node.props.accessibilityLabel.startsWith(`${C.readers}, `),
       );
-    const glyphs = () =>
-      drawnSymbols(tree!.root).map((symbol) => symbol.name);
+    const glyphs = () => drawnSymbols(tree!.root).map((symbol) => symbol.name);
     const openReaders = async () => {
       const [pill] = readersPill();
       expect(pill).toBeDefined();
@@ -782,21 +813,27 @@ describe("the minutes editor on the phone", () => {
       await draw();
       await openReaders();
       await act(async () => row("New members").props.onPress());
-      expect(state.toast).toHaveBeenCalledWith({ line: C.cantSave });
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ line: C.cantSave }),
+      );
     });
 
     it("says the API's words when it refuses a tick, and nothing once it lands", async () => {
       state.readers = readers();
       state.read = ready();
       state.picker = {
-        toggle: vi.fn(async () => "Only someone who manages Minutes can change this."),
+        toggle: vi.fn(
+          async () => "Only someone who manages Minutes can change this.",
+        ),
       };
       await draw();
       await openReaders();
       await act(async () => row("New members").props.onPress());
-      expect(state.toast).toHaveBeenCalledWith({
-        line: "Only someone who manages Minutes can change this.",
-      });
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Only someone who manages Minutes can change this.",
+        }),
+      );
       act(() => tree!.unmount());
       state.toast.mockClear();
       state.picker = { toggle: vi.fn(async () => null) };

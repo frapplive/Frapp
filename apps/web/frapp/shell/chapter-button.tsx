@@ -20,7 +20,7 @@ import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { ChapterMark } from "./chapter-mark";
 import { useConfirmDropUploads } from "./confirm-drop-uploads";
 import { START_COUNCIL_PATH } from "../routes";
@@ -77,6 +77,7 @@ export function chapterMenuEntries({
       onSelect: () => undefined,
       submenu: others.map((chapter) => ({
         label: chapter.name,
+        track: "chapter-button: chapter name",
         detail: chapter.university ?? undefined,
         icon: <ChapterMark name={chapter.name} className="fr:size-icon" />,
         onSelect: () => onSwitch(chapter.id),
@@ -155,7 +156,7 @@ export function ChapterButton({
         void selectChapter(chapterId).then((opened) => {
           // A full load: every read on screen belongs to the chapter left.
           if (opened) window.location.assign(CHAT_PATH);
-          else toast({ line: SWITCH_CHAPTER_FAILED });
+          else errorToast({ line: SWITCH_CHAPTER_FAILED });
         });
       });
     },

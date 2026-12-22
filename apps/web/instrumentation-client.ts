@@ -3,6 +3,8 @@ import { buildWebSentryOptions, webSentryDsn } from "@/lib/sentry/options";
 import { sentryEnvelopeScrubIntegration } from "@repo/observability/next";
 import { withPostHogSentryCorrelation } from "@repo/observability/identified-posthog";
 import { initWebPostHog } from "@/lib/posthog/client";
+import { noteOpening } from "@/frapp/shell/opening";
+import { servedReleaseRing } from "@/lib/ring-cookie";
 
 /**
  * Browser Sentry + PostHog initialization for apps/web.
@@ -34,15 +36,18 @@ initWebPostHog();
 const dsn = webSentryDsn();
 if (dsn) {
   const options = buildWebSentryOptions(dsn);
+  const ring = servedReleaseRing();
   Sentry.init({
     ...options,
+    // Which ring's build this page is (#7341), to tell a fault in the newest
+    // build from one everybody has.
+    initialScope: ring ? { tags: { ring } } : undefined,
     beforeSend: withPostHogSentryCorrelation(options.beforeSend),
     integrations: [
       // Added to the defaults. SDK v11 moved `performance.mark`/`measure`
       // spans out of `browserTracingIntegration` into this opt-in
-      // integration; without it the cold-load milestones in
-      // `lib/chat/cold-load-marks.ts` stop reaching Sentry with no error
-      // (#2722).
+      // integration; without it any mark the app sets stops reaching
+      // Sentry with no error (#2722).
       Sentry.userTimingIntegration(),
       // Scrubs what the SDK sends without an event: the standalone INP span,
       // named after the clicked element's selector, member and channel
@@ -60,5 +65,11 @@ if (dsn) {
  * The URL becomes a breadcrumb message, so it goes through the free-text sweep
  * with everything else — query strings on a navigation are exactly the place a
  * token or an email turns up.
+ *
+ * The page being left hears of it too (`frapp/shell/opening.ts`).
  */
-export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;
+export const onRouterTransitionStart: typeof Sentry.captureRouterTransitionStart =
+  (href, navigationType) => {
+    noteOpening(href);
+    Sentry.captureRouterTransitionStart(href, navigationType);
+  };

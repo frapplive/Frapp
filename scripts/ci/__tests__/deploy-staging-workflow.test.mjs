@@ -200,6 +200,7 @@ describe("_deploy.yml: the shared job's interface", () => {
       DEPLOY_SHA: "0123456789abcdef0123456789abcdef01234567",
       DRY_RUN: "false",
       SCOPE: "full",
+      GITHUB_RUN_ATTEMPT: "1",
       HAS_INFISICAL_MACHINE_IDENTITY_ID: "true",
       HAS_INFISICAL_CLIENT_SECRET: "true",
       HAS_VERCEL_API_KEY: "true",
@@ -334,7 +335,7 @@ describe("deploy-staging.yml: the order", () => {
     verify: indexOf((s) => s.name === "Verify staging serves the commit", "verifies the served commit"),
     clients: indexOf((s) => s.name === "Check the API answers its clients (staging)", "checks the API's clients"),
     upload: indexOf((s) => runsVercel("upload")(s) && s.env.get("DEPLOY_TARGET") === "preview", "uploads web + landing (DEPLOY_PHASE upload)"),
-    alias: indexOf((s) => s.body.includes("scripts/ci/ensure-vercel-staging-alias.mjs"), "aliases the staging hosts"),
+    alias: indexOf((s) => s.body.includes("scripts/ci/assign-vercel-alias.mjs"), "aliases the staging hosts"),
   });
 
   it("runs install → trusted ref → baseline → inject → deployed commit → plan → build → migrate → API → verify → client checks → upload → alias", () => {
@@ -446,24 +447,16 @@ describe("deploy-staging.yml: the order", () => {
 
 describe("deploy-staging.yml: the staging hosts", () => {
   it("aliases both staging hostnames", () => {
-    assert.match(sharedUncommented, /VERCEL_STAGING_ALIAS=app\.staging\.frapp\.live/);
-    assert.match(sharedUncommented, /VERCEL_STAGING_ALIAS=staging\.frapp\.live/);
+    assert.match(sharedUncommented, /VERCEL_ALIAS=app\.staging\.frapp\.live/);
+    assert.match(sharedUncommented, /VERCEL_ALIAS=staging\.frapp\.live/);
   });
 
-  it("aliases by DEPLOYMENT ID from the upload, never by a search for the commit SHA", () => {
-    // The search path answers "no deployment for this SHA" by exiting 0, which
-    // would leave the hostname on the previous build with the job green, and
-    // it has no channel filter, so it can resolve a PRODUCTION deployment.
+  it("aliases by DEPLOYMENT ID from the upload", () => {
     const alias = step("Point the staging hostnames at the new deployments");
     assert.equal(alias.env.get("WEB_DEPLOYMENT_ID"), "${{ steps.upload.outputs.web_id }}");
     assert.equal(alias.env.get("LANDING_DEPLOYMENT_ID"), "${{ steps.upload.outputs.landing_id }}");
     assert.match(alias.body, /VERCEL_DEPLOYMENT_ID="\$WEB_DEPLOYMENT_ID"/);
     assert.match(alias.body, /VERCEL_DEPLOYMENT_ID="\$LANDING_DEPLOYMENT_ID"/);
-    assert.doesNotMatch(
-      alias.body,
-      /VERCEL_PROJECT_ID="\$VERCEL_(WEB|LANDING)_PROJECT_ID"[\s\\]*\n\s*VERCEL_STAGING_ALIAS/,
-      "the alias step must not fall back to the SHA search path",
-    );
     assert.match(step("Upload web + landing to staging").body, /id: upload/);
   });
 

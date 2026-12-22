@@ -20,7 +20,10 @@ import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
 import { S } from "../ui/symbol";
+import { errorToast, clearFailure } from "../ui/toast";
 import { TASK_PHOTO_ATTRIBUTE, TaskPhotoViewer } from "./task-photo-viewer";
+
+const PHOTOS_REFUSED = "task-proof: photos refused";
 
 /** What the assignee has put together for Mark done, before it sends. */
 export interface ProofDraft {
@@ -232,7 +235,6 @@ export function ProofFields({
   onChange: (draft: ProofDraft) => void;
 }) {
   const picker = useRef<HTMLInputElement>(null);
-  const [pickProblem, setPickProblem] = useState<string | null>(null);
   const asksLink = proofKind === "link" || sentBack;
   const asksPhotos = proofKind === "photo" || sentBack;
   if (!asksLink && !asksPhotos) return null;
@@ -285,15 +287,17 @@ export function ProofFields({
               event.target.value = "";
               const next = [...draft.photos, ...picked];
               const wrong = taskPhotosProblem(next);
-              setPickProblem(wrong);
-              if (!wrong) onChange({ ...draft, photos: next });
+              if (wrong) {
+                errorToast({
+                  line: wrong,
+                  track: PHOTOS_REFUSED,
+                });
+              } else {
+                clearFailure(PHOTOS_REFUSED);
+                onChange({ ...draft, photos: next });
+              }
             }}
           />
-          {pickProblem ? (
-            <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-              {pickProblem}
-            </p>
-          ) : null}
         </div>
       ) : null}
       {sentBack ? (

@@ -4,7 +4,9 @@ import { NextRequest } from "next/server";
 
 const fetchInvitePreview = vi.fn();
 vi.mock("@/frapp/onboarding/join/invite-preview", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/frapp/onboarding/join/invite-preview")>()),
+  ...(await importOriginal<
+    typeof import("@/frapp/onboarding/join/invite-preview")
+  >()),
   fetchInvitePreview: (...args: unknown[]) => fetchInvitePreview(...args),
 }));
 
@@ -23,9 +25,9 @@ describe("GET /join-card", () => {
       chapterName: "Northfield",
       mark: "N",
       sharer: "Marcus H.",
-      sharerInitials: "MH",
       accent: "#8b8cf6",
       live: true,
+      house: { home: 30, total: 47, yours: "seat" },
     });
     const response = await GET(request("?token=tok-1"));
     expect(fetchInvitePreview).toHaveBeenCalledWith("tok-1");

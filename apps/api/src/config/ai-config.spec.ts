@@ -1,6 +1,5 @@
 import { PRODUCTION_SUPABASE_PROJECT_REF } from '@repo/validation';
 import {
-  askAgentEnabled,
   aiProviderMode,
   googleVertexSettings,
   isAiEnabled,
@@ -15,16 +14,66 @@ const SERVICE_ACCOUNT = JSON.stringify({
 });
 
 describe('isAiEnabled', () => {
-  it('is on only for exactly "true"', () => {
-    expect(isAiEnabled({ AI_ENABLED: 'true' })).toBe(true);
+  it('is off with no provider configured', () => {
+    expect(isAiEnabled({})).toBe(false);
   });
 
-  it.each([undefined, '', 'false', 'TRUE', '1', 'yes', true])(
-    'is off for %p',
-    (value) => {
-      expect(isAiEnabled({ AI_ENABLED: value })).toBe(false);
-    },
-  );
+  it('is off when every provider setting is blank', () => {
+    expect(
+      isAiEnabled({
+        AI_PROVIDER: '',
+        ANTHROPIC_API_KEY: '  ',
+        GOOGLE_VERTEX_PROJECT: '',
+        GOOGLE_VERTEX_CREDENTIALS_JSON: ' ',
+      }),
+    ).toBe(false);
+  });
+
+  it('is on with the scripted adapter', () => {
+    expect(isAiEnabled({ AI_PROVIDER: 'scripted' })).toBe(true);
+  });
+
+  it('is off with AI_PROVIDER=live and no credential', () => {
+    expect(isAiEnabled({ AI_PROVIDER: 'live' })).toBe(false);
+  });
+
+  it('is off with only a transcriber key, which has no language model', () => {
+    expect(isAiEnabled({ ASSEMBLYAI_API_KEY: 'unit-test-value' })).toBe(false);
+  });
+
+  it('is on with an Anthropic key', () => {
+    expect(isAiEnabled({ ANTHROPIC_API_KEY: 'unit-test-value' })).toBe(true);
+  });
+
+  it('is on with a Google Vertex project and key file', () => {
+    expect(
+      isAiEnabled({
+        GOOGLE_VERTEX_PROJECT: 'frapp-ai-staging',
+        GOOGLE_VERTEX_CREDENTIALS_JSON: SERVICE_ACCOUNT,
+      }),
+    ).toBe(true);
+  });
+
+  it('is on with a Google Vertex project alone on Cloud Run', () => {
+    expect(
+      isAiEnabled({
+        GOOGLE_VERTEX_PROJECT: 'cs-project-6vw9f5xp',
+        K_SERVICE: 'frapp-api',
+      }),
+    ).toBe(true);
+  });
+
+  it('is off with a Google Vertex project but no usable key file', () => {
+    expect(isAiEnabled({ GOOGLE_VERTEX_PROJECT: 'frapp-ai-staging' })).toBe(
+      false,
+    );
+    expect(
+      isAiEnabled({
+        GOOGLE_VERTEX_PROJECT: 'frapp-ai-staging',
+        GOOGLE_VERTEX_CREDENTIALS_JSON: '{"type":"authorized_user"}',
+      }),
+    ).toBe(false);
+  });
 });
 
 describe('aiProviderMode', () => {
@@ -39,22 +88,15 @@ describe('aiProviderMode', () => {
 describe('validateAiEnv', () => {
   it('accepts an environment that sets nothing', () => {
     expect(validateAiEnv({})).toEqual([]);
-    expect(validateAiEnv({ AI_ENABLED: '', AI_PROVIDER: '' })).toEqual([]);
+    expect(validateAiEnv({ AI_PROVIDER: '' })).toEqual([]);
   });
 
   it('accepts the documented values', () => {
-    expect(
-      validateAiEnv({ AI_ENABLED: 'true', AI_PROVIDER: 'scripted' }),
-    ).toEqual([]);
-    expect(validateAiEnv({ AI_ENABLED: 'false', AI_PROVIDER: 'live' })).toEqual(
-      [],
-    );
+    expect(validateAiEnv({ AI_PROVIDER: 'scripted' })).toEqual([]);
+    expect(validateAiEnv({ AI_PROVIDER: 'live' })).toEqual([]);
   });
 
   it('refuses a typo instead of reading it as off', () => {
-    expect(validateAiEnv({ AI_ENABLED: 'yes' })).toEqual([
-      'AI_ENABLED must be "true" or "false" when set.',
-    ]);
     expect(validateAiEnv({ AI_PROVIDER: 'fake' })).toEqual([
       'AI_PROVIDER must be "live" or "scripted" when set.',
     ]);
@@ -89,7 +131,7 @@ describe('googleVertexSettings', () => {
     ).toBeNull();
   });
 
-  it('reads the project, the key file and a default location', () => {
+  it('reads the project and the key file', () => {
     expect(
       googleVertexSettings({
         GOOGLE_VERTEX_PROJECT: ' frapp-ai-staging ',
@@ -97,7 +139,6 @@ describe('googleVertexSettings', () => {
       }),
     ).toEqual({
       project: 'frapp-ai-staging',
-      location: 'global',
       credentials: JSON.parse(SERVICE_ACCOUNT),
     });
   });
@@ -110,7 +151,6 @@ describe('googleVertexSettings', () => {
       }),
     ).toEqual({
       project: 'cs-project-6vw9f5xp',
-      location: 'global',
       credentials: null,
     });
   });
@@ -176,40 +216,5 @@ describe('validateAiEnv, Google', () => {
         GOOGLE_VERTEX_CREDENTIALS_JSON: SERVICE_ACCOUNT,
       }),
     ).toEqual([]);
-  });
-});
-
-describe('askAgentEnabled', () => {
-  const staging = 'https://hnoyzpidbmizhbqaiity.supabase.co';
-  const production = `https://${PRODUCTION_SUPABASE_PROJECT_REF}.supabase.co`;
-
-  it('is on outside production with nothing set', () => {
-    expect(askAgentEnabled({ SUPABASE_URL: staging })).toBe(true);
-    expect(askAgentEnabled({ SUPABASE_URL: 'http://127.0.0.1:54321' })).toBe(
-      true,
-    );
-  });
-
-  it('is off on production with nothing set', () => {
-    expect(askAgentEnabled({ SUPABASE_URL: production })).toBe(false);
-  });
-
-  it('is off with no database named, as in a unit test', () => {
-    expect(askAgentEnabled({})).toBe(false);
-  });
-
-  it('follows an explicit on or off anywhere', () => {
-    expect(askAgentEnabled({ SUPABASE_URL: production, ASK_AGENT: 'on' })).toBe(
-      true,
-    );
-    expect(askAgentEnabled({ SUPABASE_URL: staging, ASK_AGENT: 'off' })).toBe(
-      false,
-    );
-  });
-
-  it('reads any other value as unset', () => {
-    expect(
-      askAgentEnabled({ SUPABASE_URL: production, ASK_AGENT: 'true' }),
-    ).toBe(false);
   });
 });

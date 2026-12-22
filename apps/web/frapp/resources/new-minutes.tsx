@@ -18,7 +18,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { RadioGroup, RadioRow } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /**
  * New minutes over Resources' Minutes folder (#7713), at
@@ -30,8 +30,8 @@ import { toast } from "../ui/toast";
  * minutes starts them (`useStartMinutes`) and opens the one-page editor; a
  * meeting whose minutes this member can already read opens them instead.
  *
- * A pane, not a dialog: the list grows with Show older (rulebook § 2, "Big
- * things are big"), as Upload is a pane over the same place. `new` is a
+ * A pane, not a dialog: the list grows with Show older,
+ * as Upload is a pane over the same place. `new` is a
  * one-shot mark, so leaving replaces the address and Back never opens it
  * again.
  */
@@ -42,7 +42,7 @@ export function NewMinutesPane({ onBack }: { onBack: () => void }) {
   const actions = useNewMinutesActions(choices, {
     onStarted: (id) => router.replace(minutesEditorWebHref(id)),
     onOpen: (opening) => router.replace(minutesOpeningWebHref(opening)),
-    onFailed: (line) => toast({ line }),
+    onFailed: (line) => errorToast({ line, track: "new-minutes: line" }),
   });
 
   let body;
@@ -78,7 +78,11 @@ export function NewMinutesPane({ onBack }: { onBack: () => void }) {
             ) : undefined
           }
         />
-        <RadioGroup label={WORDS.pick} value={choices.picked} onChange={actions.pick}>
+        <RadioGroup
+          label={WORDS.pick}
+          value={choices.picked}
+          onChange={actions.pick}
+        >
           {shown.map((row) => (
             <RadioRow
               key={row.eventId}

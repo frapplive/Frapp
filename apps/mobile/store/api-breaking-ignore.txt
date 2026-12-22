@@ -235,3 +235,36 @@ POST /v1/google-drive-links the 'folder' request property type/format changed fr
 POST /v1/invoices api removed without deprecation
 PATCH /v1/invoices/{id} api removed without deprecation
 GET /v1/invoices/{id}/transactions api path removed without deprecation
+
+# 2026-12-21: Ask's 14-day diagnostics window was deleted (Paul's pick). Only the web dashboard's
+# Chapter settings turned it on or off: at all 26 listed SHAs, `git grep useSetAskDiagnostics <sha> -- apps/mobile`
+# finds nothing, and `git grep ask/diagnostics <sha> -- apps/mobile packages` finds only that hook in
+# packages/hooks/src/use-ask.ts, its spec and the generated types. The phone reads `saved_until` alone from
+# GET /v1/ai/ask, which stays and is always null, so a binary never sends `saved_notice_shown`
+# (each sets it from `savedUntil !== null`). Nothing under apps/mobile reads `diagnostics`.
+POST /v1/ai/ask/diagnostics api path removed without deprecation
+DELETE /v1/ai/ask/diagnostics api path removed without deprecation
+GET /v1/ai/ask removed the required property 'diagnostics' from the response with the '200' status
+
+# 2026-12-22 (#7608): fifteen routes no client calls. Under apps/mobile, `git grep` finds none of
+# their paths and none of their hooks at any of the 26 listed SHAs. Outside the generated types,
+# the paths appear only in packages/hooks, in hooks apps/mobile never uses (`git grep -w <hook> <sha>
+# -- apps/mobile` is empty at all 26): useRemoveVote and usePolls (use-polls.ts), useCreateGroup,
+# useDeleteGroup and useSetGroupMembers (use-groups.ts), useBatchCreateInvites (use-invites.ts),
+# useActivityGiven (use-activity-given.ts); and in one api-sdk spec that posts a reaction. The poll
+# and group routes a build does use (vote, read one, close; add and remove a member) stay.
+GET /v1/channels/notification-preferences/kinds api path removed without deprecation
+PUT /v1/channels/notification-preferences/kinds/{kind} api path removed without deprecation
+DELETE /v1/channels/notification-preferences/kinds/{kind} api path removed without deprecation
+GET /v1/channels/messages/{messageId}/reactions api path removed without deprecation
+POST /v1/channels/messages/{messageId}/reactions api path removed without deprecation
+POST /v1/channels/{channelId}/polls api path removed without deprecation
+GET /v1/polls api path removed without deprecation
+DELETE /v1/polls/{messageId}/vote api removed without deprecation
+POST /v1/groups api removed without deprecation
+DELETE /v1/groups/{id} api removed without deprecation
+PUT /v1/groups/{id}/members api path removed without deprecation
+GET /v1/ai/runs api path removed without deprecation
+GET /v1/ai/runs/{id} api path removed without deprecation
+GET /v1/activity/given api path removed without deprecation
+POST /v1/invites/batch api path removed without deprecation

@@ -1,30 +1,36 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { isViewableImage } from "@repo/chat-core/attachments";
+import { isPlayableVideo, isViewableImage } from "@repo/chat-core/attachments";
 import type { ChatMessage } from "@repo/chat-core/types";
-import { formatBytes } from "@repo/formatting";
+import { formatBytes, formatTimer } from "@repo/formatting";
 import { useMessageAttachments, type MessageAttachment } from "@repo/hooks";
 import { size } from "@repo/theme/tokens";
 import { MESSAGE_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
+import { PlayMark } from "../ui/play-mark";
 import { S } from "../ui/symbol";
 import {
+  FILE_ROW_ATTRIBUTE,
   PHOTO_TILE_ATTRIBUTE,
   PhotoViewer,
   type PhotoSender,
 } from "./photo-viewer";
 
 /**
- * A message's photos and files (R6Chat): photos side by side as squares, a
- * lone photo at its own shape, and a file as a row with its name and size.
- * The links are signed per request and fetched for every message on screen
- * in one batch (`useMessageAttachments`), as today's chat does.
+ * A message's photos, videos and files (R6Chat): photos and videos side by
+ * side as squares, a lone one at its own shape, and a file as a row with its
+ * name and size. A video is its first frame with a play mark and its length,
+ * as WhatsApp and iMessage draw one. The links are signed per request and
+ * fetched for every message on screen in one batch (`useMessageAttachments`).
  *
- * A photo opens large in the photo viewer (R15Messages), with Download and
- * a "..." holding Reply and Go to message (#8280).
+ * A photo opens large in the viewer (R15Messages), with Download and a "..."
+ * holding Reply and Go to message (#8280); a video opens there too and plays.
  */
+const isMedia = (file: MessageAttachment) =>
+  isViewableImage(file.content_type) || isPlayableVideo(file.content_type);
+
 export function MessageFiles({
   message,
   confirmed,
@@ -73,26 +79,29 @@ export function MessageFiles({
       </p>
     );
   }
-  const photos = query.data.filter((file) =>
-    isViewableImage(file.content_type),
-  );
-  const files = query.data.filter(
-    (file) => !isViewableImage(file.content_type),
-  );
+  const media = query.data.filter(isMedia);
+  const files = query.data.filter((file) => !isMedia(file));
+  const refetch = query.refetch;
   return (
     <div className="fr:mt-1.5 fr:flex fr:flex-col fr:gap-1.5">
-      {photos.length > 0 ? (
+      {media.length > 0 ? (
         <div className="fr:flex fr:flex-wrap fr:gap-1.5">
-          {photos.map((photo) => (
+          {media.map((photo) => (
             <Photo
               key={photo.id}
               photo={photo}
-              alone={photos.length === 1}
+              alone={media.length === 1}
               onOpen={() => setOpenId(photo.id)}
             />
           ))}
           <PhotoViewer
-            photos={photos}
+            photos={media}
+            refresh={async (id) => {
+              const read = await refetch();
+              return (
+                read.data?.find((file) => file.id === id)?.download_url ?? null
+              );
+            }}
             openId={openId}
             onShow={setOpenId}
             onClose={close}
@@ -106,6 +115,7 @@ export function MessageFiles({
       {files.map((file) => (
         <a
           key={file.id}
+          {...{ [FILE_ROW_ATTRIBUTE]: file.id }}
           href={file.download_url}
           target="_blank"
           rel="noreferrer"
@@ -142,7 +152,15 @@ function Photo({
   alone: boolean;
   onOpen: () => void;
 }) {
-  const src = photo.preview_url || photo.download_url;
+  const video = isPlayableVideo(photo.content_type);
+  // A video's tile is its first frame, never the video itself.
+  const src = video
+    ? photo.preview_url
+    : photo.preview_url || photo.download_url;
+  const length =
+    video && photo.duration_seconds != null
+      ? formatTimer(photo.duration_seconds)
+      : null;
   // A lone photo keeps its shape inside the lone photo's box; one of several
   // is a square, as the board draws them.
   const box =
@@ -154,21 +172,36 @@ function Photo({
       type="button"
       onClick={onOpen}
       {...{ [PHOTO_TILE_ATTRIBUTE]: photo.id }}
-      aria-label={MESSAGE_WORDS.openPhoto(photo.filename)}
+      aria-label={
+        video
+          ? MESSAGE_WORDS.playVideo(photo.filename, length)
+          : MESSAGE_WORDS.openPhoto(photo.filename)
+      }
       className={cn(
-        "fr:block fr:cursor-pointer fr:overflow-hidden fr:p-0 fr:rounded-tile fr:border fr:border-line fr:bg-fill-active",
+        "fr:relative fr:block fr:cursor-pointer fr:overflow-hidden fr:p-0 fr:rounded-tile fr:border fr:border-line fr:bg-fill-active",
         box ? null : "fr:size-photo",
         FOCUS_CLASS,
       )}
       style={box ?? undefined}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element -- a signed storage URL that expires within the hour; Next's optimiser would cache it past that. */}
-      <img
-        src={src}
-        alt=""
-        loading="lazy"
-        className="fr:block fr:size-full fr:object-cover"
-      />
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a signed storage URL that expires within the hour; Next's optimiser would cache it past that.
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          className="fr:block fr:size-full fr:object-cover"
+        />
+      ) : null}
+      {video ? <PlayMark /> : null}
+      {length ? (
+        <span
+          aria-hidden="true"
+          className="fr:absolute fr:right-1.5 fr:bottom-1.5 fr:rounded-chip fr:bg-float fr:px-1.5 fr:text-small fr:text-text fr:tabular-nums"
+        >
+          {length}
+        </span>
+      ) : null}
     </button>
   );
 }

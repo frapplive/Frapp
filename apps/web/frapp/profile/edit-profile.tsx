@@ -8,7 +8,7 @@ import {
   useKeptDraftKeys,
   useKeptFormDraft,
 } from "@repo/hooks/kept-drafts";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   BIRTHDAY_MONTH_OPTIONS,
   OWN_PROFILE_WORDS as WORDS,
@@ -47,6 +47,11 @@ import { Pane, PaneBody } from "../ui/pane";
 import { Picker } from "../ui/picker";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
+import {
+  actionFailure,
+  type ActionFailure,
+  useFailureToast,
+} from "../ui/failure-toast";
 import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 import type { PhotoChange } from "./photo-change";
@@ -76,7 +81,7 @@ export function useHasOwnProfileDraft(): boolean {
  * `@repo/hooks/profile-draft`, which the phone's Edit runs too. Only changed
  * fields go, so a save can't write back what another device changed.
  *
- * Never lose work (principle 21, R9bLeave, R9bDraft):
+ * Never lose work (R9bLeave, R9bDraft):
  * - Cancel or the X with a change asks "Discard your changes?" and names
  *   what changed: Keep editing, or Discard.
  * - Leaving any other way (another page, Back) keeps the draft, and
@@ -158,6 +163,7 @@ export function EditProfile({
       onClose();
     });
 
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
   const submit = () => {
     setTried(true);
     if (!result.ok) return;
@@ -167,6 +173,7 @@ export function EditProfile({
       return;
     }
     kept.hold();
+    setFailure(null);
     save.mutateAsync(result.patch).then(
       () => {
         kept.drop();
@@ -175,10 +182,15 @@ export function EditProfile({
       },
       (error: unknown) => {
         kept.release();
-        toast({ line: `${WORDS.saveFailed}. ${errorCopy(error)}` });
+        setFailure(actionFailure(error, failureLine(error, WORDS.saveFailed)));
       },
     );
   };
+
+  useFailureToast(failure, {
+    track: "edit-profile: not saved",
+    retry: submit,
+  });
 
   const name = profile.displayName ?? "";
   // City and Company follow the saved values and the year saved or typed, so

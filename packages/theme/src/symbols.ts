@@ -61,6 +61,7 @@ export const SYMBOLS = {
   settings: "settings",
   news: "gift",
   notifications: "bell",
+  notificationsOff: "bell-off",
   ask: "sparkle",
   history: "rotate-ccw-clock",
   conversations: "messages-square",
@@ -124,6 +125,8 @@ export const SYMBOLS = {
   star: "star",
   unstar: "star-off",
   poll: "chart-no-axes-column",
+  /** A sign-up, a headcount or a form: something to fill in. */
+  signup: "clipboard-list",
   thumbsUp: "thumbs-up",
   thumbsDown: "thumbs-down",
   thinkHarder: "lightbulb",
@@ -163,6 +166,8 @@ export const SYMBOLS = {
   notSynced: "cloud-exclamation-point",
   cloudOff: "cloud-off",
   unavailable: "circle-minus",
+  // Someone else on the list may be this person (#5985).
+  possibleDuplicate: "blend",
   // Files and photos
   upload: "upload",
   download: "download",
@@ -228,6 +233,7 @@ export const SYMBOL_SYNONYMS: readonly (readonly SymbolName[])[] = [
   ["profile", "person"],
   ["time", "remind", "waiting", "hours", "frequent"],
   ["excused", "unavailable"],
+  ["unfollow", "notificationsOff"],
   ["unread", "presence"],
   ["star", "gavePoints", "starred"],
   ["poll", "reports"],

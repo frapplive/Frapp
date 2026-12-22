@@ -65,6 +65,7 @@ vi.mock("@/frapp/ui/toast", async () => ({
   ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
     "@/frapp/ui/toast",
   )),
+  errorToast: (message: { line: string }) => state.toasts.push(message.line),
   toast: (message: { line: string }) => state.toasts.push(message.line),
 }));
 
@@ -197,9 +198,7 @@ describe("the GIF picker on the phone", () => {
     state.failToggle = true;
     await draw();
     await press(GIF_PICKER_WORDS.send("Wave"), "onLongPress");
-    expect(state.toasts[0]).toMatch(
-      new RegExp(`^${GIF_PICKER_WORDS.starFailed}\\. `),
-    );
+    expect(state.toasts[0]).toBe(`${GIF_PICKER_WORDS.starFailed}.`);
   });
 
   it("switches to Favorites, which lists the starred GIFs or says there are none", async () => {

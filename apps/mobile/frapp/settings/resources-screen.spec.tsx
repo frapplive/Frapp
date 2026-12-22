@@ -17,6 +17,7 @@ vi.mock("@/frapp/face-paint", () => ({
 vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   toast,
+  errorToast: (said: object) => toast({ ...said, tone: "error" }),
 }));
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),
@@ -111,7 +112,12 @@ describe("the phone's Chapter › Resources", () => {
     state.offline = false;
     state.disconnect.mockResolvedValue(undefined);
     state.folders = [
-      { id: "folder-9", name: "Chapter files", drive_folder_id: "f1", my_level: "manage" },
+      {
+        id: "folder-9",
+        name: "Chapter files",
+        drive_folder_id: "f1",
+        my_level: "manage",
+      },
     ];
   });
   afterEach(() => {
@@ -147,7 +153,7 @@ describe("the phone's Chapter › Resources", () => {
     expect(screenText(tree!)).not.toContain("Google Drive");
   });
 
-  it("disconnects only after asking, from the folder's \"...\" (#7900)", async () => {
+  it('disconnects only after asking, from the folder\'s "..." (#7900)', async () => {
     await draw(<DriveScreen />);
     // Rare, so never a button on the page: last in the folder's menu.
     const loose = () =>
@@ -186,7 +192,9 @@ describe("the phone's Chapter › Resources", () => {
     const row = tree!.root.findAll(
       (each) =>
         (each.type as unknown) === "Pressable" &&
-        String(each.props.accessibilityLabel ?? "").startsWith("Who sees its files"),
+        String(each.props.accessibilityLabel ?? "").startsWith(
+          "Who sees its files",
+        ),
     )[0];
     await act(async () => row!.props.onPress());
     expect(router.push).toHaveBeenCalledWith("/resource-access?id=folder-9");
@@ -194,7 +202,12 @@ describe("the phone's Chapter › Resources", () => {
 
   it("leaves Who sees its files out until the viewer can manage the folder", async () => {
     state.folders = [
-      { id: "folder-9", name: "Chapter files", drive_folder_id: "f1", my_level: "view" },
+      {
+        id: "folder-9",
+        name: "Chapter files",
+        drive_folder_id: "f1",
+        my_level: "view",
+      },
     ];
     await draw(<DriveScreen />);
     expect(screenText(tree!)).not.toContain("Who sees its files");

@@ -10,13 +10,13 @@ import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space, text } from "../theme";
 import { Header } from "../ui/header";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
-import { FeaturePageScreen, Footnote } from "./feature-page-screen";
+import { tellAs } from "../ui/toast";
+import { FeaturePageScreen } from "./feature-page-screen";
 
 /**
  * Settings › Chapter › Meetings on the phone (3F8, #7450; R12Phones): the
@@ -44,9 +44,7 @@ export function MeetingsScreen({
 
 const MEETINGS_TITLE = featurePage("meetings").title;
 
-function tell(line: string) {
-  toast({ line });
-}
+const tell = tellAs("meetings-screen: line");
 
 function SectionsRow() {
   const open = useShellNav();
@@ -98,6 +96,7 @@ export function MeetingSectionsScreen() {
                   </Text>
                 ) : (
                   <Switch
+                    track="meetings-screen: row label"
                     label={row.label}
                     checked={row.on}
                     disabled={sections.pending || isOffline}
@@ -111,7 +110,7 @@ export function MeetingSectionsScreen() {
             />
           ))}
         </Group>
-        <Footnote>{WORDS.footnote}</Footnote>
+        <GroupNote>{WORDS.footnote}</GroupNote>
       </View>
     );
   }

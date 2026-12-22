@@ -17,9 +17,11 @@ import {
 } from "@repo/hooks/own-status-controls";
 import type { MenuEntry } from "../ui/menu";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { clearFailure, tellAs } from "../ui/toast";
 
 export { OWN_STATUSES };
+
+const TRACK = "own-status: line";
 
 /**
  * Your status on web: the account menu at the foot of the sidebar
@@ -29,8 +31,8 @@ export { OWN_STATUSES };
 export function useOwnStatus() {
   return useOwnStatusControls(
     { useOwnStatusAt, useUpdateUserSettings, useUserSettings },
-    (line) => toast({ line }),
-    "caller",
+    tellAs(TRACK),
+    () => clearFailure(TRACK),
   );
 }
 
@@ -59,6 +61,7 @@ export function ownStatusEntries(
       onSelect: () => undefined,
       submenu: dndChoices(now).map((choice) => ({
         label: choice.label,
+        track: "own-status: choice label",
         icon: <S.presence aria-hidden="true" />,
         trailing: choice.detail ?? undefined,
         onSelect: () => setStatus("dnd", choice.endsAt()),

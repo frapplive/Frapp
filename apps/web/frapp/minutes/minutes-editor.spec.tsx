@@ -40,8 +40,15 @@ const state = vi.hoisted(() => ({
   remove: vi.fn(),
   closeTo: vi.fn(),
   routerPush: vi.fn(),
+  goBack: vi.fn(),
   toast: vi.fn(),
   params: new URLSearchParams("minutes=m1"),
+  /** Where the minutes were opened from (`useOpenedFrom`). */
+  from: null as null | Record<string, unknown>,
+}));
+vi.mock("../shell/place-address", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../shell/place-address")>()),
+  useOpenedFrom: () => state.from,
 }));
 
 // The head's in-place editing is `event-page.spec.tsx`'s; it reads nothing
@@ -71,7 +78,10 @@ vi.mock("@/lib/address/address", () => ({
   replaceAddress: vi.fn(),
   pushAddressHref: vi.fn(),
 }));
-vi.mock("../ui/toast", () => ({ toast: state.toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+}));
 vi.mock("../calendar/calendar-page", () => ({
   CalendarPage: () => <p>Calendar page</p>,
 }));
@@ -86,7 +96,11 @@ vi.mock("@repo/hooks/use-meetings", () => ({
   useUpdateMeeting: () => ({ mutateAsync: state.update }),
   usePostMeeting: () => ({ mutateAsync: state.post }),
   useDeleteMeeting: () => ({ mutate: state.remove, isPending: false }),
+  useLinkMeetingEvent: () => ({ mutateAsync: vi.fn() }),
+  useUnlinkMeetingEvent: () => ({ mutateAsync: vi.fn() }),
 }));
+// Its popover is `link-meeting.spec.tsx`'s.
+vi.mock("./link-meeting", () => ({ LinkMeeting: () => <p>Link pill</p> }));
 // Who can read them (#7891): the server's answer stood in, read through the
 // real view; a tick goes through the editor's own `saveReaders`, so a draft's
 // change is the minutes' PATCH with `readers_added`. The hook's own rules
@@ -151,9 +165,19 @@ function readersDto(): MinutesReadersDto {
     readers_added: null,
     total: 35,
     groups: [
-      { entry: "role:actives", label: "Actives", count: 34, state: "on_folder" },
+      {
+        entry: "role:actives",
+        label: "Actives",
+        count: 34,
+        state: "on_folder",
+      },
       { entry: "tier:top", label: "President", count: 1, state: "always" },
-      { entry: "role:new", label: "New members", count: 9, state: "invited_off" },
+      {
+        entry: "role:new",
+        label: "New members",
+        count: 9,
+        state: "invited_off",
+      },
       { entry: "role:alumni", label: "Alumni", count: 0, state: "not_invited" },
     ],
   };
@@ -171,8 +195,16 @@ vi.mock("@repo/hooks/task-who-finder", async (importOriginal) => {
     viewerUserId: null,
     members: [
       { user_id: "u2", display_name: "Devin Okafor", role_ids: [] },
-      { user_id: "11111111-1111-4111-8111-111111111111", display_name: "Tess Vaughn", role_ids: [] },
-      { user_id: "22222222-2222-4222-8222-222222222222", display_name: "Sam Whitlock", role_ids: [] },
+      {
+        user_id: "11111111-1111-4111-8111-111111111111",
+        display_name: "Tess Vaughn",
+        role_ids: [],
+      },
+      {
+        user_id: "22222222-2222-4222-8222-222222222222",
+        display_name: "Sam Whitlock",
+        role_ids: [],
+      },
     ],
   });
   return {
@@ -261,6 +293,8 @@ beforeEach(() => {
     handlers.onSuccess(),
   );
   state.routerPush.mockReset();
+  state.goBack.mockReset();
+  state.from = null;
   state.toast.mockReset();
 });
 afterEach(cleanup);
@@ -446,11 +480,50 @@ describe("writing minutes by hand", () => {
     expect(
       screen.getAllByText(MINUTES_PAGE_EDITOR_COPY.linkFirst).length,
     ).toBeGreaterThan(0);
+    // The pill is where the date goes; readers and folder wait for a meeting.
+    expect(screen.getByText("No meeting")).toBeTruthy();
+    expect(screen.getByText("Link pill")).toBeTruthy();
+    expect(screen.queryByText(MINUTES_READERS_COPY.filedIn)).toBeNull();
     await userEvent.click(
       screen.getByRole("button", { name: /^Back to Calendar/ }),
     );
     expect(state.closeTo).toHaveBeenCalledWith("/events");
   });
+
+  it.each([
+    ["a chat, straight here", "draft", "e1", null, "Chat"],
+    ["a chat, by their file", "draft", "e1", "document", "Chat"],
+    ["a chat, by a draft's link", "draft", null, "meeting", "Chat"],
+    [
+      "posted minutes' own page",
+      "posted",
+      null,
+      "meeting",
+      "/events?meeting=m1",
+    ],
+    ["an event's own page", "posted", "e1", "part", "/events?event=e1"],
+  ])(
+    "goes back to where it was opened from: %s (#8644)",
+    async (_name, status, event_id, through, to) => {
+      state.meeting = minutes({ status, event_id });
+      state.from = {
+        title: "Chat",
+        path: "/chat",
+        address: "/chat?channel=c1",
+        through,
+        goBack: state.goBack,
+      };
+      render(<EventsPlace />);
+      await userEvent.click(screen.getByRole("button", { name: /^Back to/ }));
+      if (to === "Chat") {
+        expect(state.goBack).toHaveBeenCalled();
+        expect(state.closeTo).not.toHaveBeenCalled();
+      } else {
+        expect(state.closeTo).toHaveBeenCalledWith(to);
+        expect(state.goBack).not.toHaveBeenCalled();
+      }
+    },
+  );
 
   it("keeps every word when someone else saved first, until Load their version", async () => {
     state.update = vi.fn(async () => {
@@ -505,6 +578,7 @@ describe("writing minutes by hand", () => {
       () =>
         expect(state.toast).toHaveBeenCalledWith({
           line: MINUTES_EDITOR_COPY.saveFailedTitle,
+          tone: "error",
         }),
       { timeout: 3000 },
     );
@@ -615,7 +689,9 @@ describe("who can read them (#7891)", () => {
     expect(within(list()).getAllByRole("checkbox")).toHaveLength(1);
     await userEvent.click(within(list()).getByText("Actives"));
     await userEvent.click(within(list()).getByText("Alumni"));
-    expect(within(list()).getByText(MINUTES_READERS_COPY.notInvited)).toBeTruthy();
+    expect(
+      within(list()).getByText(MINUTES_READERS_COPY.notInvited),
+    ).toBeTruthy();
     expect(state.update).not.toHaveBeenCalled();
   });
 
@@ -629,23 +705,29 @@ describe("who can read them (#7891)", () => {
       within(list()).getByRole("checkbox", { name: /New members/ }),
     );
     await waitFor(() =>
-      expect(state.toast).toHaveBeenCalledWith({
-        line: MINUTES_READERS_COPY.cantSave,
-      }),
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: MINUTES_READERS_COPY.cantSave,
+        }),
+      ),
     );
   });
 
   it("says the API's words when it refuses a tick, and nothing once it lands", async () => {
-    readers.toggle = vi.fn(async () => "Only someone who manages Minutes can change this.");
+    readers.toggle = vi.fn(
+      async () => "Only someone who manages Minutes can change this.",
+    );
     render(<EventsPlace />);
     await userEvent.click(readersPill());
     await userEvent.click(
       within(list()).getByRole("checkbox", { name: /New members/ }),
     );
     await waitFor(() =>
-      expect(state.toast).toHaveBeenCalledWith({
-        line: "Only someone who manages Minutes can change this.",
-      }),
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: "Only someone who manages Minutes can change this.",
+        }),
+      ),
     );
     cleanup();
     state.toast.mockClear();

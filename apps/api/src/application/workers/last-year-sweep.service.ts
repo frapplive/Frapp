@@ -7,7 +7,7 @@ import { LastYearSuggestionsService } from '../services/last-year-suggestions.se
  * that has not had one this week (#3930). The run itself is weekly: the run
  * queue takes a chapter's week once, so the other six ticks only pick up a
  * chapter that turned Ask on since, or whose run failed. Does nothing while
- * `AI_ENABLED` is off; the decision is `LastYearSuggestionsService.sweep`'s.
+ * the server has no AI; the decision is `LastYearSuggestionsService.sweep`'s.
  */
 @Injectable()
 export class LastYearSweepService {

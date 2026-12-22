@@ -44,7 +44,7 @@ import { Header } from "../ui/header";
 import { LockedValue } from "../ui/locked";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Picker } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
@@ -52,9 +52,8 @@ import { AddLine } from "../ui/sortable";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
-import { Footnote } from "./feature-page-screen";
 import { RECRUITMENT_TITLE } from "./recruitment-lists";
 import { SavedField } from "./saved-field";
 
@@ -68,9 +67,7 @@ import { SavedField } from "./saved-field";
 /** A QR code's side: large enough to scan held up across a table. */
 const QR_SIDE = 240;
 
-function tell(line: string) {
-  toast({ line });
-}
+const tell = tellAs("recruitment-form: line");
 
 function fullUrl(path: string): string {
   return interestFormUrl(webAppOrigin(), path);
@@ -111,6 +108,7 @@ function LinkTools({
   return (
     <View style={styles.tools}>
       <CopyButton
+        track="recruitment-form: copy link"
         value={fullUrl(target.path)}
         label={`${WORDS.form.copyLink}: ${target.name}`}
         failed={WORDS.copyFailed}
@@ -170,7 +168,7 @@ function FormScreen() {
     body = (
       <View style={styles.stack}>
         {manage ? (
-          <Footnote>{WORDS.form.intro}</Footnote>
+          <GroupNote>{WORDS.form.intro}</GroupNote>
         ) : (
           <ReadOnlyLine why={WORDS.form.readOnlyWord} />
         )}
@@ -247,7 +245,7 @@ function FormScreen() {
               ))}
             </Group>
           )}
-          <Footnote>{WORDS.form.questionsHint}</Footnote>
+          <GroupNote>{WORDS.form.questionsHint}</GroupNote>
           {manage ? (
             <View style={styles.action}>
               <Button
@@ -301,9 +299,9 @@ function FormScreen() {
               ) : null}
             </Group>
           )}
-          <Footnote>
+          <GroupNote>
             {editor.codesFull ? WORDS.codesFull : WORDS.form.labelsHint}
-          </Footnote>
+          </GroupNote>
         </View>
         {manage ? (
           <Button
@@ -321,6 +319,7 @@ function FormScreen() {
     <Screen header={header}>
       {body}
       <Sheet
+        track="recruitment-form: qr name"
         open={qr !== null}
         onClose={() => setQr(null)}
         title={qr?.name ?? WORDS.form.defaultQr}
@@ -518,6 +517,7 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
                   </View>
                   {locked || question.options.length <= 1 ? null : (
                     <IconButton
+                      track="recruitment-form: remove option"
                       size="base"
                       symbol="close"
                       label={WORDS.removeOption(at + 1)}

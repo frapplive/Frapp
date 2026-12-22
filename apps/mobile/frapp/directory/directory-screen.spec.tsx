@@ -20,6 +20,12 @@ import {
  */
 const state = vi.hoisted(() => ({
   dir: {} as Record<string, unknown>,
+  /** What the screen last asked the list for. */
+  asked: null as {
+    list: string;
+    sort: string | null;
+    whole?: boolean;
+  } | null,
   myLink: null as { token: string } | null,
   give: vi.fn(),
   showRole: vi.fn(),
@@ -58,16 +64,17 @@ vi.mock("@/frapp/ui/toast", async () => ({
     "@/frapp/ui/toast",
   )),
   toast,
+  errorToast: (said: object) => toast({ ...said, tone: "error" }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,
   // The list shown is the one asked for, as the hook answers someone who
   // may see it.
-  useDirectory: (input: { list: string }) => ({
-    list: input.list,
-    ...state.dir,
-  }),
+  useDirectory: (input: { list: string; sort: string | null }) => {
+    state.asked = input;
+    return { list: input.list, ...state.dir };
+  },
   useMemberDisplayNames: () => ({
     avatarFor: () => null,
     avatarTintFor: () => null,
@@ -123,12 +130,13 @@ vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
   useRevokeInvite: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DIRECTORY_WORDS as WORDS, FrappClientProvider } from "@repo/hooks";
 import { directoryRowFacts } from "@repo/hooks/directory-views";
 import { DirectoryScreen } from "@/frapp/directory/directory-screen";
 import { FrappUi } from "@/frapp/ui/provider";
+import { keptList } from "@/test/kept-list";
 import { screenText, treeJson } from "@/test/screen-text";
 
 const row = directoryRowFixture;
@@ -220,6 +228,14 @@ afterEach(() => {
 });
 
 describe("the Directory on the phone", () => {
+  it("keeps where each of its lists was scrolled (#8669)", async () => {
+    await draw();
+    expect(keptList(tree!)).toBe("directory:actives");
+    state.dir = directory({ list: "alumni" });
+    await draw();
+    expect(keptList(tree!)).toBe("directory:alumni");
+  });
+
   it("lets a member who can't invite copy their own link (#6560), its own button when it's all there is", async () => {
     state.myLink = { token: "tok-mine" };
     await draw();
@@ -230,6 +246,8 @@ describe("the Directory on the phone", () => {
     expect(setStringAsync).toHaveBeenCalledWith(
       expect.stringMatching(/\/join\?token=tok-mine$/),
     );
+    // It stays on screen, so it answers itself (#8554).
+    expect(labels()).toContain("Copied");
   });
 
   it("shows Actives and Alumni with their counts, and Invited only to someone who can invite", async () => {
@@ -252,6 +270,40 @@ describe("the Directory on the phone", () => {
     await draw(<DirectoryScreen opensOn="invited" />);
     // Invited's list, not Actives' rows.
     expect(text()).not.toContain("Aaron Blake");
+  });
+
+  it("comes back to the list and the sort it was left on; a link's list wins (#8644)", async () => {
+    const reopen = async (screen?: React.ReactElement) => {
+      act(() => tree!.unmount());
+      await draw(screen);
+    };
+    await draw();
+    await press(WORDS.alumni);
+    expect(state.asked).toMatchObject({ list: "alumni", sort: null });
+    await press(new RegExp(`^${WORDS.sortBy}`));
+    await act(async () =>
+      tree!.root
+        .find((node) => typeof node.props.onPick === "function")
+        .props.onPick("office"),
+    );
+    await reopen();
+    expect(state.asked).toMatchObject({
+      list: "alumni",
+      sort: "office",
+      whole: false,
+    });
+    // Settings' "Order and classes" is the Actives' order, whatever was open.
+    vi.mocked(useLocalSearchParams).mockReturnValue({ sort: "order:asc" });
+    await reopen();
+    vi.mocked(useLocalSearchParams).mockReturnValue({});
+    // Whole: no search or filter left from before stands over it.
+    expect(state.asked).toMatchObject({
+      list: "actives",
+      sort: "order:asc",
+      whole: true,
+    });
+    await reopen(<DirectoryScreen opensOn="invited" />);
+    expect(state.asked).toMatchObject({ list: "invited", sort: null });
   });
 
   it("draws a row as a face, a name and one line, and waits for the roles before an office", async () => {
@@ -618,9 +670,11 @@ describe("the Directory's fraternal order on the phone", () => {
     await press("Edit order");
     await act(async () => sortable().props.onMove(2, 1));
     expect(drop).toHaveBeenCalledWith("u2", "c1", 0);
-    expect(toast).toHaveBeenCalledWith({
-      line: "Someone changed this order. Reload and try again.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Someone changed this order. Reload and try again.",
+      }),
+    );
   });
 
   it("moves a class by its heading's grip", async () => {

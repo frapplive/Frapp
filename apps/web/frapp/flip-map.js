@@ -1,6 +1,6 @@
 /**
- * Where each of the old web app's addresses goes since the flip (#6460;
- * `spec/ui/cutover.md` § The flip PR). Written as the flip map before the
+ * Where each of the old web app's addresses goes since the flip (#6460).
+ * Written as the flip map before the
  * flip (cutover 3H step 6, #7698), when it said where each page would go;
  * since the flip it is where they go: `next.config.js` turns it into the
  * app's redirects (`flipRedirects`), so the map is their one home.
@@ -161,7 +161,7 @@ export const WEB_FLIP_MAP = Object.freeze({
     },
   }),
   "/documents": HOME,
-  // The old hour grid opens its day in Schedule, and Google Calendar's
+  // The old hour grid opens Month with its day beside it, and Google Calendar's
   // sign-in return goes to Linked apps, which spends it (#7713).
   "/events": {
     kind: "home",

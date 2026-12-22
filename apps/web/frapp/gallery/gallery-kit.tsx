@@ -54,7 +54,7 @@ export const PEOPLE = [
   { name: "Maya Kim", meta: "Stewardship Chair · Spring 2025", tint: faceTint[3] },
 ] as const;
 
-/** The longest names a real chapter has (P5): 28 characters and more. */
+/** The longest names a real chapter has: 28 characters and more. */
 export const LONG_NAME = "Alexander Montgomery-Fitzgerald III";
 export const LONG_META =
   "Scholarship and Academic Affairs Chair · Risk Management Committee · Spring 2024";

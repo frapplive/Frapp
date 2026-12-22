@@ -1,13 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import {
-  houseBuildDuration,
-  layoutHouse,
-  type HouseGeometry,
-  type HouseInput,
-  type HouseState,
-} from "@repo/validation/house-layout";
+import { useEffect, useState } from "react";
 import { useSignedInDevices, useSignOutDevice } from "./signed-in-devices";
 import { currentUserIdOf, useCurrentUser } from "./use-user";
 import {
@@ -116,37 +109,4 @@ export function useSignedInCard(
       });
     },
   };
-}
-
-/**
- * Welcome back's house (Cutover 4.6, #6564), for both apps' screens: it
- * builds room by room, then settles on your room ringed (`arriving`), or on
- * the new faces ringed when back after a long time (`newFaces`). Reduce
- * Motion gets the end state at once. `geometry` is the app's house tokens and
- * `lead` the context fade before the rooms start, so the timing matches what
- * the app draws.
- */
-export function useWelcomeBackHouse(
-  input: HouseInput | null,
-  longAway: boolean,
-  reduced: boolean,
-  geometry: HouseGeometry & { stagger: number; flicker: number },
-  lead: number,
-): HouseState {
-  const last: HouseState = longAway ? "newFaces" : "arriving";
-  // The house whose rooms have all lit; a new house lights again.
-  const [lit, setLit] = useState<HouseInput | null>(null);
-  const span = useMemo(
-    () =>
-      input
-        ? lead + houseBuildDuration(layoutHouse(input, geometry), geometry)
-        : 0,
-    [input, geometry, lead],
-  );
-  useEffect(() => {
-    if (!input || reduced) return;
-    const timer = setTimeout(() => setLit(input), span);
-    return () => clearTimeout(timer);
-  }, [input, reduced, span]);
-  return reduced || (input !== null && lit === input) ? last : "building";
 }

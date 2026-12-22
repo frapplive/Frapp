@@ -21,14 +21,16 @@
 export const CI_CHECKS = [
   // Shared packages compile.
   "packages-build",
-  // ESLint + TypeScript (all workspaces) + `npm run check:ui-rules`;
+  // `npm run check:ui-rules`. ESLint and TypeScript are not here, whatever the
+  // name says: `clean-checkout-typecheck` runs both, once (#8636);
   // `npm run build -w apps/api` (`nest build`, as the API image runs it);
-  // landing, `apps/desktop`, `frapp-console`, plus `@repo/validation`,
-  // `@repo/color`, `@repo/formatting`, `@repo/org-archetypes`,
-  // `@repo/observability`, `@repo/chapter-theme`, `@repo/theme` and
-  // `@repo/api-sdk` unit tests; plus `npm run check:brand-assets` and
-  // `npm run check:edge-functions` (Deno fmt, lint, check and test over
-  // `supabase/functions/`).
+  // `npm run build -w apps/desktop` and `npm run build:staging -w apps/desktop`
+  // (Frapp and Frapp Staging shell builds); landing, `apps/desktop`,
+  // `frapp-console` (when `changes.console` matches), plus `@repo/validation`, `@repo/color`,
+  // `@repo/formatting`, `@repo/org-archetypes`, `@repo/observability`,
+  // `@repo/chapter-theme`, `@repo/theme` and `@repo/api-sdk` unit tests;
+  // plus `npm run check:brand-assets` and `npm run check:edge-functions`
+  // (Deno fmt, lint, check and test over `supabase/functions/`).
   "lint-and-typecheck",
   // `docker build -f apps/api/Dockerfile .` — the API image compile path.
   // Skipped on a PR whose every file is outside what it reads (`changes.api`, #7326).
@@ -44,7 +46,7 @@ export const CI_CHECKS = [
   // Migration filename + promotion/rollback doc validation.
   "migration-safety",
   // `check:expo-sdk-line` + mobile iOS production bundle (`expo export`, before
-  // any package build) + lint + typecheck + Vitest unit tests +
+  // any package build) + Vitest unit tests +
   // `check:mobile-native-version` + `check:mobile-native-declarations` +
   // `expo prebuild`. Skipped on a PR whose every file is outside what it reads
   // (`changes.mobile`).
@@ -72,6 +74,7 @@ export const CI_CHECKS = [
   // § Prerequisites, which also covers the `--dry-run` separator trap). The notes below that say "same
   // caveat as secret-scan" inherit this one.
   "secret-scan",
+  // ESLint + TypeScript over every workspace, the one job that runs them:
   // `npm ci && check-types && lint` with no prebuilt packages, so a regression
   // in turbo.json's `^build` dependency fails here. ROLLOUT: same caveat as
   // secret-scan.
@@ -113,7 +116,8 @@ export const CI_CHECKS = [
   // nothing, the API answers no 5xx, and a sent message is there for a
   // second, fresh browser. Those screens and no others: the lists are in
   // apps/web/tests/visual/app-walk.spec.ts (#8054). It counts nothing, so it
-  // has no baseline; `web-request-budget` holds the counts and stays advisory.
+  // has no baseline; the counts are `request-budget.spec.ts`'s, an advisory step
+  // on the same stack.
   // Path-gated on `changes.web` or `changes.api`. ROLLOUT: same caveat as
   // secret-scan.
   "web-app-walk",
@@ -139,9 +143,10 @@ export const CI_CHECKS = [
   // missed input merges green. ROLLOUT: same caveat as secret-scan.
   "pglite-migrations",
   // NOT here on purpose: `migration-lock-safety` (Squawk, advisory, PR/push only),
-  // `console-machine` (path-gated on `changes.console`, Ubuntu 24.04 machine
-  // script check, #6610), and `main-caches` (cache-warming on queue-tested
-  // `main` pushes only).
+  // `api-integration-tests` (advisory, path-gated on `changes.api`, until Paul
+  // promotes it, #1568), `console-machine` (path-gated on `changes.console`,
+  // Ubuntu 24.04 machine script check, #6610), and `main-caches` (cache-warming
+  // on queue-tested `main` pushes only).
 ];
 
 // Empty on purpose: no docs check is required, and a gate that only demands a
@@ -208,9 +213,8 @@ export const MERGE_QUEUE = {
   // A failing entry is dropped and the ones behind it rebuilt without it, so one
   // red PR never merges on the strength of a later entry's green.
   grouping_strategy: "ALLGREEN",
-  // Longer than the slowest required job's own timeout: `migration-replay` may
-  // wait 25 minutes for the snapshot inside its 50-minute timeout
-  // (migration-drift-gate.yml). A runner backlog longer than this still drops
-  // entries from the queue; they are re-queued by hand.
+  // Longer than the slowest required job's own timeout: `migration-replay`
+  // (migration-drift-gate.yml, 50 minutes). A runner backlog longer than this
+  // still drops entries from the queue; they are re-queued by hand.
   check_response_timeout_minutes: 60,
 };

@@ -1,11 +1,12 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { statusOf } from "@repo/api-sdk";
 import {
-  bidArrivedInput,
-  bidHouseInput,
+  bidArrivedCounts,
+  bidHouseCounts,
   inviteSharerName,
   useAcceptBid,
   useAcceptedBidHouse,
@@ -21,11 +22,15 @@ import { BID_WORDS, firstNameOf, maskRushEmail } from "@repo/validation";
 import { timing } from "@repo/theme/tokens";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { signOutCurrentSession } from "@/lib/auth/session";
-import { useNetwork } from "@/lib/providers/network-provider";
 import { HOME_PATH } from "../../routes";
 import { useConfirmDropUploads } from "../../shell/confirm-drop-uploads";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
+import {
+  actionFailure,
+  type ActionFailure,
+  useFailureToast,
+} from "../../ui/failure-toast";
 import { ErrorCard } from "../../ui/states";
 import { House } from "../house";
 import { JoinFrame, JoinHeading } from "../join/join-frame";
@@ -83,7 +88,7 @@ export function takeRememberedBidToken(): string | null {
  *   and the ways in, under the rush email it was sent to, masked.
  * - Signed in: "You have a bid, Leo.", the one-yes rule, Hold to accept and
  *   Say no. The hold is the yes: signing in never accepts by itself.
- * - Joined: your room lights with your face and a ring, "Welcome home,
+ * - Joined: your window lights with a ring, "Welcome home,
  *   Leo." and the class's count, then Your room, the door once, and the
  *   class's channel (`BidWelcome`).
  * - Signed in as another address: Wrong account, before the hold when the
@@ -107,7 +112,6 @@ export function BidFlow({ token }: { token: string | null }) {
   const declineBid = useDeclineBid();
   const selectChapter = useSelectChapter();
   const { confirmDrop, dialog: confirmDropDialog } = useConfirmDropUploads();
-  const { isOffline } = useNetwork();
 
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [joined, setJoined] = useState<BidAcceptResult | null>(null);
@@ -120,9 +124,12 @@ export function BidFlow({ token }: { token: string | null }) {
     false,
   );
   const [sayNoOpen, setSayNoOpen] = useState(false);
-  const [declineError, setDeclineError] = useState<string | null>(null);
+  const [declineFailed, setDeclineFailed] = useState<
+    (ActionFailure & { note: string | null }) | null
+  >(null);
   const [saidNo, setSaidNo] = useState(false);
-  const [acceptError, setAcceptError] = useState<string | null>(null);
+  // A yes is a hold, never a tap, so its toast offers no Try again.
+  const [acceptFailed, setAcceptFailed] = useState<string | null>(null);
   const [askedReopen, setAskedReopen] = useState(false);
   const [busy, setBusy] = useState(false);
   // One hold is one yes, whatever the button does meanwhile.
@@ -159,7 +166,7 @@ export function BidFlow({ token }: { token: string | null }) {
     if (!ref || accepting.current) return;
     accepting.current = true;
     setBusy(true);
-    setAcceptError(null);
+    setAcceptFailed(null);
     try {
       // Joining switches chapter, which ends this tab's bulk upload.
       if (!(await confirmDrop("switch"))) return;
@@ -185,7 +192,7 @@ export function BidFlow({ token }: { token: string | null }) {
       void preview.refetch();
       void mine.refetch();
     } catch (error) {
-      setAcceptError(isOffline ? BID_WORDS.offline : BID_WORDS.acceptFailed);
+      setAcceptFailed(failureLine(error, BID_WORDS.acceptFailed));
       if (statusOf(error) === 404) void preview.refetch();
     } finally {
       accepting.current = false;
@@ -195,7 +202,7 @@ export function BidFlow({ token }: { token: string | null }) {
 
   const sayNo = async (note: string | null) => {
     if (!ref) return;
-    setDeclineError(null);
+    setDeclineFailed(null);
     try {
       const result = await declineBid.mutateAsync({ ...ref, note });
       if (!result) throw new Error("No answer");
@@ -206,10 +213,20 @@ export function BidFlow({ token }: { token: string | null }) {
       }
       setSayNoOpen(false);
       setSaidNo(result.status === "declined");
-    } catch {
-      setDeclineError(isOffline ? BID_WORDS.offline : BID_WORDS.declineFailed);
+    } catch (error) {
+      setDeclineFailed({
+        ...actionFailure(error, failureLine(error, BID_WORDS.declineFailed)),
+        note,
+      });
     }
   };
+  useFailureToast(acceptFailed, { track: "bid-flow: accept failed" });
+  useFailureToast(declineFailed, {
+    track: "bid-flow: say no failed",
+    retry: () => {
+      if (declineFailed) void sayNo(declineFailed.note);
+    },
+  });
 
   const signOutForRush = useCallback(async () => {
     setBusy(true);
@@ -249,7 +266,7 @@ export function BidFlow({ token }: { token: string | null }) {
               line={BID_WORDS.goneLine}
             />
           }
-          house={(width) => <House state="outline" width={width} />}
+          house={(width) => <House state="empty" width={width} />}
           panel={null}
         />
       );
@@ -280,7 +297,7 @@ export function BidFlow({ token }: { token: string | null }) {
           heading={
             <JoinHeading gold eyebrow="Frapp" title={BID_WORDS.openBid} />
           }
-          house={(width) => <House state="outline" width={width} />}
+          house={(width) => <House state="empty" width={width} />}
           panel={
             <>
               <p className="fr:m-0 fr:text-center fr:text-meta fr:text-text-muted">
@@ -303,7 +320,7 @@ export function BidFlow({ token }: { token: string | null }) {
             line={BID_WORDS.noneLine(session.user?.email ?? null)}
           />
         }
-        house={(width) => <House state="outline" width={width} />}
+        house={(width) => <House state="empty" width={width} />}
         panel={
           <Button
             variant="main"
@@ -334,7 +351,7 @@ export function BidFlow({ token }: { token: string | null }) {
     | { id?: string; display_name?: string | null; avatar_url?: string | null }
     | undefined;
 
-  // ── Joined: your room lights, then the steps ──────────────────────────
+  // ── Joined: your window lights, then the steps ──────────────────────────
   if (joined) {
     if (welcome) {
       return (
@@ -360,17 +377,9 @@ export function BidFlow({ token }: { token: string | null }) {
         }
         house={(width) => (
           <House
-            input={bidArrivedInput(
-              bid,
-              {
-                name: user?.display_name ?? firstName,
-                photo: user?.avatar_url ?? null,
-                userId: user?.id ?? null,
-              },
-              joined,
-            )}
+            counts={bidArrivedCounts(bid, joined)}
             state="arriving"
-            chapter={{ name: chapter }}
+            chapter={{ name: chapter, accent: bid.chapter.accent_color }}
             width={width}
           />
         )}
@@ -389,27 +398,23 @@ export function BidFlow({ token }: { token: string | null }) {
   const status = saidNo ? "declined" : bid.status;
   const closed = status !== "open" && status !== "accepted";
   // An accepted bid's read carries no house: a member signed into the
-  // chapter sees their own, anyone else the outline.
+  // chapter sees their own, anyone else a dark house.
   const drawHouse = (width: number) => (
     <House
-      input={
-        status === "accepted" && acceptedHouse
+      counts={
+        status === "accepted"
           ? acceptedHouse
-          : bidHouseInput(bid, { mineOut: status === "open" })
+          : bidHouseCounts(bid, { mineOut: status === "open" })
       }
       state={closed ? "greyed" : "lit"}
-      chapter={{ name: chapter }}
+      chapter={{ name: chapter, accent: bid.chapter.accent_color }}
       width={width}
     />
   );
-  const line = (text: string, role?: "status" | "alert") => (
+  const line = (text: string, role?: "status") => (
     <p
       role={role}
-      className={
-        role === "alert"
-          ? "fr:m-0 fr:text-center fr:text-meta fr:text-bad"
-          : "fr:m-0 fr:text-center fr:text-meta fr:text-text-muted"
-      }
+      className="fr:m-0 fr:text-center fr:text-meta fr:text-text-muted"
     >
       {text}
     </p>
@@ -426,6 +431,7 @@ export function BidFlow({ token }: { token: string | null }) {
             .filter((each) => each.bid_id !== (bid as MyBid).bid_id)
             .map((each) => (
               <Button
+                track="bid-flow: chapter name"
                 key={each.bid_id}
                 size="small"
                 onClick={() => {
@@ -487,6 +493,7 @@ export function BidFlow({ token }: { token: string | null }) {
               line(BID_WORDS.askReopenHint(extenderFirst), "status")
             ) : (
               <Button
+                track="bid-flow: ask reopen"
                 variant="main"
                 className="fr:w-full"
                 onClick={() => setAskedReopen(true)}
@@ -517,6 +524,7 @@ export function BidFlow({ token }: { token: string | null }) {
           panel={
             signedIn ? (
               <Button
+                track="bid-flow: open chapter"
                 variant="main"
                 className="fr:w-full"
                 pending={busy}
@@ -632,13 +640,12 @@ export function BidFlow({ token }: { token: string | null }) {
           <>
             {line(BID_WORDS.oneYes)}
             <HoldToAccept onAccept={() => void accept()} pending={busy} />
-            {acceptError ? line(acceptError, "alert") : null}
             <Button
               variant="quiet"
               className="fr:w-full fr:border-transparent fr:bg-transparent"
               disabled={busy}
               onClick={() => {
-                setDeclineError(null);
+                setDeclineFailed(null);
                 setSayNoOpen(true);
               }}
             >
@@ -651,11 +658,13 @@ export function BidFlow({ token }: { token: string | null }) {
       />
       <SayNoDialog
         open={sayNoOpen}
-        onOpenChange={setSayNoOpen}
+        onOpenChange={(next) => {
+          setDeclineFailed(null);
+          setSayNoOpen(next);
+        }}
         chapter={chapter}
         extender={extenderFirst}
         pending={declineBid.isPending}
-        error={declineError}
         onSayNo={(note) => void sayNo(note)}
       />
       {confirmDropDialog}
@@ -669,7 +678,7 @@ export function BidHolding() {
     <JoinFrame
       label={BID_WORDS.openBid}
       heading={null}
-      house={(width) => <House state="outline" width={width} />}
+      house={(width) => <House state="empty" width={width} />}
       panel={null}
     />
   );
@@ -688,7 +697,7 @@ function BidProblem({
     <JoinFrame
       label={BID_WORDS.openBid}
       heading={null}
-      house={(width) => <House state="outline" width={width} />}
+      house={(width) => <House state="empty" width={width} />}
       panel={<ErrorCard error={error} retrying={retrying} onRetry={onRetry} />}
     />
   );

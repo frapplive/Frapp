@@ -62,6 +62,8 @@ const RAIL: ChatChannel[] = [
   channel("chan-3", "random"),
   channel("chan-4", "rush"),
   channel("chan-9", "exec"),
+  // Enough channels to push a scope past its tail limit.
+  ...otherChannels(FIRST_CHUNK_CHANNEL_LIMIT).map((id) => channel(id, id)),
 ];
 
 function rawRow(id: string, overrides: Partial<RawChatMessage> = {}) {
@@ -95,6 +97,12 @@ afterEach(() => {
   vi.useRealTimers();
   resetFirstChunkCacheForTests();
 });
+
+
+/** `count` channels no landing rule pins, written to push a scope past its limit. */
+function otherChannels(count: number): string[] {
+  return Array.from({ length: count }, (_, index) => `chan-other-${index}`);
+}
 
 describe("scope keying", () => {
   it("reads back what it wrote for the same member and chapter", async () => {
@@ -305,18 +313,18 @@ describe("bounds", () => {
   it(`keeps at most ${FIRST_CHUNK_CHANNEL_LIMIT} tails per scope, evicting the oldest`, async () => {
     await seedRail(ALICE);
     // `chan-1` is `#general` and therefore pinned, so the eviction victims come
-    // from the rest in write order.
-    for (const [index, id] of ["chan-2", "chan-3", "chan-4", "chan-9"].entries()) {
+    // from the rest in write order: one more than the limit, and the first
+    // written goes.
+    const written = ["chan-2", ...otherChannels(FIRST_CHUNK_CHANNEL_LIMIT)];
+    for (const [index, id] of written.entries()) {
       await writeChannelTail(ALICE, id, [confirmed("1")], AT + index);
     }
 
     const tails = (await readFirstChunk(ALICE)).tails;
     expect(tails).toHaveLength(FIRST_CHUNK_CHANNEL_LIMIT);
-    expect(tails.map((row) => row.channelId).sort()).toEqual([
-      "chan-3",
-      "chan-4",
-      "chan-9",
-    ]);
+    expect(tails.map((row) => row.channelId).sort()).toEqual(
+      written.slice(1).sort(),
+    );
   });
 
   it("never evicts the channel a cold load will land on", async () => {
@@ -330,7 +338,7 @@ describe("bounds", () => {
     */
     await seedRail(ALICE);
     await writeChannelTail(ALICE, "chan-1", [confirmed("1")], AT);
-    for (const [index, id] of ["chan-2", "chan-3", "chan-4"].entries()) {
+    for (const [index, id] of otherChannels(FIRST_CHUNK_CHANNEL_LIMIT).entries()) {
       await writeChannelTail(ALICE, id, [confirmed("2")], AT + 100 + index);
     }
 
@@ -353,7 +361,10 @@ describe("bounds", () => {
       await seedRail(ALICE);
       await writeViewerId(ALICE, "user-alice", AT);
       await writeChannelTail(ALICE, "chan-2", [confirmed("1")], AT);
-      for (const [index, id] of ["chan-1", "chan-3", "chan-4"].entries()) {
+      for (const [index, id] of [
+        "chan-1",
+        ...otherChannels(FIRST_CHUNK_CHANNEL_LIMIT),
+      ].entries()) {
         await writeChannelTail(ALICE, id, [confirmed("2")], AT + 100 + index);
       }
 
@@ -389,7 +400,7 @@ describe("bounds", () => {
       await writeViewerId(ALICE, "user-alice", AT);
       await writeChannelTail(ALICE, "dm-1", [confirmed("1")], AT);
       await writeChannelTail(ALICE, "chan-1", [confirmed("1")], AT + 1);
-      for (const [index, id] of ["chan-2", "chan-3", "chan-4"].entries()) {
+      for (const [index, id] of otherChannels(FIRST_CHUNK_CHANNEL_LIMIT).entries()) {
         await writeChannelTail(ALICE, id, [confirmed("2")], AT + 100 + index);
       }
 
@@ -549,8 +560,8 @@ describe("what is written", () => {
   query rather than a stand-in that keys the way its author believed.
 
   What makes this row worth its own block is that getting it wrong is not a cold
-  load. `users.id` decides whose a row reads as (§11's "You" author line in
-  `components.md`), so a viewer id served under the wrong scope is the #2243 mis-ID again
+  load. `users.id` decides whose a row reads as (the "You" author
+  line), so a viewer id served under the wrong scope is the #2243 mis-ID again
   with a cache behind it instead of a race — a member's own history painted as
   somebody else's, or worse, another member's id painted as theirs.
 */

@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import { Keyboard, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import { type SheetCloseHow, SheetRecord } from "@repo/hooks/sheet-record";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { color, lifted, motion, radius, size, space, text } from "../theme";
 import { Layer } from "./layer";
@@ -9,7 +10,7 @@ type DialogProps = {
   open: boolean;
   /** The question: "Discard your changes?". */
   title: string;
-  /** One muted line that says something the title doesn't (P1.5). */
+  /** One muted line that says something the title doesn't. */
   line?: string;
   /** The answers: base (36) buttons, the safe one first, at the trailing edge. */
   actions: ReactNode;
@@ -22,6 +23,11 @@ type DialogProps = {
   onClose: () => void;
   /** A short body under the line: one field, one choice. */
   children?: ReactNode;
+  /**
+   * The name it is recorded under when it opens and closes (#8313), when
+   * its title is built at runtime. Fixed wording needs none.
+   */
+  track?: string;
 };
 
 /**
@@ -36,10 +42,12 @@ export function Dialog({
   actions,
   onClose,
   children,
+  track,
 }: DialogProps) {
   // Whether a field in the box has had the keyboard up while it is open:
   // then the box holds typing, and a tap outside must not throw it away.
   const typed = useRef(false);
+  const closeHowRef = useRef<SheetCloseHow>("app");
   useEffect(() => {
     if (!open) return;
     typed.current = false;
@@ -55,10 +63,18 @@ export function Dialog({
   // closes, its safe answer.
   const outside = () => {
     if (Keyboard.isVisible()) Keyboard.dismiss();
-    else if (!typed.current) onClose();
+    else if (!typed.current) {
+      closeHowRef.current = "outside";
+      onClose();
+    }
+  };
+  const back = () => {
+    closeHowRef.current = "back";
+    onClose();
   };
   return (
-    <Layer onBack={onClose} onOutside={outside}>
+    <Layer onBack={back} onOutside={outside}>
+      <SheetRecord name={track ?? title} closeHowRef={closeHowRef} />
       {/* The box is centred in what the keyboard leaves, in flow, so the
         avoiding area's padding lifts it and Save is never under the keys. */}
       <KeyboardAvoidingArea style={styles.centre} pointerEvents="box-none">

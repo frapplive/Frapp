@@ -466,6 +466,20 @@ describe('MeetingRecordingService', () => {
       expect(meetings.notifyRecordingUploaded).toHaveBeenCalledTimes(1);
     });
 
+    it('leaves the notice to the sweep while the link can still be undone', async () => {
+      const linkedNow = {
+        ...meeting({ event_id: 'evt-linked' }),
+        event_linked_at: new Date().toISOString(),
+      };
+      const harness = setup({ meeting: linkedNow });
+      const { service, meetings } = harness;
+      service.onModuleInit();
+      await transcribing(harness);
+      expect(meetings.notifyRecordingUploaded).not.toHaveBeenCalled();
+      await meetings.link(linkedNow);
+      expect(meetings.notifyRecordingUploaded).toHaveBeenCalledTimes(1);
+    });
+
     it('refuses when the file never reached storage', async () => {
       const { service, runs } = setup();
       const state = await service.start(CHAPTER, MEETING, SECRETARY, FILE);

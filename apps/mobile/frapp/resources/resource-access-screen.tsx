@@ -35,6 +35,7 @@ import {
 import { color, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
+import { useFailureToast } from "../ui/failure-toast";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
@@ -56,7 +57,11 @@ function Frame({
   children: ReactNode;
 }) {
   return (
-    <Screen header={<Header lead="close" title={title} onLead={onClose} action={action} />}>
+    <Screen
+      header={
+        <Header lead="close" title={title} onLead={onClose} action={action} />
+      }
+    >
       <View style={styles.form}>{children}</View>
     </Screen>
   );
@@ -153,7 +158,8 @@ function FolderAccess({
       </Frame>
     );
   }
-  if (!options.data) return <Loading title={ACCESS_WORDS.title} onClose={onClose} />;
+  if (!options.data)
+    return <Loading title={ACCESS_WORDS.title} onClose={onClose} />;
   return (
     <FolderAccessForm
       key={folder.id}
@@ -193,11 +199,15 @@ function FolderAccessForm({
     save,
     reread: () => folders.refetch(),
     onSaved: (line) => {
-      toast({ line });
+      toast({ line, track: "resource-access-screen: line" });
       onClose();
     },
   });
-  const { state, covers, failure } = form;
+  const { state, covers } = form;
+  useFailureToast(form.failure, {
+    track: "resource-access: folder save failed",
+    retry: form.submit,
+  });
   // Who Everyone else covers, and how many can open it, as the rows stand
   // now (#7891): both change as a row's level does.
   const counts = folderAudienceCounts(state, options);
@@ -224,7 +234,9 @@ function FolderAccessForm({
                   <Picker
                     label={row.name}
                     value={shownLevel(row, state.everyoneElse)}
-                    options={accessLevelOptions(rowLevels(row, state.everyoneElse))}
+                    options={accessLevelOptions(
+                      rowLevels(row, state.everyoneElse),
+                    )}
                     onChange={(level) => form.setRow(row.entry, level)}
                   />
                 )
@@ -254,11 +266,6 @@ function FolderAccessForm({
         <Text style={styles.heading} accessibilityRole="header">
           {ACCESS_WORDS.title}
         </Text>
-        {failure ? (
-          <Text accessibilityRole="alert" style={styles.failure}>
-            {failure}
-          </Text>
-        ) : null}
       </View>
       <Group>
         <Row
@@ -283,6 +290,7 @@ function FolderAccessForm({
             title={ACCESS_WORDS.coversInside(inside)}
             trailing={
               <Switch
+                track="resource-access-screen: covers inside"
                 checked={covers}
                 onCheckedChange={form.setCovers}
                 label={ACCESS_WORDS.coversInside(inside)}
@@ -355,11 +363,15 @@ function FileAccessForm({
     locked,
     save: useSetDocumentAccess(),
     onSaved: (line) => {
-      toast({ line });
+      toast({ line, track: "resource-access-screen: line" });
       onClose();
     },
   });
-  const { mode, failure } = form;
+  const { mode } = form;
+  useFailureToast(form.failure, {
+    track: "resource-access: file save failed",
+    retry: form.submit,
+  });
 
   return (
     <Frame
@@ -380,16 +392,23 @@ function FileAccessForm({
         <Text style={styles.heading} accessibilityRole="header">
           {ACCESS_WORDS.fileTitle}
         </Text>
-        {failure ? (
-          <Text accessibilityRole="alert" style={styles.failure}>
-            {failure}
-          </Text>
-        ) : null}
       </View>
-      <RadioGroup label={ACCESS_WORDS.fileTitle} value={mode} onChange={form.setMode}>
-        <RadioRow value="folder" title={ACCESS_WORDS.sameAsFolder} meta={ACCESS_WORDS.sameAsFolderLine} />
+      <RadioGroup
+        label={ACCESS_WORDS.fileTitle}
+        value={mode}
+        onChange={form.setMode}
+      >
+        <RadioRow
+          value="folder"
+          title={ACCESS_WORDS.sameAsFolder}
+          meta={ACCESS_WORDS.sameAsFolderLine}
+        />
         {canLimit ? (
-          <RadioRow value="only" title={ACCESS_WORDS.onlyThese} meta={ACCESS_WORDS.onlyTheseLine} />
+          <RadioRow
+            value="only"
+            title={ACCESS_WORDS.onlyThese}
+            meta={ACCESS_WORDS.onlyTheseLine}
+          />
         ) : null}
       </RadioGroup>
       {!canLimit ? (
@@ -400,6 +419,7 @@ function FileAccessForm({
         <View style={styles.checks}>
           {options.map((option) => (
             <Checkbox
+              track="resource-access-screen: option name"
               key={option.entry}
               checked={form.isPicked(option.entry)}
               disabled={form.isFixed(option.entry)}
@@ -421,6 +441,5 @@ const styles = StyleSheet.create({
   checks: { paddingHorizontal: size.screenInset, gap: space[3] },
   heading: { ...text("heading"), color: color.text },
   fixed: { ...text("label"), color: color.textMuted },
-  failure: { ...text("meta"), color: color.bad },
   total: { ...text("label", "semibold"), color: color.textMuted },
 });

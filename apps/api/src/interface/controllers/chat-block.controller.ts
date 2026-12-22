@@ -24,6 +24,7 @@ import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { SubscriptionExempt } from '../decorators/subscription.decorator';
+import { VerifySessionLocally } from '../decorators/session-check.decorator';
 import {
   CurrentChapterId,
   CurrentUser,
@@ -39,7 +40,7 @@ import {
  * Per-chapter member blocking (#2257) — App Store Guideline 1.2. Contract:
  * `spec/behavior/chat/README.md` § Report and block.
  *
- * **A controller of its own** for the `ChatBookmarkController` reason: a
+ * **A controller of its own**: a
  * root-level literal route on `@Controller('channels')` has to be declared
  * above `@Get(':id')` or be swallowed by it (#990).
  *
@@ -85,6 +86,7 @@ export class ChatBlockController {
    * unavailable and hold unmaskable messages rather than render them.
    */
   @Get()
+  @VerifySessionLocally()
   @ApiOperation({
     summary: "List the caller's blocked members in this chapter",
   })

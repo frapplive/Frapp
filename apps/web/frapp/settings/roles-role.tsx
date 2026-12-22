@@ -74,7 +74,7 @@ import { SectionHeader } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs, toast } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
 import { RowValue } from "./notifications-page";
 import {
@@ -92,7 +92,7 @@ import { SavedField, savedOrSaid } from "./saved-field";
 /**
  * A role, opened (R15Settings "A role, opened"; `?view=role&item=<id>`):
  * its name, then Tier, Color, Members and Can be @mentioned, each saved the
- * moment it changes (rulebook § 9), then the channels it sees (#5764),
+ * moment it changes, then the channels it sees (#5764),
  * then its permissions. A role in a tier
  * lists each permission with what it ends up with, On or Off, and a menu of
  * three answers: the same as the tier, On, Off (Discord's per-role override:
@@ -179,10 +179,7 @@ function RoleBody({
         disabled={isOffline || everyone}
         locked={lockedReason}
         onSave={(name) =>
-          savedOrSaid(
-            () => view.rename(name),
-            view.renameFailed,
-          )
+          savedOrSaid(() => view.rename(name), view.renameFailed)
         }
       />
       <Group>
@@ -246,6 +243,7 @@ function RoleBody({
           title={view.mentionWords}
           trailing={
             <Switch
+              track="roles-role: mention words"
               label={view.mentionWords}
               checked={role.mentionable}
               disabled={isOffline || view.saving}
@@ -359,7 +357,11 @@ function HolderRows({
         roles: chapterRoles,
       })
       .then(
-        () => toast({ line: ROLE_HOLDER_WORDS.removed(name, role.name) }),
+        () =>
+          toast({
+            line: ROLE_HOLDER_WORDS.removed(name, role.name),
+            track: "roles-role: removed",
+          }),
         (error: unknown) => failed(MEMBER_ROLES_WORDS.failed, error),
       )
       .finally(() =>
@@ -421,7 +423,7 @@ function RoleChannels({
   const channels = useRoleChannels(role, {
     permissions,
     isOffline,
-    tell: (line) => toast({ line }),
+    tell: tellAs("roles-role: line"),
     failed,
     wildcard,
     lockedReason,

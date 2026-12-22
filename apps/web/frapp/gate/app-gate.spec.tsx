@@ -98,6 +98,9 @@ vi.mock("./choose-chapter-page", () => ({
   ),
 }));
 
+vi.mock("../shell/app-frame", () => ({
+  AppFrame: () => <p>the empty frame</p>,
+}));
 vi.mock("../onboarding/welcome-back/use-welcome-back-gate", () => ({
   useWelcomeBackGate: (createdAt: unknown) => {
     state.createdAt.push(createdAt);
@@ -135,6 +138,7 @@ const drawGate = () =>
     </AppGate>,
   );
 const pageShows = () => screen.queryByText(PAGE) !== null;
+const frameShows = () => screen.queryByText("the empty frame") !== null;
 
 /**
  * The acceptance line this gate exists for (#6447): an account that hasn't
@@ -163,11 +167,11 @@ describe("AppGate", () => {
     ["the chapters read", () => (state.chapters = read(undefined))],
     ["the Terms read", () => (state.legal = read(undefined))],
     ["the permissions read", () => (state.permissions = read(undefined))],
-  ])("draws nothing while %s has not answered", (_name, hold) => {
+  ])("draws only the empty frame while %s has not answered", (_name, hold) => {
     hold();
-    const view = drawGate();
+    drawGate();
     expect(pageShows()).toBe(false);
-    expect(view.container.textContent).toBe("");
+    expect(frameShows()).toBe(true);
     expect(replace).not.toHaveBeenCalled();
   });
 
@@ -205,12 +209,12 @@ describe("AppGate", () => {
     expect(pageShows()).toBe(true);
   });
 
-  it("sends a member who never finished joining to the welcome", () => {
+  it("sends a member who never finished joining to the welcome, with nothing of the app on screen", () => {
     state.chapters = read([
       { chapter_id: "c1", has_completed_onboarding: false },
     ]);
-    drawGate();
-    expect(pageShows()).toBe(false);
+    const view = drawGate();
+    expect(view.container.textContent).toBe("");
     expect(replace).toHaveBeenCalledWith("/welcome");
   });
 
@@ -221,9 +225,11 @@ describe("AppGate", () => {
     expect(replace).toHaveBeenCalledWith("/welcome?only=name");
   });
 
-  it("draws nothing until the account read answers, and lets a failed one through (#8209)", () => {
+  it("holds until the account read answers, and lets a failed one through (#8209)", () => {
     state.me = read(undefined);
-    expect(drawGate().container.textContent).toBe("");
+    drawGate();
+    expect(pageShows()).toBe(false);
+    expect(frameShows()).toBe(true);
     state.me = read(undefined, true);
     drawGate();
     expect(pageShows()).toBe(true);
@@ -287,8 +293,9 @@ describe("AppGate", () => {
       member,
       { chapter_id: "c2", has_completed_onboarding: true },
     ]);
-    const view = drawGate();
-    expect(view.container.textContent).toBe("");
+    drawGate();
+    expect(screen.queryByText(/choose among/)).toBeNull();
+    expect(frameShows()).toBe(true);
   });
 
   it("says a read failed, and offers to try again, when there is nothing to go on", () => {
@@ -338,8 +345,9 @@ describe("AppGate", () => {
 
   it("holds while Welcome back is still being decided (#6564)", () => {
     state.welcomeBack = "deciding";
-    const view = drawGate();
-    expect(view.container.textContent).toBe("");
+    drawGate();
+    expect(pageShows()).toBe(false);
+    expect(frameShows()).toBe(true);
   });
 
   it("asks Welcome back about the chapter being opened (#6564)", () => {

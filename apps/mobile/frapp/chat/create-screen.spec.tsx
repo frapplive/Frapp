@@ -52,6 +52,31 @@ vi.mock("@/frapp/face-paint", () => ({
 vi.mock("@repo/hooks/use-who-directory", () => ({
   useWhoDirectory: () => ({ followers: [] }),
 }));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useViewerUserId: () => "u1",
+}));
+// `use-frapp-client` is a .tsx module the package's `./*` export doesn't map.
+vi.mock(
+  "../../../../packages/hooks/src/use-frapp-client",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("../../../../packages/hooks/src/use-frapp-client")
+    >()),
+    useActiveChapterId: () => "ch1",
+  }),
+);
+vi.mock("@repo/hooks/use-now", () => ({
+  useNow: () => Date.now(),
+}));
+vi.mock("@repo/hooks/use-event-types", () => ({
+  useEventTypes: () => ({ data: [] }),
+}));
+vi.mock("@repo/hooks/use-events", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-events")>()),
+  useCreateEvent: () => ({ mutateAsync: state.createEvent }),
+  useUpdateEvent: () => ({ mutateAsync: vi.fn() }),
+}));
 vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
   useViewerUserId: () => "u1",
@@ -150,6 +175,8 @@ vi.mock("@/frapp/ui/toast", async () => ({
   ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
     "@/frapp/ui/toast",
   )),
+  errorToast: (message: { line: string; lasting?: boolean }) =>
+    state.toasts.push(message),
   toast: (message: { line: string; lasting?: boolean }) =>
     state.toasts.push(message),
 }));
@@ -669,7 +696,9 @@ describe("the plus's Task on the phone", () => {
       title: "Book the venue",
       assignee_ids: ["u2", "u1"],
     });
-    expect(state.toasts).toEqual([{ line: TASK_FORM_LABELS.givenNoCard(2) }]);
+    expect(state.toasts).toEqual([
+      expect.objectContaining({ line: TASK_FORM_LABELS.givenNoCard(2) }),
+    ]);
   });
 
   it("waits offline: Reconnect first", async () => {

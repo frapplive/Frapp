@@ -3,11 +3,43 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
+const askPick = vi.hoisted(() => ({ landed: 0 }));
+vi.mock("./ask-photos", () => ({
+  useAskPhotoPick: () => ({
+    pick: async () => null,
+    pending: false,
+    landed: askPick.landed,
+  }),
+}));
 
-import { ASK_COPY } from "@repo/validation";
+import { ASK_ATTACH_COPY, ASK_COPY } from "@repo/validation";
 import { color, radius, sendCorner, size, text } from "../theme";
 import { FrappUi } from "../ui/provider";
+import type { AskAttachments } from "./ask-attach";
 import { AskField } from "./ask-field";
+
+/** A field with nothing attached. */
+const NO_ATTACHMENTS: AskAttachments = {
+  chips: [],
+  full: false,
+  has: () => false,
+  add: () => undefined,
+  remove: () => undefined,
+  sent: () => undefined,
+  photos: {
+    chips: [],
+    full: false,
+    room: 4,
+    failure: null,
+    retryFailed: () => undefined,
+    unmet: null,
+    add: () => null,
+    retry: () => undefined,
+    remove: () => undefined,
+    ready: () => [],
+    sent: () => undefined,
+  },
+};
 
 let tree: ReactTestRenderer | undefined;
 afterEach(() => {
@@ -37,6 +69,8 @@ describe("Ask's field on the phone", () => {
             onSend={() => undefined}
             unmet={null}
             tall={false}
+            attach={NO_ATTACHMENTS}
+            attachKinds={[]}
           />
         </FrappUi>,
       );
@@ -67,6 +101,8 @@ describe("Ask's field on the phone", () => {
               onSend={() => undefined}
               unmet={null}
               tall={tall}
+              attach={NO_ATTACHMENTS}
+              attachKinds={[]}
             />
           </FrappUi>,
         );
@@ -99,6 +135,8 @@ describe("Ask's field on the phone", () => {
               onSend={() => undefined}
               unmet={null}
               tall={tall}
+              attach={NO_ATTACHMENTS}
+              attachKinds={[]}
             />
           </FrappUi>,
         );
@@ -128,4 +166,94 @@ describe("Ask's field on the phone", () => {
       expect(drawn.indexOf(box[0]!)).toBeLessThan(drawn.indexOf(lines[0]!));
     },
   );
+});
+
+// Paul, 2026-12-19: "let user send images" (#8327).
+describe("Ask's field with photos on the phone", () => {
+  const field = (photos: Partial<typeof NO_ATTACHMENTS.photos>) =>
+    act(() => {
+      tree = create(
+        <FrappUi>
+          <AskField
+            field={createRef()}
+            value="What is this flyer?"
+            onChange={() => undefined}
+            onSend={() => undefined}
+            unmet={null}
+            tall
+            attach={{
+              ...NO_ATTACHMENTS,
+              photos: { ...NO_ATTACHMENTS.photos, ...photos },
+            }}
+            attachKinds={[]}
+          />
+        </FrappUi>,
+      );
+    });
+  const send = () =>
+    tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityLabel === ASK_COPY.send,
+    )[0]!;
+
+  it("draws a photo going up over the words, and Send waits for it", () => {
+    field({
+      chips: [
+        { key: "p1", url: "file:one", status: "uploading", storagePath: null },
+      ],
+      unmet: ASK_ATTACH_COPY.photoUploading,
+    });
+    expect(tree!.root.findAllByProps({ testID: "composer-upload-going" })).not
+      .toHaveLength(0);
+    expect(send().props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
+  it("brings the keyboard up when a pick's photos land on the field (#8354)", () => {
+    const focus = vi.fn();
+    askPick.landed = 0;
+    const ui = () => (
+      <FrappUi>
+        <AskField
+          field={createRef()}
+          value=""
+          onChange={() => undefined}
+          onSend={() => undefined}
+          unmet={null}
+          tall
+          attach={NO_ATTACHMENTS}
+          attachKinds={[]}
+        />
+      </FrappUi>
+    );
+    act(() => {
+      tree = create(ui(), { createNodeMock: () => ({ focus }) });
+    });
+    expect(focus).not.toHaveBeenCalled();
+    askPick.landed = 1;
+    act(() => {
+      tree!.update(ui());
+    });
+    expect(focus).toHaveBeenCalledOnce();
+    askPick.landed = 0;
+  });
+
+  it("tries a photo that didn't go up again on a tap", () => {
+    const retry = vi.fn();
+    field({
+      chips: [
+        { key: "p1", url: "file:one", status: "failed", storagePath: null },
+      ],
+      unmet: ASK_ATTACH_COPY.photoNotUp,
+      retry,
+    });
+    const tile = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityRole === "button" &&
+        node.props.accessibilityHint === ASK_ATTACH_COPY.photoFailed,
+    )[0]!;
+    act(() => tile.props.onClick?.() ?? tile.props.onPress?.());
+    expect(retry).toHaveBeenCalledWith("p1");
+  });
 });

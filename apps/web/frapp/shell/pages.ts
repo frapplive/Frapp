@@ -15,7 +15,7 @@ import {
  * It is the one table the sidebar, the placeholders and the two route walks
  * read (`components/layout/every-page-has-a-way-back.spec.ts`), so a page
  * can't join the new tree without saying where it is in the app and how a
- * member gets back from it (rulebook § 8).
+ * member gets back from it.
  *
  * A page keeps today's address until the flip decides otherwise
  * (`spec/ui/cutover.md`), so Calendar is at `/events`, Resources at
@@ -97,11 +97,12 @@ export const PAGE_PATHS = {
   whatsNew: "/whats-new",
   /**
    * A council's Chapters, its home (3H step 3, #7695), at today's address.
-   * Not one of the shared places: the phone has no council home (Paul,
-   * 2026-12-11), so the sidebar draws its row for a council itself
-   * (`hasCouncilChapters`).
+   * Not one of the shared places: the sidebar draws its row for a council
+   * itself (`hasCouncilChapters`), as the phone's council page does (#8307).
    */
   chapters: "/chapters",
+  /** The officer setup checklist (#6563), opened from its row in the sidebar. */
+  setup: "/setup",
 } as const;
 
 /**
@@ -220,6 +221,7 @@ export const SHELL_PAGES: readonly ShellPage[] = [
     row: null,
     closes: true,
   },
+  { path: PAGE_PATHS.setup, title: SHELL_WORDS.setup, row: null, closes: true },
 ];
 
 /**

@@ -37,6 +37,7 @@ import {
 import { ActService } from '../../src/application/services/act/act.service';
 import { ChatHintService } from '../../src/application/services/act/chat-hint.service';
 import { scriptedChatHint } from '../../src/infrastructure/ai/scripted-chat-hint';
+import type { ChannelType } from '../../src/domain/entities/chat.entity';
 import {
   ScriptedLanguageModel,
   type ScriptedReply,
@@ -132,6 +133,7 @@ function build(
     events?: FixtureEvent[];
     content?: string;
     senderId?: string;
+    channelType?: ChannelType;
     sentAt?: string;
     consent?: boolean;
     reader?: Reader;
@@ -196,6 +198,10 @@ function build(
       }
       return message;
     }),
+    assertChannelAccess: jest.fn(async () => ({
+      id: 'channel-1',
+      type: options.channelType ?? 'PUBLIC',
+    })),
   };
   const stored: {
     id: string;
@@ -391,6 +397,16 @@ describe('chat hints', () => {
       expect(await hint()).toEqual({ status: 'none' });
       expect(requests).toHaveLength(0);
     });
+
+    it.each(['DM', 'GROUP_DM'] as const)(
+      'never reads a %s message (#8576)',
+      async (channelType) => {
+        const { hint, requests } = build({ channelType });
+
+        expect(await hint()).toEqual({ status: 'none' });
+        expect(requests).toHaveLength(0);
+      },
+    );
 
     it('reads no message sent more than a few minutes ago', async () => {
       const { hint, requests } = build({
@@ -1103,6 +1119,88 @@ describe('chat hints', () => {
       expect(result.suggestion.payload).toMatchObject({
         audience: 'someone',
         assignee_ids: [JORDAN, MALLORY],
+      });
+    });
+
+    it('"@Cabinet can someone grab cups" with no day makes no hint', async () => {
+      const { hint, requests, stored } = build({
+        permissions: TASKER,
+        content: '@Cabinet can someone grab cups',
+        message: { mentions: [JORDAN, MALLORY] },
+      });
+
+      expect(await hint()).toEqual({ status: 'none' });
+      expect(stored).toHaveLength(0);
+      expect(requests).toHaveLength(1);
+    });
+
+    it('"@Jordan @Mallory can someone book the bus" with no day makes no hint', async () => {
+      const { hint, stored } = build({
+        permissions: TASKER,
+        content: '@Jordan @Mallory can someone book the bus',
+        message: { mentions: [JORDAN, MALLORY] },
+      });
+
+      expect(await hint()).toEqual({ status: 'none' });
+      expect(stored).toHaveLength(0);
+    });
+
+    it('"@Cabinet can someone grab cups by 9pm" uses the request day for a time-only due date', async () => {
+      const reader: Reader = (request) => {
+        const plan = { ...readingOf(request), date: null, start_time: '21:00' };
+        return { text: JSON.stringify(plan), object: plan };
+      };
+      const { hint } = build({
+        permissions: TASKER,
+        content: '@Cabinet can someone grab cups by 9pm',
+        reader,
+        message: { mentions: [JORDAN, MALLORY] },
+      });
+
+      const result = await hint();
+
+      expect(result.status).toBe('proposed');
+      if (result.status !== 'proposed') return;
+      expect(result.suggestion.payload).toMatchObject({
+        audience: 'someone',
+        audience_role_id: CABINET,
+        due_date: '2026-11-30',
+        due_at: '2026-12-01T02:00:00.000Z',
+      });
+    });
+
+    it('"@Jordan can you book the bus" with no day is still proposed for Jordan', async () => {
+      const { hint } = build({
+        permissions: TASKER,
+        content: '@Jordan can you book the bus',
+        message: { mentions: [JORDAN] },
+      });
+
+      const result = await hint();
+
+      expect(result.status).toBe('proposed');
+      if (result.status !== 'proposed') return;
+      expect(result.suggestion.payload).toMatchObject({
+        assignee_id: JORDAN,
+        due_date: null,
+      });
+    });
+
+    it('"can someone grab cups" with no mention and no day still leaves Who? to pick', async () => {
+      const { hint } = build({
+        permissions: TASKER,
+        content: 'can someone grab cups',
+      });
+
+      const result = await hint();
+
+      expect(result.status).toBe('proposed');
+      if (result.status !== 'proposed') return;
+      expect(result.suggestion.payload).toMatchObject({
+        assignee_id: null,
+        assignee_ids: null,
+        audience_role_id: null,
+        due_date: null,
       });
     });
 

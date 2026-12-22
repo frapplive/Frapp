@@ -1,4 +1,3 @@
-import { isRetryableFailure, statusOf } from "@repo/api-sdk";
 import { formatEndsLabel } from "@repo/formatting";
 import {
   CHAT_CARD_WORDS,
@@ -21,6 +20,7 @@ import {
 } from "./dispatch";
 import { postPoll } from "./dispatch";
 import type { ChatActionContext } from "./chat-client";
+import { canSendAgain, type ActionFailure } from "./failed-send-notice";
 import type { PollPayload } from "./polls";
 import {
   closesAtFor,
@@ -31,8 +31,7 @@ import type { OutgoingGif } from "./types";
 import { PLUS_MENU_RECONNECT } from "./plus-menu";
 
 /**
- * One card waiting inside the composer's box until Send (#8187,
- * `spec/behavior/chat/README.md`, "A card waits in the box until Send"): a poll, task,
+ * One card waiting inside the composer's box until Send (#8187): a poll, task,
  * event or GIF the plus made, created only when Send goes, or an existing
  * task, event or document sent here from its own menu. One per message:
  * while one waits the plus adds nothing else, and the words go with it as
@@ -251,6 +250,26 @@ export function gifComposerCard(gif: OutgoingGif): ComposerCard {
   };
 }
 
+/**
+ * How big a waiting GIF is drawn: the whole picture at its own shape, as big
+ * as the height and width allow, so nothing is cut and no blank is left
+ * beside it. Only a sliver (past the least on one side) is cut to fit, never
+ * squeezed. The sizes are the composer anatomy's.
+ */
+export function waitingGifSize(
+  picture: { width: number; height: number },
+  fit: { height: number; width: number; least: number },
+): { width: number; height: number } {
+  // A provider that sent no size: square.
+  const sized = picture.width > 0 && picture.height > 0;
+  const width = sized ? picture.width : 1;
+  const height = sized ? picture.height : 1;
+  const scale = Math.min(fit.height / height, fit.width / width);
+  const side = (length: number) =>
+    Math.max(fit.least, Math.round(length * scale));
+  return { width: side(width), height: side(height) };
+}
+
 /** An existing task, sent here from its own menu. */
 export function sharedTaskComposerCard(
   taskId: string,
@@ -386,33 +405,22 @@ export function composerCardOfflineHold(card: ComposerCard): string | null {
     : PLUS_MENU_RECONNECT;
 }
 
-/** The line over the box when a card's Send failed, and what it offers. */
-export interface ComposerCardFailure {
-  /** "Couldn't send", with the reason the write gave when it gave one. */
-  line: string;
-  /**
-   * Whether sending it again as it is could go through: a lost answer, a
-   * busy server, a throttle. A refusal (a 4xx the API meant, #8279) will be refused
-   * again, so the box offers Remove there, never a Retry that can't work.
-   */
-  retry: boolean;
-}
-
 /**
  * Why a card's Send failed (#8187), from the error the host's send threw:
  * its message is the reason, its `cause` the API's answer
  * ({@link composerCardSendError}).
  */
-export function composerCardFailure(error: unknown): ComposerCardFailure {
+export function composerCardFailure(error: unknown): ActionFailure {
   const reason =
     error instanceof Error ? error.message.trim().replace(/\.$/, "") : "";
-  const cause = error instanceof Error ? error.cause : undefined;
+  // An error with no answer in it (the network dropped) is its own cause.
+  const cause =
+    error instanceof Error && "cause" in error ? error.cause : error;
   return {
     line: reason
       ? `${COMPOSER_CARD_WORDS.couldntSend}. ${reason}.`
       : COMPOSER_CARD_WORDS.couldntSend,
-    // A throttled send goes through once the minute is up.
-    retry: isRetryableFailure(cause) || statusOf(cause) === 429,
+    retry: canSendAgain(cause),
   };
 }
 

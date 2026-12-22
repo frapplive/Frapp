@@ -10,7 +10,6 @@ import {
 import Link from "next/link";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
-import { isSafeHref } from "@repo/chat-core/links";
 import {
   MESSAGE_EMOJI_ELEMENT,
   MESSAGE_RENDER_ELEMENTS,
@@ -25,6 +24,7 @@ import {
   skipsMarkdownParse,
   type HastNode,
 } from "@repo/chat-core/markdown";
+import { isSafeHref } from "@repo/validation";
 import { OnAccentContext, useOpaqueFill } from "./on-accent";
 import { ownOrigins, ownPath } from "./own-link";
 import { cn } from "../ui/cn";

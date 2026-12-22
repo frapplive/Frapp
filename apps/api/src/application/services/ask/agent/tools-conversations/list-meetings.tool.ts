@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { meetingTypeLabel, readMeetingContent } from '@repo/validation';
 import { z } from 'zod';
 import { SystemPermissions } from '#domain/constants/permissions';
-import type { Meeting } from '#domain/entities/meeting.entity';
+import type { MeetingWithoutTranscript } from '#domain/entities/meeting.entity';
 import { MeetingService } from '../../../meeting.service';
 import type {
   AgentReadTool,
@@ -51,7 +51,7 @@ type Args = z.infer<typeof input>;
  * chapter's template has on now, and this must not promise one it will not
  * return.
  */
-function holds(meeting: Meeting): string {
+function holds(meeting: MeetingWithoutTranscript): string {
   const content = readMeetingContent(meeting.content);
   const parts = [
     content.summary.trim() ? 'a summary' : null,

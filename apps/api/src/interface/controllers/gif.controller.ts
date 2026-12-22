@@ -24,6 +24,7 @@ import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { FreeTier } from '../decorators/subscription.decorator';
+import { VerifySessionLocally } from '../decorators/session-check.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
 import {
   CurrentChapterId,
@@ -55,6 +56,7 @@ export class GifController {
   constructor(private readonly gifs: GifService) {}
 
   @Get('availability')
+  @VerifySessionLocally()
   @ApiOperation({ summary: 'Whether GIF search is set up, and its provider' })
   @ApiOkResponse({ type: GifAvailabilityDto })
   availability(): GifAvailabilityDto {

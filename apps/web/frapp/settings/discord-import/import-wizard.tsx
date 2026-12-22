@@ -17,7 +17,7 @@ import {
   useNow,
   useStartDiscordImport,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   choiceIsReadOnly,
   isChapterChannel,
@@ -55,7 +55,7 @@ import { asArray } from "@/lib/as-array";
 import { Button } from "../../ui/button";
 import { Group, Row } from "../../ui/row";
 import { EmptyLine } from "../../ui/states";
-import { toast } from "../../ui/toast";
+import { errorToast } from "../../ui/toast";
 import { ChannelMappingStep } from "./channels-step";
 import { ConnectStep } from "./connect-step";
 import { ConsentStep } from "./consent-step";
@@ -224,8 +224,9 @@ export function ImportWizard({
   }
 
   function failed(error: unknown, fallback: string) {
-    toast({
-      line: errorCopy(error, fallback, DISCORD_ROUTES_WRITE_FOR_MEMBERS),
+    errorToast({
+      line: failureLine(error, fallback, DISCORD_ROUTES_WRITE_FOR_MEMBERS),
+      track: "import-wizard: error copy",
     });
   }
 
@@ -719,6 +720,7 @@ export function ImportWizard({
           )}
           {forward ? (
             <Button
+              track="import-wizard: forward label"
               variant="main"
               unmet={forward.unmet}
               pending={forward.pending}

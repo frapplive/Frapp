@@ -25,6 +25,7 @@ export const FOUND_WORDS = {
   removeLogo: "Remove the logo",
   open: (chapter: string) => `Open ${chapter}`,
   opening: (chapter: string) => `Opening ${chapter}`,
+  openFailed: "Couldn't open the chapter.",
   back: "Back",
   /** The 409: someone founded this row while the founder was on the colour step. */
   alreadyOnFrapp:

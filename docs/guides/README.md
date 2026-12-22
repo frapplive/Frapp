@@ -1,22 +1,20 @@
-# Developer guides (canonical)
+# Developer guides
 
-These markdown files are the **source of truth** for Frapp developer-facing guides. There is no separate docs website in the monorepo right now—read here on GitHub or in your editor. A public docs site is a possible **post-launch** follow-up.
+How to do the common jobs in this repo.
 
-| Guide                   | File                                       |
-| ----------------------- | ------------------------------------------ |
-| Getting started         | [getting-started.md](getting-started.md)   |
-| Environment & config    | [env-config.md](env-config.md)             |
-| Docker (API)            | [docker.md](docker.md)                     |
-| API architecture        | [api-architecture.md](api-architecture.md) |
-| Database & Supabase     | [database.md](database.md)                 |
-| Testing                 | [testing.md](testing.md)                   |
-| Accessibility testing   | [accessibility-testing.md](accessibility-testing.md) |
-| Demo data & screenshots | [demo-data.md](demo-data.md)               |
-| Developer console       | [developer-console.md](developer-console.md) |
-| Handing work between Claude accounts | [agent-handoff.md](agent-handoff.md) |
-| The console's hub chat  | [console-hub.md](console-hub.md)             |
-| Contributing            | [CONTRIBUTING.md](../../CONTRIBUTING.md) (repo root) |
+| Guide | Read it to |
+| ----- | ---------- |
+| [Getting started](getting-started.md) | Set up a laptop and run the stack |
+| [Environment & config](env-config.md) | Find where a setting or secret lives |
+| [Docker (API)](docker.md) | Build and run the API's image |
+| [API architecture](api-architecture.md) | Know the API's traps before you change it |
+| [Database & Supabase](database.md) | Change the schema or the chapter directory |
+| [Testing](testing.md) | Write and run tests |
+| [Accessibility testing](accessibility-testing.md) | Check a screen for accessibility |
+| [Demo data & screenshots](demo-data.md) | Seed the demo or App Review chapter, and take screenshots |
+| [Developer console](developer-console.md) | Run and change `console.frapp.live` |
+| [Handing work between Claude accounts](agent-handoff.md) | Get an agent in another account to do work |
+| [The console's hub chat](console-hub.md) | Set up the chat that steers the agents |
+| [Contributing](../../CONTRIBUTING.md) | Open a pull request |
 
-**Default local run (API + web + landing):** `npm run dev:stack` from repo root after Infisical login — full detail and alternatives in [`../internal/environment/LOCAL_DEV.md`](../internal/environment/LOCAL_DEV.md).
-
-**Also read:** product and implementation specs in [`spec/`](../../spec/README.md), operator runbooks in [`docs/ops/`](../ops/), the environment reference in [`docs/internal/`](../internal/README.md), and **[`docs/internal/DOCUMENTATION_CONVENTIONS.md`](../internal/DOCUMENTATION_CONVENTIONS.md)** (where to document PR changes).
+Where a new doc goes: [`DOCUMENTATION_CONVENTIONS.md`](../internal/DOCUMENTATION_CONVENTIONS.md).

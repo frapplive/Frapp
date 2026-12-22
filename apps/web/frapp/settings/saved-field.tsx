@@ -10,8 +10,9 @@ import {
 } from "react";
 import { CHAPTER_PROFILE_WORDS as WORDS } from "@repo/hooks";
 import { LOCKED_WORDS } from "@repo/validation";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { cn } from "../ui/cn";
+import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { LockedValue } from "../ui/locked";
 import { NumberField } from "../ui/number-field";
@@ -55,6 +56,8 @@ function useSavedText({
     null,
   );
   const [problem, setProblem] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  useFailureToast(failure, { track: "saved-field: not saved" });
   const [saved, setSaved] = useState(false);
   const saving = useRef(false);
   const input = useRef<HTMLInputElement | null>(null);
@@ -87,6 +90,7 @@ function useSavedText({
     }
     saving.current = true;
     setProblem(null);
+    setFailure(null);
     const over = value;
     const result = await onSave(next);
     saving.current = false;
@@ -105,7 +109,7 @@ function useSavedText({
       }
     } else {
       if (untouched) setDraft(null);
-      setProblem(result);
+      setFailure(result);
     }
   };
 
@@ -143,8 +147,8 @@ function SavedMark({ className }: { className?: string }) {
 }
 
 /**
- * The one text field on a settings page that saves on its own (#6033;
- * rulebook § 9, "Settings save on their own"), used by Chapter profile,
+ * The one text field on a settings page that saves on its own (#6033),
+ * used by Chapter profile,
  * Roles and permissions, and Members and invites alike: it saves on Enter
  * or on leaving it, once (a second Enter, or the blur after one, while a
  * save is out sends nothing more), with a quiet check at its end once it is
@@ -153,7 +157,7 @@ function SavedMark({ className }: { className?: string }) {
  * What is sent is trimmed, and text typed back to what is stored sends
  * nothing. A problem `check` finds is said under the field before anything
  * is sent, and what was typed stays so it can be fixed. A save that fails
- * puts the stored text back and says why under the field. Text typed while
+ * puts the stored text back and says why in an error toast. Text typed while
  * a save is out is kept, and saved too: at once when the field has already
  * been left, else on the next Enter or leave.
  *
@@ -368,8 +372,7 @@ export function SavedNumberRow({
 
 /**
  * What a save on its own resolves to: `true` once it lands, or the failure
- * in plain words: its own reason when it has one (no connection, a refusal
- * the API names), else `failed`.
+ * in plain words: `failed`, then why (`failureLine`).
  */
 export async function savedOrSaid(
   send: () => Promise<unknown>,
@@ -379,6 +382,6 @@ export async function savedOrSaid(
     await send();
     return true;
   } catch (error) {
-    return errorCopy(error, failed);
+    return failureLine(error, failed);
   }
 }

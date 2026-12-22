@@ -110,11 +110,6 @@ export function aiSwitchesInEffect(
 export const AI_SETTINGS_COPY = {
   title: "AI",
   /**
-   * The switches' group heading, drawn only while the Diagnostics group
-   * shows under it (one beta chapter); otherwise the page is one group.
-   */
-  featuresHeading: "Features",
-  /**
    * The footnote under the switches, on web's AI page and the phone's AI
    * screen alike (#6028). No company names (Paul, 2026-11-17): they are on
    * Meet Frapp Intelligence and in the privacy policy.
@@ -194,7 +189,7 @@ export const FRAPP_AI_COPY = {
     "Your chats with Frapp are saved so you can come back to them. Only you can see them, and you can delete any chat at any time.",
   continue: "Continue",
   notNow: "Not now",
-  saveFailed: "Couldn't turn on Frapp Intelligence. Try again.",
+  saveFailed: "Couldn't turn on Frapp Intelligence.",
   loadFailed: "Couldn't load your Frapp Intelligence setting",
   offlineTitle: "Frapp Intelligence setting unavailable offline",
   offlineDescription: "Reconnect to see whether Frapp Intelligence is on.",

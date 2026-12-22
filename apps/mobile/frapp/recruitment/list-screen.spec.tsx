@@ -65,13 +65,14 @@ import {
   rushStageFixture,
 } from "@repo/hooks/rush-fixtures";
 import { rushPipelineAccess } from "@repo/hooks/rush-pipeline";
-import { RUSH_CLOSED_REASON_LABELS } from "@repo/validation";
+import { RUSH_CLOSED_REASON_LABELS, STATUS_WORDS } from "@repo/validation";
 import {
   RecruitmentListScreen,
   resetRecruitmentViewForTests,
 } from "@/frapp/recruitment/list-screen";
 import { RECRUITMENT_LIST_WORDS as WORDS } from "@/frapp/recruitment/words";
 import { FrappUi } from "@/frapp/ui/provider";
+import { keptList } from "@/test/kept-list";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 
@@ -181,6 +182,13 @@ afterEach(() => {
 });
 
 describe("Recruitment's list on the phone", () => {
+  it("keeps where each view was scrolled (#8669)", async () => {
+    await draw();
+    expect(keptList(tree!)).toBe("recruitment:yours");
+    await press(`${WORDS.everyone}, 4`);
+    expect(keptList(tree!)).toBe("recruitment:everyone");
+  });
+
   it("is titled in the chapter's word, with Yours and Everyone counting the open prospects", async () => {
     state.entry = entry(MEMBER, { term: "Rush" });
     await draw();
@@ -219,6 +227,23 @@ describe("Recruitment's list on the phone", () => {
     expect(shown).toContain("Felix Arnold");
     expect(shown).toContain("Added by Finn Gallagher");
     expect(shown).not.toContain("Miles Cortez");
+  });
+
+  it("says who may be a duplicate on their row, after a follow-up that is due", async () => {
+    state.pipeline = pipeline(
+      PROSPECTS.map((each) =>
+        each.id === "p1" || each.id === "p3"
+          ? { ...each, possible_duplicate_id: "p4" }
+          : each,
+      ),
+    );
+    await draw();
+    expect(
+      find(new RegExp(`^Isaac Byrne, .*, ${STATUS_WORDS.duplicate}$`)),
+    ).not.toHaveLength(0);
+    expect(
+      find(new RegExp(`^Owen Bradley, .*${STATUS_WORDS.duplicate}`)),
+    ).toHaveLength(0);
   });
 
   it("keeps the view picked on this phone for the next visit", async () => {
@@ -290,6 +315,10 @@ describe("the chair's board", () => {
     expect(text()).toContain("Miles Cortez");
     expect(text()).toContain(RUSH_CLOSED_REASON_LABELS.not_interested);
     expect(text()).not.toContain("Owen Bradley");
+    // Left and come back to, the board is on the stage it was left on (#8644).
+    act(() => tree!.unmount());
+    await draw();
+    expect(text()).toContain("Miles Cortez");
   });
 
   it("moves a prospect from a long press, asking why before closing", async () => {

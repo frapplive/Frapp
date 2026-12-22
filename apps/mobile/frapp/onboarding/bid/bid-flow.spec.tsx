@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useGlobalSearchParams, useRouter } from "expo-router";
 import { useReducedMotion } from "react-native-reanimated";
 
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
 const state = vi.hoisted(() => ({
   status: "unauthenticated" as string,
   preview: undefined as unknown,
@@ -66,6 +67,10 @@ vi.mock("@repo/hooks", async () => {
     useRequestAvatarUploadUrl: () => ({ mutateAsync: vi.fn() }),
   };
 });
+vi.mock("../../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({
     status: state.status,
@@ -224,9 +229,9 @@ describe("the phone's bid screen", () => {
     expect(words).toContain(JOIN_WORDS.apple);
     expect(words).toContain(JOIN_WORDS.email);
     expect(words).not.toContain(BID_WORDS.holdToAccept);
-    // The house with your room kept, its lights coming on.
+    // The house with your window kept, its lights coming on.
     expect(
-      tree!.root.findAll((node) => node.props.testID === "house-building"),
+      tree!.root.findAll((node) => node.props.testID === "house-lit"),
     ).toHaveLength(1);
   });
 
@@ -296,6 +301,22 @@ describe("the phone's bid screen", () => {
     expect(state.accept).toHaveBeenCalledTimes(1);
   });
 
+  it("says in an error toast that the yes didn't go, with no Try again: a yes is a hold", async () => {
+    state.status = "authenticated";
+    state.accept.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    draw();
+    await act(async () =>
+      hold().props.onAccessibilityAction({
+        nativeEvent: { actionName: "activate" },
+      }),
+    );
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ tone: "error" }),
+    );
+    expect(said.toast.mock.calls[0]![0].retry).toBeUndefined();
+    expect(hold()).toBeTruthy();
+  });
+
   it("Reduce Motion: a plain button in the hold's place", async () => {
     vi.mocked(useReducedMotion).mockReturnValue(true);
     state.status = "authenticated";
@@ -329,13 +350,7 @@ describe("the phone's bid screen", () => {
     state.preview = read(
       bid({ status: "accepted", house: null, class_yes: 0, class_out: 0 }),
     );
-    state.acceptedHouse = {
-      classes: [{ id: "class-spring", name: "Spring 2027" }],
-      residents: [],
-      invitedPending: 0,
-      viewer: null,
-      seenAt: null,
-    };
+    state.acceptedHouse = { home: 9, total: 9, yours: "home" };
     const words = draw();
     expect(words).toContain(BID_WORDS.saidYesTo("Northfield"));
     expect(words).toContain(JOIN_WORDS.terms.lead);
@@ -442,7 +457,7 @@ describe("the phone's bid screen", () => {
     expect(text()).toContain(BID_WORDS.keepOpen);
     // The house stays behind the sheet.
     expect(
-      tree!.root.findAll((node) => node.props.testID === "house-building"),
+      tree!.root.findAll((node) => node.props.testID === "house-lit"),
     ).toHaveLength(1);
     const note = tree!.root.find(
       (node) =>

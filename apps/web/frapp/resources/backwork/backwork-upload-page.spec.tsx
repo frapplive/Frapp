@@ -455,8 +455,10 @@ describe("a file that isn't a PDF (#7835)", () => {
     state.confirmUpload.mockRejectedValueOnce(new Error("Storage is down"));
     render(<BackworkUploadPage />);
     await pick([word("Exam 2.docx")]);
-    await screen.findByText("Couldn't upload. Try it again.");
-    await userEvent.click(screen.getByRole("button", { name: "More for Exam 2.docx" }));
+    await screen.findByText("Couldn't upload.");
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Exam 2.docx" }),
+    );
     await userEvent.click(screen.getByRole("menuitem", { name: "Try again" }));
     await vi.waitFor(() => expect(state.confirmUpload).toHaveBeenCalledTimes(2));
     await vi.waitFor(() => expect(screen.queryByText("Exam 2.docx")).toBeNull());

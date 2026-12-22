@@ -7,6 +7,7 @@ import {
   accentColorName,
   chapterProfileView,
   chatBackgroundValue,
+  councilIdentity,
   useChapterChatBackground,
   useChapterProfileSettings,
   useCouncil,
@@ -32,7 +33,6 @@ import {
   COUNCIL_SETTINGS_COPY,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { councilIdentity } from "../council/council-identity";
 import { ChapterMark } from "../shell/chapter-mark";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -243,7 +243,11 @@ function Subpage({
   return (
     <section className="fr:flex fr:flex-col fr:gap-1">
       <div className="fr:mb-2">
-        <LinkButton onClick={onBack} className="fr:inline-flex fr:items-center">
+        <LinkButton
+          track="chapter-profile-page: back to"
+          onClick={onBack}
+          className="fr:inline-flex fr:items-center"
+        >
           <S.back aria-hidden="true" className="fr:size-icon-small" />
           {backTo}
         </LinkButton>

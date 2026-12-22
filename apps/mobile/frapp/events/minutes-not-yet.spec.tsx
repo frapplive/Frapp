@@ -37,13 +37,10 @@ vi.mock("@/frapp/face-paint", () => ({
 vi.mock("expo-router", () => ({
   useRouter: () => ({ back: vi.fn(), push: state.push }),
 }));
-vi.mock("@/frapp/ui/toast", async () => {
-  const actual =
-    await vi.importActual<typeof import("@/frapp/ui/toast")>(
-      "@/frapp/ui/toast",
-    );
-  return { ...actual, toast: state.toast };
-});
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+}));
 vi.mock("@repo/hooks/minutes-not-yet", () => ({
   useMinutesNotYet: () => state.slot,
   useMinutesStartCard: () => state.card,
@@ -99,6 +96,8 @@ function card(overrides: Partial<MinutesStartCard> = {}): MinutesStartCard {
     meetingId: null,
     starting: false,
     problem: null,
+    failure: null,
+    retry: vi.fn(),
     clearProblem: vi.fn(),
     ...overrides,
   };
@@ -197,9 +196,12 @@ describe("a meeting with no minutes yet, on the phone", () => {
     };
     await draw();
     await press(MINUTES_NOT_YET_COPY.ask);
-    expect(state.toast).toHaveBeenCalledWith({
-      line: MINUTES_NOT_YET_COPY.askFailed,
-    });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: `${MINUTES_NOT_YET_COPY.askFailed}.`,
+        tone: "error",
+      }),
+    );
     expect(labelled(MINUTES_NOT_YET_COPY.ask).length).toBeGreaterThan(0);
   });
 
@@ -345,16 +347,31 @@ describe("a meeting with no minutes yet, on the phone", () => {
     expect(text).not.toContain(MINUTES_NOT_YET_COPY.noteTakers);
   });
 
-  it("says what went wrong under the box", async () => {
+  it("says what went wrong in an error toast, whose Try again tries it again", async () => {
     state.slot = {
       status: "start",
       meetingId: null,
       role: "author",
       authorName: null,
     };
-    state.card = card({ problem: MINUTES_NOT_YET_COPY.startFailed });
+    const retry = vi.fn();
+    state.card = card({
+      failure: {
+        of: "start",
+        line: MINUTES_NOT_YET_COPY.startFailed,
+        retry: true,
+      },
+      retry,
+    });
     await draw();
-    expect(screenText(tree!)).toContain(MINUTES_NOT_YET_COPY.startFailed);
+    expect(screenText(tree!)).not.toContain(MINUTES_NOT_YET_COPY.startFailed);
+    const said = state.toast.mock.calls.at(-1)?.[0];
+    expect(said).toMatchObject({
+      tone: "error",
+      line: MINUTES_NOT_YET_COPY.startFailed,
+    });
+    said.retry();
+    expect(retry).toHaveBeenCalledOnce();
   });
 
   it("tells the screen while typed notes wait to be stored", async () => {
@@ -404,9 +421,11 @@ describe("a meeting with no minutes yet, on the phone", () => {
     );
     state.picked = { ok: false, problem: MEETING_TRANSCRIPT_COPY.wrongType };
     await press(MINUTES_NOT_YET_COPY.uploadTranscript);
-    expect(state.toast).toHaveBeenCalledWith({
-      line: MEETING_TRANSCRIPT_COPY.wrongType,
-    });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: MEETING_TRANSCRIPT_COPY.wrongType,
+      }),
+    );
     expect(state.card.addTranscript).toHaveBeenCalledTimes(1);
   });
 

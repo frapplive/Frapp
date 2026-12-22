@@ -12,7 +12,7 @@ import { Group, Row } from "../ui/row";
 import { ErrorCard, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { FeaturePage, type OpenFeatureView } from "./feature-page";
 import { RowValue } from "./notifications-page";
 
@@ -32,9 +32,7 @@ export function MeetingsPage({ view }: { view?: SettingsPageView }) {
   return <FeaturePage id="meetings" parts={meetingsParts} opened={opened} />;
 }
 
-function tell(line: string) {
-  toast({ line });
-}
+const tell = tellAs("meetings-page: line");
 
 function meetingsParts(_tab: FeatureTab, open: OpenFeatureView) {
   return { rules: <SectionsRow open={open} /> };
@@ -101,6 +99,7 @@ function SectionsView() {
                 <RowValue>{FEATURE_PAGE_WORDS.alwaysOn}</RowValue>
               ) : (
                 <Switch
+                  track="meetings-page: row label"
                   label={row.label}
                   checked={row.on}
                   disabled={sections.pending || isOffline}

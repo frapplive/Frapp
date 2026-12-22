@@ -118,7 +118,7 @@ export function findChapterPage<
  * - `failed`: the directory didn't answer; the screen offers to ask again.
  * - `nothing` and `rows`: the directory's answer. `behind` says it answers
  *   an earlier query, not what is typed now: rows stay, dimmed, until the
- *   next answer lands (P4.2), and an empty answer holds its place unseen,
+ *   next answer lands, and an empty answer holds its place unseen,
  *   since "No chapter by that name." would be said of a name nobody asked.
  */
 export type DirectoryAnswer =
@@ -228,7 +228,7 @@ export type AddChapterDraft = {
 
 /**
  * The draft Add your chapter opens with. Leaving the form keeps what was
- * typed (rulebook § 4): opened again from the same search it is as it was
+ * typed (never lose work): opened again from the same search it is as it was
  * left; from another search, the organization is the new search and the
  * chapter, school and type stay.
  */

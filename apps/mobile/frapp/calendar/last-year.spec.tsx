@@ -59,10 +59,14 @@ vi.mock("@/frapp/events/event-form-screen", async () => {
   };
 });
 vi.mock("@/frapp/ui/toast", () => ({
+  errorToast: (message: { line: string }) => state.toasts.push(message),
   toast: (message: { line: string }) => state.toasts.push(message),
 }));
 
-import { LastYearEventScreen, LastYearRowView } from "@/frapp/calendar/last-year";
+import {
+  LastYearEventScreen,
+  LastYearRowView,
+} from "@/frapp/calendar/last-year";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -136,7 +140,11 @@ describe("This time last year on the phone (#7811)", () => {
   it("holds its frame while it reads, then records the event it made", async () => {
     const onMade = vi.fn();
     await draw(
-      <LastYearEventScreen suggestionId="ly-event" onLeave={vi.fn()} onMade={onMade} />,
+      <LastYearEventScreen
+        suggestionId="ly-event"
+        onLeave={vi.fn()}
+        onMade={onMade}
+      />,
     );
     expect(screenText(tree!)).not.toContain("New event");
     state.form = {
@@ -145,7 +153,11 @@ describe("This time last year on the phone (#7811)", () => {
       made: state.made,
     };
     await draw(
-      <LastYearEventScreen suggestionId="ly-event" onLeave={vi.fn()} onMade={onMade} />,
+      <LastYearEventScreen
+        suggestionId="ly-event"
+        onLeave={vi.fn()}
+        onMade={onMade}
+      />,
     );
     expect(screenText(tree!)).toContain("New event");
     const props = state.eventScreen.mock.calls.at(-1)![0] as {
@@ -158,11 +170,20 @@ describe("This time last year on the phone (#7811)", () => {
 
   it("says why it can't open, and goes back", async () => {
     const onLeave = vi.fn();
-    state.form = { status: "failed", line: "That suggestion was already decided." };
+    state.form = {
+      status: "failed",
+      line: "That suggestion was already decided.",
+    };
     await draw(
-      <LastYearEventScreen suggestionId="ly-event" onLeave={onLeave} onMade={vi.fn()} />,
+      <LastYearEventScreen
+        suggestionId="ly-event"
+        onLeave={onLeave}
+        onMade={vi.fn()}
+      />,
     );
-    expect(state.toasts).toEqual([{ line: "That suggestion was already decided." }]);
+    expect(state.toasts).toEqual([
+      expect.objectContaining({ line: "That suggestion was already decided." }),
+    ]);
     expect(onLeave).toHaveBeenCalled();
   });
 });

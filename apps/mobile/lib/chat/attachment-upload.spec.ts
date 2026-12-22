@@ -2,11 +2,12 @@ import * as FileSystem from "expo-file-system/legacy";
 import { ImageManipulator } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PHOTO_MAX_EDGE, STATUS_ERROR_COPY } from "@repo/validation";
 import {
   CHAT_PHOTO_LIMIT,
   PHOTO_JPEG_QUALITY,
-  PHOTO_MAX_EDGE,
   pickChatPhotos,
+  pickImages,
   recoverChatPhotos,
   resolveUploadable,
   takeChatPhoto,
@@ -16,16 +17,23 @@ import {
   pickUploadAndConfirmImage,
   uploadPickedImage,
   uploadChatPhoto,
-  type RequestUploadUrl,
+  uploadChatPick,
+  type RequestUploadUrls,
   safeBasename,
   uploadFailureReason,
 } from "./attachment-upload";
 import { describeChatPhoto } from "./photo-preview";
+import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { uploadsInFlight } from "@/lib/uploads-in-flight";
 import { jpegExif } from "@repo/validation";
 
 // The size, placeholder and preview copy are `photo-preview.spec.ts`'s; here
 // only how the upload carries them. Nothing described unless a test says so.
+vi.mock("@repo/observability/identified-posthog", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  captureUiEvent: vi.fn(),
+}));
+
 vi.mock("./photo-preview", () => ({
   describeChatPhoto: vi.fn(),
 }));
@@ -51,11 +59,39 @@ const NOT_DESCRIBED = {
  */
 async function pickAndUploadPhoto(
   channelId: string,
-  requestUploadUrl: RequestUploadUrl,
+  requestUploadUrl: OneLink,
 ) {
   const result = await pickChatPhotos();
   if (result.status !== "picked") return result;
-  return uploadChatPhoto(channelId, result.photos[0]!, requestUploadUrl);
+  return uploadChatPhoto(
+    channelId,
+    result.photos[0]!,
+    oneAtATime(requestUploadUrl),
+  );
+}
+
+/** One file's link as these tests write it: `{ id, body }` in, a ticket out. */
+type OneLink = (args: {
+  id: string;
+  body: Record<string, unknown>;
+}) => Promise<unknown>;
+
+/**
+ * The pick's request (`POST /v1/channels/{id}/upload-urls`) answered one
+ * file at a time by `single`, which sees each file's body with the pick's
+ * `for_thread` folded in, as these tests were written against.
+ */
+function oneAtATime(single: OneLink): RequestUploadUrls {
+  return async ({ id, body: { files, for_thread } }) => ({
+    tickets: await Promise.all(
+      files.map((file) =>
+        single({
+          id,
+          body: for_thread === undefined ? file : { ...file, for_thread },
+        }),
+      ),
+    ),
+  });
 }
 
 const picker = vi.mocked(ImagePicker);
@@ -267,6 +303,41 @@ describe("resolveUploadable", () => {
   });
 });
 
+describe("pickImages — jpeg (Ask's photos, #8327)", () => {
+  it("re-encodes a tall PNG screenshot as a shrunk JPEG", async () => {
+    grantedLibrary();
+    picked({
+      uri: "file:///shot.png",
+      fileName: "shot.png",
+      mimeType: "image/png",
+      width: 1080,
+      height: 9000,
+    });
+
+    const result = await pickImages(
+      {
+        kind: "image",
+        jpeg: true,
+        copy: { askAccess: "a", settingsAccess: "s", type: "t", size: "z" },
+      },
+      4,
+    );
+
+    expect(result.status).toBe("picked");
+    if (result.status !== "picked") return;
+    expect(result.images[0]).toEqual(
+      expect.objectContaining({
+        filename: "shot.jpg",
+        contentType: "image/jpeg",
+      }),
+    );
+    const context = manipulator.manipulate.mock.results.at(-1)?.value as {
+      resize: ReturnType<typeof vi.fn>;
+    };
+    expect(context.resize).toHaveBeenCalledWith({ height: PHOTO_MAX_EDGE });
+  });
+});
+
 describe("resolveUploadable — camera photos are shrunk", () => {
   function lastContext() {
     return manipulator.manipulate.mock.results.at(-1)?.value as {
@@ -393,6 +464,7 @@ describe("pickAndUploadPhoto — size accounting", () => {
     expect(result).toEqual({
       status: "refused",
       reason: "Photos can be up to 25 MB.",
+      retryable: false,
     });
     expect(requestUploadUrl).not.toHaveBeenCalled();
   });
@@ -495,6 +567,7 @@ describe("pickAndUploadPhoto", () => {
     expect(result).toEqual({
       status: "refused",
       reason: "Photos can be up to 25 MB.",
+      retryable: false,
     });
     expect(requestUploadUrl).not.toHaveBeenCalled();
     expect(fs.uploadAsync).not.toHaveBeenCalled();
@@ -834,6 +907,7 @@ describe("uploadFailureReason", () => {
     expect(result).toEqual({
       status: "refused",
       reason: "You don't have access to this channel.",
+      retryable: false,
     });
   });
 
@@ -1002,7 +1076,7 @@ describe("takeChatPhoto (#6464)", () => {
     const result = await uploadChatPhoto(
       "ch1",
       taken.photos[0]!,
-      requestUploadUrl,
+      oneAtATime(requestUploadUrl),
     );
 
     expect(manipulator.manipulate).toHaveBeenCalledWith("file:///cam.jpg");
@@ -1044,7 +1118,7 @@ describe("the capture time (#7567)", () => {
     const result = await uploadChatPhoto(
       "ch1",
       taken.photos[0]!,
-      vi.fn().mockResolvedValue(TICKET),
+      oneAtATime(vi.fn().mockResolvedValue(TICKET)),
     );
     expect(result.status).toBe("attached");
     const [uri, written] = fs.writeAsStringAsync.mock.calls.at(-1)!;
@@ -1247,5 +1321,263 @@ describe("counting uploads in flight", () => {
     } as never);
     const blocked = await pickUploadAndConfirmImage(options);
     expect(blocked.status).toBe("refused");
+  });
+});
+
+describe("uploadChatPhoto for_thread flag", () => {
+  it("passes for_thread: true when uploading for a thread reply and omits it otherwise", async () => {
+    grantedLibrary();
+    picked({
+      uri: "file:///reply.jpg",
+      fileName: "reply.jpg",
+      mimeType: "image/jpeg",
+      fileSize: 1024,
+      width: 100,
+      height: 100,
+    });
+    const pick = await pickChatPhotos();
+    expect(pick.status).toBe("picked");
+    if (pick.status !== "picked") return;
+    const requestUploadUrls = vi.fn().mockResolvedValue({ tickets: [TICKET] });
+
+    const threadResult = await uploadChatPhoto(
+      "ch-ann",
+      pick.photos[0]!,
+      requestUploadUrls,
+      undefined,
+      { forThread: true },
+    );
+    expect(threadResult.status).toBe("attached");
+    // A retry's link is a list of one, with the thread flag on the request.
+    expect(requestUploadUrls).toHaveBeenLastCalledWith({
+      id: "ch-ann",
+      body: {
+        files: [expect.objectContaining({ filename: "reply.jpg" })],
+        for_thread: true,
+      },
+      signal: undefined,
+    });
+
+    const channelResult = await uploadChatPhoto(
+      "ch-ann",
+      pick.photos[0]!,
+      requestUploadUrls,
+    );
+    expect(channelResult.status).toBe("attached");
+    const lastBody = requestUploadUrls.mock.calls.at(-1)?.[0]?.body as Record<
+      string,
+      unknown
+    >;
+    expect(lastBody.for_thread).toBeUndefined();
+  });
+});
+
+describe("uploadChatPick (one request per pick, #8530)", () => {
+  function pickOf(...names: string[]) {
+    grantedLibrary();
+    picker.launchImageLibraryAsync.mockResolvedValue({
+      canceled: false,
+      assets: names.map((name) => ({
+        uri: `file:///${name}`,
+        fileName: name,
+        mimeType: "image/jpeg",
+        fileSize: 1024,
+        width: 100,
+        height: 100,
+      })),
+    } as never);
+    return pickChatPhotos();
+  }
+
+  function ticketsFor(files: readonly { filename: string }[]) {
+    return {
+      tickets: files.map((file) => ({
+        upload_url: `https://storage.example/put/${file.filename}`,
+        storage_path: `chapters/c/chat/m/${file.filename}`,
+      })),
+    };
+  }
+
+  it("asks once for every photo's link, and each photo PUTs its own", async () => {
+    const result = await pickOf("a.jpg", "b.jpg", "c.jpg");
+    if (result.status !== "picked") throw new Error(result.status);
+    const requestUploadUrls = vi.fn(
+      async ({ body }: { body: { files: { filename: string }[] } }) =>
+        ticketsFor(body.files),
+    );
+
+    const uploads = uploadChatPick("ch1", result.photos, requestUploadUrls, {
+      forThread: true,
+    });
+    const signal = new AbortController().signal;
+    // Run as the box's slots would: the last photo's turn first is fine.
+    const done = await Promise.all(
+      [2, 0, 1].map((index) => uploads[index]!(undefined, signal)),
+    );
+
+    expect(requestUploadUrls).toHaveBeenCalledTimes(1);
+    expect(requestUploadUrls).toHaveBeenCalledWith({
+      id: "ch1",
+      signal: expect.any(AbortSignal),
+      body: {
+        files: [
+          expect.objectContaining({ filename: "a.jpg" }),
+          expect.objectContaining({ filename: "b.jpg" }),
+          expect.objectContaining({ filename: "c.jpg" }),
+        ],
+        for_thread: true,
+      },
+    });
+    expect(done.map((upload) => upload.status)).toEqual([
+      "attached",
+      "attached",
+      "attached",
+    ]);
+    expect(
+      done.map((upload) =>
+        upload.status === "attached" ? upload.attachment.storagePath : null,
+      ),
+    ).toEqual([
+      "chapters/c/chat/m/c.jpg",
+      "chapters/c/chat/m/a.jpg",
+      "chapters/c/chat/m/b.jpg",
+    ]);
+  });
+
+  it("asks once even when only one photo may upload at a time", async () => {
+    const result = await pickOf("a.jpg", "b.jpg");
+    if (result.status !== "picked") throw new Error(result.status);
+    const requestUploadUrls = vi.fn(
+      async ({ body }: { body: { files: { filename: string }[] } }) =>
+        ticketsFor(body.files),
+    );
+    const uploads = uploadChatPick("ch1", result.photos, requestUploadUrls);
+    const signal = new AbortController().signal;
+
+    const first = await uploads[0]!(undefined, signal);
+    const second = await uploads[1]!(undefined, signal);
+
+    expect(first.status).toBe("attached");
+    expect(second.status).toBe("attached");
+    expect(requestUploadUrls).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails every photo of the pick when its request fails, and a retry asks for a link of its own", async () => {
+    const result = await pickOf("a.jpg", "b.jpg");
+    if (result.status !== "picked") throw new Error(result.status);
+    const requestUploadUrls = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Network request failed"))
+      .mockImplementation(
+        async ({ body }: { body: { files: { filename: string }[] } }) =>
+          ticketsFor(body.files),
+      );
+    const uploads = uploadChatPick("ch1", result.photos, requestUploadUrls);
+    const signal = new AbortController().signal;
+    vi.mocked(captureUiEvent).mockClear();
+
+    const failed = await Promise.all(
+      uploads.map((upload) => upload(undefined, signal)),
+    );
+    expect(failed).toEqual([
+      expect.objectContaining({ status: "refused", retryable: true }),
+      expect.objectContaining({ status: "refused", retryable: true }),
+    ]);
+    // One record a photo, though both failed on one request (#8706).
+    const record = {
+      kind: "network",
+      status: "none",
+      code: "TypeError",
+    };
+    expect(vi.mocked(captureUiEvent).mock.calls).toEqual([
+      ["upload-failed", record],
+      ["upload-failed", record],
+    ]);
+
+    const retried = await uploads[1]!(undefined, signal);
+    expect(retried.status).toBe("attached");
+    expect(requestUploadUrls).toHaveBeenCalledTimes(2);
+    expect(requestUploadUrls).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        body: { files: [expect.objectContaining({ filename: "b.jpg" })] },
+      }),
+    );
+  });
+
+  it("offers another try after the upload limit or a failed PUT, never after a refusal (#8544)", async () => {
+    const result = await pickOf("a.jpg");
+    if (result.status !== "picked") throw new Error(result.status);
+    const signal = new AbortController().signal;
+    const failing = async (requestUploadUrls: RequestUploadUrls) => {
+      const [upload] = uploadChatPick("ch1", result.photos, requestUploadUrls);
+      const landed = await upload!(undefined, signal);
+      if (landed.status !== "refused") throw new Error(landed.status);
+      return landed.retryable;
+    };
+    const refusing = (statusCode: number) =>
+      vi.fn().mockRejectedValue({ statusCode, message: "No" });
+
+    expect(await failing(refusing(429))).toBe(true);
+    expect(await failing(refusing(503))).toBe(true);
+    expect(await failing(refusing(403))).toBe(false);
+    expect(await failing(refusing(400))).toBe(false);
+
+    fs.uploadAsync.mockRejectedValueOnce(
+      new Error("The network connection was lost.") as never,
+    );
+    expect(
+      await failing(
+        vi.fn(async ({ body }: { body: { files: { filename: string }[] } }) =>
+          ticketsFor(body.files),
+        ) as unknown as RequestUploadUrls,
+      ),
+    ).toBe(true);
+  });
+
+  it("reads the real answer out of Storage's 400, and offers no other try for a type it won't take (#8544)", async () => {
+    const result = await pickOf("a.jpg");
+    if (result.status !== "picked") throw new Error(result.status);
+    fs.uploadAsync.mockResolvedValueOnce({
+      status: 400,
+      body: JSON.stringify({ statusCode: "415", error: "invalid_mime_type" }),
+      headers: {},
+    } as never);
+    const [upload] = uploadChatPick(
+      "ch1",
+      result.photos,
+      vi.fn(async ({ body }: { body: { files: { filename: string }[] } }) =>
+        ticketsFor(body.files),
+      ) as unknown as RequestUploadUrls,
+    );
+
+    expect(await upload!(undefined, new AbortController().signal)).toEqual(
+      expect.objectContaining({
+        status: "refused",
+        retryable: false,
+        reason: STATUS_ERROR_COPY[415],
+      }),
+    );
+  });
+
+  it("stops a removed photo's wait without PUTting it", async () => {
+    const result = await pickOf("a.jpg");
+    if (result.status !== "picked") throw new Error(result.status);
+    let answer: (value: unknown) => void = () => undefined;
+    const requestUploadUrls = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    ) as unknown as RequestUploadUrls;
+    const uploads = uploadChatPick("ch1", result.photos, requestUploadUrls);
+    const removed = new AbortController();
+
+    const running = uploads[0]!(undefined, removed.signal);
+    await vi.waitFor(() => expect(requestUploadUrls).toHaveBeenCalled());
+    removed.abort(new Error("removed"));
+    expect((await running).status).toBe("refused");
+    answer(ticketsFor([{ filename: "a.jpg" }]));
+
+    expect(fs.uploadAsync).not.toHaveBeenCalled();
   });
 });

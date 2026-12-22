@@ -8,7 +8,7 @@ import {
 import { useUnblockAsk } from "@repo/hooks/ask-first";
 import { directoryRowMenu } from "@repo/hooks/directory-page";
 import { dmChannelIdOf } from "@repo/hooks/dm-search";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { useGetOrCreateDm } from "@repo/hooks/use-chat";
 import { useBlockedUserIds } from "@repo/hooks/use-chat-safety";
 import {
@@ -23,7 +23,7 @@ import {
 import { AskFirst, BlockDialog } from "../chat/moderation-sheets";
 import { channelPath } from "../shell/places";
 import type { MenuEntry } from "../ui/menu";
-import { toast, toastLine } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { MemberRolesSheet } from "./member-roles-sheet";
 
 /**
@@ -56,11 +56,16 @@ export function useDirectoryRowActions(dir: Directory): {
         onSuccess: (data) => {
           const channelId = dmChannelIdOf(data);
           if (channelId) router.push(channelPath(channelId));
-          else toast({ line: startDmFailedTitle(row.name) });
+          else
+            errorToast({
+              line: startDmFailedTitle(row.name),
+              track: "row-actions: start dm failed title",
+            });
         },
         onError: (error) =>
-          toast({
-            line: toastLine(startDmFailedTitle(row.name), errorCopy(error)),
+          errorToast({
+            line: failureLine(error, startDmFailedTitle(row.name)),
+            track: "row-actions: toast line",
           }),
       },
     );
@@ -99,6 +104,7 @@ export function useDirectoryRowActions(dir: Directory): {
         case "block":
           return {
             label: blockActionLabel(row.name || null),
+            track: "row-actions: block action label",
             icon: "block",
             danger: true,
             onSelect: () => setBlocking(row),
@@ -106,6 +112,7 @@ export function useDirectoryRowActions(dir: Directory): {
         case "unblock":
           return {
             label: unblockActionLabel(row.name || null),
+            track: "row-actions: unblock action label",
             icon: "block",
             onSelect: () => setUnblocking(row),
           };

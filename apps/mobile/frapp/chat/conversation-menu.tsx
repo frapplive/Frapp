@@ -14,15 +14,16 @@ import {
   type ChapterCategoryRow,
   type RowMenuChannel,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { CONTROL_WORDS, CONVERSATION_MENU_WORDS } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import type { MenuEntry } from "../ui/menu";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { channelPath, membersPath, TABS } from "../shell/places";
 import { useChannelRowMenus } from "./channel-row-menu";
+import { useFailureToast } from "../ui/failure-toast";
 
 /**
  * What a direct conversation's Name and Leave (or Hide) rows ask first, for
@@ -60,10 +61,10 @@ export function useConversationActions({
     leaveChannel(channel.id, {
       onSuccess: () => onLeft?.(),
       onError: (error) =>
-        toast({
+        errorToast({
           line: leftGroup
-            ? errorCopy(error, CONVERSATION_MENU_WORDS.leaveFailed)
-            : HIDE_CONVERSATION_FAILED_TITLE,
+            ? failureLine(error, CONVERSATION_MENU_WORDS.leaveFailed)
+            : failureLine(error, HIDE_CONVERSATION_FAILED_TITLE),
         }),
     });
   };
@@ -79,6 +80,7 @@ export function useConversationActions({
         />
       ) : null}
       <Dialog
+        track="conversation-menu: leave title"
         open={leaving !== null}
         onClose={() => setLeaving(null)}
         title={
@@ -232,6 +234,10 @@ function NameConversationDialog({
   onClose: () => void;
 }) {
   const form = useNameConversationForm({ channelId, name, onDone: onClose });
+  useFailureToast(form.failure, {
+    track: "conversation-menu: name not saved",
+    retry: form.retry,
+  });
   return (
     <Dialog
       open

@@ -1,7 +1,7 @@
 /**
- * The words for a refused API call, shared by every client (principles.md
- * P2.3, writing.md §3): `@repo/hooks`' `errorCopy` reads a thrown error with
- * it on web and mobile, and `@repo/chat-core` words its chat refusals with it.
+ * The words for a refused API call, shared by every client (writing.md §3):
+ * `@repo/hooks`' `errorCopy` reads a thrown error with it on web and mobile,
+ * and `@repo/chat-core` words its chat refusals with it.
  *
  * Pure strings in, strings out, so a package without the SDK can use it. The
  * rule it holds: a server sentence reaches a member only through this file,
@@ -35,13 +35,12 @@ export const BLANK_NAME_REFUSAL = "Enter a name.";
 /**
  * A 429 sent from in front of the API because every copy of it was full
  * (`isServerBusy` in `@repo/api-sdk`): nothing the member did, and it passes
- * when the load does. writing.md § Rate limited (global).
+ * when the load does.
  */
 export const SERVER_BUSY_COPY =
   "Frapp is busy right now. Try again in a moment.";
 
-export const OFFLINE_COPY =
-  "Couldn't reach Frapp. Check your connection and try again.";
+export const OFFLINE_COPY = "No connection.";
 /** A module gate's refusal, for any module without copy of its own. */
 export const MODULE_OFF_COPY =
   "That part of Frapp is turned off for your chapter right now. An officer can turn it back on.";
@@ -50,12 +49,13 @@ const SUBSCRIPTION_LAPSED =
 
 /** What a status alone says, for the statuses that mean the same everywhere. */
 export const STATUS_ERROR_COPY: Readonly<Record<number, string>> = {
-  401: "You've been signed out. Sign in again and retry.",
-  403: "Your role can't do this. Ask an officer if you need it.",
-  404: "It may have been deleted. Refresh and try again.",
+  401: "You've been signed out.",
+  403: "Your role can't do this.",
+  404: "It may have been deleted.",
   410: "This is no longer available.",
   413: "That file is too large.",
-  // writing.md § Rate limited (global); chat-core's RATE_LIMITED_COPY.
+  415: "That type of file can't be uploaded.",
+  // The same sentence as chat-core's RATE_LIMITED_COPY.
   429: "Too many requests in a short time. Wait a minute, then try again.",
 };
 

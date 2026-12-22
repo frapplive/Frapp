@@ -4,6 +4,7 @@ import {
   LINK_ERROR_PARAM,
   resolveRedirectPath,
 } from "@/lib/auth/redirect";
+import { memberUrl } from "@/lib/release-ring.js";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { reportServerAuthFailure } from "@/lib/sentry/auth-failures";
 
@@ -44,7 +45,7 @@ function reportCallbackFailure(failure: { error?: unknown; code?: string }): voi
  * freshly signed-in session to another host.
  */
 export async function GET(request: Request): Promise<NextResponse> {
-  const url = new URL(request.url);
+  const url = memberUrl(request.url);
   const next = resolveRedirectPath(url.searchParams.get("next"));
   const code = url.searchParams.get("code");
   const linkError = url.searchParams.get("error_code") ?? url.searchParams.get("error");

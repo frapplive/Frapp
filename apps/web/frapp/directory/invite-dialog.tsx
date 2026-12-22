@@ -8,9 +8,10 @@ import {
   useChapterLinks,
   useCreateChapterLink,
   useEmailInvites,
+  useInviteLink,
   useInviteRoleChoices,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   dedupeEmails,
   isInviteEmail,
@@ -21,7 +22,8 @@ import {
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
-import { copyText } from "../ui/copy";
+import { useCopying } from "../ui/copy";
+import { CopyWordsButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
 import {
   FILLED_FIELD_CLASS,
@@ -29,7 +31,7 @@ import {
   FILLED_HOVER_WITHIN_CLASS,
 } from "../ui/filled-field";
 import { Picker } from "../ui/picker";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 
 /**
  * Inviting (R15Directory's "Inviting"; R8Exec's Invite in the header): a
@@ -38,7 +40,7 @@ import { toast } from "../ui/toast";
  * at sits beside Send ("As New Member"), from the roles the viewer may
  * invite into. Under it, the other way in: the chapter's link for that
  * role, with when it stops working and Copy link, or Make a link when the
- * role has none. Nobody is ever handed a token (rulebook § 4).
+ * role has none. Nobody is ever handed a token.
  */
 export function InviteDialog({
   open,
@@ -60,11 +62,16 @@ export function InviteDialog({
   const send = useEmailInvites();
   const linksRead = useChapterLinks({ enabled: open });
   const links = useChapterLinkPicker(linksRead.data, roles);
-  const makeLink = useCreateChapterLink();
-  const link =
-    links.links.find(
-      (entry) => entry.role === picked && entry.status === "pending",
-    ) ?? null;
+  const { link, failed, button } = useInviteLink({
+    open,
+    role: picked,
+    read: linksRead,
+    create: useCreateChapterLink(),
+    copying: useCopying(open),
+    mint: (token) => mintJoinUrl(window.location.origin, token),
+    onMakeFailed: (error) =>
+      errorToast({ line: failureLine(error, WORDS.makeLinkFailed) }),
+  });
 
   const take = (text: string) => {
     const parts = splitAddresses(text);
@@ -127,19 +134,23 @@ export function InviteDialog({
               missed > 0
                 ? `${WORDS.sent(made)}. ${WORDS.someNotSent(missed)}`
                 : WORDS.sent(made),
+            track: "invite-dialog: sent",
           });
           close(false);
         },
         onError: (error) =>
-          toast({ line: `${WORDS.sendFailed}. ${errorCopy(error)}` }),
+          errorToast({ line: failureLine(error, WORDS.sendFailed) }),
       },
     );
   };
 
   return (
     <Dialog
+      track="invite-dialog: invite to"
       open={open}
       onOpenChange={close}
+      changed={emails.length > 0 || typed.trim() !== ""}
+      busy={send.isPending}
       size="wide"
       title={WORDS.inviteTo(chapterName ?? WORDS.title)}
     >
@@ -215,6 +226,7 @@ export function InviteDialog({
             align="end"
           />
           <Button
+            track="invite-dialog: send"
             variant="main"
             size="small"
             unmet={unmet}
@@ -233,41 +245,20 @@ export function InviteDialog({
               <p className="fr:m-0 fr:truncate fr:text-meta fr:text-text-muted">
                 {WORDS.linkLine(roleLabel, chapterLinkExpiryLabel(link))}
               </p>
+            ) : failed ? (
+              <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
+                {WORDS.linkLoadFailed}
+              </p>
             ) : null}
           </div>
-          {link ? (
-            <Button
-              size="small"
-              onClick={() => {
-                let url: string;
-                try {
-                  url = mintJoinUrl(window.location.origin, link.token);
-                } catch {
-                  toast({ line: WORDS.copyLinkFailed });
-                  return;
-                }
-                copyText(url, WORDS.linkCopied, WORDS.copyLinkFailed);
-              }}
-            >
-              {WORDS.copyLink}
-            </Button>
-          ) : (
-            <Button
-              size="small"
-              pending={makeLink.isPending}
-              disabled={!picked}
-              onClick={() =>
-                makeLink.mutate(picked ? { role: picked } : undefined, {
-                  onError: (error) =>
-                    toast({
-                      line: `${WORDS.makeLinkFailed}. ${errorCopy(error)}`,
-                    }),
-                })
-              }
-            >
-              {WORDS.makeLink}
-            </Button>
-          )}
+          <CopyWordsButton
+            label={button.label}
+            track={button.label}
+            shown={button.shown}
+            pending={button.pending}
+            unmet={button.unmet}
+            onCopy={button.press}
+          />
         </div>
       </div>
     </Dialog>

@@ -43,7 +43,7 @@ import {
 /**
  * Minutes drafted from an officer's notes (`spec/behavior/meetings.md`
  * § Drafting from notes, #4312). Off, with 404 `ai.not_available`, unless the
- * server's `AI_ENABLED` is on; a client reads that as "no drafting here" and
+ * server has AI (`isAiEnabled`); a client reads that as "no drafting here" and
  * shows the hand-written flow alone.
  *
  * Only someone who may edit the minutes reaches a draft, by the service's

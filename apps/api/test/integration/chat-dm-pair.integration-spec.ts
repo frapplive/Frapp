@@ -10,12 +10,12 @@
 // channel repository.
 //
 // Run: `npm run test:integration -w apps/api` (needs a local Supabase stack;
-// skips cleanly without one). Not run by CI today (#1568), like the other
-// integration suites.
+// skips cleanly without one). CI runs it in the advisory `api-integration-tests` job (docs/guides/testing.md §6a).
 
 import { randomUUID } from 'node:crypto';
 import { ChatService } from '../../src/application/services/chat.service';
 import { SupabaseChatChannelRepository } from '../../src/infrastructure/supabase/repositories/supabase-chat-channel.repository';
+import { SupabaseMemberRepository } from '../../src/infrastructure/supabase/repositories/supabase-member.repository';
 import type { FrappSupabaseClient } from '../../src/infrastructure/supabase/database.types';
 import { createServiceRoleClient, describeIntegration } from './stack';
 
@@ -26,8 +26,9 @@ describeIntegration('One DM per pair against live PostgREST', () => {
 
   const chapterId = randomUUID();
   const otherChapterId = randomUUID();
-  // `member_ids` is a bare uuid[] with no foreign key, so the pair needs no
-  // users rows.
+  // `member_ids` is a bare uuid[] with no foreign key, but a new DM is opened
+  // only between members of the chapter (`assertChapterMembers`), so the pair
+  // are users, and members of the first chapter.
   const [low, high] = [randomUUID(), randomUUID()].sort();
 
   const assertOk = (label: string, error: { message: string } | null) => {
@@ -47,14 +48,16 @@ describeIntegration('One DM per pair against live PostgREST', () => {
   beforeAll(async () => {
     supabase = createServiceRoleClient();
     repo = new SupabaseChatChannelRepository(supabase);
-    // `getOrCreateDm` reads only the channel repository, and the read-receipt
-    // repository when an opener reopens a DM, which no call here passes.
+    // `getOrCreateDm` reads the channel repository, the member repository
+    // (both are in the chapter, before a new DM is made), and the
+    // read-receipt repository when an opener reopens a DM, which no call here
+    // passes.
     const unused = {} as never;
     chat = new ChatService(
       repo,
       unused,
       unused,
-      unused,
+      new SupabaseMemberRepository(supabase),
       unused,
       unused,
       unused,
@@ -80,6 +83,31 @@ describeIntegration('One DM per pair against live PostgREST', () => {
         )
       ).error,
     );
+    assertOk(
+      'users',
+      (
+        await supabase.from('users').insert(
+          [low, high].map((id) => ({
+            id,
+            supabase_auth_id: randomUUID(),
+            email: `dm-pair-${id}@example.test`,
+            display_name: 'DM Member',
+          })) as never,
+        )
+      ).error,
+    );
+    assertOk(
+      'members',
+      (
+        await supabase.from('members').insert(
+          [low, high].map((id) => ({
+            user_id: id,
+            chapter_id: chapterId,
+            role_ids: [],
+          })) as never,
+        )
+      ).error,
+    );
   });
 
   afterEach(async () => {
@@ -91,6 +119,8 @@ describeIntegration('One DM per pair against live PostgREST', () => {
 
   afterAll(async () => {
     if (!supabase) return;
+    await supabase.from('members').delete().eq('chapter_id', chapterId);
+    await supabase.from('users').delete().in('id', [low, high]);
     await supabase
       .from('chapters')
       .delete()

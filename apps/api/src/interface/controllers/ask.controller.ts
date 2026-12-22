@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
   Headers,
   HttpCode,
@@ -13,7 +12,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
-  ApiConflictResponse,
+  ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -33,11 +32,11 @@ import {
 import { LanguageModelError } from '#domain/adapters/language-model.interface';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { TIME_ZONE_HEADER } from '#domain/constants/time-zone-header';
-import { AskDiagnosticsService } from '../../application/services/ask/ask-diagnostics.service';
 import { AskConversationService } from '../../application/services/ask/ask-conversation.service';
 import { AskDictationService } from '../../application/services/ask/ask-dictation.service';
 import { AskSuggestionsService } from '../../application/services/ask/ask-suggestions.service';
 import { AskService } from '../../application/services/ask/ask.service';
+import { AskPhotosService } from '../../application/services/ask/ask-photos.service';
 import { AnalyticsService } from '../../application/services/analytics.service';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import {
@@ -50,9 +49,10 @@ import { RequirePermissions } from '../decorators/permissions.decorator';
 import { ThrottleFanOutWrite } from '../decorators/throttle-profiles.decorator';
 import { ActResponseDto } from '../dtos/act.dto';
 import {
-  AskDiagnosticsDto,
   AskDictationRequestDto,
   AskDictationResponseDto,
+  AskPhotoUploadRequestDto,
+  AskPhotoUploadResponseDto,
   AskRequestDto,
   AskStatusDto,
   AskSuggestionsDto,
@@ -86,7 +86,7 @@ export const ASK_QUESTION_EVENT = 'ai-question-asked';
  * to confirm instead (`AskConversationService`); the route still changes
  * nothing.
  *
- * `AiEnabledGuard` first, so a server with `AI_ENABLED` off answers 404
+ * `AiEnabledGuard` first, so a server with no AI (`isAiEnabled`) answers 404
  * `ai.not_available` on every route here. Then the member, their chapter and
  * `ai:use`. The chapter's Ask switch and the member's answer on the AI sheet
  * are checked before the stream opens and again by the gateway before every
@@ -103,30 +103,22 @@ export class AskController {
   constructor(
     private readonly askService: AskService,
     private readonly conversation: AskConversationService,
-    private readonly diagnostics: AskDiagnosticsService,
     private readonly suggestions: AskSuggestionsService,
     private readonly analytics: AnalyticsService,
     private readonly dictation: AskDictationService,
+    private readonly photos: AskPhotosService,
   ) {}
 
   @Get()
   @ApiOperation({
     summary: 'What Ask needs to know before the first question',
     description:
-      'Whether questions and answers are being kept by the beta diagnostics window, which a client must show before it sends a question.',
+      'Phones already in the stores ask this when Ask opens and show a line when `saved_until` is set. Nothing keeps a question or an answer that way any more, so it is always null.',
   })
   @ApiOkResponse({ type: AskStatusDto })
   @ApiNotFoundResponse(AI_OFF)
-  async status(
-    @CurrentChapterId() chapterId: string,
-    @CurrentMember() member: MemberContext,
-  ): Promise<AskStatusDto> {
-    const diagnostics = await this.diagnostics.view(
-      chapterId,
-      member.role_ids,
-      new Date(),
-    );
-    return { saved_until: diagnostics.ends_at, diagnostics };
+  status(): AskStatusDto {
+    return { saved_until: null };
   }
 
   @Get('suggestions')
@@ -185,6 +177,13 @@ export class AskController {
   ): Promise<void> {
     // Before any header is sent, so these arrive as ordinary errors.
     await this.askService.assertMayAsk(chapterId, userId);
+    // A photo that isn't the member's, never arrived or isn't an image is
+    // refused here too, before the answer starts (#8327).
+    const photoPaths = dto.door === 'chat_private' ? [] : (dto.photos ?? []);
+    const images =
+      photoPaths.length > 0
+        ? await this.photos.load({ chapterId, userId }, photoPaths)
+        : [];
 
     // A question the member was allowed to ask, counted by its door. Not a
     // feature event: Ask belongs to no module. Never awaited and never in
@@ -195,6 +194,8 @@ export class AskController {
         properties: {
           door: dto.door ?? 'ask',
           is_follow_up: (dto.history?.length ?? 0) > 0,
+          attached_count: dto.attached?.length ?? 0,
+          photo_count: photoPaths.length,
         },
         app: requestApp(request),
         appVersion: requestAppVersion(request),
@@ -230,18 +231,14 @@ export class AskController {
         cardShapes: dto.card_shapes === true,
         cardEdits: dto.card_edits === true,
         ...(dto.from ? { from: dto.from } : {}),
+        ...(dto.attached?.length ? { attached: dto.attached } : {}),
+        ...(images.length > 0 ? { images, photoPaths } : {}),
         ...(dto.effort === undefined ? {} : { effort: dto.effort }),
         ...(dto.door === undefined ? {} : { door: dto.door }),
         enabledModules,
         timeZone: isSupportedTimeZone(timeZoneHeader)
           ? timeZoneHeader
           : FALLBACK_TIME_ZONE,
-        // The notice is shown in Ask's own field and nowhere in a channel,
-        // so a question from a channel is never kept in the diagnostics
-        // window, whatever the request says: a channel's turn asked again
-        // from the Ask card would otherwise carry the card's flag (#4713).
-        savedNoticeShown:
-          dto.saved_notice_shown === true && dto.door !== 'chat_private',
         // History is Ask's own: a question asked in a channel is answered
         // there and never saved (#7363).
         ...(dto.door !== 'chat_private' &&
@@ -305,6 +302,33 @@ export class AskController {
     }
   }
 
+  @Post('photos')
+  @HttpCode(201)
+  @ThrottleFanOutWrite()
+  @ApiOperation({
+    summary: 'Get a link to upload a photo for a question',
+    description:
+      'A photo attached to an Ask question (#8327) is uploaded first: PUT it to `upload_url` with its Content-Type, then send `storage_path` in the question’s `photos`. Stored privately, for this member only. A photo a saved chat keeps is deleted with the chat; one no saved chat keeps is deleted a day after its upload.',
+  })
+  @ApiCreatedResponse({ type: AskPhotoUploadResponseDto })
+  @ApiForbiddenResponse({
+    description:
+      'The caller has not said yes on the AI sheet (`ai.consent.required`), or the president has Ask turned off (`ai.chapter_off`).',
+  })
+  @ApiNotFoundResponse(AI_OFF)
+  async photoUploadUrl(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: AskPhotoUploadRequestDto,
+  ): Promise<AskPhotoUploadResponseDto> {
+    await this.askService.assertMayAsk(chapterId, userId);
+    return this.photos.uploadUrl(
+      { chapterId, userId },
+      dto.content_type,
+      dto.size_bytes,
+    );
+  }
+
   @Post('dictation')
   @HttpCode(200)
   @ThrottleFanOutWrite()
@@ -338,77 +362,5 @@ export class AskController {
         signal: abort.signal,
       }),
     };
-  }
-
-  @Post('diagnostics')
-  @HttpCode(200)
-  @ApiOperation({
-    summary: 'Turn on the beta diagnostics window (president only)',
-    description:
-      'The president’s yes: for 14 days from now, questions asked in Ask and their answers are kept, encrypted, for the Frapp team. Offered to one chapter only. The end date is fixed; the window turns itself off and deletes what it kept. Recorded in the audit log.',
-  })
-  @ApiOkResponse({ type: AskDiagnosticsDto })
-  @ApiForbiddenResponse({
-    description:
-      'The caller is not the chapter’s president (`ai.ask.diagnostics.president_only`).',
-  })
-  @ApiConflictResponse({
-    description: 'A window is already on (`ai.ask.diagnostics.already_on`).',
-  })
-  @ApiNotFoundResponse({
-    description:
-      'AI is off (`ai.not_available`), or the window is not offered to this chapter (`ai.ask.diagnostics.not_offered`).',
-  })
-  startDiagnostics(
-    @CurrentChapterId() chapterId: string,
-    @CurrentUser('id') userId: string,
-    @CurrentMember() member: MemberContext,
-  ): Promise<AskDiagnosticsDto> {
-    return this.diagnostics.start(
-      chapterId,
-      { userId, roleIds: member.role_ids },
-      new Date(),
-    );
-  }
-}
-
-/**
- * Turning the Ask diagnostics window off (#4315). Its own controller, without
- * `AiEnabledGuard`, so a president can end a window and delete what it kept
- * even after `AI_ENABLED` goes off (#4504); otherwise only the 14-day sweep,
- * which runs either way, would end it. Nor does it need `ai:use`: the service
- * lets only the chapter's president stop a window, and it starts nothing.
- */
-@ApiTags('AI')
-@ApiBearerAuth()
-@UseGuards(SupabaseAuthGuard, ChapterGuard)
-@Controller('ai/ask')
-export class AskDiagnosticsStopController {
-  constructor(private readonly diagnostics: AskDiagnosticsService) {}
-
-  @Delete('diagnostics')
-  @ApiOperation({
-    summary: 'Turn off the beta diagnostics window (president only)',
-    description:
-      'Ends the window now and deletes everything it kept. Recorded in the audit log.',
-  })
-  @ApiOkResponse({ type: AskDiagnosticsDto })
-  @ApiForbiddenResponse({
-    description:
-      'The caller is not the chapter’s president (`ai.ask.diagnostics.president_only`).',
-  })
-  @ApiNotFoundResponse({
-    description:
-      'No window is open and none is offered to this chapter (`ai.ask.diagnostics.not_offered`). Answers the same whether or not AI is on.',
-  })
-  stopDiagnostics(
-    @CurrentChapterId() chapterId: string,
-    @CurrentUser('id') userId: string,
-    @CurrentMember() member: MemberContext,
-  ): Promise<AskDiagnosticsDto> {
-    return this.diagnostics.stop(chapterId, {
-      userId,
-      roleIds: member.role_ids,
-    });
   }
 }

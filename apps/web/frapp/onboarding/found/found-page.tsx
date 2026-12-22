@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   useCallback,
   useEffect,
@@ -21,7 +22,6 @@ import {
   type ChapterLogoUpload,
 } from "@repo/hooks";
 import { chapterAccentVars } from "@repo/chapter-theme/accent-vars";
-import { errorCopy } from "@repo/hooks/error-copy";
 import {
   FOUNDING_HOUSE_REREAD_MS,
   foundChapterBody,
@@ -35,6 +35,7 @@ import {
   type FoundingChoice,
 } from "@repo/hooks/founding";
 import { FOUND_WORDS } from "@repo/validation";
+import { seatCounts } from "@repo/validation/house";
 import { announcementsChannelOf } from "@repo/hooks/chapter-chat-model";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { downscaleImage } from "@/lib/downscale-image";
@@ -42,10 +43,17 @@ import { useRealtimeTable } from "@/lib/realtime/use-realtime-table";
 import { JOIN_PATH } from "../../routes";
 import { chatAddress } from "../../shell/open-channel";
 import { CHAT_PATH } from "../../shell/pages";
-import { toast } from "../../ui/toast";
+import {
+  actionFailure,
+  type ActionFailure,
+  useFailureToast,
+} from "../../ui/failure-toast";
+import { errorToast } from "../../ui/toast";
 import { ColourStep } from "./colour-step";
-import { foundingMark, pickedAccentStyle } from "./found-look";
-import { FoundHouse, MovingScreen, OpenScreen } from "./house-steps";
+import { pickedAccentStyle } from "../picked-accent";
+import { foundingMark } from "./found-look";
+import { House } from "../house";
+import { MovingScreen, OpenScreen } from "./house-steps";
 import { ShareSheet, useFoundingLink } from "./share-sheet";
 
 type Channel = {
@@ -88,7 +96,9 @@ export function FoundPage() {
   const [logo, setLogo] = useState<ChapterLogoUpload | null>(null);
   const logoUrl = useObjectUrl(logo?.body ?? null);
   const [opening, setOpening] = useState(false);
-  const [openError, setOpenError] = useState<string | null>(null);
+  // Why the chapter didn't open: the founder stays on the colour step to
+  // try again, or goes back to finding it when someone else opened it first.
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
   const [chapterId, setChapterId] = useState<string | null>(null);
   const [openedAt, setOpenedAt] = useState<string | null>(null);
   // Whether Bring them in has been through once: the sheet then stands
@@ -145,7 +155,7 @@ export function FoundPage() {
   const open = async () => {
     if (!choice || !foundingChoiceIsComplete(choice) || opening) return;
     setOpening(true);
-    setOpenError(null);
+    setFailure(null);
     let id: string;
     try {
       id = (await onboard.mutateAsync(foundChapterBody(choice))).id;
@@ -156,11 +166,16 @@ export function FoundPage() {
         // to Find, where its row now leads to joining once the search is
         // asked again (`useOnboardChapter` reads the directory again).
         holdFoundingChoice(null);
-        toast({ line: FOUND_WORDS.alreadyOnFrapp });
+        errorToast({
+          line: FOUND_WORDS.alreadyOnFrapp,
+          track: "found-page: already on Frapp",
+        });
         toFind();
         return;
       }
-      setOpenError(errorCopy(error));
+      setFailure(
+        actionFailure(error, failureLine(error, FOUND_WORDS.openFailed)),
+      );
       return;
     }
     // The chapter is made: the next visit to Find starts clean.
@@ -182,8 +197,11 @@ export function FoundPage() {
         await uploadLogo.mutateAsync(
           await downscaleImage(logo, { keepAlpha: true }),
         );
-      } catch {
-        toast({ line: FOUND_WORDS.logoFailed });
+      } catch (error) {
+        errorToast({
+          line: failureLine(error, FOUND_WORDS.logoFailed),
+          track: "found-page: logo failed",
+        });
       }
     }
     setChapterId(id);
@@ -191,6 +209,11 @@ export function FoundPage() {
     setOpening(false);
     setStep("open");
   };
+
+  useFailureToast(failure, {
+    track: "found-page: open chapter failed",
+    retry: () => void open(),
+  });
 
   if (!choice) return null;
 
@@ -205,7 +228,6 @@ export function FoundPage() {
         logoUrl={logoUrl}
         accent={accent}
         opening={opening}
-        error={openError}
         onAccent={(hex) =>
           setChoice({
             ...choice,
@@ -256,12 +278,12 @@ export function FoundPage() {
         link={link}
         preview={(width) => (
           // The sheet draws in a portal, outside the page's accent scope, so
-          // the gable takes the chapter's colour from here.
+          // the house takes the chapter's colour from here.
           <div style={accent}>
-            <FoundHouse
-              house={house.data}
-              state="lit"
-              mark={mark}
+            <House
+              counts={house.data ? seatCounts(house.data) : null}
+              state={house.data ? "lit" : "empty"}
+              chapter={mark}
               width={width}
             />
           </div>

@@ -21,7 +21,7 @@ import { scrollWithin } from "./scroll-within";
 import { S } from "./symbol";
 
 /**
- * A time is picked, never typed into a native input (P7.6, rulebook § 4).
+ * A time is picked, never typed into a native input.
  * The pill reads the time as a clock writes it ("6:30 PM") and opens a list
  * of the day's quarter hours with a line to type in.
  *
@@ -120,6 +120,7 @@ export function TimeField({
   const name = label ?? field?.label;
   return (
     <Popover
+      track="time-field: name"
       open={open}
       onOpenChange={setOpen}
       width="content"

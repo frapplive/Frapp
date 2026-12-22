@@ -108,8 +108,8 @@ export async function sendFirstMessage(
 
 /**
  * A new message being written: who it is to and what it says. Closing New
- * message keeps it, so the pencil brings it back as it was left (principle
- * 21); sending it, or emptying it, lets it go. Kept for the visit, per
+ * message keeps it, so the pencil brings it back as it was left;
+ * sending it, or emptying it, lets it go. Kept for the visit, per
  * member and chapter, and never written to the device.
  */
 export type NewMessageDraft = {

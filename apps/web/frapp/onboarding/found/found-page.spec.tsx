@@ -60,7 +60,14 @@ const state = vi.hoisted(() => ({
   back: vi.fn(),
 }));
 
+const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("../../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+}));
 vi.mock("next/navigation", () => ({
+  // The Window's Toaster reads it.
+  usePathname: () => null,
   useRouter: () => ({
     replace: state.replace,
     push: state.replace,
@@ -293,7 +300,11 @@ describe("The colour", () => {
     await userEvent.click(
       screen.getByRole("button", { name: FOUND_WORDS.open("Northfield") }),
     );
-    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(said.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ tone: "error", line: expect.any(String) }),
+      ),
+    );
     expect(
       screen.getByRole("heading", {
         name: FOUND_WORDS.colourTitle("Northfield"),
@@ -381,6 +392,12 @@ describe("Bring them in, and the rooms lighting", () => {
       within(sheet).getByText(
         FOUND_WORDS.previewTitle("Marcus Hale", "Northfield"),
       ),
+    ).toBeInTheDocument();
+    // The link's own house, with a window waiting for whoever opens it.
+    expect(
+      within(sheet).getByRole("img", {
+        name: "The chapter's house: 1 of 2 are home",
+      }),
     ).toBeInTheDocument();
     expect(within(sheet).getByRole("textbox")).toHaveValue(FOUND_WORDS.message);
     await userEvent.click(

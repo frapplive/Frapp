@@ -12,12 +12,13 @@ const state = vi.hoisted(() => ({
   offline: false,
   update: vi.fn(),
   refetch: vi.fn(),
-  diagnostics: undefined as unknown,
-  setDiagnostics: vi.fn(),
 }));
 const toast = vi.hoisted(() => vi.fn());
 
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
 }));
@@ -45,19 +46,6 @@ vi.mock("@repo/hooks/use-ai", async (importOriginal) => ({
     isPending: false,
   }),
 }));
-vi.mock("@repo/hooks", async () => {
-  const actual =
-    await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
-  return {
-    ...actual,
-    useAskStatus: () => ({ data: { diagnostics: state.diagnostics } }),
-    useSetAskDiagnostics: () => ({
-      mutateAsync: state.setDiagnostics,
-      isPending: false,
-    }),
-  };
-});
-
 import { ChapterIntelligencePage } from "./chapter-intelligence-page";
 
 const PRESIDENT: Settings = {
@@ -79,9 +67,7 @@ describe("Chapter › Frapp Intelligence", () => {
     state.settings = PRESIDENT;
     state.failed = false;
     state.offline = false;
-    state.diagnostics = undefined;
-    for (const fn of [state.update, state.refetch, state.setDiagnostics, toast])
-      fn.mockReset();
+    for (const fn of [state.update, state.refetch, toast]) fn.mockReset();
     state.update.mockResolvedValue({});
   });
 
@@ -116,9 +102,11 @@ describe("Chapter › Frapp Intelligence", () => {
     state.update.mockRejectedValue(new TypeError("Failed to fetch"));
     render(<ChapterIntelligencePage />);
     await userEvent.click(switchFor("More time on tasks"));
-    expect(toast).toHaveBeenCalledWith({
-      line: expect.stringMatching(/^Couldn't change the AI setting\. /),
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: expect.stringMatching(/^Couldn't change the AI setting\. /),
+      }),
+    );
   });
 
   it("holds channel messages until Questions and requests is on", () => {
@@ -186,17 +174,5 @@ describe("Chapter › Frapp Intelligence", () => {
         "Your role can't open the chapter's Frapp Intelligence settings.",
       ),
     ).toBeInTheDocument();
-  });
-
-  it("keeps Diagnostics for the chapter the server offers it to, and asks first", async () => {
-    state.diagnostics = { offered: true, ends_at: null, can_change: true };
-    state.setDiagnostics.mockResolvedValue({});
-    render(<ChapterIntelligencePage />);
-    expect(screen.getByText("Features")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Start saving" }));
-    expect(screen.getByText("Save questions for 14 days?")).toBeInTheDocument();
-    const confirm = screen.getAllByRole("button", { name: "Start saving" });
-    await userEvent.click(confirm[confirm.length - 1]!);
-    expect(state.setDiagnostics).toHaveBeenCalledWith(true);
   });
 });

@@ -166,6 +166,7 @@ const USER_ROUTES: Record<string, string> = {
     "The caller's own new Frapp preview switch (#6443).",
   'NewFrappPreviewController.set':
     "The caller's own new Frapp preview switch (#6443) and its own first-time notice mark (#6484); every signed-in account may write them since 2026-12-10.",
+  'ReleaseRingController.get': "The caller's own release ring (#7336).",
   'NotificationController.registerPushToken': "The caller's own device token.",
   'NotificationController.removePushToken': "The caller's own device token.",
   'NotificationController.getPreferences':
@@ -194,8 +195,6 @@ const SCHOOL_ROUTES: Record<string, string> = {
 
 /** Chapter routes any member may call, with no permission beyond membership. */
 const MEMBERSHIP_ONLY_ROUTES: Record<string, string> = {
-  'AskDiagnosticsStopController.stopDiagnostics':
-    "Ends the chapter's Ask diagnostics window; the service lets only the president stop it.",
   'AskHistoryDeleteController.removeAll':
     "Deletes the caller's own kept Ask chats in the chapter (#7364); a member may delete what Frapp kept of theirs whatever their role now holds.",
   'AskHistoryDeleteController.remove':

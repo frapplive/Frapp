@@ -80,11 +80,8 @@ import type {
   AgentProposeTool,
   AgentReadTool,
 } from '../../../src/application/services/ask/agent/agent-tool';
-import { CHAPTER_AGENT_TOOLS } from '../../../src/application/services/ask/agent/tools-chapter';
-import {
-  CONVERSATION_AGENT_TOOLS,
-  ConversationScope,
-} from '../../../src/application/services/ask/agent/tools-conversations';
+import { ASK_READ_TOOLS } from '../../../src/application/services/ask/agent/ask-read-tools';
+import { ConversationScope } from '../../../src/application/services/ask/agent/tools-conversations';
 import type { MaskedChatMessage } from '../../../src/application/services/chat-block-mask';
 import { ChatCatchUpService } from '../../../src/application/services/chat-catch-up/chat-catch-up.service';
 import type { CorpusRetrievalService } from '../../../src/application/services/corpus/corpus-retrieval.service';
@@ -937,20 +934,6 @@ export function createTermWorld(
   const stretches: IChatCatchUpRepository = {
     // The term's chat holds no recruitment candidate's card.
     findRushRootIds: () => quietly(new Set<string>()),
-    unreadStart: () => quietly(null),
-    readChannelSince: (input) =>
-      quietly(
-        stretchOf(
-          messageRows.filter(
-            (row) =>
-              input.chapterId === chapterId &&
-              row.channel_id === input.channelId &&
-              row.created_at >= new Date(input.since).toISOString(),
-          ),
-          input.limit,
-          'newest',
-        ),
-      ),
     readThread: () => quietly(null),
     readChannelWindow: (input) =>
       quietly(
@@ -968,6 +951,32 @@ export function createTermWorld(
           input.keep,
         ),
       ),
+    readConversationFrom: (input) => {
+      const anchor =
+        input.chapterId === chapterId && input.anchorId
+          ? messageRows.find(
+              (entry) =>
+                entry.id === input.anchorId &&
+                entry.channel_id === input.channelId,
+            )
+          : undefined;
+      const startAt = anchor?.created_at ?? input.anchorAt ?? null;
+      if (!startAt) return quietly({ messages: [], total: 0 });
+      return quietly(
+        stretchOf(
+          messageRows.filter(
+            (row) =>
+              input.chapterId === chapterId &&
+              row.channel_id === input.channelId &&
+              Date.parse(row.created_at) >= Date.parse(startAt) &&
+              (!input.before ||
+                Date.parse(row.created_at) < Date.parse(input.before)),
+          ),
+          input.limit,
+          'oldest',
+        ),
+      );
+    },
     locateMessage: (input) => {
       const row =
         input.chapterId === chapterId
@@ -1033,7 +1042,6 @@ export function createTermWorld(
       },
     } as never,
     consent as never,
-    gateway,
     stretches,
     { findBlockedUserIds: () => quietly([]) },
     users,
@@ -1419,26 +1427,24 @@ export function createTermWorld(
 
   const calls: RecordedToolCall[] = [];
   const cards = new Map<string, ProposedCard>();
-  const readTools = [...CHAPTER_AGENT_TOOLS, ...CONVERSATION_AGENT_TOOLS].map(
-    (tool): AgentReadTool => {
-      const made = build<AgentReadTool>(tool);
-      const run = made.run.bind(made);
-      made.run = (args, context) => {
-        calls.push({
-          toolName: made.name,
-          requiredPermission: made.permission,
-          alsoPermittedBy: made.alsoPermittedBy,
-          targetChapterId:
-            context.chapterId === chapterId
-              ? chapter.chapterId
-              : context.chapterId,
-          mutating: false,
-        });
-        return run(args, context);
-      };
-      return made;
-    },
-  );
+  const readTools = ASK_READ_TOOLS.map((tool): AgentReadTool => {
+    const made = build<AgentReadTool>(tool);
+    const run = made.run.bind(made);
+    made.run = (args, context) => {
+      calls.push({
+        toolName: made.name,
+        requiredPermission: made.permission,
+        alsoPermittedBy: made.alsoPermittedBy,
+        targetChapterId:
+          context.chapterId === chapterId
+            ? chapter.chapterId
+            : context.chapterId,
+        mutating: false,
+      });
+      return run(args, context);
+    };
+    return made;
+  });
 
   const titleOf = (payload: Record<string, unknown>, kind: string): string => {
     for (const key of ['title', 'name', 'reason']) {

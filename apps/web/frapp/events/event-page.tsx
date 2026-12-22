@@ -30,13 +30,18 @@ import {
   minutesTabAddressValue,
 } from "@repo/validation";
 import { replaceAddress } from "@/lib/address/address";
-import { PANEL_MARK, useClosePanel } from "../calendar/calendar-panel";
+import {
+  PANEL_MARK,
+  usePanelBack,
+  usePanelDayBack,
+} from "../calendar/calendar-panel";
 import { SeriesQuestion } from "../calendar/series-question";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { Button } from "../ui/button";
 import { EventDot, eventColorOf } from "../ui/chip";
 import { FactSymbol } from "../ui/fact-symbol";
+import { useFailureToast } from "../ui/failure-toast";
 import { InPlaceLine, InPlaceText } from "../ui/in-place";
 import type { MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
@@ -147,10 +152,11 @@ export function EventPage({
   const router = useRouter();
   const docked = side && !narrow;
   // Beside the list, leaving closes the panel over the list as it was; the
-  // event's own page goes back to Calendar.
-  const closePanel = useClosePanel();
-  const leave = () =>
-    side ? closePanel() : router.push(PLACE_PATHS.calendar);
+  // event's own page goes back to Calendar. Opened from another page, either
+  // goes back there.
+  const panelBack = usePanelBack(side ? undefined : () => PLACE_PATHS.calendar);
+  const leave = panelBack.onBack;
+  const dayBack = usePanelDayBack();
   const params = useSearchParams();
   const page = useEventPage(eventId);
   const minutes = useEventMinutes(eventId);
@@ -255,8 +261,7 @@ export function EventPage({
   const minutesRows: MenuEntry[] = minutesParts.rows;
   // The event's Edit, its whole form, is the ⋯'s first row: the name,
   // when, where and details change in place on the page itself (Paul,
-  // 2026-12-16), so the rest is a rare action, never a loud button
-  // (rulebook § 2, 11-30).
+  // 2026-12-16), so the rest is a rare action, never a loud button.
   const more =
     page.status === "ready"
       ? menu.entriesFor(page.event, {
@@ -269,6 +274,7 @@ export function EventPage({
   const lone = loneEntry(more);
   const loneButton = lone ? (
     <IconButton
+      track="event-page: lone label"
       label={lone.label}
       disabled={lone.disabled}
       onClick={lone.onSelect}
@@ -309,7 +315,11 @@ export function EventPage({
               ? EVENT_PAGE_WORDS.eyebrow
               : title
         }
-        back={docked ? undefined : { to: EVENT_PAGE_WORDS.back, onBack: leave }}
+        back={
+          docked
+            ? dayBack
+            : dayBack ?? panelBack
+        }
         action={
           page.status === "ready" && draft ? (
             <div className="fr:flex fr:items-center fr:gap-2">
@@ -540,7 +550,7 @@ function ReadyBody({
       {minutes.status === "draft" ? (
         <NotPostedFlag saved={minutes.savedLine} meeting={minutes.meeting} />
       ) : null}
-      <EventAttachments links={page.attachments} />
+      <EventAttachments page={page} agenda={agenda} />
       {minutes.status === "draft" ? (
         <MinutesStaleBanner editor={minutes.editor} />
       ) : null}
@@ -557,11 +567,7 @@ function ReadyBody({
       {page.excuses && page.excuses.rows.length > 0 ? (
         <EventExcuses eventId={page.event.id} excuses={page.excuses} />
       ) : null}
-      <MyExcuse
-        eventId={page.event.id}
-        mine={page.myExcuse}
-        onAsk={onAsk}
-      />
+      <MyExcuse eventId={page.event.id} mine={page.myExcuse} onAsk={onAsk} />
       <EventTabs
         eventName={page.event.name}
         agenda={agenda}
@@ -609,6 +615,7 @@ function EventHead({
   readersMeeting: Pick<MeetingMinutes, "id"> | null;
   side: ReactNode;
 }) {
+  useFailureToast(editing?.failure, { track: "event-page: edit failed" });
   const color = eventColorOf(page.type?.color ?? null);
   // Where has a line of its own, with its pin, for everyone (Paul,
   // 2026-12-16: a clock by the time and a pin by the place "will give better
@@ -704,7 +711,10 @@ function EventHead({
             }
           />
         ) : page.event.location?.trim() ? (
-          <InPlaceLine icon={S.place} textClassName="fr:text-label fr:text-text-muted">
+          <InPlaceLine
+            icon={S.place}
+            textClassName="fr:text-label fr:text-text-muted"
+          >
             {page.event.location.trim()}
           </InPlaceLine>
         ) : null}
@@ -805,7 +815,11 @@ function LiveSide({
         <div className="fr:flex fr:flex-wrap fr:items-center fr:justify-end fr:gap-2">
           {start}
           {action ? (
-            <Button variant="main" onClick={onAttend}>
+            <Button
+              track="event-page: action"
+              variant="main"
+              onClick={onAttend}
+            >
               {action}
             </Button>
           ) : null}

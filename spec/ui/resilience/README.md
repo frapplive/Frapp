@@ -1,19 +1,21 @@
 # Network resilience & message delivery
 
-> Users on slow, flaky, or intermittent connections must have a reliable experience. Messages must never be silently lost. Actions must never appear to succeed when they haven't.
+What must stay true when the connection is slow, drops, or comes back.
+Each page holds rules that span more than one path, or that look like mistakes and are not. The code, its comments and its tests are the record of the rest.
+The old text is in Git history at `d12b766`.
+Before changing realtime or connection code, also read [`.claude/skills/realtime-resilience/SKILL.md`](../../../.claude/skills/realtime-resilience/SKILL.md), whose numbered rules code comments cite.
 
----
+| Page                                          | What it holds                                                         |
+| --------------------------------------------- | --------------------------------------------------------------------- |
+| [Guiding principles](principles.md)           | The five lines the rest follow from                                   |
+| [Connection state](connection-state.md)       | What counts as offline, what a member may still do, the one indicator |
+| [Message delivery](message-delivery.md)       | Sending, receiving, order                                             |
+| [API retries](api-retry.md)                   | What is sent again, and for how long a request may run                |
+| [Realtime connection](realtime-connection.md) | Joining, leaving and a refused join                                   |
+| [Uploads](uploads.md)                         | Files on a slow link                                                  |
+| [Caching](caching.md)                         | What is kept on a device, and whose it is                             |
+| [Performance budgets](performance-budgets.md) | The first-paint budgets, and how to measure                           |
 
-This folder is the canonical UI spec for connection state, delivery, retry, forms, Realtime, uploads, caching, and performance budgets. **Routers link; leaves assert.** Cite a leaf and a heading anchor, never `§N`.
+## Form submission resilience
 
-| Leaf | What it asserts |
-| --- | --- |
-| [Guiding principles](principles.md) | Show state honestly; never lose a message. |
-| [Connection state machine](connection-state.md) | ONLINE / DEGRADED / OFFLINE, banners, and write gating. |
-| [Chat message delivery guarantees](message-delivery.md) | Send, receive (Realtime + polling), ordering, typing. |
-| [API request retry strategy](api-retry.md) | Timeouts, retry counts, per-endpoint policy. |
-| [Form submission resilience](form-submission.md) | Double-submit, unsaved work, concurrent edits. |
-| [Supabase Realtime connection management](realtime-connection.md) | Lifecycle, channel subscriptions, cleanup. Polling copy is owned by message delivery. |
-| [Image and file upload resilience](uploads.md) | Signed-URL flow, progress, failure recovery. |
-| [Caching strategy](caching.md) | Layers, per-domain staleTime, invalidation triggers. |
-| [Performance budgets (web dashboard)](performance-budgets.md) | The first-paint budgets board `1s` sets, the measured bundle sizes behind them, and how to re-measure. |
+- When two people save the same thing at once, the last save wins. This is accepted, except where a write names the state it expects.

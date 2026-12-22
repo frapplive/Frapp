@@ -35,6 +35,7 @@ import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
+import { useFailureToast } from "../ui/failure-toast";
 import { TextArea, TextField } from "../ui/field";
 import { Menu } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
@@ -54,7 +55,7 @@ import { exportEntries } from "./export-entries";
  * answer, or its creator's Responses. Today's chat opens both over the
  * conversation in a dialog (`components/chat/form-fill-dialog.tsx`,
  * `form-responses-dialog.tsx`); the new look docks a whole record or form in
- * place and keeps dialogs for a short question (rulebook § 2), so here it is
+ * place and keeps dialogs for a short question, so here it is
  * the one pane beside the conversation, as a thread, Pinned and the plus's
  * forms are, the way Slack opens a workflow's form beside the channel and
  * Google Forms reads one page of questions.
@@ -121,8 +122,12 @@ function FormFillPane({
   back?: { to: string; onBack: () => void };
 }) {
   const fill = useFormFill(messageId, payload, {
-    onSent: (line) => toast({ line }),
+    onSent: (line) => toast({ line, track: "form-pages: line" }),
     onDone: onClose,
+  });
+  useFailureToast(fill.failure, {
+    track: "form-pages: send failed",
+    retry: () => void fill.send(),
   });
   // Answers changed and not sent: the X and the back arrow ask first, and
   // Discard drops them. Anything else that takes the pane keeps them for the
@@ -136,6 +141,7 @@ function FormFillPane({
   const leave = () => leaveBy(onClose);
   const commit = fill.closed ? null : (
     <Button
+      track="form-pages: send label"
       variant="main"
       size="small"
       unmet={fill.sendUnmet}
@@ -243,7 +249,7 @@ function FormFillPane({
             ) : null}
           </div>
           {questions}
-          {/* A long form also ends with its commit (rulebook § 9), with what
+          {/* A long form also ends with its commit, with what
               stopped the last press beside it. */}
           {fill.problemLine || (commit && fill.loaded) ? (
             <div className="fr:flex fr:flex-wrap fr:items-center fr:justify-end fr:gap-3">
@@ -349,6 +355,7 @@ function QuestionField({
     case "yes_no":
       control = (
         <Choice<string>
+          track="form-pages: spoken title"
           label={spokenTitle}
           size="base"
           value={text || null}
@@ -392,6 +399,7 @@ function QuestionField({
             const checked = picked.includes(option.id);
             return (
               <Checkbox
+                track="form-pages: option label"
                 key={option.id}
                 checked={checked}
                 disabled={readOnly}
@@ -470,7 +478,7 @@ function QuestionField({
  * option's count with a bar, each text answer listed), each person's
  * answers (Individual), who hasn't answered yet, and Export (CSV, Excel, or
  * a copy for Google Sheets, through Reports' own export). The two views are
- * the header's switch, where a page's views live (rulebook § 2).
+ * the header's switch, where a page's views live.
  */
 function FormResponsesPane({
   messageId,

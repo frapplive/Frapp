@@ -32,15 +32,6 @@ export class SupabaseInviteRepository implements IInviteRepository {
     return data;
   }
 
-  async createMany(inviteData: TablesInsert<'invites'>[]): Promise<Invite[]> {
-    const { data, error } = await this.supabase
-      .from('invites')
-      .insert(inviteData)
-      .select();
-    if (error) throw new SupabaseQueryError(error);
-    return data || [];
-  }
-
   async findByToken(token: string): Promise<Invite | null> {
     const { data, error } = await this.supabase
       .from('invites')

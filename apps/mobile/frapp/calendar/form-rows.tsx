@@ -382,7 +382,12 @@ export function SwitchRow({
       size="base"
       title={title}
       trailing={
-        <Switch label={title} checked={checked} onCheckedChange={onChange} />
+        <Switch
+          track="form-rows: title"
+          label={title}
+          checked={checked}
+          onCheckedChange={onChange}
+        />
       }
     />
   );

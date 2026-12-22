@@ -52,9 +52,11 @@ import { Platform, Share } from "react-native";
 import { useRouter } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import { RUSH_SIGNUPS_WORDS as WORDS } from "@repo/hooks/rush-signups";
+import { STATUS_WORDS } from "@repo/validation";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { SignupsScreen } from "@/frapp/recruitment/signups-screen";
 import { FrappUi } from "@/frapp/ui/provider";
+import { keptList } from "@/test/kept-list";
 import { screenText } from "@/test/screen-text";
 
 /** A fixed today, at noon local time, so the day is the same in every zone. */
@@ -74,16 +76,17 @@ const FORM = {
   ],
 };
 
-const prospect = (
-  id: string,
-  name: string,
-  createdAt: string,
-  origin = "pnm",
-) => ({
+/** One who signed up on the form then, or who a member added. */
+const prospect = (id: string, name: string, when: string, origin = "pnm") => ({
   id,
   display_name: name,
-  created_at: createdAt,
+  created_at: when,
   origin,
+  sign_up:
+    origin === "pnm"
+      ? { at: when, class_year: null, referrer_name: null }
+      : null,
+  possible_duplicate_id: null as string | null,
 });
 
 const CANDIDATES = [
@@ -167,6 +170,11 @@ afterEach(() => {
 });
 
 describe("Recruitment's code at the table on the phone", () => {
+  it("keeps where it was scrolled (#8669)", async () => {
+    await draw();
+    expect(keptList(tree!)).toBe("recruitment:signups");
+  });
+
   it("opens on the first code, with its QR code and link", async () => {
     await draw();
     const url = `${webAppOrigin()}/f/k3mz8qpt2a?src=quad-table`;
@@ -227,6 +235,23 @@ describe("Recruitment's code at the table on the phone", () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     await press(WORDS.showAll(4));
     expect(text()).toContain("Fay Ito");
+  });
+
+  it("marks a sign-up who may already be on the list", async () => {
+    await draw();
+    expect(labels()).not.toContain(STATUS_WORDS.duplicate);
+    state.pipeline = {
+      ...state.pipeline,
+      data: {
+        candidates: CANDIDATES.map((each) =>
+          each.id === "c2" ? { ...each, possible_duplicate_id: "c9" } : each,
+        ),
+      },
+    };
+    await draw();
+    expect(
+      labels().filter((label) => label === STATUS_WORDS.duplicate),
+    ).not.toHaveLength(0);
   });
 
   it("opens the prospect from a sign-up", async () => {

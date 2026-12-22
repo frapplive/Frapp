@@ -1,3 +1,4 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
@@ -23,13 +24,14 @@ import {
 import { minutesPath } from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
 import { Button } from "../ui/button";
+import { useFailureToast } from "../ui/failure-toast";
 import { TextArea } from "../ui/field";
 import { WhoFinder } from "../calendar/who-finder";
 import { Beside, type Box, openBeside } from "../ui/beside";
 import { Group, Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
 import { Skeleton, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 import { StatusRow } from "../minutes/recorder-parts";
 import { pickTranscriptText } from "../minutes/pick-transcript";
 
@@ -183,8 +185,11 @@ function AskRow({
           ? MINUTES_REQUEST_COPY.sentBody
           : MINUTES_REQUEST_COPY.heldBody,
       });
-    } catch {
-      toast({ line: MINUTES_NOT_YET_COPY.askFailed });
+    } catch (error) {
+      errorToast({
+        line: failureLine(error, MINUTES_NOT_YET_COPY.askFailed),
+        track: "minutes-not-yet: ask failed",
+      });
     }
   };
   return (
@@ -261,6 +266,10 @@ function StartCard({
     eventStart,
     meetingId,
     role,
+  });
+  useFailureToast(card.failure, {
+    track: "minutes-not-yet: failed",
+    retry: card.retry,
   });
   const author = role === "author";
   const recorder = useMeetingRecorderAvailability({ enabled: author });

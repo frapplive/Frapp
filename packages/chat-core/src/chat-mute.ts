@@ -1,11 +1,12 @@
 /**
  * Chat mutes on the clients (#6334, `spec/behavior/chat/README.md` § Mutes):
- * what the composer's banner says, which message menus offer Mute, and the
- * copy of the mute form, for one channel or for all channels. Web and the phone read
- * these, so the two say and offer the same.
+ * which message menus offer Mute, and the copy of the mute form, for one
+ * channel or for all channels. Web and the phone read these, so the two say
+ * and offer the same. The box in the composer's place is `composer-hold.ts`.
+ * A mute carries no reason since #8299.
  *
- * The rules themselves (the code, the reason's length, which channels a mute
- * reaches) live in `@repo/validation`, which the API enforces from. The rank
+ * The rules themselves (the code, which channels a mute reaches) live in
+ * `@repo/validation`, which the API enforces from. The rank
  * rule is a timeout's, so a mute menu entry sits beside Time out and opens
  * under the same check.
  */
@@ -17,11 +18,10 @@ import type { ChatMessage } from "./types";
 /** One mute a member has, as the API serves it: a channel, or `null` for every channel. */
 export interface ChatMuteEntry {
   channel_id: string | null;
-  reason: string | null;
 }
 
 /** Where a mute reaches, in words: `#general`, or all channels for `null`. */
-function place(channelName: string | null): string {
+function mutePlace(channelName: string | null): string {
   return channelName === null ? "all channels" : `#${channelName}`;
 }
 
@@ -32,15 +32,13 @@ function place(channelName: string | null): string {
 export const CHAT_MUTE_COPY = {
   /** A message's menu entry: the form then picks this channel or all. */
   menu: "Mute…",
-  action: (channelName: string | null) => `Mute in ${place(channelName)}`,
-  unmute: (channelName: string | null) => `Unmute in ${place(channelName)}`,
+  action: (channelName: string | null) => `Mute in ${mutePlace(channelName)}`,
+  unmute: (channelName: string | null) => `Unmute in ${mutePlace(channelName)}`,
   title: (name: string, channelName: string | null) =>
-    `Mute ${name} in ${place(channelName)}`,
+    `Mute ${name} in ${mutePlace(channelName)}`,
   /** The form's pick of where, when it opens from a message. */
   where: "Where",
   everywhere: "All channels",
-  reason: "Reason",
-  reasonPlaceholder: "Optional. They'll see it.",
   commit: "Mute",
   // What the form says about what a mute does, once, under its title.
   effect: (channelName: string | null) =>
@@ -48,25 +46,24 @@ export const CHAT_MUTE_COPY = {
       ? "They can still read and send DMs, but can't post, reply or react in any channel until you unmute them."
       : "They can still read this channel and send DMs, but can't post, reply or react here until you unmute them.",
   unmuteConfirmTitle: (name: string, channelName: string | null) =>
-    `Unmute ${name} in ${place(channelName)}?`,
+    `Unmute ${name} in ${mutePlace(channelName)}?`,
   unmuteConfirmBody: "They can post and react there again right away.",
   // The profile read says the viewer can't (`viewer_can_mute`).
   outOfReach: "You can only mute members ranked below you.",
   /** The same, as the greyed button's hover word. */
   outOfReachWord: "Your rank or higher",
-  failed: "Couldn't mute them. Try again.",
-  unmuteFailed: "Couldn't unmute them. Try again.",
+  failed: "Couldn't mute them.",
+  unmuteFailed: "Couldn't unmute them.",
   /** What a toast says once a mute or an unmute has gone through. */
   done: (name: string, channelName: string | null) =>
-    `${name} is muted in ${place(channelName)}`,
+    `${name} is muted in ${mutePlace(channelName)}`,
   undone: (name: string, channelName: string | null) =>
-    `${name} is unmuted in ${place(channelName)}`,
+    `${name} is unmuted in ${mutePlace(channelName)}`,
   /**
-   * A line on a muted member's profile, per mute, and in the form:
-   * `"Muted in #general · Spamming"`, `"Muted in all channels"`.
+   * A line on a muted member's profile, per mute, in the form, and the
+   * composer's box: `"Muted in #general"`, `"Muted in all channels"`.
    */
-  mutedIn: (channelName: string | null, reason?: string | null) =>
-    `Muted in ${place(channelName)}${reason?.trim() ? ` · ${reason.trim()}` : ""}`,
+  mutedIn: (channelName: string | null) => `Muted in ${mutePlace(channelName)}`,
 } as const;
 
 /** The member's mute in `channelId` exactly (`null`: the every-channel mute), or `null`. */
@@ -76,34 +73,6 @@ export function muteIn(
 ): ChatMuteEntry | null {
   if (!mutes || channelId === undefined) return null;
   return mutes.find((mute) => mute.channel_id === channelId) ?? null;
-}
-
-/**
- * The composer's banner for a member muted in the channel they're in, or
- * `null` when they aren't (or it's a DM, which is never muted). `detail` is
- * the officer's reason, when they gave one.
- */
-export function chatMuteNotice(
-  mutes: readonly ChatMuteEntry[] | null | undefined,
-  channel:
-    | { id?: string | null; name?: string | null; type?: string | null }
-    | null
-    | undefined,
-): { title: string; detail: string | null } | null {
-  if (!channel || !chatMuteApplies(channel)) return null;
-  // A mute on every channel first: it says the most.
-  const everywhere = muteIn(mutes, null);
-  const mute = everywhere ?? (channel.id ? muteIn(mutes, channel.id) : null);
-  if (!mute) return null;
-  const reason = mute.reason?.trim();
-  return {
-    title: everywhere
-      ? "You're muted in all channels"
-      : channel.name
-        ? `You're muted in #${channel.name}`
-        : "You're muted in this channel",
-    detail: reason ? `Reason: ${reason}` : null,
-  };
 }
 
 /**
@@ -137,7 +106,6 @@ export function canMuteSender(
 export interface NamedChatMute {
   channelId: string | null;
   channelName: string | null;
-  reason: string | null;
 }
 
 /**
@@ -159,17 +127,16 @@ export function namedMutes(mutes: unknown, channels: unknown): NamedChatMute[] {
   }
   const everywhere: NamedChatMute[] = [];
   const named: NamedChatMute[] = [];
-  for (const mute of mutes as { channel_id?: unknown; reason?: unknown }[]) {
-    const reason = typeof mute?.reason === "string" ? mute.reason : null;
+  for (const mute of mutes as { channel_id?: unknown }[]) {
     if (mute?.channel_id === null) {
-      everywhere.push({ channelId: null, channelName: null, reason });
+      everywhere.push({ channelId: null, channelName: null });
       continue;
     }
     const channelId =
       typeof mute?.channel_id === "string" ? mute.channel_id : null;
     const channelName = channelId ? names.get(channelId) : undefined;
     if (!channelId || channelName === undefined) continue;
-    named.push({ channelId, channelName, reason });
+    named.push({ channelId, channelName });
   }
   return [...everywhere, ...named];
 }

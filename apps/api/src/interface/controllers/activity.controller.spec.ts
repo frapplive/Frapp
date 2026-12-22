@@ -6,12 +6,14 @@ import { ActivityController } from './activity.controller';
 import { ActivityService } from '../../application/services/activity.service';
 import { ActivityStandingService } from '../../application/services/activity-standing.service';
 import { ActivityRecapService } from '../../application/services/activity-recap.service';
-import { ActivityGivenService } from '../../application/services/activity-given.service';
 import { ActivityLinkService } from '../../application/services/activity-link.service';
+import { ActivityNeedsYouService } from '../../application/services/activity-needs-you.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
+import { SUBSCRIPTION_FREE_TIER_KEY } from '../decorators/subscription.decorator';
+import { TENANT_KINDS_KEY } from '../decorators/tenant-kinds.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -29,7 +31,7 @@ describe('ActivityController', () => {
     listRequiredEvents: jest.fn(),
   };
   const recapService = { getRecap: jest.fn() };
-  const givenService = { getGiven: jest.fn() };
+  const needsYouService = { getNeedsYou: jest.fn() };
   const linkService = {
     listForChannel: jest.fn().mockResolvedValue([]),
     setState: jest.fn(),
@@ -45,7 +47,7 @@ describe('ActivityController', () => {
         { provide: ActivityLinkService, useValue: linkService },
         { provide: ActivityStandingService, useValue: standingService },
         { provide: ActivityRecapService, useValue: recapService },
-        { provide: ActivityGivenService, useValue: givenService },
+        { provide: ActivityNeedsYouService, useValue: needsYouService },
       ],
     }).compile();
     controller = module.get(ActivityController);
@@ -158,46 +160,34 @@ describe('ActivityController', () => {
     );
   });
 
-  describe('given', () => {
-    it('hands the service the chapter, the caller, the toggles and the week', async () => {
-      const given = { open: { items: [], total: 0, overdue: 0 } };
-      givenService.getGiven.mockResolvedValue(given);
-      const weekStart = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
-      const enabledModules = { tasks: true };
+  describe('needs you (#8301)', () => {
+    it('hands the service the caller, the toggles and the time', async () => {
+      const view = { asks: [], reminders: [] };
+      needsYouService.getNeedsYou.mockResolvedValue(view);
+      const enabledModules = { polls: false };
 
-      const result = await controller.getGiven(
+      expect(
+        await controller.getNeedsYou('chapter-1', 'user-1', enabledModules),
+      ).toBe(view);
+      expect(needsYouService.getNeedsYou).toHaveBeenCalledWith(
         'chapter-1',
         'user-1',
         enabledModules,
-        { week_start: weekStart.toISOString() },
+        expect.any(Date),
       );
-
-      expect(givenService.getGiven).toHaveBeenCalledWith(
-        'chapter-1',
-        'user-1',
-        enabledModules,
-        { weekStart },
-      );
-      expect(result).toBe(given);
     });
 
-    it('counts from last Sunday when the client names no week', async () => {
-      givenService.getGiven.mockResolvedValue({});
-      await controller.getGiven('chapter-1', 'user-1', null, {});
-      const { weekStart } = givenService.getGiven.mock.calls[0][3] as {
-        weekStart: Date;
-      };
-      expect(weekStart.getUTCDay()).toBe(0);
-      expect(weekStart.getUTCHours()).toBe(0);
-    });
-
-    it('refuses a week outside the standing’s bounds', async () => {
-      await expect(
-        controller.getGiven('chapter-1', 'user-1', null, {
-          week_start: '2020-01-01T00:00:00.000Z',
-        }),
-      ).rejects.toThrow('week_start must be between');
-      expect(givenService.getGiven).not.toHaveBeenCalled();
+    it('serves a council and the free tier, and lets both hide a row', () => {
+      const { getNeedsYou, snooze, unsnooze } = ActivityController.prototype;
+      for (const route of [getNeedsYou, snooze, unsnooze]) {
+        expect(Reflect.getMetadata(TENANT_KINDS_KEY, route)).toEqual([
+          'chapter',
+          'council',
+        ]);
+        expect(Reflect.getMetadata(SUBSCRIPTION_FREE_TIER_KEY, route)).toBe(
+          true,
+        );
+      }
     });
   });
 

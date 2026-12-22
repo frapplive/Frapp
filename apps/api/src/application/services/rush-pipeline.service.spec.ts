@@ -21,10 +21,12 @@ import type {
   RushCandidate,
   RushCandidateTableRow,
 } from '#domain/entities/rush-candidate.entity';
+import type { User } from '#domain/entities/user.entity';
 import { RbacService } from './rbac.service';
 import { RUSH_BID_REPOSITORY } from '#domain/repositories/rush-bid.repository.interface';
 import type {
   RushCandidateNote,
+  RushFormSubmission,
   RushStage,
   RushTag,
 } from '#domain/entities/rush-pipeline.entity';
@@ -154,6 +156,7 @@ describe('RushPipelineService', () => {
       listRatings: jest.fn().mockResolvedValue([]),
       upsertRating: jest.fn().mockResolvedValue(undefined),
       listVotes: jest.fn().mockResolvedValue([]),
+      listFormSubmissions: jest.fn().mockResolvedValue([]),
       listNotes: jest.fn().mockResolvedValue([]),
       findNote: jest.fn().mockResolvedValue(null),
       createNote: jest
@@ -198,6 +201,8 @@ describe('RushPipelineService', () => {
       ),
       findSettings: jest.fn().mockResolvedValue(null),
       saveSettings: jest.fn(),
+      claimCardChannelWarning: jest.fn(),
+      releaseCardChannelWarning: jest.fn(),
     };
     rbac = { memberHasAnyPermission: jest.fn().mockResolvedValue(true) };
     candidateRepo = {
@@ -567,6 +572,153 @@ describe('RushPipelineService', () => {
         vote_count: 0,
         viewer_rating: null,
         viewer_has_voted: false,
+      });
+    });
+
+    /** One interest-form submission, as the repository reads it. */
+    const submission = (
+      candidate_id: string,
+      over: Partial<RushFormSubmission> = {},
+    ): RushFormSubmission => ({
+      candidate_id,
+      link_candidate_id: null,
+      class_year: null,
+      referrer_user_id: null,
+      referrer_text: null,
+      created_at: '2026-12-21T15:00:00.000Z',
+      ...over,
+    });
+    const formRow = (id: string) => ({
+      ...baseRow,
+      id,
+      pnm_id: `pnm-${id}`,
+      origin: 'pnm' as const,
+      created_by: null,
+    });
+
+    describe('possible duplicates (#5985)', () => {
+      const read = async () => {
+        const pipeline = await service.getPipeline(CHAPTER, {
+          id: VIEWER,
+          canViewResults: Promise.resolve(false),
+        });
+        return Object.fromEntries(
+          pipeline.candidates.map((c) => [c.id, c.possible_duplicate_id]),
+        );
+      };
+
+      it('points an offered pair at each other, and nobody else', async () => {
+        pipelineRepo.listFormSubmissions.mockResolvedValue([
+          submission('cand-3'),
+          submission('cand-2', { link_candidate_id: 'cand-1' }),
+        ]);
+        pipelineRepo.listCandidates.mockResolvedValue([
+          baseRow,
+          formRow('cand-2'),
+          formRow('cand-3'),
+        ]);
+        expect(await read()).toEqual({
+          'cand-1': 'cand-2',
+          'cand-2': 'cand-1',
+          'cand-3': null,
+        });
+      });
+
+      it('pairs a hand-added one with the newest of several sign-ups', async () => {
+        pipelineRepo.listFormSubmissions.mockResolvedValue([
+          submission('cand-3', { link_candidate_id: 'cand-1' }),
+          submission('cand-2', { link_candidate_id: 'cand-1' }),
+        ]);
+        pipelineRepo.listCandidates.mockResolvedValue([
+          baseRow,
+          formRow('cand-2'),
+          formRow('cand-3'),
+        ]);
+        expect(await read()).toEqual({
+          'cand-1': 'cand-3',
+          'cand-2': 'cand-1',
+          'cand-3': 'cand-1',
+        });
+      });
+
+      it('drops an offer whose hand-added one is linked or gone', async () => {
+        pipelineRepo.listFormSubmissions.mockResolvedValue([
+          submission('cand-2', { link_candidate_id: 'cand-1' }),
+          submission('cand-3', { link_candidate_id: 'gone' }),
+          submission('cand-5', { link_candidate_id: 'cand-4' }),
+          // A link at a chapter with no school: no PNM, only this.
+          submission('cand-4'),
+        ]);
+        pipelineRepo.listCandidates.mockResolvedValue([
+          { ...baseRow, pnm_id: 'pnm-9' },
+          formRow('cand-2'),
+          formRow('cand-3'),
+          { ...baseRow, id: 'cand-4' },
+          formRow('cand-5'),
+        ]);
+        expect(await read()).toEqual({
+          'cand-1': null,
+          'cand-2': null,
+          'cand-3': null,
+          'cand-4': null,
+          'cand-5': null,
+        });
+      });
+    });
+
+    describe('sign-ups on the form (#5985)', () => {
+      const read = async () => {
+        const pipeline = await service.getPipeline(CHAPTER, {
+          id: VIEWER,
+          canViewResults: Promise.resolve(false),
+        });
+        return Object.fromEntries(
+          pipeline.candidates.map((c) => [c.id, c.sign_up]),
+        );
+      };
+
+      it('takes the day from the first submission and the rest from the newest', async () => {
+        pipelineRepo.listFormSubmissions.mockResolvedValue([
+          submission('cand-2', {
+            class_year: 2030,
+            referrer_text: 'Finn, from my dorm',
+            created_at: '2026-12-21T15:00:00.000Z',
+          }),
+          submission('cand-2', {
+            class_year: 2029,
+            referrer_text: 'nobody',
+            created_at: '2026-12-18T15:00:00.000Z',
+          }),
+        ]);
+        pipelineRepo.listCandidates.mockResolvedValue([
+          baseRow,
+          formRow('cand-2'),
+        ]);
+        expect(await read()).toEqual({
+          'cand-1': null,
+          'cand-2': {
+            at: '2026-12-18T15:00:00.000Z',
+            class_year: 2030,
+            referrer_name: 'Finn, from my dorm',
+          },
+        });
+      });
+
+      it('names the member the form matched, over what they typed', async () => {
+        userRepo.findByIds.mockResolvedValue([
+          { id: 'ref-1', display_name: 'Finn Gallagher' } as User,
+        ]);
+        pipelineRepo.listFormSubmissions.mockResolvedValue([
+          submission('cand-1', {
+            referrer_user_id: 'ref-1',
+            referrer_text: 'finn g',
+          }),
+        ]);
+        pipelineRepo.listCandidates.mockResolvedValue([baseRow]);
+        // Merged into a hand-added prospect, whose sign-up it now is.
+        expect(await read()).toMatchObject({
+          'cand-1': { referrer_name: 'Finn Gallagher' },
+        });
       });
     });
 
@@ -967,6 +1119,7 @@ describe('RushPipelineService', () => {
         new_member_role_id: null,
         contacts_role_id: null,
         card_channel_id: null,
+        card_channel_warned_at: null,
         new_member_class_id: null,
         bid_night_screen: true,
         updated_at: 'x',
@@ -1176,6 +1329,38 @@ describe('RushPipelineService', () => {
         await expect(
           service.setOwner('cand-1', CHAPTER, 'author-1', 'author-1', false),
         ).rejects.toBeInstanceOf(ConflictException);
+      });
+
+      it('takes a prospect only while unowned when asked to, from rush:manage too', async () => {
+        const claim = (ownerId = 'author-1') =>
+          service.setOwner('cand-1', CHAPTER, 'author-1', ownerId, true, true);
+        await claim();
+        expect(pipelineRepo.setOwner).toHaveBeenLastCalledWith(
+          'cand-1',
+          CHAPTER,
+          'author-1',
+          null,
+        );
+        await claim('user-1');
+        expect(pipelineRepo.setOwner).toHaveBeenLastCalledWith(
+          'cand-1',
+          CHAPTER,
+          'user-1',
+          null,
+        );
+
+        // Someone has them already, or took them between the two.
+        pipelineRepo.setOwner.mockClear();
+        pipelineRepo.findCandidate.mockResolvedValue({
+          ...baseRow,
+          owner_id: 'user-1',
+        });
+        await expect(claim()).rejects.toBeInstanceOf(ConflictException);
+        // Theirs already.
+        await expect(claim('user-1')).resolves.toMatchObject({
+          owner_id: 'user-1',
+        });
+        expect(pipelineRepo.setOwner).not.toHaveBeenCalled();
       });
 
       it('lets an owner let go, and refuses taking over without rush:manage', async () => {

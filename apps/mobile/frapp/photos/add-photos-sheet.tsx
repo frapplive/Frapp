@@ -7,14 +7,13 @@ import {
   useChannelPhotos,
   type ChannelPhoto,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   addPickedPhotosLabel,
   ALBUM_ADD_MAX,
   CONTROL_WORDS,
   PHOTOS_COPY,
   PHOTOS_WRITE_FAILED,
-  photosFailure,
 } from "@repo/validation";
 import { offerCameraSettings } from "@/lib/camera-settings";
 import type { PickedImage } from "@/lib/chat/attachment-upload";
@@ -27,6 +26,11 @@ import {
   takeAlbumPhoto,
 } from "@/lib/photos/add-photos";
 import { color, opacity, radius, size, space, text } from "../theme";
+import {
+  actionFailure,
+  type ActionFailure,
+  useFailureToast,
+} from "../ui/failure-toast";
 import { PickerList, type PickerOption } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
@@ -61,7 +65,7 @@ function cellKey(cell: Cell): string {
  * The one commit names how many ("Add 5 photos"), greyed with nothing
  * picked and offline (it says why). While the add is on its way the picks
  * dim in place and it reads Uploading. A photo that didn't go up stays
- * picked, with the reason, to try again; what went up is in. It drives the
+ * picked, to try again, and the error toast says why; what went up is in. It drives the
  * phone's send (`lib/photos/add-photos.ts`), today's own.
  */
 export function AddPhotosSheet({
@@ -78,7 +82,7 @@ export function AddPhotosSheet({
   const [chatPicks, setChatPicks] = useState<ChannelPhoto[]>([]);
   const [channelId, setChannelId] = useState<string | null>(null);
   const [choosing, setChoosing] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | string | null>(null);
   const [sending, setSending] = useState(false);
   // Refs, not state, which two taps in one frame would both read as false.
   const pickingRef = useRef(false);
@@ -91,8 +95,6 @@ export function AddPhotosSheet({
 
   const count = picked.length + chatPicks.length;
   const room = addRoom(count);
-  // At the limit the unpicked photos dim; this line says why.
-  const shownFailure = failure ?? (room === 0 ? PHOTOS_COPY.tooMany : null);
   const chosen = new Set(chatPicks.map((photo) => photo.attachment_id));
   const channelList = [...(channels.data ?? [])].sort((a, b) =>
     a.name.localeCompare(b.name),
@@ -171,13 +173,15 @@ export function AddPhotosSheet({
       } else {
         // What went up is in; what didn't stays picked, to try again.
         setPicked(result.failed);
-        setFailure(result.reason);
+        setFailure({ line: result.reason, retry: result.retryable });
       }
     } catch (error) {
       setFailure(
-        photosFailure(
-          PHOTOS_WRITE_FAILED.add,
-          errorCopy(error, undefined, { serverWritesForMembers: true }),
+        actionFailure(
+          error,
+          failureLine(error, PHOTOS_WRITE_FAILED.add, {
+            serverWritesForMembers: true,
+          }),
         ),
       );
     } finally {
@@ -185,6 +189,16 @@ export function AddPhotosSheet({
       setSending(false);
     }
   }
+  useFailureToast(failure, {
+    track: "add-photos: failed",
+    retry: () => void send(),
+  });
+
+  // The sheet stays mounted while it is closed, so its failure goes with it.
+  const close = () => {
+    setFailure(null);
+    onClose();
+  };
 
   // Channel photos picked in another channel than the one showing: still
   // counted, drawn after the uploads so they can be taken off.
@@ -238,9 +252,10 @@ export function AddPhotosSheet({
           onOpen={noChannels || sending ? undefined : () => setChoosing(true)}
         />
       </Group>
-      {shownFailure ? (
-        <Text accessibilityLiveRegion="polite" style={styles.failure}>
-          {shownFailure}
+      {/* At the limit the unpicked photos dim; this line says why. */}
+      {room === 0 ? (
+        <Text accessibilityLiveRegion="polite" style={styles.limit}>
+          {PHOTOS_COPY.tooMany}
         </Text>
       ) : null}
       {channelId && channelPhotos.isSuccess && fromChannel.length === 0 ? (
@@ -264,12 +279,14 @@ export function AddPhotosSheet({
       // in their own rows.
       edge="flush"
       open={open}
-      onClose={onClose}
+      onClose={close}
       title={choosing ? PHOTOS_COPY.pickChannel : PHOTOS_COPY.addPhotos}
       height="tall"
       // The picks stay in the sheet while it is closed, so closing loses
       // nothing and asks nothing.
       changed={false}
+      // Choosing the channel is a step inside the sheet, with its own Back.
+      cancel={!choosing}
       commit={
         choosing
           ? undefined
@@ -277,6 +294,7 @@ export function AddPhotosSheet({
               label: sending
                 ? PHOTOS_COPY.uploading
                 : addPickedPhotosLabel(count),
+              track: "add-photos-sheet: uploading",
               pending: sending,
               unmet:
                 writeBlockedReason ??
@@ -295,7 +313,7 @@ export function AddPhotosSheet({
       ) : null}
       {choosing ? (
         // From a channel's pick, in the sheet's place: the list, with its
-        // search line past eight, as every pick does (rulebook § 9).
+        // search line past eight, as every pick does.
         <PickerList
           value={channelId}
           options={channelOptions}
@@ -418,9 +436,9 @@ const styles = StyleSheet.create({
     paddingBottom: space[2],
   },
   head: { gap: space[3], paddingBottom: space[3] },
-  failure: {
+  limit: {
     ...text("label"),
-    color: color.bad,
+    color: color.textMuted,
     paddingHorizontal: size.screenInset,
   },
   list: { flex: 1 },

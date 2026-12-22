@@ -44,6 +44,31 @@ vi.mock("@repo/hooks/channel-meeting", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-who-directory", () => ({
   useWhoDirectory: () => ({ followers: [], sets: "ready" }),
 }));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useViewerUserId: () => "u1",
+}));
+// `use-frapp-client` is a .tsx module the package's `./*` export doesn't map.
+vi.mock(
+  "../../../../packages/hooks/src/use-frapp-client",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("../../../../packages/hooks/src/use-frapp-client")
+    >()),
+    useActiveChapterId: () => "ch1",
+  }),
+);
+vi.mock("@repo/hooks/use-now", () => ({
+  useNow: () => Date.now(),
+}));
+vi.mock("@repo/hooks/use-event-types", () => ({
+  useEventTypes: () => ({ data: [] }),
+}));
+vi.mock("@repo/hooks/use-events", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-events")>()),
+  useCreateEvent: () => ({ mutateAsync: createEvent }),
+  useUpdateEvent: () => ({ mutateAsync: vi.fn() }),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useCreateOpenTask: () => ({ mutateAsync: vi.fn() }),
@@ -117,8 +142,8 @@ vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
 
 const toast = vi.hoisted(() => vi.fn());
 vi.mock("../ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ui/toast")>()),
-  toast,
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
 
 function posts(): CreatePosts {
@@ -233,8 +258,13 @@ describe("New poll", () => {
       "pizza",
     );
     await user.click(main(CREATE_CARD_WORDS.createPoll));
-    expect((await screen.findByRole("alert")).textContent).toBe(
-      "Offline queue is full",
+    await vi.waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tone: "error",
+          line: "Offline queue is full",
+        }),
+      ),
     );
     expect(props.onClose).not.toHaveBeenCalled();
     expect(keptCreateDraft("u1", "c1", "poll")).toBeDefined();
@@ -283,10 +313,12 @@ describe("New event", () => {
     await user.click(main(EVENT_FORM_LABELS.create));
     await waitFor(() => expect(props.onClose).toHaveBeenCalled());
     // It stays until closed: missed, the event gets made twice.
-    expect(toast).toHaveBeenCalledWith({
-      line: CREATE_CARD_WORDS.eventUnconfirmed,
-      lasting: true,
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: CREATE_CARD_WORDS.eventUnconfirmed,
+        lasting: true,
+      }),
+    );
   });
 
   it("is held with the reason while the chapter's subscription doesn't allow it", async () => {
@@ -352,9 +384,11 @@ describe("New task", () => {
       title: "Book the venue",
       assignee_ids: ["u2", "u1"],
     });
-    expect(toast).toHaveBeenCalledWith({
-      line: TASK_FORM_LABELS.givenNoCard(2),
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: TASK_FORM_LABELS.givenNoCard(2),
+      }),
+    );
   });
 });
 
@@ -377,7 +411,7 @@ describe("Find a time, inside New event", () => {
   });
 });
 
-describe("a form's draft (principle 21)", () => {
+describe("a form's draft", () => {
   it("is kept while the form is away, and says so when it comes back", async () => {
     const user = userEvent.setup();
     const first = pane("task");
@@ -449,7 +483,7 @@ describe("a form's draft (principle 21)", () => {
   });
 });
 
-describe("a post on its way (principle 21)", () => {
+describe("a post on its way", () => {
   function later() {
     let answer: (value: { ok: boolean; error?: string }) => void = () =>
       undefined;

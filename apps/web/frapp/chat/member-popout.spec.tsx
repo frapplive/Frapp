@@ -109,6 +109,32 @@ describe("a member's card", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("tells leaving it for something outside from closing it (#8669)", async () => {
+    const onClose = vi.fn();
+    const onLeave = vi.fn();
+    const anchor = document.createElement("button");
+    document.body.append(anchor);
+    render(
+      <>
+        <a href="#calendar">Calendar</a>
+        <MemberPopout
+          target={{ userId: "u1", anchor, side: "bottom" }}
+          onClose={onClose}
+          onLeave={onLeave}
+        />
+      </>,
+    );
+    await userEvent.click(screen.getByText("Calendar"));
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    anchor.remove();
+  });
+
   it("gives focus back to the name on Close, and leaves it where a press outside put it", async () => {
     render(<Harness />);
     const name = screen.getByRole("button", { name: "Winston" });

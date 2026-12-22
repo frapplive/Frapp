@@ -268,21 +268,6 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
     return this.findPreferencesForUserByScope(userId, chapterId);
   }
 
-  /**
-   * Kind-scoped rows only, for the caller's own per-kind settings UI.
-   *
-   * Throws rather than degrading to `[]`, for the same reason as
-   * {@link findPreferencesForUser}: here the array *is* the answer, and
-   * an empty one on a database error would render every kind as un-overridden,
-   * indistinguishable from the user having set nothing.
-   */
-  async findKindPreferencesForUser(
-    userId: string,
-    chapterId: string,
-  ): Promise<ChatNotificationPreferenceRow[]> {
-    return this.findPreferencesForUserByScope(userId, chapterId, 'kind');
-  }
-
   async findChapterPreferencesForUser(
     userId: string,
     chapterId: string,
@@ -329,7 +314,7 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
   /**
    * Drop the caller's row for one channel, so the channel follows their
    * chapter-wide level again ("Follow my setting"). Scoped by `user_id` and
-   * `chapter_id` as well as the channel, like {@link deleteKindLevel}; a
+   * `chapter_id` as well as the channel; a
    * missing row is a success.
    */
   async deleteChannelLevel(
@@ -344,32 +329,6 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
       .eq('chapter_id', chapterId)
       .eq('scope', 'channel')
       .eq('scope_id', channelId);
-
-    if (error) throw new SupabaseQueryError(error);
-  }
-
-  /**
-   * Drop the caller's kind-scoped row, returning that kind to its default.
-   *
-   * Scoped by `user_id` AND `chapter_id` as well as the kind: the delete must
-   * be unable to reach another member's row or the same member's row in a
-   * chapter this request is not for, exactly as the upsert's conflict key is.
-   *
-   * Deleting a row that does not exist is a success, not an error — PostgREST
-   * reports zero affected rows and the caller's intent is already satisfied.
-   */
-  async deleteKindLevel(
-    userId: string,
-    chapterId: string,
-    kind: string,
-  ): Promise<void> {
-    const { error } = await this.supabase
-      .from('chat_notification_preferences')
-      .delete()
-      .eq('user_id', userId)
-      .eq('chapter_id', chapterId)
-      .eq('scope', 'kind')
-      .eq('scope_kind', kind);
 
     if (error) throw new SupabaseQueryError(error);
   }
@@ -396,57 +355,6 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
     const { data, error } = await query;
     if (error) throw new SupabaseQueryError(error);
     return data ?? [];
-  }
-
-  /**
-   * Set the caller's level for one message kind.
-   *
-   * `onConflict` names the columns of `idx_chat_notif_prefs_kind_unique`
-   * (20260902170000) — the kind arm's counterpart to the channel arm's
-   * `idx_chat_notif_prefs_channel_unique`. It deliberately does NOT target the
-   * channel index: that one is on `scope_id`, which is NULL on every kind row,
-   * so `ON CONFLICT` would match nothing and each call would INSERT a duplicate
-   * instead of updating. Nor can it target the original expression index — see
-   * that migration's header for why PostgREST cannot name a `coalesce(...)`
-   * index.
-   *
-   * `updated_at` is left to the table's trigger, one writer for that column.
-   */
-  async upsertKindLevel(
-    userId: string,
-    chapterId: string,
-    kind: string,
-    level: ChatNotificationLevel,
-  ): Promise<PushLevelPreferenceRow> {
-    const row: TablesInsert<'chat_notification_preferences'> = {
-      user_id: userId,
-      chapter_id: chapterId,
-      scope: 'kind',
-      // Explicitly null, not omitted — mirror of the channel upsert: the
-      // table's `chat_notif_prefs_scope_id_when_channel` CHECK requires
-      // scope_id to be null on a kind row, and an upsert that updates an
-      // existing row must clear it rather than leave whatever was there.
-      scope_id: null,
-      scope_kind: kind,
-      level,
-    };
-
-    const { data, error } = await this.supabase
-      .from('chat_notification_preferences')
-      .upsert(row, { onConflict: 'user_id,chapter_id,scope,scope_kind' })
-      .select(PREFERENCE_COLUMNS)
-      .maybeSingle();
-
-    if (error) throw new SupabaseQueryError(error);
-    if (!data) {
-      throw new Error(
-        'chat-prefs: upsert returned no row for ' +
-          `user ${userId}, kind ${kind}`,
-      );
-    }
-    // The write just stored `level`, so the row holds it; the column's type
-    // is wider only because a chapter row may hold `default`.
-    return { ...data, level };
   }
 
   /**

@@ -9,6 +9,7 @@ import {
 } from "./directory-page";
 import type { Directory, DirectoryRow } from "./use-directory";
 import { useGiveRole } from "./use-members";
+import type { Tell } from "./use-failure-line";
 
 type Result = { outcome: GiveRoleOutcome; message: string | null };
 
@@ -32,7 +33,7 @@ type Result = { outcome: GiveRoleOutcome; message: string | null };
 export function useGiveRoleMode(
   dir: Pick<Directory, "roles">,
   say: {
-    toast: (line: string) => void;
+    toast: Tell;
     failedLine: (error: unknown) => string;
   },
 ) {
@@ -71,7 +72,7 @@ export function useGiveRoleMode(
           const given = answers.filter((a) => a.outcome === "given").length;
           if (given > 0) say.toast(WORDS.gaveRole(roleName(role), given));
         },
-        onError: (error) => say.toast(say.failedLine(error)),
+        onError: (error) => say.toast(say.failedLine(error), "failed"),
       },
     );
   };

@@ -114,6 +114,3 @@ const MESSAGE_BLOCK_LIST_UNCHECKED = "Couldn't check your block list first.";
 export function startDmFailedTitle(name: string): string {
   return `Couldn't message ${name}`;
 }
-
-export const START_DM_FAILED_BODY =
-  "The conversation couldn't be opened. Check your connection and try again.";

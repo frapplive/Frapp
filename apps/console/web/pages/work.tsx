@@ -17,7 +17,7 @@ import { StatusMark } from "../kit/status-mark.js";
 import { Track, WorkIcon } from "../kit/track.js";
 import { Link } from "../link.js";
 import { queryOf } from "../query.js";
-import { ACCESS_READ, ACCOUNTS_READ, GRANTED_PATH, SHELL_READ, stallReleasePath, stallRestartPath, START_ALL_PATH, stitchIssuePath, stitchReviewPath, WORK_PATH, WORK_READ, type AccountsData, type FixAnswer, type WorkData, type WorkRow, type WorkRun, type WorkSectionData } from "../routes.js";
+import { ACCESS_READ, ACCOUNTS_READ, GRANTED_PATH, SHELL_READ, stallReleasePath, stallRestartPath, START_ALL_PATH, WORK_PATH, WORK_READ, type AccountsData, type FixAnswer, type WorkData, type WorkRow, type WorkRun, type WorkSectionData } from "../routes.js";
 
 /** The key Start all's press is held under, apart from any row's. */
 const START_ALL_KEY = "start-all";
@@ -109,12 +109,10 @@ interface Presses {
   onRestart: (row: WorkRow, issue: number) => void;
   onGiveBack: (row: WorkRow, issue: number) => void;
   onHold: (row: WorkRow) => void;
-  /** Review, or Turn into issue, on a Stitch pull request's row (#7758). */
-  onStitch: (row: WorkRow, pull: number, kind: "review" | "issue") => void;
 }
 
 /** The one button a row has, only when it needs the reader. */
-function RowButton({ row, open, pending, onReview, onBuild, onFix, onGrant, onRestart, onGiveBack, onStitch }: { row: WorkRow; open: boolean; pending: (key: string) => boolean } & Presses) {
+function RowButton({ row, open, pending, onReview, onBuild, onFix, onGrant, onRestart, onGiveBack }: { row: WorkRow; open: boolean; pending: (key: string) => boolean } & Presses) {
   const button = row.button;
   if (!button) return null;
   if (button.kind === "review")
@@ -164,18 +162,6 @@ function RowButton({ row, open, pending, onReview, onBuild, onFix, onGrant, onRe
     return (
       <Button label={`${button.press.label}: ${subject(row)}`} onPress={() => onFix(row)} pending={pending(`fix-${button.pull}`)}>
         Fix
-      </Button>
-    );
-  if (button.kind === "stitch_review")
-    return (
-      <Button label={`${button.again ? "Review again" : "Review"}: ${subject(row)}`} onPress={() => onStitch(row, button.pull, "review")} pending={pending(`stitch-review-${button.pull}`)}>
-        {button.again ? "Review again" : "Review"}
-      </Button>
-    );
-  if (button.kind === "stitch_issue")
-    return (
-      <Button label={`Turn into issue: ${subject(row)}`} onPress={() => onStitch(row, button.pull, "issue")} pending={pending(`stitch-issue-${button.pull}`)}>
-        Turn into issue
       </Button>
     );
   return (
@@ -356,11 +342,6 @@ function Row({ row, tied, marked, open, pending, said, drag, presses, menu }: Ro
           </span>
         ) : null}
       </span>
-      {row.lane ? (
-        <span className="chip" title={row.lane.title} aria-label={`${row.lane.word} lane: ${row.lane.title}`}>
-          {row.lane.word}
-        </span>
-      ) : null}
       {row.track.length ? (
         <span className="wt">
           <Track stops={row.track} words={row.trackWords} />
@@ -398,7 +379,7 @@ function Row({ row, tied, marked, open, pending, said, drag, presses, menu }: Ro
  * Give back gives it back to the board, Open leads where its label says, and Merge opens the
  * pull request on GitHub in a new tab. Sections (#7778, `WORK_SECTIONS`): Needs you (fixes and merges first, reviews
  * last; everything stuck is here, marked red on its row), Running, Up next (numbered, and the owner reorders it by
- * dragging a row or with the arrow keys on its grip), Stitch, and Done today, folded. A row that waits on another hangs under
+ * dragging a row or with the arrow keys on its grip), and Done today, folded. A row that waits on another hangs under
  * it; what else it waits on is a small chip. A running row shows its agent at work (`RunRow`). No press moves
  * the reader to another page but Open, which says where it leads: each says what came of it on its row. Every word comes from the server.
  */
@@ -559,9 +540,6 @@ export function WorkPage() {
   };
   const grant = (row: WorkRow, gaps: readonly number[]) => pressRow(row, `grant-${row.key}`, `Granted: ${row.title}`, GRANTED_PATH, { ids: gaps.join(",") }, "gone");
   const restart = (row: WorkRow, issue: number) => pressRow(row, `restart-${issue}`, `Restart #${issue}`, stallRestartPath(issue), {}, "gone");
-  /** Review starts a review session on a Stitch pull request; Turn into issue files it for the team's own agents (#7758). Each says what came of it on its row. */
-  const stitch = (row: WorkRow, pull: number, kind: "review" | "issue") =>
-    pressRow(row, `stitch-${kind}-${pull}`, `${kind === "review" ? "Review" : "Turn into issue"}: #${pull}`, kind === "review" ? stitchReviewPath(pull) : stitchIssuePath(pull), {});
   const giveBack = (row: WorkRow, issue: number) => pressRow(row, `give-back-${issue}`, `Give back #${issue}`, stallReleasePath(issue), {}, "gone");
   const moveAccount = (row: WorkRow, to: MoveChoice) => {
     setMovingKey(null);
@@ -686,7 +664,7 @@ export function WorkPage() {
           pending={presses.pending}
           said={said}
           drag={section.key === "up_next" ? dragOf(row) : null}
-          presses={{ onReview: () => setReviewing((was) => (was === row.key ? null : row.key)), onBuild: build, onFix: fix, onGrant: grant, onRestart: restart, onGiveBack: giveBack, onHold: hold, onStitch: stitch }}
+          presses={{ onReview: () => setReviewing((was) => (was === row.key ? null : row.key)), onBuild: build, onFix: fix, onGrant: grant, onRestart: restart, onGiveBack: giveBack, onHold: hold }}
           menu={menuOf(row)}
         />
         {reviewing === row.key && (row.button?.kind === "review" || row.button?.kind === "answer") ? (

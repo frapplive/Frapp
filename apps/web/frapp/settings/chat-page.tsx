@@ -1,5 +1,6 @@
 "use client";
 
+import { failureLine } from "@repo/hooks/error-copy";
 import { useEffect, useState } from "react";
 import {
   BLOCKED_MEMBERS_EMPTY_TITLE,
@@ -39,8 +40,9 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
+import { Face } from "../ui/face";
 
 /**
  * Settings › Chat in the new Frapp (3F2, #7444; R12You): how the thread
@@ -105,7 +107,7 @@ const DENSITY_OPTIONS = CHAT_DENSITY_OPTIONS.map((option) => ({
   detail: option.description,
 }));
 
-/** Density is kept on this browser (§11 § Density), so it needs no read. */
+/** Density is kept on this browser, so it needs no read. */
 function DensityRow() {
   const density = useChatDensity();
   return (
@@ -145,7 +147,11 @@ function SwitchRow({
   // A failed save is said once, when it fails.
   const failed = setting.failed;
   useEffect(() => {
-    if (failed) toast({ line: copy.saveFailed });
+    if (failed)
+      errorToast({
+        line: failureLine(failed, copy.saveFailed),
+        track: "chat-page: save failed",
+      });
   }, [failed, copy.saveFailed]);
   if (!setting.ready) return <SkeletonRow lead="none" size="compact" />;
   return (
@@ -155,6 +161,7 @@ function SwitchRow({
       meta={copy.description}
       trailing={
         <Switch
+          track="chat-page: copy label"
           label={copy.label}
           checked={setting.enabled}
           disabled={isOffline || setting.pending}
@@ -195,7 +202,7 @@ function BlockedRow({ onOpen }: { onOpen: () => void }) {
  */
 function BlockedMembers({ onBack }: { onBack: () => void }) {
   const blocked = useBlockedUserIds();
-  const { nameFor } = useMemberDisplayNames();
+  const { nameFor, avatarFor, avatarTintFor } = useMemberDisplayNames();
   const [asking, setAsking] = useState<{ userId: string; name: string } | null>(
     null,
   );
@@ -238,6 +245,15 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
             <Row
               key={row.id}
               size="compact"
+              // Each one's face, as a member's row reads everywhere else.
+              lead={
+                <Face
+                  size="small"
+                  name={row.name}
+                  src={avatarFor(row.id)}
+                  tint={avatarTintFor(row.id)}
+                />
+              }
               title={row.name}
               trailing={
                 <Button

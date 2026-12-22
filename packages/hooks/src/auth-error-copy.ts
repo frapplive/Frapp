@@ -4,8 +4,8 @@ import { errorCopy, MemberFacingError } from "./error-copy";
 
 /**
  * What a member reads when Supabase Auth (GoTrue) refuses a sign-in, a
- * sign-up, an email send, or a Google or Apple return, on web and mobile alike
- * (`spec/ui/design-system/writing.md` § Sign in (pre-auth)).
+ * sign-up, an email send, or a Google or Apple return, on web and mobile
+ * alike.
  *
  * `errorCopy` maps the API's refusals. GoTrue's aren't the API's: it answers
  * with its own `error_code`, which that map has never heard of, and its
@@ -106,6 +106,8 @@ export const EMAIL_CODE_COPY = {
   invalidEmail: "Enter the email you use for school or your chapter.",
   differentEmail: "Use a different email",
   sendAgain: "Send a new code",
+  sendFailed: "Couldn't send the code.",
+  checkFailed: "Couldn't check the code.",
   sendAgainIn: (seconds: number) => `Send again in ${seconds}s`,
   /** After Send a new code: what went out, never a toast. */
   resent: (email: string) => `We sent a new code to ${email}.`,
@@ -143,6 +145,8 @@ export const UNCONFIRMED_EMAIL_COPY =
 
 export const WRONG_CREDENTIALS_COPY =
   "That email and password don't match. Check them and try again, or email yourself a code instead.";
+
+export const SIGN_IN_FAILED = "Couldn't sign in.";
 
 /** The password form's refusal. */
 export function describePasswordSignInError(error: unknown): string {

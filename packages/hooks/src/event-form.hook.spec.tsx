@@ -1,0 +1,620 @@
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  calendarFormKey,
+  EVENT_FORM_LABELS,
+  eventFormDraftFrom,
+  withEventFormCalendarOnly,
+  type EventFormDraft,
+  type EventFormTemplateOpening,
+} from "@repo/chat-core/event-form";
+import {
+  COMPOSER_CARD_WORDS,
+  CREATE_CARD_WORDS,
+  seriesRuleOf,
+} from "@repo/validation";
+import { forgetCreateDrafts, keptCreateDraft } from "./create-drafts";
+import { editableEventOf } from "./event-edit-target";
+
+const server = vi.hoisted(() => ({
+  chapterId: "ch-1",
+  viewerId: "u-1",
+  createEvent: vi.fn(),
+  updateEvent: vi.fn(),
+  eventTypes: [
+    { id: "et-social", name: "Social", color_key: "pink" },
+  ] as { id: string; name: string; color_key: string | null }[],
+}));
+
+vi.mock("./use-frapp-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./use-frapp-client")>()),
+  useActiveChapterId: () => server.chapterId,
+}));
+vi.mock("./use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./use-user")>()),
+  useViewerUserId: () => server.viewerId,
+}));
+vi.mock("./use-events", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./use-events")>()),
+  useCreateEvent: () => ({ mutateAsync: server.createEvent }),
+  useUpdateEvent: () => ({ mutateAsync: server.updateEvent }),
+}));
+vi.mock("./use-event-types", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./use-event-types")>()),
+  useEventTypes: () => ({ data: server.eventTypes }),
+}));
+vi.mock("./use-point-words", () => ({
+  usePointWords: () => ({ point: "point", points: "points" }),
+}));
+vi.mock("./use-now", () => ({
+  useNow: () => Date.parse("2030-12-01T12:00:00.000Z"),
+}));
+
+import {
+  useEditEventForm,
+  useNewEventForm,
+  type EventFormGrants,
+} from "./event-form";
+
+const ALLOW_ALL: EventFormGrants = {
+  setsRequirements: true,
+  hold: null,
+  loading: false,
+};
+
+function validDraft(overrides: Partial<EventFormDraft> = {}): EventFormDraft {
+  return {
+    ...eventFormDraftFrom({ date: "2030-12-20", name: "Chapter dinner" }),
+    startTime: "18:00",
+    endTime: "19:30",
+    ...overrides,
+  };
+}
+
+describe("useNewEventForm", () => {
+  beforeEach(() => {
+    forgetCreateDrafts();
+    server.createEvent.mockReset();
+    server.createEvent.mockResolvedValue({ id: "ev-new" });
+    server.updateEvent.mockReset();
+    server.updateEvent.mockResolvedValue({ id: "e1" });
+  });
+
+  afterEach(() => {
+    forgetCreateDrafts();
+  });
+
+  it("keeps drafts under seed > template > chat > calendar keys", () => {
+    const template: EventFormTemplateOpening = {
+      key: "template-key",
+      channelId: "ch-chat",
+      draft: validDraft({ name: "From template" }),
+      track: vi.fn(),
+    };
+    const chat = {
+      channelId: "ch-chat",
+      post: vi.fn(async () => ({ ok: true as const })),
+    };
+
+    // 1. seed wins over template and chat
+    const seeded = renderHook(() =>
+      useNewEventForm({
+        seed: { key: "seed-key", draft: validDraft({ name: "Seeded" }) },
+        template,
+        chat,
+        fromCard: true,
+        viewerId: "u-1",
+        grants: ALLOW_ALL,
+        onClose: vi.fn(),
+        toast: vi.fn(),
+        report: vi.fn(),
+        lineTrack: "event-form: line",
+      }),
+    );
+    act(() =>
+      seeded.result.current.update({
+        ...seeded.result.current.draft,
+        name: "Seeded edit",
+      }),
+    );
+    expect(keptCreateDraft<EventFormDraft>("u-1", "seed-key", "event")?.name).toBe(
+      "Seeded edit",
+    );
+
+    // 2. template wins over chat
+    const templated = renderHook(() =>
+      useNewEventForm({
+        template,
+        chat,
+        fromCard: false,
+        viewerId: "u-1",
+        grants: ALLOW_ALL,
+        onClose: vi.fn(),
+        toast: vi.fn(),
+        report: vi.fn(),
+        lineTrack: "event-form: line",
+      }),
+    );
+    act(() =>
+      templated.result.current.update({
+        ...templated.result.current.draft,
+        name: "Template edit",
+      }),
+    );
+    expect(
+      keptCreateDraft<EventFormDraft>("u-1", "template-key", "event")?.name,
+    ).toBe("Template edit");
+
+    // 3. chat wins over calendar
+    const fromChat = renderHook(() =>
+      useNewEventForm({
+        chat,
+        fromCard: false,
+        viewerId: "u-1",
+        grants: ALLOW_ALL,
+        onClose: vi.fn(),
+        toast: vi.fn(),
+        report: vi.fn(),
+        lineTrack: "event-form: line",
+      }),
+    );
+    act(() =>
+      fromChat.result.current.update({
+        ...fromChat.result.current.draft,
+        name: "Chat edit",
+      }),
+    );
+    expect(keptCreateDraft<EventFormDraft>("u-1", "ch-chat", "event")?.name).toBe(
+      "Chat edit",
+    );
+
+    // 4. calendar fallback uses calendarFormKey
+    const fromCalendar = renderHook(() =>
+      useNewEventForm({
+        prefill: { date: "2030-12-20", name: "Prefilled" },
+        fromCard: false,
+        viewerId: "u-1",
+        grants: ALLOW_ALL,
+        onClose: vi.fn(),
+        toast: vi.fn(),
+        report: vi.fn(),
+        lineTrack: "event-form: line",
+      }),
+    );
+    act(() =>
+      fromCalendar.result.current.update({
+        ...fromCalendar.result.current.draft,
+        name: "Calendar edit",
+      }),
+    );
+    expect(
+      keptCreateDraft<EventFormDraft>(
+        "u-1",
+        calendarFormKey("ch-1", "2030-12-20"),
+        "event",
+      )?.name,
+    ).toBe("Calendar edit");
+  });
+
+  it("sets problem when checkEventForm refuses and clears it on update", () => {
+    const { result } = renderHook(() =>
+      useNewEventForm({
+        prefill: { date: "2030-12-20" },
+        fromCard: false,
+        viewerId: "u-1",
+        grants: ALLOW_ALL,
+        onClose: vi.fn(),
+        toast: vi.fn(),
+        report: vi.fn(),
+        lineTrack: "event-form: line",
+      }),
+    );
+    act(() => result.current.submit());
+    expect(result.current.problem?.field).toBe("name");
+    expect(server.createEvent).not.toHaveBeenCalled();
+
+    act(() =>
+      result.current.update({
+        ...result.current.draft,
+        name: "Chapter dinner",
+      }),
+    );
+    expect(result.current.problem).toBeNull();
+  });
+
+  it("stages a waiting composer card when chat.stage is provided", () => {
+    const stage = vi.fn();
+    const onClose = vi.fn();
+    const { result } = renderHook(() =>
+      useNewEventForm({
+        chat: {
+          channelId: "ch-general",
+          post: vi.fn(async () => ({ ok: true as const })),
+          stage,
+        },
+        fromCard: false,
+        viewerId: "u-1",
+        grants: ALLOW_ALL,
+        onClose,
+        toast: vi.fn(),
+        report: vi.fn(),
+        lineTrack: "event-form: line",
+      }),
+    );
+    expect(result.current.actionLabel).toBe(COMPOSER_CARD_WORDS.addToMessage);
+    act(() =>
+      result.current.update(validDraft({ eventTypeId: "et-social" })),
+    );
+    act(() => result.current.submit());
+    expect(stage).toHaveBeenCalledTimes(1);
+    expect(stage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "event",
+        draft: expect.objectContaining({ name: "Chapter dinner" }),
+      }),
+    );
+    expect(server.createEvent).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("posts through chat.post with report and lineTrack when chat has no stage", async () => {
+    const post = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true as const, unconfirmed: true as const })
+      .mockRejectedValueOnce(new Error("boom"));
+    const toast = vi.fn();
+    const report = vi.fn();
+    const onClose = vi.fn();
+
+    const { result } = renderHook(() =>
+      useNewEventForm({
+        chat: { channelId: "ch-general", post },
+        fromCard: false,
+        viewerId: "u-1",
+        grants: ALLOW_ALL,
+        onClose,
+        toast,
+        report,
+        lineTrack: "event-form-screen: line",
+      }),
+    );
+    act(() => result.current.update(validDraft()));
+    act(() => result.current.submit());
+
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith({
+        line: CREATE_CARD_WORDS.eventUnconfirmed,
+        track: "event-form-screen: line",
+        lasting: true,
+      }),
+    );
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    // Second render to verify report receives unexpected throws.
+    forgetCreateDrafts();
+    const second = renderHook(() =>
+      useNewEventForm({
+        chat: { channelId: "ch-general", post },
+        fromCard: false,
+        viewerId: "u-1",
+        grants: ALLOW_ALL,
+        onClose: vi.fn(),
+        toast: vi.fn(),
+        report,
+        lineTrack: "event-form: line",
+      }),
+    );
+    act(() => second.result.current.update(validDraft()));
+    act(() => second.result.current.submit());
+    await waitFor(() => expect(report).toHaveBeenCalledWith(expect.any(Error)));
+  });
+
+  it("delegates to createEventFromForm and passes id and name to onCreated", async () => {
+    const onCreated = vi.fn();
+    const toast = vi.fn();
+    const { result } = renderHook(() =>
+      useNewEventForm({
+        fromCard: false,
+        viewerId: "u-1",
+        grants: ALLOW_ALL,
+        onClose: vi.fn(),
+        onCreated,
+        toast,
+        report: vi.fn(),
+        lineTrack: "event-form: line",
+      }),
+    );
+    act(() => result.current.update(validDraft({ name: "Formal" })));
+    act(() => result.current.submit());
+
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith("ev-new", "Formal"));
+    expect(server.createEvent).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: EVENT_FORM_LABELS.created("Formal"),
+      }),
+    );
+  });
+
+  it("holds Edit-in-composer until touched and re-stages with update copy", () => {
+    const stage = vi.fn();
+    const onClose = vi.fn();
+    const initial = validDraft({ name: "Chapter dinner" });
+    const { result } = renderHook(() =>
+      useNewEventForm({
+        chat: {
+          channelId: "ch-general",
+          post: vi.fn(async () => ({ ok: true as const })),
+          stage,
+          editing: initial,
+        },
+        fromCard: false,
+        viewerId: "u-1",
+        grants: ALLOW_ALL,
+        onClose,
+        toast: vi.fn(),
+        report: vi.fn(),
+        lineTrack: "event-form: line",
+      }),
+    );
+    expect(result.current.editing).toBe(true);
+    expect(result.current.heading).toBe(COMPOSER_CARD_WORDS.editTitle.event);
+    expect(result.current.actionLabel).toBe(COMPOSER_CARD_WORDS.update);
+    expect(result.current.hold).toBe(COMPOSER_CARD_WORDS.unchanged);
+
+    act(() =>
+      result.current.update({
+        ...result.current.draft,
+        name: "Chapter dinner (updated)",
+      }),
+    );
+    expect(result.current.hold).toBeNull();
+
+    act(() => result.current.submit());
+    expect(stage).toHaveBeenCalledTimes(1);
+    expect(stage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "event",
+        draft: expect.objectContaining({ name: "Chapter dinner (updated)" }),
+      }),
+    );
+    expect(server.createEvent).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears the staged card with stage(null) on at-once create from Edit-in-composer", async () => {
+    const stage = vi.fn();
+    const onCreated = vi.fn();
+    const initial = validDraft({ name: "Chapter dinner" });
+    const { result } = renderHook(() =>
+      useNewEventForm({
+        chat: {
+          channelId: "ch-general",
+          post: vi.fn(async () => ({ ok: true as const })),
+          stage,
+          editing: initial,
+        },
+        fromCard: false,
+        viewerId: "u-1",
+        grants: ALLOW_ALL,
+        onClose: vi.fn(),
+        onCreated,
+        toast: vi.fn(),
+        report: vi.fn(),
+        lineTrack: "event-form: line",
+      }),
+    );
+    act(() =>
+      result.current.update(
+        withEventFormCalendarOnly(result.current.draft, true),
+      ),
+    );
+    expect(result.current.actionLabel).toBe(EVENT_FORM_LABELS.create);
+
+    act(() => result.current.submit());
+    await waitFor(() =>
+      expect(onCreated).toHaveBeenCalledWith("ev-new", "Chapter dinner"),
+    );
+    expect(server.createEvent).toHaveBeenCalledTimes(1);
+    expect(stage).toHaveBeenCalledTimes(1);
+    expect(stage).toHaveBeenCalledWith(null);
+  });
+
+  it("drops an unseeded edit draft on close but keeps a seeded draft", () => {
+    const onCloseEdit = vi.fn();
+    const editing = validDraft({ name: "Waiting card" });
+    const editingHook = renderHook(() =>
+      useNewEventForm({
+        chat: {
+          channelId: "ch-general",
+          post: vi.fn(async () => ({ ok: true as const })),
+          stage: vi.fn(),
+          editing,
+        },
+        fromCard: false,
+        viewerId: "u-1",
+        grants: ALLOW_ALL,
+        onClose: onCloseEdit,
+        toast: vi.fn(),
+        report: vi.fn(),
+        lineTrack: "event-form: line",
+      }),
+    );
+    act(() =>
+      editingHook.result.current.update({
+        ...editingHook.result.current.draft,
+        name: "Unsaved tweak",
+      }),
+    );
+    expect(editingHook.result.current.draft.name).toBe("Unsaved tweak");
+    act(() => editingHook.result.current.close());
+    expect(onCloseEdit).toHaveBeenCalledTimes(1);
+    editingHook.unmount();
+
+    // Re-opening Edit event starts from the waiting card's draft, not the dropped tweak.
+    const reopened = renderHook(() =>
+      useNewEventForm({
+        chat: {
+          channelId: "ch-general",
+          post: vi.fn(async () => ({ ok: true as const })),
+          stage: vi.fn(),
+          editing,
+        },
+        fromCard: false,
+        viewerId: "u-1",
+        grants: ALLOW_ALL,
+        onClose: vi.fn(),
+        toast: vi.fn(),
+        report: vi.fn(),
+        lineTrack: "event-form: line",
+      }),
+    );
+    expect(reopened.result.current.draft.name).toBe("Waiting card");
+    expect(reopened.result.current.hold).toBe(COMPOSER_CARD_WORDS.unchanged);
+
+    const onCloseSeed = vi.fn();
+    const seededHook = renderHook(() =>
+      useNewEventForm({
+        seed: { key: "seed-key", draft: validDraft({ name: "Seeded card" }) },
+        fromCard: true,
+        viewerId: "u-1",
+        grants: ALLOW_ALL,
+        onClose: onCloseSeed,
+        toast: vi.fn(),
+        report: vi.fn(),
+        lineTrack: "event-form: line",
+      }),
+    );
+    act(() =>
+      seededHook.result.current.update({
+        ...seededHook.result.current.draft,
+        name: "Kept across close",
+      }),
+    );
+    expect(seededHook.result.current.changed).toBe(false);
+    act(() => seededHook.result.current.close());
+    expect(onCloseSeed).toHaveBeenCalledTimes(1);
+    expect(
+      keptCreateDraft<EventFormDraft>("u-1", "seed-key", "event")?.name,
+    ).toBe("Kept across close");
+  });
+});
+
+describe("useEditEventForm", () => {
+  beforeEach(() => {
+    forgetCreateDrafts();
+    server.updateEvent.mockReset();
+    server.updateEvent.mockResolvedValue({ id: "e1" });
+  });
+
+  afterEach(() => {
+    forgetCreateDrafts();
+  });
+
+  function targetOf(overrides: Record<string, unknown> = {}) {
+    const event = editableEventOf({
+      id: "e1",
+      name: "Chapter",
+      start_time: "2030-12-13T02:45:00.000Z",
+      end_time: "2030-12-13T04:00:00.000Z",
+      parent_event_id: null,
+      recurrence_rule: null,
+      location: "Alumni Hall",
+      description: "Bring dues.",
+      point_value: 10,
+      is_mandatory: true,
+      others_invited: true,
+      ...overrides,
+    })!;
+    return {
+      event,
+      seriesRule: seriesRuleOf(event, null),
+      parent: null,
+      seriesStarts: [],
+    };
+  }
+
+  it("closes without a request when nothing changed", () => {
+    const onClose = vi.fn();
+    const onSaved = vi.fn();
+    const { result } = renderHook(() =>
+      useEditEventForm({
+        target: targetOf(),
+        onClose,
+        onSaved,
+        grants: ALLOW_ALL,
+        toast: vi.fn(),
+      }),
+    );
+    act(() => result.current.submit());
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(server.updateEvent).not.toHaveBeenCalled();
+  });
+
+  it("asks scope on a repeating event and pickScope sends the picked scope", async () => {
+    const onSaved = vi.fn();
+    const toast = vi.fn();
+    const repeating = targetOf({
+      recurrence_rule: "FREQ=WEEKLY;INTERVAL=1;BYDAY=TH;COUNT=10;TZID=UTC",
+    });
+    const { result } = renderHook(() =>
+      useEditEventForm({
+        target: repeating,
+        onClose: vi.fn(),
+        onSaved,
+        grants: ALLOW_ALL,
+        toast,
+      }),
+    );
+    act(() =>
+      result.current.update({
+        ...result.current.draft,
+        name: "Weekly chapter",
+      }),
+    );
+    act(() => result.current.submit());
+    expect(result.current.asking).toBe(true);
+    expect(server.updateEvent).not.toHaveBeenCalled();
+
+    act(() => result.current.pickScope("series"));
+    expect(result.current.asking).toBe(false);
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(false));
+    expect(server.updateEvent).toHaveBeenCalledWith({
+      id: "e1",
+      body: { name: "Weekly chapter", scope: "series" },
+    });
+    expect(toast).toHaveBeenCalledWith({ line: EVENT_FORM_LABELS.saved });
+  });
+
+  it("shows seriesRefused when a series save fails after asking", async () => {
+    server.updateEvent.mockRejectedValueOnce(new Error("boom"));
+    const repeating = targetOf({
+      recurrence_rule: "FREQ=WEEKLY;INTERVAL=1;BYDAY=TH;COUNT=10;TZID=UTC",
+    });
+    const { result } = renderHook(() =>
+      useEditEventForm({
+        target: repeating,
+        onClose: vi.fn(),
+        onSaved: vi.fn(),
+        grants: ALLOW_ALL,
+        toast: vi.fn(),
+      }),
+    );
+    act(() =>
+      result.current.update({
+        ...result.current.draft,
+        name: "Weekly chapter",
+      }),
+    );
+    act(() => result.current.submit());
+    expect(result.current.asking).toBe(true);
+    act(() => result.current.pickScope("series"));
+
+    await waitFor(() =>
+      expect(result.current.failure?.line).toBe(
+        EVENT_FORM_LABELS.seriesRefused,
+      ),
+    );
+  });
+});

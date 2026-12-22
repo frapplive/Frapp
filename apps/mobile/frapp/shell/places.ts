@@ -158,13 +158,19 @@ export const SHELL_PATHS = {
   photoAlbum: "/photo-album",
   /** Recruitment's sign-up codes at the table, pushed over its list (3G10, #7502). */
   recruitmentSignups: "/recruitment-signups",
+  /**
+   * A council's Chapters (#8307), pushed from the council's page, as web's
+   * sidebar opens `/chapters`. Not `/chapters`: that is sign-in's list of
+   * your chapters (`(auth)/chapters`).
+   */
+  councilChapters: "/council-chapters",
+  /** The officer setup checklist (#6563), pushed from its row atop Chat. */
+  setup: "/setup",
   whatsNew: "/whats-new",
   /** New minutes: pick the meeting, then Write minutes (#8191): `SHELL_PATHS.minutesNew`. */
   minutesNew: "/minutes-new",
   gallery: "/gallery",
   glassTest: "/glass-test",
-  /** The ring proof (#7638): one tester's channel switch, deleted with its proof. */
-  ringProof: "/ring-proof",
 } as const;
 
 /**
@@ -209,10 +215,18 @@ export const CHAT_THREAD_PARAM = "thread";
 /**
  * The path of one thread, `/thread?channel=<id>&thread=<first message>`,
  * pushed over its channel (#6979): the phone has no room beside the
- * conversation for web's pane, so the thread is its own screen.
+ * conversation for web's pane, so the thread is its own screen. With a
+ * `messageId`, it opens at that reply (#8577).
  */
-export function threadPath(channelId: string, rootId: string): string {
-  return `${SHELL_PATHS.thread}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}&${CHAT_THREAD_PARAM}=${encodeURIComponent(rootId)}`;
+export function threadPath(
+  channelId: string,
+  rootId: string,
+  messageId?: string,
+): string {
+  const path = `${SHELL_PATHS.thread}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}&${CHAT_THREAD_PARAM}=${encodeURIComponent(rootId)}`;
+  return messageId
+    ? `${path}&${CHAT_LINK_MESSAGE_PARAM}=${encodeURIComponent(messageId)}`
+    : path;
 }
 
 /** The address's names for the form a card opened and which of its screens. */
@@ -760,6 +774,15 @@ export const CHAPTER_ONLY_PATHS: readonly string[] = [
   PLACE_PATHS.recruitment,
   PLACE_PATHS.photos,
   SHELL_PATHS.photoAlbum,
+  SHELL_PATHS.setup,
+];
+
+/**
+ * The routes only a council's space serves: a chapter's space sends a
+ * visit to the app's first page, as web's gate moves one off `/chapters`.
+ */
+export const COUNCIL_ONLY_PATHS: readonly string[] = [
+  SHELL_PATHS.councilChapters,
 ];
 
 /** Each quick action's symbol on the plus sheet. */

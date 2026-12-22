@@ -46,6 +46,7 @@ export const KNOWN_TOOLS = [
   'service_hours',
   'polls',
   'find_backwork',
+  'search_help',
   'propose_tasks',
   'propose_event',
   'propose_points',

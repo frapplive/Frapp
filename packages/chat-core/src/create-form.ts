@@ -1,5 +1,6 @@
 import { CREATE_CARD_WORDS } from "@repo/validation";
 import type { DispatchResult } from "./dispatch";
+import { canSendAgain, type ActionFailure } from "./failed-send-notice";
 
 /**
  * What the plus's Event and Task forms share between web and the phone, so
@@ -10,7 +11,7 @@ import type { DispatchResult } from "./dispatch";
 
 /** What a plus form does with its post's answer. */
 export type CreateFormOutcome =
-  { failure: string } | { failure: null; lasting: string | null };
+  { failure: ActionFailure } | { failure: null; lasting: string | null };
 
 /**
  * How the plus's Event and Task forms read a post through `postEvent` or
@@ -25,7 +26,12 @@ export function createFormOutcome(
   unconfirmed: string,
 ): CreateFormOutcome {
   if (!result.ok) {
-    return { failure: result.error || CREATE_CARD_WORDS.postFailed };
+    return {
+      failure: {
+        line: result.error || CREATE_CARD_WORDS.postFailed,
+        retry: canSendAgain(result.cause),
+      },
+    };
   }
   if (result.unconfirmed) {
     return { failure: null, lasting: result.warning ?? unconfirmed };
@@ -43,7 +49,7 @@ export interface CreateFormSinks {
 
 /**
  * Posts a form and reads the answer by {@link createFormOutcome}: what went
- * wrong, for the form to keep showing, or `null` when it closes. A throw
+ * wrong, for the form to say, or `null` when it closes. A throw
  * comes from cache bookkeeping after the request went out, so it is
  * reported and reads as unconfirmed, never as failed.
  */
@@ -51,7 +57,7 @@ export async function postFromForm(
   post: () => Promise<DispatchResult>,
   unconfirmed: string,
   sinks: CreateFormSinks,
-): Promise<string | null> {
+): Promise<ActionFailure | null> {
   let result: DispatchResult;
   try {
     result = await post();

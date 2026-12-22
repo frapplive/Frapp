@@ -1,9 +1,10 @@
 name: Mobile update
 
 # Publish the commit production serves as an OTA update to the `production`
-# channel (#2511's first slice). A reusable workflow: `on: workflow_call` only,
+# channel (#2511's first slice), then copy it to `beta`, the channel beta
+# members' phones ask for (spec/behavior/release-rings.md § On the phone). A reusable workflow: `on: workflow_call` only,
 # and its one caller is `deploy-production.yml`'s `ota` job, which runs only
-# when the operator chose `mobile_build: auto`, only after a `full`,
+# when `mobile_build` is `auto` or `update`, only after a `full`,
 # non-dry-run ship whose deploy and tag both succeeded, and only for the
 # platforms its `mobile-plan` job found an update can reach safely
 # (`scripts/ci/plan-mobile-release.mjs`).
@@ -38,7 +39,7 @@ name: Mobile update
 # `_mobile-build.yml`'s pin with `--ignore-scripts`). Only the publish step
 # names the tokens, and `scripts/eas.mjs` hands each to its own tool: eas-cli
 # never sees `SENTRY_AUTH_TOKEN`, the source-map upload never sees
-# `EXPO_TOKEN`.
+# `EXPO_TOKEN`. The copy to `beta` holds `EXPO_TOKEN` too, and bundles nothing.
 #
 # Honest limit, the store build's too since it moved to GitHub's runners
 # (#5162): `eas update` bundles here, so Metro, Babel and every transformer
@@ -53,7 +54,8 @@ name: Mobile update
 # anything back or turns the deploy's summary red. A refused or failed publish
 # reds `publish`, which reds the run with the caller's job name saying the
 # ship stands. Nothing reached any phone then. The summary says how to publish
-# by hand. A re-run publishes again, which is harmless: a second update group
+# by hand. A failed copy reds the job as well: stable phones have the update
+# and beta phones keep the one before it. A re-run publishes again, which is harmless: a second update group
 # of the same commit replaces the first.
 
 on:
@@ -179,10 +181,25 @@ jobs:
           npm run eas -- update --channel production --platform "$PLATFORM" --non-interactive \
             --message "Deploy production $DEPLOY_SHA $RUN_URL"
 
+      # Every deploy fills both rings, or a phone on `beta` would stop getting
+      # updates with nothing to say so.
+      - name: Give the beta ring this update
+        id: beta
+        timeout-minutes: 10
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          FROM: production
+          TO: beta
+          EXPECT: ${{ inputs.sha }}
+          CI: "1"
+          EXPO_NO_TELEMETRY: "1"
+        run: node scripts/ci/copy-app-update.mjs
+
       - name: Summarise the publish
         if: ${{ always() }}
         env:
           OUTCOME: ${{ steps.publish.outcome }}
+          BETA_OUTCOME: ${{ steps.beta.outcome }}
           PLATFORM: ${{ inputs.platform }}
           DEPLOY_SHA: ${{ inputs.sha }}
           HAS_SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN != '' }}
@@ -195,6 +212,12 @@ jobs:
                 echo "Published to the \`production\` channel for \`$PLATFORM\`. Phones download it on their next launch or return to the app, and run it on the next launch or the next return after ten minutes away."
                 echo ""
                 echo "Check it: \`npm run eas -- update:list --branch production\`. Roll back: run **Roll back the app update** in Actions (docs/ops/deployment/mobile.md § 6.7)."
+                echo ""
+                if [ "$BETA_OUTCOME" = "success" ]; then
+                  echo "Copied to the \`beta\` channel, so beta members' phones get it too."
+                else
+                  echo "> **Not copied to the \`beta\` channel** (\`$BETA_OUTCOME\`): beta members' phones keep the update before this one. Re-run this job to publish and copy again."
+                fi
                 if [ "$HAS_SENTRY_AUTH_TOKEN" != "true" ]; then
                   echo ""
                   echo "> Source maps were not uploaded: the \`automation\` environment has no \`SENTRY_AUTH_TOKEN\`, so this update's stack traces in Sentry stay minified."

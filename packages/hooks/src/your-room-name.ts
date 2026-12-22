@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { ActionFailure } from "./use-failure-line";
 import {
   isDisplayNameLocked,
   JOIN_WORDS,
@@ -12,6 +13,7 @@ import {
   tidyNamePart,
   type NameParts,
 } from "@repo/validation";
+import { actionFailure } from "./use-failure-line";
 
 /** The account fields Your room reads. */
 export type YourRoomAccount = {
@@ -30,10 +32,11 @@ export type YourRoomAccount = {
  * dialog and the phone's screen: the boxes start from the account's own
  * name, else the offered one (`realNameStart`); a locked name shows
  * read-only; Continue is ready once both parts are a name
- * (`realNameReady`); a part's line shows once the member has left its box
- * (P4.5); and `save` sends both parts every time, changed or not, through
- * the screen's `useUpdateUser`, since that is what confirms the name. Called before the account has answered
- * too (hooks can't wait), when it reads as an empty, unlocked name.
+ * (`realNameReady`); a part's line shows once the member has left its box; and
+ * `save` sends both parts every time, changed or not, through the screen's
+ * `useUpdateUser`, since that is what confirms the name. Called before the
+ * account has answered too (hooks can't wait), when it reads as an empty,
+ * unlocked name.
  */
 export function useYourRoomName(
   me: YourRoomAccount | undefined,
@@ -50,7 +53,7 @@ export function useYourRoomName(
     first: false,
     last: false,
   });
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
   const [keep, setKeep] = useState(true);
 
   const locked = isDisplayNameLocked(me);
@@ -71,7 +74,8 @@ export function useYourRoomName(
     ready,
     /** The name as the room's face reads it. */
     shown: [name.first, name.last].map(tidyNamePart).join(" ").trim(),
-    saveError,
+    /** Why the last save failed, for the error toast. */
+    failure,
     /**
      * The offer to keep the old name as a nickname, ticked to start; `null`
      * when there is nothing to offer.
@@ -85,7 +89,7 @@ export function useYourRoomName(
       : null,
     type(part: keyof NameParts, value: string) {
       setDraft({ ...name, [part]: value });
-      setSaveError(null);
+      setFailure(null);
     },
     leaveBox(part: keyof NameParts) {
       setLeft((was) => ({ ...was, [part]: true }));
@@ -96,7 +100,7 @@ export function useYourRoomName(
       return realNamePartLine(realNamePartProblem(name[part]));
     },
     /**
-     * Saves the name; false, with `saveError` set, when the save failed.
+     * Saves the name; false, with `failure` set, when the save failed.
      * Then, when the member kept the offer, saves the old name as their
      * nickname through `keepAs`. If that fails they stay here once, told so
      * with the offer unticked, so the next Continue goes on without it: the
@@ -110,13 +114,14 @@ export function useYourRoomName(
       keepAs?: (nickname: string) => Promise<unknown>,
     ): Promise<boolean> {
       if (locked) return true;
+      setFailure(null);
       try {
         await send({
           first_name: tidyNamePart(name.first),
           last_name: tidyNamePart(name.last),
         });
-      } catch {
-        setSaveError(REAL_NAME_COPY.saveFailed);
+      } catch (error) {
+        setFailure(actionFailure(error, REAL_NAME_COPY.saveFailed));
         return false;
       }
       if (keepable && keep && keepAs) {
@@ -124,7 +129,7 @@ export function useYourRoomName(
           await keepAs(keepable);
         } catch {
           setKeep(false);
-          setSaveError(NICKNAME_COPY.keepFailed);
+          setFailure({ line: NICKNAME_COPY.keepFailed, retry: false });
           return false;
         }
       }

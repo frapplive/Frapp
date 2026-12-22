@@ -12,7 +12,7 @@ export const AUTOPLAY_GIFS_COPY = {
   label: "Play GIFs automatically",
   description:
     "GIFs in chat and the GIF picker play as soon as you see them. Turned off, a GIF stays still until you play it.",
-  saveFailed: "Couldn't change Play GIFs automatically. Try again.",
+  saveFailed: "Couldn't change Play GIFs automatically.",
 } as const;
 
 /**

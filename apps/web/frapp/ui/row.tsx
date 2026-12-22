@@ -1,4 +1,5 @@
 "use client";
+import { codeWordName } from "@repo/observability";
 
 import Link from "next/link";
 import {
@@ -11,12 +12,13 @@ import {
 } from "react";
 import { cn } from "./cn";
 import { ContextMenu, type MenuEntries } from "./menu";
+import { pressAttributes } from "./press-name";
 import { rovingTarget } from "./roving";
 import { S } from "./symbol";
 
 /**
  * A group: rows on one raised, edged surface, ruled apart by a line. A list
- * is rows in a group, never a card around every row (principle 16, P3.6). *
+ * is rows in a group, never a card around every row. *
  * It never shrinks. A pane's body is a flex column that scrolls, and the
  * group clips its rows to round its corners, so a group that could shrink
  * was squeezed to the pane's height and its rows cut off with nothing left
@@ -39,13 +41,13 @@ export function Group({ className, ...props }: ComponentPropsWithRef<"div">) {
  * The compact list row: a lead (a face, a symbol, a time), a title, one meta
  * line, and a trailing thing (a status symbol, a count, the one action done
  * most). A row only opens its thing; every other action lives on the thing's
- * own page (principle 1).
+ * own page.
  *
  * Give it `onOpen` (or `href`) and the whole row is the target, while a
  * trailing control stays its own. `emphasis` is for a list that marks what
- * is new: unread is white and bold, read is grey (principle 16). The title
+ * is new: unread is white and bold, read is grey. The title
  * and the meta line each stay on one line and truncate: a long name never
- * breaks the row (P5.1).
+ * breaks the row.
  */
 const ROW_SIZE_CLASSES = {
   base: "fr:min-h-row fr:py-2",
@@ -95,6 +97,7 @@ function RowFrame({
   current,
   radio = false,
   wrap = false,
+  trailingFolds = false,
   menu,
   setting,
   member,
@@ -117,6 +120,8 @@ function RowFrame({
   radio?: boolean;
   /** The meta line may take two lines (`Row`'s `wrap`). */
   wrap?: boolean;
+  /** The trailing slot drops under the title (`Row`'s `trailingFolds`). */
+  trailingFolds?: boolean;
   /** A right click on the row opens this menu (`Row`'s `menu`). */
   menu?: { entries: MenuEntries; label: string };
   /** The Settings entry this row draws (`settingMark`, #7900). */
@@ -134,6 +139,7 @@ function RowFrame({
       className={cn(
         "fr:relative fr:flex fr:items-center fr:gap-3.5 fr:border-t fr:border-line fr:px-control-inset fr:transition-colors fr:first:border-t-0",
         ROW_SIZE_CLASSES[size],
+        trailingFolds && "fr:flex-wrap fr:gap-y-1",
         current
           ? "fr:bg-held"
           : pressable &&
@@ -144,7 +150,12 @@ function RowFrame({
       {lead ? (
         <div className="fr:flex fr:shrink-0 fr:items-center">{lead}</div>
       ) : null}
-      <div className="fr:min-w-0 fr:flex-1">
+      <div
+        className={cn(
+          "fr:flex-1",
+          trailingFolds ? "fr:min-w-pane-title-floor" : "fr:min-w-0",
+        )}
+      >
         {target}
         {meta ? (
           <div
@@ -164,7 +175,8 @@ function RowFrame({
         ) : null}
       </div>
       {trailing ? (
-        <div className="fr:relative fr:flex fr:shrink-0 fr:items-center fr:gap-2">
+        // A mark alone is part of the row: a press on it opens the row.
+        <div className="fr:relative fr:ml-auto fr:flex fr:shrink-0 fr:items-center fr:gap-2 fr:has-[>svg:only-child]:pointer-events-none">
           {trailing}
         </div>
       ) : null}
@@ -191,13 +203,16 @@ export function Row({
   emphasis = "normal",
   onOpen,
   href,
+  newTab = false,
   current = false,
   wrap = false,
+  trailingFolds = false,
   menu,
   menuLabel,
   setting,
   member,
   label,
+  track,
   className,
 }: {
   lead?: ReactNode;
@@ -207,7 +222,7 @@ export function Row({
   /**
    * A planned second line under the meta, cut to one line: what a meeting's
    * minutes said (#5680). It is a line of its own, never a wrapped meta, so
-   * P5.1 holds. Most rows have none.
+   * a long name never breaks the row. Most rows have none.
    */
   detail?: ReactNode;
   trailing?: ReactNode;
@@ -217,20 +232,29 @@ export function Row({
   onOpen?: () => void;
   /** Or the address it opens. */
   href?: string;
+  /** With `href`: another site's address, which opens in its own tab. */
+  newTab?: boolean;
   /** This row's thing is the one open beside the list. */
   current?: boolean;
   /**
    * The title and the meta line may each take two lines, pressable or not:
    * a settings row whose title is a sentence beside a number box at its
-   * end, in a column of a two-up page (#7573), or a name whose end is what
-   * tells it from the next row (Find your chapter's results, #8311), as the
-   * phone's `Row` has. Every other row keeps one line (P5.1).
+   * end, in a column of a two-up page (#7573), as the phone's `Row` has; a
+   * row of the sign-ups card in chat, whose referrer has to read whole
+   * (#5985); or a name whose end is what tells it from the next row (Find
+   * your chapter's results, #8311). Every other row keeps one line.
    */
   wrap?: boolean;
   /**
+   * In a phone's window the trailing slot drops to a line of its own rather
+   * than squeeze the title out: a row whose buttons answer for the thing it
+   * names (a council's Accept, #8570), which must never lose that name.
+   */
+  trailingFolds?: boolean;
+  /**
    * The thing's menu, opened by a right click anywhere on the row: the same
    * entries as the ⋯ the caller draws in `trailing` (`MoreMenu`), which
-   * stays the visible way in (P7.4). Empty, the row has none.
+   * stays the visible way in. Empty, the row has none.
    */
   menu?: MenuEntries;
   /** What the menu is for: `moreLabel(name)`. */
@@ -251,9 +275,16 @@ export function Row({
    * doesn't say what the press does: the phone's `Row` `label`.
    */
   label?: string;
+  /**
+   * The name its presses are recorded under (#8313). A row's words are a
+   * member's name, a title or a message, so they never are: a row is named
+   * by this, or by its Settings entry, or it is recorded unnamed.
+   */
+  track?: string;
   className?: string;
 }) {
   const targetClass = rowTargetClass(emphasis, wrap);
+  const recorded = pressAttributes(track ?? setting);
   return (
     <RowFrame
       menu={menu ? { entries: menu, label: menuLabel ?? "" } : undefined}
@@ -265,18 +296,36 @@ export function Row({
       pressable={Boolean(onOpen ?? href)}
       current={current}
       wrap={wrap}
+      trailingFolds={trailingFolds}
       setting={setting}
       member={member}
       className={className}
       target={
-        href ? (
+        href && newTab ? (
+          <a
+            {...recorded}
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={label}
+            className={targetClass}
+          >
+            {title}
+          </a>
+        ) : href ? (
           // A client navigation, as the sidebar's rows are: the window, the
           // cache and a showing toast all stay.
-          <Link href={href} aria-label={label} className={targetClass}>
+          <Link
+            {...recorded}
+            href={href}
+            aria-label={label}
+            className={targetClass}
+          >
             {title}
           </Link>
         ) : onOpen ? (
           <button
+            {...recorded}
             type="button"
             onClick={onOpen}
             aria-label={label}
@@ -421,6 +470,9 @@ export function RadioRow({
       }
       target={
         <button
+          // Named by its value only where that is a word written in code:
+          // some groups hold record ids, and a title may be a member's words.
+          {...pressAttributes(codeWordName(value) ?? "Radio option")}
           type="button"
           role="radio"
           aria-checked={checked}

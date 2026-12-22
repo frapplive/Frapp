@@ -52,7 +52,6 @@ describe('Route declaration order — a literal route must not be swallowed by :
   // not, so `getChannel` on the chat mock is still the wrong handler to reach.
   const notificationPreferencesMock = {
     getChannelNotificationPreferences: jest.fn().mockResolvedValue([]),
-    getKindNotificationPreferences: jest.fn().mockResolvedValue([]),
     getChapterChatLevel: jest.fn().mockResolvedValue({ level: 'all' }),
   };
 
@@ -74,7 +73,7 @@ describe('Route declaration order — a literal route must not be swallowed by :
   };
 
   const mentionServiceMock = {
-    listMentionRoles: jest.fn().mockResolvedValue([]),
+    listMentionRolesScoped: jest.fn().mockResolvedValue([]),
   };
 
   const accessListServiceMock = {
@@ -200,7 +199,7 @@ describe('Route declaration order — a literal route must not be swallowed by :
       .set('x-chapter-id', CHAPTER_ID)
       .expect(200);
 
-    expect(mentionServiceMock.listMentionRoles).toHaveBeenCalledWith(
+    expect(mentionServiceMock.listMentionRolesScoped).toHaveBeenCalledWith(
       CHAPTER_ID,
       'member-1',
       undefined,
@@ -219,28 +218,6 @@ describe('Route declaration order — a literal route must not be swallowed by :
       notificationPreferencesMock.getChannelNotificationPreferences,
     ).toHaveBeenCalledWith(CHAPTER_ID, 'member-1');
     expect(chatServiceMock.getChannel).not.toHaveBeenCalled();
-  });
-
-  /**
-   * Two segments, so `@Get(':id')` cannot swallow this one the way it could a
-   * bare literal — but it is pinned anyway, because the thing that WOULD
-   * swallow it is a future `@Get(':id/:something')` on this controller, and
-   * that is exactly the kind of addition nobody would connect to this route.
-   */
-  it('GET /v1/channels/notification-preferences/kinds reaches getKindNotificationPreferences, not getChannel', async () => {
-    await request(app.getHttpServer())
-      .get(`${V1}/channels/notification-preferences/kinds`)
-      .set('authorization', 'Bearer token')
-      .set('x-chapter-id', CHAPTER_ID)
-      .expect(200);
-
-    expect(
-      notificationPreferencesMock.getKindNotificationPreferences,
-    ).toHaveBeenCalledWith(CHAPTER_ID, 'member-1');
-    expect(chatServiceMock.getChannel).not.toHaveBeenCalled();
-    expect(
-      notificationPreferencesMock.getChannelNotificationPreferences,
-    ).not.toHaveBeenCalled();
   });
 
   it('GET /v1/channels/notification-preferences/chapter reaches getChapterChatLevel, not getChannel', async () => {

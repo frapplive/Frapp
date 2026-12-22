@@ -17,7 +17,7 @@
 #
 # Usage:
 #   scripts/db-restore.sh --backup-dir <dir> --db-url <url> [--force] [--data-only]
-#                         [--keep-table <schema.table>]... [--empty-table <schema.table>]...
+#                         [--empty-table <schema.table>]...
 #
 # THIS OVERWRITES THE TARGET DATABASE. It refuses to run against anything that is
 # not obviously a local database unless --force is passed, because the difference
@@ -60,26 +60,13 @@
 # rows the table is left out, or emptied and not loaded, and the output says
 # which.
 #
-# ── `--keep-table` and `--empty-table`: one environment's dump into another ──
-# Both belong to `--data-only` and exist for the chapter move (#7334), where
-# staging's dump is loaded into production (`scripts/chapter-move-run.mjs`,
-# docs/ops/database/chapter-move.md). A disaster restore passes neither.
-# Repeat either per table.
-#
-# `--keep-table public.waitlist_signups` leaves that table out of the load: its
-# rows in the dump are dropped, and because the TRUNCATE names exactly the
-# tables the load replaces, the target's own rows stay. A kept table that
-# references a table being replaced stops the TRUNCATE (there is no CASCADE),
-# which is the refusal you want: its rows would point at nothing.
-#
-# `--empty-table auth.sessions` empties that table with the rest and loads
-# nothing into it: the dump's rows for it are dropped, and so are the target's.
-# It is for rows that are true only of the source (a sign-in session, a push
-# token). Because such a table is never loaded, the fit check does not judge
-# it, so a difference between the two auth services in a table of this kind
-# cannot stop the load. Until 2026-12-18 these rows were loaded and then
-# deleted by an `--after-load` file; not loading them is the same end state
-# with one less thing to go wrong.
+# ── `--empty-table`: when the fit check refuses a table you can do without ───
+# With `--data-only`, once per table. `--empty-table auth.sessions` empties
+# that table with the rest and loads nothing into it: the dump's rows for it
+# are dropped, and so are the target's. Use it when the check above stops the
+# restore on a table whose rows are not worth keeping (a sign-in session: its
+# member signs in again). Such a table is never loaded, so the check does not
+# judge it.
 
 set -euo pipefail
 
@@ -87,7 +74,6 @@ BACKUP_DIR=""
 DB_URL=""
 FORCE=0
 DATA_ONLY=0
-KEEP_TABLES=()
 EMPTY_TABLES=()
 
 while [ $# -gt 0 ]; do
@@ -96,7 +82,6 @@ while [ $# -gt 0 ]; do
     --db-url)     DB_URL="${2:-}"; shift 2 ;;
     --force)      FORCE=1; shift ;;
     --data-only)  DATA_ONLY=1; shift ;;
-    --keep-table) KEEP_TABLES+=("${2:-}"); shift 2 ;;
     --empty-table) EMPTY_TABLES+=("${2:-}"); shift 2 ;;
     -h|--help)    sed -n '2,/^set -euo/p' "$0" | sed '$d;s/^# \?//'; exit 0 ;;
     *) echo "Error: unknown argument '$1'" >&2; exit 2 ;;
@@ -106,32 +91,19 @@ done
 [ -n "$BACKUP_DIR" ] || { echo "Error: --backup-dir is required" >&2; exit 2; }
 [ -n "$DB_URL" ]     || { echo "Error: --db-url is required" >&2; exit 2; }
 [ -d "$BACKUP_DIR" ] || { echo "Error: no such backup directory: $BACKUP_DIR" >&2; exit 2; }
-if [ "$DATA_ONLY" -eq 0 ] && { [ "${#KEEP_TABLES[@]}" -gt 0 ] || [ "${#EMPTY_TABLES[@]}" -gt 0 ]; }; then
-  echo "Error: --keep-table and --empty-table need --data-only (the full restore replaces the schema, so there is nothing to keep)" >&2
+if [ "$DATA_ONLY" -eq 0 ] && [ "${#EMPTY_TABLES[@]}" -gt 0 ]; then
+  echo "Error: --empty-table needs --data-only (the full restore loads every table the dump holds)" >&2
   exit 2
 fi
 # FIT_ARGS is what scripts/lib/dump-fit.mjs is told below. The names are checked
 # here, before anything is read: the same shape the dump's COPY lines have, so a
 # name that could match no block is an error and not a table silently loaded.
 FIT_ARGS=()
-for kept in ${KEEP_TABLES[@]+"${KEEP_TABLES[@]}"}; do
-  if ! printf '%s' "$kept" | grep -Eq '^[a-z_]+\.[a-z0-9_]+$'; then
-    echo "Error: --keep-table takes schema.table in lower case, got '$kept'" >&2
-    exit 2
-  fi
-  FIT_ARGS+=(--keep-table "$kept")
-done
 for emptied in ${EMPTY_TABLES[@]+"${EMPTY_TABLES[@]}"}; do
   if ! printf '%s' "$emptied" | grep -Eq '^[a-z_]+\.[a-z0-9_]+$'; then
     echo "Error: --empty-table takes schema.table in lower case, got '$emptied'" >&2
     exit 2
   fi
-  for kept in ${KEEP_TABLES[@]+"${KEEP_TABLES[@]}"}; do
-    if [ "$kept" = "$emptied" ]; then
-      echo "Error: $emptied is named by both --keep-table and --empty-table" >&2
-      exit 2
-    fi
-  done
   FIT_ARGS+=(--empty-table "$emptied")
 done
 
@@ -172,8 +144,7 @@ fi
 command -v psql >/dev/null 2>&1 || { echo "Error: psql not found" >&2; exit 1; }
 # Several reads below are parsed (the target's migrations, its tables and
 # columns, its roles), so a `~/.psqlrc` that prints anything, `\timing` say,
-# must not reach them. `chapter-move-run.mjs` reads the same things with
-# `--no-psqlrc`.
+# must not reach them.
 export PSQLRC=/dev/null
 
 SAFE_URL="$(printf '%s' "$DB_URL" | sed -E 's#(://[^:]+:)[^@]+@#\1***@#')"
@@ -252,17 +223,14 @@ if [ "$DATA_ONLY" -eq 1 ]; then
     | sort -u > "$WORK/dump-versions.txt"
   psql --dbname "$DB_URL" -tAc "select version from supabase_migrations.schema_migrations order by 1" \
     | sort -u > "$WORK/target-versions.txt"
-  # scripts/lib/dump-ledger.mjs judges the two lists, for this script and for
-  # `chapter-move-run.mjs plan` alike, so the plan cannot call a match that
-  # this then refuses.
+  # scripts/lib/dump-ledger.mjs judges the two lists.
   node "$SCRIPT_DIR/lib/dump-ledger.mjs" --dump "$WORK/dump-versions.txt" --target "$WORK/target-versions.txt"
 
   # What is loaded, and what is emptied first. scripts/lib/dump-fit.mjs reads
   # the dump's COPY blocks against the target's actual tables, columns and
   # sequences and writes both lists' files, or refuses and writes neither (its
   # header has the rules). It leaves out the ledger, which `db push` already
-  # wrote and COPY has no ON CONFLICT for, and each `--keep-table` and
-  # `--empty-table`.
+  # wrote and COPY has no ON CONFLICT for, and each `--empty-table`.
   #
   # The emptying is ONE TRUNCATE in the same transaction as the load, naming
   # exactly the tables the load replaces, and no CASCADE. A freshly pushed

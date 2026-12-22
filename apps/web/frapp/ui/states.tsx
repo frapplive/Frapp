@@ -11,8 +11,10 @@ import { S } from "./symbol";
 /**
  * The empty line: one muted line where the rows would be, and at most one
  * quiet action after it. A search that matched nothing, a quiet week, a list
- * with nothing in it yet. Never a card, never a picture, never a paragraph
- * (P1.3). Inside a Group it reads as the group's only row.
+ * with nothing in it yet. Never a card, never a picture, never a paragraph.
+ * Inside a Group it reads as the group's only row. Changed in #8480 by stitch,
+ * 2026-12-20 (Paul's ask of 2026-12-20): the one exception is an empty day in
+ * Month's side pane (`DayPane`), which draws `DayArt` above the line.
  */
 export function EmptyLine({
   action,
@@ -38,11 +40,11 @@ export function EmptyLine({
 }
 
 /**
- * The error card: the one place a card survives (rulebook § 5). It says in
+ * The error card: the one place a card survives. It says in
  * plain words what happened and what to do, with one quiet button to try
- * again; never a status code or a server's message (P2.3). A part of a page
+ * again; never a status code or a server's message. A part of a page
  * that failed to load draws this where it would have been, so it never reads
- * as empty or zero (P5.9).
+ * as empty or zero.
  *
  * Hand it the failure (`error`) and it reads its line from the words both
  * apps share (`errorCopy`: no connection, signed out, your role can't, it
@@ -92,7 +94,12 @@ export function ErrorCard({
         ) : null}
       </div>
       {retry ? (
-        <Button size="small" pending={retrying} onClick={onRetry}>
+        <Button
+          track="states: retry label"
+          size="small"
+          pending={retrying}
+          onClick={onRetry}
+        >
           {retryLabel}
         </Button>
       ) : null}
@@ -101,7 +108,7 @@ export function ErrorCard({
 }
 
 /**
- * Loading, in the shape of what loads (P4.3): the same group, the same row
+ * Loading, in the shape of what loads: the same group, the same row
  * heights, a bar where each line of text will be. Still, not shimmering: the
  * new look has four motion classes and none of them is a loop.
  */
@@ -135,6 +142,16 @@ export function SkeletonLine({
   );
 }
 
+/** A face that is loading. */
+export function SkeletonFace() {
+  return (
+    <span
+      aria-hidden="true"
+      className="fr:block fr:size-face-medium fr:shrink-0 fr:rounded-full fr:bg-fill-active"
+    />
+  );
+}
+
 /** A row that is loading: its lead's shape, its title and its meta line. */
 export function SkeletonRow({
   lead = "person",
@@ -154,13 +171,10 @@ export function SkeletonRow({
         size === "base" ? "fr:h-row" : "fr:h-row-compact",
       )}
     >
-      {lead === "none" ? null : (
-        <span
-          className={cn(
-            "fr:block fr:size-face-medium fr:shrink-0 fr:bg-fill-active",
-            lead === "person" ? "fr:rounded-full" : "fr:rounded-tile",
-          )}
-        />
+      {lead === "none" ? null : lead === "person" ? (
+        <SkeletonFace />
+      ) : (
+        <span className="fr:block fr:size-face-medium fr:shrink-0 fr:rounded-tile fr:bg-fill-active" />
       )}
       <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:gap-2">
         <SkeletonLine width={width} />
@@ -187,7 +201,12 @@ export function Skeleton({
   // A screen's content is not there while a skeleton shows (#7604).
   useHoldContent();
   return (
-    <div role="status" aria-label={label} aria-busy="true" className={className}>
+    <div
+      role="status"
+      aria-label={label}
+      aria-busy="true"
+      className={className}
+    >
       {children}
     </div>
   );

@@ -355,7 +355,7 @@ the Magic Link body, comments and `alt` text included. The match is case-sensiti
 design system's file, class and CSS variable names are lowercase (`signet-emblem-B.png`,
 `--signet-*`) and pass. The consoles are the owner's to change, in this order, before the
 next scheduled run (staging 07:30 UTC, production 07:45 UTC). Production's step waits on
-Deploy production, which is dispatched by hand, so merge once that day's Staging
+Deploy production (a merge starts it while `PRODUCTION_AUTO_DEPLOY` is `on`), so merge once that day's Staging
 conformance and Production Auth conformance runs both appear under Actions (a scheduled
 run tests the `main` commit of the moment GitHub queued it, which is often late), and
 deploy production the same day. A slip opens alerts that close on the first run that

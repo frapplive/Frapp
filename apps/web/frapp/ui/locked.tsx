@@ -9,8 +9,8 @@ import { HoverWord } from "./hover-word";
 import { S } from "./symbol";
 
 /**
- * Facts and things you change look different (Paul, 2026-12-14; rulebook §
- * "A fact is not a control"). What the viewer can't change is drawn as a
+ * Facts and things you change look different (Paul, 2026-12-14).
+ * What the viewer can't change is drawn as a
  * fact: its value in plain words with a small lock, and the lock's word on
  * hover or keyboard focus says why (the phone's opens on a tap). Never a greyed field, a greyed switch or a
  * "Your role can't…" sentence under the form.

@@ -116,4 +116,4 @@ export const RELEASED_PARAM = "released";
 export const ASSIGNED_PARAM = "assigned";
 
 /** Said when Give it back didn't land. */
-export const RELEASE_FAILED = "Couldn't give that task back. Try again.";
+export const RELEASE_FAILED = "Couldn't give that task back.";

@@ -8,9 +8,12 @@ import {
   shiftRushDayKey,
 } from "@repo/validation";
 import {
+  dropKeptDraft,
+  hasKeptDraft,
   readKeptDraft,
   useKeptDraftKeys,
   useKeptFormDraft,
+  writeKeptDraft,
 } from "./kept-drafts";
 import {
   rushMovableStages,
@@ -226,6 +229,7 @@ export function useRushProspectPage<Node, Entry, Icon>({
       ...bid.entries,
       ...moves.map((stage) => ({
         label: WORDS.moveTo(stage.label),
+        track: "rush-prospect-pane: move to",
         icon: moveIcon,
         onSelect: () => onMove(candidate, [stage]),
       })),
@@ -461,10 +465,42 @@ export const RUSH_CONTACT_KIND_OPTIONS = RUSH_CONTACT_KINDS.map((kind) => ({
   label: RUSH_CONTACT_KIND_LABELS[kind],
 }));
 
+const contactForm = (candidateId: string) => `rush-contact:${candidateId}`;
+const noteForm = (candidateId: string) => `rush-note:${candidateId}`;
+
+/**
+ * A merge leaves one prospect of two: what was half-written about the gone
+ * one goes to the one that remains, before their page opens and reads it. A
+ * note goes after one already started there; a contact being logged there
+ * stays as it is, since a form holds one.
+ */
+export function useCarryRushDrafts(): (
+  goneId: string,
+  remainingId: string,
+) => void {
+  const keys = useKeptDraftKeys();
+  return (goneId, remainingId) => {
+    const note = keys.draft(noteForm(goneId));
+    const noteTo = keys.draft(noteForm(remainingId));
+    const written = [readKeptDraft<string>(noteTo), readKeptDraft<string>(note)]
+      .filter((text) => text?.trim())
+      .join("\n\n");
+    writeKeptDraft(noteTo, written || null);
+    dropKeptDraft(note);
+
+    const contact = keys.draft(contactForm(goneId));
+    const contactTo = keys.draft(contactForm(remainingId));
+    if (!hasKeptDraft(contactTo)) {
+      writeKeptDraft(contactTo, readKeptDraft(contact));
+    }
+    dropKeptDraft(contact);
+  };
+}
+
 /**
  * The longer way to log a contact: which kind, which day (today back to
  * 120 days, `earliest` to `today`), and a note. Closing it keeps what was
- * typed for this prospect (rulebook § 4); logging drops it.
+ * typed for this prospect; logging drops it.
  */
 export function useRushContactDraft({
   candidate,
@@ -479,7 +515,7 @@ export function useRushContactDraft({
 }) {
   const log = useLogRushContact();
   const keys = useKeptDraftKeys();
-  const form = `rush-contact:${candidate.id}`;
+  const form = contactForm(candidate.id);
   const today = rushTodayKey();
   const [opening] = useState(() =>
     readKeptDraft<RushContactDraft>(keys.draft(form)),
@@ -540,7 +576,7 @@ export function useRushNoteComposer({
 }) {
   const add = useAddRushNote();
   const keys = useKeptDraftKeys();
-  const form = `rush-note:${candidateId}`;
+  const form = noteForm(candidateId);
   const [opening] = useState(() => readKeptDraft<string>(keys.draft(form)));
   const [draft, setDraft] = useState(opening ?? "");
   const kept = useKeptFormDraft(draftable ? form : null, true, draft, {

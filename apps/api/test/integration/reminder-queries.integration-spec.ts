@@ -1,12 +1,12 @@
 // Reminder queries (#4957) against a real PostgREST, for what the unit specs
 // can't see: that Activity's read (`activity_member_reads`, #6061) returns each
-// reminder's message in a bookmark's column list,
+// reminder's message in its narrow column list,
 // that the (user_id, message_id) upsert moves a reminder and clears its
 // fired_at against the live constraint, and that the sweep's claim is a real
 // compare-and-set: it wins once, and loses when the time moved after the read.
 //
 // Run: `npm run test:integration -w apps/api` (needs a local Supabase stack;
-// skips cleanly without one). Not run by CI, like its siblings (#1568).
+// skips cleanly without one). CI runs it in the advisory `api-integration-tests` job (docs/guides/testing.md §6a).
 
 import { randomUUID } from 'node:crypto';
 import { SupabaseChatMessageReminderRepository } from '../../src/infrastructure/supabase/repositories/supabase-chat-message-reminder.repository';

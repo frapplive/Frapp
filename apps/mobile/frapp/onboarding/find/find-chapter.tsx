@@ -390,7 +390,7 @@ export function FindChapter() {
  * The directory's answer for what is typed, as `useDirectoryAnswer` reads
  * it. The skeleton shows only before the first answer: after that, typing
  * more keeps the last answer on screen, dimmed in place until the next one
- * lands (P4.2). A search that failed says so and offers to ask again.
+ * lands. A search that failed says so and offers to ask again.
  * The last row is always Add with what was typed, so a chapter the
  * directory doesn't know is one tap away whatever it answered.
  */

@@ -12,6 +12,7 @@ import {
   type ReportedMessageTimeline,
 } from "./use-chat-reports";
 import type { ChatReport } from "./use-chat-safety";
+import type { Tell } from "./use-failure-line";
 
 /**
  * The report queue's actions (#2257, #2311), one model for every queue that
@@ -35,9 +36,6 @@ import type { ChatReport } from "./use-chat-safety";
 /** What a row is doing: one of the resolutions, or Remove. */
 export type ReportQueueAction = ChatReportResolution | "remove";
 
-/** How a write went, for the app's toast (a failure may be styled apart). */
-export type ReportQueueTone = "done" | "failed";
-
 /** The closed line for a viewer whose role can't review reports. */
 export const REPORT_QUEUE_CANT_REVIEW =
   "Your role can't review reported messages.";
@@ -59,7 +57,7 @@ export function useReportQueueActions({
   /** The chat timeline a removal updates (`@repo/chat-core`'s). */
   timeline: ReportedMessageTimeline;
   /** The app's toast. */
-  tell: (line: string, tone: ReportQueueTone) => void;
+  tell: Tell;
 }) {
   const resolveMutation = useResolveChatReport();
   const removeMutation = useRemoveReportedMessage(timeline);
@@ -90,7 +88,7 @@ export function useReportQueueActions({
       mark(report.id, next);
       try {
         await resolveMutation.mutateAsync({ id: report.id, status: next });
-        tell(chatReportCopy.toast[next], "done");
+        tell(chatReportCopy.toast[next]);
       } catch (error) {
         tell(resolutionFailureMessage(error, next), "failed");
       } finally {
@@ -110,7 +108,6 @@ export function useReportQueueActions({
           result.message_already_deleted
             ? chatReportCopy.toast.alreadyRemoved
             : chatReportCopy.toast.removed,
-          "done",
         );
       } catch (error) {
         tell(removalFailureMessage(error), "failed");

@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode } from "react";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import {
   ROLES_PAGE_WORDS,
   permissionGroups,
@@ -27,7 +27,7 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 
 /*
@@ -39,7 +39,10 @@ import { RowValue } from "./notifications-page";
 
 /** "What failed. Why.", one toast line. */
 export function failed(title: string, error: unknown): void {
-  toast({ line: `${title}. ${errorCopy(error)}` });
+  errorToast({
+    line: failureLine(error, title),
+    track: "roles-parts: title",
+  });
 }
 
 const MENU_ICONS = {
@@ -58,11 +61,13 @@ export function menuEntries(items: readonly RolesMenuItem[]): MenuEntry[] {
     if (item.kind === "moveTo") {
       return {
         label: item.label,
+        track: "roles-parts: item label",
         icon: <S.tier />,
         disabled: item.disabled,
         onSelect: () => undefined,
         submenu: item.choices.map((choice) => ({
           label: choice.label,
+          track: "roles-parts: choice label",
           icon: <S.tier />,
           onSelect: choice.onSelect,
         })),
@@ -151,7 +156,11 @@ export function ViewHead({
   return (
     <div className="fr:flex fr:flex-col fr:gap-2">
       <div>
-        <LinkButton onClick={onBack} className="fr:inline-flex fr:items-center">
+        <LinkButton
+          track="roles-parts: back to"
+          onClick={onBack}
+          className="fr:inline-flex fr:items-center"
+        >
           <S.back aria-hidden="true" className="fr:size-icon-small" />
           {backTo}
         </LinkButton>
@@ -213,7 +222,13 @@ function GoneLine({
   onBack: () => void;
 }) {
   return (
-    <EmptyLine action={<LinkButton onClick={onBack}>{backTo}</LinkButton>}>
+    <EmptyLine
+      action={
+        <LinkButton track="roles-parts: back to" onClick={onBack}>
+          {backTo}
+        </LinkButton>
+      }
+    >
       {`${ROLES_PAGE_WORDS.gone(what)}. ${ROLES_PAGE_WORDS.goneLine}`}
     </EmptyLine>
   );
@@ -270,6 +285,7 @@ export function ConfirmDelete({
 }) {
   return (
     <Dialog
+      track="roles-parts: words title"
       open={open}
       onOpenChange={onOpenChange}
       title={words.title}
@@ -279,7 +295,12 @@ export function ConfirmDelete({
           <Button variant="quiet" onClick={() => onOpenChange(false)}>
             {CONTROL_WORDS.cancel}
           </Button>
-          <Button variant="danger" unmet={unmet} onClick={onConfirm}>
+          <Button
+            track="roles-parts: words action"
+            variant="danger"
+            unmet={unmet}
+            onClick={onConfirm}
+          >
             {words.action}
           </Button>
         </>
@@ -325,6 +346,7 @@ export function NameDialog({
   };
   return (
     <Dialog
+      track="roles-parts: title"
       open={open}
       onOpenChange={close}
       title={title}
@@ -389,6 +411,7 @@ export function PermissionSwitches(props: PermissionSwitchesProps) {
                   title={row.label}
                   trailing={
                     <Switch
+                      track="roles-parts: row label"
                       label={`${row.label} for ${holderName}`}
                       checked={on}
                       locked={locked}

@@ -188,6 +188,7 @@ export function ChannelEditor({
   const line = privacyWord(channel);
   return (
     <Dialog
+      track="channels-row: channel name"
       open={open}
       onOpenChange={onOpenChange}
       title={`#${channel.channelName}`}
@@ -201,6 +202,7 @@ export function ChannelEditor({
     >
       <div className="fr:flex fr:flex-col fr:gap-4">
         <Choice
+          track="channels-row: Where"
           label={`Where #${channel.channelName} should go`}
           options={ACTIONS}
           value={action}

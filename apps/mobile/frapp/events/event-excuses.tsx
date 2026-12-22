@@ -20,12 +20,16 @@ import { EVENT_EXCUSE_REASON_MAX } from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Face } from "../ui/face";
+import { useFailureToast } from "../ui/failure-toast";
 import { TextArea } from "../ui/field";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Sheet } from "../ui/sheet";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
+import { DraftRestored } from "../ui/unsaved-guard";
+
+const tell = tellAs("event-excuses: line");
 
 /**
  * The organizer's excuses (R3Phones, the third phone), web's
@@ -42,7 +46,7 @@ export function EventExcuses({
   const { busy, pending, decide } = useEventExcuseDecisions(
     useDecideEventExcuse(),
     eventId,
-    (line) => toast({ line }),
+    tell,
   );
 
   function onDecide(row: EventPageExcuse, decision: "APPROVED" | "DECLINED") {
@@ -113,9 +117,7 @@ export function MyExcuse({
   mine: EventPageMyExcuse;
   onAsk: () => void;
 }) {
-  const withdraw = withdrawMyExcuse(useWithdrawEventExcuse(), eventId, (line) =>
-    toast({ line }),
-  );
+  const withdraw = withdrawMyExcuse(useWithdrawEventExcuse(), eventId, tell);
   if (mine.kind === "none") return null;
   if (mine.kind === "offer") {
     return (
@@ -174,17 +176,22 @@ export function AskExcuseSheet({
   open: boolean;
   onClose: () => void;
 }) {
-  const ask = useAskExcuse(useSendEventExcuse(), useEditEventExcuse(), editing);
+  const ask = useAskExcuse(
+    useSendEventExcuse(),
+    useEditEventExcuse(),
+    editing,
+    open,
+  );
   const { write, trimmed, title } = ask;
 
   const close = () => {
     if (write.isPending) return;
-    ask.clearProblem();
+    ask.clearFailure();
     onClose();
   };
   const submit = () => {
     if (!trimmed || write.isPending) return;
-    ask.clearProblem();
+    ask.clearFailure();
     write.mutate(
       { eventId, reason: trimmed },
       {
@@ -196,9 +203,14 @@ export function AskExcuseSheet({
       },
     );
   };
+  useFailureToast(ask.failure, {
+    track: "event-excuses: send failed",
+    retry: submit,
+  });
 
   return (
     <Sheet
+      track="event-excuses: title"
       open={open}
       onClose={close}
       title={title}
@@ -208,12 +220,14 @@ export function AskExcuseSheet({
       changed={false}
       commit={{
         label: ask.submitLabel,
+        track: "event-excuses: submit label",
         unmet: trimmed ? null : EVENT_PAGE_WORDS.askUnmet,
         pending: write.isPending,
         onPress: submit,
       }}
     >
       <View style={styles.sheet}>
+        {ask.restored ? <DraftRestored onDiscard={ask.discard} /> : null}
         <TextArea
           value={ask.reason}
           autoFocus
@@ -222,11 +236,6 @@ export function AskExcuseSheet({
           maxLength={EVENT_EXCUSE_REASON_MAX}
           onChangeText={ask.type}
         />
-        {ask.problem ? (
-          <Text accessibilityLiveRegion="polite" style={styles.problem}>
-            {ask.problem}
-          </Text>
-        ) : null}
       </View>
     </Sheet>
   );
@@ -254,5 +263,4 @@ const styles = StyleSheet.create({
   meta: { ...text("meta"), color: color.textMuted },
   actions: { flexDirection: "row", gap: space[2], marginTop: space[2] },
   sheet: { gap: space[3], paddingBottom: space[2] },
-  problem: { ...text("meta"), color: color.bad },
 });

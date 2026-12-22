@@ -34,8 +34,10 @@ import {
   type AgendaSuggestion,
   type EventAgendaFromMessage,
   type EventAgendaItem,
+  type EventAttachment,
   type EventAgendaSection,
 } from "@repo/validation";
+import { EVENT_ATTACHMENT_WORDS } from "./event-attachment-words";
 import type { EventPage } from "./event-page";
 import { useMeetingsOn } from "./chapter-gates";
 import {
@@ -231,7 +233,14 @@ export function useEventAgenda(
       agendaRevision: readAgendaRevision(event.agenda_revision),
       stored: event,
     },
-    { onFailed: (error) => onProblem(agendaSaveProblem(error)) },
+    {
+      onFailed: (error, lost) =>
+        onProblem(
+          lost.has("agenda")
+            ? agendaSaveProblem(error)
+            : EVENT_ATTACHMENT_WORDS.saveFailed,
+        ),
+    },
   );
   // While a suggestion's Add is out the agenda's controls wait: the server
   // is writing the list, and an edit now would send the copy without it.
@@ -406,6 +415,18 @@ export function useEventAgenda(
   }
 
   return {
+    /**
+     * The event's attachments, held by the same editor: the two lists share
+     * one row and one save, so the page keeps one copy of both (#7974).
+     */
+    lists: {
+      attachments: editor.attachments,
+      attachmentsHidden: editor.attachmentsHidden,
+      changeAttachments: (
+        update: (current: EventAttachment[]) => EventAttachment[],
+      ) => editor.change("attachments", update),
+      flush: editor.flush,
+    },
     visible,
     /** "4", the count beside the heading. */
     count: agenda.length,
@@ -434,7 +455,10 @@ export function useEventAgenda(
           writing: suggestions.writing,
           failed: suggestions.refreshFailed && !suggestions.writing,
           canRefresh: suggestions.aiAvailable && !suggestions.writing,
-          refresh: suggestions.refresh,
+          refresh: () =>
+            void suggestions
+              .refresh()
+              .catch(() => onProblem(AGENDA_WORDS.suggestFailed)),
           busy: busySuggestion,
           add: (id: string) => void actOnSuggestion(id, "add"),
           dismiss: (id: string) => void actOnSuggestion(id, "dismiss"),

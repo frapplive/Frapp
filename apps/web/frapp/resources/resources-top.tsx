@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   CHANGED_LATELY_SHOWN,
   RESOURCES_WORDS,
@@ -16,6 +16,7 @@ import {
   type ResourcesIndex,
 } from "@repo/hooks";
 import { fileKind } from "@repo/hooks/document-library";
+import { useKeptView } from "@repo/hooks/kept-view";
 import { formatChangedDay } from "@repo/formatting";
 import { Group } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -47,7 +48,7 @@ export function ResourcesTopView({
     () => resourcesTop(index, now, stars),
     [index, now, stars],
   );
-  const [allChanged, setAllChanged] = useState(false);
+  const [allChanged, setAllChanged] = useKeptView("resources:changed", false);
   const changed = allChanged
     ? top.changed
     : top.changed.slice(0, CHANGED_LATELY_SHOWN);
@@ -99,7 +100,10 @@ export function ResourcesTopView({
             title={RESOURCES_WORDS.changedLately}
             action={
               top.changed.length > CHANGED_LATELY_SHOWN ? (
-                <LinkButton onClick={() => setAllChanged(!allChanged)}>
+                <LinkButton
+                  track="resources-top: show fewer"
+                  onClick={() => setAllChanged(!allChanged)}
+                >
                   {allChanged
                     ? RESOURCES_WORDS.showFewer
                     : RESOURCES_WORDS.showAll(top.changed.length)}
@@ -159,7 +163,10 @@ export function ResourcesTopView({
 
       {top.files.length > 0 ? (
         <section className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1">
-          <SectionHeader title={RESOURCES_WORDS.files} count={top.files.length} />
+          <SectionHeader
+            title={RESOURCES_WORDS.files}
+            count={top.files.length}
+          />
           <Group>
             {top.files.map((doc) => (
               <ResourceRow

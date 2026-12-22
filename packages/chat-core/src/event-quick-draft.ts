@@ -78,8 +78,8 @@ export function minutesLeftInDay(time: string): number {
 /**
  * The end when the start moves to `startTime`: it keeps the event's length,
  * as Google Calendar's does, and a first start fills an hour, while the end
- * still falls on the same day; otherwise it stays as typed (rulebook § 4,
- * "an event's end keeps its length when the start moves").
+ * still falls on the same day; otherwise it stays as typed ("an event's end
+ * keeps its length when the start moves").
  */
 export function eventEndFollowing(
   draft: Pick<EventQuickDraft, "startTime" | "endTime">,

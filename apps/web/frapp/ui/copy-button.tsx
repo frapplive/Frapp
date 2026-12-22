@@ -1,70 +1,112 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { timing } from "@repo/theme/tokens";
-import { MEMBER_CONTACT_COPY } from "@repo/validation";
+import type { ComponentProps, ReactNode } from "react";
+import { COPY_STATE_WORDS, type CopyShown } from "@repo/hooks/use-copy-state";
+import { Button, type ButtonProps } from "./button";
+import { useCopying } from "./copy";
 import { IconButton } from "./icon-button";
 import { S } from "./symbol";
-import { toast } from "./toast";
+import { errorToast } from "./toast";
 
 /**
  * Copies one value beside where it shows (a member's email or phone
  * number, R8Member; Paul, 2026-12-03: "I'd love if I could copy the email
  * here"). The copy symbol turns into a check for two seconds and a screen
  * reader hears "Copied"; a clipboard that refuses says so in a toast with
- * how to do it by hand. An icon says Copy, so it carries no word (rulebook
- * § 4).
+ * how to do it by hand. An icon says Copy, so it carries no word.
  */
 export function CopyButton({
   value,
   label,
   word,
+  track,
   failed,
+  icon = <S.copy aria-hidden="true" />,
+  size = "small",
 }: {
   value: string;
   /** "Copy email". */
   label: string;
+  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  track?: string;
   /** The word on hover, when `label` names its thing too (`IconButton`). */
   word?: string;
   /** The toast's line when the clipboard refuses. */
   failed: string;
+  /** The symbol at rest, where the thing copied has its own (a link). */
+  icon?: ReactNode;
+  size?: ComponentProps<typeof IconButton>["size"];
 }) {
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
+  const copying = useCopying();
+  const copied = copying.shownFor("value") === "copied";
   const copy = () => {
-    void (async () => {
-      try {
-        await navigator.clipboard.writeText(value);
-        setCopied(true);
-        if (timer.current) clearTimeout(timer.current);
-        timer.current = setTimeout(() => setCopied(false), timing.copiedShown);
-      } catch {
-        toast({ line: failed });
-      }
-    })();
+    void copying
+      .copy("value", () => value, track ?? word ?? label)
+      .then((took) => {
+        if (!took) errorToast({ line: failed, track: "copy-button: failed" });
+      });
   };
   return (
     <>
       <IconButton
-        size="small"
-        label={copied ? MEMBER_CONTACT_COPY.copied : label}
+        size={size}
+        label={copied ? COPY_STATE_WORDS.copied : label}
         word={copied ? undefined : word}
+        track={track ?? word ?? label}
         onClick={copy}
       >
-        {copied ? (
-          <S.check aria-hidden="true" />
-        ) : (
-          <S.copy aria-hidden="true" />
-        )}
+        {copied ? <S.check aria-hidden="true" /> : icon}
       </IconButton>
       <span role="status" className="fr:sr-only">
-        {copied ? MEMBER_CONTACT_COPY.copied : ""}
+        {copied ? COPY_STATE_WORDS.copied : ""}
+      </span>
+    </>
+  );
+}
+
+/**
+ * A copy button with words ("Copy the link"), for a thing whose words a row
+ * already carries. The button itself says how its press went: Copied with a
+ * check for two seconds, or Couldn't copy in red until it is pressed again
+ * (#8554). `shown` comes from the screen's `useCopying`, since a link may be
+ * copied by the press that made it. The phone's twin:
+ * `apps/mobile/frapp/ui/copy-button.tsx`.
+ */
+export function CopyWordsButton({
+  label,
+  track,
+  shown,
+  onCopy,
+  pending,
+  unmet,
+}: {
+  /** "Copy the link". */
+  label: string;
+  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  track?: string;
+  shown: CopyShown | null;
+  onCopy: () => void;
+  /** What it copies is still being made or read. */
+  pending?: boolean;
+  unmet?: ButtonProps["unmet"];
+}) {
+  return (
+    <>
+      <Button
+        size="small"
+        pending={pending}
+        unmet={unmet}
+        variant={shown === "failed" ? "quietDanger" : "quiet"}
+        track={track ?? label}
+        onClick={onCopy}
+      >
+        {shown === "copied" ? (
+          <S.check aria-hidden="true" className="fr:size-icon-small" />
+        ) : null}
+        {shown ? COPY_STATE_WORDS[shown] : label}
+      </Button>
+      <span role="status" className="fr:sr-only">
+        {shown ? COPY_STATE_WORDS[shown] : ""}
       </span>
     </>
   );

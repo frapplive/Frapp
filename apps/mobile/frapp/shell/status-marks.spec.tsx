@@ -78,6 +78,7 @@ const toast = vi.hoisted(() => vi.fn());
 vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   toast,
+  errorToast: (said: object) => toast({ ...said, tone: "error" }),
 }));
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 vi.mock("@/frapp/face-paint", () => ({
@@ -296,17 +297,20 @@ describe("the new Frapp's status marks", () => {
   it.each([
     ["own page", "/event", "e1", "e2"],
     ["minutes in today's app", "/minutes-details", "m1", "m2"],
-  ])("steps aside on that meeting's %s, and on no other's", (_, path, own, other) => {
-    session.state = RECORDING;
-    vi.mocked(usePathname).mockReturnValue(path);
-    vi.mocked(useGlobalSearchParams).mockReturnValue({ id: own });
-    draw();
-    expect(marks()).toHaveLength(0);
-    act(() => tree?.unmount());
-    vi.mocked(useGlobalSearchParams).mockReturnValue({ id: other });
-    draw();
-    expect(marks()).toHaveLength(1);
-  });
+  ])(
+    "steps aside on that meeting's %s, and on no other's",
+    (_, path, own, other) => {
+      session.state = RECORDING;
+      vi.mocked(usePathname).mockReturnValue(path);
+      vi.mocked(useGlobalSearchParams).mockReturnValue({ id: own });
+      draw();
+      expect(marks()).toHaveLength(0);
+      act(() => tree?.unmount());
+      vi.mocked(useGlobalSearchParams).mockReturnValue({ id: other });
+      draw();
+      expect(marks()).toHaveLength(1);
+    },
+  );
 
   it("stays on the minutes' own page when the meeting's page holds the recorder", () => {
     session.state = RECORDING;
@@ -356,9 +360,11 @@ describe("the new Frapp's status marks", () => {
       claim.props.onPress();
     });
     expect(presidency.claim).toHaveBeenCalledTimes(1);
-    expect(toast).toHaveBeenCalledWith({
-      line: PRESIDENCY_CLAIM_WORDS.claimed,
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: PRESIDENCY_CLAIM_WORDS.claimed,
+      }),
+    );
   });
 
   it("shows no presidency mark to a member who can't claim it, or on a failed read", () => {

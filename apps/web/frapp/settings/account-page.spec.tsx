@@ -21,7 +21,10 @@ vi.mock("@repo/validation/beta-off-modules", () => ({
   BETA_OFF_MODULES: [],
   isBetaOffModule: () => false,
 }));
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@/lib/supabase/client", () => ({
   createSupabaseBrowserClient: () => ({
     auth: {
@@ -132,7 +135,9 @@ describe("Account", () => {
       within(dialog).getByRole("button", { name: "Unlink" }),
     );
     await waitFor(() => expect(state.unlinkIdentity).toHaveBeenCalled());
-    expect(toast).toHaveBeenCalledWith({ line: "Google unlinked" });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: "Google unlinked" }),
+    );
   });
 
   it("offers no Unlink on the only way in", async () => {
@@ -188,7 +193,9 @@ describe("Account", () => {
     );
     draw();
     await screen.findByText("Apple");
-    expect(toast).toHaveBeenCalledWith({ line: "Google linked" });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: "Google linked" }),
+    );
     expect(window.location.search).toBe("?section=account");
     window.history.replaceState(null, "", "/");
   });
@@ -201,9 +208,11 @@ describe("Account", () => {
     );
     draw();
     await screen.findByText("Apple");
-    expect(toast).toHaveBeenCalledWith({
-      line: expect.stringMatching(/^Couldn't link Apple\. /),
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: expect.stringMatching(/^Couldn't link Apple\. /),
+      }),
+    );
     expect(window.location.search).toBe("?section=account");
     window.history.replaceState(null, "", "/");
   });

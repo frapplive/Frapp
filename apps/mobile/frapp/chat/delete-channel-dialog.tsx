@@ -1,3 +1,4 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import { useState } from "react";
 import {
   DELETE_CHANNEL_CONFIRM_BODY,
@@ -11,7 +12,7 @@ import { CHANNEL_SETTINGS_COPY, CONTROL_WORDS } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /**
  * Deleting a channel asks for its name, typed exactly (Paul, #3838:
@@ -59,10 +60,16 @@ function DeleteChannelAsk({
         onClose();
         onDeleted?.(channel.id);
       })
-      .catch(() => toast({ line: CHANNEL_SETTINGS_COPY.saveFailed }));
+      .catch((error: unknown) =>
+        errorToast({
+          line: failureLine(error, CHANNEL_SETTINGS_COPY.saveFailed),
+          track: "delete-channel-dialog: save failed",
+        }),
+      );
   };
   return (
     <Dialog
+      track="delete-channel-dialog: delete channel confirm title"
       open
       onClose={onClose}
       title={deleteChannelConfirmTitle(channel.name)}

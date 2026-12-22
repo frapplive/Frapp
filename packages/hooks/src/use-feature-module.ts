@@ -13,8 +13,8 @@ import { useMyPermissions } from "./use-user";
  *
  * It reads the current chapter's `enabled_modules`, which every member can
  * read and the config write updates at once, so the switch never waits on
- * the config read only officers may make. `set` resolves whether it landed;
- * the write rolls itself back on failure, and the caller says so.
+ * the config read only officers may make. `set` resolves what refused it, or
+ * null; the write rolls itself back on failure, and the caller says so.
  */
 export function useFeatureModule(module: ModuleSettings | undefined) {
   const chapter = useCurrentChapter();
@@ -31,13 +31,13 @@ export function useFeatureModule(module: ModuleSettings | undefined) {
     on: key ? isModuleEnabled(modules, key) : true,
     canManage: can("chapter-config:manage", permissions ?? []),
     pending: key ? pendingKeys.has(`enabled_modules.${key}`) : false,
-    set: async (on: boolean): Promise<boolean> => {
-      if (!key) return false;
+    set: async (on: boolean): Promise<unknown> => {
+      if (!key) return null;
       try {
         await patch.mutateAsync({ enabled_modules: { [key]: on } });
-        return true;
-      } catch {
-        return false;
+        return null;
+      } catch (error) {
+        return error;
       }
     },
   };

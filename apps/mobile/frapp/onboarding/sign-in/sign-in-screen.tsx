@@ -7,6 +7,7 @@ import { House } from "../house";
 import { FrappMark, JoinFrame, JoinHeading, PanelLine } from "../join/join-frame";
 import { joinFlowPath } from "../join/join-paths";
 import { SignInWays, type SignInStage } from "../join/sign-in-ways";
+import { useFailureToast } from "../../ui/failure-toast";
 
 /** Shown when this build has no Supabase keys, as today's sign-in says it. */
 const NOT_CONFIGURED =
@@ -35,6 +36,9 @@ export function SignInScreen() {
   const { password } = useLocalSearchParams<{ password?: string }>();
   const remembered = useRememberedInviteToken();
   const [stage, setStage] = useState<SignInStage>({ kind: "ways" });
+
+  // A Google or Apple return that couldn't become a session.
+  useFailureToast(callbackError, { track: "sign-in-screen: return failed" });
 
   // The auth gate owns the next hop (join, welcome, Terms or the app).
   if (status === "authenticated") return null;
@@ -69,9 +73,6 @@ export function SignInScreen() {
       )}
       panel={
         <>
-          {callbackError ? (
-            <PanelLine tone="bad">{callbackError}</PanelLine>
-          ) : null}
           {isConfigured ? null : (
             <PanelLine tone="bad">{NOT_CONFIGURED}</PanelLine>
           )}

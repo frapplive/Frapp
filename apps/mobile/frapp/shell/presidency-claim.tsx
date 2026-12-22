@@ -3,7 +3,7 @@ import { PRESIDENCY_CLAIM_WORDS } from "@repo/validation";
 import type { usePresidencyClaim } from "@repo/hooks/presidency-claim";
 import { color, space, text } from "../theme";
 import { Sheet } from "../ui/sheet";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 
 type PresidencyClaim = ReturnType<typeof usePresidencyClaim>;
 
@@ -14,8 +14,8 @@ type PresidencyClaim = ReturnType<typeof usePresidencyClaim>;
  * which only the officer the status read says may claim it sees. A mark
  * holds no words, so the sheet carries what web's shell bar says beside its button
  * (`apps/web/frapp/shell/shell-notices.tsx`): the title, who can claim it,
- * then web's confirm and Claim presidency, the sheet's commit. A tap
- * outside, a drag down or Back is its Cancel.
+ * then web's confirm and Claim presidency, the sheet's commit, with the
+ * sheet's own Cancel after the title.
  */
 export function PresidencyClaimSheet({
   open,
@@ -29,17 +29,19 @@ export function PresidencyClaimSheet({
   const words = PRESIDENCY_CLAIM_WORDS;
   const claim = async () => {
     onClose();
-    const { line } = await presidency.claim();
-    toast({ line });
+    const { ok, line } = await presidency.claim();
+    (ok ? toast : errorToast)({ line, track: "presidency-claim: line" });
   };
   return (
     <Sheet
+      track="presidency-claim: confirm title"
       open={open}
       onClose={onClose}
       title={words.confirmTitle}
       height="fit"
       commit={{
         label: words.claim,
+        track: "presidency-claim: claim",
         pending: presidency.pending,
         onPress: () => void claim(),
       }}

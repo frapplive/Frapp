@@ -1,23 +1,21 @@
 name: App Review seed
 
 # Seeds the App Review chapter on production again (#8243): the fictional
-# chapter Apple's reviewer signs in to. Dispatch only, from `main`, in the
-# `production` environment, so every run waits for the owner's approval.
+# chapter Apple's reviewer signs in to. Dispatch only, from `main`, and every run
+# waits for the owner's approval (the `promote` environment).
 #
 # Deploy production runs the same script by itself on a run that makes an
 # iPhone store build (its `app-review-seed` job). This dispatch is for the
-# other times, such as before a resubmission with no new build. The chapter
-# move (#7334) runs the script itself after its load.
+# other times, such as before a resubmission with no new build.
 #
-# What it does: scripts/ci/app-review-seed.sh, whose header lists the six
+# What it does: scripts/ci/app-review-seed.sh, whose header lists the seven
 # steps. What it writes: the demo chapter's rows and files under namespace
 # a9900000, and the App Review login's password, which it sets to
 # APP_REVIEW_PASSWORD, the value App Store Connect hands the reviewer. It
 # touches no other chapter: the removal refuses if anything outside the demo
 # chapter still points at a demo account.
 #
-# `deployment: false` keeps the owner's approval and the environment's secrets
-# and writes no deployment record, which the console's Health page would read
+# `deployment: false` keeps the environment's secrets and writes no deployment record, which the console's Health page would read
 # as the commit production runs.
 #
 # The login: APP_REVIEW_EMAIL and APP_REVIEW_PASSWORD, set in Infisical `prod`
@@ -26,19 +24,43 @@ name: App Review seed
 on:
   workflow_dispatch:
 
-concurrency:
-  # Two of these never overlap. Deploy production's seed job takes no group
-  # (it would ask for a second approval), so don't dispatch this while a
-  # store-build deploy is running.
-  group: app-review-seed
-  cancel-in-progress: false
-
 permissions:
   contents: read
 
 jobs:
+  approve:
+    name: Wait for the owner
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: promote
+      deployment: false
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      attempt: ${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/node-setup
+        with:
+          install: none
+      - name: Check that somebody was asked
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/ci/owner-click.mjs check
+
   seed:
     name: Seed the App Review chapter on production
+    needs: approve
+    concurrency:
+      # Two of these never overlap, Deploy production's seed job included. On the
+      # job, so a run waiting for its approval doesn't hold that one up.
+      group: app-review-seed
+      cancel-in-progress: false
     # A dispatch can name any branch, and the branch's copy of this file is
     # what would run with production's secrets.
     if: github.ref == 'refs/heads/main'
@@ -49,6 +71,13 @@ jobs:
     timeout-minutes: 20
 
     steps:
+      # Re-running one job keeps the approval of the first attempt, so nobody would be asked.
+      - name: Refuse a re-run the owner didn't approve
+        if: needs.approve.outputs.attempt != github.run_attempt
+        run: |
+          echo "::error::This job can't be re-run on its own: nobody would be asked. Use Re-run all jobs, which asks the owner again."
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@v7
         with:

@@ -10,7 +10,6 @@ import {
   calendarAppLinks,
   discordLinkedMessage,
   discordUnlinkedMessage,
-  errorCopy,
   useActiveChapterId,
   useBeginDiscordAuthorLink,
   useCalendarFeedLink,
@@ -20,6 +19,7 @@ import {
   useResetCalendarFeedLink,
   useStartGoogleCalendarConnect,
   useUnlinkDiscordAuthor,
+  failureLine,
 } from "@repo/hooks";
 import { DISCORD_ROUTES_WRITE_FOR_MEMBERS } from "@/lib/discord-error-copy";
 import {
@@ -27,7 +27,8 @@ import {
   useGoogleCalendarReturn,
   useRefreshDiscordThreads,
 } from "@/lib/linked-apps/returns";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
+import { writeClipboard } from "../ui/copy";
 
 /**
  * What Settings › Linked apps does in the new Frapp (3F3, #7445), apart from
@@ -48,14 +49,18 @@ export function useGoogleCalendarRow() {
   const start = useStartGoogleCalendarConnect();
   const disconnectMutation = useDisconnectGoogleCalendar();
   useGoogleCalendarReturn({
-    returned: (kind) => toast({ line: GOOGLE_CALENDAR_RETURN_COPY[kind] }),
+    // Saying no at Google is the member's own choice, not a failure.
+    returned: (kind) =>
+      (kind === "denied" ? toast : errorToast)({
+        line: GOOGLE_CALENDAR_RETURN_COPY[kind],
+      }),
     connected: () =>
       toast({
         line: `${GOOGLE_CALENDAR_CONNECT_COPY.connectedTitle}. ${GOOGLE_CALENDAR_CONNECT_COPY.connectedLine}`,
       }),
     confirmFailed: (error) =>
-      toast({
-        line: errorCopy(error, GOOGLE_CALENDAR_RETURN_COPY.failed, {
+      errorToast({
+        line: failureLine(error, GOOGLE_CALENDAR_RETURN_COPY.failed, {
           serverWritesForMembers: true,
         }),
       }),
@@ -69,8 +74,8 @@ export function useGoogleCalendarRow() {
       });
       window.location.assign(url);
     } catch (error) {
-      toast({
-        line: errorCopy(error, GOOGLE_CALENDAR_CONNECT_COPY.openFailed),
+      errorToast({
+        line: failureLine(error, GOOGLE_CALENDAR_CONNECT_COPY.openFailed),
       });
     }
   }
@@ -81,8 +86,8 @@ export function useGoogleCalendarRow() {
       await disconnectMutation.mutateAsync();
       toast({ line: GOOGLE_CALENDAR_CONNECT_COPY.disconnected });
     } catch (error) {
-      toast({
-        line: errorCopy(error, GOOGLE_CALENDAR_CONNECT_COPY.disconnectFailed),
+      errorToast({
+        line: failureLine(error, GOOGLE_CALENDAR_CONNECT_COPY.disconnectFailed),
       });
     }
   }
@@ -111,12 +116,10 @@ export function useCalendarLinkRow() {
     const url = link.data?.url ?? (await link.refetch()).data?.url;
     if (!url) return;
     try {
-      // Inside the try: without a secure context `navigator.clipboard` is
-      // undefined and the call throws before any promise exists.
-      await navigator.clipboard.writeText(url);
+      await writeClipboard(url, "Copy calendar link");
       toast({ line: CALENDAR_LINK_COPY.copied });
     } catch {
-      toast({
+      errorToast({
         line: `${CALENDAR_LINK_COPY.copyFailedTitle}. ${CALENDAR_LINK_COPY.copyFailedLine}`,
       });
     }
@@ -127,8 +130,11 @@ export function useCalendarLinkRow() {
     try {
       await resetMutation.mutateAsync();
       toast({ line: CALENDAR_LINK_COPY.resetDone });
-    } catch {
-      toast({ line: CALENDAR_LINK_COPY.resetFailed });
+    } catch (error) {
+      errorToast({
+        line: failureLine(error, CALENDAR_LINK_COPY.resetFailed),
+        track: "linked-apps-actions: reset failed",
+      });
     }
   }
 
@@ -155,11 +161,18 @@ export function useDiscordRow() {
   const unlinkMutation = useUnlinkDiscordAuthor();
   const refreshThreads = useRefreshDiscordThreads();
   const { confirming } = useDiscordLinkReturn(link.data, {
-    returned: (kind) => toast({ line: DISCORD_LINK_RETURN_COPY[kind] }),
-    linked: (count) => toast({ line: discordLinkedMessage(count) }),
-    confirmFailed: (error) =>
+    returned: (kind) =>
+      (kind === "declined" ? toast : errorToast)({
+        line: DISCORD_LINK_RETURN_COPY[kind],
+      }),
+    linked: (count) =>
       toast({
-        line: errorCopy(
+        line: discordLinkedMessage(count),
+        track: "linked-apps-actions: discord linked message",
+      }),
+    confirmFailed: (error) =>
+      errorToast({
+        line: failureLine(
           error,
           DISCORD_LINK_FAILURE_COPY.confirm,
           DISCORD_ROUTES_WRITE_FOR_MEMBERS,
@@ -177,8 +190,8 @@ export function useDiscordRow() {
       // what browsers block.
       window.location.assign(result.authorize_url);
     } catch (error) {
-      toast({
-        line: errorCopy(
+      errorToast({
+        line: failureLine(
           error,
           DISCORD_LINK_FAILURE_COPY.start,
           DISCORD_ROUTES_WRITE_FOR_MEMBERS,
@@ -193,10 +206,13 @@ export function useDiscordRow() {
     try {
       const result = await unlinkMutation.mutateAsync();
       refreshThreads(discordUserId === null ? null : [discordUserId]);
-      toast({ line: discordUnlinkedMessage(result?.messages_restored ?? 0) });
-    } catch (error) {
       toast({
-        line: errorCopy(
+        line: discordUnlinkedMessage(result?.messages_restored ?? 0),
+        track: "linked-apps-actions: discord unlinked message",
+      });
+    } catch (error) {
+      errorToast({
+        line: failureLine(
           error,
           DISCORD_LINK_FAILURE_COPY.unlink,
           DISCORD_ROUTES_WRITE_FOR_MEMBERS,

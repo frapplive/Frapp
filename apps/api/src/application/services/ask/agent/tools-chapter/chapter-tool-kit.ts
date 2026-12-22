@@ -13,6 +13,7 @@ import {
   type AgentEntity,
   type AgentSource,
   type AgentSourceAudience,
+  type AgentSourceTask,
   type AgentToolContext,
   type AgentToolResult,
 } from '../agent-tool';
@@ -439,6 +440,8 @@ export function liveSource(source: {
   lines: readonly string[];
   /** Who else could open it. Left out: only the asker. */
   audience?: AgentSourceAudience;
+  /** The asker's open tasks its lines are. */
+  tasks?: readonly AgentSourceTask[];
 }): AgentSource {
   return {
     id: source.id,
@@ -451,6 +454,7 @@ export function liveSource(source: {
     chat: false,
     authorIds: [],
     ...(source.audience ? { audience: source.audience } : {}),
+    ...(source.tasks ? { tasks: source.tasks } : {}),
   };
 }
 

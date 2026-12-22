@@ -1,6 +1,6 @@
 /**
  * The owner's UI rulings that a syntax tree can check
- * (`.claude/skills/ui-development/rulebook.md`, marked **lint** there), plus
+ * (`.claude/skills/ui-development/rulebook.md`, marked **check** there), plus
  * build-correctness guards for UI code that are not rulings and have no
  * rulebook line (`tailwindBareVar`).
  *
@@ -25,7 +25,7 @@
 
 /**
  * Colour emoji: Frapp draws glyphs, never emoji, in anything it writes (owner
- * rule 2026-11-05, `spec/ui/design-system/principles.md` house rules). Members'
+ * rule 2026-11-05). Members'
  * own emoji are content and never sit in product source. The class is the
  * characters that draw as colour emoji by default, plus the variation selector
  * that turns a text symbol into one, so a plain check mark, an arrow or the
@@ -121,7 +121,7 @@ const webUiRules = {
 
 // One component per job (owner, 2026-11-20: "12 different ways of doing
 // dropdowns and menus and settings ... every screen you go to is a different
-// fucking system"). Rulebook § 9 and `spec/ui/design-system/frapp-ui.md` § Menu.
+// fucking system"). `spec/ui/design-system/frapp-ui.md` § Menu.
 const MORE_MENU_MESSAGE =
   "One action menu (owner ruling 2026-11-20). A row's ⋯ is RowMenu, a header's ⋯ is ActionMenuButton, both from @/components/shared/row-menu, so right-click, hover ⋯ and header ⋯ show the same list.";
 webUiRules.moreMenu = [
@@ -227,10 +227,10 @@ export const TEST_FILES = ["**/*.spec.{ts,tsx}", "**/*.test.{ts,tsx}"];
 
 // The new tree (the UI cutover, epic #6440) draws from its own tokens only. A
 // value written where a token belongs is a token nobody named, and the old
-// app's look came apart exactly that way. `spec/ui/cutover.md` § The fence is
-// the one statement of what these catch and what they leave alone; this is
-// that statement as selectors, and `scripts/ui-rules.test.mjs` pins each line
-// of it. They apply only to the new tree's paths (`NEW_TREE_FILES`); legacy
+// app's look came apart exactly that way. These selectors are the record of
+// what is caught; what they can't see, and so is left to review, is in
+// `spec/ui/cutover.md` § The fence. `scripts/ui-rules.test.mjs` pins each of
+// them. They apply only to the new tree's paths (`NEW_TREE_FILES`); legacy
 // keeps its own rules until the flip deletes it.
 
 /**
@@ -634,14 +634,14 @@ const newTreeWebRules = {
       message: `Draw a symbol by its meaning in the new tree ${FENCE}: <S.edit /> from frapp/ui/symbol.tsx, never an icon imported here, so web and the phone draw one icon per meaning. A meaning that has no name yet goes into packages/theme/src/symbols.ts first.`,
     },
   ],
-  // The new tree's one action menu (rulebook § 9). The current app's rule of
+  // The new tree's one action menu. The current app's rule of
   // the same name points at its own RowMenu, which the fence forbids here,
   // so the new tree's config drops that one and takes this in its place.
   moreMenu: [
     {
       selector: webUiRules.moreMenu[0].selector,
       message:
-        "One action menu (rulebook § 9). In the new tree a row's or a header's ⋯ is MoreMenu from @/frapp/ui/menu, and right click is ContextMenu from the same file with the same entries, so both always show the same list.",
+        "One action menu. In the new tree a row's or a header's ⋯ is MoreMenu from @/frapp/ui/menu, and right click is ContextMenu from the same file with the same entries, so both always show the same list.",
     },
   ],
 };

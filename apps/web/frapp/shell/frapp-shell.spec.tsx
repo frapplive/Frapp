@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-const { pass, ask, form, address } = vi.hoisted(() => ({
+const { pass, ask, form, address, routerPush, find } = vi.hoisted(() => ({
   pass: ({ children }: { children?: ReactNode }) => children,
   ask: {
     host: null as null | {
@@ -13,14 +13,21 @@ const { pass, ask, form, address } = vi.hoisted(() => ({
   },
   form: { now: "wide" as "wide" | "narrow" | "rail" },
   address: { path: "/messages" },
+  routerPush: vi.fn(),
+  find: {
+    onOpenChannel: null as
+      | null
+      | ((channelId: string, messageId?: string) => void),
+  },
 }));
 
 vi.mock("next/navigation", () => ({
   usePathname: () => address.path,
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: routerPush, replace: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
+vi.mock("@/lib/follow-release-ring", () => ({ useFollowReleaseRing: vi.fn() }));
 vi.mock("../ask/ask-host", () => ({
   AskHost: pass,
   useAskHost: () => ask.host,
@@ -31,15 +38,37 @@ vi.mock("../ask/ask-panel", () => ({
   ),
 }));
 vi.mock("../ui/window", () => ({ Window: pass }));
+vi.mock("./keep-frame", () => ({ KeepFrame: () => null }));
 vi.mock("./bell", () => ({ Bell: () => null }));
-vi.mock("./find-dialog", () => ({ FindDialog: () => null }));
+vi.mock("./find-dialog", () => ({
+  FindDialog: ({
+    onOpenChannel,
+  }: {
+    onOpenChannel: (channelId: string, messageId?: string) => void;
+  }) => {
+    find.onOpenChannel = onOpenChannel;
+    return <div role="dialog" aria-label="Search" />;
+  },
+}));
 vi.mock("./whats-new-host", () => ({ WhatsNewHost: () => null }));
+vi.mock("./away-host", () => ({ AwayHostProvider: pass }));
 vi.mock("./shell-live", () => ({ ShellLive: pass }));
 vi.mock("./sidebar", () => ({
-  Sidebar: ({ onNew, newOpen }: { onNew: () => void; newOpen: boolean }) => (
+  Sidebar: ({
+    onNew,
+    newOpen,
+    onSearch,
+  }: {
+    onNew: () => void;
+    newOpen: boolean;
+    onSearch: () => void;
+  }) => (
     <nav aria-label="Sidebar">
       <button type="button" aria-pressed={newOpen} onClick={onNew}>
         New
+      </button>
+      <button type="button" onClick={onSearch}>
+        Search
       </button>
     </nav>
   ),
@@ -184,5 +213,24 @@ describe("FrappShell", () => {
       screen.queryByRole("region", { name: "Frapp Intelligence" }),
     ).toBeNull();
     ask.host = null;
+  });
+
+  it("routes FindDialog onOpenChannel with or without messageId via chatDeepLink", () => {
+    routerPush.mockClear();
+    find.onOpenChannel = null;
+    render(
+      <FrappShell>
+        <section aria-label="The page" />
+      </FrappShell>,
+    );
+    act(() => {
+      screen.getByRole("button", { name: "Search" }).click();
+    });
+    expect(find.onOpenChannel).not.toBeNull();
+    find.onOpenChannel!("ch1", "m1");
+    expect(routerPush).toHaveBeenCalledWith("/chat?channel=ch1&message=m1");
+    routerPush.mockClear();
+    find.onOpenChannel!("ch1");
+    expect(routerPush).toHaveBeenCalledWith("/chat?channel=ch1");
   });
 });

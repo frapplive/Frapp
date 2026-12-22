@@ -1,21 +1,25 @@
 "use client";
 
+import { aiReportProblem } from "@repo/hooks/use-ai-report";
 import { useState } from "react";
-import { codeOf } from "@repo/api-sdk";
 import { useAiReportPolicy, useReportAi } from "@repo/hooks";
 import {
   AI_REPORT_COPY,
   AI_REPORT_NOTE_MAX_LENGTH,
   AI_REPORT_REASONS,
   aiReportAttachedLine,
-  aiReportFailureLine,
   aiReportKeepsText,
   type AiReportReason,
   type AiReportSubject,
 } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
 import { Button } from "../ui/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog, DialogCancel } from "../ui/dialog";
+import {
+  actionFailure,
+  useFailureToast,
+  type ActionFailure,
+} from "../ui/failure-toast";
 import { Field, TextArea } from "../ui/field";
 import { Picker } from "../ui/picker";
 import { toast } from "../ui/toast";
@@ -47,10 +51,14 @@ export function ReportAnswerDialog({
   /** The turn's id, which the report names. */
   askId: string;
   /**
-   * What is reported, `askId` being its id: an Ask answer, or a suggested
-   * task from minutes (3B7, #7289), which has no receipt and keeps no text.
+   * What is reported, `askId` being its id: an Ask answer, the summary in
+   * "While you were away" (#8298), or a suggested task from minutes (3B7,
+   * #7289), which has no receipt and keeps no text.
    */
-  subject?: Extract<AiReportSubject, "ask_answer" | "ai_suggestion">;
+  subject?: Extract<
+    AiReportSubject,
+    "ask_answer" | "chat_summary" | "ai_suggestion"
+  >;
   /** The answer's `report_receipt`, as it came. */
   receipt: string | null;
   /** The reason a thumbs down already gave, so it isn't picked twice. */
@@ -63,7 +71,7 @@ export function ReportAnswerDialog({
   const report = useReportAi();
   const [reason, setReason] = useState<AiReportReason | null>(initialReason);
   const [note, setNote] = useState("");
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
 
   // Until the server has said whether it keeps text, Send waits, so nobody
   // confirms unseen; if that read fails, the line says the most a report
@@ -93,21 +101,27 @@ export function ReportAnswerDialog({
       onReported();
       onClose();
     } catch (error) {
-      setFailure(aiReportFailureLine(codeOf(error), "ask_answer"));
+      setFailure(actionFailure(error, aiReportProblem(error, subject)));
     }
   }
+  useFailureToast(failure, {
+    track: "Report an answer: failed",
+    retry: () => void send(),
+  });
 
   return (
     <Dialog
       open
       onOpenChange={(next) => (next ? undefined : close())}
+      changed={reason !== initialReason || note.trim() !== ""}
+      busy={report.isPending}
       title={AI_REPORT_COPY.titles[subject]}
       line={AI_REPORT_COPY.who_reads}
       actions={
         <>
-          <Button variant="quiet" onClick={close}>
+          <DialogCancel disabled={report.isPending}>
             {AI_REPORT_COPY.cancel}
-          </Button>
+          </DialogCancel>
           <Button
             variant="main"
             unmet={reason ? null : AI_REPORT_COPY.reasonNeeded}
@@ -137,15 +151,8 @@ export function ReportAnswerDialog({
         </Field>
         {/* What goes with it, said before Send. */}
         <p className="fr:m-0 fr:min-h-10 fr:text-meta fr:text-text-muted">
-          {keepsText === null
-            ? null
-            : aiReportAttachedLine(subject, keepsText)}
+          {keepsText === null ? null : aiReportAttachedLine(subject, keepsText)}
         </p>
-        {failure ? (
-          <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-            {failure}
-          </p>
-        ) : null}
       </div>
     </Dialog>
   );

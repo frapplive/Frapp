@@ -88,3 +88,14 @@ export const EVENT_ROLE_ID_MAX_LENGTH = 64;
  * none of which caps or explains a longer query.
  */
 export const SEARCH_QUERY_MAX_LENGTH = 200;
+
+/** The longest original filename an upload-URL request takes. */
+export const UPLOAD_FILENAME_MAX_LENGTH = 255;
+
+/**
+ * The longest MIME type an upload-URL request takes; the service's allowlist
+ * (`isAllowedUploadMime`, called from `assertUploadRequestAllowed` in
+ * `apps/api/src/application/services/chapter-upload.ts:51`) is what decides
+ * which types are allowed.
+ */
+export const UPLOAD_CONTENT_TYPE_MAX_LENGTH = 255;

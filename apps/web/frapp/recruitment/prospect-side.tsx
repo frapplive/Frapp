@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import {
   RUSH_NEEDS_FOLLOW_UP,
   rushStageLabel,
+  useMemberDisplayNames,
   type RushPipelineAccess,
   type RushPipelineCandidate,
   type RushTag,
@@ -21,11 +22,13 @@ import {
   useRushProspectRating,
   useRushProspectTags,
   useRushProspectVote,
+  useRushSignUpReferrer,
   useRushTagSearch,
   type RushProspectFollowUpProps,
   type RushProspectMember,
   type RushProspectOwnerProps,
   type RushProspectSideProps,
+  type RushSignUpReferrer,
 } from "@repo/hooks/rush-prospect-side";
 import { RUSH_FOLLOW_UP_NOTE_MAX, RUSH_RATING_MAX } from "@repo/validation";
 import { Button } from "../ui/button";
@@ -33,6 +36,7 @@ import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
 import { Face } from "../ui/face";
+import { useFailureToast } from "../ui/failure-toast";
 import { TextField } from "../ui/field";
 import { FOCUS_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
@@ -121,9 +125,7 @@ export function ProspectSide(props: ProspectSideProps) {
 
       <Tags {...view.tags} />
 
-      {candidate.origin === "pnm" ? (
-        <SignUpForm candidateId={candidate.id} />
-      ) : null}
+      <SignUpForm candidate={candidate} canAnswer={view.canAnswerReferrer} />
     </div>
   );
 }
@@ -167,14 +169,6 @@ function Value({
   );
 }
 
-function Problem({ children }: { children: ReactNode }) {
-  return (
-    <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-      {children}
-    </p>
-  );
-}
-
 /**
  * The owner (`useRushProspectOwner`): `rush:manage` picks any member or
  * nobody, as Pipedrive's and HubSpot's owner field does; `rush:add` claims
@@ -183,6 +177,10 @@ function Problem({ children }: { children: ReactNode }) {
 function OwnerValue(props: RushProspectOwnerProps) {
   const { candidate } = props;
   const owner = useRushProspectOwner(props);
+  useFailureToast(owner.failure, {
+    track: "prospect-side: owner failed",
+    retry: owner.retry,
+  });
 
   const faceOf = (id: string, name: string) => (
     <Face
@@ -219,6 +217,7 @@ function OwnerValue(props: RushProspectOwnerProps) {
         )}
         {only ? (
           <Button
+            track="prospect-side: only word"
             size="small"
             pending={owner.pending}
             onClick={() => owner.save(only)}
@@ -229,12 +228,7 @@ function OwnerValue(props: RushProspectOwnerProps) {
       </span>
     );
   }
-  return (
-    <>
-      {control}
-      {owner.problem ? <Problem>{owner.problem}</Problem> : null}
-    </>
-  );
+  return control;
 }
 
 /**
@@ -244,6 +238,10 @@ function OwnerValue(props: RushProspectOwnerProps) {
 function FollowUpValue(props: RushProspectFollowUpProps) {
   const { candidate, canEdit, stale, today } = props;
   const followUp = useRushProspectFollowUp({ ...props, failed });
+  useFailureToast(followUp.failure, {
+    track: "prospect-side: follow-up failed",
+    retry: followUp.retry,
+  });
   const { on, forWhom } = followUp;
 
   if (!canEdit) {
@@ -294,7 +292,6 @@ function FollowUpValue(props: RushProspectFollowUpProps) {
         />
       ) : null}
       {forWhom && on ? <Value muted>{forWhom}</Value> : null}
-      {followUp.problem ? <Problem>{followUp.problem}</Problem> : null}
     </>
   );
 }
@@ -504,6 +501,7 @@ function TagAdder({
   });
   return (
     <Popover
+      track="prospect-side: tags"
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
@@ -564,13 +562,22 @@ const TAG_ROW_CLASS =
   "fr:flex fr:min-h-menu-row fr:w-full fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-tile fr:border-0 fr:bg-transparent fr:px-2.5 fr:py-1.5 fr:text-left fr:font-sans fr:text-label fr:font-medium fr:text-text fr:hover:bg-fill-active";
 
 /**
- * What a prospect gave on the chapter's sign-up form (`rush:view`), only
- * for one their own form created, in the board's order: class, their
- * answers, who referred them, then how to reach them.
+ * What a prospect gave on the chapter's sign-up form (`rush:view`), in the
+ * board's order: class, their answers, who referred them, then how to reach
+ * them. Read for everyone, since someone added by hand has one once a
+ * sign-up is merged into them; until it is read, nothing shows for a
+ * hand-added prospect, since most have none to load or to fail.
  */
-function SignUpForm({ candidateId }: { candidateId: string }) {
-  const form = useCandidateForm(candidateId);
+function SignUpForm({
+  candidate,
+  canAnswer,
+}: {
+  candidate: RushPipelineCandidate;
+  canAnswer: boolean;
+}) {
+  const form = useCandidateForm(candidate.id);
   let body: ReactNode;
+  if (!form.data && candidate.origin !== "pnm") return null;
   if (form.isPending) {
     body = (
       <Skeleton label={WORDS.fromForm}>
@@ -595,7 +602,13 @@ function SignUpForm({ candidateId }: { candidateId: string }) {
       <dl className="fr:m-0 fr:flex fr:flex-col fr:gap-1">
         {rushSignUpRows(form.data).map((row) => (
           <PropertyRow key={row.key} label={row.label}>
-            {row.href ? (
+            {row.referrer ? (
+              <Referrer
+                candidateId={candidate.id}
+                referrer={row.referrer}
+                canAnswer={canAnswer}
+              />
+            ) : row.href ? (
               <a href={row.href} className={LINK_CLASS}>
                 {row.value}
               </a>
@@ -612,6 +625,73 @@ function SignUpForm({ candidateId }: { candidateId: string }) {
       <SectionHeader title={WORDS.fromForm} />
       {body}
     </section>
+  );
+}
+
+/**
+ * The member the form matched to "Who referred you?": their face and name,
+ * then yes or not them for a role that adds prospects. Once someone said
+ * yes the green check takes yes's place, and not them stays, so a wrong yes
+ * can be taken back. What the prospect typed sits under it when it reads
+ * differently.
+ */
+function Referrer({
+  candidateId,
+  referrer: { member, typed, confirmed },
+  canAnswer,
+}: {
+  candidateId: string;
+  referrer: RushSignUpReferrer;
+  canAnswer: boolean;
+}) {
+  const faces = useMemberDisplayNames();
+  const answer = useRushSignUpReferrer(candidateId, failed);
+  return (
+    <>
+      <span className="fr:flex fr:min-h-control-small fr:items-center fr:gap-2">
+        <Face
+          size="small"
+          name={member.name}
+          src={faces.avatarFor(member.id)}
+          tint={faces.avatarTintFor(member.id)}
+        />
+        <Value>{member.name}</Value>
+        {confirmed ? (
+          <StatusSymbol status="done" word={WORDS.referrerConfirmed} />
+        ) : null}
+        {canAnswer ? (
+          <span className="fr:flex fr:shrink-0">
+            {confirmed ? null : (
+              <IconButton
+                size="small"
+                label={WORDS.confirmReferrer(member.name)}
+                word={WORDS.confirm}
+                track="prospect-side: confirm referrer"
+                aria-disabled={answer.pending || undefined}
+                onClick={answer.confirm}
+              >
+                <S.check aria-hidden="true" />
+              </IconButton>
+            )}
+            <IconButton
+              size="small"
+              label={WORDS.notReferrer(member.name)}
+              word={WORDS.notThem}
+              track="prospect-side: not the referrer"
+              aria-disabled={answer.pending || undefined}
+              onClick={answer.drop}
+            >
+              <S.close aria-hidden="true" />
+            </IconButton>
+          </span>
+        ) : null}
+      </span>
+      {typed && !confirmed ? (
+        <span className="fr:text-meta fr:break-words fr:text-text-muted">
+          {WORDS.typedReferrer(typed)}
+        </span>
+      ) : null}
+    </>
   );
 }
 

@@ -516,7 +516,7 @@ export const BIRTHDAY_POSTS_COPY = {
   /** The paused line for a viewer who can't pick (#2571): a fact. */
   pausedFact: "Paused: that channel can't take them now.",
   when: "Posts go out from 9 AM in each member's own time zone, once.",
-  saveFailed: "Couldn't change birthday posts. Try again.",
+  saveFailed: "Couldn't change birthday posts.",
   /** On the phone's row, which retries on a tap. */
   loadFailed: "Couldn't load the channels. Tap to try again.",
 } as const;

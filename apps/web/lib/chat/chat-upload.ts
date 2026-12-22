@@ -1,6 +1,12 @@
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import { definitiveRefusalMessage } from "@repo/chat-core/chat-client";
 import { errorCopy } from "@repo/hooks/error-copy";
+import {
+  chatUploadLink,
+  type PickUploadLinks,
+  type RequestChatUploadUrls,
+} from "@repo/hooks/pick-upload-links";
+import type { ChatUploadFileBody } from "@repo/hooks/use-chat";
 import { blobSource, uploadResumable } from "@repo/hooks/resumable-upload";
 import {
   readPreviewUpload,
@@ -15,21 +21,48 @@ import {
   type PutSignedFile,
 } from "../photo-upload";
 
-/** The upload-URL mint: `useRequestChatUploadUrl().mutateAsync`. */
+/** One file's upload link: its ask in a pick (`mintInPick`), or a list of one (`mintOne`). */
 export type MintChatUpload = (input: {
   id: string;
-  body: {
-    filename: string;
-    content_type: string;
-    with_preview?: boolean;
-    size_bytes?: number;
-    duration_seconds?: number;
-  };
+  body: ChatUploadFileBody & { for_thread?: boolean };
+  signal?: AbortSignal;
 }) => Promise<unknown>;
 
 /**
- * One photo or file sent from chat, up to the bucket, on web: both trees'
- * composers go through it, so a photo sent from either draws the same.
+ * File `index`'s mint within its pick (`chatPickLinks`). Removing the file
+ * (its `signal`) stops its wait, and the pick's request once every file in
+ * it is removed.
+ */
+export function mintInPick(
+  pick: PickUploadLinks<ChatUploadFileBody, unknown>,
+  index: number,
+): MintChatUpload {
+  // The pick's request carries the thread flag for all its files.
+  return ({ body, signal }) => pick.mint(index, splitThread(body)[0], signal);
+}
+
+/** One file's link on its own: a list of one (a video). */
+export function mintOne(requestUrls: RequestChatUploadUrls): MintChatUpload {
+  return ({ id, body, signal }) => {
+    const [file, forThread] = splitThread(body);
+    return chatUploadLink(requestUrls, id, file, { forThread, signal });
+  };
+}
+
+/** A file's body without the thread flag, which goes on the request. */
+function splitThread({
+  for_thread: forThread,
+  ...file
+}: ChatUploadFileBody & { for_thread?: boolean }): [
+  ChatUploadFileBody,
+  boolean,
+] {
+  return [file, forThread === true];
+}
+
+/**
+ * One photo or file sent from chat, up to the bucket, on web (videos go
+ * through `uploadChatVideo` below).
  *
  * Describes it (size, blur and a smaller copy for readers;
  * `describeChatPhoto` never throws), mints the signed URL, PUTs the file and
@@ -46,6 +79,8 @@ export async function uploadChatFile({
   mint,
   put,
   onProgress,
+  forThread = false,
+  signal,
 }: {
   file: File;
   contentType: string;
@@ -54,9 +89,14 @@ export async function uploadChatFile({
   put: PutSignedFile;
   /** Told how much of the file has gone up, 0 to 1, for its ring (#8179). */
   onProgress?: (sent: number) => void;
+  /** True when uploading for a thread reply (authorizes under thread permissions). */
+  forThread?: boolean;
+  /** Aborted when the file is removed, so a mint waiting out a 429 stops. */
+  signal?: AbortSignal;
 }): Promise<OutboxAttachment> {
   const described = await describeChatPhoto(file, contentType);
   const signed = await mint({
+    signal,
     id: channelId,
     body: {
       filename: file.name,
@@ -65,6 +105,7 @@ export async function uploadChatFile({
       // before the PUT rather than at the claim.
       size_bytes: file.size,
       ...(described.preview ? { with_preview: true } : {}),
+      ...(forThread ? { for_thread: true } : {}),
     },
   });
   const { signedUrl, storagePath } = readSignedUpload(signed);
@@ -94,8 +135,8 @@ export async function uploadChatFile({
  * (`prepareChatVideo`: stripped of location data, measured, its first frame
  * drawn), up to the bucket (#3478).
  *
- * Mints with its size and length (the API refuses a video over 100 MB or
- * 3 minutes before any byte moves) and asks for a poster upload beside it.
+ * Mints with its size and length (the API refuses a video over 100 MB before
+ * any byte moves) and asks for a poster upload beside it.
  * The poster is PUT first and is best effort, like a photo's preview: a video
  * whose poster fails still sends, as a plain tile. The video goes up Storage's
  * resumable route, which survives a dropped connection, reporting progress
@@ -112,6 +153,7 @@ export async function uploadChatVideo({
   supabaseUrl,
   signal,
   onProgress,
+  forThread = false,
 }: {
   file: File;
   prepared: PreparedVideo;
@@ -122,8 +164,11 @@ export async function uploadChatVideo({
   supabaseUrl: string;
   signal?: AbortSignal;
   onProgress?: (sent: number, total: number) => void;
+  /** True when uploading for a thread reply (authorizes under thread permissions). */
+  forThread?: boolean;
 }): Promise<OutboxAttachment> {
   const signed = await mint({
+    signal,
     id: channelId,
     body: {
       filename: file.name,
@@ -131,6 +176,7 @@ export async function uploadChatVideo({
       size_bytes: prepared.blob.size,
       duration_seconds: prepared.seconds,
       ...(prepared.poster ? { with_preview: true } : {}),
+      ...(forThread ? { for_thread: true } : {}),
     },
   });
   const { storagePath } = readSignedUpload(signed);

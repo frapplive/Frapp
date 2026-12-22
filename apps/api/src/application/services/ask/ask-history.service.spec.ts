@@ -1,6 +1,10 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { NotFoundException } from '@nestjs/common';
-import { ASK_HISTORY_COPY, type AskAnswer } from '@repo/validation';
+import {
+  ASK_HISTORY_COPY,
+  type AskAnswer,
+  type AskAttachedShown,
+} from '@repo/validation';
 import type {
   AskConversationRow,
   AskConversationTurnRow,
@@ -15,6 +19,7 @@ import {
   sealAiText,
 } from '#domain/utils/ai-text-cipher';
 import { AskHistoryAccessService } from './ask-history-access.service';
+import { AskPhotosService } from './ask-photos.service';
 import type { AskHistoryRead } from './ask-history-reads';
 import {
   AskHistoryService,
@@ -76,9 +81,18 @@ function memoryStore() {
   }[] = [];
   const owns = (row: AskConversationRow, owner: AskConversationOwner) =>
     row.user_id === owner.userId && row.chapter_id === owner.chapterId;
+  /** `ai_ask_photos`: path to the chat that keeps it. */
+  const photos = new Map<
+    string,
+    { conversationId: string; owner: AskConversationOwner }
+  >();
   const dropTurnsOf = (ids: Set<string>) => {
     for (let i = turns.length - 1; i >= 0; i -= 1) {
       if (ids.has(turns[i].conversation_id)) turns.splice(i, 1);
+    }
+    // The photos' rows cascade with their chat.
+    for (const [path, row] of photos) {
+      if (ids.has(row.conversationId)) photos.delete(path);
     }
   };
   const dropWhere = (keep: (row: AskConversationRow) => boolean): number => {
@@ -214,13 +228,66 @@ function memoryStore() {
         turn.chat_author_ids = [...authors];
       }
     },
+    keepPhotos: async (rows) => {
+      for (const row of rows) {
+        if (!photos.has(row.storagePath)) {
+          photos.set(row.storagePath, {
+            conversationId: row.conversationId,
+            owner: row.owner,
+          });
+        }
+      }
+    },
+    photoPathsOf: async (filter) =>
+      [...photos]
+        .filter(([, row]) =>
+          'userId' in filter
+            ? row.owner.userId === filter.userId
+            : row.owner.userId === filter.owner.userId &&
+              row.owner.chapterId === filter.owner.chapterId &&
+              (!('conversationId' in filter) ||
+                row.conversationId === filter.conversationId),
+        )
+        .map(([path]) => path),
+    photoPathsStillKept: async (paths) =>
+      paths.filter((path) => photos.has(path)),
   };
   /** A membership row deleted: the cascade the database runs. */
   const leave = (owner: AskConversationOwner) => {
     members.delete(`${owner.userId}:${owner.chapterId}`);
     dropWhere((row) => !owns(row, owner));
   };
-  return { store, conversations, turns, suggestions, leave };
+  return { store, conversations, turns, suggestions, photos, leave };
+}
+
+/** The `ask-photos` bucket, in memory: path to when it was stored. */
+function memoryBucket() {
+  const objects = new Map<string, Date>();
+  const storage = {
+    getSignedDownloadUrls: jest.fn(async (_bucket: string, paths: string[]) =>
+      Object.fromEntries(
+        paths
+          .filter((path) => objects.has(path))
+          .map((p) => [p, `signed:${p}`]),
+      ),
+    ),
+    deleteFiles: jest.fn(async (_bucket: string, paths: string[]) => {
+      for (const path of paths) objects.delete(path);
+    }),
+    listFolders: jest.fn(async (_bucket: string, prefix: string) => [
+      ...new Set(
+        [...objects.keys()]
+          .filter((path) => prefix === '' || path.startsWith(`${prefix}/`))
+          .map((path) => path.split('/')[prefix === '' ? 0 : 1]),
+      ),
+    ]),
+    listObjects: jest.fn(async (_bucket: string, prefix: string) =>
+      [...objects]
+        .filter(([path]) => path.startsWith(`${prefix}/`))
+        .map(([path, createdAt]) => ({ path, createdAt })),
+    ),
+  };
+  return { objects, storage };
 }
 
 /**
@@ -242,7 +309,10 @@ function accessWorld() {
     tasks: new Map([
       ['task-mine', 'user-1'],
       ['task-theirs', 'user-2'],
+      ['task-followed', 'user-2'],
     ]),
+    /** The follow entries the owner is in now (#5473). */
+    follows: ['role:treasurer'] as string[],
     backwork: new Set(['bw-1']),
     permissions: new Set([
       'members:view',
@@ -329,8 +399,13 @@ function accessWorld() {
       fail('tasks');
       const assignee = world.tasks.get(id);
       if (!assignee) throw new NotFoundException('Task not found');
-      return { id, assignee_id: assignee };
+      return {
+        id,
+        assignee_id: assignee,
+        followed_by: id === 'task-followed' ? 'role:treasurer' : null,
+      };
     }),
+    followEntriesOf: jest.fn(async () => world.follows),
   };
   const backwork = {
     findByIds: jest.fn(async (ids: string[]) => {
@@ -356,8 +431,9 @@ function accessWorld() {
     tasks as never,
     backwork as never,
     rbac as never,
-    [spec('roster', 'members:view', null)],
     [
+      spec('roster', 'members:view', null),
+      spec('points_standings', 'members:view', 'points'),
       spec('event_attendance', 'events:update', 'events'),
       spec('chapter_tasks', 'tasks:manage', 'tasks'),
       spec('find_backwork', 'backwork:upload', 'backwork'),
@@ -388,11 +464,13 @@ function build() {
       chapterId === CHAPTER ? { id: `member-${userId}` } : null,
     ),
   };
+  const bucket = memoryBucket();
   const service = new AskHistoryService(
     memory.store,
     members as never,
     consent as never,
     access.access,
+    new AskPhotosService(bucket.storage as never, memory.store),
   );
   service.onModuleInit();
   const saveAnswer = (
@@ -405,6 +483,8 @@ function build() {
       leansOn?: boolean;
       answer?: AskAnswer;
       at?: Date;
+      attached?: AskAttachedShown[];
+      photos?: string[];
     } = {},
   ) =>
     service.save({
@@ -414,6 +494,8 @@ function build() {
       outcome: { answer: over.answer ?? ANSWER },
       chatAuthorIds: over.authors ?? [],
       reads: over.reads ?? [],
+      ...(over.attached ? { attached: over.attached } : {}),
+      ...(over.photos ? { photos: over.photos } : {}),
       leansOn: over.leansOn,
       now: over.at ?? NOW,
     });
@@ -425,6 +507,7 @@ function build() {
     world: access.world,
     lookups: access.lookups,
     saveAnswer,
+    bucket,
     sayNo: (userId: string) => withdrawn!(userId),
   };
 }
@@ -473,6 +556,22 @@ describe('AskHistoryService', () => {
         proposal_notes: null,
         ask_id: null,
       });
+    });
+
+    // Paul, 2026-12-19: what the field's + attached shows with the question.
+    it('keeps the records attached to the question, sealed, with the turn', async () => {
+      const { service, saveAnswer, memory } = build();
+      const attached: AskAttachedShown[] = [
+        {
+          kind: 'event',
+          id: '22222222-2222-4222-8222-222222222222',
+          name: 'Winter formal',
+        },
+      ];
+      const saved = await saveAnswer(ME, { attached });
+      expect(memory.turns[0].sealed).not.toContain('Winter formal');
+      const chat = await service.read(saved!.id, ME, NOW, null);
+      expect(chat.turns[0].attached).toEqual(attached);
     });
 
     it('adds the next turn to the chat it names, in order', async () => {
@@ -861,6 +960,75 @@ describe('AskHistoryService', () => {
     });
   });
 
+  describe('photos kept with the chat (#8327)', () => {
+    const MINE = `${CHAPTER}/user-1/photo-1.jpg`;
+    const ALSO_MINE = `${CHAPTER}/user-1/photo-2.jpg`;
+
+    it('keeps a turn’s photos and shows them over its question, as links', async () => {
+      const { service, saveAnswer, bucket } = build();
+      bucket.objects.set(MINE, NOW);
+      const saved = await saveAnswer(ME, { photos: [MINE] });
+      const chat = await service.read(saved!.id, ME, NOW, null);
+      expect(chat.turns[0].photos).toEqual([{ url: `signed:${MINE}` }]);
+    });
+
+    it('keeps a photo even once its answer is taken out: it is the member’s own', async () => {
+      const { service, saveAnswer, bucket, world } = build();
+      bucket.objects.set(MINE, NOW);
+      const saved = await saveAnswer(ME, {
+        photos: [MINE],
+        reads: [
+          { type: 'message', channel_id: 'ch-exec', message_id: 'm-exec' },
+        ],
+      });
+      world.channels.delete('ch-exec');
+      const chat = await service.read(saved!.id, ME, NOW, null);
+      expect(chat.turns[0].removed).toBe(true);
+      expect(chat.turns[0].photos).toEqual([{ url: `signed:${MINE}` }]);
+    });
+
+    it('deletes a chat’s photos with it, at once, and nobody else’s', async () => {
+      const { service, saveAnswer, bucket } = build();
+      const theirs = `${CHAPTER}/user-2/photo-3.jpg`;
+      for (const path of [MINE, ALSO_MINE, theirs]) {
+        bucket.objects.set(path, NOW);
+      }
+      const one = await saveAnswer(ME, { photos: [MINE] });
+      await saveAnswer(ME, { photos: [ALSO_MINE] });
+      await saveAnswer(THEM, { photos: [theirs] });
+      await service.remove(one!.id, ME);
+      expect([...bucket.objects.keys()]).toEqual([ALSO_MINE, theirs]);
+      await service.removeAll(ME);
+      expect([...bucket.objects.keys()]).toEqual([theirs]);
+    });
+
+    it('a No on the AI sheet deletes the member’s photos too', async () => {
+      const { saveAnswer, sayNo, bucket } = build();
+      bucket.objects.set(MINE, NOW);
+      await saveAnswer(ME, { photos: [MINE] });
+      await sayNo('user-1');
+      expect(bucket.objects.size).toBe(0);
+    });
+
+    it('sweeps a photo no chat keeps once it is a day old, and leaves a kept one', async () => {
+      const { service, saveAnswer, bucket, memory } = build();
+      const never = `${CHAPTER}/user-1/never-sent.jpg`;
+      const fresh = `${CHAPTER}/user-1/just-attached.jpg`;
+      const old = new Date(NOW.getTime() - 2 * DAY);
+      bucket.objects.set(MINE, old);
+      bucket.objects.set(never, old);
+      bucket.objects.set(fresh, new Date(NOW.getTime() - 60_000));
+      await saveAnswer(ME, { photos: [MINE] });
+      await service.sweep(NOW);
+      expect([...bucket.objects.keys()].sort()).toEqual([MINE, fresh].sort());
+      // A chat that went by a cascade (the member left) leaves its photo
+      // for the sweep.
+      memory.leave(ME);
+      await service.sweep(NOW);
+      expect([...bucket.objects.keys()]).toEqual([fresh]);
+    });
+  });
+
   describe('a member who stops sharing chat with AI', () => {
     const opened = (sealed: string, userId: string) =>
       JSON.parse(
@@ -1105,6 +1273,20 @@ describe('AskHistoryService', () => {
       const saved = await saveAnswer(ME, { reads: [ATTENDANCE] });
       expect(
         (await service.read(saved!.id, ME, NOW, { events: false })).turns[0]
+          .removed,
+      ).toBe(true);
+    });
+
+    it('checks a points read saved under its old name by the standings read’s rule', async () => {
+      const { saveAnswer, service } = build();
+      const saved = await saveAnswer(ME, {
+        reads: [{ type: 'tool', name: 'points_leaderboard' }],
+      });
+      expect(
+        (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
+      ).toBe(false);
+      expect(
+        (await service.read(saved!.id, ME, NOW, { points: false })).turns[0]
           .removed,
       ).toBe(true);
     });
@@ -1366,12 +1548,20 @@ describe('AskHistoryService', () => {
       const gone = await saveAnswer(ME, {
         reads: [{ type: 'task', task_id: 'task-gone' }],
       });
+      const followed = await saveAnswer(ME, {
+        reads: [{ type: 'task', task_id: 'task-followed' }],
+      });
       world.permissions.delete('tasks:manage');
       const removed = async (id: string) =>
         (await service.read(id, ME, NOW, null)).turns[0].removed;
       expect(await removed(mine!.id)).toBe(false);
       expect(await removed(theirs!.id)).toBe(true);
       expect(await removed(gone!.id)).toBe(true);
+      // A task their role follows stays, as the task page shows it (#5473),
+      // until they leave that role.
+      expect(await removed(followed!.id)).toBe(false);
+      world.follows = [];
+      expect(await removed(followed!.id)).toBe(true);
     });
 
     it('takes out an answer naming a channel the owner has since left', async () => {

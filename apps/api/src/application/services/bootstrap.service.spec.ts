@@ -1,11 +1,15 @@
 import { Logger } from '@nestjs/common';
 import { INBOX_FIRST_PAGE_SIZE } from '@repo/validation';
-import { BOOTSTRAP_SECTION_NAMES, BootstrapService } from './bootstrap.service';
+import { NotAllowedError } from '#domain/errors/domain-error';
+import {
+  BOOTSTRAP_SECTION_NAMES,
+  BootstrapService,
+  LOCAL_SAFE_BOOTSTRAP_SECTIONS,
+} from './bootstrap.service';
 import type { ChapterDocumentService } from './chapter-document.service';
 import type { ChapterService } from './chapter.service';
 import type { ChatBackgroundService } from './chat-background.service';
 import type { ChatBlockService } from './chat-block.service';
-import type { ChatBookmarkService } from './chat-bookmark.service';
 import type { ChatCategoryService } from './chat-category.service';
 import type { ChatMentionService } from './chat-mention.service';
 import type { ChatNotificationPreferenceService } from './chat-notification-preference.service';
@@ -16,6 +20,7 @@ import type { GifService } from './gif.service';
 import type { LegalAcceptanceService } from './legal-acceptance.service';
 import type { MemberService } from './member.service';
 import type { NewFrappPreviewService } from './new-frapp-preview.service';
+import type { ReleaseRingService } from './release-ring.service';
 import type { NotificationService } from './notification.service';
 import type { NotificationActionService } from './notification-action.service';
 import type { RbacService } from './rbac.service';
@@ -92,6 +97,9 @@ function build() {
       },
     ]),
   };
+  const releaseRings = {
+    ringOf: jest.fn().mockResolvedValue({ ring: 'beta' }),
+  };
   const gifs = {
     availability: jest
       .fn()
@@ -104,9 +112,6 @@ function build() {
   };
   const blocks = {
     listBlockedUserIds: jest.fn().mockResolvedValue(['u-9']),
-  };
-  const bookmarks = {
-    listBookmarks: jest.fn().mockResolvedValue([{ message_id: 'm-1' }]),
   };
   const events = {
     findByChapter: jest.fn().mockResolvedValue([{ id: 'e-1' }]),
@@ -121,6 +126,7 @@ function build() {
   const service = new BootstrapService(
     users as unknown as UserService,
     newFrappPreview as unknown as NewFrappPreviewService,
+    releaseRings as unknown as ReleaseRingService,
     rbac as unknown as RbacService,
     legalAcceptance as unknown as LegalAcceptanceService,
     chapters as unknown as ChapterService,
@@ -135,7 +141,6 @@ function build() {
     gifs as unknown as GifService,
     backgrounds as unknown as ChatBackgroundService,
     blocks as unknown as ChatBlockService,
-    bookmarks as unknown as ChatBookmarkService,
     events as unknown as EventService,
     geofences as unknown as StudyService,
     documents as unknown as ChapterDocumentService,
@@ -158,7 +163,6 @@ function build() {
     gifs,
     backgrounds,
     blocks,
-    bookmarks,
     events,
     geofences,
     documents,
@@ -183,6 +187,7 @@ describe('BootstrapService', () => {
       legal_acceptance: { accepted: true },
       whats_new: { seen_version: '2026.11.12' },
       new_frapp_preview: { allowed: true, on: true, notice_seen: false },
+      release_ring: { ring: 'beta' },
       chapters: [{ chapter_id: CHAPTER }],
       current_chapter: { id: CHAPTER, logo_url: null },
       settings: { theme: 'dark' },
@@ -209,7 +214,8 @@ describe('BootstrapService', () => {
       chat_blocks: { blocked_user_ids: ['u-9'] },
       chat_background_default: { background: 'plain', photo_url: null },
       gif_availability: { available: false, provider: 'none' },
-      bookmarks: [{ message_id: 'm-1' }],
+      // Retired (#8308): empty, for builds that still ask.
+      bookmarks: [],
       roles: [{ id: 'role-1' }],
       events: [{ id: 'e-1' }],
       geofences: [{ id: 'g-1' }],
@@ -254,7 +260,6 @@ describe('BootstrapService', () => {
     expect(m.blocks.listBlockedUserIds).toHaveBeenCalledWith(CHAPTER, USER);
     expect(m.backgrounds.getChapterDefault).toHaveBeenCalledWith(CHAPTER);
     expect(m.members.findRosterByChapter).toHaveBeenCalledWith(CHAPTER);
-    expect(m.bookmarks.listBookmarks).toHaveBeenCalledWith(CHAPTER, USER);
     expect(m.rbac.findByChapter).toHaveBeenCalledWith(CHAPTER);
     expect(m.events.findByChapter).toHaveBeenCalledWith(CHAPTER, USER);
     expect(m.geofences.listGeofences).toHaveBeenCalledWith(CHAPTER);
@@ -354,5 +359,61 @@ describe('BootstrapService', () => {
     expect(m.notificationActions.list).toHaveBeenCalled();
     release();
     await pending;
+  });
+
+  describe('defense-in-depth for locally verified callers', () => {
+    it('refuses an omitted include instead of expanding all sections', async () => {
+      const m = build();
+
+      await expect(
+        m.service.load(USER, CHAPTER, undefined, { locallyVerified: true }),
+      ).rejects.toBeInstanceOf(NotAllowedError);
+
+      expect(m.users.findProfile).not.toHaveBeenCalled();
+      expect(m.chat.getChannelList).not.toHaveBeenCalled();
+    });
+
+    it('refuses an empty include', async () => {
+      const m = build();
+
+      await expect(
+        m.service.load(USER, CHAPTER, [], { locallyVerified: true }),
+      ).rejects.toBeInstanceOf(NotAllowedError);
+    });
+
+    it.each([
+      ['user', ['channels', 'user'] as const],
+      ['settings', ['settings'] as const],
+      ['current_chapter', ['current_chapter'] as const],
+      ['member_roster', ['member_roster'] as const],
+      ['documents', ['documents'] as const],
+      ['chat_background_default', ['chat_background_default'] as const],
+    ])(
+      'refuses section outside LOCAL_SAFE_BOOTSTRAP_SECTIONS (%s)',
+      async (_label, include) => {
+        const m = build();
+
+        await expect(
+          m.service.load(USER, CHAPTER, include, { locallyVerified: true }),
+        ).rejects.toBeInstanceOf(NotAllowedError);
+
+        expect(m.users.findProfile).not.toHaveBeenCalled();
+        expect(m.chat.getChannelList).not.toHaveBeenCalled();
+      },
+    );
+
+    it('allows every section in LOCAL_SAFE_BOOTSTRAP_SECTIONS', async () => {
+      const m = build();
+
+      const sections = await m.service.load(
+        USER,
+        CHAPTER,
+        LOCAL_SAFE_BOOTSTRAP_SECTIONS,
+        { locallyVerified: true },
+      );
+
+      expect(Object.keys(sections)).toEqual([...LOCAL_SAFE_BOOTSTRAP_SECTIONS]);
+      expect(m.users.findProfile).not.toHaveBeenCalled();
+    });
   });
 });

@@ -1,3 +1,4 @@
+import { failureLine } from "@repo/hooks/error-copy";
 import { useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
@@ -41,18 +42,17 @@ import { Field, TextField } from "../ui/field";
 import { NumberField } from "../ui/number-field";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { AddLine, Sortable } from "../ui/sortable";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { color } from "../theme";
 import {
-  Footnote,
   OpenName,
   membersStyles as styles,
   useRefuseOffline,
@@ -101,7 +101,12 @@ export function MemberFieldsScreen({
 
 function FieldListScreen() {
   const open = useShellNav();
-  const order = useMemberFieldOrder(() => toast({ line: WORDS.orderFailed }));
+  const order = useMemberFieldOrder((error: unknown) =>
+    errorToast({
+      line: failureLine(error, WORDS.orderFailed),
+      track: "members-fields: order failed",
+    }),
+  );
   const remove = useDeleteField(() => undefined);
   const { isOffline } = useConnection();
   const read = order.read;
@@ -152,6 +157,7 @@ function FieldListScreen() {
               // Its one action is a button, not a one-item menu (#7900).
               trailing: isOffline ? undefined : (
                 <IconButton
+                  track="members-fields: delete field"
                   size="base"
                   symbol="delete"
                   label={`${MEMBER_FIELDS_COPY.deleteField}: ${field.label}`}
@@ -168,11 +174,11 @@ function FieldListScreen() {
             />
           </Sortable>
         )}
-        <Footnote>
+        <GroupNote>
           {read.data !== undefined && saved.length === 0
             ? MEMBER_FIELDS_COPY.empty
             : MEMBER_FIELDS_COPY.footnote}
-        </Footnote>
+        </GroupNote>
       </View>
       {remove.dialog}
     </Screen>
@@ -193,12 +199,18 @@ function useDeleteField(onDeleted: () => void) {
     del
       .mutateAsync(field.id)
       .then(onDeleted)
-      .catch(() => toast({ line: WORDS.deleteFailed(field.label) }));
+      .catch((error: unknown) =>
+        errorToast({
+          line: failureLine(error, WORDS.deleteFailed(field.label)),
+          track: "members-fields: delete failed",
+        }),
+      );
   };
   return {
     ask: setAsking,
     dialog: (
       <Dialog
+        track="members-fields: words title"
         open={asking !== null}
         onClose={() => setAsking(null)}
         title={words.title}
@@ -212,6 +224,7 @@ function useDeleteField(onDeleted: () => void) {
               onPress={() => setAsking(null)}
             />
             <Button
+              track="members-fields: words action"
               size="base"
               variant="danger"
               label={words.action}
@@ -246,9 +259,12 @@ function FieldScreen({ id }: { id: string }) {
   const field = read.data?.find((entry) => entry.id === id);
   const save = (body: UpdateCustomFieldInput, failed: string) => {
     if (!field || refuseOffline()) return;
-    update
-      .mutateAsync({ id: field.id, body })
-      .catch(() => toast({ line: failed }));
+    update.mutateAsync({ id: field.id, body }).catch((error: unknown) =>
+      errorToast({
+        line: failureLine(error, failed),
+        track: "members-fields: failed",
+      }),
+    );
   };
   /** A typed field's save: its failure is said under the field. */
   const saveTyped = (
@@ -411,6 +427,7 @@ function SwitchRow({
       title={label}
       trailing={
         <Switch
+          track="members-fields: label"
           label={label}
           checked={checked}
           disabled={disabled}
@@ -461,6 +478,7 @@ function OptionsList({
           trailing:
             disabled || (keepOne && choices.length <= 1) ? undefined : (
               <IconButton
+                track="members-fields: remove"
                 size="base"
                 symbol="close"
                 label={WORDS.remove(choice)}
@@ -521,7 +539,12 @@ function NewFieldScreen() {
         if (id) router.replace(fieldRoute(id));
         else router.back();
       })
-      .catch(() => toast({ line: WORDS.addFieldFailed }));
+      .catch((error: unknown) =>
+        errorToast({
+          line: failureLine(error, WORDS.addFieldFailed),
+          track: "members-fields: add field failed",
+        }),
+      );
   };
   return (
     <Screen

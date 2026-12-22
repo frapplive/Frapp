@@ -57,6 +57,11 @@ import { HOME_PATH } from "../../routes";
 import { useConfirmDropUploads } from "../../shell/confirm-drop-uploads";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
+import {
+  actionFailure,
+  type ActionFailure,
+  useFailureToast,
+} from "../../ui/failure-toast";
 import { ErrorCard, Skeleton, SkeletonLine } from "../../ui/states";
 import { House } from "../house";
 import { JoinFrame, JoinHeading } from "./join-frame";
@@ -77,12 +82,12 @@ import { SignInWays, TermsLine } from "./sign-in-ways";
  *   never joins anyone. The mark is read once on arrival and taken off the
  *   address. The only gate above this page is the preview switch, which
  *   hands the same address, mark included, to today's page if it refuses.
- * - Joined, your room lights with your face and a ring (`arriving`), the
+ * - Joined, your window lights with a ring (`arriving`), the
  *   count turns over, and after a beat the flow goes on to Your room.
  * - Already in the chapter: your room lit, "Open <chapter>", never a second
  *   sign-in. Someone who looks like a member under another account is asked
  *   first (#5775).
- * - A dead link: the house greyed, no counts and no faces. On a phone,
+ * - A dead link: the house greyed, no counts. On a phone,
  *   "Text <sharer>" opens Messages with the ask typed; on a laptop the ask
  *   goes to them as a notification, as today.
  * - On a phone's browser the app is the only way in (2026-11-21): Open in
@@ -111,12 +116,17 @@ export function InviteFlow({ token }: { token: string }) {
   const [localThen, setLocalThen] = useState<JoinThen | null>(null);
   const then = localThen ?? arrivedThen;
   const [busy, setBusy] = useState(() => then === "join");
-  const [joinError, setJoinError] = useState<string | null>(null);
+  const [joinFailure, setJoinFailure] = useState<
+    (ActionFailure & { asNew: boolean }) | null
+  >(null);
   const [existingLine, setExistingLine] = useState<string | null>(null);
   const [arrived, setArrived] = useState(false);
+  // Set while this screen's own join runs. The new membership can be read
+  // before the join is done, and the card would turn into "already a member".
+  const [moving, setMoving] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
   const [asked, setAsked] = useState(false);
-  const [askError, setAskError] = useState<string | null>(null);
+  const [askFailed, setAskFailed] = useState<string | null>(null);
   const [pasteOpen, setPasteOpen] = useState(false);
   const acted = useRef(false);
 
@@ -136,6 +146,7 @@ export function InviteFlow({ token }: { token: string }) {
     ? (memberships.find((each) => each.chapter_id === invite.chapter_id) ??
       null)
     : null;
+  const viewerMemberId = moving ? null : membership?.member_id;
   // Already a member: your own house, lit, even on a dead link. The house
   // read is the active chapter's, so it stands in only when that is the
   // invite's chapter.
@@ -148,11 +159,11 @@ export function InviteFlow({ token }: { token: string }) {
     () =>
       invite
         ? joinInviteFrom(invite, {
-            viewerMemberId: membership?.member_id,
+            viewerMemberId,
             ownHouse: ownHouseData,
           })
         : null,
-    [invite, membership?.member_id, ownHouseData],
+    [invite, viewerMemberId, ownHouseData],
   );
 
   useInviteCardViewed(
@@ -186,13 +197,14 @@ export function InviteFlow({ token }: { token: string }) {
   const join = useCallback(
     async (card: InviteDetails, { asNew = false } = {}) => {
       setBusy(true);
-      setJoinError(null);
+      setJoinFailure(null);
       try {
         // Joining switches chapter, which ends this tab's bulk upload.
         if (!(await confirmDrop("switch"))) {
           setBusy(false);
           return;
         }
+        setMoving(true);
         const result = await redeem.mutateAsync(
           joinRedeemBody(token, { checkExistingMember: !asNew }),
         );
@@ -201,6 +213,7 @@ export function InviteFlow({ token }: { token: string }) {
         // Your room lights; the flow goes on after a beat.
         setArrived(true);
       } catch (error) {
+        setMoving(false);
         const existing = possibleExistingMemberLine(error);
         if (existing) {
           setExistingLine(existing);
@@ -217,7 +230,10 @@ export function InviteFlow({ token }: { token: string }) {
           step: "join-failed",
           reason: inviteJoinFailureReason(statusOf(error), isOffline),
         });
-        setJoinError(joinErrorCopy(error));
+        setJoinFailure({
+          ...actionFailure(error, joinErrorCopy(error)),
+          asNew,
+        });
         setBusy(false);
         if (statusOf(error) === 410) void details.refetch();
       }
@@ -244,7 +260,7 @@ export function InviteFlow({ token }: { token: string }) {
   }, [arrived, goOn]);
 
   const askForLink = useCallback(async () => {
-    setAskError(null);
+    setAskFailed(null);
     try {
       await ask.mutateAsync(token);
       record({ step: "new-link-asked" });
@@ -256,13 +272,24 @@ export function InviteFlow({ token }: { token: string }) {
         void chapters.refetch();
         return;
       }
-      setAskError(
+      setAskFailed(
         isOffline
           ? "You're offline. Reconnect, then ask again."
-          : "Couldn't send that. Try again in a moment.",
+          : "Couldn't send that.",
       );
     }
   }, [ask, chapters, isOffline, record, token]);
+
+  useFailureToast(joinFailure, {
+    track: "invite-flow: join failed",
+    retry: () => {
+      if (invite) void join(invite, { asNew: joinFailure?.asNew });
+    },
+  });
+  useFailureToast(askFailed ? { line: askFailed, retry: true } : null, {
+    track: "invite-flow: ask failed",
+    retry: () => void askForLink(),
+  });
 
   // What a sign-in from this page came back to do, done once.
   useEffect(() => {
@@ -334,7 +361,7 @@ export function InviteFlow({ token }: { token: string }) {
               line={JOIN_WORDS.unknownLine}
             />
           }
-          house={(width) => <House state="outline" width={width} />}
+          house={(width) => <House state="empty" width={width} />}
           panel={<OtherLinkForm />}
         />
       );
@@ -343,7 +370,7 @@ export function InviteFlow({ token }: { token: string }) {
       <JoinFrame
         label={JOIN_WORDS.noChapterEyebrow}
         heading={null}
-        house={(width) => <House state="outline" width={width} />}
+        house={(width) => <House state="empty" width={width} />}
         panel={
           <ErrorCard
             error={details.error}
@@ -360,7 +387,7 @@ export function InviteFlow({ token }: { token: string }) {
       <JoinFrame
         label={JOIN_WORDS.noChapterEyebrow}
         heading={null}
-        house={(width) => <House state="outline" width={width} />}
+        house={(width) => <House state="empty" width={width} />}
         panel={<ErrorCard onRetry={session.recheck} />}
       />
     );
@@ -384,18 +411,21 @@ export function InviteFlow({ token }: { token: string }) {
     />
   );
 
-  // The house as it stands: your room lit with your face once you're in.
-  const house = arrivedHouse(joinInvite, arrived ? me.data : null);
+  // The house as it stands: your window lit once you're in.
+  const house = arrivedHouse(joinInvite, arrived);
   const drawHouse = (width: number) => (
     <House
-      input={house.input}
+      counts={house.counts}
       state={house.state}
-      chapter={{ name: invite.mark_text ?? invite.chapter_name }}
+      chapter={{
+        name: invite.mark_text ?? invite.chapter_name,
+        accent: invite.accent_color,
+      }}
       width={width}
     />
   );
 
-  const counts = joinInvite.home;
+  const { counts } = house;
   const countLine = (text: string) => (
     <p className="fr:m-0 fr:text-center fr:text-meta fr:text-text-muted">
       {text}
@@ -405,15 +435,16 @@ export function InviteFlow({ token }: { token: string }) {
   let panel: React.ReactNode;
   if (arrived) {
     panel = counts
-      ? countLine(JOIN_WORDS.homeCount(counts.home + 1, counts.of))
+      ? countLine(JOIN_WORDS.homeCount(counts.home, counts.total))
       : null;
   } else if (memberCase) {
     panel = (
       <>
         {counts
-          ? countLine(JOIN_WORDS.homeCount(counts.home, counts.of))
+          ? countLine(JOIN_WORDS.homeCount(counts.home, counts.total))
           : null}
         <Button
+          track="invite-flow: open"
           variant="main"
           className="fr:w-full"
           pending={busy}
@@ -432,7 +463,6 @@ export function InviteFlow({ token }: { token: string }) {
         signedIn={signedIn}
         asked={asked}
         asking={ask.isPending}
-        askError={askError}
         askOpen={askOpen}
         onAskOpen={() => setAskOpen(true)}
         onAsk={() => void askForLink()}
@@ -488,7 +518,6 @@ export function InviteFlow({ token }: { token: string }) {
         >
           {EXISTING_MEMBER_COPY.joinAsNew}
         </Button>
-        <JoinErrorLine error={joinError} />
         <TermsLine />
       </>
     );
@@ -500,6 +529,7 @@ export function InviteFlow({ token }: { token: string }) {
         {signedIn ? (
           <>
             <Button
+              track="invite-flow: joining"
               variant="main"
               className="fr:w-full"
               pending={busy}
@@ -509,7 +539,6 @@ export function InviteFlow({ token }: { token: string }) {
                 ? JOIN_WORDS.joining(invite.chapter_name)
                 : JOIN_WORDS.join(invite.chapter_name)}
             </Button>
-            <JoinErrorLine error={joinError} />
             <TermsLine />
           </>
         ) : (
@@ -560,24 +589,14 @@ function InviteHeading({
   );
   switch (joinInvite.case) {
     case "already-member": {
-      // Your own room in the card's house: when you moved in, and your floor.
-      const viewer = joinInvite.house.viewer;
-      const mine =
-        viewer && "memberId" in viewer
-          ? joinInvite.house.residents.find(
-              (room) => room.id === viewer.memberId,
-            )
-          : undefined;
-      const floor = joinInvite.house.classes.find(
-        (klass) => klass.id === mine?.classId,
-      );
+      const { mine } = joinInvite;
       return (
         <JoinHeading
           eyebrow={eyebrow}
           title={JOIN_WORDS.memberTitle(firstName)}
           line={
             mine
-              ? JOIN_WORDS.memberLine(mine.joinedAt, floor?.name ?? null)
+              ? JOIN_WORDS.memberLine(mine.joinedAt, mine.className)
               : invite.chapter_name
           }
         />
@@ -635,7 +654,6 @@ function DeadPanel({
   signedIn,
   asked,
   asking,
-  askError,
   askOpen,
   onAskOpen,
   onAsk,
@@ -649,7 +667,6 @@ function DeadPanel({
   signedIn: boolean;
   asked: boolean;
   asking: boolean;
-  askError: string | null;
   askOpen: boolean;
   onAskOpen: () => void;
   onAsk: () => void;
@@ -727,6 +744,7 @@ function DeadPanel({
     <>
       {line}
       <Button
+        track="invite-flow: ask"
         variant="main"
         className="fr:w-full"
         pending={asking}
@@ -734,29 +752,12 @@ function DeadPanel({
       >
         {copy.ask}
       </Button>
-      {askError ? (
-        <p
-          role="alert"
-          className="fr:m-0 fr:text-center fr:text-meta fr:text-bad"
-        >
-          {askError}
-        </p>
-      ) : (
-        <p className="fr:m-0 fr:text-center fr:text-caption fr:text-text-faint">
-          {askCopy.hint}
-        </p>
-      )}
+      <p className="fr:m-0 fr:text-center fr:text-caption fr:text-text-faint">
+        {askCopy.hint}
+      </p>
       {haveLink}
     </>
   );
-}
-
-function JoinErrorLine({ error }: { error: string | null }) {
-  return error ? (
-    <p role="alert" className="fr:m-0 fr:text-center fr:text-meta fr:text-bad">
-      {error}
-    </p>
-  ) : null;
 }
 
 /**
@@ -771,7 +772,7 @@ export function JoinHolding() {
     <JoinFrame
       label={JOIN_WORDS.noChapterEyebrow}
       heading={null}
-      house={(width) => <House state="outline" width={width} />}
+      house={(width) => <House state="empty" width={width} />}
       panel={
         <Skeleton
           label={LOADING_WORDS.label}

@@ -136,6 +136,26 @@ describe("planMobileRelease", () => {
     assert.match(plan.lines[0], /ios has other native inputs: apps\/mobile\/app\.json/);
   });
 
+  it("update publishes what auto would, and holds what auto would build", () => {
+    const plan = (over) => planMobileRelease({ mode: "update", runtime: "0.9.2", compare: same, hasGuard: true, ...over });
+    const android = entry("android", "0.9.2", "4", ANDROID_SHA);
+    const ios = entry("ios", "0.9.2", "9", IOS_SHA);
+    const all = plan({ registry: { builds: [android, ios] } });
+    assert.deepEqual([all.build, all.update, all.held], ["none", "all", undefined]);
+
+    const half = plan({ registry: { builds: [android] } });
+    assert.deepEqual([half.build, half.update, half.held], ["none", "android", "ios"]);
+    assert.match(half.warnings[0], /`ios`.*mobile_build: auto/);
+
+    const native = plan({
+      registry: { builds: [android, ios] },
+      compare: (builds) => builds.map((build) => ({ build, label: build.platform, changed: [APP_JSON] })),
+    });
+    assert.deepEqual([native.build, native.update, native.held], ["none", "none", "all"]);
+    assert.match(native.warnings[0], /Bump expo\.version/);
+    assert.equal(plan({ runtime: undefined, registry: { builds: [] } }).ok, false);
+  });
+
   it("auto refuses, rather than guess, when a build can't be compared or there is no version", () => {
     const reg = { builds: [entry("android", "0.9.2", "4", ANDROID_SHA)] };
     const plan = planMobileRelease({
@@ -247,7 +267,7 @@ describe("planFromCheckout", () => {
       writeFileSync(summary, "");
       const status = planMain({ MOBILE_BUILD: "android", DEPLOY_SHA: SHA, GITHUB_OUTPUT: out, GITHUB_STEP_SUMMARY: summary }, { registryText: registry() });
       assert.equal(status, 0);
-      assert.equal(readFileSync(out, "utf8"), "build=android\nupdate=none\n");
+      assert.equal(readFileSync(out, "utf8"), "build=android\nupdate=none\nheld=none\n");
       const failed = planMain({ MOBILE_BUILD: "android", DEPLOY_SHA: SHA, GITHUB_OUTPUT: out, GITHUB_STEP_SUMMARY: summary }, { registryText: "{" });
       assert.equal(failed, 1);
       assert.match(readFileSync(summary, "utf8"), /No store build and no update/);
@@ -360,7 +380,7 @@ describe("_mobile-update.yml", () => {
     assert.match(checkout.body, /ref: \$\{\{ inputs\.sha \}\}/);
     assert.match(checkout.body, /persist-credentials: false/);
     const withToken = all.map((s, i) => [s, i]).filter(([s]) => /EXPO_TOKEN: \$\{\{ secrets\.EXPO_TOKEN \}\}/.test(s.body));
-    assert.deepEqual(withToken.map(([s]) => s.name), ["Publish through the guard"]);
+    assert.deepEqual(withToken.map(([s]) => s.name), ["Publish through the guard", "Give the beta ring this update"]);
     const installs = all.map((s, i) => [s, i]).filter(([s]) => s.body.split("\n").some(runsInstall) || /scripts\/eas\.mjs --version/.test(s.body));
     assert.equal(installs.length, 2);
     for (const [, i] of installs) assert.ok(i < withToken[0][1], "every install runs before the token appears");
@@ -378,5 +398,11 @@ describe("_mobile-update.yml", () => {
     assert.match(publish.body, /npm run eas -- update --channel production --platform "\$PLATFORM" --non-interactive/);
     assert.doesNotMatch(text(), /^\s+(?:run:\s*)?eas update\b/m, "a bare eas update skips the guard");
     assert.match(publish.body, /SENTRY_AUTH_TOKEN: \$\{\{ secrets\.SENTRY_AUTH_TOKEN \}\}/);
+  });
+
+  it("then copies that same update to the beta channel", () => {
+    const copy = steps().find((s) => s.name === "Give the beta ring this update");
+    assert.match(copy.body, /FROM: production\n\s+TO: beta\n\s+EXPECT: \$\{\{ inputs\.sha \}\}/);
+    assert.match(copy.body, /run: node scripts\/ci\/copy-app-update\.mjs/);
   });
 });

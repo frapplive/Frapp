@@ -31,6 +31,7 @@ export type ChapterDocumentAccessFacts = Pick<
   | 'drive_file_id'
   | 'drive_link_status'
   | 'meeting_id'
+  | 'event_id'
 >;
 
 export interface IChapterDocumentRepository {
@@ -87,6 +88,17 @@ export interface IChapterDocumentRepository {
     chapterId: string,
     driveFileId: string,
   ): Promise<ChapterDocument | null>;
+  /**
+   * The chapter's files in a folder whose title holds any of `words`, newest
+   * first (#8555); minutes are left out. A word is letters and digits only.
+   */
+  findByTitleWords(
+    chapterId: string,
+    words: readonly string[],
+    limit: number,
+  ): Promise<ChapterDocument[]>;
+  /** The folder of the last file `userId` added to one, minutes left out. */
+  findLastFolderOf(chapterId: string, userId: string): Promise<string | null>;
   /** The Drive file ids the chapter added by link (#5434). */
   findLinkedDriveFileIds(chapterId: string): Promise<Set<string>>;
   /**
@@ -162,8 +174,11 @@ export interface IChapterDocumentRepository {
     chapterId: string,
     meetingIds: readonly string[],
   ): Promise<MinutesRowLists[]>;
-  /** The chapter's rows that add readers past their lists (#7890). */
-  findWithAddedReaders(chapterId: string): Promise<ChapterDocument[]>;
+  /**
+   * The chapter's rows a member may open without passing their folder's list:
+   * those that add readers (#7890), and files uploaded to an event (#7974).
+   */
+  findOpenPastFolder(chapterId: string): Promise<ChapterDocument[]>;
   /** Sets one file's own who can see (`null`: the same as its folder). */
   setWhoCanSee(
     id: string,

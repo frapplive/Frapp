@@ -28,6 +28,19 @@ interface Row extends CatchUpMessageRow {
   chat_channels?: unknown;
 }
 
+interface RootRow extends Row {
+  is_deleted: boolean;
+}
+
+function isWrittenRow(row: RootRow): boolean {
+  return (
+    !row.is_deleted &&
+    row.kind !== undefined &&
+    (WRITTEN_KINDS as readonly string[]).includes(row.kind) &&
+    row.content !== ''
+  );
+}
+
 function toMessage(row: Row): CatchUpMessageRow {
   return {
     id: row.id,
@@ -48,7 +61,7 @@ function oldestFirst(rows: CatchUpMessageRow[]): CatchUpMessageRow[] {
   );
 }
 
-/** Catch me up's reads (#3946). See the interface for what each refuses. */
+/** The chat a model may be given (#3946). See the interface for what each refuses. */
 @Injectable()
 export class SupabaseChatCatchUpRepository implements IChatCatchUpRepository {
   constructor(
@@ -57,10 +70,11 @@ export class SupabaseChatCatchUpRepository implements IChatCatchUpRepository {
   ) {}
 
   /** A channel's written, undeleted messages, in a chapter channel only. */
-  private written(chapterId: string, channelId: string) {
-    return this.supabase
-      .from('chat_messages')
-      .select(COLUMNS, { count: 'exact' })
+  private written(chapterId: string, channelId: string, count = true) {
+    const base = count
+      ? this.supabase.from('chat_messages').select(COLUMNS, { count: 'exact' })
+      : this.supabase.from('chat_messages').select(COLUMNS);
+    return base
       .eq('channel_id', channelId)
       .eq('chat_channels.chapter_id', chapterId)
       .in('chat_channels.type', CHAPTER_CHANNEL_TYPES)
@@ -86,50 +100,6 @@ export class SupabaseChatCatchUpRepository implements IChatCatchUpRepository {
       for (const row of data ?? []) rush.add(row.id);
     }
     return rush;
-  }
-
-  async unreadStart(input: {
-    chapterId: string;
-    channelId: string;
-    userId: string;
-    count: number;
-    asOf: string;
-    blockedUserIds: readonly string[];
-  }): Promise<string | null> {
-    const others = [input.userId, ...input.blockedUserIds];
-    const { data, error } = await this.supabase
-      .from('chat_messages')
-      .select(
-        'created_at, chat_channels!chat_messages_channel_id_fkey!inner(chapter_id, type, is_audit_log)',
-      )
-      .eq('channel_id', input.channelId)
-      .eq('chat_channels.chapter_id', input.chapterId)
-      .in('chat_channels.type', CHAPTER_CHANNEL_TYPES)
-      .eq('chat_channels.is_audit_log', false)
-      .is('thread_root_id', null)
-      .eq('is_deleted', false)
-      .neq('kind', 'imported')
-      .or(`sender_id.is.null,sender_id.not.in.(${others.join(',')})`)
-      .lte('created_at', input.asOf)
-      .order('created_at', { ascending: false })
-      .range(input.count - 1, input.count - 1);
-    if (error) throw new SupabaseQueryError(error);
-    return data?.[0]?.created_at ?? null;
-  }
-
-  readChannelSince(input: {
-    chapterId: string;
-    channelId: string;
-    since: string;
-    limit: number;
-  }): Promise<CatchUpStretch> {
-    return this.readChannelWindow({
-      chapterId: input.chapterId,
-      channelId: input.channelId,
-      from: input.since,
-      limit: input.limit,
-      keep: 'newest',
-    });
   }
 
   async readChannelWindow(input: {
@@ -165,6 +135,206 @@ export class SupabaseChatCatchUpRepository implements IChatCatchUpRepository {
       // The count is of the whole stretch; what was withheld here comes off.
       total: (count ?? fetched.length) - (fetched.length - rows.length),
     };
+  }
+
+  async readConversationFrom(input: {
+    chapterId: string;
+    channelId: string;
+    anchorId?: string | null;
+    anchorAt?: string | null;
+    before?: string;
+    limit: number;
+  }): Promise<CatchUpStretch> {
+    if (input.limit <= 0) return { messages: [], total: 0 };
+
+    // 1. Locate the anchor; use it only when it sits in this channel.
+    const located = input.anchorId
+      ? await this.locateMessages({
+          chapterId: input.chapterId,
+          messageIds: [input.anchorId],
+        })
+      : null;
+    const candidate = input.anchorId
+      ? (located?.get(input.anchorId) ?? null)
+      : null;
+    const place =
+      candidate && candidate.channel_id === input.channelId ? candidate : null;
+
+    let startAt: string | null;
+    if (place && place.thread_root_id !== null) {
+      const rootPos = await this.supabase
+        .from('chat_messages')
+        .select(
+          'id, created_at, chat_channels!chat_messages_channel_id_fkey!inner(chapter_id, type, is_audit_log)',
+        )
+        .eq('channel_id', input.channelId)
+        .eq('chat_channels.chapter_id', input.chapterId)
+        .in('chat_channels.type', CHAPTER_CHANNEL_TYPES)
+        .eq('chat_channels.is_audit_log', false)
+        .eq('id', place.thread_root_id)
+        .is('thread_root_id', null)
+        .maybeSingle();
+      if (rootPos.error) throw new SupabaseQueryError(rootPos.error);
+      const rootData = rootPos.data as { created_at: string } | null;
+      startAt = rootData?.created_at ?? input.anchorAt ?? place.created_at;
+    } else if (place) {
+      startAt = place.created_at;
+    } else {
+      startAt = input.anchorAt ?? null;
+    }
+    if (!startAt) return { messages: [], total: 0 };
+
+    // 2. Read timeline roots from `startAt`, oldest first, including cards and
+    // deleted rows so their threads can still be read.
+    let rootQuery = this.supabase
+      .from('chat_messages')
+      .select(`${COLUMNS}, is_deleted`)
+      .eq('channel_id', input.channelId)
+      .eq('chat_channels.chapter_id', input.chapterId)
+      .in('chat_channels.type', CHAPTER_CHANNEL_TYPES)
+      .eq('chat_channels.is_audit_log', false)
+      .is('thread_root_id', null)
+      .gte('created_at', startAt);
+    if (input.before !== undefined) {
+      rootQuery = rootQuery.lt('created_at', input.before);
+    }
+    const { data: rootData, error: rootError } = await rootQuery
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .limit(input.limit);
+    if (rootError) throw new SupabaseQueryError(rootError);
+    const fetchedRoots = (rootData ?? []) as RootRow[];
+
+    // 3. Drop recruitment candidate card roots in memory (kind is already selected).
+    const sortedRoots = fetchedRoots
+      .filter((row) => row.kind !== 'rush')
+      .sort(
+        (a, b) =>
+          Date.parse(a.created_at) - Date.parse(b.created_at) ||
+          a.id.localeCompare(b.id),
+      );
+
+    // 4. Read the anchor's own thread first in its own bounded query so rows
+    // ordered before the anchor (or replies on later roots) never spend the cap.
+    const assembled: CatchUpMessageRow[] = [];
+    let laterRoots: RootRow[];
+
+    if (place && input.anchorId && place.thread_root_id !== null) {
+      const anchorRootId = place.thread_root_id;
+      const anchorRootIdx = sortedRoots.findIndex(
+        (row) => row.id === anchorRootId,
+      );
+      laterRoots =
+        anchorRootIdx >= 0 ? sortedRoots.slice(anchorRootIdx + 1) : sortedRoots;
+
+      let anchorReplyQuery = this.written(
+        input.chapterId,
+        input.channelId,
+        false,
+      )
+        .eq('thread_root_id', anchorRootId)
+        .gte('created_at', place.created_at);
+      if (input.before !== undefined) {
+        anchorReplyQuery = anchorReplyQuery.lt('created_at', input.before);
+      }
+      const { data: anchorReplyData, error: anchorReplyError } =
+        await anchorReplyQuery
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .limit(input.limit);
+      if (anchorReplyError) throw new SupabaseQueryError(anchorReplyError);
+      const anchorTime = Date.parse(place.created_at);
+      const anchorId = input.anchorId;
+      assembled.push(
+        ...oldestFirst(
+          ((anchorReplyData ?? []) as Row[]).map(toMessage).filter((msg) => {
+            const msgTime = Date.parse(msg.created_at);
+            return (
+              msgTime > anchorTime ||
+              (msgTime === anchorTime && msg.id.localeCompare(anchorId) >= 0)
+            );
+          }),
+        ),
+      );
+    } else {
+      const anchorIdx =
+        place && input.anchorId
+          ? sortedRoots.findIndex((row) => row.id === input.anchorId)
+          : -1;
+      const activeRoots =
+        anchorIdx > 0 ? sortedRoots.slice(anchorIdx) : sortedRoots;
+      if (activeRoots.length === 0) return { messages: [], total: 0 };
+      const [firstRoot, ...restRoots] = activeRoots;
+      laterRoots = restRoots;
+
+      if (isWrittenRow(firstRoot)) {
+        assembled.push(toMessage(firstRoot));
+      }
+      const firstRemaining = input.limit - assembled.length;
+      if (firstRemaining > 0) {
+        let firstReplyQuery = this.written(
+          input.chapterId,
+          input.channelId,
+          false,
+        ).eq('thread_root_id', firstRoot.id);
+        if (input.before !== undefined) {
+          firstReplyQuery = firstReplyQuery.lt('created_at', input.before);
+        }
+        const { data: firstReplyData, error: firstReplyError } =
+          await firstReplyQuery
+            .order('created_at', { ascending: true })
+            .order('id', { ascending: true })
+            .limit(firstRemaining);
+        if (firstReplyError) throw new SupabaseQueryError(firstReplyError);
+        assembled.push(
+          ...oldestFirst(((firstReplyData ?? []) as Row[]).map(toMessage)),
+        );
+      }
+    }
+
+    // 5. Fill any remaining budget with later roots and their replies in
+    // conversation order.
+    const remaining = input.limit - assembled.length;
+    if (remaining > 0 && laterRoots.length > 0) {
+      const laterReplies: Row[] = [];
+      for (const chunk of chunkIds(laterRoots.map((row) => row.id))) {
+        const left = remaining - laterReplies.length;
+        if (left <= 0) break;
+        let replyQuery = this.written(
+          input.chapterId,
+          input.channelId,
+          false,
+        ).in('thread_root_id', chunk);
+        if (input.before !== undefined) {
+          replyQuery = replyQuery.lt('created_at', input.before);
+        }
+        const { data: replyData, error: replyError } = await replyQuery
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .limit(left);
+        if (replyError) throw new SupabaseQueryError(replyError);
+        laterReplies.push(...((replyData ?? []) as Row[]));
+      }
+      const repliesByRoot = new Map<string, CatchUpMessageRow[]>();
+      for (const reply of laterReplies) {
+        if (!reply.thread_root_id) continue;
+        const list = repliesByRoot.get(reply.thread_root_id) ?? [];
+        list.push(toMessage(reply));
+        repliesByRoot.set(reply.thread_root_id, list);
+      }
+      for (const root of laterRoots) {
+        if (isWrittenRow(root)) {
+          assembled.push(toMessage(root));
+        }
+        const threadReplies = repliesByRoot.get(root.id);
+        if (threadReplies) {
+          assembled.push(...oldestFirst(threadReplies));
+        }
+      }
+    }
+
+    const messages = assembled.slice(0, input.limit);
+    return { messages, total: assembled.length };
   }
 
   async locateMessage(input: {
@@ -248,14 +418,11 @@ export class SupabaseChatCatchUpRepository implements IChatCatchUpRepository {
       .maybeSingle();
     if (root.error) throw new SupabaseQueryError(root.error);
     if (!root.data) return null;
-    const first = root.data as Row & { kind: string; is_deleted: boolean };
+    const first = root.data as RootRow;
     // A thread under a recruitment candidate's card is never summarized.
     if (first.kind === 'rush') return null;
     // Read only when it is conversation, by the rule `written` applies.
-    const firstRead =
-      !first.is_deleted &&
-      (WRITTEN_KINDS as readonly string[]).includes(first.kind) &&
-      first.content !== '';
+    const firstRead = isWrittenRow(first);
 
     const replies = await this.written(input.chapterId, input.channelId)
       .eq('thread_root_id', input.rootId)

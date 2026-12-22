@@ -29,7 +29,9 @@ import {
   SkeletonLine,
   SkeletonRow,
 } from "../ui/states";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
+
+const tell = tellAs("take-attendance: line");
 
 type Ready = Extract<TakeAttendancePage, { status: "ready" }>;
 
@@ -46,7 +48,7 @@ type Ready = Extract<TakeAttendancePage, { status: "ready" }>;
  * phone reads too.
  */
 export function AttendanceMarking({ eventId }: { eventId: string }) {
-  const page = useTakeAttendancePage(eventId, (line) => toast({ line }));
+  const page = useTakeAttendancePage(eventId, tell);
   return (
     <div className="fr:flex fr:flex-col fr:gap-4">
       <TakeAttendanceBody page={page} />
@@ -130,6 +132,7 @@ function RollCall({ page }: { page: Ready }) {
                 />
                 {markAll ? (
                   <LinkButton
+                    track="take-attendance: mark all"
                     onClick={page.markAllHere}
                     disabled={page.markingAll}
                   >
@@ -223,15 +226,14 @@ function MarkRow({
       }
       meta={
         person.line ? (
-          <span
-            className={cn(person.line.tone === "warn" && "fr:text-warn")}
-          >
+          <span className={cn(person.line.tone === "warn" && "fr:text-warn")}>
             {person.line.text}
           </span>
         ) : undefined
       }
       trailing={
         <Choice<TakeAttendanceMark>
+          track="take-attendance: mark of"
           label={TAKE_ATTENDANCE_WORDS.markOf(person.fullName)}
           options={options}
           value={person.mark}

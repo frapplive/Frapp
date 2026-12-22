@@ -36,12 +36,14 @@ const KIND_HEADINGS: Record<string, string> = {
   tier: "Tiers",
   role: "Roles",
   group: "Pledge classes",
+  user: "People",
 };
 
 const KIND_WORDS: Record<string, string> = {
   tier: "tier",
   role: "role",
   group: "pledge class",
+  user: "person",
 };
 
 /**
@@ -80,7 +82,7 @@ export function channelAccessIncompleteLine(
   );
 }
 
-const KIND_ORDER = ["tier", "role", "group"];
+const KIND_ORDER = ["tier", "role", "group", "user"];
 
 /**
  * A kind's heading in a picker. A kind this build doesn't know (a newer
@@ -146,6 +148,11 @@ export function channelAccessReach(
   const byEntry = new Map(options.map((option) => [option.entry, option]));
   const users = new Set<string>();
   for (const entry of list) {
+    if (entry.startsWith("user:")) {
+      const userId = entry.slice("user:".length);
+      if (userId) users.add(userId);
+      continue;
+    }
     for (const userId of byEntry.get(entry)?.user_ids ?? []) users.add(userId);
   }
   return users.size;

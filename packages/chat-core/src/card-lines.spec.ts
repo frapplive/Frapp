@@ -292,6 +292,30 @@ describe("readDrawnCard", () => {
   });
 });
 
+describe("the day's sign-ups (#5985)", () => {
+  const DAY = {
+    day: "2026-12-21",
+    starts_at: "2026-12-21T05:00:00.000Z",
+    ends_at: "2026-12-22T05:00:00.000Z",
+    newest_at: "2026-12-21T18:00:00.000Z",
+  };
+  const row = (payload: unknown) =>
+    ({
+      kind: "rush_signups",
+      payload,
+      is_deleted: false,
+      content: "Sign-ups on Monday, December 21",
+    }) as unknown as ChatMessage;
+
+  it("reads the day, and keeps one that doesn't read to its line", () => {
+    expect(readDrawnCard(row(DAY))).toEqual({
+      kind: "rush_signups",
+      payload: DAY,
+    });
+    expect(readDrawnCard(row({ ...DAY, ends_at: null }))).toBeNull();
+  });
+});
+
 describe("the minutes card (#7285)", () => {
   const MINUTES = {
     meeting_id: "m1",

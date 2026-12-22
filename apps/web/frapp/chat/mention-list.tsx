@@ -27,6 +27,7 @@ import {
   draftWithTaskPick,
   mentionPickerRows,
   mentionPicksIn,
+  pickedMentionSpans,
   mentionRoleHint,
   NO_DRAFT_PICKS,
   peopleCountLabel,
@@ -48,9 +49,8 @@ import {
 } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
-import { MENU_ITEM_CLASS, MENU_SEPARATOR_CLASS } from "../ui/menu";
-import { FLOAT_ENTER_CLASS, FLOAT_SURFACE_CLASS } from "../ui/popover";
 import { S } from "../ui/symbol";
+import { FloatList } from "./float-list";
 
 /**
  * The `@` list (R6Composer, "Mentioning a person or a role"; #6450 step 3d):
@@ -194,7 +194,13 @@ export function useMentionList({
    * shown as their labels (`recordTokensAsLabels`), so an unchanged mention
    * saves as the same token. Taken once each time it changes.
    */
-  seed?: { scope: string; tasks: RecordMentionPick[] } | null;
+  seed?: {
+    scope: string;
+    tasks: RecordMentionPick[];
+    /** The people and roles its words already reach (`editMentionPicks`, #8371). */
+    people?: readonly MentionPick[];
+    roles?: readonly MentionRolePick[];
+  } | null;
   /**
    * The new message's picks, where its words are kept beyond this composer
    * (a channel's draft, a thread's): whatever keeps the words keeps the picks
@@ -243,6 +249,11 @@ export function useMentionList({
     setSeedWas(seed);
     if (seed) {
       setTaskPicks((held) => ({ ...held, [seed.scope]: seed.tasks }));
+      setPicks((held) => ({ ...held, [seed.scope]: [...(seed.people ?? [])] }));
+      setRolePicks((held) => ({
+        ...held,
+        [seed.scope]: [...(seed.roles ?? [])],
+      }));
     }
   }
   // Where the cursor goes once a pick's text has reached the field.
@@ -260,7 +271,10 @@ export function useMentionList({
   const typing = focused && typedText === text;
   const active =
     typing && mentions
-      ? activeMentionQuery(text, at, mentions.spacedNames)
+      ? activeMentionQuery(text, at, mentions.spacedNames, [
+          ...scopePeople.map((pick) => pick.label),
+          ...scopeRoles.map((pick) => pick.label),
+        ])
       : null;
   // A `+` list only while no `@` one is open, so the two never both open.
   const taskActive =
@@ -387,6 +401,12 @@ export function useMentionList({
     pick,
     /** The picks `content` still writes, for its send (`mentionPicksIn`). */
     picksFor: (content: string) => mentionPicksIn(content, scopePeople),
+    /**
+     * Where `content` writes its picks whole, for the field to draw them as
+     * chips (`FieldChips`), read as the phone's field reads them (#8370).
+     */
+    chipsIn: (content: string) =>
+      pickedMentionSpans(content, scopePeople, scopeRoles),
     /** The role picks `content` still writes, for its send (`rolePicksIn`). */
     rolePicksFor: (content: string) => rolePicksIn(content, scopeRoles),
     /**
@@ -502,47 +522,28 @@ export function MentionList({
     (kind) => on[`${kind}s`],
   );
   return (
-    <ul
+    <FloatList
       id={id}
-      role="listbox"
-      aria-label={
+      label={
         rows[0] && isRecordRow(rows[0])
           ? COMPOSER_WORDS.linkList(linkKinds)
           : COMPOSER_WORDS.mentionList
       }
-      className={cn(
-        FLOAT_SURFACE_CLASS,
-        FLOAT_ENTER_CLASS,
-        "fr:z-float fr:absolute fr:inset-x-0 fr:m-0 fr:list-none fr:p-1.5",
-        below ? "fr:top-full fr:mt-2" : "fr:bottom-full fr:mb-2",
-      )}
-    >
-      {rows.map((row, index) => {
+      rows={rows}
+      current={current}
+      rowId={(row) => mentionOptionId(id, row)}
+      onPick={onPick}
+      // The line between the people and the roles (R6Composer).
+      divideBefore={(row, index) => {
         const after = rows[index - 1];
-        // The line between the people and the roles (R6Composer).
-        const divide =
-          row.kind === "role" && after !== undefined && after.kind !== "role";
         return (
-          <li key={rowKey(row)} role="none">
-            {divide ? (
-              <div aria-hidden="true" className={MENU_SEPARATOR_CLASS} />
-            ) : null}
-            <div
-              id={mentionOptionId(id, row)}
-              role="option"
-              aria-selected={index === current}
-              data-highlighted={index === current ? "" : undefined}
-              // A press picks without taking the focus from the field.
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => onPick(row)}
-              className={cn(MENU_ITEM_CLASS, "fr:text-text")}
-            >
-              <MentionRowBody row={row} mentions={mentions} />
-            </div>
-          </li>
+          row.kind === "role" && after !== undefined && after.kind !== "role"
         );
-      })}
-    </ul>
+      }}
+      below={below}
+    >
+      {(row) => <MentionRowBody row={row} mentions={mentions} />}
+    </FloatList>
   );
 }
 

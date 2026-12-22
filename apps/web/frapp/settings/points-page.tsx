@@ -33,7 +33,7 @@ import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import {
   FeaturePage,
   type FeatureTabParts,
@@ -62,7 +62,7 @@ import { SavedNumberRow } from "./saved-field";
  * rate and the proof switch. A tab's goal opens inside the window
  * (`?view=goal-points`), with everyone's goal and any role's own.
  *
- * Every number saves on its own when its field is left (rulebook § 9), and
+ * Every number saves on its own when its field is left, and
  * points are named in the chapter's own word (#6531). The model is
  * `@repo/hooks/points-hours-settings`; the phone's page is
  * `apps/mobile/frapp/settings/points-screen.tsx`.
@@ -319,7 +319,11 @@ function ServiceRulesGroup() {
                 onCheckedChange={(next) =>
                   // The switch is the confirmation; only a failure is said.
                   void rules.saveProof(next).then((landed) => {
-                    if (landed !== true) toast({ line: landed });
+                    if (landed !== true)
+                      errorToast({
+                        line: landed,
+                        track: "points-page: landed",
+                      });
                   })
                 }
               />

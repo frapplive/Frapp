@@ -42,7 +42,7 @@ import { S } from "../ui/symbol";
 import { ActionItemWhoChip } from "./action-item-who";
 import { NewEventPane } from "./event-form";
 import { SectionHeader } from "../ui/section-header";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 
 const COPY = AI_SUGGESTION_COPY;
 const KIND = SUGGESTION_KIND_COPY;
@@ -54,12 +54,16 @@ function say(
 ) {
   if (!outcome) return;
   if (!outcome.ok) {
-    toast({ line: `${outcome.line}. ${outcome.detail}` });
+    errorToast({
+      line: `${outcome.line}. ${outcome.detail}`,
+      track: "suggested-task-card: outcome line",
+    });
     return;
   }
   const target = outcome.open;
   toast({
     line: outcome.line,
+    track: "suggested-task-card: outcome line",
     ...(target && open
       ? { action: { label: KIND.open, onAction: () => open(target) } }
       : {}),
@@ -265,6 +269,7 @@ function Words({ card }: { card: Card }) {
 function KindSwitch({ card }: { card: Card }) {
   const choice = (
     <Choice<SuggestionKind>
+      track="suggested-task-card: switch label"
       label={KIND.switchLabel(card.title)}
       size="small"
       value={card.kind}
@@ -511,6 +516,7 @@ function CardMenu({
                 line: outcome.detail
                   ? `${outcome.line}. ${outcome.detail}`
                   : outcome.line,
+                track: "suggested-task-card: outcome line",
                 action: {
                   label: COPY.undo,
                   onAction: async () => say(await outcome.undo()),

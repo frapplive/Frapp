@@ -14,6 +14,7 @@ import {
 } from "@repo/validation";
 import { errorCopy } from "./error-copy";
 import { useNameGroupConversation } from "./use-chat";
+import { useFieldFailure } from "./use-failure-line";
 
 /** The API's limit, after trimming (`NameGroupConversationDto`). */
 export const GROUP_CONVERSATION_NAME_MAX = 100;
@@ -83,7 +84,8 @@ export function nameGroupConversationFailure(
 /**
  * The rename form's state, for web's dialog and the phone's alike, so a tap
  * answers the same on both: the draft, opened by {@link groupNameDraft};
- * Save's check; a refusal in words, cleared as soon as the draft changes;
+ * Save's check; a refusal in words, and a failure to try again, both cleared
+ * as soon as the draft changes;
  * and which press is in flight, so only that button dims. `onDone` runs
  * when the server took the name (the dialog closes); the caches are already
  * written by then (`useNameGroupConversation`).
@@ -100,13 +102,16 @@ export function useNameConversationForm({
 }) {
   const rename = useNameGroupConversation();
   const [draft, setDraftNow] = useState(() => groupNameDraft(name));
-  const [refusal, setRefusal] = useState<string | null>(null);
+  const refused = useFieldFailure();
+  // What the last press sent, for Try again.
+  const [tried, setTried] = useState<string | null>(null);
   const [sending, setSending] = useState<"save" | "remove" | null>(null);
   const check = groupNameCheck(draft, name);
 
   const send = (next: string | null) => {
     if (rename.isPending || sending !== null) return;
-    setRefusal(null);
+    refused.clear();
+    setTried(next);
     setSending(next === null ? "remove" : "save");
     rename.mutate(
       { id: channelId, name: next },
@@ -114,7 +119,11 @@ export function useNameConversationForm({
         onSuccess: onDone,
         onError: (error) => {
           setSending(null);
-          setRefusal(nameGroupConversationFailure(error, next));
+          refused.say(
+            error,
+            nameGroupConversationFailure(error, next),
+            CONVERSATION_MENU_WORDS.nameFailed,
+          );
         },
       },
     );
@@ -124,12 +133,15 @@ export function useNameConversationForm({
     draft,
     setDraft: (next: string) => {
       setDraftNow(next);
-      setRefusal(null);
+      refused.clear();
     },
     /** Why Save is greyed, or `null` when it may send. */
     unmet: check.unmet,
     /** The line under the field: what is wrong with the draft, or the refusal. */
-    problem: check.problem ?? refusal,
+    problem: check.problem ?? refused.error,
+    /** What trying again can fix, for the error toast, and the try itself. */
+    failure: refused.failure,
+    retry: () => send(tried),
     sending,
     /** "Remove name" is offered: the group has a name of its own. */
     canRemove: groupHasOwnName(name),

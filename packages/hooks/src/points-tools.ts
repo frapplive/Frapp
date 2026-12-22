@@ -37,7 +37,7 @@ import {
   type ZonePoint,
 } from "@repo/validation";
 import { CHAPTER_CHANNELS_WORDS } from "./chapter-channels";
-import { errorCopy } from "./error-copy";
+import { failureLine } from "./error-copy";
 import {
   readKeptDraft,
   useKeptDraftKeys,
@@ -67,6 +67,7 @@ import {
 } from "./use-study";
 import { usePointWords } from "./use-point-words";
 import { useMyPermissions, useViewerUserId } from "./use-user";
+import type { Tell } from "./use-failure-line";
 
 /**
  * The three tools of Settings › Chapter › Points and hours (3F9, #7451):
@@ -512,7 +513,7 @@ export function useAdjustPointsForm({
   tell,
   member = "",
 }: {
-  tell: (line: string) => void;
+  tell: Tell;
   /** The member it opens on: from their own page (3D7, #7439). */
   member?: string;
 }) {
@@ -567,7 +568,7 @@ export function useAdjustPointsForm({
         tell(ADJUST_WORDS.done(amount, words));
         return true;
       } catch (error) {
-        tell(errorCopy(error, ADJUST_WORDS.failed(words)));
+        tell(failureLine(error, ADJUST_WORDS.failed(words)), "failed");
         return false;
       }
     },
@@ -592,7 +593,7 @@ export const SERVICE_HISTORY_WORDS = {
   noneMatch: "No entries match these filters.",
   clearFilters: "Clear filters",
   viewProof: "View proof",
-  proofFailed: "The proof didn't open. Try again in a moment.",
+  proofFailed: "The proof didn't open.",
   reviewerNote: (note: string) => `Reviewer note: ${note}`,
   cantView: "Your role can't see the chapter's service hours.",
 } as const;
@@ -701,7 +702,7 @@ export function proofUrlOf(data: unknown): string | null {
  */
 function useProofOpener(
   openUrl: (url: string) => void | Promise<unknown>,
-  tell: (line: string) => void,
+  tell: Tell,
 ) {
   const proof = useGetServiceProofUrl();
   return {
@@ -711,8 +712,8 @@ function useProofOpener(
         const url = proofUrlOf(await proof.mutateAsync(entryId));
         if (!url) throw new Error("No proof link");
         await openUrl(url);
-      } catch {
-        tell(SERVICE_HISTORY_WORDS.proofFailed);
+      } catch (error) {
+        tell(failureLine(error, SERVICE_HISTORY_WORDS.proofFailed), "failed");
       }
     },
   };
@@ -729,7 +730,7 @@ export function useServiceHistory({
   tell,
 }: {
   openUrl: (url: string) => void | Promise<unknown>;
-  tell: (line: string) => void;
+  tell: Tell;
 }) {
   const words = usePointWords();
   const canView = canViewServiceHistory(useMyPermissions().data?.permissions);
@@ -873,7 +874,7 @@ export function useServiceReviewQueue({
   tell,
 }: {
   openUrl: (url: string) => void | Promise<unknown>;
-  tell: (line: string) => void;
+  tell: Tell;
 }) {
   const canReview = canViewServiceHistory(useMyPermissions().data?.permissions);
   const viewerId = useViewerUserId();
@@ -910,7 +911,7 @@ export function useServiceReviewQueue({
         tell(SERVICE_REVIEW_WORDS.approved);
         return true;
       } catch (error) {
-        tell(`${SERVICE_REVIEW_WORDS.approveFailed} ${errorCopy(error)}`);
+        tell(failureLine(error, SERVICE_REVIEW_WORDS.approveFailed), "failed");
         return false;
       }
     },
@@ -990,7 +991,7 @@ export const STUDY_ZONES_WORDS = {
   unchanged: "No changes",
   saveFailed: "Couldn't save the zone.",
   switchFailed: (name: string, on: boolean) =>
-    `Couldn't turn ${name} ${on ? "on" : "off"}. Try again in a moment.`,
+    `Couldn't turn ${name} ${on ? "on" : "off"}.`,
   deleteFailed: "Couldn't delete the zone.",
   /**
    * The lock's word for a role that can see the zones but not change them
@@ -1356,7 +1357,7 @@ export function studyZoneOutlineAddress(zoneId: string | null): string {
 }
 
 /** The zones, who can change them, and the switch and delete on each. */
-export function useStudyZones({ tell }: { tell: (line: string) => void }) {
+export function useStudyZones({ tell }: { tell: Tell }) {
   const words = usePointWords();
   const permissions = useMyPermissions().data?.permissions;
   const canManage = canManageStudyZones(permissions);
@@ -1380,8 +1381,11 @@ export function useStudyZones({ tell }: { tell: (line: string) => void }) {
       setFlipped((current) => ({ ...current, [zone.id]: active }));
       try {
         await update.mutateAsync({ id: zone.id, body: { is_active: active } });
-      } catch {
-        tell(STUDY_ZONES_WORDS.switchFailed(zone.name, active));
+      } catch (error) {
+        tell(
+          failureLine(error, STUDY_ZONES_WORDS.switchFailed(zone.name, active)),
+          "failed",
+        );
       } finally {
         setFlipped((current) => {
           const next = { ...current };
@@ -1395,7 +1399,7 @@ export function useStudyZones({ tell }: { tell: (line: string) => void }) {
         await remove.mutateAsync(zone.id);
         return true;
       } catch (error) {
-        tell(errorCopy(error, STUDY_ZONES_WORDS.deleteFailed));
+        tell(failureLine(error, STUDY_ZONES_WORDS.deleteFailed), "failed");
         return false;
       }
     },
@@ -1408,7 +1412,7 @@ export function useStudyZoneForm({
   tell,
 }: {
   zone: StudyZoneModel;
-  tell: (line: string) => void;
+  tell: Tell;
 }) {
   const words = usePointWords();
   const update = useUpdateGeofence();
@@ -1435,7 +1439,7 @@ export function useStudyZoneForm({
         await update.mutateAsync({ id: zone.id, body: change.body });
         return true;
       } catch (error) {
-        tell(errorCopy(error, STUDY_ZONES_WORDS.saveFailed));
+        tell(failureLine(error, STUDY_ZONES_WORDS.saveFailed), "failed");
         return false;
       }
     },
@@ -1460,7 +1464,7 @@ export function useStudyZoneEditor({
   tell,
 }: {
   zone: StudyZoneModel | null;
-  tell: (line: string) => void;
+  tell: Tell;
 }) {
   const words = usePointWords();
   const create = useCreateGeofence();
@@ -1565,12 +1569,13 @@ export function useStudyZoneEditor({
       } catch (error) {
         kept.release();
         tell(
-          errorCopy(
+          failureLine(
             error,
             zone
               ? STUDY_ZONES_WORDS.saveFailed
               : STUDY_ZONES_WORDS.createFailed,
           ),
+          "failed",
         );
         return false;
       }

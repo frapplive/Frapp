@@ -8,7 +8,7 @@ import {
   useRemoveAvatar,
   useRequestAvatarUploadUrl,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { failureLine } from "@repo/hooks/error-copy";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import {
   acceptAttribute,
@@ -19,7 +19,7 @@ import {
 import { downscaleImage } from "@/lib/downscale-image";
 import { type MenuEntry } from "../ui/menu";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast, toast } from "../ui/toast";
 
 /**
  * Change photo (R15Profile's photo menu): upload, and remove when you have
@@ -40,7 +40,7 @@ export function usePhotoChange() {
   const upload = async (file: File) => {
     const inspected = inspectUploadFile("image", file);
     if (!inspected.ok) {
-      toast({
+      errorToast({
         line:
           inspected.reason === "size"
             ? `${WORDS.photoTooLarge}. Choose an image up to ${MAX_UPLOAD_LABEL}.`
@@ -68,7 +68,7 @@ export function usePhotoChange() {
       await confirm.mutateAsync(storagePath);
       toast({ line: WORDS.photoUpdated });
     } catch (error) {
-      toast({ line: `${WORDS.photoFailed}. ${errorCopy(error)}` });
+      errorToast({ line: failureLine(error, WORDS.photoFailed) });
     } finally {
       setBusy(false);
     }
@@ -87,7 +87,7 @@ export function usePhotoChange() {
     remove.mutate(undefined, {
       onSuccess: () => toast({ line: WORDS.photoRemoved }),
       onError: (error) =>
-        toast({ line: `${WORDS.photoFailed}. ${errorCopy(error)}` }),
+        errorToast({ line: failureLine(error, WORDS.photoFailed) }),
       onSettled: () => setBusy(false),
     });
   };

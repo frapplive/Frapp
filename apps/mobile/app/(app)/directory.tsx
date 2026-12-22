@@ -14,7 +14,7 @@ export default function NewFrappDirectory() {
   }>();
   return (
     <DirectoryScreen
-      opensOn={params.list === "invited" ? "invited" : "actives"}
+      opensOn={params.list === "invited" ? "invited" : undefined}
       inviteOnArrival={params[ONE_SHOT_ADDRESS_PARAMS.new] === "1"}
     />
   );

@@ -1,3 +1,4 @@
+import { codeWordName } from "@repo/observability";
 import {
   Children,
   createContext,
@@ -5,6 +6,7 @@ import {
   isValidElement,
   type ReactNode,
   useContext,
+  useRef,
   useState,
 } from "react";
 import {
@@ -24,14 +26,15 @@ import { useOwnInset } from "./edge";
 import { emojiText } from "./emoji";
 import { LitWords } from "./lit";
 import { type MenuEntry, useThingMenu } from "./menu";
-import { Symbol } from "./symbol";
+import { pressTag } from "./press-name";
+import { Symbol, type SymbolName } from "./symbol";
 
 /** Which group a row sits in: a bare one rounds its own fills. */
 const GroupLook = createContext<"pane" | "bare">("pane");
 
 /**
  * A group: rows on one edged surface, ruled apart by a line. A list is rows
- * in a group, never a card around every row (principle 16, P3.6). On the
+ * in a group, never a card around every row. On the
  * phone a group is the pane itself: it takes the pane's surface and corners
  * and sits inside the screen's inset (the boards' `.fone .grp`).
  *
@@ -74,6 +77,43 @@ export function Group({
   );
 }
 
+/**
+ * A short line under a group (or over a screen that can't change), on the
+ * group's own edge, as iOS Settings sets a section's footer: what a
+ * setting does, why it can't be changed, what failed. Until 2026-12-19
+ * each Settings page drew its own at 4 pt from the screen's edge, ten pt
+ * left of the group above it (Paul's recording).
+ */
+export function GroupNote({
+  children,
+  tone = "muted",
+  role = "meta",
+  alert = false,
+}: {
+  children: ReactNode;
+  /** `bad` for what failed, in red. */
+  tone?: "muted" | "bad";
+  /** `label` for a line that must be read before the group (a plan's banner). */
+  role?: "meta" | "label";
+  /** Said at once by a screen reader as it appears. */
+  alert?: boolean;
+}) {
+  const inset = useOwnInset(size.screenInset);
+  return (
+    <Text
+      accessibilityRole={alert ? "alert" : undefined}
+      style={[
+        styles.note,
+        role === "label" && styles.noteLabel,
+        tone === "bad" && styles.noteBad,
+        { paddingHorizontal: inset },
+      ]}
+    >
+      {children}
+    </Text>
+  );
+}
+
 export type RowSize = "large" | "base" | "compact";
 export type RowEmphasis = "normal" | "unread" | "read";
 
@@ -90,9 +130,18 @@ type RowProps = {
   meta?: string;
   /**
    * `bad` when the meta line says what went wrong (a number a settings row
-   * couldn't save, #7573): it takes the destructive tone.
+   * couldn't save, #7573): it takes the destructive tone. `warn` when it is
+   * one to notice in a long list: late ("Due yesterday", #8301), or the row's
+   * standing (a suspended chapter, #8570).
    */
-  metaTone?: "muted" | "bad";
+  metaTone?: "muted" | "warn" | "bad";
+  /**
+   * What the meta line opens with, in the ok green, a dot apart from the
+   * rest: "Until 8:30 PM" on an event that is on (#8304).
+   */
+  metaLive?: string;
+  /** The standing's symbol before the meta line, in its tone. */
+  metaSymbol?: SymbolName;
   /**
    * A role's own colour the meta line wears: a member's title in a
    * channel's members (Paul, 2026-12-17), as web's members pane paints it.
@@ -101,14 +150,15 @@ type RowProps = {
   /**
    * A planned second line under the meta, cut to one line: what a meeting's
    * minutes said (#5680), as web's `detail`. A line of its own, never a
-   * wrapped meta, so P5.1 holds. Most rows have none.
+   * wrapped meta, so a long name never breaks the row. Most rows have none.
    */
   detail?: string;
   /**
    * The title and the meta line may each take two lines: a settings row
    * whose title is a sentence ("Flag adjustments of this many points or
    * more") beside a number box at its end (#7573), on a phone too narrow
-   * for both on one line. Every other row keeps one line (P5.1).
+   * for both on one line; or a row of the sign-ups card in chat, whose
+   * referrer has to read whole (#5985). Every other row keeps one line.
    */
   wrap?: boolean;
   /**
@@ -132,9 +182,14 @@ type RowProps = {
    * start loading (Settings' lists, #7605).
    */
   onPressIn?: () => void;
+  /**
+   * Press and hold, for a row inside something that has its own: a card in
+   * chat, whose message's sheet a hold opens. A row with a `menu` opens that.
+   */
+  onHold?: () => void;
   /** This row's thing is the one that is open or picked. */
   current?: boolean;
-  /** The thing's menu: a long press opens it, the same rows as its More button (P7.4). */
+  /** The thing's menu: a long press opens it, the same rows as its More button. */
   menu?: readonly MenuEntry[];
   /**
    * `sheet` opens the menu as a sheet headed by this row, which stays in
@@ -151,6 +206,12 @@ type RowProps = {
   more?: boolean;
   /** What a screen reader hears, when the title and the meta line aren't it. */
   label?: string;
+  /**
+   * The name its presses are recorded under (#8313). A row's words are a
+   * member's name, a title or a message, so they never are: a row is named
+   * by this, or by its Settings entry, or it is recorded unnamed.
+   */
+  track?: string;
   /**
    * The row destroys something when opened (Delete account, Delete your
    * History): its title is red, and it sits last (the menu's rule).
@@ -174,14 +235,20 @@ type RowProps = {
 /** A screen-reader action on a row (`spokenActions`). */
 export type SpokenAction = { label: string; onSelect: () => void };
 
+const META_TINT = {
+  muted: color.textMuted,
+  warn: color.warn,
+  bad: color.bad,
+} as const;
+
 /** Spoken actions are named apart from the menu's, which go by place. */
 const SPOKEN_PREFIX = "spoken-";
 
 /**
  * The compact list row: a lead, a title, one meta line and a trailing
  * thing. A row only opens its thing; every other action lives on the
- * thing's own page (principle 1). The title and the meta line each stay on
- * one line and truncate: a long name never breaks the row (P5.1).
+ * thing's own page. The title and the meta line each stay on
+ * one line and truncate: a long name never breaks the row.
  */
 export function Row(props: RowProps) {
   return <RowView {...props} />;
@@ -197,6 +264,8 @@ function RowView({
   lit,
   meta,
   metaTone = "muted",
+  metaLive,
+  metaSymbol,
   metaTint = null,
   detail,
   wrap = false,
@@ -205,11 +274,13 @@ function RowView({
   emphasis = "normal",
   onOpen,
   onPressIn,
+  onHold,
   current = false,
   menu,
   menuAs = "menu",
   more = false,
   label,
+  track,
   spokenActions,
   danger = false,
   radio = false,
@@ -217,7 +288,29 @@ function RowView({
 }: RowProps & { radio?: boolean }) {
   const [pressed, setPressed] = useState(false);
   const bare = useContext(GroupLook) === "bare";
-  const named = label ?? [title, meta, detail].filter(Boolean).join(", ");
+  const named =
+    label ?? [title, metaLive, meta, detail].filter(Boolean).join(", ");
+  const recorded = track ?? setting;
+  const metaLine =
+    meta || metaLive ? (
+      <Text
+        numberOfLines={wrap ? 2 : 1}
+        style={[
+          styles.meta,
+          { color: metaTint ?? META_TINT[metaTone] },
+          metaSymbol && styles.standingWord,
+        ]}
+      >
+        {metaLive ? (
+          <>
+            <Text style={styles.metaLive}>{metaLive}</Text>
+            {meta ? ` · ${meta}` : null}
+          </>
+        ) : (
+          meta
+        )}
+      </Text>
+    ) : null;
   const words = (
     <>
       {lead ? <View style={styles.lead}>{lead}</View> : null}
@@ -240,18 +333,14 @@ function RowView({
             emojiText(title, "bodyLarge")
           )}
         </Text>
-        {meta ? (
-          <Text
-            numberOfLines={wrap ? 2 : 1}
-            style={[
-              styles.meta,
-              metaTone === "bad" && styles.metaBad,
-              metaTint !== null && { color: metaTint },
-            ]}
-          >
-            {meta}
-          </Text>
-        ) : null}
+        {metaSymbol && metaLine ? (
+          <View style={styles.standing}>
+            <Symbol name={metaSymbol} size="small" tint={META_TINT[metaTone]} />
+            {metaLine}
+          </View>
+        ) : (
+          metaLine
+        )}
         {detail ? (
           <Text numberOfLines={1} style={styles.meta}>
             {detail}
@@ -260,8 +349,10 @@ function RowView({
       </View>
     </>
   );
+  const box = useRef<View>(null);
   const thing = useThingMenu(menu, {
     label: named,
+    box,
     head:
       menuAs === "sheet" ? <View style={styles.head}>{words}</View> : undefined,
   });
@@ -271,6 +362,7 @@ function RowView({
       <IconButton
         symbol="more"
         label={moreLabel(title)}
+        track={recorded ? `${recorded}: more` : "Row more"}
         size="base"
         held={thing.isOpen}
         onPress={thing.open}
@@ -293,10 +385,12 @@ function RowView({
       onPressIn?.();
     },
     onPressOut: () => setPressed(false),
-    onLongPress: thing.onLongPress,
+    onLongPress: thing.onLongPress ?? onHold,
   };
   return (
     <View
+      ref={box}
+      collapsable={false}
       testID={setting ? settingTestId(setting) : undefined}
       style={[
         styles.row,
@@ -304,11 +398,12 @@ function RowView({
         step === "base" && styles.rowBase,
         step === "compact" && styles.rowCompact,
         current && styles.current,
-        pressed && pressable && !current && styles.pressed,
+        (pressed || thing.isOpen) && pressable && !current && styles.pressed,
       ]}
     >
       {pressable ? (
         <Pressable
+          {...pressTag(recorded)}
           accessibilityRole={radio ? "radio" : "button"}
           accessibilityLabel={named}
           accessibilityState={
@@ -343,7 +438,12 @@ function RowView({
         pressable ? (
           // The row's press reaches to its edge; a control inside takes its
           // own. Not one accessible element, so that control stays reachable.
-          <Pressable accessible={false} style={styles.trailing} {...press}>
+          <Pressable
+            {...pressTag(recorded)}
+            accessible={false}
+            style={styles.trailing}
+            {...press}
+          >
             <View style={styles.trailingLine}>{end}</View>
           </Pressable>
         ) : (
@@ -439,6 +539,9 @@ export function RadioRow({
   return (
     <RowView
       radio
+      // Named by its value only where that is a word written in code: some
+      // groups hold record ids, and a title may be a member's words.
+      track={codeWordName(value) ?? "Radio option"}
       lead={lead}
       title={title}
       meta={meta}
@@ -500,6 +603,9 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: color.line },
+  note: { ...text("meta"), color: color.textMuted, marginTop: space[1] },
+  noteLabel: text("label"),
+  noteBad: { color: color.bad },
   row: {
     flexDirection: "row",
     alignItems: "stretch",
@@ -528,7 +634,9 @@ const styles = StyleSheet.create({
   titleRead: { ...text("bodyLarge", "regular"), color: color.textMuted },
   titleDanger: { color: color.bad },
   meta: { ...text("meta"), color: color.textMuted },
-  metaBad: { color: color.bad },
+  metaLive: { color: color.ok },
+  standing: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
+  standingWord: { ...text("meta", "semibold"), flexShrink: 1 },
   // A control in a row is centred on the row, with the same gap on its
   // right as the row's words have on the left (#6706). The column centres
   // whatever it holds: a pill, a chip or a switch hugs with `alignSelf`,

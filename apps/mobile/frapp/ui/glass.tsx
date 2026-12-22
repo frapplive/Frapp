@@ -106,8 +106,8 @@ type GlassProps = {
 };
 
 /**
- * Glass, for chrome only: bars, headers' buttons, the tab bar (principle
- * 24). Anything that is read sits on a solid pane, and a menu, a sheet or a
+ * Glass, for chrome only: bars, headers' buttons, the tab bar.
+ * Anything that is read sits on a solid pane, and a menu, a sheet or a
  * dialog is solid too. This is the only component that draws with the glass
  * tokens.
  *

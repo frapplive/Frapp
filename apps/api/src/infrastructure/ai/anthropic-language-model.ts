@@ -7,6 +7,7 @@ import {
   type LanguageModelCitation,
   type LanguageModelErrorKind,
   type AgentLanguageModelRequest,
+  type LanguageModelMessage,
   type LanguageModelRequest,
   type LanguageModelResult,
   type LanguageModelSource,
@@ -38,8 +39,8 @@ export type AnthropicMessagesClient = Pick<Anthropic, 'messages'>;
  *
  * How an `agent` round is built:
  * - A tool's result goes back as `search_result` blocks, one per source, with
- *   citations on, so the answer cites what a tool read through the same
- *   mechanism a `cited` request uses. A citation of one names the block's
+ *   citations on, so the answer cites what a tool read. A citation of one
+ *   names the block's
  *   `source`, which is Frapp's source id. The smallest thing the provider
  *   cites there is a whole text block, so a source is sent as one block per
  *   line: a quote is then a line or a run of lines, and is word for word in
@@ -114,50 +115,26 @@ export class AnthropicLanguageModel implements ILanguageModel {
     if (request.kind === 'agent') return agentParams(request);
 
     const messages: Anthropic.MessageParam[] = request.messages.map(
-      (message) => ({ role: message.role, content: message.content }),
+      (message) => ({ role: message.role, content: contentOf(message) }),
     );
-
-    if (request.kind === 'cited' && request.sources.length > 0) {
-      // With no sources this is a plain prose call: an empty document message
-      // would be rejected by the API. Sources go in as documents with citations on, ahead of the
-      // conversation, so the model quotes them through the provider's own
-      // citation mechanism. `document_index` in a returned citation is the
-      // position in this array, which is how a quote is mapped back to
-      // Frapp's source id. The quotes are still checked by the gateway.
-      messages.unshift({
-        role: 'user',
-        content: request.sources.map(
-          (source): Anthropic.DocumentBlockParam => ({
-            type: 'document',
-            source: {
-              type: 'text',
-              media_type: 'text/plain',
-              data: source.text,
-            },
-            title: source.title,
-            citations: { enabled: true },
-          }),
-        ),
-      });
-    }
 
     return {
       model: request.model,
       max_tokens: request.maxOutputTokens,
-      ...(request.system === undefined ? {} : { system: request.system }),
+      ...(request.system === undefined
+        ? {}
+        : {
+            system: request.cache
+              ? [{ type: 'text', text: request.system, ...CACHED }]
+              : request.system,
+          }),
       messages,
       output_config: {
         ...(request.effort === undefined ? {} : { effort: request.effort }),
-        // Structured outputs and citations cannot be combined in one request,
-        // which the port's two kinds already keep apart.
-        ...(request.kind === 'structured'
-          ? {
-              format: {
-                type: 'json_schema',
-                schema: toProviderSchema(request.schema),
-              },
-            }
-          : {}),
+        format: {
+          type: 'json_schema',
+          schema: toProviderSchema(request.schema),
+        },
       },
     };
   }
@@ -195,20 +172,6 @@ export class AnthropicLanguageModel implements ILanguageModel {
             at: text.length,
           });
         }
-        continue;
-      }
-      if (request.kind !== 'cited') continue;
-      for (const citation of block.citations ?? []) {
-        if (!('document_index' in citation)) continue;
-        const source = request.sources[citation.document_index];
-        if (source) {
-          // `at`: the end of the span of prose this citation arrived on.
-          citations.push({
-            sourceId: source.id,
-            quote: citation.cited_text,
-            at: text.length,
-          });
-        }
       }
     }
 
@@ -225,10 +188,6 @@ export class AnthropicLanguageModel implements ILanguageModel {
         usage,
       };
     }
-    if (request.kind !== 'structured') {
-      return { outcome: 'completed', text, citations, truncated, usage };
-    }
-
     let object: unknown;
     try {
       object = JSON.parse(text);
@@ -255,6 +214,24 @@ function toAnthropicTools(
   }));
 }
 
+/** A message's photos as image blocks, ahead of its words (#8327). */
+function imageBlocks(
+  message: LanguageModelMessage,
+): Anthropic.ImageBlockParam[] {
+  return (message.images ?? []).map((image) => ({
+    type: 'image',
+    source: { type: 'base64', media_type: image.mediaType, data: image.data },
+  }));
+}
+
+/** A message's content: its words, after its photos when it has any. */
+function contentOf(
+  message: LanguageModelMessage,
+): Anthropic.MessageParam['content'] {
+  if (!message.images?.length) return message.content;
+  return [...imageBlocks(message), { type: 'text', text: message.content }];
+}
+
 /** One round of a tool loop, as the Messages API takes it. */
 function agentParams(
   request: AgentLanguageModelRequest,
@@ -263,7 +240,7 @@ function agentParams(
     (message, index): Anthropic.MessageParam => {
       const last = index === request.messages.length - 1;
       if (!last || message.role !== 'user' || request.context.length === 0) {
-        return { role: message.role, content: message.content };
+        return { role: message.role, content: contentOf(message) };
       }
       // What Frapp knows about this turn goes ahead of the question, as its
       // own blocks: read, and never something an answer can cite.
@@ -274,6 +251,7 @@ function agentParams(
             type: 'text',
             text: `${source.title}\n${source.text}`,
           })),
+          ...imageBlocks(message),
           { type: 'text', text: message.content },
         ],
       };
@@ -496,12 +474,13 @@ const KIND_BY_ERROR_TYPE: Partial<
 
 function toUsage(usage: Anthropic.Usage): LanguageModelUsage {
   const cached = usage.cache_read_input_tokens ?? 0;
+  const created = usage.cache_creation_input_tokens ?? 0;
   return {
     // The API reports uncached, cache-written and cache-read input apart.
-    inputTokens:
-      usage.input_tokens + (usage.cache_creation_input_tokens ?? 0) + cached,
+    inputTokens: usage.input_tokens + created + cached,
     outputTokens: usage.output_tokens,
     cachedInputTokens: cached,
+    cacheCreationInputTokens: created,
   };
 }
 

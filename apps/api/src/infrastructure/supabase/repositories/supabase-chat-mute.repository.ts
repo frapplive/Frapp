@@ -15,8 +15,8 @@ const UNIQUE_VIOLATION = '23505';
  * every channel.
  *
  * The table enables RLS with no policy and the API reaches it with the
- * service role: a mute's reason is the member's and the moderators' business,
- * served by the API to exactly them.
+ * service role: who is muted where is served by the API only to the member
+ * and to the moderators who can mute them.
  */
 @Injectable()
 export class SupabaseChatMuteRepository implements IChatMuteRepository {
@@ -58,14 +58,13 @@ export class SupabaseChatMuteRepository implements IChatMuteRepository {
   /**
    * An insert, which the partial unique indexes refuse when the mute is
    * already there; only one of two racing requests gets the row back as
-   * created. The other, or a repeat, then updates the reason and the officer,
+   * created. The other, or a repeat, then updates the officer,
    * and `created_at` keeps the first mute's time.
    */
   async upsert(input: {
     chapterId: string;
     channelId: string | null;
     memberId: string;
-    reason: string | null;
     mutedBy: string;
   }): Promise<{ mute: ChatMute; created: boolean }> {
     // Twice at most: an unmute that lands between a refused insert and the
@@ -86,14 +85,12 @@ export class SupabaseChatMuteRepository implements IChatMuteRepository {
     chapterId: string;
     channelId: string | null;
     memberId: string;
-    reason: string | null;
     mutedBy: string;
   }): Promise<ChatMute | null> {
     const payload: TablesInsert<'chat_mutes'> = {
       chapter_id: input.chapterId,
       channel_id: input.channelId,
       member_id: input.memberId,
-      reason: input.reason,
       muted_by: input.mutedBy,
     };
     const { data, error } = await this.supabase
@@ -111,12 +108,11 @@ export class SupabaseChatMuteRepository implements IChatMuteRepository {
     chapterId: string;
     channelId: string | null;
     memberId: string;
-    reason: string | null;
     mutedBy: string;
   }): Promise<ChatMute | null> {
     let update = this.supabase
       .from('chat_mutes')
-      .update({ reason: input.reason, muted_by: input.mutedBy })
+      .update({ muted_by: input.mutedBy })
       .eq('chapter_id', input.chapterId)
       .eq('member_id', input.memberId);
     update =

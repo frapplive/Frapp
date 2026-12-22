@@ -17,7 +17,10 @@ const toast = vi.hoisted(() => vi.fn());
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@/frapp/ui/toast", () => ({ toast }));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
+}));
 vi.mock("@/frapp/chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
 }));
@@ -208,9 +211,11 @@ describe("the phone's Semester settings", () => {
         promote_new_members: true,
       }),
     );
-    expect(toast).toHaveBeenCalledWith({
-      line: "New semester started. Fall 2026 is archived, and every New Member is now a full member.",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "New semester started. Fall 2026 is archived, and every New Member is now a full member.",
+      }),
+    );
     // Opened by a link, with nothing under it: the page takes its place.
     expect(router.replace).toHaveBeenCalledWith("/settings-page?page=semester");
     expect(nameValue()).toBe("");
@@ -253,9 +258,11 @@ describe("the phone's Semester settings", () => {
     expect(state.rollover).toHaveBeenCalledWith(
       expect.objectContaining({ promote_new_members: false }),
     );
-    expect(toast).toHaveBeenCalledWith({
-      line: expect.not.stringMatching(/full member/),
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: expect.not.stringMatching(/full member/),
+      }),
+    );
   });
 
   it("keeps the draft when starting fails, and says so", async () => {
@@ -267,9 +274,11 @@ describe("the phone's Semester settings", () => {
       (node) => node.props.accessibilityLabel === "Start new semester",
     );
     await act(async () => buttons[buttons.length - 1]!.props.onPress());
-    expect(toast).toHaveBeenCalledWith({
-      line: expect.stringMatching(/^Couldn't start a new semester\./),
-    });
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: expect.stringMatching(/^Couldn't start a new semester\./),
+      }),
+    );
     expect(nameValue()).toBe("Fall 2026");
   });
 

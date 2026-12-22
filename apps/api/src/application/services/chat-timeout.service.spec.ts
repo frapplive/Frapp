@@ -57,7 +57,6 @@ describe('ChatTimeoutService', () => {
       clearChatTimeout: jest.fn(async (id: string) => ({
         ...byId(id)!,
         chat_timeout_until: null,
-        chat_timeout_reason: null,
         chat_timeout_by: null,
       })),
     };
@@ -130,13 +129,11 @@ describe('ChatTimeoutService', () => {
         memberId: MEMBER.brother,
         actorUserId: USER.vicePresident,
         duration: '1h',
-        reason: '  spamming #general ',
         now: NOW,
       });
 
       expect(memberRepo.update).toHaveBeenCalledWith(MEMBER.brother, {
         chat_timeout_until: '2026-11-25T16:00:00.000Z',
-        chat_timeout_reason: 'spamming #general',
         chat_timeout_by: USER.vicePresident,
       });
       expect(auditLog.record).toHaveBeenCalledWith(
@@ -154,7 +151,7 @@ describe('ChatTimeoutService', () => {
         CHAPTER_ID,
         expect.objectContaining({
           title: 'Timed out for 1 hour',
-          body: "Moiz Steenhuis timed you out of the chapter's channels. Reason: spamming #general",
+          body: "Moiz Steenhuis timed you out of the chapter's channels.",
           category: CHAT_TIMEOUT_NOTIFICATION_CATEGORY,
         }),
       );
@@ -162,36 +159,8 @@ describe('ChatTimeoutService', () => {
       expect(result).toEqual({
         member_id: MEMBER.brother,
         until: '2026-11-25T16:00:00.000Z',
-        reason: 'spamming #general',
+        reason: null,
       });
-    });
-
-    it('keeps the reason out of the audit row, which Logs readers see', async () => {
-      await service.timeOut({
-        chapterId: CHAPTER_ID,
-        memberId: MEMBER.brother,
-        actorUserId: USER.vicePresident,
-        duration: '1d',
-        reason: 'spamming',
-        now: NOW,
-      });
-      expect(auditLog.record.mock.calls[0][0].diff).not.toHaveProperty(
-        'reason',
-      );
-    });
-
-    it('counts the reason in code points, as the column does', async () => {
-      // 200 "☺️" is 200 by the DTO's count and 400 by Postgres's.
-      await expect(
-        service.timeOut({
-          chapterId: CHAPTER_ID,
-          memberId: MEMBER.brother,
-          actorUserId: USER.vicePresident,
-          duration: '5m',
-          reason: '\u263A\uFE0F'.repeat(200),
-        }),
-      ).rejects.toThrow(BadRequestException);
-      expect(memberRepo.update).not.toHaveBeenCalled();
     });
 
     it('writes nothing for a refused caller', async () => {
@@ -278,7 +247,6 @@ describe('ChatTimeoutService', () => {
           ? {
               ...m,
               chat_timeout_until: '2026-11-25T18:00:00.000Z',
-              chat_timeout_reason: 'again',
             }
           : m,
       );
@@ -293,7 +261,7 @@ describe('ChatTimeoutService', () => {
       ).resolves.toEqual({
         member_id: MEMBER.brother,
         until: '2026-11-25T18:00:00.000Z',
-        reason: 'again',
+        reason: null,
       });
       expect(auditLog.record).not.toHaveBeenCalled();
       expect(notifications.notifyUser).not.toHaveBeenCalled();
@@ -329,13 +297,11 @@ describe('ChatTimeoutService', () => {
 
   describe('stateOf', () => {
     it('reads a running timeout, and none once it has passed', () => {
-      const row = {
-        chat_timeout_until: '2026-11-25T15:40:00.000Z',
-        chat_timeout_reason: 'spam',
-      };
+      const row = { chat_timeout_until: '2026-11-25T15:40:00.000Z' };
+      // Never a reason since #8299, even from a row an older timeout left.
       expect(stateOf(row, NOW)).toEqual({
         until: '2026-11-25T15:40:00.000Z',
-        reason: 'spam',
+        reason: null,
       });
       expect(stateOf(row, Date.parse('2026-11-25T15:40:00.000Z'))).toEqual({
         until: null,
@@ -350,7 +316,6 @@ describe('ChatTimeoutService', () => {
       withoutChatTimeout({
         id: 'm',
         chat_timeout_until: 'x',
-        chat_timeout_reason: 'y',
         chat_timeout_by: 'z',
         // Nor whether they may ask for more time (#6096).
         extension_requests_blocked_at: 'b',

@@ -1,5 +1,12 @@
-import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { type ReactNode, useRef, useState } from "react";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { useRouter } from "expo-router";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import {
@@ -8,7 +15,16 @@ import {
   CONTROL_WORDS,
   moreLabel,
 } from "@repo/validation";
-import { color, opacity, radius, size, space, text } from "../theme";
+import {
+  color,
+  opacity,
+  radius,
+  scrollbar,
+  size,
+  space,
+  text,
+} from "../theme";
+import { Beside, type Box, openBeside } from "./beside";
 import { Button, IconButton } from "./button";
 import { emojiText } from "./emoji";
 import { Glass } from "./glass";
@@ -74,6 +90,13 @@ type HeaderProps = {
   /** The page's views: one `ViewSwitch`, on its own line under the title. */
   views?: ReactNode;
   /**
+   * A search over the screen's own list, on its own line under the title,
+   * as iOS Settings and Outlook's settings keep their name over the field
+   * (Settings and Chapter settings, 2026-12-19). A screen that is only a
+   * search puts its field in the title's place instead (`field`).
+   */
+  searchBar?: ReactNode;
+  /**
    * The trailing controls, always in this order, the same as web's page
    * header: search, filter, the one action, then More.
    */
@@ -111,17 +134,23 @@ type HeaderProps = {
    * or a person's face.
    */
   titleIcon?: ReactNode;
+  /**
+   * In a floating header, in `onTitle`'s place: what a press on the title
+   * opens under it, for a thing whose few facts need no screen of their own
+   * (an open file's, Paul 2026-12-21). `titleLabel` names it.
+   */
+  titlePanel?: (close: () => void) => ReactNode;
 };
 
 /**
  * A phone screen's header: the way back, the title, the actions. Every
  * pushed screen draws one, so there is always a visible way back beside the
- * swipe (rulebook § 8).
+ * swipe.
  *
  * The title is the light display face, large on a tab's own screen and a
  * step down beside a back arrow or a close, as the boards draw them
  * (R10Phones, R9bPhones). Its slots are web's page header's, in web's
- * order, so a page reads the same on both apps (P6).
+ * order, so a page reads the same on both apps.
  */
 export function Header({
   title,
@@ -137,6 +166,7 @@ export function Header({
   titleLineLabel,
   field,
   views,
+  searchBar,
   search,
   filter,
   status,
@@ -145,6 +175,7 @@ export function Header({
   moreIsSettings,
   floating = false,
   titleIcon,
+  titlePanel,
 }: HeaderProps) {
   const router = useRouter();
   // The app's one status mark, drawn with the buttons on the header in
@@ -175,6 +206,7 @@ export function Header({
         titleLabel={titleLabel}
         titleCue={titleCue}
         onTitle={titlePress}
+        titlePanel={titlePanel}
         titleLine={titleLine}
         onTitleLine={titleLinePress}
         titleLineLabel={titleLineLabel}
@@ -205,6 +237,8 @@ export function Header({
           surface="glass"
           symbol={lead}
           label={leadLabel}
+          // Named for what it does: its label carries the page's own name.
+          track={lead === "close" ? "Close" : "Back"}
           onPress={onBack}
         />
       )}
@@ -299,6 +333,7 @@ export function Header({
     <View>
       {row}
       {views ? <View style={styles.views}>{views}</View> : null}
+      {searchBar ? <View style={styles.views}>{searchBar}</View> : null}
     </View>
   );
 }
@@ -308,13 +343,27 @@ export function Header({
  * pill: its symbol in a round fill, a face's size, so a channel's pill and
  * a person's (their face) line up.
  */
-export function TitleMark({ symbol }: { symbol: SymbolName }) {
+export function TitleMark({
+  symbol,
+  label,
+}: {
+  symbol: SymbolName;
+  /** Read out, when the mark says something the title doesn't. */
+  label?: string;
+}) {
   return (
-    <View style={styles.mark}>
+    <View
+      accessible={label !== undefined}
+      accessibilityLabel={label}
+      style={styles.mark}
+    >
       <Symbol name={symbol} size="small" tint={color.textMuted} />
     </View>
   );
 }
+
+/** The most of the screen a title's panel takes before it scrolls. */
+const PANEL_SHARE = 0.5;
 
 /**
  * The floating header's three pieces (`floating`): the way back, the title's
@@ -332,6 +381,7 @@ function FloatingHeader({
   titleLabel,
   titleCue,
   onTitle,
+  titlePanel,
   titleLine,
   onTitleLine,
   titleLineLabel,
@@ -347,6 +397,7 @@ function FloatingHeader({
   titleLabel?: string;
   titleCue: "expand" | "open";
   onTitle?: () => void;
+  titlePanel?: HeaderProps["titlePanel"];
   titleLine?: string;
   onTitleLine?: () => void;
   titleLineLabel?: string;
@@ -354,6 +405,13 @@ function FloatingHeader({
   more?: readonly MenuEntry[];
   moreLabel: string;
 }) {
+  const pill = useRef<View>(null);
+  const [panelAt, setPanelAt] = useState<Box | null>(null);
+  const closePanel = () => setPanelAt(null);
+  const isDoor = Boolean(onTitle ?? titlePanel);
+  const onDoor = () =>
+    onTitle ? onTitle() : openBeside(pill.current, setPanelAt);
+  const { height: frameHeight } = useWindowDimensions();
   return (
     <View pointerEvents="box-none" style={styles.floating}>
       <View
@@ -368,6 +426,7 @@ function FloatingHeader({
               surface="inGlass"
               symbol={lead === "cancel" ? "close" : lead}
               label={leadLabel}
+              track={lead === "back" ? "Back" : "Close"}
               onPress={onBack}
             />
           </Glass>
@@ -379,13 +438,14 @@ function FloatingHeader({
               is the title, still a heading, then the door as a button named
               for where it leads, then the line under it. */}
           <Pressable
+            ref={pill}
             accessible={false}
-            disabled={!onTitle}
-            onPress={onTitle}
+            disabled={!isDoor}
+            onPress={onDoor}
             style={({ pressed }) => [
               styles.pillDoor,
               titleIcon ? styles.pillDoorMarked : null,
-              pressed && styles.pillPressed,
+              (pressed || panelAt !== null) && styles.pillPressed,
             ]}
           >
             {titleIcon ?? null}
@@ -399,11 +459,14 @@ function FloatingHeader({
                 >
                   {emojiText(title, "body")}
                 </Text>
-                {onTitle ? (
+                {isDoor ? (
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={titleLabel ?? title}
-                    onPress={onTitle}
+                    accessibilityState={
+                      titlePanel ? { expanded: panelAt !== null } : undefined
+                    }
+                    onPress={onDoor}
                     hitSlop={SMALL_SYMBOL_REACH}
                   >
                     <Symbol
@@ -438,6 +501,24 @@ function FloatingHeader({
       ) : (
         <View style={styles.fill} />
       )}
+      {titlePanel ? (
+        <Beside
+          at={panelAt}
+          align="middle"
+          label={titleLabel}
+          onClose={closePanel}
+          style={styles.panel}
+        >
+          <ScrollView
+            style={{ maxHeight: frameHeight * PANEL_SHARE }}
+            contentContainerStyle={styles.panelBody}
+            alwaysBounceVertical={false}
+            indicatorStyle={scrollbar.indicatorOnPhone}
+          >
+            {titlePanel(closePanel)}
+          </ScrollView>
+        </Beside>
+      ) : null}
       <View
         pointerEvents="box-none"
         style={[styles.side, styles.sideEnd, marks ? styles.sideMarked : null]}
@@ -516,6 +597,8 @@ const styles = StyleSheet.create({
   // A face or a mark sits a step in from the pill's round end.
   pillDoorMarked: { paddingLeft: space[1] },
   pillPressed: { backgroundColor: color.fillActive },
+  panel: { width: size.dialogPhone, padding: 0 },
+  panelBody: { padding: space[4] },
   pillWords: { flexShrink: 1, paddingVertical: space[0.5] },
   pillTitleRow: { flexDirection: "row", alignItems: "center", gap: space[1] },
   mark: {

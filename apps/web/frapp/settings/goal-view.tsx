@@ -13,7 +13,7 @@ import { Picker } from "../ui/picker";
 import { Group } from "../ui/row";
 import { ErrorCard, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 import { SavedNumberRow } from "./saved-field";
 
 /**
@@ -91,7 +91,11 @@ export function GoalView({ metric }: { metric: GoalMetric }) {
                   disabled={locked}
                   onClick={() =>
                     void goal.removeRole(row).then((landed) => {
-                      if (landed !== true) toast({ line: landed });
+                      if (landed !== true)
+                        errorToast({
+                          line: landed,
+                          track: "goal-view: landed",
+                        });
                     })
                   }
                 >
