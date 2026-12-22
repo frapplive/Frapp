@@ -1,5 +1,3 @@
-import { throwIfAborted } from "./abort";
-
 /**
  * A resumable upload straight to Supabase Storage, over the TUS protocol
  * Storage speaks (`/storage/v1/upload/resumable`), signed for one object by
@@ -100,6 +98,13 @@ export function base64Utf8(value: string): string {
   return out;
 }
 
+/** What a stopped upload rejects with, shaped like the platform's own. */
+function abortError(): Error {
+  const error = new Error("Upload stopped");
+  error.name = "AbortError";
+  return error;
+}
+
 /**
  * Whether a thrown fetch failure means "no answer", which is worth trying
  * again, as against a bug or a refusal. Browsers and React Native's own fetch
@@ -148,7 +153,11 @@ export async function uploadResumable(
   const { signal } = options;
   const endpoint = `${options.supabaseUrl.replace(/\/$/, "")}/storage/v1/upload/resumable/sign`;
   const base = { "Tus-Resumable": TUS_VERSION, "x-signature": target.token };
-  const stopped = () => throwIfAborted(signal);
+  const stopped = () => {
+    if (signal?.aborted) {
+      throw signal.reason instanceof Error ? signal.reason : abortError();
+    }
+  };
 
   /** Runs `attempt` until it answers, waiting longer after each failure. */
   async function withRetries(attempt: () => Promise<Response>) {

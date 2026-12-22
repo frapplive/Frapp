@@ -1,5 +1,4 @@
 import { isServerBusy, statusOf } from "@repo/api-sdk";
-import { abortReason, throwIfAborted } from "./abort";
 
 /**
  * How long a call the API refused with 429 waits before asking again, one
@@ -14,9 +13,9 @@ const realSleep = (ms: number) =>
 /** Settles when `signal` aborts, rejecting with its reason. */
 function whenAborted(signal: AbortSignal): Promise<never> {
   return new Promise((_, reject) => {
-    if (signal.aborted) reject(abortReason(signal));
+    if (signal.aborted) reject(signal.reason);
     else
-      signal.addEventListener("abort", () => reject(abortReason(signal)), {
+      signal.addEventListener("abort", () => reject(signal.reason), {
         once: true,
       });
   });
@@ -47,7 +46,7 @@ export async function waitOutRateLimit<T>(
   const sleep = options.sleep ?? realSleep;
   const { signal } = options;
   for (let attempt = 0; ; attempt += 1) {
-    throwIfAborted(signal);
+    signal?.throwIfAborted();
     await options.beforeEach?.();
     try {
       return await call();

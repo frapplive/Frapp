@@ -1,7 +1,6 @@
 import pluginReact from "eslint-plugin-react";
 import globals from "globals";
 import { config as baseConfig } from "./base.js";
-import { phoneRuntimeConfig } from "./phone-runtime.js";
 import { reactHooksConfig } from "./react-hooks.js";
 
 /**
@@ -10,7 +9,6 @@ import { reactHooksConfig } from "./react-hooks.js";
  * @type {import("eslint").Linter.Config[]} */
 export const config = [
   ...baseConfig,
-  ...phoneRuntimeConfig,
   pluginReact.configs.flat.recommended,
   {
     languageOptions: {

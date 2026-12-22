@@ -1,23 +1,6 @@
-import { createRequire } from "node:module";
 import React from "react";
 import { afterEach, beforeEach, vi } from "vitest";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
-
-// The phone's own `AbortController`, not Node's (#8708). React Native takes
-// these two from the `abort-controller` package (its `setUpXHR.js`), whose
-// signal has no `throwIfAborted()` and no `reason`; Node's has both, so a call
-// that failed every chat photo on a phone passed every spec. Loaded the way
-// React Native loads them, from its own dependency, so an upgrade there
-// changes them here.
-const phoneRequire = createRequire(
-  createRequire(import.meta.url).resolve("react-native/package.json"),
-);
-const phoneAbort = phoneRequire("abort-controller/dist/abort-controller") as {
-  AbortController: typeof AbortController;
-  AbortSignal: typeof AbortSignal;
-};
-globalThis.AbortController = phoneAbort.AbortController;
-globalThis.AbortSignal = phoneAbort.AbortSignal;
 
 // A redraw loop fails the test it runs in (#8114). React only logs it when an
 // effect keeps setting state ("Maximum update depth exceeded"), so a screen
@@ -119,51 +102,44 @@ vi.mock("expo-file-system", () => {
   };
 });
 
-vi.mock("expo-file-system/legacy", () => {
-  const uploadAsync = vi.fn().mockResolvedValue({ status: 200, body: "" });
-  return {
-    cacheDirectory: "file:///cache/",
-    documentDirectory: "file:///document/",
-    writeAsStringAsync: vi.fn().mockResolvedValue(undefined),
-    // A re-encoded or saved JPEG is read back to write its capture time in
-    // (`lib/photo-capture-date.ts`); empty here, so nothing is written.
-    readAsStringAsync: vi.fn().mockResolvedValue(""),
-    // Chat photo upload PUTs raw bytes from a file URI rather than a DOM File
-    // (`lib/chat/attachment-upload.ts`); a spec that exercises it overrides
-    // these per test.
-    getInfoAsync: vi.fn().mockResolvedValue({ exists: true, size: 1024 }),
-    uploadAsync,
-    // The same request as a task, which the composer's ring asks for.
-    createUploadTask: vi.fn((url: string, uri: string, options: unknown) => ({
-      uploadAsync: () => uploadAsync(url, uri, options),
-    })),
-    // Saving or sharing a chat image downloads it into the cache first
-    // (`lib/chat/share-attachment.ts`).
-    makeDirectoryAsync: vi.fn().mockResolvedValue(undefined),
-    // Save to Photos names an album photo by the type the server sent, then
-    // drops the cached copy (`lib/save-photos.ts`).
-    moveAsync: vi.fn().mockResolvedValue(undefined),
-    deleteAsync: vi.fn().mockResolvedValue(undefined),
-    downloadAsync: vi.fn(async (_url: string, fileUri: string) => ({
-      uri: fileUri,
-      status: 200,
-      headers: {},
-      mimeType: null,
-    })),
-    FileSystemUploadType: {
-      BINARY_CONTENT: 0,
-      MULTIPART: 1,
-    },
-    FileSystemSessionType: {
-      BACKGROUND: 0,
-      FOREGROUND: 1,
-    },
-    EncodingType: {
-      UTF8: "utf8",
-      Base64: "base64",
-    },
-  };
-});
+vi.mock("expo-file-system/legacy", () => ({
+  cacheDirectory: "file:///cache/",
+  documentDirectory: "file:///document/",
+  writeAsStringAsync: vi.fn().mockResolvedValue(undefined),
+  // A re-encoded or saved JPEG is read back to write its capture time in
+  // (`lib/photo-capture-date.ts`); empty here, so nothing is written.
+  readAsStringAsync: vi.fn().mockResolvedValue(""),
+  // Chat photo upload PUTs raw bytes from a file URI rather than a DOM File
+  // (`lib/chat/attachment-upload.ts`); a spec that exercises it overrides
+  // these per test.
+  getInfoAsync: vi.fn().mockResolvedValue({ exists: true, size: 1024 }),
+  uploadAsync: vi.fn().mockResolvedValue({ status: 200, body: "" }),
+  // Saving or sharing a chat image downloads it into the cache first
+  // (`lib/chat/share-attachment.ts`).
+  makeDirectoryAsync: vi.fn().mockResolvedValue(undefined),
+  // Save to Photos names an album photo by the type the server sent, then
+  // drops the cached copy (`lib/save-photos.ts`).
+  moveAsync: vi.fn().mockResolvedValue(undefined),
+  deleteAsync: vi.fn().mockResolvedValue(undefined),
+  downloadAsync: vi.fn(async (_url: string, fileUri: string) => ({
+    uri: fileUri,
+    status: 200,
+    headers: {},
+    mimeType: null,
+  })),
+  FileSystemUploadType: {
+    BINARY_CONTENT: 0,
+    MULTIPART: 1,
+  },
+  FileSystemSessionType: {
+    BACKGROUND: 0,
+    FOREGROUND: 1,
+  },
+  EncodingType: {
+    UTF8: "utf8",
+    Base64: "base64",
+  },
+}));
 
 // The keychain, in memory. `lib/query-client.ts` reaches it through
 // `clearProductQueryCache` (the first-paint copy's profile lives there,

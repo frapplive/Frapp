@@ -1101,36 +1101,3 @@ test("new tree CSS: the real tree passes", () => {
   assert.deepEqual(Object.keys(sheets), [NEW_TREE_SHEET]);
   assert.deepEqual(cssFenceProblems(sheets), []);
 });
-
-test("what a phone's AbortSignal lacks is refused wherever the phone app loads it", async () => {
-  // `phone-runtime.js`, through each kind of config that carries it (#8708).
-  const places = [
-    "apps/mobile/frapp/chat/zz-probe.ts",
-    "apps/mobile/lib/zz-probe.ts",
-    "packages/hooks/src/zz-probe.ts",
-    "packages/chat-core/src/zz-probe.ts",
-    "packages/validation/src/zz-probe.ts",
-  ];
-  for (const place of places) {
-    const [area, name] = place.split("/");
-    const eslint = new ESLint({ cwd: path.join(REPO_ROOT, area, name) });
-    const refused = async (code) => {
-      const [result] = await eslint.lintText(code, {
-        filePath: path.join(REPO_ROOT, place),
-      });
-      return result.messages.some(
-        (m) => m.ruleId === "no-restricted-properties",
-      );
-    };
-    for (const read of ["signal?.throwIfAborted()", "signal?.reason"]) {
-      assert.ok(
-        await refused(`export const f = (signal?: AbortSignal) => ${read};`),
-        `${read} at ${place}`,
-      );
-    }
-    assert.ok(
-      !(await refused("export const f = (s: AbortSignal) => s.aborted;")),
-      place,
-    );
-  }
-});

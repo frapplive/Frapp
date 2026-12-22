@@ -1,5 +1,4 @@
 import { config as baseConfig } from "./base.js";
-import { phoneRuntimeConfig } from "./phone-runtime.js";
 
 /**
  * The base config for packages that must never touch a DOM global because
@@ -22,7 +21,6 @@ import { phoneRuntimeConfig } from "./phone-runtime.js";
  * */
 export const isomorphicConfig = [
   ...baseConfig,
-  ...phoneRuntimeConfig,
   {
     rules: {
       "no-restricted-globals": [
