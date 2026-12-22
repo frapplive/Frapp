@@ -6,6 +6,7 @@ import {
 } from '../../application/services/ask/agent/agent-tool';
 import { CHAPTER_AGENT_TOOLS } from '../../application/services/ask/agent/tools-chapter';
 import { CONVERSATION_AGENT_TOOLS } from '../../application/services/ask/agent/tools-conversations';
+import { SearchHelpTool } from '../../application/services/ask/agent/tools-help/search-help.tool';
 import { AskDiagnosticsService } from '../../application/services/ask/ask-diagnostics.service';
 import { AskHistoryService } from '../../application/services/ask/ask-history.service';
 import { AskHistoryAccessService } from '../../application/services/ask/ask-history-access.service';
@@ -69,7 +70,8 @@ import { TaskModule } from '../task/task.module';
  *
  * A question is answered by the tool loop (`AskService`, epic #4898): a
  * new live read is a class in `CHAPTER_AGENT_TOOLS` or
- * `CONVERSATION_AGENT_TOOLS`, which also gives the words for its line
+ * `CONVERSATION_AGENT_TOOLS` (`SearchHelpTool` alone reads nothing of the
+ * chapter's), which also gives the words for its line
  * under a working turn.
  *
  * `AskSuggestionsService` builds what Ask opens with (#4700) from the same
@@ -138,14 +140,19 @@ import { TaskModule } from '../task/task.module';
     AskDictationService,
     AiEnabledGuard,
     // The tool loop (epic #4898), how every question is answered. What it may
-    // read is these two lists and nothing else, in the order a model is
-    // shown them: conversations and records, then people, tasks, events and
-    // standing. `AskService` offers a member only the ones they may use.
+    // read is these two lists and the help pages, and nothing else, in the
+    // order a model is shown them: conversations and records, then people,
+    // tasks, events and standing, then help. `AskService` offers a member only the ones they may use.
     AgentLoopService,
+    SearchHelpTool,
     {
       provide: AGENT_READ_TOOLS,
       useFactory: (...tools: AgentReadTool[]) => tools,
-      inject: [...CONVERSATION_AGENT_TOOLS, ...CHAPTER_AGENT_TOOLS],
+      inject: [
+        ...CONVERSATION_AGENT_TOOLS,
+        ...CHAPTER_AGENT_TOOLS,
+        SearchHelpTool,
+      ],
     },
     {
       provide: ASK_DIAGNOSTICS_REPOSITORY,

@@ -30,6 +30,7 @@ export const ASK_STEP_KINDS = [
   "dues",
   "hours",
   "backwork",
+  "help",
   "other",
 ] as const;
 export type AskStepKind = (typeof ASK_STEP_KINDS)[number];
@@ -70,6 +71,7 @@ const STEP_KINDS: Readonly<Record<string, AskStepKind>> = {
   my_hours: "hours",
   service_hours: "hours",
   find_backwork: "backwork",
+  search_help: "help",
 };
 
 /** A read's kind by its name, or `other`. */
@@ -272,6 +274,7 @@ const KIND_ROWS: Readonly<
   dues: { title: "Dues", one: "entry", many: "entries" },
   hours: { title: "Service hours", one: "entry", many: "entries" },
   backwork: { title: "Backwork", one: "file", many: "files" },
+  help: { title: "Frapp help", one: "page", many: "pages" },
   other: { title: "Other", one: "result", many: "results" },
 };
 

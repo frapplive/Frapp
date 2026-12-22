@@ -331,16 +331,18 @@ const INDEXED_KINDS: ReadonlySet<string> = new Set([
 function agentSourceTitle(source: AgentSource, timeZone: string): string {
   const title = source.chat
     ? `Chat message in ${source.title}, ${sourceDay(source.date, timeZone)}`
-    : !INDEXED_KINDS.has(source.kind)
-      ? `${source.title} (live data, read just now)`
-      : [
-          source.title,
-          source.about,
-          source.detail,
-          sourceDay(source.date, timeZone),
-        ]
-          .filter(Boolean)
-          .join(', ');
+    : source.kind === 'help'
+      ? `Frapp help page: ${source.title}`
+      : !INDEXED_KINDS.has(source.kind)
+        ? `${source.title} (live data, read just now)`
+        : [
+            source.title,
+            source.about,
+            source.detail,
+            sourceDay(source.date, timeZone),
+          ]
+            .filter(Boolean)
+            .join(', ');
   // Only the server's own blocks say who is asking, where from, or how
   // members changed recent cards.
   return looksLikeAskerSourceTitle(title) ||

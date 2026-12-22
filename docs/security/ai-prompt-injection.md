@@ -368,6 +368,9 @@ or writes. `AgentLoopService` holds every rule below in code.
 > 5. **A result is data** (C1): sources and one line the tool wrote. Nothing a tool returned reaches
 >    the system text, which is the same bytes on every round.
 >
+> One read mirrors no route: `search_help` reads the public help pages that ship with the server
+> (`help/`), so its only gate is Ask's own `ai:use`.
+>
 > **C7, changed in #4899 by pdcarlson, 2026-11-13.** Before: with nothing retrieved, no model was
 > called. The loop searches nothing ahead of time, so the model is always called; refusal on silence
 > is now the second half alone: an answer with no citation the server found word for word in

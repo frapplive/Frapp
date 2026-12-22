@@ -376,6 +376,8 @@ export const ASK_SOURCE_KINDS = [
    * professor, never the file's contents. A tap downloads the file.
    */
   "backwork",
+  /** One of Frapp's public help pages: how the app works, not the chapter. */
+  "help",
 ] as const;
 export type AskSourceKind = (typeof ASK_SOURCE_KINDS)[number];
 
@@ -941,6 +943,7 @@ export const ASK_COPY = {
     dues: "Dues",
     tasks: "Tasks",
     backwork: "Backwork",
+    help: "Frapp help",
   } satisfies Record<AskSourceKind, string>,
   send: "Send",
   try_again: "Try again",
@@ -1225,7 +1228,12 @@ export function askSourceMetaLine(
     // Live data's title is already its kind ("Events"), so it is said once.
     kind === source.title ? null : kind,
     source.detail,
-    source.date ? formatAiAnswerDate(source.date) : ASK_COPY.live,
+    source.date
+      ? formatAiAnswerDate(source.date)
+      : // A help page is neither dated nor live.
+        source.kind === "help"
+        ? null
+        : ASK_COPY.live,
   ]
     .filter((part): part is string => !!part)
     .join(" · ");

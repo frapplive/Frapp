@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
+import { HelpSearch, loadHelpPages } from "../../../apps/api/src/application/services/ask/agent/tools-help/help-pages.ts";
 import { REPO } from "./helpers/source-reads.mjs";
 
 // The public help site (#8559). Mintlify builds `help/` and nothing here runs
@@ -38,5 +39,42 @@ describe("the help site", () => {
       }
     }
     assert.deepEqual(broken, [], "write the link as /folder/page, with no /help in front and no .mdx");
+  });
+});
+
+// Frapp Intelligence answers "how do I" from these same pages (its
+// `search_help` tool), by the words in them. A page that stops being found
+// for a question here needs the member's word back in its title or description.
+describe("Frapp Intelligence's search of the help pages", () => {
+  const helpPages = loadHelpPages(HELP);
+
+  it("reads every page as the plain words a reader sees", () => {
+    assert.deepEqual(helpPages.map(({ path }) => path).sort(), pages);
+    for (const page of helpPages) {
+      assert.ok(page.title && page.description && page.text, `${page.path} needs a quoted title, a quoted description and a body`);
+      // An answer's citation is matched word for word, so no markup is left in.
+      assert.doesNotMatch(page.text, /\*\*|`|\]\(|<\/?[A-Z]|^#/m, page.path);
+    }
+  });
+
+  it("finds the right page for what members ask", () => {
+    const search = new HelpSearch(helpPages);
+    const missed = Object.entries({
+      "how do I turn off notifications": "start/notifications",
+      "ask to be excused from a required event": "members/calendar",
+      "invite new members to the chapter": "officers/invite",
+      "import our Discord server": "officers/discord",
+      "does the AI read my direct messages": "trust/what-frapp-intelligence-reads",
+      "how do I check in to an event": "members/check-in",
+      "make a poll": "members/plus-menu",
+      "give someone an officer role": "officers/roles",
+      "assign a task to the whole pledge class": "officers/tasks",
+      "what can grads see": "grads/access",
+      "delete my account": "start/account",
+      "sign in code never arrived": "start/sign-in",
+      "who can see a private channel": "officers/channel-access",
+      "add my events to google calendar": "officers/linked-apps",
+    }).filter(([question, path]) => !search.find(question, 4).some((page) => page.path === path));
+    assert.deepEqual(missed, []);
   });
 });
