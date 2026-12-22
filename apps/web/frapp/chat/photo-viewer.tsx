@@ -9,6 +9,7 @@ import {
   MESSAGE_WORDS,
   PHOTOS_COPY,
 } from "@repo/validation";
+import { CopyImageButton } from "../ui/copy-image-button";
 import { Face } from "../ui/face";
 import { HoverWord } from "../ui/hover-word";
 import { IconLink } from "../ui/icon-button";
@@ -19,13 +20,29 @@ import type { RowKit } from "./row-kit";
 /** Marks a message's photo tile with its id, so closing can find it. */
 export const PHOTO_TILE_ATTRIBUTE = "data-photo-tile";
 
+/** Marks a file's row with its id, beside the photo and video tiles. */
+export const FILE_ROW_ATTRIBUTE = "data-file-row";
+
+/** The file whose tile or row holds what was pressed, or `null` outside one. */
+export function fileAt(target: EventTarget | null): string | null {
+  if (!(target instanceof Element)) return null;
+  const file = target.closest(
+    `[${PHOTO_TILE_ATTRIBUTE}], [${FILE_ROW_ATTRIBUTE}]`,
+  );
+  return (
+    file?.getAttribute(PHOTO_TILE_ATTRIBUTE) ??
+    file?.getAttribute(FILE_ROW_ATTRIBUTE) ??
+    null
+  );
+}
+
 /** Who sent the photos, as the message row draws them. */
 export type PhotoSender = ReturnType<RowKit["authorOf"]>;
 
 /**
  * A message's photos and videos opened large (R15Messages, "A photo opened
- * large"), in the shared `MediaViewer`: who sent it and when, Download, a
- * "..." with Reply and Go to message (#8280), and the others as thumbnails
+ * large"), in the shared `MediaViewer`: who sent it and when, Copy Image (a
+ * photo's, not a video's, #8634), Download, a "..." with Reply and Go to message (#8280), and the others as thumbnails
  * underneath. A video plays there (#8280).
  *
  * Download is a link to the photo's signed URL, which the server sends with
@@ -128,13 +145,18 @@ export function PhotoViewer({
       }
       actions={
         photo ? (
-          <IconLink
-            label={PHOTOS_COPY.download}
-            href={photo.download_url}
-            download={photo.filename}
-          >
-            <S.download aria-hidden="true" />
-          </IconLink>
+          <>
+            {isPlayableVideo(photo.content_type) ? null : (
+              <CopyImageButton url={photo.download_url} />
+            )}
+            <IconLink
+              label={PHOTOS_COPY.download}
+              href={photo.download_url}
+              download={photo.filename}
+            >
+              <S.download aria-hidden="true" />
+            </IconLink>
+          </>
         ) : null
       }
     />

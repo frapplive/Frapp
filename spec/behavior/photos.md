@@ -10,6 +10,7 @@ What someone changing photo albums has to know and cannot get from the code or t
 - "From a channel" offers only channels the whole chapter can read, so an album never carries a photo to someone its channel doesn't show to.
 - A blocked member's photos are hidden from whoever blocked them, as their messages are.
 - A saved file takes its type from the image, never from a name a member typed.
+- Copy Image (#8634) copies the picture at up to 2560px, because it is for pasting. Save and Download keep the original. Whatever was copied last wins, so a photo still on its way when something else is copied is dropped without a word.
 - A photo's location is stripped before its row is saved. If that fails, the failure is reported and the photo is kept as uploaded, because a storage fault must not lose a member's photo. Its capture time stays, so a saved photo keeps its date.
 
 ### A channel's album

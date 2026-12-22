@@ -96,6 +96,10 @@ export async function downloadRemoteFile(
     const download = await FileSystem.downloadAsync(
       file.url,
       `${directory}${file.name}`,
+      // iOS's default is a background session, which with no signal never
+      // fails: it waits, so a save, a share or a copy would hang with nothing
+      // said. A member is watching this one, and can press again.
+      { sessionType: FileSystem.FileSystemSessionType.FOREGROUND },
     );
     if (download.status !== 200) {
       void FileSystem.deleteAsync(download.uri, { idempotent: true }).catch(
@@ -107,6 +111,17 @@ export async function downloadRemoteFile(
   } catch {
     return null;
   }
+}
+
+/** A response header by name, whatever case the platform kept it in. */
+export function headerValue(
+  headers: Record<string, string>,
+  name: string,
+): string | null {
+  for (const [key, value] of Object.entries(headers)) {
+    if (key.toLowerCase() === name) return value;
+  }
+  return null;
 }
 
 /**

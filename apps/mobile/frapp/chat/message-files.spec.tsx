@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   toasts: [] as string[],
   canSave: true,
   saved: [] as unknown[],
+  copied: [] as unknown[],
   saveOutcome: { kind: "saved", saved: 1 } as { kind: string; saved?: number },
 }));
 
@@ -30,6 +31,17 @@ vi.mock("@/lib/save-photos", () => ({
     return state.saveOutcome;
   },
 }));
+vi.mock("@/frapp/ui/copy-image", async () => {
+  const { PHOTOS_COPY: words } = await import("@repo/validation");
+  return {
+    useCopyImageAction: (photo: unknown) =>
+      photo && {
+        symbol: "copy",
+        label: words.copyImage,
+        onPress: () => state.copied.push(photo),
+      },
+  };
+});
 vi.mock("@/frapp/ui/toast", () => ({
   toast: (message: { line: string }) => state.toasts.push(message.line),
 }));
@@ -61,7 +73,7 @@ vi.mock("@repo/hooks", async () => {
 
 import type { BlockState } from "@repo/chat-core/blocks";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
-import { MESSAGE_WORDS } from "@repo/validation";
+import { MESSAGE_WORDS, PHOTOS_COPY } from "@repo/validation";
 import {
   clearLocalPhotosForTest,
   rememberLocalPhotos,
@@ -201,6 +213,7 @@ beforeEach(() => {
   state.result = { isPending: true, data: undefined };
   state.autoplay = true;
   state.toasts = [];
+  state.copied = [];
   state.canSave = true;
   state.saved = [];
   state.saveOutcome = { kind: "saved", saved: 1 };
@@ -404,12 +417,52 @@ describe("a message's photos and files on the phone (#7570)", () => {
     );
   });
 
-  it("passes the row's press and hold on from a photo, so its sheet still opens", () => {
-    state.result = { isPending: false, data: [file("a", "IMG_1.jpg")] };
+  it("passes the row's press and hold on from a photo, naming it, so its sheet can copy it (#8634)", () => {
+    state.result = {
+      isPending: false,
+      data: [file("a", "IMG_1.jpg"), file("b", "IMG_2.jpg")],
+    };
     const openActions = vi.fn();
-    const drawn = draw(message({ attachment_count: 1 }), { openActions });
-    act(() => byTestId(drawn, "message-photo")[0]!.props.onLongPress());
+    const drawn = draw(message({ attachment_count: 2 }), { openActions });
+    act(() => byTestId(drawn, "message-photo")[1]!.props.onLongPress());
     expect(openActions).toHaveBeenCalledTimes(1);
+    expect(openActions).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "m1" }),
+      "b",
+    );
+  });
+
+  it("copies the photo shown from the viewer's glass bar, beside Save (#8634)", async () => {
+    state.result = {
+      isPending: false,
+      data: [file("a", "IMG_1.jpg"), file("b", "IMG_2.jpg")],
+    };
+    const drawn = draw(message({ attachment_count: 2 }));
+    act(() => byTestId(drawn, "message-photo")[1]!.props.onPress());
+    const bar = drawn.root
+      .findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          typeof node.props.onPress === "function" &&
+          typeof node.props.accessibilityLabel === "string",
+      )
+      .filter((node) =>
+        [PHOTOS_COPY.copyImage, "Save to Photos"].includes(
+          node.props.accessibilityLabel,
+        ),
+      );
+    expect(bar.map((node) => node.props.accessibilityLabel)).toEqual([
+      PHOTOS_COPY.copyImage,
+      "Save to Photos",
+    ]);
+    await act(async () => bar[0]!.props.onPress());
+    expect(state.copied).toEqual([
+      {
+        id: "b",
+        url: "https://files.example/b",
+        contentType: "image/jpeg",
+      },
+    ]);
   });
 
   it("fits a lone photo inside the lone photo's box at its own shape", () => {

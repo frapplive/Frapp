@@ -124,7 +124,7 @@ What the bump actually resolved, against the four allowlisted highs it was filed
 
 Two gotchas worth not re-learning:
 
-- **The React pin moves with the SDK.** SDK 57 requires React `19.2.3` exactly. Because the root `overrides` entry is global, mobile cannot take it while the override holds the old version — so every pin site moves in one commit. The pin stays *exact*. [`AGENTS.md`](../../AGENTS.md) § gotchas names the sites; do not restate the count here, and re-derive it with `git ls-files '*package.json' | xargs grep -ln '"react": "19'` rather than trusting a copy.
+- **The React pin moves with the SDK.** SDK 57 requires React `19.2.3` exactly. Because the root `overrides` entry is global, mobile cannot take it while the override holds the old version — so every pin site moves in one commit. The pin stays *exact*. `npm run check:react-pin` reads every site and fails, naming it, when one is left behind; do not restate the count here.
 - **`npm install` alone silently keeps the old SDK.** `@expo/vector-icons` declares `expo-font: ">=14.0.4"` as a peer, and the previous SDK's `expo-font` still satisfies it, so npm leaves the whole SDK 54 chain hoisted at the root beside SDK 57 — with its vulnerabilities. Audit numbers taken in that state are wrong (they read *worse*: 28 findings / 7 advisories). Confirm a single `node_modules/expo` at the expected version before trusting any measurement. A blanket `rm -rf package-lock.json` fixes it but floats ~212 unrelated packages including silent majors; prune and re-resolve just the Expo/React/Metro entries instead.
 
 ### The gate (`dependency-audit`, issue #618)

@@ -368,6 +368,16 @@ const SentRow = memo(function SentRow({
         : undefined,
     [opens, openActions, message],
   );
+  const holdFile = useMemo(
+    () =>
+      opens
+        ? (fileId: string) => {
+            pressHaptic();
+            openActions?.(message, fileId);
+          }
+        : undefined,
+    [opens, openActions, message],
+  );
   // What the files' read handed up: their names for the label and actions,
   // and the photos for the viewer, which opens on `viewing`.
   const [read, setRead] = useState<readonly MessageAttachment[] | null>(null);
@@ -616,7 +626,7 @@ const SentRow = memo(function SentRow({
       own={own}
       onRead={setRead}
       onOpenPhoto={setViewing}
-      onLongPress={hold}
+      onHoldFile={holdFile}
     />
   ) : null;
   const gifNode = gif ? (

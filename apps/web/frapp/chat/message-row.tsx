@@ -8,6 +8,7 @@ import {
   useState,
   type MouseEvent,
   type ReactNode,
+  type SyntheticEvent,
 } from "react";
 import { viewerImages, type ViewerImage } from "@repo/chat-core/attachments";
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
@@ -82,6 +83,7 @@ import { BidAcceptedCard } from "./bid-accepted-card";
 import { MessageCard } from "./message-card";
 import { MessageFiles } from "./message-files";
 import { OnAccentContext } from "./on-accent";
+import { fileAt } from "./photo-viewer";
 import { ReadLine } from "./read-check";
 import { ReplyBubble, ReplyLine } from "./reply-quote";
 import type { RowKit } from "./row-kit";
@@ -364,6 +366,16 @@ function SentMessageBody({
     () => kit.menuOf(message, photos),
     [kit, message, photos],
   );
+  // The file a right click (or a finger's press and hold) landed on: a photo
+  // is the one the row's own menu copies (#8634). Its "..." is about the whole message.
+  const [pressedFileId, setPressedFileId] = useState<string | null>(null);
+  const pressedEntries = useCallback(
+    () => kit.menuOf(message, photos, pressedFileId),
+    [kit, message, photos, pressedFileId],
+  );
+  const notePressed = photos
+    ? (event: SyntheticEvent) => setPressedFileId(fileAt(event.target))
+    : undefined;
   // The quote of what it answers (#8205): not over a deleted reply, which
   // no longer says anything to answer with.
   const replyToId = message.is_deleted ? null : message.reply_to_id;
@@ -877,6 +889,8 @@ function SentMessageBody({
     <div
       role="listitem"
       data-message-id={message.id}
+      onPointerDownCapture={notePressed}
+      onContextMenuCapture={notePressed}
       className={cn(
         ROW_CLASS,
         LEAD_GAP_CLASS[lead],
@@ -947,7 +961,7 @@ function SentMessageBody({
     </div>
   );
   return showToolbar && canOpenMenu ? (
-    <ContextMenu entries={menuEntries} label={MESSAGE_MENU_WORDS.menuLabel}>
+    <ContextMenu entries={pressedEntries} label={MESSAGE_MENU_WORDS.menuLabel}>
       {row}
     </ContextMenu>
   ) : (
