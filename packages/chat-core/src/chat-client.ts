@@ -689,6 +689,7 @@ export async function sendMessage(
 
   let sent: RawChatMessage | undefined;
   try {
+    await new Promise<void>(() => {}); // TEMP for #8687: a send that never leaves the phone
     const { data, error, response } = await ctx.apiClient.POST(
       "/v1/channels/{id}/messages",
       {
