@@ -45,12 +45,10 @@ A list is written whole: `attachments` on `POST /v1/tasks`, `PATCH /v1/tasks/:id
 
 ## Attaching
 
-Both apps share one picker (`components/shared/frapp-links.tsx` on web, `components/frapp-links.tsx` on the phone), opened from a quiet **Attach** under the list. One field searches as you type: the member's own Chapter Files, minutes and calendar (`useFrappLinkCandidates` in `@repo/hooks`), so it never offers a record they can't open, and never one the list holds. Chapter Files is left out while that module is off. The same field takes a pasted address:
+On an event's page, both apps read one picker (`useAttachPicker` in `packages/hooks/src/event-attachments.ts`; [`events.md` § Agenda and attachments](events.md#agenda-and-attachments), "Adding and removing"). One field searches as you type: the member's own Chapter Files, minutes and calendar (`useFrappLinkCandidates` in `@repo/hooks`), so it never offers a record they can't open, never one the list holds, and never the event itself. Chapter Files is left out while that module is off. The same field takes a pasted address:
 
 - **A Frapp address** (`app.frapp.live`, or the app's own origin) attaches the record it names (`parseFrappAppLink`): a document, minutes, an event, or a chat message link from Copy message link.
-- **Any other http or https address** attaches as a web link, with an optional Title field under it.
-
-Full, Attach gives way to "Holds 10 attachments." Each row an editor sees ends with a remove control.
+- **Any other http or https address** attaches as a web link, with a Name field under it.
 
 ## Where lists show
 
