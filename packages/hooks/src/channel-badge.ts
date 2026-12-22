@@ -7,18 +7,6 @@ import type { SidebarUnreadCounts } from "./channel-sidebar";
  */
 
 /**
- * Badge text. A mention badge leads with `@` and shows the **mention** count,
- * not the total: `@ 2` on a row whose unread total is higher. Counts stop at
- * 99+. A merely unread channel draws no badge at all (foundations.md §5);
- * this is the text for the ones that do.
- */
-export function badgeLabel(unreadCount: number, mentionCount: number): string {
-  const count = mentionCount > 0 ? mentionCount : unreadCount;
-  const capped = count > 99 ? "99+" : String(count);
-  return mentionCount > 0 ? `@ ${capped}` : capped;
-}
-
-/**
  * What a screen reader hears instead of `@ 2`.
  *
  * Names **both** numbers when there is a mention, because the badge only shows

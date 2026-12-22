@@ -13,18 +13,6 @@ export const TASK_PROOF_KIND_LABELS: Record<TaskProofKind, string> = {
   link: "Link",
 };
 
-/**
- * Photos per task and kind: up to 6 reference photos on a task, and up to 6
- * proof photos on a completion. Six keeps a proof grid readable at a glance
- * on a phone. The API refuses a 7th.
- */
-/** What the officer's proof control says under it, on both apps. */
-export const TASK_PROOF_KIND_HINTS: Record<TaskProofKind, string> = {
-  none: "Marking it done needs nothing more.",
-  photo: "Marking it done needs a photo of the finished job.",
-  link: "Marking it done needs a link, such as a doc or a post.",
-};
-
 export const TASK_PHOTOS_MAX = 6;
 
 /**
@@ -173,15 +161,9 @@ export function proofLinkOpens(link: string): boolean {
  */
 export const LINK_NOT_WORKING_CAPTION = "not a working link";
 
-/** The same, as a screen reader hears it ahead of the address. */
-export const LINK_NOT_WORKING_LABEL = "not a working web address";
-
 /** Mark done's line for a typed link that isn't a full web address. */
 export const TASK_PROOF_LINK_INVALID_MESSAGE =
   "Use a full web link, like https://photos.google.com/…";
-
-/** Send back's line for an empty reason, before it sends (#4635). */
-export const TASK_SEND_BACK_REASON_MISSING = "Say what needs to change.";
 
 /** What a Mark done form holds when it is submitted. */
 export interface TaskMarkDoneDraft {

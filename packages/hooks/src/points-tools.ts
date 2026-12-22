@@ -1220,7 +1220,7 @@ export type KeptZoneDraft = StudyZoneEditorDraft & {
 /**
  * An edit's kept draft laid over the zone as it is now: only what the officer
  * changed from the zone they opened, so another officer's change to the rest
- * isn't undone (`keepEditsOver`). A new zone's draft has no base and comes
+ * isn't undone. A new zone's draft has no base and comes
  * back whole. The shape counts as changed only when it moved
  * (`sameZoneShape`), not when it was redrawn in place.
  */

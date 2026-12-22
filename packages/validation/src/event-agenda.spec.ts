@@ -14,11 +14,9 @@ import {
   stepAgendaItem,
   toggleAgendaTabled,
   type EventAgendaItem,
-  agendaWithPending,
   agendaProblem,
   EVENT_AGENDA_ITEM_MAX,
   agendaCheckOffOpen,
-  reorderEventEntry,
   readEventAgenda,
   toggleAgendaItem,
   hiddenEventAttachmentCount,
@@ -41,17 +39,6 @@ describe("event agenda helpers (#4934)", () => {
       { id: "a", text: "One", done: true },
       { id: "b", text: "Two", done: false },
     ]);
-  });
-
-  it("puts a line still in the add field on the end, when it would be taken", () => {
-    const items = [{ id: "a", text: "A", done: false }];
-    const id = () => "new";
-    expect(agendaWithPending(items, "  Budget  review ", id)).toEqual([
-      ...items,
-      { id: "new", text: "Budget review", done: false },
-    ]);
-    expect(agendaWithPending(items, "   ", id)).toEqual(items);
-    expect(agendaWithPending(items, "x".repeat(201), id)).toEqual(items);
   });
 
   it("toggles one item", () => {
@@ -93,19 +80,6 @@ describe("agendaCheckOffOpen (Paul 2026-11-19)", () => {
   it("never locks on a start it can't read", () => {
     expect(agendaCheckOffOpen(null, new Date())).toBe(true);
     expect(agendaCheckOffOpen("soon", new Date())).toBe(true);
-  });
-});
-
-describe("reorderEventEntry", () => {
-  const ids = (items: { id: string }[]) => items.map((item) => item.id);
-  const items = [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }];
-  it("moves an entry to where it is dropped", () => {
-    expect(ids(reorderEventEntry(items, 0, 2))).toEqual(["b", "c", "a", "d"]);
-    expect(ids(reorderEventEntry(items, 3, 0))).toEqual(["d", "a", "b", "c"]);
-  });
-  it("leaves the list as it is for an index off either end", () => {
-    expect(ids(reorderEventEntry(items, 1, 9))).toEqual(["a", "b", "c", "d"]);
-    expect(ids(reorderEventEntry(items, -1, 0))).toEqual(["a", "b", "c", "d"]);
   });
 });
 

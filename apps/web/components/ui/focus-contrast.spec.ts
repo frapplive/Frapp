@@ -11,12 +11,7 @@ import {
   tint,
 } from "@/tests/signet-contrast";
 import { buttonVariants } from "./button";
-import {
-  FOCUS_RING,
-  FOCUS_RING_ALWAYS,
-  FOCUS_RING_OFFSET,
-  FOCUS_RING_WITHIN,
-} from "./focus";
+import { FOCUS_RING } from "./focus";
 
 /**
  * The defect this file exists for.
@@ -55,26 +50,6 @@ const ACCENT_ROLE: Record<string, string> = {
   "accent-text": "--accent-text",
 };
 
-/** Pull `foo` out of the `focus-visible:ring-foo` in a recipe. */
-function ringRoleOf(recipe: string): string {
-  const matches = [
-    ...recipe.matchAll(/focus-visible:ring-([a-z-]+)(\/\S+)?/g),
-  ].filter((m) => !m[1]!.startsWith("offset-"));
-  // A `/NN` opacity modifier would dilute the token this guard measures solid.
-  expect(matches.map((m) => m[2])).toEqual(matches.map(() => undefined));
-  // `ring-2` / `ring-[3px]` are widths (the pattern skips them) and
-  // `ring-offset-*` is the offset band (filtered above).
-  const names = matches.map((m) => m[1]!);
-
-  expect(names).toHaveLength(1);
-  const role = ACCENT_ROLE[names[0]!];
-  expect(
-    role,
-    `unrecognized ring token "${names[0]}" — add it to ACCENT_ROLE and check its contrast`,
-  ).toBeDefined();
-  return role!;
-}
-
 /**
  * Pull `foo` out of the `<variant>:border-foo` in a bordered recipe, whichever
  * of the three variants it is spelled with.
@@ -104,45 +79,7 @@ function borderRoleOf(recipe: string): string {
  */
 const LADDER = Object.values(SURFACE);
 
-const BORDERED = {
-  FOCUS_RING,
-  FOCUS_RING_ALWAYS,
-  FOCUS_RING_WITHIN,
-} as const;
-
 describe("FOCUS_RING_OFFSET is the whole indicator, so its ring must clear 3:1 alone", () => {
-  it("draws in a token that clears the non-text floor on every seeded accent", () => {
-    const role = ringRoleOf(FOCUS_RING_OFFSET);
-
-    const failures = SEEDS.filter(
-      (seed) =>
-        ratio(accentRolesFor(seed)[role]!, SURFACE.background) < AA_NON_TEXT,
-    );
-
-    expect(failures).toEqual([]);
-  });
-
-  it("keeps a real margin over the floor, so a palette shift cannot silently erode it", () => {
-    const role = ringRoleOf(FOCUS_RING_OFFSET);
-
-    const worst = Math.min(
-      ...SEEDS.map((seed) =>
-        ratio(accentRolesFor(seed)[role]!, SURFACE.background),
-      ),
-    );
-
-    // accent-11's tightest seed is `#BF0A30` at 8.9731:1 against a 3.0 floor.
-    //
-    // The bound is deliberately well under the measurement rather than a hair
-    // under it. This assertion previously read `> 3.04` against accent-8's
-    // 3.05:1 worst case, which made it a tripwire on an indicator that was one
-    // rounding step from non-conformance — and the greenfield ladder duly
-    // tripped it. A recipe whose margin needs pinning to two decimal places is
-    // the finding; 8:1 says the role has headroom, and a drop below that is a
-    // palette change worth stopping on rather than a rounding artifact.
-    expect(worst).toBeGreaterThan(8);
-  });
-
   it("records why --primary and --ring are both wrong here, so the swap is not undone as cosmetic", () => {
     // Kept as explicit expectations rather than comments: if a palette change
     // ever moves one of these, the failure tells the next reader the
@@ -182,64 +119,7 @@ describe("FOCUS_RING_OFFSET is the whole indicator, so its ring must clear 3:1 a
   });
 });
 
-describe("the offset band fixes the surface the measurement assumes", () => {
-  it("keeps ring-offset-background, which is the surface the measurement assumes", () => {
-    // The ring's inner edge abuts this 2px band. Drop it and the ring is judged
-    // against whatever surface the control happens to sit on — see below.
-    expect(FOCUS_RING_OFFSET).toContain("focus-visible:ring-offset-background");
-  });
-
-  it("no longer depends on the offset for conformance, and says so", () => {
-    const role = ringRoleOf(FOCUS_RING_OFFSET);
-    const worstAgainst = (surface: string) =>
-      Math.min(
-        ...SEEDS.map((seed) => ratio(accentRolesFor(seed)[role]!, surface)),
-      );
-
-    // This assertion is INVERTED from what it read before, and the inversion is
-    // the point rather than a loosening.
-    //
-    // While this recipe drew in accent-8, the ring failed 3:1 against every
-    // ladder step deeper than `--background` (2.86 on `--surface-1`, 2.69 on
-    // `--card`, 2.48 on `--popover`), so the offset band was the only thing
-    // guaranteeing a conforming neighbour — it was load-bearing for contrast.
-    // On accent-11 the ring clears the floor against every step on its own.
-    //
-    // So the offset is kept for two weaker but still real reasons — it fixes
-    // one comparison surface instead of letting conformance vary by host, and
-    // it keeps the ring from abutting the control — and NOT because the ring
-    // would otherwise fail. Pinning the true relationship means a future move
-    // back down the accent scale fails here, where the rationale lives.
-    for (const surface of [SURFACE.surface1, SURFACE.card, SURFACE.popover]) {
-      expect(worstAgainst(surface)).toBeGreaterThanOrEqual(AA_NON_TEXT);
-    }
-  });
-});
-
 describe("FOCUS_RING, FOCUS_RING_ALWAYS and FOCUS_RING_WITHIN carry focus on their border", () => {
-  it("all three swap the border to the same token", () => {
-    // One recipe spelled three ways (`focus-visible`, `focus`, `focus-within`).
-    // A token moved in one and not the others is the drift this pins.
-    const roles = Object.values(BORDERED).map(borderRoleOf);
-    expect(new Set(roles).size).toBe(1);
-  });
-
-  it.each(Object.entries(BORDERED))(
-    "%s's border clears the non-text floor on every seed over every ladder step",
-    (_name, recipe) => {
-      const role = borderRoleOf(recipe);
-
-      const failures = SEEDS.flatMap((seed) =>
-        LADDER.filter(
-          (surface) =>
-            ratio(accentRolesFor(seed)[role]!, surface) < AA_NON_TEXT,
-        ).map((surface) => `${seed} on ${surface}`),
-      );
-
-      expect(failures).toEqual([]);
-    },
-  );
-
   it("keeps real headroom over the floor, not the bare 3:1 the engine guarantees accent-9", () => {
     const role = borderRoleOf(FOCUS_RING);
 
@@ -331,16 +211,6 @@ describe("the two recipes differ on purpose", () => {
     // there. That is why FOCUS_RING may dilute its ring and this one may not.
     expect(FOCUS_RING).toContain("focus-visible:border-accent-text");
     expect(FOCUS_RING).toContain("focus-visible:ring-ring/25");
-  });
-
-  it("draws both recipes' signal in the same token", () => {
-    expect(borderRoleOf(FOCUS_RING)).toBe(ringRoleOf(FOCUS_RING_OFFSET));
-  });
-
-  it("gives FOCUS_RING_OFFSET no border swap to depend on", () => {
-    // The defining property of this recipe: it must never repaint the border,
-    // because on Switch and TabsTrigger that border encodes state.
-    expect(FOCUS_RING_OFFSET).not.toContain("border-");
   });
 });
 

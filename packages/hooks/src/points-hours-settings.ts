@@ -495,5 +495,3 @@ export function useGoalSettings(metric: GoalMetric) {
     },
   };
 }
-
-export type GoalSettings = ReturnType<typeof useGoalSettings>;

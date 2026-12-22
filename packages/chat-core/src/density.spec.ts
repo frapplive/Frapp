@@ -4,7 +4,6 @@ import {
   CHAT_DENSITY_OPTIONS,
   DEFAULT_CHAT_DENSITY,
   FORMAL_CHAT_DENSITY,
-  channelDensityDetail,
   chatDensityLabel,
   getLockedChannels,
   parseChannelDensityMap,
@@ -88,11 +87,6 @@ describe("Always formal (#3787)", () => {
     expect(resolveChannelDensity("bubbles", {}, "b", true)).toBe("cozy");
     // Unlocked, the override is still there.
     expect(resolveChannelDensity("compact", map, "a", false)).toBe("bubbles");
-  });
-
-  it("names the lock on the menu row", () => {
-    expect(channelDensityDetail("bubbles", true)).toBe("Formal");
-    expect(channelDensityDetail(null, false)).toBe("Default");
   });
 
   it("copies the locked ids from a channel list and notifies only on a change", () => {

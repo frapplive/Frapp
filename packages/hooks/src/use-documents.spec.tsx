@@ -13,7 +13,6 @@ import {
   useDocuments,
   useHasDocuments,
   useDocumentChannelReach,
-  documentCountOf,
   useUpdateDocument,
   useUpdateDocumentFolder,
   useDocumentStars,
@@ -60,13 +59,6 @@ describe("useHasDocuments (#7112)", () => {
     await queryClient.invalidateQueries({ queryKey: ["documents"] });
 
     await waitFor(() => expect(result.current.data).toEqual({ any: true }));
-  });
-
-  it("counts some as 1, none as 0, and nothing known as undefined", () => {
-    expect(documentCountOf({ any: true })).toBe(1);
-    expect(documentCountOf({ any: false })).toBe(0);
-    expect(documentCountOf(undefined)).toBeUndefined();
-    expect(documentCountOf(null)).toBeUndefined();
   });
 });
 
@@ -524,7 +516,7 @@ describe("document folder mutations", () => {
 
   it("throws the API error rather than resolving with it", async () => {
     // What makes the page's 409 handling possible: `mutateAsync` has to reject
-    // with the error body so `getErrorMessage` can read its `message`.
+    // with the error body so `errorCopy` can read its `message`.
     const mockPost = vi.fn().mockResolvedValue({
       data: undefined,
       error: { message: 'A folder named "Finance" already exists' },

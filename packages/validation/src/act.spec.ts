@@ -21,7 +21,6 @@ import {
   actRepeatParts,
   actWhenParts,
 } from "./act";
-import { proposedRepeatDraft } from "./repeat-draft";
 
 describe("the acting agent's words", () => {
   it("lists a task's points, proof, steps and From, only what was set (2026-11-22)", () => {
@@ -201,19 +200,6 @@ describe("a proposal's Edit and repeat (#5117)", () => {
       ok: false,
       field: "reason",
     });
-  });
-
-  it("opens a proposed series in the form following its first meeting", () => {
-    const draft = proposedRepeatDraft(WEEKLY);
-    expect(draft).toMatchObject({
-      preset: "WEEKLY",
-      byDay: null,
-      countInput: "13",
-      timeZone: "America/New_York",
-      source: null,
-      pristine: false,
-    });
-    expect(proposedRepeatDraft(null).preset).toBe("NONE");
   });
 });
 

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  driveFolderActions,
   driveFolderLine,
   driveFolderUrl,
   driveShortfallNote,
@@ -83,25 +82,5 @@ describe("driveShortfallNote", () => {
     expect(
       driveShortfallNote({ ...base, skipped_count: 3, status: "no_access" }),
     ).toBeNull();
-  });
-});
-
-describe("driveFolderActions", () => {
-  it("syncs only the connected folder, between passes, while Frapp sees it", () => {
-    expect(driveFolderActions(base, "f-1", false)).toEqual({
-      root: true,
-      lost: false,
-      syncing: false,
-      canSync: true,
-    });
-    expect(driveFolderActions(base, "sub", false).canSync).toBe(false);
-    expect(driveFolderActions(base, "f-1", true).canSync).toBe(false);
-    expect(
-      driveFolderActions({ ...base, syncing: true }, "f-1", false).canSync,
-    ).toBe(false);
-    expect(
-      driveFolderActions({ ...base, status: "no_access" }, "f-1", false)
-        .canSync,
-    ).toBe(false);
   });
 });

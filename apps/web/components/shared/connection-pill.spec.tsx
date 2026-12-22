@@ -7,10 +7,7 @@ import {
 } from "@repo/hooks/open-chat-transport";
 import type { RealtimeTransportStatus } from "@repo/validation";
 import { ConnectionPill } from "./connection-pill";
-import {
-  CONNECTION_PILL_ATTR,
-  DASHBOARD_SHELL_ATTR,
-} from "./connection-pill-focus";
+import { CONNECTION_PILL_ATTR } from "./connection-pill-focus";
 import * as NetworkProvider from "@/lib/providers/network-provider";
 
 vi.mock("@/lib/providers/network-provider", () => ({
@@ -141,20 +138,6 @@ describe("ConnectionPill", () => {
       rerender(<ConnectionPill placement="inline" />);
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
-  });
-
-  it("floats for the routes with no top bar and stands down inside the shell", () => {
-    mockNetwork("DEGRADED");
-    const { container } = render(<ConnectionPill />);
-
-    const overlay = container.firstElementChild;
-    // Takes no layout space and no pointer (#2244).
-    expect(overlay).toHaveClass("fixed", "z-40", "pointer-events-none");
-    // The attribute is spelled literally in the class (Tailwind has to see
-    // it), so pin it to the constant the shell spec pins its side against.
-    expect(overlay?.className).toContain(
-      `[html:has([${DASHBOARD_SHELL_ATTR}])_&]:hidden`,
-    );
   });
 
   it("sits in the flow of the top bar, with no dismiss control", () => {

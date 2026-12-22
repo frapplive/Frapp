@@ -257,5 +257,3 @@ export function useWhoCan(onError: PermissionToggleError) {
     viewOf,
   };
 }
-
-export type WhoCanView = ReturnType<ReturnType<typeof useWhoCan>["viewOf"]>;

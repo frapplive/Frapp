@@ -57,16 +57,6 @@ export const ARRANGE_CHANNELS_LABEL = "Arrange channels";
 /** The permission behind Edit channel and Delete channel. */
 export const MANAGE_CHANNELS_PERMISSION = "channels:manage";
 
-/**
- * The short word for a channel's notification level, shown beside the menu's
- * Notifications row on both clients.
- */
-export const CHANNEL_LEVEL_DETAIL = {
-  all: "All",
-  mentions: "Mentions",
-  off: "Muted",
-} as const satisfies Record<"all" | "mentions" | "off", string>;
-
 export interface ChannelRowActionInput {
   channel: { type: string; name: string; hidden?: boolean | null };
   /** The row is unread by the server's counts. Unknown counts are `false`. */

@@ -6,7 +6,6 @@ import {
   MEETING_RECORDER_FILE_NAME,
   MEETING_RECORDER_FORMAT,
   MEETING_RECORDER_KEEP_DAYS,
-  MEETING_RECORDER_NOTICE,
   MEETING_RECORDER_STOP_FREE_BYTES,
   MEETING_RECORDING_FAILURES,
   MEETING_RECORDING_FAILURE_COPY,
@@ -24,7 +23,6 @@ import {
   meetingRecordingMimeType,
   recordingLengthInWords,
   transcriptTurns,
-  recordingSentLabel,
 } from "./meeting-recording";
 import { MEETING_NOTES_MAX_LENGTH } from "./meeting-draft";
 
@@ -184,35 +182,6 @@ describe("the phone's recorder", () => {
     expect(meetingRecorderClock(-3)).toBe("0:00");
   });
 
-  it("says the upload step's rule and script before recording, in the present tense", () => {
-    expect(MEETING_RECORDER_NOTICE.rule).toBe(MEETING_RECORDING_NOTICE.rule);
-    expect(MEETING_RECORDER_NOTICE.script).toBe(
-      MEETING_RECORDING_NOTICE.script,
-    );
-    expect(MEETING_RECORDER_NOTICE.confirmLabel).toContain("has been told");
-    expect(MEETING_RECORDER_NOTICE.whatHappens).toContain(
-      "deleted from this phone",
-    );
-    expect(MEETING_RECORDER_NOTICE.standards).toContain("Standards");
-    expect(MEETING_RECORDER_NOTICE.limit(7200)).toContain("Up to 2 hours");
-  });
-
-  it("says where it can't be written out that the audio stays on the phone, and nobody is told (#5289)", () => {
-    expect(MEETING_RECORDER_NOTICE.onPhone.script).not.toContain("transcribed");
-    expect(MEETING_RECORDER_NOTICE.onPhone.whatHappens).toContain(
-      "stays on this phone for 7 days",
-    );
-    expect(MEETING_RECORDER_NOTICE.onPhone.whatHappens).toContain(
-      "Nobody is notified unless you write it out later",
-    );
-    expect(MEETING_RECORDER_COPY.offerOnPhone).toBe(
-      "Writing out recordings isn't on for your chapter yet. The audio stays on this phone for 7 days so you can listen back; it isn't sent anywhere.",
-    );
-    expect(
-      MEETING_RECORDER_COPY.onPhoneUntil(new Date(2026, 11, 5, 19).getTime()),
-    ).toBe("On this phone until Saturday, December 5.");
-  });
-
   it("says each state in whole words: no emoji, no abbreviations, no internals", () => {
     // A line that names the meeting is said with a name; every other one
     // with the byte counts and percents the recorder passes.
@@ -268,17 +237,5 @@ describe("transcriptTurns", () => {
 describe("a recording's length and speakers, inside a sentence", () => {
   it("writes the length in lower case", () => {
     expect(recordingLengthInWords(72 * 60)).toBe("1 hour 12 minutes");
-  });
-});
-
-describe("recordingSentLabel (#7947)", () => {
-  const MB = 1024 * 1024;
-  it("counts what is sent in the whole file's unit", () => {
-    expect(recordingSentLabel(18 * MB, 36 * MB)).toBe("18 of 36 MB");
-    expect(recordingSentLabel(18.9 * MB, 36 * MB)).toBe("18 of 36 MB");
-    expect(recordingSentLabel(0, 36 * MB)).toBe("0 of 36 MB");
-  });
-  it("uses KB for a file under a megabyte", () => {
-    expect(recordingSentLabel(320 * 1024, 640 * 1024)).toBe("320 of 640 KB");
   });
 });

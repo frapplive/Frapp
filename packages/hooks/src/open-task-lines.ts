@@ -13,7 +13,6 @@ import type { OpenTask } from "./use-open-tasks";
 import {
   DEFAULT_POINT_WORDS,
   openTaskScopeLabel,
-  TASK_AUDIENCE_COPY,
   type PointWords,
 } from "@repo/validation";
 
@@ -80,12 +79,6 @@ export function openTaskWho(
   );
 }
 
-/** The toast after a claim lands: "It's yours. Due Saturday." */
-export function claimedLine(posting: OpenTask, now: Date): string {
-  const due = openTaskDue(posting, now);
-  return due ? `It's yours. ${due}.` : "It's yours.";
-}
-
 /** Whether a claim lost to another member's (the API's 409). */
 export function claimLost(error: unknown): boolean {
   return statusOf(error) === 409;
@@ -97,23 +90,6 @@ export function claimedTaskId(data: unknown): string | null {
   const id = (data as { id?: unknown }).id;
   return typeof id === "string" ? id : null;
 }
-
-/**
- * Said once Give it back lands, on Activity's Up for grabs card: from the
- * card's own line, and from the task's screen, which returns to Activity
- * with {@link RELEASED_PARAM} so the line shows there (and announces it
- * before it goes).
- */
-export const RELEASED_LINE = `It's back on ${TASK_AUDIENCE_COPY.upForGrabs}.`;
-
-/** `/activity?released=1`: the task screen's Give it back landed (#5948). */
-export const RELEASED_PARAM = "released";
-
-/**
- * `/activity?assigned=<userId>`: a posting's screen handed it to that member
- * (#5570), and Up for grabs says who has it in its line, as after New task.
- */
-export const ASSIGNED_PARAM = "assigned";
 
 /** Said when Give it back didn't land. */
 export const RELEASE_FAILED = "Couldn't give that task back.";

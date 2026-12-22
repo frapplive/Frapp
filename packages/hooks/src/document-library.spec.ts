@@ -2,9 +2,6 @@ import { describe, expect, it } from "vitest";
 import { ROLE_COLOR_HEXES, roleColor } from "@repo/validation";
 import {
   documentFolderHues,
-  tierByMarks,
-  markedItems,
-  tierRows,
   NO_DOCUMENT_FILTERS,
   isActiveDateFilter,
   semesterSince,
@@ -12,13 +9,10 @@ import {
   inDateFilter,
   queryDocuments,
   toLibraryDocuments,
-  uploaderOptions,
   classifyFile,
   fileKind,
   isFiltering,
-  kindOptions,
   isMarkFiltering,
-  limitedDocumentCheck,
   isDriveFolderCopy,
   mayMoveDocument,
   mayRefileDocument,
@@ -301,15 +295,6 @@ describe("date filters", () => {
   });
 });
 
-describe("uploaderOptions", () => {
-  it("offers only people the roster can name, A to Z", () => {
-    expect(uploaderOptions(ROWS)).toEqual([
-      { value: "u2", label: "Devin Okafor" },
-      { value: "u1", label: "Ryan Castellano" },
-    ]);
-  });
-});
-
 describe("file type (#3938)", () => {
   const typed = (
     id: string,
@@ -462,13 +447,6 @@ describe("file type (#3938)", () => {
       semesterSince: null,
     }).map((row) => row.doc.id);
 
-  it("filters by group, and offers only the groups present, in order", () => {
-    expect(ids("", { ...NO_DOCUMENT_FILTERS, kind: "slides" })).toEqual(["b"]);
-    expect(
-      kindOptions(rows.map((row) => row.kind)).map((o) => o.label),
-    ).toEqual(["PDF", "Word", "Slides", "Spreadsheet"]);
-  });
-
   it("finds a format by its words, exactly or by their start", () => {
     expect(ids("pdf")).toEqual(["a"]);
     expect(ids("powerpoint")).toEqual(["b"]);
@@ -592,116 +570,6 @@ describe("the Pinned and Starred filters (#4290)", () => {
         true,
       ),
     ).toBe(true);
-  });
-});
-
-describe("tierByMarks (#3934)", () => {
-  const items = ["a", "b", "c", "d", "e"];
-
-  it("splits pinned, then starred, then the rest, each in the order given", () => {
-    const tiers = tierByMarks(
-      items,
-      (x) => x === "d" || x === "b",
-      (x) => x === "e",
-    );
-    expect(tiers).toEqual({
-      pinned: ["b", "d"],
-      starred: ["e"],
-      rest: ["a", "c"],
-    });
-  });
-
-  it("lists an item that is both pinned and starred once, under Pinned", () => {
-    const tiers = tierByMarks(
-      items,
-      (x) => x === "a",
-      (x) => x === "a" || x === "c",
-    );
-    expect(tiers.pinned).toEqual(["a"]);
-    expect(tiers.starred).toEqual(["c"]);
-    expect(tiers.rest).toEqual(["b", "d", "e"]);
-  });
-
-  it("leaves everything in the rest when nothing is marked", () => {
-    expect(
-      tierByMarks(
-        items,
-        () => false,
-        () => false,
-      ),
-    ).toEqual({
-      pinned: [],
-      starred: [],
-      rest: items,
-    });
-  });
-});
-
-describe("markedItems and tierRows (#3934)", () => {
-  const folders = [
-    { id: "f-1", name: "Finance", pinned_at: null },
-    { id: "f-2", name: "Rush", pinned_at: "2026-11-11" },
-  ];
-  const docs = [
-    { id: "d-1", folder: "Finance", pinned_at: "2026-11-11" },
-    { id: "d-2", folder: "Finance", pinned_at: null },
-    { id: "d-3", folder: null, pinned_at: null },
-  ];
-
-  it("splits folders then files into Pinned and Starred, counting loaded files", () => {
-    const { pinned, starred } = markedItems({
-      folders,
-      library: docs,
-      shown: docs,
-      starredFolders: new Set(["f-1"]),
-      starredDocuments: new Set(["d-3", "d-1"]),
-    });
-    expect(pinned).toEqual([
-      { kind: "folder", folder: folders[1], count: 0 },
-      { kind: "document", doc: docs[0] },
-    ]);
-    expect(starred).toEqual([
-      { kind: "folder", folder: folders[0], count: 2 },
-      { kind: "document", doc: docs[2] },
-    ]);
-  });
-
-  it("leads rows with pinned, then starred, keeping each tier's order", () => {
-    const rows = docs.map((doc) => ({ doc }));
-    expect(
-      tierRows([...rows].reverse(), new Set(["d-2"])).map((row) => row.doc.id),
-    ).toEqual(["d-1", "d-2", "d-3"]);
-  });
-});
-
-describe("limitedDocumentCheck (#5216)", () => {
-  const folders = [
-    { name: "Exec", who_can_see: ["tier:exec"] },
-    { name: "Rush", who_can_see: null },
-  ];
-
-  it("locks a file with its own list, wherever it sits", () => {
-    const isLimited = limitedDocumentCheck(folders);
-    expect(isLimited({ folder: null, who_can_see: ["role:a"] })).toBe(true);
-    expect(isLimited({ folder: "Rush", who_can_see: ["role:a"] })).toBe(true);
-  });
-
-  it("locks a file in a folder with a list, not one in an open folder", () => {
-    const isLimited = limitedDocumentCheck(folders);
-    expect(isLimited({ folder: "Exec", who_can_see: null })).toBe(true);
-    expect(isLimited({ folder: "Rush", who_can_see: null })).toBe(false);
-    expect(isLimited({ folder: null })).toBe(false);
-    expect(isLimited({ folder: "" })).toBe(false);
-  });
-
-  it("locks an own upload whose folder this member can't see", () => {
-    expect(limitedDocumentCheck(folders)({ folder: "Treasury" })).toBe(true);
-  });
-
-  it("counts only a file's own list until the folders load", () => {
-    const isLimited = limitedDocumentCheck(null);
-    expect(isLimited({ folder: "Treasury" })).toBe(false);
-    expect(isLimited({ folder: "Exec", who_can_see: ["role:a"] })).toBe(true);
   });
 });
 

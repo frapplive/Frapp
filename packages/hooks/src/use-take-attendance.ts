@@ -15,8 +15,7 @@ import { invalidatePointReads } from "./use-points";
  * Take attendance (#6449, `spec/behavior/events.md` § Take attendance): the
  * organizer's list of everyone the event invites, one person's Here, Late or
  * Excused (or a cleared mark), and Mark all here. For the new tree's Take /
- * Edit attendance (3A7, #7006) on web and phone; the legacy roll call keeps
- * `useMarkEventRosterRow` until that screen replaces it.
+ * Edit attendance (3A7, #7006) on web and phone.
  *
  * Whether to offer the button at all is the event read's
  * `can_take_attendance` (#7000), the server's own rule; these routes refuse

@@ -67,8 +67,7 @@ over an upright family stays upright on iOS and falls back to the system sans on
 Android. `FIGTREE_FACES` in `apps/mobile/lib/theme.tsx` is the full list, and
 the root layout loads exactly that. The web and landing variable font is
 upright only, so a browser slants it for an `em`. The `typography.family.mono` token is a CSS
-variable and RN-invalid; mobile maps mono to the system stack via
-`MONO_FONT_FAMILY` in `apps/mobile/lib/theme.tsx`.
+variable and RN-invalid.
 
 `apps/landing` loads the same `fonts/FigtreeVF.woff2` the same way, from its
 own `app/layout.tsx` and `app/global-error.tsx`, since its token cutover

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   EVENT_DATED_SPAN_MAX_DAYS,
   addEventDays,
-  eventCoversDay,
   eventDatedDays,
   eventDatedPhase,
   eventDaySpan,
@@ -104,13 +103,6 @@ describe("dated days", () => {
     expect(eventLastDay({ timing: "timed" })).toBeNull();
     expect(eventDaySpan(span)).toBe(22);
     expect(eventDaySpan({ timing: "timed" })).toBe(0);
-  });
-
-  it("covers each of its days and no other", () => {
-    expect(eventCoversDay(span, "2027-01-22")).toBe(true);
-    expect(eventCoversDay(span, "2027-02-12")).toBe(true);
-    expect(eventCoversDay(span, "2027-02-13")).toBe(false);
-    expect(eventCoversDay({ timing: "timed" }, "2027-01-22")).toBe(false);
   });
 
   it("phases by the viewer's own day", () => {

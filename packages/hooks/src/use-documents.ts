@@ -103,15 +103,6 @@ export function useHasDocuments(options?: { enabled?: boolean }) {
 }
 
 /**
- * `useHasDocuments`' answer as a count the two counting readers take: 1 for
- * some, 0 for none, undefined while it loads or after its read fails.
- */
-export function documentCountOf(data: unknown): number | undefined {
-  const any = (data as { any?: unknown } | null | undefined)?.any;
-  return typeof any === "boolean" ? (any ? 1 : 0) : undefined;
-}
-
-/**
  * The chapter's document folders, in display order.
  *
  * `GET /v1/documents/folders` has existed since the documents module landed and

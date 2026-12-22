@@ -1,6 +1,5 @@
 import {
   EVENT_ALL_DAY_LABEL,
-  EVENT_TENTATIVE_LABEL,
   EVENT_TIME_TBD_LABEL,
   eventDaySpan,
   checkInWindowBounds,
@@ -69,55 +68,6 @@ export function eventDatedWord(event: EventTimingFields): string | null {
   if (timing === "all_day") return EVENT_ALL_DAY_LABEL;
   if (timing === "time_tbd") return EVENT_TIME_TBD_LABEL;
   return null;
-}
-
-/**
- * An all-day event's check-in, by its days (#6144). Its window is stored
- * around the saver's midnights, so a clock reads "opens 11:50 PM" or "closes
- * 12:15 AM"; the phone's card says these instead (web's row, already named
- * Check-in, says "Open all day").
- */
-export const ALL_DAY_CHECK_IN_OPEN = "Check-in is open all day";
-
-/**
- * What an all-day event's check-in may say by its days rather than a clock,
- * for this viewer: null for any other shape or days that don't read.
- *
- * - `opens`: when it opens, mid-sentence ("tomorrow", "Sunday", "Saturday,
- *   March 14"), only when the window opens no later than the viewer's own
- *   start of its first day. Otherwise (a viewer east of the saver, where it
- *   opens mid-morning) null, and the caller says the clock.
- * - `openAllDay`: only when the window stays open through the end of the
- *   viewer's last day. A viewer west of the saver sees it close in their
- *   evening, so the caller keeps saying when it closes.
- */
-export function allDayCheckInWords(
-  event: EventTimingFields,
-  window: { opensAt: Date | null; closesAt: Date | null },
-  now: Date = new Date(),
-): { opens: string | null; openAllDay: boolean } | null {
-  const days = eventTiming(event) === "all_day" ? datedDays(event) : null;
-  if (!days) return null;
-  const [first, last] = days;
-  const firstStart = new Date(
-    first.getFullYear(),
-    first.getMonth(),
-    first.getDate(),
-  );
-  const afterLast = new Date(
-    last.getFullYear(),
-    last.getMonth(),
-    last.getDate() + 1,
-  );
-  const opens =
-    window.opensAt && window.opensAt.getTime() <= firstStart.getTime()
-      ? midLineDay(first, now)
-      : null;
-  return {
-    opens,
-    openAllDay:
-      !!window.closesAt && window.closesAt.getTime() >= afterLast.getTime(),
-  };
 }
 
 /** The dated event's first and last day, or null for a timed one. */
@@ -296,30 +246,6 @@ export function formatEventWhenOr(
   return typeof event.start_time === "string"
     ? (timed(event.start_time) ?? "")
     : "";
-}
-
-/**
- * What a calendar chip for an event says, on both apps' hour grids and
- * all-day strips (#6098), so web and the phone read one product: the name,
- * then `when` (the timed clock range, or "All day" or "Time TBD"), then
- * "required" and "tentative". `visible` is the chip's muted second part
- * beside the name; `label` is what a screen reader says when it opens.
- */
-export function eventChipWords(
-  name: string,
-  when: string | null,
-  flags: { required?: boolean; tentative?: boolean },
-): { label: string; visible: string | null } {
-  const parts = [
-    name,
-    when,
-    flags.required ? "required" : null,
-    flags.tentative ? EVENT_TENTATIVE_LABEL.toLowerCase() : null,
-  ].filter((part): part is string => !!part);
-  return {
-    label: `Open ${parts.join(", ")}`,
-    visible: when,
-  };
 }
 
 /**

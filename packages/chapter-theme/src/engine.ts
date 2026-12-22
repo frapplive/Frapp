@@ -32,23 +32,12 @@ import {
 } from "@repo/color";
 import Color from "colorjs.io";
 
-import {
-  HOUSE_SEED,
-  type ChapterAccentRoles,
-  type ChapterAccentVars,
-  type ChapterPalette,
-  type LegacyPaletteKeys,
-} from "./accent-vars.js";
+import { HOUSE_SEED, type ChapterPalette } from "./accent-vars.js";
 import { generateRadixColors } from "./vendor/generate-radix-colors.js";
 
 // Re-exported from the leaf that owns them so consumers need not know where
 // they sit.
-export type {
-  ChapterAccentRoles,
-  ChapterAccentVars,
-  ChapterPalette,
-  LegacyPaletteKeys,
-};
+export type { ChapterPalette };
 
 /**
  * The legacy UI's neutral ladder (foundations.md §2), darkest to lightest:
@@ -94,7 +83,6 @@ const GENERATOR_PARAMS = {
   gray: "#191919",
   background: LEGACY_FILL_SURFACES["--background"],
 } as const;
-
 
 /**
  * Which engine produced a palette. Bump it in the same change as anything that

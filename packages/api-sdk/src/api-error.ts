@@ -48,10 +48,7 @@ export function statusOf(error: unknown): number | undefined {
  *
  * An empty string and an empty array both read as absent, so a caller's
  * fallback wins rather than rendering a blank line where an explanation should
- * be. `apps/web`'s `getErrorMessage` also skips empty strings, but it does not
- * join `message` arrays (Nest validation-pipe bodies) — those fall through to
- * the toast fallback. That difference is tracked separately rather than
- * changed from here.
+ * be.
  */
 export function serverMessageOf(error: unknown): string | null {
   const candidate = (error ?? {}) as ApiErrorShape;

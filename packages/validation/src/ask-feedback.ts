@@ -1,4 +1,3 @@
-import { z } from "zod";
 import type { AiReportReason } from "./ai-report";
 
 /**
@@ -29,28 +28,6 @@ export type AskFeedbackReason = (typeof ASK_FEEDBACK_REASONS)[number];
 /** How long a turn's trace, and the thumbs on it, are kept. */
 export const ASK_TRACE_RETENTION_DAYS = 90;
 
-/** `PUT /v1/ai/ask/{ask_id}/feedback`. Sending it again changes the answer. */
-export const AskFeedbackRequestSchema = z
-  .object({
-    rating: z.enum(ASK_FEEDBACK_RATINGS),
-    /** With a `down` only. A down may be sent first and its reason after. */
-    reason: z.enum(ASK_FEEDBACK_REASONS).nullish(),
-  })
-  .refine((value) => value.rating === "down" || value.reason == null, {
-    path: ["reason"],
-    message: "A reason goes with a thumbs down only.",
-  });
-export type AskFeedbackRequest = z.infer<typeof AskFeedbackRequestSchema>;
-
-/** What the server holds for one answer, as it answers the PUT. */
-export const AskFeedbackSchema = z.object({
-  ask_id: z.string(),
-  rating: z.enum(ASK_FEEDBACK_RATINGS),
-  reason: z.string().nullable(),
-  updated_at: z.string(),
-});
-export type AskFeedback = z.infer<typeof AskFeedbackSchema>;
-
 /**
  * Taps under an answer that say something about it without a word of it.
  * Counted as analytics events only; no row is kept.
@@ -71,12 +48,6 @@ export const ASK_SIGNALS = [
   "card_dismissed",
 ] as const;
 export type AskSignal = (typeof ASK_SIGNALS)[number];
-
-/** `POST /v1/ai/ask/{ask_id}/signals`. */
-export const AskSignalRequestSchema = z.object({
-  signal: z.enum(ASK_SIGNALS),
-});
-export type AskSignalRequest = z.infer<typeof AskSignalRequestSchema>;
 
 /**
  * The reason Report this starts on when it is opened from a thumbs down, so
@@ -115,11 +86,3 @@ export const ASK_FEEDBACK_COPY = {
   },
   failed: "Your feedback didn't send.",
 } as const;
-
-/** A reason's label, with a fallback for one this build does not know. */
-export function askFeedbackReasonLabel(reason: string): string {
-  return (
-    (ASK_FEEDBACK_COPY.reasons as Record<string, string>)[reason] ??
-    ASK_FEEDBACK_COPY.reasons.other
-  );
-}

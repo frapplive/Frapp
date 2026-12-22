@@ -25,13 +25,8 @@ export type BidPreview = components["schemas"]["BidPreviewDto"];
 export type MyBid = components["schemas"]["MyBidDto"];
 /** `POST /v1/bids/accept`: `joined`, `wrong_account` or `closed`. */
 export type BidAcceptResult = components["schemas"]["BidAcceptResultDto"];
-/** `POST /v1/bids/decline`: `declined`, `wrong_account` or `closed`. */
-export type BidDeclineResult = components["schemas"]["BidDeclineResultDto"];
 /** `GET /v1/rush/bid-night`: counts only, never names. */
 export type BidNight = components["schemas"]["BidNightDto"];
-/** "That wasn't me" answered. */
-export type RushBidDisownResult =
-  components["schemas"]["RushBidDisownResultDto"];
 
 export const bidKeys = {
   preview: (token: string | null) => ["bids", "preview", token] as const,

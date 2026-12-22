@@ -233,11 +233,6 @@ export function rushRatingSummary(candidate: {
   }`;
 }
 
-/** The pipeline header's count: "48 prospects". */
-export function rushProspectCount(count: number): string {
-  return `${count} ${count === 1 ? "prospect" : "prospects"}`;
-}
-
 /** Stages a prospect can be counted against: `category` and `key`. */
 interface RushStageKeyLike {
   key: string;
@@ -295,30 +290,10 @@ export function rushAppliedTags<T extends { id: string }>(
   return tags.filter((tag) => on.has(tag.id));
 }
 
-/** How many tags a card or row has room for before "+N". */
-export const RUSH_ROW_TAG_LIMIT = 2;
-
-/** The tags a card or row shows, and how many more there are. */
-export function rushTagOverflow<T>(
-  items: readonly T[],
-  limit: number = RUSH_ROW_TAG_LIMIT,
-): { shown: T[]; more: number } {
-  if (items.length <= limit) return { shown: [...items], more: 0 };
-  return { shown: items.slice(0, limit), more: items.length - limit };
-}
-
 /** Who added a prospect: a member, or their own interest form (#5977). */
 export interface RushCandidateAdder {
   created_by_name: string | null;
   origin?: "manual" | "pnm";
-}
-
-/** The adder's name, or "Interest form" for one the PNM's form created. */
-export function rushAddedBy(candidate: RushCandidateAdder): string {
-  if (candidate.origin === "pnm" || candidate.created_by_name === null) {
-    return "Interest form";
-  }
-  return candidate.created_by_name;
 }
 
 /** A row's meta line: "Added by Moiz Steenhuis" or "From the interest form". */

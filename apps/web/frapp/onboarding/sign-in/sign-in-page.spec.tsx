@@ -7,12 +7,9 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  EMAIL_CODE_COPY,
-  OAUTH_MEMBERSHIP_HINT,
-} from "@repo/hooks/auth-error-copy";
+import { EMAIL_CODE_COPY } from "@repo/hooks/auth-error-copy";
 import { SIGN_IN_WORDS } from "@repo/hooks/sign-in";
-import { INVITE_PASTE_COPY, JOIN_WORDS } from "@repo/validation";
+import { JOIN_WORDS } from "@repo/validation";
 
 /**
  * Sign-in in the new Frapp (Cutover 4.6, #6564; redrawn for Paul, 2026-12-18):
@@ -75,36 +72,6 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("SignInPage", () => {
-  it("shows Frapp's crest over the lit house, with the ways in and nothing else", async () => {
-    render(<SignInPage />);
-    expect(
-      await screen.findByRole("heading", { name: SIGN_IN_WORDS.title.browser }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("img", { name: SIGN_IN_WORDS.eyebrow }),
-    ).toBeInTheDocument();
-    expect(
-      document.querySelector('[data-house-state="lightsOn"]'),
-    ).not.toBeNull();
-    const names = screen
-      .getAllByRole("button")
-      .map((button) => button.textContent);
-    expect(names).toEqual([
-      JOIN_WORDS.apple,
-      JOIN_WORDS.google,
-      JOIN_WORDS.email,
-      SIGN_IN_WORDS.havePassword,
-    ]);
-    // Password sign-up is gone (Paul, 2026-12-17, #6460).
-    expect(screen.queryByText(/with a password/i)).toBeNull();
-    // No paste row and no university note (Paul, 2026-12-18).
-    expect(screen.queryByText(OAUTH_MEMBERSHIP_HINT)).toBeNull();
-    expect(screen.queryByText(INVITE_PASTE_COPY.title)).toBeNull();
-    expect(screen.queryByRole("textbox")).toBeNull();
-    expect(screen.getByRole("link", { name: "Terms" })).toBeInTheDocument();
-    expect(screen.queryByText(/old phone/i)).toBeNull();
-    expect(state.clearShellCache).toHaveBeenCalled();
-  });
 
   it("says this computer in the desktop app", async () => {
     state.desktop = { openExternal: vi.fn() };

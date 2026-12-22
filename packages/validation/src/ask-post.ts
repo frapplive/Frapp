@@ -10,7 +10,6 @@
  */
 import { z } from "zod";
 import { joinNamesCapped } from "./ai-copy";
-import { AI_REPORT_RECEIPT_MAX_LENGTH } from "./ai-report";
 import { ASK_COPY, type AskSource, type AskSourceKind } from "./ask";
 
 /** The `chat_messages.kind` of a posted answer. */
@@ -20,21 +19,6 @@ export const ASK_POSTED_ANSWER_VERSION = 1;
 
 /** How long after an answer it may still be posted. */
 export const ASK_POST_MAX_AGE_MS = 24 * 60 * 60 * 1000;
-
-/** `POST /v1/ai/ask/posts`. */
-export const AskPostRequestSchema = z.object({
-  channel_id: z.string().uuid(),
-  /** The answer's `report_receipt`, exactly as the server sent it. */
-  receipt: z.string().min(1).max(AI_REPORT_RECEIPT_MAX_LENGTH),
-  /**
-   * False asks only what posting would show and warn about: nothing is
-   * written. True posts, when `acknowledged` covers every warning.
-   */
-  confirm: z.boolean(),
-  /** The `key` of each warning the asker was shown and accepted. */
-  acknowledged: z.array(z.string().max(200)).max(100).optional(),
-});
-export type AskPostRequest = z.infer<typeof AskPostRequestSchema>;
 
 /** Something the answer drew on that not everyone in the channel can open. */
 export interface AskPostRestricted {

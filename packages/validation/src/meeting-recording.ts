@@ -310,43 +310,6 @@ export function meetingRecorderClock(seconds: number): string {
     : `${minutes}:${rest}`;
 }
 
-/**
- * The notice the phone shows before it records (`meetings.md` § Recording
- * notice). The rule, the script and the Standards line are the upload
- * step's; only what is in another tense is said again, because here the room
- * is told now, not afterwards.
- */
-export const MEETING_RECORDER_NOTICE = {
-  heading: "Before you record",
-  rule: MEETING_RECORDING_NOTICE.rule,
-  scriptLabel: "Read this out before you start",
-  script: MEETING_RECORDING_NOTICE.script,
-  confirmLabel:
-    "Everyone in the room has been told this meeting is being recorded, and nobody objected.",
-  whatHappens:
-    "Frapp records until you tap Stop, with the screen locked or not. The recording then goes to an AI provider to be written out as text. It is deleted from this phone once it is uploaded and from Frapp as soon as the transcript is written, and Frapp tells the members who were at the meeting.",
-  standards:
-    "Never record a Standards hearing. Those minutes are written by hand.",
-  unconfirmed: "Tell the room first. If anyone objects, don't record.",
-  /** Record's hover word until the box is ticked; the notice says why. */
-  unconfirmedWord: "Room not told yet",
-  /**
-   * Where the recording can't be written out (#5289): it stays on the
-   * phone, so the script drops "and transcribed" and nobody is told of an
-   * upload that isn't happening.
-   */
-  onPhone: {
-    script:
-      "This meeting is being recorded by Frapp. Tell the secretary if you object.",
-    // Said whether the chapter can't write it out or the officer said No to
-    // the AI question, so it names neither.
-    whatHappens: `Frapp records until you tap Stop, with the screen locked or not. This recording won't be written out: the audio stays on this phone for ${MEETING_RECORDER_KEEP_DAYS} days, or until the minutes are posted, for you to listen back, and isn't sent anywhere. Nobody is notified unless you write it out later, which sends it to an AI provider and tells the members who were at the meeting.`,
-  },
-  start: "Start recording",
-  limit: (maxSeconds: number) =>
-    `Up to ${recordingLengthInWords(maxSeconds)}. Keep the phone on the table, near whoever is speaking.`,
-} as const;
-
 /** "1 hour 12 minutes" inside a sentence. */
 export function recordingLengthInWords(seconds: number): string {
   return meetingRecordingLengthLabel(seconds).toLowerCase();
@@ -357,17 +320,6 @@ function sizeLabel(bytes: number): string {
   return bytes >= MEGABYTE
     ? `${Math.round(bytes / MEGABYTE)} MB`
     : `${Math.max(1, Math.round(bytes / 1024))} KB`;
-}
-
-/**
- * "18 of 36 MB", under the upload's ring (#7947): what is sent, in the
- * whole file's unit.
- */
-export function recordingSentLabel(sentBytes: number, totalBytes: number): string {
-  if (totalBytes < MEGABYTE) {
-    return `${Math.round(sentBytes / 1024)} of ${sizeLabel(totalBytes)}`;
-  }
-  return `${Math.floor(sentBytes / MEGABYTE)} of ${sizeLabel(totalBytes)}`;
 }
 
 /**
@@ -530,4 +482,3 @@ export function transcriptTurns(transcript: string): TranscriptTurn[] {
         : { speaker: null, text: line };
     });
 }
-

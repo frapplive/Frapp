@@ -25,11 +25,6 @@ import { rowCantAskForMoreTime, type TaskRowModel } from "./task-page";
 export const EXTENSION_REASON_MISSING = TASK_EXTENSION_COPY.reasonMissing;
 /** Said when the new due isn't later than the task's, or has gone by. */
 export const EXTENSION_DUE_NOT_LATER = TASK_EXTENSION_COPY.dueNotLater;
-/** A failed ask with no sentence of the server's, as web says it. */
-export const EXTENSION_ASK_FAILED = TASK_EXTENSION_COPY.askFailed;
-/** A Decline sent with no reason. */
-export const EXTENSION_DECLINE_REASON_MISSING =
-  TASK_EXTENSION_COPY.declineReasonMissing;
 
 /**
  * Whether the task's due reads in the danger red to this viewer: a fixed
@@ -206,9 +201,4 @@ export function extensionAskedLine(
       ? `${TASK_EXTENSION_COPY.approvedNow} · now due ${extensionDueWords(result.extension, now)}`
       : TASK_EXTENSION_COPY.waiting;
   return result.now_blocked ? `${head}. ${TASK_EXTENSION_COPY.blocked}` : head;
-}
-
-/** A decline's reason before it sends, or `null` when it can go. */
-export function declineProblem(reason: string): string | null {
-  return reason.trim() ? null : EXTENSION_DECLINE_REASON_MISSING;
 }

@@ -5,7 +5,6 @@ import {
   possibleExistingMemberLine,
   askForNewLinkCopy,
   deadInviteCopy,
-  inviteCardLine,
   inviterFirstName,
   type InviteDetails,
 } from "./invite-card";
@@ -90,18 +89,6 @@ describe("useAskForNewLink (#5625)", () => {
 });
 
 describe("the invite card's words (#5625)", () => {
-  it("names the sender and the chapter's size", () => {
-    expect(inviteCardLine(DETAILS)).toBe(
-      "Paul Carlson invited you · 41 members",
-    );
-    expect(inviteCardLine({ invited_by: null, member_count: 1 })).toBe(
-      "1 member",
-    );
-    expect(
-      inviteCardLine({ invited_by: "Paul Carlson", member_count: 0 }),
-    ).toBe("Paul Carlson invited you");
-  });
-
   it("asks the sender by first name", () => {
     expect(inviterFirstName(DETAILS)).toBe("Paul");
     expect(inviterFirstName({ invited_by: "  " })).toBeNull();

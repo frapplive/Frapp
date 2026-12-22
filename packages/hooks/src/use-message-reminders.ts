@@ -34,9 +34,6 @@ export const MESSAGE_REMINDER_PRESETS: readonly MessageReminderPreset[] = [
 /** How far ahead a reminder may be set; the API refuses anything later. */
 export const MESSAGE_REMINDER_MAX_AHEAD_DAYS = 365;
 
-/** What the message menu's row says, on both clients. */
-export const MESSAGE_REMINDER_LABEL = "Remind me about this";
-
 /** The hour of day "Tomorrow" and "Next week" land on, as Slack's do. */
 const REMINDER_MORNING_HOUR = 9;
 

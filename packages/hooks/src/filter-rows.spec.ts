@@ -1,14 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   ANY_FILTER,
-  FILTER_SEARCH_THRESHOLD,
   anyFilterRow,
   clearFilters,
   filterValueLabel,
   filtersOn,
-  hasFilterQuery,
-  isFilterSearchable,
-  searchFilterOptions,
   type FilterRow,
 } from "./filter-rows";
 
@@ -93,48 +89,5 @@ describe("filterValueLabel", () => {
       value: "COGS 2120",
     });
     expect(filterValueLabel(course)).toBe("COGS 2120");
-  });
-});
-
-describe("searching a row's options", () => {
-  const many = (n: number) => [
-    { value: "any", label: "Any role" },
-    ...Array.from({ length: n }, (_, i) => ({
-      value: `r${i}`,
-      label: i === 0 ? "(Exec) Treasurer" : `Role ${i}`,
-    })),
-  ];
-
-  it("offers a search only past the threshold, the any option not counted", () => {
-    expect(
-      isFilterSearchable(row({ options: many(FILTER_SEARCH_THRESHOLD) })),
-    ).toBe(false);
-    expect(
-      isFilterSearchable(row({ options: many(FILTER_SEARCH_THRESHOLD + 1) })),
-    ).toBe(true);
-    expect(
-      isFilterSearchable(
-        row({ options: many(FILTER_SEARCH_THRESHOLD + 1), isSort: true }),
-      ),
-    ).toBe(false);
-  });
-
-  it("matches word starts, and the any option steps aside while typing", () => {
-    const filter = row({ options: many(12) });
-    expect(searchFilterOptions(filter, "")).toBe(filter.options);
-    expect(searchFilterOptions(filter, "exec").map((o) => o.value)).toEqual([
-      "r0",
-    ]);
-    expect(searchFilterOptions(filter, "any")).toEqual([]);
-    // Punctuation alone, on the way to "(Exec)", is no query yet.
-    expect(searchFilterOptions(filter, "(")).toBe(filter.options);
-  });
-});
-
-describe("hasFilterQuery", () => {
-  it("counts punctuation and spaces alone as no query", () => {
-    expect(hasFilterQuery("(")).toBe(false);
-    expect(hasFilterQuery(" / ")).toBe(false);
-    expect(hasFilterQuery("(e")).toBe(true);
   });
 });

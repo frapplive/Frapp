@@ -1,7 +1,7 @@
 import { MEETING_TEXT_SECTIONS, type MeetingSectionKey, type MeetingVote } from "./meetings";
-import { MINUTES_TAB_COPY, MINUTES_TABS, type MinutesTab } from "./minutes-tabs";
+import { MINUTES_TAB_COPY, type MinutesTab } from "./minutes-tabs";
 import type { TranscriptTurn } from "./meeting-recording";
-import { MINUTES_READ_COPY, minutesPreviewCuts } from "./minutes-read";
+import { MINUTES_READ_COPY } from "./minutes-read";
 import { escapeRegExp } from "./regexp";
 import type { StatusSymbolName } from "./component-words";
 
@@ -144,15 +144,6 @@ export const MINUTES_PERSON_STATUS = {
 export const MINUTES_DECISIONS_SHOWN = 3;
 
 /**
- * Whether Notes cuts its decisions at {@link MINUTES_DECISIONS_SHOWN} behind
- * "Show all": the minutes' own preview rule, so four decisions show whole
- * rather than "Show all 4" hiding one.
- */
-export function minutesDecisionsCut(count: number): boolean {
-  return minutesPreviewCuts(count, MINUTES_DECISIONS_SHOWN);
-}
-
-/**
  * A decision's vote as the new look words it (R7Notes, R15Meetings): "Passed
  * 31 to 5", "Passed, nobody against", "Didn't pass, 12 to 20", with the
  * abstentions after when there were any. Passed is a majority of the votes
@@ -167,23 +158,6 @@ export function minutesVoteOutcome(vote: MeetingVote | null | undefined): string
       : `Passed ${vote.for} to ${vote.against}${abstaining}`;
   }
   return `Didn't pass, ${vote.for} to ${vote.against}${abstaining}`;
-}
-
-/**
- * The tab an address names (`&tab=notes`), when it is one the page shows;
- * otherwise the first. A stale or mistyped link lands on Summary, never on
- * an empty page.
- */
-export function minutesTabFromAddress(
-  value: string | null | undefined,
-  tabs: readonly MinutesTab[],
-): MinutesTab | null {
-  const first = tabs[0] ?? null;
-  if (!value) return first;
-  return (MINUTES_TABS as readonly string[]).includes(value) &&
-    tabs.includes(value as MinutesTab)
-    ? (value as MinutesTab)
-    : first;
 }
 
 /**
@@ -238,11 +212,6 @@ function findPattern(query: string): RegExp | null {
   const words = query.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return null;
   return new RegExp(words.map(escapeRegExp).join("\\s+"), "giu");
-}
-
-/** `text` cut into pieces, the stretches that match marked. */
-export function transcriptPieces(text: string, query: string): TranscriptPiece[] {
-  return piecesOf(text, findPattern(query));
 }
 
 function piecesOf(text: string, pattern: RegExp | null): TranscriptPiece[] {

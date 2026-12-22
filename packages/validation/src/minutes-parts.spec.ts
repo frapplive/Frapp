@@ -5,17 +5,12 @@ import {
   isMinutesPart,
   isNumberedSpeaker,
   minutesPartOf,
-  minutesDecisionsCut,
   minutesTabAddressValue,
-  minutesTabFromAddress,
   minutesVoteOutcome,
   transcriptFind,
-  transcriptPieces,
   transcriptVoiceCount,
 } from "./minutes-parts";
-import { MINUTES_TABS, type MinutesTab } from "./minutes-tabs";
-
-const TWO: readonly MinutesTab[] = ["summary", "notes"];
+import { MINUTES_TABS } from "./minutes-tabs";
 
 const turns = transcriptTurns(
   [
@@ -56,22 +51,6 @@ describe("minutesVoteOutcome", () => {
 });
 
 describe("the tab in the address", () => {
-  it("opens the tab a link names, when the page shows it", () => {
-    expect(minutesTabFromAddress("notes", MINUTES_TABS)).toBe("notes");
-    expect(minutesTabFromAddress("people", MINUTES_TABS)).toBe("people");
-  });
-
-  it("lands on the first tab for a missing, stale or unshown one", () => {
-    expect(minutesTabFromAddress(null, MINUTES_TABS)).toBe("summary");
-    expect(minutesTabFromAddress("nonsense", MINUTES_TABS)).toBe("summary");
-    // People is a real tab, but not one this page shows.
-    expect(minutesTabFromAddress("people", TWO)).toBe("summary");
-  });
-
-  it("has no tab at all when there are none", () => {
-    expect(minutesTabFromAddress("notes", [])).toBeNull();
-  });
-
   it("keeps the first tab out of the address", () => {
     expect(minutesTabAddressValue("summary", MINUTES_TABS)).toBeNull();
     expect(minutesTabAddressValue("notes", MINUTES_TABS)).toBe("notes");
@@ -113,14 +92,6 @@ describe("transcriptFind", () => {
       { text: "Next is ", found: false },
       { text: "kitchen crews", found: true },
       { text: ". Do you want to take it?", found: false },
-    ]);
-  });
-
-  it("marks every match in a turn", () => {
-    expect(transcriptPieces("two or three, up from two", "two")).toEqual([
-      { text: "two", found: true },
-      { text: " or three, up from ", found: false },
-      { text: "two", found: true },
     ]);
   });
 
@@ -168,14 +139,6 @@ describe("the head's line", () => {
     expect(
       MINUTES_PAGE_COPY.postedBy(null, MINUTES_PAGE_COPY.postedOn("Monday")),
     ).toBe("Minutes posted on Monday");
-  });
-});
-
-describe("minutesDecisionsCut", () => {
-  it("cuts at three, but never to hide a single decision", () => {
-    expect(minutesDecisionsCut(3)).toBe(false);
-    expect(minutesDecisionsCut(4)).toBe(false);
-    expect(minutesDecisionsCut(5)).toBe(true);
   });
 });
 

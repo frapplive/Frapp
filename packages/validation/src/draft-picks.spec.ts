@@ -7,8 +7,6 @@ import {
   NO_STORED_DRAFT,
   storedDraftFrom,
   storedDraftRecord,
-  taskPicksOf,
-  withTaskPicks,
 } from "./draft-picks";
 import { withRecordPicksApplied } from "./record-mention";
 
@@ -186,22 +184,6 @@ describe("a stored draft", () => {
     const read = draftPicksFrom({ people: [], links: tasks }).links;
     expect(read).toHaveLength(50);
     expect(read.at(-1)).toEqual(tasks.at(-1));
-  });
-});
-
-describe("the phone's task picks, as links", () => {
-  const TASK = { task_id: "task-venue", label: "+Book the venue" };
-  const EVENT = { kind: "event" as const, id: "ev-1", label: "+Formal" };
-
-  it("reads the task links as task picks, and no other kind", () => {
-    expect(taskPicksOf({ people: [], links: [EVENT, VENUE] })).toEqual([TASK]);
-  });
-
-  it("writes task picks back as links, keeping the people and other kinds", () => {
-    expect(withTaskPicks({ people: [RILEY], links: [EVENT] }, [TASK])).toEqual({
-      people: [RILEY],
-      links: [EVENT, VENUE],
-    });
   });
 });
 

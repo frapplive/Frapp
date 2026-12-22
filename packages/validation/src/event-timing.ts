@@ -170,22 +170,6 @@ export function eventDaySpan(event: EventTimingFields): number {
 }
 
 /**
- * Whether a dated event covers `day` (`YYYY-MM-DD`). The calendar views draw
- * a dated event on each of its days by these zone-free dates, never by its
- * stored instants, which are the saver's midnights (§ Dates, tentative and on
- * the calendar only). False for a timed event.
- */
-export function eventCoversDay(event: EventTimingFields, day: string): boolean {
-  const first = eventDayNumber(event.start_date);
-  const last = eventDayNumber(eventLastDay(event));
-  const at = eventDayNumber(day);
-  if (!eventIsDated(event) || first === null || last === null || at === null) {
-    return false;
-  }
-  return at >= first && at <= last;
-}
-
-/**
  * The day a dated event has reached by `now`, as the viewer's own calendar
  * day: before its first day, on one of its days, or after its last. Null for
  * a timed event. The "on now" rules read this instead of instants, so an
@@ -226,8 +210,7 @@ export function eventTimingFieldsOf(
 /**
  * The days (`YYYY-MM-DD`) a dated event is on, first to last, or none for a
  * timed event or one whose first day doesn't read. Both apps' list, month
- * and week views place a dated event on each of these (`eventCoversDay`'s
- * rule).
+ * and week views place a dated event on each of these.
  */
 export function eventDatedDays(event: EventTimingFields): string[] {
   const span = eventDaySpan(event);

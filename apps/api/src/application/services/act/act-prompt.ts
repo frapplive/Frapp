@@ -203,7 +203,6 @@ export const ActMatchSchema = z.object({
     z.object({ name: z.string(), member: z.number().nullable() }),
   ),
 });
-export type ActMatch = z.infer<typeof ActMatchSchema>;
 
 export function actMatchMessage(
   names: readonly string[],

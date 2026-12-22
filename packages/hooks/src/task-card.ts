@@ -10,7 +10,7 @@ import {
   type TaskProofKind,
   type TaskSeriesLine,
 } from "@repo/validation";
-import type { TaskStatus, TaskSubtask } from "./use-tasks";
+import type { TaskStatus } from "./use-tasks";
 
 /**
  * The task rules a chat task card applies, shared by web's
@@ -586,33 +586,6 @@ export function canEditCardTask(input: {
   return input.canManage && !!input.live && !input.live.points_awarded;
 }
 
-/** A task as an edit form opens it: the fields it shows and compares. */
-export interface EditableCardTask {
-  id: string;
-  title: string;
-  description: string | null;
-  assignee_id: string;
-  /** Null for a task with no due date (#5761). */
-  due_date: string | null;
-  due_at: string | null;
-  point_reward: number | null;
-  status: TaskStatus;
-  stored_status: TaskStatus | undefined;
-  subtasks: TaskSubtask[];
-  /**
-   * Its photos (#4635), reference then proof: the edit form keeps the
-   * reference ones, the way the board's task row carries them.
-   */
-  photos: LiveTaskPhoto[];
-  proof_kind: TaskProofKind;
-  /**
-   * How it repeats, on a copy of a repeating task (#5119): the edit shows
-   * its Repeat and asks "This task only" / "All upcoming tasks", as the
-   * board's does. `null` for a task that doesn't repeat.
-   */
-  series: TaskSeriesLine | null;
-}
-
 /** A task read's `series`, or `null` when it isn't one (#5119). */
 export function readTaskSeries(value: unknown): TaskSeriesLine | null {
   if (!value || typeof value !== "object") return null;
@@ -628,41 +601,6 @@ export function readTaskSeries(value: unknown): TaskSeriesLine | null {
     recurrence_rule: v.recurrence_rule,
     next_due_date: v.next_due_date,
     ended: v.ended,
-  };
-}
-
-/**
- * `useTask`'s data as what an edit form opens on, or `null` while it can't
- * be edited from (not read yet, or missing a field the form needs).
- */
-export function readEditableCardTask(data: unknown): EditableCardTask | null {
-  const live = readLiveTask(data);
-  if (!live) return null;
-  const r = data as Record<string, unknown>;
-  if (
-    typeof r.title !== "string" ||
-    typeof r.assignee_id !== "string" ||
-    r.assignee_id === "" ||
-    // Null is a task with no due date (#5761); anything else is unreadable.
-    (r.due_date !== null &&
-      (typeof r.due_date !== "string" || r.due_date === ""))
-  ) {
-    return null;
-  }
-  return {
-    id: live.id,
-    title: r.title,
-    description: typeof r.description === "string" ? r.description : null,
-    assignee_id: r.assignee_id,
-    due_date: typeof r.due_date === "string" ? r.due_date : null,
-    due_at: typeof r.due_at === "string" && r.due_at !== "" ? r.due_at : null,
-    point_reward: typeof r.point_reward === "number" ? r.point_reward : null,
-    status: live.status,
-    stored_status: live.stored_status,
-    subtasks: Array.isArray(r.subtasks) ? (r.subtasks as TaskSubtask[]) : [],
-    photos: live.photos,
-    proof_kind: live.proof_kind,
-    series: readTaskSeries(r.series),
   };
 }
 

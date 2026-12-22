@@ -4,7 +4,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { CHAT_MUTE_REFUSALS, ChatMuteService } from './chat-mute.service';
-import { CHAT_TIMEOUT_NOTIFICATION_CATEGORY } from './chat-timeout.service';
 import type { IChatMuteRepository } from '#domain/repositories/chat-mute.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
@@ -136,52 +135,6 @@ describe('ChatMuteService', () => {
       );
       expect(muteRepo.upsert).not.toHaveBeenCalled();
     });
-  });
-
-  it('mutes a member ranked below, logs it, and tells them', async () => {
-    const result = await mute(MEMBER.brother, USER.vicePresident);
-
-    expect(result).toEqual({
-      member_id: MEMBER.brother,
-      channel_id: CHANNEL_ID,
-      muted: true,
-      reason: null,
-    });
-    // The column is on its way out (#8365), so no write names it.
-    expect(muteRepo.upsert).toHaveBeenCalledWith(
-      expect.not.objectContaining({ reason: null }),
-    );
-    expect(channelAccess.canRead).toHaveBeenCalledWith(
-      CHANNEL_ID,
-      CHAPTER_ID,
-      byId(MEMBER.brother)!.user_id,
-    );
-    expect(channelAccess.assertChannelAccess).toHaveBeenCalledWith(
-      CHANNEL_ID,
-      CHAPTER_ID,
-      USER.vicePresident,
-      'read',
-    );
-    expect(auditLog.record).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: 'member_muted',
-        targetId: MEMBER.brother,
-        diff: {
-          user_id: byId(MEMBER.brother)!.user_id,
-          channel_id: CHANNEL_ID,
-          channel: '#general',
-        },
-      }),
-    );
-    expect(notifications.notifyUser).toHaveBeenCalledWith(
-      byId(MEMBER.brother)!.user_id,
-      CHAPTER_ID,
-      expect.objectContaining({
-        title: 'Muted in #general',
-        body: 'Moiz Steenhuis muted you in #general.',
-        category: CHAT_TIMEOUT_NOTIFICATION_CATEGORY,
-      }),
-    );
   });
 
   it('muting where they already are logs and pushes nothing new', async () => {

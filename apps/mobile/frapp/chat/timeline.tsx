@@ -70,8 +70,7 @@ type Item = DecoratedRow<ThreadRow>;
 
 /**
  * The list keeps the reader's place as rows land: an older page above, a
- * new message below while they are reading back (`useJumpToLatest` reads
- * the same line).
+ * new message below while they are reading back.
  */
 const MAINTAIN_POSITION = {
   minIndexForVisible: 0,

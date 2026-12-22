@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  isMeetingLikeName,
-  minutesToWrite,
-  startedEventIds,
-} from "./minutes-to-write";
+import { isMeetingLikeName, minutesToWrite } from "./minutes-to-write";
 
 const NOW = Date.parse("2026-11-19T18:00:00Z");
 const at = (iso: string) => iso;
@@ -32,19 +28,6 @@ describe("isMeetingLikeName", () => {
     ]) {
       expect(isMeetingLikeName(social)).toBe(false);
     }
-  });
-});
-
-describe("startedEventIds", () => {
-  it("joins the event ids of every read, skipping rows with none", () => {
-    expect(
-      [
-        ...startedEventIds([{ event_id: "a" }, { event_id: null }], undefined, [
-          { event_id: "b" },
-          { event_id: "a" },
-        ]),
-      ].sort(),
-    ).toEqual(["a", "b"]);
   });
 });
 

@@ -267,7 +267,7 @@ export function useMinutesStartCard({
   const draftRead = useMeetingDraft(meetingId, { enabled: role === "author" });
   const meetingRead = useMeeting(role === "author" ? meetingId : null);
   // An uploaded recording, written out, is enough to draft from with no
-  // notes typed (`minutesDraftSource`: "the recording").
+  // notes typed.
   const recordingRead = useMeetingRecording(meetingId, {
     enabled: role === "author",
   });

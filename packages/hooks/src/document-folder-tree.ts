@@ -188,34 +188,3 @@ export function liftMarkedFolders<F extends { name: string }>(
     a.index - b.index;
   return { pinned: pinned.sort(byIndex), starred: starred.sort(byIndex), rest };
 }
-
-/**
- * A folder card's title and meta line (#3934 cards, #5337), both apps: its own
- * name, and where it sits when it sits under another folder the member has,
- * since a synced folder's whole path would truncate before its own name.
- */
-export function folderCardText(
-  name: string,
-  fileCount: number,
-  names: ReadonlySet<string>,
-): { title: string; meta: string; where: string | null } {
-  const place = folderPlace(name, names);
-  const files = `${fileCount} ${fileCount === 1 ? "file" : "files"}`;
-  return {
-    title: place.label,
-    meta: place.parentName
-      ? `In ${place.parentName} · ${files}`
-      : `Folder · ${files}`,
-    where: place.parentName,
-  };
-}
-
-/**
- * Whether a folder with children starts open before the member opens or
- * closes it: only when it is the one folder at its level, so a connected Drive
- * folder ("Chapter files", alone at the top) shows what is in it rather than
- * a single closed row, and a wide level stays short.
- */
-export function folderStartsOpen(siblingCount: number): boolean {
-  return siblingCount === 1;
-}
