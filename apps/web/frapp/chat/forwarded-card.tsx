@@ -7,7 +7,7 @@ import {
 } from "@repo/chat-core/forwarded";
 import type { ForwardedFrom } from "@repo/chat-core/types";
 import type { ReactNode } from "react";
-import { formatRelativeDayTime } from "@repo/formatting";
+import { formatMessageTime } from "@repo/formatting";
 import type { ForwardedFacts } from "@repo/hooks/chat-row-facts";
 import { EmojiText } from "../ui/emoji";
 import { MessageBody } from "./message-body";
@@ -38,7 +38,7 @@ export function ForwardedCard({
   const placeholder = forwarded.deleted
     ? FORWARDED_ORIGINAL_DELETED
     : facts.hidden;
-  const when = formatRelativeDayTime(forwarded.created_at);
+  const when = formatMessageTime(forwarded.created_at);
   const files = forwardedAttachmentLabel(forwarded.attachment_count);
   const text = forwarded.content.trim() ? forwarded.content : null;
   return (

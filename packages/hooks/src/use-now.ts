@@ -88,3 +88,17 @@ export function useNowDate(): Date {
   const now = useNow();
   return useMemo(() => new Date(now), [now]);
 }
+
+/**
+ * The device's calendar day, re-rendering its caller only when the day turns
+ * (on the next 30s tick past midnight). A chat row that says "Yesterday at
+ * 2:00 PM" reads it so its words move with the day line over it (#8536).
+ */
+export function useLocalDay(): string {
+  return useNowSelect(calendarDayOf);
+}
+
+function calendarDayOf(nowMs: number): string {
+  const at = new Date(nowMs);
+  return `${at.getFullYear()}-${at.getMonth()}-${at.getDate()}`;
+}

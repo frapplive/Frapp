@@ -270,6 +270,50 @@ export function formatRelativeDayTime(
 }
 
 /**
+ * A chat message's time (Paul, 2026-12-21, #8536): the clock alone today,
+ * always with its minutes (`"2:00 PM"`, never `"2 PM"`), and before today the
+ * day first, in the past-day words of `writing.md` § 5a: `"Yesterday at 2:00
+ * PM"`, the weekday within the week (`"Friday at 2:00 PM"`), then the date
+ * (`"December 14 at 2:00 PM"`, with the year outside this one). A time ahead
+ * of the device clock reads as a clock. Empty when it doesn't parse.
+ */
+export function formatMessageTime(
+  value: unknown,
+  now: Date = new Date(),
+): string {
+  const at = toDate(value);
+  if (!at) return "";
+  const day = pastDayWords(at, now);
+  return day ? `${day} at ${time(at)}` : time(at);
+}
+
+/**
+ * When a thread's last reply came, after "Last reply": `"at 2:00 PM"` today,
+ * then the day alone (`"yesterday"`, `"Friday"`, `"December 14"`), short
+ * enough to share one line with the reply count on a phone. Empty when it
+ * doesn't parse.
+ */
+export function formatLastReplyWhen(
+  value: unknown,
+  now: Date = new Date(),
+): string {
+  const at = toDate(value);
+  if (!at) return "";
+  const day = pastDayWords(at, now);
+  if (!day) return `at ${time(at)}`;
+  return day === "Yesterday" ? "yesterday" : day;
+}
+
+/** A past day's words (§ 5a), or `null` for today or a time ahead of now. */
+function pastDayWords(at: Date, now: Date): string | null {
+  const days = dayDelta(at, now);
+  if (days <= 0) return null;
+  if (days === 1) return "Yesterday";
+  if (days < 7) return weekdayName(at);
+  return monthDay(at, now);
+}
+
+/**
  * When a conversation's last message was sent, as a messaging app's inbox
  * row says it (#5519): the time today (`"4:46 PM"`), `"Yesterday"`, the
  * weekday within the past week (`"Friday"`), otherwise the short date
