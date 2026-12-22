@@ -54,6 +54,30 @@ test.describe("the chat message box at every width", () => {
     });
   }
 
+  test("opening a pane beside a draft cuts no line off", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 844 });
+    await openScreen(page, `/chat?channel=${GENERAL}`);
+    // Members is open beside a channel from the start at this width.
+    const members = page.getByRole("button", { name: "Members" }).first();
+    if ((await members.getAttribute("aria-pressed")) === "true") {
+      await members.click();
+      await expect(members).toHaveAttribute("aria-pressed", "false");
+    }
+    // Fits the channel's box alone, and not the narrower one beside a pane.
+    await field(page).fill(`${WORDS}, and the coolers for the bus`);
+    const before = (await measured(page)).words;
+    // The one box there is until the pane opens, so the channel's own.
+    const box = page.locator('[data-part="box"] textarea').first();
+    await members.click();
+    const read = () =>
+      box.evaluate((node) => ({
+        words: node.clientWidth,
+        cutOff: node.scrollHeight - node.clientHeight,
+      }));
+    await expect.poll(async () => (await read()).words).toBeLessThan(before);
+    await expect.poll(async () => (await read()).cutOff).toBe(0);
+  });
+
   test("narrowing the window cuts no line off", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 844 });
     await openScreen(page, `/chat?channel=${GENERAL}`);

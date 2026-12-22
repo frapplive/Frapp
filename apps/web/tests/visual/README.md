@@ -96,8 +96,9 @@ npm run test:floor -w apps/web   # the 375px floor gate; boots its own dev serve
 ```
 
 `test:floor` runs the whole directory rather than a `--grep` slice, so a new spec
-added here joins the required job by default instead of falling into no job at
-all. Don't reintroduce a filter without a second job to catch what it excludes.
+that runs signed out joins the required job by default. One that signs in skips
+there: add it to the `specs` list in `scripts/ci/web-walk.sh`, or no job runs
+it. Don't reintroduce a filter without a second job to catch what it excludes.
 
 In **GitHub Actions**, `playwright.config.ts` sets `workers: 1` and `forbidOnly`
 only when `CI=true`. Prefix with `CI=true` to reproduce a CI failure exactly.

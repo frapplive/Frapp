@@ -1520,11 +1520,15 @@ describe("a link to a reply (#7194)", () => {
     thread.current = { ...thread.current, hasOlder: true, loadOlder };
     pane({ seek: "r0", onSought });
     // The line is drawn and the link let go in separate commits, so wait
-    // for both (the second came late on a loaded CI runner).
-    await waitFor(() => {
-      expect(jumpLine()).toHaveTextContent(UNREACHABLE_COPY.far);
-      expect(onSought).toHaveBeenCalledWith("r0");
-    });
+    // for both. Every page up to the bound is a commit of its own before
+    // them, which a busy machine can't do in the default second (#8745).
+    await waitFor(
+      () => {
+        expect(jumpLine()).toHaveTextContent(UNREACHABLE_COPY.far);
+        expect(onSought).toHaveBeenCalledWith("r0");
+      },
+      { timeout: 4000 },
+    );
     expect(loadOlder).toHaveBeenCalledTimes(JUMP_MAX_OLDER_PAGES);
   });
 
@@ -1538,4 +1542,40 @@ describe("a link to a reply (#7194)", () => {
     pane({ seek: "r1", onSought });
     await waitFor(() => expect(onSought).toHaveBeenCalledWith("r1"));
   });
+});
+
+/**
+ * The box puts its tools under the words at the first letter in a pane this
+ * narrow (#8151), which takes that height from the list above it.
+ */
+it("keeps the newest reply in sight as the box grows, for a member at the end", () => {
+  const told = new Map<Element, () => void>();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(private readonly tell: () => void) {}
+      observe(node: Element) {
+        told.set(node, this.tell);
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  try {
+    pane();
+    const list = screen.getByRole("list", { name: SIDE_PANE_WORDS.thread });
+    Object.defineProperty(list, "scrollHeight", { value: 900 });
+    Object.defineProperty(list, "clientHeight", { value: 400 });
+    list.scrollTop = 500;
+    fireEvent.scroll(list);
+    told.get(list)!();
+    expect(list.scrollTop).toBe(900);
+    // Reading further up, they are left where they are.
+    list.scrollTop = 100;
+    fireEvent.scroll(list);
+    told.get(list)!();
+    expect(list.scrollTop).toBe(100);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

@@ -532,6 +532,17 @@ export function ThreadPane({
     const node = list.current;
     if (node && atEnd.current) node.scrollTop = node.scrollHeight;
   }, [replyCount, hasRoot]);
+  // And as the list gets shorter: the box puts its tools under the words at
+  // the first letter (#8151), which would hide the end of the newest reply.
+  useEffect(() => {
+    const node = list.current;
+    if (!hasRoot || !node || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (atEnd.current) node.scrollTop = node.scrollHeight;
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasRoot]);
 
   // A link to a reply (#7194), by the conversation's own jump rules
   // (`useMessageJump`): once its row is drawn, scroll to it and light it

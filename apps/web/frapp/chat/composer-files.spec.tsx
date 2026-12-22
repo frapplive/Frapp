@@ -297,6 +297,12 @@ describe("a box too narrow for one row (#8151)", () => {
     ]) {
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
+    // Tab moves as it is drawn: the words, then the plus under them (#8151).
+    await user.tab();
+    expect(
+      screen.getByRole("button", { name: COMPOSER_WORDS.add }),
+    ).toHaveFocus();
+    act(() => field.focus());
     // A press on a tool takes the field's focus: nothing moves under it.
     act(() => field.blur());
     expect(shape()).toBe("stacked");

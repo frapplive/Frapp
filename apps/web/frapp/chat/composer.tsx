@@ -1368,8 +1368,9 @@ export function Composer({
   // The box: the photos waiting at its top (#8179), then the row of the
   // plus, the words and Send. The row is always the same element, so the
   // field never remounts as photos come and go. Stacked (#8151), that same
-  // row wraps, with the words drawn first on a line of their own, so the
-  // field keeps its focus and cursor as the box changes shape.
+  // row wraps, with the words first on a line of their own and the plus moved
+  // to after them, so the field keeps its focus and cursor as the box changes
+  // shape.
   const stacked = model.shape === "stacked";
   // The words start at the same place either way: past the box's inset.
   const insetStart = plus !== null || stacked;
@@ -1449,9 +1450,9 @@ export function Composer({
           stacked && "fr:flex-wrap fr:gap-y-composer-row-gap",
         )}
       >
-        {plus}
-        {/* Under the words, the plus is at the start and the rest at the end. */}
-        {stacked ? <span aria-hidden="true" className="fr:flex-1" /> : null}
+        {/* Before the words in one row and after them stacked, so Tab moves
+            in the order drawn. The field keeps its own place either way. */}
+        {stacked ? null : plus}
         {takesPhotos ? (
           <input
             ref={filePicker}
@@ -1473,7 +1474,7 @@ export function Composer({
         <div
           className={cn(
             "fr:relative fr:flex fr:min-w-0 fr:self-center",
-            stacked ? "fr:order-first fr:basis-full fr:px-3.5" : "fr:flex-1",
+            stacked ? "fr:basis-full fr:px-3.5" : "fr:flex-1",
           )}
         >
           <textarea
@@ -1523,6 +1524,9 @@ export function Composer({
             roles={mentions?.roles ?? NO_ROLES}
           />
         </div>
+        {stacked ? plus : null}
+        {/* Under the words, the plus is at the start and the rest at the end. */}
+        {stacked ? <span aria-hidden="true" className="fr:flex-1" /> : null}
         <EmojiPicker
           open={picking}
           onOpenChange={setPicking}
