@@ -596,10 +596,15 @@ jobs:
     timeout-minutes: 205
     permissions:
       contents: read
-      # This run's jobs (to wait for the deploy), and the kept signed builds.
+      # This run's jobs (to wait for the deploy), the kept signed builds, and
+      # whether a run is still signing one.
       actions: read
       # Signs in to Google Cloud as production's deployer to write the bucket.
       id-token: write
+    outputs:
+      # `true` when a computer's build is still being signed: green, but
+      # `desktop-outcome` can't call an earlier failure fixed.
+      late: ${{ steps.publish.outputs.late }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -627,6 +632,7 @@ jobs:
         run: node scripts/ci/provider-ids.mjs
 
       - name: Publish the wrapper once the deploy succeeds
+        id: publish
         env:
           SHA: ${{ needs.validate.outputs.sha }}
           TREE: shipped
@@ -738,7 +744,7 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           ALERT_CONFIG: production-desktop
           NEEDS: ${{ toJSON(needs) }}
-          BUILD: auto
+          BUILD: ${{ needs.desktop.outputs.late == 'true' && 'late' || 'auto' }}
           SHA: ${{ needs.validate.outputs.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           RUN_ID: ${{ github.run_id }}

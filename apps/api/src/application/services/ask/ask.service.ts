@@ -82,6 +82,7 @@ import {
   askEditsSource,
 } from './agent/ask-edits-lessons';
 import { AskFromService, type AskFromPart } from './agent/ask-from.service';
+import { AskLinksService, citedTask } from './ask-links.service';
 import { ownWords } from './agent/own-words';
 import { AskTraceService } from './observe/ask-trace.service';
 import {
@@ -247,6 +248,8 @@ interface AskSourceEntry {
    * for a live read, which History keeps by its tool's name instead.
    */
   read: AskHistoryRead | null;
+  /** The asker's open tasks its lines are, on a list of them. */
+  tasks?: AgentSource['tasks'];
 }
 
 type AskEventFields = AskStreamEvent extends infer E
@@ -384,6 +387,7 @@ function agentSourceEntry(source: AgentSource, title: string): AskSourceEntry {
       ? (readOfSource(source) ?? UNKNOWN_READ)
       : readOfSource(source),
     model: { id: source.id, title, text: source.text },
+    ...(source.tasks ? { tasks: source.tasks } : {}),
     view: {
       id: source.id,
       kind: source.kind,
@@ -510,6 +514,7 @@ export class AskService {
     private readonly from: AskFromService,
     @Inject(AGENT_PROPOSE_TOOLS)
     private readonly proposeTools: readonly AgentProposeTool[],
+    private readonly links: AskLinksService,
     @Optional()
     private readonly edits?: AiSuggestionChangeLogService,
   ) {}
@@ -922,6 +927,21 @@ export class AskService {
     }
     if (answer.status === 'answered') {
       answer.entities = namedIn(answer.text, outcome.entities);
+      // Which addresses in it are links (#8555): the ones a cited source
+      // holds word for word, never one only the model wrote.
+      const given = entries.map(({ model, tasks }) => ({
+        id: model.id,
+        text: model.text,
+        ...(tasks ? { tasks } : {}),
+      }));
+      const links = await this.links.linksOf(input.chapterId, answer, given);
+      if (links.length > 0) {
+        answer.links = links;
+        answer.link_task =
+          held.has(WILDCARD) || held.has(SystemPermissions.TASKS_MANAGE)
+            ? citedTask(answer, given)
+            : null;
+      }
     }
     const written = outcome.result.status === 'ok' ? outcome.result.text : '';
     this.tellSourcesRead(input, entries, run);

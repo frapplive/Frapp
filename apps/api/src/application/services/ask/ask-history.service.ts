@@ -137,7 +137,7 @@ function keptAnswer(answer: AskAnswer): AskAnswer {
  * longer shares them with AI (`ai.md` § Chat as a source), or because its
  * owner can no longer open something it read (#7425). The question stays,
  * and so do the ids of any cards it came with. The answer's words, its
- * quotes, its names and every source go: a private document's title is
+ * quotes, its names, its links and every source go: a private document's title is
  * itself content. What is left names nothing it read.
  */
 function takenOut(record: AskHistoryTurnRecord): AskHistoryTurnRecord {
@@ -153,6 +153,8 @@ function takenOut(record: AskHistoryTurnRecord): AskHistoryTurnRecord {
             sources: [],
             entities: null,
             own_words: null,
+            links: null,
+            link_task: null,
           },
     card: record.card,
     removed: true,

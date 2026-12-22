@@ -97,6 +97,7 @@ import { SeeReactionsContext } from "@/lib/chat/see-reactions";
 import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { blockListNotice } from "@repo/chat-core/block-copy";
 import { takeStagedCard } from "@repo/chat-core/staged-card";
+import { useStagedWords } from "@repo/hooks/use-staged-words";
 import { useDocumentChannelReach } from "@repo/hooks/use-documents";
 import {
   eventReachNotice,
@@ -997,7 +998,7 @@ function Conversation({
   // kept draft, and go into this composer too when it is empty
   // (`sendFirstMessage`, #7064).
   const canSend = chat.canSend;
-  const { draft, setDraft } = chat;
+  const { draft, draftReady, setDraft } = chat;
   const draftNow = useRef(draft);
   useEffect(() => {
     draftNow.current = draft;
@@ -1013,6 +1014,12 @@ function Conversation({
       toast: tellAs("channel-screen: line"),
     });
   }, [channelId, canSend, viewerId, send, setDraft]);
+  useStagedWords(channelId, focused && canSend && draftReady, {
+    canPost,
+    draft: () => draftNow.current,
+    setDraft,
+    refuse: () => toast({ line: COMPOSER_CARD_WORDS.unavailable }),
+  });
   const composerMentions = useComposerMentions(channel.id);
   // Scheduling is a write with no outbox: offline, Send later says so.
   const { isOffline } = useConnection();

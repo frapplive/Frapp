@@ -30,7 +30,8 @@
 //                        `desktop-release` or `production-desktop`
 //   NEEDS              — required, `toJSON(needs)` from the workflow
 //   BUILD              — the run's build choice (`auto`, `ios`, ...). Staging:
-//                        `inputs.build || 'auto'`; production: `inputs.mobile_build`
+//                        `inputs.build || 'auto'`; production: `inputs.mobile_build`;
+//                        its desktop app: `late` while a build is being signed
 //   RUNTIME            — staging only, the plan's runtime
 //   SHA                — the commit the run released
 //   RUN_URL, RUN_ID, RUN_ATTEMPT — this run, to link it and to name the
@@ -46,6 +47,7 @@
 import { appendFileSync } from "node:fs";
 
 import {
+  FAILED_RESULTS,
   defineAlert,
   findAlertIssuesDetailed,
   markerLine,
@@ -149,7 +151,8 @@ export const DESKTOP_RELEASE_CONFIG = {
     "leaves the chapter's computers behind; a failed Frapp (production) build leaves Deploy production " +
     "nothing to publish for this wrapper. The web app itself is unaffected.",
   howToFix:
-    `Open the failed step's log from the run link and re-run the run: a re-run of one commit keeps its ` +
+    `A job that never started needs nothing: the next staging deploy signs what is missing. Otherwise open ` +
+    `the failed step's log from the run link and re-run the run: a re-run of one commit keeps its ` +
     `version, and a channel is always given the version's kept feed, so its checksums match the bucket's files. A Windows sign-in error is ` +
     `usually an expired \`AZURE_CLIENT_SECRET\`; a Mac signing error, the Developer ID certificate (${DESKTOP_DOC} § 2).`,
   closesOn: "the next automatic Desktop release run in which every job that ran succeeds",
@@ -173,10 +176,10 @@ export const PRODUCTION_DESKTOP_CONFIG = {
     "The web and the API shipped (or the deploy itself failed, which its own alert covers), but Frapp's " +
     "desktop app did not get this commit's wrapper, so installed copies keep the one they have.",
   howToFix:
-    `Open the failed step's log. "No signed Frapp build of wrapper ..." means no staging run kept a signed ` +
-    `production build of it (expired after 90 days, or never built): run Desktop release by hand with ` +
-    `environment production and commit set to the commit the log names (blank would build main's tip, ` +
-    `which production may not have shipped), then point latest at the version it prints (${DESKTOP_DOC}).`,
+    `Open the failed step's log. "No signed Frapp build of wrapper ..." means no signed production build of ` +
+    `it is kept and nothing running will make one. The next staging deploy signs it, or sooner, re-run the failed ` +
+    `jobs of the last Desktop release that failed; the next Deploy production then publishes it. If it can't wait, release ` +
+    `it by hand (${DESKTOP_DOC}, When Deploy production has no signed build).`,
   closesOn: "the next Deploy production whose desktop job succeeds",
 };
 
@@ -191,13 +194,14 @@ const MARKER_PREFIX = "<!-- mobile-release-failing:";
 
 /**
  * What this run proves: `no-run` (the gate job didn't run, so nothing was
- * released), `failed` (a job failed), `recovered` (an `auto` run in which every
- * job that ran succeeded) or `unproven` (green, but a choice other than `auto`
- * may have skipped a platform that still can't build, or a job was cancelled).
+ * released), `failed` (a job did not do its work: `FAILED_RESULTS`), `recovered`
+ * (an `auto` run in which every job that ran succeeded) or `unproven` (green, but
+ * a choice other than `auto` may have skipped a platform that still can't build,
+ * or a desktop build was `late`: scripts/ci/desktop-production.mjs).
  */
 export function classify(config, needs, build) {
   const results = Object.fromEntries(Object.keys(config.jobs).map((job) => [job, needs?.[job]?.result ?? "skipped"]));
-  const failed = Object.keys(config.jobs).filter((job) => results[job] === "failure");
+  const failed = Object.keys(config.jobs).filter((job) => FAILED_RESULTS.has(results[job]));
   if (results[config.gateJob] === "skipped") return { verdict: "no-run", results, failed };
   if (failed.length > 0) return { verdict: "failed", results, failed };
   const allDone = Object.values(results).every((result) => result === "success" || result === "skipped");
@@ -212,7 +216,8 @@ export function marker({ failed }, runtime = "") {
 /**
  * The failed jobs of this attempt, each with its failed steps, read from the
  * Actions API. A called workflow's jobs appear here by their own names, which
- * `needs` can't show. Empty when the read fails: the alert still goes out.
+ * `needs` can't show. A job GitHub never found a machine for reads `cancelled`
+ * here, with no steps. Empty when the read fails: the alert still goes out.
  */
 export async function readFailedSteps({ token, repo, runId, attempt, fetchImpl = fetch }) {
   if (!runId) return [];
@@ -220,11 +225,12 @@ export async function readFailedSteps({ token, repo, runId, attempt, fetchImpl =
   const { ok, data } = await ghRequest({ token, fetchImpl, path, retry: true });
   if (!ok || !Array.isArray(data?.jobs)) return [];
   return data.jobs
-    .filter((job) => job.conclusion === "failure")
+    .filter((job) => FAILED_RESULTS.has(job.conclusion))
     .map((job) => ({
       name: job.name,
       url: job.html_url ?? "",
-      steps: (job.steps ?? []).filter((step) => step.conclusion === "failure").map((step) => step.name),
+      steps: (job.steps ?? []).filter((step) => FAILED_RESULTS.has(step.conclusion)).map((step) => step.name),
+      neverStarted: job.conclusion === "cancelled" && (job.steps ?? []).length === 0,
     }));
 }
 
@@ -234,7 +240,8 @@ function describeFailure(config, classified, failedSteps) {
     lines.push("", "Failed steps:");
     for (const job of failedSteps) {
       const where = job.url ? `[${job.name}](${job.url})` : job.name;
-      lines.push(`- ${where}${job.steps.length > 0 ? `: ${job.steps.map((s) => `"${s}"`).join(", ")}` : ""}`);
+      const what = job.neverStarted ? "never started, because GitHub had no machine for it" : job.steps.map((s) => `"${s}"`).join(", ");
+      lines.push(`- ${where}${what ? `: ${what}` : ""}`);
     }
   }
   return lines;

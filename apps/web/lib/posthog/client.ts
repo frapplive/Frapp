@@ -10,6 +10,7 @@ import { afterFirstPaint } from "@/lib/after-first-paint";
 import { desktopAnalyticsProperties } from "@/lib/desktop/analytics";
 import {
   buildWebPostHogInitOptions,
+  dropSharedPostHogCookie,
   webPostHogEnvironment,
   webPostHogKey,
 } from "./config";
@@ -167,6 +168,7 @@ export function initWebPostHog(
     schedule(() => {
       import("posthog-js")
         .then(({ default: posthog }) => {
+          dropSharedPostHogCookie(key, options.persistence_name);
           posthog.init(key, options);
           posthog.register(superProperties());
           client = posthog;

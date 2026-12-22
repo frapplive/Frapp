@@ -55,6 +55,11 @@ const SourceOpened = createContext<(() => void) | null>(null);
 /** Counts each source opened under it (`source_opened`). */
 export const AskSourceOpened = SourceOpened.Provider;
 
+/** Counts one source opened, for a control that opens it another way. */
+export function useAskSourceOpened(): (() => void) | null {
+  return useContext(SourceOpened);
+}
+
 /** The openers the answers under it were given, if any. */
 export function useAskOpeners(): AskOpeners | null {
   return useContext(OpenersContext);

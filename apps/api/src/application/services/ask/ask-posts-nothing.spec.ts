@@ -235,6 +235,11 @@ const CALLS = new Set([
   'tasks.followEntriesOf',
   'tasks.mayRead',
   'messages.locateMessages',
+  // An answer's links (#8555, `ask-links.service.ts`): reads only, the
+  // addresses in what the answer read and the preview cards the messages
+  // already have. It fetches no page and saves nothing.
+  'links.linksOf',
+  'previews.findCards',
   'readToolNames.has',
   'toolsByName.get',
   // A chat hint (#6298, `act/chat-hint.service.ts`): it reads the member's

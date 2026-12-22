@@ -48,6 +48,7 @@ function build() {
       .mockResolvedValue({ stored: true, replacedImagePath: null }),
     findGone: jest.fn().mockResolvedValue([]),
     deleteGone: jest.fn().mockResolvedValue(undefined),
+    findCards: jest.fn(),
     findImages: jest.fn(),
     remove: jest.fn(),
   };
@@ -130,6 +131,33 @@ describe('LinkPreviewSweepService (#4806)', () => {
       has_image: false,
     });
     expect(previews.finish.mock.calls[0][2]).toBeNull();
+  });
+
+  it('takes Drive’s own thumbnail for a Drive file, whose page names no picture', async () => {
+    const { service, previews, fetcher } = build();
+    const link =
+      'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUv/view?usp=sharing';
+    previews.findPending.mockResolvedValue([row('m1', 0, link)]);
+    fetcher.fetchPreview.mockResolvedValue({
+      outcome: 'preview',
+      preview: {
+        title: 'Budget.pdf',
+        site_name: 'Google Docs',
+        description: null,
+        image_url: null,
+      },
+      addresses: [link],
+    });
+
+    await service.sweep(NOW);
+    expect(fetcher.fetchImage).toHaveBeenCalledTimes(1);
+    expect(fetcher.fetchImage).toHaveBeenCalledWith(
+      'https://drive.google.com/thumbnail?id=1AbCdEfGhIjKlMnOpQrStUv&sz=w1200-rj',
+    );
+    expect(previews.finish.mock.calls[0][1]).toMatchObject({
+      title: 'Budget.pdf',
+      has_image: true,
+    });
   });
 
   it('ends a page with nothing to show as the plain link', async () => {

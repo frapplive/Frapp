@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Image } from "expo-image";
-import { linkPreviewSiteLabel } from "@repo/chat-core/links";
 import type { LinkPreview } from "@repo/chat-core/types";
 import { useLinkPreviewImage } from "@repo/hooks";
 import {
+  linkPreviewSiteLabel,
   videoEmbedIsPortrait,
   videoEmbedPlayerUrl,
   videoEmbedProviderName,

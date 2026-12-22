@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bareUrls, isOpenableHref, isSafeHref } from "./links";
+import { bareUrls, isOpenableHref, isSafeHref } from "./message-urls";
 import { countingReads } from "./test/counting-reads";
 
 describe("isSafeHref", () => {

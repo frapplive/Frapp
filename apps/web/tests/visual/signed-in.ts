@@ -4,7 +4,7 @@ import { dismissNewAppDialogs, signInAsDemoPresident } from "./demo-sign-in";
 
 /**
  * Whether this run has a signed-in demo chapter behind it: the `web-app-walk`
- * job's stack (`scripts/ci/web-walk-stack.sh app-walk`, which sets
+ * job's stack (`scripts/ci/web-walk.sh app-walk`, which sets
  * `APP_WALK=1`), or the same stack run by hand with `FLOOR_SIGN_IN=1`.
  *
  * Since the flip (#6460) every page past sign-in is the new Frapp, whose

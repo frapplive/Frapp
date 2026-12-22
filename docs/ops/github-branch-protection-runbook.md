@@ -204,8 +204,8 @@ Why neither review setting is enabled: [`CONTRIBUTING.md` § PR review requireme
 | --- | --- |
 | `changes` | Required — computes path filters for path-gated jobs below |
 | `packages-build` | Required |
-| `lint-and-typecheck` | Required |
-| `clean-checkout-typecheck` | Required |
+| `lint-and-typecheck` | Required (the API and desktop builds, the UI rules and the packages' unit tests; lint and types moved to the row below in [#8636](https://github.com/frapplive/Frapp/issues/8636)) |
+| `clean-checkout-typecheck` | Required (`npm run check-types` and `npm run lint` over every workspace) |
 | `web-production-build` | Required |
 | `api-tests` | Required (path-gated) |
 | `web-tests` | Required (path-gated) |
@@ -222,8 +222,7 @@ Why neither review setting is enabled: [`CONTRIBUTING.md` § PR review requireme
 | `pglite-migrations` | Required (path-gated; added by [#2538](https://github.com/pdcarlson/Frapp/issues/2538)) |
 | `web-responsive-floor` | Required (path-gated; no-baseline Playwright floor) |
 | `landing-fold` | Required (path-gated; no-baseline Playwright fold) |
-| `web-app-walk` | Required (path-gated on web or API changes; the web app walked on a real stack, no baseline, [#8054](https://github.com/frapplive/Frapp/issues/8054)) |
-| `web-request-budget` | Not required (advisory; its counts still differ between runs) |
+| `web-app-walk` | Required (path-gated on web or API changes; the web app walked on a real stack, no baseline, [#8054](https://github.com/frapplive/Frapp/issues/8054); the request budgets are an advisory step in it) |
 | `migration-lock-safety` | Not required (advisory, PR/push only) |
 | `console-machine` | Not required (path-gated on `changes.console`, Ubuntu 24.04 machine script check) |
 | `main-caches` | Not required (cache-warming on queue-tested `main` pushes only) |

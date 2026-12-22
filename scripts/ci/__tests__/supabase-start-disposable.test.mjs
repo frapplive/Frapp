@@ -39,7 +39,7 @@ const RECOVERED_THEN_BROKEN = [
   "Try rerunning the command with --debug to troubleshoot the error.",
 ].join("\n");
 
-// How `start` ended in `web-request-budget` on 2026-12-16 (job 153032422864):
+// How `start` ended in the budget walk's job on 2026-12-16 (job 153032422864):
 // the pulls finish, the database is the first container started, and the host
 // refuses its port. Nothing else on the runner had started a container.
 const PORT_REFUSED = [

@@ -316,6 +316,20 @@ posted answer reaches. So the renderer's allowlist drops the link and keeps its 
 is not shown, and the prompts ask for no links. Images were never in the allowlist, so nothing is
 fetched on render. `ask-answer.spec.tsx` (web) and `ask-turn.spec.tsx` (phone) hold the case.
 
+> **Changed in #8555 by pdcarlson, 2026-12-21 (Paul: links "should show up more clickable").** An
+> address can now be a link, and the model still can't make one. The server lists the links
+> (`AskLinksService`, `askLinkAddresses`): an address counts only when it stands character for
+> character in a source the answer cites, which the asker can open and read. So an address the model
+> composed, with what it read in the query string, is never one, and neither is an address cut short
+> in a source. A markdown link the model writes still loses its address. The words over a link are
+> never the model's: they are the page's title from the message's own preview, or what the address
+> says it is, and the card names the site from the address and says who posted it and where. Nothing
+> is fetched from the site to draw it. A posted answer has no links. What this gives up: a member can
+> open an address another member planted in a channel in one press from the answer, as they can from
+> the message, and a page's title can lie about the page, which is why the site is always beside it.
+> `ask-links.spec.ts` (`@repo/validation`) and `ask-links.service.spec.ts` hold which addresses
+> stand; `ask-markdown.spec.ts` holds that a client links a listed address and nothing else.
+
 (Added 2026-11-12, #3946.) Catch me up reads chat directly, not through the index, and keeps the
 same rules: `ChatCatchUpService` checks the reader's channel access and each author's yes before the
 call, the conversation is the user turn and the instructions the system channel (C1), the call has

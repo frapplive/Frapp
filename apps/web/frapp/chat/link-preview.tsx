@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { linkPreviewSiteLabel } from "@repo/chat-core/links";
 import type { LinkPreview } from "@repo/chat-core/types";
 import { useLinkPreviewImage } from "@repo/hooks";
 import { size } from "@repo/theme/tokens";
 import {
+  linkPreviewSiteLabel,
   videoEmbedIsPortrait,
   videoEmbedPlayerUrl,
   videoEmbedProviderName,

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { formatAiAnswerDate } from "./ai-copy";
+import { ASK_LINKS_MAX, AskLinkSchema, AskLinkTaskSchema } from "./ask-links";
 import { askMentionQuestion } from "./mentions";
 import { DEFAULT_POINT_WORDS, raised, type PointWords } from "./point-words";
 
@@ -551,6 +552,17 @@ export const AskAnswerSchema = z.object({
    * by a report, and never posted to a channel.
    */
   contacts: z.array(AskContactSchema).max(ASK_CONTACTS_MAX).nullish(),
+  /**
+   * The web addresses in `text` that are links ({@link AskLinkSchema}): an
+   * address that is not listed is plain text. Absent from servers before
+   * #8555, and on an answer with none.
+   */
+  links: z.array(AskLinkSchema).max(ASK_LINKS_MAX).nullish(),
+  /**
+   * With `links`: the asker's open task they could be attached to
+   * ({@link AskLinkTaskSchema}).
+   */
+  link_task: AskLinkTaskSchema.nullish(),
   /**
    * This ask's id, on an answer whose turn the server kept a record of, so
    * feedback can name it (`ask-feedback.ts`). Absent when there is no
