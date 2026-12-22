@@ -1,11 +1,10 @@
 import { CHANNEL_LIST_WORDS } from "@repo/validation";
-import { cn } from "../ui/cn";
 import { Skeleton, SkeletonLine } from "../ui/states";
 import { LIST_HEADING_CLASS } from "./list-heading";
 
 /** A channel's row in the sidebar's list, loading or not. */
 export const CHANNEL_ROW_BASE_CLASS =
-  "fr:flex fr:h-nav-row-dense fr:w-full fr:shrink-0 fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-control fr:border-0 fr:px-3 fr:text-left fr:text-body";
+  "fr:flex fr:h-nav-row-dense fr:w-full fr:shrink-0 fr:items-center fr:gap-2.5 fr:rounded-control fr:border-0 fr:px-3 fr:text-left fr:text-body";
 
 /** Two categories, as wide as a channel's name tends to be. */
 const SHAPES = [
@@ -29,10 +28,7 @@ export function ChannelListSkeleton() {
             <SkeletonLine width="short" size="meta" />
           </div>
           {rows.map((width, row) => (
-            <div
-              key={row}
-              className={cn(CHANNEL_ROW_BASE_CLASS, "fr:cursor-default")}
-            >
+            <div key={row} className={CHANNEL_ROW_BASE_CLASS}>
               <SkeletonLine width={width} />
             </div>
           ))}

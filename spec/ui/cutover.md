@@ -24,7 +24,7 @@ The old text is in Git history at `d12b766`.
 ### The new tree's gate
 
 - No page of the shell draws until `resolveAppGate` (`@repo/hooks`) has every answer it needs (`AppGateVerdict` lists them), such as a chapter, the current Terms, a role that grants something and a finished welcome. Drawing earlier would flash member data at someone who may not have it.
-- While it waits, web draws the app's empty frame (`AppFrame`): the window, the places everyone has as working links, and the page's own loading shape. The server sends it with the page, so a slow laptop never opens to a blank window. It holds nothing about the account.
+- While it waits, web draws the app's empty frame (`AppFrame`): the window, the sidebar's places as working links, and the page's own loading shape. The server sends one frame to everyone with the page, so a slow laptop never opens to a blank window, and it holds nothing about the account. Which places the member has, the chapter's colour and the member's density come from this browser's copy of the last visit (`lib/shell-cache/frame-copy.ts`), dropped on sign-out and on a change of account or chapter.
 - An invite's page and a bid's page sit outside the gate, because the house shows before sign-in.
 - Founding a chapter also sits outside it, because founding makes the account a member halfway through its own steps.
 

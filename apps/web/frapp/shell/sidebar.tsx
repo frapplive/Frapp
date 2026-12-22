@@ -8,11 +8,9 @@ import {
   CHANNEL_LIST_WORDS,
   CHANNELS_HOME_WORDS,
   channelsHomeReads,
-  COUNCIL_CHAPTERS_COPY,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
   TAB_COUNT_WORDS,
-  hasCouncilChapters,
 } from "@repo/validation";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
@@ -23,7 +21,7 @@ import { IconButton } from "../ui/icon-button";
 import { Menu } from "../ui/menu";
 import { Popover } from "../ui/popover";
 import { pressAttributes } from "../ui/press-name";
-import { S, type SymbolIcon } from "../ui/symbol";
+import { S } from "../ui/symbol";
 import { AccountMenu } from "./account-menu";
 import { ChannelList } from "./channel-list";
 import { ChapterButton } from "./chapter-button";
@@ -32,41 +30,18 @@ import { Count } from "./count";
 import { OnDot } from "./home-sections";
 import { RestartToUpdate } from "./restart-to-update";
 import { useShellAccess } from "./use-shell-access";
+import { useSidebarRows } from "./use-sidebar-rows";
 import {
   NAV_ROW_BASE_CLASS,
   NAV_ROW_CLASSES,
   PLACES,
   RAIL_LINE_CLASS,
   RAIL_ROW_BASE_CLASS,
-  ROW_PLACES,
   SIDEBAR_ACTIONS_CLASS,
   SIDEBAR_HEAD_CLASS,
 } from "./sidebar-look";
-import { PAGE_PATHS, PLACE_PATHS, type ShellRowId } from "./pages";
+import { PLACE_PATHS, type ShellRowId } from "./pages";
 import { useGoToPlace, usePlaceLink } from "./place-address";
-
-/** A row the sidebar draws: one of the places, or a council's Chapters. */
-type NavRow = {
-  key: string;
-  href: string;
-  icon: SymbolIcon;
-  row: ShellRowId;
-  name: string;
-};
-
-/**
- * A council's Chapters, its home (3H step 3, #7695): first after Messages,
- * as today's council sidebar has it (`hasCouncilChapters`; the phone's
- * council page leads with it, #8307).
- */
-const CHAPTERS_ROW: NavRow = {
-  key: "chapters",
-  href: PAGE_PATHS.chapters,
-  icon: S.council,
-  row: "chapters",
-  name: COUNCIL_CHAPTERS_COPY.title,
-};
-const MORE_PLACES = ["directory", "recruitment", "photos"] as const;
 
 /**
  * A row's link to its place, as the member left it (`usePlaceLink`). A
@@ -138,18 +113,7 @@ export function Sidebar({
   const { access, places } = useShellAccess();
   const messagesCount = useChatTabCounts().conversations;
   const dueCount = useDueTaskCount({ enabled: places.has("calendar") });
-  const rows: NavRow[] = ROW_PLACES.filter((place) => places.has(place)).map(
-    (place) => ({
-      key: place,
-      ...PLACES[place],
-      name: SHELL_PLACE_NAMES[place],
-    }),
-  );
-  if (hasCouncilChapters(access)) {
-    const after = rows.findIndex((entry) => entry.key === "messages") + 1;
-    rows.splice(after, 0, CHAPTERS_ROW);
-  }
-  const more = MORE_PLACES.filter((place) => places.has(place));
+  const { rows, more } = useSidebarRows();
   const rail = form === "rail";
   // The rail keeps the list behind its #, so that wears Now's green dot.
   const eventOn =

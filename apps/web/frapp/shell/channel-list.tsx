@@ -422,6 +422,7 @@ export function ChannelList({
               onClick={() => onOpen(channel.id)}
               className={cn(
                 CHANNEL_ROW_BASE_CLASS,
+                "fr:cursor-pointer",
                 CHANNEL_ROW_CLASSES[state],
                 FOCUS_CLASS,
               )}

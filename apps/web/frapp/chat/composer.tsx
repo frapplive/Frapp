@@ -85,6 +85,7 @@ import { composerAnatomy } from "@repo/theme/tokens";
 import { COMPOSER_SURFACES } from "@repo/chat-core/composer-states";
 import { filesFromClipboard } from "@/lib/chat/clipboard-files";
 import { cn } from "../ui/cn";
+import { COMPOSER_BOX_CLASS, COMPOSER_PLACE_CLASS } from "./composer-look";
 import { EmojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { growField } from "../ui/grow-field";
@@ -277,7 +278,7 @@ export function Composer({
   askPost = null,
   askElsewhere = "reply",
   onTyping,
-  className = "fr:px-pane-pad fr:pt-3.5 fr:pb-5",
+  className = COMPOSER_PLACE_CLASS,
   hold = null,
   needs = null,
   takesFocus = true,
@@ -1730,7 +1731,7 @@ export function ComposerClosed({ line }: { line: string }) {
  */
 export function ComposerHeld({
   hold,
-  className = "fr:px-pane-pad fr:pt-3.5 fr:pb-5",
+  className = COMPOSER_PLACE_CLASS,
 }: {
   hold: ComposerHold;
   className?: string;
@@ -1742,7 +1743,10 @@ export function ComposerHeld({
         role="status"
         aria-label={hold.label}
         data-part="held"
-        className="fr:flex fr:min-h-composer fr:items-center fr:gap-2.5 fr:rounded-composer fr:border fr:border-field-edge fr:bg-fill-field fr:px-composer-field-start"
+        className={cn(
+          "fr:flex fr:items-center fr:gap-2.5 fr:px-composer-field-start",
+          COMPOSER_BOX_CLASS,
+        )}
       >
         <Glyph
           aria-hidden="true"

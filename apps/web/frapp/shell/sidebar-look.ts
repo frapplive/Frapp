@@ -1,6 +1,10 @@
-import type { ShellPlace } from "@repo/validation";
+import {
+  COUNCIL_CHAPTERS_COPY,
+  SHELL_PLACE_NAMES,
+  type ShellPlace,
+} from "@repo/validation";
 import { S, type SymbolIcon } from "../ui/symbol";
-import { PLACE_PATHS, type ShellRowId } from "./pages";
+import { PAGE_PATHS, PLACE_PATHS, type ShellRowId } from "./pages";
 
 /**
  * How the sidebar's rows look, for the two things that draw them: the
@@ -30,7 +34,45 @@ export const PLACES: Record<
  * The sidebar's own rows; More holds the rest (Paul, 2026-11-30, 1:54 PM),
  * with Photos last (Paul, 2026-12-11, the 3H sheet; #7694).
  */
-export const ROW_PLACES = ["messages", "calendar", "resources"] as const;
+const ROW_PLACES = ["messages", "calendar", "resources"] as const;
+export const MORE_PLACES = ["directory", "recruitment", "photos"] as const;
+
+/** A row the sidebar draws: one of the places, or a council's Chapters. */
+export type NavRow = {
+  key: string;
+  href: string;
+  icon: SymbolIcon;
+  row: ShellRowId;
+  name: string;
+};
+
+/** Each of the sidebar's own places, as a row. */
+export const PLACE_ROWS = ROW_PLACES.map((place) => ({
+  key: place,
+  ...PLACES[place],
+  name: SHELL_PLACE_NAMES[place],
+}));
+
+/**
+ * A council's Chapters, its home (3H step 3, #7695): first after Messages,
+ * as today's council sidebar has it (`hasCouncilChapters`; the phone's
+ * council page leads with it, #8307).
+ */
+export const CHAPTERS_ROW: NavRow = {
+  key: "chapters",
+  href: PAGE_PATHS.chapters,
+  icon: S.council,
+  row: "chapters",
+  name: COUNCIL_CHAPTERS_COPY.title,
+};
+
+/** The key of every row a member may not have, for the frame's copy. */
+export const FRAME_ROWS = [
+  "chapters",
+  "calendar",
+  "resources",
+  "more",
+] as const;
 
 export const NAV_ROW_BASE_CLASS =
   "fr:flex fr:h-nav-row fr:w-full fr:shrink-0 fr:cursor-pointer fr:items-center fr:gap-3 fr:rounded-control fr:border-0 fr:px-3 fr:text-left fr:text-body fr:font-semibold";

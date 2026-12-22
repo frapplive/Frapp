@@ -1,6 +1,6 @@
 import { SIDE_PANE_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { Skeleton, SkeletonLine } from "../ui/states";
+import { Skeleton, SkeletonFace, SkeletonLine } from "../ui/states";
 
 /** A member's row: their face, then their name over their title. */
 export const MEMBER_ROW_CLASS =
@@ -27,7 +27,7 @@ export function MembersSkeleton({ className }: { className?: string }) {
       <div aria-hidden="true" className="fr:-mx-2">
         {WIDTHS.map((width, index) => (
           <div key={index} className={MEMBER_ROW_CLASS}>
-            <span className="fr:block fr:size-face-medium fr:shrink-0 fr:rounded-full fr:bg-fill-active" />
+            <SkeletonFace />
             <SkeletonLine width={width} />
           </div>
         ))}

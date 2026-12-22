@@ -2,6 +2,7 @@
 
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { CHAT_MESSAGE_PARAM, CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
+import { MEMBERS_HIDDEN_COOKIE } from "@/lib/shell-cache/frame-copy";
 import type { FindTimeSchedule } from "@repo/chat-core/find-time-schedule";
 import type { FormPageView } from "@repo/chat-core/forms";
 import type { ChatMessage } from "@repo/chat-core/types";
@@ -121,7 +122,6 @@ export function withMessage(address: string, messageId: string | null): string {
  * with `writePreferenceCookie`'s policy), so the choice is one setting while
  * a tester moves between the two apps.
  */
-const MEMBERS_HIDDEN_COOKIE = "frapp_chat_members_hidden";
 /** A year, as today's preference cookies last. */
 const MEMBERS_HIDDEN_MAX_AGE = 60 * 60 * 24 * 365;
 
@@ -143,18 +143,20 @@ function writeMembersHidden(hidden: boolean): void {
 const never = () => () => {};
 
 /**
- * The server draws the loading frame (`ConversationFrame`) without the
- * cookie, so the first render says shown, as most members have it, and the
- * browser's own answer follows it before anything else is drawn.
+ * Whether Members was left open, for the loading frame the server also
+ * draws (`ConversationFrame`): shown until the browser can say, since the
+ * server never sees the cookie. The page's own script hides it before that.
  */
-export function useMembersShown(): [boolean, (shown: boolean) => void] {
-  const kept = useSyncExternalStore(
+export function useMembersLeftOpen(): boolean {
+  return useSyncExternalStore(
     never,
     () => !readMembersHidden(),
     () => true,
   );
-  const [here, setShown] = useState<boolean | null>(null);
-  const shown = here ?? kept;
+}
+
+export function useMembersShown(): [boolean, (shown: boolean) => void] {
+  const [shown, setShown] = useState(() => !readMembersHidden());
   const set = useCallback((next: boolean) => {
     setShown(next);
     writeMembersHidden(!next);

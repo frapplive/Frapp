@@ -1,9 +1,17 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { size } from "@repo/theme/tokens";
-import { windowFormFor } from "./use-window-form";
+import { ConversationFrame } from "../chat/conversation-frame";
+import { pressAttributes } from "../ui/press-name";
+import { PanelBesideContext, windowFormFor } from "./use-window-form";
 
 const state = vi.hoisted(() => ({ pathname: "/chat" }));
 vi.mock("next/navigation", () => ({
@@ -66,6 +74,31 @@ describe("AppFrame", () => {
     state.pathname = "/chat";
     render(<AppFrame />);
     expect(screen.getByRole("region", { name: "Members" })).toBeTruthy();
+  });
+
+  it("draws one column for the page while Frapp Intelligence is docked beside it", () => {
+    render(
+      <PanelBesideContext.Provider value={true}>
+        <ConversationFrame />
+      </PanelBesideContext.Provider>,
+    );
+    expect(screen.queryByRole("region", { name: "Members" })).toBeNull();
+  });
+
+  it("hands a focused row's place to the sidebar that takes over", async () => {
+    const app = (
+      <nav>
+        <a href="/events" {...pressAttributes("calendar row")}>
+          The real row
+        </a>
+      </nav>
+    );
+    const view = render(<AppFrame />);
+    screen.getAllByRole("link", { name: "Calendar" })[0]!.focus();
+    view.rerender(app);
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toBe("The real row"),
+    );
   });
 
   it("leaves the members out for someone who closed them", () => {

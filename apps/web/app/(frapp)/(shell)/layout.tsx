@@ -5,6 +5,7 @@ import { NewFrappPrefetch } from "@/frapp/new-frapp-prefetch";
 import { FrappRoot } from "@/frapp/root/frapp-root";
 import { entryAddress } from "@/frapp/shell/bell";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
+import { frameCopyScript } from "@/lib/shell-cache/frame-copy";
 import { DesktopRuntime } from "@/lib/desktop/desktop-runtime";
 
 /**
@@ -35,6 +36,9 @@ import { DesktopRuntime } from "@/lib/desktop/desktop-runtime";
 export default function NewFrappLayout({ children }: { children: ReactNode }) {
   return (
     <FrappRoot>
+      {/* First, so the frame below it is painted with this browser's own
+          rows, colour and density (`frame-copy.ts`). */}
+      <script dangerouslySetInnerHTML={{ __html: frameCopyScript() }} />
       <NewFrappPrefetch />
       <DesktopRuntime linkFor={entryAddress} />
       <AppGate>
