@@ -382,6 +382,19 @@ describe("Invited rows", () => {
     expect(invitedRowStatus(base)).toBe("waiting");
   });
 
+  it("names the other roles it gives after its own (#8315)", () => {
+    expect(
+      invitedRowLine({ ...base, extraRoles: ["Social Chair"] }, "me", now),
+    ).toBe("As New Member, Social Chair · Sent today by you");
+    expect(
+      invitedRowLine(
+        { ...base, role: "Everyone", extraRoles: ["Treasurer"] },
+        "me",
+        now,
+      ),
+    ).toBe("As Treasurer · Sent today by you");
+  });
+
   it("counts a link's uses once someone joined with it", () => {
     const link = { ...base, reusable: true, email: null, use_count: 2 };
     expect(invitedRowTitle(link)).toBe("A link");

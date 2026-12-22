@@ -38071,14 +38071,7 @@
           },
           "role": {
             "type": "string",
-            "description": "The role joining with it grants."
-          },
-          "extra_roles": {
-            "description": "The other roles joining with it grants beside `role` (#8315), by their current names.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
+            "description": "The role joining with it grants. Only the default role's link with no other roles is ever shared this way (#8315)."
           },
           "expires_at": {
             "type": "string",
@@ -38089,7 +38082,6 @@
         "required": [
           "token",
           "role",
-          "extra_roles",
           "expires_at"
         ]
       },

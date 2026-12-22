@@ -4275,7 +4275,6 @@ describe('InviteService', () => {
         ).resolves.toEqual({
           token: 'share-token',
           role: LINK_ROLE.name,
-          extra_roles: [],
           expires_at: link.expires_at,
         });
         expect(mockInviteRepo.findOrCreateShare).toHaveBeenCalledWith(
@@ -4293,6 +4292,12 @@ describe('InviteService', () => {
           [parent({ expires_at: '2020-01-01T00:00:00.000Z' })],
         ],
         ["the link is another role's", [parent({ role_id: memberRole.id })]],
+        // Any member may pass the copy on, so it never carries roles beside
+        // the default one (#8315).
+        [
+          'the link also gives other roles',
+          [parent({ extra_role_ids: [memberRole.id] })],
+        ],
       ])('answers null when %s', async (_label, links) => {
         chapterDefaultRoleId = LINK_ROLE.id;
         mockInviteRepo.findChapterLinks.mockResolvedValue(links);
@@ -4553,11 +4558,11 @@ describe('InviteService', () => {
         },
       );
 
-      it('puts them on a chapter link, replacing that role’s old link', async () => {
+      it('puts them on a chapter link and leaves the plain role link live', async () => {
         asChair();
         mockInviteRepo.findChapterLinks.mockResolvedValue([
           inviteRow({
-            id: 'old-link',
+            id: 'plain-link',
             chapter_id: CHAPTER_ID,
             role: 'Associate',
             role_id: ROLE.pledge,
@@ -4570,7 +4575,9 @@ describe('InviteService', () => {
           'Associate',
           ['Historian'],
         );
-        expect(mockInviteRepo.markRevoked).toHaveBeenCalledWith('old-link');
+        // A link already posted somewhere keeps working: only a link for
+        // the very same roles is replaced.
+        expect(mockInviteRepo.markRevoked).not.toHaveBeenCalled();
         expect(mockInviteRepo.create).toHaveBeenCalledWith(
           expect.objectContaining({
             reusable: true,
@@ -4579,6 +4586,34 @@ describe('InviteService', () => {
           }),
         );
         expect(item.extra_roles).toEqual(['Historian']);
+      });
+
+      it('replaces the link for the very same roles, whatever order they came in', async () => {
+        asChair();
+        mockInviteRepo.findChapterLinks.mockResolvedValue([
+          inviteRow({
+            id: 'same-link',
+            chapter_id: CHAPTER_ID,
+            role: 'Associate',
+            role_id: ROLE.pledge,
+            extra_role_ids: [PHOTOGRAPHER, HISTORIAN].sort().reverse(),
+            reusable: true,
+          }),
+        ]);
+        await service.createChapterLink(
+          CHAPTER_ID,
+          USER.riskChair,
+          'Associate',
+          ['Historian', 'Photographer'],
+        );
+        expect(mockInviteRepo.markRevoked).toHaveBeenCalledWith('same-link');
+        // Stored sorted, so the one-link-per-set index sees the same set as
+        // the same array.
+        expect(mockInviteRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            extra_role_ids: [PHOTOGRAPHER, HISTORIAN].sort(),
+          }),
+        );
       });
 
       it('sends them with each emailed invite', async () => {
@@ -4735,6 +4770,29 @@ describe('InviteService', () => {
         });
         const [row] = await service.findByChapter(CHAPTER_ID, USER.riskChair);
         expect(row.extra_roles).toEqual(['Archivist']);
+      });
+
+      it('leaves out one the redeem drops, so Send again never asks for it', async () => {
+        mockInviteRepo.findByChapter.mockResolvedValue([
+          inviteRow({
+            id: 'inv-listed',
+            chapter_id: CHAPTER_ID,
+            role: 'Associate',
+            role_id: ROLE.pledge,
+            extra_role_ids: [HISTORIAN, PHOTOGRAPHER],
+            created_by: USER.riskChair,
+          }),
+        ]);
+        const context = chapterContext(USER.riskChair);
+        mockRbac.getRankContext.mockResolvedValue({
+          ...context,
+          // Given `*` since the invite went out: the redeem drops it.
+          roles: context.roles.map((role) =>
+            role.id === PHOTOGRAPHER ? { ...role, permissions: ['*'] } : role,
+          ),
+        });
+        const [row] = await service.findByChapter(CHAPTER_ID, USER.riskChair);
+        expect(row.extra_roles).toEqual(['Historian']);
       });
 
       it('hides from an officer an invite whose other role is above them', async () => {

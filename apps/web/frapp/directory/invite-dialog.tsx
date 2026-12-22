@@ -10,7 +10,7 @@ import {
 import { errorCopy } from "@repo/hooks/error-copy";
 import { mintJoinUrl, splitAddresses } from "@repo/validation";
 import { Button } from "../ui/button";
-import { Checkbox, Radio } from "../ui/checkbox";
+import { Radio } from "../ui/checkbox";
 import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { copyText } from "../ui/copy";
@@ -24,6 +24,10 @@ import { IconButton } from "../ui/icon-button";
 import { PickerPill } from "../ui/picker";
 import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
+import { RoleToggleList } from "./member-roles";
+
+/** Ticking a role here saves nothing until Send, so no row waits. */
+const NONE_PENDING: ReadonlySet<string> = new Set();
 
 /**
  * Inviting (#8315; the phone's `directory/invite-sheet.tsx` as a dialog).
@@ -72,10 +76,13 @@ export function InviteDialog({
       draft.dropLast();
     }
   };
-  const close = (next: boolean) => {
-    if (!next) {
-      draft.reset();
+  // Escape and a click away keep what was typed (principle 21,
+  // `ui/unsaved-guard.tsx`): the draft is only emptied once it is sent. From
+  // the roles view they step back to the invite rather than close it.
+  const dismiss = (next: boolean) => {
+    if (!next && pickingRoles) {
       setPickingRoles(false);
+      return;
     }
     onOpenChange(next);
   };
@@ -83,7 +90,8 @@ export function InviteDialog({
     draft.send(
       (line) => {
         toast({ line });
-        close(false);
+        setPickingRoles(false);
+        onOpenChange(false);
       },
       (error) => toast({ line: `${WORDS.sendFailed}. ${errorCopy(error)}` }),
     );
@@ -102,7 +110,7 @@ export function InviteDialog({
   return (
     <Dialog
       open={open}
-      onOpenChange={close}
+      onOpenChange={dismiss}
       size="wide"
       title={pickingRoles ? WORDS.joinsAs : title}
       actions={
@@ -210,6 +218,7 @@ export function InviteDialog({
                 </IconButton>
               ) : (
                 <Button
+                  unmet={draft.linkUnmet}
                   pending={draft.makingLink}
                   onClick={() =>
                     draft.makeLink((error) =>
@@ -273,23 +282,26 @@ function JoinsAsList({
         </div>
       ) : null}
       {roles.extras.length > 0 ? (
-        <div
-          role="group"
-          aria-label={WORDS.inviteRoles}
-          className="fr:flex fr:max-h-picker-list fr:flex-col fr:gap-3 fr:overflow-y-auto"
-        >
+        <div className="fr:flex fr:flex-col fr:gap-3">
           <p className="fr:m-0 fr:text-label fr:font-semibold fr:text-text-muted">
             {WORDS.inviteRoles}
           </p>
-          {roles.extras.map((choice) => (
-            <Checkbox
-              key={choice.id}
-              checked={joinsAs.extras.includes(choice.name)}
-              onCheckedChange={(next) => joinsAs.toggle(choice.name, next)}
-            >
-              {choice.label}
-            </Checkbox>
-          ))}
+          {/* The same list as a member's Roles: a find line past eight. */}
+          <RoleToggleList
+            label={WORDS.inviteRoles}
+            pending={NONE_PENDING}
+            rows={roles.extras.map((choice) => ({
+              id: choice.id,
+              name: choice.label,
+              held: joinsAs.extras.includes(choice.name),
+            }))}
+            onToggle={(id) => {
+              const choice = roles.extras.find((each) => each.id === id);
+              if (choice) {
+                joinsAs.toggle(choice.name, !joinsAs.extras.includes(choice.name));
+              }
+            }}
+          />
         </div>
       ) : null}
     </div>

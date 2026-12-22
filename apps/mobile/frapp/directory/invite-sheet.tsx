@@ -19,7 +19,7 @@ import { Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
 import { toast, toastLine } from "../ui/toast";
 import { ToField } from "../ui/to-field";
-import { RoleTicks } from "./role-ticks";
+import { RoleTicks, roleTicksFind } from "./role-ticks";
 
 /**
  * Inviting, on the phone (#8315; web's `frapp/directory/invite-dialog.tsx`
@@ -107,6 +107,13 @@ export function InviteSheet({
             }
       }
       title={pickingRoles ? WORDS.joinsAs : title}
+      // Past eight roles the list has a find line, and a sheet that shrank
+      // to each search's rows would jump under the finger.
+      height={
+        pickingRoles && roleTicksFind(draft.roles.extras.length)
+          ? "tall"
+          : "fit"
+      }
     >
       {pickingRoles ? (
         <View style={styles.body}>
@@ -192,6 +199,7 @@ export function InviteSheet({
                       variant="quiet"
                       size="small"
                       label={WORDS.makeLink}
+                      unmet={draft.linkUnmet}
                       pending={draft.makingLink}
                       onPress={() =>
                         draft.makeLink((error) =>

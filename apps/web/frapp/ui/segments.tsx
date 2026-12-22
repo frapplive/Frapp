@@ -11,7 +11,7 @@ import { rovingTarget } from "./roving";
 
 /**
  * The boards' segment (`.seg`), in its three jobs. One drawing: a rounded
- * track, the current segment on the held grey. Never the chapter's colour:
+ * track, the current segment a step lighter (`fill-thumb`). Never the chapter's colour:
  * a view is not a selection of a thing (Paul, 2026-12-01, #6445).
  *
  * - `ViewSwitch`: a page's views (Schedule, Month, Tasks; Mine, Whole
@@ -49,7 +49,7 @@ const SEGMENT_SIZE_CLASSES = {
 
 /** The held segment, by what holding it means. */
 const SEGMENT_HELD_CLASSES = {
-  plain: "fr:bg-held fr:text-text",
+  plain: "fr:bg-fill-thumb fr:text-text",
   ok: "fr:bg-ok-wash fr:text-ok",
   warn: "fr:bg-warn-wash fr:text-warn",
 } as const;

@@ -7,6 +7,7 @@ import {
 } from "@repo/validation";
 import { DIRECTORY_WORDS as WORDS } from "./directory-page";
 import {
+  grantedRoleNames,
   NO_ROLE_LABEL,
   useInviteRoleChoices,
   type InviteRoleChoice,
@@ -37,9 +38,10 @@ const has = (list: readonly InviteRoleChoice[], name: string | null) =>
  * base role as the base and any other as a tick. A pick that has since left
  * the offered roles drops out.
  *
- * - `primary` is the role the API's `role` takes: the base, else Everyone
- *   (no role), else the first tick. Undefined only when there is none of
- *   those, so the API falls back to the chapter's default.
+ * - `primary` is the role the API's `role` takes: the base, else the first
+ *   tick, else Everyone (no role). Undefined only when there is none of
+ *   those (the roles are still loading, or the caller can't invite into
+ *   Everyone and ticked nothing), and then nothing is sent.
  * - `extraRoles` are the rest, for the API's `extra_roles`.
  * - `summary` is what the row and the link's line say: "Alumni, Social
  *   Chair", or "No role".
@@ -61,7 +63,7 @@ export function useInviteJoinsAs(roles: Roles) {
     raw.extras.includes(choice.name),
   );
   const extras = ticked.map((choice) => choice.name);
-  const primary = base ?? roles.everyone?.name ?? extras[0];
+  const primary = base ?? extras[0] ?? roles.everyone?.name;
   const extraRoles = extras.filter((name) => name !== primary);
   const baseChoice = roles.bases.find((choice) => choice.name === base);
   const summary =
@@ -84,11 +86,16 @@ export function useInviteJoinsAs(roles: Roles) {
           : extras.filter((extra) => extra !== name),
       }),
     reset: () => setChosen(null),
-    /** Whether a chapter link grants exactly these roles. */
-    fits: (link: Pick<ChapterLink, "role" | "extraRoles">) =>
-      link.role === primary &&
-      link.extraRoles.length === extraRoles.length &&
-      extraRoles.every((name) => link.extraRoles.includes(name)),
+    /**
+     * Whether a chapter link grants exactly these roles, whichever of them
+     * it was made under (Everyone + Treasurer gives what Treasurer does).
+     */
+    fits: (link: Pick<ChapterLink, "role" | "extraRoles">) => {
+      if (primary === undefined) return false;
+      const want = new Set(grantedRoleNames(primary, extraRoles));
+      const gives = new Set(grantedRoleNames(link.role, link.extraRoles));
+      return want.size === gives.size && [...want].every((n) => gives.has(n));
+    },
   };
 }
 
@@ -118,7 +125,9 @@ export function useInviteDraft({ open }: { open: boolean }) {
   const unmet =
     all.length === 0
       ? WORDS.addAddressFirst
-      : bad.length === 1
+      : joinsAs.primary === undefined
+        ? WORDS.pickRoleFirst
+        : bad.length === 1
         ? WORDS.notAnAddress
         : bad.length > 1
           ? WORDS.notAddresses(bad.length)
@@ -192,11 +201,18 @@ export function useInviteDraft({ open }: { open: boolean }) {
       );
     },
     makingLink: making.isPending,
-    /** Makes the link for these roles; that role's link before it stops working. */
-    makeLink: (failed: (error: unknown) => void) =>
+    /** What Make a link waits for: a role to make it at. */
+    linkUnmet: joinsAs.primary === undefined ? WORDS.pickRoleFirst : null,
+    /**
+     * Makes the link for exactly these roles. A link for any other set of
+     * roles keeps working (#8315), so this never stops one already shared.
+     */
+    makeLink: (failed: (error: unknown) => void) => {
+      if (joinsAs.primary === undefined) return;
       making.mutate(
         { role: joinsAs.primary, extraRoles: joinsAs.extraRoles },
         { onError: failed },
-      ),
+      );
+    },
   };
 }

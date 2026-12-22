@@ -30,9 +30,9 @@ export interface IInviteRepository {
   findByChapter(chapterId: string): Promise<Invite[]>;
   /**
    * The chapter's links (#3353) that no officer has turned off, expired or
-   * not, newest first. At most one per role since #5633:
-   * `invites_one_chapter_link_per_role_id` by role id since #7613, beside
-   * `invites_one_chapter_link_per_role` by stored name.
+   * not, newest first. At most one per set of roles it grants (#8315):
+   * `invites_one_chapter_link_per_role_ids` by role id and other roles,
+   * beside `invites_one_chapter_link_per_roles` by stored name.
    */
   findChapterLinks(chapterId: string): Promise<Invite[]>;
   /**

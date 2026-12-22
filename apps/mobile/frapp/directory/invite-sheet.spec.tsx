@@ -151,7 +151,7 @@ describe("inviting on the phone", () => {
     );
   });
 
-  it("joins with no base role as Everyone, the other roles beside it", async () => {
+  it("joins with no base role as the roles ticked, Everyone beside them", async () => {
     await draw(<InviteSheet open onClose={vi.fn()} chapterName="Northfield" />);
     await press(/^New Member/);
     await press(WORDS.noBaseRole);
@@ -161,9 +161,10 @@ describe("inviting on the phone", () => {
     await act(async () => field().props.onChangeText("owen@example.edu "));
     await press(WORDS.send(1));
     expect(state.send).toHaveBeenCalledWith(
+      // The first tick is the invite's own role; the redeem adds Everyone.
       {
-        role: "Everyone",
-        extraRoles: ["Social Chair"],
+        role: "Social Chair",
+        extraRoles: [],
         emails: ["owen@example.edu"],
       },
       expect.anything(),

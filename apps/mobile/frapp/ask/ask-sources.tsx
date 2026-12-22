@@ -218,12 +218,10 @@ export function AskSourcesButton({
       accessibilityRole="button"
       accessibilityLabel={count}
       accessibilityState={{ expanded: open }}
-      hitSlop={touchReach(size.chip)}
       onPress={onToggle}
       style={({ pressed }) => [
-        styles.chip,
         styles.pill,
-        (open || pressed) && styles.chipPressed,
+        (open || pressed) && styles.pillPressed,
       ]}
     >
       <View style={styles.numbers}>
@@ -294,8 +292,20 @@ const styles = StyleSheet.create({
     columnGap: space[1.5],
   },
   fold: { alignItems: "flex-start", gap: space[2] },
-  /** The folded sources button is a button: round, as web's is. */
-  pill: { borderRadius: radius.button },
+  /**
+   * The folded sources button is a button (#8315): a quiet button's height,
+   * fill and roundness, so it sits level with the answer's other actions.
+   */
+  pill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[1.5],
+    height: size.controlLarge,
+    paddingHorizontal: space[3.5],
+    borderRadius: radius.button,
+    backgroundColor: color.fillControl,
+  },
+  pillPressed: { backgroundColor: color.fillControlPressed },
   numbers: { flexDirection: "row", gap: space[0.5] },
   count: { ...text("meta"), color: color.text },
   chip: {

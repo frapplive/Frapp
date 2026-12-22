@@ -116,7 +116,9 @@ describe("Ask's field on the phone", () => {
       const box = tree!.root.findAll(
         (node) =>
           typeof node.type === "string" &&
-          flat(node.props.style).borderColor === color.fieldEdge,
+          flat(node.props.style).borderColor === color.clear &&
+          flat(node.props.style).backgroundColor === color.fillControl &&
+          flat(node.props.style).borderWidth === 1,
       );
       expect(box).toHaveLength(1);
       expect(

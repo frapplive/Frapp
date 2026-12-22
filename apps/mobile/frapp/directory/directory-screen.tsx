@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import {
+  DIRECTORY_DEFAULT_LIST_SORT,
   DIRECTORY_WORDS as WORDS,
   useDirectory,
   useMemberDisplayNames,
@@ -292,7 +293,7 @@ export function DirectoryScreen({
             ordering={ordering}
             onEditOrder={() => setEditing(true)}
             onOpen={openMember}
-            onSort={(next) => setSort(next === "name:asc" ? null : next)}
+            onSort={(next) => setSort(next === DIRECTORY_DEFAULT_LIST_SORT ? null : next)}
             onInvite={dir.can.invite ? () => setInviting(true) : undefined}
             menuFor={rowActions.menuFor}
           />
@@ -348,6 +349,14 @@ function ListBody({
   menuFor?: (row: DirectoryRow) => MenuEntry[];
 }) {
   const on = filtersOn(dir.filters);
+  // Sort lives in the Filter sheet (#8315), so a sort other than A to Z
+  // leaves a chip beside the filters' chips: the list says why its order
+  // changed, and the X puts it back.
+  const sortLabel =
+    dir.sort !== DIRECTORY_DEFAULT_LIST_SORT
+      ? (dir.sortOptions.find((option) => option.value === dir.sort)?.label ??
+        null)
+      : null;
   // Sort is the Filter sheet's first row (#8315), so the row under the search
   // holds the list, Filter and Edit order, one height (`frapp/controls-share-a-size`).
   const sheet = dir.sortOptions.length > 1 || dir.filters.length > 0;
@@ -372,8 +381,15 @@ function ListBody({
           ) : null}
         </View>
       ) : null}
-      {!dir.search.on && on.length > 0 ? (
+      {!dir.search.on && (on.length > 0 || sortLabel) ? (
         <View style={styles.pills}>
+          {sortLabel ? (
+            <Chip
+              label={WORDS.sortedBy(sortLabel)}
+              onRemove={() => onSort(DIRECTORY_DEFAULT_LIST_SORT)}
+              removeLabel={WORDS.clearSort(sortLabel)}
+            />
+          ) : null}
           {on.map((filter) => (
             <Chip
               key={filter.key}

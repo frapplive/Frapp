@@ -34,6 +34,7 @@
   --color-clear: transparent;
   --color-fill-control-hover: rgba(255, 255, 255, 0.12);
   --color-fill-control-pressed: rgba(255, 255, 255, 0.15);
+  --color-fill-thumb: rgba(255, 255, 255, 0.14);
   --color-fill-hover: rgba(255, 255, 255, 0.05);
   --color-fill-active: rgba(255, 255, 255, 0.1);
   --color-face-badge: #34323b;

@@ -114,7 +114,9 @@ export function Chip({
       ? CHIP_PICKED_WRONG_CLASS
       : CHIP_PICKED_CLASS
     : onPress
-      ? pressed
+      ? // `tone="on"` on an action chip ("Add role") wears the tint too, as
+        // the phone's does.
+        shown === "on"
         ? CHIP_TOGGLE_CLASSES.on
         : CHIP_TOGGLE_CLASSES.off
       : cn("fr:rounded-chip fr:px-2.5", CHIP_TONE_CLASSES[shown]);

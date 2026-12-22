@@ -116,6 +116,13 @@ export const color = {
   fillControlHover: "rgba(255, 255, 255, 0.12)",
   /** A control of `fillControl` while pressed or open. */
   fillControlPressed: "rgba(255, 255, 255, 0.15)",
+  /**
+   * The held segment of a switch, laid over its `fillControl` track
+   * (#8315): a clear step lighter than the track on every surface, as iOS's
+   * and Android's segmented controls draw the chosen one. `held` alone is
+   * the track's own grey there and can't be seen.
+   */
+  fillThumb: "rgba(255, 255, 255, 0.14)",
   /** A row or a control under the pointer. */
   fillHover: "rgba(255, 255, 255, 0.05)",
   /** A pressed or open control, and a neutral tile behind a symbol. */

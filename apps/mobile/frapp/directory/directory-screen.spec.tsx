@@ -20,6 +20,7 @@ import {
  */
 const state = vi.hoisted(() => ({
   dir: {} as Record<string, unknown>,
+  askedSort: undefined as string | null | undefined,
   myLink: null as { token: string } | null,
   give: vi.fn(),
   showRole: vi.fn(),
@@ -64,10 +65,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useChapterAccent: () => null,
   // The list shown is the one asked for, as the hook answers someone who
   // may see it.
-  useDirectory: (input: { list: string }) => ({
-    list: input.list,
-    ...state.dir,
-  }),
+  useDirectory: (input: { list: string; sort: string | null }) => {
+    state.askedSort = input.sort;
+    return { list: input.list, ...state.dir };
+  },
   useMemberDisplayNames: () => ({
     avatarFor: () => null,
     avatarTintFor: () => null,
@@ -315,6 +316,26 @@ describe("the Directory on the phone", () => {
     expect(text()).toContain(WORDS.sortBy);
     expect(text()).toContain("Status");
     expect(text()).toContain(WORDS.shownOf(3, 3));
+  });
+
+  it("says a sort other than A to Z in a chip whose X puts A to Z back (#8315)", async () => {
+    state.dir = directory({
+      sort: "year",
+      sortOptions: [
+        { value: "name:asc", label: "Name", says: "Sorted by name" },
+        { value: "year", label: "Graduation year", says: "Sorted by year" },
+        { value: "points:desc", label: "Most points", says: "Sorted by points" },
+      ],
+    });
+    await draw();
+    expect(text()).toContain(WORDS.sortedBy("Graduation year"));
+    // Picked in the Filter sheet, then taken off by the chip's X.
+    await press(/^Filter/);
+    await press(new RegExp(`^${WORDS.sortBy}`));
+    await press(/^Most points/);
+    expect(state.askedSort).toBe("points:desc");
+    await press(WORDS.clearSort("Graduation year"));
+    expect(state.askedSort).toBeNull();
   });
 
   it("shows a filter that is on as a chip, with how many are left", async () => {

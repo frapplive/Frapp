@@ -24,13 +24,14 @@ describe("useInviteJoinsAs (#8315)", () => {
     expect(result.current.summary).toBe("New Member");
   });
 
-  it("starts on any other default as a tick, joining as Everyone", () => {
+  it("starts on any other default as a tick, sent as the invite's role", () => {
     const { result } = renderHook(() =>
       useInviteJoinsAs(roles("Social Chair")),
     );
     expect(result.current.base).toBeNull();
-    expect(result.current.primary).toBe("Everyone");
-    expect(result.current.extraRoles).toEqual(["Social Chair"]);
+    // As before #8315: the default role itself, Everyone added at redeem.
+    expect(result.current.primary).toBe("Social Chair");
+    expect(result.current.extraRoles).toEqual([]);
     expect(result.current.summary).toBe("Social Chair");
   });
 
@@ -50,7 +51,7 @@ describe("useInviteJoinsAs (#8315)", () => {
     expect(result.current.extraRoles).toEqual(["Social Chair"]);
   });
 
-  it("with no base and no Everyone, sends the first tick as the role", () => {
+  it("with no base, sends the first tick as the role", () => {
     const { result } = renderHook(() =>
       useInviteJoinsAs(roles(undefined, false)),
     );
@@ -70,6 +71,30 @@ describe("useInviteJoinsAs (#8315)", () => {
       fits({ role: "Alumni", extraRoles: ["Social Chair", "Rush Chair"] }),
     ).toBe(false);
     expect(fits({ role: "New Member", extraRoles: ["Social Chair"] })).toBe(
+      false,
+    );
+  });
+
+  it("fits a link made under Everyone that gives the same roles", () => {
+    const { result } = renderHook(() => useInviteJoinsAs(roles("Everyone")));
+    act(() => result.current.toggle("Social Chair", true));
+    const fits = result.current.fits;
+    expect(fits({ role: "Everyone", extraRoles: ["Social Chair"] })).toBe(true);
+    expect(fits({ role: "Social Chair", extraRoles: [] })).toBe(true);
+    expect(fits({ role: "Everyone", extraRoles: [] })).toBe(false);
+  });
+
+  it("has no role to send while the roles are still loading", () => {
+    const { result } = renderHook(() =>
+      useInviteJoinsAs({
+        defaultRole: undefined,
+        everyone: undefined,
+        bases: [],
+        extras: [],
+      }),
+    );
+    expect(result.current.primary).toBeUndefined();
+    expect(result.current.fits({ role: "Everyone", extraRoles: [] })).toBe(
       false,
     );
   });

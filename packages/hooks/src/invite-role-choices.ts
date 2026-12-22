@@ -119,6 +119,21 @@ export function useInviteRoleChoices(): {
 }
 
 /**
+ * The roles an invite or a link gives, by name, as a line names them
+ * (#8315): its own role, then its other roles. Everyone drops out when there
+ * are others, since every member holds it ("Treasurer", not "Everyone,
+ * Treasurer").
+ */
+export function grantedRoleNames(
+  role: string,
+  extraRoles: readonly string[],
+): string[] {
+  return role === EVERYONE_ROLE_NAME && extraRoles.length > 0
+    ? [...extraRoles]
+    : [role, ...extraRoles];
+}
+
+/**
  * The label for an invite's or a link's stored role name: the picker's
  * label when the role is still offered, `No role` for Everyone by name, else
  * the name as stored (a role since deleted; the API sends a renamed role's

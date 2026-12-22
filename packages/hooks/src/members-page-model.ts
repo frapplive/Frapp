@@ -1,4 +1,8 @@
-import { inviteRoleLabel, type InviteRoleChoice } from "./invite-role-choices";
+import {
+  grantedRoleNames,
+  inviteRoleLabel,
+  type InviteRoleChoice,
+} from "./invite-role-choices";
 import {
   MEMBERS_PAGE_WORDS as WORDS,
   type useDefaultInviteRole,
@@ -62,7 +66,9 @@ export function joinLinkControls({
     switchDisabled: link.pending || (!link.on && !link.canMake),
     rowTitle: (entry: JoinLink["links"][number]) =>
       WORDS.joinLinkRow(
-        inviteRoleLabel(entry.role, choices),
+        grantedRoleNames(entry.role, entry.extraRoles)
+          .map((name) => inviteRoleLabel(name, choices))
+          .join(", "),
         chapterLinkExpiryLabel(entry),
       ),
     copyLink: (entry: JoinLink["links"][number]) => {

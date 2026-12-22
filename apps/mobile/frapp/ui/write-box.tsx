@@ -84,10 +84,12 @@ export function WriteBox({
 }
 
 const styles = StyleSheet.create({
+  // The text fields' one fill with no outline (#8315); the edge is kept,
+  // clear, so the box's size holds.
   box: {
     borderWidth: 1,
-    borderColor: color.fieldEdge,
-    backgroundColor: color.fillField,
+    borderColor: color.clear,
+    backgroundColor: color.fillControl,
   },
   boxTall: {
     gap: space[1],

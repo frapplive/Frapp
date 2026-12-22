@@ -7,7 +7,7 @@ import { touchReach } from "./touch";
 
 /**
  * The boards' segment (`.seg`), in its three jobs, named as web names them.
- * One drawing: a rounded track, the current segment on the held grey. Never
+ * One drawing: a rounded track, the current segment a step lighter (`fillThumb`). Never
  * the chapter's colour: a view is not a selection of a thing (Paul,
  * 2026-12-01, #6445).
  *
@@ -282,7 +282,7 @@ const styles = StyleSheet.create({
   },
   segmentSmall: { paddingHorizontal: space[3] },
   segmentStretch: { flex: 1, paddingHorizontal: space[1] },
-  held: { backgroundColor: color.held },
+  held: { backgroundColor: color.fillThumb },
   heldOk: { backgroundColor: color.okWash },
   heldWarn: { backgroundColor: color.warnWash },
   pressed: { backgroundColor: color.fillHover },

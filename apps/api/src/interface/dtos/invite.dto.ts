@@ -660,15 +660,11 @@ export class ChapterLinkShareDto {
   })
   token: string;
 
-  @ApiProperty({ description: 'The role joining with it grants.' })
-  role: string;
-
   @ApiProperty({
-    type: [String],
     description:
-      'The other roles joining with it grants beside `role` (#8315), by their current names.',
+      "The role joining with it grants. Only the default role's link with no other roles is ever shared this way (#8315).",
   })
-  extra_roles: string[];
+  role: string;
 
   @ApiProperty({
     format: 'date-time',

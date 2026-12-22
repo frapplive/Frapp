@@ -18,13 +18,25 @@
 --    (a JSON array of uuids). JSON without the key still inserts, with `{}`.
 --    Same signature, so `create or replace` keeps its grants.
 --
+-- 3. A chapter link is one per SET of roles, not one per role. The two
+--    one-live-link indexes (`invites_one_chapter_link_per_role` by name,
+--    `invites_one_chapter_link_per_role_id` by id) gain `extra_role_ids`, so a
+--    New Member link and a New Member + Social Chair link can both be live.
+--    Without it, making the second turned the first off: a link already
+--    posted in a group chat died because an officer ticked one more role.
+--    The API stores a link's `extra_role_ids` sorted, so the same set is
+--    always the same array and two officers can't both make it. Every live
+--    link reads `{}` today, so no existing pair collides.
+--
 -- Promotion: migration before the API. The API that reads the column needs it;
 -- an older API keeps working beside it (its inserts take the default, and the
 -- function still accepts JSON without the key). Writes no data. Check:
 --   select count(*) from public.invites where extra_role_ids <> '{}';  -- 0
 --   select pg_get_functiondef('public.create_emailed_invites(uuid, uuid, jsonb, timestamptz, integer, integer)'::regprocedure) like '%extra_role_ids%';  -- true
 -- Rollback: a later forward migration that restores `create_emailed_invites`
--- as 20261210215141_invites_role_id.sql defines it, then
+-- as 20261210215141_invites_role_id.sql defines it, turns off all but one live
+-- link per role, recreates the two indexes as 20261120021816 and
+-- 20261210215141 define them, then
 --   alter table public.invites drop column extra_role_ids;
 -- (an invite made in between loses its other roles, not its own).
 
@@ -105,3 +117,13 @@ $$;
 
 comment on function public.create_emailed_invites(uuid, uuid, jsonb, timestamptz, integer, integer) is
   'Inserts a batch of emailed invites for one chapter and sender when it fits under both daily ceilings, counted under advisory locks; otherwise inserts nothing and answers the counted times (POST /v1/invites/email). Writes role_id since 20261210215141_invites_role_id.sql and extra_role_ids since 20261219055240_invite_extra_roles.sql. See 20261117172019_daily_limits_counted_under_lock.sql.';
+
+drop index if exists public.invites_one_chapter_link_per_role;
+create unique index if not exists invites_one_chapter_link_per_roles
+  on public.invites (chapter_id, role, extra_role_ids)
+  where reusable and revoked_at is null;
+
+drop index if exists public.invites_one_chapter_link_per_role_id;
+create unique index if not exists invites_one_chapter_link_per_role_ids
+  on public.invites (chapter_id, role_id, extra_role_ids)
+  where reusable and revoked_at is null and role_id is not null;

@@ -12158,10 +12158,8 @@ export interface components {
         ChapterLinkShareDto: {
             /** @description The copy's token. Clients build the join link from it, as from any invite token; whoever opens it sees who shared it. */
             token: string;
-            /** @description The role joining with it grants. */
+            /** @description The role joining with it grants. Only the default role's link with no other roles is ever shared this way (#8315). */
             role: string;
-            /** @description The other roles joining with it grants beside `role` (#8315), by their current names. */
-            extra_roles: string[];
             /**
              * Format: date-time
              * @description When it stops working: the chapter link's own expiry. Turning that link off, or making a new one, stops every copy.

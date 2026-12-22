@@ -640,7 +640,7 @@ describe("the segment", () => {
         onChange={onChange}
       />,
     );
-    expect(drawnStyle(pressable("Month")).backgroundColor).toBe(color.held);
+    expect(drawnStyle(pressable("Month")).backgroundColor).toBe(color.fillThumb);
     expect(inkOf("Month")).toBe(color.text);
     expect(inkOf("Schedule")).toBe(color.textMuted);
     expect(pressable("Month").props.accessibilityState).toMatchObject({
