@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   resolved: new Map(),
   loading: false,
   candidates: [] as never[],
+  documentsOn: true,
   links: [] as FrappLink[],
   picksFiles: true,
   pick: vi.fn(),
@@ -46,7 +47,7 @@ vi.mock("@repo/hooks/use-frapp-links", async () =>
 );
 vi.mock("@repo/hooks/chapter-gates", async (original) => ({
   ...(await original<typeof import("@repo/hooks/chapter-gates")>()),
-  useDocumentsOn: () => true,
+  useDocumentsOn: () => state.documentsOn,
   useMeetingsOn: () => true,
 }));
 // `use-frapp-client` is a .tsx module the package's `./*` export doesn't map.
@@ -72,6 +73,7 @@ vi.mock("@/lib/more/document-upload", () => ({
   pickDocumentFile: () => state.pick("files"),
   pickDocumentPhoto: () => state.pick("photos"),
   uploadDocumentPhoto: state.upload,
+  DOCUMENT_UPLOAD_FAILED: "Couldn't upload that file. Try again in a moment.",
 }));
 vi.mock("../resources/file-links", () => ({
   copyAddress: state.copyAddress,
@@ -168,6 +170,7 @@ const IMAGE = {
 };
 
 beforeEach(() => {
+  state.documentsOn = true;
   vi.clearAllMocks();
   state.resolved = new Map(ATTACHED_ANSWERS);
   state.loading = false;
@@ -262,7 +265,9 @@ describe("Attach", () => {
     expect(named("Photo")).toBeDefined();
     expect(words()).toContain("Recent");
     await press("Fall budget, Finance · added September 4");
-    expect(state.links).toMatchObject([{ kind: "document", document_id: "d9" }]);
+    expect(state.links).toMatchObject([
+      { kind: "document", document_id: "d9" },
+    ]);
     // Closed, and named at once from where it was picked.
     expect(words()).not.toContain("Recent");
     expect(words()).toContain("Fall budget");
@@ -274,6 +279,15 @@ describe("Attach", () => {
     await press("Attach");
     expect(named("Upload a file")).toBeUndefined();
     expect(named("Photo")).toBeDefined();
+  });
+
+  it("takes no file or photo in a chapter without Documents", async () => {
+    state.documentsOn = false;
+    await draw([]);
+    await press("Attach");
+    expect(named("Upload a file")).toBeUndefined();
+    expect(named("Photo")).toBeUndefined();
+    expect(words()).toContain("Recent");
   });
 
   it("finds by name, with nothing else to press", async () => {
@@ -339,8 +353,22 @@ describe("a file from this phone", () => {
     await act(async () => land());
     expect(state.requestUrl.mock.calls[0]![0].event_id).toBe("e1");
     expect(state.confirm.mock.calls[0]![0].event_id).toBe("e1");
-    expect(state.links).toMatchObject([{ kind: "document", document_id: "d7" }]);
+    expect(state.links).toMatchObject([
+      { kind: "document", document_id: "d7" },
+    ]);
     expect(words()).not.toContain("Uploading");
+  });
+
+  it("says a failure with no reason once, on its row", async () => {
+    state.upload.mockResolvedValueOnce({
+      status: "refused",
+      reason: "Couldn't upload that file. Try again in a moment.",
+      final: false,
+      sent: { image: IMAGE, uploaded: {} },
+    });
+    await upload();
+    expect(words()).toContain("Didn't upload");
+    expect(state.toast).not.toHaveBeenCalled();
   });
 
   it("offers Try again, sending the bytes that already went up only once", async () => {
@@ -373,7 +401,9 @@ describe("a file from this phone", () => {
       file: { name: "retreat.pdf", problem: "size" },
     });
     await upload();
-    expect(state.toast.mock.calls[0]![0].line).toBe("retreat.pdf is over 25 MB");
+    expect(state.toast.mock.calls[0]![0].line).toBe(
+      "retreat.pdf is over 25 MB",
+    );
     expect(state.upload).not.toHaveBeenCalled();
   });
 });

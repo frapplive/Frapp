@@ -5,7 +5,11 @@ import {
 import { titleFromFilename } from "@repo/hooks/document-file-upload";
 import type { SendAttachment } from "@repo/hooks/event-attachments";
 import type { PickedImage } from "@/lib/chat/attachment-upload";
-import { uploadDocumentPhoto, type SentUpload } from "@/lib/more/document-upload";
+import {
+  DOCUMENT_UPLOAD_FAILED,
+  uploadDocumentPhoto,
+  type SentUpload,
+} from "@/lib/more/document-upload";
 
 /** A file picked for an event, and its bytes once they are in the bucket. */
 export interface EventFile {
@@ -41,7 +45,12 @@ export function useSendEventFile(): SendAttachment<EventFile> {
     );
     if (documentId) return { documentId };
     return result.status === "refused"
-      ? { again: { image, sent: result.sent }, reason: result.reason }
+      ? {
+          again: { image, sent: result.sent },
+          // The row says it didn't upload, so only a reason is said.
+          reason:
+            result.reason === DOCUMENT_UPLOAD_FAILED ? null : result.reason,
+        }
       : { again: { image }, reason: null };
   };
 }

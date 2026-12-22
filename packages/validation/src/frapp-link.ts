@@ -696,9 +696,10 @@ export function frappLinkRow(
  */
 export function frappLinkCandidateDetail(
   record: {
-    kind: "document" | "minutes" | "event";
+    kind: "document" | "minutes" | "event" | "message";
     date: string | null;
     folder?: string | null;
+    author?: string | null;
   },
   now: Date = new Date(),
 ): string {
@@ -715,6 +716,8 @@ export function frappLinkCandidateDetail(
       return day ? `${word} · ${day}` : word;
     case "event":
       return day || word;
+    case "message":
+      return [record.author, day].filter((part) => part).join(" · ") || word;
   }
 }
 

@@ -195,6 +195,7 @@ export class ChapterDocumentController {
         document_type: doc.document_type,
         effective_date: doc.effective_date,
         who_can_see: doc.who_can_see,
+        event_id: doc.event_id,
       })),
     );
     return { results };

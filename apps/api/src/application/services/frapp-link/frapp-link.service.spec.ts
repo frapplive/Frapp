@@ -5,7 +5,13 @@ const CH = 'ch-1';
 const ME = 'user-1';
 
 function service(options: {
-  docs?: { id: string; title: string; folder?: string | null }[];
+  docs?: {
+    id: string;
+    title: string;
+    folder?: string | null;
+    content_type?: string | null;
+    storage_path?: string;
+  }[];
   visibleDocs?: string[];
   meetings?: { id: string; event_name: string; event_start_time: string }[];
   readableMeetings?: string[];

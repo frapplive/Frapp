@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   resolved: new Map<string, unknown>(),
   loading: false,
   candidates: [] as unknown[],
+  documentsOn: true,
 }));
 vi.mock("./use-frapp-links", async (original) => ({
   ...(await original<typeof import("./use-frapp-links")>()),
@@ -40,7 +41,7 @@ vi.mock("./use-frapp-links", async (original) => ({
   }),
 }));
 vi.mock("./chapter-gates", () => ({
-  useDocumentsOn: () => true,
+  useDocumentsOn: () => state.documentsOn,
   useMeetingsOn: () => true,
 }));
 
@@ -100,6 +101,7 @@ beforeEach(() => {
   state.resolved = new Map();
   state.loading = false;
   state.candidates = [];
+  state.documentsOn = true;
 });
 
 describe("useEventAttachments: the rows", () => {
@@ -152,6 +154,29 @@ describe("useEventAttachments: the rows", () => {
     rerender();
     act(() => say.undo.mock.calls[0]![2]());
     expect(held.links).toEqual([DOC, WEB]);
+  });
+
+  it("says so instead of going past ten when its place was taken", () => {
+    const ten = Array.from({ length: 10 }, (_, at): FrappLink => ({
+      ...WEB,
+      id: `w${at}`,
+      url: `https://a.com/${at}`,
+    }));
+    const { result, held, say, rerender } = setup({ links: ten });
+    act(() => result.current.remove(result.current.rows[0]!));
+    rerender();
+    act(() => result.current.attachWeb("https://b.com/", "B"));
+    rerender();
+    expect(result.current.full).toBe(true);
+    act(() => say.undo.mock.calls[0]![2]());
+    expect(held.links).toHaveLength(10);
+    expect(say.line.mock.calls[0]![0]).toBe("Couldn't attach Venues");
+  });
+
+  it("takes no files in a chapter without Documents", () => {
+    expect(setup().result.current.takesFiles).toBe(true);
+    state.documentsOn = false;
+    expect(setup().result.current.takesFiles).toBe(false);
   });
 
   it("renames a web link, and calls it by its site when the name is cleared", () => {
@@ -234,6 +259,84 @@ describe("useEventAttachments: a file on its way up", () => {
     ]);
     expect(held.links).toEqual([]);
   });
+
+  /** An event the server keeps, each answer a tick away. */
+  const server = (first: FrappLink[]) => {
+    const kept = { links: first as unknown[] };
+    const tick = () => new Promise((done) => setTimeout(done, 1));
+    return {
+      kept,
+      GET: vi.fn(async () => {
+        const attachments = kept.links;
+        await tick();
+        return { data: { attachments } };
+      }),
+      PATCH: vi.fn(
+        async (_path: string, sent: { body: { attachments: unknown[] } }) => {
+          await tick();
+          kept.links = sent.body.attachments;
+          return { data: {} };
+        },
+      ),
+    };
+  };
+
+  it("keeps both of two that finish together after the page was left", async () => {
+    const land: ((sent: { documentId: string }) => void)[] = [];
+    const send = vi.fn(
+      () => new Promise<{ documentId: string }>((done) => land.push(done)),
+    );
+    const client = server([]);
+    const { result, unmount } = setup({ send, client });
+    act(() => result.current.upload("a", "One", "application/pdf"));
+    act(() => result.current.upload("b", "Two", "application/pdf"));
+    unmount();
+    land.forEach((done, at) => done({ documentId: `d${at}` }));
+    await waitFor(() => expect(client.PATCH).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(client.kept.links).toMatchObject([
+        { document_id: "d0" },
+        { document_id: "d1" },
+      ]),
+    );
+  });
+
+  it("undoes a removal after leaving on the event as it is now", async () => {
+    const LATER: FrappLink = { ...WEB, id: "l9", url: "https://later.com/" };
+    const client = server([WEB, LATER]);
+    const { result, say, unmount } = setup({ links: [DOC, WEB], client });
+    act(() => result.current.remove(result.current.rows[0]!));
+    unmount();
+    say.undo.mock.calls[0]![2]();
+    await waitFor(() =>
+      expect(client.kept.links).toMatchObject([
+        { id: "l1" },
+        { id: "l2" },
+        { id: "l9" },
+      ]),
+    );
+  });
+
+  it("says so when the event filled up after the page was left", async () => {
+    const full = Array.from({ length: 10 }, (_, at): FrappLink => ({
+      ...WEB,
+      id: `w${at}`,
+      url: `https://a.com/${at}`,
+    }));
+    const client = server(full);
+    let land!: (sent: { documentId: string }) => void;
+    const send = vi.fn(
+      () => new Promise<{ documentId: string }>((done) => (land = done)),
+    );
+    const { result, say, unmount } = setup({ send, client });
+    act(() => result.current.upload("a", "One", "application/pdf"));
+    unmount();
+    land({ documentId: "d1" });
+    await waitFor(() =>
+      expect(say.line.mock.calls[0]?.[0]).toBe("Couldn't attach One"),
+    );
+    expect(client.PATCH).not.toHaveBeenCalled();
+  });
 });
 
 describe("useAttachPicker", () => {
@@ -308,10 +411,43 @@ describe("useAttachPicker", () => {
   });
 });
 
+describe("a pasted message link", () => {
+  it("is the message, by its channel and who sent it, not a web link", () => {
+    const channel = "22222222-2222-4222-8222-222222222222";
+    const message = "33333333-3333-4333-8333-333333333333";
+    const key = `message:${message}`;
+    state.resolved = new Map([
+      answer(key, { title: "general", author: "Alex Rivera" }),
+    ]);
+    const { result } = renderHook(
+      () =>
+        useAttachPicker(
+          `https://app.frapp.live/chat?channel=${channel}&message=${message}`,
+          {
+            open: true,
+            eventId: "e1",
+            links: [],
+            origins: ["https://app.frapp.live"],
+          },
+        ),
+      { wrapper: createHookWrapper({ client: {}, chapterId: "ch-1" }) },
+    );
+    expect(result.current).toMatchObject({
+      kind: "list",
+      options: [
+        {
+          record: { kind: "message", name: "general" },
+          detail: "Alex Rivera",
+        },
+      ],
+    });
+  });
+});
+
 describe("recentCandidates", () => {
   const NOW = new Date("2026-12-08T12:00:00Z");
   const one = (
-    kind: FrappLinkCandidate["kind"],
+    kind: Exclude<FrappLinkCandidate["kind"], "message">,
     name: string,
     date: string,
   ): FrappLinkCandidate => ({

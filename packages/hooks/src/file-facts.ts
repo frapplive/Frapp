@@ -155,9 +155,9 @@ export function fileReaders(
         (event.excluded_role_ids?.length ?? 0) > 0 ||
         (event.excluded_user_ids?.length ?? 0) > 0 ||
         (event.attendance_picks?.not_invited.length ?? 0) > 0;
-      return [
-        reader(leavesOut ? EVERYONE_INVITED : RESOURCE_AUDIENCE_EVERYONE),
-      ];
+      return leavesOut
+        ? and([reader(EVERYONE_INVITED)])
+        : [reader(RESOURCE_AUDIENCE_EVERYONE)];
     }
     const picks = event.attendance_picks;
     const roles = sets([

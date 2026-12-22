@@ -121,6 +121,13 @@ describe("fileReaders", () => {
     expect(readers(doc, [], { ...open, excluded_user_ids: ["alex"] })).toEqual([
       "Everyone invited",
     ]);
+    // Someone it leaves out can still be added to the file.
+    expect(
+      readers({ ...doc, also_seen_by: ["tier:exec"] }, [], {
+        ...open,
+        excluded_user_ids: ["alex"],
+      }),
+    ).toEqual(["Everyone invited", "Exec"]);
   });
 
   it("says Limited for an event this member can't see", () => {

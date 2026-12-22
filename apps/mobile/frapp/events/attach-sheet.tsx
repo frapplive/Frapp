@@ -76,7 +76,7 @@ function AttachBody({ attachments, eventId, onPick, onClose }: AttachSheetProps)
         onChange={setTyped}
         placeholder={FRAPP_LINK_COPY.pickerPlaceholder}
       />
-      {typed.trim() ? null : (
+      {typed.trim() || !attachments.takesFiles ? null : (
         <Group look="bare">
           {canPickFiles() ? (
             <Row
@@ -136,7 +136,9 @@ function AttachBody({ attachments, eventId, onPick, onClose }: AttachSheetProps)
                       }
                     />
                   }
-                  title={record.name}
+                  title={
+                    record.kind === "message" ? `#${record.name}` : record.name
+                  }
                   meta={detail}
                   onOpen={() => {
                     attachments.attachRecord(record);

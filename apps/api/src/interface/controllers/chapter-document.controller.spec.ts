@@ -365,9 +365,17 @@ describe('ChapterDocumentController', () => {
 
       await controller.requestUploadUrls(CH, USER, { files: [] });
       expect(calls.requestUploadUrls).toHaveBeenCalledWith(CH, [], USER);
-      await controller.confirmUploads(CH, USER, { documents: [upload] });
+      await controller.confirmUploads(CH, USER, {
+        documents: [{ ...upload, event_id: 'event-1' }],
+      });
+      // The event goes along (#7974): dropped, the file would be filed as
+      // everyone's.
       expect(calls.confirmUploads).toHaveBeenCalledWith([
-        expect.objectContaining({ chapter_id: CH, uploaded_by: USER }),
+        expect.objectContaining({
+          chapter_id: CH,
+          uploaded_by: USER,
+          event_id: 'event-1',
+        }),
       ]);
       await controller.confirmUpload(CH, USER, upload);
       expect(calls.confirmUpload).toHaveBeenCalledWith(

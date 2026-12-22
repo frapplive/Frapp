@@ -153,13 +153,9 @@ export function useEventAttachments<F>(
   const [uploads, setUploads] = useState<
     (AttachmentUpload & { sending: F; contentType: string })[]
   >([]);
-  const attachAfterLeaving = useAttachAfterLeaving();
-  // What a finished upload reads: the page as it is then, not as it was when
-  // the file was picked, and whether it is still open.
-  const latest = useRef({ lists, say, send });
-  useEffect(() => {
-    latest.current = { lists, say, send };
-  });
+  const saveAfterLeaving = useSaveAfterLeaving();
+  const documentsOn = useDocumentsOn();
+  // Whether the page is still open when an upload finishes or Undo is pressed.
   const open = useRef(true);
   useEffect(() => {
     open.current = true;
@@ -170,6 +166,10 @@ export function useEventAttachments<F>(
   const dropped = useRef(new Set<string>());
 
   const count = links.length + lists.attachmentsHidden + uploads.length;
+  const latest = useRef({ lists, say, send, count });
+  useEffect(() => {
+    latest.current = { lists, say, send, count };
+  });
 
   const kindOf = (contentType: string | null | undefined) =>
     fileKind({ content_type: contentType ?? null });
@@ -205,6 +205,12 @@ export function useEventAttachments<F>(
     };
   });
 
+  const cantAttach = (name: string) =>
+    latest.current.say.line(
+      EVENT_ATTACHMENT_WORDS.attachFailed(name),
+      "event-attachments: attach failed",
+    );
+
   const know = (target: FrappLinkTarget, facts: Partial<FrappLinkResolved>) => {
     const key = frappLinkKey(target);
     setKnown((held) =>
@@ -224,6 +230,7 @@ export function useEventAttachments<F>(
     know(record.target, {
       title: record.name,
       date: record.kind === "document" ? null : record.date,
+      author: record.author ?? null,
       folder: record.folder ?? null,
       content_type: record.contentType ?? null,
     });
@@ -258,15 +265,20 @@ export function useEventAttachments<F>(
         document_id: sent.documentId,
       } as const;
       if (!open.current) {
-        await attachAfterLeaving(eventId, target).catch(() =>
-          now.say.line(
-            EVENT_ATTACHMENT_WORDS.attachFailed(name),
-            "event-attachments: attach failed",
-          ),
-        );
+        await saveAfterLeaving(eventId, (stored) =>
+          withFrappLink(stored, target, randomClientId),
+        ).catch(() => cantAttach(name));
         return;
       }
       setUploads((all) => all.filter((one) => one.key !== key));
+      // Another editor filled the list while it went up.
+      if (
+        now.lists.attachments.length + now.lists.attachmentsHidden >=
+        FRAPP_LINKS_MAX
+      ) {
+        cantAttach(name);
+        return;
+      }
       know(target, { title: name, content_type: contentType });
       now.lists.changeAttachments((current) =>
         withFrappLink(current, target, randomClientId),
@@ -276,7 +288,9 @@ export function useEventAttachments<F>(
     }
     setUploads((all) =>
       all.map((one) =>
-        one.key === key ? { ...one, state: "failed", sending: sent.again } : one,
+        one.key === key
+          ? { ...one, state: "failed", sending: sent.again }
+          : one,
       ),
     );
     // The row says it didn't upload; the server's own reason, or a page left
@@ -337,13 +351,24 @@ export function useEventAttachments<F>(
         : EVENT_ATTACHMENT_WORDS.removed(row.name),
       "event-attachments: removed",
       () => {
-        const back = latest.current.lists;
-        back.changeAttachments((current) =>
+        const putBack = (current: readonly FrappLink[]) =>
           current.some((link) => link.id === row.key)
-            ? current
-            : [...current.slice(0, at), row.link, ...current.slice(at)],
-        );
-        void back.flush();
+            ? [...current]
+            : [...current.slice(0, at), row.link, ...current.slice(at)];
+        if (!open.current) {
+          void saveAfterLeaving(eventId, putBack).catch(() =>
+            cantAttach(row.name),
+          );
+          return;
+        }
+        const back = latest.current;
+        // What was attached since took its place.
+        if (back.count >= FRAPP_LINKS_MAX) {
+          cantAttach(row.name);
+          return;
+        }
+        back.lists.changeAttachments(putBack);
+        void back.lists.flush();
       },
     );
   };
@@ -365,6 +390,8 @@ export function useEventAttachments<F>(
     shown: canEdit || rows.length > 0,
     count,
     full: count >= FRAPP_LINKS_MAX,
+    /** Files are kept in Documents, so a chapter without it takes none. */
+    takesFiles: documentsOn,
     rows,
     uploads: uploads as AttachmentUpload[],
     links,
@@ -382,27 +409,37 @@ export function useEventAttachments<F>(
 
 export type EventAttachments<F> = ReturnType<typeof useEventAttachments<F>>;
 
+/** One save at a time: each writes the whole list it has just read. */
+let savesAfterLeaving: Promise<unknown> = Promise.resolve();
+
 /**
- * Attaches a file whose upload finished after the page was left: the page's
- * editor went with it, so the event is read fresh and saved with one more,
- * rather than from a list that may be minutes old.
+ * Changes an event's attachments once its page was left (an upload that
+ * finished, or Undo): the page's editor went with it, so the event is read
+ * fresh and saved from that, rather than from a list that may be minutes old.
  */
-function useAttachAfterLeaving() {
+function useSaveAfterLeaving() {
   const client = useFrappClient();
   const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
-  return async (eventId: string, target: FrappLinkTarget) => {
+  const save = async (
+    eventId: string,
+    change: (stored: readonly FrappLink[]) => FrappLink[],
+  ) => {
     const path = { params: { path: { id: eventId } } };
     const { data, error } = await client.GET("/v1/events/{id}", path);
     if (error) throw error;
     const stored = data.attachments;
+    const before = readFrappLinks(stored);
+    const after = change(before);
+    if (after.length === before.length) {
+      if (before.length >= FRAPP_LINKS_MAX) throw new Error("full");
+      return;
+    }
     const { error: refused } = await client.PATCH("/v1/events/{id}", {
       ...path,
       body: {
         attachments: withKeptEventAttachments(
-          withEventLinkTitles(
-            withFrappLink(readFrappLinks(stored), target, randomClientId),
-          ),
+          withEventLinkTitles(after),
           stored,
         ) as FrappTitledLink[],
         attachments_all_kinds: true,
@@ -410,6 +447,11 @@ function useAttachAfterLeaving() {
     });
     if (refused) throw refused;
     await queryClient.invalidateQueries({ queryKey: ["events", chapterId] });
+  };
+  return (...args: Parameters<typeof save>) => {
+    const saved = savesAfterLeaving.then(() => save(...args));
+    savesAfterLeaving = saved.catch(() => undefined);
+    return saved;
   };
 }
 
@@ -507,23 +549,22 @@ export function useAttachPicker(
     if (frappLinksHold(links, target)) {
       return { kind: "problem", line: EVENT_ATTACHMENT_WORDS.held };
     }
-    if (target.kind !== "message") {
-      const record: FrappLinkCandidate = {
-        target,
-        name: answer.title ?? FRAPP_LINK_COPY.kindNames[target.kind],
-        kind: target.kind,
-        date: answer.date,
-        folder: answer.folder,
-        contentType: answer.content_type,
-      };
-      return {
-        kind: "list",
-        heading: null,
-        options: [{ record, detail: frappLinkCandidateDetail(record, now) }],
-        loading: false,
-        line: null,
-      };
-    }
+    const record: FrappLinkCandidate = {
+      target,
+      name: answer.title ?? FRAPP_LINK_COPY.kindNames[target.kind],
+      kind: target.kind,
+      date: answer.date,
+      folder: answer.folder,
+      contentType: answer.content_type,
+      author: answer.author,
+    };
+    return {
+      kind: "list",
+      heading: null,
+      options: [{ record, detail: frappLinkCandidateDetail(record, now) }],
+      loading: false,
+      line: null,
+    };
   }
   if (address) {
     const problem = frappLinkUrlProblem(text);

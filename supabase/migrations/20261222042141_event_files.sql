@@ -7,6 +7,7 @@
 --    can't leave a stale list behind.
 -- 2. `delete_replaced_occurrences`: a rebuilt meeting takes over the files of
 --    the one it replaces, as it takes over the attachments that name them.
+-- 3. `delete_document_folder`: leaves an event's file without a list.
 --
 -- No foreign key, on purpose: with `on delete set null` a deleted event would
 -- hand its file to whatever folder it sits in, which can be more people than
@@ -16,11 +17,12 @@
 -- Promotion: runs before the API, safe both ways. The API serving while this
 -- runs neither reads nor writes the column. No data is written. Locks: a
 -- nullable column (no rewrite), a partial index on a column that is null on
--- every row, and one function replaced.
+-- every row, and two functions replaced.
 -- Rollback: `drop index public.chapter_documents_event_id_idx; alter table
--- public.chapter_documents drop column event_id;` and the function as
--- 20261120222934 has it. Files uploaded to an event meanwhile then follow
--- their folder's list ("Event files", which starts at the top tier alone).
+-- public.chapter_documents drop column event_id;` and the functions as
+-- 20261120222934 and 20261116185618 have them. Files uploaded to an event
+-- meanwhile then follow their folder's list ("Event files", which starts at
+-- the top tier alone).
 
 set local lock_timeout = '5s';
 
@@ -167,5 +169,49 @@ begin
   delete from public.events
    where id = any(p_old_ids)
      and chapter_id = p_chapter_id;
+end;
+$$;
+
+-- Deleting a folder hands a restricted folder's list to the files it held,
+-- except an event's: its event's invite decides who opens it wherever it is
+-- filed, and the check above refuses it a list. Otherwise as 20261116185618
+-- has it.
+create or replace function public.delete_document_folder(
+  p_chapter_id uuid,
+  p_folder_id uuid
+)
+returns boolean
+language plpgsql
+security invoker
+set search_path = public, pg_temp
+as $$
+declare
+  v_folder public.chapter_document_folders;
+begin
+  select * into v_folder
+    from public.chapter_document_folders
+   where id = p_folder_id and chapter_id = p_chapter_id
+   for update;
+  if not found then
+    return false;
+  end if;
+  if v_folder.who_can_see is not null then
+    update public.chapter_documents
+       set who_can_see = case
+             when who_can_see is null then v_folder.who_can_see
+             else array(
+               select entry from unnest(who_can_see) as entry
+                where entry = any (v_folder.who_can_see)
+             )
+           end
+     where chapter_id = p_chapter_id and folder = v_folder.name
+       and event_id is null;
+  end if;
+  update public.chapter_documents
+     set folder = null
+   where chapter_id = p_chapter_id and folder = v_folder.name;
+  delete from public.chapter_document_folders
+   where id = p_folder_id and chapter_id = p_chapter_id;
+  return true;
 end;
 $$;

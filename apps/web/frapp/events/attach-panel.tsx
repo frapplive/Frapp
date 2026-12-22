@@ -98,7 +98,7 @@ export function AttachPanel({
               size="small"
             />
           ),
-          title: record.name,
+          title: record.kind === "message" ? `#${record.name}` : record.name,
           detail,
           track: `Attach: ${record.kind}`,
           take: () => {
@@ -107,7 +107,7 @@ export function AttachPanel({
           },
         }))
       : [];
-  const uploads = typed.trim() ? [] : [upload];
+  const uploads = typed.trim() || !attachments.takesFiles ? [] : [upload];
   const lines = [...uploads, ...records];
   const lit = lines.length === 0 ? null : Math.min(at, lines.length - 1);
   const lineId = (index: number) => `${listId}-${index}`;

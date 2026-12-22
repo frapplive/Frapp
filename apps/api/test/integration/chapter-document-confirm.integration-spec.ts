@@ -162,6 +162,48 @@ describeIntegration(
       ]);
     });
 
+    it("deletes a limited folder without giving an event's file its list (#7974)", async () => {
+      const folderId = randomUUID();
+      assertOk(
+        'folder',
+        (
+          await supabase.from('chapter_document_folders').insert({
+            id: folderId,
+            chapter_id: chapterId,
+            name: 'Event files',
+            who_can_see: [`tier:${randomUUID()}`],
+          } as never)
+        ).error,
+      );
+      const path = newPath();
+      const eventId = randomUUID();
+      const file = await repo.create({
+        chapter_id: chapterId,
+        title: 'Room layout',
+        storage_path: path,
+        uploaded_by: uploaderId,
+        folder: 'Event files',
+        event_id: eventId,
+      });
+
+      const { data, error } = await supabase.rpc('delete_document_folder', {
+        p_chapter_id: chapterId,
+        p_folder_id: folderId,
+      });
+      expect(error).toBeNull();
+      expect(data).toBe(true);
+      const { data: after } = await supabase
+        .from('chapter_documents')
+        .select('folder, who_can_see, event_id')
+        .eq('id', file.id)
+        .single();
+      expect(after).toEqual({
+        folder: null,
+        who_can_see: null,
+        event_id: eventId,
+      });
+    });
+
     it('files one row for two confirms sent at once', async () => {
       const path = newPath();
       const [a, b] = await Promise.all([

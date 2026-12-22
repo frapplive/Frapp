@@ -30,6 +30,7 @@ const state = vi.hoisted(() => ({
   resolved: new Map(),
   loading: false,
   candidates: [] as never[],
+  documentsOn: true,
   send: vi.fn(),
   download: vi.fn(),
   copyAddress: vi.fn(),
@@ -46,7 +47,7 @@ vi.mock("@repo/hooks/use-frapp-links", async (original) => ({
 }));
 vi.mock("@repo/hooks/chapter-gates", async (original) => ({
   ...(await original<typeof import("@repo/hooks/chapter-gates")>()),
-  useDocumentsOn: () => true,
+  useDocumentsOn: () => state.documentsOn,
   useMeetingsOn: () => true,
 }));
 // `use-frapp-client` is a .tsx module the package's `./*` export doesn't map.
@@ -115,6 +116,7 @@ const fileBox = (container: HTMLElement) =>
   container.querySelector<HTMLInputElement>('input[type="file"]')!;
 
 beforeEach(() => {
+  state.documentsOn = true;
   state.resolved = new Map(ATTACHED_ANSWERS);
   state.loading = false;
   state.candidates = ATTACH_CANDIDATES as never[];
@@ -252,6 +254,13 @@ describe("Attach", () => {
       "Spring formalFebruary 20, 2027",
     ]);
     expect(screen.getByText("Recent")).toBeTruthy();
+  });
+
+  it("takes no file in a chapter without Documents", async () => {
+    state.documentsOn = false;
+    await open([]);
+    expect(options()).not.toContain("Upload a file");
+    expect(options()).toContain("Spring formalFebruary 20, 2027");
   });
 
   it("takes the lit line with the keyboard, the focus staying in the search", async () => {

@@ -76,13 +76,16 @@ export interface FrappLinkCandidate {
   target: FrappLinkTarget;
   /** The record's name, as the member sees it in its own list. */
   name: string;
-  kind: "document" | "minutes" | "event";
+  /** A message is only ever pasted, never searched for. */
+  kind: "document" | "minutes" | "event" | "message";
   /** When a file was added, or the meeting's or event's start (ISO). */
   date: string | null;
   /** A file's folder, for its quiet line. */
   folder?: string | null;
   /** A file's type, for its row's kind word once attached. */
   contentType?: string | null;
+  /** Who sent a message. */
+  author?: string | null;
 }
 
 /** How many the picker lists before anything is typed. */
@@ -92,6 +95,7 @@ const RECENT_OF_KIND: Record<FrappLinkCandidate["kind"], number> = {
   document: 3,
   minutes: 1,
   event: 1,
+  message: 0,
 };
 /** How many of each kind a search lists. */
 const MATCHES_SHOWN = 6;
@@ -201,7 +205,7 @@ export function recentCandidates(
     events.add(one.name);
     return true;
   });
-  const taken = { document: 0, minutes: 0, event: 0 };
+  const taken = { document: 0, minutes: 0, event: 0, message: 0 };
   const first: FrappLinkCandidate[] = [];
   const rest: FrappLinkCandidate[] = [];
   for (const one of once) {
