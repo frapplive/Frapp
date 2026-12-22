@@ -78,6 +78,11 @@ describe("web-walk.sh", () => {
     assert.match(spec("request-budget"), /process\.env\.REQUEST_BUDGET/);
   });
 
+  it("has a stack script that refuses a walk's name, rather than walk nothing and pass", () => {
+    const res = spawnSync("bash", [WALK.replace("web-walk.sh", "web-walk-stack.sh"), "app-walk"], { encoding: "utf8" });
+    assert.equal(res.status, 2, res.stdout + res.stderr);
+  });
+
   it("refuses a walk it does not know", () => {
     for (const args of [[], ["floor"]]) {
       const res = spawnSync("bash", [WALK, ...args], { encoding: "utf8" });

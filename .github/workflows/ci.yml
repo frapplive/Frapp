@@ -398,7 +398,9 @@ jobs:
         if: steps.pw-cache.outputs.cache-hit != 'true'
         run: npx playwright install chromium
 
-  # ── Lint + type check (full monorepo) ───────────────────────────────────
+  # ── API and desktop builds, UI rules, package tests ─────────────────────
+  # Lint and the type check are `clean-checkout-typecheck`'s, below. The name
+  # stays because branch protection requires it by name.
   lint-and-typecheck:
     needs: [packages-build, changes]
     if: ${{ needs.changes.outputs.skip_suite != 'true' }}
@@ -420,10 +422,8 @@ jobs:
       - name: Build shared packages
         uses: ./.github/actions/turbo-packages-build
 
-      # `npm run check-types` and `npm run lint` are not here: they are
-      # `clean-checkout-typecheck`'s, below, on the same trigger. Running both
-      # commands in both jobs cost each run 3.4 minutes of a machine (#8636;
-      # each command once: ci-runs-once.test.mjs).
+      # No `npm run lint` or `npm run check-types`: running them here as well
+      # cost each run 3.4 minutes of a machine (#8636, ci-runs-once.test.mjs).
       - name: API production build (nest build, as the API image runs it)
         run: npm run build -w apps/api
 
@@ -491,7 +491,6 @@ jobs:
         run: npm run test -w @repo/chapter-theme
 
       # Compares every token value with spec/ui/design-system/foundations.md (#1144).
-      # Its lint runs through `turbo run lint` in the Lint step.
       - name: Theme package tests
         run: npm run test -w @repo/theme
 

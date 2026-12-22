@@ -12,6 +12,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
+# It walks nothing: an argument here is a walk's name, meant for web-walk.sh.
+if [ "$#" -gt 0 ]; then
+  echo "::error::web-walk-stack.sh takes no argument (got '$*'): run it, then web-walk.sh <walk>"
+  exit 2
+fi
+
 # The stack itself (Supabase, the demo chapter in the new look, the API on
 # :3001) is shared with the phone's emulator proof; it sets `url` and `anon`.
 # shellcheck source=demo-stack.sh
