@@ -52,6 +52,8 @@ Overlapping work stacks by default (Paul, 2026-12-06, [#7032](https://github.com
 
 Silence doesn't mean green, and a wake comment that has gone was cleared by a later verdict. Read the checks. Nothing in the sandbox runs while the session sleeps, so a background poll of GitHub is no substitute.
 
+A queue run red with "The merge queue threw this group out" says nothing about the pull request. The queue rebuilt its groups, and the pull request's new run is the one to read (#8636).
+
 When you change the watchdog (`scripts/ci/ci-wake.mjs`, `ci-wake.yml`):
 
 - It runs from `workflow_run`, which uses the copy on `main`. A change takes effect only after it merges, and its own pull request can't exercise it.

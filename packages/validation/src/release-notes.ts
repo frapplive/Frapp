@@ -145,6 +145,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Editing a task you gave to several people now changes it for all of them.",
       "Rush posts one channel card a day with everyone who signed up, and you can claim them right there.",
       "Your channel list now opens with the event that's on and what needs you: due tasks, polls, sign-ups and reminders.",
+      "Calendar and other pages are how you left them when you come back.",
+      "New chapters get a setup list over their channels, with a line for roles and a count of what's done.",
     ],
     phone: [
       "Photos waiting to send stay inside the chat message box as you scroll them.",

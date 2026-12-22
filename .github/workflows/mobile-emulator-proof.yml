@@ -22,7 +22,7 @@ name: Mobile emulator proof
 # dispatch. It holds no secret: the stack is a
 # throwaway local Supabase with the demo chapter (scripts/ci/demo-stack.sh,
 # shared with the web walk), never staging or production, and the APK is
-# built on the runner with no Expo account or paid service, then thrown away.
+# made on the runner with no Expo account or paid service.
 #
 # Which legs run is the `legs` job's call (scripts/ci/emulator-proof-legs.mjs).
 # A pull request runs one leg: the tree as it is, which should pass. On a
@@ -33,6 +33,14 @@ name: Mobile emulator proof
 # judge on a real bug, green when the run caught it. The fix-reverted leg
 # that pull requests changing the proof once ran was deleted in #8103: the
 # emulator never reproduced the hang it reverted.
+#
+# The slow part, compiling the native app (13 to 21 minutes), is done once
+# for each set of native inputs and kept as the base APK; every walk then
+# puts its own tree's JS and assets into it, as an over-the-air update would
+# (scripts/ci/emulator-repack.mjs). A push to main that changes the phone app
+# or the lockfile runs the `seed` leg, which builds the base when main has
+# none: a pull request can read a cache saved on main and its own, never
+# another pull request's (#8636).
 #
 # The flow and how its times are judged: apps/mobile/.maestro/proof/ and
 # scripts/ci/emulator-open-times.mjs.
@@ -52,6 +60,8 @@ on:
       - "scripts/ci/android-proof-cleartext.mjs"
       - "scripts/ci/emulator-open-times.mjs"
       - "scripts/ci/emulator-proof-legs.mjs"
+      - "scripts/ci/emulator-base-apk.sh"
+      - "scripts/ci/emulator-repack.mjs"
   workflow_dispatch:
     # The workflow and its local actions load from the dispatch's "Use
     # workflow from" branch; `ref` (any branch, tag or commit) is checked out
@@ -82,13 +92,29 @@ on:
         description: The most of one core the app's JS thread (the whole process when no JS thread is found) may use while idle on Chat home, in percent
         type: string
         default: "30"
+  # The seed leg. Broader than the native inputs, so an evicted cache comes
+  # back with the next phone change: with nothing to build it takes a minute.
+  push:
+    branches: [main]
+    paths:
+      - "apps/mobile/**"
+      - "!apps/mobile/store/**"
+      - "!apps/mobile/**/*.md"
+      - "package-lock.json"
+      - ".github/workflows/mobile-emulator-proof.yml"
+      - "scripts/ci/android-proof-cleartext.mjs"
+      - "scripts/ci/emulator-base-apk.sh"
+      # What works out the base's key.
+      - "scripts/eas-update.mjs"
+      - "scripts/staging-runtime.mjs"
 
 permissions:
   contents: read
 
+# One seed at a time, and a running one is never cancelled: the next then finds its base.
 concurrency:
-  group: mobile-emulator-proof-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: true
+  group: mobile-emulator-proof-${{ github.event_name == 'push' && 'seed' || github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   legs:
@@ -121,6 +147,8 @@ jobs:
               - "scripts/ci/android-proof-cleartext.mjs"
               - "scripts/ci/emulator-open-times.mjs"
               - "scripts/ci/emulator-proof-legs.mjs"
+              - "scripts/ci/emulator-base-apk.sh"
+              - "scripts/ci/emulator-repack.mjs"
 
       - name: Pick the legs
         id: legs
@@ -156,7 +184,10 @@ jobs:
       # True on a phone pull request's healthy leg: a red verdict warns and the
       # job stays green (the header says why).
       ADVISORY: ${{ matrix.advisory }}
-      REPEATS: ${{ inputs.repeats || '4' }}
+      # Once on a phone pull request: in all 46 walks of 2026-12-21 the four
+      # repeats agreed, 43 passes and 3 failures, so the last three only cost
+      # eight minutes (#8636). Four where the judge itself is under test.
+      REPEATS: ${{ inputs.repeats || (matrix.advisory && '1' || '4') }}
       # From the data, not the stall alarm's 5 s (#8066): on this emulator a
       # healthy tree's opens ran 2.98 to 5.65 s (24 opens, 4 runs; Maestro's
       # own tap and reads are most of it), so 5 s flags a healthy tree.
@@ -245,9 +276,68 @@ jobs:
             git -c user.name=proof -c user.email=proof@invalid revert --no-commit "$REVERT"
             git diff --cached --stat
           fi
+          # A ref from before these two (#8636) takes them from this workflow's own commit.
+          for script in scripts/ci/emulator-base-apk.sh scripts/ci/emulator-repack.mjs; do
+            [ -e "$script" ] || git checkout "$GITHUB_SHA" -- "$script"
+          done
+
+      # What the compiled app is made of: the version, the config, every native
+      # package and the app's own native code, the same answer that decides
+      # which phones an update can reach (stagingRuntimeVersion in
+      # scripts/eas-update.mjs), plus which of those packages autolinking leaves
+      # out and how the base is built. No key (a dispatch of a ref whose lockfile
+      # isn't the installed one) builds without a cache; a seed has nothing else
+      # to do, so there it is an error.
+      - name: Name the base APK this tree needs
+        id: base-key
+        env:
+          WALK: ${{ matrix.walk }}
+        run: |
+          set -euo pipefail
+          echo "BASE_APK=$RUNNER_TEMP/base-apk/base.apk" >> "$GITHUB_ENV"
+          if native="$(node scripts/staging-runtime.mjs)"; then
+            build="$({ jq -c .expo apps/mobile/package.json; cat scripts/ci/emulator-base-apk.sh scripts/ci/android-proof-cleartext.mjs; } | sha256sum | cut -c1-12)"
+            echo "key=emulator-base-apk-${native}-${build}" | tee -a "$GITHUB_OUTPUT"
+          elif [ "$WALK" != true ]; then
+            echo "::error::no key for the base APK, so there is nothing to keep for pull requests"
+            exit 1
+          else
+            echo "::warning::no key for the base APK, so this run compiles it and keeps nothing"
+          fi
+
+      - name: Restore the base APK
+        id: base-cache
+        if: steps.base-key.outputs.key != ''
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/base-apk
+          key: ${{ steps.base-key.outputs.key }}
+
+      # Before the stack is up, so its JS names no API to reach: a walk that
+      # ran the base's own JS could not sign in, let alone pass.
+      - name: Build the base APK
+        id: apk
+        continue-on-error: ${{ matrix.advisory }}
+        if: steps.base-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          started=$(date +%s)
+          bash scripts/ci/emulator-base-apk.sh "$BASE_APK"
+          echo "base_build_s=$(( $(date +%s) - started ))" | tee -a "$RUNNER_TEMP/timings.txt"
+
+      # Saved here, not at the job's end, so a walk that fails keeps it. Never
+      # from a dispatched ref or revert: run from main, that would put another
+      # tree's build where every pull request reads.
+      - name: Keep the base APK
+        if: env.REF == '' && env.REVERT == '' && steps.base-key.outputs.key != '' && steps.base-cache.outputs.cache-hit != 'true' && steps.apk.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/base-apk
+          key: ${{ steps.base-key.outputs.key }}
 
       - name: Bring up the throwaway stack
         id: stack
+        if: matrix.walk
         # Advisory on a phone pull request: a failure here reaches the verdict as
         # a fail and warns (the Expect step), instead of turning the job red.
         continue-on-error: ${{ matrix.advisory }}
@@ -264,50 +354,32 @@ jobs:
           } >> "$GITHUB_ENV"
           echo "stack_s=$(( $(date +%s) - started ))" | tee -a "$RUNNER_TEMP/timings.txt"
 
-      - name: Cache Gradle
-        id: gradle-cache
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: emulator-proof-gradle-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-          restore-keys: emulator-proof-gradle-${{ runner.os }}-
-
-      - name: Generate the Android project (expo prebuild)
-        id: prebuild
+      # Expo's own tool for this, one file with no dependencies plus the apktool
+      # it runs, pinned to the SHA-512 npm published for it (0.11.0, 2026-12-15).
+      - name: Put this tree's JS into the base APK
+        id: repack
+        if: matrix.walk
         continue-on-error: ${{ matrix.advisory }}
-        working-directory: apps/mobile
-        run: npx expo prebuild --no-install --clean --platform android
-
-      - name: Allow plain HTTP to the loopback stack, in this build only
-        id: cleartext
-        continue-on-error: ${{ matrix.advisory }}
-        run: node scripts/ci/android-proof-cleartext.mjs apps/mobile/android
-
-      # A release build: the JS bundled with Hermes as a member's phone runs
-      # it, not a dev build reading Metro. Signed with the template's debug
-      # key, which only an emulator accepts. One ABI, the emulator's.
-      - name: Build the release APK
-        id: apk
-        continue-on-error: ${{ matrix.advisory }}
-        working-directory: apps/mobile/android
         env:
-          # No Sentry token here: the release build would fail on its
-          # source-map upload, as the token-less builds in _mobile-build.yml do.
-          SENTRY_DISABLE_AUTO_UPLOAD: "true"
+          REPACK_VERSION: "0.11.0"
+          REPACK_SHA512: 69ace8a9c2b835f0b0085cf8e21c6a5f7d2ca53d3ee417b8d5a97f1aed14c346827faa2c002e949ca934128d4f5ef2bc3bddbef9ae2e4d938dfb87c0531790a8
         run: |
           set -euo pipefail
           started=$(date +%s)
-          ./gradlew --no-daemon assembleRelease -PreactNativeArchitectures=x86_64
-          echo "build_s=$(( $(date +%s) - started )) gradle_cache_hit=${{ steps.gradle-cache.outputs.cache-hit || 'false' }}" | tee -a "$RUNNER_TEMP/timings.txt"
-          ls -l app/build/outputs/apk/release/
-          echo "APK=$PWD/app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_ENV"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/repack-app.tgz" \
+            "https://registry.npmjs.org/@expo/repack-app/-/repack-app-${REPACK_VERSION}.tgz"
+          echo "${REPACK_SHA512}  $RUNNER_TEMP/repack-app.tgz" | sha512sum -c -
+          mkdir -p "$RUNNER_TEMP/repack-app"
+          tar -xzf "$RUNNER_TEMP/repack-app.tgz" -C "$RUNNER_TEMP/repack-app"
+          node scripts/ci/emulator-repack.mjs "$RUNNER_TEMP/repack-app/package" "$BASE_APK" "$RUNNER_TEMP/walk.apk"
+          echo "repack_s=$(( $(date +%s) - started )) base_apk_cache_hit=${{ steps.base-cache.outputs.cache-hit || 'false' }}" | tee -a "$RUNNER_TEMP/timings.txt"
+          echo "APK=$RUNNER_TEMP/walk.apk" >> "$GITHUB_ENV"
 
       # Maestro's CLI from its GitHub release, pinned and checked against
       # the SHA-256 read on 2026-12-16 (cli-2.9.0, tagged 2026-08-26).
       - name: Install Maestro
         id: maestro
+        if: matrix.walk
         continue-on-error: ${{ matrix.advisory }}
         env:
           MAESTRO_VERSION: "2.9.0"
@@ -320,33 +392,13 @@ jobs:
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
 
-      - name: Cache the emulator snapshot
-        id: avd-cache
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.android/avd/*
-            ~/.android/adb*
-          key: emulator-proof-avd-${{ env.API_LEVEL }}-google_apis-x86_64
-
-      - name: Make the emulator snapshot
-        id: snapshot
-        continue-on-error: ${{ matrix.advisory }}
-        if: steps.avd-cache.outputs.cache-hit != 'true'
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
-        with:
-          api-level: ${{ env.API_LEVEL }}
-          target: google_apis
-          arch: x86_64
-          cores: 3
-          ram-size: 4096M
-          force-avd-creation: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          disable-animations: false
-          script: echo "Snapshot made."
-
+      # A cold boot, with no snapshot kept: saving one was 3.4 GB in each pull
+      # request's own cache, which no other pull request can read, and with the
+      # Gradle caches beside it (2.3 GB) two phone pull requests filled the
+      # repository's 10 GB and pushed out what every other job restores (#8636).
       - name: Boot the emulator and run the flow
         id: run
+        if: matrix.walk
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         continue-on-error: true
         with:
@@ -356,7 +408,7 @@ jobs:
           cores: 3
           ram-size: 4096M
           force-avd-creation: false
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           pre-emulator-launch-script: echo "emulator_launch_at=$(date +%s)" >> "$RUNNER_TEMP/timings.txt"
           script: |
@@ -366,11 +418,11 @@ jobs:
       # Green when the verdict is the one this leg expects: the healthy tree
       # passes, and a dispatch with `expect: fail` catches the bug it reverted.
       - name: Expect ${{ matrix.expect }}
-        if: always()
+        if: always() && matrix.walk
         env:
           OUTCOME: ${{ steps.run.outcome }}
           # What stopped short of the walk, if anything: only an advisory leg gets here after one.
-          SETUP: stack=${{ steps.stack.outcome }} prebuild=${{ steps.prebuild.outcome }} cleartext=${{ steps.cleartext.outcome }} apk=${{ steps.apk.outcome }} maestro=${{ steps.maestro.outcome }} snapshot=${{ steps.snapshot.outcome }}
+          SETUP: stack=${{ steps.stack.outcome }} apk=${{ steps.apk.outcome }} repack=${{ steps.repack.outcome }} maestro=${{ steps.maestro.outcome }}
         run: |
           set -euo pipefail
           now=$(date +%s)
@@ -399,11 +451,11 @@ jobs:
           [ "$got" = "$EXPECT" ] || { echo "::error::expected $EXPECT, got $got"; exit 1; }
 
       - name: Show the API log
-        if: always()
+        if: always() && matrix.walk
         run: tail -n 60 /tmp/web-walk-api.log || true
 
       - name: Upload what the runs left
-        if: always()
+        if: always() && matrix.walk
         uses: actions/upload-artifact@v7
         with:
           name: emulator-proof-${{ matrix.tree }}
