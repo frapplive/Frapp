@@ -243,6 +243,9 @@ These cause most of the iterations, so they come first.
   (`every-page-has-a-way-back.spec.ts`, `every-screen-has-a-way-back.spec.ts`).
 - **test** **Everything that draws its own back or X has an address,** so Back, a reload and a shared
   link land on it (`every-page-has-an-address.spec.ts`).
+- **Going back finds the page as it was left:** view, month, filters, search and scroll, on web and
+  phone. Keep them with `useKeptView`, not `useState`
+  ([§ Coming back to a page](../../../spec/ui/web-dashboard/README.md#coming-back-to-a-page)). (12-22)
 - **Opening a notification doesn't stack the screen on itself.**
 - **On a phone, the app is the only way in.** An invite link in a phone's browser leads to the app
   ([`onboarding.md`](../../../spec/behavior/onboarding.md)).

@@ -42,6 +42,12 @@ const state = vi.hoisted(() => ({
   routerPush: vi.fn(),
   toast: vi.fn(),
   params: new URLSearchParams("minutes=m1"),
+  /** Where the minutes were opened from (`useOpenedFrom`). */
+  from: null as null | Record<string, unknown>,
+}));
+vi.mock("../shell/place-address", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../shell/place-address")>()),
+  useOpenedFrom: () => state.from,
 }));
 
 // The head's in-place editing is `event-page.spec.tsx`'s; it reads nothing
@@ -279,6 +285,7 @@ beforeEach(() => {
     handlers.onSuccess(),
   );
   state.routerPush.mockReset();
+  state.from = null;
   state.toast.mockReset();
 });
 afterEach(cleanup);
@@ -469,6 +476,41 @@ describe("writing minutes by hand", () => {
     );
     expect(state.closeTo).toHaveBeenCalledWith("/events");
   });
+
+  it.each([
+    ["a chat, straight here", "draft", "e1", null, "Chat"],
+    ["a chat, by their file", "draft", "e1", "document", "Chat"],
+    ["a chat, by a draft's link", "draft", null, "meeting", "Chat"],
+    [
+      "posted minutes' own page",
+      "posted",
+      null,
+      "meeting",
+      "/events?meeting=m1",
+    ],
+    ["an event's own page", "posted", "e1", "part", "/events?event=e1"],
+  ])(
+    "goes back to where it was opened from: %s (#8644)",
+    async (_name, status, event_id, through, to) => {
+      state.meeting = minutes({ status, event_id });
+      state.from = {
+        title: "Chat",
+        path: "/chat",
+        address: "/chat?channel=c1",
+        through,
+        goBack: () => "/chat?channel=c1",
+      };
+      render(<EventsPlace />);
+      await userEvent.click(screen.getByRole("button", { name: /^Back to/ }));
+      if (to === "Chat") {
+        expect(state.routerPush).toHaveBeenCalledWith("/chat?channel=c1");
+        expect(state.closeTo).not.toHaveBeenCalled();
+      } else {
+        expect(state.closeTo).toHaveBeenCalledWith(to);
+        expect(state.routerPush).not.toHaveBeenCalled();
+      }
+    },
+  );
 
   it("keeps every word when someone else saved first, until Load their version", async () => {
     state.update = vi.fn(async () => {

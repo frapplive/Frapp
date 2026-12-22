@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import {
   CALENDAR_WORDS,
   calendarTaskOpenId,
@@ -10,6 +9,7 @@ import {
   type CalendarData,
   type MonthDay,
 } from "@repo/hooks";
+import { useKeptView } from "@repo/hooks/kept-view";
 import { monthCellSummary } from "@repo/hooks/month-cell";
 import { formatWeekdayDay, parseBareDateLocalNoon } from "@repo/formatting";
 import { eventWebHref, moreLabel } from "@repo/validation";
@@ -167,6 +167,8 @@ function toggleSetKey(set: Set<string>, key: string): Set<string> {
   return next;
 }
 
+const NONE_UNFOLDED: Set<string> = new Set();
+
 /**
  * Month (R2Month): the weeks holding the month, each day its events in
  * their type's colour and the tasks due. A press anywhere on a day opens
@@ -193,12 +195,14 @@ export function MonthView({
   const eventHref = useEventPanelHref();
   const openTaskId = useTaskPanel();
   const taskHref = useTaskPanelHref();
-  // Unfolded "+N" and "N tasks due" survive a side pane opening and closing.
-  const [expandedEvents, setExpandedEvents] = useState<Set<string>>(
-    () => new Set(),
+  // Unfolded "+N" and "N tasks due" stay so when the month is gone back to.
+  const [expandedEvents, setExpandedEvents] = useKeptView(
+    "calendar:month:events",
+    NONE_UNFOLDED,
   );
-  const [expandedTasks, setExpandedTasks] = useState<Set<string>>(
-    () => new Set(),
+  const [expandedTasks, setExpandedTasks] = useKeptView(
+    "calendar:month:tasks",
+    NONE_UNFOLDED,
   );
 
   const wireEventChip = (
