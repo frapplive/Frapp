@@ -18,6 +18,13 @@ const phone = vi.hoisted(() => ({
   /** The app dies as it makes this call. */
   dieAtCall: Number.POSITIVE_INFINITY,
   locked: false,
+  /** The phone locks as the app makes this call. */
+  lockAtCall: Number.POSITIVE_INFINITY,
+  /**
+   * What deleting an entry does on a phone locked to it. iOS doesn't say, and
+   * the native module ignores the answer.
+   */
+  deletesWhileLocked: false,
   /** An entry whose reads fail until something writes over it. */
   damaged: null as string | null,
   /** An entry the keychain says it wrote, and didn't. */
@@ -35,6 +42,7 @@ function keychainFor(app: number) {
   const call = async <T>(run: () => T): Promise<T> => {
     if (app !== phone.app) return new Promise<T>(() => {});
     phone.calls += 1;
+    if (phone.calls >= phone.lockAtCall) phone.locked = true;
     if (phone.calls >= phone.dieAtCall) return new Promise<T>(() => {});
     if (phone.delay) {
       await new Promise((resolve) => setTimeout(resolve, phone.delay!()));
@@ -73,10 +81,10 @@ function keychainFor(app: number) {
         if (phone.damaged === key) phone.damaged = null;
         if (phone.dropped !== key) phone.keychain.set(key, value);
       }),
-    // It never says when the phone refused.
+    // Never an error, also when the phone refused.
     deleteItemAsync: (key: string) =>
       call(() => {
-        if (refuses(key)) return;
+        if (refuses(key) && !phone.deletesWhileLocked) return;
         phone.keychain.delete(key);
         phone.openWhileLocked.delete(key);
       }),
@@ -86,6 +94,7 @@ function keychainFor(app: number) {
 }
 
 vi.mock("react-native", () => ({
+  Platform: { OS: "ios" },
   AppState: {
     get currentState() {
       return phone.appState;
@@ -110,6 +119,7 @@ async function launch() {
   phone.app += 1;
   phone.calls = 0;
   phone.dieAtCall = Number.POSITIVE_INFINITY;
+  phone.lockAtCall = Number.POSITIVE_INFINITY;
   phone.listeners.clear();
   vi.resetModules();
   const app = phone.app;
@@ -164,6 +174,7 @@ beforeEach(() => {
   phone.keychain.clear();
   phone.openWhileLocked.clear();
   phone.locked = false;
+  phone.deletesWhileLocked = false;
   phone.damaged = null;
   phone.dropped = null;
   phone.hangNextRead = false;
@@ -236,6 +247,7 @@ describe("a save cut short", () => {
       }
       // The uncut one leaves the new session alone, in the older layout.
       expect(olderBuild.read()).toBe(third);
+      phone.keychain.delete(`${KEY}.moved`);
       expect(phone.keychain.size).toBe(1 + Math.ceil(third.length / 600));
     }
   }, 30_000);
@@ -432,36 +444,76 @@ describe("reads", () => {
 });
 
 describe("a locked iPhone (#8771)", () => {
-  it("takes every save once the sign-in has been saved by this build", async () => {
+  it("takes every save once the app has been opened with this build", async () => {
     olderBuild.write(FIRST);
     const store = await launch();
-    store.setItem(KEY, SECOND);
+    await store.getItem(KEY);
     await settle();
+    expect(olderBuild.read()).toBe(FIRST);
 
     phone.locked = true;
     setAppState("background");
+    store.setItem(KEY, SECOND);
+    await settle();
     store.setItem(KEY, THIRD);
     await settle();
-    store.setItem(KEY, FIRST);
-    await settle();
     // The app dies without having been opened, and starts again still locked.
-    expect(await (await launch()).getItem(KEY)).toBe(FIRST);
-    expect(olderBuild.read()).toBe(FIRST);
+    expect(await (await launch()).getItem(KEY)).toBe(THIRD);
+    expect(olderBuild.read()).toBe(THIRD);
   });
 
-  it("keeps an older build's sign-in whole until it can be moved", async () => {
+  it("moves an older build's sign-in once", async () => {
     olderBuild.write(FIRST);
-    phone.locked = true;
-    phone.appState = "background";
-    const left = await killedAtEveryCall(phone.keychain, async (store) => {
-      store.setItem(KEY, SECOND);
-    });
-    phone.locked = false;
-    for (const keychain of left) {
-      phone.keychain = keychain;
-      expect(await (await launch()).getItem(KEY)).toBe(FIRST);
+    for (const expected of [true, false]) {
+      const store = await launch();
+      await store.getItem(KEY);
+      const read = phone.calls;
+      await settle();
+      expect(phone.calls > read).toBe(expected);
     }
   });
+
+  it.each([true, false])(
+    "loses no sign-in when it locks and the app dies during the move (deletes land: %s)",
+    async (deletesWhileLocked) => {
+      const [first, second, third] = [700, 100, 50].map((length, index) =>
+        String(index).repeat(length),
+      );
+      let runs = 0;
+      for (let lockAt = 1, done = false; !done; lockAt += 1) {
+        for (let dieAt = lockAt; ; dieAt += 1) {
+          phone.keychain = new Map();
+          phone.openWhileLocked.clear();
+          phone.locked = false;
+          phone.appState = "active";
+          phone.deletesWhileLocked = deletesWhileLocked;
+          olderBuild.write(first);
+          const store = await launch();
+          phone.lockAtCall = lockAt;
+          phone.dieAtCall = dieAt;
+          void store.getItem(KEY);
+          await settle();
+          if (phone.locked) setAppState("background");
+          store.setItem(KEY, second);
+          await settle();
+          store.setItem(KEY, third);
+          await settle();
+          runs += 1;
+          const { calls } = phone;
+          done = calls < lockAt;
+
+          phone.locked = false;
+          phone.appState = "active";
+          expect([first, second, third]).toContain(
+            await (await launch()).getItem(KEY),
+          );
+          if (calls < dieAt) break;
+        }
+      }
+      expect(runs).toBeGreaterThan(500);
+    },
+    60_000,
+  );
 
   it("still guards what isn't the sign-in", async () => {
     const store = await launch();
