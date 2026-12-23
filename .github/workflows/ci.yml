@@ -255,6 +255,7 @@ jobs:
               - 'scripts/ci/lib/shipped-builds-registry.mjs'
               - 'scripts/ci/pull-image.sh'
               - 'scripts/ci/supabase-start-disposable.sh'
+              - 'scripts/ci/background.sh'
               - 'apps/mobile/app.json'
               - 'apps/mobile/store/api-breaking-ignore.txt'
               - 'apps/mobile/store/shipped-builds.json'
@@ -742,8 +743,9 @@ jobs:
       - name: Build shared packages
         uses: ./.github/actions/turbo-packages-build
 
+      # Every core: Jest keeps one back by default, and nothing else runs here.
       - name: Run API tests
-        run: npm run test -w apps/api
+        run: npm run test -w apps/api -- --maxWorkers=100%
 
       - name: Run API E2E tests
         run: npm run test:e2e -w apps/api
@@ -1247,6 +1249,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # The stack's two slow parts start here and run beside the setup and the
+      # signed-out checks below. `Bring up the stack` waits for each, prints
+      # what it wrote and fails if it failed (scripts/ci/background.sh).
+      - name: Setup Supabase CLI
+        if: ${{ github.event_name == 'push' || needs.changes.outputs.web == 'true' || needs.changes.outputs.api == 'true' }}
+        uses: ./.github/actions/supabase-cli
+
+      - name: Start Supabase beside the next steps
+        if: ${{ github.event_name == 'push' || needs.changes.outputs.web == 'true' || needs.changes.outputs.api == 'true' }}
+        run: bash scripts/ci/background.sh start supabase bash scripts/ci/supabase-start-disposable.sh
+
       - name: Setup Node and install dependencies
         uses: ./.github/actions/node-setup
         with:
@@ -1254,6 +1267,10 @@ jobs:
 
       - name: Build shared packages
         uses: ./.github/actions/turbo-packages-build
+
+      - name: Build the API beside the next steps
+        if: ${{ github.event_name == 'push' || needs.changes.outputs.web == 'true' || needs.changes.outputs.api == 'true' }}
+        run: bash scripts/ci/background.sh start api-build npm run build -w apps/api
 
       - name: Resolve Playwright version
         id: pw
@@ -1299,10 +1316,6 @@ jobs:
       - name: Assert the fold holds the boards' geometry
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && (github.event_name == 'push' || needs.changes.outputs.landing == 'true') }}
         run: npm run test:fold -w apps/landing
-
-      - name: Setup Supabase CLI
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' && (github.event_name == 'push' || needs.changes.outputs.web == 'true' || needs.changes.outputs.api == 'true') }}
-        uses: ./.github/actions/supabase-cli
 
       - name: Bring up the stack
         id: stack
