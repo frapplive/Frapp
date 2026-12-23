@@ -1,10 +1,10 @@
 import { ArrowLeft } from "lucide-react";
 import { Chairs } from "./chairs";
-import home from "./home.module.css";
+import words from "../building/words.module.css";
 import styles from "./meeting-room.module.css";
 import { MeetingRecorder } from "./meeting-recorder";
-import { Room } from "./rooms";
-import rooms from "./rooms.module.css";
+import { Room } from "../building/room";
+import rooms from "../building/room.module.css";
 import { PipeLayer } from "./task-pipes";
 
 /**
@@ -21,7 +21,7 @@ export function MeetingRoom() {
           <h2 id="meeting-title">
             Record your meetings and Frapp writes the minutes
           </h2>
-          <p className={home.say}>
+          <p className={words.say}>
             An officer hits Record on their phone. A few minutes after the
             meeting, Frapp has a draft of what got decided, and somebody reads
             it over before it&apos;s posted. The audio is deleted after that.

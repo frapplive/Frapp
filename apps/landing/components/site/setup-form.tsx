@@ -3,6 +3,7 @@
 import { CHAPTER_NAME_MAX_LENGTH } from "@repo/validation";
 import { useId, useSyncExternalStore } from "react";
 import { captureLandingCta } from "../../lib/posthog/client";
+import { ChatMessage } from "./chat-message";
 import { Crest } from "./crest";
 import button from "./button.module.css";
 import styles from "./setup-form.module.css";
@@ -42,20 +43,14 @@ export function SetupForm({
   const id = useId();
   return (
     <div className={className} data-nav-end>
-      <div className={styles.ping}>
-        <span className={styles.face}>
-          <Crest width={18} height={21} />
-        </span>
-        <div>
-          <p className={styles.from}>
-            <b>Frapp</b>
-            <Now />
-          </p>
-          <p className={styles.asked}>
-            <em>@you</em> what&apos;s your chapter called
-          </p>
-        </div>
-      </div>
+      <ChatMessage
+        face={<Crest width={18} height={21} />}
+        from="Frapp"
+        time={<Now />}
+        ping
+      >
+        <em>@you</em> what&apos;s your chapter called
+      </ChatMessage>
       <form
         className={styles.form}
         action={startUrl}

@@ -10,7 +10,7 @@ Getting a chapter's president or an officer to start their chapter on Frapp by t
 | --- | --- | --- |
 | What leads | The group chat that remembers (2026-12-22) | Home's headline, and the vote Home follows from the meeting to the answer months later |
 | Who can start | Open sign-up to anyone (2026-12-22, replacing the waitlist of 2026-12-02) | No form to wait behind, no card, no call. The name typed at the end of a page goes along to `/found` as `chapter` |
-| The price | $39 a month with Frapp Intelligence included (2026-12-22) | `PRICE_LINE` and `PRICE_DETAIL` in [`lib/site.ts`](../../../apps/landing/lib/site.ts), written once and read by every page that states it. What it covers: [`positioning.md`](../../product/positioning.md#paid-tier-chapter-pro) |
+| The price | $39 a month with Frapp Intelligence included (2026-12-22), or $390 a year, which covers the summer (2026-12-23) | `PRICE_LINE`, `PRICE_DETAIL` and `YEARLY_PRICE` in [`lib/site.ts`](../../../apps/landing/lib/site.ts), written once and read by every page that states it. What it covers: [`positioning.md`](../../product/positioning.md#paid-tier-chapter-pro) |
 | Why start early | Founding chapters | The first 25 (`FOUNDING_CHAPTER_COUNT` in `@repo/validation`) are free until August 31, 2027. Every page with the usual ending states it there, but Chapters, which states it in its own section |
 | Home | "Through the building" (2026-12-23) | A walk through a campus building, one room for each thing Frapp does |
 | Founding chapters' say | A suggestions board, never a list of what we fixed (2026-12-23) | "Suggest something" on Home and Suggestions in the footer open the web app's `/suggestions` ([#8869](https://github.com/frapplive/Frapp/issues/8869)), where a Frapp account is needed to read |
@@ -39,6 +39,7 @@ Every page renders inside [`SiteShell`](../../../apps/landing/components/site/si
 | `/` | Home | Below |
 | `/chat`, `/events`, `/tasks`, `/minutes`, `/documents`, `/ask` | One page per feature. `/minutes` is called Meetings | Copy in [`feature-pages.ts`](../../../apps/landing/components/feature/feature-pages.ts): a hero, the feature's scene, and "Frapp Intelligence in …" with the cards that show what Frapp does for you there |
 | `/chapters` | Chapters | Where Frapp started (the one real chapter, drawn without names), and the founding and referral offers |
+| `/pricing` | Pricing | [Below](#pricing) |
 | `/apps` | Apps | The devices drawn and the platforms listed. No links out |
 | `/compare/groupme`, `/compare/discord` | Compare | "Frapp and X": the features X does not have, drawn as cards, then a tick table with the rows X wins kept. Every competitor cell is checked on the competitor's own help pages on the day it changes |
 | `/about` | About | What Frapp is, how it is built, and how to send feedback or get support |
@@ -46,7 +47,7 @@ Every page renders inside [`SiteShell`](../../../apps/landing/components/site/si
 | `/terms`, `/privacy`, `/ferpa`, `/support` | Legal and support | One prose layout. `/support` is the public support URL both app stores require |
 | `/join` | Not a page | Redirects to the web app's `/join` with the invite query intact ([`../../product/surfaces.md`](../../product/surfaces.md) Landing) |
 
-Pricing is the end of Home (`/#pricing`) until it has its own page. There is no Blog until there are real posts, and no testimonial or figure that is not real.
+There is no Blog until there are real posts, and no testimonial or figure that is not real.
 
 ### Home
 
@@ -65,11 +66,25 @@ One vote, about where formal is held, runs through the page: said in chat, decid
 
 The phone, the laptop and the computer are drawn from the app or are pictures of it on made-up data. When the app's screens change, these follow by hand.
 
+### Pricing
+
+The same campus building, for the person who has to put Frapp in a budget (Paul, 2026-12-23).
+
+| Room | What it says |
+| --- | --- |
+| Lobby | What the first 25 chapters pay, with what's included and what it works on spelled out on a letter board. The second button sends the page to your treasurer |
+| Gym | The $39 is for the whole chapter. A slider for how many people you have fills the bleachers, and the scoreboard says what that is for each |
+| Outside at sunset | The two ways to pay, one on each floor: a window for each month, June and July dark because a chapter paying by the month can take them off, and one window for the whole year |
+| Exec board's table | What a treasurer and the rest of the exec board ask: being charged automatically, not paying, running up the bill, and whether there are still spots |
+| Outside at night | The same building from across the lawn, with your chapter's sign and the form |
+
+A chapter that doesn't pay keeps chat, and can read everything else but not change it (Paul, 2026-12-23). The page says what is offered before billing charges this way ([#8877](https://github.com/frapplive/Frapp/issues/8877)), and the first 25 chapters aren't charged until September 2027.
+
 ### Two compositions
 
-Home, the nav and the endings are one markup that reflows, with their styles beside each component. The feature pages, Chapters and Apps are still drawn twice: a wide composition at 1024 and up on a 1440 frame that scales in steps, and a phone one below 1024 (`.only-wide`, `.only-narrow` in [`app/site.css`](../../../apps/landing/app/site.css)). They move to Home's look one at a time.
+Home, Pricing, the nav and the endings are one markup that reflows, with their styles beside each component. The feature pages, Chapters and Apps are still drawn twice: a wide composition at 1024 and up on a 1440 frame that scales in steps, and a phone one below 1024 (`.only-wide`, `.only-narrow` in [`app/site.css`](../../../apps/landing/app/site.css)). They move to Home's look one at a time.
 
-[`tests/visual/fold.spec.ts`](../../../apps/landing/tests/visual/fold.spec.ts) checks the built site: no sideways scroll on any page from 320 to 1920 wide, Home's headline and button in the first screen on a laptop and a phone, every room lit under reduced motion, the nav out of the way at the end of a page, Pricing and the logo arriving at once every time they're pressed, and the menu, the questions and the start form from the keyboard.
+[`tests/visual/fold.spec.ts`](../../../apps/landing/tests/visual/fold.spec.ts) checks the built site: no sideways scroll on any page from 320 to 1920 wide, the headline and button of Home and Pricing in the first screen on a laptop and a phone, every room lit under reduced motion, the nav out of the way at the end of a page, the logo arriving at once every time it's pressed, and the menu, the questions, the number of people and the start form from the keyboard.
 
 ### What the frames may draw
 
@@ -85,7 +100,7 @@ What a drawn screen may show is bounded by `spec/behavior/`, not by what would s
 Copy obeys [`../design-system/writing.md`](../design-system/writing.md), plus these, owned here:
 
 - **No em dashes** in anything the site renders: page text, titles, descriptions, the JSON-LD. [`app/pages.spec.ts`](../../../apps/landing/app/pages.spec.ts) renders every page and fails on one, and `packages/validation/src/release-notes.spec.ts` holds the changelog's lines to it.
-- **"Free" and what comes after it go in one sentence**, so nobody reads the first half alone.
+- **"Free" and what comes after it go in one sentence**, so nobody reads the first half alone. A summer is never called free: the year covers it, or a chapter takes it off (`app/pages.spec.ts` checks).
 - **Say each fact once per page**, and never show an internal rule (Paul, 2026-12-02). A page does not explain how the site decides things.
 - **No narrated directions.** Show the state.
 - **Nothing assumes who is reading.** No brother, sister or guys, "recruitment" where rush is only one chapter's word, and no "the house", which many chapters don't have.

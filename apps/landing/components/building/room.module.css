@@ -1,5 +1,5 @@
 /*
- * What every room on Home shares. Each sets its own --paint, --floor, --lamp and --floor-height, and
+ * What every room shares. Each sets its own --paint, --floor, --lamp and --floor-height, and
  * --room-head and --room-foot where its padding differs: properties, because which of two class
  * files comes last is up to the bundler.
  */
@@ -39,11 +39,14 @@
   margin: 0 auto;
 }
 
-/* A heading with its paragraph beside it. */
+/* A heading with its paragraph beside it, or what a room puts there (--heading-columns, --heading-align). */
 .heading {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  align-items: end;
+  grid-template-columns: var(
+    --heading-columns,
+    minmax(0, 1.25fr) minmax(0, 1fr)
+  );
+  align-items: var(--heading-align, end);
   gap: clamp(40px, 6vw, 90px);
 }
 

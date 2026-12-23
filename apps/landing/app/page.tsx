@@ -4,7 +4,7 @@ import { AnswersRoom } from "../components/home/answers-room";
 import { ChannelsRoom } from "../components/home/channels-room";
 import { Ending } from "../components/home/ending";
 import { Hero } from "../components/home/hero";
-import home from "../components/home/home.module.css";
+import words from "../components/building/words.module.css";
 import { MeetingRoom } from "../components/home/meeting-room";
 import { SuggestionsRoom } from "../components/home/suggestions-room";
 import { TaskPipes } from "../components/home/task-pipes";
@@ -72,7 +72,7 @@ export default function Home() {
       mark={<WhereYouAre />}
       ending={<Ending startUrl={startUrl} />}
     >
-      <div className={home.home}>
+      <div className={words.words}>
         <Hero startUrl={startUrl} />
         <ChannelsRoom />
         <TaskPipes>

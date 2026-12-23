@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import rooms from "./rooms.module.css";
+import rooms from "../building/room.module.css";
 
 type Point = readonly [x: number, y: number];
 type Pipe = { path: string; ends: Point[] };

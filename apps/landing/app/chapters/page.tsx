@@ -195,7 +195,7 @@ export default function ChaptersPage() {
                     Email team@frapp.live when they start.
                   </div>
                 </div>
-                <ShareButton surface="page" refer />
+                <ShareButton surface="page" to="another-chapter" />
               </div>
             </div>
           </div>

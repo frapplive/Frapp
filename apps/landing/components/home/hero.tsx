@@ -7,7 +7,7 @@ import { CampusBuilding } from "./campus-building";
 import styles from "./hero.module.css";
 import { PhoneChat } from "./phone-chat";
 import calendar from "./pictures/calendar-laptop.webp";
-import { LitOnceSeen } from "./rooms";
+import { LitOnceSeen } from "../building/room";
 
 /** Outside at dusk: what Frapp is, the phone chat, and the building the rest of the page walks through. */
 export function Hero({ startUrl }: { startUrl: string }) {

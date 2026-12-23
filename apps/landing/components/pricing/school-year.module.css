@@ -1,0 +1,297 @@
+.outside {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  padding-top: clamp(92px, 9vw, 130px);
+  border-top: 14px solid #15121b;
+}
+.inside {
+  position: relative;
+  z-index: 1;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 var(--site-gutter);
+}
+
+.building {
+  --side: clamp(16px, 2.2vw, 34px);
+  --band: 11px solid #5a4e78;
+  position: relative;
+  margin-top: clamp(84px, 7vw, 104px);
+  background:
+    repeating-linear-gradient(
+      rgba(255, 255, 255, 0.035) 0 2px,
+      transparent 2px 14px
+    ),
+    linear-gradient(120deg, #4a3f63, #2f2742);
+}
+.roof {
+  position: absolute;
+  top: -14px;
+  right: -14px;
+  left: -14px;
+  height: 22px;
+  border-radius: 3px;
+  background: linear-gradient(#8b7db0 0 6px, #6d6090 6px);
+}
+/* What stands on it. */
+.roof::before,
+.roof::after {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  background: linear-gradient(#4b4060 0 5px, #3a3148 5px);
+}
+.roof::before {
+  right: 12%;
+  width: 118px;
+  height: 32px;
+}
+.roof::after {
+  right: calc(12% + 132px);
+  width: 54px;
+  height: 20px;
+}
+
+.floor {
+  padding: 32px var(--side) 26px;
+}
+.floor + .floor {
+  border-top: var(--band);
+}
+.floor h3 {
+  margin-bottom: 14px;
+  font-weight: 600;
+  font-size: 21px;
+  letter-spacing: -0.02em;
+}
+.floor ol {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: clamp(9px, 1.1vw, 16px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.floor li,
+.whole .pane {
+  text-align: center;
+}
+.whole {
+  padding-bottom: 34px;
+}
+.whole .light b {
+  font-size: clamp(17px, 1.7vw, 24px);
+}
+.floor li > span {
+  display: block;
+  padding-top: 8px;
+  border-top: 8px solid #7d6fa3;
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 1.2;
+}
+
+.pane {
+  height: 112px;
+  border: 7px solid #1c1726;
+  border-bottom-width: 6px;
+  background: #1b1730;
+}
+.light {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  background: linear-gradient(#ffe09c, #f0a04b);
+  color: #3d2006;
+}
+.light b {
+  position: relative;
+  display: block;
+  padding-top: 13px;
+  font-weight: 700;
+  font-size: clamp(17px, 1.5vw, 21px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.light svg {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 46px;
+  fill: #7a4216;
+}
+.light i {
+  display: block;
+  font-weight: 500;
+  font-size: max(13px, 0.76em);
+  font-style: normal;
+  letter-spacing: -0.01em;
+}
+.off .light {
+  background: linear-gradient(#352f5c, #4a3f6e);
+  color: #fff;
+}
+.off svg {
+  fill: #1d1833;
+}
+.off .phone {
+  fill: #ffe09c;
+}
+
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .light {
+    opacity: 0;
+    transition: opacity 0.4s calc(var(--order) * 30ms + 0.13s);
+  }
+  .building[data-lit] .light {
+    opacity: 1;
+  }
+}
+
+.ground {
+  position: relative;
+  height: 190px;
+  border-top: var(--band);
+}
+/* The step along the foot of the building. */
+.ground::after {
+  content: "";
+  position: absolute;
+  right: -18px;
+  bottom: -1px;
+  left: -18px;
+  height: 8px;
+  background: #241d33;
+}
+.door {
+  position: absolute;
+  bottom: -18px;
+  left: 50%;
+  z-index: 1;
+  width: 420px;
+  height: 196px;
+  margin-left: -210px;
+  overflow: visible;
+}
+.hedge {
+  --bush: 40px;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: calc(50% + 138px);
+  height: 46px;
+  background:
+    radial-gradient(circle at 50% 24px, #3d6a55 23px, transparent 23.6px) 0 0 /
+      var(--bush) 100% round,
+    linear-gradient(transparent 24px, #3d6a55 24px, #2a4c40);
+}
+.hedge:first-child {
+  right: calc(50% + 138px);
+  left: 0;
+}
+.grass {
+  position: relative;
+  height: 76px;
+  margin-top: -6px;
+  background: linear-gradient(#2c4a45, #1c3133);
+  box-shadow: 0 -1px 0 #4a6b62;
+}
+
+@media (min-width: 900px) and (max-width: 1100px) {
+  .pane {
+    height: 104px;
+    border-width: 5px;
+  }
+  .light b {
+    font-size: 16px;
+  }
+  .floor li > span {
+    font-size: 14.5px;
+  }
+}
+@media (max-width: 899px) {
+  .outside {
+    padding-top: 72px;
+    border-top-width: 10px;
+  }
+  .building {
+    --side: 14px;
+    --band: 9px solid #5a4e78;
+    margin-top: 66px;
+  }
+  .roof {
+    right: -8px;
+    left: -8px;
+  }
+  .roof::before {
+    width: 74px;
+    height: 22px;
+  }
+  .roof::after {
+    right: calc(12% + 84px);
+    width: 34px;
+    height: 14px;
+  }
+  .floor {
+    padding-top: 26px;
+    padding-bottom: 20px;
+  }
+  .floor ol {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px 10px;
+  }
+  .whole {
+    padding-bottom: 26px;
+  }
+  .floor li > span {
+    padding-top: 6px;
+    border-top-width: 6px;
+    font-size: 14.5px;
+  }
+  .pane {
+    height: 84px;
+    border-width: 5px;
+  }
+  .light b {
+    padding-top: 8px;
+    font-size: 17px;
+  }
+  .light svg {
+    height: 34px;
+  }
+  .ground {
+    height: 150px;
+  }
+  .ground::after {
+    right: -8px;
+    left: -8px;
+  }
+  .door {
+    bottom: -14px;
+    width: 330px;
+    height: 154px;
+    margin-left: -165px;
+  }
+  .hedge {
+    --bush: 30px;
+    left: calc(50% + 108px);
+    height: 34px;
+    background:
+      radial-gradient(circle at 50% 18px, #3d6a55 17px, transparent 17.6px) 0
+        0 / var(--bush) 100% round,
+      linear-gradient(transparent 18px, #3d6a55 18px, #2a4c40);
+  }
+  .hedge:first-child {
+    right: calc(50% + 108px);
+  }
+  .grass {
+    height: 56px;
+  }
+}
+@media (max-width: 343px) {
+  .whole .light b {
+    font-size: 16px;
+  }
+}

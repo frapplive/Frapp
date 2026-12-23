@@ -6,8 +6,9 @@ import type { LandingCta, LandingCtaSurface } from "../../lib/posthog/events";
 
 /**
  * Next doesn't scroll for a press on the address the page is already at, and
- * then doesn't for the press after it either. So a second press on Pricing, or
- * the logo at the bottom of Home, is kept from Next and goes there here.
+ * then doesn't for the press after it either. So a press on Pricing at the
+ * bottom of Pricing, or on the logo at the bottom of Home, is kept from Next
+ * and goes to the top here.
  */
 function goAgain(event: React.MouseEvent<HTMLAnchorElement>) {
   const link = event.currentTarget;
@@ -15,13 +16,12 @@ function goAgain(event: React.MouseEvent<HTMLAnchorElement>) {
     event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
   if (newTab || link.href !== window.location.href) return;
   event.preventDefault();
-  if (link.hash) document.getElementById(link.hash.slice(1))?.scrollIntoView();
-  else window.scrollTo({ top: 0 });
+  window.scrollTo({ top: 0 });
 }
 
 /**
  * A link whose press is recorded with where it sat. Use it where no page view
- * on this site follows: a link into the web app, or to a part of the page.
+ * on this site follows, such as a link into the web app.
  */
 export function RecordedLink({
   cta,

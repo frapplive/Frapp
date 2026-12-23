@@ -1,7 +1,7 @@
 "use client";
 
 import { useSeen } from "../scenes/motion";
-import styles from "./rooms.module.css";
+import styles from "./room.module.css";
 
 /** The rooms you walk through on Home, top to bottom. */
 export type RoomName =
@@ -9,8 +9,8 @@ export type RoomName =
 
 /**
  * One full-width room: its own paint, its own floor, and a lamp that comes on
- * the first time you reach it (`data-lit`). `data-room` is what the little
- * building in the nav follows.
+ * the first time you reach it (`data-lit`). `name` is for the rooms on Home,
+ * which the little building in the nav follows.
  */
 export function Room({
   name,
@@ -18,7 +18,7 @@ export function Room({
   labelledBy,
   children,
 }: {
-  name: RoomName;
+  name?: RoomName;
   className?: string;
   labelledBy: string;
   children: React.ReactNode;

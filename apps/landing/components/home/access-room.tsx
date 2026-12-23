@@ -1,8 +1,8 @@
 import { FileText, Hash, Lock, Send, type LucideIcon } from "lucide-react";
 import styles from "./access-room.module.css";
-import home from "./home.module.css";
-import { Room } from "./rooms";
-import rooms from "./rooms.module.css";
+import words from "../building/words.module.css";
+import { Room } from "../building/room";
+import rooms from "../building/room.module.css";
 
 type Thing = { name: string; Icon: LucideIcon; inside: React.ReactNode };
 
@@ -43,7 +43,7 @@ export function AccessRoom() {
       <div className={rooms.inside}>
         <div className={rooms.heading}>
           <h2 id="access-title">Your officers decide who can open what</h2>
-          <p className={`${home.say} ${home.beside}`}>
+          <p className={`${words.say} ${words.beside}`}>
             They can&apos;t open your DMs, though, and Frapp Intelligence
             doesn&apos;t read them. We also don&apos;t sell your information to
             advertisers.

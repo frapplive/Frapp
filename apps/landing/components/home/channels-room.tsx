@@ -2,10 +2,11 @@ import { Hash } from "lucide-react";
 import Link from "next/link";
 import { ROUTES } from "../../lib/site";
 import styles from "./channels-room.module.css";
-import home from "./home.module.css";
-import { tintFor } from "./people";
-import { Room } from "./rooms";
-import rooms from "./rooms.module.css";
+import words from "../building/words.module.css";
+import { Bust } from "../building/bust";
+import { tintFor } from "../building/people";
+import { Room } from "../building/room";
+import rooms from "../building/room.module.css";
 
 type Said = { initials: string; name: string; text: string };
 
@@ -54,17 +55,17 @@ const CHANNELS: { name: string; said: Said[] }[] = [
   },
 ];
 
-/** What each person wears on the sofa, and how much taller or shorter they sit. */
-const SITTING: Record<string, { top: string; lower: number }> = {
-  TV: { top: "#2f7f92", lower: 0 },
-  SW: { top: "#c99a2e", lower: -9 },
-  AC: { top: "#4c9a68", lower: 7 },
-  LA: { top: "#6a56c0", lower: -5 },
-  JP: { top: "#b8593c", lower: 6 },
-  GM: { top: "#b0487a", lower: -1 },
-  PR: { top: "#b8593c", lower: 5 },
-  NL: { top: "#6a56c0", lower: -7 },
-  DO: { top: "#7d6fd0", lower: 2 },
+/** How much taller or shorter each person sits. Devin and Nora share a sofa and a tint, so Devin's shirt is set here. */
+const SITTING: Record<string, { lower: number; shirt?: string }> = {
+  TV: { lower: 0 },
+  SW: { lower: -9 },
+  AC: { lower: 7 },
+  LA: { lower: -5 },
+  JP: { lower: 6 },
+  GM: { lower: -1 },
+  PR: { lower: 5 },
+  NL: { lower: -7 },
+  DO: { lower: 2, shirt: "#7d6fd0" },
 };
 const SEATS = [112, 230, 348];
 
@@ -76,25 +77,10 @@ function Sofa({ people }: { people: string[] }) {
       <rect x="24" y="74" width="412" height="126" rx="34" fill="#93492f" />
       {people.map((initials, i) => {
         const x = SEATS[i]!;
-        const { back, front } = tintFor(initials);
-        const { top, lower } = SITTING[initials]!;
+        const { lower, shirt } = SITTING[initials]!;
         return (
           <g key={initials} transform={`translate(${x} ${lower})`}>
-            <path
-              d="M-52 166V126c0-28 20-42 44-43h16c24 1 44 15 44 43V166Z"
-              fill={top}
-            />
-            <path d="M-11 66h22v18q-11 10-22 0Z" fill={back} />
-            <circle cy="38" r="34" fill={back} stroke={front} strokeWidth="2" />
-            <text
-              y="45"
-              fill={front}
-              fontSize="19"
-              fontWeight="600"
-              textAnchor="middle"
-            >
-              {initials}
-            </text>
+            <Bust who={initials} to={166} shirt={shirt} />
           </g>
         );
       })}
@@ -117,7 +103,7 @@ export function ChannelsRoom() {
             You can give each event its own channel, so the plans don&apos;t get
             buried
           </h2>
-          <p className={`${home.say} ${home.beside}`}>
+          <p className={`${words.say} ${words.beside}`}>
             People join your chapter from one link, and if you&apos;re on
             GroupMe now, you can{" "}
             <Link href={ROUTES.compareGroupMe}>see how the two compare</Link>.

@@ -26,12 +26,15 @@ export const HOME_DESCRIPTION =
   "Frapp is the chapter app for fraternities and sororities: channels and direct messages, and what gets said there turns into events, attendance, tasks, minutes and answers.";
 
 /*
- * The price (Paul, 2026-12-22), written once: every page that states it reads
- * it from here. "Free" and what comes after it always go in one sentence, so
+ * The price (Paul, 2026-12-22, and the year's on 2026-12-23), written once:
+ * every page that states it reads it from here. "Free" and what comes after it always go in one sentence, so
  * nobody reads the first half alone.
  */
-const PRICE = "$39";
+export const MONTHLY_DOLLARS = 39;
+export const PRICE = `$${MONTHLY_DOLLARS}`;
 export const MONTHLY_PRICE = `${PRICE} a month`;
+/** A year costs what ten months do, and covers all twelve. */
+export const YEARLY_PRICE = `$${MONTHLY_DOLLARS * 10}`;
 export const FREE_UNTIL = "August 31, 2027";
 export const PRICE_LINE = `The first ${FOUNDING_CHAPTER_COUNT} chapters are free until ${FREE_UNTIL}, then it's ${MONTHLY_PRICE}`;
 /** The same sentence as a heading, with its date kept on one line. */
@@ -39,7 +42,7 @@ export const PRICE_HEADING = PRICE_LINE.replace(
   FREE_UNTIL,
   FREE_UNTIL.replaceAll(" ", "\u00a0"),
 );
-export const PRICE_DETAIL = `The ${PRICE} covers everybody in your chapter during the school year, with Frapp Intelligence included, and summers are free. You don't need a card to start, so you can set it up tonight by yourself and invite your exec board when you like how it looks.`;
+export const PRICE_DETAIL = `The ${PRICE} covers everybody in your chapter, with Frapp Intelligence included, and ${YEARLY_PRICE} pays for the whole year. You don't need a card to start, so you can set it up tonight by yourself and invite your exec board when you like how it looks.`;
 
 /** What Frapp is, under the brand in the footer. */
 export const FOOTER_LINE =
@@ -72,8 +75,7 @@ export const PLATFORMS = ["iPhone", "Mac", "Windows", "Web"] as const;
 
 export const ROUTES = {
   home: "/",
-  /** The price, at the end of Home until it has its own page. */
-  pricing: "/#pricing",
+  pricing: "/pricing",
   chapters: "/chapters",
   apps: "/apps",
   about: "/about",

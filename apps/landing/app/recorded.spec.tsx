@@ -20,6 +20,7 @@ import EventsPage from "./events/page";
 import NotFound from "./not-found";
 import Home from "./page";
 import MinutesPage from "./minutes/page";
+import PricingPage from "./pricing/page";
 import SupportPage from "./support/page";
 import TasksPage from "./tasks/page";
 
@@ -40,6 +41,7 @@ const PAGES: [string, () => React.ReactNode][] = [
   ["/minutes", MinutesPage],
   ["/documents", DocumentsPage],
   ["/ask", AskPage],
+  ["/pricing", PricingPage],
   ["/chapters", ChaptersPage],
   ["/apps", AppsPage],
   ["/about", AboutPage],

@@ -36,7 +36,7 @@
 }
 
 .room {
-  --setup-pad: 22px;
+  --card-pad: 22px;
   max-width: 720px;
   margin: 56px auto 0;
   padding: 20px 0 22px;
@@ -51,7 +51,7 @@
   display: flex;
   align-items: center;
   gap: 11px;
-  margin: 0 var(--setup-pad) 18px;
+  margin: 0 var(--card-pad) 18px;
   font-weight: 600;
   font-size: 18px;
 }
@@ -91,7 +91,7 @@
     text-wrap: pretty;
   }
   .room {
-    --setup-pad: 16px;
+    --card-pad: 16px;
     margin-top: 40px;
     padding: 16px 0 18px;
     border-radius: 22px;
@@ -106,6 +106,6 @@
 }
 @media (max-width: 359px) {
   .room {
-    --setup-pad: 10px;
+    --card-pad: 10px;
   }
 }

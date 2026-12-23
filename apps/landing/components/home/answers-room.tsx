@@ -6,8 +6,8 @@ import type { LandingCta } from "../../lib/posthog/events";
 import { Crest } from "../site/crest";
 import styles from "./answers-room.module.css";
 import { BINDERS, type Binder } from "./binders";
-import { Room } from "./rooms";
-import rooms from "./rooms.module.css";
+import { Room } from "../building/room";
+import rooms from "../building/room.module.css";
 
 type Question = {
   id: LandingCta;

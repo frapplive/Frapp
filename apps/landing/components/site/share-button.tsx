@@ -4,6 +4,7 @@ import { Share } from "lucide-react";
 import { useState } from "react";
 import { captureLandingCta, captureShareEnded } from "../../lib/posthog/client";
 import type {
+  LandingCta,
   LandingCtaSurface,
   LandingShareResult,
 } from "../../lib/posthog/events";
@@ -13,9 +14,20 @@ import styles from "./button.module.css";
 const SHARE_TEXT = `Frapp is a chat app for chapters. ${PRICE_LINE}.`;
 const SAID_FOR_MS = 2_000;
 
+/** Who it's sent to, which is what the button says. */
+const SENT_TO = {
+  "exec-board": {
+    cta: "share-exec-board",
+    label: "Share with your exec board",
+  },
+  treasurer: { cta: "share-treasurer", label: "Send it to your treasurer" },
+  /** The Chapters page's "Refer a chapter" card, whose button is smaller. */
+  "another-chapter": { cta: "refer-chapter", label: "Copy link" },
+} as const satisfies Record<string, { cta: LandingCta; label: string }>;
+
 /** The phone's own share sheet where there is one, otherwise the clipboard. */
-async function shareSite(): Promise<LandingShareResult> {
-  const url = window.location.origin;
+async function share(path: string): Promise<LandingShareResult> {
+  const url = window.location.origin + path;
   if (
     typeof navigator.share === "function" &&
     window.matchMedia("(pointer: coarse)").matches
@@ -39,23 +51,25 @@ async function shareSite(): Promise<LandingShareResult> {
 }
 
 /**
- * "Share with your exec board" (or, on the Chapters page, "Copy link" to send
- * another chapter). The button says so when the address was copied, and when
- * it couldn't be.
+ * Sends the site, or one page of it (`path`), to somebody else. The button
+ * says so when the address was copied, and when it couldn't be.
  */
 export function ShareButton({
   surface,
-  refer = false,
+  to = "exec-board",
+  path = "",
 }: {
   surface: LandingCtaSurface;
-  /** The Chapters page's "Refer a chapter" card: a smaller "Copy link". */
-  refer?: boolean;
+  to?: keyof typeof SENT_TO;
+  path?: string;
 }) {
   const [said, setSaid] = useState<string | null>(null);
+  const { cta, label } = SENT_TO[to];
+  const small = to === "another-chapter";
 
-  async function share() {
-    captureLandingCta(refer ? "refer-chapter" : "share-exec-board", surface);
-    const result = await shareSite();
+  async function send() {
+    captureLandingCta(cta, surface);
+    const result = await share(path);
     captureShareEnded(result, surface);
     if (result !== "copied" && result !== "failed") return;
     setSaid(result === "copied" ? "Link copied" : "Couldn't copy it");
@@ -65,16 +79,14 @@ export function ShareButton({
   return (
     <button
       type="button"
-      className={[styles.button, styles.outlined, refer ? styles.small : ""]
+      className={[styles.button, styles.outlined, small ? styles.small : ""]
         .filter(Boolean)
         .join(" ")}
-      onClick={share}
+      onClick={send}
     >
-      <Share size={refer ? 17 : 21} strokeWidth={1.75} aria-hidden="true" />
+      <Share size={small ? 17 : 21} strokeWidth={1.75} aria-hidden="true" />
       <span className={styles.swap}>
-        <span aria-hidden={said ? true : undefined}>
-          {refer ? "Copy link" : "Share with your exec board"}
-        </span>
+        <span aria-hidden={said ? true : undefined}>{label}</span>
         <span role="status">{said}</span>
       </span>
     </button>

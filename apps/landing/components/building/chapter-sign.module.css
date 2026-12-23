@@ -1,8 +1,9 @@
+/* At night it stands higher, in front of the building, and is lit (--sign-rise, --sign-light, --sign-glow). */
 .sign {
   position: relative;
   z-index: 4;
   width: min(440px, 86%);
-  margin: 0 auto;
+  margin: var(--sign-rise, 0) auto 0;
   padding-bottom: 30px;
 }
 /* Its two posts. */
@@ -30,10 +31,11 @@
   padding: 8px 22px;
   overflow: hidden;
   border-radius: 8px;
-  background: linear-gradient(#f7f1e4, #e4dac6);
+  background: var(--sign-light, none), linear-gradient(#f7f1e4, #e4dac6);
   box-shadow:
     0 0 0 4px #8b7db0,
-    0 16px 34px rgba(0, 0, 0, 0.45);
+    0 16px 34px rgba(0, 0, 0, 0.45),
+    0 0 90px var(--sign-glow, transparent);
   color: #241d18;
   text-align: center;
 }
@@ -51,7 +53,7 @@
 }
 
 .setup {
-  --setup-pad: 18px;
+  --card-pad: 18px;
   position: relative;
   z-index: 4;
   max-width: 560px;
@@ -76,7 +78,7 @@
     font-size: 30px;
   }
   .setup {
-    --setup-pad: 12px;
+    --card-pad: 12px;
     padding-bottom: 14px;
   }
 }

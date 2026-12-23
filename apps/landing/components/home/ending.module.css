@@ -1,4 +1,7 @@
 .outside {
+  --grass: #2c4a45;
+  --grass-edge: #4a6b62;
+  --ground: #16262a;
   position: relative;
   isolation: isolate;
   overflow: clip;
@@ -31,29 +34,6 @@
   /* The lawn, and the sign on it, start in front of the building's steps. */
   margin: 52px auto -64px;
 }
-.lawn {
-  position: relative;
-  padding: 0 var(--site-gutter) 60px;
-  background: linear-gradient(#2c4a45, #16262a);
-  box-shadow: 0 -1px 0 #4a6b62;
-}
-.share {
-  position: relative;
-  z-index: 4;
-  display: flex;
-  justify-content: center;
-  margin-top: 24px;
-}
-.end {
-  position: relative;
-  isolation: isolate;
-  background: #16262a;
-}
-.footer {
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 70px var(--site-gutter) 0;
-}
 
 @media (max-width: 899px) {
   .outside {
@@ -62,16 +42,6 @@
   .building {
     width: min(560px, 100%);
     margin: 40px auto -34px;
-  }
-  .lawn {
-    padding: 0 16px 46px;
-  }
-  .share button {
-    width: 100%;
-    max-width: 400px;
-  }
-  .footer {
-    padding-top: 44px;
   }
 }
 @media (max-width: 599px) {

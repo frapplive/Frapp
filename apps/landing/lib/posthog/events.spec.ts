@@ -27,10 +27,12 @@ describe("landing analytics event names", () => {
       "pick-folder",
       "mark-attendance",
       "try-card",
+      "set-people",
       "suggest",
       "send-feedback",
       "email-us",
       "share-exec-board",
+      "share-treasurer",
       "refer-chapter",
     ]);
     expect(LANDING_CTA_SURFACES).toEqual([

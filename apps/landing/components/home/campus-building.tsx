@@ -1,6 +1,7 @@
 import { useId } from "react";
 import styles from "./campus-building.module.css";
-import type { RoomName } from "./rooms";
+import { Figure } from "../building/figure";
+import type { RoomName } from "../building/room";
 
 type Window = {
   room: RoomName;
@@ -28,29 +29,6 @@ const OUTLINE = "#1c1726";
 const TRIM = "#6d6090";
 
 const range = (count: number) => Array.from({ length: count }, (_, i) => i);
-
-/** Somebody's head and shoulders against the light, standing at `y`. */
-function Figure({
-  x,
-  y,
-  headY,
-  scale = 1,
-}: {
-  x: number;
-  y: number;
-  headY: number;
-  scale?: number;
-}) {
-  const s = (n: number) => +(n * scale).toFixed(1);
-  return (
-    <>
-      <circle cx={x} cy={headY} r={s(12)} />
-      <path
-        d={`M${x - s(18)} ${y}v-${s(12)}q0-${s(15)} ${s(18)}-${s(15)}t${s(18)} ${s(15)}v${s(12)}Z`}
-      />
-    </>
-  );
-}
 
 /** What you can make out through each window; the origin is its top left corner. */
 const VIEWS: Record<RoomName, React.ReactNode> = {

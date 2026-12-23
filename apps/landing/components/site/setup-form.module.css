@@ -1,44 +1,9 @@
-/* Frapp pinging you for your chapter's name, the way a ping looks in the app. */
-
-.ping {
-  display: flex;
-  gap: 12px;
-  padding: 14px var(--setup-pad);
-  background: #3b2900;
-  box-shadow: inset 3px 0 0 #fdc554;
-}
-.face {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: #17151c;
-}
-.from {
-  font-size: 15px;
-  line-height: 1.3;
-}
-.from time {
-  margin-left: 7px;
-  color: var(--color-text-muted);
-  font-size: 13px;
-}
-.asked {
-  font-size: 18px;
-  line-height: 1.4;
-}
-.asked em {
-  color: #fdc554;
-  font-weight: 600;
-  font-style: normal;
-}
+/* The name goes in here, under Frapp's ping asking for it. */
 
 .form {
   display: flex;
   gap: 8px;
-  margin: 16px var(--setup-pad) 0;
+  margin: 16px var(--card-pad) 0;
   padding: 5px 5px 5px 20px;
   border: 1px solid rgba(255, 255, 255, 0.4);
   border-radius: 99px;
@@ -62,9 +27,6 @@
 }
 
 @media (max-width: 899px) {
-  .ping {
-    padding-block: 13px;
-  }
   .form {
     margin-top: 12px;
     padding-left: 16px;

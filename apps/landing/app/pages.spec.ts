@@ -39,6 +39,7 @@ import FerpaPage, { metadata as ferpaMetadata } from "./ferpa/page";
 import MinutesPage, { metadata as minutesMetadata } from "./minutes/page";
 import NotFound, { metadata as notFoundMetadata } from "./not-found";
 import Home, { metadata as homeMetadata } from "./page";
+import PricingPage, { metadata as pricingMetadata } from "./pricing/page";
 import PrivacyPage, { metadata as privacyMetadata } from "./privacy/page";
 import sitemap from "./sitemap";
 import SupportPage, { metadata as supportMetadata } from "./support/page";
@@ -81,6 +82,7 @@ const PAGES: [string, string, Metadata | null][] = [
   ["/minutes", render(MinutesPage), minutesMetadata],
   ["/documents", render(DocumentsPage), documentsMetadata],
   ["/ask", render(AskPage), askMetadata],
+  ["/pricing", render(PricingPage), pricingMetadata],
   ["/chapters", render(ChaptersPage), chaptersMetadata],
   ["/apps", render(AppsPage), appsMetadata],
   ["/about", render(AboutPage), aboutMetadata],
@@ -189,6 +191,12 @@ describe("every page", () => {
     }
   });
 
+  // The year covers the summer, and a chapter paying by the month can take June
+  // and July off (Paul, 2026-12-23), so a summer is never simply free.
+  it.each(PAGES)("%s never says summers are free", (_route, html) => {
+    expect(text(html)).not.toMatch(/summers? (is|are) free|free summers?/i);
+  });
+
   // `spec/ui/landing/README.md` § What the frames may draw: only what the app
   // does. There is no RSVP (events have required attendance and check-in),
   // and dues are off for the beta, so nothing offers to pay them (a question
@@ -209,6 +217,30 @@ describe("every page", () => {
         expect(text(html)).toContain("Refer a chapter");
       else expect(text(main(html)), route).not.toContain("Refer a chapter");
     }
+  });
+});
+
+describe("/pricing", () => {
+  const body = main(page("/pricing"));
+
+  it("has the price for each month, June and July or off, and the year's for all twelve", () => {
+    const months = [...body.matchAll(/<li[^>]*>(.*?)<\/li>/g)].map(([, li]) =>
+      text(li!).trim(),
+    );
+    expect(months.filter((m) => /^\$39 +\w{3}$/.test(m))).toHaveLength(10);
+    expect(months.filter((m) => /^\$39 +or off +(Jun|Jul)$/.test(m))).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("Jun"),
+        expect.stringContaining("Jul"),
+      ]),
+    );
+    expect(text(body)).toContain("$390 for all twelve months");
+  });
+
+  it("says what a chapter keeps when it doesn't pay: chat, and the rest to read", () => {
+    expect(text(body)).toContain(
+      "You keep using chat, and you can still read your events, tasks and documents but not change them.",
+    );
   });
 });
 

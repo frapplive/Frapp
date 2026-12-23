@@ -29,10 +29,12 @@ export const LANDING_CTAS = [
   "pick-folder",
   "mark-attendance",
   "try-card",
+  "set-people",
   "suggest",
   "send-feedback",
   "email-us",
   "share-exec-board",
+  "share-treasurer",
   "refer-chapter",
 ] as const;
 

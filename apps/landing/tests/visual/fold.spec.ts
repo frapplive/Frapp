@@ -8,10 +8,11 @@ import { expect, test, type Page } from "@playwright/test";
  * (`.claude/skills/testing/SKILL.md`: no snapshot baselines in this repo).
  *
  *  1. No route opens a horizontal scrollbar at any width from a small phone to
- *     a desktop monitor. The rooms on Home and the scenes on the other pages
- *     hold pieces placed by hand, so one that escapes shows up here first.
- *  2. The fold carries the offer and the action: Home's headline and main
- *     button sit wholly inside the first screen at 1440x900 and 390x844.
+ *     a desktop monitor. The rooms on Home and Pricing and the scenes on the
+ *     other pages hold pieces placed by hand, so one that escapes shows up here first.
+ *  2. The fold carries the offer and the action: the headline and the main
+ *     button of Home and Pricing sit wholly inside the first screen at
+ *     1440x900 and 390x844.
  *  3. A page drawn as two compositions shows one of them on each side of 1024.
  *     Both render in the markup, so a broken media query would show both, or
  *     neither.
@@ -22,8 +23,9 @@ import { expect, test, type Page } from "@playwright/test";
  *  6. At the end of a page the nav steps aside, so it never sits over the
  *     sign, the form or the footer, and it returns on the way up. The menu
  *     closes when something beside it is pressed.
- *  7. Pricing and the logo work every time they are pressed, not only the
- *     first, and arrive at once.
+ *  7. The logo works every time it is pressed, not only the first, and arrives
+ *     at once.
+ *  8. The number of people on Pricing moves from the keyboard and by touch.
  */
 
 const ROUTES = [
@@ -34,6 +36,7 @@ const ROUTES = [
   "/minutes",
   "/documents",
   "/ask",
+  "/pricing",
   "/chapters",
   "/apps",
   "/about",
@@ -79,14 +82,16 @@ test.describe("no horizontal scroll", () => {
 });
 
 test.describe("the fold", () => {
-  for (const [width, height] of [
-    [1440, 900],
-    [390, 844],
+  for (const [route, width, height] of [
+    ["/", 1440, 900],
+    ["/", 390, 844],
+    ["/pricing", 1440, 900],
+    ["/pricing", 390, 844],
   ] as const) {
-    test(`Home's headline and main button are inside the first screen at ${width}`, async ({
+    test(`${route}'s headline and main button are inside the first screen at ${width}`, async ({
       page,
     }) => {
-      await open(page, "/", width, height);
+      await open(page, route, width, height);
       for (const locator of [
         page.getByRole("heading", { level: 1 }),
         page
@@ -120,6 +125,8 @@ test("one composition at a time on each side of 1024", async ({ page }) => {
 
 test("reduced motion lights every room without a scroll", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, "/pricing", 1440, 900);
+  await expect(page.locator("main [data-lit]")).toHaveCount(3);
   await open(page, "/", 1440, 900);
   const rooms = page.locator("main [data-room]");
   await expect(rooms).toHaveCount(6);
@@ -135,6 +142,7 @@ test("reduced motion lights every room without a scroll", async ({ page }) => {
 for (const [route, width, height] of [
   ["/", 1440, 700],
   ["/", 390, 664],
+  ["/pricing", 390, 664],
   ["/about", 1440, 700],
   // A page that ends on the footer alone.
   ["/support", 390, 664],
@@ -179,28 +187,43 @@ test("a press beside the open menu closes it", async ({ page }) => {
   await expect(menu).not.toHaveAttribute("open", "");
 });
 
-test("Pricing and the logo work every time, and arrive at once", async ({
-  page,
-}) => {
+test("the logo works every time, and arrives at once", async ({ page }) => {
   await open(page, "/", 1440, 900);
-  const nav = page.getByRole("navigation", { name: "Site" });
-  const scrolled = () => page.evaluate(() => Math.round(window.scrollY));
-  const pricing = nav.getByRole("link", { name: "Pricing" });
-  await pricing.click();
-  await expect.poll(scrolled).toBeGreaterThan(3000);
-  const there = await scrolled();
-  await page.evaluate(() => window.scrollTo(0, 600));
-  await pricing.click();
-  // One frame: a scroll through every room on the way there is hard to look at.
-  await page.evaluate(() => new Promise(requestAnimationFrame));
-  expect(await scrolled()).toBe(there);
+  const logo = page
+    .getByRole("navigation", { name: "Site" })
+    .getByRole("link", { name: "Frapp", exact: true });
+  for (const from of [3000, 900]) {
+    await page.evaluate((y) => window.scrollTo(0, y), from);
+    await logo.click();
+    // One frame: a scroll back through every room is hard to look at.
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  }
+});
 
-  const logo = nav.getByRole("link", { name: "Frapp", exact: true });
-  await logo.click();
-  await expect.poll(scrolled).toBe(0);
-  await page.evaluate(() => window.scrollTo(0, 900));
-  await logo.click();
-  await expect.poll(scrolled).toBe(0);
+test("Pricing in the nav opens the Pricing page", async ({ page }) => {
+  await open(page, "/", 1440, 900);
+  await page
+    .getByRole("navigation", { name: "Site" })
+    .getByRole("link", { name: "Pricing" })
+    .click();
+  await expect(page).toHaveURL(/\/pricing$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "The first 25 chapters are free until",
+  );
+});
+
+test("the number of people follows a finger", async ({ page }) => {
+  await open(page, "/pricing", 390, 844);
+  const people = page.getByRole("slider", { name: "People in your chapter" });
+  await people.scrollIntoViewIfNeeded();
+  const box = (await people.boundingBox())!;
+  await page.mouse.click(box.x + box.width - 14, box.y + box.height / 2);
+  await expect(people).toHaveValue("200");
+  await expect(people).toHaveAttribute(
+    "aria-valuetext",
+    "200 people, 20¢ a person a month",
+  );
 });
 
 test.describe("from the keyboard", () => {
@@ -225,6 +248,17 @@ test.describe("from the keyboard", () => {
       await expect(summary).toBeFocused();
     });
   }
+
+  test("the number of people changes what it is each", async ({ page }) => {
+    await open(page, "/pricing", 1440, 900);
+    const people = page.getByRole("slider", { name: "People in your chapter" });
+    await people.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(people).toHaveAttribute(
+      "aria-valuetext",
+      "49 people, 80¢ a person a month",
+    );
+  });
 
   test("a question changes the answer", async ({ page }) => {
     await open(page, "/", 1440, 900);

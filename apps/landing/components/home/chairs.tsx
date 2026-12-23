@@ -1,5 +1,5 @@
 import styles from "./chairs.module.css";
-import { tintFor, YOU } from "./people";
+import { tintFor, YOU } from "../building/people";
 
 const CHAPTER =
   "CH MK SW TV DO NL LA AC JP BP EM KT RS HG PL WC FN YD PR GM OB XC QT ZR AB".split(
@@ -45,9 +45,9 @@ function Rows({
         const who = EMPTY_SEATS.includes(number)
           ? null
           : you
-            ? "@you"
+            ? YOU
             : others.shift()!;
-        const { back, front } = you ? YOU : tintFor(who ?? "CH");
+        const { back, front } = tintFor(who ?? "CH");
         return (
           <g
             key={number}

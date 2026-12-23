@@ -1,8 +1,8 @@
 import { ArrowUp, MessageCircle, Plus } from "lucide-react";
 import { RecordedLink } from "../site/recorded-link";
-import home from "./home.module.css";
-import { Room } from "./rooms";
-import rooms from "./rooms.module.css";
+import words from "../building/words.module.css";
+import { Room } from "../building/room";
+import rooms from "../building/room.module.css";
 import styles from "./suggestions-room.module.css";
 
 /** Made up, and none of them something Frapp already does or has promised. */
@@ -32,7 +32,7 @@ export function SuggestionsRoom({
             If your chapter needs something Frapp doesn&apos;t do, you can ask
             for it
           </h2>
-          <p className={home.say}>
+          <p className={words.say}>
             Anybody in your chapter can sign in with their Frapp account and
             suggest something, or comment on and upvote what other chapters
             asked for. We read it and use it to develop Frapp.

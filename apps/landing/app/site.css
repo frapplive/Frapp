@@ -183,6 +183,38 @@ button {
 .field.dusk {
   background: linear-gradient(#2b2450, #5b3a52 52%, #a2603f);
 }
+.field.sunset {
+  background: linear-gradient(#211c40, #4b3150 46%, #92573f);
+}
+.field.sunset span {
+  opacity: 0.35;
+}
+/* Its stars stay a fixed way down, over the words, however tall the ending is. */
+.field.night {
+  background:
+    radial-gradient(1.4px 1.4px at 12% 374px, #fff, transparent),
+    radial-gradient(1.2px 1.2px at 27% 153px, #fff, transparent),
+    radial-gradient(1.6px 1.6px at 71% 238px, #ffe9bd, transparent),
+    radial-gradient(1.2px 1.2px at 86% 459px, #fff, transparent),
+    radial-gradient(1.2px 1.2px at 61% 102px, #fff, transparent),
+    radial-gradient(1.4px 1.4px at 93% 136px, #fff, transparent),
+    radial-gradient(1.2px 1.2px at 6% 646px, #fff, transparent),
+    radial-gradient(1.2px 1.2px at 40% 85px, #fff, transparent),
+    linear-gradient(#0f0d22, #211c40 40%, #3f2c52);
+}
+.field.night span {
+  opacity: 0.16;
+}
+@media (max-width: 899px) {
+  .field.night {
+    background:
+      radial-gradient(1.4px 1.4px at 14% 45px, #fff, transparent),
+      radial-gradient(1.2px 1.2px at 47% 27px, #fff, transparent),
+      radial-gradient(1.6px 1.6px at 78% 37px, #ffe9bd, transparent),
+      radial-gradient(1.2px 1.2px at 94% 48px, #fff, transparent),
+      linear-gradient(#0f0d22, #211c40 40%, #3f2c52);
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   .field .v {
     animation: fa 26s ease-in-out infinite alternate;

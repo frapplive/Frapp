@@ -1,8 +1,8 @@
-import home from "./home.module.css";
+import words from "../building/words.module.css";
 import tasksNarrow from "./pictures/tasks-computer-narrow.webp";
 import tasks from "./pictures/tasks-computer.webp";
-import { Room } from "./rooms";
-import rooms from "./rooms.module.css";
+import { Room } from "../building/room";
+import rooms from "../building/room.module.css";
 import { PipeLayer } from "./task-pipes";
 import styles from "./tasks-room.module.css";
 import { WallCalendar } from "./wall-calendar";
@@ -17,7 +17,7 @@ export function TasksRoom() {
           <h2 id="tasks-title">
             What people said they&apos;d do turns into tasks
           </h2>
-          <p className={home.say}>
+          <p className={words.say}>
             When an officer posts the minutes, everybody who said they&apos;d do
             something gets a task for it. The date goes on their calendar, and
             your officers can see who&nbsp;has&nbsp;what.
