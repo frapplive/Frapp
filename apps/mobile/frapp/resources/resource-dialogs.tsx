@@ -86,13 +86,11 @@ function RenameForm({
         <>
           <Button
             variant="quiet"
-            size="base"
             label={RESOURCES_WORDS.cancel}
             onPress={onClose}
           />
           <Button
             variant="main"
-            size="base"
             label={RESOURCES_WORDS.save}
             pending={pending}
             unmet={trimmed ? null : RESOURCES_WORDS.name}
@@ -103,7 +101,6 @@ function RenameForm({
     >
       <Field label={RESOURCES_WORDS.name} error={error}>
         <TextField
-          size="base"
           autoFocus
           selectTextOnFocus
           value={name}
@@ -147,13 +144,11 @@ export function DeleteResourceDialog({
         <>
           <Button
             variant="quiet"
-            size="base"
             label={RESOURCES_WORDS.cancel}
             onPress={onClose}
           />
           <Button
             variant="danger"
-            size="base"
             label={RESOURCES_WORDS.delete}
             pending={pending}
             onPress={confirm}
@@ -223,13 +218,11 @@ function NewFolderForm({
         <>
           <Button
             variant="quiet"
-            size="base"
             label={RESOURCES_WORDS.cancel}
             onPress={onClose}
           />
           <Button
             variant="main"
-            size="base"
             label={RESOURCES_WORDS.newFolder}
             pending={pending}
             unmet={trimmed ? null : RESOURCES_WORDS.name}
@@ -240,7 +233,6 @@ function NewFolderForm({
     >
       <Field label={RESOURCES_WORDS.name} error={error}>
         <TextField
-          size="base"
           autoFocus
           value={name}
           onChangeText={setName}

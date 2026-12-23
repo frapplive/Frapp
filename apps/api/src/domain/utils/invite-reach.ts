@@ -23,7 +23,7 @@
  */
 import type { Role } from '#domain/entities/role.entity';
 import { SystemRoleKeys, WILDCARD } from '#domain/constants/permissions';
-import { permissionsNotGivable } from '@repo/validation';
+import { isBaseRole, permissionsNotGivable } from '@repo/validation';
 import { canReach, roleRank } from '#domain/utils/role-rank';
 import type { RankContext } from '#domain/utils/rank-context';
 
@@ -65,4 +65,48 @@ export function inviteRefusal(
     return `You can only invite people into a role whose permissions you hold: ${missing.join(', ')}.`;
   }
   return null;
+}
+
+/** The most roles an invite may give beside its own (#8315). */
+export const MAX_INVITE_EXTRA_ROLES = 20;
+
+/**
+ * Why `role` can't ride on an invite beside the invite's own role `primary`
+ * (#8315), or null when it may. One rule for create, where `invalid` answers
+ * 400 and `reach` 403, and for redeem, where a refused one is dropped
+ * silently:
+ *
+ * - never the Everyone role, which every member holds anyway;
+ * - never a base role (New Member, Actives, Alumni): a member holds at most
+ *   one, and the invite's own role is the one an invite gives;
+ * - never the invite's own role again;
+ * - otherwise the invite's own rule ({@link inviteRefusal}): never a role
+ *   carrying `*`, only one ranked below the actor whose permissions they hold.
+ */
+export function extraRoleRefusal(
+  context: RankContext,
+  role: Role,
+  primary: Role | undefined,
+): { kind: 'invalid' | 'reach'; message: string } | null {
+  if (role.system_key === SystemRoleKeys.EVERYONE) {
+    return {
+      kind: 'invalid',
+      message:
+        'Every member holds the Everyone role, so an invite never adds it.',
+    };
+  }
+  if (isBaseRole(role)) {
+    return {
+      kind: 'invalid',
+      message: `"${role.name}" is a base role. Give it as the invite's role, not beside it.`,
+    };
+  }
+  if (primary && role.id === primary.id) {
+    return {
+      kind: 'invalid',
+      message: `"${role.name}" is already the invite's role.`,
+    };
+  }
+  const refusal = inviteRefusal(context, role);
+  return refusal ? { kind: 'reach', message: refusal } : null;
 }

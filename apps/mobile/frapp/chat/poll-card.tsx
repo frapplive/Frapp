@@ -22,8 +22,9 @@ import { CHAT_CARD_WORDS } from "@repo/validation";
 import { color, radius, space, text } from "../theme";
 import { ChoiceMark } from "../ui/choice-mark";
 import { emojiText } from "../ui/emoji";
-import { LinkButton } from "../ui/section-header";
 import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
+import { ProgressBar } from "../ui/progress";
+import { LinkButton } from "../ui/section-header";
 import { usePollsGate } from "./chapter-modules";
 import type { RowKit } from "./row-kit";
 
@@ -128,16 +129,12 @@ export function PollCard({
                   {CHAT_CARD_WORDS.tally(count, share)}
                 </Text>
               </View>
-              <View style={styles.track}>
-                <View
-                  testID={picked ? "poll-bar-mine" : "poll-bar"}
-                  style={[
-                    styles.fill,
-                    picked ? styles.fillMine : styles.fillOther,
-                    { width: `${share}%` },
-                  ]}
-                />
-              </View>
+              {/* Your pick fills solid, the rest at half strength (R6Cards). */}
+              <ProgressBar
+                testID={picked ? "poll-bar-mine" : "poll-bar"}
+                share={share / 100}
+                fill={picked ? color.text : color.controlMark}
+              />
             </Pressable>
           );
         })}
@@ -193,16 +190,6 @@ const styles = StyleSheet.create({
     color: color.textMuted,
     fontVariant: ["tabular-nums"],
   },
-  track: {
-    height: space[1],
-    overflow: "hidden",
-    borderRadius: radius.bar,
-    backgroundColor: color.fillActive,
-  },
-  fill: { height: "100%", borderRadius: radius.bar },
-  // Your pick fills solid, the rest at half strength (R6Cards).
-  fillMine: { backgroundColor: color.text },
-  fillOther: { backgroundColor: color.controlMark },
   reason: {
     marginTop: space[1],
     flexDirection: "row",

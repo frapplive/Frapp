@@ -12,14 +12,16 @@ import { EmptyLine } from "./states";
 import { Symbol } from "./symbol";
 import { touchReach } from "./touch";
 
-/** A picker pill is `small` (32), or `chip` (26) in a dense row. */
-export type PickerSize = Extract<ControlSize, "chip" | "small">;
+/**
+ * A picker's pill is a button with a chevron (#8315): `large` (44) standing
+ * on its own, `small` (32) inside a row or a line of chips.
+ */
+export type PickerSize = ControlSize;
 
-/** The pill is drawn 32 or 26; a touch answers across 44 at either size. */
-const PILL_REACH = {
-  small: touchReach(size.controlSmall, { sideways: space[1.5] }),
-  chip: touchReach(size.chip, { sideways: space[1.5] }),
-} as const satisfies Record<PickerSize, unknown>;
+/** A small pill answers a touch across 44; a large one is 44 already. */
+const SMALL_PILL_REACH = touchReach(size.controlSmall, {
+  sideways: space[1.5],
+});
 
 type PickerPillProps = {
   /** The current value's own label, or `null` when nothing is picked. */
@@ -28,7 +30,7 @@ type PickerPillProps = {
   placeholder?: string;
   /** What is being picked, for a screen reader: "Sort by". Inside a `Field`, its label. */
   label?: string;
-  /** `small` is 32 tall, `chip` 26. Either way the touch area is 44. */
+  /** `large` is 44 tall, `small` 32. Either way the touch area is 44. */
   size?: PickerSize;
   /** A dot, a small face, a symbol before the value. */
   lead?: ReactNode;
@@ -46,7 +48,10 @@ type PickerPillProps = {
 };
 
 /**
- * The pill every picker shows its value on: the value and a chevron. While
+ * The pill every picker shows its value on: the value and a chevron, drawn
+ * as the quiet `Button` is, in the same fill, height and words, so a
+ * dropdown beside a button never differs from it (Paul, 2026-12-19, #8315).
+ * While
  * nothing is picked it is the same pill, dashed, with its placeholder in
  * muted words and the chevron kept (the boards' `.chip.pk` and
  * `.chip.pk.mty`; R9bPhones' status, "Online"), as on web (#6681).
@@ -60,7 +65,7 @@ export function PickerPill({
   shown,
   placeholder,
   label,
-  size: step = "small",
+  size: step = "large",
   lead,
   held = false,
   disabled = false,
@@ -79,11 +84,11 @@ export function PickerPill({
       accessibilityLabel={field?.error ? `${spoken}, ${field.error}` : spoken}
       accessibilityState={{ expanded: held, disabled }}
       disabled={disabled}
-      hitSlop={PILL_REACH[step]}
+      hitSlop={step === "small" ? SMALL_PILL_REACH : undefined}
       onPress={onPress}
       style={({ pressed }) => [
         styles.pill,
-        step === "chip" && styles.pillChip,
+        step === "small" && styles.pillSmall,
         (empty || dashed) && styles.pillEmpty,
         warn && styles.pillWarn,
         field?.invalid && styles.pillInvalid,
@@ -95,7 +100,7 @@ export function PickerPill({
       <Text
         numberOfLines={1}
         style={[
-          step === "chip" ? styles.valueChip : styles.value,
+          step === "small" ? styles.valueSmall : styles.value,
           empty && styles.placeholder,
         ]}
       >
@@ -113,6 +118,15 @@ export type PickerOption<T extends string> = {
   detail?: string;
   /** A dot, a face, a symbol. */
   lead?: ReactNode;
+  /** How many it holds, after its words: a list's or a role's members (#8315). */
+  count?: number;
+  /** All of the row for a screen reader, when its label and count aren't. */
+  spoken?: string;
+  /**
+   * Why picking it does nothing now (the last role a `MultiPicker` keeps).
+   * Said under the option once it is pressed.
+   */
+  held?: string;
   /**
    * The heading of the run of options it starts or continues: Ask's event
    * list reads "Coming up", then "Earlier", as web's does.
@@ -172,53 +186,127 @@ export function Picker<T extends string>({
   options,
   placeholder,
   label,
-  size: step = "small",
+  size: step = "large",
   disabled = false,
   says,
 }: PickerProps<T>) {
-  const [open, setOpen] = useState(false);
-  const pill = useRef<View>(null);
-  const [beside, setBeside] = useState<Box | null>(null);
-  const short = options.length <= PICKER_SEARCH_PAST;
   const current = options.find((option) => option.value === value) ?? null;
-  const pick = (next: T) => {
+  return (
+    <PillAndList
+      label={label}
+      pill={{
+        shown: current ? (says?.(current) ?? current.label) : null,
+        placeholder,
+        size: step,
+        lead: current?.lead,
+        disabled,
+      }}
+      short={options.length <= PICKER_SEARCH_PAST}
+      list={(beside, close) => (
+        <PickerList
+          value={value}
+          options={options}
+          beside={beside}
+          onPick={(next) => {
+            close();
+            if (next !== value) onChange(next);
+          }}
+        />
+      )}
+    />
+  );
+}
+
+/**
+ * Picks several values from a list, which stays open and ticks each one as it
+ * is pressed; every press is its own commit. `shown` is what the pill says of
+ * them: the one picked by name, or how many. Otherwise it is a `Picker`, and
+ * the twin of web's.
+ */
+export function MultiPicker<T extends string>({
+  shown,
+  picked,
+  onToggle,
+  options,
+  placeholder,
+  label,
+  size: step = "large",
+  disabled = false,
+}: Pick<
+  PickerProps<T>,
+  "options" | "placeholder" | "label" | "size" | "disabled"
+> & {
+  shown: string | null;
+  picked: (value: T) => boolean;
+  onToggle: (value: T) => void;
+}) {
+  return (
+    <PillAndList
+      label={label}
+      pill={{ shown, placeholder, size: step, disabled }}
+      short={options.length <= PICKER_SEARCH_PAST}
+      list={(beside) => (
+        <PickerList
+          value={null}
+          options={options}
+          checked={picked}
+          beside={beside}
+          onPick={onToggle}
+        />
+      )}
+    />
+  );
+}
+
+/** A picker's pill and the list it opens: beside it, or in a sheet. */
+function PillAndList({
+  label,
+  pill,
+  short,
+  list,
+}: {
+  label: string;
+  pill: Omit<PickerPillProps, "label" | "held" | "onPress">;
+  /** Few enough choices to open beside the pill. */
+  short: boolean;
+  list: (beside: boolean, close: () => void) => ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<View>(null);
+  const [beside, setBeside] = useState<Box | null>(null);
+  const close = () => {
     setOpen(false);
     setBeside(null);
-    if (next !== value) onChange(next);
   };
   return (
     <>
-      <View ref={pill} collapsable={false} style={styles.anchor}>
+      <View ref={anchor} collapsable={false} style={styles.anchor}>
         <PickerPill
-          shown={current ? (says?.(current) ?? current.label) : null}
-          placeholder={placeholder}
+          {...pill}
           label={label}
-          size={step}
-          lead={current?.lead}
           held={open || beside !== null}
-          disabled={disabled}
           onPress={() =>
-            short ? openBeside(pill.current, setBeside) : setOpen(true)
+            short ? openBeside(anchor.current, setBeside) : setOpen(true)
           }
         />
       </View>
       <Beside
         at={beside}
         label={label}
-        onClose={() => setBeside(null)}
+        onClose={close}
         style={styles.besideList}
       >
-        <PickerList value={value} options={options} onPick={pick} beside />
+        {list(true, close)}
       </Beside>
       <Sheet
         track="picker: label"
         scrolls={false}
         edge="flush"
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={close}
         title={label}
       >
-        <PickerList value={value} options={options} onPick={pick} />
+        {list(false, close)}
       </Sheet>
     </>
   );
@@ -262,6 +350,10 @@ export function PickerList<T extends string>({
   inline?: boolean;
 }) {
   const [query, setQuery] = useState("");
+  // The held option that was pressed, which then says why it is held.
+  const [asked, setAsked] = useState<T | null>(null);
+  // The check's room is kept, so counts line up down the list.
+  const counts = options.some((option) => option.count !== undefined);
   const searches = search !== undefined || options.length > PICKER_SEARCH_PAST;
   const shown = useMemo(
     () => matchingOptions(options, query),
@@ -284,15 +376,22 @@ export function PickerList<T extends string>({
   }, [shown]);
   const row = (item: PickerOption<T>) => {
     const picked = checked ? checked(item.value) : item.value === value;
+    const detail = item.held && asked === item.value ? item.held : item.detail;
     return (
       <Pressable
         key={item.value}
-        accessibilityRole="radio"
-        accessibilityLabel={
-          item.detail ? `${item.label}. ${item.detail}` : item.label
-        }
+        accessibilityRole={checked ? "checkbox" : "radio"}
+        accessibilityLabel={[
+          item.spoken ?? item.label,
+          item.spoken || item.count === undefined ? null : String(item.count),
+          item.held ?? item.detail,
+        ]
+          .filter(Boolean)
+          .join(". ")}
         accessibilityState={{ checked: picked }}
         onPress={() => {
+          setAsked(item.held ? item.value : null);
+          if (item.held) return;
           selectionHaptic();
           onPick(item.value);
         }}
@@ -310,13 +409,20 @@ export function PickerList<T extends string>({
           >
             {item.label}
           </Text>
-          {item.detail ? (
+          {detail ? (
             <Text numberOfLines={1} style={styles.optionDetail}>
-              {item.detail}
+              {detail}
             </Text>
           ) : null}
         </View>
-        {picked ? <Symbol name="check" size="small" tint={color.text} /> : null}
+        {item.count === undefined ? null : (
+          <Text style={styles.optionCount}>{item.count}</Text>
+        )}
+        {picked ? (
+          <Symbol name="check" size="small" tint={color.text} />
+        ) : counts ? (
+          <View style={styles.checkRoom} />
+        ) : null}
       </Pressable>
     );
   };
@@ -334,7 +440,6 @@ export function PickerList<T extends string>({
           <SearchField
             value={query}
             onChange={setQuery}
-            size="base"
             {...(search !== undefined ? { placeholder: search } : {})}
           />
         </View>
@@ -376,34 +481,42 @@ export function PickerList<T extends string>({
 }
 
 const styles = StyleSheet.create({
+  // The quiet button's shape and fill (`./button`), with a chevron. The edge
+  // is kept, clear, so an empty, warned or wrong pill draws one without
+  // growing.
   pill: {
     flexDirection: "row",
     alignItems: "center",
     alignSelf: "flex-start",
     gap: space[1.5],
-    height: size.controlSmall,
-    paddingLeft: size.controlInset,
-    paddingRight: space[2.5],
+    height: size.controlLarge,
+    paddingLeft: space[5],
+    paddingRight: space[4],
     borderRadius: radius.button,
     borderWidth: 1,
-    borderColor: color.fieldEdge,
-    backgroundColor: color.fillField,
+    borderColor: color.clear,
+    backgroundColor: color.fillControl,
   },
   // The softer edge, as a text field's (#6681): the line under it carries the alarm.
   pillInvalid: { borderColor: color.badEdge },
-  pillChip: {
-    height: size.chip,
-    paddingLeft: space[2.5],
-    paddingRight: space[2],
+  pillSmall: {
+    height: size.controlSmall,
+    paddingLeft: space[3],
+    paddingRight: space[2.5],
   },
-  pillEmpty: { borderStyle: "dashed" },
+  // Nothing picked: the dashed edge, no fill.
+  pillEmpty: {
+    borderStyle: "dashed",
+    borderColor: color.controlEdge,
+    backgroundColor: color.clear,
+  },
   pillWarn: { borderColor: color.warnEdge },
-  pillHeld: { backgroundColor: color.fillActive },
+  pillHeld: { backgroundColor: color.fillControlPressed },
   disabled: { opacity: opacity.disabled },
-  value: { flexShrink: 1, ...text("label", "semibold"), color: color.text },
-  valueChip: {
+  value: { flexShrink: 1, ...text("body", "bold"), color: color.text },
+  valueSmall: {
     flexShrink: 1,
-    ...text("meta", "semibold"),
+    ...text("label", "bold"),
     color: color.text,
   },
   placeholder: { color: color.textMuted },
@@ -441,6 +554,12 @@ const styles = StyleSheet.create({
   optionLabel: { ...text("bodyLarge", "medium"), color: color.text },
   optionPicked: { ...text("bodyLarge", "semibold"), color: color.text },
   optionDetail: { ...text("meta"), color: color.textMuted },
+  optionCount: {
+    ...text("bodyLarge", "semibold"),
+    color: color.textMuted,
+    fontVariant: ["tabular-nums"],
+  },
+  checkRoom: { width: size.iconSmall },
   // A run's heading, as a sheet's section heading reads.
   heading: {
     ...text("meta", "semibold"),

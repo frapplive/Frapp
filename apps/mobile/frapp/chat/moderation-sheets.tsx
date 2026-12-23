@@ -95,7 +95,6 @@ export function TimeOutSheet({
         form.canLift ? (
           <Button
             variant="quiet"
-            size="base"
             label={CHAT_TIMEOUT_COPY.lift}
             pending={form.liftPending}
             onPress={form.liftTimeout}
@@ -174,7 +173,6 @@ export function MuteSheet({
           <Button
             track="moderation-sheets: unmute"
             variant="quiet"
-            size="base"
             label={form.unmuteLabel}
             pending={form.unmutePending}
             onPress={form.unmuteMember}
@@ -246,13 +244,11 @@ export function BlockDialog({
         <>
           <Button
             variant="quiet"
-            size="base"
             label={CONTROL_WORDS.cancel}
             onPress={onClose}
           />
           <Button
             variant="danger"
-            size="base"
             label={BLOCK_CONFIRM_LABEL}
             pending={form.pending}
             onPress={form.confirm}
@@ -277,6 +273,7 @@ export function AskFirst({
   title,
   line,
   commit,
+  danger = false,
   ...write
 }: AskFirstWords & {
   open: boolean;
@@ -298,14 +295,12 @@ export function AskFirst({
         <>
           <Button
             variant="quiet"
-            size="base"
             label={CONTROL_WORDS.cancel}
             onPress={ask.cancel}
           />
           <Button
             track="moderation-sheets: commit"
-            variant="main"
-            size="base"
+            variant={danger ? "danger" : "main"}
             label={commit}
             pending={ask.pending}
             onPress={ask.confirm}

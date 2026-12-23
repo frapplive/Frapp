@@ -79,7 +79,7 @@ export type AskOpeningMode = "deciding" | "starter" | "greeting";
  *   the opening's effect), so an open that never draws it (a question sent
  *   as Ask opens, a sheet closed before the read came back) leaves it due.
  * - Once the thread has had a turn in this open, the opening is the greeting
- *   for the rest of the open, so New conversation doesn't bring the starter
+ *   for the rest of the open, so New thread doesn't bring the starter
  *   back.
  * - Seen without the line about asking Frapp to do things, it is due again
  *   once Frapp can act for the member (`askStarterDue`).

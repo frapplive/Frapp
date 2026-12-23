@@ -19,6 +19,7 @@ import {
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
 import { loneMenuRow } from "@repo/hooks/event-menu";
+import { beforeTheLine } from "@repo/hooks/task-row-menu";
 import {
   TASK_PAGE_WORDS,
   useTaskPage,
@@ -181,7 +182,6 @@ export function TaskScreen({ taskId }: { taskId: string }) {
                 {lone ? (
                   <IconButton
                     track="task-screen: lone label"
-                    size="base"
                     symbol={lone.icon}
                     label={lone.label}
                     onPress={lone.onSelect}
@@ -189,7 +189,6 @@ export function TaskScreen({ taskId }: { taskId: string }) {
                 ) : null}
                 {ready?.controls.edit ? (
                   <Button
-                    size="base"
                     label={TASK_PAGE_WORDS.edit}
                     unmet={hold.hold}
                     onPress={() => router.push(taskEditPath(ready.task.id))}
@@ -445,7 +444,7 @@ function TaskSteps({
             {moves.canEdit ? (
               <IconButton
                 track="task-screen: remove step"
-                size="base"
+                size="small"
                 symbol="close"
                 label={TASK_PAGE_WORDS.removeStep(step.title)}
                 onPress={() => moves.remove(step)}
@@ -886,7 +885,7 @@ function People({
                 {/* The main answer is the row's button, as web's (#7897). */}
                 {person.review ? (
                   <Button
-                    size="base"
+                    size="small"
                     variant="main"
                     label={TASK_PAGE_WORDS.confirm}
                     unmet={hold.hold}
@@ -896,7 +895,7 @@ function People({
                 ) : null}
                 {person.extensionId ? (
                   <Button
-                    size="base"
+                    size="small"
                     label={TASK_PAGE_WORDS.approve}
                     pending={acting === `approve:${person.taskId}`}
                     onPress={() => answers.approve(person)}
@@ -956,15 +955,3 @@ const styles = StyleSheet.create({
   stepBox: { flex: 1 },
   historyLine: { ...text("label"), color: color.textMuted },
 });
-
-/** A row put last before the ⋯'s first line, or last when it has none. */
-function beforeTheLine(
-  entries: MenuEntry[],
-  row: MenuEntry | null,
-): MenuEntry[] {
-  if (!row) return entries;
-  const line = entries.indexOf("separator");
-  return line < 0
-    ? [...entries, row]
-    : [...entries.slice(0, line), row, ...entries.slice(line)];
-}

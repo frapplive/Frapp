@@ -259,7 +259,6 @@ export function StatusMarkSlot() {
               {item.key === "update" ? (
                 <View style={styles.choices}>
                   <Button
-                    size="base"
                     label={CONTROL_WORDS.dismiss}
                     accessibilityLabel={`${CONTROL_WORDS.dismiss}. ${RESTART_TO_UPDATE_WORDS.dismissHint}`}
                     onPress={() => {
@@ -268,7 +267,6 @@ export function StatusMarkSlot() {
                     }}
                   />
                   <Button
-                    size="base"
                     variant="main"
                     symbol="restart"
                     label={RESTART_TO_UPDATE_WORDS.restart}

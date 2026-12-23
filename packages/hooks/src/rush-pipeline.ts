@@ -3,6 +3,7 @@ import {
   type RushBidState,
   RUSH_CLOSED_REASON_LABELS,
   formatRushRatingAverage,
+  formatRushRatingCount,
   type RushClosedReason,
   type RushStageCategory,
 } from "@repo/validation";
@@ -47,13 +48,15 @@ export interface RushPipelineAccess {
   writeNotes: boolean;
   /** Read notes (`rush:read_notes`). */
   readNotes: boolean;
-  /** Vote and rate (`rush:vote`). */
-  vote: boolean;
+  /** Rate a prospect (`rush:vote`). */
+  rate: boolean;
   /** Mark a bid given, said no or joined, and undo a mark (`rush:bid`). */
   bid: boolean;
+  /** Run a vote on bids and see its counts (`rush:run_vote`). */
+  runVote: boolean;
   /** Invite a prospect to the chapter on Frapp (`members:invite`). */
   invite: boolean;
-  /** See vote counts and rating averages (`rush:view_results`). */
+  /** See rating averages (`rush:view_results`). */
   viewResults: boolean;
   /** Edit stages and tags; delete anyone's note (`rush:manage`). */
   manage: boolean;
@@ -71,8 +74,9 @@ export function rushPipelineAccess(
     move: may("rush:add"),
     writeNotes: may("rush:notes"),
     readNotes: may("rush:read_notes"),
-    vote: may("rush:vote"),
+    rate: may("rush:vote"),
     bid: may("rush:bid"),
+    runVote: may("rush:run_vote"),
     invite: may("members:invite"),
     viewResults: may("rush:view_results"),
     manage: may("rush:manage"),
@@ -325,10 +329,7 @@ export function rushRatingSummary(candidate: {
   if (candidate.rating_count === 0 || candidate.rating_average == null) {
     return "No ratings yet";
   }
-  const count = candidate.rating_count;
-  return `★ ${formatRushRatingAverage(candidate.rating_average)} · ${count} ${
-    count === 1 ? "rating" : "ratings"
-  }`;
+  return `★ ${formatRushRatingAverage(candidate.rating_average)} · ${formatRushRatingCount(candidate.rating_count)}`;
 }
 
 /**

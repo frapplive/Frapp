@@ -108,6 +108,17 @@ describe('AskFromService (where the member asked from, #4899)', () => {
     expect(part.ref).toEqual({ type: 'channel', id: CHANNEL });
   });
 
+  it('makes the channel asked from the question’s chip, still told as where it was asked (#8548)', async () => {
+    const { service } = build();
+    const [part] = await service.read({ channel_id: CHANNEL }, context());
+    expect(part.attached).toEqual({
+      kind: 'channel',
+      id: CHANNEL,
+      name: 'general',
+    });
+    expect(part.label).toBe('The channel you asked from');
+  });
+
   it('says nothing of a channel the asker is not in, and nothing of whether it exists', async () => {
     const { service } = build({ channels: [] });
     await expect(

@@ -929,7 +929,7 @@ jobs:
 
       # A fresh production build, not a promoted preview: NEXT_PUBLIC_* are inlined
       # at build time. deploy-vercel.mjs checks target and commit before release.
-      - name: Deploy the commit to Vercel production (web + landing)
+      - name: Upload the commit to Vercel production (web + landing)
         id: upload-production
         if: ${{ inputs.environment == 'production' && !inputs.dry_run && inputs.scope != 'migrations-only' }}
         env:
@@ -947,19 +947,6 @@ jobs:
           node scripts/ci/deploy-vercel.mjs | tee "${RUNNER_TEMP:-/tmp}/vercel.log"
           echo "web_id=$(grep -oP '^vercel_deployment_id\[frapp-web\]=\K.*' "${RUNNER_TEMP:-/tmp}/vercel.log" | tail -n1)" >> "$GITHUB_OUTPUT"
 
-      # The address the beta ring's browsers are answered from (#7339,
-      # apps/web/lib/release-ring.js). It never fails the job: production is already
-      # serving this commit, and beta keeps the build it had.
-      - name: Give the beta ring this web build
-        if: ${{ inputs.environment == 'production' && !inputs.dry_run && inputs.scope != 'migrations-only' }}
-        env:
-          VERCEL_API_KEY: ${{ secrets.VERCEL_API_KEY }}
-          VERCEL_DEPLOYMENT_ID: ${{ steps.upload-production.outputs.web_id }}
-          VERCEL_ALIAS: beta.app.frapp.live
-        run: |
-          node scripts/ci/assign-vercel-alias.mjs ||
-            echo "::warning::beta.app.frapp.live was not moved, so the beta ring's browsers keep the previous web build. The next production deploy moves it."
-
       # Keyed on the upload's deployment ids. The `-z` check below is what makes
       # an empty id fail (`echo` exits 0 on a failed grep; docs/ops/deployment/vercel.md).
       # Don't trim it as redundant.
@@ -967,6 +954,7 @@ jobs:
         if: inputs.environment == 'staging' && steps.plan.outputs.upload == 'true'
         env:
           VERCEL_API_KEY: ${{ secrets.VERCEL_API_KEY }}
+          VERCEL_TEAM_ID: ${{ steps.ids.outputs.vercel_team_id }}
           WEB_DEPLOYMENT_ID: ${{ steps.upload.outputs.web_id }}
           LANDING_DEPLOYMENT_ID: ${{ steps.upload.outputs.landing_id }}
         run: |
@@ -1008,7 +996,7 @@ jobs:
           TRUSTED_CI: ${{ runner.temp }}/trusted-ci
         run: node "$TRUSTED_CI/verify-sentry-sourcemaps.mjs"
 
-      # LAST: production's API watch (#7641). Ten minutes of probes through
+      # Production's API watch (#7641). Ten minutes of probes through
       # api.frapp.live, and Sentry's new issues for the commit; when they fail,
       # traffic goes back to the revision tagged `known-good` and the job fails,
       # which raises *Deploy production failed* with this step named. A step of
@@ -1039,3 +1027,24 @@ jobs:
           API_WATCH_MINUTES: ${{ steps.ids.outputs.api_watch_minutes }}
           TRUSTED_CI: ${{ runner.temp }}/trusted-ci
         run: node "$TRUSTED_CI/api-watch.mjs"
+
+      # After the watch, not at the upload: when the watch puts the old API back,
+      # beta must not be left on a web app that expects the new one (#7341). The
+      # watch also passes when a person moved the traffic during it (Roll back), so
+      # the API is asked once more; when it serves another commit this fails, and
+      # with it the tag and the phone update. Nobody sees this commit's web app
+      # before this step; stable gets it at Promote.
+      # From the trusted copy, because the tree is the deployed commit's.
+      - name: Give the beta ring this web build
+        if: ${{ inputs.environment == 'production' && !inputs.dry_run && inputs.scope != 'migrations-only' }}
+        env:
+          VERCEL_API_KEY: ${{ secrets.VERCEL_API_KEY }}
+          VERCEL_TEAM_ID: ${{ steps.ids.outputs.vercel_team_id }}
+          VERCEL_DEPLOYMENT_ID: ${{ steps.upload-production.outputs.web_id }}
+          VERCEL_ALIAS: beta.app.frapp.live
+          DEPLOY_SHA: ${{ inputs.sha }}
+          TRUSTED_CI: ${{ runner.temp }}/trusted-ci
+        run: |
+          set -euo pipefail
+          node "$TRUSTED_CI/verify-served-commit.mjs"
+          node "$TRUSTED_CI/assign-vercel-alias.mjs"

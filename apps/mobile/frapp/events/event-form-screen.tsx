@@ -448,7 +448,6 @@ function EventFormFrame({
             <Button
               track="event-form-screen: action label"
               variant="main"
-              size="base"
               label={actionLabel}
               unmet={unmet}
               pending={pending || grants.loading}
@@ -470,7 +469,9 @@ function EventFormFrame({
             label={EVENT_FORM_LABELS.name}
             maxLength={EVENT_NAME_MAX_LENGTH}
           />
-          {/* The type's colour under the name: the colour follows the type. */}
+          {/* The type's colour under the name: the colour follows the type.
+              With none its room is held and nothing is drawn, so the name
+              never reads as a field with a line under it. */}
           <View
             style={[
               styles.rule,
@@ -832,7 +833,6 @@ const styles = StyleSheet.create({
   rule: {
     height: space[0.5],
     borderRadius: radius.bar,
-    backgroundColor: color.line,
   },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space[1.5] },
   failure: { ...text("meta"), color: color.bad },

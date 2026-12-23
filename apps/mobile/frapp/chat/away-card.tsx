@@ -99,7 +99,7 @@ function StretchCard({
           <Text style={styles.quiet}>{card.since}</Text>
         </View>
         <IconButton
-          size="base"
+          size="small"
           symbol="close"
           label={AWAY_CARD_WORDS.close}
           onPress={card.close}

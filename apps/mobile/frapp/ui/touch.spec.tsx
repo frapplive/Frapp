@@ -208,10 +208,10 @@ describe("touchReach", () => {
 });
 
 describe("a control drawn under 44 answers a touch across 44", () => {
-  it("a base button: drawn 36", async () => {
-    await draw(<Button size="base" label="Discard" onPress={vi.fn()} />);
+  it("a small button: drawn 32", async () => {
+    await draw(<Button size="small" label="Discard" onPress={vi.fn()} />);
     const button = pressable("Discard");
-    expect(drawnHeight(button)).toBe(36);
+    expect(drawnHeight(button)).toBe(32);
     expect(answers(button)).toBeGreaterThanOrEqual(size.touch);
     // Sized to its words: no sideways reach into the button beside it.
     expect(reach(button)).toMatchObject({ left: 0, right: 0 });
@@ -223,37 +223,37 @@ describe("a control drawn under 44 answers a touch across 44", () => {
     expect(pressable("Save").props.hitSlop).toBeUndefined();
   });
 
-  it("a base icon button: drawn 36 by 36", async () => {
+  it("a small icon button: drawn 32 by 32", async () => {
     await draw(
-      <IconButton size="base" symbol="more" label="More" onPress={vi.fn()} />,
+      <IconButton size="small" symbol="more" label="More" onPress={vi.fn()} />,
     );
     const button = pressable("More");
-    expect(drawnHeight(button)).toBe(36);
+    expect(drawnHeight(button)).toBe(32);
     expect(answers(button)).toBeGreaterThanOrEqual(size.touch);
     expect(answersAcross(button)).toBeGreaterThanOrEqual(size.touch);
   });
 
-  it.each([
-    ["small", 32],
-    ["chip", 26],
-  ] as const)("a picker's pill, %s: drawn %i", async (step, drawn) => {
-    await draw(
-      <PickerPill
-        shown="Online"
-        label="Status"
-        size={step}
-        onPress={vi.fn()}
-      />,
-    );
-    const pill = pressable("Status, Online");
-    expect(drawnHeight(pill)).toBe(drawn);
-    expect(answers(pill)).toBeGreaterThanOrEqual(size.touch);
-  });
+  it.each([["small", 32]] as const)(
+    "a picker's pill, %s: drawn %i",
+    async (step, drawn) => {
+      await draw(
+        <PickerPill
+          shown="Online"
+          label="Status"
+          size={step}
+          onPress={vi.fn()}
+        />,
+      );
+      const pill = pressable("Status, Online");
+      expect(drawnHeight(pill)).toBe(drawn);
+      expect(answers(pill)).toBeGreaterThanOrEqual(size.touch);
+    },
+  );
 
-  it("a chip that toggles: drawn 26, and a short one keeps its sideways reach", async () => {
+  it("a chip that toggles: a small control, drawn 32, and a short one keeps its sideways reach", async () => {
     await draw(<Chip label="All" onPress={vi.fn()} pressed />);
     const chip = pressable("All");
-    expect(drawnHeight(chip)).toBe(26);
+    expect(drawnHeight(chip)).toBe(size.controlSmall);
     expect(answers(chip)).toBeGreaterThanOrEqual(size.touch);
     expect(reach(chip).left).toBeGreaterThanOrEqual(8);
     expect(reach(chip).right).toBeGreaterThanOrEqual(8);
@@ -291,8 +291,8 @@ describe("a control drawn under 44 answers a touch across 44", () => {
   });
 
   it.each([
-    ["a page's views", 38],
-    ["a small choice", 30],
+    ["a page's views", 40],
+    ["a small choice", 28],
   ])("%s: a segment, drawn %i inside its track", async (what, drawn) => {
     const options = [
       { value: "a", label: "Schedule" },
@@ -307,7 +307,13 @@ describe("a control drawn under 44 answers a touch across 44", () => {
           label="Views"
         />
       ) : (
-        <Choice options={options} value="a" onChange={vi.fn()} label="Views" />
+        <Choice
+          options={options}
+          value="a"
+          onChange={vi.fn()}
+          label="Views"
+          size="small"
+        />
       ),
     );
     const segment = pressable("Month");

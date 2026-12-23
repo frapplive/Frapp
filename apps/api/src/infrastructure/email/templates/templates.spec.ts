@@ -11,6 +11,7 @@ import { councilSchoolShareEmail } from './council-school-share.email';
 import { interestFormReceiptEmail } from './interest-form-receipt.email';
 import { inviteEmail } from './invite.email';
 import { schoolCodeEmail } from './school-code.email';
+import { suggestionEmail } from './suggestion.email';
 import { waitlistJoinedEmail } from './waitlist.email';
 
 const to = 'leo@example.edu';
@@ -309,6 +310,56 @@ describe('the onboarding emails in the new look (#6566)', () => {
     );
     expect(asked.subject).toBe("We couldn't confirm your council");
     expect(asked.text).toContain('is still pending. Send us');
+  });
+
+  it('tells the team what was suggested, by whom, and where (#8869)', () => {
+    const url = 'https://app.frapp.live/suggestions?suggestion=s-1';
+    const { subject, text } = renderEmail(
+      suggestionEmail({
+        url,
+        mail: {
+          kind: 'suggestion',
+          id: 's-1',
+          suggestion_id: 's-1',
+          attempts: 1,
+          title: 'Pin messages in a channel',
+          text: 'Dates get buried.',
+          reason: null,
+          note: null,
+          by: 'Jordan Reyes',
+          chapter_id: 'chapter-1',
+          chapter_name: 'Northfield',
+        },
+      }),
+    );
+    expect(subject).toBe('Suggestion: Pin messages in a channel');
+    expect(text).toContain('Dates get buried.');
+    expect(text).toContain('Jordan Reyes, Northfield');
+    expect(text).toContain(url);
+  });
+
+  it('gives the team a report with the words reported, though they are gone (#8869)', () => {
+    const { subject, text } = renderEmail(
+      suggestionEmail({
+        url: 'https://app.frapp.live/suggestions',
+        mail: {
+          kind: 'report',
+          id: 'r-1',
+          suggestion_id: null,
+          attempts: 1,
+          title: null,
+          text: 'Something unkind',
+          reason: 'harassment',
+          note: 'It names someone',
+          by: 'Jordan Reyes',
+          chapter_id: 'chapter-1',
+          chapter_name: 'Northfield',
+        },
+      }),
+    );
+    expect(subject).toBe('Reported on the suggestions board: harassment');
+    expect(text).toContain('Something unkind');
+    expect(text).toContain('It names someone');
   });
 
   it('tells a school address who shared what, and which address opens it', () => {

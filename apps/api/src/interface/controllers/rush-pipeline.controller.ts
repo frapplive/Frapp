@@ -22,6 +22,7 @@ import {
 import { RushPipelineService } from '../../application/services/rush-pipeline.service';
 import { RushSettingsService } from '../../application/services/rush-settings.service';
 import { RbacService } from '../../application/services/rbac.service';
+import { rushReadRights } from '../../application/services/rush-read-rights';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
@@ -99,18 +100,13 @@ export class RushPipelineController {
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
   ) {
-    const canViewResults = this.rbacService.memberHasAnyPermission(
-      chapterId,
-      userId,
-      [SystemPermissions.RUSH_VIEW_RESULTS],
-    );
+    const rights = this.rbacService
+      .getEffectivePermissions(chapterId, userId)
+      .then(rushReadRights);
     // Marks the rejection handled if a read below fails first; the service
     // still awaits it and sees the rejection.
-    canViewResults.catch(() => undefined);
-    return this.pipelineService.getPipeline(chapterId, {
-      id: userId,
-      canViewResults,
-    });
+    rights.catch(() => undefined);
+    return this.pipelineService.getPipeline(chapterId, { id: userId, rights });
   }
 
   @Get('stages')

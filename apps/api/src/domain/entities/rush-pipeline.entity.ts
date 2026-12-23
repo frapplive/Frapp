@@ -1,4 +1,5 @@
 import type {
+  RushBidVoteNamesSeenBy,
   RushClosedReason,
   RushContactKind,
   RushStageCategory,
@@ -7,7 +8,9 @@ import type {
   RushBidAnsweredVia,
   RushBidState,
   RushBidStatus,
+  RushVoteRetiredFields,
 } from './rush-candidate.entity';
+import type { RushCandidateBidVote } from './rush-bid-vote.entity';
 
 /** A chapter's own stage, in one of the six fixed categories (#5924). */
 export interface RushStage {
@@ -100,6 +103,12 @@ export interface RushSettingsRow {
    * private enough (#5985), so they're told once; cleared by a new pick.
    */
   card_channel_warned_at: string | null;
+  /** Who votes on bids (#7674); null is the Actives role. */
+  vote_role_ids: string[] | null;
+  vote_quorum_percent: number;
+  vote_pass_percent: number;
+  vote_can_abstain: boolean;
+  vote_names_seen_by: RushBidVoteNamesSeenBy;
   /** Nothing reads these; the table still holds what was saved. */
   bid_expiry_days: number;
   new_member_class_id: string | null;
@@ -107,8 +116,24 @@ export interface RushSettingsRow {
   updated_at: string;
 }
 
+/** The chapter's rules for a vote on bids (#7674), defaults filled in. */
+export interface RushBidVoteRules {
+  /**
+   * The roles that vote: the ones picked, or the Actives role. Empty only in
+   * a chapter with no Actives role.
+   */
+  vote_role_ids: string[];
+  /** How much of the list must vote, in percent. */
+  vote_quorum_percent: number;
+  /** How much of the yes and no votes must be yes, in percent. */
+  vote_pass_percent: number;
+  vote_can_abstain: boolean;
+  /** Who can see how each member voted, once a name is settled. */
+  vote_names_seen_by: RushBidVoteNamesSeenBy;
+}
+
 /** What a settings save changes; a field left out keeps its value. */
-export interface RushSettingsPatch {
+export interface RushSettingsPatch extends Partial<RushBidVoteRules> {
   stale_days?: number;
   new_member_role_id?: string | null;
   contacts_role_id?: string | null;
@@ -122,7 +147,9 @@ export interface RushSettingsSkippedMember {
 }
 
 /** A chapter's recruitment settings, defaults filled in. */
-export interface RushSettings {
+export interface RushSettings extends RushBidVoteRules {
+  /** The members holding any of `vote_role_ids`, each once. */
+  vote_member_count: number;
   stale_days: number;
   /** Always 7: phones on 0.15 to 0.20 require it. Bids don't expire. */
   bid_expiry_days: 7;
@@ -200,10 +227,11 @@ export interface RushBidView extends RushBidRetiredFields {
 }
 
 /**
- * One candidate as the pipeline shows it. Rating averages and vote counts are
- * left out for a viewer without `rush:view_results`, as on the card (#4084).
+ * One candidate as the pipeline shows it. Rating averages are left out for a
+ * viewer without `rush:view_results`.
  */
-export interface RushPipelineCandidate extends RushBidView {
+export interface RushPipelineCandidate
+  extends RushBidView, RushVoteRetiredFields {
   display_name: string;
   user_id: string | null;
   stage: string;
@@ -220,8 +248,6 @@ export interface RushPipelineCandidate extends RushBidView {
   rating_average?: number | null;
   rating_count?: number;
   viewer_rating: number | null;
-  vote_count?: number;
-  viewer_has_voted: boolean;
   /** The member who is the candidate's main point of contact (#5934). */
   owner_id: string | null;
   owner_name: string | null;
@@ -252,6 +278,11 @@ export interface RushPipelineCandidate extends RushBidView {
   withdrew: boolean;
   /** The newest invite sent from this prospect and not turned off, or null. */
   invite: RushProspectInvite | null;
+  /**
+   * What the chapter's votes on them decided (#7674), oldest first. Empty on
+   * the reader's own record.
+   */
+  bid_votes: RushCandidateBidVote[];
 }
 
 /** An invite to Frapp as the prospect it was sent from shows it. */

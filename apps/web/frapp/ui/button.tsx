@@ -21,6 +21,7 @@ import { useGreyedReason } from "./use-greyed-reason";
  *
  * - `main`: the one white filled action on a surface.
  * - `quiet`: everything else that is worded: Cancel, Edit, Send back.
+ *   `aria-pressed` holds it in grey while what it opens is open.
  * - `danger`: the confirming press of something that destroys ("Delete",
  *   "Remove"), inside the dialog that asked. Never on a page.
  * - `quietOn`: a quiet button whose thing is on, in the chapter's colour
@@ -29,6 +30,8 @@ import { useGreyedReason } from "./use-greyed-reason";
  *   beside someone marked here).
  * - `quietDanger`: a quiet button in red words, for the press that throws
  *   work away ("Discard") beside the one that keeps it.
+ * - `plain`: muted words with no fill, for the quiet way on under a stack of
+ *   buttons (sign-in's Have a password?), as the phone's `plain`.
  *
  * A main action is greyed until its requirement is met: pass `unmet` with the
  * reason ("Add a title first"). The button stays focusable, and a press does
@@ -54,15 +57,17 @@ const BUTTON_BASE_CLASS =
 const BUTTON_VARIANT_CLASSES = {
   main: "fr:cursor-pointer fr:border-transparent fr:bg-main-button fr:text-on-main-button fr:enabled:hover:bg-main-button-hover fr:enabled:active:bg-main-button-pressed",
   quiet:
-    "fr:cursor-pointer fr:border-control-edge fr:bg-transparent fr:text-text fr:enabled:hover:bg-fill-hover fr:enabled:active:bg-fill-active fr:data-[state=open]:bg-fill-active",
+    "fr:cursor-pointer fr:border-transparent fr:bg-fill-control fr:text-text fr:enabled:hover:bg-fill-control-hover fr:enabled:active:bg-fill-control-pressed fr:data-[state=open]:bg-fill-control-pressed fr:aria-pressed:bg-fill-control-pressed",
   danger:
     "fr:cursor-pointer fr:border-transparent fr:bg-bad fr:text-on-bad fr:enabled:hover:bg-bad-hover fr:enabled:active:bg-bad-pressed",
   quietOn:
-    "fr:cursor-pointer fr:border-accent-border fr:bg-accent-subtle-bg fr:text-accent-text",
+    "fr:cursor-pointer fr:border-transparent fr:bg-accent-subtle-bg fr:text-accent-text",
   quietOk:
-    "fr:cursor-pointer fr:border-ok-edge fr:bg-ok-wash fr:text-ok fr:enabled:hover:border-ok fr:data-[state=open]:border-ok",
+    "fr:cursor-pointer fr:border-transparent fr:bg-ok-wash fr:text-ok fr:enabled:hover:bg-fill-control-hover",
   quietDanger:
-    "fr:cursor-pointer fr:border-control-edge fr:bg-transparent fr:text-bad fr:enabled:hover:bg-fill-hover fr:enabled:active:bg-fill-active",
+    "fr:cursor-pointer fr:border-transparent fr:bg-fill-control fr:text-bad fr:enabled:hover:bg-fill-control-hover fr:enabled:active:bg-fill-control-pressed",
+  plain:
+    "fr:cursor-pointer fr:border-transparent fr:bg-transparent fr:text-text-muted fr:enabled:hover:bg-fill-hover fr:enabled:hover:text-text fr:enabled:active:bg-fill-active",
 } as const;
 
 /**
@@ -73,7 +78,7 @@ const BUTTON_VARIANT_CLASSES = {
 const BUTTON_FILLED_HELD_CLASS =
   "fr:cursor-default fr:border-transparent fr:bg-main-button-off fr:text-on-main-button";
 const BUTTON_QUIET_HELD_CLASS =
-  "fr:cursor-default fr:border-line-strong fr:bg-transparent fr:text-text-faint";
+  "fr:cursor-default fr:border-transparent fr:bg-fill-control fr:text-text-faint";
 
 const BUTTON_HELD_CLASSES = {
   main: BUTTON_FILLED_HELD_CLASS,
@@ -82,12 +87,15 @@ const BUTTON_HELD_CLASSES = {
   quietOn: BUTTON_QUIET_HELD_CLASS,
   quietOk: BUTTON_QUIET_HELD_CLASS,
   quietDanger: BUTTON_QUIET_HELD_CLASS,
+  plain:
+    "fr:cursor-default fr:border-transparent fr:bg-transparent fr:text-text-faint",
 } as const;
 
 const BUTTON_SIZE_CLASSES = {
   base: "fr:h-control fr:px-4",
   small: "fr:h-control-small fr:px-3.5",
 } as const satisfies Record<ButtonSize, string>;
+const BUTTON_SNUG_CLASS = "fr:h-control-small fr:px-2.5";
 
 type ButtonVariant = keyof typeof BUTTON_VARIANT_CLASSES;
 /** A button is `base` (36), or `small` (32). */
@@ -96,6 +104,11 @@ type ButtonSize = Extract<ControlSize, "base" | "small">;
 export type ButtonProps = ComponentPropsWithRef<"button"> & {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  /**
+   * A `small` one with a little less room beside its words: one of a few
+   * that share a line in a narrow row, as a vote's three answers do.
+   */
+  snug?: boolean;
   /**
    * Why it can't be pressed yet. Greys it, shows the reason on hover, focus
    * and a press, and makes it the button's description. Pass `null`, not
@@ -135,6 +148,7 @@ const BUTTON_GLYPH_SIZE_CLASSES = {
 export function Button({
   variant = "quiet",
   size = "base",
+  snug = false,
   unmet,
   pending = false,
   asChild = false,
@@ -202,7 +216,9 @@ export function Button({
             // header's icon buttons are (#7817); a finger still gets 44.
             folded
               ? BUTTON_GLYPH_SIZE_CLASSES.small
-              : BUTTON_SIZE_CLASSES[size],
+              : snug
+                ? BUTTON_SNUG_CLASS
+                : BUTTON_SIZE_CLASSES[size],
             // `cn` doesn't merge, so the shrink is one or the other.
             tight && !folded ? "fr:min-w-0 fr:shrink" : "fr:shrink-0",
             FOCUS_CLASS,

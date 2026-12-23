@@ -63,11 +63,9 @@ describe("the phone wash's gradient", () => {
     });
     const width = 390;
     act(() => {
-      tree.root
-        .findByProps({ testID: "wash" })
-        .props.onLayout({
-          nativeEvent: { layout: { width, height: wash.heightPhone } },
-        });
+      tree.root.findByProps({ testID: "wash" }).props.onLayout({
+        nativeEvent: { layout: { width, height: wash.heightPhone } },
+      });
     });
     const base = tree.root.find(
       (node) =>

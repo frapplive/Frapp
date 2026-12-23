@@ -155,7 +155,6 @@ function RollCall({ page }: { page: Ready }) {
               value={query}
               onChange={setQuery}
               placeholder={TAKE_ATTENDANCE_WORDS.find}
-              size="base"
             />
           </View>
           {found ? (
@@ -327,7 +326,7 @@ function StudyMark({
     // Someone the event no longer invites can't be given hours.
     return person.invited ? (
       <Button
-        size="base"
+        size="small"
         label={STUDY_MARKING_WORDS.here}
         accessibilityLabel={STUDY_MARKING_WORDS.hereFor(person.fullName)}
         track="Study session: here"
@@ -341,7 +340,7 @@ function StudyMark({
     <>
       <Button
         variant={standing.hours ? "quietOk" : "quiet"}
-        size="base"
+        size="small"
         label={standing.text}
         accessibilityLabel={spoken}
         track="Study session: hours"
@@ -391,6 +390,7 @@ function MarkRow({
       trailing={
         <Choice<TakeAttendanceMark>
           track="take-attendance: mark of"
+          size="small"
           label={TAKE_ATTENDANCE_WORDS.markOf(person.fullName)}
           options={takeAttendanceMarkOptions(person)}
           value={person.mark}

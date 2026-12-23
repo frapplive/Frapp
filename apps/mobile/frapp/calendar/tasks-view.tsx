@@ -288,7 +288,7 @@ function SuggestedRow({
   return (
     <Row
       size="base"
-      lead={<Symbol name="ask" tint={accent.text} />}
+      lead={<Symbol name="suggested" tint={accent.text} />}
       title={row.title}
       meta={row.meta}
       onOpen={() => router.push(asRoute(minutesOpeningRoute(row.opening)))}
@@ -369,6 +369,7 @@ function OpenRow({ row, held = false }: { row: OpenTaskRow; held?: boolean }) {
       trailing={
         row.canClaim ? (
           <Button
+            size="small"
             label={TASK_VIEW_WORDS.claim}
             pending={claiming}
             onPress={() => claim(row.openTaskId)}

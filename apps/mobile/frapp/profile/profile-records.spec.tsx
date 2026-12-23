@@ -46,6 +46,9 @@ vi.mock("@/frapp/chat/chapter-modules", () => ({
     retry: vi.fn(),
   }),
 }));
+vi.mock("@/frapp/shell/use-shell-access", () => ({
+  useShellAccess: () => ({ council: false }),
+}));
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({ signOut: vi.fn() }),
 }));

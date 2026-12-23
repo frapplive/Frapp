@@ -64,7 +64,8 @@ export const SYMBOLS = {
   news: "gift",
   notifications: "bell",
   notificationsOff: "bell-off",
-  ask: "sparkle",
+  /** Something Frapp suggested, such as a task it found in minutes. */
+  suggested: "sparkle",
   history: "rotate-ccw-clock",
   conversations: "messages-square",
   // You
@@ -126,6 +127,8 @@ export const SYMBOLS = {
   star: "star",
   unstar: "star-off",
   poll: "chart-no-axes-column",
+  /** The chapter's vote on bids: its notice, its row in Needs you, its page. */
+  vote: "vote",
   /** A sign-up, a headcount or a form: something to fill in. */
   signup: "clipboard-list",
   thumbsUp: "thumbs-up",
@@ -152,6 +155,9 @@ export const SYMBOLS = {
   indent: "list-indent-increase",
   outdent: "list-indent-decrease",
   merge: "merge",
+  // The suggestions board (#8869): its door, and one Frapp is building.
+  suggestions: "message-square-plus",
+  building: "hammer",
   scan: "scan-search",
   // Status
   done: "circle-check",

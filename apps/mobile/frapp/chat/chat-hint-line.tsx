@@ -115,7 +115,7 @@ function HintLine({
         />
       )}
       <IconButton
-        size="base"
+        size="small"
         symbol="close"
         label={CHAT_HINT_COPY.dismiss}
         onPress={() => dismiss(messageId)}

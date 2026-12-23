@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { midSentence } from "@repo/validation";
 import { parseChapterRoles } from "./chapter-roles";
 import { useCandidateForm } from "./use-interest-form";
 import { useInvitableRoleIds } from "./use-invites";
@@ -31,6 +32,12 @@ export const RUSH_INVITE_ADDRESS_HINT = "Type or paste an address";
 
 /** What a prospect's own link is called: it works once, for them. */
 export const RUSH_INVITE_LINK_TITLE = "One-time link";
+
+/** With when it stops working: "One-time link, works until Wednesday, January 6". */
+export const rushInviteLinkLine = (expiry: string | null) =>
+  expiry
+    ? `${RUSH_INVITE_LINK_TITLE}, ${midSentence(expiry)}`
+    : RUSH_INVITE_LINK_TITLE;
 
 /** Why Send waits on an invite from a prospect that holds two addresses. */
 export const RUSH_INVITE_ONE_ADDRESS = "One address only";

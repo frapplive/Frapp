@@ -12,18 +12,21 @@ import { rovingTarget } from "./roving";
 
 /**
  * The boards' segment (`.seg`), in its three jobs. One drawing: a rounded
- * track, the current segment on the held grey. Never the chapter's colour:
+ * track, the current segment a step lighter (`fill-thumb`). Never the chapter's colour:
  * a view is not a selection of a thing (Paul, 2026-12-01, #6445).
  *
  * - `ViewSwitch`: a page's views (Schedule, Month, Tasks; Mine, Whole
- *   chapter). It lives in the page header and nowhere
- *   else: a switcher sitting over a list stays banned.
- * - `Tabs`: sections inside one page, across the body at the page's width.
+ *   chapter). It lives in the page header (on the suggestions board, on the
+ *   header's second line) and nowhere else: a switcher sitting over a list
+ *   stays banned.
+ * - `Tabs`: sections inside one page, across the body at the page's width,
+ *   or inside one card.
  * - `Choice`: two to four short answers that stay visible in a form or a row
  *   (Proof: None, Photo, Link; attendance: Here, Late, Excused).
  */
+/** On the control's fill, with no outline (#8315); the edge is kept, clear, so the heights hold. */
 const TRACK_CLASS =
-  "fr:rounded-button fr:border fr:border-line fr:bg-fill-hover fr:p-0.5";
+  "fr:rounded-button fr:border fr:border-transparent fr:bg-fill-control fr:p-0.5";
 
 /**
  * The track is the control: its outer height is a button's of the same
@@ -49,7 +52,7 @@ const SEGMENT_SIZE_CLASSES = {
 
 /** The held segment, by what holding it means. */
 const SEGMENT_HELD_CLASSES = {
-  plain: "fr:bg-held fr:text-text",
+  plain: "fr:bg-fill-thumb fr:text-text",
   ok: "fr:bg-ok-wash fr:text-ok",
   warn: "fr:bg-warn-wash fr:text-warn",
 } as const;
@@ -201,15 +204,19 @@ export function ViewSwitch<T extends string>({
   value,
   onChange,
   label,
+  none = label,
   track,
   size = "base",
   className,
 }: {
   views: readonly SegmentOption<T>[];
-  value: T;
+  /** `null` while the page shows none of them (a search): none is held. */
+  value: T | null;
   onChange: (value: T) => void;
   /** What the views are of, for a screen reader: "Calendar views". */
   label: string;
+  /** What the folded switch says while none is held: "All suggestions". */
+  none?: string;
   /** Its recorded name when the label is built at runtime (`press-name.ts`). */
   track?: string;
   size?: SegmentSize;
@@ -221,6 +228,7 @@ export function ViewSwitch<T extends string>({
     return (
       <Picker
         label={label}
+        placeholder={none}
         value={value}
         onChange={onChange}
         align="end"
@@ -305,6 +313,7 @@ export function Tabs<T extends string>({
   onChange,
   label,
   track,
+  stretch = true,
   className,
 }: {
   tabs: readonly (SegmentOption<T> & { content: ReactNode })[];
@@ -314,55 +323,77 @@ export function Tabs<T extends string>({
   label: string;
   /** Its recorded name when the label is built at runtime (`press-name.ts`). */
   track?: string;
+  /**
+   * Off in a small card or a popover: the track is as wide as its words and
+   * centred, and its section sits close under it. In a card too narrow for
+   * that it keeps to the card, each segment giving up room beside its words.
+   */
+  stretch?: boolean;
   className?: string;
 }) {
+  const gapClass = stretch ? "fr:gap-5" : "fr:gap-2";
   return (
     <RadixTabs.Root
       value={value}
       onValueChange={(next) => onChange(next as T)}
-      className={cn("fr:flex fr:flex-col fr:gap-5", className)}
+      className={cn("fr:flex fr:flex-col", gapClass, className)}
     >
-      <RadixTabs.List
-        aria-label={label}
-        className={cn(TRACK_CLASS, TRACK_SIZE_CLASSES.base, "fr:flex")}
+      <div
+        className={
+          stretch ? undefined : "fr:flex fr:shrink-0 fr:justify-center fr:px-2"
+        }
       >
-        {tabs.map((tab) => (
-          <RadixTabs.Trigger
-            key={tab.value}
-            {...pressAttributes(`${track ?? label}: ${tab.value}`)}
-            value={tab.value}
-            disabled={tab.disabled}
-            // As the phone reads it: "Tasks, 5", never "Tasks5".
-            aria-label={
-              tab.count === undefined ? undefined : `${tab.label}, ${tab.count}`
-            }
-            className={cn(
-              SEGMENT_CLASS,
-              SEGMENT_SIZE_CLASSES.base,
-              "fr:min-w-0 fr:flex-1 fr:bg-transparent fr:text-text-muted fr:hover:text-text fr:data-[state=active]:bg-held fr:data-[state=active]:text-text",
-              FOCUS_CLASS,
-              REACH_CLASS,
-            )}
-          >
-            {tab.label}
-            {tab.count !== undefined ? (
-              <span
-                className={cn(
-                  "fr:tabular-nums",
-                  tab.countTone === "warn" && "fr:text-warn",
-                )}
-              >
-                {tab.count}
-              </span>
-            ) : null}
-          </RadixTabs.Trigger>
-        ))}
-      </RadixTabs.List>
+        <RadixTabs.List
+          aria-label={label}
+          className={cn(
+            TRACK_CLASS,
+            TRACK_SIZE_CLASSES.base,
+            "fr:flex fr:min-w-0",
+          )}
+        >
+          {tabs.map((tab) => (
+            <RadixTabs.Trigger
+              key={tab.value}
+              {...pressAttributes(`${track ?? label}: ${tab.value}`)}
+              value={tab.value}
+              disabled={tab.disabled}
+              // As the phone reads it: "Tasks, 5", never "Tasks5".
+              aria-label={
+                tab.count === undefined
+                  ? undefined
+                  : `${tab.label}, ${tab.count}`
+              }
+              className={cn(
+                SEGMENT_CLASS,
+                SEGMENT_SIZE_CLASSES.base,
+                // Its words stay whole as it narrows, over its own side padding.
+                "fr:min-w-0",
+                stretch && "fr:flex-1",
+                "fr:bg-transparent fr:text-text-muted fr:hover:text-text fr:data-[state=active]:bg-fill-thumb fr:data-[state=active]:text-text",
+                FOCUS_CLASS,
+                REACH_CLASS,
+              )}
+            >
+              {tab.label}
+              {tab.count !== undefined ? (
+                <span
+                  className={cn(
+                    "fr:tabular-nums",
+                    tab.countTone === "warn" && "fr:text-warn",
+                  )}
+                >
+                  {tab.count}
+                </span>
+              ) : null}
+            </RadixTabs.Trigger>
+          ))}
+        </RadixTabs.List>
+      </div>
       {tabs.map((tab) => (
         <RadixTabs.Content
           key={tab.value}
           value={tab.value}
-          className={cn("fr:flex fr:flex-col fr:gap-5", FOCUS_CLASS)}
+          className={cn("fr:flex fr:flex-col", gapClass, FOCUS_CLASS)}
         >
           {tab.content}
         </RadixTabs.Content>

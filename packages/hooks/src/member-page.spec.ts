@@ -207,6 +207,8 @@ describe("memberJoinFacts (R8Exec)", () => {
     id: "inv-1",
     token: "tok-1",
     role: "member",
+    extra_roles: [],
+    extraRoles: [],
     email: "sam@example.edu",
     reusable: false,
     status: "joined",

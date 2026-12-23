@@ -43,7 +43,7 @@ import { pickTranscriptText } from "../minutes/pick-transcript";
  * (`@repo/hooks/minutes-not-yet`), which web reads too.
  *
  * The phone's start card offers Record where a recording made now could be
- * written out, which web can't yet (#8011); both offer Upload a meeting
+ * written out, which web can't yet (#8011); both offer Upload a
  * transcript and Own notes only (Paul, 2026-12-15, #8045).
  *
  * `onUnsavedNotes` tells the screen while notes typed in the start card wait
@@ -136,7 +136,7 @@ function MinutesNotYetSlot({
             onOpen={() => router.push(minutesPath(state.meetingId))}
             trailing={
               <Button
-                size="base"
+                size="small"
                 label={MINUTES_NOT_YET_COPY.open}
                 onPress={() => router.push(minutesPath(state.meetingId))}
               />
@@ -200,7 +200,7 @@ function AskRow({
         trailing={
           done ? (
             <Button
-              size="base"
+              size="small"
               label={MINUTES_NOT_YET_COPY.asked}
               accessibilityLabel={MINUTES_NOT_YET_COPY.askedLabel}
               unmet={MINUTES_NOT_YET_COPY.askedWord}
@@ -208,7 +208,7 @@ function AskRow({
             />
           ) : (
             <Button
-              size="base"
+              size="small"
               label={MINUTES_NOT_YET_COPY.ask}
               pending={state.asking}
               onPress={() => void ask()}
@@ -236,7 +236,7 @@ function DraftingCard() {
 /**
  * The start card (R15Meetings, "The same meeting, for whoever takes the
  * minutes"): the notes box, Draft the minutes (grey until there are notes),
- * Record, Upload a meeting transcript (it goes under the notes and drafts,
+ * Record, Upload a transcript (it goes under the notes and drafts,
  * #8045), Own notes only, and the note-takers. A note-taker someone
  * added gets the notes box only.
  */
@@ -339,7 +339,6 @@ function StartCard({
         <View style={styles.actions}>
           <Button
             variant="main"
-            size="base"
             label={MINUTES_NOT_YET_COPY.draft}
             unmet={draftUnmet}
             pending={card.drafting}
@@ -347,14 +346,12 @@ function StartCard({
           />
           {recordable && onRecord ? (
             <Button
-              size="base"
               label={MINUTES_NOT_YET_COPY.record}
               pending={card.starting}
               onPress={record}
             />
           ) : null}
           <Button
-            size="base"
             label={MINUTES_NOT_YET_COPY.uploadTranscript}
             // Held while the notes load or a draft runs; grey with Draft's
             // word when the chapter has drafting off.

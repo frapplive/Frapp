@@ -44,10 +44,10 @@ export type ButtonProps = {
    */
   variant?: ButtonVariant;
   /**
-   * `large` is 44 tall; `base` is 36: a header, a dialog, a row. The base
-   * one still answers a touch across 44.
+   * `large` is 44, for a button that stands on its own; `small` is 32, only
+   * inside a row or a line of chips, and still answers a touch across 44.
    */
-  size?: Extract<ControlSize, "base" | "large">;
+  size?: ControlSize;
   symbol?: SymbolName;
   /**
    * An outside account's mark before the words, in its owner's colours: the
@@ -84,9 +84,11 @@ export type ButtonProps = {
   wide?: boolean;
 };
 
-/** A small control is drawn 36 and answers a touch across 44. */
-const BASE_REACH = touchReach(size.control);
-const BASE_ICON_REACH = touchReach(size.control, { width: size.control });
+/** A small control is drawn 32 and answers a touch across 44. */
+const SMALL_REACH = touchReach(size.controlSmall);
+const SMALL_ICON_REACH = touchReach(size.controlSmall, {
+  width: size.controlSmall,
+});
 
 const FILLED: Record<ButtonVariant, boolean> = {
   main: true,
@@ -134,7 +136,7 @@ export function Button({
     ? filled
       ? color.onMainButton
       : // Faint, not off: a held quiet button is still read, so its label
-        // clears 4.5:1 (#6924); its `lineStrong` edge sets it apart.
+        // clears 4.5:1 (#6924) on the fill it keeps.
         color.textFaint
     : variant === "quiet"
       ? color.text
@@ -183,28 +185,23 @@ export function Button({
           busy: pending,
           expanded: opensMenu ? menuOpen : undefined,
         }}
-        hitSlop={step === "base" ? BASE_REACH : undefined}
+        hitSlop={step === "small" ? SMALL_REACH : undefined}
         onPress={guarded}
         style={({ pressed }) => [
           styles.button,
-          step === "base" && styles.buttonBase,
+          step === "small" && styles.buttonSmall,
           !filled && styles.quiet,
           variant === "plain" && styles.plain,
           held
             ? filled
               ? styles.filledHeld
-              : variant === "plain"
-                ? null
-                : styles.quietHeld
+              : null
             : [
                 variant === "main" &&
                   (pressed ? styles.mainPressed : styles.main),
                 variant === "danger" &&
                   (pressed ? styles.dangerPressed : styles.danger),
-                variant === "quietOn" && {
-                  borderColor: accent.border,
-                  backgroundColor: accent.subtleBg,
-                },
+                variant === "quietOn" && { backgroundColor: accent.subtleBg },
                 variant === "quietOk" && styles.quietOk,
                 // Last, so a press answers on every quiet variant.
                 !filled && (pressed || menuOpen) && styles.quietPressed,
@@ -215,7 +212,7 @@ export function Button({
         {brand ? <BrandMark name={brand} tint={ink} /> : null}
         <Text
           style={[
-            step === "base" ? styles.labelBase : styles.label,
+            step === "small" ? styles.labelSmall : styles.label,
             { color: ink },
           ]}
           numberOfLines={1}
@@ -223,7 +220,13 @@ export function Button({
           {label}
         </Text>
         {count === undefined ? null : (
-          <Text style={[styles.labelBase, styles.count, { color: ink }]}>
+          <Text
+            style={[
+              step === "small" ? styles.labelSmall : styles.label,
+              styles.count,
+              { color: ink },
+            ]}
+          >
             {count}
           </Text>
         )}
@@ -269,13 +272,16 @@ type IconButtonProps = {
   onPress: (event: GestureResponderEvent) => void;
   /**
    * `glass` floats over content: a header's back, close and More, the tab
-   * bar's plus. `plain` sits on a pane or inside a bar. `inGlass` sits
+   * bar's plus. `filled` stands on its own on a pane or a sheet, in the one
+   * control fill (a link's Copy and Share, #8315). `plain` sits inside a row
+   * or a bar, with no fill until pressed. `inGlass` sits
    * inside a piece of glass that is already there (a floating header's
    * round glass, #7834): no glass of its own, so glass never sits on glass, and
-   * the full text colour a glass button has. `edged` has a round edge: the
-   * one thing a row does in place (a due reminder's tick, #8301).
+   * the full text colour a glass button has. The one thing a row does in
+   * place (a due reminder's tick, #8301) is `filled`: a control never wears
+   * an outline (#8315).
    */
-  surface?: "glass" | "plain" | "inGlass" | "edged";
+  surface?: "glass" | "filled" | "plain" | "inGlass";
   /** `on`: its thing is on, so it wears the chapter's colour. */
   tone?: "plain" | "on";
   /** Its menu or panel is open. */
@@ -291,11 +297,11 @@ type IconButtonProps = {
    */
   disabled?: boolean;
   /**
-   * `large` is the touch size, 44. `base` is 36, for a row's own control;
+   * `large` is the touch size, 44. `small` is 32, for a row's own control;
    * its touch area still reaches 44. `bar` is the tab bar's plus, the size
    * of the bar it sits beside.
    */
-  size?: Extract<ControlSize, "base" | "large"> | "bar";
+  size?: ControlSize | "bar";
 };
 
 /** A round button that is only a symbol everyone reads the same. */
@@ -319,8 +325,8 @@ export function IconButton({
   const shape =
     step === "bar"
       ? styles.iconBar
-      : step === "base"
-        ? styles.iconBase
+      : step === "small"
+        ? styles.iconSmall
         : styles.icon;
   const tint = disabled
     ? color.textOff
@@ -341,13 +347,14 @@ export function IconButton({
         disabled: disabled || undefined,
       }}
       disabled={disabled}
-      hitSlop={step === "base" ? BASE_ICON_REACH : undefined}
+      hitSlop={step === "small" ? SMALL_ICON_REACH : undefined}
       onPress={busy ? undefined : press}
       style={({ pressed }) => [
         shape,
         styles.iconCentre,
-        surface === "edged" && styles.iconEdged,
-        (pressed || held || busy) && styles.iconHeld,
+        surface === "filled" && styles.iconFilled,
+        (pressed || held || busy) &&
+          (surface === "filled" ? styles.iconFilledHeld : styles.iconHeld),
       ]}
     >
       <Symbol
@@ -372,24 +379,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[5],
     borderRadius: radius.button,
   },
-  buttonBase: { height: size.control, paddingHorizontal: space[3.5] },
+  buttonSmall: { height: size.controlSmall, paddingHorizontal: space[3] },
   main: { backgroundColor: color.mainButton },
   mainPressed: { backgroundColor: color.mainButtonPressed },
   danger: { backgroundColor: color.bad },
   dangerPressed: { backgroundColor: color.badPressed },
-  quiet: { borderWidth: 1, borderColor: color.controlEdge },
-  quietOk: { borderColor: color.okEdge, backgroundColor: color.okWash },
-  quietPressed: { backgroundColor: color.fillActive },
-  plain: { borderWidth: 0 },
+  // One fill and no outline for every control that isn't the main action
+  // (#8315), the fill a picker's pill, search and a field wear too.
+  quiet: { backgroundColor: color.fillControl },
+  // A quiet control that says something is done: the good wash, no outline.
+  quietOk: { backgroundColor: color.okWash },
+  quietPressed: { backgroundColor: color.fillControlPressed },
+  plain: { backgroundColor: color.clear },
   filledHeld: { backgroundColor: color.mainButtonOff },
-  quietHeld: { borderColor: color.lineStrong },
   label: { ...text("body", "bold") },
-  labelBase: { ...text("label", "bold") },
+  labelSmall: { ...text("label", "bold") },
   count: { fontVariant: ["tabular-nums"] },
   icon: { width: size.touch, height: size.touch, borderRadius: radius.button },
-  iconBase: {
-    width: size.control,
-    height: size.control,
+  iconSmall: {
+    width: size.controlSmall,
+    height: size.controlSmall,
     borderRadius: radius.button,
   },
   iconBar: {
@@ -397,11 +406,8 @@ const styles = StyleSheet.create({
     height: size.floatingBar,
     borderRadius: radius.full,
   },
-  iconEdged: {
-    borderWidth: 1,
-    borderColor: color.controlEdge,
-    borderRadius: radius.full,
-  },
   iconCentre: { alignItems: "center", justifyContent: "center" },
   iconHeld: { backgroundColor: color.fillActive },
+  iconFilled: { backgroundColor: color.fillControl },
+  iconFilledHeld: { backgroundColor: color.fillControlPressed },
 });

@@ -50,7 +50,8 @@ function tallest(layout: "row" | "tall") {
   });
   const field = tree!.root.findAll(
     (node) =>
-      typeof node.type === "string" && node.props.accessibilityLabel === "Add a note",
+      typeof node.type === "string" &&
+      node.props.accessibilityLabel === "Add a note",
   )[0]!;
   return flat(field.props.style).maxHeight;
 }

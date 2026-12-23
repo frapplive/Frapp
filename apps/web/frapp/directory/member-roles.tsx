@@ -72,9 +72,12 @@ export function RoleToggleList({
           {nothingMatchesLine(query)}
         </p>
       ) : (
+        // Eight rows are exactly the list's height, which would end a longer
+        // list on a whole row with nothing to say there is more. The gap
+        // leaves the last one cut.
         <ul
           aria-label={label}
-          className="fr:m-0 fr:flex fr:max-h-picker-list fr:list-none fr:flex-col fr:overflow-y-auto fr:p-0"
+          className="fr:m-0 fr:flex fr:max-h-picker-list fr:list-none fr:flex-col fr:gap-0.5 fr:overflow-y-auto fr:p-0"
         >
           {shown.map((row) => (
             <li

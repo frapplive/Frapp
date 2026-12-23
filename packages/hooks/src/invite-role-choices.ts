@@ -1,13 +1,17 @@
-import { useMemo, useState } from "react";
-import { EVERYONE_ROLE_NAME } from "@repo/validation";
+import { useMemo } from "react";
+import {
+  BASE_ROLE_SYSTEM_KEYS,
+  EVERYONE_ROLE_NAME,
+  isBaseRole,
+} from "@repo/validation";
 import { parseChapterRoles, toRoleOptions } from "./chapter-roles";
-import { useInvitableRoleIds, type ChapterLinkView } from "./use-invites";
+import { useInvitableRoleIds } from "./use-invites";
 import { useCurrentChapter } from "./use-chapters";
 import { useOrgConfig } from "./use-org-config";
 import { useRoles } from "./use-roles";
 
 /** What a role picker calls the Everyone role (#4191): joining with no role. */
-const NO_ROLE_LABEL = "No role";
+export const NO_ROLE_LABEL = "No role";
 
 /**
  * The Everyone role's seeded name before #4191 renamed it Everyone
@@ -43,10 +47,24 @@ export type InviteRoleChoice = {
  *   them) that would be Alumni, and hand new members its restrictions. Only
  *   with neither does it take the first. The config read is officer-only
  *   (`chapter-config:view`); without it the default is Everyone.
+ *
+ * The same choices split for a picker that gives several roles (#8315): the
+ * invite's own role is one base role or none, and any number of others ride
+ * beside it.
+ *
+ * - `everyone`: the Everyone choice (`No role`), or undefined when it isn't
+ *   offered.
+ * - `bases`: the base roles on offer, in base order (New Member, Actives,
+ *   Alumni), whatever the chapter renamed them.
+ * - `extras`: every other choice, neither a base role nor Everyone, by name:
+ *   what may ride beside the invite's own role (`extraRoles`).
  */
 export function useInviteRoleChoices(): {
   choices: InviteRoleChoice[];
   defaultRole: string | undefined;
+  everyone: InviteRoleChoice | undefined;
+  bases: InviteRoleChoice[];
+  extras: InviteRoleChoice[];
 } {
   const rolesQuery = useRoles();
   const invitableQuery = useInvitableRoleIds();
@@ -59,9 +77,9 @@ export function useInviteRoleChoices(): {
   const configuredId = configQuery.data?.default_invite_role_id;
 
   const value = useMemo(() => {
-    const everyoneId = parseChapterRoles(rolesQuery.data).find(
-      (role) => role.everyone,
-    )?.id;
+    const parsed = parseChapterRoles(rolesQuery.data);
+    const everyoneId = parsed.find((role) => role.everyone)?.id;
+    const roleById = new Map(parsed.map((role) => [role.id, role]));
     const allowed = invitableQuery.data ? new Set(invitableQuery.data) : null;
     const choices: InviteRoleChoice[] = toRoleOptions(rolesQuery.data, "keep", {
       dropLocked: true,
@@ -82,10 +100,50 @@ export function useInviteRoleChoices(): {
       choices.find((choice) => choice.id === everyoneId)?.name ??
       choices.find((choice) => choice.name === LEGACY_MEMBER_ROLE_NAME)?.name ??
       choices[0]?.name;
-    return { choices, defaultRole };
+    const everyone = choices.find((choice) => choice.id === everyoneId);
+    const baseRank = (choice: InviteRoleChoice) =>
+      (BASE_ROLE_SYSTEM_KEYS as readonly (string | null | undefined)[]).indexOf(
+        roleById.get(choice.id)?.system_key,
+      );
+    const bases = choices
+      .filter((choice) => isBaseRole(roleById.get(choice.id)))
+      .sort((first, second) => baseRank(first) - baseRank(second));
+    const extras = choices.filter(
+      (choice) =>
+        choice.id !== everyoneId && !isBaseRole(roleById.get(choice.id)),
+    );
+    return { choices, defaultRole, everyone, bases, extras };
   }, [rolesQuery.data, invitableQuery.data, configuredId]);
 
   return value;
+}
+
+/**
+ * The roles an invite or a link gives, by name, as a line names them
+ * (#8315): its own role, then its other roles. Everyone drops out when there
+ * are others, since every member holds it ("Treasurer", not "Everyone,
+ * Treasurer").
+ */
+export function grantedRoleNames(
+  role: string,
+  extraRoles: readonly string[],
+): string[] {
+  return role === EVERYONE_ROLE_NAME && extraRoles.length > 0
+    ? [...extraRoles]
+    : [role, ...extraRoles];
+}
+
+/**
+ * Whether two invites give the same roles (#8315), whichever of them each
+ * was made under: Everyone + Treasurer gives what Treasurer does.
+ */
+export function grantsSameRoles(
+  a: { role: string; extraRoles: readonly string[] },
+  b: { role: string; extraRoles: readonly string[] },
+): boolean {
+  const left = new Set(grantedRoleNames(a.role, a.extraRoles));
+  const right = new Set(grantedRoleNames(b.role, b.extraRoles));
+  return left.size === right.size && [...left].every((n) => right.has(n));
 }
 
 /**
@@ -102,42 +160,4 @@ export function inviteRoleLabel(
     choices.find((choice) => choice.name === roleName)?.label ??
     (roleName === EVERYONE_ROLE_NAME ? NO_ROLE_LABEL : roleName)
   );
-}
-
-/**
- * The chapter links section's state, on web and the phone alike (#5633): the
- * links to list (live and expired, at most one per role), the role the next
- * link joins at, and whether making it replaces that role's link.
- *
- * - `newRole` starts on the role a link made with no role would get, as the
- *   API reports it (`view.defaultRole`), since the chapter's configured
- *   default is an officer-only read the client may not have; until the view
- *   loads, or if its role isn't offered, on `roles.defaultRole`. A pick that
- *   has since left the list (a role deleted or ranked up) falls back the same.
- * - `canRemake` is false for a link whose role is no longer offered (deleted,
- *   or now above the caller): making a link for it would be refused, so its
- *   row offers only Turn off. A renamed role's link arrives under its current
- *   name (#7613), so it stays remakable.
- */
-export function useChapterLinkPicker(
-  view: ChapterLinkView | undefined,
-  roles: { choices: readonly InviteRoleChoice[]; defaultRole?: string },
-) {
-  const [picked, setPicked] = useState<string | null>(null);
-  const offered = (role: string | null | undefined): role is string =>
-    !!role && roles.choices.some((choice) => choice.name === role);
-  const links = view?.links ?? [];
-  const startOn = offered(view?.defaultRole)
-    ? view.defaultRole
-    : (roles.defaultRole ?? null);
-  const newRole = offered(picked) ? picked : startOn;
-  return {
-    links,
-    newRole,
-    pick: setPicked,
-    label: (role: string) => inviteRoleLabel(role, roles.choices),
-    // Making a link for a role that has one, live or expired, replaces it.
-    replaces: links.some((link) => link.role === newRole),
-    canRemake: (role: string) => offered(role),
-  };
 }

@@ -16,7 +16,7 @@ import type { RushPipelineCandidate } from "./use-rush-pipeline";
  * the board draws, so every number here is a count of cards the board shows:
  * the funnel is the board's columns, in the chapter's order.
  *
- * Vote counts and rating averages come only from a pipeline read made with
+ * Rating averages come only from a pipeline read made with
  * `rush:view_results`, which is the only read that carries them (#4084), so
  * `results` is null for everyone else.
  *
@@ -51,20 +51,18 @@ export interface RushFunnelRow {
 export interface RushDashboardResults {
   /** Open prospects with at least one rating, highest average first. */
   topRated: RushRankedProspect[];
-  /** Open prospects with at least one vote, most votes first. */
-  mostVotes: RushRankedProspect[];
 }
 
 export interface RushRankedProspect {
   id: string;
   display_name: string;
-  /** The average (1 to 5) or the vote count. */
+  /** The average, 1 to 5. */
   value: number;
-  /** How many rated; equal to `value` for votes. */
+  /** How many rated. */
   count: number;
 }
 
-/** How many prospects each ranked list shows. */
+/** How many prospects Top rated shows. */
 const RUSH_DASHBOARD_TOP = 5;
 
 export function rushDashboard(
@@ -94,9 +92,7 @@ export function rushDashboard(
 
   const hasResults =
     options.viewResults &&
-    candidates.some(
-      (c) => c.rating_average !== undefined || c.vote_count !== undefined,
-    );
+    candidates.some((c) => c.rating_average !== undefined);
 
   return {
     funnel,
@@ -112,42 +108,26 @@ export function rushDashboard(
         : open.filter((c) => c.owner_id === options.viewerId).length,
     bidsGiven: candidates.filter((c) => c.bid_extended_at !== null).length,
     joined: counts.joined,
-    results: hasResults
-      ? {
-          topRated: rank(
-            open,
-            (c) => c.rating_average ?? null,
-            (c) => c.rating_count ?? 0,
-          ),
-          mostVotes: rank(
-            open,
-            (c) => (c.vote_count ? c.vote_count : null),
-            (c) => c.vote_count ?? 0,
-          ),
-        }
-      : null,
+    results: hasResults ? { topRated: topRated(open) } : null,
   };
 }
 
-function rank(
+function topRated(
   candidates: readonly RushPipelineCandidate[],
-  valueOf: (c: RushPipelineCandidate) => number | null,
-  countOf: (c: RushPipelineCandidate) => number,
 ): RushRankedProspect[] {
   return candidates
-    .flatMap((c) => {
-      const value = valueOf(c);
-      return value === null
-        ? []
-        : [
+    .flatMap((c) =>
+      typeof c.rating_average === "number"
+        ? [
             {
               id: c.id,
               display_name: c.display_name,
-              value,
-              count: countOf(c),
+              value: c.rating_average,
+              count: c.rating_count ?? 0,
             },
-          ];
-    })
+          ]
+        : [],
+    )
     .sort(
       (a, b) =>
         b.value - a.value ||
@@ -161,7 +141,6 @@ function rank(
 export const RUSH_DASHBOARD_TITLES = {
   funnel: "By stage",
   topRated: "Top rated",
-  mostVotes: "Most votes",
 } as const;
 
 /** One tile on the new look's Summary (R14Summary). */

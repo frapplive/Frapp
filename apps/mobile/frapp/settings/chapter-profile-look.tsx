@@ -43,7 +43,7 @@ import { Symbol } from "../ui/symbol";
 import { errorToast, tellAs } from "../ui/toast";
 import { Choices, ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
 import { ConfirmDelete } from "./roles-parts";
-import { SavedField, savedOrSaid } from "./saved-field";
+import { SavedField } from "./saved-field";
 
 /**
  * Chapter profile's Look screens on the phone (3F4, #7446), mirroring
@@ -65,7 +65,6 @@ export function MarkScreen({ settings }: { settings: ChapterProfileSettings }) {
     patch: usePatchOrgConfig(),
     isOffline: useConnection().isOffline,
     lettersPending: usePendingConfigKeys().has("branding"),
-    savedOrSaid,
     say,
   });
   // The mark draws through `chapterMarkFor`, which keeps an organization's
@@ -171,14 +170,12 @@ function LogoRow({
       {settings.canEditProfile ? (
         <View style={styles.actions}>
           <Button
-            size="base"
             label={settings.logoUrl ? WORDS.replaceLogo : WORDS.uploadLogo}
             pending={busy}
             onPress={() => void upload()}
           />
           {settings.logoUrl && !busy ? (
             <IconButton
-              size="base"
               symbol="delete"
               label={WORDS.removeLogo}
               onPress={() => setRemoving(true)}
@@ -206,7 +203,6 @@ export function AccentScreen({
     settings,
     update: useUpdateChapter(),
     isOffline: useConnection().isOffline,
-    savedOrSaid,
     say,
   });
 
@@ -360,7 +356,6 @@ export function BackgroundScreen({
         {editable && stored === "photo" ? (
           <View style={styles.actions}>
             <Button
-              size="base"
               label={WORDS.replacePhoto}
               pending={picking !== null}
               onPress={() => void pick("photo")}

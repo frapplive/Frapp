@@ -47,6 +47,7 @@ import {
   type MentionRolePick,
   type RecordMentionPick,
 } from "@repo/validation";
+import { FrappIntelligenceMark } from "../ask/wordmark";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { S } from "../ui/symbol";
@@ -578,18 +579,19 @@ function MentionRowBody({
     );
   }
   if (row.kind === "ask") {
-    // Frapp's own mark in its gold, so the first row reads as Frapp at a
-    // glance, and what picking it does said before it is picked.
+    // Frapp Intelligence's mark, so the first row reads as it at a glance,
+    // spoken as the name the pick writes, and what picking it does said
+    // before it is picked.
     return (
       <>
+        <span className="fr:sr-only">{row.label}</span>
         <span
           aria-hidden="true"
           data-mention-ask
-          className="fr:grid fr:size-face-small fr:shrink-0 fr:place-items-center fr:rounded-full fr:bg-house-gold-wash fr:text-house-gold fr:[&>svg]:size-icon-small"
+          className="fr:min-w-0 fr:flex-1 fr:truncate"
         >
-          <S.ask />
+          <FrappIntelligenceMark size="label" />
         </span>
-        <span className="fr:min-w-0 fr:flex-1 fr:truncate">{row.label}</span>
         <Trailing words={ASK_COPY.mention_hint} />
       </>
     );

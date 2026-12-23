@@ -14,8 +14,9 @@ import { touchReach } from "./touch";
 /**
  * A whole number typed in place, at the end of its row (#7573), as web's
  * `NumberField` (`apps/web/frapp/ui/number-field.tsx`): a small
- * right-aligned box at a picker pill's height with its unit after it
- * ("days"), instead of a full-width field stacked under a label.
+ * right-aligned box at the phone's small control height (32, #8315) with
+ * its unit after it ("days"), instead of a full-width field stacked under
+ * a label. It always sits in a row, so it has no other size.
  *
  * It takes digits only, up to `max`'s length, on the number pad (`typed` is
  * for an amount that isn't whole). Leaving it
@@ -24,6 +25,9 @@ import { touchReach } from "./touch";
  * Inside a `Field` it takes the field's label and error; in a row, `label`
  * names it, with its unit.
  */
+/** Drawn 32; a touch answers across 44. */
+const BOX_REACH = touchReach(size.controlSmall);
+
 export function NumberField({
   value,
   onChange,
@@ -34,7 +38,6 @@ export function NumberField({
   placeholder,
   disabled = false,
   invalid = false,
-  size: step = "small",
   error = null,
   onCommit,
   onSubmit,
@@ -57,8 +60,6 @@ export function NumberField({
   placeholder?: string;
   disabled?: boolean;
   invalid?: boolean;
-  /** `small` (32) beside a row's title, `chip` (26) in a dense row. */
-  size?: "small" | "chip";
   /**
    * What is wrong, outside a `Field` (a row's own error line): the box's
    * name carries it while it stands, as a field's does, since iOS can't tie
@@ -77,7 +78,6 @@ export function NumberField({
     onBlur: () => onCommit?.(),
   });
   const longest = max === undefined ? undefined : String(max).length;
-  const height = step === "chip" ? size.chip : size.controlSmall;
   return (
     <View style={styles.line}>
       <TextInput
@@ -89,7 +89,7 @@ export function NumberField({
         value={value}
         placeholder={placeholder}
         editable={!disabled}
-        hitSlop={touchReach(height)}
+        hitSlop={BOX_REACH}
         {...entryPaint(control.accent)}
         onChangeText={(next) => {
           if (typed) {
@@ -105,7 +105,6 @@ export function NumberField({
         onSubmitEditing={() => (onSubmit ?? onCommit)?.()}
         style={[
           styles.box,
-          step === "chip" && styles.boxChip,
           control.edge,
           invalid && styles.invalid,
           disabled && styles.disabled,
@@ -132,15 +131,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[2.5],
     paddingVertical: 0,
     borderRadius: radius.field,
+    // The one control fill, no outline at rest (#8315).
     borderWidth: 1,
-    borderColor: color.fieldEdge,
-    backgroundColor: color.fillField,
+    borderColor: color.clear,
+    backgroundColor: color.fillControl,
     textAlign: "right",
     fontVariant: ["tabular-nums"],
     ...entryText("label"),
     color: color.text,
   },
-  boxChip: { height: size.chip, ...entryText("meta") },
   invalid: { borderColor: color.badEdge },
   disabled: { opacity: opacity.disabled },
   unit: { ...text("label"), color: color.textMuted },

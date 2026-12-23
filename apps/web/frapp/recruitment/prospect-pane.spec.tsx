@@ -111,6 +111,20 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
   }),
   useRushSettings: () => query({ new_member_role_id: "r-new" }),
 }));
+vi.mock("@repo/hooks/use-rush-bid-vote", () => ({
+  useRushBidVoteNames: () => ({
+    tabs: [
+      {
+        answer: "yes",
+        label: "Yes 1",
+        people: [{ user_id: "u2", display_name: "Cole Hartman" }],
+      },
+      { answer: "no", label: "No 0", people: [] },
+    ],
+    failed: false,
+    tryAgain: vi.fn(),
+  }),
+}));
 vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-invites")>()),
   useInvitableRoleIds: () => query(["r-new"]),
@@ -132,10 +146,6 @@ vi.mock("../directory/invite-dialog", () => ({
       </button>
     );
   },
-}));
-vi.mock("@repo/hooks/use-rush", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks/use-rush")>()),
-  useVoteRushCandidate: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@repo/hooks/use-interest-form", () => ({
   useCandidateForm: () => query(state.form),
@@ -285,6 +295,52 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("ProspectPane", () => {
+  it("says how the chapter voted, and opens who voted where they may be seen (#7674)", async () => {
+    const voted = (over: object) =>
+      prospect({
+        bid_votes: [
+          {
+            name_id: "n1",
+            result: "passed",
+            closed_at: daysAgo(1, 20).toISOString(),
+            viewer_sees_names: false,
+            names_seen_by: "nobody",
+            ...over,
+          },
+        ],
+      });
+    const line = /The chapter voted to give Owen a bid/;
+    const { unmount } = renderPane(ALL, voted({}));
+    // Its pictures: a lock on the count, people where it opens who voted.
+    const drawn = () => screen.getByText(line).querySelectorAll("svg").length;
+    expect(drawn()).toBe(0);
+    expect(screen.queryByRole("button", { name: line })).toBeNull();
+    unmount();
+
+    renderPane(
+      ALL,
+      voted({
+        yes_count: 39,
+        no_count: 4,
+        abstain_count: 0,
+        viewer_sees_names: true,
+      }),
+    );
+    const opens = screen.getByRole("button", { name: line });
+    expect(opens).toHaveTextContent("39 yes, 4 no");
+    expect(drawn()).toBe(2);
+    // The line holds a prospect's name, so its press is recorded without it.
+    expect(
+      [...opens.attributes].map(({ value }) => value).join(" "),
+    ).not.toContain("Owen");
+    await userEvent.click(opens);
+    expect(
+      within(screen.getByRole("dialog", { name: "Who voted" })).getByText(
+        "Cole Hartman",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("merges the thread by time, oldest first, under a divider per day", () => {
     state.contacts = [
       contact("c2", daysAgo(1, 15, 30), "in_person"),

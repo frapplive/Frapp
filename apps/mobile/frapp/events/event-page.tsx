@@ -104,7 +104,7 @@ type RecorderParts = {
  * there is no bar: people open it to read, and People still marks it
  * (#7976). While the meeting is on, a note-taker gets Start minutes
  * (`minutes-bar.tsx`, #7282) as the bar's white button, Take attendance
- * beside it, which asks Record, Own notes only or Upload a meeting
+ * beside it, which asks Record, Own notes only or Upload a
  * transcript (#8045). Record makes the bar the
  * recorder until the recording stops (`event-recorder.tsx`,
  * `minutes/recorder-bar.tsx`, #8045); the header keeps the event's name.
@@ -426,7 +426,6 @@ export function EventScreen({
                 {lone ? (
                   <IconButton
                     track="event-page: lone label"
-                    size="base"
                     symbol={lone.icon}
                     label={lone.label}
                     onPress={lone.onSelect}
@@ -434,7 +433,6 @@ export function EventScreen({
                 ) : null}
                 {editEvent ? (
                   <Button
-                    size="base"
                     label={EVENT_PAGE_WORDS.edit}
                     unmet={hold.hold}
                     onPress={editEvent}

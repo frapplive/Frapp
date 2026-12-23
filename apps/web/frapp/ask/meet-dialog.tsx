@@ -105,7 +105,7 @@ function MeetDialog({
               key={point.key}
               className="fr:flex fr:items-start fr:gap-2.5 fr:text-label fr:text-text"
             >
-              <S.ask
+              <S.check
                 aria-hidden="true"
                 className="fr:mt-0.5 fr:size-icon-small fr:shrink-0 fr:text-accent-text"
               />
@@ -127,7 +127,7 @@ function MeetDialog({
             {FRAPP_AI_COPY.privacyLink}
           </a>
         </p>
-        {/* Ask's own page keeps its chats (#7369), so it says so here. */}
+        {/* Every thread is kept (#7369, #8548), so it says so here. */}
         <p className="fr:m-0 fr:text-meta fr:text-text-muted">
           {FRAPP_AI_COPY.history}
         </p>

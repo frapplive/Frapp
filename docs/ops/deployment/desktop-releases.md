@@ -41,7 +41,10 @@ Desktop release (after each Deploy staging, or by hand on main)
 
 Deploy production
   desktop   ubuntu                 `production` environment: after the
-                                   deploy succeeds, publish the kept signed Frapp to beta and latest
+                                   deploy succeeds, publish the kept signed Frapp to beta
+
+Promote
+  desktop   ubuntu                 `production` environment: point Frapp's latest at what beta has
 
 gs://<the app's bucket>/desktop/          private bucket, the environment's project
   the app's installer, dmg, zip and AppImage
@@ -74,11 +77,11 @@ Since [#6409](https://github.com/frapplive/Frapp/issues/6409) (Paul, 2026-11-30:
 
 **Frapp Staging.** After every successful **Deploy staging**, **Desktop release** runs for the commit it shipped. `plan` reads, per OS, which wrapper staging's `latest` channel gives everyone (the `wrapper.json` kept beside the version it offers). Where that isn't this commit's wrapper, it builds, signs and publishes Frapp Staging to **beta and latest**, so every install takes it. A revert to an earlier wrapper therefore ships too, under a new and higher version, since installs never move to a lower one. Beside each of those it builds and signs **Frapp** at the same version, and it also signs Frapp for any OS with no kept signed build of this wrapper; it publishes nothing for Frapp. The signed Frapp files are an Actions artifact, `desktop-production-signed-<os>-<fingerprint>`, kept 90 days; only one uploaded by this repository's own run on `main` counts, and the newest wins.
 
-**Frapp.** **Deploy production**'s `desktop` job runs after the deploy job, and only if that succeeded. It compares the fingerprint of the shipped commit with the record kept beside the version production's `latest` channel offers (`feeds/<v>/wrapper.json`). If they differ it publishes the newest kept signed build of that fingerprint to beta and latest (`scripts/ci/desktop-production.mjs`). A rollback publishes nothing: when the shipped commit is older than the one `latest`'s version was built from, the job leaves that OS alone with a notice, because installs never move to an older version.
+**Frapp.** **Deploy production**'s `desktop` job runs after the deploy job, and only if that succeeded. It compares the fingerprint of the shipped commit with the record kept beside the version production's `beta` channel offers (`feeds/<v>/wrapper.json`). If they differ it publishes the newest kept signed build of that fingerprint to beta (`scripts/ci/desktop-production.mjs`). Everyone else gets it when **Promote** points `latest` at beta's version ([`release-rings.md` § Releasing](../../../spec/behavior/release-rings.md#releasing)). A rollback publishes nothing: when the shipped commit is older than the one `beta`'s version was built from, the job leaves that OS alone with a notice, because installs never move to an older version.
 
 **Retries.** One OS failing never holds back the other: `publish` puts out whichever signed, and the next run builds the one still missing, because staging's `latest` still offers another wrapper there. To retry a failed run without waiting for the next merge, use **Re-run failed jobs** or **Re-run all jobs**: a re-run keeps the commit, so it keeps the version. A version's files are written over freely until a channel names it, and never after; a retry of the same wrapper then uploads nothing and gives the channels it hadn't moved the version's kept feed, so their checksums always match the files in the bucket.
 
-**Pulled-back releases stay pulled back.** Pointing `latest` back at an older version ([below](#promoting-staging-and-pulling-a-release)) writes `hold.json` in that app's bucket, naming the wrapper it moved away from. Automatic runs (Frapp Staging's plan and Deploy production's `desktop` job) leave a held wrapper alone with a notice, so a web-only merge doesn't put it back. The hold lasts until the wrapper changes (the fix merges) or `latest` is pointed at that wrapper again by hand. Each app has its own hold: pulling a release back from Frapp Staging doesn't stop Deploy production publishing the same wrapper to Frapp, so ship production only after the fix.
+**Pulled-back releases stay pulled back.** Pointing a channel back at an older version ([below](#promoting-staging-and-pulling-a-release)) writes `hold.json` in that app's bucket, naming the wrapper it moved away from. Automatic runs (Frapp Staging's plan and Deploy production's `desktop` job) leave a held wrapper alone with a notice, so a web-only merge doesn't put it back. The hold lasts until the wrapper changes (the fix merges) or a channel is pointed at that wrapper again by hand. Each app has its own hold: pulling a release back from Frapp Staging doesn't stop Deploy production publishing the same wrapper to Frapp, so ship production only after the fix.
 
 **Failures email the owner.** The `alert` job (and Deploy production's `desktop-outcome`) raise an `incident` issue assigned to Paul through `scripts/ci/mobile-release-alert.mjs`, as a failed phone build does: one email per change in what fails, closed by the next automatic run whose jobs all succeed. A job that never got a machine counts as failed.
 
@@ -86,7 +89,7 @@ Since [#6409](https://github.com/frapplive/Frapp/issues/6409) (Paul, 2026-11-30:
 
 - **Late.** A Desktop release, or the staging deploy it follows, hasn't finished. The `desktop` job stays green with a warning naming that run, the OS keeps the version it has, and the next Deploy production publishes the build. Nothing to do, and no email. An alert already open stays open until the build is out. A production deploy soon after a merge can always get there first, because signing starts only after staging's deploy and GitHub is sometimes short of Macs.
 - **Lost.** Nothing running will sign it: the build expired after 90 days, or its signing failed or never got a machine. The job fails for that OS. The next merge that deploys to staging signs the missing build. To have it sooner after a failure, open the last Desktop release that failed and choose **Re-run failed jobs**. Either way the next Deploy production publishes it.
-- **It can't wait for the next Deploy production.** Run **Desktop release** by hand with `environment` `production` and `commit` set to the shipped commit, approve it, then `point` latest at the version it printed. Don't leave `commit` blank: that builds `main`'s tip, whose wrapper production may not have shipped.
+- **It can't wait for the next Deploy production.** Run **Desktop release** by hand with `environment` `production` and `commit` set to the shipped commit, approve it. That puts it on beta, for Promote to give to everyone. Don't leave `commit` blank: that builds `main`'s tip, whose wrapper production may not have shipped.
 
 ## One-time setup
 
@@ -156,7 +159,7 @@ Deploy production publishing a commit from before Linux shipped reports Linux as
 
 ## Promoting, staging and pulling a release
 
-All three are the same run: Actions, **Desktop release**, the app's `environment`, action `point` (then, for `production`, the approval).
+For Frapp, **Promote** gives beta's version to everyone along with the web app and phones. The rest, and all of Frapp Staging's, is one run: Actions, **Desktop release**, the app's `environment`, action `point` (then, for `production`, the approval).
 
 | Goal | channel | version | percent |
 | --- | --- | --- | --- |
@@ -164,7 +167,7 @@ All three are the same run: Actions, **Desktop release**, the app's `environment
 | Give it to a share of installs first | `latest` | the version | a percent, such as `20`; run again with a higher number, then blank |
 | Stop offering a bad release | the channel it is on | the version before it | blank |
 
-A release that was promoted is on both channels: pull it from `latest` and from `beta`, one run each. Pulling `latest` back puts the wrapper on hold ([Automatic releases](#automatic-releases)), and the next automatic run says so in its summary; merge the fix (or a revert) to move on. A run reads and checks every feed it is about before it writes any, so two OSes end up on different versions only when a run names one OS.
+A release that was promoted is on both channels: pull it from `latest` and from `beta`, one run each. Pulling either back puts the wrapper on hold ([Automatic releases](#automatic-releases)), and the next automatic run says so in its summary; merge the fix (or a revert) to move on. A run reads and checks every feed it is about before it writes any, so two OSes end up on different versions only when a run names one OS.
 
 ## What is verified and what is not
 

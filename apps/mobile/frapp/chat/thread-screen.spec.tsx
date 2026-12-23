@@ -158,7 +158,6 @@ vi.mock("@repo/hooks", async () => {
     // rows and closed forms make.
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
     useReportMessage: () => ({ mutate: vi.fn(), isPending: false }),
-    CHAT_REPORT_DETAILS_MAX_LENGTH: 500,
     useToggleMessageGifFavorite: () => ({ mutate: vi.fn() }),
     useMemberByUserId: () => ({ data: undefined }),
     useTimeOutMember: () => ({ isPending: false, mutateAsync: vi.fn() }),

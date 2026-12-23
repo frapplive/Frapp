@@ -114,7 +114,7 @@ function LinkTools({
         failed={WORDS.copyFailed}
       />
       <MoreMenu
-        size="base"
+        size="small"
         label={WORDS.moreFor(target.name)}
         entries={entries}
       />
@@ -250,7 +250,6 @@ function FormScreen() {
             <View style={styles.action}>
               <Button
                 variant="quiet"
-                size="base"
                 symbol="plus"
                 label={WORDS.form.addQuestion}
                 unmet={addQuestionUnmet(editor, isOffline)}
@@ -306,7 +305,6 @@ function FormScreen() {
         {manage ? (
           <Button
             variant="quietDanger"
-            size="base"
             label={WORDS.form.replace}
             unmet={isOffline ? OFFLINE_WORD : null}
             onPress={() => setReplacing(true)}
@@ -366,13 +364,11 @@ function FormScreen() {
           <>
             <Button
               variant="quiet"
-              size="base"
               label={CONTROL_WORDS.cancel}
               onPress={() => setReplacing(false)}
             />
             <Button
               variant="danger"
-              size="base"
               label={WORDS.form.replace}
               pending={editor.replacing}
               unmet={isOffline ? OFFLINE_WORD : null}
@@ -461,6 +457,7 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
               </LockedValue>
             ) : (
               <Picker<InterestFormQuestion["type"]>
+                size="small"
                 label={WORDS.kind}
                 value={draft.type}
                 options={INTEREST_QUESTION_KINDS}
@@ -518,7 +515,6 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
                   {locked || question.options.length <= 1 ? null : (
                     <IconButton
                       track="recruitment-form: remove option"
-                      size="base"
                       symbol="close"
                       label={WORDS.removeOption(at + 1)}
                       onPress={() => question.removeOption(option.id)}
@@ -529,7 +525,6 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
           {locked ? null : (
             <Button
               variant="quiet"
-              size="base"
               symbol="plus"
               label={WORDS.addOption}
               onPress={() => question.addOption()}
@@ -540,7 +535,6 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
       {editor.access.manage && question.onForm ? (
         <Button
           variant="quietDanger"
-          size="base"
           label={WORDS.deleteQuestion}
           unmet={isOffline ? OFFLINE_WORD : null}
           onPress={() => setDeleting(true)}
@@ -555,13 +549,11 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
           <>
             <Button
               variant="quiet"
-              size="base"
               label={CONTROL_WORDS.cancel}
               onPress={() => setDeleting(false)}
             />
             <Button
               variant="danger"
-              size="base"
               label={WORDS.deleteQuestion}
               pending={editor.pending}
               onPress={() =>

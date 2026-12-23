@@ -19,6 +19,7 @@ import {
   parseArgs,
   platformsFound,
   point,
+  promote,
   readObject,
   release,
   releasePlan,
@@ -451,12 +452,54 @@ test("pulling latest back holds the wrapper it moved away from, and pointing at 
   assert.ok(notes.some((line) => line.includes("on hold")));
   // The hold is written after the feeds, so a run that dies between them holds nothing it didn't pull.
   assert.equal(bucket.copies().at(-1), "gs://b/desktop/hold.json");
-  // Beta moving holds nothing.
+  // Pointing beta at a good version leaves the hold.
   await point({ bucket: "b", channel: "beta", version: "0.2.0", staging: null, gcloud: bucket.gcloud, log: () => {} });
   assert.equal(await heldWrapper(bucket.gcloud, "b"), BAD.fingerprint);
   // Pointing latest forward at the held wrapper again lifts it.
   await point({ bucket: "b", channel: "latest", version: "0.2.5", staging: null, gcloud: bucket.gcloud, log: () => {} });
   assert.equal(await heldWrapper(bucket.gcloud, "b"), null);
+});
+
+// Every deploy gives beta the newest wrapper, so a pull from beta has to stick too (#7341).
+test("pulling beta back holds the wrapper it moved away from", async () => {
+  const bucket = fakeBucket({
+    "desktop/beta-mac.yml": MAC_FEED.replaceAll("0.2.0", "0.2.5"),
+    "desktop/feeds/0.2.5/wrapper.json": JSON.stringify({ ...RECORD, fingerprint: "bad0bad0bad0bad0", version: "0.2.5" }),
+    "desktop/feeds/0.2.0/latest-mac.yml": MAC_FEED,
+    "desktop/feeds/0.2.0/wrapper.json": JSON.stringify(RECORD),
+  });
+  await point({ bucket: "b", channel: "beta", version: "0.2.0", staging: null, platforms: "mac", gcloud: bucket.gcloud, log: () => {} });
+  assert.equal(await heldWrapper(bucket.gcloud, "b"), "bad0bad0bad0bad0");
+});
+
+test("promote gives everyone the newer version beta offers, OS by OS", async () => {
+  const older = (feed) => feed.replaceAll("0.2.0", "0.1.0");
+  const objects = {
+    // Windows is behind beta, Mac already has it, Linux has never been given to everyone.
+    "desktop/beta.yml": WIN_FEED,
+    "desktop/latest.yml": older(WIN_FEED),
+    "desktop/beta-mac.yml": MAC_FEED,
+    "desktop/latest-mac.yml": MAC_FEED,
+    "desktop/beta-linux.yml": LINUX_FEED,
+    "desktop/feeds/0.2.0/latest.yml": WIN_FEED,
+    "desktop/feeds/0.2.0/latest-mac.yml": MAC_FEED,
+    "desktop/feeds/0.2.0/latest-linux.yml": LINUX_FEED,
+    "desktop/feeds/0.2.0/wrapper.json": JSON.stringify(RECORD),
+  };
+  const bucket = fakeBucket({ ...objects });
+  await promote({ bucket: "b", gcloud: bucket.gcloud, log: () => {} });
+  assert.deepEqual(bucket.copies(), ["gs://b/desktop/latest.yml", "gs://b/desktop/latest-linux.yml"]);
+  assert.equal(bucket.objects["desktop/latest.yml"], WIN_FEED);
+
+  // A wrapper pulled back by hand stays off, and its hold stays on.
+  const held = fakeBucket({ ...objects, "desktop/hold.json": JSON.stringify({ fingerprint: RECORD.fingerprint }) });
+  await promote({ bucket: "b", gcloud: held.gcloud, log: () => {} });
+  assert.deepEqual(held.copies(), []);
+
+  // One OS that can't move fails the run after the others have.
+  const broken = fakeBucket({ ...objects, "desktop/feeds/0.2.0/latest.yml": "version: 9.9.9\n" });
+  await assert.rejects(promote({ bucket: "b", gcloud: broken.gcloud, log: () => {} }), /Not promoted on windows/);
+  assert.deepEqual(broken.copies(), ["gs://b/desktop/latest-linux.yml"]);
 });
 
 test("what latest offers is read from the record kept with its version", async () => {

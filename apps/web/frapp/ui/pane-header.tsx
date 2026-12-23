@@ -88,8 +88,8 @@ import { S } from "./symbol";
  * title instead: a thread, and the conversation it is in (R6Thread).
  *
  * A view inside a page keeps the page's name before its own, as a two-step
- * path at the title's size: `path` draws "Frapp Intelligence › History",
- * whose first step is the way back (R11History; Paul, 2026-11-30).
+ * path at the title's size: `path` draws "Recruitment › Sign-up form", whose
+ * first step is the way back (R11History; Paul, 2026-11-30).
  */
 /** The header's padding until it is tight: `pl-pane-pad` and `pr-4`. */
 const WIDE_PADDING = size.panePad + space[4];
@@ -252,6 +252,7 @@ function useFold<T extends HTMLElement>() {
 
 export function PaneHeader({
   title,
+  titleMark,
   meta,
   metaLinks = [],
   lead,
@@ -272,6 +273,11 @@ export function PaneHeader({
 }: {
   /** The page's name: the header's `h1`, and what Close and More are named for. */
   title: string;
+  /**
+   * The title drawn as its own mark, in place of its words: Frapp
+   * Intelligence's (`ask/wordmark.tsx`). `title` still names Close and More.
+   */
+  titleMark?: ReactNode;
   /** A quiet line about the page beside its title: "47 members". */
   meta?: string;
   /**
@@ -336,6 +342,7 @@ export function PaneHeader({
 }) {
   const { ref, fold, narrow, width, side, foldsSlots } = useFold<HTMLElement>();
   const tight = fold === "tight";
+  const drawnTitle = titleMark ?? <EmojiText text={title} />;
   // What crowds the title, or its meta line's links, goes behind one "...".
   const {
     folded: trayFolded,
@@ -452,14 +459,7 @@ export function PaneHeader({
           <>
             {back ? (
               <>
-                <IconButton
-                  label={backLabel(back.to)}
-                  word={CONTROL_WORDS.back}
-                  onClick={back.onBack}
-                  className="fr:-ml-2.5"
-                >
-                  <S.back aria-hidden="true" />
-                </IconButton>
+                <PaneBack {...back} />
                 <h1 className="fr:sr-only">{title}</h1>
                 <button
                   ref={setTitle}
@@ -479,14 +479,7 @@ export function PaneHeader({
             ) : path && tight && !compact ? (
               // No room for two names at the title's size: the arrow goes back.
               <>
-                <IconButton
-                  label={backLabel(path.from)}
-                  word={CONTROL_WORDS.back}
-                  onClick={path.onBack}
-                  className="fr:-ml-2.5"
-                >
-                  <S.back aria-hidden="true" />
-                </IconButton>
+                <PaneBack to={path.from} onBack={path.onBack} />
                 <h1
                   ref={setTitle}
                   className={cn(
@@ -553,7 +546,7 @@ export function PaneHeader({
                 ) : null}
                 <div ref={setTitle} className={TITLE_FLOOR_CLASS}>
                   <h1 className="fr:m-0 fr:truncate fr:text-title">
-                    <EmojiText text={title} />
+                    {drawnTitle}
                   </h1>
                   {/* Tight, the line under the title is left out as the one
                       beside it is: the title keeps the room. */}
@@ -581,7 +574,7 @@ export function PaneHeader({
                     compact ? "fr:text-title" : "fr:text-display",
                   )}
                 >
-                  <EmojiText text={title} />
+                  {drawnTitle}
                 </h1>
                 {noMeta ? null : (
                   // With no room the quiet line is left out: squeezed it shows a
@@ -625,7 +618,7 @@ export function PaneHeader({
                   compact ? "fr:text-title" : "fr:text-display",
                 )}
               >
-                <EmojiText text={title} />
+                {drawnTitle}
               </h1>
             )}
             {trayFolded.has("views") ? null : (
@@ -691,6 +684,23 @@ export function PaneHeader({
 }
 
 /**
+ * A pane's back arrow, starting on its edge. A header draws it for `back`;
+ * a pane that keeps its own title beside it passes it as `lead`.
+ */
+export function PaneBack({ to, onBack }: { to: string; onBack: () => void }) {
+  return (
+    <IconButton
+      label={backLabel(to)}
+      word={CONTROL_WORDS.back}
+      onClick={onBack}
+      className="fr:-ml-2.5"
+    >
+      <S.back aria-hidden="true" />
+    </IconButton>
+  );
+}
+
+/**
  * The one create control: the white main button, worded "New
  * <thing>", the same on every page. A page whose main action isn't "New"
  * uses a main `Button` that names the thing. In a tight header it is its
@@ -724,11 +734,14 @@ export function NewButton({
  */
 export function FilterButton({
   count = 0,
+  size = "small",
   folded = false,
   children,
 }: {
   /** How many filters are on. */
   count?: number;
+  /** `base` beside a page's own search field, the field's height. */
+  size?: "small" | "base";
   /**
    * Drawn as its symbol outside a header too, as a narrow header draws it:
    * a page's own row at a phone's width (Directory, #8088).
@@ -754,7 +767,7 @@ export function FilterButton({
           </IconButton>
         ) : (
           <Button
-            size="small"
+            size={size}
             variant={on ? "quietOn" : "quiet"}
             aria-label={filterButtonLabel(count)}
           >

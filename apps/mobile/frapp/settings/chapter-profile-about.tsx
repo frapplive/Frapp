@@ -31,7 +31,7 @@ import { SectionHeader } from "../ui/section-header";
 import { tellAs } from "../ui/toast";
 import { SchoolAndCouncil } from "./chapter-profile-affiliations";
 import { Choices, ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
-import { SavedField, savedOrSaid } from "./saved-field";
+import { SavedField } from "./saved-field";
 import { GroupNote } from "../ui/row";
 
 /**
@@ -43,7 +43,7 @@ import { GroupNote } from "../ui/row";
 
 /** A config save on its own (`chapterConfigSave`). */
 function useConfigSave() {
-  return chapterConfigSave(usePatchOrgConfig(), savedOrSaid);
+  return chapterConfigSave(usePatchOrgConfig());
 }
 
 /** Web's `IdentityView`. */
@@ -147,13 +147,8 @@ export function TypeScreen({ settings }: { settings: ChapterProfileSettings }) {
           line={CHAPTER_TAB_COPY.typeConfirmBody(next)}
           actions={
             <>
+              <Button label={CONTROL_WORDS.cancel} onPress={typeSwitch.close} />
               <Button
-                size="base"
-                label={CONTROL_WORDS.cancel}
-                onPress={typeSwitch.close}
-              />
-              <Button
-                size="base"
                 variant="main"
                 label={CHAPTER_TAB_COPY.typeConfirmAction}
                 onPress={typeSwitch.confirm}

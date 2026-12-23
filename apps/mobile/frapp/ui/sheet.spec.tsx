@@ -21,12 +21,18 @@ vi.mock("@repo/observability/identified-posthog", async (original) => ({
 
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { CONTROL_WORDS, UNSAVED_CHANGES_WORDS } from "@repo/validation";
-import { size } from "@/frapp/theme";
+import { size, space } from "@/frapp/theme";
 import { Button } from "@/frapp/ui/button";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Group, Row } from "@/frapp/ui/row";
 import { LinkButton } from "@/frapp/ui/section-header";
-import { QuickActions, Sheet } from "@/frapp/ui/sheet";
+import {
+  QuickActions,
+  Sheet,
+  type SheetCommit,
+  SheetList,
+} from "@/frapp/ui/sheet";
+import { flatStyle } from "@/test/flat-style";
 
 /**
  * The phone's sheet (#6446): a short solid layer over the screen, drawn in
@@ -456,6 +462,113 @@ describe("Sheet's slots", () => {
   });
 });
 
+/**
+ * The list of a sheet whose body scrolls itself: a vote's names, and who gave
+ * an answer (#7674).
+ */
+describe("a sheet's own list", () => {
+  let tree: ReactTestRenderer | undefined;
+  const scrollTo = vi.fn();
+  beforeEach(() => scrollTo.mockClear());
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  const ROW = 44;
+  const draw = async (opensAt?: number, commit?: SheetCommit) => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <Sheet
+            open
+            onClose={vi.fn()}
+            title="Bid ready"
+            scrolls={false}
+            commit={commit}
+          >
+            <SheetList opensAt={opensAt}>
+              {Array.from({ length: 24 }, (_, index) => (
+                <Row key={index} title={`Sample ${index + 1}`} size="compact" />
+              ))}
+            </SheetList>
+          </Sheet>
+        </FrappUi>,
+        { createNodeMock: () => ({ scrollTo }) },
+      );
+    });
+  };
+  const list = () =>
+    tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "ScrollView" &&
+        node.props.testID === "sheet-list",
+    );
+  /** The phone lays the list out: ten rows in view of 24. */
+  const layOut = () => {
+    const at = list().findAll(
+      (node) =>
+        (node.type as unknown) === "View" &&
+        typeof node.props.onLayout === "function",
+    );
+    act(() => {
+      list().props.onLayout({ nativeEvent: { layout: { height: 10 * ROW } } });
+      for (const node of at) {
+        const index = Number(
+          node.findByType(Row).props.title.replace("Sample ", ""),
+        );
+        node.props.onLayout({
+          nativeEvent: { layout: { y: (index - 1) * ROW, height: ROW } },
+        });
+      }
+      list().props.onContentSizeChange(0, 24 * ROW);
+    });
+  };
+
+  it("opens with the row it is given in view, three rows down", async () => {
+    await draw(11);
+    layOut();
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({
+      y: 8 * ROW,
+      animated: false,
+    });
+    // Laid out again (the phone turned), it stays where the finger left it.
+    layOut();
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes no further than its last row", async () => {
+    await draw(23);
+    layOut();
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({
+      y: 14 * ROW,
+      animated: false,
+    });
+  });
+
+  it.each([
+    ["with nothing to open at", undefined],
+    ["when the row is near the top", 2],
+  ])("stays at its top %s", async (_when, opensAt) => {
+    await draw(opensAt);
+    layOut();
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it("scrolls on to the sheet's bottom edge, with the room under its last row", async () => {
+    const foot = () => [
+      flatStyle(list().props.style).marginBottom,
+      flatStyle(list().props.contentContainerStyle).paddingBottom,
+    ];
+    await draw();
+    expect(foot()).toEqual([-space[6], space[6]]);
+    act(() => tree!.unmount());
+    // A form's commit has that room already.
+    await draw(undefined, { label: "Save", onPress: vi.fn() });
+    expect(foot()).toEqual([-0, 0]);
+  });
+});
+
 describe("Sheet's in-modal close controls", () => {
   let tree: ReactTestRenderer | undefined;
   afterEach(() => {
@@ -598,7 +711,7 @@ describe("Sheet's in-modal close controls", () => {
         title="Meet Frapp Intelligence"
         cancel={false}
         commit={{ label: "Continue", onPress: vi.fn() }}
-        options={<Button size="base" label="Not now" onPress={vi.fn()} />}
+        options={<Button label="Not now" onPress={vi.fn()} />}
       >
         <Text>Body</Text>
       </Sheet>,

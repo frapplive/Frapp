@@ -12,6 +12,7 @@ import {
   searchSettings,
   settingEntryById,
   useChannelJump,
+  useAskThreads,
   useCurrentUser,
   useDebouncedValue,
   RESOURCES_WORDS,
@@ -37,7 +38,8 @@ import {
 } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { readRecentChannels } from "@/lib/chat/last-channel";
-import { useMayAsk, useKeptAskDraft } from "../ask/ask-access";
+import { useMayAsk } from "../ask/ask-access";
+import { WithMark } from "../ask/wordmark";
 import { openNewSetting } from "../settings/settings-list";
 import { color, size, space, text, timing } from "../theme";
 import { Chip } from "../ui/chip";
@@ -51,8 +53,8 @@ import { Symbol, type SymbolName } from "../ui/symbol";
 import { asRoute } from "@/lib/href";
 import {
   PLACE_PATHS,
-  SHELL_PATHS,
   TABS,
+  askThreadPath,
   channelPath,
   eventPath,
   isTabPath,
@@ -109,7 +111,7 @@ export function SearchScreen() {
   const [filter, setFilter] = useState<FindFilter>("All");
   const { chapter, permissions, access, council } = useShellAccess();
   const askAccess = useMayAsk();
-  const { keepDraft: keepAskDraft } = useKeptAskDraft();
+  const { startThread } = useAskThreads();
   const { chapterId } = useAuthSession();
   const userId = (useCurrentUser().data as { id?: string } | undefined)?.id;
 
@@ -254,9 +256,8 @@ export function SearchScreen() {
   // chapter has it on and the member may use it. A council has none yet.
   const mayAsk = askAccess === "yes";
   const askAbout = () => {
-    // The words go with the question, into Ask's field.
-    keepAskDraft(letters);
-    router.replace(SHELL_PATHS.ask);
+    // The words go into the new thread's field.
+    router.replace(askThreadPath(startThread({ words: letters })));
   };
   // The typed words have reached the search but the debounce hasn't let
   // them go yet: still on the way, never a miss.
@@ -438,8 +439,11 @@ export function SearchScreen() {
           <Group>
             <Row
               size="base"
-              lead={<Lead symbol="ask" />}
               title={askAboutLabel(letters)}
+              titleMark={
+                <WithMark words={askAboutLabel(letters)} size="title" />
+              }
+              track="Ask about a search"
               trailing={
                 <Symbol name="open" size="small" tint={color.textFaint} />
               }

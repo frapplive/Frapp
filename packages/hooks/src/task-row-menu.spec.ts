@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { taskScreenControls, toTaskRow } from "./task-page";
 import {
+  beforeTheLine,
   menuWithLines,
   taskQuickDues,
   taskQuickDueSave,
@@ -139,6 +140,17 @@ describe("taskRowMenuGroups (#8003)", () => {
       "b",
       "c",
     ]);
+  });
+
+  it("puts a row last before the first line, or last with none", () => {
+    expect(beforeTheLine(["a", "separator", "b"], "x")).toEqual([
+      "a",
+      "x",
+      "separator",
+      "b",
+    ]);
+    expect(beforeTheLine(["a"], "x")).toEqual(["a", "x"]);
+    expect(beforeTheLine(["a"], null)).toEqual(["a"]);
   });
 });
 

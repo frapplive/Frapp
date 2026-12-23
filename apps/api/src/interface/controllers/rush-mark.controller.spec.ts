@@ -2,7 +2,7 @@ import { type ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { RUSH_MEMBER_PERMISSIONS } from '@repo/validation';
 import { RushMarkController } from './rush-mark.controller';
-import { RetiredRushBidController } from './retired-rush-bid.controller';
+import { RetiredRushController } from './retired-rush.controller';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
 import { REQUIRED_MODULE_KEY } from '../decorators/module.decorator';
@@ -27,7 +27,7 @@ describe('RushMarkController permissions', () => {
     'undoJoined',
   ] as const;
 
-  it.each([RushMarkController, RetiredRushBidController])(
+  it.each([RushMarkController, RetiredRushController])(
     '%p is floored at members:view behind the rush module',
     (Controller) => {
       expect(Reflect.getMetadata(PERMISSIONS_KEY, Controller)).toEqual([
@@ -109,10 +109,10 @@ describe('RushMarkController permissions', () => {
   });
 });
 
-describe('RetiredRushBidController', () => {
+describe('RetiredRushController', () => {
   it('answers 410 on each route a shipped phone still calls', () => {
-    const controller = new RetiredRushBidController();
-    for (const route of ['accept', 'confirm', 'rescind'] as const) {
+    const controller = new RetiredRushController();
+    for (const route of ['vote', 'accept', 'confirm', 'rescind'] as const) {
       expect(() => controller[route]()).toThrow(GoneError);
     }
   });

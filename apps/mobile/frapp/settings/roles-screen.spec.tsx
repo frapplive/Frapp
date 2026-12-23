@@ -390,6 +390,22 @@ describe("the phone's Roles and permissions", () => {
       expect(switchOf("Create events for Chairs").props.disabled).toBe(true);
     });
 
+    it("renames the tier on Done", async () => {
+      await draw(<RolesPageScreen view="tier" item="t-chairs" />);
+      const name = () =>
+        tree!.root.find(
+          (node) =>
+            typeof node.props.onChangeText === "function" &&
+            node.props.accessibilityLabel === "Name",
+        );
+      await act(async () => name().props.onChangeText("Leads"));
+      await act(async () => name().props.onSubmitEditing());
+      expect(state.updateTier).toHaveBeenCalledWith({
+        id: "t-chairs",
+        body: { name: "Leads" },
+      });
+    });
+
     it("says a tier that was deleted", async () => {
       await draw(<RolesPageScreen view="tier" item="t-gone" />);
       expect(screenText(tree!)).toContain("This tier was deleted");

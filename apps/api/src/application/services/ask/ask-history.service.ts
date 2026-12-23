@@ -35,7 +35,11 @@ import {
   type AskHistoryVerdict,
 } from './ask-history-access.service';
 import { AskPhotosService } from './ask-photos.service';
-import { readsOfOldAnswer, type AskHistoryRead } from './ask-history-reads';
+import {
+  readOfAttached,
+  readsOfOldAnswer,
+  type AskHistoryRead,
+} from './ask-history-reads';
 import { NotFoundError, ServerError } from '#domain/errors/domain-error';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -105,7 +109,7 @@ export function turnSuggestionIds(outcome: AskHistoryOutcome): string[] {
 function notFound(): NotFoundError {
   return new NotFoundError({
     code: 'ai.ask.conversation.not_found',
-    message: 'That chat is no longer here.',
+    message: 'That thread is no longer here.',
   });
 }
 
@@ -158,9 +162,16 @@ function takenOut(record: AskHistoryTurnRecord): AskHistoryTurnRecord {
   };
 }
 
+/** A card's turn without the names of what was attached to its question. */
+function withoutChips(record: AskHistoryTurnRecord): AskHistoryTurnRecord {
+  const kept = { ...record };
+  delete kept.attached;
+  return kept;
+}
+
 /**
  * Ask History (#7363, #7364; Paul's picks on #4704, 2026-11-22;
- * `spec/behavior/ai.md` § One conversation and § Stored AI text).
+ * `spec/behavior/ai.md` § Threads and § Stored AI text).
  *
  * A member's chats with Frapp, kept so they can come back to them on any
  * device. Only that member reads them, through these routes: every read and
@@ -426,7 +437,9 @@ export class AskHistoryService implements OnModuleInit {
    * `AskHistoryAccessService`): one that read something they can no longer
    * open is taken out for good, as a consent take-out is. One whose check
    * could not be read is withheld from this response only, and saved as it
-   * was, so a broken check neither serves the words nor erases them.
+   * was, so a broken check neither serves the words nor erases them. A turn
+   * that ended in a card has no answer to take out, so only the names of the
+   * records attached to it are checked, and go the same way (#8548).
    * `enabledModules` is the chapter's, as `ChapterGuard` read them.
    */
   async read(
@@ -452,30 +465,49 @@ export class AskHistoryService implements OnModuleInit {
       const record = this.openTurn(row);
       return record === null ? [] : [{ row, record }];
     });
-    const checked = opened.flatMap(({ row, record }) =>
-      !record.removed && record.answer !== null
-        ? [{ row, record, answer: record.answer }]
-        : [],
-    );
+    const checked = opened.flatMap(({ row, record }) => {
+      if (record.removed) return [];
+      const { answer } = record;
+      if (answer === null) {
+        return record.attached?.length
+          ? [
+              {
+                row,
+                out: withoutChips(record),
+                asks: {
+                  reads: record.attached.map(readOfAttached),
+                  authorIds: [],
+                },
+              },
+            ]
+          : [];
+      }
+      return [
+        {
+          row,
+          out: takenOut(record),
+          asks: {
+            reads:
+              record.reads ??
+              readsOfOldAnswer(
+                answer,
+                answer.read_chat === true || row.chat_author_ids.length > 0,
+              ),
+            authorIds: row.chat_author_ids,
+          },
+        },
+      ];
+    });
     const verdicts = await this.verdicts(
       owner,
       enabledModules,
-      checked.map(({ row, record, answer }) => ({
-        reads:
-          record.reads ??
-          readsOfOldAnswer(
-            answer,
-            answer.read_chat === true || row.chat_author_ids.length > 0,
-          ),
-        authorIds: row.chat_author_ids,
-      })),
+      checked.map(({ asks }) => asks),
     );
     const shown = new Map<string, AskHistoryTurnRecord>();
     await Promise.all([
-      ...checked.map(async ({ row, record }, index) => {
+      ...checked.map(async ({ row, out }, index) => {
         const verdict = verdicts[index];
         if (verdict === 'keep') return;
-        const out = takenOut(record);
         shown.set(row.id, out);
         if (verdict === 'remove') await this.saveTakenOut(row, out);
       }),
@@ -547,7 +579,10 @@ export class AskHistoryService implements OnModuleInit {
     }
   }
 
-  /** Renames one of the member's chats. */
+  /**
+   * Renames one of the member's chats. Its place in their list, by when it
+   * was last asked in (`updated_at`), stays.
+   */
   async rename(
     id: string,
     owner: AskConversationOwner,
@@ -567,14 +602,13 @@ export class AskHistoryService implements OnModuleInit {
       id,
       owner,
       sealAiText(ring, name, askHistoryTitleContext(owner.userId)),
-      now,
     );
     if (!renamed) throw notFound();
     return {
       id: row.id,
       title: name,
       created_at: row.created_at,
-      updated_at: now.toISOString(),
+      updated_at: row.updated_at,
       last_opened_at: row.last_opened_at,
     };
   }

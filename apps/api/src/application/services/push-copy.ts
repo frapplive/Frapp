@@ -1,4 +1,4 @@
-import { formatPoints } from '@repo/formatting';
+import { addIsoDays, formatPoints } from '@repo/formatting';
 import {
   EVENT_ALL_DAY_LABEL,
   EVENT_TIME_TBD_LABEL,
@@ -9,6 +9,7 @@ import {
   taskNeedsSignOff,
   type EventTimingFields,
 } from '@repo/validation';
+import { localDateIn } from '#domain/utils/zoned-time';
 
 /**
  * How a push names a time: what a member glancing at a lock screen needs, in
@@ -265,6 +266,30 @@ export function formatTaskDue(
   const now = zonedParts(options.now ?? new Date(), options.timeZone);
   const zone = options.labelZone ? ` ${zoneLabel(at, options.timeZone)}` : '';
   return `${dayLabel(parts, now)}, ${clock(parts)} ${parts.period}${zone}`;
+}
+
+/**
+ * When something closes, after the word "Closes": "today at 8:00 PM",
+ * "tomorrow at 8:00 PM", else "Saturday, November 14 at 8:00 PM". Minutes
+ * always show, as they do on the screen it names.
+ */
+export function formatClosesAt(
+  at: Date,
+  options: { timeZone: string; labelZone?: boolean; now?: Date },
+): string {
+  const { timeZone, now = new Date() } = options;
+  const parts = zonedParts(at, timeZone);
+  const today = localDateIn(now, timeZone);
+  const day = localDateIn(at, timeZone);
+  const dayWords =
+    day === today
+      ? 'today'
+      : day === addIsoDays(today, 1)
+        ? 'tomorrow'
+        : dayLabel(parts, zonedParts(now, timeZone));
+  const minute = String(parts.minute).padStart(2, '0');
+  const zone = options.labelZone ? ` ${zoneLabel(at, timeZone)}` : '';
+  return `${dayWords} at ${parts.hour}:${minute} ${parts.period}${zone}`;
 }
 
 /** Joins the non-empty facts of a push body with {@link PUSH_SEPARATOR}. */

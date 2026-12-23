@@ -51,6 +51,7 @@ export function WriteBox({
   mic,
   send,
   dictating = null,
+  asFrapp = false,
   autoFocus = false,
   onBlur,
   onSelectionChange,
@@ -75,6 +76,8 @@ export function WriteBox({
   send: ReactNode;
   /** While dictation listens or tidies: what was heard, and the controls under it. */
   dictating?: { heard: ReactNode; tools: ReactNode } | null;
+  /** Frapp's own voice (its team's answer): the edge is its gold. */
+  asFrapp?: boolean;
   /** Opened to be typed in at once: the keyboard comes up with it. */
   autoFocus?: boolean;
   /** The typing stopped: the keyboard went, or something else was pressed. */
@@ -161,16 +164,23 @@ export function WriteBox({
       <View style={styles.rowLine}>{row}</View>
     </View>
   ) : (
-    <View style={[styles.box, styles.boxRow, rowStart]}>{row}</View>
+    <View
+      style={[styles.box, styles.boxRow, rowStart, asFrapp && styles.boxFrapp]}
+    >
+      {row}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // The text fields' one fill with no outline (#8315); the edge is kept,
+  // clear, so the box's size holds.
   box: {
     borderWidth: 1,
-    borderColor: color.fieldEdge,
-    backgroundColor: color.fillField,
+    borderColor: color.clear,
+    backgroundColor: color.fillControl,
   },
+  boxFrapp: { borderColor: color.houseGoldLine },
   boxTall: {
     gap: space[1],
     borderRadius: radius.group,

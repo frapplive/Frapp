@@ -4,7 +4,12 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { CONTROL_WORDS, nothingMatchesLine } from "@repo/validation";
 import { Field } from "./field";
-import { Picker, PICKER_SEARCH_PAST, type PickerOption } from "./picker";
+import {
+  MultiPicker,
+  Picker,
+  PICKER_SEARCH_PAST,
+  type PickerOption,
+} from "./picker";
 
 const SORTS: PickerOption<"name" | "class" | "role">[] = [
   { value: "name", label: "Name" },
@@ -52,7 +57,7 @@ describe("Picker", () => {
     ).toBeInTheDocument();
   });
 
-  it("edges its pill with field-edge, picked or empty (#6684)", () => {
+  it("draws a picked pill as the quiet button, and an empty one dashed (#8315)", () => {
     render(
       <>
         <Sort />
@@ -60,10 +65,11 @@ describe("Picker", () => {
       </>,
     );
     expect(screen.getByRole("button", { name: /Sorted by/ })).toHaveClass(
-      "fr:border-field-edge",
+      "fr:border-transparent",
+      "fr:bg-fill-control",
     );
     expect(screen.getByRole("button", { name: /Role/ })).toHaveClass(
-      "fr:border-field-edge",
+      "fr:border-control-edge",
       "fr:border-dashed",
     );
   });
@@ -135,12 +141,12 @@ describe("Picker", () => {
     );
     const pill = screen.getByRole("button", { name: "Role, Add a role" });
     expect(pill).toHaveAttribute("data-empty");
-    // The same pill as a filled one, dashed, with its chevron: the boards'
-    // `.chip.pk.mty`, and the phone's (#6681).
+    // The same pill as a filled one, dashed and with no fill, with its
+    // chevron: the boards' `.chip.pk.mty`, and the phone's (#6681, #8315).
     expect(pill).toHaveClass(
       "fr:border-dashed",
-      "fr:border-field-edge",
-      "fr:bg-fill-field",
+      "fr:border-control-edge",
+      "fr:bg-transparent",
       "fr:text-text-muted",
     );
     expect(pill.querySelector("svg")).not.toBeNull();
@@ -241,5 +247,69 @@ describe("Picker", () => {
     );
     await user.click(screen.getByRole("button", { name: /Sorted by/ }));
     expect(screen.queryByRole("option")).not.toBeInTheDocument();
+  });
+});
+
+/** Several from one list, each press its own commit (#7674). */
+describe("MultiPicker", () => {
+  function Voters() {
+    const [ids, setIds] = useState(["active"]);
+    const only = ids.length === 1;
+    return (
+      <MultiPicker
+        label="Who votes"
+        shown={only ? "Active" : `${ids.length} roles`}
+        picked={(id) => ids.includes(id)}
+        onToggle={(id) =>
+          setIds((now) =>
+            now.includes(id) ? now.filter((at) => at !== id) : [...now, id],
+          )
+        }
+        options={[
+          {
+            value: "active",
+            label: "Active",
+            count: 47,
+            spoken: "Active, 47 people",
+            held: only ? "One role has to vote" : undefined,
+          },
+          {
+            value: "senior",
+            label: "Senior",
+            count: 9,
+            spoken: "Senior, 9 people",
+          },
+        ]}
+      />
+    );
+  }
+
+  it("stays open while several are ticked, and its pill says them", async () => {
+    const user = userEvent.setup();
+    render(<Voters />);
+    await user.click(screen.getByRole("button", { name: "Who votes, Active" }));
+    await user.click(screen.getByRole("option", { name: "Senior, 9 people" }));
+    expect(
+      screen
+        .getAllByRole("option")
+        .map((option) => option.getAttribute("aria-checked")),
+    ).toEqual(["true", "true"]);
+    await user.keyboard("{Escape}");
+    expect(
+      screen.getByRole("button", { name: "Who votes, 2 roles" }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps an option that is held, and says why once it is pressed", async () => {
+    const user = userEvent.setup();
+    render(<Voters />);
+    await user.click(screen.getByRole("button", { name: "Who votes, Active" }));
+    const active = screen.getByRole("option", {
+      name: "Active, 47 people. One role has to vote",
+    });
+    expect(screen.queryByText("One role has to vote")).toBeNull();
+    await user.click(active);
+    expect(active).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByText("One role has to vote")).toBeInTheDocument();
   });
 });

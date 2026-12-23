@@ -109,12 +109,56 @@ describe('SupabaseAskHistoryRepository — tenant scope', () => {
     expect(listed.map((row) => row.id)).toEqual(['chat-a']);
   });
 
+  it('listConversations lists every chat past the server’s row cap, the last opened first (#8548)', async () => {
+    const at = (minute: number) =>
+      new Date(Date.parse(OPENED) + minute * 60_000).toISOString();
+    const chat = (i: number) => ({
+      member_id: 'member',
+      user_id: USER_SHARED,
+      sealed_title: 'v1.k.n.t.c',
+      created_at: OPENED,
+      // The newest question sits in the chat opened longest ago.
+      updated_at: at(-i),
+      last_opened_at: at(i),
+    });
+    const five = [0, 1, 2, 3, 4];
+    const capped = createTenantHarness({
+      tables: {
+        ...seed(),
+        ai_ask_conversations: [
+          ...five.map((i) => inA({ id: `chat-${i}`, ...chat(i) })),
+          ...five.map((i) => inB({ id: `other-${i}`, ...chat(i) })),
+        ],
+      },
+      maxRows: 2,
+    });
+    const listed = await new SupabaseAskHistoryRepository(
+      capped.client,
+    ).listConversations(OWNER_A, before);
+    expect(listed.map((row) => row.id)).toEqual([
+      'chat-4',
+      'chat-3',
+      'chat-2',
+      'chat-1',
+      'chat-0',
+    ]);
+  });
+
   it('rename renames only the chapter’s chat', async () => {
     await harness.expectTenantScoped(CHAPTER_A, () =>
-      repo.rename('chat-a', OWNER_A, 'v1.k.n.t.renamed', new Date(OPENED)),
+      repo.rename('chat-a', OWNER_A, 'v1.k.n.t.renamed'),
+    );
+    // Its place in the member's list is by `updated_at`, which stays.
+    expect(
+      harness.rows('ai_ask_conversations').find((row) => row.id === 'chat-a'),
+    ).toEqual(
+      expect.objectContaining({
+        sealed_title: 'v1.k.n.t.renamed',
+        updated_at: OPENED,
+      }),
     );
     await expect(
-      repo.rename('chat-b', OWNER_A, 'v1.k.n.t.renamed', new Date(OPENED)),
+      repo.rename('chat-b', OWNER_A, 'v1.k.n.t.renamed'),
     ).resolves.toBe(false);
   });
 

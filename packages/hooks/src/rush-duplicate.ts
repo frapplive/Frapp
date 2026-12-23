@@ -96,7 +96,7 @@ const NONE: RushCompareCell = { text: null, kept: true };
  * New counts as none), and the later of the two last contacts. A bid on the
  * sign-up goes with it, and a member who rated both keeps the hand-added
  * one's rating; only the viewer's own is known here. The form's answers and
- * both sides' notes, tags and votes all stay; what the prospect wrote on the
+ * both sides' notes and tags all stay; what the prospect wrote on the
  * form is read with the notes about them. A row neither has is left out.
  */
 export function rushCompareRows({

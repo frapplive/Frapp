@@ -380,7 +380,6 @@ function ReportItem({
                 <Button
                   track="chapter-chat-screen: label"
                   key={action}
-                  size="base"
                   variant={action === "remove" ? "quietDanger" : undefined}
                   label={label}
                   accessibilityLabel={accessibilityLabel}
@@ -597,7 +596,7 @@ function ReportAttachments({
         trailing={
           <Button
             track="chapter-chat-screen: retry"
-            size="base"
+            size="small"
             label={words.retry}
             onPress={() => void query.refetch()}
           />
@@ -633,7 +632,6 @@ function ReportAttachments({
         <View style={styles.actions}>
           <Button
             track="chapter-chat-screen: show"
-            size="base"
             label={words.show}
             accessibilityLabel={chatReportActionLabel.showAttachments(
               subject,

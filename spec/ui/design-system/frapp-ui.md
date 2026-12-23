@@ -49,36 +49,63 @@ The new tree may not import a legacy component ([`../cutover.md` § The fence](.
 Paul, 2026-12-03, from the phone gallery: buttons, labels and what is typed in fields sat at different left edges and heights, and "the phone should always feel aligned correctly" ([#6706](https://github.com/frapplive/Frapp/issues/6706)).
 The components hold the four rules below, by token, so a screen that is composed from them is aligned without setting anything itself.
 Where a board draws a heading a few points inside its group, this ruling postdates the board and wins.
+Paul, 2026-12-19, from the phone's Directory: an Invite of 36 beside a 44 glass button and a Sort pill of 32 beside a Filter of 36 made "4 types of buttons or dropdown shapes. None of which match", the same everywhere in Frapp ([#8315](https://github.com/frapplive/Frapp/issues/8315)).
+So the phone has two heights, controls side by side share one, and every control takes one of [§ Three looks](#three-looks); this also postdates the boards and wins.
 
 - **One left edge.**
   On the phone it is `screenInset`: the gutter, the `Header`'s title or its back button, a `SectionHeader`, a `Field`'s label and error, a hint line, and the border of every group, field, button, switch and bar.
   A sheet's edge is the same inset from the sheet's side, and its title, its search line and its rows start there.
   On web a pane's edge is `panePad`, and a `SectionHeader` starts on it with no inset of its own.
-  A side pane's edge is its own `sidePanePad` (16), because at 364 wide its rows need the room; it fills and takes `panePad` again when a narrow window gives it the whole width. A `PaneHeader`, compact or not, starts its title on its pane's edge, and `PaneBody` and every body a pane draws itself start there too (`paneEdgeClass`, `usePaneEdge`, and `usePaneBleed` for a picture that bleeds to the sides, in `ui/pane.tsx`). The one exception is a header folded tight (#7670), whose title starts 16 in to keep its letters ([#6769](https://github.com/frapplive/Frapp/issues/6769), 2026-12-16).
+  A side pane's edge is its own `sidePanePad` (16), because at 364 wide its rows need the room; it fills and takes `panePad` again when a narrow window gives it the whole width. A `PaneHeader`, compact or not, starts its title on its pane's edge, and `PaneBody` and every body a pane draws itself start there too (`paneEdgeClass`, `usePaneEdge`, and `usePaneBleed` for a picture that bleeds to the sides, in `ui/pane.tsx`). A `PaneBody` too narrow for its pane's own edge takes `tight`, the side pane's 16 (a bid vote's names in a narrow window). The one exception is a header folded tight (#7670), whose title starts 16 in to keep its letters ([#6769](https://github.com/frapplive/Frapp/issues/6769), 2026-12-16).
   A dialog's edge is its own padding.
 - **One inset inside a box.**
-  `controlInset` is where the text, or the symbol before it, starts in a `TextField`, a `TextArea`, a `SearchField`, a `Picker`'s pill and a `Row` (and the empty line, the error card and the skeleton that stand in for rows), at every size, on both apps.
-  A chip, and a picker's chip-sized pill, keep the chip's own inset.
+  `controlInset` is where the text, or the symbol before it, starts in a `TextField`, a `TextArea`, a `SearchField` and a `Row` (and the empty line, the error card and the skeleton that stand in for rows), at every size, on both apps.
+  A `Picker`'s pill is a button with a chevron (#8315), so its words start where a `Button`'s do: `space[5]` on the phone, and on web the button's own inset at `base`; web's `small` pill keeps `controlInset`.
+  A chip, and web's chip-sized pill, keep the chip's own inset.
 - **One height per size.**
-  A control in a form, a header, a bar or a row is one of `controlSmall` 32, `control` 36 and `controlLarge` 44 tall, or `chip` 26.
-  The composer (48) and the tab bar's plus (the bar's own 62) are sized by what they sit in, not by this scale.
+  On the phone a control is one of two heights (#8315).
+  `controlLarge` 44 (`large`, every control's default, and the touch size) is for any control that stands on its own: a header's button, search, a list's picker, Filter, a sheet's buttons, a field, the commit.
+  `controlSmall` 32 (`small`) is only for a control inside a row or in a line of chips: a row's Resend, an attendance answer, a filter chip.
+  A chip that toggles, and a picked chip, is a control and is 32; a chip that only states something stays `chip` 26.
+  The phone's 36 and 26 control sizes are gone, since four heights let any row of three components draw three.
+  Web keeps its desktop scale: a control is one of `controlSmall` 32, `control` 36 and `controlLarge` 44 tall, or `chip` 26.
+  The composer (48) and the tab bar's plus (the bar's own 62) are sized by what they sit in, not by either scale.
   A `ViewSwitch`, a `Choice` and `Tabs` take the outer height of the `Button` of the same size on the same app: the track is the control, and its segments fill it.
-  A field and a search box are 44, or 36 in a dialog; a picker's pill is 32, or 26 in a dense row.
+  On web a field and a search box are 44, or 36 in a dialog or beside a list's buttons, and a field in a create form's row is 32, the height of the pills in the rows around it; a picker's pill is 32, 36 beside a `base` button or field, or 26 in a dense row.
+  **Controls side by side are one height.**
+  `frapp/controls-share-a-size` (`packages/eslint-config/ui-rules.js`, tested in `scripts/ui-rules.test.mjs`) fails two sized controls under one parent at two sizes, reading a control with no `size` at its default.
+  On the phone it reads any parent; on web only an element whose class lays a flex row, and never the gallery, which lays the sizes side by side on purpose.
+  A `size` written as an expression is left to review.
   On the phone a shared component (`apps/mobile/frapp/ui/`) drawn under 44 still answers a touch across `touch` 44: it takes its reach from `touchReach` (`touch.ts` there), not a hand-written `hitSlop`, and `touch.spec.tsx` fails any control in the gallery that answers a touch across less than 44 up and down, or side to side where it is a narrow one. On web a control drawn under 44 takes `REACH_CLASS` (`apps/web/frapp/ui/focus.ts`, beside `FOCUS_CLASS`): under a coarse pointer an invisible `::before` box centred on it answers across `touch` 44, so nothing moves or looks different (GitHub Primer's coarse-pointer target; Apple's 44 and Material's 48 minimums). `Button`, `IconButton`, `Segments`, the picker's pill, a chip (its toggle and a picked chip's X, which also answers across `controlSmall` 32 for a mouse), `Switch`, `Checkbox` and a field's own buttons take it. A row of small controls opens its gaps under a coarse pointer so no reach covers its neighbour: a wrapping row of chips takes `pointer-coarse:gap-x-2` and `pointer-coarse:gap-y-4.5` (the New message "To" line, active filters, invites, a form's Who, the weekday picker), and the quick reactions open to `gap-3`. A control whose words truncate keeps the clip off itself, on a span inside it or beside it, because `overflow: hidden` would cut its reach. `reach.spec.ts` fails any control in `apps/web/frapp/ui/` with neither the reach nor a 44 size, unless its list names it with a reason (a row's full-width target, the month grid's 36 days) (#6940; first on the chip's X, #6674).
   One word names each height: every sized control on both apps takes its `size` from one vocabulary (`ControlSize` in each app's `frapp/ui/control-size.ts`), so the same word is the same height in every component ([#6825](https://github.com/frapplive/Frapp/issues/6825), 2026-12-06).
-  Each component takes only the words it draws, and its default (in bold) is the height it drew before the words were one:
+  Each component takes only the words it draws, and its default is in bold.
+  On the phone the vocabulary is `small` and `large` alone (#8315), every component takes both, and every default is `large`:
 
-  | Word    | Token          | Height | Web                                                                                                                     | Phone                                                                                                                          |
-  | ------- | -------------- | ------ | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-  | `chip`  | `chip`         | 26     | `Picker`, `DateField`, `TimeField`                                                                                      | `Picker`, `DateField`, `TimeField`                                                                                             |
-  | `small` | `controlSmall` | 32     | `Button`, `IconButton`, `MoreMenu`, `ViewSwitch`, **`Choice`**; **`Picker`**, **`DateField`**, **`TimeField`**          | **`Picker`**, **`DateField`**, **`TimeField`**                                                                                 |
-  | `base`  | `control`      | 36     | **`Button`**, **`IconButton`**, **`MoreMenu`**, **`ViewSwitch`**, `Choice`, `Tabs` (always); `TextField`, `SearchField` | `Button`, `IconButton`, `MoreMenu`, **`Choice`**; `TextField`, `SearchField`                                                   |
-  | `large` | `controlLarge` | 44     | **`TextField`**, **`SearchField`**                                                                                      | **`Button`**, **`IconButton`**, **`MoreMenu`**, `Choice`, `ViewSwitch` and `Tabs` (always); **`TextField`**, **`SearchField`** |
+  | Word    | Token          | Height | Web                                                                                                                                                         | Phone                                                                                                                                                                              |
+  | ------- | -------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `chip`  | `chip`         | 26     | `Picker`, `DateField`, `TimeField`                                                                                                                          | none                                                                                                                                                                               |
+  | `small` | `controlSmall` | 32     | `Button`, `IconButton`, `MoreMenu`, `ViewSwitch`, **`Choice`**; **`Picker`**, **`DateField`**, **`TimeField`**; `TextField`                                 | `Button`, `IconButton`, `MoreMenu`, `Choice`, `Picker`, `DateField`, `TimeField`, `TextField`, `SearchField`                                                                       |
+  | `base`  | `control`      | 36     | **`Button`**, **`IconButton`**, **`MoreMenu`**, **`ViewSwitch`**, `Choice`, `Tabs` (always); `Picker`, `DateField`, `TimeField`; `TextField`, `SearchField` | none                                                                                                                                                                               |
+  | `large` | `controlLarge` | 44     | **`TextField`**, **`SearchField`**                                                                                                                          | **`Button`**, **`IconButton`**, **`MoreMenu`**, **`Choice`**, **`Picker`**, **`DateField`**, **`TimeField`**, **`TextField`**, **`SearchField`**; `ViewSwitch` and `Tabs` (always) |
 
-  A `Chip` has no `size` and is always `chip`. The phone's `IconButton` also takes `bar`, the tab bar's plus, sized by the bar it sits in. Both `alignment.spec.tsx` files pin this table.
+  A `Chip` has no `size`: on web it is always `chip`, and on the phone a chip that only states something is `chip` and one that is a control is `small`. A `NumberField` sits in a row, so on the phone it is always `small`; on web it is `small` or `chip`. The phone's `IconButton` also takes `bar`, the tab bar's plus, sized by the bar it sits in. Both `alignment.spec.tsx` files pin this table.
 
 - **A control in a row is centred on the row,** and the gap on its right is the row's own `controlInset`.
   What scrolls under the phone's floating bar ends with the bar's room (`Screen` adds it; a screen never does).
+
+## Three looks
+
+Every control takes one of three looks, on both apps (Paul, 2026-12-19, [#8315](https://github.com/frapplive/Frapp/issues/8315), with [§ Edges and heights](#edges-and-heights); Revolut Business's Team screen, which draws every control as one grey pill, was the comparable).
+
+- **The white fill** is the screen's one main action (`main-button`, § Button).
+- **The grey fill** is every other control: a quiet button, a picker's pill, the search box, a text field and a number field, a segmented control's track, a chip that toggles and a picked chip. It is `fillControl` (white at 9%), `fillControlPressed` while pressed or open and, on web, `fillControlHover` under the pointer. It has no outline at rest: a focus or an error draws the edge, which is always there and `clear`, so drawing one moves nothing. A field doesn't change under the pointer, because an empty one's faint words clear 4.5:1 only on the resting fill. A quiet button held back (greyed or pending) keeps the fill with faint words.
+- **Glass** is chrome (§ Glass). Among controls it is only the round buttons of a phone screen's header (its way back, close and "...") and the tab bar.
+
+A control that is on takes the chapter's tint with no edge (`quietOn`); the confirming press of a delete is red (`danger`).
+A dropdown is a button with a chevron: the same height, fill and weight of words as the button beside it (§ Picker). An empty pill is a dashed `controlEdge` with no fill.
+Copy, Share and Close standing alone are a symbol in a grey circle, 44 on the phone: `IconButton`'s `surface="filled"` on both apps (web's was `edge="outlined"` until #8315).
+The quiet way on under a stack of buttons (sign-in's Have a password?) is `Button`'s `plain`: muted words and no fill, on both apps.
+Web draws the same looks at its own heights.
 
 ## What the browser draws
 
@@ -89,8 +116,8 @@ A component that draws its own (a field's placeholder, a control's focus ring) w
 - **Scroll bars.** Thin and neutral, clear at rest, shown while the pointer is over the region or the focus is in it, never in the chapter's colour (`scrollbar` tokens). A composer that grows with its words (`data-grows`: the chat composer, Frapp Intelligence's field) shows its bar only under the pointer, since it holds the focus the whole time it is typed in. Chromium, Electron and Safari draw them from the `::-webkit-scrollbar` parts and Firefox from `scrollbar-width` and `scrollbar-color`. On the phone the iPhone's indicator is light (`Screen`, `Menu`, `Picker`); Android's follows the dark system theme.
 - **The page is dark** (`color-scheme: dark`), so whatever the browser still draws (a check, a popup, autofill) is dark.
 - **Selected text and the caret** take the chapter's colour, as the phone's fields do: the highlight is `accent-border`, a step brighter than the tint a selected row or a mention wears, with the words turned white, and the caret `accent-text`. On the phone every field shares one paint (`Field`): the caret and the selection handles in the chapter's colour, and a dark keyboard on iPhone (Android's keyboard follows its own theme). No field adds a bar above the keyboard.
-- **Focus.** Every control draws its own ring (`FOCUS_CLASS`; the gallery's keyboard spec holds it). The base layer draws the same white ring on anything that slips through, in every engine, so the browser's outline never shows.
-- **Autofill** keeps the field's words, with no yellow or blue behind them in Chromium, Electron or Safari (the field's own faint fill also drops while it stays autofilled). Firefox paints its autofill colour with `!important`, which no page can override, so there it shows, drawn dark.
+- **Focus.** Every control draws its own ring (`FOCUS_CLASS`; the gallery's keyboard spec holds it). The base layer draws the same white ring on anything that slips through, in every engine, so the browser's outline never shows. It is the keyboard's alone: while a mouse or a finger was the last thing used, nothing draws it (`LastInput`, `ui/last-input.ts`), because the browser counts a control a closing menu hands the focus back to as the keyboard's. A control that fills a box which cuts off what leaves it draws the ring just inside its edge (`FOCUS_INSIDE_CLASS`).
+- **Autofill** keeps the field's words, with no yellow or blue behind them in Chromium, Electron or Safari (the field keeps its own fill, drawn from inside while it stays autofilled). Firefox paints its autofill colour with `!important`, which no page can override, so there it shows, drawn dark.
 - **Native controls never show.** No number spinner, search-field cross or resize handle; a check or a radio the browser still draws takes the chapter's colour. Lint rejects a native date, time or `<select>`: `DateField` and `Picker` do those jobs.
 - **No browser tooltip.** Lint rejects a `title` attribute on an element or a primitive's part (`Popover.Trigger`); a component's own `title` is its heading, so one that forwards its props to the DOM (`Button`, `TextField`) is caught in review. A word on hover is `HoverWord`.
 - **The window doesn't bounce or glow** past its top and bottom (sideways, the trackpad still goes back and forward), and a tap on the phone's browser lights nothing.
@@ -146,7 +173,8 @@ A section that folds shows a chevron after its name.
 ### Button
 
 - **Main** is the white button, and a surface has one. It names the thing: "Create event", never "Create".
-- **Quiet** is every other action.
+- **Quiet** is every other action, on the grey fill with no outline ([§ Three looks](#three-looks)).
+- **Plain** is muted words with no fill, for the quiet way on under a stack of buttons; it replaces any screen's own transparent override of a quiet button.
 - **Danger** is only the confirming press inside a dialog. A destructive entry anywhere else is a menu row.
 - A button is sized to its words, never stretched across a page.
 - **Pending** dims the button where it is. No spinner, and nothing moves.
@@ -155,7 +183,7 @@ A section that folds shows a chevron after its name.
 ### CopyWordsButton
 
 A copy button with words ("Copy the link"), where the button is still on screen after the press: the invite's link, a join link in Settings, the founder's share sheet on the phone.
-The button itself says how the copy went, with no toast: **Copied** with a check for two seconds, or **Couldn't copy** in red until it is pressed again (#8554). A press that makes a link copies it too, on the same button (`useInviteLink`). Making a link turns off the role's link before it, so the button waits until the links are read, and offers **Try again** when they can't be.
+The button itself says how the copy went, with no toast: **Copied** with a check for two seconds, or **Couldn't copy** in red until it is pressed again (#8554). It keeps the width of its own words meanwhile, so nothing beside it moves. A press that makes a link copies it too, on the same button (`useInviteLink`). Making a link turns off the role's link before it, so the button waits until the links are read, and offers **Try again** when they can't be.
 On web the copy starts inside the press and the clipboard waits for the link, since Safari refuses one that starts after a request answers.
 A copy from a menu keeps its toast, since the menu closes on the press. `CopyButton` is the icon alone, beside a value that shows or as a header's one button; it turns into the check, and a refusal is a toast, since an icon has no room for the words.
 
@@ -163,6 +191,7 @@ A copy from a menu keeps its toast, since the menu closes on the press. `CopyBut
 
 A button that is only a symbol, for the symbols people already know.
 It always has a label: the name a screen reader says and, on web, the word shown under the pointer.
+It is bare, with a fill only under the pointer or a press, except where it stands alone as Copy, Share or Close, or pairs with a worded quiet button: there it takes `surface="filled"`, a circle on the grey fill (#8315). On the phone `surface="glass"` is a header's round glass ([§ Three looks](#three-looks)).
 On web, `IconLink` is the same control as a link, for a symbol that saves a file: a photo viewer's Download, to the photo's signed URL (#6770). A task photo's Download is an `IconButton` instead, because its signed URL is served inline: it fetches the bytes and saves them (`tasks/task-photo-viewer.tsx`). The phone has no link form; its Save is an `IconButton`.
 
 ### NewButton
@@ -198,9 +227,9 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 
 - The whole row opens its thing. It keeps at most the one action done most, in the trailing slot.
 - Unread is bold and white, read is grey.
-- The title and the meta line each stay on one line and truncate.
+- The title and the meta line each stay on one line and truncate. A row with `wrap`, such as a settings row, gives each up to two.
 - A row is never wrapped in a card; a `Group` is the edge around a set of rows.
-- A row with a menu opens it by right click or long press. On the phone, `more` also draws its "..." at the row's end, opening the same menu, so a person can see the menu is there; Resources' files and folders, Ask's History and Recruitment's prospect rows carry it (#7900).
+- A row with a menu opens it by right click or long press. On the phone, `more` also draws its "..." at the row's end, opening the same menu, so a person can see the menu is there; Resources' files and folders, Frapp Intelligence's All threads and Recruitment's prospect rows carry it (#7900).
 - A `Group` with `look="bare"` has no edge: its rows sit on the screen's background, unruled, and a pressed or current row fills a rounded patch of its own. The phone's Chat tab channels and Messages are drawn this way, as R6Phones' `.ch` rows are (#7834).
 
 ### Sortable
@@ -243,6 +272,16 @@ One mark however many states, so a header never gives a row of them its room; it
 Its name is the states' words. A press on a lone state that lives somewhere goes there (a recording's screen, the presidency's confirm sheet); any other press opens the states beside it (`openBeside`).
 The phone's is `apps/mobile/frapp/ui/status-mark.tsx`, gathered by `apps/mobile/frapp/shell/status-marks.tsx`; a screen with no header floats it in the top corner. Web draws the connection the same way in its sidebar's head (`apps/web/frapp/shell/connection-mark.tsx`), from the same symbol choice (`CONNECTION_SYMBOLS`).
 
+### ProgressBar
+
+How far along something is, as one bar: `thin` in a row, `thick` where a page is about it.
+`mark` is a point it has to reach (a bid vote's quorum, #7674): a tick across the bar with its words over it.
+The bar is a drawing; the figure beside it says the progress in words.
+
+### Stars
+
+`Stars` is a rating to read, never to press: the average in figures, as many stars lit as that figure's whole number ("4.6" lights four), and how many ratings it is from. `StarFigure` is the same rating in a list: one star and the average.
+
 ### AboutMark
 
 What a setting means, or why it can't be changed right now, as a small faint symbol beside it whose words show under the pointer, on focus or on a tap, in place of a caption line under the row (#7899; Paul, 2026-12-14: "Maybe it's an icon, that you hover over and you see something").
@@ -282,6 +321,7 @@ A press and hold on a message opens its sheet (#6978, R6Phones), headed by up to
 
 A small labelled fact.
 A chip that states something is squared; one the person picked and can remove is a pill with an X.
+A chip that toggles, and a picked chip, is a control: it takes the grey fill with no edge ([§ Three looks](#three-looks)), and on the phone it is `controlSmall` 32 tall, where a chip that only states something stays `chip` 26 (#8315).
 The chapter's colour marks a chip that is on.
 `EventDot` is the dot in an event type's colour.
 A row shows the first one or two of a set, such as a member's roles, and then a count.
@@ -316,8 +356,10 @@ Web and the phone draw the same parts, lines and words (`apps/web/frapp/ui/messa
 ### ViewSwitch
 
 A page's views (Schedule, Month, Tasks), in the page's header and nowhere else.
-The current view sits on the held grey, never the chapter's colour.
+The current view sits a step lighter (`fill-thumb`), never the chapter's colour, in a track on the grey fill ([§ Three looks](#three-looks)).
+Where a page's lists are too many for a switch at a phone's width, the phone picks them from one `Picker` at the start of the row under the search instead, its rows carrying each list's count: the Directory's Lists (Paul, 2026-12-19, [#8315](https://github.com/frapplive/Frapp/issues/8315): five lists in a switch were "super cramped"). Web's Directory keeps its switch in the header.
 A page with one view draws none, and nothing sits over a list to change what it lists (Paul, 2026-12-01, [#6445](https://github.com/frapplive/Frapp/issues/6445#issuecomment-7301924377)).
+The suggestions board's header has a second line, which holds its views and its search, as its drawing does (Paul, 2026-12-23, [#8869](https://github.com/frapplive/Frapp/issues/8869)).
 
 ### Tabs
 
@@ -329,6 +371,11 @@ Tabs change which part of a thing you are looking at; a different list or a diff
 Two to four short choices that stay visible in a form or a row (attendance: Here, Late, Excused).
 Every choice is named, so no control's result is a guess.
 It never changes a page's view.
+
+### AnswerPills
+
+A question's answers as separate pills, the one picked in white: Yes, No and Abstain on a bid vote (#7674). Another press changes the answer.
+Every pill records its press under one name, never its answer, so nothing that leaves the page tells a secret vote's answers apart. Each is its own Tab stop, so no key answers by moving. A choice that isn't secret is a `Choice`.
 
 ### RadioGroup
 
@@ -353,9 +400,13 @@ A row is a lead, a title and one meta line; the picked one sits on the held grey
 ### Picker
 
 Picks one value.
-It shows the current value, opens a list with a check on it, and adds a search line once the list is long.
+It shows the current value, opens a list with a check on it, and adds a search field once the list is long (`OptionSearch` on web, for every list that opens from a control).
 No Save and no title: the pick is the commit.
+`MultiPicker` picks any of a list and stays open while they are ticked (a bid vote's roles, #7674).
 A filter names itself on its pill while its list reads the plain choices (`says`): "From" over "Anyone", "From Ravi Shah" over "Ravi Shah" (R15Messages).
+Its pill is a button with a chevron (#8315): the height, grey fill and weight of words of the button beside it, its words at the button's inset ([§ Edges and heights](#edges-and-heights)); empty, it is a dashed edge with no fill.
+An option can carry a count after its name (how many hold a role a bid vote can go to). On the phone it can carry a line under its name as well, which a search matches too: the Directory's Lists picker shows each list's count.
+
 ### Popover
 
 A solid panel under the button that opened it, for a quick list or a filter.
@@ -417,12 +468,12 @@ An event's name, when, where and details change on its page, where they are read
 - A screen reader hears an error once, when it appears, on web and on both phones, and again with the control when it lands there ([#6682](https://github.com/frapplive/Frapp/issues/6682)). A date and a time take their `Field`'s label and error the same way, on both apps, and their pill wears the error's edge ([#6906](https://github.com/frapplive/Frapp/issues/6906)); on the phone the search field doesn't read its `Field` yet.
 - No helper line under a control whose label already says it.
 - What is typed sits in the middle of its box, as a label beside it does. An iPhone sets a text field's words at the foot of a line taller than the face's own, where it centres a `Text`'s, so on the phone a field of one line takes its type from `entryText` (no line height there; the field centres its words in its own height) and a field of several lines keeps its line height and takes the room above and below its words from `useEntryPad`, which follows the phone's text size (`apps/mobile/frapp/theme.ts`). This holds for every `TextInput` in the new tree, the kit's and a screen's own: `theme-entry.spec.ts` reads each one's styles and fails on a one-line field that takes `text`, and on a file with a `multiline` field that never takes `useEntryPad`. Web centres a line's words itself. Paul, 2026-12-19: "Text is NOT ALIGNED in any of the text boxes across the entire app" ([#8297](https://github.com/frapplive/Frapp/issues/8297)).
-- A text field, a text area, the search field, a number field, a code's boxes, a bullet box and a box of chips (New message's To, an invite's addresses) are filled, as Material 3's filled text field is drawn: a faint tint with rounded top corners and a line under it, never an outline or a glow (`apps/web/frapp/ui/filled-field.ts`). At rest the line is `field-edge`, so it still clears 3:1; under the pointer the tint deepens and the line is `control-mark`; while it is typed in the tint is `fill-active` and the line is the chapter's `accent-primary`; with an error the line is `bad-edge`. The event page's in-place lines take the same shape and rest untinted ([`../../behavior/events.md`](../../behavior/events.md)). The composers (chat, Frapp Intelligence, a prospect's notes) keep their own box. Web only for now; the phone's fields are still outlined pills ([#8144](https://github.com/frapplive/Frapp/issues/8144)). Changed 2026-12-16 by Paul (#8139): a field was an outlined pill, or a rounded box for several lines, whose edge turned the chapter's colour with a glow while typed in.
+- A text field, a text area, the search field, a number field, a code's boxes, a bullet box and a box of chips (a To) are round and filled, on both apps: the controls' grey fill with no outline at rest, the chapter's colour (`accent-text`) on the edge while one is typed in, and `bad-edge` with an error (`apps/web/frapp/ui/filled-field.ts`, `apps/mobile/frapp/ui/field.tsx`). One line is a pill (`field`), several lines are a box (`control`), and a To, which grows a line at a time, holds the corner it opened with (`field-grows`). The event page's in-place lines take the box and rest with no fill (`apps/web/frapp/ui/in-place.tsx`). Three things typed in are not fields and draw none: the composers (chat, Frapp Intelligence, a prospect's notes) keep their own box, a create form's name is its borderless title, and Search (⌘K) is itself the box, with a hairline between what is typed and what it found. Changed 2026-12-22 by Paul, who picked "Round and filled on both" once the buttons beside them were; from 2026-12-16 (#8139) web's were a tint with a line under it, Material 3's.
 - A date or a time is picked, never typed into a native input, and reads in full words.
 
 ### NumberField
 
-A whole number typed in place, at the end of its row (`apps/web/frapp/ui/number-field.tsx`, `apps/mobile/frapp/ui/number-field.tsx`; [#7573](https://github.com/frapplive/Frapp/issues/7573)): a small right-aligned box at a picker pill's height, `small` (32) or `chip` (26) in a dense row, with its unit after it in muted words. It replaced the full-width text field stacked under a label that every number in Settings was.
+A whole number typed in place, at the end of its row (`apps/web/frapp/ui/number-field.tsx`, `apps/mobile/frapp/ui/number-field.tsx`; [#7573](https://github.com/frapplive/Frapp/issues/7573)): a small right-aligned box at a picker pill's height, `small` (32) on the phone (no 26 control since #8315), with its unit after it in muted words. It replaced the full-width text field stacked under a label that every number in Settings was.
 
 - Digits only, up to `max`'s length, on the number pad on the phone. On web ↑ and ↓ step it within `min` and `max` (from empty, either lands on `min`); there is no native spinner.
 - Its name carries its unit ("Needs follow-up after (days)"), since the unit beside it is hidden from a screen reader. Inside a `Field` it takes the field's label and error, as the other controls do.
@@ -568,8 +619,9 @@ A title that opens something is a button with a chevron after it, named for wher
 A page about one person can lead with their face (`titleIcon`), their name in the text face and one quiet line under it (`titleLine`): a prospect's "Bid given Monday".
 A screen that is a search draws its `SearchField` in the title's place, beside the way back.
 A form whose commit sits on top (New event, New task: R15Calendar's "Cancel and the main button on top") leads with a worded Cancel (`lead="cancel"`) and puts its main button in the action slot; Cancel asks first when work would be lost, as the X does.
-A conversation's header (a channel, a direct conversation, a thread, New message) floats (`floating`) as three separate pieces of glass, as iOS draws its own bars: the way back in a round glass button on its own, the title centred in a glass pill with the channel's mark or the person's face before it (`TitleMark`, `Face`), and a round glass More that leads with Search. A press lights the whole circle or the whole pill. The channel's next meeting is a small second line in the pill. In a channel, a direct conversation and a thread the messages scroll under it, and under the composer, which floats over their foot the same way; the list keeps the room both take at its ends, and a jump places its message in the part that shows (`ConversationFrame`, `ConversationStage`, #7834). Under the clock and the header the messages blur (`EdgeBlur`): strongest behind the clock, thinning in small steps the whole way down the header and gone just under it, so a message is part readable beside the title and no line shows where the blur changes or stops (Paul, 2026-12-22, after Messages, Slack and Telegram); where nothing blurs it is a fade of the ground, near solid behind the clock. The foot does the same, mirrored: full from the screen's bottom, behind the keyboard while it is up, to just under the composer's top, then thinning over the last stretch and gone by the foot's top, where the newest message rests, rising as the box grows (Paul, 2026-12-17, [#8185](https://github.com/frapplive/Frapp/issues/8185), after Claude's, Instagram's and Timeleft's composers: messages read sharp around and under the box before). A chat background runs under both, behind the messages wherever they are. New message is a form: it starts under the header, with its composer at its foot.
+A conversation's header (a channel, a direct conversation, a thread, New message) floats (`floating`) as three separate pieces of glass, as iOS draws its own bars: the way back in a round glass button on its own, the title centred in a glass pill with the channel's mark or the person's face before it (`TitleMark`, `Face`), and a round glass More that leads with Search. A press lights the whole circle or the whole pill. The channel's next meeting is a small second line in the pill. Frapp Intelligence's header has its wordmark in the pill, with an open thread's name as the small second line, and one glass pill of two buttons on the right, All threads and New thread, in place of More. In a channel, a direct conversation and a thread the messages scroll under it, and under the composer, which floats over their foot the same way; the list keeps the room both take at its ends, and a jump places its message in the part that shows (`ConversationFrame`, `ConversationStage`, #7834). Under the clock and the header the messages blur (`EdgeBlur`): strongest behind the clock, thinning in small steps the whole way down the header and gone just under it, so a message is part readable beside the title and no line shows where the blur changes or stops (Paul, 2026-12-22, after Messages, Slack and Telegram); where nothing blurs it is a fade of the ground, near solid behind the clock. The foot does the same, mirrored: full from the screen's bottom, behind the keyboard while it is up, to just under the composer's top, then thinning over the last stretch and gone by the foot's top, where the newest message rests, rising as the box grows (Paul, 2026-12-17, [#8185](https://github.com/frapplive/Frapp/issues/8185), after Claude's, Instagram's and Timeleft's composers: messages read sharp around and under the box before). A chat background runs under both, behind the messages wherever they are. New message is a form: it starts under the header, with its composer at its foot.
 _Changed 2026-12-14 (Paul's device test of #7834 and his pick "one round ··· on the right"): until then the header was one glass capsule holding every button (R6Phones' `.vtop`), with no blur under it, and Search was its own button._
+_Changed in #8548 by Paul, 2026-12-22: Frapp Intelligence's header has the two-button pill instead of More._
 
 ### GlassTabBar
 
@@ -599,7 +651,7 @@ It fits what is in it, up to 85% of the screen. `height="short"` stands it at 37
 - **The head**: the centred grabber and the `title`, in the one title style, with an optional `meta` line under it. A drag anywhere on the head pulls the sheet, and a drag that closes it lets it go from where the finger left it. On every sheet (form, pick and untitled), the grabber is an accessibility button labelled `Close` (`CONTROL_WORDS.close`) whose `activate` action closes the sheet, with no finger-tap handler so an accidental tap never dismisses it (Material's `BottomSheetDragHandleView` precedent; Paul, 2026-12-19: "The grabber should always allow close"). The title comes first and the way out sits after it, in the same place on every titled sheet. A sheet that isn't a form has a round glass X there: a pick saves as it is tapped, so there is nothing to finish (Paul, 2026-12-17: "Instead of done on info sheets, just show a glass x"; carried to every pick sheet on 2026-12-18 with the lift below). A form has a quiet `Cancel` there, a `LinkButton` in the chapter's colour, and its title takes a second line when it needs one, since a form's title often carries a name ("Mute Jordan Whitfield in #brotherhood"). A form that words its own way out beside its commit ("Not now" on the Frapp Intelligence sheet and the recording ask; "Keep it open" on Say no) passes `cancel={false}` and draws none: two ways of saying no on one sheet, one of which saves an answer, read as a choice nobody explained. So does a step inside a form that has its own way back (the invite's role list, Add photos' channel list): a Cancel beside it would read as leaving the step, and closes the whole sheet. A sheet headed by its own thing (a member, a file, the plus) passes `label` for a screen reader instead.
   _Changed 2026-12-19 (Paul, on #8343's head, which led a form with an outlined Cancel before its title: people read left to right, so they met Cancel before what the sheet is, in a button of a size no other head has; "a quiet chapter accent colored 'Cancel' would be way better", [#8347](https://github.com/frapplive/Frapp/issues/8347))._
   A step inside a sheet (Who can see, over Add to Documents' folders) passes `onStepBack`: a back arrow stands before the title and Android's back takes it, while every other way out still closes the sheet (#8555).
-- **The body**, which scrolls, at the sheet's one 14 pt edge: a field, a line of words, a `Group`, a `SectionHeader` and an `ErrorCard` all start under the title, the last three adding no inset of their own inside it. `edge="flush"` is for rows that reach the sheet's sides and carry the inset inside themselves (a menu's, a picker's, a grid).
+- **The body**, which scrolls, at the sheet's one 14 pt edge: a field, a line of words, a `Group`, a `SectionHeader` and an `ErrorCard` all start under the title, the last three adding no inset of their own inside it. `edge="flush"` is for rows that reach the sheet's sides and carry the inset inside themselves (a menu's, a picker's, a grid). A long list that scrolls by itself is a `SheetList` in a sheet with `scrolls={false}`: it runs to the sheet's bottom edge and can open at a given row.
 - **The foot**: a form's `commit`, one centred main pill with its quiet `options` beside it, as the action bar draws a screen's. It stays outside the scroll and above the keyboard.
 
 A form's `Cancel`, the grabber's `Close` action, a tap outside, a drag down, a screen reader's escape gesture or Android's back closes any sheet; a form passes `changed`, and those ask "Discard your changes?" first when work would be lost. A form that keeps its draft through a close passes `changed={false}`.
@@ -616,7 +668,7 @@ Never the system's action sheet.
 
 The same entries as `Menu`, as a short sheet headed by the thing they act on (#8199). It is the menu only where an anchored one can't stand:
 
-- **Press and hold on a thing that should stay in view while its actions are read**: a chat message, whose sheet adds its reaction row and keeps the message readable above it; a file or folder; a photo or album; an Ask conversation. Its "..." still opens the anchored `Menu`.
+- **Press and hold on a thing that should stay in view while its actions are read**: a chat message, whose sheet adds its reaction row and keeps the message readable above it; a file or folder; a photo or album; a thread with Frapp. Its "..." still opens the anchored `Menu`.
 - **The next step of a menu**, since a phone menu has no submenu: Remind me's times, Flag's choices.
 - **A choice made from a row of a sheet** that closes as it is pressed.
 

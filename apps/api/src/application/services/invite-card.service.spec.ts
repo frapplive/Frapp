@@ -26,6 +26,7 @@ function details(overrides: Partial<InviteDetails> = {}): InviteDetails {
     accent_color: '#3355ff',
     invited_by: null,
     role: null,
+    extra_roles: [],
     expires_at: '2026-12-18T12:00:00.000Z',
     state: 'live',
     chapter_id: CHAPTER,

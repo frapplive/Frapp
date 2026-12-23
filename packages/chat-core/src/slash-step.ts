@@ -287,7 +287,7 @@ export function slashRefusal(
 
 /**
  * A run that didn't go: why, said over the box with the words put back, and,
- * when the command named several things (`/rush vote <name>` matching two
+ * when the command named several things (`/rush bid <name>` matching two
  * prospects), the ones to pick from, each run again by its own `args`.
  */
 export interface SlashRunFailure {

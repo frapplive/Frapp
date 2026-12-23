@@ -1,3 +1,4 @@
+import { matchWords } from "@repo/hooks/lit-words";
 import { useEffect, useMemo, useState } from "react";
 import {
   AccessibilityInfo,
@@ -45,7 +46,6 @@ import { color, space } from "../theme";
 import { Button } from "../ui/button";
 import { SearchField } from "../ui/field";
 import { Header } from "../ui/header";
-import { matchWords } from "../ui/lit";
 import { MenuSheet } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
@@ -169,7 +169,6 @@ function SettingsSearchBar({
       </View>
       {Platform.OS === "ios" && (focused || value !== "") ? (
         <Button
-          size="base"
           variant="plain"
           label={CONTROL_WORDS.cancel}
           onPress={() => {

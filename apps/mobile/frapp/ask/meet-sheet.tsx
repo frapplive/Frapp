@@ -91,7 +91,6 @@ function MeetSheet({
       }}
       options={
         <Button
-          size="base"
           label={FRAPP_AI_COPY.notNow}
           pending={pending === "off"}
           onPress={() => void submit(false)}
@@ -102,7 +101,7 @@ function MeetSheet({
         <View style={styles.points}>
           {FRAPP_AI_COPY.points.map((point) => (
             <View key={point.key} style={styles.point}>
-              <Symbol name="ask" size="small" tint={accent.text} />
+              <Symbol name="check" size="small" tint={accent.text} />
               <Text style={styles.pointWords}>{point.text}</Text>
             </View>
           ))}

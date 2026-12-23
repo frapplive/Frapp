@@ -77,9 +77,7 @@ describe("frapp.css is tokens.ts, written out", () => {
 });
 
 describe("web text-size scaling (rem units)", () => {
-  const vars = new Map(
-    frappThemeVars().flatMap(([, lines]) => lines),
-  );
+  const vars = new Map(frappThemeVars().flatMap(([, lines]) => lines));
   const REM_SIZE_KEYS = [
     "control",
     "controlSmall",
@@ -98,6 +96,8 @@ describe("web text-size scaling (rem units)", () => {
     "faceMedium",
     "faceLarge",
     "faceCard",
+    "faceStage",
+    "stageFoot",
     "facePortrait",
     "mark",
     "markWide",
@@ -107,9 +107,9 @@ describe("web text-size scaling (rem units)", () => {
     "fieldAreaTall",
   ] as const;
 
-  it("emits all 12 type roles (font size and line height) in rem matching tokens.ts at 16px", () => {
+  it("emits all 13 type roles (font size and line height) in rem matching tokens.ts at 16px", () => {
     const roles = Object.entries(type);
-    expect(roles).toHaveLength(12);
+    expect(roles).toHaveLength(13);
     for (const [key, role] of roles) {
       const sizeVar = `--text-${tokenName(key)}`;
       const lineVar = `${sizeVar}--line-height`;
@@ -122,8 +122,8 @@ describe("web text-size scaling (rem units)", () => {
     }
   });
 
-  it("emits all 24 text-bearing size/height tokens and composer fieldMax in rem matching tokens.ts at 16px", () => {
-    expect(REM_SIZE_KEYS).toHaveLength(24);
+  it("emits all 26 text-bearing size/height tokens and composer fieldMax in rem matching tokens.ts at 16px", () => {
+    expect(REM_SIZE_KEYS).toHaveLength(26);
     for (const key of REM_SIZE_KEYS) {
       const name = `--spacing-${tokenName(key)}`;
       const value = vars.get(name);
@@ -222,7 +222,12 @@ describe("the brief's fixed values (#6444)", () => {
   });
 
   it("sets every display role light", () => {
-    for (const role of ["displayLarge", "display", "displaySmall"] as const) {
+    for (const role of [
+      "displayStage",
+      "displayLarge",
+      "display",
+      "displaySmall",
+    ] as const) {
       expect(fontWeight[type[role].weight]).toBe(300);
     }
   });
@@ -449,12 +454,12 @@ function hex({ r, g, b }: Rgb): string {
 /**
  * WCAG 1.4.11: the edge that shows where a control is clears 3:1 against what
  * sits next to it (#6684, and foundations.md § A control's edge clears 3:1).
- * A field's fill paints under its border, so the edge is measured as it lands
- * on the filled field: against the ground outside it and the fill inside it.
+ * A composer's fill paints under its border, so the edge is measured as it
+ * lands on the filled box: against the ground outside it and the fill inside it.
  */
 const NON_TEXT = 3;
 
-describe("contrast: a field's edge clears 3:1 where it sits", () => {
+describe("contrast: a composer's edge clears 3:1 where it sits", () => {
   const grounds = [
     ["ground", color.ground],
     ["pane", color.pane],
@@ -463,15 +468,15 @@ describe("contrast: a field's edge clears 3:1 where it sits", () => {
   ] as const;
 
   it.each(grounds)(
-    "a text field's resting edge, over its fill, on %s",
+    "its resting edge, over its fill, on %s",
     (_name, surface) => {
       const filled = hex(over(color.fillField, surface));
       const edge = over(color.fieldEdge, filled);
-      // Outside: the field's edge against the surface it sits on.
+      // Outside: the box's edge against the surface it sits on.
       expect(contrastRatio(edge, parse(surface).rgb)).toBeGreaterThanOrEqual(
         NON_TEXT,
       );
-      // Inside: the edge against the field's own fill.
+      // Inside: the edge against its own fill.
       expect(contrastRatio(edge, parse(filled).rgb)).toBeGreaterThanOrEqual(
         NON_TEXT,
       );
@@ -479,7 +484,7 @@ describe("contrast: a field's edge clears 3:1 where it sits", () => {
   );
 
   it.each(grounds)(
-    "a field under the pointer, and an empty check's ring, on %s",
+    "held over by a file, and an empty check's ring, on %s",
     (_name, surface) => {
       const filled = hex(over(color.fillField, surface));
       expect(ratio(color.controlMark, filled)).toBeGreaterThanOrEqual(NON_TEXT);
@@ -488,6 +493,82 @@ describe("contrast: a field's edge clears 3:1 where it sits", () => {
       );
     },
   );
+});
+
+describe("contrast: a field's edge while it is typed in clears 3:1 (#8830)", () => {
+  // A field draws no edge at rest, so the chapter's colour on it is the one
+  // mark of which field is typed in. It sits between the surface and the
+  // field's own fill, and a chapter picks any colour it likes.
+  const chapters = [
+    undefined,
+    "#000000",
+    "#FFFFFF",
+    "#0B1F4B",
+    "#6B0F1A",
+    "#14532D",
+    "#4B0082",
+    "#7A7A7A",
+    "#FF0000",
+    "#FFFF00",
+  ];
+  const grounds = [
+    ["ground", color.ground],
+    ["pane", color.pane],
+    ["raised", color.raised],
+    ["float", color.float],
+  ] as const;
+
+  it.each(grounds)("on %s, in any chapter's colour", (_name, surface) => {
+    const filled = hex(over(color.fillControl, surface));
+    for (const seed of chapters) {
+      const edge = readChapterAccent(deriveChapterPalette(seed).palette)!.text;
+      expect(ratio(edge, filled), `${seed} inside`).toBeGreaterThanOrEqual(
+        NON_TEXT,
+      );
+      expect(ratio(edge, surface), `${seed} outside`).toBeGreaterThanOrEqual(
+        NON_TEXT,
+      );
+    }
+  });
+});
+
+describe("contrast: a control's words clear 4.5:1 on its fill (#8315)", () => {
+  // A quiet button, a pill, a search box: muted words on the fill, under the
+  // pointer and pressed too. Faint words (a held button's, a placeholder)
+  // sit only on the resting fill: a held button takes no press.
+  it.each([
+    ["ground", color.ground],
+    ["pane", color.pane],
+    ["raised", color.raised],
+    ["float", color.float],
+  ] as const)("on %s", (_name, surface) => {
+    for (const fill of [
+      color.fillControl,
+      color.fillControlHover,
+      color.fillControlPressed,
+    ]) {
+      const filled = hex(over(fill, surface));
+      expect(ratio(color.textMuted, filled)).toBeGreaterThanOrEqual(AA_NORMAL);
+    }
+    const resting = hex(over(color.fillControl, surface));
+    expect(ratio(color.textFaint, resting)).toBeGreaterThanOrEqual(AA_NORMAL);
+  });
+});
+
+describe("a switch's held segment stands apart from its track (#8315)", () => {
+  // The track is `fillControl`; the held segment lies over it. Before
+  // `fillThumb` it was `held`, the track's own grey on a pane.
+  it.each([
+    ["ground", color.ground],
+    ["pane", color.pane],
+    ["raised", color.raised],
+    ["float", color.float],
+  ] as const)("on %s", (_name, surface) => {
+    const track = hex(over(color.fillControl, surface));
+    const thumb = hex(over(color.fillThumb, track));
+    expect(ratio(thumb, track)).toBeGreaterThanOrEqual(1.5);
+    expect(ratio(color.text, thumb)).toBeGreaterThanOrEqual(AA_NORMAL);
+  });
 });
 
 describe("contrast: a quiet control's edge clears 3:1 where it sits", () => {
@@ -745,6 +826,14 @@ describe("what the browser and the system draw is styled from the tokens", () =>
     expect(rule).toContain(`-webkit-text-fill-color: ${color.text}`);
     // A delayed `transition` would also hold the field's border changes.
     expect(rule).not.toContain("transition");
+  });
+
+  it("draws a filled field's own fill from inside while autofill clips it away (#8830)", async () => {
+    const css = await build(["fr:autofill:shadow-field-autofill"]);
+    expect(css).toContain(":autofill");
+    expect(renderFrappCss()).toContain(
+      `--shadow-field-autofill: inset 0 0 0 100vmax ${color.fillControl}`,
+    );
   });
 
   it("stops the window bouncing vertically, leaving the sideways swipe back", () => {

@@ -36,7 +36,7 @@ export function AudioRow({
             ? MEETING_RECORDER_COPY.pauseAudio
             : MEETING_RECORDER_COPY.playAudio
         }
-        size="base"
+        size="small"
         onPress={playback.toggle}
       />
       <View style={styles.body}>

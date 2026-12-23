@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type ComponentProps,
   type ComponentPropsWithRef,
   type ReactNode,
 } from "react";
@@ -13,6 +14,11 @@ import { CONTROL_WORDS, nothingMatchesLine } from "@repo/validation";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
 import { useFieldControl } from "./field";
+import {
+  FIELD_FOCUS_CLASS,
+  FIELD_LINE_CLASS,
+  FIELD_REST_CLASS,
+} from "./filled-field";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { Popover } from "./popover";
 import { S } from "./symbol";
@@ -29,16 +35,33 @@ import { S } from "./symbol";
  * for a screen reader, which then reads "Sorted by, Name".
  */
 const PILL_CLASS =
-  "fr:inline-flex fr:max-w-full fr:shrink-0 fr:cursor-pointer fr:items-center fr:gap-1 fr:rounded-button fr:border fr:font-sans fr:font-semibold fr:whitespace-nowrap fr:transition-colors fr:select-none fr:hover:bg-fill-hover fr:active:bg-fill-active fr:disabled:cursor-default fr:disabled:opacity-disabled fr:disabled:hover:bg-fill-field fr:data-[state=open]:bg-fill-active fr:aria-invalid:border-bad-edge";
+  "fr:inline-flex fr:max-w-full fr:shrink-0 fr:cursor-pointer fr:items-center fr:gap-1 fr:rounded-button fr:border fr:font-sans fr:font-semibold fr:whitespace-nowrap fr:transition-colors fr:select-none fr:disabled:cursor-default fr:disabled:opacity-disabled fr:aria-invalid:border-bad-edge";
+
+/**
+ * A pill is drawn as the quiet button (#8315): its fill, no outline, the
+ * pressed fill while open. Empty, it is the dashed edge with no fill. `cn`
+ * doesn't merge, so each is its whole list.
+ */
+const PILL_LOOK_CLASSES = {
+  picked:
+    "fr:border-transparent fr:bg-fill-control fr:text-text fr:hover:bg-fill-control-hover fr:active:bg-fill-control-pressed fr:disabled:hover:bg-fill-control fr:data-[state=open]:bg-fill-control-pressed",
+  empty:
+    "fr:border-dashed fr:border-control-edge fr:bg-transparent fr:text-text-muted fr:hover:bg-fill-hover fr:active:bg-fill-active fr:disabled:hover:bg-transparent fr:data-[state=open]:bg-fill-active",
+} as const;
 
 const PILL_SIZE_CLASSES = {
+  /** Beside a button or a field of `base`: a dropdown is a button (#8315). */
+  base: "fr:h-control fr:pr-3 fr:pl-4 fr:text-label",
   small: "fr:h-control-small fr:pr-2.5 fr:pl-control-inset fr:text-label",
   /** In a dense row: a popover's own controls. */
   chip: "fr:h-chip fr:pr-2 fr:pl-2.5 fr:text-meta",
 } as const satisfies Record<PickerSize, string>;
 
-/** A picker pill is `small` (32), or `chip` (26) in a dense row. */
-export type PickerSize = Extract<ControlSize, "chip" | "small">;
+/**
+ * A picker pill is `small` (32), `base` (36) beside a button or field of
+ * that size, or `chip` (26) in a dense row.
+ */
+export type PickerSize = Extract<ControlSize, "chip" | "small" | "base">;
 
 export type PickerPillProps = Omit<ComponentPropsWithRef<"button">, "value"> & {
   /** What is picked, in words; `null` when nothing is. */
@@ -79,8 +102,7 @@ export function PickerPill({
       className={cn(
         PILL_CLASS,
         PILL_SIZE_CLASSES[size],
-        "fr:border-field-edge fr:bg-fill-field",
-        empty ? "fr:border-dashed fr:text-text-muted" : "fr:text-text",
+        empty ? PILL_LOOK_CLASSES.empty : PILL_LOOK_CLASSES.picked,
         FOCUS_CLASS,
         REACH_CLASS,
         className,
@@ -121,9 +143,27 @@ export const OPTION_ROW_PICKED_CLASS = `${OPTION_ROW_SHAPE_CLASS} fr:bg-accent-s
 export const OPTION_LIST_CLASS =
   "fr:max-h-picker-list fr:overflow-y-auto fr:p-1.5 fr:outline-none";
 
-/** The search line at the top of a long picker's list. */
-export const OPTION_SEARCH_CLASS =
-  "fr:h-control-large fr:w-full fr:border-0 fr:border-b fr:border-line fr:bg-transparent fr:px-control-inset fr:font-sans fr:text-label fr:text-text fr:outline-none fr:placeholder:text-text-faint";
+/**
+ * The search line at the top of a long picker's list: a field like every
+ * other, set in as the rows under it are (the phone's picker draws the same).
+ */
+export function OptionSearch(
+  props: Omit<ComponentProps<typeof Command.Input>, "className">,
+) {
+  return (
+    <div className="fr:shrink-0 fr:px-1.5 fr:pt-1.5 fr:pb-1">
+      <Command.Input
+        {...props}
+        className={cn(
+          "fr:h-control fr:w-full fr:px-control-inset fr:font-sans fr:text-label fr:text-text fr:outline-none fr:placeholder:text-text-faint",
+          FIELD_LINE_CLASS,
+          FIELD_REST_CLASS,
+          FIELD_FOCUS_CLASS,
+        )}
+      />
+    </div>
+  );
+}
 
 export const OPTION_EMPTY_CLASS =
   "fr:px-2.5 fr:py-2 fr:text-label fr:text-text-muted";
@@ -151,6 +191,15 @@ export type PickerOption<T extends string> = {
   detail?: string;
   /** A dot, a face, a symbol. */
   lead?: ReactNode;
+  /** How many it holds, after its words: a role's members. */
+  count?: number;
+  /** All of the row for a screen reader, when its label and count aren't. */
+  spoken?: string;
+  /**
+   * Why picking it does nothing now (the last role a `MultiPicker` keeps).
+   * Said under the option once it is pressed.
+   */
+  held?: string;
   /**
    * The heading of the run of options it starts or continues: Ask's event
    * list reads "Coming up", then "Earlier".
@@ -237,6 +286,61 @@ export function Picker<T extends string>({
 }
 
 /**
+ * Picks several values from a list, which stays open and ticks each one as it
+ * is pressed; every press is its own commit. `shown` is what the pill says of
+ * them: the one picked by name, or how many. Otherwise it is a `Picker`.
+ */
+export function MultiPicker<T extends string>({
+  shown,
+  picked,
+  onToggle,
+  options,
+  placeholder,
+  label,
+  disabled = false,
+  align = "start",
+}: {
+  shown: string | null;
+  picked: (value: T) => boolean;
+  onToggle: (value: T) => void;
+  options: readonly PickerOption<T>[];
+  placeholder?: string;
+  label?: string;
+  disabled?: boolean;
+  align?: "start" | "center" | "end";
+}) {
+  const field = useFieldControl();
+  const name = label ?? field?.label;
+  return (
+    <Popover
+      track="picker: name"
+      align={align}
+      width="content"
+      padded={false}
+      label={name}
+      className="fr:min-w-menu"
+      trigger={
+        <PickerPill
+          shown={shown}
+          placeholder={placeholder}
+          label={name}
+          disabled={disabled}
+          aria-haspopup="listbox"
+        />
+      }
+    >
+      <PickerList
+        value={null}
+        options={options}
+        label={name}
+        checked={picked}
+        onPick={onToggle}
+      />
+    </Popover>
+  );
+}
+
+/**
  * A picker's list: the options, a check on the picked one, and the search
  * line past eight. Also the list a field's plus opens over it (Ask's
  * attach), which ticks every option already on the field, searches
@@ -268,6 +372,8 @@ export function PickerList<T extends string>({
   const searchable =
     search !== undefined || options.length > PICKER_SEARCH_PAST;
   const [query, setQuery] = useState("");
+  // The held option that was pressed, which then says why it is held.
+  const [asked, setAsked] = useState<T | null>(null);
   const root = useFocusOnOpen<HTMLDivElement>(!searchable);
   // The match is ours, not cmdk's: its scorer finds letters in order anywhere
   // and re-sorts by its score. `optionMatchesSearch` is what the phone's
@@ -277,30 +383,51 @@ export function PickerList<T extends string>({
   const isChecked = checked ?? ((option: T) => option === value);
   const emptyLine =
     query.trim() || empty === undefined ? nothingMatchesLine(query) : empty;
-  const row = (option: PickerOption<T>) => (
-    <Command.Item
-      key={option.value}
-      value={option.value}
-      onSelect={() => onPick(option.value)}
-      className={OPTION_ROW_CLASS}
-    >
-      {option.lead}
-      <span className="fr:min-w-0 fr:flex-1">
-        <span className="fr:block fr:truncate">{option.label}</span>
-        {option.detail ? (
-          <span className="fr:block fr:truncate fr:text-small fr:font-regular fr:text-text-faint">
-            {option.detail}
+  // The check's room is kept, so counts line up down the list.
+  const counts = options.some((option) => option.count !== undefined);
+  const row = (option: PickerOption<T>) => {
+    const detail =
+      option.held && asked === option.value ? option.held : option.detail;
+    return (
+      <Command.Item
+        key={option.value}
+        value={option.value}
+        aria-label={
+          option.spoken &&
+          [option.spoken, option.held].filter(Boolean).join(". ")
+        }
+        aria-checked={checked ? isChecked(option.value) : undefined}
+        onSelect={() => {
+          setAsked(option.held ? option.value : null);
+          if (!option.held) onPick(option.value);
+        }}
+        className={OPTION_ROW_CLASS}
+      >
+        {option.lead}
+        <span className="fr:min-w-0 fr:flex-1">
+          <span className="fr:block fr:truncate">{option.label}</span>
+          {detail ? (
+            <span className="fr:block fr:truncate fr:text-small fr:font-regular fr:text-text-faint">
+              {detail}
+            </span>
+          ) : null}
+        </span>
+        {option.count === undefined ? null : (
+          <span className="fr:shrink-0 fr:font-regular fr:text-text-muted">
+            {option.count}
           </span>
+        )}
+        {isChecked(option.value) ? (
+          <S.check
+            aria-hidden="true"
+            className="fr:size-icon-small fr:shrink-0"
+          />
+        ) : counts ? (
+          <span className="fr:size-icon-small fr:shrink-0" />
         ) : null}
-      </span>
-      {isChecked(option.value) ? (
-        <S.check
-          aria-hidden="true"
-          className="fr:size-icon-small fr:shrink-0"
-        />
-      ) : null}
-    </Command.Item>
-  );
+      </Command.Item>
+    );
+  };
   return (
     <Command
       ref={root}
@@ -311,12 +438,11 @@ export function PickerList<T extends string>({
       className="fr:outline-none"
     >
       {searchable ? (
-        <Command.Input
+        <OptionSearch
           autoFocus={search !== undefined}
           value={query}
           onValueChange={setQuery}
           placeholder={search ?? CONTROL_WORDS.search}
-          className={OPTION_SEARCH_CLASS}
         />
       ) : null}
       <Command.List className={OPTION_LIST_CLASS}>

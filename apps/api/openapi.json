@@ -17760,53 +17760,7 @@
             "bearer": []
           }
         ],
-        "summary": "Get a candidate with live vote and bid status",
-        "tags": [
-          "Rush"
-        ]
-      }
-    },
-    "/v1/rush/candidates/{id}/vote": {
-      "post": {
-        "operationId": "RushController_vote_v1",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RushCandidateViewDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Cast a vote on a candidate (idempotent; a repeat vote returns 201 again, not a conflict)",
+        "summary": "Get a candidate with its live bid status",
         "tags": [
           "Rush"
         ]
@@ -19061,10 +19015,60 @@
         ]
       }
     },
+    "/v1/rush/candidates/{id}/vote": {
+      "post": {
+        "deprecated": true,
+        "operationId": "RetiredRushController_vote_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushCandidateViewDto"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "This is no longer available."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Gone: the chapter votes on bids instead",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
     "/v1/rush/candidates/{id}/bid/accept": {
       "post": {
         "deprecated": true,
-        "operationId": "RetiredRushBidController_accept_v1",
+        "operationId": "RetiredRushController_accept_v1",
         "parameters": [
           {
             "name": "id",
@@ -19087,7 +19091,7 @@
             }
           },
           "410": {
-            "description": "This is no longer available. Update the app to mark who joined or said no."
+            "description": "This is no longer available."
           },
           "default": {
             "description": "Error",
@@ -19114,7 +19118,7 @@
     "/v1/rush/candidates/{id}/bid/confirm": {
       "post": {
         "deprecated": true,
-        "operationId": "RetiredRushBidController_confirm_v1",
+        "operationId": "RetiredRushController_confirm_v1",
         "parameters": [
           {
             "name": "id",
@@ -19137,7 +19141,7 @@
             }
           },
           "410": {
-            "description": "This is no longer available. Update the app to mark who joined or said no."
+            "description": "This is no longer available."
           },
           "default": {
             "description": "Error",
@@ -19164,7 +19168,7 @@
     "/v1/rush/candidates/{id}/bid/rescind": {
       "post": {
         "deprecated": true,
-        "operationId": "RetiredRushBidController_rescind_v1",
+        "operationId": "RetiredRushController_rescind_v1",
         "parameters": [
           {
             "name": "id",
@@ -19187,7 +19191,7 @@
             }
           },
           "410": {
-            "description": "This is no longer available. Update the app to mark who joined or said no."
+            "description": "This is no longer available."
           },
           "default": {
             "description": "Error",
@@ -19206,6 +19210,561 @@
           }
         ],
         "summary": "Gone: mark the bid not given instead",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bid-votes/running": {
+      "get": {
+        "operationId": "RushBidVoteController_running_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunningRushBidVoteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The vote running now, for its voters and whoever runs votes",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bid-votes/{id}": {
+      "get": {
+        "operationId": "RushBidVoteController_get_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBidVoteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One vote, running or ended (404 for a caller who neither votes in it nor runs votes)",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bid-votes": {
+      "post": {
+        "operationId": "RushBidVoteController_start_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartRushBidVoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBidVoteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Put everyone who is Bid ready to a vote (409 when one is running or nobody is Bid ready)",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bid-votes/results": {
+      "post": {
+        "operationId": "RushBidVoteController_enterResults_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnterRushBidVoteResultsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBidVoteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Enter the results of a vote held elsewhere (409 while a vote is running, or when someone isn’t Bid ready)",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bid-votes/names/{nameId}/ballot": {
+      "put": {
+        "operationId": "RushBidVoteController_cast_v1",
+        "parameters": [
+          {
+            "name": "nameId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CastRushBidVoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBidVoteBallotDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Answer on an open name, or change the answer (409 once voting on it has closed)",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bid-votes/names/{nameId}/voters": {
+      "get": {
+        "operationId": "RushBidVoteController_voters_v1",
+        "parameters": [
+          {
+            "name": "nameId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBidVoteAnswersDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Who gave each answer on a settled name (403 when the rule it opened with keeps that from the caller)",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bid-votes/names/{nameId}/open": {
+      "post": {
+        "operationId": "RushBidVoteController_openName_v1",
+        "parameters": [
+          {
+            "name": "nameId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBidVoteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "In the room: open a waiting or skipped name, or vote on a closed one again with today’s voters and rules and no ballots",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bid-votes/names/{nameId}/close": {
+      "post": {
+        "operationId": "RushBidVoteController_closeName_v1",
+        "parameters": [
+          {
+            "name": "nameId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClosedRushBidVoteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "In the room: close voting on a name and settle it (409 short of quorum; idempotent)",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bid-votes/names/{nameId}/skip": {
+      "post": {
+        "operationId": "RushBidVoteController_skipName_v1",
+        "parameters": [
+          {
+            "name": "nameId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBidVoteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "In the room: leave the open name without a result and open the next waiting one",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bid-votes/{id}/close": {
+      "post": {
+        "operationId": "RushBidVoteController_close_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClosedRushBidVoteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Close a day vote before its time: names with quorum are settled, the rest are too few (idempotent)",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bid-votes/{id}/extend": {
+      "post": {
+        "operationId": "RushBidVoteController_extend_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBidVoteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Keep a day vote’s names that were short of quorum open another day, with the same voters, rules and ballots",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/rush/bid-votes/{id}/end": {
+      "post": {
+        "operationId": "RushBidVoteController_end_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBidVoteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "End a vote: settled names stand, the rest end without a result (409 for a day vote still open; idempotent)",
         "tags": [
           "Rush"
         ]
@@ -19472,7 +20031,7 @@
     },
     "/v1/rush/candidates/{id}/form/namesake": {
       "post": {
-        "description": "The hand-added prospect gains the PNM, the submissions, tags, notes, ratings, votes and contacts; this one is deleted. 409 `interest_form.namesake.gone` when no link is offered any more, `interest_form.namesake.has_bid` while this prospect is marked as given a bid or joined.",
+        "description": "The hand-added prospect gains the PNM, the submissions, tags, notes, ratings, votes and contacts; this one is deleted. 409 `interest_form.namesake.gone` when no link is offered any more, `interest_form.namesake.has_bid` while this prospect is marked as given a bid or joined, `interest_form.namesake.in_vote` while the chapter is voting on either of them.",
         "operationId": "InterestFormController_linkNamesake_v1",
         "parameters": [
           {
@@ -20835,6 +21394,899 @@
         "summary": "Deprecated: always empty (study zones were taken out)",
         "tags": [
           "Study Hours"
+        ]
+      }
+    },
+    "/v1/suggestions": {
+      "get": {
+        "operationId": "SuggestionController_list_v1",
+        "parameters": [
+          {
+            "name": "view",
+            "required": false,
+            "in": "query",
+            "description": "Without it, the view the board opens on: `unanswered` for Frapp's team, `top` for anyone else, for whom `unanswered` is empty. Ignored with `q`, which looks through all of them.",
+            "schema": {
+              "$ref": "#/components/schemas/SuggestionView"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "offset",
+            "required": false,
+            "in": "query",
+            "description": "The last page’s `next_offset`.",
+            "schema": {
+              "minimum": 0,
+              "default": 0,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionPageDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A page of the suggestions every chapter reads",
+        "tags": [
+          "Suggestions"
+        ]
+      },
+      "post": {
+        "description": "429 `suggestion.daily_limit` past ten in a day.",
+        "operationId": "SuggestionController_post_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteSuggestionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Post a suggestion, with your upvote on it",
+        "tags": [
+          "Suggestions"
+        ]
+      }
+    },
+    "/v1/suggestions/matches": {
+      "get": {
+        "operationId": "SuggestionController_matches_v1",
+        "parameters": [
+          {
+            "name": "text",
+            "required": true,
+            "in": "query",
+            "description": "What has been typed so far.",
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SuggestionCardDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Up to three suggestions that already ask for what is typed",
+        "tags": [
+          "Suggestions"
+        ]
+      }
+    },
+    "/v1/suggestions/blocks": {
+      "get": {
+        "description": "Someone in your own chapter is in `GET /v1/chat/blocks` instead.",
+        "operationId": "SuggestionController_blocks_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SuggestionBlockDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "People at other chapters you blocked here, without who they are",
+        "tags": [
+          "Suggestions"
+        ]
+      }
+    },
+    "/v1/suggestions/blocks/{blockId}": {
+      "delete": {
+        "operationId": "SuggestionController_unblock_v1",
+        "parameters": [
+          {
+            "name": "blockId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Unblock someone at another chapter",
+        "tags": [
+          "Suggestions"
+        ]
+      }
+    },
+    "/v1/suggestions/{id}": {
+      "get": {
+        "description": "A merged one answers as the one it went into, under that id. 404 `suggestion.not_found`, also for one by someone you blocked.",
+        "operationId": "SuggestionController_read_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One suggestion and its comments",
+        "tags": [
+          "Suggestions"
+        ]
+      },
+      "patch": {
+        "operationId": "SuggestionController_edit_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteSuggestionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change your own suggestion",
+        "tags": [
+          "Suggestions"
+        ]
+      },
+      "delete": {
+        "description": "When someone else's was merged into it, theirs takes its place, with the other upvotes and comments.",
+        "operationId": "SuggestionController_delete_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete your own suggestion, with its upvotes and comments",
+        "tags": [
+          "Suggestions"
+        ]
+      }
+    },
+    "/v1/suggestions/{id}/upvote": {
+      "put": {
+        "operationId": "SuggestionController_upvote_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Upvote it",
+        "tags": [
+          "Suggestions"
+        ]
+      },
+      "delete": {
+        "operationId": "SuggestionController_removeUpvote_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take your upvote back",
+        "tags": [
+          "Suggestions"
+        ]
+      }
+    },
+    "/v1/suggestions/{id}/comments": {
+      "post": {
+        "operationId": "SuggestionController_comment_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteSuggestionCommentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Comment, to every chapter",
+        "tags": [
+          "Suggestions"
+        ]
+      }
+    },
+    "/v1/suggestions/{id}/comments/{commentId}": {
+      "delete": {
+        "operationId": "SuggestionController_deleteComment_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "commentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete your own comment, or anyone's as Frapp's team",
+        "tags": [
+          "Suggestions"
+        ]
+      }
+    },
+    "/v1/suggestions/{id}/reports": {
+      "post": {
+        "description": "Emailed to the team; the chapter's officers never see it. The same words reported again by the same person change nothing.",
+        "operationId": "SuggestionController_report_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportSuggestionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Report a suggestion or a comment to Frapp's team",
+        "tags": [
+          "Suggestions"
+        ]
+      }
+    },
+    "/v1/suggestions/{id}/block": {
+      "post": {
+        "description": "Someone in your own chapter is blocked in chat too. Someone at another chapter is blocked here, and the answer never says who.",
+        "operationId": "SuggestionController_block_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockSuggestionPersonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Block whoever wrote a suggestion or a comment",
+        "tags": [
+          "Suggestions"
+        ]
+      }
+    },
+    "/v1/suggestions/{id}/team/answers": {
+      "post": {
+        "description": "Its writer is told. The answer never says who wrote it.",
+        "operationId": "SuggestionTeamController_answer_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteSuggestionCommentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Answer as Frapp",
+        "tags": [
+          "Suggestions"
+        ]
+      }
+    },
+    "/v1/suggestions/{id}/team/state": {
+      "patch": {
+        "description": "`built` tells its writer and everyone who upvoted it.",
+        "operationId": "SuggestionTeamController_setState_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSuggestionStateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Say where it stands",
+        "tags": [
+          "Suggestions"
+        ]
+      }
+    },
+    "/v1/suggestions/{id}/team/merge": {
+      "post": {
+        "description": "Its upvotes and comments move, and its words become its writer's comment there. It can't be undone. 409 `suggestion.merge_refused` when either is gone. Answers the one that stays.",
+        "operationId": "SuggestionTeamController_merge_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeSuggestionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Merge it into another that asks for the same thing",
+        "tags": [
+          "Suggestions"
+        ]
+      }
+    },
+    "/v1/suggestions/{id}/team": {
+      "delete": {
+        "operationId": "SuggestionTeamController_remove_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take it off the board for every chapter",
+        "tags": [
+          "Suggestions"
         ]
       }
     },
@@ -23742,7 +25194,7 @@
     },
     "/v1/activity/needs-you": {
       "get": {
-        "description": "The chat half of Needs you on Channels (`spec/behavior/activity.md` § Needs you on Channels). `asks`: open polls, sign-up sheets, headcounts and forms from others, in channels the caller can read, that they haven’t answered; soonest to close first, those with no closing time last, at most 25. A card with no closing time is left out once it is 14 days old, and one the caller hid (`PUT /v1/activity/snoozes`) while that lasts. Polls are left out while the chapter has Polls off. `reminders`: the caller’s own message reminders, due ones newest first, then waiting ones soonest first. The caller’s tasks are not here; `GET /v1/tasks` serves them.",
+        "description": "The chat half of Needs you on Channels (`spec/behavior/activity.md` § Needs you on Channels). `asks`: open polls, sign-up sheets, headcounts and forms from others, in channels the caller can read, that they haven’t answered; soonest to close first, those with no closing time last, at most 25. A card with no closing time is left out once it is 14 days old, and one the caller hid (`PUT /v1/activity/snoozes`) while that lasts. Polls are left out while the chapter has Polls off. `reminders`: the caller’s own message reminders, due ones newest first, then waiting ones soonest first. `bid_vote`: the running vote on bids (`spec/behavior/rush.md` § Voting on bids) while names in it wait on the caller. The caller’s tasks are not here; `GET /v1/tasks` serves them.",
         "operationId": "ActivityController_getNeedsYou_v1",
         "parameters": [],
         "responses": {
@@ -37209,6 +38661,14 @@
             "type": "string",
             "format": "uuid",
             "description": "The prospect this invite is sent from, whom redeeming it marks joined. Needs `rush:bid` too (403 otherwise), with Recruitment on. 404 when they aren’t this chapter’s, 409 when they withdrew."
+          },
+          "extra_roles": {
+            "description": "Other roles joining grants beside `role` (#8315), by name; duplicates are ignored, at most 20. Each must be one of the chapter's roles (400 `invite.role_unknown`), never the Everyone role, a base role (New Member, Actives, Alumni) or `role` itself (400 `invite.extra_role_invalid`), and within the caller's reach as `role` must be (403). Redeem checks each again against the sender's reach then and leaves out any that no longer passes.",
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -37235,6 +38695,13 @@
           "role": {
             "type": "string",
             "description": "The role name joining grants"
+          },
+          "extra_roles": {
+            "description": "The other roles joining grants beside `role` (#8315), by their current names; a role deleted since is left out.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "email": {
             "type": "string",
@@ -37273,6 +38740,7 @@
           "id",
           "token",
           "role",
+          "extra_roles",
           "email",
           "status",
           "expires_at",
@@ -37323,7 +38791,7 @@
           },
           "role": {
             "type": "string",
-            "description": "The role joining with it grants."
+            "description": "The role joining with it grants. Only the default role's link with no other roles is ever shared this way (#8315)."
           },
           "expires_at": {
             "type": "string",
@@ -37361,6 +38829,14 @@
           "role": {
             "type": "string",
             "description": "The role the link grants. Role name to assign: one of the chapter's roles (400 otherwise), ranked below the caller and never one carrying `*` (403 otherwise; #1830). Omit to use the chapter's configured default invite role. Making a link for a role turns off that role's old link only."
+          },
+          "extra_roles": {
+            "description": "Other roles joining grants beside `role` (#8315), by name; duplicates are ignored, at most 20. Each must be one of the chapter's roles (400 `invite.role_unknown`), never the Everyone role, a base role (New Member, Actives, Alumni) or `role` itself (400 `invite.extra_role_invalid`), and within the caller's reach as `role` must be (403). Redeem checks each again against the sender's reach then and leaves out any that no longer passes.",
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -37370,6 +38846,14 @@
           "role": {
             "type": "string",
             "description": "Role name to assign: one of the chapter's roles (400 otherwise), ranked below the caller and never one carrying `*` (403 otherwise; #1830). Omit to use the chapter's configured default invite role."
+          },
+          "extra_roles": {
+            "description": "Other roles joining grants beside `role` (#8315), by name; duplicates are ignored, at most 20. Each must be one of the chapter's roles (400 `invite.role_unknown`), never the Everyone role, a base role (New Member, Actives, Alumni) or `role` itself (400 `invite.extra_role_invalid`), and within the caller's reach as `role` must be (403). Redeem checks each again against the sender's reach then and leaves out any that no longer passes.",
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "emails": {
             "description": "Email addresses to invite, one invite token per address",
@@ -37450,6 +38934,13 @@
             "nullable": true,
             "description": "The role name joining grants, or null when it names none: the invite grants only the Everyone role every member holds (#4191), or the invite role is gone and the chapter has no Everyone role to fall back to"
           },
+          "extra_roles": {
+            "description": "The other roles joining grants beside `role` (#8315), by their current names: only those the redeem would still grant. Empty when there are none, and on a link that does not work.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "expires_at": {
             "type": "string"
           }
@@ -37461,6 +38952,7 @@
           "accent_color",
           "invited_by",
           "role",
+          "extra_roles",
           "expires_at"
         ]
       },
@@ -37511,6 +39003,13 @@
             "nullable": true,
             "description": "The role name joining grants, or null when it names none: the invite grants only the Everyone role every member holds (#4191), or the invite role is gone and the chapter has no Everyone role to fall back to"
           },
+          "extra_roles": {
+            "description": "The other roles joining grants beside `role` (#8315), by their current names: only those the redeem would still grant. Empty when there are none, and on a link that does not work.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "expires_at": {
             "type": "string"
           },
@@ -37531,6 +39030,7 @@
           "accent_color",
           "invited_by",
           "role",
+          "extra_roles",
           "expires_at",
           "chapter_id",
           "token"
@@ -37565,6 +39065,13 @@
           "role": {
             "type": "string",
             "description": "The role name joining grants"
+          },
+          "extra_roles": {
+            "description": "The other roles joining grants beside `role` (#8315), by their current names; a role deleted since is left out.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "email": {
             "type": "string",
@@ -37626,6 +39133,7 @@
           "id",
           "token",
           "role",
+          "extra_roles",
           "email",
           "reusable",
           "status",
@@ -37803,6 +39311,13 @@
             "nullable": true,
             "description": "The role name joining grants, or null when it names none: the invite grants only the Everyone role every member holds (#4191), or the invite role is gone and the chapter has no Everyone role to fall back to"
           },
+          "extra_roles": {
+            "description": "The other roles joining grants beside `role` (#8315), by their current names: only those the redeem would still grant. Empty when there are none, and on a link that does not work.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "expires_at": {
             "type": "string"
           },
@@ -37860,6 +39375,7 @@
           "accent_color",
           "invited_by",
           "role",
+          "extra_roles",
           "expires_at",
           "sharer",
           "house",
@@ -47045,11 +48561,13 @@
           },
           "vote_count": {
             "type": "number",
-            "description": "Ballot count. Voter names are never returned. Absent when the caller lacks `rush:view_results` (#4084); a client shows no count then, never 0."
+            "deprecated": true,
+            "description": "Never sent."
           },
           "viewer_has_voted": {
             "type": "boolean",
-            "description": "Whether the authenticated caller has already voted."
+            "deprecated": true,
+            "description": "Always false: phones up to 0.20 require the field."
           }
         },
         "required": [
@@ -47337,6 +48855,61 @@
           "pending"
         ]
       },
+      "RushCandidateBidVoteDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "not_passed"
+            ],
+            "nullable": true,
+            "description": "Null until the name is settled."
+          },
+          "closed_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the name was settled."
+          },
+          "yes_count": {
+            "type": "number",
+            "description": "Sent, with the other two counts, once the name is settled and only to a caller who holds `rush:run_vote` or may see the names. Left out on an entered result, which has no count."
+          },
+          "no_count": {
+            "type": "number"
+          },
+          "abstain_count": {
+            "type": "number"
+          },
+          "viewer_sees_names": {
+            "type": "boolean",
+            "description": "The caller may read who gave each answer (`GET /v1/rush/bid-votes/names/{nameId}/voters`)."
+          },
+          "names_seen_by": {
+            "type": "string",
+            "enum": [
+              "nobody",
+              "runner",
+              "everyone"
+            ],
+            "nullable": true,
+            "description": "The rule the name was voted on under. Null before it opens, and for an entered result."
+          },
+          "name_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "result",
+          "closed_at",
+          "viewer_sees_names",
+          "names_seen_by",
+          "name_id"
+        ]
+      },
       "RushPipelineCandidateDto": {
         "type": "object",
         "properties": {
@@ -47500,10 +49073,13 @@
           },
           "vote_count": {
             "type": "number",
-            "description": "Ballot count. Absent without `rush:view_results`."
+            "deprecated": true,
+            "description": "Never sent."
           },
           "viewer_has_voted": {
-            "type": "boolean"
+            "type": "boolean",
+            "deprecated": true,
+            "description": "Always false: phones up to 0.20 require the field."
           },
           "owner_id": {
             "type": "string",
@@ -47580,6 +49156,13 @@
                 "$ref": "#/components/schemas/RushProspectInviteDto"
               }
             ]
+          },
+          "bid_votes": {
+            "description": "What the chapter’s votes on them decided, oldest first. Empty on the caller’s own record.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RushCandidateBidVoteDto"
+            }
           }
         },
         "required": [
@@ -47620,7 +49203,8 @@
           "possible_duplicate_id",
           "sign_up",
           "withdrew",
-          "invite"
+          "invite",
+          "bid_votes"
         ]
       },
       "RushPipelineDto": {
@@ -47943,6 +49527,42 @@
             "format": "uuid",
             "nullable": true,
             "description": "Where the day’s sign-ups card is posted (#5985). Null posts none."
+          },
+          "vote_role_ids": {
+            "description": "The roles that vote on bids. The Actives role until others are picked; empty only when the chapter has none.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "vote_member_count": {
+            "type": "number",
+            "description": "The members holding any of `vote_role_ids`, each once."
+          },
+          "vote_quorum_percent": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Percent of a name’s voters who must vote for it to be settled."
+          },
+          "vote_pass_percent": {
+            "type": "number",
+            "minimum": 50,
+            "maximum": 100,
+            "description": "Percent of the yes and no votes that must be yes to pass. 67 is two thirds exactly, and 50 is more than half."
+          },
+          "vote_can_abstain": {
+            "type": "boolean"
+          },
+          "vote_names_seen_by": {
+            "type": "string",
+            "enum": [
+              "nobody",
+              "runner",
+              "everyone"
+            ],
+            "description": "Who can see how each member voted, once a name is settled: nobody, whoever holds `rush:run_vote`, or everyone who can see the vote or the prospect."
           }
         },
         "required": [
@@ -47954,7 +49574,13 @@
           "contacts_group_skipped",
           "contacts_role_id",
           "contacts_role_skipped",
-          "card_channel_id"
+          "card_channel_id",
+          "vote_role_ids",
+          "vote_member_count",
+          "vote_quorum_percent",
+          "vote_pass_percent",
+          "vote_can_abstain",
+          "vote_names_seen_by"
         ]
       },
       "SaveRushSettingsDto": {
@@ -47996,6 +49622,37 @@
             "format": "uuid",
             "nullable": true,
             "description": "A channel everyone who can read holds `rush:view`; null posts no card."
+          },
+          "vote_role_ids": {
+            "minItems": 1,
+            "maxItems": 25,
+            "description": "Roles of this chapter. A change here or below applies to names opened after it, never to one that is open.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "vote_quorum_percent": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "vote_pass_percent": {
+            "type": "number",
+            "minimum": 50,
+            "maximum": 100
+          },
+          "vote_can_abstain": {
+            "type": "boolean"
+          },
+          "vote_names_seen_by": {
+            "type": "string",
+            "enum": [
+              "nobody",
+              "runner",
+              "everyone"
+            ]
           }
         }
       },
@@ -48282,6 +49939,430 @@
           "bid_confirm_emailed",
           "bid_rescind_reason",
           "bid_invite_sent"
+        ]
+      },
+      "RushBidVoteNameDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "not_passed"
+            ],
+            "nullable": true,
+            "description": "Null until the name is settled."
+          },
+          "closed_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the name was settled."
+          },
+          "yes_count": {
+            "type": "number",
+            "description": "Sent, with the other two counts, once the name is settled and only to a caller who holds `rush:run_vote` or may see the names. Left out on an entered result, which has no count."
+          },
+          "no_count": {
+            "type": "number"
+          },
+          "abstain_count": {
+            "type": "number"
+          },
+          "viewer_sees_names": {
+            "type": "boolean",
+            "description": "The caller may read who gave each answer (`GET /v1/rush/bid-votes/names/{nameId}/voters`)."
+          },
+          "names_seen_by": {
+            "type": "string",
+            "enum": [
+              "nobody",
+              "runner",
+              "everyone"
+            ],
+            "nullable": true,
+            "description": "The rule the name was voted on under. Null before it opens, and for an entered result."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "candidate_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "round": {
+            "type": "number",
+            "description": "Goes up by one each time the name is voted on again. A `count` signal is for one round."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "open",
+              "too_few",
+              "closed",
+              "skipped",
+              "ended"
+            ],
+            "description": "`waiting` hasn’t opened; `open` takes answers; `closed` has a result; `too_few` closed short of quorum in a day vote and can be kept open; `skipped` was passed over and can be opened; `ended` ended without a result."
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "class_year": {
+            "type": "number",
+            "nullable": true
+          },
+          "owner_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The member who is the prospect’s main point of contact."
+          },
+          "owner_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "rating_average": {
+            "type": "number",
+            "nullable": true,
+            "description": "Left out, with `rating_count`, for a caller without `rush:view_results`; null when nobody has rated them."
+          },
+          "rating_count": {
+            "type": "number"
+          },
+          "eligible": {
+            "type": "number",
+            "nullable": true,
+            "description": "How many members may vote on the name. This and the four rules below are copied from the settings when the name opens, so they are null before that and on an entered result."
+          },
+          "quorum_needed": {
+            "type": "number",
+            "nullable": true,
+            "description": "How many must vote for the name to be settled."
+          },
+          "pass_percent": {
+            "type": "number",
+            "nullable": true,
+            "description": "Percent of the yes and no votes that must be yes to pass."
+          },
+          "can_abstain": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "voted": {
+            "type": "number",
+            "description": "How many have voted. While a name is open this is all anyone is told, whoever runs the vote included. 0 for a name that ended without a result, whose ballots are deleted, and for an entered result."
+          },
+          "viewer_can_answer": {
+            "type": "boolean",
+            "description": "The name is open and the caller is one of its voters."
+          },
+          "viewer_answer": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "no",
+              "abstain"
+            ],
+            "nullable": true,
+            "description": "The caller’s own answer. Null once an anonymous name is settled, because its ballots are deleted."
+          }
+        },
+        "required": [
+          "result",
+          "closed_at",
+          "viewer_sees_names",
+          "names_seen_by",
+          "id",
+          "candidate_id",
+          "round",
+          "status",
+          "display_name",
+          "class_year",
+          "owner_id",
+          "owner_name",
+          "eligible",
+          "quorum_needed",
+          "pass_percent",
+          "can_abstain",
+          "voted",
+          "viewer_can_answer",
+          "viewer_answer"
+        ]
+      },
+      "RushBidVoteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "room",
+              "until",
+              "outside"
+            ],
+            "description": "`room` opens one name at a time; `until` opens all of them and closes at `closes_at`; `outside` is a vote held elsewhere whose results were entered."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "ended"
+            ]
+          },
+          "closes_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When a day vote closes. Null for the other modes."
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "viewer_runs": {
+            "type": "boolean",
+            "description": "The caller holds `rush:run_vote`."
+          },
+          "names": {
+            "description": "In the vote’s order. A prospect who is the caller is left out.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RushBidVoteNameDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "mode",
+          "status",
+          "closes_at",
+          "started_at",
+          "viewer_runs",
+          "names"
+        ]
+      },
+      "RunningRushBidVoteDto": {
+        "type": "object",
+        "properties": {
+          "vote": {
+            "nullable": true,
+            "description": "Null when none is running, or when the caller neither votes in it nor holds `rush:run_vote`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RushBidVoteDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "vote"
+        ]
+      },
+      "StartRushBidVoteDto": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "room",
+              "until"
+            ]
+          },
+          "closes_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Required for `until`: from 5 minutes to 14 days from now. Not read for `room`."
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "RushBidVoteResultInputDto": {
+        "type": "object",
+        "properties": {
+          "candidate_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "passed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "candidate_id",
+          "passed"
+        ]
+      },
+      "EnterRushBidVoteResultsDto": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "Prospects who are Bid ready, each once.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RushBidVoteResultInputDto"
+            }
+          }
+        },
+        "required": [
+          "results"
+        ]
+      },
+      "CastRushBidVoteDto": {
+        "type": "object",
+        "properties": {
+          "answer": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "no",
+              "abstain"
+            ],
+            "description": "Replaces the caller’s earlier answer while the name is open."
+          }
+        },
+        "required": [
+          "answer"
+        ]
+      },
+      "RushBidVoteBallotDto": {
+        "type": "object",
+        "properties": {
+          "voted": {
+            "type": "number",
+            "description": "How many have voted on the name."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "room",
+              "until"
+            ],
+            "description": "The mode of the vote the name is in."
+          }
+        },
+        "required": [
+          "voted",
+          "mode"
+        ]
+      },
+      "RushBidVotePersonDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "display_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "display_name"
+        ]
+      },
+      "RushBidVoteAnswersDto": {
+        "type": "object",
+        "properties": {
+          "yes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RushBidVotePersonDto"
+            }
+          },
+          "no": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RushBidVotePersonDto"
+            }
+          },
+          "abstain": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RushBidVotePersonDto"
+            }
+          }
+        },
+        "required": [
+          "yes",
+          "no",
+          "abstain"
+        ]
+      },
+      "ClosedRushBidVoteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "room",
+              "until",
+              "outside"
+            ],
+            "description": "`room` opens one name at a time; `until` opens all of them and closes at `closes_at`; `outside` is a vote held elsewhere whose results were entered."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "ended"
+            ]
+          },
+          "closes_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When a day vote closes. Null for the other modes."
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "viewer_runs": {
+            "type": "boolean",
+            "description": "The caller holds `rush:run_vote`."
+          },
+          "names": {
+            "description": "In the vote’s order. A prospect who is the caller is left out.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RushBidVoteNameDto"
+            }
+          },
+          "settled_count": {
+            "type": "number",
+            "description": "How many names this close settled. 0 when they had closed already."
+          },
+          "short_count": {
+            "type": "number",
+            "description": "How many names this close left short of quorum."
+          }
+        },
+        "required": [
+          "id",
+          "mode",
+          "status",
+          "closes_at",
+          "started_at",
+          "viewer_runs",
+          "names",
+          "settled_count",
+          "short_count"
         ]
       },
       "InterestFormOptionDto": {
@@ -49774,6 +51855,465 @@
           "start_time",
           "end_time",
           "total_foreground_minutes"
+        ]
+      },
+      "SuggestionView": {
+        "type": "string",
+        "enum": [
+          "unanswered",
+          "top",
+          "new",
+          "yours"
+        ]
+      },
+      "SuggestionState": {
+        "type": "string",
+        "enum": [
+          "open",
+          "building",
+          "built",
+          "closed"
+        ]
+      },
+      "SuggestionPersonDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "avatar_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "chapter_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null for anyone but Frapp's team."
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "avatar_url",
+          "chapter_name"
+        ]
+      },
+      "SuggestionCardDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SuggestionState"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "author": {
+            "nullable": true,
+            "description": "Who suggested it, for their own chapter and Frapp's team; null for anyone else, with nothing else said about them.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SuggestionPersonDto"
+              }
+            ]
+          },
+          "upvotes": {
+            "type": "number"
+          },
+          "upvoted": {
+            "type": "boolean"
+          },
+          "own_chapter_upvotes": {
+            "type": "number",
+            "description": "How many upvotes are the caller's own chapter's."
+          },
+          "own_chapter_upvoters": {
+            "description": "Up to three of those, the caller first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestionPersonDto"
+            }
+          },
+          "upvote_chapters": {
+            "type": "number",
+            "nullable": true,
+            "description": "How many chapters upvoted it; null but for Frapp's team."
+          },
+          "comments": {
+            "type": "number"
+          },
+          "answered": {
+            "type": "boolean",
+            "description": "Whether Frapp has answered."
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "state",
+          "created_at",
+          "mine",
+          "author",
+          "upvotes",
+          "upvoted",
+          "own_chapter_upvotes",
+          "own_chapter_upvoters",
+          "upvote_chapters",
+          "comments",
+          "answered"
+        ]
+      },
+      "SuggestionPageDto": {
+        "type": "object",
+        "properties": {
+          "team": {
+            "type": "boolean",
+            "description": "Whether the caller is on Frapp's team."
+          },
+          "view": {
+            "description": "The view these are.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SuggestionView"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestionCardDto"
+            }
+          },
+          "matching": {
+            "type": "number",
+            "description": "How many this view, or this search, holds."
+          },
+          "total": {
+            "type": "number",
+            "description": "How many there are in all."
+          },
+          "unanswered": {
+            "type": "number",
+            "nullable": true,
+            "description": "How many wait on an answer; null but for Frapp's team."
+          },
+          "next_offset": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "team",
+          "view",
+          "items",
+          "matching",
+          "total",
+          "unanswered",
+          "next_offset"
+        ]
+      },
+      "SuggestionBlockDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The block's own id. Who it is stays unsaid."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "created_at"
+        ]
+      },
+      "WriteSuggestionDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "example": "Pin messages in a channel"
+          },
+          "details": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "title",
+          "details"
+        ]
+      },
+      "SuggestionCommentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "body": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "from_team": {
+            "type": "boolean",
+            "description": "Frapp's answer."
+          },
+          "person": {
+            "type": "number",
+            "nullable": true,
+            "description": "Tells unnamed people in one thread apart: 0 is who suggested it. Null on Frapp's answer."
+          },
+          "author": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SuggestionPersonDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "body",
+          "created_at",
+          "mine",
+          "from_team",
+          "person",
+          "author"
+        ]
+      },
+      "SuggestionChapterDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "upvotes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "upvotes"
+        ]
+      },
+      "SuggestionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SuggestionState"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "author": {
+            "nullable": true,
+            "description": "Who suggested it, for their own chapter and Frapp's team; null for anyone else, with nothing else said about them.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SuggestionPersonDto"
+              }
+            ]
+          },
+          "upvotes": {
+            "type": "number"
+          },
+          "upvoted": {
+            "type": "boolean"
+          },
+          "own_chapter_upvotes": {
+            "type": "number",
+            "description": "How many upvotes are the caller's own chapter's."
+          },
+          "own_chapter_upvoters": {
+            "description": "Up to three of those, the caller first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestionPersonDto"
+            }
+          },
+          "upvote_chapters": {
+            "type": "number",
+            "nullable": true,
+            "description": "How many chapters upvoted it; null but for Frapp's team."
+          },
+          "comments": {
+            "type": "number"
+          },
+          "answered": {
+            "type": "boolean",
+            "description": "Whether Frapp has answered."
+          },
+          "details": {
+            "type": "string",
+            "nullable": true
+          },
+          "edited_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "thread": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestionCommentDto"
+            }
+          },
+          "chapters": {
+            "nullable": true,
+            "description": "Upvotes from each chapter, most first; null but for Frapp's team.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestionChapterDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "state",
+          "created_at",
+          "mine",
+          "author",
+          "upvotes",
+          "upvoted",
+          "own_chapter_upvotes",
+          "own_chapter_upvoters",
+          "upvote_chapters",
+          "comments",
+          "answered",
+          "details",
+          "edited_at",
+          "thread",
+          "chapters"
+        ]
+      },
+      "WriteSuggestionCommentDto": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "body"
+        ]
+      },
+      "ReportSuggestionDto": {
+        "type": "object",
+        "properties": {
+          "comment_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The comment’s writer; without it, the suggestion’s."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "spam",
+              "harassment",
+              "hate",
+              "violence",
+              "sexual",
+              "self_harm",
+              "other"
+            ]
+          },
+          "details": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "BlockSuggestionPersonDto": {
+        "type": "object",
+        "properties": {
+          "comment_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The comment’s writer; without it, the suggestion’s."
+          }
+        }
+      },
+      "SetSuggestionStateDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SuggestionState"
+              }
+            ]
+          }
+        },
+        "required": [
+          "state"
+        ]
+      },
+      "MergeSuggestionDto": {
+        "type": "object",
+        "properties": {
+          "into_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The one that stays."
+          }
+        },
+        "required": [
+          "into_id"
         ]
       },
       "RequestDocumentUploadUrlDto": {
@@ -53107,6 +55647,38 @@
           "created_at"
         ]
       },
+      "NeedsYouBidVoteDto": {
+        "type": "object",
+        "properties": {
+          "vote_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "room",
+              "until"
+            ]
+          },
+          "closes_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When a day vote closes. Null for a vote in the room."
+          },
+          "left": {
+            "type": "number",
+            "description": "How many names are open that the caller may answer and hasn’t: 1 or more."
+          }
+        },
+        "required": [
+          "vote_id",
+          "mode",
+          "closes_at",
+          "left"
+        ]
+      },
       "NeedsYouDto": {
         "type": "object",
         "properties": {
@@ -53123,11 +55695,22 @@
             "items": {
               "$ref": "#/components/schemas/ActivityReminderDto"
             }
+          },
+          "bid_vote": {
+            "nullable": true,
+            "description": "The running vote on bids while names in it wait on the caller’s answer. Null otherwise, with Recruitment off, for a council, and when it could not be read.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NeedsYouBidVoteDto"
+              }
+            ]
           }
         },
         "required": [
           "asks",
-          "reminders"
+          "reminders",
+          "bid_vote"
         ]
       },
       "ActivityArchiveDto": {
@@ -54710,11 +57293,11 @@
               "ask",
               "chat_private"
             ],
-            "description": "Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer. No door writes to a channel: this route never posts a message."
+            "description": "Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer; photos sent through `chat_private` are not read. No door writes to a channel: this route never posts a message."
           },
           "save_history": {
             "type": "boolean",
-            "description": "Save this turn to the caller’s History (#7363): a new chat, named from this question, unless `conversation_id` names one. The stream then carries a `conversation` event with the chat’s id and name just before `done` or `proposal`. Only Ask’s own door saves: a question from `chat_private` is never saved. Left out, nothing is saved, which is every build from before History."
+            "description": "Save this turn as one of the caller’s threads (#7363): a new one, named from this question, unless `conversation_id` names one. The stream then carries a `conversation` event with the thread’s id and name just before `done` or `proposal`. Either door saves; a question from `chat_private` keeps the channel in `from` as its attached record. Left out, nothing is saved, which is every build from before threads were kept and every channel question from a build before #8548."
           },
           "conversation_id": {
             "type": "string",
@@ -54850,7 +57433,7 @@
           "updated_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When a turn was last added or the chat was renamed."
+            "description": "When a turn was last added. Opening or renaming the chat does not move it."
           },
           "last_opened_at": {
             "type": "string",
@@ -54985,10 +57568,10 @@
           },
           "removed": {
             "type": "boolean",
-            "description": "The answer was taken out: it used channel messages whose author no longer shares them with AI, or, when the chat was opened, something the caller can no longer open (a channel, a message, a document, minutes, backwork, a live read their role no longer allows, or a member they have blocked). Its text is empty and it has no sources; the question and any card ids stay. A client shows `ASK_HISTORY_COPY.removedAnswer` in its place. When a check could not be read (a database error), the answer comes back the same way in that response only, and a later open may show it again."
+            "description": "The answer was taken out: it used channel messages whose author no longer shares them with AI, or, when the chat was opened, something the caller can no longer open (a channel, a message, a document, minutes, backwork, a live read their role no longer allows, or a member they have blocked). Its text is empty and it has no sources; the question and any card ids stay. A client shows `ASK_THREADS_COPY.removedAnswer` in its place. When a check could not be read (a database error), the answer comes back the same way in that response only, and a later open may show it again."
           },
           "attached": {
-            "description": "The records attached to the question, named as they were when it was asked. Absent on turns from before attaching and on a turn whose answer was taken out.",
+            "description": "The records attached to the question, or the channel it was asked from, named as they were when it was asked. Absent on turns from before attaching, on a turn whose answer was taken out, and on a turn that ended in a card once the caller can no longer open one of them.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AskAttachedShownDto"
@@ -55033,7 +57616,7 @@
           "updated_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When a turn was last added or the chat was renamed."
+            "description": "When a turn was last added. Opening or renaming the chat does not move it."
           },
           "last_opened_at": {
             "type": "string",
@@ -55087,7 +57670,7 @@
           "updated_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When a turn was last added or the chat was renamed."
+            "description": "When a turn was last added. Opening or renaming the chat does not move it."
           },
           "last_opened_at": {
             "type": "string",

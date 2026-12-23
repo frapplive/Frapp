@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Children, type ReactNode } from "react";
 import {
   type GestureResponderEvent,
   StyleSheet,
@@ -50,7 +50,9 @@ export function ActionBar({ main, summary, options }: ActionBarProps) {
   return (
     <FloatingBar>
       {summary ? <BarSummary {...summary} /> : null}
-      {options ? <View style={styles.options}>{options}</View> : null}
+      {Children.toArray(options).length > 0 ? (
+        <View style={styles.options}>{options}</View>
+      ) : null}
       <Button variant="main" {...main} />
     </FloatingBar>
   );

@@ -3,8 +3,8 @@ import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import {
   useAskSignal,
   useSmoothText,
-  type AskConversation,
   type AskExchange,
+  type AskTurnActions,
 } from "@repo/hooks";
 import {
   askAnswerNotes,
@@ -20,7 +20,7 @@ import {
   ASK_EFFORT_COPY,
   ASK_FEEDBACK_COPY,
   ASK_FEEDBACK_REASONS,
-  ASK_HISTORY_COPY,
+  ASK_THREADS_COPY,
   askQuestionShown,
   askUnavailableLine,
   askUnavailableOffersRetry,
@@ -47,7 +47,6 @@ import {
   AskSourceOpened,
   AskSourceOwner,
   AskSourcesButton,
-  AskSourcesFold,
   CitationMarker,
   useAskOpeners,
 } from "./ask-sources";
@@ -139,7 +138,7 @@ function UnavailableNotice({
         line={line}
         action={
           <Button
-            size="base"
+            size="small"
             variant="main"
             label={ASK_COPY.consent_action}
             pending={busy}
@@ -156,7 +155,7 @@ function UnavailableNotice({
         line={line}
         action={
           <Button
-            size="base"
+            size="small"
             label={ASK_COPY.try_again}
             pending={busy}
             onPress={onRetry}
@@ -214,7 +213,7 @@ export function AskTurn({
         {quoted ? null : (
           <AskQuestionBubble>{exchange.question}</AskQuestionBubble>
         )}
-        <Text style={styles.meta}>{ASK_HISTORY_COPY.removedAnswer}</Text>
+        <Text style={styles.meta}>{ASK_THREADS_COPY.removedAnswer}</Text>
       </View>
     );
   }
@@ -248,7 +247,7 @@ export function AskTurn({
               action={
                 exchange.failure.retryable ? (
                   <Button
-                    size="base"
+                    size="small"
                     label={ASK_COPY.try_again}
                     pending={busy}
                     onPress={onRetry}
@@ -332,7 +331,7 @@ function KeptCard({
 
 /** What a turn's cards change in the conversation. */
 export type AskTurnCards = Pick<
-  AskConversation,
+  AskTurnActions,
   "setProposal" | "resolveProposal" | "resolveCard"
 >;
 
@@ -379,15 +378,19 @@ function AnswerBody({
       />
     );
   }
-  const actions = askId ? (
-    <AnswerActions
-      key={askId}
-      askId={askId}
-      answer={answer}
-      busy={busy}
-      onThinkHarder={onThinkHarder}
-    />
-  ) : null;
+  const words =
+    answer.status === "answered" &&
+    (answer.text !== "" || answer.sources.length > 0);
+  const actions =
+    askId || words ? (
+      <AnswerActions
+        key={askId ?? "kept"}
+        askId={askId}
+        answer={answer}
+        busy={busy}
+        onThinkHarder={onThinkHarder}
+      />
+    ) : null;
   if (answer.status === "refused") {
     return (
       <>
@@ -405,7 +408,6 @@ function AnswerBody({
         <Notes answer={answer} />
         {onThinkHarder ? (
           <Button
-            size="base"
             label={ASK_EFFORT_COPY.action}
             pending={busy}
             onPress={onThinkHarder}
@@ -433,8 +435,8 @@ function AnswerBody({
       <AskContacts answer={answer} />
       {cards}
       {/* The sources fold into a count at the end of the row (Paul,
-          2026-12-15); an answer with no row keeps the count alone. */}
-      {actions ?? <AskSourcesFold sources={answer.sources} />}
+          2026-12-15). */}
+      {actions}
     </>
   );
   return answer.ask_id ? (
@@ -575,7 +577,7 @@ function ContactLine({
       </Text>
       <IconButton
         track="ask-answer: Copy"
-        size="base"
+        size="small"
         symbol="copy"
         label={`Copy ${label.toLowerCase()}`}
         onPress={() =>
@@ -594,7 +596,8 @@ const ANSWER_NAME = "this answer";
  * with Think harder and Report this. Under it, what a thumbs down opens:
  * why, in one press, and the offer to send the answer to the Frapp team.
  * The thumbs are drawn only for an answer whose turn the server kept a
- * trace of (`answer.ask_id`). Web's `AnswerActions` mirrored; a thumb a
+ * trace of (`answer.ask_id`), and "..." only while the turn has its id to
+ * report: an answer read back has Copy and its sources. Web's `AnswerActions` mirrored; a thumb a
  * member gave wears the chapter's colour, as an `on` button does.
  */
 function AnswerActions({
@@ -603,7 +606,7 @@ function AnswerActions({
   busy,
   onThinkHarder,
 }: {
-  askId: string;
+  askId: string | null;
   answer: AskAnswer;
   busy: boolean;
   onThinkHarder?: () => void;
@@ -639,7 +642,6 @@ function AnswerActions({
       <View style={styles.actionRow}>
         {answer.status === "answered" && answer.text ? (
           <IconButton
-            size="base"
             symbol="copy"
             label={ASK_COPY.copy_answer}
             onPress={() =>
@@ -654,14 +656,12 @@ function AnswerActions({
         {answer.ask_id ? (
           <>
             <IconButton
-              size="base"
               symbol="thumbsUp"
               label={ASK_FEEDBACK_COPY.up}
               tone={rating === "up" ? "on" : "plain"}
               onPress={row.rateUp}
             />
             <IconButton
-              size="base"
               symbol="thumbsDown"
               label={ASK_FEEDBACK_COPY.down}
               tone={rating === "down" ? "on" : "plain"}
@@ -669,7 +669,9 @@ function AnswerActions({
             />
           </>
         ) : null}
-        <MoreMenu label={moreLabel(ANSWER_NAME)} size="base" entries={more} />
+        {askId ? (
+          <MoreMenu label={moreLabel(ANSWER_NAME)} entries={more} />
+        ) : null}
         {sources.length > 0 ? (
           <View style={styles.sourcesButton}>
             <AskSourcesButton
@@ -706,12 +708,10 @@ function AnswerActions({
               <Text style={styles.meta}>{ASK_FEEDBACK_COPY.send.line}</Text>
               <View style={styles.sendButtons}>
                 <Button
-                  size="base"
                   label={ASK_FEEDBACK_COPY.send.action}
                   onPress={row.reportFromOffer}
                 />
                 <Button
-                  size="base"
                   label={ASK_FEEDBACK_COPY.send.dismiss}
                   onPress={row.dismissOffer}
                 />
@@ -720,7 +720,7 @@ function AnswerActions({
           ) : null}
         </View>
       ) : null}
-      {reporting ? (
+      {reporting && askId ? (
         <ReportAnswerSheet
           askId={askId}
           receipt={answer.report_receipt ?? null}

@@ -502,11 +502,7 @@ function DeadPanel({
     );
   }
   const haveLink = (
-    <Button
-      variant="quiet"
-      className="fr:w-full fr:border-transparent fr:bg-transparent"
-      onClick={onPasteOpen}
-    >
+    <Button variant="plain" className="fr:w-full" onClick={onPasteOpen}>
       {JOIN_WORDS.haveLink}
     </Button>
   );

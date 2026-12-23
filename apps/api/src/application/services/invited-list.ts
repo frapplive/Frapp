@@ -21,6 +21,8 @@ export interface InvitedRow {
   token: string;
   /** The role name joining grants. */
   role: string;
+  /** The other roles it grants beside `role` (#8315), by current name. */
+  extra_roles: string[];
   /** The address it was emailed to; null for a link. */
   email: string | null;
   /** True for a chapter link, which many people join with. */
@@ -62,6 +64,13 @@ export interface InvitedList {
   recent: InvitedRow[];
 }
 
+/**
+ * An invite as the lists read it (`InviteService.inviteVisibility`): `role`
+ * is its role's current name, and `extra_roles` its other roles' current
+ * names (#8315).
+ */
+export type ListedInvite = Invite & { extra_roles: string[] };
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 type Joiner = Pick<Member, 'user_id' | 'joined_via_invite_id' | 'created_at'>;
@@ -77,7 +86,7 @@ type Joiner = Pick<Member, 'user_id' | 'joined_via_invite_id' | 'created_at'>;
  * chapter link is revoked whenever it is replaced or turned off.
  */
 export function buildInvitedList(input: {
-  invites: readonly Invite[];
+  invites: readonly ListedInvite[];
   members: readonly Joiner[];
   now: Date;
 }): InvitedList {
@@ -98,13 +107,14 @@ export function buildInvitedList(input: {
   }
 
   const row = (
-    invite: Invite,
+    invite: ListedInvite,
     status: InvitedStatus,
     joined: { user_id: string | null; at: string } | null = null,
   ): InvitedRow => ({
     id: invite.id,
     token: invite.token,
     role: invite.role,
+    extra_roles: invite.extra_roles,
     email: invite.email ?? null,
     reusable: invite.reusable === true,
     status,

@@ -105,6 +105,30 @@ describe("settings search", () => {
     );
   });
 
+  it("finds the five rows of Voting on bids by the card's own name", () => {
+    const chair: SettingsSearchContext = {
+      ...MEMBER,
+      newSettings: true,
+      permissions: ["members:view", "rush:view", "rush:manage"],
+    };
+    for (const query of ["voting", "bids", "voting on bids"]) {
+      expect(ids(query, chair), query).toEqual(
+        expect.arrayContaining([
+          "bid-vote-voters",
+          "bid-vote-quorum",
+          "bid-vote-pass",
+          "bid-vote-abstain",
+          "bid-vote-names",
+        ]),
+      );
+    }
+    const percent = ids("percent", chair);
+    expect(percent).toEqual(
+      expect.arrayContaining(["bid-vote-quorum", "bid-vote-pass"]),
+    );
+    expect(percent).not.toContain("bid-vote-abstain");
+  });
+
   it("finds the settings each page draws, for whoever changes them (#7900)", () => {
     const fresh = (permissions: string[]): SettingsSearchContext => ({
       ...MEMBER,
@@ -114,6 +138,12 @@ describe("settings search", () => {
     const chair = fresh(["members:view", "rush:view", "rush:manage"]);
     for (const [query, id] of [
       ["interest form", "interest-form"],
+      ["who votes", "bid-vote-voters"],
+      ["quorum", "bid-vote-quorum"],
+      ["yes votes", "bid-vote-pass"],
+      ["abstain", "bid-vote-abstain"],
+      ["who can see who voted", "bid-vote-names"],
+      ["anonymous", "bid-vote-names"],
       ["follow up", "follow-up-days"],
       ["new member role", "joining-role"],
       ["recruitment contacts", "signup-contacts"],

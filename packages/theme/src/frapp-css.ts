@@ -85,6 +85,8 @@ const REM_SIZES: ReadonlySet<SizeToken> = new Set([
   "faceMedium",
   "faceLarge",
   "faceCard",
+  "faceStage",
+  "stageFoot",
   "facePortrait",
   "mark",
   "markWide",
@@ -322,7 +324,15 @@ export function frappThemeVars(): readonly (readonly [
               `inset 0 1px 0 ${liftShine}, ${shadowCss(shadow[level.shadow])}`,
             ] as const,
         ),
-      ),
+      ).concat([
+        // A filled field's own fill, laid inside it. Autofill clips the
+        // field's background to its words, so while it lasts the fill is
+        // drawn by this instead (`renderFrappBase`).
+        [
+          "--shadow-field-autofill",
+          `inset 0 0 0 100vmax ${color.fillControl}`,
+        ] as const,
+      ]),
     ],
     [
       "Layers",
@@ -376,6 +386,16 @@ function isRuntime(lines: readonly Line[]): boolean {
       value.startsWith("var(--accent-") || value.startsWith("var(--radix-"),
   );
 }
+
+/** The page's root while a mouse or a finger was the last thing used, where an app marks it (web's `LastInput`). */
+const POINTER_ROOT = ':root[data-last-input="pointer"]';
+
+/**
+ * Tailwind's `focus-visible`, kept to the keyboard: a class with it draws
+ * nothing under `POINTER_ROOT`. An app that never marks its root keeps the
+ * browser's own meaning.
+ */
+const FOCUS_VARIANT = `@custom-variant focus-visible (&:focus-visible:where(:not(${POINTER_ROOT} *)));`;
 
 /**
  * What the browser and the operating system would otherwise draw themselves,
@@ -431,6 +451,10 @@ export function renderFrappBase(): string {
       `outline: 3px solid ${color.focus}`,
       "outline-offset: 2px",
     ]),
+    "  /* None after a mouse or a finger. The browser calls a control it was\n" +
+      "   * handed the focus by script (a menu closing, a dialog opening) the\n" +
+      "   * keyboard's, whatever closed or opened it. */",
+    rule(`${POINTER_ROOT} :focus-visible`, ["outline: none"]),
     "  /* No resize handle: a text area grows with its words. Not in\n" +
       "   * `:where()`, which preflight's `textarea { resize: vertical }` would\n" +
       "   * outrank in this same layer. */",
@@ -451,9 +475,10 @@ export function renderFrappBase(): string {
     ),
     "  /* Autofill keeps the field's words. Chromium and Safari paint their\n" +
       "   * yellow or blue behind them with `!important`; clipping the\n" +
-      "   * background to the text hides that fill (and, while the field is\n" +
-      "   * autofilled, the field's own faint fill) and leaves the border and\n" +
-      "   * its transitions alone. Firefox matches `:-webkit-autofill` too. */",
+      "   * background to the text hides that fill and leaves the border and\n" +
+      "   * its transitions alone. It hides the field's own fill too, so a\n" +
+      "   * filled field draws that as `shadow-field-autofill` meanwhile.\n" +
+      "   * Firefox matches `:-webkit-autofill` too. */",
     rule("input:-webkit-autofill,\n  textarea:-webkit-autofill", [
       "-webkit-background-clip: text",
       "background-clip: text",
@@ -568,6 +593,7 @@ export function renderFrappCss(): string {
   return (
     `${header}\n@theme {\n  --*: initial;\n\n${fixed}\n}\n\n` +
     `@theme inline {\n${runtime}\n}\n\n` +
+    `/* A ring a class draws is the keyboard's alone, as the base layer's is. */\n${FOCUS_VARIANT}\n\n` +
     renderFrappBase()
   );
 }

@@ -22,7 +22,7 @@ import {
   menuEntries,
 } from "./roles-parts";
 import { ReadOnlyLine } from "./chapter-profile-field";
-import { SavedField, savedOrSaid } from "./saved-field";
+import { SavedField } from "./saved-field";
 
 /**
  * A tier, opened (R15Settings "A tier, opened"; `?view=tier&item=<id>`):
@@ -119,12 +119,7 @@ function TierBody({
         required
         disabled={isOffline}
         locked={view.lockedReason}
-        onSave={(name) =>
-          savedOrSaid(
-            () => view.rename(name),
-            ROLES_PAGE_WORDS.renameFailed(tier.name),
-          )
-        }
+        onSave={view.rename}
       />
       <Group>
         <Row

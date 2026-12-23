@@ -131,7 +131,7 @@ export function WhenRow({
             <View style={styles.line}>
               <Text style={styles.name}>{title}</Text>
               <DateField
-                size="chip"
+                size="small"
                 label={title}
                 placeholder={placeholder}
                 value={day ?? null}
@@ -164,7 +164,7 @@ export function WhenRow({
                 />
               ) : (
                 <TimeField
-                  size="chip"
+                  size="small"
                   label={WHEN_ROW_WORDS.time}
                   placeholder={WHEN_ROW_WORDS.addTime}
                   value={time ?? null}

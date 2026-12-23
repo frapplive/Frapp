@@ -106,7 +106,7 @@ describe("the start card beside the head's Start minutes", () => {
     await user.click(await screen.findByRole("button", { name: "Minutes" }));
     await user.click(
       await screen.findByRole("menuitem", {
-        name: "Upload a meeting transcript",
+        name: "Upload a transcript",
       }),
     );
     await user.upload(

@@ -10,6 +10,7 @@ import {
 } from "react";
 import { float, size, timing } from "@repo/theme/tokens";
 import { hoverWordFailure } from "@repo/validation";
+import { lastInputWasPointer } from "./last-input";
 import { useLayerHost } from "./layer-host";
 
 /**
@@ -110,7 +111,10 @@ export function HoverWord({
         // it neither counts as open in the window (skipping the next word's
         // delay) nor closes another word that is showing.
         onPointerMove={word ? undefined : held}
-        onFocus={word ? undefined : held}
+        // Nor does the focus a menu hands back when a mouse closed it.
+        onFocus={(event) => {
+          if (!word || lastInputWasPointer()) held(event);
+        }}
       >
         {children}
       </Tooltip.Trigger>

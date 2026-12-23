@@ -1724,7 +1724,7 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
     render(<EventPage eventId="e1" />);
     const task = screen.getByRole("radio", { name: "Task" });
     expect(task.getAttribute("aria-checked")).toBe("true");
-    expect(task.className).toContain("fr:bg-held");
+    expect(task.className).toContain("fr:bg-fill-thumb");
     expect(task.className).not.toContain("accent");
     await userEvent.click(screen.getByRole("radio", { name: "Event" }));
     expect(shown.setKind).toHaveBeenCalledWith("event");

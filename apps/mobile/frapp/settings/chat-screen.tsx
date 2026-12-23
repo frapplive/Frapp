@@ -5,7 +5,6 @@ import {
   BLOCKED_MEMBERS_EMPTY_TITLE,
   BLOCKED_MEMBERS_ERROR_TITLE,
   BLOCKED_MEMBERS_OFFLINE_BODY,
-  BLOCKED_MEMBERS_SCOPE,
   BLOCKED_MEMBERS_STALE,
   BLOCKED_MEMBERS_TITLE,
 } from "@repo/chat-core/block-copy";
@@ -18,9 +17,7 @@ import {
   CHAT_PAGE_WORDS,
   READ_RECEIPTS_COPY,
   blockedMembersValue,
-  memberFallbackLabel,
   useAutoplayGifsSetting,
-  useBlockedUserIds,
   useMemberDisplayNames,
   useReadReceiptsSetting,
   useUserSettings,
@@ -28,7 +25,11 @@ import {
 } from "@repo/hooks";
 import { setChatDensity, useChatDensity } from "@/lib/chat/chat-density";
 import { AskFirst } from "../chat/moderation-sheets";
-import { useUnblockAsk } from "@repo/hooks/ask-first";
+import {
+  useBlockedPeople,
+  useUnblockPersonAsk,
+  type BlockedPerson,
+} from "@repo/hooks/use-blocked-people";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space } from "../theme";
@@ -58,7 +59,7 @@ export function ChatScreen() {
   const open = useShellNav();
   const density = useChatDensity();
   const [densitySheet, setDensitySheet] = useState(false);
-  const blocked = useBlockedUserIds();
+  const blocked = useBlockedPeople();
   const gifs = useAutoplayGifsSetting();
   const receipts = useReadReceiptsSetting();
   const settings = useUserSettings();
@@ -104,7 +105,7 @@ export function ChatScreen() {
             title={BLOCKED_MEMBERS_TITLE}
             meta={
               blocked.status === "ready"
-                ? blockedMembersValue(blocked.ids.size)
+                ? blockedMembersValue(blocked.people.length)
                 : undefined
             }
             trailing={opens}
@@ -187,17 +188,15 @@ function SwitchRow({
  * brings the member's hidden messages back.
  */
 export function BlockedMembersScreen() {
-  const blocked = useBlockedUserIds();
-  const { nameFor, avatarFor, avatarTintFor } = useMemberDisplayNames();
-  const [asking, setAsking] = useState<{ userId: string; name: string } | null>(
-    null,
-  );
-  const unblock = useUnblockAsk(asking);
-  const rows = [...blocked.ids]
-    // A member the roster can't name reads "Member 1a2b3c4d", as today's
-    // list reads them, so two such rows can be told apart.
-    .map((id) => ({ id, name: nameFor(id) ?? memberFallbackLabel(id) }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const blocked = useBlockedPeople();
+  const { people } = blocked;
+  const { avatarFor, avatarTintFor } = useMemberDisplayNames();
+  const [asking, setAsking] = useState<BlockedPerson | null>(null);
+  const unblock = useUnblockPersonAsk(asking);
+  const note =
+    blocked.status === "unavailable" && people.length > 0
+      ? BLOCKED_MEMBERS_STALE
+      : blocked.scope;
 
   return (
     <Screen
@@ -211,53 +210,53 @@ export function BlockedMembersScreen() {
     >
       <View style={styles.groups}>
         {blocked.status === "loading" &&
-        rows.length === 0 ? null : blocked.isPaused && rows.length === 0 ? (
+        people.length === 0 ? null : blocked.isPaused && people.length === 0 ? (
           // The first read waits for the network: a retry can't help.
           <EmptyLine line={BLOCKED_MEMBERS_OFFLINE_BODY} />
-        ) : blocked.status === "unavailable" && rows.length === 0 ? (
+        ) : blocked.status === "unavailable" && people.length === 0 ? (
           <ErrorCard
             title={BLOCKED_MEMBERS_ERROR_TITLE}
             onRetry={blocked.retry}
             retrying={blocked.isRetrying}
           />
-        ) : rows.length === 0 ? (
+        ) : people.length === 0 ? (
           <EmptyLine line={BLOCKED_MEMBERS_EMPTY_TITLE} />
         ) : (
           <Group>
-            {rows.map((row) => (
+            {people.map((person) => (
               <Row
-                key={row.id}
+                key={person.key}
                 size="compact"
                 // Each one's face, as a member's row reads everywhere else
                 // (Paul's recording, 2026-12-19: names alone).
                 lead={
-                  <Face
-                    size="small"
-                    name={row.name}
-                    src={avatarFor(row.id)}
-                    tint={avatarTintFor(row.id)}
-                  />
+                  person.from === "chapter" ? (
+                    <Face
+                      size="small"
+                      name={person.name}
+                      src={avatarFor(person.userId)}
+                      tint={avatarTintFor(person.userId)}
+                    />
+                  ) : (
+                    <Face size="small" name={null} symbol="person" />
+                  )
                 }
-                title={row.name}
+                title={person.name}
+                wrap
+                meta={person.from === "suggestions" ? person.when : undefined}
                 trailing={
                   <Button
-                    size="base"
+                    size="small"
                     label={CHAT_PAGE_WORDS.unblock}
-                    accessibilityLabel={`${CHAT_PAGE_WORDS.unblock} ${row.name}`}
-                    onPress={() =>
-                      setAsking({ userId: row.id, name: row.name })
-                    }
+                    accessibilityLabel={`${CHAT_PAGE_WORDS.unblock} ${person.name}`}
+                    onPress={() => setAsking(person)}
                   />
                 }
               />
             ))}
           </Group>
         )}
-        <GroupNote>
-          {blocked.status === "unavailable" && rows.length > 0
-            ? BLOCKED_MEMBERS_STALE
-            : BLOCKED_MEMBERS_SCOPE}
-        </GroupNote>
+        {note ? <GroupNote>{note}</GroupNote> : null}
       </View>
       {/* The same ask a member's page makes (`UnblockDialog`, #7529). */}
       <AskFirst

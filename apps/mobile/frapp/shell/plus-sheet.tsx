@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useCurrentUser } from "@repo/hooks";
+import { useAskThreads, useCurrentUser } from "@repo/hooks";
 import { useShellLook } from "@repo/hooks/shell-look";
-import { NEW_ACTION_LABELS, PLUS_SHEET_WORDS } from "@repo/validation";
+import {
+  ASK_COPY,
+  NEW_ACTION_LABELS,
+  PLUS_SHEET_WORDS,
+} from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import {
   readSavedQuickActions,
@@ -10,12 +14,13 @@ import {
 } from "@/lib/quick-actions";
 import { color, opacity, radius, size, space, text } from "../theme";
 import { QuickActions, Sheet } from "../ui/sheet";
-import { Symbol } from "../ui/symbol";
+import { pressTag } from "../ui/press-name";
 import { useMayAsk } from "../ask/ask-access";
+import { FrappIntelligenceMark } from "../ask/wordmark";
 import { newActionPath, useNewActionKeys } from "./new-actions";
 import {
   NEW_ACTION_SYMBOLS,
-  SHELL_PATHS,
+  askThreadPath,
   type PlusSheetActionKey,
 } from "./places";
 
@@ -24,15 +29,16 @@ import {
  * line that opens Frapp Intelligence and the things this member starts
  * most. "What it holds is unchanged; it is redrawn as a sheet": the actions,
  * their order, their words and who may use each are the app's one New list
- * (`availableNewActions`) less Host check-in (`useNewActionKeys`, which
- * the Ask page's buttons read too), and the set shown is the one the member
- * arranged in the current app (`lib/quick-actions`), or its first six.
+ * (`availableNewActions`) less Host check-in (`useNewActionKeys`), and the
+ * set shown is the one the member arranged in the current app
+ * (`lib/quick-actions`), or its first six.
  *
- * The ask line is a door, not a field: it opens Frapp Intelligence's page
- * (`/ask`, 3E5), which takes the words, so nothing is typed here. It is drawn
- * only for someone who has Frapp Intelligence, by the Ask page's own answer
- * (`useMayAsk`: the server has AI, the chapter has it on, the role may use it),
- * so with AI off it never opens a page that has no field.
+ * The ask line is a door, not a field: it opens a new thread with Frapp
+ * Intelligence (`/ask`, 3E5), which takes the words, so nothing is typed
+ * here. It is drawn only for someone who has Frapp Intelligence, by the
+ * screen's own answer (`useMayAsk`: the server has AI, the chapter has it on,
+ * the role may use it), so with AI off it never opens a screen that turns
+ * them away.
  *
  * Where each tile opens is `newActionPath`. Not built: arranging the set
  * (press and hold in the current app), which is the plus's own piece of a
@@ -50,6 +56,7 @@ export function PlusSheet({
 }) {
   const council = useShellLook().access.kind === "council";
   const askAccess = useMayAsk();
+  const { startThread } = useAskThreads();
   const { chapterId } = useAuthSession();
   const userId = (useCurrentUser().data as { id?: string } | undefined)?.id;
 
@@ -87,15 +94,18 @@ export function PlusSheet({
       <View style={styles.body}>
         {mayAsk ? (
           <Pressable
+            {...pressTag("Plus Frapp Intelligence")}
             accessibilityRole="button"
-            accessibilityLabel={PLUS_SHEET_WORDS.ask}
-            onPress={() => go(SHELL_PATHS.ask)}
+            accessibilityLabel={`${ASK_COPY.name}. ${ASK_COPY.placeholder}`}
+            onPress={() => go(askThreadPath(startThread()))}
             style={({ pressed }) => [styles.ask, pressed && styles.askPressed]}
           >
-            <Symbol name="ask" tint={color.textMuted} />
-            <Text style={styles.askWords} numberOfLines={1}>
-              {PLUS_SHEET_WORDS.ask}
-            </Text>
+            <View style={styles.askLine}>
+              <FrappIntelligenceMark size="body" />
+              <Text style={styles.askWords} numberOfLines={1}>
+                {ASK_COPY.placeholder}
+              </Text>
+            </View>
           </Pressable>
         ) : null}
         <QuickActions
@@ -115,16 +125,17 @@ const styles = StyleSheet.create({
   body: { gap: space[5] },
   ask: {
     marginHorizontal: size.screenInset,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[2.5],
+    justifyContent: "center",
     minHeight: size.controlLarge,
     paddingHorizontal: size.controlInset,
     borderRadius: radius.field,
+    // Drawn as a search field is (#8315): the one fill, no outline.
     borderWidth: 1,
-    borderColor: color.fieldEdge,
-    backgroundColor: color.fillField,
+    borderColor: color.clear,
+    backgroundColor: color.fillControl,
   },
   askPressed: { opacity: opacity.pressed },
+  // The name and the words sit on one line of type.
+  askLine: { flexDirection: "row", alignItems: "baseline", gap: space[2.5] },
   askWords: { flex: 1, ...text("body"), color: color.textFaint },
 });

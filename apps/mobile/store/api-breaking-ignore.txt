@@ -3,7 +3,8 @@
 #
 # Lines starting with # are removed before oasdiff reads the file. Waive only a change no
 # shipped binary depends on (a web-only route), with the reason and the evidence on the
-# comment line above the entry. Format, and when an entry may go:
+# comment line above the entry. A change that nothing on stable depends on, web or phone, goes on a line
+# that starts with [stable] (#7341); the other lines never waive that. Format, and when an entry may go:
 # apps/mobile/store/README.md, section "Shipped builds and the API contract".
 
 # #3485 limits role `color` to the palette. The builds shipped before it never wrote roles: at both

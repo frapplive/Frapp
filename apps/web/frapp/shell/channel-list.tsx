@@ -60,7 +60,7 @@ import {
 import { useKeepHomeHeights } from "@/lib/shell-cache/use-kept-copy";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS, FOCUS_INSIDE_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
 import { ContextMenu, Menu, type MenuEntry } from "../ui/menu";
 import { scrollWithin } from "../ui/scroll-within";
@@ -152,8 +152,9 @@ const CHANNEL_ROW_CLASSES = {
  * reads the server's counts.
  * Direct messages are not here; they are the Messages page.
  *
- * Over the channels, in the same scroll, is what is on or next and what
- * waits on the member (`HomeSections`, #8304, #8301).
+ * Over the channels, in the same scroll, is what is on or next, what waits
+ * on the member, and Frapp Intelligence (`HomeSections`, #8304, #8301,
+ * #8548).
  *
  * Unread only, Hide muted and Fold all are under the filter symbol at the
  * right end of the line over the channels, and a right click on the list's
@@ -466,7 +467,7 @@ export function ChannelList({
                 CHANNEL_ROW_BASE_CLASS,
                 "fr:cursor-pointer",
                 CHANNEL_ROW_CLASSES[state],
-                FOCUS_CLASS,
+                FOCUS_INSIDE_CLASS,
               )}
             >
               <S.channel

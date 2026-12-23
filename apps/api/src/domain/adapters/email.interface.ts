@@ -1,5 +1,6 @@
 import type { CouncilReviewDecision, SchoolPiece } from '@repo/validation';
 import type { CouncilReviewFacts } from '../entities/council-review.entity';
+import type { ClaimedSuggestionMail } from '../entities/suggestion.entity';
 
 export const EMAIL_PROVIDER = 'EMAIL_PROVIDER';
 
@@ -89,6 +90,13 @@ export interface SendCouncilDecisionEmailParams {
   councilUrl: string;
 }
 
+/** A new suggestion or a report on the board (#8869), to the team. */
+export interface SendSuggestionEmailParams {
+  mail: ClaimedSuggestionMail;
+  /** The suggestion, or the board for a report of something deleted. */
+  url: string;
+}
+
 /** What a council started sharing, to the school address it added (#8827). */
 export interface SendCouncilSchoolShareEmailParams {
   to: string;
@@ -150,6 +158,8 @@ export interface IEmailProvider {
   sendCouncilDecisionEmail(
     params: SendCouncilDecisionEmailParams,
   ): Promise<boolean>;
+  /** The suggestions board's email to the Frapp team (#8869). Same contract. */
+  sendSuggestionEmail(params: SendSuggestionEmailParams): Promise<boolean>;
   /** A council shares with a school address (#8827). Same contract. */
   sendCouncilSchoolShareEmail(
     params: SendCouncilSchoolShareEmailParams,

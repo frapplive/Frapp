@@ -279,6 +279,7 @@ function AtSize({ size }: { size: ControlSize }) {
             onChange={() => {}}
             size="small"
           />
+          <TextField aria-label="Text" size="small" />
         </>
       );
     case "base":
@@ -351,7 +352,7 @@ describe("one size vocabulary", () => {
       render(<AtSize size={size} />);
       const controls = drawn();
       expect(controls).toHaveLength(
-        { chip: 3, small: 8, base: 7, large: 2 }[size],
+        { chip: 3, small: 9, base: 7, large: 2 }[size],
       );
       for (const control of controls) {
         expect(heightToken(control)).toEqual([HEIGHT_TOKEN[size]]);

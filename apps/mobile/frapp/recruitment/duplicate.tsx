@@ -39,7 +39,7 @@ export function DuplicateStrip({
         action={
           duplicate.canCompare ? (
             <Button
-              size="base"
+              size="small"
               label={WORDS.compare}
               onPress={duplicate.compare}
             />

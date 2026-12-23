@@ -86,7 +86,7 @@ export function SchoolAndCouncil() {
             action={
               manages ? (
                 <Button
-                  size="base"
+                  size="small"
                   label={COPY.pickSchool}
                   pending={page.isBusy("link-school")}
                   unmet={unmet}
@@ -105,7 +105,7 @@ export function SchoolAndCouncil() {
                 trailing = (
                   <View style={styles.actions}>
                     <Button
-                      size="base"
+                      size="small"
                       variant="main"
                       label={COPY.confirm}
                       pending={busy}
@@ -113,7 +113,7 @@ export function SchoolAndCouncil() {
                       onPress={() => page.confirmSchool(link.link_id)}
                     />
                     <Button
-                      size="base"
+                      size="small"
                       label={COPY.notOurSchool}
                       pending={busy}
                       unmet={unmet}
@@ -125,7 +125,7 @@ export function SchoolAndCouncil() {
                 trailing = (
                   <IconButton
                     track="chapter-profile-affiliations: leave school"
-                    size="base"
+                    size="small"
                     symbol="close"
                     label={`${COPY.leaveSchool}: ${link.school.name}`}
                     onPress={() =>
@@ -212,13 +212,11 @@ export function SchoolAndCouncil() {
         actions={
           <>
             <Button
-              size="base"
               label={CONTROL_WORDS.cancel}
               onPress={() => page.ask(null)}
             />
             <Button
               track="chapter-profile-affiliations: confirm"
-              size="base"
               variant="danger"
               label={asked?.confirm ?? ""}
               onPress={page.confirm}
@@ -254,7 +252,7 @@ function CouncilRow({
   if (manages && step === "ask") {
     trailing = (
       <Button
-        size="base"
+        size="small"
         label={COPY.askToJoin}
         accessibilityLabel={`${COPY.askToJoin}: ${name}`}
         pending={busy}
@@ -265,7 +263,7 @@ function CouncilRow({
   } else if (manages && step === "cancel") {
     trailing = (
       <Button
-        size="base"
+        size="small"
         label={COPY.cancelRequest}
         accessibilityLabel={`${COPY.cancelRequest}: ${name}`}
         pending={busy}
@@ -277,7 +275,7 @@ function CouncilRow({
     trailing = (
       <View style={styles.actions}>
         <Button
-          size="base"
+          size="small"
           variant="main"
           label={COUNCIL_CHAPTERS_COPY.accept}
           accessibilityLabel={`${COUNCIL_CHAPTERS_COPY.accept}: ${name}`}
@@ -286,7 +284,7 @@ function CouncilRow({
           onPress={() => onDecide("accepted")}
         />
         <Button
-          size="base"
+          size="small"
           label={COUNCIL_CHAPTERS_COPY.decline}
           accessibilityLabel={`${COUNCIL_CHAPTERS_COPY.decline}: ${name}`}
           pending={busy}
@@ -299,7 +297,7 @@ function CouncilRow({
     trailing = (
       <IconButton
         track="chapter-profile-affiliations: leave"
-        size="base"
+        size="small"
         symbol="leave"
         label={`${COPY.leave}: ${name}`}
         onPress={() => (busy ? undefined : onLeave())}

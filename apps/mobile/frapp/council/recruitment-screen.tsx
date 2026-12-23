@@ -194,7 +194,6 @@ export function CouncilRecruitmentScreen() {
           action={
             data && manage && season === null ? (
               <NewButton
-                size="base"
                 thing={WORDS.season}
                 onPress={() => setEditing("new")}
               />
@@ -235,7 +234,7 @@ export function CouncilRecruitmentScreen() {
               lead={WORDS.cantCheck}
               action={
                 <Button
-                  size="base"
+                  size="small"
                   label={WORDS.retry}
                   pending={page.pairsRetrying}
                   onPress={page.retryPairs}
@@ -251,7 +250,7 @@ export function CouncilRecruitmentScreen() {
               lead={councilDuplicatesLine(page.pairs.length)}
               action={
                 <Button
-                  size="base"
+                  size="small"
                   label={WORDS.compare}
                   onPress={() => setComparing(true)}
                 />
