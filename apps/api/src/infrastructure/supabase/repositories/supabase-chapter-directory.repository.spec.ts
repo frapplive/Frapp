@@ -162,6 +162,7 @@ describe('SupabaseChapterDirectoryRepository — findLinkedIds', () => {
   function linkingClient(rows: { directory_id: string | null }[]) {
     const builder: Record<string, jest.Mock> = {};
     builder.select = jest.fn(() => builder);
+    builder.limit = jest.fn(() => builder);
     builder.in = jest.fn(() => builder);
     builder.eq = jest.fn(() => Promise.resolve({ data: rows, error: null }));
     const client = { from: jest.fn(() => builder) };
@@ -183,7 +184,10 @@ describe('SupabaseChapterDirectoryRepository — findLinkedIds', () => {
       repo.findLinkedIds(['dir-1', 'dir-2', 'dir-1']),
     ).resolves.toEqual(new Set(['dir-2']));
     expect(client.from).toHaveBeenCalledWith('chapters');
-    expect(builder.select).toHaveBeenCalledWith('directory_id');
+    // The inner join: a chapter nobody is in doesn't count (#8873).
+    expect(builder.select).toHaveBeenCalledWith(
+      'directory_id, members!inner(id)',
+    );
     expect(builder.in).toHaveBeenCalledWith('directory_id', ['dir-1', 'dir-2']);
     // The walk chapter (#7640) never makes a real row read as taken.
     expect(builder.eq).toHaveBeenCalledWith('synthetic', false);

@@ -30,6 +30,8 @@ import {
   CHAPTER_REPOSITORY,
   type IChapterRepository,
 } from '#domain/repositories/chapter.repository.interface';
+import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
+import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import {
   CHAPTERS_STARTED_PER_USER_PER_DAY,
   DAILY_LIMIT_WINDOW_MS,
@@ -44,7 +46,11 @@ import {
   type IChapterDirectoryRepository,
   type NewChapterDirectoryRequest,
 } from '#domain/repositories/chapter-directory.repository.interface';
-import { ConflictError, RateLimitedError } from '#domain/errors/domain-error';
+import {
+  ConflictError,
+  RateLimitedError,
+  UnavailableError,
+} from '#domain/errors/domain-error';
 
 type Branding = Record<string, unknown>;
 
@@ -60,6 +66,19 @@ export const CHAPTER_START_LIMIT_CODE = 'chapter.start_daily_limit';
 export const CHAPTER_ALREADY_ON_FRAPP_CODE = 'chapter.already_on_frapp';
 
 /**
+ * The 503 for a founder's second try while their first is still setting the
+ * chapter up (#8873). A 5xx, so both apps offer Try again.
+ */
+export const CHAPTER_STILL_OPENING_CODE = 'chapter.still_opening';
+
+/**
+ * How long a chapter with nobody in it may still be a setup that is running.
+ * The founder moves in last (`ChapterService.create`), so past this it is
+ * what a stopped server left behind.
+ */
+const SETUP_WINDOW_MS = 2 * 60_000;
+
+/**
  * The unique index that holds one real chapter per directory row
  * (`20261216052333_chapters_directory_id_unique.sql`, #7845), so a race past
  * the read-first check gets the same 409.
@@ -73,6 +92,16 @@ function alreadyOnFrapp(): ConflictError {
       'This chapter is already on Frapp. Ask a member for their link to join it.',
   });
 }
+
+function stillOpening(): UnavailableError {
+  return new UnavailableError({
+    code: CHAPTER_STILL_OPENING_CODE,
+    message: 'Your chapter is still being set up. Try again in a moment.',
+  });
+}
+
+/** What `onboard` answers: the chapter, and whether an earlier try made it. */
+export type OnboardedChapter = Chapter & { already_started: boolean };
 
 /**
  * What `onboard` needs from the wizard submit.
@@ -145,15 +174,20 @@ export class ChapterOnboardingService {
     @Inject(CHAPTER_REPOSITORY)
     private readonly chapterRepo: IChapterRepository,
     private readonly schools: SchoolService,
+    @Inject(MEMBER_REPOSITORY)
+    private readonly memberRepo: IMemberRepository,
   ) {}
 
-  async onboard(userId: string, dto: ChapterOnboardingInput): Promise<Chapter> {
+  async onboard(
+    userId: string,
+    dto: ChapterOnboardingInput,
+  ): Promise<OnboardedChapter> {
+    // Before the daily ceiling, so a founder's second try at a chapter that
+    // did open is never told they have started too many.
+    const started = await this.alreadyStarted(userId, dto);
+    if (started) return { ...started, already_started: true };
     const refusal = await this.chapterStartRefusal(userId);
     if (refusal) throw refusal;
-    if (dto.directory_id) {
-      const linked = await this.directoryRepo.findLinkedIds([dto.directory_id]);
-      if (linked.has(dto.directory_id)) throw alreadyOnFrapp();
-    }
 
     // The same checkbox is also the founding officer's own acceptance (#2302),
     // recorded on their user row before the chapter and their membership
@@ -205,23 +239,27 @@ export class ChapterOnboardingService {
       ...paletteColumns,
     };
 
-    const chapter = await this.chapterService
-      .create(userId, {
+    let chapter: Chapter;
+    try {
+      chapter = await this.chapterService.create(userId, {
         name: dto.name,
         university: dto.university,
         config,
-      })
-      .catch(async (error: unknown) => {
-        // Two founders of the same directory row at once both pass the read
-        // above; the unique index refuses the second create (#7845).
-        if (isUniqueViolationOf(error, CHAPTERS_DIRECTORY_ID_UNIQUE)) {
-          throw alreadyOnFrapp();
-        }
-        // Submits that arrive together all pass the count above; the database
-        // counts again under a lock on the starter and refuses the one past
-        // the ceiling (`20261117172019_daily_limits_counted_under_lock.sql`).
-        throw await this.startLimitFromCreateError(error, userId);
       });
+    } catch (error) {
+      // Two submits for the same directory row at once both pass the read
+      // above; the unique index refuses the second create (#7845). It may be
+      // the founder's own first try, so the read answers again.
+      if (isUniqueViolationOf(error, CHAPTERS_DIRECTORY_ID_UNIQUE)) {
+        const first = await this.alreadyStarted(userId, dto);
+        if (first) return { ...first, already_started: true };
+        throw stillOpening();
+      }
+      // Submits that arrive together all pass the count above; the database
+      // counts again under a lock on the starter and refuses the one past
+      // the ceiling (`20261117172019_daily_limits_counted_under_lock.sql`).
+      throw await this.startLimitFromCreateError(error, userId);
+    }
 
     // Step 1 of the activation funnel (#267). Recorded here rather than in
     // ChapterService.create so it counts *wizard* completions specifically —
@@ -297,18 +335,72 @@ export class ChapterOnboardingService {
       );
     }
 
-    return chapter;
+    return { ...chapter, already_started: false };
   }
 
   /**
-   * The daily ceiling on starting chapters (`daily-send-limits.ts`): the 429
-   * for an account that started that many in the last 24 hours, or null. Read
-   * before anything is written, to say how long to wait; the database's
-   * trigger is what holds when two submits arrive together. A chapter is a
-   * fresh place to send invite email from, so the emailed-invite ceilings
-   * lean on this one too. Nobody running one chapter, or helping a second one
-   * start, meets it.
+   * The chapter this submit is a second try at, or null when there is none
+   * and one may be made (#8873). A founder whose first answer never arrived
+   * gets the chapter it made; one whose first try stopped partway gets the
+   * leftover cleared away. Someone else's chapter is still a 409.
    */
+  private async alreadyStarted(
+    userId: string,
+    dto: ChapterOnboardingInput,
+  ): Promise<Chapter | null> {
+    const standing = dto.directory_id
+      ? await this.chapterRepo.findByDirectoryId(dto.directory_id)
+      : await this.startedByHand(userId, dto);
+    if (!standing) return null;
+
+    const own = standing.legal_accepted_by === userId;
+    if (
+      own &&
+      (await this.memberRepo.findByUserAndChapter(userId, standing.id))
+    ) {
+      return standing;
+    }
+    if (Date.now() - Date.parse(standing.created_at) < SETUP_WINDOW_MS) {
+      throw own ? stillOpening() : alreadyOnFrapp();
+    }
+    if (await this.chapterRepo.deleteUnopened(standing.id)) return null;
+    // Somebody is in it, or was. By hand, nothing says it is the same chapter.
+    if (dto.directory_id) throw alreadyOnFrapp();
+    return null;
+  }
+
+  /**
+   * A chapter described by hand has no directory row to know it by, so it is
+   * the founder's own from the last day with the same name, school and
+   * designation.
+   */
+  private async startedByHand(
+    userId: string,
+    dto: ChapterOnboardingInput,
+  ): Promise<Chapter | null> {
+    const same = (stored: unknown, typed: string | undefined) =>
+      (typeof stored === 'string' ? stored : '').trim().toLowerCase() ===
+      (typed ?? '').trim().toLowerCase();
+    const started = await this.startedToday(userId, new Date());
+    return (
+      started.findLast(
+        (chapter) =>
+          chapter.kind !== 'council' &&
+          !chapter.directory_id &&
+          same(chapter.name, dto.name) &&
+          same(chapter.university, dto.university) &&
+          same(chapter.branding?.designation, dto.branding?.designation),
+      ) ?? null
+    );
+  }
+
+  private startedToday(userId: string, now: Date): Promise<Chapter[]> {
+    return this.chapterRepo.findStartedByUserSince(
+      userId,
+      new Date(now.getTime() - DAILY_LIMIT_WINDOW_MS),
+    );
+  }
+
   /**
    * What a failed tenant create throws: the daily ceiling's 429 when the
    * database's lock refused it (`FR429`), else the error itself. Chapter
@@ -327,14 +419,20 @@ export class ChapterOnboardingService {
     );
   }
 
+  /**
+   * The daily ceiling on starting chapters (`daily-send-limits.ts`): the 429
+   * for an account that started that many in the last 24 hours, or null. Read
+   * before anything is written, to say how long to wait; the database's
+   * trigger is what holds when two submits arrive together. A chapter is a
+   * fresh place to send invite email from, so the emailed-invite ceilings
+   * lean on this one too. Nobody running one chapter, or helping a second one
+   * start, meets it.
+   */
   async chapterStartRefusal(userId: string): Promise<RateLimitedError | null> {
     const now = new Date();
-    const started = await this.chapterRepo.findStartedAtByUserSince(
-      userId,
-      new Date(now.getTime() - DAILY_LIMIT_WINDOW_MS),
-    );
+    const started = await this.startedToday(userId, now);
     const { roomAt } = rollingWindowRoom(
-      started,
+      started.map((chapter) => chapter.created_at),
       CHAPTERS_STARTED_PER_USER_PER_DAY,
       1,
       now,

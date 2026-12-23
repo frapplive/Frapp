@@ -131,8 +131,6 @@ export interface TenantSeed {
     system_key: string | null;
     name: string;
   }) => boolean;
-  /** Delete the tenant row when seeding fails after it was inserted. */
-  deleteOnFailure?: boolean;
 }
 
 export const CHAPTER_SEED: TenantSeed = {
@@ -407,27 +405,30 @@ export class ChapterService {
     try {
       await this.seedTenant(userId, chapter, seed);
     } catch (error) {
-      // A council that failed half-way would hold its type at its school
-      // for good (`chapters_one_council_per_type`) with nobody in it, so its
-      // seed deletes the row, and the cascade everything seeded under it
-      // (#5933). A chapter keeps today's behaviour.
-      if (seed.deleteOnFailure) {
-        await this.chapterRepo.deleteById(chapter.id).catch((cleanup) =>
-          reportCaughtFailure(this.logger, {
-            level: 'error',
-            site: 'tenant-seed-cleanup',
-            message: `Failed to delete tenant ${chapter.id} after its seed failed`,
-            error: cleanup,
-          }),
-        );
-      }
+      // A row left behind would hold its directory row, or its council type
+      // at its school, for good with nobody in it, and refuse its own
+      // founder's next try (#5933, #8873). So it goes, and the cascade takes
+      // everything seeded under it.
+      await this.chapterRepo.deleteUnopened(chapter.id).catch((cleanup) =>
+        reportCaughtFailure(this.logger, {
+          level: 'error',
+          site: 'tenant-seed-cleanup',
+          message: `Failed to delete tenant ${chapter.id} after its seed failed`,
+          error: cleanup,
+        }),
+      );
       throw error;
     }
 
     return chapter;
   }
 
-  /** Seeds a new tenant's tiers, roles, founder membership and channels. */
+  /**
+   * Seeds a new tenant's tiers, roles, channels and founder membership, in
+   * that order: the founder moves in last, so a chapter with someone in it is
+   * always a whole one. A second try at the same chapter reads it that way
+   * (`ChapterOnboardingService`, #8873).
+   */
   private async seedTenant(
     userId: string,
     chapter: Chapter,
@@ -511,21 +512,6 @@ export class ChapterService {
         'President role not found during chapter creation',
       );
     }
-    // A chapter's founder is an active too (#5802), so their profile carries
-    // a base role; a council's holds the title they picked (#5933). The
-    // database appends Everyone.
-    await this.memberRepo.create({
-      user_id: userId,
-      chapter_id: chapter.id,
-      role_ids: [
-        presidentRole.id,
-        ...roles
-          .filter((role) => seed.founderAlsoHolds(role))
-          .map((role) => role.id),
-      ],
-      has_completed_onboarding: true,
-    });
-
     // Who can see and post in each seeded channel, named by the tiers and
     // the Alumni role just created (#3722). `type` and `is_read_only` are
     // written to match; the database checks they do.
@@ -574,6 +560,21 @@ export class ChapterService {
         cause: toReportableError(err),
       });
     }
+
+    // A chapter's founder is an active too (#5802), so their profile carries
+    // a base role; a council's holds the title they picked (#5933). The
+    // database appends Everyone.
+    await this.memberRepo.create({
+      user_id: userId,
+      chapter_id: chapter.id,
+      role_ids: [
+        presidentRole.id,
+        ...roles
+          .filter((role) => seed.founderAlsoHolds(role))
+          .map((role) => role.id),
+      ],
+      has_completed_onboarding: true,
+    });
   }
 
   async update(

@@ -71,7 +71,10 @@ export class SupabaseChapterDirectoryRepository implements IChapterDirectoryRepo
     if (wanted.length === 0) return new Set();
     const { data, error } = await this.supabase
       .from('chapters')
-      .select('directory_id')
+      // The inner join drops a chapter nobody is in: what a setup that failed
+      // partway leaves (#8873), which nobody could be asked to let you into.
+      .select('directory_id, members!inner(id)')
+      .limit(1, { referencedTable: 'members' })
       .in('directory_id', wanted)
       // A synthetic chapter (the walk chapter, #7640) never makes a real
       // chapter's row read as taken.

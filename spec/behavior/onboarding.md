@@ -8,6 +8,10 @@ What someone changing founding, invites, joining or signed-in devices has to kno
 - The chapter type's defaults are copied deep, because a shared reference would let one chapter's edits change the next chapter's defaults.
 - The welcome message never shows Greek letters, whatever the chapter's setting, because some organizations don't allow theirs to be shown.
 - A failed welcome message or a failed seeding of member fields doesn't undo the chapter.
+- A founder can always try again (#8873). A setup that fails partway is deleted whole and gives its web address back, because a half-made chapter would refuse its own founder's next try.
+- The founder is added to the chapter last. Someone being in it is what says it is whole.
+- A second try at a chapter the first try did make, when the answer never arrived, gets that same chapter. One described by hand is known by its founder, name, school and designation, for a day.
+- A chapter nobody is in, with no messages, is a stopped setup. After 2 minutes the next person to start that chapter clears it. One with messages is never cleared, because somebody used it.
 - A school is shown by its name and short name, never by a logo or initials we made up.
 - While chapter billing is off for the beta, a new chapter starts `active` (Paul, 2026-11-15). Setting the switch back doesn't change chapters made before it. They can't be found by status alone, because demo chapters look the same: use `created_at`.
 - With billing on, a new chapter can't make paid writes until it has paid, and founding leads to checkout for that reason. Paul chose that over making more of the app free (2026-09-18), so don't add `@FreeTier()` to paid controllers.
@@ -37,8 +41,8 @@ What someone changing founding, invites, joining or signed-in devices has to kno
 - Join links are `https` only, because the token is the credential.
 
 ## Chapter Directory Search
-- One directory row belongs to one Frapp chapter. Founding from a row already taken is a 409, backed by a unique constraint, so nobody founds a second copy. A chapter described by hand is never refused for this.
-- The search says only that a row is on Frapp, never which chapter, its name there or its size.
+- One directory row belongs to one Frapp chapter. Founding from a row someone else's chapter has taken is a 409, backed by a unique constraint, so nobody founds a second copy. A chapter described by hand is never refused for this.
+- The search says only that a row is on Frapp, never which chapter, its name there or its size. A row whose chapter has nobody in it isn't on Frapp.
 - Directory rows hold public facts about chapters and no personal data.
 - A founder's request to add a missing chapter is readable only by the API.
 

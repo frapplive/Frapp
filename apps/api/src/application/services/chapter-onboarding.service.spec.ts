@@ -77,6 +77,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { buildChapterConfigFromArchetype } from '@repo/org-archetypes';
 import {
   CHAPTER_ALREADY_ON_FRAPP_CODE,
+  CHAPTER_STILL_OPENING_CODE,
   ChapterOnboardingService,
   welcomeGreeting,
 } from './chapter-onboarding.service';
@@ -91,6 +92,7 @@ import {
 import { CUSTOM_FIELD_REPOSITORY } from '#domain/repositories/custom-field.repository.interface';
 import { CHAPTER_DIRECTORY_REPOSITORY } from '#domain/repositories/chapter-directory.repository.interface';
 import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
+import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import { SupabaseQueryError } from '../../infrastructure/supabase/supabase-query-error';
 import type { Chapter } from '#domain/entities/chapter.entity';
 import type { ChapterOnboardingInput } from './chapter-onboarding.service';
@@ -114,6 +116,27 @@ function makeChapter(): Chapter {
   });
 }
 
+/** A chapter an earlier submit made: the founder's own unless said. */
+function standing({
+  minutesOld = 60,
+  ...over
+}: Partial<Chapter> & { minutesOld?: number } = {}): Chapter {
+  return chapterFixture({
+    id: 'standing',
+    legal_accepted_by: 'user-1',
+    created_at: new Date(Date.now() - minutesOld * 60_000).toISOString(),
+    ...over,
+  });
+}
+
+function directoryRowTaken() {
+  return new SupabaseQueryError({
+    code: '23505',
+    message:
+      'duplicate key value violates unique constraint "chapters_directory_id_unique"',
+  });
+}
+
 describe('ChapterOnboardingService', () => {
   let service: ChapterOnboardingService;
   let chapterService: { create: jest.Mock };
@@ -125,14 +148,18 @@ describe('ChapterOnboardingService', () => {
   let messageInsert: jest.Mock;
   let requestInsert: jest.Mock;
   let fieldsUpsert: jest.Mock;
-  let findStartedAtByUserSince: jest.Mock;
+  let findStartedByUserSince: jest.Mock;
   let proposeLinkFromDirectory: jest.Mock;
-  let findLinkedIds: jest.Mock;
+  let findByDirectoryId: jest.Mock;
+  let deleteUnopened: jest.Mock;
+  let findMembership: jest.Mock;
 
   beforeEach(async () => {
-    findLinkedIds = jest.fn().mockResolvedValue(new Set());
+    findByDirectoryId = jest.fn().mockResolvedValue(null);
+    deleteUnopened = jest.fn().mockResolvedValue(true);
+    findMembership = jest.fn().mockResolvedValue(null);
     proposeLinkFromDirectory = jest.fn().mockResolvedValue('school-rpi');
-    findStartedAtByUserSince = jest.fn().mockResolvedValue([]);
+    findStartedByUserSince = jest.fn().mockResolvedValue([]);
     chapterService = { create: jest.fn().mockResolvedValue(makeChapter()) };
     mockActivation = { record: jest.fn().mockResolvedValue(true) };
     mockLegalAcceptance = {
@@ -162,13 +189,21 @@ describe('ChapterOnboardingService', () => {
         },
         {
           provide: CHAPTER_DIRECTORY_REPOSITORY,
-          useValue: { createRequest: requestInsert, findLinkedIds },
+          useValue: { createRequest: requestInsert },
         },
         { provide: ActivationService, useValue: mockActivation },
         { provide: LegalAcceptanceService, useValue: mockLegalAcceptance },
         {
           provide: CHAPTER_REPOSITORY,
-          useValue: { findStartedAtByUserSince },
+          useValue: {
+            findStartedByUserSince,
+            findByDirectoryId,
+            deleteUnopened,
+          },
+        },
+        {
+          provide: MEMBER_REPOSITORY,
+          useValue: { findByUserAndChapter: findMembership },
         },
         { provide: SchoolService, useValue: { proposeLinkFromDirectory } },
       ],
@@ -193,9 +228,10 @@ describe('ChapterOnboardingService', () => {
   };
 
   it('refuses a directory row a chapter on Frapp already links (#6562)', async () => {
-    findLinkedIds.mockResolvedValueOnce(
-      new Set(['11111111-1111-1111-1111-111111111111']),
+    findByDirectoryId.mockResolvedValue(
+      standing({ legal_accepted_by: 'someone-else' }),
     );
+    deleteUnopened.mockResolvedValue(false);
 
     await expect(service.onboard('user-1', directoryDto)).rejects.toMatchObject(
       {
@@ -203,21 +239,20 @@ describe('ChapterOnboardingService', () => {
         body: { code: CHAPTER_ALREADY_ON_FRAPP_CODE },
       },
     );
-    expect(findLinkedIds).toHaveBeenCalledWith([
+    expect(findByDirectoryId).toHaveBeenCalledWith(
       '11111111-1111-1111-1111-111111111111',
-    ]);
+    );
     expect(chapterService.create).not.toHaveBeenCalled();
   });
 
   it('answers the same 409 when a race past the check trips the unique index (#7845)', async () => {
     // Both founders read the row as free; the other's chapter landed first.
-    chapterService.create.mockRejectedValueOnce(
-      new SupabaseQueryError({
-        code: '23505',
-        message:
-          'duplicate key value violates unique constraint "chapters_directory_id_unique"',
-      }),
-    );
+    findByDirectoryId
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue(
+        standing({ legal_accepted_by: 'someone-else', minutesOld: 0 }),
+      );
+    chapterService.create.mockRejectedValueOnce(directoryRowTaken());
 
     await expect(service.onboard('user-1', directoryDto)).rejects.toMatchObject(
       {
@@ -225,6 +260,121 @@ describe('ChapterOnboardingService', () => {
         body: { code: CHAPTER_ALREADY_ON_FRAPP_CODE },
       },
     );
+  });
+
+  // The founder's own second try (#8873): their first one worked and the
+  // answer never arrived, or it stopped partway.
+  describe('a second try at the same chapter', () => {
+    const byHandDto: ChapterOnboardingInput = {
+      ...directoryDto,
+      directory_id: undefined,
+    };
+    const ownByHand = (over: Parameters<typeof standing>[0] = {}) =>
+      standing({
+        directory_id: null,
+        name: 'Sigma Phi Epsilon',
+        university: 'UCLA',
+        branding: { designation: 'California Eta' },
+        ...over,
+      });
+
+    it.each([
+      ['picked from the directory', directoryDto, standing()],
+      ['described by hand', byHandDto, ownByHand()],
+      [
+        'described by hand, typed a little differently',
+        { ...byHandDto, name: ' sigma phi epsilon ' },
+        ownByHand(),
+      ],
+    ])(
+      'answers the chapter the first try made, %s, and makes nothing',
+      async (_how, dto, first) => {
+        findByDirectoryId.mockResolvedValue(first);
+        findStartedByUserSince.mockResolvedValue([first]);
+        findMembership.mockResolvedValue({ id: 'm-1' });
+
+        await expect(service.onboard('user-1', dto)).resolves.toMatchObject({
+          id: 'standing',
+          already_started: true,
+        });
+        expect(findMembership).toHaveBeenCalledWith('user-1', 'standing');
+        expect(chapterService.create).not.toHaveBeenCalled();
+        expect(mockActivation.record).not.toHaveBeenCalled();
+        expect(messageInsert).not.toHaveBeenCalled();
+      },
+    );
+
+    it('answers it past the daily ceiling too', async () => {
+      findByDirectoryId.mockResolvedValue(standing());
+      findStartedByUserSince.mockResolvedValue([
+        standing({ minutesOld: 300 }),
+        standing({ minutesOld: 200 }),
+        standing({ minutesOld: 5 }),
+      ]);
+      findMembership.mockResolvedValue({ id: 'm-1' });
+      await expect(
+        service.onboard('user-1', directoryDto),
+      ).resolves.toMatchObject({ id: 'standing' });
+    });
+
+    it('asks for a moment while the first try is still setting it up', async () => {
+      findByDirectoryId.mockResolvedValue(standing({ minutesOld: 0 }));
+      await expect(
+        service.onboard('user-1', directoryDto),
+      ).rejects.toMatchObject({
+        status: 503,
+        body: { code: CHAPTER_STILL_OPENING_CODE },
+      });
+      expect(deleteUnopened).not.toHaveBeenCalled();
+      expect(chapterService.create).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['their own', directoryDto, standing()],
+      [
+        "someone else's",
+        directoryDto,
+        standing({ legal_accepted_by: 'someone-else' }),
+      ],
+      ['one described by hand', byHandDto, ownByHand()],
+    ])(
+      'clears a setup that stopped partway, %s, and starts again',
+      async (_whose, dto, leftover) => {
+        findByDirectoryId.mockResolvedValue(leftover);
+        findStartedByUserSince.mockResolvedValue([leftover]);
+        await expect(service.onboard('user-1', dto)).resolves.toMatchObject({
+          already_started: false,
+        });
+        expect(deleteUnopened).toHaveBeenCalledWith('standing');
+        expect(chapterService.create).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('answers its own chapter when the first try wins the race', async () => {
+      findByDirectoryId
+        .mockResolvedValueOnce(null)
+        .mockResolvedValue(standing({ minutesOld: 0 }));
+      findMembership.mockResolvedValue({ id: 'm-1' });
+      chapterService.create.mockRejectedValueOnce(directoryRowTaken());
+      await expect(
+        service.onboard('user-1', directoryDto),
+      ).resolves.toMatchObject({ id: 'standing', already_started: true });
+    });
+
+    it.each([
+      ['another name', ownByHand({ name: 'Zeta Beta Zeta' })],
+      ['another school', ownByHand({ university: 'USC' })],
+      ['another designation', ownByHand({ branding: { designation: 'Beta' } })],
+      ['a chapter from the directory', ownByHand({ directory_id: 'dir-1' })],
+      ['a council', ownByHand({ kind: 'council' })],
+    ])('makes a new one by hand after %s', async (_what, other) => {
+      findStartedByUserSince.mockResolvedValue([other]);
+      findMembership.mockResolvedValue({ id: 'm-1' });
+      await expect(service.onboard('user-1', byHandDto)).resolves.toMatchObject(
+        { already_started: false },
+      );
+      expect(deleteUnopened).not.toHaveBeenCalled();
+    });
   });
 
   it('passes through a unique violation of any other index', async () => {
@@ -246,7 +396,7 @@ describe('ChapterOnboardingService', () => {
       directory_id: undefined,
     });
 
-    expect(findLinkedIds).not.toHaveBeenCalled();
+    expect(findByDirectoryId).not.toHaveBeenCalled();
     expect(chapterService.create).toHaveBeenCalledTimes(1);
   });
 
@@ -276,17 +426,13 @@ describe('ChapterOnboardingService', () => {
 
   describe('daily ceiling on starting chapters', () => {
     const HOUR = 60 * 60 * 1000;
-    const startedAgo = (hours: number) =>
-      new Date(Date.now() - hours * HOUR).toISOString();
+    const startedAgo = (hours: number) => standing({ minutesOld: hours * 60 });
 
     it('lets someone start a chapter with two already started today', async () => {
-      findStartedAtByUserSince.mockResolvedValue([
-        startedAgo(3),
-        startedAgo(1),
-      ]);
+      findStartedByUserSince.mockResolvedValue([startedAgo(3), startedAgo(1)]);
       await service.onboard('user-1', directoryDto);
       expect(chapterService.create).toHaveBeenCalledTimes(1);
-      const [userId, since] = findStartedAtByUserSince.mock.calls[0] as [
+      const [userId, since] = findStartedByUserSince.mock.calls[0] as [
         string,
         Date,
       ];
@@ -297,7 +443,7 @@ describe('ChapterOnboardingService', () => {
     });
 
     it('refuses a fourth in 24 hours before writing anything, and says when', async () => {
-      findStartedAtByUserSince.mockResolvedValue([
+      findStartedByUserSince.mockResolvedValue([
         startedAgo(20),
         startedAgo(5),
         startedAgo(1),
@@ -319,7 +465,7 @@ describe('ChapterOnboardingService', () => {
     it('answers 429 when submits sent together pass the count and the database refuses one', async () => {
       // Both submits read two started; the other one's chapter landed first,
       // and the database's trigger, counting under a lock, refused this one.
-      findStartedAtByUserSince
+      findStartedByUserSince
         .mockResolvedValueOnce([startedAgo(20), startedAgo(5)])
         .mockResolvedValueOnce([startedAgo(20), startedAgo(5), startedAgo(0)]);
       chapterService.create.mockRejectedValueOnce(
@@ -357,7 +503,7 @@ describe('ChapterOnboardingService', () => {
       const other = new SupabaseQueryError({ code: '23514', message: 'x' });
       chapterService.create.mockRejectedValueOnce(other);
       await expect(service.onboard('user-1', directoryDto)).rejects.toBe(other);
-      expect(findStartedAtByUserSince).toHaveBeenCalledTimes(1);
+      expect(findStartedByUserSince).toHaveBeenCalledTimes(1);
     });
   });
 

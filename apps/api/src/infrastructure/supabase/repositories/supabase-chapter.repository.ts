@@ -97,18 +97,29 @@ export class SupabaseChapterRepository implements IChapterRepository {
     });
   }
 
-  async findStartedAtByUserSince(
+  async findStartedByUserSince(
     userId: string,
     since: Date,
-  ): Promise<string[]> {
+  ): Promise<Chapter[]> {
     const { data, error } = await this.supabase
       .from('chapters')
-      .select('created_at')
+      .select('*')
       .eq('legal_accepted_by', userId)
       .gte('created_at', since.toISOString())
       .order('created_at', { ascending: true });
     if (error) throw new SupabaseQueryError(error);
-    return (data ?? []).map((row) => row.created_at);
+    return data ?? [];
+  }
+
+  async findByDirectoryId(directoryId: string): Promise<Chapter | null> {
+    const { data, error } = await this.supabase
+      .from('chapters')
+      .select('*')
+      .eq('directory_id', directoryId)
+      .eq('synthetic', false)
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return data;
   }
 
   async findForRecapPush(): Promise<ChapterRecapPushTarget[]> {
@@ -245,13 +256,37 @@ export class SupabaseChapterRepository implements IChapterRepository {
     };
   }
 
-  async deleteById(id: string): Promise<void> {
+  async deleteUnopened(id: string): Promise<boolean> {
+    const [members, messages] = await Promise.all([
+      this.supabase.from('members').select('id').eq('chapter_id', id).limit(1),
+      this.supabase
+        .from('chat_messages')
+        .select(
+          'id, chat_channels!chat_messages_channel_id_fkey!inner(chapter_id)',
+        )
+        .eq('chat_channels.chapter_id', id)
+        .limit(1),
+    ]);
+    if (members.error) throw new SupabaseQueryError(members.error);
+    if (messages.error) throw new SupabaseQueryError(messages.error);
+    if (members.data.length > 0 || messages.data.length > 0) return false;
+
+    // An address outlives its chapter so an old link never lands in another
+    // one (ADR-27). Nobody ever had a link to this one, and kept, it would
+    // make the founder's next try `…-2` for good.
+    const slugs = await this.supabase
+      .from('tenant_slugs')
+      .delete()
+      .eq('chapter_id', id);
+    if (slugs.error) throw new SupabaseQueryError(slugs.error);
+
     const { error } = await this.supabase
       .from('chapters')
       .delete()
       .eq('id', id);
     if (error) throw new SupabaseQueryError(error);
     forgetRequestContext(id);
+    return true;
   }
 
   async create(chapterData: TablesInsert<'chapters'>): Promise<Chapter> {

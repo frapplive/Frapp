@@ -143,7 +143,8 @@ describe('ChapterService', () => {
     mockChapterRepo = {
       findById: jest.fn(),
       findByIds: jest.fn(),
-      findStartedAtByUserSince: jest.fn().mockResolvedValue([]),
+      findStartedByUserSince: jest.fn().mockResolvedValue([]),
+      findByDirectoryId: jest.fn().mockResolvedValue(null),
       isAnalyticsOptedOut: jest.fn(),
       findWithBirthdayChannel: jest.fn(),
       findForRecapPush: jest.fn(),
@@ -152,7 +153,7 @@ describe('ChapterService', () => {
       claimSubscriptionId: jest.fn(),
       updatePaletteIfSeedUnchanged: jest.fn(),
       findCouncilBySchoolAndType: jest.fn(),
-      deleteById: jest.fn().mockResolvedValue(undefined),
+      deleteUnopened: jest.fn().mockResolvedValue(true),
       applySubscriptionWebhook: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
@@ -892,41 +893,55 @@ describe('ChapterService', () => {
     });
   });
 
-  // #5933: a council's seed deletes its row when seeding fails, so a half-made
-  // council never holds its type at its school; a chapter's keeps the row.
+  // #5933, #8873: a half-made tenant would hold its directory row, or its
+  // council type, with nobody in it, and refuse its founder's next try.
   describe('a seed that fails after the tenant row exists', () => {
-    const failingSeed = (deleteOnFailure: boolean) => ({
-      ...CHAPTER_SEED,
-      deleteOnFailure,
-    });
+    const start = () =>
+      service.create('user-1', {
+        name: 'Alpha',
+        university: 'State U',
+        config: {},
+      });
     beforeEach(() => {
       mockChapterRepo.create.mockResolvedValue(
-        chapterFixture({ id: 'council-1', subscription_status: 'active' }),
+        chapterFixture({ id: 'half-made', subscription_status: 'active' }),
       );
       mockRoleTierRepo.createMany.mockRejectedValue(new Error('pool down'));
     });
 
-    it('deletes the row and rethrows when the seed asks', async () => {
-      await expect(
-        service.create(
-          'user-1',
-          { name: 'RPI IFC', university: 'RPI', config: {} },
-          failingSeed(true),
-        ),
-      ).rejects.toThrow('pool down');
-      expect(mockChapterRepo.deleteById).toHaveBeenCalledWith('council-1');
+    it('deletes the row and rethrows', async () => {
+      await expect(start()).rejects.toThrow('pool down');
+      expect(mockChapterRepo.deleteUnopened).toHaveBeenCalledWith('half-made');
     });
 
-    it("keeps a chapter's row, as before", async () => {
-      await expect(
-        service.create(
-          'user-1',
-          { name: 'Alpha', university: 'State U', config: {} },
-          failingSeed(false),
-        ),
-      ).rejects.toThrow('pool down');
-      expect(mockChapterRepo.deleteById).not.toHaveBeenCalled();
+    it('still says what failed when the delete fails too', async () => {
+      mockChapterRepo.deleteUnopened.mockRejectedValueOnce(
+        new Error('still down'),
+      );
+      await expect(start()).rejects.toThrow('pool down');
     });
+  });
+
+  // A second try reads "the founder is in it" as "it is whole" (#8873).
+  it('moves the founder in last', async () => {
+    const chapter = chapterFixture({ subscription_status: 'active' });
+    mockChapterRepo.create.mockResolvedValue(chapter);
+    mockRoleRepo.createMany.mockResolvedValueOnce(
+      mockSystemRolesForChapter(chapter.id),
+    );
+    await service.create('user-1', {
+      name: 'Alpha',
+      university: 'State U',
+      config: {},
+    });
+    const [membership] = mockMemberRepo.create.mock.invocationCallOrder;
+    for (const earlier of [
+      mockRoleTierRepo.createMany,
+      mockRoleRepo.createMany,
+      mockChannelRepo.createMany,
+    ]) {
+      expect(earlier.mock.invocationCallOrder.at(-1)).toBeLessThan(membership);
+    }
   });
 
   it('should create default channels on chapter creation', async () => {

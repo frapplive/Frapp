@@ -62,12 +62,18 @@ export interface IChapterRepository {
    */
   findByIds(ids: string[]): Promise<Chapter[]>;
   /**
-   * When each chapter `userId` started since `since` was created, for the
-   * daily ceiling on starting chapters (`daily-send-limits.ts`). The starter
+   * The chapters and councils `userId` started since `since`, oldest first:
+   * for the daily ceiling on starting them (`daily-send-limits.ts`), and for
+   * knowing a founder's second try at the same chapter (#8873). The starter
    * is `legal_accepted_by`: onboarding stamps it with the account that
    * submitted the wizard, and nothing else writes it.
    */
-  findStartedAtByUserSince(userId: string, since: Date): Promise<string[]>;
+  findStartedByUserSince(userId: string, since: Date): Promise<Chapter[]>;
+  /**
+   * The real chapter that links a directory row, or null. At most one does
+   * (`chapters_directory_id_unique`); a synthetic one (#7640) never counts.
+   */
+  findByDirectoryId(directoryId: string): Promise<Chapter | null>;
   /**
    * Every chapter that picked a birthday post channel (#4959), with that
    * channel and its billing state: the birthday sweep's work list, across
@@ -129,10 +135,13 @@ export interface IChapterRepository {
   ): Promise<AppliedSubscriptionWebhook | null>;
   create(data: Partial<Chapter>): Promise<Chapter>;
   /**
-   * Deletes a tenant row, and through the cascade everything keyed to it.
-   * Only for undoing a council whose seeding failed (#5933).
+   * Deletes a chapter or council nobody ever got into, and through the
+   * cascade everything keyed to it, and gives its address back: what a setup
+   * that failed partway leaves (#5933, #8873). It refuses, answering false, a
+   * row that has a member or a chat message, so no chapter anyone used can go
+   * this way.
    */
-  deleteById(id: string): Promise<void>;
+  deleteUnopened(id: string): Promise<boolean>;
   update(id: string, data: Partial<Chapter>): Promise<Chapter>;
   /**
    * Compare-and-set a derived theme palette onto the chapter: the write lands

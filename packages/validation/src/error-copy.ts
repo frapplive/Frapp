@@ -126,6 +126,10 @@ export function copyForErrorCode(code: string | null): string | null {
   if (code === COUNCIL_SCHOOL_REFUSAL.notFound) {
     return "Your council no longer shares with that address.";
   }
+  // The founder's second try, while the first is still running (#8873).
+  if (code === "chapter.still_opening") {
+    return "Your chapter is still being set up. Try again in a moment.";
+  }
   if (code === "service_entry.receipt_required") {
     return "Add a photo of your proof, then submit.";
   }

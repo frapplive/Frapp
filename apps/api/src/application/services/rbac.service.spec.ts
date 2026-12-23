@@ -129,7 +129,8 @@ describe('RbacService', () => {
     mockChapterRepo = {
       findById: jest.fn(),
       findByIds: jest.fn(),
-      findStartedAtByUserSince: jest.fn().mockResolvedValue([]),
+      findStartedByUserSince: jest.fn().mockResolvedValue([]),
+      findByDirectoryId: jest.fn().mockResolvedValue(null),
       isAnalyticsOptedOut: jest.fn(),
       findWithBirthdayChannel: jest.fn(),
       findForRecapPush: jest.fn(),
@@ -138,7 +139,7 @@ describe('RbacService', () => {
       claimSubscriptionId: jest.fn(),
       updatePaletteIfSeedUnchanged: jest.fn(),
       findCouncilBySchoolAndType: jest.fn(),
-      deleteById: jest.fn().mockResolvedValue(undefined),
+      deleteUnopened: jest.fn().mockResolvedValue(true),
       applySubscriptionWebhook: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),

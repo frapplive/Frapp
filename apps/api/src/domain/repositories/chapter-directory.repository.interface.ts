@@ -70,8 +70,8 @@ export interface IChapterDirectoryRepository {
   /**
    * Which of these directory rows a chapter on Frapp already links
    * (`chapters.directory_id`), so Find your chapter can say a chapter is
-   * already here and onboarding can refuse a second copy (Cutover 4.4,
-   * #6562). Answers row ids only: never which chapter, its name or its size.
+   * already here (Cutover 4.4, #6562). One nobody is in doesn't count
+   * (#8873). Answers row ids only: never which chapter, its name or its size.
    */
   findLinkedIds(ids: readonly string[]): Promise<Set<string>>;
 }
