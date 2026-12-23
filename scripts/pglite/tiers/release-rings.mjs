@@ -142,6 +142,18 @@ console.log("\n=== Functional: who gets the beta ring (#7336) ===");
       { ring: await ringOf(ACTIVE), kept },
     );
 
+    // `anonymize_user` drops the memberships, so only a leftover one reaches
+    // the function's own guard.
+    await db.exec(`
+      insert into members (user_id, chapter_id, role_ids)
+        values ('${ACTIVE}', '${BETA}', array['${BETA_MEMBER}']::text[]);
+    `);
+    check(
+      "a deleted account still listed in a beta chapter is stable",
+      (await ringOf(ACTIVE)) === "-/stable",
+      await ringOf(ACTIVE),
+    );
+
     const grants = (
       await db.query(`
         select has_function_privilege('authenticated', 'release_ring_of(uuid)', 'execute') as auth_exec,
