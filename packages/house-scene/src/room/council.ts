@@ -1,17 +1,27 @@
 import { mixHex } from "@repo/color";
 import { PAPER, fade, inkOn } from "../draw/colours";
-import { clamp, ease, once } from "../draw/maths";
+import { clamp, closing, ease, lerp, once, span } from "../draw/maths";
 import { box, cut, sheet } from "../draw/paper";
-import { type Letter, breakLines, place, wordsOf } from "../letters";
+import {
+  CLOSES_UP,
+  type Letter,
+  type Space,
+  breakLines,
+  place,
+  wordsOf,
+  written,
+} from "../letters";
 import type { Parts } from "../scene-parts";
+import { LETS_GO, type OnTheWall } from "../state";
 import { fadeBlank } from "./bunting";
 import { ROOM, SEAT } from "./place";
+import { hang } from "./taken";
 
 const SIDES = [-1, 1] as const;
 /** The table: its top, its edges, its near end and its far one. */
 const TABLE = { y: SEAT.y, left: 138, right: 222, near: 128, far: 270 };
-/** Chairs down each side, the furthest first. */
-const CHAIRS = [254, 212, 170] as const;
+/** Chairs down each side, the furthest first. The nearest is as near as a phone sees all of it. */
+const CHAIRS = [256, 229.5, 203] as const;
 /** A space between words, and one line to the next, in letters. */
 const GAP = 0.3;
 const LEADING = 1.16;
@@ -19,7 +29,6 @@ const LEADING = 1.16;
 const shapes = once(() => ({
   hem: cut("M112 48.5H248V93L216 92.5L180 100L144 92.5L112 93Z"),
   card: cut("M-6.5 0L-5.5 -6H5.5L6.5 0Z"),
-  seat: cut("M-25 0L-22.5 -14H22.5L25 0Z"),
   sconce: cut("M-5 66H5L3 78H-3Z"),
 }));
 
@@ -39,7 +48,7 @@ export function council(parts: Parts): void {
   ctx.globalAlpha *= 1 - state.cleared;
   if (state.chairs > 0.01) chairs(parts);
   table(parts);
-  seat(parts);
+  hang(parts, "seat", state.seat, (card) => seat(parts, card));
   ctx.restore();
 }
 
@@ -82,7 +91,8 @@ function banner(parts: Parts): void {
   ctx.stroke(shapes().hem);
   ctx.restore();
 
-  ctx.fillStyle = empty ? inkOn(colour) : inkOn(tone(0));
+  // For the cloth's own colour, though the first letter is printed while it is still being dyed.
+  ctx.fillStyle = inkOn(tone(0));
   ctx.textAlign = "center";
   const leading = size * LEADING;
   const top = 70 - (lines.length * leading) / 2;
@@ -118,8 +128,17 @@ function banner(parts: Parts): void {
       x += size * GAP;
     }
   });
-  // Printed on, not hung: what is deleted is just gone.
-  state.falling = [];
+  // Printed on, not hung: what is deleted fades where it is.
+  state.falling = state.falling.filter(({ at, fell, character }) => {
+    const gone = (time - fell) / LETS_GO;
+    if (!at || gone >= 1 || stage.reduced) return false;
+    ctx.save();
+    ctx.globalAlpha *= 1 - gone;
+    ctx.font = stage.font(900, at.size);
+    ctx.fillText(character.toUpperCase(), at.x, at.y);
+    ctx.restore();
+    return true;
+  });
 }
 
 /** Over the table's far end. */
@@ -144,7 +163,7 @@ function clock({ stage, state }: Parts): void {
 /** One for each chapter to come. They wait, furled, until the council is approved. */
 function flags({ stage, state }: Parts): void {
   const { ctx } = stage;
-  if (state.short || state.flags <= 0) return;
+  if (state.cleared > 0.98 || state.flags <= 0) return;
   for (let i = 0; i < 4; i++) {
     const side = i % 2 ? 1 : -1;
     const x = 180 + side * (36 + (i >> 1) * 27);
@@ -152,7 +171,7 @@ function flags({ stage, state }: Parts): void {
     const at = (across: number) => x + side * across;
     ctx.save();
     ctx.translate(0, (1 - up) * 14);
-    ctx.globalAlpha *= up;
+    ctx.globalAlpha *= up * (1 - state.cleared);
     sheet(stage, box(x - 0.8, 110, 1.6, 49), PAPER.pole, 0.8, 0.2);
     stage.dot(x, 109, 2, PAPER.gold);
     const tip = 14.5 + Math.sin(stage.time + i) * 0.5;
@@ -258,10 +277,12 @@ function table({ stage, state }: Parts): void {
     sheet(stage, box(left + 5, y + 6, 6, 32), "#3d2620", 1);
     sheet(stage, box(right - 11, y + 6, 6, 32), "#3d2620", 1);
   });
-  if (state.chairs > 0.6)
+  const set = span(state.chairs, 0.6, 0.85);
+  if (set)
     for (const z of [260, 230])
       for (const side of SIDES)
         stage.plane(z, () => {
+          ctx.globalAlpha *= set;
           ctx.translate(180 + side * 27, y);
           sheet(stage, shapes().card, PAPER.card, 0.8, 0.3);
           ctx.fillStyle = "#b9a985";
@@ -269,27 +290,75 @@ function table({ stage, state }: Parts): void {
         });
 }
 
+/** One line on your card: its baseline is `y` up from the table. */
+type Line = { text: string; weight: number; size: number; y: number };
+
+/** What each thing on your card may take up, from one edge to the other. */
+const ON_CARD = {
+  name: { room: 40, largest: 5.6, smallest: 4.3, two: true },
+  title: { room: 40, largest: 3.9, smallest: 3.3, two: true },
+  /** The title until there is a name. */
+  alone: { room: 40, largest: 6.4, smallest: 4.4, two: true },
+} satisfies Record<string, Space>;
+
+/**
+ * What your card says, from its foot up: your title under your name, or on its
+ * own until there is one. A long one takes a second line and a taller card,
+ * but not both: that would hide the places down the table.
+ */
+export function cardOf(
+  { title, name }: OnTheWall["seat"],
+  /** How wide something is, set at a size of 1. */
+  wide: (text: string, weight: number) => number,
+): { lines: Line[]; tall: number } {
+  const write = (text: string, weight: number, space: Space) => ({
+    ...written(text, (row) => wide(row, weight), space),
+    weight,
+  });
+  const named = write(name, 700, ON_CARD.name);
+  const two = named.lines.length === 1;
+  const parts = name
+    ? [write(title, 500, { ...ON_CARD.title, two }), named]
+    : [write(title, 700, ON_CARD.alone)];
+
+  const lines: Line[] = [];
+  let y = name ? 1.9 : parts[0]!.lines.length > 1 ? 2.6 : 3.6;
+  for (const { lines: rows, size, weight } of parts) {
+    for (const text of [...rows].reverse()) {
+      lines.push({ text, weight, size, y });
+      y += size * 1.12;
+    }
+    // Up to where the letters over it stand.
+    y += 1.5 - size * 0.4;
+  }
+  const top = lines[lines.length - 1] as Line;
+  return { lines, tall: Math.max(14, top.y + top.size * 0.72 + 3.7) };
+}
+
 /** Your own place, at the head of the table. */
-function seat({ stage, state }: Parts): void {
-  if (!state.seat) return;
+function seat({ stage, state }: Parts, card: OnTheWall["seat"]): void {
   const { ctx, tone } = stage;
-  const { title, name } = state.seat;
+  const { lines, tall } = cardOf(card, (text, weight) => {
+    ctx.font = stage.font(weight, 100);
+    return ctx.measureText(text).width / 100;
+  });
+  state.card = lerp(state.card, tall, closing(stage.elapsed, CLOSES_UP));
+  const high = state.card;
+  /** It leans back, so it is narrower at its top. */
+  const top = 25 - high * 0.18;
   stage.plane(SEAT.z, () => {
     const size = stage.arrive(state.seatAt);
     ctx.translate(180, SEAT.y);
     ctx.scale(size, size);
-    sheet(stage, shapes().seat, PAPER.card, 1.3, 0.4);
+    const paper = cut(`M-25 0L${-top} ${-high}H${top}L25 0Z`);
+    sheet(stage, paper, PAPER.card, 1.3, 0.4);
     ctx.fillStyle = tone(0);
-    ctx.fillRect(-22.5, -14, 45, 2.2);
+    ctx.fillRect(-top, -high, top * 2, 2.2);
     ctx.fillStyle = PAPER.ink;
     ctx.textAlign = "center";
-    const line = (text: string, weight: number, type: number, down: number) => {
-      stage.fit(text, weight, type, 40);
-      ctx.fillText(text, 0, down);
-    };
-    if (name) {
-      line(name, 700, 5.6, -6.2);
-      line(title, 500, 3.9, -1.9);
-    } else line(title, 700, 6.4, -3.6);
+    for (const { text, weight, size: type, y } of lines) {
+      ctx.font = stage.font(weight, type);
+      ctx.fillText(text, 0, -y);
+    }
   });
 }

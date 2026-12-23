@@ -26,8 +26,11 @@ export class Stage {
   unit = 1;
   /** Where the middle of the free part of the screen is. */
   centre = 195;
-  /** Where you stand, and the line on the screen your eye is level with. */
-  readonly eye = { x: 180, y: 193, z: -435, level: 360 };
+  /**
+   * Where you stand, and the line on the screen your eye is level with. `zoom`
+   * is under 1 where a small screen needs a wider lens to take in the room.
+   */
+  readonly eye = { x: 180, y: 193, z: -435, level: 360, zoom: 1 };
   /** The chapter's colour, as it is now. */
   tone: Tone = toneOf("#C9A227");
   /** Seconds the scene has been running, for anything that sways. */
@@ -58,10 +61,10 @@ export class Stage {
 
   /** One of the house's units in points, `z` away. */
   scaleAt(z: number): number {
-    return (LENS * this.unit) / (z - this.eye.z);
+    return (LENS * this.unit * this.eye.zoom) / (z - this.eye.z);
   }
 
-  /** The distance at which one unit is `scale` points. */
+  /** The distance at which one unit is `scale` points, and the other way round. */
   distanceFor(scale: number): number {
     return (LENS * this.unit) / scale;
   }
@@ -85,7 +88,7 @@ export class Stage {
     this.ctx.scale(scale, scale);
   }
 
-  /** Draws a sheet that faces you, `z` away. It thins out as you walk through it. */
+  /** Draws a sheet that faces you, `z` away. It thins out as you come within three times `near`. */
   plane(z: number, draw: () => void, near = 7): void {
     const distance = z - this.eye.z;
     if (distance <= near) return;

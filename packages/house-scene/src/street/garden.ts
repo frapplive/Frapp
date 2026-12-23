@@ -124,8 +124,8 @@ function lights(stage: Stage, side: -1 | 1, n: 0 | 1): void {
   }
 }
 
-/** The trees, the lights over the path, and leaves close to the eye. */
-export function garden({ stage }: Parts, small: boolean): void {
+/** The trees, the lights over the path, and leaves close to the eye, as far as there is room for them. */
+export function garden({ stage }: Parts, leafy: number): void {
   tree(stage, 6, -46, 0, 1);
   tree(stage, 356, -52, 1, 1.06);
   for (const n of [0, 1, 2] as const)
@@ -133,10 +133,11 @@ export function garden({ stage }: Parts, small: boolean): void {
       if (n) post(stage, 180 + side * POSTS[n].out, POSTS[n].z);
       if (n < 2) lights(stage, side, n as 0 | 1);
     }
-  // On a small screen the leaves would sit over the house.
-  if (small) return;
+  if (!leafy) return;
 
   const { ctx, eye } = stage;
+  ctx.save();
+  ctx.globalAlpha *= leafy;
   const { left, right, low } = plants();
   const sway = Math.sin(stage.time * 0.7) * 1.4;
   /** Leaves keep to the edges of the screen, however wide it is. */
@@ -189,4 +190,5 @@ export function garden({ stage }: Parts, small: boolean): void {
     deep,
     2,
   );
+  ctx.restore();
 }

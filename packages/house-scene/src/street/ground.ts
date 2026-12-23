@@ -4,7 +4,9 @@ import { clamp, lerp } from "../draw/maths";
 import type { Parts } from "../scene-parts";
 
 const LAWN = 232;
+/** The path's width is set at the first slab and the last that is seen from across the street; it goes on past you at that rate. */
 const SLABS = 17;
+const EDGE = { from: -20, half: 30, wider: 40 / 420 };
 
 /** The lawn, and the path up to the door, which takes the light as the door opens. */
 export function ground({ stage, state }: Parts): void {
@@ -41,14 +43,21 @@ export function ground({ stage, state }: Parts): void {
     );
 
   // Mown rows.
-  for (let z = 60; z > -420 && z >= eye.z + 8; z -= 40)
+  for (let z = 60; z >= eye.z + 8; z -= 40)
     strip([680, z - 18], [680, z], LAWN, "rgba(255,255,255,.018)");
-  strip([70, -440], [30, -20], LAWN, "#4a3550");
+  // The path comes from behind you, however far back a small screen has you stand: it has no near end to see.
+  const back = Math.min(eye.z, EDGE.from) - 10;
+  strip(
+    [EDGE.half + (EDGE.from - back) * EDGE.wider, back],
+    [EDGE.half, EDGE.from],
+    LAWN,
+    "#4a3550",
+  );
 
-  for (let i = 0; i < SLABS; i++) {
+  for (let i = 0; ; i++) {
     const far = -26 - i * 25;
     const near = far - 20;
-    if (far < eye.z + 5) continue;
+    if (far < eye.z + 5) break;
     const farHalf = lerp(27, 62, i / SLABS);
     const nearHalf = lerp(27.5, 65, i / SLABS);
     const shift = i % 2 ? 1.6 : -1.6;

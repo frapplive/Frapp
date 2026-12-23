@@ -2,8 +2,9 @@ import { PAPER, inkOn } from "../draw/colours";
 import { clamp, closing, lerp } from "../draw/maths";
 import { cut, sheet } from "../draw/paper";
 import type { Stage } from "../draw/stage";
-import { type Letter, breakLines, place, wordsOf } from "../letters";
+import { CLOSES_UP, type Letter, breakLines, place, wordsOf } from "../letters";
 import type { Parts } from "../scene-parts";
+import type { HungString } from "../state";
 
 /** The middle of the name, on the wall. */
 const MIDDLE = 66;
@@ -55,11 +56,14 @@ export function bunting(parts: Parts): void {
   const sag = SAG * Math.min(1, size / 22);
   // One line to the next they hang alike, so a string's ends never lie on the letters above.
   const long = Math.max(...lines.map(cells)) * size + 10;
+  strings(
+    parts,
+    lines.map((_, row) => ({ y: top + row * leading, long, sag })),
+  );
   let count = 0;
   lines.forEach((line, row) => {
     const y = top + row * leading;
     const left = 180 - (cells(line) * size) / 2;
-    string(stage, 180, y, long, sag);
     let x = left;
     for (const word of line) {
       for (const letter of word) {
@@ -109,6 +113,36 @@ export function bunting(parts: Parts): void {
     ctx.translate(at.x + (lean - 0.5) * 30 * since, at.y + 150 * since * since);
     ctx.rotate((lean - 0.5) * 5 * since);
     flag(stage, character, at.size, fills[0], ink);
+    ctx.restore();
+    return true;
+  });
+}
+
+/**
+ * The strings go with the flags on them. One more line comes down from the
+ * line over it, and one that isn't needed goes back up into that.
+ */
+function strings(
+  { stage, state }: Parts,
+  wanted: readonly Omit<HungString, "shown">[],
+): void {
+  const { ctx } = stage;
+  const { strings: up } = state;
+  const t = closing(stage.elapsed, CLOSES_UP);
+  wanted.forEach((to, row) => {
+    const over = up[row - 1];
+    if (!up[row]) up.push(over ? { ...over } : { ...to, shown: 0 });
+  });
+  state.strings = up.filter((line, row) => {
+    const to = wanted[Math.min(row, wanted.length - 1)] ?? line;
+    line.y = lerp(line.y, to.y, t);
+    line.long = lerp(line.long, to.long, t);
+    line.sag = lerp(line.sag, to.sag, t);
+    line.shown = lerp(line.shown, row < wanted.length ? 1 : 0, t);
+    if (line.shown < 0.02) return row < wanted.length;
+    ctx.save();
+    ctx.globalAlpha *= line.shown;
+    string(stage, 180, line.y, line.long, line.sag);
     ctx.restore();
     return true;
   });

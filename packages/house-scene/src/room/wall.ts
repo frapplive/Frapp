@@ -3,10 +3,11 @@ import { PAPER, inkOn } from "../draw/colours";
 import { once } from "../draw/maths";
 import { box, cut, sheet } from "../draw/paper";
 import type { Stage } from "../draw/stage";
-import { twoLines } from "../letters";
+import { characters, twoLines } from "../letters";
 import type { Parts } from "../scene-parts";
-import type { HousePerson } from "../view";
+import type { HungPerson, HungYou } from "../state";
 import { bunting } from "./bunting";
+import { hang } from "./taken";
 
 /** Three frames each side of the fire, on two rows, filled from the outside in. */
 const FRAMES = [0, 1].flatMap((row) =>
@@ -29,22 +30,41 @@ const pennant = once(() => ({
 /** Everything that goes up on the wall you face. */
 export function onTheWall(parts: Parts): void {
   const { state } = parts;
-  if (state.school) school(parts);
-  if (state.plaque) plaque(parts, state.plaque);
-  if (state.frames > 0.01)
-    FRAMES.forEach(({ x, y }, i) => {
-      const person = state.people[i] ?? null;
-      const hungAt = person?.hungAt ?? state.framesAt + i * 0.045;
-      frame(parts, { x, y, ...FRAME }, i, person?.id ?? "", person, hungAt);
-    });
+  hang(parts, "school", state.school || null, (name) => school(parts, name));
+  hang(parts, "plaque", state.plaque, (words) => plaque(parts, words));
+  members(parts);
   yours(parts);
   bunting(parts);
 }
 
-/** The school, on a felt pennant. */
-function school({ stage, state }: Parts): void {
+/** A frame for each member, and empty ones for those to come. */
+function members(parts: Parts): void {
+  const { stage, state } = parts;
   const { ctx } = stage;
-  const lines = twoLines(state.school.toUpperCase());
+  const { people, frames, framesAt } = state;
+  if (frames < 0.01) return;
+  ctx.save();
+  ctx.globalAlpha *= frames;
+  FRAMES.forEach((place, i) => {
+    if (people[i]) return;
+    frame(parts, { ...place, ...FRAME }, i, null, framesAt + i * 0.045);
+  });
+  hang(parts, "people", people, (all, taken) =>
+    FRAMES.forEach((place, i) => {
+      const person = all[i];
+      // One that was taken down, and whose frame someone else is in by now.
+      if (!person || (taken && people[i])) return;
+      const held = inFrame(parts, person.id, person, taken);
+      frame(parts, { ...place, ...FRAME }, i, held, person.hungAt);
+    }),
+  );
+  ctx.restore();
+}
+
+/** The school, on a felt pennant. */
+function school({ stage, state }: Parts, name: string): void {
+  const { ctx } = stage;
+  const lines = twoLines(name.toUpperCase());
   const two = lines.length > 1;
   const size = stage.arrive(state.schoolAt);
   const felt = stage.tone(-0.12);
@@ -120,14 +140,15 @@ function plaque(
 
 /** Your own frame, over the fire: empty while it waits for you. */
 function yours(parts: Parts): void {
-  const { you } = parts.state;
-  if (!you) return;
+  hang(parts, "you", parts.state.you, (you, taken) => {
+    if (!you.photo && (!you.initials || you.waiting)) keptForYou(parts);
+    else frame(parts, YOURS, 0, inFrame(parts, "you", you, taken), you.hungAt);
+  });
+}
+
+function keptForYou({ stage }: Parts): void {
+  const { ctx, time } = stage;
   const { x, y, width, height } = YOURS;
-  if (you.photo || (you.initials && !you.waiting)) {
-    frame(parts, YOURS, 0, "you", you, you.hungAt);
-    return;
-  }
-  const { ctx, time } = parts.stage;
   const glow = 0.5 + 0.5 * Math.sin(time * 2.2);
   const place = box(x, y, width, height, 1);
   ctx.save();
@@ -140,13 +161,29 @@ function yours(parts: Parts): void {
   ctx.restore();
 }
 
+/** What is in a frame: a picture, or the letters that stand in for one. */
+type InFrame = { letters: string; print: HTMLCanvasElement | null };
+
+function inFrame(
+  { photos }: Parts,
+  who: string,
+  person: HungPerson | HungYou,
+  /** Its picture is no longer asked for: what it showed last is what fades. */
+  taken: boolean,
+): InFrame {
+  if (!taken) person.print = photos.of(who, person.photo);
+  return { letters: person.initials, print: person.print ?? null };
+}
+
+/** How many letters can be read in a member's frame. Yours is big enough for all of them. */
+const LETTERS = 2;
+
 /** A picture frame, swinging as it is hung, with whoever is in it. */
 function frame(
-  { stage, photos }: Parts,
+  { stage }: Parts,
   place: { x: number; y: number; width: number; height: number; edge: number },
   i: number,
-  who: string,
-  person: Pick<HousePerson, "initials" | "photo"> | null,
+  held: InFrame | null,
   hungAt: number,
 ): void {
   const since = stage.time - hungAt;
@@ -169,26 +206,27 @@ function frame(
     1.7,
     0.35,
   );
-  ctx.fillStyle = person ? PAPER.card : PAPER.frameDark;
+  ctx.fillStyle = held ? PAPER.card : PAPER.frameDark;
   ctx.fillRect(edge, edge, width - edge * 2, height - edge * 2);
-  if (person) {
+  if (held) {
     const inset = edge + 0.8;
     const wide = width - inset * 2;
     const high = height - inset * 2;
-    const photo = photos.of(who, person.photo);
-    if (photo) ctx.drawImage(photo, inset, inset, wide, high);
+    if (held.print) ctx.drawImage(held.print, inset, inset, wide, high);
     else {
       const paper = stage.tone(-0.25);
       ctx.fillStyle = paper;
       ctx.fillRect(inset, inset, wide, high);
+      const small = width < YOURS.width;
+      const letters = small
+        ? characters(held.letters).slice(0, LETTERS).join("")
+        : held.letters;
       ctx.fillStyle = inkOn(paper);
       ctx.textAlign = "center";
-      const type = stage.fit(person.initials, 600, wide * 0.5, wide - 2);
-      ctx.fillText(
-        person.initials,
-        inset + wide / 2,
-        inset + high / 2 + type * 0.354,
-      );
+      // Paper all round them, however wide they are.
+      const most = wide * (small ? 0.8 : 0.74);
+      const type = stage.fit(letters, 600, wide * 0.5, most);
+      ctx.fillText(letters, inset + wide / 2, inset + high / 2 + type * 0.354);
     }
   }
   ctx.restore();

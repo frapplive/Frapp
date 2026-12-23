@@ -1,6 +1,6 @@
 import { mixHex } from "@repo/color";
 import { PAPER, fade } from "../draw/colours";
-import { clamp } from "../draw/maths";
+import { clamp, span } from "../draw/maths";
 import { box, sheet } from "../draw/paper";
 import type { Parts } from "../scene-parts";
 import { council } from "./council";
@@ -37,13 +37,16 @@ const PAINT = {
   },
 } as const;
 
-/** Pictures along the right wall, seen edge on: where each is, going back. */
+/** Pictures along the right wall, seen edge on: where each is, going back. The last is as far back as a phone sees all of it. */
 const GALLERY = [
-  [74, 116],
-  [132, 166],
-  [182, 216],
-  [232, 262],
+  [74, 106],
+  [120, 152],
+  [166, 198],
+  [212, 244],
+  [260, 292],
 ] as const;
+/** How much of one has to be on the screen, in points: thinner than this it is a gold line and no picture. */
+const THIN = [13, 14] as const;
 const GALLERY_ROWS = [
   [74, 112],
   [122, 160],
@@ -62,7 +65,8 @@ export function room(parts: Parts): void {
   furniture(parts);
 }
 
-function shell({ stage, state }: Parts): void {
+function shell(parts: Parts): void {
+  const { stage, state } = parts;
   const { ctx } = stage;
   const { left, right, top, floor, back, near } = ROOM;
   const isCouncil = state.room === "council";
@@ -115,27 +119,7 @@ function shell({ stage, state }: Parts): void {
       stage.side(x + inward * 1.8, 118, 121, z0, z1, trim);
     }
 
-  if (!isCouncil && state.frames > 0.02) {
-    ctx.save();
-    ctx.globalAlpha *= clamp(state.frames * 1.4);
-    const wood = mixHex("#a4875a", PAPER.gold, light * 0.7);
-    GALLERY.forEach(([z0, z1], i) =>
-      GALLERY_ROWS.forEach(([y0, y1], row) => {
-        stage.side(right - 1.5, y0, y1, z0, z1, wood);
-        stage.side(
-          right - 1.8,
-          y0 + 4,
-          y1 - 4,
-          z0 + 4,
-          z1 - 4,
-          state.people.length
-            ? (GALLERY_FACES[(i + row) % GALLERY_FACES.length] as string)
-            : PAPER.frameDark,
-        );
-      }),
-    );
-    ctx.restore();
-  }
+  if (!isCouncil && state.frames > 0.02) gallery(parts);
 
   stage.plane(back, () => {
     const width = right - left;
@@ -176,5 +160,38 @@ function shell({ stage, state }: Parts): void {
         fade("#ffb060", 0),
       );
     ctx.globalCompositeOperation = "source-over";
+  });
+}
+
+/** The pictures on the right wall, those that can be seen for what they are. */
+function gallery({ stage, state }: Parts): void {
+  const { ctx } = stage;
+  const { right } = ROOM;
+  const wood = mixHex("#a4875a", PAPER.gold, state.light * 0.7);
+  const hung = stage.reduced ? 1 : clamp((stage.time - state.framesAt) / 0.3);
+  /** Where on the screen something on that wall is, no further than its edge. */
+  const across = (z: number) =>
+    z > stage.eye.z + 4
+      ? Math.min(stage.width, stage.project([right, 0, z])[0])
+      : stage.width;
+  GALLERY.forEach(([z0, z1], i) => {
+    const seen = span(across(z0) - across(z1), ...THIN);
+    if (!seen) return;
+    ctx.save();
+    ctx.globalAlpha *= seen * hung * state.frames;
+    GALLERY_ROWS.forEach(([y0, y1], row) => {
+      stage.side(right - 1.5, y0, y1, z0, z1, wood);
+      stage.side(
+        right - 1.8,
+        y0 + 4,
+        y1 - 4,
+        z0 + 4,
+        z1 - 4,
+        state.people.length || state.taken.people
+          ? (GALLERY_FACES[(i + row) % GALLERY_FACES.length] as string)
+          : PAPER.frameDark,
+      );
+    });
+    ctx.restore();
   });
 }

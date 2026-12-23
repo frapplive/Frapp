@@ -9,6 +9,38 @@ import {
 
 /** Long enough ago that whatever went up then has stopped moving. */
 export const LONG_AGO = -9;
+/** How long what is taken down takes to be gone, in seconds. */
+export const LETS_GO = 0.2;
+
+/** Something that is up on the wall: when it went up, and the picture last shown in it. */
+type Hung = { hungAt: number; print?: HTMLCanvasElement | null };
+export type HungPerson = HousePerson & Hung;
+export type HungYou = HouseYou & Hung;
+
+/** What can be taken down from the wall again. */
+export type OnTheWall = {
+  school: string;
+  plaque: { title: string; line: string };
+  people: readonly HungPerson[];
+  you: HungYou;
+  council: string;
+  seat: { title: string; name: string };
+};
+/** What was up until just now, by what it was, so it lets go of the wall rather than being gone at once. */
+export type Taken = {
+  [Key in keyof OnTheWall]?: { what: OnTheWall[Key]; at: number };
+};
+
+/** One line of the name's string: its middle, how far it reaches and hangs, and how much of it shows. */
+export type HungString = {
+  y: number;
+  long: number;
+  sag: number;
+  shown: number;
+};
+
+/** The places outside, and the words in front of them. */
+export type Outside = "street" | "porch" | "words";
 
 /**
  * Everything the drawing is drawn from, part way through whatever it is doing.
@@ -46,6 +78,10 @@ export class SceneState {
   lookHeight = 92;
   /** 1 while that is the card at your seat. */
   atSeat = 0;
+  /** 1 while there is a card there, whatever the eye is on. */
+  seated = 0;
+  /** How tall that card is: a long name takes a second line. */
+  card = 14;
 
   /** -1 to 1: which way a mouse is, so the layers slide past each other. */
   glance = 0;
@@ -61,18 +97,21 @@ export class SceneState {
 
   name: Letter[] = [];
   falling: FallingLetter[] = [];
+  /** What the name hangs from, a line at a time. */
+  strings: HungString[] = [];
   /** How much of the empty bunting shows: 1 with no name, 0 with one. */
   blank = 1;
   school = "";
   schoolAt = 0;
   plaque: { title: string; line: string } | null = null;
   plaqueAt = 0;
-  people: (HousePerson & { hungAt: number })[] = [];
-  you: (HouseYou & { hungAt: number }) | null = null;
+  people: HungPerson[] = [];
+  you: HungYou | null = null;
   council: string | null = null;
   councilAt = 0;
   seat: { title: string; name: string } | null = null;
   seatAt = 0;
+  taken: Taken = {};
 
   /** A council's room: 1 when the screen is so short that only the banner fits over the form. */
   short = 0;
@@ -81,6 +120,11 @@ export class SceneState {
 
   /** The free part of the screen, easing after the one the app gives. */
   frame: HouseFrame = { top: 56, right: 0, bottom: 200, left: 0 };
+  /**
+   * The same, as it was when you left each place outside. A place you walk
+   * away from keeps it, so it doesn't slide about under you on the way.
+   */
+  left: Partial<Record<Outside, HouseFrame>> = {};
 
   spell(name: string, now: number): void {
     const { letters, fallen } = spell(this.name, name, now);

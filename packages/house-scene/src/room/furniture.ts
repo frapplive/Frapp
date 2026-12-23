@@ -1,9 +1,11 @@
 import { mixHex } from "@repo/color";
+import { councilShortName } from "../council-name";
 import { PAPER, fade } from "../draw/colours";
 import { clamp, ease, lerp, once } from "../draw/maths";
 import { box, cut, sheet } from "../draw/paper";
 import type { Parts } from "../scene-parts";
 import { ROOM } from "./place";
+import { hang } from "./taken";
 
 const FLOOR = ROOM.floor;
 const LEG = "#1d1228";
@@ -23,7 +25,7 @@ export function furniture(parts: Parts): void {
   const { tone } = stage;
   if (state.rug > 0.01) rug(parts);
   if (state.lamp > 0.01) lamp(parts, 226);
-  if (state.council) councilFlag(parts, state.council);
+  hang(parts, "council", state.council, (name) => councilFlag(parts, name));
   if (state.chairs > 0.01) {
     const out = (1 - ease.out(state.chairs)) * 96;
     chair(parts, 112 - out, 1, [tone(-0.08), tone(-0.3), tone(0.14)]);
@@ -94,8 +96,8 @@ function lamp({ stage, state }: Parts, x: number): void {
   });
 }
 
-/** The longest name that is written out on a council's flag; a longer one is its initials. */
-const WRITTEN_OUT = 12;
+/** Where a council's flag ends, and the top of its pole: clear of the mantel beside it and of the pictures over it. */
+const FLAG = { end: 137.5, top: 169 };
 
 /** The flag of the council this chapter is in. */
 function councilFlag({ stage, state }: Parts, name: string): void {
@@ -104,23 +106,21 @@ function councilFlag({ stage, state }: Parts, name: string): void {
   const up = stage.reduced ? 1 : ease.out(clamp(since / 0.7));
   const open = stage.reduced ? 1 : ease.back(clamp((since - 0.35) / 0.6));
   const wave = Math.sin(stage.time * 1.3) * 0.5;
-  const text =
-    name.length > WRITTEN_OUT
-      ? name.replace(/(\S)\S*\s*/g, "$1").toUpperCase()
-      : name;
-  // Cut to its name, within reason, and stood where it flies clear of the mantel.
+  const text = councilShortName(name);
+  // Cut to its name, within reason.
   ctx.font = stage.font(900, 4.4);
   const long = clamp(ctx.measureText(text).width + 6, 17.5, 26);
-  const x = 125 + 17.5 - long;
+  const x = FLAG.end - long;
   stage.plane(282, () => {
     ctx.translate(0, (1 - up) * 20);
     ctx.globalAlpha *= clamp(since / 0.25);
     sheet(stage, box(x - 5, 219, 10, 3.4, 1), PAPER.gold, 0.8, 0.3);
-    sheet(stage, box(x - 0.8, 166, 1.6, 54), PAPER.pole, 0.8, 0.2);
-    stage.dot(x, 165, 2, PAPER.gold);
+    const { top } = FLAG;
+    sheet(stage, box(x - 0.8, top + 1, 1.6, 219 - top), PAPER.pole, 0.8, 0.2);
+    stage.dot(x, top, 2, PAPER.gold);
     if (open <= 0) return;
     const [a, b] = [long * 0.34, long * 0.63];
-    ctx.translate(x + 0.8, 168);
+    ctx.translate(x + 0.8, top + 3);
     ctx.scale(open, 1);
     sheet(
       stage,

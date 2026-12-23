@@ -1,13 +1,14 @@
 import { aim } from "./camera";
 import { Director } from "./director";
 import { toneOf } from "./draw/colours";
-import { type Follower, clamp, closing, follow } from "./draw/maths";
+import { clamp, closing } from "./draw/maths";
 import { Stage } from "./draw/stage";
+import { Framing } from "./framing";
 import { Pace } from "./pace";
 import { picture } from "./picture";
 import { Photos } from "./room/photos";
 import type { Parts } from "./scene-parts";
-import { SceneState } from "./state";
+import { type Outside, SceneState } from "./state";
 import type {
   HouseCommand,
   HouseEvent,
@@ -20,14 +21,12 @@ import type {
 const WIDE = 600;
 /** The narrowest the house is ever drawn for. A window can shrink before the app says what is left free in it. */
 const NARROWEST = 160;
-/** What the walk leaves clear at the bottom, while no words are up. */
-const WALKING = 150;
 /** Standing still, the fire and the leaves need no more than 30 pictures a second. */
 const AT_REST = 1000 / 34;
 /** How long after a command something may still be dropping into place. */
 const LIVELY = 1600;
-/** How hard the picture is drawn after the free part of the screen: with the keyboard, and at a walk. */
-const PULL = { typing: 24, still: 14, arriving: 9, walking: 4 };
+/** How hard the picture is drawn after the free part of the screen: with the keyboard, and gently at a walk. */
+const PULL = { typing: 24, still: 14, walking: 7 };
 
 /** How long the drawing waits for its letters before it goes ahead without them. */
 const LETTERING = 1500;
@@ -52,11 +51,17 @@ export class HouseScene {
   private target: HouseFrame | null = null;
   private place: HousePlace | null = null;
   private glanceAt = 0;
-  /** The free part of the screen's top and bottom, on their way to the target's. */
-  private readonly top: Follower = { at: 0, speed: 0 };
-  private readonly bottom: Follower = { at: 0, speed: 0 };
+  /** The free part of the screen on its way to the target's, and as it is seen from each place outside. */
+  private readonly framing = new Framing();
+  private readonly outside: Record<Outside, Framing> = {
+    street: new Framing(),
+    porch: new Framing(),
+    words: new Framing(),
+  };
   /** Just in from the walk, and not yet where the words are. */
   private arriving = false;
+  /** The veil was coming down at the last picture. */
+  private cutting = false;
   private request = 0;
   private last = 0;
   private livelyUntil = 0;
@@ -196,6 +201,7 @@ export class HouseScene {
     stage.elapsed = stage.reduced || !this.drawn ? 1 : seconds;
     director.advance(now);
     this.settleFrame(stage.elapsed);
+    this.settleGlance(stage.elapsed);
     // The window has gone to a sharper screen, or this phone needs a less sharp picture.
     if (stage.density !== this.density) this.size();
     this.paint();
@@ -210,29 +216,43 @@ export class HouseScene {
 
   /** The free part of the screen follows the app's words and the keyboard, a little behind. */
   private settleFrame(seconds: number): void {
-    const { state } = this.parts;
-    const { target, director } = this;
+    const { stage, state } = this.parts;
+    const { target, director, framing, outside } = this;
     if (!target) return;
-    const { walking } = director;
-    const { top, bottom } = this;
-    const floor = walking ? Math.min(WALKING, target.bottom) : target.bottom;
-    if (!this.drawn || this.parts.stage.reduced) {
-      Object.assign(top, { at: target.top, speed: 0 });
-      Object.assign(bottom, { at: floor, speed: 0 });
-    } else {
-      if (walking) this.arriving = true;
-      else if (Math.abs(bottom.at - floor) < 1) this.arriving = false;
-      const pull = walking
-        ? PULL.walking
-        : this.arriving
-          ? PULL.arriving
-          : director.typing
-            ? PULL.typing
-            : PULL.still;
-      follow(top, target.top, seconds, pull);
-      follow(bottom, floor, seconds, pull);
+    const { walking, place, cutting } = director;
+    // The new frame is the next picture's, so the one that is fading out stays as it was.
+    if (cutting && this.drawn) {
+      this.cutting = true;
+      return;
     }
-    state.frame = { ...target, top: top.at, bottom: bottom.at };
+    if (walking) this.arriving = true;
+    else if (framing.short(target) < 1) this.arriving = false;
+    const pull = this.arriving
+      ? PULL.walking
+      : director.typing
+        ? PULL.typing
+        : PULL.still;
+    // After a cut it is another picture, with nothing to move from.
+    const still = !this.drawn || stage.reduced || this.cutting;
+    this.cutting = false;
+    if (still) framing.snap(target);
+    else framing.follow(target, seconds, pull);
+
+    /** A place out of sight goes with the words, and so does the one you are in or going to; one you leave stays. */
+    const keep = (key: Outside, hidden: boolean, here: boolean) => {
+      if (still || hidden) outside[key].match(framing);
+      else if (here) outside[key].follow(target, seconds, pull);
+      state.left[key] = outside[key].of(target);
+    };
+    keep("street", state.porch === 1, place === "street");
+    keep("porch", state.porch === 0, place === "porch");
+    keep("words", false, place === "street" || place === "porch");
+    state.frame = framing.of(target);
+  }
+
+  /** The picture turns after the mouse. */
+  private settleGlance(seconds: number): void {
+    const { state } = this.parts;
     state.glance += (this.glanceAt - state.glance) * closing(seconds, 5);
   }
 

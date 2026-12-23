@@ -29,6 +29,16 @@ const splitter =
 export const characters = (text: string): string[] =>
   splitter ? Array.from(splitter.segment(text), (s) => s.segment) : [...text];
 
+/**
+ * What of a name is hung a pennant to a letter: letters, digits and "&". A
+ * comma on a flag of its own looks like a slip. What joins two words, such as
+ * a hyphen, is where one ends and the next begins; the rest is left out.
+ */
+export const onPennants = (name: string): string =>
+  characters(name.replace(/[-\u2010-\u2015/_+|:;,]/g, " "))
+    .filter((character) => /^[\p{L}\p{N}&\s]/u.test(character))
+    .join("");
+
 let made = 0;
 
 /**
@@ -79,6 +89,9 @@ export function wordsOf(letters: readonly Letter[]): Letter[][] {
   return words;
 }
 
+/** How fast what is on the wall closes up round what is new: the share of the way left, a second. */
+export const CLOSES_UP = 14;
+
 export type Lines = { lines: Letter[][][]; size: number };
 
 /** How much bigger the letters must get for another line to be worth it. */
@@ -120,7 +133,7 @@ export function place(
 ): { x: number; y: number; size: number } {
   if (!letter.at) letter.at = { x, y, size };
   else {
-    const t = closing(seconds, 14);
+    const t = closing(seconds, CLOSES_UP);
     letter.at.x = lerp(letter.at.x, x, t);
     letter.at.y = lerp(letter.at.y, y, t);
     letter.at.size = lerp(letter.at.size, size, t);
@@ -128,15 +141,64 @@ export function place(
   return letter.at;
 }
 
-/** A long name on two lines, split where the lines come out most even. */
-export function twoLines(text: string): string[] {
-  const words = text.trim().split(/\s+/);
-  if (text.length < 17 || words.length < 2) return [text];
+/** Its words on two lines, split where the lines come out most even. */
+function evenly(words: string[]): string[] {
   let best: { longest: number; lines: string[] } | null = null;
   for (let i = 1; i < words.length; i++) {
     const lines = [words.slice(0, i).join(" "), words.slice(i).join(" ")];
     const longest = Math.max(...lines.map((line) => line.length));
     if (!best || longest < best.longest) best = { longest, lines };
   }
-  return best?.lines ?? [text];
+  return best?.lines ?? words;
+}
+
+const wordsIn = (text: string): string[] => text.trim().split(/\s+/);
+
+/** A long name on two lines. */
+export function twoLines(text: string): string[] {
+  const words = wordsIn(text);
+  return text.length < 17 || words.length < 2 ? [text] : evenly(words);
+}
+
+/** Something written in a given space: the largest it may be, the smallest that can still be read, and whether there is height for a second line. */
+export type Space = {
+  room: number;
+  largest: number;
+  smallest: number;
+  two: boolean;
+};
+
+/**
+ * `text` in the space there is: smaller until it fits, then on two lines, and
+ * only when that is still too small to read is the end cut off. `wide` is how
+ * wide something is at a size of 1.
+ */
+export function written(
+  text: string,
+  wide: (text: string) => number,
+  { room, largest, smallest, two }: Space,
+): { lines: string[]; size: number } {
+  const words = two ? wordsIn(text) : [text];
+  for (const lines of words.length > 1 ? [[text], evenly(words)] : [[text]]) {
+    const size = Math.min(largest, room / Math.max(...lines.map(wide)));
+    if (size >= smallest) return { lines, size };
+  }
+  const fits = (line: string) => wide(line) * smallest <= room;
+  const start = (count: number) => words.slice(0, count).join(" ");
+  // As many whole words as fit on the first line, and at least one.
+  let first = 1;
+  while (first < words.length - 1 && fits(start(first + 1))) first++;
+  const lines = [start(first), words.slice(first).join(" ")].filter(Boolean);
+  return { lines: lines.map((line) => cutShort(line, fits)), size: smallest };
+}
+
+/** As much of `line` as fits, ending in an ellipsis when that isn't all of it. */
+function cutShort(line: string, fits: (line: string) => boolean): string {
+  if (fits(line)) return line;
+  const all = characters(line);
+  const cut = (count: number) =>
+    `${all.slice(0, count).join("").trimEnd()}\u2026`;
+  let count = all.length - 1;
+  while (count > 1 && !fits(cut(count))) count--;
+  return cut(count);
 }

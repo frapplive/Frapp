@@ -35,6 +35,8 @@ const DARK = { frapp: new Set([4, 9]), theirs: new Set([4]) };
 const COLUMNS = [126.5, 157.5, 195.5, 226.5];
 const BUSHES = [48, 72, 98, 262, 288, 312];
 const PORCH = 221.6;
+/** How close you come to the columns before they thin out: they are past the edges of a computer's screen by then. */
+const BESIDE = 3;
 
 const shapes = once(() => ({
   roof: cut("M24 101L58 50H302L336 101Z"),
@@ -98,53 +100,63 @@ export function house(parts: Parts): void {
   stage.plane(-1, () =>
     sheet(stage, box(162.5, 220.2, 35, 2.6, 0.6), PAPER.trimLight, 0.8, 0.2),
   );
-  stage.plane(-18, () => {
-    for (const x of COLUMNS) {
-      sheet(
-        stage,
-        box(x, 108, 7.4, 112),
-        stage.linear(x, 0, x + 7.4, 0, "#d9ccdf", PAPER.trim, PAPER.trimDark),
-        1.8,
-        0.2,
-      );
-      for (const y of [105, 217.6])
-        sheet(stage, box(x - 2, y, 11.4, 4.6, 0.8), PAPER.trimLight, 0.8, 0.2);
-    }
-    sheet(stage, box(119, 98.4, 122, 7.6, 1), PAPER.trimLight, 1.6, 0.2);
-    sheet(stage, gable, PAPER.wall, 2.2, 0);
-    ctx.strokeStyle = PAPER.trimLight;
-    ctx.lineWidth = 3.6;
-    ctx.lineJoin = "round";
-    ctx.stroke(gable);
-    if (state.letters) {
-      const seal = tone(0.12);
-      sheet(stage, box(171.4, 75.4, 17.2, 17.2, 8.6), seal, 0.8, 0.3);
-      ctx.fillStyle = inkOn(seal);
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      stage.fit(state.letters, 700, state.letters.length > 2 ? 6.4 : 8, 14.4);
-      ctx.fillText(state.letters, 180, 84.5);
-      ctx.textBaseline = "alphabetic";
-    } else {
-      stage.dot(180, 84, 8.6, PAPER.gold);
-      ctx.save();
-      ctx.translate(180 - 6.2, 84 - 6.4);
-      crest(stage, 12.6);
-      ctx.restore();
-    }
-    // The porch light, left on. It flickers when the door is rattled.
-    ctx.strokeStyle = "#17102a";
-    ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    ctx.moveTo(180, 106);
-    ctx.lineTo(180, 117);
-    ctx.stroke();
-    ctx.fillStyle =
-      state.knock > 0.05 && Math.sin(stage.time * 70) > 0
-        ? "#7a5a34"
-        : PAPER.warm;
-    ctx.fill(lamp);
-  });
+  stage.plane(
+    -18,
+    () => {
+      for (const x of COLUMNS) {
+        sheet(
+          stage,
+          box(x, 108, 7.4, 112),
+          stage.linear(x, 0, x + 7.4, 0, "#d9ccdf", PAPER.trim, PAPER.trimDark),
+          1.8,
+          0.2,
+        );
+        for (const y of [105, 217.6])
+          sheet(
+            stage,
+            box(x - 2, y, 11.4, 4.6, 0.8),
+            PAPER.trimLight,
+            0.8,
+            0.2,
+          );
+      }
+      sheet(stage, box(119, 98.4, 122, 7.6, 1), PAPER.trimLight, 1.6, 0.2);
+      sheet(stage, gable, PAPER.wall, 2.2, 0);
+      ctx.strokeStyle = PAPER.trimLight;
+      ctx.lineWidth = 3.6;
+      ctx.lineJoin = "round";
+      ctx.stroke(gable);
+      if (state.letters) {
+        const seal = tone(0.12);
+        sheet(stage, box(171.4, 75.4, 17.2, 17.2, 8.6), seal, 0.8, 0.3);
+        ctx.fillStyle = inkOn(seal);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        stage.fit(state.letters, 700, state.letters.length > 2 ? 6.4 : 8, 14.4);
+        ctx.fillText(state.letters, 180, 84.5);
+        ctx.textBaseline = "alphabetic";
+      } else {
+        stage.dot(180, 84, 8.6, PAPER.gold);
+        ctx.save();
+        ctx.translate(180 - 6.2, 84 - 6.4);
+        crest(stage, 12.6);
+        ctx.restore();
+      }
+      // The porch light, left on. It flickers when the door is rattled.
+      ctx.strokeStyle = "#17102a";
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(180, 106);
+      ctx.lineTo(180, 117);
+      ctx.stroke();
+      ctx.fillStyle =
+        state.knock > 0.05 && Math.sin(stage.time * 70) > 0
+          ? "#7a5a34"
+          : PAPER.warm;
+      ctx.fill(lamp);
+    },
+    BESIDE,
+  );
 
   doorLights(parts);
   porchPosts(stage);
@@ -208,19 +220,23 @@ function wall(parts: Parts): void {
   sheet(stage, shapes().doorframe, PAPER.trim, 1.2, 0.2);
 }
 
-/** All that is left of the house on its doorstep: the wall you are walking through, and the open door. */
-export function front(parts: Parts, there: number): void {
-  if (there <= 0) return;
+/** How close you come to the front wall before it is behind you. By then the way in is wider than any screen. */
+const PASSED = 1;
+
+/** All that is left of the house on its doorstep: the wall you walk through, solid until it is out of sight, and the open door you pass. */
+export function front(parts: Parts): void {
   const { stage } = parts;
-  const { ctx } = stage;
-  ctx.save();
-  ctx.globalAlpha *= there;
-  stage.plane(0, () => {
-    ctx.clip(shapes().round, "evenodd");
-    wall(parts);
-  });
-  stage.through(0, shapes().door, () => leaf(parts));
-  ctx.restore();
+  const { ctx, eye } = stage;
+  stage.plane(
+    0,
+    () => {
+      ctx.clip(shapes().round, "evenodd");
+      wall(parts);
+    },
+    PASSED,
+  );
+  if (-eye.z > PASSED) stage.through(0, shapes().door, () => leaf(parts));
+  else leaf(parts);
 }
 
 /** A window: its frame, the light in it, the curtains, and sometimes someone. */

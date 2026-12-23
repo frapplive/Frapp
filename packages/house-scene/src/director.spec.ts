@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { Director } from "./director";
 import { Stage } from "./draw/stage";
-import { SceneState } from "./state";
+import { LETS_GO, SceneState } from "./state";
 import { FRAPP_HOUSE, type HouseView } from "./view";
 
 const ROOM: HouseView = { ...FRAPP_HOUSE, place: "room", light: 0.25 };
@@ -56,15 +56,13 @@ describe("coming in", () => {
     expect(settled.map(({ place }) => place)).toEqual(["street", "room"]);
   });
 
-  it("keeps the eye on the way in until you are there, then rests it on what is typed", () => {
+  it("is on its way from the start to where the eye will rest, so arriving is one move", () => {
     director.show({ ...FRAPP_HOUSE, place: "porch" });
     director.show({ ...ROOM, look: "name" });
-    run(2700, () => {
-      if (state.walk < 1) expect(state.look).toBe(0);
-    });
-    // Asked for on the way.
-    run(700);
-    expect(state.look).toBe(1);
+    expect(state).toMatchObject({ walk: 0, look: 1, lookY: 66 });
+    run(2900);
+    expect(state.walk).toBe(1);
+    expect(director.tweens.busy).toBe(false);
   });
 
   it("rests on the newest view when one comes on the way in", () => {
@@ -253,5 +251,55 @@ describe("what the room holds", () => {
     expect(hungAt).toBeLessThan(0);
     director.show({ ...ROOM, you: { ...you, photo: null } });
     expect(state.you?.hungAt).toBeGreaterThan(hungAt);
+  });
+});
+
+describe("what is taken down", () => {
+  const UP: HouseView = {
+    ...ROOM,
+    school: "Cyprus-Rhodes",
+    plaque: { title: "Epsilon Chi", line: "" },
+    council: "IFC",
+    frames: true,
+    people: [{ id: "a", initials: "AB", photo: null }],
+    you: { initials: "CC", photo: null, waiting: false },
+  };
+
+  it("lets go of the wall for a moment, and is no longer up", () => {
+    director.show(UP);
+    run(500);
+    director.show(ROOM);
+    expect(state).toMatchObject({ school: "", plaque: null, you: null });
+    expect(state.taken).toMatchObject({
+      school: { what: "Cyprus-Rhodes" },
+      plaque: { what: { title: "Epsilon Chi" } },
+      council: { what: "IFC" },
+      people: { what: [{ initials: "AB" }] },
+      you: { what: { initials: "CC" } },
+    });
+    expect(state.frames).toBe(1);
+    run(250);
+    expect(state.frames).toBe(0);
+  });
+
+  it("is gone at once when motion is reduced", () => {
+    stage.reduced = true;
+    director.show(UP);
+    director.show(ROOM);
+    expect(state.frames).toBe(0);
+    for (const taken of Object.values(state.taken))
+      expect(stage.time - taken.at).toBeGreaterThan(LETS_GO);
+  });
+});
+
+describe("the name", () => {
+  it("is hung without its punctuation, and printed with it", () => {
+    const name = "Cyprus-Rhodes Council, Inc.";
+    const up = () => state.name.map(({ character }) => character).join("");
+    director.show({ ...ROOM, name });
+    expect(up()).toBe("Cyprus Rhodes Council Inc");
+    director.show({ ...ROOM, room: "council", name });
+    run(700);
+    expect(up()).toBe(name);
   });
 });

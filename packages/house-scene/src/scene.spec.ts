@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { aim } from "./camera";
 import { HouseScene } from "./scene";
-import { FRAPP_HOUSE, type HouseEvent, type HouseView } from "./view";
+import type { Parts } from "./scene-parts";
+import {
+  FRAPP_HOUSE,
+  type HouseCommand,
+  type HouseEvent,
+  type HouseFrame,
+  type HouseView,
+} from "./view";
 
 const PHONE = { top: 60, right: 0, bottom: 300, left: 0 };
 const ROOM: HouseView = { ...FRAPP_HOUSE, place: "room", light: 0.25 };
@@ -11,7 +19,12 @@ let resized: () => void;
 let heard: HouseEvent[];
 let pictures: number;
 let listening: Map<string, () => void>;
-let canvas: { width: number; height: number; clientWidth: number };
+let canvas: {
+  width: number;
+  height: number;
+  clientWidth: number;
+  clientHeight: number;
+};
 let scene: HouseScene;
 
 /** A canvas that draws nothing, but minds what a real one minds. */
@@ -45,10 +58,10 @@ function run(count: number, gap = 1000 / 60): void {
   }
 }
 
+const parts = (): Parts => (scene as unknown as { parts: Parts }).parts;
+
 /** Where the drawing thinks the words start, in from the bottom. */
-const words = (): number =>
-  (scene as unknown as { parts: { state: { frame: { bottom: number } } } })
-    .parts.state.frame.bottom;
+const words = (): number => parts().state.frame.bottom;
 
 beforeEach(async () => {
   now = 1000;
@@ -232,4 +245,190 @@ it("comes to rest over the words after the walk without a lurch", () => {
     [at, step] = [words(), next];
   }
   expect(words()).toBeCloseTo(470, 0);
+});
+
+/** The screens it is drawn for, and as much of each as words with a keyboard under them leave free. */
+const SCREENS = [
+  [320, 568],
+  [375, 667],
+  [390, 844],
+  [393, 852],
+  [440, 956],
+  [1280, 720],
+].map(([width = 0, height = 0]) => ({ width, height }));
+
+/** The free part of a screen with `bottom` of words on it, the way the apps give it. */
+const free = (
+  { width, height }: (typeof SCREENS)[number],
+  bottom: number,
+): HouseCommand & { type: "frame"; frame: HouseFrame } => ({
+  type: "frame",
+  frame:
+    width > 900
+      ? { top: 40, right: 0, bottom: 40, left: 440 }
+      : {
+          top: 60,
+          right: 0,
+          bottom: Math.min(bottom, height - (height < 600 ? 190 : 250)),
+          left: 0,
+        },
+});
+
+/** Opens it on a screen. Only the camera is asked about, so nothing is drawn. */
+function onA(
+  { width, height }: (typeof SCREENS)[number],
+  ...commands: HouseCommand[]
+) {
+  canvas.clientWidth = width;
+  canvas.clientHeight = height;
+  (scene as unknown as { paint: () => void }).paint = () => aim(parts());
+  resized();
+  commands.forEach((command) => scene.send(command));
+}
+
+/** Where on the screen the middle of the room's wall is, and how big. */
+const wall = () => {
+  const { stage } = parts();
+  const [, y, scale] = stage.project([180, 90, 300]);
+  return { y, scale };
+};
+
+/** Runs on, and says how much the wall's speed changes at most from one picture to the next. */
+function jolt(count: number): number {
+  let [last, step, most] = [wall().y, 0, 0];
+  for (let i = 0; i < count; i++) {
+    run(1);
+    const next = wall().y - last;
+    most = Math.max(most, Math.abs(next - step));
+    [last, step] = [wall().y, next];
+  }
+  return most;
+}
+
+describe.each(SCREENS)("on a screen of $width by $height", (screen) => {
+  const porch: HouseView = { ...FRAPP_HOUSE, place: "porch" };
+
+  it("only comes closer on the way up to the porch, and stops with all of its gable in the clear", () => {
+    onA(screen, free(screen, 300), { type: "view", view: FRAPP_HOUSE });
+    run(60);
+    const { stage, state } = parts();
+    let last = stage.scaleAt(0);
+    scene.send(free(screen, 470));
+    scene.send({ type: "view", view: porch });
+    const start = last;
+    for (let i = 0; i < 60; i++) {
+      run(1);
+      expect(stage.scaleAt(0)).toBeGreaterThanOrEqual(last - 1e-4);
+      last = stage.scaleAt(0);
+    }
+    expect(last).toBeGreaterThan(start);
+    const [, tip] = stage.project([180, 54, -18]);
+    expect(tip).toBeGreaterThanOrEqual(state.frame.top + 11.9);
+  });
+
+  it("turns back on the way up without a jump", () => {
+    onA(screen, free(screen, 300), { type: "view", view: FRAPP_HOUSE });
+    run(60);
+    const { stage } = parts();
+    const start = stage.scaleAt(0);
+    scene.send(free(screen, 470));
+    scene.send({ type: "view", view: porch });
+    run(20);
+    scene.send(free(screen, 300));
+    scene.send({ type: "view", view: FRAPP_HOUSE });
+    for (let i = 0; i < 60; i++) {
+      const last = stage.scaleAt(0);
+      run(1);
+      expect(Math.abs(stage.scaleAt(0) - last)).toBeLessThan(0.08);
+    }
+    expect(stage.scaleAt(0)).toBeCloseTo(start);
+  });
+
+  it.each([true, false])(
+    "holds a picture still while it fades out for the next (motion reduced: %s)",
+    (reduced) => {
+      const { stage, state } = parts();
+      onA(screen, { type: "motion", reduced }, free(screen, 300), {
+        type: "view",
+        view: FRAPP_HOUSE,
+      });
+      run(60);
+      const before = [stage.scaleAt(0), stage.project([180, 54, 0])[1]];
+      const now = () => [stage.scaleAt(0), stage.project([180, 54, 0])[1]];
+      scene.send(free(screen, 470));
+      scene.send({ type: "view", view: { ...porch, letters: "KTG" } });
+      while (state.letters !== "KTG") {
+        expect(now()).toEqual(before);
+        run(1);
+      }
+      const opened = now();
+      run(60);
+      now().forEach((at, i) => expect(at).toBeCloseTo(opened[i] ?? 0));
+    },
+  );
+
+  it.each(["chapter", "council"] as const)(
+    "walks into the %s's room in one move",
+    (room) => {
+      onA(screen, free(screen, 300), { type: "view", view: FRAPP_HOUSE });
+      run(60);
+      scene.send(free(screen, 470));
+      scene.send({ type: "view", view: { ...ROOM, room, look: "name" } });
+      const { state } = parts();
+      let last = 0;
+      while (state.walk < 1) {
+        run(1);
+        // Once you are in, the room never backs away again.
+        if (state.walk > 0.64)
+          expect(wall().scale).toBeGreaterThanOrEqual(last - 1e-4);
+        last = wall().scale;
+      }
+      const { y, scale } = wall();
+      run(90);
+      expect(Math.abs(wall().y - y)).toBeLessThan(1);
+      expect(wall().scale).toBeCloseTo(scale);
+    },
+  );
+
+  it.each([0.3, 0.6, 0.8, 0.95])(
+    "bends toward where the words have moved when it is %f of the way in",
+    (when) => {
+      onA(screen, free(screen, 300), { type: "view", view: FRAPP_HOUSE });
+      scene.send({ type: "view", view: { ...ROOM, look: "name" } });
+      const { state } = parts();
+      while (state.walk < when) run(1);
+      scene.send(free(screen, 470));
+      expect(jolt(200)).toBeLessThan(5);
+      const { y } = wall();
+      scene.send({ type: "finish" });
+      run(30);
+      expect(Math.abs(wall().y - y)).toBeLessThan(1);
+    },
+  );
+
+  it("turns to your seat, and back from it, without a jump", () => {
+    const council: HouseView = { ...ROOM, room: "council", name: "IFC" };
+    onA(screen, free(screen, 470), {
+      type: "view",
+      view: { ...council, look: "name" },
+    });
+    run(60);
+    const seat = { title: "President", name: "" };
+    scene.send({ type: "view", view: { ...council, look: "seat", seat } });
+    expect(jolt(60)).toBeLessThan(4);
+    scene.send({ type: "view", view: { ...council, look: "name" } });
+    expect(jolt(60)).toBeLessThan(4);
+  });
+});
+
+it("puts your seat up on a phone's whole wall without a jump, whatever the eye is on", () => {
+  const council: HouseView = { ...ROOM, room: "council", name: "IFC" };
+  const [phone] = SCREENS.slice(2);
+  onA(phone!, free(phone!, 470), { type: "view", view: council });
+  run(60);
+  const { y } = wall();
+  const seat = { title: "President", name: "" };
+  scene.send({ type: "view", view: { ...council, seat } });
+  expect(jolt(60)).toBeLessThan(4);
+  expect(wall().y).not.toBeCloseTo(y);
 });

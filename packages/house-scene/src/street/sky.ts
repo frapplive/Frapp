@@ -16,12 +16,19 @@ const CRATERS = [
   [-5, 12, 4],
 ] as const;
 
-const hill = (y: number, height: number, seed: number): Path2D => {
-  const next = seeded(seed);
-  const path = new Path2D();
-  path.moveTo(-900, 400);
-  path.lineTo(-900, y);
-  for (let x = -900; x < 1300;) {
+/** How far the hills go each way: past the edges of the widest window. */
+const FAR = { left: -3000, right: 3000 };
+
+/** One hill after another along `y`, from `from` until past `to`. */
+function hills(
+  path: Path2D,
+  next: () => number,
+  y: number,
+  height: number,
+  from: number,
+  to: number,
+): void {
+  for (let x = from; x < to;) {
     const width = 90 + next() * 150;
     const rise = height * (0.4 + next() * 0.9);
     path.quadraticCurveTo(
@@ -32,7 +39,17 @@ const hill = (y: number, height: number, seed: number): Path2D => {
     );
     x += width;
   }
-  path.lineTo(1300, 400);
+}
+
+const hill = (y: number, height: number, seed: number): Path2D => {
+  const path = new Path2D();
+  path.moveTo(FAR.left, 400);
+  path.lineTo(FAR.left, y);
+  hills(path, seeded(seed + 1), y, height, FAR.left, -1140);
+  // The ones a phone sees are the same whatever is beside them.
+  path.lineTo(-900, y);
+  hills(path, seeded(seed), y, height, -900, FAR.right);
+  path.lineTo(FAR.right, 400);
   path.closePath();
   return path;
 };

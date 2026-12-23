@@ -2,16 +2,19 @@ import { mixHex } from "@repo/color";
 import type { Stage } from "./draw/stage";
 import { type Ease, ease } from "./draw/maths";
 import { Tweens } from "./draw/tweens";
-import { LONG_AGO, SceneState } from "./state";
+import { onPennants } from "./letters";
+import { LETS_GO, LONG_AGO, type OnTheWall, SceneState } from "./state";
 import type { HouseLook, HousePlace, HouseThing, HouseView } from "./view";
 
-/** What the eye rests on: its middle, and how much of the wall it needs. */
-const LOOKS: Record<HouseLook, readonly [y: number, height: number]> = {
+/** What the eye rests on, on the wall: its middle, and how much of the wall it needs. Your card has a place of its own (`camera.ts`). */
+const LOOKS: Record<
+  Exclude<HouseLook, "seat">,
+  readonly [y: number, height: number]
+> = {
   name: [66, 96],
   banner: [72, 84],
   wall: [86, 112],
   you: [126, 64],
-  seat: [122, 176],
 };
 
 /** How each thing comes in: how long it takes, and how long after it was asked for. */
@@ -29,6 +32,8 @@ const THINGS: Record<
 /** From the street to standing in the room. The app hides its words for as long. */
 const WALK = 2600;
 const CUT = 240;
+/** The eye going from one thing to another. */
+const GLANCE = 420;
 
 const isOutside = (place: HousePlace): boolean =>
   place === "street" || place === "porch";
@@ -66,6 +71,16 @@ export class Director {
   /** On the way in. */
   get walking(): boolean {
     return this.goingIn;
+  }
+
+  /** The veil is coming down over what is about to change. */
+  get cutting(): boolean {
+    return this.waiting !== null;
+  }
+
+  /** Where you stand, or are on your way to. */
+  get place(): HousePlace {
+    return this.view?.place ?? "street";
   }
 
   show(next: HouseView): void {
@@ -152,7 +167,7 @@ export class Director {
       flood: view.place === "through" ? 1 : 0,
     });
     this.furnish(null, view, true);
-    state.blank = view.name.trim() ? 0 : 1;
+    state.blank = state.name.length ? 0 : 1;
   }
 
   /** The code was right, or Apple or Google said yes: the door opens. */
@@ -169,21 +184,19 @@ export class Director {
       });
       return;
     }
-    // The room is ready before the door is open, but you look at the way in
-    // until you are there: the eye may not turn to the wall while walking.
+    // The room is ready before the door is open, and so is where you will
+    // stand in it: the walk ends there, with nothing left to move once you are in.
     this.goingIn = true;
     state.room = next.room;
     this.furnish(from, next, true);
-    state.blank = next.name.trim() ? 0 : 1;
+    state.blank = state.name.length ? 0 : 1;
     this.go("door", 1, 700);
     this.go("walk", 1, WALK, {
       curve: ease.line,
       delay: 200,
       done: () => {
         this.goingIn = false;
-        const view = this.view ?? next;
-        this.rest(null, view.look, false);
-        this.settled(view);
+        this.settled(this.view ?? next);
       },
     });
   }
@@ -225,6 +238,14 @@ export class Director {
     const now = instant ? LONG_AGO : this.now;
     const go: Director["go"] = (key, value, length, more) =>
       this.go(key, value, instant ? 0 : length, instant ? {} : more);
+    /** What was up lets go of the wall, unless nobody could see it. */
+    const take = <Key extends keyof OnTheWall>(
+      key: Key,
+      what: OnTheWall[Key] | null,
+    ) => {
+      if (what && !instant)
+        Object.assign(state.taken, { [key]: { what, at: now } });
+    };
 
     if (from?.accent !== to.accent) {
       Object.assign(this.dye, { from: state.accent, to: to.accent, t: 0 });
@@ -241,22 +262,27 @@ export class Director {
       if (full && !instant) this.gust(1, 1500);
     }
 
-    if (from?.name !== to.name) state.spell(to.name, now);
+    // A banner is printed, so it can say anything; a pennant is for a letter.
+    state.spell(to.room === "chapter" ? onPennants(to.name) : to.name, now);
     if (from?.school !== to.school) {
       if (!from?.school) state.schoolAt = now;
+      if (!to.school) take("school", state.school);
       state.school = to.school;
     }
-    if (!to.plaque) state.plaque = null;
-    else {
+    if (!to.plaque) {
+      take("plaque", state.plaque);
+      state.plaque = null;
+    } else {
       // The plaque follows the school when both come from one pick.
       if (!from?.plaque) state.plaqueAt = now + (from?.school ? 0 : 0.16);
       state.plaque = to.plaque;
     }
 
     if ((from?.frames ?? false) !== to.frames) {
-      state.frames = to.frames ? 1 : 0;
-      state.framesAt = now + 0.25;
+      go("frames", to.frames ? 1 : 0, to.frames ? 0 : LETS_GO * 1000);
+      if (to.frames) state.framesAt = now + 0.25;
     }
+    if (to.people.length < state.people.length) take("people", state.people);
     const up = new Map(
       state.people.map((person) => [person.id, person.hungAt]),
     );
@@ -274,9 +300,11 @@ export class Director {
         waiting,
       }: NonNullable<HouseView["you"]>) =>
         photo ? "photo" : waiting || !initials ? null : "initials";
+      const stays = !!was && !!to.you && isUp(was) === isUp(to.you);
+      if (!stays) take("you", was);
       state.you = to.you && {
         ...to.you,
-        hungAt: was && isUp(was) === isUp(to.you) ? was.hungAt : now,
+        hungAt: stays ? was.hungAt : now,
       };
     }
 
@@ -292,17 +320,20 @@ export class Director {
     }
 
     if (from?.council !== to.council) {
+      take("council", state.council);
       state.council = to.council;
       state.councilAt = now;
     }
     if (from?.seat !== to.seat) {
       if (!from?.seat) state.seatAt = now;
+      if (!to.seat) take("seat", state.seat);
       state.seat = to.seat;
+      go("seated", to.seat ? 1 : 0, GLANCE);
     }
     if ((from?.flags ?? false) !== to.flags)
       go("flags", to.flags ? 1 : 0, 1500, { curve: ease.line });
 
-    if (!this.walking) this.rest(from?.look ?? null, to.look, instant);
+    this.rest(from?.look ?? null, to.look, instant);
   }
 
   /** The eye closes in on what is being typed, or takes in the whole wall again. */
@@ -312,16 +343,20 @@ export class Director {
     instant: boolean,
   ): void {
     if (from === to) return;
-    const length = instant ? 0 : 420;
+    const length = instant ? 0 : GLANCE;
+    this.go("atSeat", to === "seat" ? 1 : 0, length);
+    // The eye goes from here to your card, wherever here is.
+    if (to === "seat") return;
+    // Away from your card the wall is out of sight until the eye turns to it.
+    const turn = this.state.atSeat === 1 ? 0 : length;
     if (to) {
       const [y, height] = LOOKS[to];
       // From one field to the next the eye travels; from the whole wall it closes in.
-      const travel = this.state.look > 0 ? length : 0;
+      const travel = this.state.look > 0 ? turn : 0;
       this.go("lookY", y, travel);
       this.go("lookHeight", height, travel);
     }
-    this.go("atSeat", to === "seat" ? 1 : 0, length);
-    this.go("look", to ? 1 : 0, length);
+    this.go("look", to ? 1 : 0, turn);
   }
 
   private gust(strength: number, length: number): void {

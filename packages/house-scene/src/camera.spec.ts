@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aim, doorway, isInside } from "./camera";
+import { aim, isInside } from "./camera";
 import { Stage } from "./draw/stage";
 import { SceneState } from "./state";
 import type { HouseRoom } from "./view";
@@ -76,25 +76,28 @@ describe("the way in", () => {
   );
 
   it.each(HARDEST)(
-    "leaves the doorway behind little by little on $name, in the $room's room",
+    "has the doorway past every edge of the screen before the front wall is gone on $name, into the $room's room",
     ({ room, ...screen }) => {
-      let [last, fading] = [1, 0];
+      let last: Stage | null = null;
       // The walk is 2.6 seconds: a picture at a time.
-      for (let walk = 0.6; walk < 0.8; walk += 1 / 156) {
+      for (let walk = 0.6; walk < 1; walk += 1 / 156) {
         const state = new SceneState();
         Object.assign(state, { walk, room, door: 1 });
-        const stage = standing(screen, state);
-        const parts = { stage, state, photos: null as never };
-        // What a sheet standing in the front wall is drawn at.
-        const there = !isInside(parts)
-          ? 1
-          : doorway(parts) * Math.min(1, Math.max(0, (-stage.eye.z - 7) / 14));
-        expect(last - there).toBeLessThan(0.3);
-        if (there > 0 && there < 1) fading++;
-        last = there;
+        const stage = standing(screen, state, 470);
+        // The wall is drawn solid until it is this near (`front`).
+        if (-stage.eye.z < 3) break;
+        last = stage;
       }
-      expect(last).toBe(0);
-      expect(fading).toBeGreaterThan(5);
+      const stage = last as Stage;
+      const scale = stage.scaleAt(0);
+      for (const across of [0, screen.width])
+        for (const down of [0, screen.height]) {
+          const x = stage.eye.x + (across - stage.centre) / scale;
+          const y = stage.eye.y + (down - stage.eye.level) / scale;
+          expect(y).toBeLessThan(222);
+          // Between its posts, or under its arch, which is half a circle.
+          expect(Math.hypot(x - 180, Math.min(0, y - 178))).toBeLessThan(11);
+        }
     },
   );
 

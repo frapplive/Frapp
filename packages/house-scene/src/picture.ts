@@ -1,5 +1,5 @@
 import { mixHex } from "@repo/color";
-import { doorway, isInside, isSmall } from "./camera";
+import { isInside, leafy } from "./camera";
 import { PAPER, fade } from "./draw/colours";
 import { clamp, ease, lerp, span } from "./draw/maths";
 import { grainTile } from "./draw/paper";
@@ -19,7 +19,7 @@ export function picture(parts: Parts): void {
   const inside = isInside(parts);
   if (inside) {
     room(parts);
-    front(parts, doorway(parts));
+    if (state.walk < 1) front(parts);
     // Dim until its lights are up.
     ctx.fillStyle = fade(
       DARK,
@@ -30,7 +30,7 @@ export function picture(parts: Parts): void {
     sky(parts);
     ground(parts);
     house(parts);
-    garden(parts, isSmall(parts));
+    garden(parts, leafy(parts));
   }
   shade(parts, inside);
 
@@ -66,7 +66,8 @@ export function picture(parts: Parts): void {
 /** The dark the words are read on. It is part of the picture, so it moves with it. */
 function shade({ stage, state }: Parts, inside: boolean): void {
   const { ctx, width, height } = stage;
-  const { frame, walk, short } = state;
+  const { walk, short } = state;
+  const frame = inside ? state.frame : (state.left.words ?? state.frame);
   const alpha = inside
     ? ease.soft(span(walk, 0.64, 0.96))
     : 1 - ease.soft(span(walk + state.dash, 0, 0.24));
@@ -90,7 +91,12 @@ function shade({ stage, state }: Parts, inside: boolean): void {
     ctx.fillRect(0, 0, across, height);
   } else {
     const words = height - frame.bottom;
-    const from = words - (inside ? lerp(56, 14, short) : 74);
+    // Where little is left free, less of it is given up to the dark.
+    const little = (words - frame.top) * 0.35;
+    const lead = inside
+      ? lerp(clamp(little, 40, 56), 14, short)
+      : clamp(little, 40, 74);
+    const from = words - lead;
     const deep = Math.max(140, height - from);
     ctx.fillStyle = stage.linear(
       0,
@@ -103,7 +109,9 @@ function shade({ stage, state }: Parts, inside: boolean): void {
             [34 / deep, fade(ground, 0.5)],
             [72 / deep, fade(ground, 0.88)],
           ] as const)
-        : ([[Math.min(0.9, 100 / deep), fade(ground, 0.82)]] as const)),
+        : ([
+            [Math.min(0.9, (lead * 1.35) / deep), fade(ground, 0.82)],
+          ] as const)),
       [1, fade(ground, 0.97)],
     );
     ctx.fillRect(0, from, width, height);

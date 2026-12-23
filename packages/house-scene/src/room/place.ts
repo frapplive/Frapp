@@ -5,7 +5,7 @@ export const ROOM = {
   top: 26,
   floor: 222,
   back: 300,
-  near: 2,
+  near: 0,
 } as const;
 
 /** The card at your place in a council's room: the top of the table it stands on, and how far in. */
