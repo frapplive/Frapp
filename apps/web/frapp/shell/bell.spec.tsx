@@ -42,6 +42,8 @@ vi.mock("@repo/hooks", () => ({
     data: { id: "c1", kind: "chapter", enabled_modules: state.modules },
   }),
   useMyPermissions: () => ({ data: { permissions: ["members:view"] } }),
+}));
+vi.mock("@repo/hooks/use-notifications", () => ({
   useNotifications: () => ({
     data: state.rows,
     isError: state.isError,
@@ -51,6 +53,8 @@ vi.mock("@repo/hooks", () => ({
   }),
   useMarkNotificationRead: () => ({ mutate: state.markOne }),
   useMarkNotificationsRead: () => ({ mutate: state.markAll, isPending: false }),
+}));
+vi.mock("@repo/hooks/use-members", () => ({
   useMemberDisplayNames: () => ({
     byId: state.names,
     nameFor: (id: string) => state.names[id] ?? null,
@@ -59,7 +63,7 @@ vi.mock("@repo/hooks", () => ({
   }),
 }));
 
-import { Bell, entryAddress, targetAddress } from "./bell";
+import { Bell, entryAddress } from "./bell";
 import { emojiSources, notoPath } from "@/tests/emoji";
 
 const now = new Date().toISOString();
@@ -574,11 +578,11 @@ describe("entryAddress", () => {
 describe("an approver's logged-hours notice (#7897)", () => {
   it("opens Waiting for review in Settings, not Profile", () => {
     expect(
-      targetAddress({
-        place: "profile",
-        memberUserId: null,
-        profileDoor: null,
-        reviewQueue: true,
+      entryAddress({
+        id: "n6",
+        title: "Maya Kim logged 2 service hours",
+        created_at: now,
+        data: { target: { screen: "activity", view: "hours" } },
       }),
     ).toMatch(/\?tab=hours&view=service-review$/);
   });
