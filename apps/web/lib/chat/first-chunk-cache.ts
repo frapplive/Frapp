@@ -91,9 +91,9 @@
  *   replays both on top of whatever the timeline starts from. Persisting them
  *   here too would render each row twice on a cold load, and would let a stale
  *   copy of a row contradict the store that actually owns its status.
- * - **Not reactions or actions.** `1s` puts them after paint, and a reaction
- *   chip that paints from cache and then disagrees with the server is worse
- *   than one that arrives a moment later.
+ * - **Reactions, votes and answers on those rows.** Without them each row grew
+ *   as they landed and pushed the thread down (#7607). The server's page
+ *   replaces them whole, so one taken back since shows only until it lands.
  * - **The viewer's `users.id`** — one id per scope, so the tails above can be
  *   attributed to a side of the thread without waiting on `GET /v1/users/me`.
  *   See the section above for why this row and not the user object.
@@ -137,9 +137,14 @@ import {
   FIRST_CHUNK_CHANNEL_LIMIT,
   FIRST_CHUNK_MAX_AGE_MS,
   TAIL_ROW_FORMAT,
+  toCacheableActions,
   toCacheableRows,
 } from "@repo/chat-core/first-chunk";
-import type { ChatMessage, RawChatMessage } from "@repo/chat-core/types";
+import type {
+  ChatMessage,
+  RawChatMessage,
+  RawChatMessageAction,
+} from "@repo/chat-core/types";
 // Type-only: erased at compile time, so the channel rail's component graph is
 // not on this module's runtime import graph.
 import type { ChatChannel } from "./chat-channel";
@@ -178,6 +183,8 @@ interface CachedChannelListRow extends FirstChunkScope {
 interface CachedChannelTailRow extends FirstChunkScope {
   channelId: string;
   rows: RawChatMessage[];
+  /** What was on those rows; absent from a tail an older build wrote. */
+  actions?: RawChatMessageAction[];
   cachedAt: number;
   /** The encoding `rows` were written in; see {@link TAIL_ROW_FORMAT}. */
   rowFormat?: number;
@@ -619,6 +626,7 @@ export async function writeChannelTail(
       ...scope,
       channelId,
       rows,
+      actions: toCacheableActions(messages),
       cachedAt,
       rowFormat: TAIL_ROW_FORMAT,
     });

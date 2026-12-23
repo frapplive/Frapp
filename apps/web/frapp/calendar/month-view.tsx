@@ -22,6 +22,7 @@ import {
   useTaskPanelHref,
 } from "./calendar-panel";
 import { useEventMenu } from "../events/event-menu";
+import { Skeleton } from "../ui/states";
 import type { EventColor } from "../ui/chip";
 import {
   MonthGrid,
@@ -85,25 +86,21 @@ export function monthCell(
   const hiddenEventChips: MonthGridChip[] = [
     ...day.events
       .filter(({ event }) => !shownEvents.has(event.id))
-      .map(
-        ({ event, color }): MonthGridChip => ({
-          key: event.id,
-          title: event.name,
-          color,
-          kind: "event",
-          href: eventWebHref(event.id),
-        }),
-      ),
+      .map(({ event, color }): MonthGridChip => ({
+        key: event.id,
+        title: event.name,
+        color,
+        kind: "event",
+        href: eventWebHref(event.id),
+      })),
     ...day.birthdays
       .filter((birthday) => !shownBirthdays.has(birthday.key))
-      .map(
-        (birthday): MonthGridChip => ({
-          key: birthday.key,
-          title: CALENDAR_WORDS.birthday({ title: birthday.title }),
-          color: null,
-          kind: "birthday",
-        }),
-      ),
+      .map((birthday): MonthGridChip => ({
+        key: birthday.key,
+        title: CALENDAR_WORDS.birthday({ title: birthday.title }),
+        color: null,
+        kind: "birthday",
+      })),
   ];
   const sortedTasks = [...day.tasks].sort(compareCalendarDayTasks);
   const taskChips: MonthGridChip[] = sortedTasks.map((task) => ({
@@ -225,9 +222,17 @@ export function MonthView({
 
   return (
     <>
+      {/* The grid is its own shape: it says it is loading, and the days hold
+          bars until what is on them is read. */}
+      {data.loading ? (
+        <Skeleton label={CALENDAR_WORDS.loading} className="fr:sr-only">
+          {null}
+        </Skeleton>
+      ) : null}
       <MonthGrid
         label={grid.title}
         weekdays={weekdayNames()}
+        waiting={data.loading}
         weeks={grid.weeks.map((week) =>
           week.map((day) => {
             const cell = monthCell(day, now, data.attendance.required, dayHref);
@@ -263,8 +268,7 @@ export function MonthView({
                       return {
                         ...chip,
                         href: taskId ? taskHref(taskId) : undefined,
-                        current:
-                          taskId !== undefined && taskId === openTaskId,
+                        current: taskId !== undefined && taskId === openTaskId,
                       };
                     }),
                     expanded: expandedTasks.has(day.day),

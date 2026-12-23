@@ -11,6 +11,7 @@ import {
   type OwnCustomField,
 } from "@repo/hooks/own-custom-fields";
 import { canTryAgain, failureLine } from "@repo/hooks/error-copy";
+import { onFirstTry } from "@repo/hooks/first-try";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { usePermissionList } from "@repo/hooks/use-user";
 import { useOwnNicknameRow } from "@repo/hooks/use-nickname";
@@ -65,6 +66,8 @@ const NOT_SET = "__not_set__";
 export function useOwnDetailRows(): {
   rows: ReactElement[];
   editors: ReactNode;
+  /** The rows are still being read. */
+  coming: boolean;
 } {
   const enabled = can("members:view", usePermissionList());
   const query = useOwnCustomFields({ enabled });
@@ -138,8 +141,10 @@ export function useOwnDetailRows(): {
   // Your nickname in this chapter (#8231) leads, while the chapter shows them.
   const nickname = useOwnNicknameRow();
   const [naming, setNaming] = useState(false);
-  if (!nickname.shown) return { rows, editors };
+  const coming = onFirstTry(query) || nickname.coming;
+  if (!nickname.shown) return { rows, editors, coming };
   return {
+    coming,
     rows: [
       <EditableFact
         key="nickname"

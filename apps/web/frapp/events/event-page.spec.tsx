@@ -1,4 +1,11 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { MINUTES_PAGE_COPY } from "@repo/validation";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openedFrom } from "@/tests/opened-from";
@@ -71,7 +78,8 @@ vi.mock("@repo/hooks/minutes-not-yet", () => ({
 }));
 // Minutes are `event-minutes.spec.tsx`'s; these events have none, except
 // where Send minutes in chat (#7285, #8187) is checked, whose tabs are drawn by none.
-vi.mock("@repo/hooks/event-minutes", () => ({
+vi.mock("@repo/hooks/event-minutes", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/event-minutes")>()),
   useEventMinutes: () => state.minutes,
   useMinutesPeople: () => null,
 }));
@@ -208,7 +216,6 @@ function ready(overrides: Partial<Ready> = {}): Ready {
     studySession: false,
     required: true,
     when: "Sunday, December 6 · 6:48 – 7:48 PM",
-    meta: "Third Floor Lounge",
     facts: [
       { kind: "required", word: "Required event" },
       { kind: "repeats", word: "Repeats every Sunday" },
@@ -227,6 +234,7 @@ function ready(overrides: Partial<Ready> = {}): Ready {
     startNow: null,
     live: null,
     liveReading: false,
+    cameReading: false,
     excuses: null,
     myExcuse: { kind: "offer" },
     peopleFailed: null,
@@ -307,7 +315,9 @@ describe("the event page", () => {
     const waits = () =>
       screen.queryByRole("status", { name: "Loading the event" });
     expect(waits()).not.toBeNull();
-    expect(screen.queryByRole("button", { name: "Take attendance" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Take attendance" }),
+    ).toBeNull();
     // Whose minutes these are is still out: Take attendance waits beside it.
     state.page = ready({
       ...live,
@@ -319,7 +329,9 @@ describe("the event page", () => {
     state.minutesStart = { shown: true, reading: false, node: null };
     rerender(<EventPage eventId="e1" />);
     expect(waits()).toBeNull();
-    expect(screen.getByRole("button", { name: "Take attendance" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Take attendance" }),
+    ).toBeTruthy();
   });
 
   it("holds Add where and Add details for an officer until they can be changed", () => {
@@ -336,7 +348,9 @@ describe("the event page", () => {
     rerender(<EventPage eventId="e1" />);
     expect(screen.getByRole("button", { name: "Add where" })).toBeTruthy();
     // A member is never shown either.
-    state.page = ready({ event: { id: "e1", name: "Chapter" } as Ready["event"] });
+    state.page = ready({
+      event: { id: "e1", name: "Chapter" } as Ready["event"],
+    });
     rerender(<EventPage eventId="e1" />);
     expect(screen.queryByText("Add where")).toBeNull();
   });
@@ -345,7 +359,11 @@ describe("the event page", () => {
     const retry = vi.fn();
     state.page = ready({
       answered: false,
-      unread: { error: new TypeError("Failed to fetch"), retrying: false, retry },
+      unread: {
+        error: new TypeError("Failed to fetch"),
+        retrying: false,
+        retry,
+      },
     });
     render(<EventPage eventId="e1" />);
     expect(screen.getByText("Third Floor Lounge")).toBeTruthy();
@@ -494,7 +512,9 @@ describe("the event page", () => {
     await user.click(screen.getByRole("button", { name: "Take attendance" }));
     expect(state.replace).toHaveBeenCalledWith({ tab: "people" });
     // The organizer changes the name where it is read (Paul, 2026-12-16).
-    expect(screen.getByRole("button", { name: "Rename: Chapter" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Rename: Chapter" }),
+    ).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: "Ask to be excused" }),
     ).toBeNull();
@@ -824,6 +844,16 @@ describe("who reads the minutes, in the head (#7891)", () => {
     expect(within(flag).getByText("Saved at 9:41 PM")).toBeTruthy();
   });
 
+  it("holds the tabs' places while an ended meeting's minutes load (#7607)", () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = { status: "loading", coming: true };
+    render(<EventPage eventId="e1" />);
+    expect(
+      screen.getByRole("status", { name: MINUTES_PAGE_COPY.loading }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("tab")).toBeNull();
+  });
+
   it("names nobody while the meeting has no minutes", () => {
     state.page = ready({ phase: "past" });
     render(<EventPage eventId="e1" />);
@@ -1010,7 +1040,9 @@ describe("changing the head in place (Paul, 2026-12-16)", () => {
     await user.type(screen.getByRole("textbox", { name: "Rename" }), " x");
     await user.keyboard("{Escape}");
     expect(state.headSave).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Rename: Chapter" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Rename: Chapter" }),
+    ).toBeTruthy();
   });
 
   it("keeps the field open on what was typed when the save is refused", async () => {
@@ -1136,7 +1168,10 @@ describe("changing the head in place (Paul, 2026-12-16)", () => {
     await user.click(
       screen.getByRole("button", { name: "Change where: Third Floor Lounge" }),
     );
-    await user.type(screen.getByRole("textbox", { name: "Change where" }), " B");
+    await user.type(
+      screen.getByRole("textbox", { name: "Change where" }),
+      " B",
+    );
     await user.click(screen.getByRole("button", { name: "Add details" }));
     await waitFor(() => expect(state.headSave).toHaveBeenCalled());
     const where = screen.getByRole("textbox", { name: "Change where" });
@@ -1226,7 +1261,9 @@ describe("beside Calendar's list (#8138)", () => {
     cleanup();
     state.params = new URLSearchParams("day=2026-12-06&event=e1");
     render(<EventPage eventId="e1" side />);
-    await userEvent.click(screen.getByRole("button", { name: "Back to Sunday" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Back to Sunday" }),
+    );
     expect(state.push).toHaveBeenLastCalledWith("/events?day=2026-12-06");
     await userEvent.click(screen.getByRole("button", { name: "Full page" }));
     expect(state.push).toHaveBeenLastCalledWith("/events?event=e1&full=1");

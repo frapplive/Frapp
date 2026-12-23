@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { QueryClient } from "@tanstack/react-query";
-import { emptyCache, mergeServerRows } from "@repo/chat-core/cache";
+import { emptyCache, mergeKeptTail } from "@repo/chat-core/cache";
 import {
   FIRST_CHUNK_CHANNEL_LIMIT,
   FIRST_CHUNK_MAX_AGE_MS,
@@ -12,10 +12,11 @@ import {
   chatMessagesKey,
   type ChannelCache,
   type RawChatMessage,
+  type RawChatMessageAction,
 } from "@repo/chat-core/types";
 import { CHANNEL_LIST_KEY } from "@repo/hooks";
 import {
-  type KEPT_OPEN_PART,
+  type KeptOwnPart,
   type KeptShellPartName,
 } from "@repo/hooks/kept-shell";
 import {
@@ -64,7 +65,7 @@ import { holdBlockFloor } from "./kept-block-floor";
  * - **The channel list** (`["channels"]`), exactly as the query holds it.
  * - **Message tails**: the newest confirmed rows of the last few channels the
  *   member opened, in the wire shape at {@link TAIL_ROW_FORMAT}, rehydrated
- *   through `mergeServerRows`.
+ *   through `mergeKeptTail`.
  * - **Each recently opened channel's background**: its paint key (never a
  *   signed photo address), for a conversation opened before the channel list
  *   (#8037, `@repo/hooks/kept-chat-backgrounds`). Never seeded into a query;
@@ -107,7 +108,7 @@ type ScopedPart =
   | "tails"
   | "backgrounds"
   | KeptShellPartName
-  | typeof KEPT_OPEN_PART;
+  | KeptOwnPart;
 
 export interface KeptAnswer<T> {
   cachedAt: number;
@@ -119,6 +120,8 @@ export interface KeptTail {
   cachedAt: number;
   rowFormat: number;
   rows: RawChatMessage[];
+  /** What was on those rows; absent from a tail an older build wrote. */
+  actions?: RawChatMessageAction[];
 }
 
 export interface FirstPaint {
@@ -460,7 +463,7 @@ export function seedFirstPaint(
     seedQuery(
       queryClient,
       key,
-      mergeServerRows(existing ?? emptyCache(), tail.rows),
+      mergeKeptTail(existing ?? emptyCache(), tail),
       tail.cachedAt,
     );
   }

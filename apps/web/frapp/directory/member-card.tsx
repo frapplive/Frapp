@@ -56,7 +56,14 @@ import { Field, TextField } from "../ui/field";
 import { HoverWord } from "../ui/hover-word";
 import { type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import {
+  EmptyLine,
+  ErrorCard,
+  Skeleton,
+  SkeletonFace,
+  SkeletonRow,
+  SkeletonWords,
+} from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
 import { tellAs } from "../ui/toast";
@@ -179,13 +186,24 @@ export function MemberCard({
           moreLabel={CONTROL_WORDS.more}
           onClose={onClose}
         />
-        <div className="fr:px-5 fr:pt-4 fr:pb-5">
+        <div className="fr:px-5 fr:pb-5">
           {gone || page.read.isError ? (
-            <EmptyLine>{WORDS.memberGone}</EmptyLine>
+            <div className="fr:pt-4">
+              <EmptyLine>{WORDS.memberGone}</EmptyLine>
+            </div>
           ) : (
-            <Skeleton label={WORDS.memberLoading}>
-              <SkeletonRow lead="person" />
-              <SkeletonRow lead="none" />
+            <Skeleton
+              label={WORDS.memberLoading}
+              className="fr:flex fr:flex-col fr:gap-3"
+            >
+              <span className="fr:-mt-8 fr:self-start fr:rounded-full fr:border-4 fr:border-float fr:bg-float">
+                <SkeletonFace size="card" />
+              </span>
+              <div className="fr:flex fr:flex-col fr:gap-2">
+                <SkeletonWords size="display" />
+                <SkeletonWords size="meta" width="short" />
+              </div>
+              <SkeletonWords width="long" />
             </Skeleton>
           )}
         </div>

@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_MEETING_CONTENT } from "@repo/validation";
 import {
   useEventMinutes,
+  useEventMinutesComing,
   useMeetingMinutes,
   useMeetingMinutesPart,
   useMinutesPart,
@@ -23,6 +24,8 @@ const state = vi.hoisted(() => ({
   tracking: [] as unknown[],
   on: true,
   chapterRead: true,
+  /** The reads still out are on their first try. */
+  firstTry: false,
   enabled: [] as boolean[],
   drafting: null as unknown,
   draftingPending: false,
@@ -39,6 +42,9 @@ const query = (data: unknown, error: unknown = null) => ({
   isError: error !== null,
   isSuccess: error === null && data !== undefined,
   isFetching: false,
+  failureCount: 0,
+  errorUpdateCount: 0,
+  fetchStatus: data === undefined && state.firstTry ? "fetching" : "idle",
   refetch: vi.fn(),
 });
 
@@ -153,6 +159,7 @@ beforeEach(() => {
   ];
   state.on = true;
   state.chapterRead = true;
+  state.firstTry = false;
   state.enabled = [];
   state.drafting = null;
   state.draftingPending = false;
@@ -406,6 +413,53 @@ describe("useEventMinutes", () => {
     expect(answer.postedLine).toBe(
       "Minutes posted by Elias Brandt on Monday, November 30",
     );
+  });
+});
+
+describe("useEventMinutesComing (#7607)", () => {
+  type Phase = "upcoming" | "live" | "past";
+  const page = (phase: Phase = "past") =>
+    renderHook(
+      (props: { phase: Phase; eventId: string }) => {
+        const minutes = useEventMinutes(props.eventId);
+        return useEventMinutesComing(props.eventId, props.phase, minutes);
+      },
+      { initialProps: { phase, eventId: "e1" } },
+    );
+
+  it("holds the minutes' places for an event that is over, until they are in", () => {
+    state.list = undefined;
+    state.firstTry = true;
+    expect(page("live").result.current).toBe(false);
+    expect(page("upcoming").result.current).toBe(false);
+    const { result, rerender } = page();
+    expect(result.current).toBe(true);
+    state.list = [{ id: "m1", status: "posted" }];
+    state.meeting = undefined;
+    rerender({ phase: "past", eventId: "e1" });
+    expect(result.current).toBe(true);
+    state.meeting = meeting();
+    rerender({ phase: "past", eventId: "e1" });
+    expect(result.current).toBe(false);
+  });
+
+  it("lets go of a read that failed or can't be sent", () => {
+    state.list = undefined;
+    expect(page().result.current).toBe(false);
+  });
+
+  it("never takes the tabs back once drawn, so minutes posted meanwhile don't", () => {
+    state.list = [];
+    state.firstTry = true;
+    const { result, rerender } = page();
+    expect(result.current).toBe(false);
+    state.list = [{ id: "m1", status: "posted" }];
+    state.meeting = undefined;
+    rerender({ phase: "past", eventId: "e1" });
+    expect(result.current).toBe(false);
+    // Another event's page starts over.
+    rerender({ phase: "past", eventId: "e2" });
+    expect(result.current).toBe(true);
   });
 });
 

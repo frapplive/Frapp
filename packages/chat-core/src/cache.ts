@@ -1052,6 +1052,21 @@ export function cacheFromPage(
 }
 
 /**
+ * Lays a kept tail (`first-chunk.ts`) onto what the cache already holds, which
+ * is only the outbox's rows. `actions` is absent from a tail an older build
+ * wrote.
+ */
+export function mergeKeptTail(
+  cache: ChannelCache,
+  tail: {
+    rows: readonly RawChatMessage[];
+    actions?: readonly RawChatMessageAction[];
+  },
+): ChannelCache {
+  return mergeUnheldRows(cache, tail.rows, tail.actions ?? []).cache;
+}
+
+/**
  * Folds a freshly fetched newest page into the cache as it stands when the
  * fetch lands, instead of replacing it (#2486, #1571).
  *

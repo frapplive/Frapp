@@ -17,13 +17,8 @@ import { usePaneHeaderNarrow } from "../ui/narrow";
 import { IconButton } from "../ui/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import {
-  EmptyLine,
-  ErrorCard,
-  Skeleton,
-  SkeletonLine,
-  SkeletonRow,
-} from "../ui/states";
+import { RecordBars } from "../ui/record-bars";
+import { EmptyLine, ErrorCard } from "../ui/states";
 import { S } from "../ui/symbol";
 
 /**
@@ -53,6 +48,11 @@ export function MeetingPane({
 }) {
   const router = useRouter();
   const page = useEventPage(eventId, { fromList: true });
+  // Where, and once it is over how many came.
+  const meta =
+    page.status === "ready"
+      ? [page.event.location?.trim(), page.cameLine].filter(Boolean).join(" · ")
+      : "";
   return (
     <Pane
       width={back ? "fill" : "side"}
@@ -74,12 +74,7 @@ export function MeetingPane({
       />
       <PaneBody>
         {page.status === "loading" ? (
-          <Skeleton label={EVENT_PAGE_WORDS.loading}>
-            <SkeletonLine />
-            <SkeletonLine />
-            <SkeletonRow />
-            <SkeletonRow />
-          </Skeleton>
+          <RecordBars label={EVENT_PAGE_WORDS.loading} />
         ) : page.status === "gone" ? (
           <EmptyLine>{EVENT_PAGE_WORDS.gone}</EmptyLine>
         ) : page.status === "error" ? (
@@ -106,9 +101,9 @@ export function MeetingPane({
                   {page.when}
                 </p>
               ) : null}
-              {page.meta ? (
+              {meta ? (
                 <p className="fr:m-0 fr:text-label fr:text-text-muted">
-                  {page.meta}
+                  {meta}
                 </p>
               ) : null}
             </div>

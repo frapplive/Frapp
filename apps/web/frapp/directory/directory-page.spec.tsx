@@ -581,6 +581,15 @@ describe("DirectoryPage", () => {
     expect(state.replace).toHaveBeenCalledWith("/chat?channel=c1");
   });
 
+  it("opens your own Profile beside the list before the list is in (#7607)", () => {
+    state.path = "/profile";
+    state.dir = directory({ status: "loading", viewerId: null });
+    render(<DirectoryPage own />);
+    expect(
+      screen.getByRole("button", { name: "Close Profile" }),
+    ).toBeInTheDocument();
+  });
+
   it("leaves the address alone when the press outside its card is opening another page (#8669)", async () => {
     state.params = new URLSearchParams("member=u1");
     render(<DirectoryPage />);

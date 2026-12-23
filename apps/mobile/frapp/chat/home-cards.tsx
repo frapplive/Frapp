@@ -1,5 +1,5 @@
 import { StyleSheet, View } from "react-native";
-import { useNowOrNext } from "@repo/hooks";
+import { useNowOrNext, useNowOrNextState } from "@repo/hooks";
 import { useWarmRecord } from "@repo/hooks/place-reads";
 import { CHANNELS_HOME_WORDS } from "@repo/validation";
 import { color, radius, size, space } from "../theme";
@@ -7,6 +7,7 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { Symbol } from "../ui/symbol";
 import { eventPath } from "../shell/places";
+import { HomePlace } from "./home-place";
 import { useHomeReads } from "./use-home-reads";
 
 /**
@@ -22,11 +23,20 @@ export function NowOrNext({
   onOpenPath: (path: string) => void;
 }) {
   const warm = useWarmRecord();
-  const shown = useNowOrNext({ enabled: useHomeReads().events });
-  if (!shown) return null;
+  const { events, known } = useHomeReads();
+  const shown = useNowOrNext({ enabled: events });
+  const reads = useNowOrNextState({ enabled: events });
+  const state = known ? reads : "coming";
+  if (!shown) {
+    return (
+      <HomePlace part="now" state={state}>
+        {null}
+      </HomePlace>
+    );
+  }
   if (shown.kind === "next") {
     return (
-      <View>
+      <HomePlace part="now" state={state}>
         <SectionHeader title={CHANNELS_HOME_WORDS.upNext} />
         <Group>
           <Row
@@ -39,11 +49,11 @@ export function NowOrNext({
             onPressIn={() => warm({ kind: "event", id: shown.eventId })}
           />
         </Group>
-      </View>
+      </HomePlace>
     );
   }
   return (
-    <View>
+    <HomePlace part="now" state={state}>
       <SectionHeader title={CHANNELS_HOME_WORDS.now} />
       <Group>
         {shown.rows.map((row) => (
@@ -65,7 +75,7 @@ export function NowOrNext({
           />
         ))}
       </Group>
-    </View>
+    </HomePlace>
   );
 }
 
