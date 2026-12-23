@@ -26,7 +26,7 @@ import {
   readChannelOpenEarly,
 } from '../../src/infrastructure/supabase/channel-open-early-read';
 import type { FrappSupabaseClient } from '../../src/infrastructure/supabase/database.types';
-import type { MessageRows } from '../../src/infrastructure/supabase/request-reads';
+import type { CoveredRows } from '../../src/infrastructure/supabase/request-reads';
 import { SupabaseChapterGroupRepository } from '../../src/infrastructure/supabase/repositories/supabase-chapter-group.repository';
 import { SupabaseChapterRepository } from '../../src/infrastructure/supabase/repositories/supabase-chapter.repository';
 import { SupabaseChatChannelRepository } from '../../src/infrastructure/supabase/repositories/supabase-chat-channel.repository';
@@ -344,7 +344,7 @@ describeIntegration('Opening a channel from its early read', () => {
       limit: CHANNEL_OPEN_PAGE_LIMIT,
     });
     const ids = page.map((message) => message.id);
-    const onPage = (rows: MessageRows['rows']) => ({ messageIds: ids, rows });
+    const onPage = (rows: CoveredRows['rows']) => ({ ids, rows });
     const members = new SupabaseMemberRepository(supabase);
     const groups = new SupabaseChapterGroupRepository(supabase);
     const roster = await members.findByChapter(chapterId);
@@ -442,7 +442,7 @@ describeIntegration('Opening a channel from its early read', () => {
     for (const [key, rows] of separately) {
       const found = Array.isArray(rows)
         ? rows
-        : ((rows as Partial<MessageRows>).rows ?? [rows]);
+        : ((rows as Partial<CoveredRows>).rows ?? [rows]);
       expect([key, found.length]).not.toEqual([key, 0]);
     }
   });

@@ -23,6 +23,7 @@ import {
   withoutObjectReplacement,
   type PointWords,
   type RoleColorHex,
+  type ShellPlace,
 } from "@repo/validation";
 
 /**
@@ -170,7 +171,7 @@ export const NOTIFICATION_KIND_LABEL: Record<NotificationKind, string> = {
   announcement: "Announcement",
   channel: "Channel message",
   chat: "Message",
-  join: "New member",
+  join: "Members",
   tasks: "Task",
   events: "Event",
   billing: "Billing",
@@ -711,7 +712,7 @@ export function notificationTarget(
  * year's record among them), which both inboxes open on Calendar's Tasks.
  * `undefined` when the row is not one.
  */
-export function suggestionsNoticeSource(
+function suggestionsNoticeSource(
   row: Pick<NotificationRowInput, "data">,
 ): { meetingId: string | null } | undefined {
   const data = isRecord(row.data) ? row.data : {};
@@ -731,6 +732,97 @@ function ownHoursDoor(row: NotificationRowInput): ProfileDoor {
   const data = isRecord(row.data) ? row.data : {};
   const target = isRecord(data.target) ? data.target : {};
   return stringAt(target, "view") === "study" ? "study" : "service";
+}
+
+/**
+ * What pressing a notice opens, named rather than addressed: each app turns
+ * it into its own route (web's `entryAddress`, the phone's
+ * `notificationPath`).
+ */
+export type NotificationDestination =
+  | {
+      /** A conversation, at the message or in the thread it names. */
+      to: "chat";
+      channelId: string;
+      messageId: string | null;
+      threadRootId: string | null;
+      /**
+       * Whether the notice's kind has a place this member's shell draws. A
+       * message Frapp itself sent has none.
+       */
+      inShell: boolean;
+    }
+  /** Chapter › Chat's report queue in Settings (3F10, #7452). */
+  | { to: "reports" }
+  | { to: "event"; eventId: string }
+  | { to: "task"; taskId: string }
+  | { to: "posting"; postingId: string }
+  /** Minutes: a notice that names no event, or the tasks suggested from them. */
+  | { to: "minutes"; meetingId: string; suggested: boolean }
+  /** Calendar's Tasks, which lists last year's suggestions. */
+  | { to: "tasks" }
+  | { to: "member"; userId: string }
+  | { to: "profile"; door: ProfileDoor }
+  /** Waiting for review, in Settings (#7897). */
+  | { to: "service-review" }
+  | { to: "place"; place: NotificationPlace };
+
+/**
+ * Where a notice opens, for web's bell and system notifications and the
+ * phone's list (#8376, #7811, #7809): the thing it names, or else the place
+ * its kind belongs to (`notificationTarget`), or `null` for nowhere: a kind
+ * with no page, or a place this member's shell doesn't have (the chapter
+ * turned Calendar off, say). Chat and Profile are every member's. Without
+ * `hasPlace` no place is dropped.
+ */
+export function notificationDestination(
+  row: NotificationRowInput & { chat_message_id?: string | null },
+  {
+    isMember,
+    hasPlace,
+  }: {
+    isMember?: (userId: string) => boolean;
+    hasPlace?: (place: ShellPlace) => boolean;
+  } = {},
+): NotificationDestination | null {
+  const target = notificationTarget(row, isMember);
+  const inShell =
+    target !== null &&
+    (target.place === "chat" ||
+      target.place === "profile" ||
+      !hasPlace ||
+      hasPlace(target.place));
+  const chat = notificationChatTarget(row);
+  if (chat) return { to: "chat", ...chat, inShell };
+  if (notificationLook(row).kind === "reports") return { to: "reports" };
+  if (!target || !inShell) return null;
+
+  const item = notificationItemTarget(row);
+  if (item?.kind === "event") return { to: "event", eventId: item.eventId };
+  if (item?.kind === "task") return { to: "task", taskId: item.taskId };
+  if (item) return { to: "posting", postingId: item.postingId };
+  const minutes = noticeMinutes(row);
+  if (minutes) return { to: "minutes", meetingId: minutes, suggested: false };
+  const suggestions = suggestionsNoticeSource(row);
+  if (suggestions) {
+    return suggestions.meetingId
+      ? { to: "minutes", meetingId: suggestions.meetingId, suggested: true }
+      : { to: "tasks" };
+  }
+
+  if (target.memberUserId) return { to: "member", userId: target.memberUserId };
+  if (target.profileDoor) return { to: "profile", door: target.profileDoor };
+  if (target.reviewQueue) return { to: "service-review" };
+  return { to: "place", place: target.place };
+}
+
+/** The minutes an `events` notice names (#7809). */
+function noticeMinutes(row: Pick<NotificationRowInput, "data">): string | null {
+  const data = isRecord(row.data) ? row.data : {};
+  const target = isRecord(data.target) ? data.target : {};
+  return stringAt(target, "screen") === "events"
+    ? stringAt(target, "meetingId")
+    : null;
 }
 
 function targetScreen(row: NotificationRowInput): string | null {

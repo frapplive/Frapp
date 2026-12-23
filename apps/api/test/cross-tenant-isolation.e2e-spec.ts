@@ -1253,8 +1253,7 @@ describe('Cross-tenant isolation (e2e)', () => {
       for (const path of [
         '/council/chapters',
         '/council/chapters/candidates',
-        '/council/recruitment/seasons',
-        `/council/recruitment/pnms?term=${encodeURIComponent(TERM)}`,
+        '/council/recruitment/pnms',
         `/council/recruitment/pnms/${PNM_B}/phone`,
         '/council/recruitment/duplicates',
       ]) {
@@ -1313,42 +1312,7 @@ describe('Cross-tenant isolation (e2e)', () => {
       expect(own.body).toMatchObject({ id: PNM_B, phone: null });
     });
 
-    it('in season, the council sees counts only and never a phone number (test 14)', async () => {
-      app = await boot(
-        { active_chapter_id: CHAPTER_B },
-        seedRecruitment(STAMP),
-      );
-
-      const res = await asBob(
-        request(app.getHttpServer()).get(
-          `${V1}/council/recruitment/pnms?term=${encodeURIComponent(TERM)}`,
-        ),
-        COUNCIL,
-      );
-
-      expect(res.status).toBe(200);
-      expect(res.body.counts_only).toBe(true);
-      const ben = res.body.pnms.find((row: { id: string }) => row.id === PNM_B);
-      expect(ben).toMatchObject({
-        interest_count: 2,
-        interested_chapter_ids: null,
-        has_phone: true,
-      });
-      expect(JSON.stringify(res.body)).not.toContain('5550001111');
-    });
-
-    it('an unverified council gets an empty list (test 8)', async () => {
-      app = await boot({ active_chapter_id: CHAPTER_B }, seedRecruitment(null));
-
-      const res = await asBob(
-        request(app.getHttpServer()).get(
-          `${V1}/council/recruitment/pnms?term=${encodeURIComponent(TERM)}`,
-        ),
-        COUNCIL,
-      );
-
-      expect(res.status).toBe(200);
-      expect(res.body.pnms).toEqual([]);
-    });
+    // Tests 8 and 14, the list itself, are proven on `council_master_list` in
+    // `scripts/pglite/tiers/school-affiliations-pnms.mjs`: the rule lives there.
   });
 });

@@ -68,10 +68,10 @@ describe('ResendEmailProvider', () => {
     });
     const body = JSON.parse((fetchMock.mock.calls[0][1] as any).body);
     expect(body.text).toContain(
-      'This bid comes from the brothers of Northfield.',
+      'This bid comes from the members of Northfield.',
     );
     expect(body.html).toContain(
-      'This bid comes from the brothers of Northfield.',
+      'This bid comes from the members of Northfield.',
     );
     expect(body.text).not.toContain('Reply');
     expect(body.reply_to).toBeUndefined();

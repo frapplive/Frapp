@@ -81,7 +81,7 @@ export function directoryFixture(
     classWord: "Pledge class",
     orderWord: "Fraternal order",
     split: false,
-    labels: { actives: "Actives", newMembers: "New members" },
+    labels: { actives: "Members", newMembers: "New members" },
     counts: { actives: 47, newMembers: 0, alumni: 212, all: 47, invited: 3 },
     can: {
       invite: false,

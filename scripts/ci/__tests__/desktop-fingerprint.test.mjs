@@ -219,6 +219,19 @@ function uncoveredDesktopBuildInputs(paths) {
   return [...files.filter((f) => !fileCovered(f)), ...trees.filter((t) => !treeCovered(t))];
 }
 
+// The one place CI installs on macOS and Windows. On `main` a dependency change
+// is tried there; on a pull request it is not (#8810), because the Macs GitHub
+// didn't have turned dependency pull requests red and nothing else ever did.
+test("desktop-build.yml tries a dependency change on main, not on its pull request", () => {
+  const workflow = readFileSync(join(REPO, ".github/workflows/desktop-build.yml"), "utf8");
+  const [onPull, onPush] = ["pull_request", "push"].map((event) => triggerPaths(workflow, event));
+  assert.deepEqual(
+    onPush.filter((path) => !onPull.includes(path)),
+    ["package-lock.json", "package.json", ".github/actions/node-setup/**"],
+  );
+  assert.deepEqual(onPull.filter((path) => !onPush.includes(path)), []);
+});
+
 test("desktop-build.yml pull_request and push paths cover every fingerprint input it exercises", () => {
   const workflow = readFileSync(join(REPO, ".github/workflows/desktop-build.yml"), "utf8");
   for (const event of ["pull_request", "push"]) {

@@ -24,6 +24,12 @@ vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
+vi.mock("@repo/hooks/use-class-words", () => ({
+  useClassWords: () => ({
+    classTerm: "Pledge class",
+    orderTerm: "Fraternal order",
+  }),
+}));
 vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
   useWhoChoices: () => ({

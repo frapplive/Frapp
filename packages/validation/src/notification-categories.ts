@@ -170,7 +170,7 @@ export const NOTIFICATION_CATEGORIES = [
     // Shawn found "New members" didn't say what the switch does (#4008).
     label: "Someone joins the chapter",
     description:
-      "A notice each time a new member joins, and when someone asks you for a new invite.",
+      "A notice each time someone joins, and when someone asks you for a new invite.",
     defaultEnabled: true,
     audience: MEMBER_JOINED_AUDIENCE,
   },

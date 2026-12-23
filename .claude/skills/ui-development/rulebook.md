@@ -55,6 +55,7 @@ When two lines below pull against each other, that sentence decides.
 
 | Default | Why | Break it when |
 | --- | --- | --- |
+| **Built for any organization, whoever is reading.** Words, art, samples and structure never take the reader for a brother, for new, or for someone in a fraternity. Say the chapter's own word where it has one (`vocab()`), and a neutral one such as "member" where it doesn't. **check**, for "brother" and the like | Paul: "Could be someone not new at all just signing in. Could be a sorority sister." And: "so we can expand or at least not be constrained". | The chapter typed the word itself, or the screen really is about one kind, such as a council's. |
 | **Dates and words are written out.** Today, a weekday this week, then "November 14". | Abbreviations read as system text. | A tight grid, such as a calendar's own headings. |
 | **Nothing internal shows:** no ids, permission keys, raw links or error codes. | It is the chapter's app, not ours. | |
 | **A hover word names the thing in two to four words.** **check** | A hover that explains a rule is narration again. | |
@@ -70,6 +71,6 @@ When two lines below pull against each other, that sentence decides.
 1. **Look at Mobbin first,** at whole flows and not just screens. Name the apps you borrowed from.
 2. **Draw it on the real screen** before building, unless a picked board already shows it.
 3. **Use the component that exists.** One per job. If two exist, merge them.
-4. **Think of four people:** a member, a committee chair, an officer, and someone with nothing yet. Size it for a chapter of about 50.
+4. **Think of four people:** a member, a committee chair, an officer, and someone with nothing yet. Any of them could be in a sorority, or years in and only signing back in. Size it for a chapter of about 50.
 5. **Fix every screen with the same problem,** not only the one that was named.
 6. **Have someone other than the author look at it running** on web and the phone before it merges. If it couldn't be run, say so.

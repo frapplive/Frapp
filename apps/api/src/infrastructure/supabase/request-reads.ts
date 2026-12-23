@@ -232,29 +232,33 @@ export async function runWithEarlyReads<T>(fn: () => Promise<T>): Promise<T> {
   return sharedScope.run(reads, fn);
 }
 
-/** Every row of one kind on a set of messages, as an early read keeps them. */
-export interface MessageRows {
-  messageIds: readonly string[];
-  rows: readonly { message_id: string }[];
+/** Every row of one kind that hangs off a set of ids, as an early read keeps them. */
+export interface CoveredRows {
+  ids: readonly string[];
+  rows: readonly object[];
 }
 
 /**
- * The rows on `messageIds`: picked out of the {@link MessageRows} an early
- * read kept under `key` when it covers every one of them, or `read`'s own.
+ * The rows whose `column` is one of `ids`: picked out of the
+ * {@link CoveredRows} an early read kept under `key` when it covers every one
+ * of them, or `read`'s own.
  */
-export async function readMessageRowsShared<T extends { message_id: string }>(
+export async function readCoveredRows<T extends object>(
   key: string,
-  messageIds: readonly string[],
+  column: keyof T,
+  ids: readonly string[],
   read: () => Promise<T[]>,
 ): Promise<T[]> {
   const kept = sharedScope.getStore()?.get(key) as
-    Promise<MessageRows> | undefined;
+    Promise<CoveredRows> | undefined;
   if (kept) {
-    const page = structuredClone(await kept);
-    const covered = new Set(page.messageIds);
-    if (messageIds.every((id) => covered.has(id))) {
-      const wanted = new Set(messageIds);
-      return (page.rows as T[]).filter((row) => wanted.has(row.message_id));
+    const { ids: covered, rows } = await kept;
+    const known = new Set(covered);
+    if (ids.every((id) => known.has(id))) {
+      const wanted = new Set<unknown>(ids);
+      return structuredClone(
+        (rows as readonly T[]).filter((row) => wanted.has(row[column])),
+      );
     }
   }
   return read();

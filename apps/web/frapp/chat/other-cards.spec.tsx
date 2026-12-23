@@ -52,7 +52,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useMyPermissions: () => ({
     data: data.permissions ? { permissions: data.permissions } : undefined,
   }),
-  useCurrentChapter: () => ({ data: { enabled_modules: {} } }),
+  useCurrentChapter: () => ({
+    data: { org_archetype: "ifc", enabled_modules: {} },
+  }),
   useServiceEntry: (id: string) => {
     data.serviceEntryIds.push(id);
     return { data: id ? data.serviceEntry : undefined };

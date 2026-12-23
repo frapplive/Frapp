@@ -18,10 +18,9 @@ import { SIGNED_IN, openScreen, useDemoSession } from "./signed-in";
  * cannot go stale, cannot drift with a Chromium revision, and needs no
  * regeneration ritual when a page legitimately changes. It asserts one number.
  *
- * **It blocks**: it ran in its own required CI job `web-responsive-floor`
- * until the flip, and runs signed in in the required `web-app-walk` since
- * (below). `web-responsive-floor` was split out of the advisory
- * `web-visual-regression` in #1152 so it could be required, and the snapshot suite it was split from has since been deleted:
+ * **It blocks**: it runs signed in, in the required `web-app-walk` job
+ * (below). It was split out of the advisory `web-visual-regression` in #1152
+ * so it could be required, and the snapshot suite it was split from has since been deleted:
  * baselines pinned to CI's Chromium build drifted with every bump, and an
  * advisory pixel gate nobody could act on cost more than it caught. This suite
  * survived that deletion because its failure mode is nothing like theirs — it
@@ -41,7 +40,7 @@ import { SIGNED_IN, openScreen, useDemoSession } from "./signed-in";
  * The floor runs instead on the signed-in stack of `web-app-walk`, a
  * required job (`scripts/ci/web-walk.sh app-walk`, `APP_WALK=1`),
  * against the demo chapter's populated pages, which the old harness never
- * reached; in `web-responsive-floor` it skips. By hand, on the cloud
+ * reached; in `npm run test:floor` it skips. By hand, on the cloud
  * sandbox's stack with the demo seeded and the API and web app up, from
  * `apps/web`:
  *

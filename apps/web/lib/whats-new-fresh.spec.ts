@@ -1,11 +1,25 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { RELEASE_NOTES, releaseNoteGroups } from "@repo/validation";
 import {
   WHATS_NEW_SNAPSHOT_STORAGE_KEY,
   resetWhatsNewFreshForTests,
   startWhatsNewFresh,
 } from "./whats-new-fresh";
+
+// Notes of this spec's own: CI doesn't run it when only the real list changes (#8814).
+const notes = vi.hoisted(() => [
+  {
+    date: "2026-12-03",
+    title: "Newest",
+    changes: ["Chat: a deleted message now disappears.", "Tasks can repeat every week."],
+    web: ["Members: the roster now sorts by last name."],
+  },
+]);
+vi.mock("@repo/validation", async () => ({
+  ...(await vi.importActual<typeof import("@repo/validation")>("@repo/validation")),
+  RELEASE_NOTES: Object.freeze(notes),
+}));
 
 const newest = RELEASE_NOTES[0]!;
 const lines = releaseNoteGroups(newest).flatMap((group) => group.lines);

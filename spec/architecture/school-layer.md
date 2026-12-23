@@ -8,7 +8,7 @@ _Corrected 2026-11-23 (#5924):_ Paul approved the recruitment build on 2026-11-2
 
 _(Updated 2026-11-24, [#5933](https://github.com/frapplive/Frapp/issues/5933); Winston, `gampheadband`.)_ **§ 2.3 and § 5.3 are built, and the non-explicit council keys of § 5.1** (`20261124203152_councils.sql`), under [#5833](https://github.com/frapplive/Frapp/issues/5833): a council is a `chapters` row of kind `council`, a verified school member starts one, its type's role pack is seeded and every title renames. What differs from the text below is noted where it applies, each as "#5933". Affiliations (§ 2.4's `council_chapters`), the master list, eligibility, the explicit-grant keys and their page are not built.
 
-_(Updated 2026-11-24, [#5974](https://github.com/frapplive/Frapp/issues/5974); Winston, `gampheadband`.)_ **§ 2.4 is built in full, and § 2.5's identity, interest, registration and merge tables** (`20261124223705_school_layer_affiliations_and_pnms.sql`): a chapter officer confirms the school, the chapter and the council agree on membership, the council's Chapters module lists its chapters on web and the phone, PNMs are one record per verified school email, and the merge queue, the in-season counts and the logged phone reveal are enforced on the API. What differs from the text below is noted where it applies, each as "#5974". The public interest form, the master-list screens, push-up events (`pnm_recruitment_events`), the chapter candidate a form creates, eligibility and the explicit-grant keys are not built.
+_(Updated 2026-11-24, [#5974](https://github.com/frapplive/Frapp/issues/5974); Winston, `gampheadband`.)_ **§ 2.4 is built in full, and § 2.5's identity, interest, registration and merge tables** (`20261124223705_school_layer_affiliations_and_pnms.sql`): a chapter officer confirms the school, the chapter and the council agree on membership, the council's Chapters module lists its chapters on web and the phone, PNMs are one record per verified school email, and the merge queue and the logged phone reveal are enforced on the API. The council's master list has its screens, and shows every chapter a PNM picked, since 2026-12-22 (#8788). What differs from the text below is noted where it applies, each as "#5974". The council's own form, push-up events (`pnm_recruitment_events`), eligibility and the explicit-grant keys are not built.
 
 GitHub hides `whewitt-frapp`'s issues and PRs since 2026-11-11, including #4192, #4218 and this doc's first PR, #4222. The visible record is [#5833](https://github.com/frapplive/Frapp/issues/5833), and #4218 is reopened as [#5834](https://github.com/frapplive/Frapp/pull/5834) (2026-11-21, Winston as `gampheadband`).
 
@@ -476,7 +476,7 @@ create table pnm_recruitment_events (
 );
 ```
 
-Nothing a chapter writes in its pipeline reaches this table except through those named actions. The council reads it subject to the in-season limits in [§ 3.3](#33-who-sees-what).
+Nothing a chapter writes in its pipeline reaches this table except through those named actions. The council reads it subject to [§ 3.3](#33-who-sees-what).
 
 **Cross-space unread** (ADR-27's `GET /v1/me/unread`) adds no table here. Council chat is ordinary chat in the council tenant, so counts come from the existing per-tenant chat tables, keyed by the caller's `members` rows (indexed on `user_id`, initial schema).
 
@@ -656,14 +656,23 @@ create unique index pnm_student_ids_school_key
 |---|---|---|---|---|---|
 | `pnms` shared fields (name, school email, class year) | If the PNM linked to their chapter (D7) | No: option A for the MVP (Paul, [§ 8](#8-open-questions-for-paul)) | Yes, for registrants (`council:recruitment_view`) | Yes | Yes |
 | Phone | If `phone_shared` and linked | No | Only with `council:recruitment_manage`, every view logged in `council_pnm_access_log` (Paul, 2026-11-11) | Yes | No |
-| Which chapters a PNM is interested in, and bids | Own chapter only | No | **In season: counts only** ("interested in 3 chapters"). Per-chapter detail after the season closes | Same as officer | Same as officer |
+| Which chapters a PNM is interested in | Own chapter only | No | **Yes, from the first day** (Paul, 2026-12-22) | Same as officer | Same as officer |
+| Bids | Own chapter only | No | Counts per chapter, and by name only who joined where | Same as officer | Same as officer |
 | `pnm_eligibility.status` | Yes, for linked PNMs, when the release names chapters | No | Yes | Yes | Yes |
 | Raw GPA, credits, student ID | **Never** | **Never** | **No, even with `*`** | Yes (`council:eligibility_manage`, explicit grant) | Only if granted `council:eligibility_manage`; `council:grades_import` uploads without reading |
 | Chapter pipeline (stage, notes, tags, rating, votes) | Own chapter | No | **No** | **No** | **No** |
 
-**Why the council sees counts in season.** Decided by Winston, 2026-11-11 ([#4192](https://github.com/pdcarlson/Frapp/issues/4192#issuecomment-6805536573)): in season, the council sees each PNM's source (interest form, self-registered or import) and eligibility, plus per-chapter counts, and never which chapters a PNM signed up with. IFC officers are usually brothers in the chapters the council covers. If they could see which chapters a PNM is talking to, or who bid on whom, their own chapter would learn what the chapter rules deny it. So while `council_recruitment_seasons.status` is `open`, the council's endpoints aggregate interests and `pnm_recruitment_events` per PNM and per chapter. Acceptances are the exception, since chapters see "Accepted elsewhere" anyway. Every council read of a PNM record is logged in `council_pnm_access_log(id, council_id, actor_user_id, pnm_id, fields text[], at)`, in `public`, append-only by the same trigger as the grade access log. The log is visible to the council admin and the school office (the recruitment doc's rule). This is enforced in the endpoint, not the table, so the test list covers it ([§ 4.3](#43-tests-that-must-exist), test 14).
+**Why the council sees every chapter a PNM picked.** Decided by Paul, 2026-12-22 (#8788): the council's list shows every candidate with every chapter they picked, and the form each one filled out, from the first day of the season. It replaces Winston's rule of 2026-11-11 ([#4192](https://github.com/pdcarlson/Frapp/issues/4192#issuecomment-6805536573)), counts only until the season closes.
 
-_(Built 2026-11-24, #5974, for the rows that exist.)_ `GET /v1/council/recruitment/pnms?term=` (`council:recruitment_view`) returns the season's registrants (not withdrawn ones) with `interest_count`, and per-chapter totals (`chapter_totals`) and `interested_chapter_ids` only once the season is `closed`; a `planned` season is counts only too. Totals wait for the close because, beside each PNM's count, they could tell where a PNM signed up (Winston, 2026-11-24, #5977). Only interest shown by the season's `closes_at` counts toward a season, so a closed season's detail never shows a later, open season's choices. No council list carries a phone number; `GET …/pnms/:pnmId/phone` (`council:recruitment_manage`) logs the read in `council_pnm_access_log` before returning the number, and every list read logs one row per PNM shown. The access log is `public.council_pnm_access_log` with an append-only trigger. Nothing reads it back yet: the council admin's page for it comes with the master-list screens.
+The reason for the older rule still holds: council officers are usually brothers in the chapters the council covers, so a reader learns who is talking to a rival. What answers it now:
+- **Who may open the list.** `council:recruitment_view` starts with the President and the VP Recruitment only, not the whole Executive board ([§ 5.3](#53-creating-a-council-picking-a-role-renaming-titles)).
+- **The PNM is told.** The form says the council sees which chapters they picked. A sign-up made under the older words doesn't go up until that person signs up again.
+- **Bids stay counts.** Per chapter, how many bids and how many are out. By name, only who joined.
+- **Every read is logged** in `council_pnm_access_log(id, council_id, actor_user_id, pnm_id, fields text[], at)`, in `public`, append-only by the same trigger as the grade access log. The log is for the council admin and the school office; nothing reads it back yet.
+
+_(Built 2026-11-24, #5974; one read since 2026-12-22, #8788.)_ `GET /v1/council/recruitment/pnms?term=` (`council:recruitment_view`) answers the whole page in one trip through `council_master_list`: the season, the council's other seasons, each accepted chapter's totals, and each registrant who hasn't withdrawn with the forms they filled out, the chapters they picked and the chapters they joined. It logs one read per person before it answers. With no `term` it answers the open season, else the next planned one, else the last closed one. Only interest shown by the season's `closes_at` counts toward it. The list carries `has_phone`, never a number: `GET …/pnms/:pnmId/phone` (`council:recruitment_manage`) logs the read before it returns one.
+
+`pnm_interests` holds what the list needs: `own_form_at` (when they filled out that chapter's own form; null when they only ticked the chapter on the council's) and `bid_state`, which a trigger on `rush_candidates` sends up. `pnm_council_registrations.form_at` and `form_label` say the same of the council's own form. So the council's read never touches `rush_candidates`. An hourly job, `advance_recruitment_seasons`, opens and closes a season on its dates.
 
 Chapters see only a verdict, computed by the server. That's stricter than the releases the hub found: Boulder, Michigan, MSU and CMU give chapters the GPA itself. Strict is the right default for a vendor.
 
@@ -795,7 +804,7 @@ These extend the layers [`multi-tenancy.md` § How the invariant is tested](../b
 11. A verdict other than `pending` is never shown to a chapter when the release in force doesn't name chapters, or when there's no release.
 12. **Revocation:** the record is gone, the verdict is `pending` with no `release_id`, and a `revoke_purge` row exists.
 13. `set_council_chapter_status` refuses a link to a tenant of the wrong kind, or to a pair with no shared active school.
-14. **In-season counts:** while the season is `open`, every council route returns interests and bids as counts, never as PNM-and-chapter pairs (acceptances excepted). After it closes, the per-chapter detail appears. A council `recruitment_view` holder never receives a phone number.
+14. **What the council's list says:** every council route returns the chapters a PNM picked and who joined where, never a bid by name that isn't an acceptance, and never anything else of a chapter's candidate. A phone number is in no list, and a `council:recruitment_view` holder without `council:recruitment_manage` can't ask for one. _(Rewritten 2026-12-22, #8788: it tested counts only in season.)_
 15. **Grades never match a self-reported ID:** an import row whose student ID matches only a `self_reported` row is dropped, and no record or verdict is written.
 16. **Recruitment model:** a council whose model is `none` is refused on every `council-recruitment` route except deletion, retention, season close and export. `record_pnm_interest` refuses an `nphc`-archetype chapter inside an `open_bidding` council. A switch to `none` during an open season is refused.
 17. **Bid state:** Extend on a candidate whose `bid_state` is `accepted` or `declined` returns 409, and the legacy `bid_status` reads `extended` for `accepted` and `none` for the rest.
@@ -834,7 +843,7 @@ New registry entries (`councilPermission(...)`) are mirrored in `SystemPermissio
 | Key | Module | Grants |
 |---|---|---|
 | `council:chapters_manage` | council | Propose, accept, suspend and end member chapters |
-| `council:recruitment_view` | council-recruitment | Read the master list: PNM fields, interest **counts**, verdicts, acceptances (in-season limits, [§ 3.3](#33-who-sees-what)) |
+| `council:recruitment_view` | council-recruitment | Read the master list: PNM fields, the forms they filled out, the chapters they picked, bid counts per chapter, who joined where ([§ 3.3](#33-who-sees-what)) |
 | `council:recruitment_manage` | council-recruitment | The council's registration form, roster imports, merges, deleting a PNM on request, season dates and rules, bid-day release, and PNM phone numbers |
 | `council:grades_import` | council-recruitment | **Explicit grant.** Upload grade files and see the import summary (counts). Reads no grade |
 | `council:eligibility_manage` | council-recruitment | **Explicit grant.** Read GPA, credits and student ID, set the eligibility rule, override a verdict. Includes `council:grades_import`. Every read is logged |
@@ -866,13 +875,13 @@ There's no school-scope key and no school tenant.
 Winston: any IFC member can create the council, the creator picks their own role, and titles are customizable.
 
 1. **Seed data.** `create_council` seeds a council role pack, which is data beside `STARTING_ROLE_TIERS` and `DEFAULT_SYSTEM_ROLES`: `COUNCIL_STARTING_ROLE_TIERS` and `COUNCIL_SEEDED_ROLES`, keyed by `council_type`. No code branches on a role's name. The IFC pack is below; the other types' titles, and Panhellenic's extra Recruitment counselors tier, are in [`council-types.md`](https://github.com/pdcarlson/Frapp/pull/4264) (PR #4264) § Default role titles. A council whose model is `none` has no `council-recruitment` key on any tier, `council:recruitment_view` included.
-   - **Tiers:** Executive board, Officers, Delegates. Every tier carries `members:view`, the baseline every member route needs ([`rbac.md`](../behavior/rbac.md) § Role Lifecycle). The Executive board tier adds `council:recruitment_view`, `council:announce`, `council:calendar_manage` and `council:chapters_manage`.
+   - **Tiers:** Executive board, Officers, Delegates. Every tier carries `members:view`, the baseline every member route needs ([`rbac.md`](../behavior/rbac.md) § Role Lifecycle). The Executive board tier adds `council:announce`, `council:calendar_manage` and `council:chapters_manage`.
    - **Roles, each with the `system_key` the shared code resolves:**
      - **Council admin** (`PRESIDENT`, holding `*` as an override, as a chapter's President does);
      - President, VP Recruitment, VP Judicial, Treasurer and Secretary in Executive board;
      - **Delegate** (`MEMBER`) in Delegates.
    - **Why Delegate carries `MEMBER`.** Delegate is the floor that presidency claim walks to (`RbacService.resolveEligibleClaimants`), the invite fallback (`InviteService`) and the base access an outgoing President keeps. _(Corrected 2026-11-24, #5933: since 2026-11-21 the invite fallback is the Everyone role, in a council as in a chapter ([`rbac.md` § Default Invite Role](../behavior/rbac.md#default-invite-role)); a council's setup invites name Delegate explicitly.)_
-   - **What VP Recruitment gets.** `council:recruitment_manage` and `council:recruitment_manage` as overrides. The eligibility keys come only through the explicit grant, which the creation flow offers right after setup.
+   - **Who opens the recruitment list.** President gets `council:recruitment_view` as an override; VP Recruitment gets it and `council:recruitment_manage` (#8788, 2026-12-22; before that the whole tier could read the list). The eligibility keys come only through the explicit grant, which the creation flow offers right after setup.
    - **What a council doesn't get.** No `NEW_MEMBER` or `ALUMNI` role: semester rollover, which needs them, serves the chapter kind only. The spec in [§ 4.3](#43-tests-that-must-exist) proves claim, invite and redeem work in a council.
 2. **Picking a role.** The creation flow shows the seeded titles plus "Something else", which names a new role in Executive board. The creator gets the role they picked **and** Council admin. That separates the creator's title, say VP Recruitment, from who holds the wildcard until the real President takes it, through the existing Transfer presidency flow ([`rbac.md` § Presidency Transfer](../behavior/rbac.md#presidency-transfer)).
 3. **Renaming.** Every seeded role and tier renames the way a chapter's do. `system_key` makes a rename a pure relabel, so Council admin can be renamed too. Different IFCs' titles fit one structure because only `system_key` carries meaning, never a name.
@@ -919,7 +928,7 @@ Plainly, for Paul.
 
 **Product:**
 - **PNMs under 18.** A form submitter has no account and accepts no Terms, so nothing today stops a 17-year-old's details landing in `pnms`. The 18+ Terms (#2261) cover accounts only. Paul kept 18+ for now, so the form must ask the submitter to confirm they're 18 or older and refuse otherwise; storing no `pnms` row for a refused submission.
-- **Council officers see PNM phone numbers.** Even with the in-season counts, `council:recruitment_manage` shows every PNM's phone to an officer who is usually a chapter brother. Paul accepted that with every view logged ([§ 8](#8-open-questions-for-paul)).
+- **Council officers see PNM phone numbers.** `council:recruitment_manage` shows every PNM's phone to an officer who is usually a chapter brother. Paul accepted that with every view logged ([§ 8](#8-open-questions-for-paul)).
 - **A council officer who is also a chapter member** holds two memberships. ADR-27's per-tab URL context and keyed remount must keep the client caches apart.
 - **The email-domain gate excludes real students:** personal addresses, transfers, schools with several domains. Staff verification (`verified_via = 'staff'`) is the escape hatch, and it's manual.
 
@@ -961,7 +970,7 @@ Nothing any chapter can do changes. No `chapters`, `members` or `roles` value is
 2. **Q2 ⚑ The FERPA notice, Privacy Policy and release text.** Paul approves the wording before any form goes live. Even a verdict makes `legal.md`'s "does not access student education records" untrue.
 3. **Q4 ⚑ Who creates a school?** Who verifies a council was settled 2026-12-22: Frapp staff, by hand ([§ 5.3](#who-checks-a-council)).
 4. **Q6 ⚑ Self-reported GPA:** allow it as a fallback, or refuse it? It's also lawyer question 6.
-5. **Q7 Bids pushed up.** The recruitment doc sends bid events to the council (`pnm_recruitment_events`), shown as counts while the season is open. Decision 11 allows a push, never a read.
+5. **Q7 Bids pushed up.** The recruitment doc sends bid events to the council (`pnm_recruitment_events`), shown as counts per chapter. Decision 11 allows a push, never a read.
 6. **Q8 School office staff and approving council officers** ([§ 5.2](#52-school-level-roles)). The compliance draft's DPA clause has the school approve council officers, which a council role can't do.
    - **Proposed:** assignments of explicit-grant keys wait for a staff-verified FSL contact's confirmation, and Frapp staff confirm until one exists.
    - **The alternative:** the school gets a tenant of its own.

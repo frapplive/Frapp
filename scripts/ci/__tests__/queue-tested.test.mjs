@@ -15,7 +15,7 @@ import {
   runSucceeded,
 } from "../queue-tested.mjs";
 import { deployEvidenceByName } from "../lib/check-runs.mjs";
-import { CI_CHECKS } from "../lib/required-checks.mjs";
+import { CI_CHECKS, MOVED_CHECKS } from "../lib/required-checks.mjs";
 import { classifyRequiredChecks } from "../validate-deploy-sha.mjs";
 
 // #5084: a push to main whose commit the merge queue already passed skips the
@@ -95,7 +95,7 @@ describe("which queue runs count", () => {
     assert.equal(requiredJobsPassed([...greenJobs(rest), { name: first, status: "completed", conclusion: "failure" }]), false);
     assert.equal(requiredJobsPassed([...greenJobs(rest), { name: first, status: "completed", conclusion: "cancelled" }]), false);
     // An advisory job still running or red doesn't hold it back.
-    assert.equal(requiredJobsPassed([...greenJobs(), { name: "migration-lock-safety", status: "in_progress", conclusion: null }]), true);
+    assert.equal(requiredJobsPassed([...greenJobs(), { name: "console-machine", status: "in_progress", conclusion: null }]), true);
   });
 });
 
@@ -115,7 +115,7 @@ describe("checkQueueTested", () => {
   it("counts a queue run still finishing whose required jobs all passed (the queue merges then)", async () => {
     const api = fakeApi({
       runs: [queueRun({ status: "in_progress", conclusion: null })],
-      jobsByRun: { 43730828577: [...greenJobs(), { name: "migration-lock-safety", status: "in_progress", conclusion: null }] },
+      jobsByRun: { 43730828577: [...greenJobs(), { name: "console-machine", status: "in_progress", conclusion: null }] },
     });
     const verdict = await ask(api.fetchImpl);
     assert.equal(verdict.tested, true);
@@ -208,16 +208,31 @@ describe("the script's wiring to the workflow", () => {
 describe("ci.yml reads queue_tested", () => {
   const jobs = workflowJobs(CI);
   const byId = new Map(jobs.map((job) => [job.jobId, job]));
-  // `changes` answers the question, and `packages-build` keeps seeding main's
-  // node_modules and turbo caches, which PR runs restore and the queue's runs
-  // can't write for them (a cache saved on a queue ref is scoped to that ref).
-  const ALWAYS_RUN = ["changes", "packages-build"];
+  // `changes` answers the question, and keeps seeding main's node_modules and
+  // turbo caches, which PR runs restore and the queue's runs can't write for
+  // them (a cache saved on a queue ref is scoped to that ref).
+  const ALWAYS_RUN = ["changes"];
 
-  it("changes and packages-build never read it, and never skip", () => {
+  it("changes never reads it, and never skips", () => {
     for (const id of ALWAYS_RUN) {
       const job = byId.get(id);
       assert.ok(job, `${id} exists`);
       assert.equal(job.if, null, `${id} must not carry a job-level if:`);
+    }
+  });
+
+  it("changes saves the installed modules and the built packages, on a queue-tested push too", () => {
+    const steps = workflowSteps(CI).filter((step) => step.jobId === "changes");
+    for (const [action, input] of [["node-setup", "save-modules"], ["turbo-packages-build", "save"]]) {
+      const saving = steps.filter((s) => s.body.includes(`/actions/${action}`) && new RegExp(`^\\s*${input}: "true"$`, "m").test(s.body));
+      assert.equal(saving.length, 1, `one step runs ${action} with ${input}`);
+      assert.equal(saving[0].if, null, `${saving[0].name} runs on every event`);
+      // A failed `changes` skips every job that needs it, and a skip reads as a
+      // pass: a package that doesn't compile would hide the secret scan, the
+      // migration check and every lint error (#8810). `lint-and-typecheck`
+      // builds for itself and is red instead (moved-checks.test.mjs).
+      assert.match(saving[0].body, /^\s*continue-on-error: true$/m, `${saving[0].name} can't fail changes`);
+      assert.match(saving[0].body, /^\s*timeout-minutes: \d+$/m, `nor run out its timeout`);
     }
   });
 
@@ -251,7 +266,8 @@ describe("ci.yml reads queue_tested", () => {
     }
   });
 
-  for (const job of jobs.filter((j) => !ALWAYS_RUN.includes(j.jobId) && j.jobId !== SEEDER)) {
+  // moved-checks.test.mjs holds the names that never run.
+  for (const job of jobs.filter((j) => !ALWAYS_RUN.includes(j.jobId) && j.jobId !== SEEDER && !(j.jobId in MOVED_CHECKS))) {
     it(`${job.jobId} needs changes and skips on a queue-tested push`, () => {
       // `skip_suite` is `queue_tested` or a docs-only change (#5141,
       // docs-only-skip.test.mjs), so either gate skips here.

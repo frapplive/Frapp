@@ -540,7 +540,7 @@ describe("Members and invites", () => {
       render(<MembersPage context={context()} view="classes" item="c2" />);
       expect(
         screen.getByRole("link", {
-          name: "Order and classes are in the Directory",
+          name: "Pledge class and order are in the Directory",
         }),
       ).toHaveAttribute("href", "/members?sort=order:asc");
       expect(screen.queryByRole("button", { name: /^Reorder/ })).toBeNull();
@@ -553,7 +553,7 @@ describe("Members and invites", () => {
       render(<MembersPage context={context()} view="classes" />);
       expect(
         screen.queryByRole("link", {
-          name: "Order and classes are in the Directory",
+          name: "Pledge class and order are in the Directory",
         }),
       ).toBeNull();
       await userEvent.type(

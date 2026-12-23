@@ -13,8 +13,8 @@
 // stretched queue entries to 15 to 24 minutes.
 //
 // `ci.yml`'s `changes` job runs this on a push (only), and writes `tested` to
-// `$GITHUB_OUTPUT`. The other CI jobs (all but `packages-build`, which seeds
-// main's caches) skip when it is `true`, and `main-caches` seeds the tool
+// `$GITHUB_OUTPUT`. The other CI jobs skip when it is `true` (`changes`
+// itself still seeds main's module and package caches), and `main-caches` seeds the tool
 // caches they used to write. Skipped jobs report `skipped`, so the run still
 // concludes `success` and Deploy staging still fires on it, and
 // `validate-deploy-sha.mjs` judges a production deploy on the queue run's

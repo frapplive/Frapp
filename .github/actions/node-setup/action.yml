@@ -43,7 +43,7 @@ inputs:
   save-modules:
     description: >
       "true" saves `node_modules` after an `install: ci` that missed the
-      cache. Only ci.yml's `packages-build` sets it: every other CI job waits
+      cache. Only ci.yml's `changes` sets it: every other CI job waits
       for that one, so they all restore what it saved, and one job pays the
       upload instead of twenty.
     required: false

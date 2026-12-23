@@ -18,7 +18,8 @@ import { reportAuthFailure } from "./sentry/auth-failures";
  * the app, the phone killing it) leaves the old value or the new one. The old
  * one is enough: Auth takes a refresh token again when it is the one just
  * before the newest. It is not enough two behind, when Auth ends the session,
- * which is why a save the keychain refused is tried again at the next opening.
+ * which is why a save the keychain refused is tried again at the next opening,
+ * and why the sign-in can be saved on a locked iPhone (`secure-store.ts`).
  *
  * **Older versions still read it.** What is under the key itself is laid out
  * as every build before this one wrote it, and a phone can run older
@@ -77,13 +78,23 @@ async function deletePieces(key: string, first: number): Promise<void> {
   }
 }
 
-/** Not whole until the count lands, last. */
-async function writeCopy(key: string, value: string): Promise<void> {
+/**
+ * Not whole until the count lands, last. `afresh` deletes each entry before it
+ * is written, for a move ({@link Entry.moving}). The count is written over
+ * first either way: a phone that refuses that has lost nothing.
+ */
+async function writeCopy(
+  key: string,
+  value: string,
+  afresh = false,
+): Promise<void> {
   const pieces = toPieces(value);
   await Keychain.setItemAsync(key, "0");
+  if (afresh) await deletePieces(key, 0);
   for (const [index, piece] of pieces.entries()) {
     await Keychain.setItemAsync(`${key}.${index}`, piece);
   }
+  if (afresh) await Keychain.deleteItemAsync(key);
   await Keychain.setItemAsync(key, String(pieces.length));
   await deletePieces(key, pieces.length);
 }
@@ -95,35 +106,50 @@ async function deleteCopy(key: string): Promise<void> {
 
 const nextKey = (key: string) => `${key}.next`;
 
+/** There once this build has moved the key's entries ({@link Entry.moving}). */
+const movedKey = (key: string) => `${key}.moved`;
+
 /**
- * Whether a save was cut short while it was replacing the value: a count of 0.
- * Only then does the copy under `<key>.next` count. Beside a whole value, or
- * where an older version has since signed out, it is only a leftover.
+ * Whether a save was cut short while it was replacing the value: a count of 0,
+ * or pieces with no count, between the two last steps of a move. Only then does
+ * the copy under `<key>.next` count. Beside a whole value, or where an older
+ * version has since signed out and left no pieces, it is only a leftover.
  */
 async function isHalfReplaced(key: string): Promise<boolean> {
-  return (await Keychain.getItemAsync(key)) === "0";
+  const count = await Keychain.getItemAsync(key);
+  if (count !== null) return count === "0";
+  return (await Keychain.getItemAsync(`${key}.0`)) !== null;
 }
 
 /** Puts the copy under `<key>.next` in place. False when it isn't whole. */
-async function putNextInPlace(key: string): Promise<boolean> {
+async function putNextInPlace(key: string, afresh: boolean): Promise<boolean> {
   const next = await readCopy(nextKey(key));
   if (next === null) return false;
-  await writeCopy(key, next);
+  await writeCopy(key, next, afresh);
   await deleteCopy(nextKey(key));
   return true;
 }
 
-async function writeKept(key: string, value: string | null): Promise<void> {
+async function writeKept(
+  key: string,
+  value: string | null,
+  afresh: boolean,
+): Promise<void> {
   if (value === null) {
-    await deleteCopy(key);
+    // First, or a sign-out cut short would look like a save cut short.
     await deleteCopy(nextKey(key));
+    await deleteCopy(key);
+    await Keychain.deleteItemAsync(movedKey(key));
     return;
   }
-  // The only whole copy is then the one this save is about to write over. An
-  // entry that can't be read at all is replaced, which is what repairs it.
-  if (await isHalfReplaced(key).catch(() => false)) await putNextInPlace(key);
+  // The only whole copy is then the one this save is about to write over. A
+  // count that can't be read may hide that, so it is taken for it: a locked
+  // phone then refuses the save here, and a damaged count is repaired.
+  if (await isHalfReplaced(key).catch(() => true)) {
+    await putNextInPlace(key, afresh);
+  }
   await writeCopy(nextKey(key), value);
-  if (!(await putNextInPlace(key))) {
+  if (!(await putNextInPlace(key, afresh))) {
     throw new Error("The keychain didn't keep what it was given.");
   }
 }
@@ -136,6 +162,13 @@ type Entry = {
   /** The keychain's saves of this key, one after another. Never rejects. */
   saves: Promise<void>;
   retryingAtNextOpening: boolean;
+  /**
+   * The next save writes every entry afresh. An iPhone keeps an entry's old
+   * protection when it is written over, so what an older build saved would go
+   * on refusing saves while the phone is locked (#8771). Done once, at the
+   * first launch that finds such a sign-in, and again after a refused save.
+   */
+  moving: boolean;
   /** An open app has already waited for this key and got no answer. */
   unreadable: boolean;
 };
@@ -150,6 +183,7 @@ function entryOf(key: string): Entry {
       kept: undefined,
       saves: Promise.resolve(),
       retryingAtNextOpening: false,
+      moving: false,
       unreadable: false,
     };
     entries.set(key, entry);
@@ -191,13 +225,18 @@ async function readFromKeychain(
     try {
       const halfReplaced = await isHalfReplaced(key);
       const kept = await readCopy(halfReplaced ? nextKey(key) : key);
+      const moving =
+        kept !== null &&
+        Keychain.savesWhileLocked(key) &&
+        (await Keychain.getItemAsync(movedKey(key))) === null;
       entry.unreadable = false;
       // A save or a sign-out that began during the read is newer.
       if (entry.value !== undefined) break;
       // Not remembered: nothing there is quick to ask about again.
       if (kept === null) return null;
       entry.value = kept;
-      if (halfReplaced) save(key, entry);
+      entry.moving = moving;
+      if (halfReplaced || moving) save(key, entry);
       else entry.kept = kept;
     } catch (error) {
       const wait = READ_RETRY_WAITS_MS[tries];
@@ -223,12 +262,19 @@ function save(key: string, entry: Entry): void {
     if (value === undefined || value === entry.kept) return;
     entry.kept = undefined;
     try {
-      await writeKept(key, value);
+      await writeKept(key, value, entry.moving);
+      if (entry.moving && value !== null) {
+        await Keychain.setItemAsync(movedKey(key), "1");
+      }
+      entry.moving = false;
       entry.kept = value;
     } catch (error) {
       // A locked phone refuses, which is no fault and lands at the next
       // opening. Refused in an open app, the app still works until it closes.
       if (isOpen()) report("session_save_failed", error);
+      // A locked phone takes entries that have been moved, so one hasn't:
+      // older JavaScript has run here since and added its own.
+      else entry.moving = Keychain.savesWhileLocked(key);
       if (entry.retryingAtNextOpening) return;
       entry.retryingAtNextOpening = true;
       void nextOpening().then(() => {

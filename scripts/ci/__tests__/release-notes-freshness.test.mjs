@@ -18,10 +18,8 @@ import {
   releaseNotesVerdict,
   runCli,
 } from "../release-notes-freshness.mjs";
-import {
-  RELEASE_NOTES,
-  releaseNoteLineCount,
-} from "../../../packages/validation/src/release-notes.ts";
+import { releaseNoteLineCount } from "../../../packages/validation/src/release-note-rules.ts";
+import { RELEASE_NOTES } from "../../../packages/validation/src/release-notes.ts";
 import { workflowSteps } from "./helpers/workflow-yaml.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
