@@ -54,8 +54,8 @@ applies it — and then, depending on `scope`:
 
 | `scope`           | What happens                                                                                                                                                                                                | Use it when                                                                                                                           |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `full` (default)  | Builds both Vercel bundles _before_ applying (a build failure then ships nothing), migrates, deploys the Supabase Edge Functions, deploys the same commit's API (Cloud Run since #5228, Render before), health-checks it, uploads the prebuilt bundles to Vercel, and tags `vX.Y.Z` | Almost always. Migrations and the code that needs them move together                                                                  |
-| `migrations-only` | Migrates, checks that the API it didn't redeploy still serves and answers its clients, and stops. No Edge Functions or API deploy, no Vercel build, **no tag**                                                                                                                                           | Re-running an apply that failed partway; applying a backlog ahead of the code that needs it; applying on a schedule no deploy matches |
+| `full` (default)  | Builds both Vercel bundles _before_ applying (a build failure then ships nothing), migrates, deploys the same commit's API (Cloud Run since #5228, Render before), health-checks it, uploads the prebuilt bundles to Vercel, and tags `vX.Y.Z` | Almost always. Migrations and the code that needs them move together                                                                  |
+| `migrations-only` | Migrates, checks that the API it didn't redeploy still serves and answers its clients, and stops. No API deploy, no Vercel build, **no tag**                                                                                                                                           | Re-running an apply that failed partway; applying a backlog ahead of the code that needs it; applying on a schedule no deploy matches |
 
 There is also a **dry-run-only** mode that validates and rehearses, then stops
 without applying anything, under either scope.
@@ -332,9 +332,8 @@ beside the production `SUPABASE_URL`, and a malformed `MOBILE_MIN_VERSION_*` /
 `MOBILE_MIN_VERSION_*` that would put every install of a platform on the update screen:
 one above the newest build recorded in `apps/mobile/store/shipped-builds.json`, or, before
 any is recorded, `expo.version` in `apps/mobile/app.json` ([#3123](https://github.com/pdcarlson/Frapp/issues/3123)).
-The client check after the deploy asks the live API the same question. The same step requires `SUPABASE_FUNCTIONS_DEPLOY_TOKEN` when the
-run deploys an Edge Function, and on every run what the verify and client checks read:
-`API_HEALTHCHECK_URL` as the API's `/health` URL, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. A `migrations-only`
+The client check after the deploy asks the live API the same question. The same step requires, on every run, what the
+verify and client checks read: `API_HEALTHCHECK_URL` as the API's `/health` URL. A `migrations-only`
 run deploys no API, so it skips the boot check. Before #3112 each of these failed only
 after the apply, with the schema already moved: a blank required secret crash-looped
 the new container until Render marked the deploy `update_failed`.

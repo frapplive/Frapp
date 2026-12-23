@@ -73,6 +73,12 @@ type SaysToast = (message: {
   retry?: () => void;
 }) => unknown;
 
+/**
+ * An app's toasts (its `ui/toast.tsx`), for a hook that says what it did
+ * itself: the plain one, and the two a failure line needs.
+ */
+export type SaysToasts = FailureToasts & { toast: SaysToast };
+
 /** `Tell` and `Notice` said by an app's own toasts (its `ui/toast.tsx`). */
 export function tellWith({
   toast,

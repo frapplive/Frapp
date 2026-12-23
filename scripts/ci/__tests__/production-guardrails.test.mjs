@@ -94,7 +94,7 @@ describe("collectFindings", () => {
     assert.deepEqual(findings, []);
   });
 
-  // staging-conformance.mjs has a `skipped` outcome. This one deliberately does
+  // production-auth-conformance.mjs has a `skipped` outcome. This one deliberately does
   // not: "I could not check whether production auto-deploys" is not a state in
   // which to deploy to production.
   it("treats an unreadable Vercel project as a violation, never a skip", async () => {

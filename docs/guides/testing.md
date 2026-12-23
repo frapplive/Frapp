@@ -68,10 +68,6 @@ An API lint warning about a missing response type is a known backlog ([`quality-
 - `chat-realtime-carrier.spec.ts` fails if the API starts to broadcast chat messages. Clients get messages from database changes. Broadcasting them is a new design decision, not a fix.
 - The "mint and send agree" tests in `chat.service.spec.ts` hold that the check that issues a send token and the check that accepts the message have the same rules. Change both sides together.
 
-## 5b. Edge Function tests (ADR-26)
-
-`npm run check:edge-functions` type-checks and tests the Edge Functions with a pinned Deno, which it downloads. The functions themselves don't run in the cloud sandbox, so a Discord import there fails at the step that copies files.
-
 ## 6. E2E scaffolding
 
 - Boot the app with `configureApp()` from `apps/api/src/bootstrap.ts`. It sets the validation pipe, filters and middleware that `main.ts` uses. An app booted without it accepts bad input that the real one refuses.

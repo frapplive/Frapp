@@ -286,7 +286,7 @@ describe("problemsIn and the marker", () => {
 });
 
 describe("updateAlert", () => {
-  const frozen = [okResult("staging-conformance.yml", { streak: STREAK })];
+  const frozen = [okResult("production-auth-conformance.yml", { streak: STREAK })];
 
   it("files the alert, naming the workflow and the newest cancelled run", async () => {
     const { fetchImpl, calls } = github();
@@ -294,9 +294,9 @@ describe("updateAlert", () => {
     assert.equal(result.action, "created");
     const created = JSON.parse(writes(calls)[0].body);
     assert.equal(created.title, ALERT.title);
-    assert.match(created.body, /`staging-conformance\.yml`: its last 3 scheduled runs were cancelled/);
+    assert.match(created.body, /`production-auth-conformance\.yml`: its last 3 scheduled runs were cancelled/);
     assert.match(created.body, /actions\/runs\/1\)/);
-    assert.match(created.body, /<!-- scheduled-run-sweep: streak:staging-conformance\.yml -->/);
+    assert.match(created.body, /<!-- scheduled-run-sweep: streak:production-auth-conformance\.yml -->/);
   });
 
   it("says when an accepted force-cancel evidently didn't take", async () => {
@@ -327,7 +327,7 @@ describe("updateAlert", () => {
     const result = await updateAlert({ token: "t", repo: REPO, fetchImpl, results: frozen });
     assert.equal(result.action, "commented");
     const patch = writes(calls).find((call) => call.method === "PATCH");
-    assert.match(JSON.parse(patch.body).body, /streak:staging-conformance\.yml/);
+    assert.match(JSON.parse(patch.body).body, /streak:production-auth-conformance\.yml/);
   });
 
   it("closes the alert when nothing is frozen", async () => {

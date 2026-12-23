@@ -29,8 +29,7 @@ export const CI_CHECKS = [
   // `frapp-console` (when `changes.console` matches), plus `@repo/validation`, `@repo/color`,
   // `@repo/formatting`, `@repo/org-archetypes`, `@repo/observability`,
   // `@repo/chapter-theme`, `@repo/theme` and `@repo/api-sdk` unit tests;
-  // plus `npm run check:brand-assets` and `npm run check:edge-functions`
-  // (Deno fmt, lint, check and test over `supabase/functions/`).
+  // plus `npm run check:brand-assets`.
   "lint-and-typecheck",
   // `docker build -f apps/api/Dockerfile .` — the API image compile path.
   // Skipped on a PR whose every file is outside what it reads (`changes.api`, #7326).

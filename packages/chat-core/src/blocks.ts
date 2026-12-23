@@ -32,8 +32,8 @@
  * provenance, and the design this replaced failed on that proxy (#2315).
  *
  * **No React.** This package stays framework-free, so the two session stores
- * below (`blockClearance`, `maskedRefresh`) are plain subscribable objects;
- * each client reads them through its own `useSyncExternalStore`.
+ * below (`blockClearance`, `maskedRefresh`) are plain subscribable objects.
+ * Both apps read `blockClearance` through `@repo/hooks/use-thread-block-list`.
  */
 
 import type { QueryClient } from "@tanstack/react-query";

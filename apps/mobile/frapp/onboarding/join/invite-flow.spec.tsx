@@ -34,6 +34,7 @@ const state = vi.hoisted(() => ({
   record: vi.fn(),
   activeChapter: null as string | null,
   ownHouse: undefined as unknown,
+  callbackError: null as string | null,
 }));
 
 vi.mock("react-native", async () => {
@@ -65,6 +66,7 @@ vi.mock("../../ui/toast", async (importOriginal) => ({
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({
     status: state.status,
+    callbackError: state.callbackError,
     signOut: vi.fn(async () => undefined),
     signInWithOAuthProvider: state.oauth,
     sendEmailCode: vi.fn(async () => undefined),
@@ -171,6 +173,7 @@ describe("the phone's join from an invite", () => {
     state.chapters = read(undefined);
     state.activeChapter = null;
     state.ownHouse = undefined;
+    state.callbackError = null;
     vi.mocked(ExpoLinking.useURL).mockReturnValue(null);
   });
   afterEach(() => {
@@ -239,6 +242,47 @@ describe("the phone's join from an invite", () => {
     await press.press(JOIN_WORDS.apple);
     expect(state.oauth).toHaveBeenCalledWith("apple");
     expect(peekRememberedInviteThen()).toBe("join");
+  });
+
+  it("offers the ways in again after a sign-in the app was closed on (#8794)", async () => {
+    rememberInviteToken("tok-north", "join");
+    draw();
+    await press.press(JOIN_WORDS.google);
+    expect(state.oauth).toHaveBeenCalledWith("google");
+  });
+
+  it("says why a sign-in that came back to the invite was refused", () => {
+    rememberInviteToken("tok-north", "join");
+    state.callbackError = "Google didn't sign you in.";
+    draw();
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Google didn't sign you in.",
+        tone: "error",
+      }),
+    );
+  });
+
+  it("joins with a sign-in that follows an invite that couldn't be read", async () => {
+    rememberInviteToken("tok-north", "join");
+    state.details = read(undefined, new TypeError("Failed to fetch"));
+    draw();
+    const redraw = () =>
+      act(async () =>
+        tree!.update(
+          <FrappUi>
+            <InviteFlow token="tok-north" />
+          </FrappUi>,
+        ),
+      );
+    state.details = read(card());
+    await redraw();
+    await press.press(JOIN_WORDS.google);
+    state.status = "authenticated";
+    state.me = read({ id: "u-jordan", display_name: "Jordan Reyes" });
+    state.chapters = read([]);
+    await redraw();
+    expect(state.redeem).toHaveBeenCalledTimes(1);
   });
 
   it("signed in: Join lights your room, then goes on to Your room after the beat", async () => {
