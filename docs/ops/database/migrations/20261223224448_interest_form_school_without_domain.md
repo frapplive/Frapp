@@ -1,4 +1,4 @@
-# 20261223204546_interest_form_school_without_domain.sql
+# 20261223224448_interest_form_school_without_domain.sql
 
 <!-- One page per migration: its promotion entry and its rollback recipe.
      check:migration-safety reads the two headings below. Shared procedure
