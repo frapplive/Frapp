@@ -56,6 +56,7 @@ import {
   ChatMessageCursorNotFoundError,
   ChatMessageDuplicateError,
 } from '#domain/repositories/chat.repository.interface';
+import { runWithEarlyReads } from '../../infrastructure/supabase/request-reads';
 import type {
   IChatChannelRepository,
   IChatMessageRepository,
@@ -1341,13 +1342,15 @@ export class ChatService {
     }
 
     const threadRootId = input.thread_root_id ?? null;
-    const channel = await this.assertChannelAccess(
-      input.channel_id,
-      input.chapter_id,
-      input.sender_id,
-      // A thread reply authorizes as `thread`, which a read-only channel
-      // allows: any reader may thread under an announcement (#3785).
-      threadRootId ? 'thread' : 'post',
+    const channel = await runWithEarlyReads(() =>
+      this.assertChannelAccess(
+        input.channel_id,
+        input.chapter_id,
+        input.sender_id,
+        // A thread reply authorizes as `thread`, which a read-only channel
+        // allows: any reader may thread under an announcement (#3785).
+        threadRootId ? 'thread' : 'post',
+      ),
     );
 
     const { threadRoot, replyTo } = await this.assertSendTargets(channel, {
@@ -2740,7 +2743,9 @@ export class ChatService {
     userId: string,
     options: { previous?: boolean } = {},
   ): Promise<ChannelReadReceipt & { previous?: ChannelUnreadCount | null }> {
-    await this.assertChannelAccess(channelId, chapterId, userId);
+    await runWithEarlyReads(() =>
+      this.assertChannelAccess(channelId, chapterId, userId),
+    );
     const read = await this.readReceiptRepo.markRead({
       channelId,
       chapterId,

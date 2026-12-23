@@ -127,7 +127,7 @@ describe("web-walk.sh", () => {
   it("runs the layout floors with the app walk", () => {
     assert.match(
       text,
-      /^if \[ "\$walk" = app-walk \]; then specs\+=\(responsive-floor document-fit nav-fit\); fi$/m,
+      /^if \[ "\$walk" = app-walk \]; then specs\+=\(responsive-floor document-fit nav-fit composer-width\); fi$/m,
     );
     assert.match(text, /npx playwright test "\$\{specs\[@\]\}"/);
   });

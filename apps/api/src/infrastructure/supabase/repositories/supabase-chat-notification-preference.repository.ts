@@ -12,6 +12,8 @@ import type {
   IChatNotificationPreferenceRepository,
   PushLevelPreferenceRow,
 } from '#domain/repositories/chat-notification-preference.repository.interface';
+import { readOnceShared } from '../request-reads';
+import { sharedReadKeys } from '../shared-read-keys';
 
 /**
  * Rows per round trip when reading preferences for a batch of users.
@@ -261,11 +263,13 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
    * indistinguishable from the user having muted nothing, and the UI would
    * silently lie about their settings.
    */
-  async findPreferencesForUser(
+  findPreferencesForUser(
     userId: string,
     chapterId: string,
   ): Promise<ChatNotificationPreferenceRow[]> {
-    return this.findPreferencesForUserByScope(userId, chapterId);
+    return readOnceShared(sharedReadKeys.chatLevels(chapterId, userId), () =>
+      this.findPreferencesForUserByScope(userId, chapterId),
+    );
   }
 
   async findChapterPreferencesForUser(

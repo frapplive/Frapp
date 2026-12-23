@@ -87,12 +87,14 @@ export class SupabaseChapterRepository implements IChapterRepository {
       const chapter = await this.findById(ids[0]);
       return chapter ? [chapter] : [];
     }
-    const { data, error } = await this.supabase
-      .from('chapters')
-      .select('*')
-      .in('id', ids);
-    if (error) throw new SupabaseQueryError(error);
-    return data ?? [];
+    return readOnceShared(sharedReadKeys.chapters(ids), async () => {
+      const { data, error } = await this.supabase
+        .from('chapters')
+        .select('*')
+        .in('id', ids);
+      if (error) throw new SupabaseQueryError(error);
+      return data ?? [];
+    });
   }
 
   async findStartedAtByUserSince(

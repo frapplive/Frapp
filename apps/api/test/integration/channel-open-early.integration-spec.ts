@@ -44,13 +44,11 @@ import {
   closeApp,
   createServiceRoleClient,
   describeIntegration,
+  type Person,
+  seedRows,
+  signUp,
+  withoutTokens,
 } from './stack';
-
-interface Person {
-  id: string;
-  authId: string;
-  token: string;
-}
 
 describeIntegration('Opening a channel from its early read', () => {
   let app: INestApplication;
@@ -76,38 +74,11 @@ describeIntegration('Opening a channel from its early read', () => {
   const channelLine = randomUUID();
   const chapterLine = randomUUID();
 
-  const seed = async (table: string, rows: object[]) => {
-    const { error } = await supabase
-      .from(table as never)
-      .insert(rows as never, { defaultToNull: false });
-    if (error) throw new Error(`seed ${table}: ${error.message}`);
-  };
+  const seed = (table: string, rows: object[]) =>
+    seedRows(supabase, table, rows);
 
   const at = (seconds: number) =>
     new Date(Date.UTC(2026, 0, 1) + seconds * 1000).toISOString();
-
-  const signUp = async (name: string): Promise<Person> => {
-    const id = randomUUID();
-    const email = `open-${id}@example.test`;
-    const password = randomUUID();
-    const created = await supabase.auth.admin.createUser({
-      email,
-      password,
-      email_confirm: true,
-    });
-    if (created.error) throw created.error;
-    const authId = created.data.user.id;
-    await seed('users', [
-      { id, supabase_auth_id: authId, email, display_name: name },
-    ]);
-    // A client of its own: signing in on `supabase` would drop its service role.
-    const session = await createServiceRoleClient().auth.signInWithPassword({
-      email,
-      password,
-    });
-    if (session.error) throw session.error;
-    return { id, authId, token: session.data.session.access_token };
-  };
 
   const seedMessages = async () => {
     const message = (n: number, extra: object = {}) => ({
@@ -208,7 +179,9 @@ describeIntegration('Opening a channel from its early read', () => {
   beforeAll(async () => {
     supabase = createServiceRoleClient();
     [viewer, officer, outsider, blocked] = await Promise.all(
-      ['Viewer', 'Officer', 'Outsider', 'Blocked'].map(signUp),
+      ['Viewer', 'Officer', 'Outsider', 'Blocked'].map((name) =>
+        signUp(supabase, name),
+      ),
     );
     await seed(
       'chapters',
@@ -361,6 +334,7 @@ describeIntegration('Opening a channel from its early read', () => {
       authUserId: person.authId,
       chapterId,
       params: { id: channelId },
+      query: {},
     });
 
   it('brings exactly the rows each repository reads', async () => {
@@ -484,12 +458,6 @@ describeIntegration('Opening a channel from its early read', () => {
       [sharedReadKeys.channel(chapterId, elsewhere), null],
     ]);
   });
-
-  /** A signed URL's token carries its issue time, so two never match. */
-  const withoutTokens = (body: unknown): unknown =>
-    JSON.parse(
-      JSON.stringify(body).replace(/\?token=[^"&]+/g, '?token='),
-    ) as unknown;
 
   it.each([
     ['a member', () => viewer, open, 200],

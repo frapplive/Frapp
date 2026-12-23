@@ -25,7 +25,7 @@ esac
 # chapter since the flip (#6460): every page past sign-in is the new Frapp,
 # whose gate draws nothing without one (`tests/visual/signed-in.ts`).
 specs=("$walk")
-if [ "$walk" = app-walk ]; then specs+=(responsive-floor document-fit nav-fit); fi
+if [ "$walk" = app-walk ]; then specs+=(responsive-floor document-fit nav-fit composer-width); fi
 
 # The API answers 100 reads a minute on each route (apps/api/src/app.module.ts),
 # and the app walk before this one uses that up: refused reads are asked again,

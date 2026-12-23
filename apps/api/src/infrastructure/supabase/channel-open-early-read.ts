@@ -1,4 +1,5 @@
 import { isUUID } from 'class-validator';
+import { chapterPeopleReads } from './chapter-people-reads';
 import type { Database } from './database.types';
 import type { EarlyRead } from './early-reads';
 import type { MessageRows } from './request-reads';
@@ -6,7 +7,6 @@ import { sharedReadKeys } from './shared-read-keys';
 import { SupabaseQueryError } from './supabase-query-error';
 
 type Functions = Database['public']['Functions'];
-type ChapterPeopleRows = Functions['read_chapter_people']['Returns'];
 type ChannelOpenRows = NonNullable<Functions['read_channel_open']['Returns']>;
 
 /**
@@ -76,23 +76,4 @@ function channelOpenReads(
     onPage(rows.link_images),
   );
   return reads;
-}
-
-/** What `read_chapter_people` answers, by the key each part is read under. */
-function chapterPeopleReads(
-  rows: ChapterPeopleRows,
-  chapterId: string,
-): [string, unknown][] {
-  return [
-    [sharedReadKeys.chapter(chapterId), rows.chapter],
-    [sharedReadKeys.roster(chapterId), rows.members],
-    [
-      sharedReadKeys.displayIdentities(rows.members.map((m) => m.user_id)),
-      rows.identities,
-    ],
-    [sharedReadKeys.chapterRoles(chapterId), rows.roles],
-    [sharedReadKeys.chapterTiers(chapterId), rows.tiers],
-    [sharedReadKeys.chapterGroups(chapterId), rows.groups],
-    [sharedReadKeys.groupMemberships(chapterId), rows.memberships],
-  ];
 }

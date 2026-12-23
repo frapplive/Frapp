@@ -27,7 +27,8 @@ import { buildPollMessage } from "./polls";
  *
  * Since #7627 the two shells differ where Paul asked them to: the phone's
  * box stacks into two rows while the member writes and offers the camera
- * and the mic, and web's stays one row with neither. So the box and its
+ * and the mic, and web's has neither and stays one row unless it is too
+ * narrow for one (#8151; its own spec draws that). So the box and its
  * shape are written out per surface, and `inputFor` adds what a surface
  * offers to a state's input. A state only one surface can reach (the phone
  * listening) names it in `only`.
@@ -46,7 +47,10 @@ export const COMPOSER_SIZED_PARTS = {
   box: "height",
 } as const;
 
-/** What each surface's shell hands the model, whatever the state. */
+/**
+ * What each surface's shell hands the model, whatever the state. Web's is a
+ * box with room for one row.
+ */
 export const COMPOSER_SURFACES: Record<
   ComposerSurface,
   Pick<ComposerInput, "stacks" | "offers">
@@ -71,7 +75,7 @@ export type ComposerState = {
     card?: true;
     /** The box's parts start to end on each surface (stacked: the field first). */
     box: Record<ComposerSurface, readonly ComposerBoxPart[]>;
-    /** The phone's shape; web's is always one row. */
+    /** The phone's shape; web's, with room, is one row. */
     shape: ComposerShape;
     send: "ready" | "off";
     press: SendPress;

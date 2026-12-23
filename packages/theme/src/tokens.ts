@@ -1009,6 +1009,14 @@ export const composerAnatomy = {
   /** Between the words row and the tool row under it, while the box is two rows (#7627). */
   rowGap: space[1],
   /**
+   * Web's box puts its tools under the words, as the phone's does, while it
+   * is narrower than this (#8151): in one row the plus, emoji, Send later and
+   * Send leave the words about 200 less than the box. A box this narrow is a
+   * phone-width window's, a thread's pane, or a conversation squeezed beside
+   * one.
+   */
+  stackBelow: 480,
+  /**
    * The phone's, while it listens: the square on Stop, and the space that
    * keeps Stop apart from Send (Paul, 2026-12-14: "they look like they touch").
    */

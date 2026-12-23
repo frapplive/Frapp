@@ -40,6 +40,7 @@ import { scrollWithin } from "../ui/scroll-within";
 import { Composer } from "./composer";
 import { ThreadPane, type ThreadTools } from "./thread-pane";
 import type { ComposerMentions } from "./mention-list";
+import { messageMenuButton } from "@/tests/message-rows";
 import { resetStagedFilesForTests, useStagedFiles } from "./staged-files";
 import { emojiSources, notoPath } from "@/tests/emoji";
 
@@ -542,9 +543,7 @@ describe("the thread pane", () => {
     const own = screen
       .getAllByRole("listitem")
       .find((item) => item.dataset.messageId === "r2")!;
-    await userEvent.click(
-      within(own).getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
-    );
+    await userEvent.click(messageMenuButton(own));
     await userEvent.click(
       screen.getByRole("menuitem", { name: MESSAGE_MENU_WORDS.edit }),
     );
@@ -565,9 +564,7 @@ describe("the thread pane", () => {
     const other = screen
       .getAllByRole("listitem")
       .find((item) => item.dataset.messageId === "r1")!;
-    await userEvent.click(
-      within(other).getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
-    );
+    await userEvent.click(messageMenuButton(other));
     expect(
       screen.queryByRole("menuitem", { name: MESSAGE_MENU_WORDS.reply }),
     ).toBeNull();
@@ -694,9 +691,7 @@ describe("the thread pane", () => {
     const reply = screen
       .getAllByRole("listitem")
       .find((item) => item.dataset.messageId === "r1")!;
-    await userEvent.click(
-      within(reply).getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
-    );
+    await userEvent.click(messageMenuButton(reply));
     await userEvent.click(
       screen.getByRole("menuitem", { name: CONTROL_WORDS.more }),
     );
@@ -715,9 +710,7 @@ describe("the thread pane", () => {
     const own = screen
       .getAllByRole("listitem")
       .find((item) => item.dataset.messageId === "r2")!;
-    await userEvent.click(
-      within(own).getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
-    );
+    await userEvent.click(messageMenuButton(own));
     await userEvent.click(
       screen.getByRole("menuitem", { name: CONTROL_WORDS.more }),
     );
@@ -752,9 +745,7 @@ describe("the thread pane", () => {
     const own = screen
       .getAllByRole("listitem")
       .find((item) => item.dataset.messageId === "r1")!;
-    await userEvent.click(
-      within(own).getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
-    );
+    await userEvent.click(messageMenuButton(own));
     await userEvent.click(
       screen.getByRole("menuitem", { name: CONTROL_WORDS.more }),
     );
@@ -780,9 +771,7 @@ describe("the thread pane", () => {
     const first = screen
       .getAllByRole("listitem")
       .find((item) => item.dataset.messageId === "root")!;
-    await userEvent.click(
-      within(first).getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
-    );
+    await userEvent.click(messageMenuButton(first));
     await userEvent.click(
       screen.getByRole("menuitem", { name: MESSAGE_MENU_WORDS.edit }),
     );
@@ -971,9 +960,7 @@ describe("the thread pane", () => {
     const own = screen
       .getAllByRole("listitem")
       .find((item) => item.dataset.messageId === "r2")!;
-    await userEvent.click(
-      within(own).getByRole("button", { name: MESSAGE_MENU_WORDS.menuLabel }),
-    );
+    await userEvent.click(messageMenuButton(own));
     await userEvent.click(
       screen.getByRole("menuitem", { name: MESSAGE_MENU_WORDS.edit }),
     );
@@ -1307,11 +1294,7 @@ describe("files and photos in a thread's reply", () => {
     const editRow = screen
       .getByText("yes")
       .closest<HTMLElement>("[data-message-id]")!;
-    await user.click(
-      within(editRow).getByRole("button", {
-        name: MESSAGE_MENU_WORDS.menuLabel,
-      }),
-    );
+    await user.click(messageMenuButton(editRow));
     await user.click(
       screen.getByRole("menuitem", { name: MESSAGE_MENU_WORDS.edit }),
     );
@@ -1605,11 +1588,15 @@ describe("a link to a reply (#7194)", () => {
     thread.current = { ...thread.current, hasOlder: true, loadOlder };
     pane({ seek: "r0", onSought });
     // The line is drawn and the link let go in separate commits, so wait
-    // for both (the second came late on a loaded CI runner).
-    await waitFor(() => {
-      expect(jumpLine()).toHaveTextContent(UNREACHABLE_COPY.far);
-      expect(onSought).toHaveBeenCalledWith("r0");
-    });
+    // for both. Every page up to the bound is a commit of its own before
+    // them, which a busy machine can't do in the default second (#8745).
+    await waitFor(
+      () => {
+        expect(jumpLine()).toHaveTextContent(UNREACHABLE_COPY.far);
+        expect(onSought).toHaveBeenCalledWith("r0");
+      },
+      { timeout: 4000 },
+    );
     expect(loadOlder).toHaveBeenCalledTimes(JUMP_MAX_OLDER_PAGES);
   });
 
@@ -1623,4 +1610,40 @@ describe("a link to a reply (#7194)", () => {
     pane({ seek: "r1", onSought });
     await waitFor(() => expect(onSought).toHaveBeenCalledWith("r1"));
   });
+});
+
+/**
+ * The box puts its tools under the words at the first letter in a pane this
+ * narrow (#8151), which takes that height from the list above it.
+ */
+it("keeps the newest reply in sight as the box grows, for a member at the end", () => {
+  const told = new Map<Element, () => void>();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(private readonly tell: () => void) {}
+      observe(node: Element) {
+        told.set(node, this.tell);
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  try {
+    pane();
+    const list = screen.getByRole("list", { name: SIDE_PANE_WORDS.thread });
+    Object.defineProperty(list, "scrollHeight", { value: 900 });
+    Object.defineProperty(list, "clientHeight", { value: 400 });
+    list.scrollTop = 500;
+    fireEvent.scroll(list);
+    told.get(list)!();
+    expect(list.scrollTop).toBe(900);
+    // Reading further up, they are left where they are.
+    list.scrollTop = 100;
+    fireEvent.scroll(list);
+    told.get(list)!();
+    expect(list.scrollTop).toBe(100);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

@@ -10,6 +10,8 @@ export interface EarlyReadRequest {
   chapterId: string;
   /** The route's own parameters, not yet validated. */
   params: Readonly<Record<string, unknown>>;
+  /** Its query string, not yet validated either. */
+  query: Readonly<Record<string, unknown>>;
 }
 
 /**

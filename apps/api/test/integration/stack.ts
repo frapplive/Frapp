@@ -7,6 +7,7 @@
 // answers the question once; the specs read the answer through
 // `describeIntegration`.
 
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
@@ -194,4 +195,56 @@ export function describeIntegration(name: string, fn: () => void): void {
   } else {
     describe.skip(name, fn);
   }
+}
+
+/** Inserts seed rows, leaving a column no row names to its default. */
+export async function seedRows(
+  supabase: FrappSupabaseClient,
+  table: string,
+  rows: object[],
+): Promise<void> {
+  const { error } = await supabase
+    .from(table as never)
+    .insert(rows as never, { defaultToNull: false });
+  if (error) throw new Error(`seed ${table}: ${error.message}`);
+}
+
+/** An account with a `users` row and a live session. */
+export interface Person {
+  id: string;
+  authId: string;
+  token: string;
+}
+
+export async function signUp(
+  supabase: FrappSupabaseClient,
+  name: string,
+): Promise<Person> {
+  const id = randomUUID();
+  const email = `person-${id}@example.test`;
+  const password = randomUUID();
+  const created = await supabase.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+  });
+  if (created.error) throw created.error;
+  const authId = created.data.user.id;
+  await seedRows(supabase, 'users', [
+    { id, supabase_auth_id: authId, email, display_name: name },
+  ]);
+  // A client of its own: signing in on `supabase` would drop its service role.
+  const session = await createServiceRoleClient().auth.signInWithPassword({
+    email,
+    password,
+  });
+  if (session.error) throw session.error;
+  return { id, authId, token: session.data.session.access_token };
+}
+
+/** A signed URL's token carries its issue time, so two never match. */
+export function withoutTokens(body: unknown): unknown {
+  return JSON.parse(
+    JSON.stringify(body).replace(/\?token=[^"&]+/g, '?token='),
+  ) as unknown;
 }

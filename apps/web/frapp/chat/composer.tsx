@@ -84,6 +84,7 @@ import { COMPOSER_SURFACES } from "@repo/chat-core/composer-states";
 import { filesFromClipboard } from "@/lib/chat/clipboard-files";
 import { cn } from "../ui/cn";
 import { COMPOSER_BOX_CLASS, COMPOSER_PLACE_CLASS } from "./composer-look";
+import { useElementWidth } from "../ui/element-width";
 import { growField } from "../ui/grow-field";
 import { dismissToast, errorToast } from "../ui/toast";
 import {
@@ -416,7 +417,8 @@ export function Composer({
   card?: ComposerCardControls | null;
 }) {
   const field = useRef<HTMLTextAreaElement | null>(null);
-  const root = useRef<HTMLDivElement | null>(null);
+  // Its width inside the page's gutters is the box's own.
+  const { ref: root, width: boxWidth } = useElementWidth<HTMLDivElement>();
   const filePicker = useRef<HTMLInputElement | null>(null);
   const reasonId = useId();
   const mentionListId = useId();
@@ -612,11 +614,13 @@ export function Composer({
       gif: Boolean(onSendGif) && gifs.available,
       forms: formRows.length,
     },
-    // Web's box stays one row and grows, with no mic or camera (#7627):
-    // focus and line count don't change its shape.
-    focused: false,
+    // Web's box has no mic or camera (#7627), and stays one row and grows
+    // while it has the room. A narrow one (a phone-width window, a thread's
+    // pane) puts its tools under the words while there are any (#8151).
+    focused: text.length > 0,
     multiline: false,
     ...COMPOSER_SURFACES.web,
+    stacks: boxWidth !== null && boxWidth < composerAnatomy.stackBelow,
     dictation: "idle",
     roomLeft: 0,
     dictated: false,
@@ -1266,7 +1270,7 @@ export function Composer({
       zone.removeEventListener("drop", drop);
       setDragging(false);
     };
-  }, [dropZone, takesDrops]);
+  }, [root, dropZone, takesDrops]);
 
   const gifAdds =
     model.addsCards || (model.adds && cardWaiting?.kind === "gif");
@@ -1350,13 +1354,18 @@ export function Composer({
 
   // The box: the photos waiting at its top (#8179), then the row of the
   // plus, the words and Send. The row is always the same element, so the
-  // field never remounts as photos come and go.
-  // The words start at the same place with or without the plus, so a quote's
-  // words stand over them: past the box's inset.
-  const insetStart = plus !== null || model.quote;
+  // field never remounts as photos come and go. Stacked (#8151), that same
+  // row wraps, with the words first on a line of their own and the plus moved
+  // to after them, so the field keeps its focus and cursor as the box changes
+  // shape.
+  const stacked = model.shape === "stacked";
+  // The words start at the same place with or without the plus beside them,
+  // so a quote's words stand over them: past the box's inset.
+  const insetStart = plus !== null || stacked || model.quote;
   const box = (
     <div
       data-part="box"
+      data-shape={model.shape}
       className={cn(
         "fr:relative fr:flex fr:min-h-composer fr:flex-col fr:justify-end fr:gap-composer-upload-gap fr:rounded-composer fr:border fr:bg-fill-field fr:py-composer-inset fr:pr-composer-inset fr:focus-within:border-control-mark",
         insetStart ? "fr:pl-composer-inset" : "fr:pl-composer-field-start",
@@ -1430,8 +1439,16 @@ export function Composer({
           onRetry={staged.retry}
         />
       ) : null}
-      <div data-part="row" className="fr:flex fr:items-end fr:gap-composer-gap">
-        {plus}
+      <div
+        data-part="row"
+        className={cn(
+          "fr:flex fr:items-end fr:gap-x-composer-gap",
+          stacked && "fr:flex-wrap fr:gap-y-composer-row-gap",
+        )}
+      >
+        {/* Before the words in one row and after them stacked, so Tab moves
+            in the order drawn. The field keeps its own place either way. */}
+        {stacked ? null : plus}
         {takesPhotos ? (
           <input
             ref={filePicker}
@@ -1452,8 +1469,12 @@ export function Composer({
             box of their own, so the layer stands exactly on the field. */}
         <div
           className={cn(
-            "fr:relative fr:flex fr:min-w-0 fr:flex-1 fr:self-center",
-            insetStart && plus === null && "fr:pl-3.5",
+            "fr:relative fr:flex fr:min-w-0 fr:self-center",
+            stacked
+              ? "fr:basis-full fr:px-3.5"
+              : insetStart && plus === null
+                ? "fr:flex-1 fr:pl-3.5"
+                : "fr:flex-1",
           )}
         >
           <textarea
@@ -1503,6 +1524,9 @@ export function Composer({
             roles={mentions?.roles ?? NO_ROLES}
           />
         </div>
+        {stacked ? plus : null}
+        {/* Under the words, the plus is at the start and the rest at the end. */}
+        {stacked ? <span aria-hidden="true" className="fr:flex-1" /> : null}
         <EmojiPicker
           open={picking}
           onOpenChange={setPicking}
