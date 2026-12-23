@@ -1,77 +1,184 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Stripe from 'stripe';
+import { FRAPP_PRO_PRICES, type BillingInterval } from '@repo/validation';
+import { createStripeClient } from './stripe-client';
 import {
   chargeIdFromLatestCharge,
+  customerIdFrom,
+  isEndedSubscription,
   type IBillingProvider,
   type CreateCheckoutParams,
+  type CreateCustomerParams,
   type CreateCustomerPortalParams,
   type CreatePaymentIntentParams,
+  type StartSubscriptionParams,
   type PaymentIntentResult,
+  type SubscriptionWebhookObject,
   type WebhookEvent,
 } from '#domain/adapters/billing.interface';
 
-/**
- * The trial a checkout opens (#913). It predates the free period every chapter
- * now starts with, and goes when checkout learns the $39 and $390 prices
- * (#8877 step 2). Until then nobody reaches it: checkout refuses an `active`
- * chapter, and every chapter starts `active`.
- *
- * It has to live here rather than on the Price: Stripe's Price object has no
- * writable trial field, so `subscription_data.trial_period_days` on the
- * Checkout Session is the only place a trial can be set. Swapping in a
- * different Price ID cannot change it.
- *
- * No database change rides along. Stripe reports a trialing subscription as
- * `trialing`, which `BillingService.mapStripeStatus` already folds into
- * `active` (`billing.service.ts:596`), and `active` is already one of the four
- * values the `subscription_status` CHECK allows. A trialing chapter is
- * therefore a fully active chapter to every permission gate — which is the
- * intent: the trial is a free window, not a degraded tier.
- *
- * Whether a given checkout may open one is `params.grantTrial`, decided by the
- * caller: this layer cannot see billing history, and the trial is once per
- * chapter rather than once per checkout session. That stays true even now that
- * the session is tied to the chapter's own `customer` (#929): Stripe would only
- * refuse a repeat trial on a customer it can recognise, and `grantTrial` is
- * keyed on our own record of having held a subscription, which is the stronger
- * signal. It remains the boundary, not a second line of defence.
- */
-const TRIAL_PERIOD_DAYS = 14;
+/** Whether a subscription is one a chapter still has, paid for or not yet. */
+function isLive(status: string): boolean {
+  return status !== 'incomplete' && !isEndedSubscription(status);
+}
+
+function isMissing(error: unknown): boolean {
+  return (
+    error instanceof Stripe.errors.StripeInvalidRequestError &&
+    error.code === 'resource_missing'
+  );
+}
 
 @Injectable()
 export class StripeBillingService implements IBillingProvider {
   private readonly logger = new Logger(StripeBillingService.name);
   private readonly stripe: Stripe;
-  private readonly priceId: string;
   private readonly webhookSecret: string;
 
   constructor(private readonly config: ConfigService) {
     const secretKey = config.getOrThrow<string>('STRIPE_SECRET_KEY');
-    this.priceId = config.getOrThrow<string>('STRIPE_PRICE_ID');
     this.webhookSecret = config.getOrThrow<string>('STRIPE_WEBHOOK_SECRET');
-    this.stripe = new Stripe(secretKey);
+    this.stripe = createStripeClient(secretKey);
   }
 
-  async createCustomer(email: string, name: string): Promise<string> {
-    const customer = await this.stripe.customers.create({ email, name });
+  async createCustomer({
+    chapterId,
+    name,
+    replaces,
+  }: CreateCustomerParams): Promise<string> {
+    const customer = await this.stripe.customers.create(
+      { name, metadata: { chapter_id: chapterId } },
+      // The sweep and a press, or two presses, can make one at once.
+      {
+        idempotencyKey: ['chapter-customer', chapterId, replaces]
+          .filter(Boolean)
+          .join('-'),
+      },
+    );
     return customer.id;
   }
 
+  /** Where Stripe sends receipts, for a customer that has no email yet. */
+  private async setEmailIfNone(
+    customerId: string,
+    email: string,
+  ): Promise<void> {
+    const customer = await this.stripe.customers.retrieve(customerId);
+    if (customer.deleted || customer.email) return;
+    await this.stripe.customers.update(customerId, { email });
+  }
+
+  async startSubscription(
+    params: StartSubscriptionParams,
+  ): Promise<SubscriptionWebhookObject> {
+    const { data } = await this.stripe.subscriptions.list({
+      customer: params.customerId,
+      limit: 100,
+    });
+    const open = data.find(({ status }) => isLive(status));
+    if (open) return this.withCustomer(open.id);
+    const price = await this.price('month');
+    return this.stripe.subscriptions.create(
+      {
+        customer: params.customerId,
+        items: [{ price: price.id }],
+        // Stripe's name for "charge nothing before this date".
+        trial_end: Math.floor(params.activeUntil.getTime() / 1000),
+        trial_settings: { end_behavior: { missing_payment_method: 'pause' } },
+        metadata: { chapter_id: params.chapterId },
+        expand: ['customer'],
+      },
+      // Two replicas can start the same chapter at once.
+      { idempotencyKey: `start-subscription-${params.customerId}` },
+    );
+  }
+
+  async setInterval(
+    subscription: SubscriptionWebhookObject,
+    interval: BillingInterval,
+  ): Promise<SubscriptionWebhookObject> {
+    const price = await this.price(interval);
+    return this.stripe.subscriptions.update(subscription.id, {
+      items: [{ id: subscription.items?.data[0]?.id, price: price.id }],
+      // Stripe refuses this setting on a paused subscription, which has
+      // nothing to prorate anyway.
+      ...(subscription.status === 'paused'
+        ? {}
+        : { proration_behavior: 'none' }),
+      expand: ['customer'],
+    });
+  }
+
+  async collect(subscriptionId: string): Promise<SubscriptionWebhookObject> {
+    let invoice = await this.openInvoice(subscriptionId);
+    if (!invoice) {
+      const current = await this.withCustomer(subscriptionId);
+      if (current.status !== 'paused') return current;
+      await this.stripe.subscriptions.resume(subscriptionId);
+      invoice = await this.openInvoice(subscriptionId);
+    }
+    if (invoice?.id) {
+      try {
+        await this.stripe.invoices.pay(invoice.id);
+      } catch (error) {
+        if (!(error instanceof Stripe.errors.StripeCardError)) throw error;
+        this.logger.warn(
+          `Subscription ${subscriptionId} still owes its last bill: the card was declined (${error.code})`,
+        );
+      }
+    }
+    return this.withCustomer(subscriptionId);
+  }
+
+  async moveCardToCustomer(
+    subscription: SubscriptionWebhookObject,
+  ): Promise<SubscriptionWebhookObject> {
+    const card = subscription.default_payment_method;
+    const customer = customerIdFrom(subscription.customer);
+    if (!card || !customer) return subscription;
+    await this.stripe.customers.update(customer, {
+      invoice_settings: {
+        default_payment_method: typeof card === 'string' ? card : card.id,
+      },
+    });
+    return this.stripe.subscriptions.update(subscription.id, {
+      default_payment_method: '',
+      expand: ['customer'],
+    });
+  }
+
+  /** The newest bill still owed. */
+  private async openInvoice(
+    subscription: string,
+  ): Promise<Stripe.Invoice | undefined> {
+    const { data } = await this.stripe.invoices.list({
+      subscription,
+      status: 'open',
+      limit: 1,
+    });
+    return data[0];
+  }
+
+  private withCustomer(subscriptionId: string): Promise<Stripe.Subscription> {
+    return this.stripe.subscriptions.retrieve(subscriptionId, {
+      expand: ['customer'],
+    });
+  }
+
   async createCheckoutSession(params: CreateCheckoutParams): Promise<string> {
+    const price = await this.price(params.interval);
+    await this.setEmailIfNone(params.customerId, params.customerEmail);
+    await this.closeOpenCheckouts(params.customerId);
     const session = await this.stripe.checkout.sessions.create({
       mode: 'subscription',
       // The chapter's own customer, never `customer_email` (#929). Stripe mints
       // a fresh Customer for an email it is given, so passing one here meant a
       // repeat checkout could not be recognised as the same chapter — the
       // second subscription landed on a second customer and the first was
-      // orphaned. `customer` is also what makes Stripe's own trial history
-      // meaningful, since that history hangs off the Customer.
+      // orphaned.
       customer: params.customerId,
-      line_items: [{ price: this.priceId, quantity: 1 }],
-      ...(params.grantTrial
-        ? { subscription_data: { trial_period_days: TRIAL_PERIOD_DAYS } }
-        : {}),
+      line_items: [{ price: price.id, quantity: 1 }],
       success_url: params.successUrl,
       cancel_url: params.cancelUrl,
       metadata: { chapter_id: params.chapterId },
@@ -79,14 +186,107 @@ export class StripeBillingService implements IBillingProvider {
     return session.url!;
   }
 
+  /** The active Price the app sells this interval at, by its lookup key. */
+  private async price(interval: BillingInterval): Promise<Stripe.Price> {
+    const { lookupKey } = FRAPP_PRO_PRICES[interval];
+    const { data } = await this.stripe.prices.list({
+      lookup_keys: [lookupKey],
+      active: true,
+    });
+    if (!data[0]) {
+      throw new Error(`Stripe has no active Price for ${lookupKey}`);
+    }
+    return data[0];
+  }
+
+  /**
+   * One that was just paid can't be closed: Stripe refuses, and so does this,
+   * because opening another would bill the chapter twice.
+   */
+  private async closeOpenCheckouts(customerId: string): Promise<void> {
+    const { data } = await this.stripe.checkout.sessions.list({
+      customer: customerId,
+      status: 'open',
+      limit: 100,
+    });
+    for (const session of data) {
+      await this.stripe.checkout.sessions.expire(session.id);
+    }
+  }
+
+  async hasLiveSubscription(customerId: string): Promise<boolean> {
+    // Without a status Stripe leaves out only the canceled ones.
+    const { data } = await this.stripe.subscriptions.list({
+      customer: customerId,
+      limit: 100,
+    });
+    return data.some(({ status }) => isLive(status));
+  }
+
+  async getSubscription(
+    subscriptionId: string,
+  ): Promise<SubscriptionWebhookObject | null> {
+    try {
+      return await this.withCustomer(subscriptionId);
+    } catch (error) {
+      if (isMissing(error)) return null;
+      throw error;
+    }
+  }
+
   async createCustomerPortalSession(
     params: CreateCustomerPortalParams,
   ): Promise<string> {
+    if (params.customerEmail) {
+      await this.setEmailIfNone(params.customerId, params.customerEmail);
+    }
     const session = await this.stripe.billingPortal.sessions.create({
       customer: params.customerId,
       return_url: params.returnUrl,
+      ...(params.flow
+        ? {
+            flow_data: {
+              ...(await this.portalFlow(params.flow)),
+              after_completion: {
+                type: 'redirect',
+                redirect: { return_url: params.returnUrl },
+              },
+            },
+          }
+        : {}),
     });
     return session.url;
+  }
+
+  private async portalFlow({
+    kind,
+    subscriptionId: subscription,
+  }: NonNullable<CreateCustomerPortalParams['flow']>): Promise<
+    Pick<
+      Stripe.BillingPortal.SessionCreateParams.FlowData,
+      'type' | 'subscription_cancel' | 'subscription_update_confirm'
+    >
+  > {
+    if (kind === 'update_card') return { type: 'payment_method_update' };
+    if (kind === 'cancel') {
+      return {
+        type: 'subscription_cancel',
+        subscription_cancel: { subscription },
+      };
+    }
+    const [current, yearly] = await Promise.all([
+      this.stripe.subscriptions.retrieve(subscription),
+      this.price('year'),
+    ]);
+    return {
+      type: 'subscription_update_confirm',
+      subscription_update_confirm: {
+        subscription,
+        items: [
+          { id: current.items.data[0].id, price: yearly.id, quantity: 1 },
+        ],
+      },
+    };
   }
 
   async createPaymentIntent(
@@ -114,12 +314,7 @@ export class StripeBillingService implements IBillingProvider {
       // A permanently unknown id (key/account migration, restored data) is a
       // "mint a fresh intent" signal, not an outage — surface it as null so
       // callers don't loop on a misleading 503.
-      if (
-        error instanceof Stripe.errors.StripeInvalidRequestError &&
-        error.code === 'resource_missing'
-      ) {
-        return null;
-      }
+      if (isMissing(error)) return null;
       throw error;
     }
   }
@@ -177,6 +372,11 @@ export class StripeBillingService implements IBillingProvider {
       api_version: event.api_version ?? null,
       data: {
         object: event.data.object as unknown as Record<string, unknown>,
+        ...(event.data.previous_attributes
+          ? {
+              previous_attributes: event.data.previous_attributes,
+            }
+          : {}),
       },
     };
   }

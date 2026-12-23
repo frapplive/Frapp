@@ -9,10 +9,10 @@ vi.mock("@repo/validation", async (importOriginal) => ({
 import {
   PLAN_BILLING_WORDS as WORDS,
   billingReturnUrl,
-  cancelLine,
-  freePlan,
+  firstCharge,
   lapseBanner,
   planAction,
+  planLines,
   planMatrixModuleCount,
   planMatrixRows,
   planMatrixTitle,
@@ -20,6 +20,7 @@ import {
   planName,
   subscriptionStatusLabel,
   subscriptionStatusSymbol,
+  type PlanTerms,
 } from "./plan-billing-settings";
 
 /** Plan and billing's shared rules (3F10, #7452), today's page's behaviour. */
@@ -43,6 +44,7 @@ describe("Plan and billing's rules", () => {
 
   it("banners a lapse only, and never an unresolved status", () => {
     expect(lapseBanner("past_due")).toBe(WORDS.pastDueBanner);
+    expect(lapseBanner("past_due", true)).toBe(WORDS.freeEndedBanner);
     expect(lapseBanner("canceled")).toBe(WORDS.canceledBanner);
     expect(lapseBanner("incomplete")).toBeNull();
     expect(lapseBanner("active")).toBeNull();
@@ -57,124 +59,180 @@ describe("Plan and billing's rules", () => {
     expect(planMeta({ status: null, pastDueSince: null })).toBe("Unknown");
   });
 
-  describe("a chapter with no subscription (#8877)", () => {
+  describe("what a chapter pays, and when (#8877)", () => {
     const now = new Date(2026, 11, 23, 12);
-    const founding = {
-      subscription_id: null,
+    const founding: PlanTerms = {
+      subscription_id: "sub_1",
       billing_start: "founding",
       founding_number: 7,
       active_through: "2027-08-31",
-    } as const;
+      billing_interval: "month",
+      card_on_file: false,
+      first_charge_pending: true,
+      next_charge_on: "2027-09-01",
+      ends_on: null,
+    };
+    const carded: PlanTerms = { ...founding, card_on_file: true };
+    const monthly: PlanTerms = {
+      ...carded,
+      first_charge_pending: false,
+      active_through: "2027-10-31",
+      next_charge_on: "2027-11-01",
+    };
+    const ending: PlanTerms = {
+      ...monthly,
+      next_charge_on: null,
+      ends_on: "2027-10-31",
+    };
 
-    it("reads a founding chapter by its number and its last free day", () => {
-      expect(freePlan("active", founding, now)).toEqual({
-        name: "Founding chapter, 7 of 25",
-        meta: "Free until August 31, 2027",
-      });
+    it.each<[string, PlanTerms, string, string, string, string]>([
+      [
+        "founding, no card",
+        founding,
+        "Founding chapter, 7 of 25",
+        "Free until August 31, 2027",
+        "Founding chapter, 7 of 25",
+        "Free until August 31, 2027",
+      ],
+      [
+        "a later chapter, before its subscription opens",
+        {
+          ...founding,
+          subscription_id: null,
+          billing_interval: null,
+          billing_start: "new",
+          founding_number: null,
+          active_through: "2027-01-22",
+        },
+        "First 30 days",
+        "Free until January 22, 2027",
+        "First 30 days",
+        "Free until January 22, 2027",
+      ],
+      [
+        "founding, with a card",
+        carded,
+        "Founding chapter, 7 of 25",
+        "First charge September 1, 2027 · $39",
+        "Founding chapter, 7 of 25",
+        "Free until August 31, 2027",
+      ],
+      [
+        "monthly",
+        monthly,
+        "Frapp Pro, monthly",
+        "$39 on November 1, 2027",
+        "Frapp",
+        "Renews November 1, 2027",
+      ],
+      [
+        "yearly",
+        { ...monthly, billing_interval: "year", next_charge_on: "2028-08-01" },
+        "Frapp Pro, yearly",
+        "$390 on August 1, 2028",
+        "Frapp",
+        "Renews August 1, 2028",
+      ],
+      [
+        "canceled, still running",
+        ending,
+        "Ends October 31, 2027",
+        "Read-only after that",
+        "Ends October 31, 2027",
+        "Read-only after that",
+      ],
+      [
+        "on us",
+        { billing_start: "on_us" },
+        "Frapp Pro",
+        "Nothing to pay",
+        "Frapp Pro",
+        "Nothing to pay",
+      ],
+    ])(
+      "reads %s on web and, with no price, on the phone",
+      (_label, terms, name, meta, phoneName, phoneMeta) => {
+        expect(planLines("active", terms, true, now)).toEqual({ name, meta });
+        expect(planLines("active", terms, false, now)).toEqual({
+          name: phoneName,
+          meta: phoneMeta,
+        });
+      },
+    );
+
+    it("keeps the last day free, and says it ended once Stripe paused it", () => {
+      const at = (status: "active" | "past_due", day: number, month: number) =>
+        planLines(status, founding, true, new Date(2027, month, day, 23))?.meta;
+      expect(at("active", 31, 7)).toBe("Free until August 31");
+      expect(at("active", 1, 8)).toBe("Free period ended August 31");
+      expect(at("past_due", 1, 8)).toBe("Free period ended August 31");
     });
 
-    it("reads a later chapter by its first 30 days", () => {
-      expect(
-        freePlan(
-          "active",
-          {
-            billing_start: "new",
-            founding_number: null,
-            active_through: "2027-01-22",
-          },
-          now,
-        ),
-      ).toEqual({ name: "First 30 days", meta: "Free until January 22, 2027" });
-    });
-
-    it("keeps the last day free, and says it ended the day after", () => {
-      const at = (day: number, month: number) =>
-        freePlan("active", founding, new Date(2027, month, day, 23))?.meta;
-      expect(at(31, 7)).toBe("Free until August 31");
-      expect(at(1, 8)).toBe("Free period ended August 31");
-    });
-
-    it("has nothing to pay for one that is on us, or on an API without terms", () => {
-      const nothing = { name: "Frapp Pro", meta: "Nothing to pay" };
-      expect(freePlan("active", { billing_start: "on_us" }, now)).toEqual(
-        nothing,
+    it("says when a past-due plan that was canceled ends", () => {
+      const canceled = { ...monthly, ends_on: "2027-10-31" };
+      expect(planLines("past_due", canceled, true, now)?.name).toBe(
+        "Ends October 31, 2027",
       );
-      expect(freePlan("active", {}, now)).toEqual(nothing);
     });
 
-    it("is not free with a subscription, once lapsed, or while unread", () => {
-      expect(
-        freePlan("active", { ...founding, subscription_id: "sub_1" }, now),
-      ).toBeNull();
-      expect(freePlan("past_due", founding, now)).toBeNull();
-      expect(freePlan("canceled", founding, now)).toBeNull();
-      expect(freePlan("active", undefined, now)).toBeNull();
+    it("says nothing for a lapsed plan, or before the terms are read", () => {
+      expect(planLines("past_due", monthly, true, now)).toBeNull();
+      expect(planLines("canceled", monthly, true, now)).toBeNull();
+      expect(planLines("active", undefined, true, now)).toBeNull();
     });
-  });
 
-  it("splits recovery by status (#929)", () => {
-    expect(planAction("past_due", false)).toMatchObject({
-      kind: "portal",
-      label: WORDS.updatePayment,
+    it("says when a card added now is charged, and what", () => {
+      expect(firstCharge("active", founding, "month", now)).toBe(
+        "September 1, 2027 · $39",
+      );
+      expect(firstCharge("active", founding, "year", now)).toBe(
+        "September 1, 2027 · $390",
+      );
+      // Paused for having no card, or coming back through checkout.
+      expect(firstCharge("past_due", founding, "month", now)).toBe(
+        "Today · $39",
+      );
+      expect(firstCharge("canceled", monthly, "month", now)).toBe(
+        "Today · $39",
+      );
     });
-    expect(planAction("canceled", false)).toMatchObject({
-      kind: "checkout",
-      label: WORDS.restart,
-    });
-    expect(planAction("incomplete", false)).toMatchObject({
-      kind: "checkout",
-      label: WORDS.completeCheckout,
-    });
-    expect(planAction("active", true)).toMatchObject({
-      kind: "portal",
-      label: WORDS.manage,
-      ask: null,
-    });
-    // The Portal refuses a chapter with no customer, and an unknown status
-    // is most likely a paying chapter: neither gets a button.
-    expect(planAction("active", false)).toBeNull();
-    expect(planAction(null, false)).toBeNull();
-  });
 
-  it("says how to cancel by the plan, and guesses nothing while it reads", () => {
-    expect(
-      cancelLine({
-        status: "active",
-        subscriptionId: "sub",
-        billingRead: "success",
-      }),
-    ).toEqual({ kind: "stripe", line: WORDS.cancelInStripe(WORDS.manage) });
-    expect(
-      cancelLine({
-        status: "past_due",
-        subscriptionId: "sub",
-        billingRead: "success",
-      }),
-    ).toEqual({
-      kind: "stripe",
-      line: WORDS.cancelInStripe(WORDS.updatePayment),
+    it("gives each state its one action, and only a chapter with no plan checkout (#929)", () => {
+      const card = { to: "portal", flow: "update_card" };
+      const checkout = { to: "checkout" };
+      const cases: [
+        Parameters<typeof planAction>[0],
+        PlanTerms | undefined,
+        object,
+        string,
+      ][] = [
+        ["active", founding, card, "Add card"],
+        ["active", carded, card, "Change"],
+        ["active", monthly, { to: "portal", flow: "go_yearly" }, "Go yearly"],
+        [
+          "active",
+          { ...monthly, billing_interval: "year" },
+          { to: "portal" },
+          "Change",
+        ],
+        ["active", ending, { to: "portal" }, "Keep plan"],
+        ["past_due", founding, card, "Add card"],
+        ["past_due", monthly, card, "Update payment method"],
+        ["past_due", undefined, card, "Update payment method"],
+        ["canceled", monthly, checkout, "Restart subscription"],
+        ["incomplete", undefined, checkout, "Complete checkout"],
+      ];
+      for (const [status, terms, to, label] of cases) {
+        expect(planAction(status, terms)).toMatchObject({ to, label });
+      }
     });
-    expect(
-      cancelLine({
-        status: "active",
-        subscriptionId: null,
-        billingRead: "success",
-      }),
-    ).toEqual({ kind: "nothing" });
-    expect(
-      cancelLine({
-        status: "active",
-        subscriptionId: null,
-        billingRead: "pending",
-      }),
-    ).toEqual({ kind: "loading" });
-    expect(
-      cancelLine({
-        status: "canceled",
-        subscriptionId: null,
-        billingRead: "pending",
-      }),
-    ).toEqual({ kind: "nothing" });
+
+    it("offers nothing to a chapter on us, or while it reads", () => {
+      expect(planAction("active", { billing_start: "on_us" })).toBeNull();
+      expect(planAction("active", {})).toBeNull();
+      expect(planAction("active", undefined)).toBeNull();
+      expect(planAction(null, founding)).toBeNull();
+    });
   });
 
   it("names the table for a paid chapter, and sells it to the rest", () => {

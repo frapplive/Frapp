@@ -189,6 +189,56 @@ try {
     `activate_if JSON null is ignored (does not raise, does not un-cancel)`,
   ]);
 
+  // The money and the dates (#8877): written by a newer event, left alone by a
+  // patch without them, not put back by an older event, cleared by a null.
+  const CH_TERMS = "cccccccc-0000-4000-8000-000000000007";
+  const T_LATER = "2026-06-03T12:00:00Z";
+  await db.exec(`
+    insert into public.chapters (id, name, university, subscription_status) values
+      ('${CH_TERMS}', 'CAS terms', 'U', 'active');
+  `);
+  const terms = async () =>
+    (
+      await db.query(
+        `select concat_ws(' ', billing_interval, current_period_end::date,
+                  coalesce(subscription_ends_at::date::text, 'renews'),
+                  case when card_on_file then 'card' else 'no-card' end,
+                  case when first_charge_pending then 'pending' else 'charged' end) as t
+           from public.chapters where id = $1::uuid`,
+        [CH_TERMS],
+      )
+    ).rows[0].t;
+  await apply(CH_TERMS, T_NEW, {
+    billing_interval: "month",
+    current_period_end: "2027-10-01T12:00:00Z",
+    subscription_ends_at: "2027-10-01T12:00:00Z",
+    card_on_file: true,
+    first_charge_pending: true,
+  });
+  const written = await terms();
+  await apply(CH_TERMS, T_OLD, { billing_interval: "year" });
+  await apply(CH_TERMS, T_NEW, { activate_if: ["past_due"] });
+  const kept = await terms();
+  await apply(CH_TERMS, T_LATER, {
+    subscription_ends_at: null,
+    first_charge_pending: false,
+  });
+  const renewed = await terms();
+  checks.push(
+    [
+      written === "month 2027-10-01 2027-10-01 card pending",
+      `terms: a newer event writes the interval, dates, card and first charge (got ${written})`,
+    ],
+    [
+      kept === written,
+      `terms: an older event and a patch without them change nothing (got ${kept})`,
+    ],
+    [
+      renewed === "month 2027-10-01 renews card charged",
+      `terms: a null end is a plan that renews again (got ${renewed})`,
+    ],
+  );
+
   for (const [ok, name] of checks) {
     if (ok) {
       console.log(`OK    ${name}`);
@@ -201,7 +251,7 @@ try {
   await db.exec(`
     delete from public.chapters where id in (
       '${CH_OLD_FIRST}', '${CH_NEW_FIRST}', '${CH_ACTIVATE}', '${CH_CLOCK}',
-      '${CH_RECOVER}', '${CH_RESTART}'
+      '${CH_RECOVER}', '${CH_RESTART}', '${CH_TERMS}'
     );
   `);
 } catch (e) {

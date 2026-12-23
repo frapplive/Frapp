@@ -48,10 +48,11 @@ describe("Stripe's return", () => {
     vi.useRealTimers();
   });
 
-  it("reads only the three outcomes Stripe sends", () => {
+  it("reads only the outcomes Stripe sends", () => {
     expect(readCheckoutOutcome("success")).toBe("success");
     expect(readCheckoutOutcome("cancelled")).toBe("cancelled");
     expect(readCheckoutOutcome("returned")).toBe("returned");
+    expect(readCheckoutOutcome("changed")).toBe("changed");
     expect(readCheckoutOutcome("other")).toBeNull();
     expect(readCheckoutOutcome(null)).toBeNull();
   });
@@ -123,6 +124,22 @@ describe("Stripe's return", () => {
     lapsed.rerender({ outcome: "returned", status: "active" });
     expect(lapsed.result.current.cleared).toBe(true);
   });
+
+  it.each([
+    ["a card added early", "returned", "active"],
+    ["a plan changed", "changed", "active"],
+    ["a cancel while past due", "changed", "past_due"],
+  ] as const)(
+    "reads again after %s in the Portal, and says nothing about it",
+    (_label, outcome, status) => {
+      const { result } = mount(outcome, status);
+      for (let i = 0; i < ACTIVATION_POLL_ATTEMPTS + 2; i += 1) tick();
+      expect(invalidate).toHaveBeenCalledTimes(ACTIVATION_POLL_ATTEMPTS * 2);
+      expect(result.current.awaiting).toBe(false);
+      expect(result.current.exhausted).toBe(false);
+      expect(result.current.cleared).toBe(false);
+    },
+  );
 
   it("says a cancelled checkout, except to a past-due chapter", () => {
     expect(mount("cancelled", "incomplete").result.current.cancelled).toBe(

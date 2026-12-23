@@ -61,6 +61,23 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       ],
     ],
   },
+  'BillingController.createCheckout': {
+    'checkout-started': [
+      ['the default', { body: {} }, { interval: 'month' }],
+      ['the year', { body: { interval: 'year' } }, { interval: 'year' }],
+    ],
+  },
+  'BillingController.createPortal': {
+    'billing-portal-opened': [
+      ['the front page', { body: {} }, { flow: 'home' }],
+      ['one task', { body: { flow: 'update_card' } }, { flow: 'update_card' }],
+    ],
+  },
+  'BillingController.setInterval': {
+    'billing-interval-set': [
+      ['the year', { body: { interval: 'year' } }, { interval: 'year' }],
+    ],
+  },
   'AttendanceController.checkIn': {
     'attendance-checked-in': [
       [

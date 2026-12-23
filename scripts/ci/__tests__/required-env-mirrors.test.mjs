@@ -155,9 +155,9 @@ function mirrors() {
 
 test("REQUIRED_ENV_VARS parses as a non-empty roster from env.validation.ts", () => {
   const required = parseRequiredEnvVars(read(ENV_VALIDATION));
-  assert.ok(required.length >= 5);
+  assert.ok(required.length >= 4);
   assert.ok(required.includes("SUPABASE_URL"));
-  assert.ok(required.includes("STRIPE_PRICE_ID"));
+  assert.ok(required.includes("STRIPE_WEBHOOK_SECRET"));
   assert.ok(
     !required.includes("SUPABASE_ANON_KEY"),
     "the API holds no anon-key client — requiring it here is the #1711 regression",

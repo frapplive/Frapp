@@ -13,10 +13,13 @@
  */
 export const BILLING_SETTINGS_PATH = "/settings?tab=billing";
 
-/** Stripe's way back: Checkout's success and cancel URLs, the Portal's return. */
+/**
+ * Stripe's way back: Checkout's success and cancel URLs, the Portal's return
+ * from paying (`returned`) and from anything else (`changed`).
+ */
 export function billingReturnUrl(
   origin: string,
-  checkout: "success" | "cancelled" | "returned",
+  checkout: "success" | "cancelled" | "returned" | "changed",
 ): string {
   return `${origin}${BILLING_SETTINGS_PATH}&checkout=${checkout}`;
 }
