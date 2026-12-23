@@ -24,8 +24,8 @@ export const CHAT_SINCE_NOT_FOUND_CODE = "chat.since_not_found";
 export const CHAPTER_ALREADY_ON_FRAPP_CODE = "chapter.already_on_frapp";
 
 /**
- * The 503 code for a founder's second try while their first is still setting
- * the chapter up (#8873). A 5xx, so both apps offer Try again.
+ * The 503 code for starting a chapter that another try, the caller's own or
+ * not, is still setting up (#8873). A 5xx, so both apps offer Try again.
  */
 export const CHAPTER_STILL_OPENING_CODE = "chapter.still_opening";
 

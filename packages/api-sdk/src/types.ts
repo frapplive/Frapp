@@ -21504,7 +21504,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `chapter.still_opening`: the founder's earlier try at the same chapter is still setting it up. Try again in a moment. */
+            /** @description `chapter.still_opening`: another try at the same chapter, the caller's own or not, is still setting it up. Try again in a moment. */
             503: {
                 headers: {
                     [name: string]: unknown;

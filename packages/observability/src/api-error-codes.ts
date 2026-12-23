@@ -105,6 +105,11 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // A tenant slug the caller can't open (ADR-27, #5918): unknown, or another
   // tenant's, as an old link to a chapter they left would be.
   "tenant.not_found",
+  // Starting a chapter (#6562, #8873): a listed chapter somebody opened since
+  // the search answered, or one another try is still setting up. The second is
+  // a 503, so its status reports it as a server fault.
+  "chapter.already_on_frapp",
+  "chapter.still_opening",
   // Starting a council (#5933): the school already has one of that type, or
   // the founder hasn't verified a school email there.
   "council.type_taken",
