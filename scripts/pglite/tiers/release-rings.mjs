@@ -4,7 +4,7 @@ console.log("\n=== Functional: who gets the beta ring (#7336) ===");
 {
   // The rule is `release_ring_of`'s SQL, and the unit suite mocks the
   // repository, so this is the CI-run proof of it: the chapter's ring, the
-  // Alumni exception, a person's own row, and the deleted account.
+  // alumni in it, a person's own row, and the deleted account.
   const BETA = "a7336000-0000-4000-8000-0000000000c1";
   const PLAIN = "a7336000-0000-4000-8000-0000000000c2";
   const user = (n) => `a7336000-0000-4000-8000-0000000000a${n}`;
@@ -77,10 +77,10 @@ console.log("\n=== Functional: who gets the beta ring (#7336) ===");
       unknown: await ringOf("a7336000-0000-4000-8000-0000000000ff"),
     };
     check(
-      "a beta chapter's members are beta, whoever holds its Alumni role is stable, and so is everyone else",
+      "a beta chapter's members are beta, its alumni included, and everyone else is stable",
       got.active === "-/beta" &&
-        got.grad === "-/stable" &&
-        got.both === "-/stable" &&
+        got.grad === "-/beta" &&
+        got.both === "-/beta" &&
         got.elsewhere === "-/stable" &&
         got.nobody === "-/stable" &&
         got.unknown === "-/stable",
@@ -89,13 +89,15 @@ console.log("\n=== Functional: who gets the beta ring (#7336) ===");
 
     await db.exec(`
       insert into user_release_rings (user_id, ring, set_by) values
-        ('${GRAD}', 'beta', '${ACTIVE}'), ('${ACTIVE}', 'stable', '${ACTIVE}');
+        ('${GRAD}', 'stable', '${ACTIVE}'), ('${ELSEWHERE}', 'beta', '${ACTIVE}'),
+        ('${ACTIVE}', 'stable', '${ACTIVE}');
     `);
     check(
       "a person's own ring comes back beside their default",
-      (await ringOf(GRAD)) === "beta/stable" &&
+      (await ringOf(GRAD)) === "stable/beta" &&
+        (await ringOf(ELSEWHERE)) === "beta/stable" &&
         (await ringOf(ACTIVE)) === "stable/beta",
-      [await ringOf(GRAD), await ringOf(ACTIVE)],
+      [await ringOf(GRAD), await ringOf(ELSEWHERE), await ringOf(ACTIVE)],
     );
 
     await db.exec(`
@@ -134,8 +136,9 @@ console.log("\n=== Functional: who gets the beta ring (#7336) ===");
     check(
       "deleting an account drops its own ring and leaves it stable; another person's stays",
       (await ringOf(ACTIVE)) === "-/stable" &&
-        kept.length === 1 &&
-        kept[0] === GRAD,
+        kept.length === 2 &&
+        kept.includes(GRAD) &&
+        kept.includes(ELSEWHERE),
       { ring: await ringOf(ACTIVE), kept },
     );
 
