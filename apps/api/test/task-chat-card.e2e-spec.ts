@@ -29,7 +29,7 @@ const { AuthGuardStub, ChapterGuardStub } = createGuardStubs({
  * forwards `channel_id` / `client_message_id` into `TaskCreateService.create` (which
  * posts the server-originated card), and the new UUID fields are validated by
  * the global pipe. The card-posting + forgery-guard behaviour itself is
- * unit-tested in `task-card.service.spec.ts` / `chat.service.spec.ts`.
+ * unit-tested in `task-card.service.spec.ts` / `chat-send.service.spec.ts`.
  */
 describe('Task chat card — create endpoint wiring (e2e)', () => {
   let app: INestApplication;

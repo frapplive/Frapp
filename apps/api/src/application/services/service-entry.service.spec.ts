@@ -28,7 +28,7 @@ import {
   WORKFLOW_HOURS_RECEIPT,
 } from './chapter-workflows.service';
 import { ChapterServiceConfigService } from './chapter-service-config.service';
-import { ChatService } from './chat.service';
+import { ChatSendService } from './chat-send.service';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import {
@@ -70,7 +70,7 @@ describe('ServiceEntryService', () => {
   let mockChapterServiceConfig: jest.Mocked<
     Pick<ChapterServiceConfigService, 'getMinutesPerPoint'>
   >;
-  let mockChatService: jest.Mocked<Pick<ChatService, 'sendMessage'>>;
+  let mockChatService: jest.Mocked<Pick<ChatSendService, 'sendMessage'>>;
   let mockUserRepo: jest.Mocked<Pick<IUserRepository, 'findByIds'>>;
 
   const receiptWorkflow = (enabled: boolean) => ({
@@ -175,7 +175,7 @@ describe('ServiceEntryService', () => {
           useValue: mockChapterServiceConfig,
         },
         { provide: USER_REPOSITORY, useValue: mockUserRepo },
-        { provide: ChatService, useValue: mockChatService },
+        { provide: ChatSendService, useValue: mockChatService },
         { provide: RbacService, useValue: mockRbac },
       ],
     }).compile();

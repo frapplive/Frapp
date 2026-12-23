@@ -400,6 +400,58 @@ describe('ChannelAccessService', () => {
     });
   });
 
+  // The one place the rule lives: a route built on these answers a channel the
+  // caller can't read exactly as one that doesn't exist.
+  describe('readable, canRead and readableOrNotFound', () => {
+    const at = (id: string, user = 'outsider') => [id, 'chap-1', user] as const;
+
+    it('answers the channel to someone who reads it', async () => {
+      mockChannelRepo.findById.mockResolvedValue(publicChannel);
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(member);
+      const read = at('ch-public', 'user-1');
+
+      await expect(service.readable(...read)).resolves.toBe(publicChannel);
+      await expect(service.canRead(...read)).resolves.toBe(true);
+      await expect(service.readableOrNotFound(...read)).resolves.toBe(
+        publicChannel,
+      );
+    });
+
+    it.each([
+      ['private to others', () => privateChannel, () => member],
+      ['limited to a role they lack', () => roleGatedChannel, () => member],
+      ['in a chapter they are not in', () => publicChannel, () => null],
+      ['not there', () => null, () => member],
+    ])(
+      'answers a channel that is %s with the same 404, word for word',
+      async (_why, channel, row) => {
+        mockChannelRepo.findById.mockResolvedValue(channel());
+        mockMemberRepo.findByUserAndChapter.mockResolvedValue(row());
+        const read = at('ch-1');
+
+        await expect(service.readable(...read)).resolves.toBeNull();
+        await expect(service.canRead(...read)).resolves.toBe(false);
+        await expect(service.readableOrNotFound(...read)).rejects.toEqual(
+          new NotFoundError('Channel not found'),
+        );
+        await expect(
+          service.readableOrNotFound(...read, 'Link not found'),
+        ).rejects.toEqual(new NotFoundError('Link not found'));
+      },
+    );
+
+    it('passes a failed read on, never as a missing channel', async () => {
+      const outage = new Error('database unreachable');
+      mockChannelRepo.findById.mockRejectedValue(outage);
+
+      await expect(service.readable(...at('ch-1'))).rejects.toBe(outage);
+      await expect(service.canRead(...at('ch-1'))).rejects.toBe(outage);
+      await expect(service.readableOrNotFound(...at('ch-1'))).rejects.toBe(
+        outage,
+      );
+    });
+  });
+
   describe('readersOf', () => {
     const member = (user_id: string, channel_access: ChannelAccessHolder) => ({
       user_id,

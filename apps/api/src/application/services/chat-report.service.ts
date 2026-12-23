@@ -19,12 +19,12 @@ import {
   ChannelAccessService,
   ReportedMessageGrant,
 } from './channel-access.service';
-import { ChatService } from './chat.service';
+import {
+  ChatEditService,
+  type ReportedMessageRemoval,
+  type ReportedMessageState,
+} from './chat-edit.service';
 import { ChatAttachmentService } from './chat-attachment.service';
-import type {
-  ReportedMessageRemoval,
-  ReportedMessageState,
-} from './chat.service';
 import { NotificationService } from './notification.service';
 import type { NotifyPayload } from './notification.service';
 import { RbacService } from './rbac.service';
@@ -159,7 +159,7 @@ export class ChatReportService {
     @Inject(CHAT_MESSAGE_REPORT_REPOSITORY)
     private readonly reportRepo: IChatMessageReportRepository,
     private readonly channelAccess: ChannelAccessService,
-    private readonly chatService: ChatService,
+    private readonly chatEdits: ChatEditService,
     private readonly attachments: ChatAttachmentService,
     private readonly rbac: RbacService,
     private readonly notificationService: NotificationService,
@@ -306,7 +306,7 @@ export class ChatReportService {
   ): Promise<boolean> {
     let state: ReportedMessageState | null;
     try {
-      state = await this.chatService.reportedMessageState(messageId, chapterId);
+      state = await this.chatEdits.reportedMessageState(messageId, chapterId);
     } catch (error) {
       logThrowable(
         this.logger,
@@ -544,7 +544,7 @@ export class ChatReportService {
 
     let removal: ReportedMessageRemoval;
     try {
-      removal = await this.chatService.deleteReportedMessage(
+      removal = await this.chatEdits.deleteReportedMessage(
         grant,
         chapterId,
         officerUserId,
@@ -598,7 +598,7 @@ export class ChatReportService {
    *   officer's removal has claimed it and not yet deleted. Either way a
    *   resolved report grants nothing, so this call does not delete.
    *
-   * Reads the message's state through {@link ChatService.reportedMessageState},
+   * Reads the message's state through {@link ChatEditService.reportedMessageState},
    * which returns no content: an actioned report is not a grant.
    */
   private async confirmEarlierRemoval(
@@ -609,7 +609,7 @@ export class ChatReportService {
     const gone = { ...report, message_already_deleted: true };
     if (!report.message_id) return { ...gone, channel_id: null };
 
-    const state = await this.chatService.reportedMessageState(
+    const state = await this.chatEdits.reportedMessageState(
       report.message_id,
       chapterId,
     );
@@ -681,7 +681,7 @@ export class ChatReportService {
 
   /**
    * The message as it stands after its removal reported a failure, read
-   * chapter-scoped and without content ({@link ChatService.reportedMessageState}).
+   * chapter-scoped and without content ({@link ChatEditService.reportedMessageState}).
    *
    * Null when it cannot say the message is gone: the row no longer exists, or
    * the read itself failed. The caller then withdraws the claim, as it did
@@ -695,7 +695,7 @@ export class ChatReportService {
     chapterId: string,
   ): Promise<ReportedMessageState | null> {
     try {
-      return await this.chatService.reportedMessageState(messageId, chapterId);
+      return await this.chatEdits.reportedMessageState(messageId, chapterId);
     } catch (error) {
       logThrowable(
         this.logger,

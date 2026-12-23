@@ -29,7 +29,7 @@ function row(overrides: Record<string, unknown> = {}) {
 }
 
 describe("selectUnreadNonChatCount", () => {
-  // ChatService writes a notifications row (target.screen: "chat") for every
+  // The API writes a notifications row (target.screen: "chat") for every
   // DM/group-DM/announcement message, on top of the read-receipt count
   // useChannelUnreadCounts already reflects for that channel — counting both
   // would double-count exactly those messages.

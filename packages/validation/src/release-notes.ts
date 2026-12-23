@@ -68,6 +68,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Recruitment for a council lists every candidate, the form they filled out and the chapters they picked.",
       "Unread counts and reactions in chat show up right away, even when the whole chapter is typing at once.",
       "Recruitment for a council has one sign-up form where people pick the chapters they want to meet.",
+      "A chat you only pass through stays unread, and is marked read once you stop on it.",
+      "Recruitment for a council can be shared with your school: add an address and tick what it sees.",
     ],
   },
   {

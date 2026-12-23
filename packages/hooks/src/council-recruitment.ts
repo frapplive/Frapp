@@ -767,23 +767,65 @@ export function councilCompare(
 
 // Download ------------------------------------------------------------------------
 
+/**
+ * One candidate's row in a spreadsheet, the council's own or its school's
+ * (#8827). A fact left `undefined` has no column.
+ */
+export function candidateExportRow(
+  person: {
+    first_name: string;
+    last_name: string;
+    preferred_name: string | null;
+    class_year: number | null;
+    registered_at: string;
+    email?: string;
+    phone?: string;
+    forms?: readonly string[];
+    picked?: readonly string[];
+    joined?: readonly string[];
+  },
+  now: Date,
+): Record<string, string> {
+  const WORDS = COUNCIL_RECRUITMENT_WORDS;
+  const column = (label: string, said: string | undefined) =>
+    said === undefined ? {} : { [label]: said };
+  return {
+    [WORDS.name]: councilCandidateName(person),
+    [WORDS.legalName]: `${person.first_name} ${person.last_name}`,
+    ...column(WORDS.email, person.email),
+    ...column(WORDS.phone, person.phone),
+    [WORDS.classYear]: person.class_year?.toString() ?? "",
+    ...column(WORDS.forms, person.forms?.join("; ")),
+    ...column(WORDS.picked, person.picked?.join("; ")),
+    ...column(WORDS.joined, person.joined?.join("; ")),
+    [WORDS.signedUp]: formatDay(person.registered_at, now) ?? "",
+  };
+}
+
 /** The rows a spreadsheet gets: what the list shows, one row a person. */
 export function councilExportRows(
   candidates: readonly CouncilCandidate[],
   chapters: ChaptersById,
   now: Date = new Date(),
 ): Record<string, string>[] {
-  const WORDS = COUNCIL_RECRUITMENT_WORDS;
   const names = (ids: readonly string[]) =>
-    ids.map((id) => chapters.get(id)?.name ?? WORDS.formerChapter).join("; ");
-  return candidates.map((c) => ({
-    [WORDS.name]: councilCandidateName(c),
-    [WORDS.legalName]: `${c.first_name} ${c.last_name}`,
-    [WORDS.email]: c.school_email,
-    [WORDS.classYear]: c.class_year ? `${c.class_year}` : "",
-    [WORDS.forms]: c.forms.map((f) => councilFormName(f, chapters)).join("; "),
-    [WORDS.picked]: names(c.chapter_ids),
-    [WORDS.joined]: names(c.joined_chapter_ids),
-    [WORDS.signedUp]: formatDay(c.registered_at, now) ?? "",
-  }));
+    ids.map(
+      (id) => chapters.get(id)?.name ?? COUNCIL_RECRUITMENT_WORDS.formerChapter,
+    );
+  return candidates.map((c) =>
+    candidateExportRow(
+      {
+        first_name: c.first_name,
+        last_name: c.last_name,
+        preferred_name: c.preferred_name,
+        class_year: c.class_year,
+        registered_at: c.registered_at,
+        email: c.school_email,
+        forms: c.forms.map((form) => councilFormName(form, chapters)),
+        picked: names(c.chapter_ids),
+        joined: names(c.joined_chapter_ids),
+      },
+      now,
+    ),
+  );
 }

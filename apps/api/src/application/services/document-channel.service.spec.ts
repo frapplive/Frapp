@@ -12,11 +12,7 @@ import type { RbacService } from './rbac.service';
 import type { ChannelAccessListService } from './channel-access-list.service';
 import type { EventService } from './event.service';
 import type { MeetingService } from './meeting.service';
-import {
-  InvalidInputError,
-  NotAllowedError,
-  NotFoundError,
-} from '#domain/errors/domain-error';
+import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
 /**
  * How many in a channel can open a file sent there (#8187): the file's own
@@ -95,7 +91,7 @@ describe('DocumentChannelService', () => {
   let folderRepo: Record<string, jest.Mock>;
   let rbac: { getChannelAccessHolder: jest.Mock };
   let channelAccess: {
-    assertChannelAccess: jest.Mock;
+    readableOrNotFound: jest.Mock;
     channelReaders: jest.Mock;
   };
   let visibleToEach: jest.Mock;
@@ -123,7 +119,7 @@ describe('DocumentChannelService', () => {
         .mockResolvedValue(holder(['tier:exec'])),
     };
     channelAccess = {
-      assertChannelAccess: jest
+      readableOrNotFound: jest
         .fn()
         .mockResolvedValue({ id: 'chan-1', type: 'PUBLIC' }),
       channelReaders: jest.fn(),
@@ -182,11 +178,10 @@ describe('DocumentChannelService', () => {
       service.reach('ch-1', 'caller', 'doc-1', 'chan-1'),
     ).resolves.toEqual({ members: 7, cant_open: 3 });
 
-    expect(channelAccess.assertChannelAccess).toHaveBeenCalledWith(
+    expect(channelAccess.readableOrNotFound).toHaveBeenCalledWith(
       'chan-1',
       'ch-1',
       'caller',
-      'read',
     );
     // One resolve for the whole channel, groups included whatever the
     // channel's lists name; no per-member holder read.
@@ -238,13 +233,13 @@ describe('DocumentChannelService', () => {
     await expect(
       service.reach('ch-1', 'caller', 'doc-1', 'chan-1'),
     ).rejects.toBeInstanceOf(NotFoundError);
-    expect(channelAccess.assertChannelAccess).not.toHaveBeenCalled();
+    expect(channelAccess.readableOrNotFound).not.toHaveBeenCalled();
     expect(channelAccess.channelReaders).not.toHaveBeenCalled();
   });
 
   it('is a 404, not a 403, when the caller can’t read the channel', async () => {
-    channelAccess.assertChannelAccess.mockRejectedValue(
-      new NotAllowedError('You do not have access to this channel'),
+    channelAccess.readableOrNotFound.mockRejectedValue(
+      new NotFoundError('Channel not found'),
     );
     await expect(
       service.reach('ch-1', 'caller', 'doc-1', 'chan-1'),

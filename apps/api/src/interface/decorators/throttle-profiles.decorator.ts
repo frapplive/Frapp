@@ -108,3 +108,12 @@ export const ThrottleListTap = () =>
  */
 export const ThrottlePublicSignUp = () =>
   Throttle({ write: { limit: 10, ttl: 60 * MINUTE_MS } });
+
+/**
+ * 20/hour: adding a school address (#8827), which emails it at once. A
+ * council holds 20 addresses, so an officer can fill the list in one sitting;
+ * past that it is adding and stopping one address over and over, and each
+ * round mails someone who may not have asked.
+ */
+export const ThrottleSchoolShare = () =>
+  Throttle({ write: { limit: 20, ttl: 60 * MINUTE_MS } });

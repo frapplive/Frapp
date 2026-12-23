@@ -56,9 +56,9 @@ const { AuthGuardStub, ChapterGuardStub } = createGuardStubs({
 
 /**
  * HTTP-level coverage for the NestJS chat hot path — `ChatController` wired to
- * the REAL `ChatService`, `ChatReactionService` and `ChannelAccessService`
+ * the REAL chat services, `ChatReactionService` and `ChannelAccessService`
  * (only their repository / collaborator dependencies are mocked, exactly as
- * `chat.service.spec.ts` does), so the authorization decisions this suite asserts on are the actual
+ * `chat-send.service.spec.ts` does), so the authorization decisions this suite asserts on are the actual
  * production code path, not a stand-in. `attendance-points-flow.e2e-spec.ts`
  * is the harness pattern this follows; unlike that suite, the service under
  * test is not itself mocked, because the point here is the authz surface
@@ -106,7 +106,7 @@ describe('Chat hot path (e2e)', () => {
   // about. `id` must be a real UUID: `SendMessageDto.reply_to_id` carries
   // `@IsUUID()` and this suite runs the real global `ValidationPipe`, so a
   // non-UUID id used as a `reply_to_id` gets rejected at validation — before
-  // `ChatService`'s own cross-channel check ever runs — which would make the
+  // `ChatSendService`'s own cross-channel check ever runs — which would make the
   // test asserting that check pass for the wrong reason.
   function makeMessage(
     fields: Pick<ChatMessage, 'id' | 'content'> & Partial<ChatMessage>,
@@ -476,7 +476,7 @@ describe('Chat hot path (e2e)', () => {
       })
       .expect(400);
 
-    // Proves the 400 came from `ChatService`'s own channel-match check, not
+    // Proves the 400 came from `ChatSendService`'s own channel-match check, not
     // from `reply_to_id`'s `@IsUUID()` DTO validation rejecting the request
     // before it ever reached the service — `findById` only runs past that
     // validation.

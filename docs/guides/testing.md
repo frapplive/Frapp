@@ -68,7 +68,7 @@ An API lint warning about a missing response type is a known backlog ([`quality-
 ## 5a. Chat hot-path tests (ADR-11 / #416)
 
 - `chat-realtime-carrier.spec.ts` fails if the API starts to broadcast chat messages. Clients get messages from database changes. Broadcasting them is a new design decision, not a fix.
-- The "mint and send agree" tests in `chat.service.spec.ts` hold that the check that issues a send token and the check that accepts the message have the same rules. Change both sides together.
+- The "mint and send agree" tests in `chat-send.service.spec.ts` hold that the check that issues a send token and the check that accepts the message have the same rules. Change both sides together.
 
 ## 6. E2E scaffolding
 
@@ -81,6 +81,7 @@ An API lint warning about a missing response type is a known backlog ([`quality-
 
 Use this suite for what only a real server can answer: joins, foreign key hints, filters, paging, row limits. Start a stack first, with `scripts/cloud-sandbox-up.sh` in a cloud session or `scripts/local-dev-setup.sh` on a laptop.
 
+- CI runs it as a step of `web-app-walk` on every API change, and a failure blocks the merge.
 - Without a stack the suite skips, and a skip proves nothing. Set `INTEGRATION_REQUIRE_STACK=1` to make it fail instead, as CI does.
 - Seed two chapters whose data overlaps, such as one shared member and roles with the same name. A query that lost its filter then returns wrong rows.
 - Seed past any limit the code handles: more than 1,000 rows for paging (`max_rows`), more than 100 ids for a chunked lookup (`ID_CHUNK_SIZE`).
@@ -96,7 +97,6 @@ Test the worker through the callback it gives to `channel().on()`, as `chat-push
 - Pair every "nothing was sent" test with one that sends. Alone, it also passes when the worker does nothing.
 - Use a channel that notifies by default, such as `announcements`, or nothing is sent for a reason you aren't testing.
 - Build a stubbed lookup from the ids it was asked for. A fixed `Map` returns the right people even when the worker asks for the wrong ones.
-- Keep a test of who gets a push in the unit suite, because the integration job doesn't block a merge.
 
 ## 7. Coverage
 

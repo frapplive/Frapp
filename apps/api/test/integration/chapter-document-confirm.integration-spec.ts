@@ -9,7 +9,8 @@
 // `ChapterDocumentService.confirmUpload` over the real repository.
 //
 // Run: `npm run test:integration -w apps/api` (needs a local Supabase stack;
-// skips cleanly without one). CI runs it in the advisory `api-integration-tests` job (docs/guides/testing.md §6a).
+// skips cleanly without one). CI runs it on every API change
+// (docs/guides/testing.md §6a).
 
 import { randomUUID } from 'node:crypto';
 import { ChapterDocumentService } from '../../src/application/services/chapter-document.service';

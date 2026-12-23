@@ -1029,18 +1029,12 @@ export function createTermWorld(
   };
   const catchUp = new ChatCatchUpService(
     {
-      assertChannelAccess: (
-        channelId: string,
-        inChapter: string,
-        asker: string,
-      ) => {
-        const channel =
+      readable: (channelId: string, inChapter: string, asker: string) =>
+        quietly(
           inChapter === chapterId
-            ? openTo(asker).find((row) => row.id === channelId)
-            : undefined;
-        if (!channel) throw new NotFoundError('Channel not found');
-        return quietly(channel);
-      },
+            ? (openTo(asker).find((row) => row.id === channelId) ?? null)
+            : null,
+        ),
     } as never,
     consent as never,
     stretches,

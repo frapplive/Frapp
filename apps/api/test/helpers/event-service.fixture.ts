@@ -12,7 +12,8 @@ import { EventService } from '../../src/application/services/event.service';
 import { EventSeriesService } from '../../src/application/services/event-series.service';
 import { EventAnnouncementService } from '../../src/application/services/event-announcement.service';
 import { NotificationService } from '../../src/application/services/notification.service';
-import { ChatService } from '../../src/application/services/chat.service';
+import { ChatSendService } from '../../src/application/services/chat-send.service';
+import { ChatCardService } from '../../src/application/services/chat-card.service';
 import { RbacService } from '../../src/application/services/rbac.service';
 import { EventTypeService } from '../../src/application/services/event-type.service';
 import {
@@ -183,7 +184,8 @@ export async function createEventServiceFixture() {
       { provide: NotificationService, useValue: mockNotificationService },
       { provide: USER_REPOSITORY, useValue: mockUserRepo },
       { provide: MEMBER_REPOSITORY, useValue: mockMemberRepo },
-      { provide: ChatService, useValue: mockChatService },
+      { provide: ChatSendService, useValue: mockChatService },
+      { provide: ChatCardService, useValue: mockChatService },
       { provide: RbacService, useValue: mockRbacService },
       { provide: EVENT_CHECK_IN_SCREEN_REPOSITORY, useValue: mockScreenRepo },
       { provide: CHAPTER_DOCUMENT_REPOSITORY, useValue: mockDocumentRepo },

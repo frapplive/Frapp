@@ -258,7 +258,7 @@ export class TaskCreateService {
 
     // The `/task` slash command asks us to surface an interactive assignment
     // card in chat. The card is server-originated (a client cannot forge
-    // `kind:"task"` — see ChatService.SERVER_ONLY_KINDS) and best-effort: the
+    // `kind:"task"` — see `SERVER_ONLY_KINDS` in chat-send.service.ts) and best-effort: the
     // task row is the source of truth, so a failed post is logged and never
     // rolls the task back — but the outcome is now REPORTED rather than
     // swallowed. The client renders an optimistic `loading` placeholder keyed

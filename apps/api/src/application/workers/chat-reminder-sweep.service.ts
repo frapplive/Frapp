@@ -7,14 +7,12 @@ import type {
   IChatMessageReminderRepository,
   StoredChatMessageReminder,
 } from '#domain/repositories/chat-message-reminder.repository.interface';
-import type { ChatChannel } from '#domain/entities/chat.entity';
 import { ChannelAccessService } from '../services/channel-access.service';
 import { ChatBlockService } from '../services/chat-block.service';
 import { maskBlockedReminderMessage } from '../services/chat-block-mask';
 import { chatPushPreview } from '../services/chat-push-preview';
 import { NotificationService } from '../services/notification.service';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
-import { NotAllowedError, NotFoundError } from '#domain/errors/domain-error';
 
 /** Due reminders one read takes. A tick keeps reading while a read comes back full. */
 export const REMINDER_SWEEP_BATCH = 50;
@@ -112,7 +110,11 @@ export class ChatReminderSweepService {
 
   /** Sends the reminder's notification; false when there was none to send. */
   private async deliver(reminder: StoredChatMessageReminder): Promise<boolean> {
-    const channel = await this.readableChannel(reminder);
+    const channel = await this.channelAccess.readable(
+      reminder.message.channel_id,
+      reminder.chapter_id,
+      reminder.user_id,
+    );
     if (!channel) return false;
     const blocked = new Set(
       await this.chatBlocks.listBlockedUserIds(
@@ -158,23 +160,5 @@ export class ChatReminderSweepService {
       },
     );
     return true;
-  }
-
-  private async readableChannel(
-    reminder: StoredChatMessageReminder,
-  ): Promise<ChatChannel | null> {
-    try {
-      return await this.channelAccess.assertChannelAccess(
-        reminder.message.channel_id,
-        reminder.chapter_id,
-        reminder.user_id,
-        'read',
-      );
-    } catch (error) {
-      if (error instanceof NotAllowedError || error instanceof NotFoundError) {
-        return null;
-      }
-      throw error;
-    }
   }
 }

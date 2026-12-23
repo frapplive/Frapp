@@ -24,10 +24,7 @@ import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
  * blocker. The masking half of that lives in
  * `maskBlockedMessages` in `chat-block-mask.ts`.
  *
- * Its own service rather than more of `ChatService`, because
- * `ChatService` is already several
- * concerns deep and #1380 is open to split it. What it shares with the rest of
- * chat is two reads, and they are injections rather than a merge — which is why
+ * What it shares with the rest of chat is two reads, and they are injections rather than a merge — which is why
  * it is exported from `ChatBlockModule` and not owned by `ChatModule`:
  *
  * - {@link listBlockedUserIds}, the masking set, read by the surfaces that

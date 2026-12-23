@@ -370,6 +370,7 @@ const LAYOUT_SIZES = new Set([
   "hoverWord",
   "dialog",
   "dialogWide",
+  "dialogSplit",
   "dialogPhone",
   "toast",
   "listPane",

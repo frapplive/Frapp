@@ -24,10 +24,10 @@ export type CachedChannelRow = ChatChannelPushRouting;
  * `member_ids` and `who_can_see` are authorization inputs, not
  * display data: they decide who receives a push containing message content.
  * The TTL bounds staleness as a backstop, but any write path that can change
- * either field must call {@link invalidate} — see `ChatService.updateChannel`
+ * either field must call {@link invalidate} — see `ChatChannelService.updateChannel`
  * and `deleteChannel`, and the `member_ids` writers `leaveChannel`,
  * `addPrivateChannelMember` and `removePrivateChannelMember` (#1302). Outside
- * `ChatService`, `MemberService` evicts the channels a removed member leaves.
+ * chat, `MemberService` evicts the channels a removed member leaves.
  *
  * `set` is fenced by an epoch counter rather than writing unconditionally.
  * Without it, a read started before a write's `invalidate()` call can still

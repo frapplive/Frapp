@@ -12,7 +12,7 @@
  * tokenizer takes for an email address, and Alice would silently not be
  * mentioned.
  *
- * Where it runs: `ChatService` before a message is saved or edited (every
+ * Where it runs: `ChatSendService` and `ChatEditService` before a message is saved or edited (every
  * sender, the server's own cards included), the chat push's preview, and the
  * clients wherever they show text stored before that.
  */

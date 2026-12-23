@@ -50,7 +50,7 @@ export type ChatThreadFollowChoice = ChatThreadFollowState | 'none';
 
 /**
  * Message threads (#3785): reading a thread, following or muting it, and its
- * read cursor. Posting a reply is `ChatService.sendMessage` with
+ * read cursor. Posting a reply is `ChatSendService.sendMessage` with
  * `thread_root_id`, so the hot path's checks (dedupe, attachments, mentions,
  * module gates) are not copied here.
  *

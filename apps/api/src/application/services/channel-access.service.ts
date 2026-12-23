@@ -263,7 +263,7 @@ export interface ChannelMemberEntry {
  * a channel read at all: `assertChannelAccess`, `getMessages` and every list
  * surface take no grant, so "a report about a DM does not open the DM to
  * officers" stays true by construction. Today one method accepts it,
- * `ChatService.deleteReportedMessage`.
+ * `ChatEditService.deleteReportedMessage`.
  */
 export class ReportedMessageGrant {
   private constructor(
@@ -328,7 +328,7 @@ function assertGrantNames(
 
 /**
  * Single source of truth for chat channel-level authorization. The chat hot
- * path (`ChatService` for reads and sends, `ChatReactionService` for reactions
+ * path (every chat service that reads, sends or changes a message, `ChatReactionService` for reactions
  * and card votes) and the poll surface (`PollService`) authorize through this
  * service so they cannot drift: every read / send / vote is
  * decided by the shared `canAccessChannel` predicate against the same
@@ -469,6 +469,23 @@ export class ChannelAccessService {
       }
       throw error;
     }
+  }
+
+  /**
+   * The channel when `userId` reads it, and otherwise a 404 saying `missing`:
+   * a channel they can't read answers exactly as one that doesn't exist, so a
+   * route can't be used to learn which channels there are. `missing` names
+   * what was asked for, when that is something in the channel (a link).
+   */
+  async readableOrNotFound(
+    channelId: string,
+    chapterId: string,
+    userId: string,
+    missing = 'Channel not found',
+  ): Promise<ChatChannel> {
+    const channel = await this.readable(channelId, chapterId, userId);
+    if (!channel) throw new NotFoundError(missing);
+    return channel;
   }
 
   /** Whether `userId` reads the channel in this chapter ({@link readable}). */
@@ -617,12 +634,10 @@ export class ChannelAccessService {
    * for that change on this line ({@link assertAuditLogTakes}).
    *
    * Lives here, beside `assertChannelAccess`, for the reason that method's own
-   * docblock gives: more than one surface authorizes a message now (`ChatService`
-   * for pin/delete, `ChatReactionService` for reactions and votes,
+   * docblock gives: more than one surface authorizes a message now (`ChatMarkService`
+   * for pins, `ChatEditService` for edits and deletes, `ChatReactionService` for reactions and votes,
    * `ChatReminderService` for reminders), and two copies of a message-level
    * authorization helper is exactly the drift this service exists to prevent.
-   * `ChatService` keeps a thin private delegate so its call sites read
-   * unchanged.
    *
    * `grant` is the one way past the channel predicate, and it is narrow by
    * construction — see {@link ReportedMessageGrant}. With a grant the

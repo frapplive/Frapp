@@ -33,6 +33,7 @@ import {
   addPledgeClassLabel,
 } from "@repo/validation";
 import { useChapterModules } from "../chat/chapter-modules";
+import { SchoolSection } from "../council/school-section";
 import { MEMBER_PARAM } from "../shell/places";
 import { useOpenMember } from "./member-sheet";
 import { firstParam } from "@/lib/route-params";
@@ -328,6 +329,9 @@ export function DirectoryScreen({
             menuFor={rowActions.menuFor}
           />
         )}
+        {dir.council && list !== "invited" && resting && !dir.search.on ? (
+          <SchoolSection />
+        ) : null}
       </View>
       {rowActions.node}
       {dir.can.invite ? (

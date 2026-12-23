@@ -9453,6 +9453,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/council/school-shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The school addresses the council shares with */
+        get: operations["CouncilSchoolSharesController_list_v1"];
+        put?: never;
+        /**
+         * Share with a school address
+         * @description Emails the address, once the council is approved. 400 `council_school.wrong_address` for one that isn't at the council's school; 409 `council_school.exists` when it already has a page, `council_school.full` past 20.
+         */
+        post: operations["CouncilSchoolSharesController_add_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council/school-shares/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Everything the council could share, as the school would see it
+         * @description For the preview beside the ticks: `schoolPageFor` in `@repo/validation` cuts it to the ticked pieces, as the API does for the school. Never a phone number. Logged per candidate.
+         */
+        get: operations["CouncilSchoolSharesController_preview_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council/school-shares/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Stop sharing with an address
+         * @description Its page closes at once. 404 `council_school.not_found`.
+         */
+        delete: operations["CouncilSchoolSharesController_stop_v1"];
+        options?: never;
+        head?: never;
+        /**
+         * Change what an address sees
+         * @description 404 `council_school.not_found`.
+         */
+        patch: operations["CouncilSchoolSharesController_change_v1"];
+        trace?: never;
+    };
+    "/v1/school-pages/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pages councils share with your address
+         * @description One per council that ticked something for the address you signed in with, cut to what it ticked; empty when none did. Logged per candidate shown.
+         */
+        get: operations["SchoolPagesController_mine_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/chapters/current/setup": {
         parameters: {
             query?: never;
@@ -20212,6 +20297,113 @@ export interface components {
             token: string;
             /** @enum {string} */
             decision: "approve" | "ask";
+        };
+        /** @enum {string} */
+        SchoolPiece: "numbers" | "chapter_numbers" | "names" | "emails" | "phones" | "joined" | "picks" | "chapters" | "officers";
+        SchoolShareDto: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            pieces: components["schemas"]["SchoolPiece"][];
+            /** @description The name of whoever last opened it, signed in with this address; null until someone has. */
+            opened_by_name: string | null;
+            /** Format: date-time */
+            opened_at: string | null;
+            /**
+             * Format: date-time
+             * @description When the email about it goes next; null once it went. It waits while the council isn't approved.
+             */
+            mail_due_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        CouncilSchoolSharesDto: {
+            /** @description The domains an address must be on. */
+            domains: string[];
+            /** @description Whether the council recruits. One that does not has only `chapters` and `officers` to share. */
+            recruits: boolean;
+            /** @description First added first. */
+            shares: components["schemas"]["SchoolShareDto"][];
+        };
+        SchoolPageNumbersDto: {
+            signed_up: number;
+            joined: number;
+        };
+        SchoolPageChapterRowDto: {
+            name: string;
+            /** @description What its mark shows; null for its initials. */
+            mark_text: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @description Null unless `chapter_numbers` is shared. */
+            interested: number | null;
+            /** @description Null unless `chapter_numbers` is shared. */
+            joined: number | null;
+        };
+        SchoolPageChapterDto: {
+            name: string;
+            /** @description What its mark shows; null for its initials. */
+            mark_text: string | null;
+        };
+        SchoolPageFormDto: {
+            /** @description Whose form it was; null for the council's own. */
+            chapter: components["schemas"]["SchoolPageChapterDto"] | null;
+            /** Format: date-time */
+            filled_at: string;
+        };
+        SchoolPageCandidateDto: {
+            /** Format: uuid */
+            id: string;
+            first_name: string;
+            last_name: string;
+            preferred_name: string | null;
+            class_year: number | null;
+            /** Format: date-time */
+            registered_at: string;
+            /** @description Null unless `emails` is shared. */
+            school_email: string | null;
+            /** @description Null unless `phones` is shared, and always on the preview. */
+            phone: string | null;
+            /** @description On the council's preview, whether there is a number the school would see; null on the school's page. */
+            has_phone: boolean | null;
+            /** @description Null unless `joined` is shared. */
+            joined: components["schemas"]["SchoolPageChapterDto"][] | null;
+            /** @description Null unless `picks` is shared. */
+            forms: components["schemas"]["SchoolPageFormDto"][] | null;
+            /** @description Null unless `picks` is shared. */
+            picked: components["schemas"]["SchoolPageChapterDto"][] | null;
+        };
+        SchoolPageOfficerDto: {
+            name: string;
+            title: string | null;
+        };
+        SchoolPageDto: {
+            /** Format: uuid */
+            council_id: string;
+            council_name: string;
+            council_mark_text: string | null;
+            /** @description The open season, else the next, else the last. */
+            term: string | null;
+            /** @description Who added the address. */
+            shared_by: string | null;
+            pieces: components["schemas"]["SchoolPiece"][];
+            numbers: components["schemas"]["SchoolPageNumbersDto"] | null;
+            /** @description The member chapters by name; null when not shared. */
+            chapters: components["schemas"]["SchoolPageChapterRowDto"][] | null;
+            /** @description Newest sign-up first; null when not shared. */
+            candidates: components["schemas"]["SchoolPageCandidateDto"][] | null;
+            /** @description Null when not shared. */
+            officers: components["schemas"]["SchoolPageOfficerDto"][] | null;
+        };
+        AddSchoolShareDto: {
+            /** @description What the address sees. `emails`, `phones`, `joined` and `picks` are columns of the candidate list, so they count only with `names`. */
+            pieces: components["schemas"]["SchoolPiece"][];
+            /** @example fsl@northfield.edu */
+            email: string;
+        };
+        ChangeSchoolShareDto: {
+            /** @description What the address sees. `emails`, `phones`, `joined` and `picks` are columns of the candidate list, so they count only with `names`. */
+            pieces: components["schemas"]["SchoolPiece"][];
         };
         /** @enum {string} */
         SetupLineKey: "members" | "roles" | "event" | "document";
@@ -40747,6 +40939,186 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CouncilReviewDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilSchoolSharesController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilSchoolSharesDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilSchoolSharesController_add_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddSchoolShareDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilSchoolSharesDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilSchoolSharesController_preview_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchoolPageDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilSchoolSharesController_stop_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilSchoolSharesDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilSchoolSharesController_change_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeSchoolShareDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilSchoolSharesDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SchoolPagesController_mine_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchoolPageDto"][];
                 };
             };
             /** @description Error */

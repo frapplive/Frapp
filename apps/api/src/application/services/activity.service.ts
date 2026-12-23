@@ -93,7 +93,7 @@ import { itemKey, NO_SNOOZES, snoozesAt, withSnooze } from './activity-snoozes';
 import type { Snoozes } from './activity-snoozes';
 import { displayNamesById } from './display-names';
 import { ChatBlockService } from './chat-block.service';
-import { ChatService } from './chat.service';
+import { ChatChannelListService } from './chat-channel-list.service';
 import { ChannelAccessService } from './channel-access.service';
 import { EventService } from './event.service';
 import { attendanceFor, checkInAdmits } from './event-role-targeting';
@@ -739,7 +739,7 @@ interface EventViewer {
  * - **Hours approvals** need `service:approve`, and leave out the caller's own
  *   entries, which the approve route refuses.
  * - **Polls** are chat messages. A poll is listed only when its channel is in
- *   {@link ChatService.getChannels}, chat's own list of what the caller may
+ *   {@link ChatChannelListService.getChannels}, chat's own list of what the caller may
  *   read, and never when the caller has blocked its author.
  * - **Events** come through `EventService.activityReads` (one call for every
  *   event list, #6061), narrowed with the viewer, so an event that leaves the
@@ -762,7 +762,7 @@ export class ActivityService {
     private readonly taskReads: TaskReadService,
     private readonly serviceEntryService: ServiceEntryService,
     private readonly eventService: EventService,
-    private readonly chatService: ChatService,
+    private readonly chatChannelLists: ChatChannelListService,
     private readonly chatBlocks: ChatBlockService,
     private readonly rbacService: RbacService,
     private readonly linkService: ActivityLinkService,
@@ -879,7 +879,7 @@ export class ActivityService {
     let chatRead: Promise<PollChatReads> | null = null;
     const chatReads = () =>
       (chatRead ??= Promise.all([
-        this.chatService.getChannels(chapterId, userId),
+        this.chatChannelLists.getChannels(chapterId, userId),
         this.chatBlocks.listBlockedUserIds(chapterId, userId),
       ]).then(([channels, blockedUserIds]) => ({ channels, blockedUserIds })));
 
