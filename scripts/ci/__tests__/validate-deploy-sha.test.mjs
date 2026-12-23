@@ -327,7 +327,7 @@ describe("validateDeploySha", () => {
 // production back to the commit it was already running had become impossible.
 // A code-only rollback, redeploying the commit production last ran, is exactly
 // this operation (a schema change is undone by forward revert instead:
-// `db-rollback-playbook.md` § 3) Undo one migration).
+// `frapp-internal/database/undo-migration.mdx`).
 
 describe("classifyRequiredChecks — checks the commit could not have produced", () => {
   const runs = [{ name: "api-tests", status: "completed", conclusion: "success" }];

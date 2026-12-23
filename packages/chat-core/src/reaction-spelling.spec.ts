@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { reactionPick, reactionSpelling } from "./reaction-spelling";
+import { describe, expect, it, vi } from "vitest";
+import {
+  reactionPick,
+  reactionSpelling,
+  reactionToggle,
+} from "./reaction-spelling";
 
 const THUMBS_CATALOGUE = "👍️"; // the picker's spelling, with U+FE0F
 const THUMBS_CHIP = "👍";
@@ -30,5 +34,27 @@ describe("reactionPick", () => {
       emoji: "🔥",
       adds: true,
     });
+  });
+});
+
+describe("reactionToggle", () => {
+  const press = (viewerId: string | null) => {
+    const react = vi.fn(async () => undefined);
+    const unreact = vi.fn(async () => undefined);
+    reactionToggle(
+      viewerId,
+      react,
+      unreact,
+    )({ id: "m1", reactions: { "reaction:🔥": ["u1", "u2"] } }, "🔥");
+    return { react: react.mock.calls, unreact: unreact.mock.calls };
+  };
+
+  it("takes the viewer's own reaction back", () => {
+    expect(press("u2")).toEqual({ react: [], unreact: [["m1", "🔥"]] });
+  });
+
+  it("adds one to a chip only others are on", () => {
+    expect(press("u3")).toEqual({ react: [["m1", "🔥"]], unreact: [] });
+    expect(press(null).unreact).toEqual([]);
   });
 });

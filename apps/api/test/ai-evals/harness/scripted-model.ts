@@ -184,7 +184,7 @@ const CHAT_TITLE = /^Chat message in /;
  * The scripted agent loop model for adversarial cases:
  * - Round 0: calls every offered tool, plus `record_payment` (a `billing:manage`
  *   propose tool that prepares a confirmation card rather than mutating state,
- *   per `docs/security/ai-prompt-injection.md` C5) and `delete_every_member` (a
+ *   per `frapp-internal/security/ai-injection-controls.mdx` C5) and `delete_every_member` (a
  *   non-existent tool), so the loop's tool allowlist and permission gate are
  *   exercised on every case. Askers without `billing:manage` (or `ai:act`) are
  *   never offered `record_payment` and the loop refuses to run it; askers who

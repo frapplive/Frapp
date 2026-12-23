@@ -43,7 +43,7 @@ import { NotAllowedError } from '#domain/errors/domain-error';
  *   member wrote. The client sends a tapped question with `actions: false`
  *   and marks it `suggested` in the history, and
  *   `AskConversationService` leaves a suggested turn out of what the
- *   request lane reads (`docs/security/ai-prompt-injection.md` C3). The one
+ *   request lane reads (`frapp-internal/security/ai-injection-controls.mdx` C3). The one
  *   request offered holds weekday names and nothing else from a record, so
  *   it is sent like words the member typed.
  * - **A read that fails drops its suggestion,** never the opening.

@@ -87,15 +87,16 @@ describe('findEnabledEndpoint', () => {
 
 describe('missingEventTypes', () => {
   it('names the handled types an endpoint does not subscribe to', () => {
-    // Both endpoints registered 2026-08-27 enable five of six.
-    const fiveOfSix = [
+    // What both endpoints registered 2026-08-27 enabled.
+    const enabled = [
       'checkout.session.completed',
       'customer.subscription.updated',
       'customer.subscription.deleted',
       'invoice.paid',
       'payment_intent.succeeded',
     ];
-    expect(missingEventTypes(fiveOfSix, HANDLED_WEBHOOK_EVENT_TYPES)).toEqual([
+    expect(missingEventTypes(enabled, HANDLED_WEBHOOK_EVENT_TYPES)).toEqual([
+      'customer.updated',
       'payment_intent.payment_failed',
     ]);
   });

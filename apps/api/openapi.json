@@ -12097,6 +12097,53 @@
         ]
       }
     },
+    "/v1/billing/interval": {
+      "patch": {
+        "operationId": "BillingController_setInterval_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetBillingIntervalDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterBillingStatusDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Pay monthly or yearly, before the first charge",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
     "/v1/webhooks/stripe": {
       "post": {
         "operationId": "WebhookController_handleStripeWebhook_v1",
@@ -44232,6 +44279,35 @@
             "format": "date",
             "nullable": true,
             "description": "The last day the chapter is active before its subscription renews or ends (US Eastern). Null when it is never charged."
+          },
+          "billing_interval": {
+            "type": "string",
+            "enum": [
+              "month",
+              "year"
+            ],
+            "nullable": true,
+            "description": "How often the chapter pays, or will. Null until it has a subscription."
+          },
+          "card_on_file": {
+            "type": "boolean",
+            "description": "Whether Stripe has a card to charge."
+          },
+          "first_charge_pending": {
+            "type": "boolean",
+            "description": "Whether the chapter is still on the days it started with, or paused at their end with no card."
+          },
+          "next_charge_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The day of the next charge (US Eastern). Null with no plan, or one that was canceled."
+          },
+          "ends_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The last day of a plan that was canceled (US Eastern). Null while it renews."
           }
         },
         "required": [
@@ -44240,7 +44316,12 @@
           "subscription_id",
           "billing_start",
           "founding_number",
-          "active_through"
+          "active_through",
+          "billing_interval",
+          "card_on_file",
+          "first_charge_pending",
+          "next_charge_on",
+          "ends_on"
         ]
       },
       "CreateCheckoutDto": {
@@ -44257,6 +44338,15 @@
           "cancel_url": {
             "type": "string",
             "description": "URL to redirect on canceled payment"
+          },
+          "interval": {
+            "type": "string",
+            "enum": [
+              "month",
+              "year"
+            ],
+            "default": "month",
+            "description": "Pay monthly or for the year."
           }
         },
         "required": [
@@ -44271,10 +44361,39 @@
           "return_url": {
             "type": "string",
             "description": "URL to redirect when leaving the portal"
+          },
+          "flow": {
+            "type": "string",
+            "enum": [
+              "update_card",
+              "go_yearly",
+              "cancel"
+            ],
+            "description": "Open the portal on one task: the card, moving to the yearly plan, or canceling. Left out, it opens on its own page."
+          },
+          "customer_email": {
+            "type": "string",
+            "description": "Where Stripe sends receipts, kept only if it has no address."
           }
         },
         "required": [
           "return_url"
+        ]
+      },
+      "SetBillingIntervalDto": {
+        "type": "object",
+        "properties": {
+          "interval": {
+            "type": "string",
+            "enum": [
+              "month",
+              "year"
+            ],
+            "description": "Pay monthly or for the year."
+          }
+        },
+        "required": [
+          "interval"
         ]
       },
       "TransitionInvoiceStatusDto": {

@@ -2,7 +2,7 @@ name: Retry a store upload
 
 # Send a store build that already exists to TestFlight or the Play internal
 # track again, after its upload failed, without rebuilding or redeploying
-# anything (docs/ops/deployment/mobile.md § 6.6). Dispatched by hand from
+# anything (frapp-internal/releases/store-build-failed.mdx). Dispatched by hand from
 # `main`; nothing calls it. Deploy production's `confirm` job already retries
 # a store server error on its own (`SERVER_ERROR`, up to twice); this is for
 # what is left after that, or for a submission made by hand.

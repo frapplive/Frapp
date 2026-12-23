@@ -15,11 +15,7 @@ import { toReportableError } from './infrastructure/observability/reportable-err
 // `Missing required environment variables: SUPABASE_URL` regardless. A caller that
 // needs the export to run without real credentials must put them in the environment
 // up front; scripts/check-api-contract-drift.mjs does exactly that, and says so.
-const requiredEnvVars = [
-  'STRIPE_SECRET_KEY',
-  'STRIPE_WEBHOOK_SECRET',
-  'STRIPE_PRICE_ID',
-];
+const requiredEnvVars = ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'];
 
 const missingVars = requiredEnvVars.filter((v) => !process.env[v]);
 if (missingVars.length > 0) {

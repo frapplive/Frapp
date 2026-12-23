@@ -7,7 +7,7 @@ import { emailFooter, type EmailContent } from '../layout/email-layout';
  * this layout drawn with GoTrue's `{{ .Token }}` as the code, written and
  * held equal to it by `supabase-auth.email.spec.ts` (run it with `-u` to
  * rewrite them). The hosted projects get the same
- * files pasted (`docs/ops/deployment/supabase.md` § Auth email templates).
+ * files pasted (`frapp-internal/services/sign-in-emails.mdx`).
  *
  * A code and no link (#6134): nothing in either body may make a link, which
  * Production Auth conformance checks daily.

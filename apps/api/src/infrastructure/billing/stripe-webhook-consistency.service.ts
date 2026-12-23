@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import Stripe from 'stripe';
+import type Stripe from 'stripe';
+import { createStripeClient } from './stripe-client';
 import { shouldSkipStripePriceConsistency } from './stripe-price-consistency';
 import {
   expectedWebhookUrl,
@@ -50,7 +51,7 @@ export class StripeWebhookConsistencyService implements OnModuleInit {
    *   - A subscribed-events gap. Until 2026-09-28 every registered endpoint had
    *     one (#1978, #2285), so fatal here would have refused boot on
    *     production. Whether the dashboards are clean now is recorded in
-   *     `integrations.md` § 7 and `ENV_REFERENCE.md`, not here, and only this
+   *     `frapp-internal/services/stripe.mdx` and `ENV_REFERENCE.md`, not here, and only this
    *     warning's absence from a production boot log confirms it. The standing reason holds
    *     either way: a type added to `HANDLED_WEBHOOK_EVENT_TYPES` before the
    *     dashboards are updated is exactly how #1978 happened, and making that
@@ -90,7 +91,7 @@ export class StripeWebhookConsistencyService implements OnModuleInit {
 
     let endpoints: Stripe.WebhookEndpoint[];
     try {
-      const stripe = new Stripe(secret, {
+      const stripe = createStripeClient(secret, {
         timeout: WEBHOOK_LIST_TIMEOUT_MS,
         maxNetworkRetries: 0,
       });
@@ -143,7 +144,7 @@ export class StripeWebhookConsistencyService implements OnModuleInit {
     // logs the api_version every delivery carries. Logged, not warned: an
     // unpinned endpoint works, because handleInvoicePaid reads both invoice
     // shapes, and pinning means re-creating the endpoint, which rotates its
-    // signing secret (integrations.md § 7.1).
+    // signing secret (frapp-internal/services/stripe.mdx).
     this.logger.log(
       `Stripe endpoint ${expectedUrl} receives payloads at API version ` +
         (endpoint.api_version ??

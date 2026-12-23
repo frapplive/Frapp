@@ -66,7 +66,7 @@ import { runsOnCloudRun } from './config/runtime-platform';
  *   internal-and-cloud-load-balancing, so `run.app` refuses the internet).
  *   Google documents the balancer's header as `[SUPPLIED_VALUE,] CLIENT_IP,
  *   LOAD_BALANCER_IP`, and the forged-entry probe in
- *   `docs/ops/deployment/cloud-run.md` § Address measured exactly that on
+ *   `frapp-internal/services/api-address.mdx` measured exactly that on
  *   2026-11-17: a request with no `X-Forwarded-For` logged `xffCount` 2 and
  *   one with a single forged entry logged 3, so the balancer appends two
  *   entries and the forged one stays untrusted. Before the move, on Render
@@ -80,7 +80,7 @@ import { runsOnCloudRun } from './config/runtime-platform';
  *   value set `req.ip` and with it the caller's own rate-limit bucket.
  *   Production moved to Cloud Run behind its own balancer of the same shape
  *   on 2026-11-17 (#5228), which documents the same two entries; the probe in
- *   `cloud-run.md` § Address re-checks `xffCount` there.
+ *   `frapp-internal/services/api-address.mdx` re-checks `xffCount` there.
  *
  * Why a count rather than `true`: `true` trusts the entire chain, so any client
  * can prepend a forged address and rotate it to evade the very rate limit this
@@ -134,7 +134,7 @@ interface ExpressSettable {
  * is a `data:` URI, and the default `img-src` already includes `data:` too.
  * So the right move is to change nothing about CSP — verified by booting the
  * app and loading `/docs` and its bundle/CSS/init-script assets (see
- * `docs/security/security-fixes.md`) — rather than add an
+ * `frapp-internal/security-fixes/helmet.mdx`) — rather than add an
  * `'unsafe-inline'` `script-src` exception Swagger never needed, which would
  * have weakened XSS protection on every route, not just `/docs`.
  *

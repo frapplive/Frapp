@@ -55,7 +55,7 @@ function zone(header: string | undefined): string {
  * (`POST /v1/ai/ask` with `actions`) reaches the same `ActService.act` for a
  * member who holds what these routes require, in a lane of its own that sees
  * only what the member typed (`AskConversationService`,
- * `docs/security/ai-prompt-injection.md` C5). `POST /v1/ai/act` stays for
+ * `frapp-internal/security/ai-injection-controls.mdx` C5). `POST /v1/ai/act` stays for
  * the builds that still show Ask and Do as two sides.
  *
  * **No route here changes anything in the chapter.** Each answers with a

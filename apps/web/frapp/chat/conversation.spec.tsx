@@ -238,6 +238,8 @@ const page = vi.hoisted(() => ({
   /** What `useComposerMentions` answers: who `@` offers here. */
   mentions: { members: [], roles: [] } as unknown,
   act: vi.fn(async () => undefined),
+  react: vi.fn(async () => undefined),
+  unreact: vi.fn(async () => undefined),
   closePoll: vi.fn(async () => undefined),
   flag: vi.fn(async () => undefined),
   removePreview: vi.fn(async () => undefined),
@@ -325,6 +327,20 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   useUpdateCategory: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useDeleteCategory: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useReorderCategories: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  // Who wrote each row (`useChatRowPeople`).
+  useAuthorAvatars: () => ({ data: undefined }),
+  useChannels: () => ({ data: page.channels }),
+}));
+vi.mock("@repo/hooks/use-house", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-house")>()),
+  useHouse: (options?: { enabled?: boolean }) => {
+    page.houseAsked.push(options?.enabled !== false);
+    return { data: options?.enabled === false ? undefined : page.house };
+  },
+}));
+vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
+  useMentionRoles: () => ({ data: page.mentionRoles }),
 }));
 vi.mock(
   "../../../../packages/hooks/src/use-chat-sidebar",
@@ -340,6 +356,7 @@ vi.mock(
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   usePermissionList: () => page.permissions,
+  useViewerUserId: () => "u1",
 }));
 // The questions the channel rows ask have their own specs
 // (`delete-channel-dialog`, `new-channel-dialog`, `category-*`); here they
@@ -367,6 +384,9 @@ vi.mock("@repo/hooks/use-chat-background", async (importOriginal) => ({
   // A loading conversation's chapter default: not read here.
   useChapterChatBackgroundWhile: () => ({ data: undefined }),
   useChatBackground: () => ({ data: page.background }),
+  // The season's flair reads the chapter (`row-people.spec.tsx`).
+  useHolidayFlair: () => false,
+  useHanukkahCandles: () => null,
 }));
 // A document card's reach line (#8187) reads the API; set per test.
 const reach = vi.hoisted(() => ({
@@ -430,6 +450,12 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => {
       liveRoster.on
         ? real.useMemberDisplayNames()
         : {
+            byId: { u1: "Elias Brandt", u2: "Maya Kim", u3: "Sam Whitlock" },
+            isPending: false,
+            isError: false,
+            nameFor: (id: string) => `Person ${id}`,
+            chatNameFor: (id: string) => `Person ${id}`,
+            roleColorFor: () => null,
             typistLabelFor: (id: string) => typistNames[id] ?? `Person ${id}`,
             nicknameFor: (id: string) => (id === "u4" ? "Big Mike" : null),
             avatarFor: () => null,
@@ -438,15 +464,12 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => {
     useRosterCatchUp: (...args: Parameters<typeof real.useRosterCatchUp>) => {
       if (liveRoster.on) real.useRosterCatchUp(...args);
     },
+    useChapterRoster: () => ({ data: page.roster }),
   };
 });
 vi.mock("@repo/hooks", async (importOriginal) => {
-  const names = await import("@repo/hooks/use-members");
   return {
     ...(await importOriginal<typeof import("@repo/hooks")>()),
-    // The season's flair reads the chapter (`row-people.spec.tsx`).
-    useHolidayFlair: () => false,
-    useHanukkahCandles: () => null,
     // The Important line reads the API; `important-line.spec.tsx` draws it.
     useImportantMessages: () => page.important,
     // Send later's hook schedules through the API (`scheduled.spec.tsx`).
@@ -472,30 +495,9 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     },
     useRemindMe: () => vi.fn(),
     useChannelMembers: () => ({ data: [{ user_id: "u1" }, { user_id: "u2" }] }),
-    useMemberDisplayNames: () =>
-      liveRoster.on
-        ? names.useMemberDisplayNames()
-        : {
-            byId: { u1: "Elias Brandt", u2: "Maya Kim", u3: "Sam Whitlock" },
-            isPending: false,
-            isError: false,
-            nameFor: (id: string) => `Person ${id}`,
-            chatNameFor: (id: string) => `Person ${id}`,
-            avatarFor: () => null,
-            avatarTintFor: () => null,
-            roleColorFor: () => null,
-          },
-    useAuthorAvatars: () => ({ data: undefined }),
-    useHouse: (options?: { enabled?: boolean }) => {
-      page.houseAsked.push(options?.enabled !== false);
-      return { data: options?.enabled === false ? undefined : page.house };
-    },
-    useChannels: () => ({ data: page.channels }),
     useCategories: () => ({ data: [] }),
     useChannelUnreadCounts: () => ({ data: page.unread, isError: false }),
     useComposerHold: () => page.hold,
-    useChapterRoster: () => ({ data: page.roster }),
-    useMentionRoles: () => ({ data: page.mentionRoles }),
     useMyPermissions: () => ({ data: { permissions: page.permissions } }),
     useCurrentChapter: () => ({
       data: { enabled_modules: page.modules },
@@ -507,7 +509,6 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useSidebarPinsKnown: () => true,
     useSetChannelPinned: () => ({ mutate: page.pinToTop }),
     useLeaveChannel: () => ({ mutate: page.leave }),
-    useViewerUserId: () => "u1",
     // Today's rows the new menu gained (#7590): the GIF star's reads and the
     // three moderation forms' hooks, which a closed form still calls.
     useGifAvailability: () => ({ available: true, provider: "Klipy" }),
@@ -610,8 +611,8 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
     sendGif: page.sendGif,
     edit: page.edit,
     delete: vi.fn(async () => undefined),
-    react: vi.fn(async () => undefined),
-    unreact: vi.fn(async () => undefined),
+    react: page.react,
+    unreact: page.unreact,
     retry: vi.fn(),
     discard: vi.fn(),
     setPinned: vi.fn(async () => undefined),
@@ -892,6 +893,14 @@ function symbols(): string[] {
 const pane = () => screen.queryByTestId("pane")?.textContent ?? null;
 const press = (name: string) =>
   userEvent.click(screen.getByRole("button", { name }));
+/** Picks one top-level row of a message's menu. */
+const pickRow = (label: string, on: ChatMessage = message("m1")) =>
+  act(() =>
+    (page.kit as RowKit)
+      .menuOf(on)
+      .flatMap((entry) => (entry === "separator" ? [] : [entry]))
+      .find((entry) => entry.label === label)!.onSelect!(),
+  );
 
 /**
  * The open menu's rows and the lines between them, a row with a second line
@@ -959,6 +968,8 @@ beforeEach(() => {
   page.albumAsked = [];
   page.keepAlbum = vi.fn();
   page.albumDialog = null;
+  page.react.mockClear();
+  page.unreact.mockClear();
   page.closePoll.mockClear();
   page.closeCard.mockClear();
   page.linkFindTime.mockClear();
@@ -2136,6 +2147,23 @@ describe("pins are a channel's", () => {
   });
 });
 
+describe("a press on a reaction's chip", () => {
+  it("joins someone else's, and takes the viewer's own back", () => {
+    render(<Conversation channel={CHANNEL} />);
+    const press = (reactors: string[]) =>
+      (page.kit as RowKit).toggleReaction(
+        { ...message("m1"), reactions: { "reaction:👍": reactors } },
+        "👍",
+      );
+    press(["u2"]);
+    expect(page.react).toHaveBeenCalledExactlyOnceWith("m1", "👍");
+    expect(page.unreact).not.toHaveBeenCalled();
+    press(["u2", page.viewer!]);
+    expect(page.unreact).toHaveBeenCalledExactlyOnceWith("m1", "👍");
+    expect(page.react).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("the conversation's density", () => {
   afterEach(() => {
     window.localStorage.clear();
@@ -2323,6 +2351,15 @@ describe("today's rows on a message (#7590)", () => {
       people: [{ user_id: "u2", label: "Person u2" }],
       links: [],
     });
+  });
+
+  it("offers no Mention while a message is being edited, whose words fill the box", () => {
+    render(<Conversation channel={CHANNEL} />);
+    pickRow("Edit", { ...message("m2"), sender_id: page.viewer });
+    expect(page.composer!.target).toMatchObject({ kind: "edit" });
+    expect(labels((page.kit as RowKit).menuOf(message("m1")))).not.toContain(
+      MESSAGE_MENU_WORDS.mention,
+    );
   });
 
   it("offers no Mention on Frapp's own posts", () => {
@@ -2765,6 +2802,35 @@ describe("the plus's forms and Close poll (#6450 step 3c, #6804)", () => {
     );
     expect(page.composer!.target).toBeNull();
   });
+
+  it("closes a waiting card's form when the card is taken out of the box", async () => {
+    stageCard("c1", {
+      ...sharedDocumentCard({ id: "p1", name: "wings", folder: null }),
+      kind: "poll",
+      made: true,
+    } as unknown as ComposerCard);
+    render(<Conversation channel={CHANNEL} />);
+    const card = () =>
+      page.composer!.card as {
+        editing: boolean;
+        onEdit: () => void;
+        onRemove: () => void;
+      };
+    act(() => card().onEdit());
+    expect(card().editing).toBe(true);
+    act(() => card().onRemove());
+    expect(page.composer!.target).toBeNull();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("region", {
+          name: COMPOSER_CARD_WORDS.editTitle.poll,
+        }),
+      ).toBeNull(),
+    );
+    expect(
+      screen.queryByRole("region", { name: CREATE_CARD_WORDS.pollTitle }),
+    ).toBeNull();
+  });
 });
 
 describe("slash commands (#7873)", () => {
@@ -3078,6 +3144,16 @@ describe("Forward is pick, then go (#6524)", () => {
     ]);
     expect(target()).toMatchObject({ kind: "forward", messageId: "m2" });
   });
+
+  it("gives a narrow window's middle back when a pane covers it", async () => {
+    page.form = "narrow";
+    render(<Conversation channel={CHANNEL} />);
+    await press(SIDE_PANE_WORDS.pinned);
+    expect(pane()).toContain("pinned");
+    pickForward();
+    await userEvent.click(screen.getByRole("button", { name: "to here" }));
+    expect(pane()).toBeNull();
+  });
 });
 
 describe("a link sent here from a Frapp Intelligence answer (#8555)", () => {
@@ -3146,6 +3222,19 @@ describe("a task, event or document sent here from its own menu (#8187)", () => 
     render(<Conversation channel={CHANNEL} />);
     expect(card()).toBeNull();
     expect(takeStagedCard("c2")).toBeNull();
+  });
+
+  it("holds Send offline, except while a reply holds the box instead", () => {
+    page.offline = true;
+    stageCard(
+      "c1",
+      sharedDocumentCard({ id: "doc-1", name: "Bylaws", folder: null }),
+    );
+    render(<Conversation channel={CHANNEL} />);
+    expect(page.composer!.hold).not.toBeNull();
+    pickRow("Reply");
+    expect(page.composer!.target).toMatchObject({ kind: "reply" });
+    expect(page.composer!.hold).toBeNull();
   });
 
   it("says so where the conversation that opens has no composer", () => {
@@ -3579,6 +3668,21 @@ describe("the channel's next meeting in its header (#7689)", () => {
     expect(pane()).toBe("meeting e1");
     await press(CHANNEL_MEETING_WORDS.opens(MEETING.name));
     expect(pane()).not.toBe("meeting e1");
+  });
+
+  it("gives a narrow window's middle back when the meeting beside it is over", async () => {
+    page.form = "narrow";
+    page.meeting = MEETING;
+    const view = render(<Conversation channel={CHANNEL} />);
+    await press(CHANNEL_MEETING_WORDS.opens(MEETING.name));
+    const middle = () =>
+      view.container.querySelector<HTMLElement>(
+        `section[aria-label="${CHANNEL.name}"]`,
+      )!;
+    expect(middle().hidden).toBe(true);
+    page.meeting = null;
+    view.rerender(<Conversation channel={{ ...CHANNEL }} />);
+    expect(middle().hidden).toBe(false);
   });
 
   it("never asks in a direct conversation, or where Calendar is off", () => {

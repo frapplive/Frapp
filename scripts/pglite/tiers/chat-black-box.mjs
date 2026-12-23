@@ -334,7 +334,7 @@ if (readSeeded) {
     // ─── chat_message_actions client writes (black-box, SET ROLE) ───────────
     //
     // The read tiers above grant the probe SELECT only, so until now the write
-    // policies were proven by shape alone (authorization-model.md § 4). This
+    // policies were proven by shape alone (frapp-internal/security/database-policies.mdx). This
     // tier grants INSERT, UPDATE and DELETE and tries them. Clients write
     // reactions, votes and sign-ups through the API, which checks channel
     // access, the poll and the sign-up limit and writes as service_role. The

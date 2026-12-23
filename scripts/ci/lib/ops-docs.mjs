@@ -1,37 +1,41 @@
-// Where the ops docs that scripts name live, as repo-relative paths.
+// The private docs pages that scripts name, as `frapp-internal/<page>.mdx`.
 //
-// Gates, alert bodies and migration tooling point operators at these docs, and
-// the tests read them from disk: `ops-docs.test.mjs` fails on any path git does
-// not track. Each path is written here once, so moving a doc is one edit here
-// plus the links a grep finds. #1598's stage 7 moved these docs out of
-// docs/internal/ops/ and found them copied into a dozen scripts and nine tests.
+// Runbooks live in the private repository `frapplive/frapp-internal` (#8563).
+// Gates, alert bodies and migration tooling point operators at these pages, and
+// no check here can open them, so each path is written once: moving a page there
+// is one edit here plus the lines a grep for its old path finds.
 
-/**
- * The dated log of what each hosted database was promoted to, and the ledger
- * `check:migration-safety` reads. Point a reader at procedure through
- * DRIFT_AND_ORDERING or ROLLBACK_PLAYBOOK, never through this one.
- */
-export const PROMOTION_LOG = "docs/ops/database/promotion-log.md";
+const PRIVATE_REPO = "frapp-internal/";
 
-/**
- * One page per migration, named after it (`<version>_<name>.md`): its promotion
- * entry and its rollback recipe together. New migrations are ledgered here, not
- * in PROMOTION_LOG or ROLLBACK_PLAYBOOK, because every migration PR prepending
- * to those two shared files conflicted with every other open one.
- */
-export const MIGRATION_LEDGER_DIR = "docs/ops/database/migrations";
+/** Reconciling a foreign migration row: a version the database holds and the repo doesn't. */
+export const FOREIGN_MIGRATION_ROW =
+  "frapp-internal/database/unknown-migration.mdx";
 
-/**
- * What the migration checks judge, and the two recoveries a red one can
- * need: `--include-all`, and reconciling a foreign migration row.
- */
-export const DRIFT_AND_ORDERING = "docs/ops/database/drift-and-ordering.md";
+/** `--include-all`: a migration that sorts before the newest one applied. */
+export const INCLUDE_ALL = "frapp-internal/database/include-all.mdx";
 
-/** Per-migration rollback recipes, and backup recovery. */
-export const ROLLBACK_PLAYBOOK = "docs/ops/db-rollback-playbook.md";
+/** Choosing between a forward fix, undoing a migration and restoring a backup. */
+export const ROLLBACK_PLAYBOOK = "frapp-internal/database/when-to-roll-back.mdx";
 
-/** The alert roster, and the escalation rule every alert body links to. */
-export const ALERT_ROUTING = "docs/ops/alert-routing.md";
+/** What to do when the backup job fails. */
+export const BACKUP_JOB_FAILED =
+  "frapp-internal/database/backup-job-failed.mdx";
 
-/** The npm audit gate's policy: § The gate, and § Prevention for what to do when it goes red. */
-export const NPM_AUDIT_GATE_DOC = "docs/security/security-fixes.md";
+/** What a failed deploy leaves behind, step by step. */
+export const DEPLOY_ALERTS = "frapp-internal/alerts/deploy-alerts.mdx";
+
+/** The escalation rule every alert body links to. */
+export const ALERT_ESCALATION = "frapp-internal/alerts/who-gets-paged.mdx";
+
+/** The npm audit gate's policy. */
+export const NPM_AUDIT_GATE =
+  "frapp-internal/security-fixes/npm-audit-gate.mdx";
+
+/** What to do when the npm audit gate goes red. */
+export const NPM_AUDIT_FAILING =
+  "frapp-internal/security-fixes/npm-audit-failing.mdx";
+
+/** The page's address, for a message that is read as a link. Opens only for people in the private repository. */
+export function privateDocUrl(page) {
+  return `https://github.com/frapplive/frapp-internal/blob/main/${page.slice(PRIVATE_REPO.length)}`;
+}

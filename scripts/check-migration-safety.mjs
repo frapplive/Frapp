@@ -328,8 +328,8 @@ function validateNoAppliedEdits(base, head) {
  * and a whole-tree coverage ratchet over two shared runbooks: paperwork the
  * gate could count but not judge. What a promoter needs is next to the SQL:
  * `npm run migration:new` writes the comment, and this only checks a new file
- * starts with one. Shared procedure stays in docs/ops/database/promotion.md
- * and docs/ops/db-rollback-playbook.md; the per-migration pages already
+ * starts with one. Shared procedure stays in frapp-internal/database/how-migrations-ship.mdx
+ * and frapp-internal/database/undo-migration.mdx; the per-migration pages already
  * written stay as history.
  */
 export function opensWithComment(text) {

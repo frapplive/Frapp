@@ -1499,7 +1499,7 @@ describe("reporting and recovery", () => {
     assert.equal(conformanceExitCode({ outcome: "healthy", alert: { action: "none" } }), 0);
     assert.equal(conformanceExitCode({ outcome: "healthy", alert: { action: "failed" } }), 1);
     assert.equal(conformanceExitCode({ outcome: "healthy", alert: { action: "unread" } }), 1);
-    // Left open on purpose: see docs/ops/alert-routing.md.
+    // Left open on purpose: see frapp-internal/alerts/watchdog-schedule.mdx.
     assert.equal(conformanceExitCode({ outcome: "unproven-recovery", alert: { action: "none" } }), 0);
     assert.equal(conformanceExitCode({ outcome: "inconclusive", alert: { action: "none" } }), 0);
   });

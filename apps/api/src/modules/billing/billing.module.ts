@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { BillingService } from '../../application/services/billing.service';
+import { SubscriptionStartSweepService } from '../../application/workers/subscription-start-sweep.service';
 import { BillingController } from '../../interface/controllers/billing.controller';
 import { WebhookController } from '../../interface/controllers/webhook.controller';
 import { StripeBillingService } from '../../infrastructure/billing/stripe.service';
@@ -21,6 +22,7 @@ import { ActivationModule } from '../activation/activation.module';
   controllers: [BillingController, WebhookController],
   providers: [
     BillingService,
+    SubscriptionStartSweepService,
     { provide: BILLING_PROVIDER, useClass: StripeBillingService },
     { provide: CHAPTER_REPOSITORY, useClass: SupabaseChapterRepository },
     { provide: MEMBER_REPOSITORY, useClass: SupabaseMemberRepository },

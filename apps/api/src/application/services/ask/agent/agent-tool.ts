@@ -16,7 +16,7 @@ import type { AgentToolSpec } from '../ask-tool';
  *   (a channel, a name, a date range). It can never widen one: the chapter
  *   and the asker come from {@link AgentToolContext}, never from `args`, and
  *   an id in `args` is checked against what the asker can open like an id in
- *   a URL (`docs/security/ai-prompt-injection.md` C2, C4).
+ *   a URL (`frapp-internal/security/ai-injection-controls.mdx` C2, C4).
  * - **A result is a list of sources.** The loop hands each one to the model
  *   as a citable block, and a claim in the answer is checked word for word
  *   against the source it cites (C6). So a source's `text` is plain, one
@@ -238,7 +238,7 @@ export interface AgentProposeResult {
 
 /**
  * A change the model can put in front of the asker as a card (#4899;
- * `docs/security/ai-prompt-injection.md` C5 as changed 2026-11-13: the model
+ * `frapp-internal/security/ai-injection-controls.mdx` C5 as changed 2026-11-13: the model
  * that reads may also propose). **It changes nothing.** `propose` saves a
  * proposal only the asker can open; the change is made when they press
  * Confirm, through the ordinary service, after the action's permission is

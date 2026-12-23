@@ -18,7 +18,7 @@
  *    masking a missing chapter check with a coincidentally-identical 403.
  *
  * The layers under test are documented in
- * `docs/security/authorization-model.md` §1.
+ * `frapp-internal/security/access-model.mdx` §1.
  */
 import { Controller, Get, INestApplication, UseGuards } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';

@@ -42,7 +42,7 @@ export const STAGING_APP_ORIGIN = 'https://app.staging.frapp.live';
 /**
  * The marketing site's hosts. Since the waitlist (#7520) its join form posts
  * to `POST /v1/waitlist` from the browser. Production's apex `frapp.live`
- * redirects to `www` (`docs/ops/deployment/vercel.md`), so no page is ever
+ * redirects to `www` (`frapp-internal/services/vercel.mdx`), so no page is ever
  * served from it and it isn't listed.
  */
 export const PRODUCTION_LANDING_ORIGIN = 'https://www.frapp.live';
@@ -53,9 +53,10 @@ export const DASHBOARD_DEV_ORIGIN = 'http://localhost:3000';
 
 /**
  * The dashboard's dev server, and Expo web on 3002, the port
- * `docs/guides/demo-data.md` and the store-screenshot runbook (`mobile.md`)
- * start it on because it is listed here. The landing's dev server also runs on
- * 3002, and its waitlist form calls the API from it (#7520).
+ * `docs/guides/demo-data.md` and the store-screenshot runbook
+ * (`frapp-internal/releases/store-screenshots.mdx`) start it on because it is
+ * listed here. The landing's dev server also runs on 3002, and its waitlist
+ * form calls the API from it (#7520).
  */
 const LOCAL_DEV_ORIGINS = [DASHBOARD_DEV_ORIGIN, 'http://localhost:3002'];
 
@@ -65,7 +66,7 @@ const LOCAL_DEV_ORIGINS = [DASHBOARD_DEV_ORIGIN, 'http://localhost:3002'];
  * This used to be `localhost` plus `/^https:\/\/(?:[a-zA-Z0-9-]+\.)*frapp\.live$/`
  * in every environment, so production admitted the staging dashboard and any
  * other `*.frapp.live` host, including one left dangling after its service is
- * gone (`vercel.md` still carries a `docs.frapp.live` clean-up item). Every
+ * gone (`frapp-internal/services/vercel-json.mdx` still carries a `docs.frapp.live` clean-up item). Every
  * deployed origin listed here is one a deployed client really calls from: the
  * `frapp-web` Vercel project serves exactly `app.frapp.live` and
  * `app.staging.frapp.live`, the `frapp-landing` project's join form calls the

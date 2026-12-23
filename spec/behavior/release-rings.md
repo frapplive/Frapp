@@ -63,7 +63,7 @@ The first line that fits decides:
 - `api` also takes a newer release in `to`, to undo going back too far.
 - The next merge would deploy over an `api` or `beta` rollback. So would a deploy already running. The run moves everything first, then fails until `PRODUCTION_AUTO_DEPLOY` is `off` and no deploy is running.
 - The database stays as it is. Every deploy proves that the build it replaces starts on the new database, so one release back is safe to start; further back is not proven, and the run says so before the owner approves.
-- The desktop app stays as it is: an installed copy never takes an older version ([`desktop-releases.md`](../../docs/ops/deployment/desktop-releases.md#promoting-staging-and-pulling-a-release)).
+- The desktop app stays as it is: an installed copy never takes an older version (`frapp-internal/releases/desktop-by-hand.mdx` § Promoting, staging and pulling a release).
 
 ## Setting a ring
 

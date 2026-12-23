@@ -53,7 +53,7 @@ import { fileURLToPath } from "node:url";
 
 import { parseAllowlistSource, validateAllowlist } from "../check-npm-audit.mjs";
 import { defineAlert, findAlertIssuesDetailed, markerLine, raiseAlert, resolveAlert } from "./lib/alert-issue.mjs";
-import { NPM_AUDIT_GATE_DOC } from "./lib/ops-docs.mjs";
+import { NPM_AUDIT_FAILING, NPM_AUDIT_GATE } from "./lib/ops-docs.mjs";
 import { requireEnv } from "./lib/env.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 
@@ -155,7 +155,7 @@ export function buildAuditIssueBody({ verdict, gate, runUrl }) {
     "",
     whyLine(verdict),
     "",
-    `**What to do.** Follow \`${NPM_AUDIT_GATE_DOC}\` § Prevention: for a finding, fix it ` +
+    `**What to do.** Follow \`${NPM_AUDIT_FAILING}\`: for a finding, fix it ` +
       "(`npm audit fix`, or a targeted bump), or, only when a fix can't land now, add an allowlist entry with a reason, " +
       "a tracking issue and an expiry. For no verdict, read the run log: a lasting registry or network failure, or a " +
       "broken lockfile, are the usual causes.",
@@ -233,7 +233,7 @@ export function buildExpiryIssueBody({ expiring, today, runUrl }) {
     "",
     "**What to do, per entry.** Fix the advisory and delete the entry; or re-triage it and renew `expires` with the " +
       "reason it still can't be fixed; or, when the gate already lists it as stale (its advisory no longer applies), " +
-      `delete it. Policy: \`${NPM_AUDIT_GATE_DOC}\` § The gate.`,
+      `delete it. Policy: \`${NPM_AUDIT_GATE}\`.`,
     "",
     runLine(runUrl),
     "",

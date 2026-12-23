@@ -79,4 +79,4 @@ The flip is done. What is left is the sweep, then the table, in that order.
 ### Dropping the table
 
 - `public.new_frapp_preview` goes last, in its own PR, after the sweep's API is live on staging and production. A merge applies migrations before it deploys the API, and the API before the sweep answers 500 without the table.
-- Drop the trigger `users_drop_new_frapp_preview` on `public.users`, then the function `public.new_frapp_preview_drop_for_deleted_user()`, then the table. Dropping only the table succeeds, and then the next account deletion fails, because the trigger still deletes from it. The SQL is under Rollback in [`20261201024318_new_frapp_preview.md`](../../docs/ops/database/migrations/20261201024318_new_frapp_preview.md).
+- Drop the trigger `users_drop_new_frapp_preview` on `public.users`, then the function `public.new_frapp_preview_drop_for_deleted_user()`, then the table. Dropping only the table succeeds, and then the next account deletion fails, because the trigger still deletes from it. The SQL is under Rollback in `frapp-internal/database-changes/2026-12/20261201024318-new-frapp-preview.mdx`.

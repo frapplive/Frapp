@@ -65,14 +65,14 @@ Requires Expo Go on a device or emulator; not usable on typical headless VMs.
 Infisical `dev` holds no `EXPO_PUBLIC_*` name, by rule
 ([`ENV_REFERENCE.md` § References](./ENV_REFERENCE.md#references--framework-specific-names)), so
 write the mobile values to `apps/mobile/.env.local` first:
-[`docs/mobile/testing.md` § Provide the environment](../../mobile/testing.md#1-provide-the-environment)
+`frapp-internal/phone/run-on-device.mdx` § 1. Provide the environment
 lists them and says what a phone needs instead of `127.0.0.1`.
 
 ## Fallback without Infisical
 
 Build `.env.local` per app using `npm run -s supabase -- status -o env` and [`ENV_REFERENCE.md`](./ENV_REFERENCE.md). Then run the “Without Infisical” commands in the table above. NestJS reads `.env.local` then `.env`.
 
-The API's `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_PRICE_ID` are required to boot. Use real test-mode values to exercise billing; where each comes from (including the webhook secret `stripe listen` prints), and which placeholder values skip the boot-time Stripe check, is in [`ENV_REFERENCE.md` § Core App Secrets](./ENV_REFERENCE.md#core-app-secrets).
+The API's `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are required to boot. Use real test-mode values to exercise billing; where each comes from (including the webhook secret `stripe listen` prints), and which placeholder values skip the boot-time Stripe check, is in [`ENV_REFERENCE.md` § Core App Secrets](./ENV_REFERENCE.md#core-app-secrets).
 
 ## Cloud sandbox (Claude Code web)
 
