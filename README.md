@@ -26,7 +26,7 @@ apps/
 packages/     Shared workspaces (`@repo/*`)
 help/         The public help pages (frapp.live/help)
 spec/         Product, behavior, architecture and environments
-supabase/     Supabase config, migrations and Edge Functions
+supabase/     Supabase config and migrations
 docs/         Developer guides and runbooks
 ```
 
