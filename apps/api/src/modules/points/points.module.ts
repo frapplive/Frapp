@@ -13,7 +13,7 @@ import { ChapterModule } from '../chapter/chapter.module';
 import { RbacModule } from '../rbac/rbac.module';
 
 @Module({
-  // ChatModule → ChatService (posts the /points card); AuthModule → USER_REPOSITORY
+  // ChatModule → ChatSendService (posts the /points card); AuthModule → USER_REPOSITORY
   // (resolves actor/recipient display names embedded in the card payload);
   // ChapterConfigModule → ChapterPointsConfigService (the chapter-configurable
   // anti-fraud limits `adjustPoints` enforces), the same way ServiceEntryModule

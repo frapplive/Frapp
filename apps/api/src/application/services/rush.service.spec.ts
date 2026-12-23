@@ -6,7 +6,7 @@ import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface'
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import type { RushCandidate } from '#domain/entities/rush-candidate.entity';
 import type { RushStage } from '#domain/entities/rush-pipeline.entity';
-import { ChatService } from './chat.service';
+import { ChatSendService } from './chat-send.service';
 import { RushMarkService } from './rush-mark.service';
 import { RushPipelineService } from './rush-pipeline.service';
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
@@ -26,7 +26,7 @@ describe('RushService', () => {
   let service: RushService;
   let mockRushRepo: jest.Mocked<IRushCandidateRepository>;
   let mockUserRepo: jest.Mocked<Pick<IUserRepository, 'findByIds'>>;
-  let mockChatService: jest.Mocked<Pick<ChatService, 'sendMessage'>>;
+  let mockChatService: jest.Mocked<Pick<ChatSendService, 'sendMessage'>>;
   let mockMarks: { giveBid: jest.Mock };
   let mockPipeline: jest.Mocked<
     Pick<RushPipelineService, 'stageForNewCandidate' | 'listStages'>
@@ -80,7 +80,7 @@ describe('RushService', () => {
         RushService,
         { provide: RUSH_CANDIDATE_REPOSITORY, useValue: mockRushRepo },
         { provide: USER_REPOSITORY, useValue: mockUserRepo },
-        { provide: ChatService, useValue: mockChatService },
+        { provide: ChatSendService, useValue: mockChatService },
         { provide: RushPipelineService, useValue: mockPipeline },
         { provide: RushMarkService, useValue: mockMarks },
       ],

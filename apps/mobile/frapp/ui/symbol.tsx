@@ -68,6 +68,7 @@ import FolderUp from "lucide-react-native/icons/folder-up";
 import Forward from "lucide-react-native/icons/forward";
 import Gift from "lucide-react-native/icons/gift";
 import Globe from "lucide-react-native/icons/globe";
+import GraduationCap from "lucide-react-native/icons/graduation-cap";
 import GripVertical from "lucide-react-native/icons/grip-vertical";
 import Hand from "lucide-react-native/icons/hand";
 import Handshake from "lucide-react-native/icons/handshake";
@@ -227,6 +228,7 @@ const ICON: Record<IconName, LucideIcon> = {
   photos: Images,
   recruitment: Handshake,
   council: Landmark,
+  school: GraduationCap,
   settings: Settings,
   news: Gift,
   notifications: Bell,

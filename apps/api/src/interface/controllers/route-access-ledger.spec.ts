@@ -129,6 +129,8 @@ const USER_ROUTES: Record<string, string> = {
     "The Frapp team's check of a council (#8756), before the caller is anything to it; the 256-bit token in the body, from the team inbox's email, is the credential (only its hash is stored).",
   'CouncilReviewsController.decide':
     'Approves a council or asks it for more (#8756); the same token is the credential, and decide_council_review refuses someone in the council and records who answered.',
+  'SchoolPagesController.mine':
+    "What councils share with the caller's own address (#8827), read by the address Auth verified for this sign-in; someone at a school belongs to no council.",
   'ChapterController.listForCurrentUser': "The caller's own chapters.",
   'ChapterController.activate':
     'Activates a chapter the caller is creating; the service checks ownership.',

@@ -4,7 +4,7 @@ import { ChapterDocumentController } from './chapter-document.controller';
 import { ChapterDocumentService } from '../../application/services/chapter-document.service';
 import { ChapterDocumentTypeService } from '../../application/services/chapter-document-type.service';
 import { DocumentChannelService } from '../../application/services/document-channel.service';
-import { ChatService } from '../../application/services/chat.service';
+import { ChatCardService } from '../../application/services/chat-card.service';
 import { RequestDocumentUploadUrlDto } from '../dtos/chapter-document.dto';
 import {
   PERMISSIONS_ANY_KEY,
@@ -34,7 +34,7 @@ describe('ChapterDocumentController', () => {
         },
         { provide: ChapterDocumentTypeService, useValue: {} },
         { provide: DocumentChannelService, useValue: mockDocumentChannels },
-        { provide: ChatService, useValue: mockChat },
+        { provide: ChatCardService, useValue: mockChat },
       ],
     }).compile();
 

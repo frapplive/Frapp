@@ -21,7 +21,6 @@ import {
   NotAllowedError,
 } from '#domain/errors/domain-error';
 
-// Moved out of `chat.service.spec.ts` with the methods (#1380).
 describe('ChatReactionService', () => {
   let reactions: ChatReactionService;
   let mockChannelRepo: ChatServiceFixture['mockChannelRepo'];

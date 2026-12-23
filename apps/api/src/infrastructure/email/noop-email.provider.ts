@@ -6,6 +6,7 @@ import type {
   SendInterestFormReceiptEmailParams,
   SendInviteEmailParams,
   SendCouncilDecisionEmailParams,
+  SendCouncilSchoolShareEmailParams,
   SendCouncilFormReceiptEmailParams,
   SendCouncilWaitingEmailParams,
   SendSchoolCodeEmailParams,
@@ -99,6 +100,15 @@ export class NoopEmailProvider implements IEmailProvider {
   ): Promise<boolean> {
     this.logger.debug(
       `email(noop${this.reportDeliveryFailure ? ',undelivered' : ''}) council ${params.decision}: ${params.councilName}`,
+    );
+    return Promise.resolve(!this.reportDeliveryFailure);
+  }
+
+  sendCouncilSchoolShareEmail(
+    params: SendCouncilSchoolShareEmailParams,
+  ): Promise<boolean> {
+    this.logger.debug(
+      `email(noop${this.reportDeliveryFailure ? ',undelivered' : ''}) school share from ${params.councilName}`,
     );
     return Promise.resolve(!this.reportDeliveryFailure);
   }

@@ -30,7 +30,7 @@ import type {
 import type { ChatMessage } from '#domain/entities/chat.entity';
 import { ChannelAccessService } from './channel-access.service';
 import { ChatAttachmentService } from './chat-attachment.service';
-import { ChatService } from './chat.service';
+import { ChatSendService } from './chat-send.service';
 import { NotificationService } from './notification.service';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import {
@@ -78,7 +78,7 @@ export type ScheduledSendOutcome =
  * `spec/behavior/chat/README.md` § Scheduled messages).
  *
  * Scheduling checks that the author may post in the channel now; the send at
- * the time goes through {@link ChatService.sendMessage} as the author, so it
+ * the time goes through {@link ChatSendService.sendMessage} as the author, so it
  * checks again then, and posts with the same pushes and mentions a live post
  * gets. The row's id is the message's `client_message_id`, so a send retried
  * after a crash answers the message already posted.
@@ -103,7 +103,7 @@ export class ChatScheduledMessageService {
     private readonly chapterRepo: IChapterRepository,
     private readonly channelAccess: ChannelAccessService,
     private readonly attachmentService: ChatAttachmentService,
-    private readonly chat: ChatService,
+    private readonly chatSends: ChatSendService,
     private readonly notifications: NotificationService,
   ) {}
 
@@ -140,7 +140,7 @@ export class ChatScheduledMessageService {
     );
     // The live send's own rules, so a mistake is said now rather than by a
     // failed row later; the send checks them again at the time.
-    await this.chat.assertSendTargets(channel, {
+    await this.chatSends.assertSendTargets(channel, {
       reply_to_id: replyToId,
       thread_root_id: threadRootId,
     });
@@ -330,7 +330,7 @@ export class ChatScheduledMessageService {
           cause: new NotAllowedError('This chapter is read-only'),
         };
       }
-      ({ message } = await this.chat.sendMessage({
+      ({ message } = await this.chatSends.sendMessage({
         chapter_id: row.chapter_id,
         channel_id: row.channel_id,
         sender_id: row.user_id,

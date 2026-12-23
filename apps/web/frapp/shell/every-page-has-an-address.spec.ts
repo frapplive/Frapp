@@ -95,6 +95,9 @@ const PUBLIC: Readonly<Record<string, string>> = {
   "/council-review":
     "The Frapp team's check of a council (#8756), opened from its email, its " +
     "token in the fragment.",
+  "/school":
+    "What councils share with someone at the school (#8827), opened from its " +
+    "email; the page asks for the sign-in.",
 };
 
 /**

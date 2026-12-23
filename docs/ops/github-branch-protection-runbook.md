@@ -213,7 +213,7 @@ Why neither review setting is enabled: [`CONTRIBUTING.md` § PR review requireme
 | `ci-scripts-tests` | Required (includes the PR/queue `parked` hold guard, the secret scan, migration safety, and on `changes.pglite` the chapter directory seed) |
 | `dependency-audit` | Required (path-gated on `changes.deps`, #6571) |
 | `pglite-migrations` | Required (path-gated; added by [#2538](https://github.com/pdcarlson/Frapp/issues/2538)) |
-| `web-app-walk` | Required (path-gated on web, API or landing changes; the web app walked on a real stack, no baseline, [#8054](https://github.com/frapplive/Frapp/issues/8054); before it, the signed-out 375px floor on web changes and the landing fold on landing changes; the request budgets are an advisory step in it) |
+| `web-app-walk` | Required (path-gated on web, API or landing changes; the web app walked on a real stack, no baseline, [#8054](https://github.com/frapplive/Frapp/issues/8054); before it, the signed-out 375px floor on web changes and the landing fold on landing changes; the API's live database tests are a step of it on API changes; the request budgets are an advisory step in it) |
 | `packages-build`, `secret-scan`, `migration-safety`, `chapter-directory-seed`, `dependency-cruiser`, `api-contract-check`, `mobile-tests-tokyo`, `web-responsive-floor`, `landing-fold` | Required names that always skip. Each check moved into a job above in [#8810](https://github.com/frapplive/Frapp/issues/8810), and the name stays until a roster without it is applied: [below](#dropping-the-nine-moved-names) |
 | `console-machine` | Not required (path-gated on `changes.console`, Ubuntu 24.04 machine script check) |
 | `main-caches` | Not required (cache-warming on queue-tested `main` pushes only) |

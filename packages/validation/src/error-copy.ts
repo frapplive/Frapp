@@ -20,6 +20,7 @@ import {
   ROLE_ASSIGN_OUT_OF_REACH_CODE,
   ROLE_ASSIGN_PERMISSION_NOT_HELD_CODE,
 } from "./role-assignment";
+import { COUNCIL_SCHOOL_REFUSAL, SCHOOL_SHARES_MAX } from "./council-school";
 import { subscriptionRefusalFromServerMessage } from "./subscription";
 import {
   SELF_ASSIGNABLE_REFUSAL_COPY,
@@ -115,6 +116,16 @@ export function copyForErrorCode(code: string | null): string | null {
   // is or opens on `@Frapp` (#4191, #4858). Web's role and tier forms read
   // no server sentence, so without this they fell back to "try again".
   if (code === ROLE_RESERVED_NAME_CODE) return ROLE_RESERVED_NAME_COPY;
+  // A school address (#8827). `wrong_address` is refused in the form first.
+  if (code === COUNCIL_SCHOOL_REFUSAL.exists) {
+    return "You already share with that address.";
+  }
+  if (code === COUNCIL_SCHOOL_REFUSAL.full) {
+    return `You can share with ${SCHOOL_SHARES_MAX} addresses. Stop sharing with one first.`;
+  }
+  if (code === COUNCIL_SCHOOL_REFUSAL.notFound) {
+    return "Your council no longer shares with that address.";
+  }
   if (code === "service_entry.receipt_required") {
     return "Add a photo of your proof, then submit.";
   }
@@ -296,14 +307,14 @@ export const SERVER_MESSAGE_COPY: Readonly<Record<string, string>> = {
   // An archived group DM (#348, #5388, `ChannelAccessService`): a post, a
   // thread reply, a card's answer or its Close from the member still reading.
   [ARCHIVED_CHANNEL_REFUSAL]: ARCHIVED_CHANNEL_REFUSAL,
-  // A card over its length bound (`ChatService.sendMessage`). Every app's
+  // A card over its length bound (`ChatSendService.sendMessage`). Every app's
   // builder stays well under it, so this reaches a member only from a card
   // built some other way.
   "This card is too long to post. Shorten it and try again.":
     "This card is too long to post. Shorten it and try again.",
   "This form is too long to post. Shorten some questions or options and try again.":
     "This form is too long to post. Shorten some questions or options and try again.",
-  // Starting a DM or a group DM (`ChatService.getOrCreateDm` /
+  // Starting a DM or a group DM (`ChatConversationService.getOrCreateDm` /
   // `createGroupDm`).
   "Only members of your chapter can be in a direct message. Check who you picked and try again.":
     "Only members of your chapter can be in a direct message. Check who you picked and try again.",

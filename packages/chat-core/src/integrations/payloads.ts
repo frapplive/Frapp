@@ -127,7 +127,7 @@ export interface TaskPayload {
  * write time as an immutable creation-time snapshot; the renderer reads the
  * *live* attendance count back through the attendance query keyed on `event_id`
  * — the chat message row is never mutated. Server-originated: a client cannot
- * forge `kind:"event"` (see `ChatService.SERVER_ONLY_KINDS`).
+ * forge `kind:"event"` (see `SERVER_ONLY_KINDS` in chat-send.service.ts).
  */
 export interface EventPayload {
   /** `events.id` of the committed row — the renderer reads live attendance from this. */
@@ -194,7 +194,7 @@ export interface EventPayload {
  * The snapshot is immutable: `status` is always the creation-time `"PENDING"`.
  * Live review status is a later concern — the chat message row is never
  * mutated. Server-originated: a client cannot forge `kind:"hours"` (see
- * `ChatService.SERVER_ONLY_KINDS`).
+ * `SERVER_ONLY_KINDS` in chat-send.service.ts).
  */
 export interface HoursPayload {
   /** `service_entries.id` of the committed row. */
@@ -221,7 +221,7 @@ export interface HoursPayload {
  * Live vote count, `viewer_has_voted`, and bid status are read back through
  * `GET /v1/rush/candidates/:id` — the chat message row is never mutated, and
  * voter names are never on the wire. Server-originated: a client cannot forge
- * `kind:"rush"` (see `ChatService.SERVER_ONLY_KINDS`).
+ * `kind:"rush"` (see `SERVER_ONLY_KINDS` in chat-send.service.ts).
  */
 export interface RushPayload {
   candidate_id: string;

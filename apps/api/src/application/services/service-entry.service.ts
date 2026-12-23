@@ -36,7 +36,7 @@ import {
   mintChapterUpload,
 } from './chapter-upload';
 import { ChapterServiceConfigService } from './chapter-service-config.service';
-import { ChatService } from './chat.service';
+import { ChatSendService } from './chat-send.service';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
@@ -134,7 +134,7 @@ export class ServiceEntryService {
     private readonly notificationService: NotificationService,
     private readonly chapterWorkflows: ChapterWorkflowsService,
     private readonly chapterServiceConfig: ChapterServiceConfigService,
-    private readonly chatService: ChatService,
+    private readonly chatSends: ChatSendService,
     @Inject(USER_REPOSITORY) private readonly userRepo: IUserRepository,
     private readonly rbac: RbacService,
   ) {}
@@ -488,7 +488,7 @@ export class ServiceEntryService {
 
     // The `/hours log` slash command asks us to surface a read-only hours
     // card in chat. The card is server-originated (a client cannot forge
-    // `kind:"hours"` — see ChatService.SERVER_ONLY_KINDS) and best-effort: the
+    // `kind:"hours"` — see `SERVER_ONLY_KINDS` in chat-send.service.ts) and best-effort: the
     // entry row is the source of truth, so a failed post is logged and never
     // rolls the entry back — but the outcome is now REPORTED rather than
     // swallowed. The client renders an optimistic `loading` placeholder keyed
@@ -613,7 +613,7 @@ export class ServiceEntryService {
    * display name is resolved here and embedded in the payload so the snapshot
    * stays a correct record even if they later leave the chapter. Posts as the
    * member (the creator) into the channel they ran the command from; channel
-   * access is re-checked by `ChatService.sendMessage`.
+   * access is re-checked by `ChatSendService.sendMessage`.
    */
   private async postHoursCard(
     input: CreateServiceEntryInput,
@@ -639,7 +639,7 @@ export class ServiceEntryService {
     const duration = formatMinutesExact(entry.duration_minutes);
     const content = `${userName} logged ${duration} of service on ${entry.date}: ${entry.description}`;
 
-    await this.chatService.sendMessage({
+    await this.chatSends.sendMessage({
       chapter_id: input.chapter_id,
       channel_id: input.channel_id!,
       sender_id: input.user_id,

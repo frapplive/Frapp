@@ -72,6 +72,9 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
   // The Frapp team's check of a council (#8756), from its email: two answers
   // and nowhere to go back to.
   "/council-review": "The council review, with no shell around it.",
+  // What a council shares with its school (#8827): one page for someone who
+  // belongs to no space.
+  "/school": "The school's page, with no shell around it.",
   // Sign-in (Cutover 4.6, #6564): before the app, outside the shell; it goes
   // forward by signing in, and the email code and password have their own
   // Back to the ways in.

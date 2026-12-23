@@ -224,6 +224,7 @@ describe("apps/web/proxy.ts", () => {
       "/recruitment/confirm",
       "/bid",
       "/council-review",
+      "/school",
       "/desktop-sign-in",
     ];
     for (const route of open) {

@@ -9,7 +9,7 @@ import type {
   RushCandidate,
   RushCandidateView,
 } from '#domain/entities/rush-candidate.entity';
-import { ChatService } from './chat.service';
+import { ChatSendService } from './chat-send.service';
 import { RushPipelineService } from './rush-pipeline.service';
 import { RushMarkService } from './rush-mark.service';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
@@ -67,7 +67,7 @@ export class RushService {
     @Inject(RUSH_CANDIDATE_REPOSITORY)
     private readonly rushRepo: IRushCandidateRepository,
     @Inject(USER_REPOSITORY) private readonly userRepo: IUserRepository,
-    private readonly chatService: ChatService,
+    private readonly chatSends: ChatSendService,
     private readonly pipelineService: RushPipelineService,
     private readonly marks: RushMarkService,
   ) {}
@@ -278,7 +278,7 @@ export class RushService {
 
     const content = `Added candidate ${candidate.display_name}`;
 
-    await this.chatService.sendMessage({
+    await this.chatSends.sendMessage({
       chapter_id: input.chapter_id,
       channel_id: input.channel_id!,
       sender_id: input.created_by,

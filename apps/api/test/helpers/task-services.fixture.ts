@@ -14,7 +14,7 @@ import {
 } from '#domain/entities/task.entity';
 import type { Member } from '#domain/entities/member.entity';
 import { NotificationService } from '../../src/application/services/notification.service';
-import { ChatService } from '../../src/application/services/chat.service';
+import { ChatSendService } from '../../src/application/services/chat-send.service';
 import { RbacService } from '../../src/application/services/rbac.service';
 import { TaskAudienceService } from '../../src/application/services/task-audience.service';
 import { ROLE_REPOSITORY } from '#domain/repositories/role.repository.interface';
@@ -298,7 +298,7 @@ export async function taskServices() {
     uploadFile: jest.fn().mockResolvedValue(undefined),
   };
 
-  const mockChatService: jest.Mocked<Pick<ChatService, 'sendMessage'>> = {
+  const mockChatService: jest.Mocked<Pick<ChatSendService, 'sendMessage'>> = {
     sendMessage: jest.fn().mockResolvedValue({
       message: { id: 'msg-1' },
       deduplicated: false,
@@ -326,7 +326,7 @@ export async function taskServices() {
       { provide: MEMBER_REPOSITORY, useValue: mockMemberRepo },
       { provide: USER_REPOSITORY, useValue: mockUserRepo },
       { provide: NotificationService, useValue: mockNotificationService },
-      { provide: ChatService, useValue: mockChatService },
+      { provide: ChatSendService, useValue: mockChatService },
       { provide: STORAGE_PROVIDER, useValue: mockStorage },
       { provide: RbacService, useValue: mockRbac },
       TaskAudienceService,

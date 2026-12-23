@@ -38,7 +38,7 @@ export interface CardPollPayload {
   choice_mode?: 'single' | 'multi';
   /**
    * When the creator closed the card early (#3794). Written only by
-   * `PollService.close`; `ChatService.sendMessage` strips it from a card a
+   * `PollService.close`; `ChatSendService.sendMessage` strips it from a card a
    * client posts, so a card can't arrive already "closed by" anyone.
    */
   closed_at?: string | null;

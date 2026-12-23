@@ -27,9 +27,8 @@ type Args = z.infer<typeof input>;
 
 /**
  * The asker's channels with what is unread in each: `GET /v1/channels` and
- * `GET /v1/channels/unread`, through `ChatChannelReadsService` (the two
- * reads of `ChatService` and nothing else of it), which narrows both to
- * what this member can open. It is where a question like "what did I miss"
+ * `GET /v1/channels/unread`, through `ChatChannelReadsService`, which narrows both to what
+ * this member can open. It is where a question like "what did I miss"
  * starts, and it gives the model the channel names the other tools take.
  *
  * Reading the counts marks nothing as read.

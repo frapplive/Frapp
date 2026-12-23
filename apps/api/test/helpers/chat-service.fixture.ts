@@ -23,7 +23,16 @@ import { CHAT_MESSAGE_REPORT_REPOSITORY } from '#domain/repositories/chat-modera
 import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-scheduled-message.repository.interface';
 import type { ChatChannel, ChatMessage } from '#domain/entities/chat.entity';
 import { memberFixture } from './entity-fixtures';
-import { ChatService } from '../../src/application/services/chat.service';
+import { ChatChannelListService } from '../../src/application/services/chat-channel-list.service';
+import { ChatChannelService } from '../../src/application/services/chat-channel.service';
+import { ChatConversationService } from '../../src/application/services/chat-conversation.service';
+import { ChatMessageReadService } from '../../src/application/services/chat-message-read.service';
+import { ChatSendService } from '../../src/application/services/chat-send.service';
+import { ChatForwardService } from '../../src/application/services/chat-forward.service';
+import { ChatCardService } from '../../src/application/services/chat-card.service';
+import { ChatEditService } from '../../src/application/services/chat-edit.service';
+import { ChatMarkService } from '../../src/application/services/chat-mark.service';
+import { ChatReadStateService } from '../../src/application/services/chat-read-state.service';
 import { LinkPreviewSweepService } from '../../src/application/workers/link-preview-sweep.service';
 import { CHAT_THREAD_REPOSITORY } from '#domain/repositories/chat-thread.repository.interface';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
@@ -50,9 +59,9 @@ import { ChannelCacheService } from '../../src/application/services/channel-cach
 
 /**
  * The shared fixture for the chat service specs (#1380): one Nest testing
- * module wiring `ChatService` and the services split out of it
- * (`ChatAttachmentService`, `ChatNotificationPreferenceService`,
- * `ChatCategoryService`, `ChatReactionService`) over the same mocked
+ * module wiring the services a message passes through, and
+ * `ChatAttachmentService`, `ChatNotificationPreferenceService`,
+ * `ChatCategoryService` and `ChatReactionService`, over the same mocked
  * repositories, so a case in any of their specs sees the services wired as
  * `ChatModule` wires them. `ChannelAccessService` is real, over the mocked channel, member
  * and RBAC reads, so the access rejections run the actual predicate.
@@ -328,7 +337,16 @@ export async function createChatServiceFixture() {
 
   const module: TestingModule = await Test.createTestingModule({
     providers: [
-      ChatService,
+      ChatChannelListService,
+      ChatChannelService,
+      ChatConversationService,
+      ChatMessageReadService,
+      ChatSendService,
+      ChatForwardService,
+      ChatCardService,
+      ChatEditService,
+      ChatMarkService,
+      ChatReadStateService,
       ChatMentionService,
       // `@here` reads the chapter's presence topic; no fixture sends one.
       {
@@ -360,7 +378,7 @@ export async function createChatServiceFixture() {
       { provide: NotificationService, useValue: mockNotificationService },
       { provide: RbacService, useValue: mockRbac },
       { provide: ActivationService, useValue: mockActivation },
-      // ChatService now authorizes through the shared ChannelAccessService;
+      // They all authorize through the shared ChannelAccessService;
       // wire a real one over the same mocked channel/member/rbac so the
       // existing PRIVATE / ROLE_GATED rejection tests still exercise the
       // predicate end-to-end.
@@ -392,7 +410,17 @@ export async function createChatServiceFixture() {
   }).compile();
 
   return {
-    service: module.get(ChatService),
+    chatChannelLists: module.get(ChatChannelListService),
+    chatChannels: module.get(ChatChannelService),
+    chatConversations: module.get(ChatConversationService),
+    chatMessageReads: module.get(ChatMessageReadService),
+    chatSends: module.get(ChatSendService),
+    chatForwards: module.get(ChatForwardService),
+    chatCards: module.get(ChatCardService),
+    chatEdits: module.get(ChatEditService),
+    chatMarks: module.get(ChatMarkService),
+    chatReadState: module.get(ChatReadStateService),
+    channelAccess: module.get(ChannelAccessService),
     linkPreviews: mockLinkPreviews,
     attachments: module.get(ChatAttachmentService),
     notificationPreferences: module.get(ChatNotificationPreferenceService),

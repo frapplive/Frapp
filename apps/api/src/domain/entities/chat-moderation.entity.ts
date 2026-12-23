@@ -89,7 +89,7 @@ export interface ChatMessageReport {
    * filed**: its content, and for a poll the card's question and option labels
    * too (`reportedContentSnapshot`, #2724).
    *
-   * Snapshotted because `ChatService.deleteMessage` lets a sender soft-delete
+   * Snapshotted because `ChatEditService.deleteMessage` lets a sender soft-delete
    * their own message, overwriting `content` with `[message deleted]` — without
    * the copy, every reported member would have a one-tap way to blank the
    * evidence and leave an unactionable report in the officer queue.

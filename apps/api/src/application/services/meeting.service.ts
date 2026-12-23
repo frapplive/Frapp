@@ -868,7 +868,7 @@ export class MeetingService {
 
   /**
    * The card posted minutes make in a channel (#7285): the meeting's name,
-   * day and type, and where it opens, for `ChatService.sendMinutesCard`.
+   * day and type, and where it opens, for `ChatCardService.sendMinutesCard`.
    * Only posted minutes the sender may read: a draft, a missing id and
    * minutes the sender's event leaves out are all the same 404 as `get`'s,
    * so a send can't learn that an Exec meeting has minutes.

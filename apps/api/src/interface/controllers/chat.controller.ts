@@ -21,7 +21,17 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { GifService } from '../../application/services/gif.service';
-import { ChatService } from '../../application/services/chat.service';
+import { ChatChannelListService } from '../../application/services/chat-channel-list.service';
+import { ChatChannelService } from '../../application/services/chat-channel.service';
+import { ChatConversationService } from '../../application/services/chat-conversation.service';
+import { ChatMessageReadService } from '../../application/services/chat-message-read.service';
+import { ChatSendService } from '../../application/services/chat-send.service';
+import { ChatForwardService } from '../../application/services/chat-forward.service';
+import { ChatCardService } from '../../application/services/chat-card.service';
+import { ChatEditService } from '../../application/services/chat-edit.service';
+import { ChatMarkService } from '../../application/services/chat-mark.service';
+import { ChatReadStateService } from '../../application/services/chat-read-state.service';
+import { ChannelAccessService } from '../../application/services/channel-access.service';
 import {
   ChatMentionService,
   toMentionRoleEntry,
@@ -129,7 +139,7 @@ import {
 } from '#domain/errors/domain-error';
 
 /** What `POST :id/messages` answers with. */
-type SentMessage = Awaited<ReturnType<ChatService['sendMessage']>>;
+type SentMessage = Awaited<ReturnType<ChatSendService['sendMessage']>>;
 
 /** What `POST messages/:messageId/actions` answers with. */
 type RecordedMessageAction = Awaited<
@@ -146,7 +156,17 @@ type RecordedMessageAction = Awaited<
 @Controller('channels')
 export class ChatController {
   constructor(
-    private readonly chatService: ChatService,
+    private readonly chatChannelLists: ChatChannelListService,
+    private readonly chatChannels: ChatChannelService,
+    private readonly chatConversations: ChatConversationService,
+    private readonly chatMessageReads: ChatMessageReadService,
+    private readonly chatSends: ChatSendService,
+    private readonly chatForwards: ChatForwardService,
+    private readonly chatCards: ChatCardService,
+    private readonly chatEdits: ChatEditService,
+    private readonly chatMarks: ChatMarkService,
+    private readonly chatReadState: ChatReadStateService,
+    private readonly channelAccess: ChannelAccessService,
     private readonly attachments: ChatAttachmentService,
     private readonly notificationPreferences: ChatNotificationPreferenceService,
     private readonly categories: ChatCategoryService,
@@ -169,7 +189,7 @@ export class ChatController {
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
   ) {
-    return this.chatService.getChannelList(chapterId, userId);
+    return this.chatChannelLists.getChannelList(chapterId, userId);
   }
 
   // MUST stay above `@Get(':id')`. Nest matches routes in declaration order and
@@ -186,7 +206,7 @@ export class ChatController {
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
   ): Promise<ChannelUnreadCountDto[]> {
-    return this.chatService.getUnreadCounts(chapterId, userId);
+    return this.chatChannelLists.getUnreadCounts(chapterId, userId);
   }
 
   // MUST stay above `@Get(':id')`, for the same reason as `unread` above.
@@ -202,7 +222,7 @@ export class ChatController {
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
   ): Promise<ChannelLatestMessageDto[]> {
-    return this.chatService.getLatestMessages(chapterId, userId);
+    return this.chatChannelLists.getLatestMessages(chapterId, userId);
   }
 
   // MUST stay above `@Get(':id')`, for the same reason as `unread`: `:id`
@@ -303,7 +323,7 @@ export class ChatController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser('id') userId: string,
   ) {
-    return this.chatService.getChannel(id, chapterId, userId);
+    return this.chatChannelLists.getChannel(id, chapterId, userId);
   }
 
   @Post()
@@ -341,7 +361,7 @@ export class ChatController {
         "Setting a channel's who can see or who can post needs channels:manage",
       );
     }
-    return this.chatService.createChannel(
+    return this.chatChannels.createChannel(
       {
         chapter_id: chapterId,
         name: dto.name,
@@ -370,7 +390,7 @@ export class ChatController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateChannelDto,
   ) {
-    return this.chatService.updateChannel(id, chapterId, dto);
+    return this.chatChannels.updateChannel(id, chapterId, dto);
   }
 
   @Put(':id/display-lock')
@@ -393,7 +413,7 @@ export class ChatController {
       userId,
       [SystemPermissions.CHANNELS_MANAGE],
     );
-    return this.chatService.setDisplayLock(
+    return this.chatChannels.setDisplayLock(
       id,
       chapterId,
       userId,
@@ -413,7 +433,7 @@ export class ChatController {
     @CurrentChapterId() chapterId: string,
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    await this.chatService.deleteChannel(id, chapterId);
+    await this.chatChannels.deleteChannel(id, chapterId);
     return { success: true };
   }
 
@@ -431,7 +451,7 @@ export class ChatController {
     @CurrentUser('id') userId: string,
     @Body() dto: CreateDmDto,
   ) {
-    return this.chatService.getOrCreateDm(
+    return this.chatConversations.getOrCreateDm(
       { chapter_id: chapterId, member_ids: [userId, dto.member_id] },
       userId,
     );
@@ -451,7 +471,7 @@ export class ChatController {
     @Body() dto: CreateGroupDmDto,
   ) {
     // The service counts each person once, however their id is spelled.
-    return this.chatService.createGroupDm(
+    return this.chatConversations.createGroupDm(
       chapterId,
       [userId, ...dto.member_ids],
       dto.name,
@@ -467,7 +487,7 @@ export class ChatController {
    * The handler keeps its `leaveGroupDm` name because the generated contract's
    * `operationId` derives from it, and renaming an operation breaks every
    * client generated against the old one. What it does now depends on the
-   * channel type: see `ChatService.leaveChannel`.
+   * channel type: see `ChatConversationService.leaveChannel`.
    */
   @Post(':id/leave')
   @ApiOperation({
@@ -478,7 +498,7 @@ export class ChatController {
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
   ) {
-    await this.chatService.leaveChannel(channelId, chapterId, userId);
+    await this.chatConversations.leaveChannel(channelId, chapterId, userId);
     return { success: true };
   }
 
@@ -500,7 +520,7 @@ export class ChatController {
     @CurrentUser('id') userId: string,
     @Body() dto: NameGroupConversationDto,
   ) {
-    return this.chatService.nameGroupConversation(
+    return this.chatConversations.nameGroupConversation(
       channelId,
       chapterId,
       userId,
@@ -524,7 +544,7 @@ export class ChatController {
     @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) channelId: string,
   ): Promise<ChannelMemberDto[]> {
-    return this.chatService.listChannelMembers(channelId, chapterId, userId);
+    return this.channelAccess.listChannelMembers(channelId, chapterId, userId);
   }
 
   /**
@@ -545,7 +565,7 @@ export class ChatController {
     @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) channelId: string,
   ): Promise<ChannelAccessNameDto[]> {
-    const channel = await this.chatService.getChannel(
+    const channel = await this.chatChannelLists.getChannel(
       channelId,
       chapterId,
       userId,
@@ -560,7 +580,7 @@ export class ChatController {
    * PRIVATE channel membership (#1302). `channels:manage`, like `PATCH` and
    * `DELETE` on a channel, and deliberately not per-user ACL'd: an officer
    * can manage a private channel they cannot read. Rules:
-   * `ChatService.addPrivateChannelMember` / `removePrivateChannelMember`.
+   * `ChatChannelService.addPrivateChannelMember` / `removePrivateChannelMember`.
    */
   @Post(':id/members')
   @RequirePermissions(SystemPermissions.CHANNELS_MANAGE)
@@ -570,7 +590,7 @@ export class ChatController {
     @Param('id', ParseUUIDPipe) channelId: string,
     @Body() dto: AddChannelMemberDto,
   ) {
-    return this.chatService.addPrivateChannelMember(
+    return this.chatChannels.addPrivateChannelMember(
       channelId,
       chapterId,
       dto.user_id,
@@ -588,7 +608,7 @@ export class ChatController {
     @Param('id', ParseUUIDPipe) channelId: string,
     @Param('userId', ParseUUIDPipe) userId: string,
   ) {
-    return this.chatService.removePrivateChannelMember(
+    return this.chatChannels.removePrivateChannelMember(
       channelId,
       chapterId,
       userId,
@@ -684,7 +704,7 @@ export class ChatController {
     @CurrentUser('id') userId: string,
     @Query() query: GetChannelMessagesQueryDto,
   ) {
-    return this.chatService.getMessages(channelId, chapterId, userId, {
+    return this.chatMessageReads.getMessages(channelId, chapterId, userId, {
       limit: query.limit,
       before: query.before,
       since: query.since,
@@ -768,7 +788,7 @@ export class ChatController {
     // Checked before the send, so a GIF this server's search didn't hand out
     // is a 400 and nothing is written (#4631).
     const gif = dto.gif ? this.gifs.messageGif(dto.gif) : null;
-    const sent = await this.chatService.sendMessage({
+    const sent = await this.chatSends.sendMessage({
       chapter_id: chapterId,
       channel_id: channelId,
       sender_id: userId,
@@ -934,7 +954,7 @@ export class ChatController {
     @CurrentUser('id') userId: string,
   ): Promise<DeletedMessagesResponseDto> {
     return {
-      deleted_ids: await this.chatService.findDeletedMessageIds(
+      deleted_ids: await this.chatEdits.findDeletedMessageIds(
         chapterId,
         userId,
         dto.message_ids,
@@ -950,7 +970,7 @@ export class ChatController {
     @CurrentUser('id') userId: string,
     @Body() dto: EditMessageDto,
   ) {
-    return this.chatService.editMessage(
+    return this.chatEdits.editMessage(
       messageId,
       chapterId,
       userId,
@@ -981,7 +1001,7 @@ export class ChatController {
       [SystemPermissions.CHANNELS_MANAGE],
     );
 
-    return this.chatService.deleteMessage(
+    return this.chatEdits.deleteMessage(
       messageId,
       chapterId,
       userId,
@@ -1028,7 +1048,7 @@ export class ChatController {
     @CurrentUser('id') userId: string,
     @Body() dto: ForwardMessageDto,
   ) {
-    return this.chatService.forwardMessage({
+    return this.chatForwards.forwardMessage({
       message_id: messageId,
       chapter_id: chapterId,
       sender_id: userId,
@@ -1058,7 +1078,7 @@ export class ChatController {
     // Resolved here rather than by `@RequirePermissions`, as `deleteMessage`
     // does: the card's creator needs no permission. Lazy: asked only when the
     // caller isn't the creator.
-    return this.chatService.closeCard(
+    return this.chatCards.closeCard(
       messageId,
       chapterId,
       userId,
@@ -1114,7 +1134,11 @@ export class ChatController {
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
   ) {
-    return this.chatService.getPinnedMessages(channelId, chapterId, userId);
+    return this.chatMessageReads.getPinnedMessages(
+      channelId,
+      chapterId,
+      userId,
+    );
   }
 
   @Post('messages/:messageId/pin')
@@ -1125,7 +1149,7 @@ export class ChatController {
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
   ) {
-    return this.chatService.pinMessage(messageId, chapterId, userId);
+    return this.chatMarks.pinMessage(messageId, chapterId, userId);
   }
 
   @Delete('messages/:messageId/pin')
@@ -1136,7 +1160,7 @@ export class ChatController {
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
   ) {
-    return this.chatService.unpinMessage(messageId, chapterId, userId);
+    return this.chatMarks.unpinMessage(messageId, chapterId, userId);
   }
 
   // ── Flags (#3921) ────────────────────────────────────────────────────
@@ -1169,7 +1193,7 @@ export class ChatController {
       userId,
       [SystemPermissions.CHANNELS_MANAGE],
     );
-    return this.chatService.setMessageFlag(
+    return this.chatMarks.setMessageFlag(
       messageId,
       chapterId,
       userId,
@@ -1194,7 +1218,7 @@ export class ChatController {
       userId,
       [SystemPermissions.CHANNELS_MANAGE],
     );
-    return this.chatService.clearMessageFlag(
+    return this.chatMarks.clearMessageFlag(
       messageId,
       chapterId,
       userId,
@@ -1359,7 +1383,7 @@ export class ChatController {
     @CurrentUser('id') userId: string,
     @Query() query: MarkChannelReadQueryDto,
   ): Promise<ChannelReadStampDto> {
-    return this.chatService.markChannelRead(channelId, chapterId, userId, {
+    return this.chatReadState.markChannelRead(channelId, chapterId, userId, {
       previous: parseBooleanQueryParam(query.previous) === true,
     });
   }
@@ -1378,7 +1402,7 @@ export class ChatController {
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
   ) {
-    return this.chatService.markMessageUnread(messageId, chapterId, userId);
+    return this.chatReadState.markMessageUnread(messageId, chapterId, userId);
   }
 
   // ── Per-channel notification level (mute) ────────────────────────────

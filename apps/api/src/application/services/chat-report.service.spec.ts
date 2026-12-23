@@ -11,7 +11,7 @@ import {
   ChannelAccessService,
   ReportedMessageGrant,
 } from './channel-access.service';
-import { ChatService } from './chat.service';
+import { ChatEditService } from './chat-edit.service';
 import { ChatAttachmentService } from './chat-attachment.service';
 import { NotificationService } from './notification.service';
 import { RbacService } from './rbac.service';
@@ -155,7 +155,7 @@ describe('ChatReportService', () => {
         ChatReportService,
         { provide: CHAT_MESSAGE_REPORT_REPOSITORY, useValue: reportRepo },
         { provide: ChannelAccessService, useValue: channelAccess },
-        { provide: ChatService, useValue: chatService },
+        { provide: ChatEditService, useValue: chatService },
         { provide: ChatAttachmentService, useValue: attachments },
         { provide: RbacService, useValue: rbac },
         { provide: NotificationService, useValue: notificationService },
@@ -751,7 +751,7 @@ describe('ChatReportService', () => {
   // #2311, option 1: the report row is the capability to remove the one message
   // it names. The authorization itself runs end-to-end — over a real
   // ChannelAccessService and a DM the officer is not in — in
-  // chat.service.spec.ts ("deleteReportedMessage"); these cases pin what this
+  // chat-edit.service.spec.ts ("deleteReportedMessage"); these cases pin what this
   // service decides before and after it.
   describe('removeReportedMessage', () => {
     const actioned = {

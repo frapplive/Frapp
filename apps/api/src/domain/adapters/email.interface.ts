@@ -1,4 +1,4 @@
-import type { CouncilReviewDecision } from '@repo/validation';
+import type { CouncilReviewDecision, SchoolPiece } from '@repo/validation';
 import type { CouncilReviewFacts } from '../entities/council-review.entity';
 
 export const EMAIL_PROVIDER = 'EMAIL_PROVIDER';
@@ -89,6 +89,16 @@ export interface SendCouncilDecisionEmailParams {
   councilUrl: string;
 }
 
+/** What a council started sharing, to the school address it added (#8827). */
+export interface SendCouncilSchoolShareEmailParams {
+  to: string;
+  councilName: string;
+  /** Who added the address, or null once their account is gone. */
+  sharedBy: string | null;
+  pieces: SchoolPiece[];
+  pageUrl: string;
+}
+
 /** The marketing site's waitlist confirmation (#7520). */
 export interface SendWaitlistJoinedEmailParams {
   to: string;
@@ -139,6 +149,10 @@ export interface IEmailProvider {
   /** The team's answer about a council (#8756). Same contract. */
   sendCouncilDecisionEmail(
     params: SendCouncilDecisionEmailParams,
+  ): Promise<boolean>;
+  /** A council shares with a school address (#8827). Same contract. */
+  sendCouncilSchoolShareEmail(
+    params: SendCouncilSchoolShareEmailParams,
   ): Promise<boolean>;
   /**
    * "You are on the Frapp waitlist", once per address (#7520). Same

@@ -18,7 +18,7 @@ import {
 import type { ChatChannel } from '#domain/entities/chat.entity';
 import { nextMeetingByChannel } from '#domain/utils/event-channel';
 import { ChannelAccessService } from './channel-access.service';
-import { ChatService } from './chat.service';
+import { ChatChannelListService } from './chat-channel-list.service';
 import { isEventVisibleWith } from './event-role-targeting';
 import { assertAgendaOpen, EventService } from './event.service';
 import { FrappLinkChecker } from './frapp-link/frapp-link-checker.service';
@@ -48,14 +48,14 @@ export interface EventChannelReach {
  * `spec/behavior/events.md` § Shows in a channel and § Agenda and
  * attachments).
  *
- * Here rather than in `ChatService` because `EventModule` imports
+ * Here rather than with the chat services because `EventModule` imports
  * `ChatModule`, never the other way round: this reads both.
  */
 @Injectable()
 export class EventChannelService {
   constructor(
     private readonly events: EventService,
-    private readonly chat: ChatService,
+    private readonly chatChannelLists: ChatChannelListService,
     private readonly rbac: RbacService,
     private readonly links: FrappLinkChecker,
     private readonly channelAccess: ChannelAccessService,
@@ -141,7 +141,11 @@ export class EventChannelService {
         'Only someone who can edit events picks the channel an event shows in.',
       );
     }
-    const channel = await this.chat.getChannel(channelId, chapterId, userId);
+    const channel = await this.chatChannelLists.getChannel(
+      channelId,
+      chapterId,
+      userId,
+    );
     if (channel.type === 'DM' || channel.type === 'GROUP_DM') {
       throw new InvalidInputError(
         'An event shows in a channel, not a direct conversation.',
@@ -165,7 +169,7 @@ export class EventChannelService {
     now: Date = new Date(),
   ): Promise<{ channel_id: string; event: Event }[]> {
     const [channels, events, roles] = await Promise.all([
-      this.chat.getChannels(chapterId, userId),
+      this.chatChannelLists.getChannels(chapterId, userId),
       this.events.findByChapter(chapterId, userId, {
         endsAfter: now.toISOString(),
         startsBefore: new Date(
@@ -272,7 +276,7 @@ export class EventChannelService {
    * The message an item names, once it is this chapter's and still there
    * (`FrappLinkChecker`, a 400 otherwise, which also answers the
    * conversation it is really in) and that conversation is one this member
-   * can read (`ChatService.getChannel`, a 403 or 404 otherwise), so an
+   * can read (`ChatChannelListService.getChannel`, a 403 or 404 otherwise), so an
    * agenda never carries a link its adder couldn't have opened.
    */
   private async readableMessage(
@@ -295,7 +299,11 @@ export class EventChannelService {
     // The checker answers the conversation the message is really in.
     const channelId =
       checked?.kind === 'message' ? checked.channel_id : from.channel_id;
-    const channel = await this.chat.getChannel(channelId, chapterId, userId);
+    const channel = await this.chatChannelLists.getChannel(
+      channelId,
+      chapterId,
+      userId,
+    );
     // Everyone invited reads the agenda, and none of them is in the adder's
     // direct conversation: its ids stay out of it.
     if (channel.type === 'DM' || channel.type === 'GROUP_DM') {

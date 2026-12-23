@@ -5,7 +5,16 @@ import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory'
 import { ExecutionContext } from '@nestjs/common';
 import { ROUTE_ARGS_METADATA } from '@nestjs/common/constants';
 import { ChatController } from './chat.controller';
-import { ChatService } from '../../application/services/chat.service';
+import { ChatChannelListService } from '../../application/services/chat-channel-list.service';
+import { ChatChannelService } from '../../application/services/chat-channel.service';
+import { ChatConversationService } from '../../application/services/chat-conversation.service';
+import { ChatMessageReadService } from '../../application/services/chat-message-read.service';
+import { ChatSendService } from '../../application/services/chat-send.service';
+import { ChatForwardService } from '../../application/services/chat-forward.service';
+import { ChatCardService } from '../../application/services/chat-card.service';
+import { ChatEditService } from '../../application/services/chat-edit.service';
+import { ChatMarkService } from '../../application/services/chat-mark.service';
+import { ChatReadStateService } from '../../application/services/chat-read-state.service';
 import { ChatAttachmentService } from '../../application/services/chat-attachment.service';
 import { ChatNotificationPreferenceService } from '../../application/services/chat-notification-preference.service';
 import { ChatCategoryService } from '../../application/services/chat-category.service';
@@ -13,6 +22,7 @@ import { ChatReactionService } from '../../application/services/chat-reaction.se
 import { ChatFindTimeService } from '../../application/services/chat-find-time.service';
 import { ChatChannelOpenService } from '../../application/services/chat-channel-open.service';
 import type { MaskedChatMessage } from '../../application/services/chat-block-mask';
+import { ChannelAccessService } from '../../application/services/channel-access.service';
 import { RbacService } from '../../application/services/rbac.service';
 import { ChatMentionService } from '../../application/services/chat-mention.service';
 import { ChannelAccessListService } from '../../application/services/channel-access-list.service';
@@ -24,11 +34,24 @@ import {
   NotAllowedError,
 } from '#domain/errors/domain-error';
 
+type Methods<T> = Pick<T, keyof T>;
+/** What the controller calls across the chat services, as one mock. */
+type ChatMethods = Methods<ChatChannelListService> &
+  Methods<ChatChannelService> &
+  Methods<ChatConversationService> &
+  Methods<ChatMessageReadService> &
+  Methods<ChatSendService> &
+  Methods<ChatForwardService> &
+  Methods<ChatCardService> &
+  Methods<ChatEditService> &
+  Methods<ChatMarkService> &
+  Methods<ChatReadStateService>;
+
 describe('ChatController', () => {
   let controller: ChatController;
   let service: jest.Mocked<
     Pick<
-      ChatService,
+      ChatMethods,
       | 'deleteMessage'
       | 'findDeletedMessageIds'
       | 'closeCard'
@@ -122,7 +145,17 @@ describe('ChatController', () => {
     const module: TestingModule = await createUnguardedTestingModule({
       controllers: [ChatController],
       providers: [
-        { provide: ChatService, useValue: service },
+        { provide: ChatChannelListService, useValue: service },
+        { provide: ChatChannelService, useValue: service },
+        { provide: ChatConversationService, useValue: service },
+        { provide: ChatMessageReadService, useValue: service },
+        { provide: ChatSendService, useValue: service },
+        { provide: ChatForwardService, useValue: service },
+        { provide: ChatCardService, useValue: service },
+        { provide: ChatEditService, useValue: service },
+        { provide: ChatMarkService, useValue: service },
+        { provide: ChatReadStateService, useValue: service },
+        { provide: ChannelAccessService, useValue: {} },
         { provide: ChatAttachmentService, useValue: attachments },
         { provide: ChatNotificationPreferenceService, useValue: {} },
         { provide: ChatCategoryService, useValue: categories },

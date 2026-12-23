@@ -8,7 +8,6 @@ import type { ChatChannel } from '#domain/entities/chat.entity';
 import { MEMBER_ACCESS_HOLDER } from '#domain/utils/channel-access';
 import { NotFoundError } from '#domain/errors/domain-error';
 
-// Moved out of `chat.service.spec.ts` with the methods (#1380).
 describe('ChatCategoryService', () => {
   let categories: ChatCategoryService;
   let mockCategoryRepo: ChatServiceFixture['mockCategoryRepo'];
