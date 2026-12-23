@@ -150,6 +150,7 @@ function VisitBody({ visit }: { visit: CouncilVisitDetail }) {
                 tint={viewerId ? avatarTintFor(viewerId) : null}
               />
             }
+            wrap
             title={mine.title}
             meta={mine.detail ?? undefined}
             trailing={
@@ -234,7 +235,7 @@ function Going({
     <section className="fr:flex fr:flex-col fr:gap-2">
       <SectionHeader
         title={WORDS.going}
-        count={edits ? `${visit.going} · ${WORDS.onlyYou}` : visit.going}
+        count={visit.going}
         action={
           edits ? (
             <WhoFinder

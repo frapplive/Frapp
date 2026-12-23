@@ -236,7 +236,7 @@ function Going({
       <View ref={header} collapsable={false}>
         <SectionHeader
           title={WORDS.going}
-          count={edits ? `${visit.going} · ${WORDS.onlyYou}` : visit.going}
+          count={visit.going}
           action={
             edits ? (
               <LinkButton

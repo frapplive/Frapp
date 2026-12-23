@@ -9,6 +9,8 @@ import type { ProfileDoor } from "@repo/hooks/profile-records";
 import {
   CHAT_LINK_CHANNEL_PARAM,
   CHAT_LINK_MESSAGE_PARAM,
+  CHECK_IN_LINK_TOKEN_PARAM,
+  COUNCIL_CHECK_IN_PARAM,
   DOCUMENTS_TYPE_PARAM,
   MINUTES_TYPE_PARAM_VALUE,
   ONE_SHOT_ADDRESS_PARAMS,
@@ -111,6 +113,8 @@ export const SHELL_PATHS = {
   event: "/event",
   /** Its council's event, as the chapter sees it (#8909): `councilVisitPath`. */
   councilVisit: "/chapter-council-event",
+  /** What a council event's code opens (#8909), as web's `/check-in`: `councilCheckInPath`. */
+  councilCheckIn: "/council-check-in",
   /** A part of an event's minutes, pushed over it (#7287): `minutesPartPath`. */
   minutesPart: "/minutes-part",
   /** One set of minutes in the one-page editor (#7288): `minutesPath`. */
@@ -402,6 +406,11 @@ export function councilRecruitmentChapterPath(chapterId: string): string {
 export const COUNCIL_VISIT_EVENT_PARAM = "event";
 export function councilVisitPath(eventId: string): string {
   return `${SHELL_PATHS.councilVisit}?${COUNCIL_VISIT_EVENT_PARAM}=${encodeURIComponent(eventId)}`;
+}
+
+/** One scan of a council event's code (#8909), under the link's own names. */
+export function councilCheckInPath(eventId: string, token: string): string {
+  return `${SHELL_PATHS.councilCheckIn}?${COUNCIL_CHECK_IN_PARAM}=${encodeURIComponent(eventId)}&${CHECK_IN_LINK_TOKEN_PARAM}=${encodeURIComponent(token)}`;
 }
 
 /** One event on a council's calendar (#8909), as web's `?council-event=`. */

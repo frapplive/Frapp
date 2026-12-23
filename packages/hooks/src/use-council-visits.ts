@@ -21,13 +21,16 @@ import {
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { useMyPermissions } from "./use-user";
 
+/** Every chapter's reads, for a check-in that may be another chapter's. */
+export const councilVisitKeys = ["council-visits"] as const;
+
 /**
  * A chapter's side of its council's events (#8909): the list Up next, Needs
  * you and Calendar draw from, one event, and picking who goes. Keyed by the
  * chapter, so a switch never shows another chapter's.
  */
 const keys = {
-  all: (chapterId: string | null) => ["council-visits", chapterId] as const,
+  all: (chapterId: string | null) => [...councilVisitKeys, chapterId] as const,
   list: (chapterId: string | null) => [...keys.all(chapterId), "list"] as const,
   visit: (chapterId: string | null, id: string) =>
     [...keys.all(chapterId), "visit", id] as const,
