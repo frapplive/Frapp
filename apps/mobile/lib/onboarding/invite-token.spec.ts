@@ -1,3 +1,4 @@
+import { JOIN_MARK_MS } from "@repo/hooks/join-mark";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
@@ -8,7 +9,6 @@ import {
   hydrateRememberedInvite,
   inviteKeptThroughSignOut,
   keepInviteThroughSignOut,
-  JOIN_THEN_MS,
   peekRememberedInviteThen,
   peekRememberedInviteToken,
   REMEMBER_INVITE_MS,
@@ -102,7 +102,7 @@ describe("the remembered invite, across a sign-in and a relaunch (#5625)", () =>
   it("lets the card's mark lapse, and clears it once acted on", () => {
     rememberInviteToken("tok-4", "join");
     expect(peekRememberedInviteThen()).toBe("join");
-    expect(peekRememberedInviteThen(Date.now() + JOIN_THEN_MS + 1)).toBeNull();
+    expect(peekRememberedInviteThen(Date.now() + JOIN_MARK_MS + 1)).toBeNull();
     clearRememberedInviteThen();
     expect(peekRememberedInviteThen()).toBeNull();
     // The invite itself stays until it is joined or declined.

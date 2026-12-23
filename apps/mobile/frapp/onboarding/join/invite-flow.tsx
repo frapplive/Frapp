@@ -17,7 +17,8 @@ import {
   type InviteDetails,
   type JoinInvite,
 } from "@repo/hooks";
-import { useInviteJoin, type JoinThen } from "@repo/hooks/use-invite-join";
+import type { JoinThen } from "@repo/hooks/join-mark";
+import { useInviteJoin } from "@repo/hooks/use-invite-join";
 import { JOIN_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { useConnection } from "@/lib/connection/use-connection";
@@ -116,7 +117,7 @@ export function InviteFlow({ token }: { token: string }) {
     arrivedBeat: timing.arrivedBeat,
     joinsAfterSignOut: true,
   });
-  const { joinInvite, house, busy, arrived, existingLine } = flow;
+  const { joinInvite, house, step, busy, existingLine } = flow;
   const { startedHere, release } = flow;
 
   // The link that opened the app, once it has landed here: marked handled,
@@ -227,16 +228,14 @@ export function InviteFlow({ token }: { token: string }) {
   const firstName = joinFirstName(
     (me.data as { display_name?: string | null } | undefined)?.display_name,
   );
-  const memberCase = joinInvite.case === "already-member";
-  const live = invite.state === "live";
   const { counts } = house;
 
   let panel: React.ReactNode;
-  if (arrived) {
+  if (step === "arrived") {
     panel = counts ? (
       <PanelLine>{JOIN_WORDS.homeCount(counts.home, counts.total)}</PanelLine>
     ) : null;
-  } else if (memberCase) {
+  } else if (step === "member") {
     panel = (
       <>
         {counts ? (
@@ -254,7 +253,7 @@ export function InviteFlow({ token }: { token: string }) {
         />
       </>
     );
-  } else if (!live) {
+  } else if (step === "dead") {
     panel = pasteOpen ? (
       <>
         <PanelLine>{JOIN_WORDS.expiredLine(joinInvite.sharerName)}</PanelLine>
@@ -282,7 +281,7 @@ export function InviteFlow({ token }: { token: string }) {
         />
       </>
     );
-  } else if (existingLine) {
+  } else if (step === "existing" && existingLine) {
     panel = (
       <>
         <PanelLine>{EXISTING_MEMBER_COPY.title}</PanelLine>

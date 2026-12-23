@@ -21,7 +21,8 @@ import {
   type InviteDetails,
   type JoinInvite,
 } from "@repo/hooks";
-import { useInviteJoin, type JoinThen } from "@repo/hooks/use-invite-join";
+import type { JoinThen } from "@repo/hooks/join-mark";
+import { useInviteJoin } from "@repo/hooks/use-invite-join";
 import {
   JOIN_WORDS,
   LOADING_WORDS,
@@ -174,7 +175,7 @@ export function InviteFlow({ token }: { token: string }) {
     arrivedBeat: timing.arrivedBeat,
     joinsAfterSignOut: false,
   });
-  const { joinInvite, house, then, busy, arrived, existingLine } = flow;
+  const { joinInvite, house, step, busy, existingLine } = flow;
 
   useFailureToast(flow.failure, {
     track: "invite-flow: join failed",
@@ -254,10 +255,10 @@ export function InviteFlow({ token }: { token: string }) {
   const firstName = joinFirstName(
     (me.data as { display_name?: string | null } | undefined)?.display_name,
   );
-  const memberCase = joinInvite.case === "already-member";
-  const live = invite.state === "live";
   const offerApp =
-    phone !== null && live && then === null && !memberCase && !arrived;
+    phone !== null &&
+    flow.then === null &&
+    (step === "existing" || step === "join");
 
   const heading = (
     <InviteHeading
@@ -287,11 +288,11 @@ export function InviteFlow({ token }: { token: string }) {
   );
 
   let panel: React.ReactNode;
-  if (arrived) {
+  if (step === "arrived") {
     panel = counts
       ? countLine(JOIN_WORDS.homeCount(counts.home, counts.total))
       : null;
-  } else if (memberCase) {
+  } else if (step === "member") {
     panel = (
       <>
         {counts
@@ -308,7 +309,7 @@ export function InviteFlow({ token }: { token: string }) {
         </Button>
       </>
     );
-  } else if (!live) {
+  } else if (step === "dead") {
     panel = (
       <DeadPanel
         invite={invite}
@@ -350,7 +351,7 @@ export function InviteFlow({ token }: { token: string }) {
         ) : null}
       </>
     );
-  } else if (existingLine) {
+  } else if (step === "existing") {
     panel = (
       <>
         <p className="fr:m-0 fr:text-label fr:font-semibold fr:text-text">

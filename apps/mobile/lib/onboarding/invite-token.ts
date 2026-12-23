@@ -9,7 +9,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { JoinThen } from "@repo/hooks/use-invite-join";
+import { JOIN_MARK_MS, joinThenOf, type JoinThen } from "@repo/hooks/join-mark";
 import {
   extractInviteToken,
   extractInviteTokenFromQuery,
@@ -102,9 +102,7 @@ function parse(raw: string | null, now: number): RememberedInvite | null {
     if (typeof value.at !== "number" || now - value.at > REMEMBER_INVITE_MS) {
       return null;
     }
-    const then =
-      value.then === "join" || value.then === "ask" ? value.then : null;
-    return { token: value.token, then, at: value.at };
+    return { token: value.token, then: joinThenOf(value.then), at: value.at };
   } catch {
     return null;
   }
@@ -182,16 +180,9 @@ export function peekRememberedInviteToken(): string | null {
   return remembered?.token ?? null;
 }
 
-/**
- * How long a tap on the card keeps its intent. A sign-in that was abandoned
- * (the provider's page closed) leaves the mark behind; past this, signing in
- * some other way later shows the card instead of joining on its own.
- */
-export const JOIN_THEN_MS = 30 * 60 * 1000;
-
 /** What a sign-in from the card came back to do, if it was one just now. */
 export function peekRememberedInviteThen(now = Date.now()): JoinThen | null {
-  if (!remembered?.then || now - remembered.at > JOIN_THEN_MS) return null;
+  if (!remembered?.then || now - remembered.at > JOIN_MARK_MS) return null;
   return remembered.then;
 }
 

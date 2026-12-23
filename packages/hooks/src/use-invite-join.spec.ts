@@ -174,6 +174,44 @@ describe("who the visitor is to the chapter", () => {
   });
 });
 
+describe("what they are shown", () => {
+  const memberships = [{ chapter_id: "ch1", member_id: "m1" }];
+  const dead = () => {
+    details.data = card({ state: "expired", house: null });
+  };
+
+  it("is the join on a live link, and a dead link's panel on a dead one", () => {
+    expect(open().result.current.step).toBe("join");
+    dead();
+    expect(open().result.current.step).toBe("dead");
+  });
+
+  it("is their own room for a member, even on a dead link", () => {
+    dead();
+    expect(open({ memberships }).result.current.step).toBe("member");
+  });
+
+  it("stays arrived once joined, whatever is read after", async () => {
+    const { result, rerender } = open();
+    act(() => result.current.join());
+    await settle();
+    dead();
+    rerender({ ...app, memberships });
+    expect(result.current.step).toBe("arrived");
+  });
+
+  it("is the dead link's panel when it dies under Already a member?", async () => {
+    refuse({ statusCode: 409, code: POSSIBLE_EXISTING_MEMBER_CODE });
+    const { result, rerender } = open();
+    act(() => result.current.join());
+    await settle();
+    expect(result.current.step).toBe("existing");
+    dead();
+    rerender({ ...app });
+    expect(result.current.step).toBe("dead");
+  });
+});
+
 describe("the join", () => {
   it("joins, opens the chapter, lights your room, and goes on after the beat", async () => {
     const { result } = open();
@@ -192,7 +230,7 @@ describe("the join", () => {
       "joined",
       "select ch1",
     ]);
-    expect(result.current.arrived).toBe(true);
+    expect(result.current.step).toBe("arrived");
     expect(result.current.house).toMatchObject({
       state: "arriving",
       counts: { home: 3, yours: "home" },
@@ -283,7 +321,7 @@ describe("a join that fails", () => {
     expect(hooks.redeem).toHaveBeenLastCalledWith(
       expect.not.objectContaining({ check_existing_member: true }),
     );
-    expect(result.current.arrived).toBe(true);
+    expect(result.current.step).toBe("arrived");
   });
 
   it("is an ordinary join again when the one that failed was", async () => {
@@ -352,13 +390,14 @@ describe("someone who may be a member under another account", () => {
     const { result } = open();
     act(() => result.current.join());
     await settle();
+    expect(result.current.step).toBe("existing");
     expect(result.current.existingLine).toBe(EXISTING.message);
     expect(result.current.busy).toBe(false);
     expect(result.current.failure).toBeNull();
     expect(did).toEqual([]);
     act(() => result.current.join({ asNew: true }));
     await settle();
-    expect(result.current.arrived).toBe(true);
+    expect(result.current.step).toBe("arrived");
   });
 
   /** Joined by a returning sign-in, asked, then out to another account. */

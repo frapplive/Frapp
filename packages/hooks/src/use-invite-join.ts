@@ -6,6 +6,7 @@ import { inviteJoinFailureReason } from "@repo/validation";
 import { possibleExistingMemberLine, type InviteDetails } from "./invite-card";
 import { joinErrorCopy, redeemChapterId } from "./join-errors";
 import { arrivedHouse, joinInviteFrom } from "./join-invite";
+import type { JoinThen } from "./join-mark";
 import { joinRedeemBody } from "./legal-acceptance";
 import { actionFailure, type ActionFailure } from "./use-failure-line";
 import { useActiveChapterId } from "./use-frapp-client";
@@ -13,18 +14,28 @@ import { useHouse } from "./use-house";
 import type { RecordInviteStep } from "./use-invite-funnel";
 import { useRedeemInvite } from "./use-invites";
 
-/**
- * What a sign-in started from an invite goes on to do once it is back
- * (#5625): `join` the chapter, or `ask` the sender for a new link.
- */
-export type JoinThen = "join" | "ask";
-
 /** The invite (`useInviteDetails`), as much of it as the join reads. */
 type InviteRead = {
   data: InviteDetails | undefined;
   isError: boolean;
   refetch: () => unknown;
 };
+
+/**
+ * What the visitor is shown under the heading. Web offers its app first, on a
+ * phone's browser, where these end in `existing` or `join`.
+ */
+export type InviteStep =
+  /** Joined here: your room lights. */
+  | "arrived"
+  /** Already in the chapter: open it. */
+  | "member"
+  /** The link doesn't work: get another. */
+  | "dead"
+  /** "Already a member?": someone here has their name (#5775). */
+  | "existing"
+  /** The ways in or, signed in, Join. */
+  | "join";
 
 /** What only an app has: its session, its kept mark, its router. */
 export type InviteJoinApp = {
@@ -265,7 +276,18 @@ export function useInviteJoin(input: InviteJoinApp) {
     [],
   );
 
+  const step: InviteStep = arrived
+    ? "arrived"
+    : joinInvite?.case === "already-member"
+      ? "member"
+      : joinInvite && joinInvite.state !== "live"
+        ? "dead"
+        : existingLine
+          ? "existing"
+          : "join";
+
   return {
+    step,
     /** The invite as the visitor stands to it; null until it is read. */
     joinInvite,
     /** The house as it stands: your window lit once you're in. */
@@ -274,7 +296,6 @@ export function useInviteJoin(input: InviteJoinApp) {
     /** A way in was taken on this screen, not before it opened. */
     startedHere: localThen !== null,
     busy,
-    arrived,
     /** "Kamryn Gavin is already a member of …", when the join asked. */
     existingLine,
     /** Why the join failed, for the app's error toast. */
