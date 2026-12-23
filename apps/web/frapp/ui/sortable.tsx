@@ -373,7 +373,7 @@ export function AddLine({
         maxLength={maxLength}
         enterKeyHint="done"
         autoComplete="off"
-        className="fr:h-control fr:w-full fr:min-w-0 fr:border-0 fr:border-b fr:border-transparent fr:bg-transparent fr:p-0 fr:font-sans fr:text-body fr:text-text fr:caret-accent-text fr:outline-none fr:placeholder:text-text-muted fr:focus:border-accent-primary fr:disabled:opacity-disabled"
+        className="fr:h-control fr:w-full fr:min-w-0 fr:border-0 fr:border-b fr:border-transparent fr:bg-transparent fr:p-0 fr:font-sans fr:text-body fr:text-text fr:caret-accent-text fr:outline-none fr:placeholder:text-text-muted fr:focus:border-accent-text fr:disabled:opacity-disabled"
       />
     </form>
   );
