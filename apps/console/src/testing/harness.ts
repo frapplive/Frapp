@@ -1,9 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { fileURLToPath } from "node:url";
-
-import { PGlite, type Transaction } from "@electric-sql/pglite";
 
 import type { ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
@@ -11,8 +8,10 @@ import { challengeFor } from "../auth/pkce.js";
 import type { GithubApp } from "../github-app.js";
 import type { WebAssets } from "../http/app-shell.js";
 import { createApp, type AppOptions } from "../http/server.js";
-import { migrate, readMigrations } from "../migrate.js";
 import { behindSettled } from "../drain.js";
+import { testDatabase } from "./database.js";
+
+export { MIGRATIONS, testDatabase } from "./database.js";
 
 /** What a test's App is beyond its reads, when the test is not about writing: granted read alone, and refusing every write. */
 export const READ_ONLY: Pick<GithubApp, "send" | "allowed" | "login"> = {
@@ -21,72 +20,6 @@ export const READ_ONLY: Pick<GithubApp, "send" | "allowed" | "login"> = {
   login: () => "frapp-console[bot]",
 };
 
-export const MIGRATIONS = fileURLToPath(new URL("../../migrations", import.meta.url));
-
-type Queryable = Pick<PGlite | Transaction, "query" | "exec">;
-
-function wrap(queryable: Queryable, transaction: Db["transaction"], close: Db["close"]): Db {
-  return {
-    async query<R>(text: string, params?: readonly unknown[]) {
-      const result = await queryable.query<R>(text, params as unknown[] | undefined);
-      return { rows: result.rows };
-    },
-    async exec(sql) {
-      await queryable.exec(sql);
-    },
-    transaction,
-    close,
-  };
-}
-
-/**
- * The console's migrations applied once per test worker, kept as a data
- * directory each test's database starts from (#7688). Starting a PGlite and
- * replaying every migration cost about two seconds a test, and the suite's
- * four hundred database tests ran past CI's limit; a copy of a migrated
- * database starts in about a quarter of a second, with the same rows.
- */
-let migrated: Promise<Blob> | null = null;
-
-function migratedDataDir(): Promise<Blob> {
-  migrated ??= (async () => {
-    const pglite = new PGlite();
-    await migrate(dbOf(pglite), readMigrations(MIGRATIONS));
-    const dataDir = await pglite.dumpDataDir("none");
-    await pglite.close();
-    return dataDir;
-  })();
-  // A failed template is not kept, so the next test tries again and reports its own error.
-  migrated.catch(() => {
-    migrated = null;
-  });
-  return migrated;
-}
-
-/** A PGlite as the console's `Db`, its transactions included. */
-function dbOf(pglite: PGlite): Db {
-  return wrap(
-    pglite,
-    (work) =>
-      pglite.transaction((tx) =>
-        work(
-          wrap(
-            tx,
-            () => Promise.reject(new Error("nested transaction")),
-            async () => {},
-          ),
-        ),
-      ) as Promise<never>,
-    () => pglite.close(),
-  );
-}
-
-/** A real Postgres, in this process, with the console's migrations applied. */
-export async function testDatabase(): Promise<Db> {
-  return dbOf(new PGlite({ loadDataDir: await migratedDataDir() }));
-}
-
-/** The session's token in the first form on a page that has one. */
 /** The session's token in a page: a server page's form field, or the meta a React page's shell carries (src/http/app-shell.ts). */
 export const csrfOf = (html: string) => /name="csrf" value="([^"]+)"/.exec(html)?.[1] ?? /name="console-csrf" content="([^"]+)"/.exec(html)?.[1] ?? "";
 
