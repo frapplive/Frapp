@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 
 /**
  * The standing proof that the `frapp/*` bans in `apps/api/eslint.config.mjs`
@@ -15,16 +15,19 @@ import { dirname, join } from 'node:path';
  * problem and the same fix). This lints fixtures through the real config, and
  * fails when a shape stops being reported or a legitimate one starts.
  *
- * Each fixture is linted as the text of `src/main.ts`, a real file that no
- * ban exempts: typed linting only accepts a path its project service knows.
+ * Each fixture is linted as the text of a real file, so the config's `files`
+ * and exemptions decide which bans reach it, as they do in `npm run lint`.
  */
 const API_ROOT = join(__dirname, '..');
-// `eslint`'s exports map hides `bin/`, but not its package.json.
-const ESLINT_BIN = join(
-  dirname(require.resolve('eslint/package.json')),
-  'bin/eslint.js',
-);
 const AS_PATH = 'src/main.ts';
+
+interface Fixture {
+  asPath: string;
+  text: string;
+}
+
+/** The `frapp/*` rules reported for one fixture, by line. */
+type Reports = Map<number, string[]>;
 
 interface LintMessage {
   ruleId: string | null;
@@ -33,44 +36,27 @@ interface LintMessage {
   message: string;
 }
 
-/** Every `frapp/*` report for `text`, by line. Throws on a parse failure. */
-function frappReports(
-  text: string,
-  asPath: string = AS_PATH,
-): Map<number, string[]> {
-  const run = spawnSync(
-    process.execPath,
-    [ESLINT_BIN, '--stdin', '--stdin-filename', asPath, '-f', 'json'],
-    { cwd: API_ROOT, input: text, encoding: 'utf8', maxBuffer: 1 << 26 },
-  );
-  if (!run.stdout) throw new Error(`eslint produced no output: ${run.stderr}`);
-  const [result] = JSON.parse(run.stdout) as Array<{
-    messages: LintMessage[];
-  }>;
-  const fatal = result.messages.find((m) => m.fatal);
-  if (fatal) throw new Error(`fixture did not parse: ${fatal.message}`);
-  const byLine = new Map<number, string[]>();
-  for (const { ruleId, line } of result.messages) {
-    if (!ruleId?.startsWith('frapp/')) continue;
-    byLine.set(line, [...(byLine.get(line) ?? []), ruleId]);
-  }
-  return byLine;
-}
-
 /**
- * Every `frapp/*` report for each `{ asPath, text }`, by line, from one ESLint
- * process: `lintText` with each fixture's `filePath`, through the real
- * config. Throws on a parse failure.
+ * Lints every fixture through the real config, in one ESLint process. Throws
+ * on a parse failure.
+ *
+ * The bans are selectors over syntax, so the run leaves out the rules that
+ * need types and the type information itself. With them this file built the
+ * whole API's types four times over, and took 87 seconds.
  */
-function frappReportsBatch(
-  cases: Array<{ asPath: string; text: string }>,
-): Array<Map<number, string[]>> {
+function lintFixtures(fixtures: Fixture[]): Reports[] {
   const script = `
     const { ESLint } = require(${JSON.stringify(require.resolve('eslint'))});
     let input = '';
     process.stdin.on('data', (c) => (input += c));
     process.stdin.on('end', async () => {
-      const eslint = new ESLint({ cwd: process.cwd() });
+      const eslint = new ESLint({
+        cwd: process.cwd(),
+        ruleFilter: ({ ruleId }) => ruleId.startsWith('frapp/'),
+        overrideConfig: {
+          languageOptions: { parserOptions: { projectService: false } },
+        },
+      });
       const out = [];
       for (const { asPath, text } of JSON.parse(input)) {
         const [result] = await eslint.lintText(text, { filePath: asPath });
@@ -80,7 +66,7 @@ function frappReportsBatch(
     });`;
   const run = spawnSync(process.execPath, ['-e', script], {
     cwd: API_ROOT,
-    input: JSON.stringify(cases),
+    input: JSON.stringify(fixtures),
     encoding: 'utf8',
     maxBuffer: 1 << 26,
   });
@@ -88,7 +74,7 @@ function frappReportsBatch(
   return (JSON.parse(run.stdout) as LintMessage[][]).map((messages) => {
     const fatal = messages.find((m) => m.fatal);
     if (fatal) throw new Error(`fixture did not parse: ${fatal.message}`);
-    const byLine = new Map<number, string[]>();
+    const byLine: Reports = new Map();
     for (const { ruleId, line } of messages) {
       if (!ruleId?.startsWith('frapp/')) continue;
       byLine.set(line, [...(byLine.get(line) ?? []), ruleId]);
@@ -269,69 +255,70 @@ const ERRORS_MUST_PASS: Array<[asPath: string, text: string]> = [
 ];
 
 describe('frapp/* lint bans still fire (#3269)', () => {
-  // One lint run per fixture: typed linting costs seconds to start.
-  jest.setTimeout(120_000);
+  const banned = fixture(MUST_FIRE.map(([, statement]) => statement));
+  const legitimate = fixture(MUST_PASS);
+  // The equality the deleted spec asserted: the one real writer must still
+  // match, or a renamed table or a reworded selector leaves the ban inert.
+  const auditLogRepository = readFileSync(
+    join(
+      API_ROOT,
+      'src/infrastructure/supabase/repositories/supabase-chapter-audit-log.repository.ts',
+    ),
+    'utf8',
+  );
+
+  let bannedReports: Reports;
+  let legitimateReports: Reports;
+  let repositoryReports: Reports;
+  let errorsFired: Reports[];
+  let errorsPassed: Reports[];
+  beforeAll(() => {
+    const [first, second, third, ...errors] = lintFixtures([
+      { asPath: AS_PATH, text: banned.text },
+      { asPath: AS_PATH, text: legitimate.text },
+      { asPath: AS_PATH, text: auditLogRepository },
+      ...ERRORS_MUST_FIRE.map(([, asPath, text]) => ({ asPath, text })),
+      ...ERRORS_MUST_PASS.map(([asPath, text]) => ({ asPath, text })),
+    ]);
+    bannedReports = first;
+    legitimateReports = second;
+    repositoryReports = third;
+    errorsFired = errors.slice(0, ERRORS_MUST_FIRE.length);
+    errorsPassed = errors.slice(ERRORS_MUST_FIRE.length);
+  }, 60_000);
 
   it('reports every banned shape under the rule that owns it', () => {
-    const { text, lineOf } = fixture(
-      MUST_FIRE.map(([, statement]) => statement),
-    );
-    const reports = frappReports(text);
     const missed = MUST_FIRE.filter(
-      ([rule], i) => !(reports.get(lineOf[i]) ?? []).includes(rule),
+      ([rule], i) =>
+        !(bannedReports.get(banned.lineOf[i]) ?? []).includes(rule),
     ).map(([rule, statement]) => `${rule}: ${statement}`);
     expect(missed).toEqual([]);
   });
 
   it('leaves the legitimate shapes alone', () => {
-    const { text, lineOf } = fixture(MUST_PASS);
-    const reports = frappReports(text);
     const flagged = MUST_PASS.flatMap((statement, i) => {
-      const rules = reports.get(lineOf[i]);
+      const rules = legitimateReports.get(legitimate.lineOf[i]);
       return rules ? [`${statement} (${rules.join(', ')})`] : [];
     });
     expect(flagged).toEqual([]);
   });
 
   it("matches the audit-log repository's own writes once its exemption is lifted", () => {
-    // The equality the deleted spec asserted: the one real writer must still
-    // match, or a renamed table or a reworded selector leaves the ban inert.
-    const repository = readFileSync(
-      join(
-        API_ROOT,
-        'src/infrastructure/supabase/repositories/supabase-chapter-audit-log.repository.ts',
-      ),
-      'utf8',
-    );
-    const rules = [...frappReports(repository).values()].flat();
-    expect(rules).toContain(AUDIT_WRITER);
+    expect([...repositoryReports.values()].flat()).toContain(AUDIT_WRITER);
   });
 
   describe('the errors bans (#7760)', () => {
-    // One ESLint process for every fixture: a typed lint run costs a second
-    // or more of memory and start-up each, and twenty of them beside the
-    // other suites starved CI's jest workers.
-    let fired: Array<Map<number, string[]>>;
-    let passed: Array<Map<number, string[]>>;
-    beforeAll(() => {
-      const all = frappReportsBatch([
-        ...ERRORS_MUST_FIRE.map(([, asPath, text]) => ({ asPath, text })),
-        ...ERRORS_MUST_PASS.map(([asPath, text]) => ({ asPath, text })),
-      ]);
-      fired = all.slice(0, ERRORS_MUST_FIRE.length);
-      passed = all.slice(ERRORS_MUST_FIRE.length);
-    });
-
     it('fire on every banned shape, in every scope they cover', () => {
       const missed = ERRORS_MUST_FIRE.filter(
-        ([rule, , , line], i) => !(fired[i].get(line) ?? []).includes(rule),
+        ([rule, , , line], i) =>
+          !(errorsFired[i].get(line) ?? []).includes(rule),
       ).map(([rule, asPath, text]) => `${rule} in ${asPath}: ${text}`);
       expect(missed).toEqual([]);
     });
 
     it('leave the edge and legitimate files alone', () => {
       const flagged = ERRORS_MUST_PASS.flatMap(([asPath, text], i) => {
-        const rules = [...passed[i].values()].flat();
+        const rules = [...errorsPassed[i].values()].flat();
         return rules.length ? [`${asPath}: ${text} (${rules.join(', ')})`] : [];
       });
       expect(flagged).toEqual([]);
