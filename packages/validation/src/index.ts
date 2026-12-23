@@ -52,13 +52,13 @@ export * from "./backwork";
 // ── Backwork course names and nicknames (#3848) ──
 export * from "./backwork-courses";
 export * from "./beta-off-modules";
-export * from "./chapter-billing";
 // A member's birthday (#4959): its rules, its words, and where it falls.
 export * from "./birthday";
 export * from "./channel-access-lists";
 // A channel's settings on both apps (#6031).
 export * from "./channel-settings-copy";
 export * from "./channels-home-words";
+export * from "./chapter-billing";
 export * from "./chapter-branding";
 export * from "./chapter-config";
 export * from "./chapter-goals";
