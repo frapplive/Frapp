@@ -22,11 +22,10 @@ name: Deploy staging
 # `main`'s tip when it fired: run 36855311019 reports `93ae125` and deployed
 # `9907e7e`, whose CI finished two seconds before it was created, and its jobs
 # and its `staging` deployment record carry `93ae125` too. So the title is the
-# one place the deployed commit can be read back, and the staging API watch
-# (`scripts/ci/lib/staging-run-title.mjs`), Staging app and Desktop release
-# read it there, the last two as exactly `staging <sha>`. Every run gets the
-# title, including one whose CI failed or came from a fork's pull request: its
-# jobs all skip and it concludes `skipped`.
+# one place the deployed commit can be read back, and Desktop release reads it
+# there, as exactly `staging <sha>`. Every run gets the title, including one
+# whose CI failed or came from a fork's pull request: its jobs all skip and it
+# concludes `skipped`.
 #
 # ── `secrets: inherit`, and why it is needed ───────────────────────────────
 # `_deploy.yml`'s job names the `staging` environment itself and reads that

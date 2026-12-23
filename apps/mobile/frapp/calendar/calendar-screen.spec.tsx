@@ -145,22 +145,46 @@ vi.mock("@repo/hooks/use-task-row-menu", async (importOriginal) => {
       },
   };
 });
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
+vi.mock("@repo/hooks/use-events", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-events")>()),
   useDeleteEvent: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+vi.mock("@repo/hooks/use-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-tasks")>()),
   useConfirmTask: () => ({ mutate: vi.fn(), isPending: false }),
-  useReleaseTask: () => ({ mutate: vi.fn(), isPending: false }),
   useDeleteTask: () => ({ mutate: vi.fn(), isPending: false }),
   useTasks: () => ({ data: [] }),
   useUpdateTask: () => ({ mutate: state.updateTask, isPending: false }),
+}));
+vi.mock("@repo/hooks/use-open-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-open-tasks")>()),
+  useReleaseTask: () => ({ mutate: vi.fn(), isPending: false }),
   useClaimOpenTask: () => ({ mutate: state.claim, isPending: false }),
+}));
+vi.mock("@repo/hooks/use-ai-suggestions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-ai-suggestions")>()),
   // This time last year's Create task accepts through it (#7811).
   useAcceptAiSuggestion: () => ({ mutateAsync: vi.fn() }),
+}));
+vi.mock("@repo/hooks/use-chapter-accent", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chapter-accent")>()),
   useChapterAccent: () => null,
+}));
+vi.mock("@repo/hooks/use-now", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-now")>()),
   useNow: () => NOW.getTime(),
+}));
+vi.mock("@repo/hooks/calendar-view", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/calendar-view")>()),
   useCalendarData: () => state.data,
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   useViewerUserId: () => "me",
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useMemberDisplayNames: () => ({
     nameFor: (id: string) => id,
     avatarFor: () => null,

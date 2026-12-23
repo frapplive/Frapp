@@ -12,39 +12,37 @@ import {
   taskProofRefusal,
   useApproveTaskExtension,
   useConfirmTask,
-  useMemberDisplayNames,
   useNow,
-  useRemoveFromTaskGroup,
   useRequestTaskPhotoUploadUrl,
-  useAddSubtask,
-  useRemoveStepWithUndo,
-  useSetSubtaskDone,
   useTaskPhotoUrl,
   type LiveTaskPhoto,
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
 import { loneMenuRow } from "@repo/hooks/event-menu";
 import {
-  markDoneProblem,
   TASK_PAGE_WORDS,
   useTaskPage,
-  useTaskStatusMoves,
   type TaskPage as TaskPageData,
   type TaskPageHandedIn,
   type TaskPagePerson,
   type TaskPageSteps,
 } from "@repo/hooks/use-task-page";
 import {
-  taskNudgeWaits,
-  useNudgePress,
-  useNudgeTask,
-} from "@repo/hooks/use-task-nudges";
+  EMPTY_TASK_PROOF,
+  taskPersonMenuEntries,
+  useMarkDoneWithProof,
+  useTakeOffTask,
+  useTaskNudge,
+  useTaskPeopleAnswers,
+  useTaskStepMoves,
+  type TaskPageOpen,
+  type TaskProofDraft,
+} from "@repo/hooks/use-task-page-moves";
+import { taskNudgeWaits } from "@repo/hooks/use-task-nudges";
 import {
   LINK_NOT_WORKING_CAPTION,
-  memberLabel,
   TASK_NUDGE_WORDS,
   TASK_SUBTASK_TITLE_MAX_LENGTH,
-  taskMarkDoneCheck,
 } from "@repo/validation";
 import {
   photoRoom,
@@ -60,7 +58,6 @@ import {
 import {
   taskPageMenuEntries,
   taskPageMenuKeys,
-  taskPersonMenuKeys,
   type TaskPersonMenuKey,
 } from "@repo/hooks/task-page";
 import { asRoute } from "@/lib/href";
@@ -101,21 +98,10 @@ const PHOTOS_REFUSED = "task-screen: photos refused";
 
 type Ready = Extract<TaskPageData, { status: "ready" }>;
 
-type Open =
-  | { kind: "sendBack"; taskId: string; name: string }
-  | { kind: "decline"; taskId: string; requestId: string; name: string }
-  | { kind: "takeOff"; taskId: string; userId: string; name: string }
-  | { kind: "askMore" }
-  | null;
+type ProofDraft = TaskProofDraft<PendingTaskPhoto>;
 
-/** What the assignee has put together for Mark done. */
-interface ProofDraft {
-  link: string;
-  note: string;
-  photos: PendingTaskPhoto[];
-}
-
-const EMPTY_PROOF: ProofDraft = { link: "", note: "", photos: [] };
+const failed = (error: unknown) =>
+  errorToast({ line: failureLine(error, TASK_PAGE_WORDS.failed) });
 
 /**
  * A task's screen on the phone (cutover 3A8, #7007; R3Phones' last three
@@ -143,17 +129,24 @@ export function TaskScreen({ taskId }: { taskId: string }) {
     { track: "task-screen: read failed", retry: unread?.retry },
   );
   const nowMs = useNow();
-  const [open, setOpen] = useState<Open>(null);
-  const [draft, setDraft] = useState<ProofDraft>(EMPTY_PROOF);
-  const remove = useRemoveFromTaskGroup();
+  const [open, setOpen] = useState<TaskPageOpen>(null);
+  const [draft, setDraft] = useState<ProofDraft>(EMPTY_TASK_PROOF);
   const hold = usePaidWriteHold();
   const close = () => setOpen(null);
   const leave = () => {
     if (router.canGoBack()) router.back();
     else router.replace(asRoute(CALENDAR_TASKS_PATH));
   };
-  const failed = (error: unknown) =>
-    errorToast({ line: failureLine(error, TASK_PAGE_WORDS.failed) });
+  const takeOff = useTakeOffTask({
+    taskId,
+    open,
+    say: (line) => toast({ line, track: "task-screen: taken off" }),
+    failed,
+    onOff: (wasThisPart) => {
+      close();
+      if (wasThisPart) leave();
+    },
+  });
 
   const ready = page.status === "ready" ? page : null;
   // The ⋯ (#7897), web's: `taskPageMenuKeys`' rows, in its order and words.
@@ -213,7 +206,7 @@ export function TaskScreen({ taskId }: { taskId: string }) {
           <TaskBar
             page={ready}
             draft={draft}
-            onDone={() => setDraft(EMPTY_PROOF)}
+            onDone={() => setDraft(EMPTY_TASK_PROOF)}
             onOpen={setOpen}
           />
         ) : undefined
@@ -256,34 +249,7 @@ export function TaskScreen({ taskId }: { taskId: string }) {
               onClose={close}
             />
           ) : null}
-          <ConfirmStep
-            open={open?.kind === "takeOff"}
-            onClose={close}
-            title={TASK_PAGE_WORDS.takeOffTitle(
-              open?.kind === "takeOff" ? open.name : "",
-            )}
-            line={TASK_PAGE_WORDS.takeOffBody}
-            commit={TASK_PAGE_WORDS.takeOff}
-            pending={remove.isPending}
-            onConfirm={() => {
-              if (open?.kind !== "takeOff") return;
-              const { taskId: copyId, userId, name } = open;
-              remove.mutate(
-                { id: copyId, assigneeIds: [userId] },
-                {
-                  onSuccess: () => {
-                    close();
-                    toast({
-                      line: TASK_PAGE_WORDS.takenOff(name),
-                      track: "task-screen: taken off",
-                    });
-                    if (copyId === taskId) leave();
-                  },
-                  onError: failed,
-                },
-              );
-            }}
-          />
+          <ConfirmStep {...takeOff} onClose={close} />
         </>
       ) : null}
     </Screen>
@@ -300,7 +266,7 @@ function TaskScreenBody({
   page: TaskPageData;
   draft: ProofDraft;
   onDraft: (draft: ProofDraft) => void;
-  onOpen: (open: Open) => void;
+  onOpen: (open: TaskPageOpen) => void;
   onPerson: (person: TaskPagePerson) => void;
 }) {
   switch (page.status) {
@@ -450,13 +416,12 @@ function TaskSteps({
   taskId: string;
   steps: TaskPageSteps;
 }) {
-  const tick = useSetSubtaskDone();
-  const add = useAddSubtask();
-  const remove = useRemoveStepWithUndo();
-  const hold = usePaidWriteHold();
-  const writable = !hold.hold;
-  const failed = (error: unknown) =>
-    errorToast({ line: failureLine(error, TASK_PAGE_WORDS.stepFailed) });
+  const moves = useTaskStepMoves(taskId, steps, {
+    hold: usePaidWriteHold().hold,
+    failed: (error) =>
+      errorToast({ line: failureLine(error, TASK_PAGE_WORDS.stepFailed) }),
+    notify: toast,
+  });
   return (
     <View accessibilityLabel={TASK_PAGE_WORDS.steps}>
       <SectionHeader
@@ -471,55 +436,32 @@ function TaskSteps({
                 track="task-screen: step title"
                 checked={step.done}
                 struck={step.done}
-                disabled={!steps.canTick || !writable}
-                onCheckedChange={(done) =>
-                  tick.mutate(
-                    { taskId, subtaskId: step.id, done },
-                    { onError: failed },
-                  )
-                }
+                disabled={!moves.canTick}
+                onCheckedChange={(done) => moves.tick(step.id, done)}
               >
                 {step.title}
               </Checkbox>
             </View>
-            {steps.canEdit && writable ? (
+            {moves.canEdit ? (
               <IconButton
                 track="task-screen: remove step"
                 size="base"
                 symbol="close"
                 label={TASK_PAGE_WORDS.removeStep(step.title)}
-                onPress={() =>
-                  remove.remove(taskId, step, {
-                    failed,
-                    removed: (undo) =>
-                      toast({
-                        line: TASK_PAGE_WORDS.stepRemoved,
-                        action: { label: TASK_PAGE_WORDS.undo, onAction: undo },
-                      }),
-                  })
-                }
+                onPress={() => moves.remove(step)}
               />
             ) : null}
           </View>
         ))}
-        {steps.canEdit && writable && !steps.full ? (
+        {moves.canAdd ? (
           // The agenda's add line: Return adds and keeps the keyboard up.
           <AddLine
             key="add"
             label={TASK_PAGE_WORDS.addStep}
-            placeholder={
-              steps.rows.length > 0
-                ? TASK_PAGE_WORDS.stepPlaceholder
-                : TASK_PAGE_WORDS.addStep
-            }
+            placeholder={moves.placeholder}
             maxLength={TASK_SUBTASK_TITLE_MAX_LENGTH}
             ruled={steps.rows.length > 0}
-            onAdd={(text) => {
-              const title = text.trim();
-              if (!title) return false;
-              add.mutate({ taskId, title }, { onError: failed });
-              return true;
-            }}
+            onAdd={moves.add}
           />
         ) : null}
       </Group>
@@ -696,69 +638,37 @@ function TaskBar({
   page: Ready;
   draft: ProofDraft;
   onDone: () => void;
-  onOpen: (open: Open) => void;
+  onOpen: (open: TaskPageOpen) => void;
 }) {
   const { task, controls } = page;
-  const moves = useTaskStatusMoves();
   // A chapter on hold greys the bar with the reason, as web's does, rather
   // than sending and failing.
   const hold = usePaidWriteHold();
   const confirm = useConfirmTask();
   const approve = useApproveTaskExtension();
   const requestUrl = useRequestTaskPhotoUploadUrl();
-  const sendNudge = useNudgeTask();
-  const { nameFor } = useMemberDisplayNames();
-  const nudge = useNudgePress(sendNudge, toast, (userId) =>
-    memberLabel(nameFor(userId) ?? null, userId),
-  );
+  const { nudge, pending: nudging } = useTaskNudge(toast);
   const nowMs = useNow();
-  const [sending, setSending] = useState(false);
   const failed = (error: unknown) =>
     errorToast({
       line:
         taskProofRefusal(error) ?? failureLine(error, TASK_PAGE_WORDS.failed),
       track: "task-screen: task proof refusal",
     });
-  const sentBack = page.sentBack !== null;
-  const proofDraft = {
-    link: draft.link,
-    note: draft.note,
-    photoCount: draft.photos.length,
-  };
-
-  async function markDone() {
-    const check = taskMarkDoneCheck(
-      { proofKind: task.proofKind, sentBack },
-      proofDraft,
-    );
-    if (!check.ok || sending) return;
-    setSending(true);
-    try {
-      let photoPaths: string[] = [];
-      if (draft.photos.length > 0) {
-        const up = await uploadTaskPhotos(
-          draft.photos,
-          (body) => requestUrl.mutateAsync(body),
-          TASK_PHOTO_GATE_COPY.proof,
-        );
-        if (up.status !== "uploaded") {
-          errorToast({ line: up.reason, track: "task-screen: up reason" });
-          return;
-        }
-        photoPaths = up.paths;
-      }
-      await moves.markDone(task, {
-        photoPaths,
-        link: check.proof.proofLink,
-        note: check.proof.completionNote,
-      });
-      onDone();
-    } catch (error) {
-      failed(error);
-    } finally {
-      setSending(false);
-    }
-  }
+  const proof = useMarkDoneWithProof(page, draft, {
+    upload: async (photos) => {
+      const up = await uploadTaskPhotos(
+        photos,
+        (body) => requestUrl.mutateAsync(body),
+        TASK_PHOTO_GATE_COPY.proof,
+      );
+      if (up.status === "uploaded") return up.paths;
+      errorToast({ line: up.reason, track: "task-screen: up reason" });
+      return null;
+    },
+    onDone,
+    failed,
+  });
 
   const name = task.assigneeId
     ? (page.people?.rows.find((row) => row.taskId === task.id)?.name ?? "")
@@ -779,14 +689,9 @@ function TaskBar({
         }
         main={{
           label: TASK_PAGE_WORDS.markDone,
-          unmet:
-            hold.hold ??
-            markDoneProblem(
-              { proofKind: task.proofKind, sentBack },
-              proofDraft,
-            ),
-          pending: sending,
-          onPress: () => void markDone(),
+          unmet: hold.hold ?? proof.missing,
+          pending: proof.sending,
+          onPress: () => void proof.markDone(),
         }}
       />
     );
@@ -796,8 +701,8 @@ function TaskBar({
       <ActionBar
         main={{
           label: TASK_PAGE_WORDS.reopen,
-          pending: moves.pending,
-          onPress: () => void moves.reopen(task).catch(failed),
+          pending: proof.moving,
+          onPress: () => void proof.reopen().catch(failed),
         }}
       />
     );
@@ -863,7 +768,7 @@ function TaskBar({
         main={{
           label: waits ? TASK_NUDGE_WORDS.nudged : TASK_NUDGE_WORDS.nudge,
           unmet: hold.hold ?? (waits ? TASK_NUDGE_WORDS.already : null),
-          pending: sendNudge.isPending,
+          pending: nudging,
           onPress: () => nudge(task),
         }}
       />
@@ -884,23 +789,15 @@ function People({
   onPerson,
 }: {
   page: Ready;
-  onOpen: (open: Open) => void;
+  onOpen: (open: TaskPageOpen) => void;
   onPerson: (person: TaskPagePerson) => void;
 }) {
   const people = page.people!;
-  const confirm = useConfirmTask();
-  const approve = useApproveTaskExtension();
+  const answers = useTaskPeopleAnswers(failed);
+  const { acting } = answers;
   const hold = usePaidWriteHold();
-  const [acting, setActing] = useState<string | null>(null);
-  const failed = (error: unknown) =>
-    errorToast({ line: failureLine(error, TASK_PAGE_WORDS.failed) });
   // Nudge a person about their part (#8003), from their row's menu.
-  const { nameFor } = useMemberDisplayNames();
-  const nudge = useNudgePress(useNudgeTask(), toast, (userId) =>
-    memberLabel(nameFor(userId) ?? null, userId),
-  );
-  const onNudge = (them: TaskPagePerson) =>
-    nudge({ id: them.taskId, assigneeId: them.userId });
+  const { nudge } = useTaskNudge(toast);
   const add = useTaskAddPeople(page, {
     hold: hold.hold,
     say: (line) => toast({ line, track: "task-screen: add people" }),
@@ -909,6 +806,16 @@ function People({
     track: "task-screen: add people failed",
     retry: add.tryAgain,
   });
+  // The main answer is the row's button, and in the bar of their part.
+  const personMenu = (person: TaskPagePerson): MenuEntry[] | undefined => {
+    const entries = taskPersonMenuEntries(person, {
+      icons: PERSON_SYMBOLS,
+      hold: hold.hold,
+      onOpen,
+      onNudge: nudge,
+    });
+    return entries.length > 0 ? entries : undefined;
+  };
   const header = useRef<View>(null);
   const [addAt, setAddAt] = useState<Box | null>(null);
   return (
@@ -984,14 +891,7 @@ function People({
                     label={TASK_PAGE_WORDS.confirm}
                     unmet={hold.hold}
                     pending={acting === `confirm:${person.taskId}`}
-                    onPress={() => {
-                      if (acting !== null) return;
-                      setActing(`confirm:${person.taskId}`);
-                      confirm.mutate(person.taskId, {
-                        onError: failed,
-                        onSettled: () => setActing(null),
-                      });
-                    }}
+                    onPress={() => answers.confirm(person)}
                   />
                 ) : null}
                 {person.extensionId ? (
@@ -999,88 +899,17 @@ function People({
                     size="base"
                     label={TASK_PAGE_WORDS.approve}
                     pending={acting === `approve:${person.taskId}`}
-                    onPress={() => {
-                      if (acting !== null) return;
-                      setActing(`approve:${person.taskId}`);
-                      approve.mutate(
-                        {
-                          taskId: person.taskId,
-                          requestId: person.extensionId!,
-                        },
-                        { onError: failed, onSettled: () => setActing(null) },
-                      );
-                    }}
+                    onPress={() => answers.approve(person)}
                   />
                 ) : null}
               </View>
             }
-            menu={personMenu(person, onOpen, hold.hold, onNudge)}
+            menu={personMenu(person)}
           />
         ))}
       </Group>
     </View>
   );
-}
-
-/**
- * A person row's menu (#7897), web's `PersonMenu`: the rare answers
- * (`taskPersonMenuKeys`), then after a line Take off this task, in red. The
- * main answer is in the floating bar of their part.
- */
-function personMenu(
-  person: TaskPagePerson,
-  onOpen: (open: Open) => void,
-  hold: string | null,
-  onNudge: (person: TaskPagePerson) => void,
-): MenuEntry[] | undefined {
-  const keys = taskPersonMenuKeys(person);
-  if (keys.length === 0) return undefined;
-  const entries: MenuEntry[] = [];
-  for (const key of keys) {
-    if (key === "takeOff" && entries.length > 0) entries.push("separator");
-    if (key === "nudge") {
-      entries.push({
-        label: person.nudgeWaits
-          ? TASK_NUDGE_WORDS.nudged
-          : TASK_NUDGE_WORDS.nudge,
-        icon: PERSON_SYMBOLS.nudge,
-        disabled: person.nudgeWaits || hold !== null,
-        onSelect: () => onNudge(person),
-      });
-      continue;
-    }
-    entries.push({
-      label:
-        key === "sendBack"
-          ? TASK_PAGE_WORDS.sendBack
-          : key === "decline"
-            ? TASK_PAGE_WORDS.decline
-            : TASK_PAGE_WORDS.takeOff,
-      icon: PERSON_SYMBOLS[key],
-      danger: key === "takeOff",
-      // Send back is a paid write, held as web holds it.
-      disabled: key === "sendBack" && hold !== null,
-      onSelect: () =>
-        onOpen(
-          key === "sendBack"
-            ? { kind: "sendBack", taskId: person.taskId, name: person.name }
-            : key === "decline"
-              ? {
-                  kind: "decline",
-                  taskId: person.taskId,
-                  requestId: person.extensionId!,
-                  name: person.name,
-                }
-              : {
-                  kind: "takeOff",
-                  taskId: person.taskId,
-                  userId: person.userId,
-                  name: person.name,
-                },
-        ),
-    });
-  }
-  return entries;
 }
 
 const styles = StyleSheet.create({

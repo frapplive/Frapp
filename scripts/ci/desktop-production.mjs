@@ -49,8 +49,8 @@ import { requireEnv } from "./lib/env.mjs";
 import { deployerAccessToken } from "./lib/gcp.mjs";
 import { ghRequest } from "./lib/github.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
+import { trustedArtifact } from "./lib/trusted-artifact.mjs";
 import { OSES, commitCount, signedName } from "./plan-desktop-release.mjs";
-import { trustedArtifact } from "./plan-staging-app.mjs";
 
 /** Which OSes production's latest channel doesn't yet give this wrapper, with the version it offers. */
 export async function outdated({ gcloud, bucket, fingerprint }) {

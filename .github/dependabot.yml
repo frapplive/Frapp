@@ -9,9 +9,9 @@
 #   (electron-builder for the Desktop release signing job, #6512).
 # - `github-actions` across `/` and `/.github/actions/*`: covers
 #   `.github/workflows/` and every composite action in `.github/actions/`.
-# - `docker` across `/apps/api` and `/scripts/ci/drill`: covers both Dockerfiles
-#   and refreshes their pinned `node:24-alpine@sha256:...` base image digest in
-#   one grouped weekly PR while holding Node majors for manual `.nvmrc` moves.
+# - `docker` in `/apps/api`: refreshes the API Dockerfile's pinned
+#   `node:24-alpine@sha256:...` base image digest in one grouped weekly PR while
+#   holding Node majors for manual `.nvmrc` moves.
 #
 # Noise floor: every Dependabot PR costs agent babysitting (the normal PR
 # lifecycle in AGENTS.md), so minor+patch updates are collapsed into a single
@@ -564,16 +564,15 @@ updates:
         update-types:
           - major
 
-  # ── Docker: API image and watch-drill stand-in ───────────────────────────
-  # Refreshes the pinned `node:24-alpine@sha256:...` digest across both
-  # Dockerfiles in one weekly PR. No `update-types` on the group: a digest-only
-  # refresh is not a semver bump, so gating on `minor`/`patch` would split it
-  # into one PR per directory. Node majors are held (`semver-major` only, so
-  # digest refreshes stay unblocked) and move by hand alongside `.nvmrc`.
+  # ── Docker: API image ────────────────────────────────────────────────────
+  # Refreshes the pinned `node:24-alpine@sha256:...` digest in one weekly PR.
+  # No `update-types` on the group: a digest-only refresh is not a semver bump,
+  # so gating on `minor`/`patch` would leave it out of the group. Node majors
+  # are held (`semver-major` only, so digest refreshes stay unblocked) and move
+  # by hand alongside `.nvmrc`.
   - package-ecosystem: docker
     directories:
       - "/apps/api"
-      - "/scripts/ci/drill"
     schedule:
       interval: weekly
       day: monday

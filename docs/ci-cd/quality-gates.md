@@ -48,7 +48,7 @@ To run it, start the API on the demo seed (CI uses `scripts/ci/demo-stack.sh`) a
 
 ```bash
 PLAYWRIGHT_BASE_URL=http://localhost:3000 APP_WALK=1 npx playwright test app-walk
-PLAYWRIGHT_BASE_URL=http://localhost:3000 FLOOR_SIGN_IN=1 npx playwright test responsive-floor document-fit nav-fit holds-still
+PLAYWRIGHT_BASE_URL=http://localhost:3000 FLOOR_SIGN_IN=1 npx playwright test responsive-floor document-fit nav-fit composer-width holds-still
 ```
 
 `holds-still` opens twelve pages with their API reads landing apart and fails when something already drawn moves (#7607). It names what moved. To fix it, hold the place of what landed above.

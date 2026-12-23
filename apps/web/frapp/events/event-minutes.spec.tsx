@@ -141,36 +141,36 @@ vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
   // A Not tasks row's Assign and Make a task (#6062).
   useMakeActionItemTask: () => ({ mutateAsync: state.make, isPending: false }),
 }));
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
+vi.mock("@repo/hooks/use-open-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-open-tasks")>()),
   useCreateOpenTask: () => ({ mutateAsync: vi.fn() }),
+}));
+vi.mock("@repo/hooks/use-events", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-events")>()),
   useDeleteEvent: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   // `/events` reads who may open its forms (#7008); none opens here.
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+  // To tell's picker (#7531) lists the viewer's conversations.
+  useViewerUserId: () => "me",
+}));
+vi.mock("@repo/hooks/use-event-excuses", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-event-excuses")>()),
   useDecideEventExcuse: () => ({ mutate: vi.fn(), isPending: false }),
   useSendEventExcuse: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useEditEventExcuse: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useWithdrawEventExcuse: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+vi.mock("@repo/hooks/use-ai-suggestions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-ai-suggestions")>()),
   useAcceptAiSuggestion: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+vi.mock("@repo/hooks/use-ai-report", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-ai-report")>()),
   useAiReportPolicy: () => ({ data: { keeps_text: true }, isError: false }),
   useReportAi: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useMemberDisplayNames: () => ({
-    byId: {},
-    nameFor: (id: string) => id,
-    avatarFor: () => null,
-    avatarTintFor: () => null,
-  }),
-  // To tell's picker (#7531) lists the viewer's conversations.
-  useViewerUserId: () => "me",
-  useChannels: () => ({
-    data: [
-      { id: "c-general", name: "general", type: "PUBLIC", member_ids: [] },
-    ],
-    isPending: false,
-    isError: false,
-    isFetching: false,
-    refetch: vi.fn(),
-  }),
 }));
 // To tell's picker reads its list in the shared hook
 // (`@repo/hooks/use-forward-destinations`, #7062), by its own paths.
@@ -188,7 +188,12 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
-  useMemberDisplayNames: () => ({ byId: {} }),
+  useMemberDisplayNames: () => ({
+    byId: {},
+    nameFor: (id: string) => id,
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
 }));
 // A To tell row's words for a conversation read the chat (#7531).
 vi.mock("@repo/hooks/minutes-tell", () => ({
