@@ -1,7 +1,7 @@
 import { localDateIn } from './zoned-time';
 
 /** The clock a chapter's billing dates are read on. */
-export const BILLING_TIME_ZONE = 'America/New_York';
+const BILLING_TIME_ZONE = 'America/New_York';
 
 /**
  * The last day a chapter has before `at`, `YYYY-MM-DD`. One that is active
