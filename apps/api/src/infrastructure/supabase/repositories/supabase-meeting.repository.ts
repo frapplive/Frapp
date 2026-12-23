@@ -20,6 +20,8 @@ import {
   type MeetingTemplate,
   type MeetingWithoutTranscript,
 } from '#domain/entities/meeting.entity';
+import { readCoveredRows } from '../request-reads';
+import { sharedReadKeys } from '../shared-read-keys';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 
@@ -64,6 +66,18 @@ export class SupabaseMeetingRepository implements IMeetingRepository {
     ids: readonly string[],
   ): Promise<MeetingSummary[]> {
     if (ids.length === 0) return [];
+    return readCoveredRows<MeetingSummary>(
+      sharedReadKeys.postedMinutes(chapterId),
+      'id',
+      ids,
+      () => this.findPostedSummariesQuery(chapterId, ids),
+    );
+  }
+
+  private async findPostedSummariesQuery(
+    chapterId: string,
+    ids: readonly string[],
+  ): Promise<MeetingSummary[]> {
     // Every column but `transcript`, and the ids that have one as a second,
     // id-only read: PostgREST can't select "is not null" as a column.
     const [rows, transcribed] = await Promise.all([

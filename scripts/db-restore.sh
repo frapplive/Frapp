@@ -292,7 +292,7 @@ if grep -q '^GRANT SET ON PARAMETER .* TO "supabase_[a-z_]*"' "$WORK/roles.sql";
   sed -i -E 's#^GRANT SET ON PARAMETER .* TO "supabase_[a-z_]+".*#-- & (removed by db-restore.sh)#' "$WORK/roles.sql"
 fi
 
-# A role our own migrations create (`resources_reader`, since 2026-12-11) is in
+# A role our own migrations create (`resources_reader` was one, 2026-12-11 to 2026-12-22) is in
 # roles.sql as a bare CREATE ROLE. A fresh project lacks it and needs the line.
 # A target that already has it (an in-place restore, or the local rehearsal,
 # where dropping `public` leaves cluster roles alone) fails the whole

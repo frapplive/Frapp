@@ -59,7 +59,7 @@ describe("request budgets (#7604)", () => {
 
   it("records the higher of the file and the run, keeps an issue, and names one for a new move over budget", () => {
     const recorded = recordMoves(
-      { moves: { [moveKey(move())]: { pageRequests: 1, apiReads: 9, issue: 7606 } } },
+      { moves: { [moveKey(move())]: { pageRequests: 1, apiReads: 9, issue: 1234 } } },
       [
         move({ apiReads: 5 }),
         move({ to: "members", apiReads: 6 }),
@@ -68,19 +68,19 @@ describe("request budgets (#7604)", () => {
         move({ to: "photos", apiReads: 4 }),
       ],
     );
-    assert.deepEqual(recorded.moves[moveKey(move())], { pageRequests: 1, apiReads: 9, issue: 7606 });
-    assert.equal(recorded.moves[moveKey(move({ to: "members" }))].issue, 7606);
+    assert.deepEqual(recorded.moves[moveKey(move())], { pageRequests: 1, apiReads: 9, issue: 1234 });
+    assert.equal(recorded.moves[moveKey(move({ to: "members" }))].issue, 7607);
     assert.equal(recorded.moves[moveKey(move({ to: "chat" }))].issue, 7607);
     assert.equal(recorded.moves[moveKey(move({ to: "photos" }))].apiReads, 4);
   });
 
   it("lowers the file to this run's counts when asked", () => {
     const recorded = recordMoves(
-      { moves: { [moveKey(move())]: { pageRequests: 1, apiReads: 9, issue: 7606 } } },
+      { moves: { [moveKey(move())]: { pageRequests: 1, apiReads: 9, issue: 1234 } } },
       [move({ apiReads: 5 })],
       { lower: true },
     );
-    assert.deepEqual(recorded.moves[moveKey(move())], { pageRequests: 0, apiReads: 5, issue: 7606 });
+    assert.deepEqual(recorded.moves[moveKey(move())], { pageRequests: 0, apiReads: 5, issue: 1234 });
   });
 
   it("the committed file passes its own rules", () => {

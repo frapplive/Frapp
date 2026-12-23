@@ -11,7 +11,7 @@ import {
 } from '#domain/repositories/chat-link-preview.repository.interface';
 import type { ChatLinkPreview } from '#domain/entities/chat.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
-import { readMessageRowsShared } from '../request-reads';
+import { readCoveredRows } from '../request-reads';
 import { sharedReadKeys } from '../shared-read-keys';
 
 const CANDIDATE_COLUMNS =
@@ -128,8 +128,9 @@ export class SupabaseChatLinkPreviewRepository implements IChatLinkPreviewReposi
     messageIds: string[],
   ): Promise<LinkPreviewImageRow[]> {
     if (messageIds.length === 0) return [];
-    return readMessageRowsShared(
+    return readCoveredRows(
       sharedReadKeys.messageLinkImages(channelId),
+      'message_id',
       messageIds,
       () => this.findImagesQuery(chapterId, channelId, messageIds),
     );

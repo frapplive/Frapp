@@ -186,6 +186,7 @@ describeIntegration('Calls per request on the busy routes', () => {
     ['unread counts', 3, () => handlerCalls('get', 'channels/unread')],
     ['latest messages', 3, () => handlerCalls('get', 'channels/latest')],
     ['tasks', 1, () => handlerCalls('get', 'tasks')],
+    ['files', 1, () => handlerCalls('get', 'documents?minutes=true')],
     ['document folders', 1, () => handlerCalls('get', 'documents/folders')],
     // The one call, the documents list (#7606), and the account sync a session's
     // first request starts, which nothing waits on.
