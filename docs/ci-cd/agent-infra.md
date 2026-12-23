@@ -75,9 +75,8 @@ Every GitHub secret sits in one of these four environments. They and `promote`, 
 | | | `SENTRY_AUTH_TOKEN` (optional) | `_mobile-build.yml`, `_mobile-update.yml`. Without it the build still ships, and its Sentry stack traces are unreadable |
 | | | The twelve desktop signing secrets, listed in [`desktop-releases.md` § 2](../ops/deployment/desktop-releases.md#2-signing-secrets) | `desktop-release.yml` |
 | | | `DEV_LOG_TOKEN` (optional) | `dev-log.yml`. Without it nothing is posted and the run stays green |
-| `staging` | None | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `_deploy.yml`, `db-backup.yml`, `staging-conformance.yml` |
+| `staging` | None | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `_deploy.yml`, `db-backup.yml` |
 | | | `VERCEL_API_KEY` | `_deploy.yml`, `deploy-staging.yml` |
-| | | `STAGING_SMOKE_USER_EMAIL`, `STAGING_SMOKE_USER_PASSWORD` (optional, not set) | `staging-conformance.yml` |
 | `production` | **None, on purpose** ([#7341](https://github.com/frapplive/Frapp/issues/7341)) | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `_deploy.yml`, `deploy-production.yml`, `app-review-seed.yml` |
 | | | `VERCEL_API_KEY` | `_deploy.yml` |
 | `production-backup` | **None, on purpose** | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `db-backup.yml` |
@@ -214,7 +213,7 @@ A daily check that each hosted database holds the migrations it should. It only 
 - If a database or the tag can't be read, the run goes red and the alert stays as it was.
 - This workflow reads the project refs from Infisical on purpose, though `.github/environments.json` has them. `run-migration.mjs` stops when the two disagree, and this keeps that disagreement visible.
 
-## Scheduled conformance (`scripts/ci/staging-conformance.mjs`)
+## Scheduled conformance
 
 Other checks run when someone pushes. The scheduled ones catch a hosted setting that changed while nobody did. To see them and their times (UTC):
 
@@ -227,10 +226,9 @@ grep -n "cron:" .github/workflows/*.yml
 - Only the nightly production dump checks in with a monitor outside GitHub. Paul chose on 2026-11-12 not to pay for more. Don't add a workflow to watch the others: it would stop for the same reasons they do.
 - One stuck run can block a scheduled workflow for weeks, because each waits for the last to finish. `scheduled-run-sweep.yml` clears that. A new scheduled workflow with `cancel-in-progress: false` goes in its list.
 
-For the two that check live settings, `staging-conformance.yml` and `production-auth-conformance.yml`:
+For `production-auth-conformance.yml`, which checks production's live settings:
 
 - A green run can still have skipped checks, and it can leave an alert open. An alert closes only when the checks it names pass. A skipped check proves nothing, so read the run's summary.
-- The sign-in check is skipped while there is no staging test account. A missing half of `SUPABASE_URL` and `SUPABASE_ANON_KEY`, or a test account with neither, is a failure instead, so a blanked key can't pass as a skip.
 - A green secret sync means Infisical reported success. It doesn't prove the destination holds the right value.
 
 ## Agent dev stack (cloud sessions)

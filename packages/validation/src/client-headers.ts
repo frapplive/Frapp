@@ -23,11 +23,10 @@ export const CLIENT_VERSION_HEADER = "x-client-version";
 
 /**
  * Which app the mobile binary is, by its application id: `live.frapp.mobile`
- * or `live.frapp.mobile.staging` (#6487). The two count build numbers
- * separately, and store-identity test builds (the `e2e` and `preview`
- * profiles) talk to staging too, so the staging API's automatic minimum,
- * which is in Frapp Staging's build numbers, applies only to Frapp Staging and
- * to binaries older than this header, which don't say.
+ * or `live.frapp.mobile.staging` (#6487). Store-identity test builds (the
+ * `e2e` and `preview` profiles) talk to staging too, so a staging whose chapter
+ * moved to production sends only Frapp Staging to the store app, and binaries
+ * older than this header, which don't say.
  */
 export const CLIENT_APP_HEADER = "x-client-app";
 

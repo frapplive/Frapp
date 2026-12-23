@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import type { MessageActivity } from "@repo/chat-core/realtime-manager";
 import { useFrappClient } from "./use-frapp-client";
 import { isChannelHeldUnread, trackActivityStamping } from "./read-cursor";
 import { isChannelGone } from "./gone-record";
@@ -11,27 +12,8 @@ import {
   invalidateChannelSummaries,
 } from "./use-chat";
 
-/**
- * What the chat realtime manager reports about traffic outside the open
- * thread. Structurally `MessageActivity` in
- * `@repo/chat-core/realtime-manager`, which is the source; restated here only
- * because `@repo/hooks` does not depend on chat-core.
- */
-export type ChatActivity =
-  | {
-      type: "message";
-      channelId: string;
-      senderId: string | null;
-    }
-  | {
-      type: "changed";
-      channelId: string;
-      messageId: string;
-      deleted: boolean;
-    }
-  | { type: "resync" }
-  | { type: "joined" }
-  | { type: "unavailable"; channelId: string };
+/** What the chat realtime manager reports about traffic outside the open thread. */
+export type ChatActivity = MessageActivity;
 
 /**
  * How long activity is gathered before it is acted on. A burst (three quick

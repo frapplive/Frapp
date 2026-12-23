@@ -39,9 +39,10 @@
 // Every request has its own timeout and the whole walk is bounded, so a
 // candidate that hangs fails here rather than holding the deploy.
 //
-// ── Why this won't rot like the nightly conformance check ───────────────────
-// That check signs in with a hand-provisioned account whose secret never
-// arrived (#893, #2106), so its sign-in step has skipped. This walk has
+// ── Why it makes its own accounts ───────────────────────────────────────────
+// Staging's nightly conformance check signed in with an account someone had to
+// make by hand. Nobody did (#893, #2106), so that step skipped on every run
+// until the check was removed (#7643). This walk has
 // nothing to provision: the migration makes the chapter, the walk makes its
 // accounts and passwords, and it runs on every API deploy, which it fails.
 //

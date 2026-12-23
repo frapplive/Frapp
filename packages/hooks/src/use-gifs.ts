@@ -1,4 +1,5 @@
 import { throwUnlessOk, type components } from "@repo/api-sdk";
+import type { OutgoingGif } from "@repo/chat-core/types";
 import { useCallback, useMemo } from "react";
 import {
   keepPreviousData,
@@ -23,19 +24,9 @@ export type GifResult = components["schemas"]["GifResultDto"];
 
 /**
  * What a send carries for a picked result: the full rendition, which the
- * message shows, and the token the API signed the result with. The shape of
- * chat-core's `OutgoingGif`, restated because `@repo/hooks` does not depend on
- * chat-core.
+ * message shows, and the token the API signed the result with.
  */
-export interface GifToSend {
-  provider: string;
-  id: string;
-  title: string;
-  url: string;
-  width: number;
-  height: number;
-  token: string;
-}
+export type GifToSend = OutgoingGif;
 
 export function gifToSend(gif: GifResult, provider: string): GifToSend {
   return {
