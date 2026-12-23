@@ -46,7 +46,7 @@ function marks(
   );
   const POST = vi.fn(post);
   const DELETE = vi.fn(undo);
-  const PUT = vi.fn(async (_path: string, _init: unknown) => ({ data: {} }));
+  const PUT = vi.fn<Send>(async () => ({ data: {} }));
   const told: Notice[] = [];
   const failed: string[] = [];
   const view = renderHook(

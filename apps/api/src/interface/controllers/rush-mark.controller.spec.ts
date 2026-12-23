@@ -1,4 +1,4 @@
-import { type ExecutionContext } from '@nestjs/common';
+import { type ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { RUSH_MEMBER_PERMISSIONS } from '@repo/validation';
 import { RushMarkController } from './rush-mark.controller';
@@ -9,7 +9,7 @@ import { REQUIRED_MODULE_KEY } from '../decorators/module.decorator';
 import type { RushMarkService } from '../../application/services/rush-mark.service';
 import type { FrappSupabaseClient } from '../../infrastructure/supabase/database.types';
 import { SystemPermissions } from '#domain/constants/permissions';
-import { GoneError, NotAllowedError } from '#domain/errors/domain-error';
+import { GoneError } from '#domain/errors/domain-error';
 
 /**
  * A prospect's marks take `rush:bid`, as giving the bid does
@@ -76,7 +76,7 @@ describe('RushMarkController permissions', () => {
       ].filter((held) => held !== SystemPermissions.RUSH_BID);
       await expect(
         guardFor(others).canActivate(contextFor(handler)),
-      ).rejects.toBeInstanceOf(NotAllowedError);
+      ).rejects.toBeInstanceOf(ForbiddenException);
     });
 
     it('admits a role holding rush:bid', async () => {

@@ -81,7 +81,7 @@ const KIND_ICONS: Record<RushContactKind, ReactNode> = {
 };
 
 const BID_ICONS: Record<RushBidEvent, ReactNode> = {
-  given: <S.compose aria-hidden="true" />,
+  given: <S.recruitment aria-hidden="true" />,
   joined: <S.done aria-hidden="true" />,
   saidNo: <S.close aria-hidden="true" />,
   invited: <S.invite aria-hidden="true" />,

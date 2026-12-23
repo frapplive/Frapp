@@ -59,7 +59,7 @@ import { WarnStrip } from "./warn-strip";
 
 /** A bid line's symbol: web's pane's icons in the phone's glyphs. */
 const BID_SYMBOLS: Record<RushBidEvent, SymbolName> = {
-  given: "compose",
+  given: "recruitment",
   joined: "done",
   saidNo: "close",
   invited: "invite",
@@ -67,7 +67,7 @@ const BID_SYMBOLS: Record<RushBidEvent, SymbolName> = {
 
 /** Each of the page's actions, in the "..." menu. */
 const ACTION_SYMBOLS: Record<RushProspectActionKind, SymbolName> = {
-  bidGiven: "compose",
+  bidGiven: "recruitment",
   bidNotGiven: "undo",
   saidNo: "close",
   joined: "done",
