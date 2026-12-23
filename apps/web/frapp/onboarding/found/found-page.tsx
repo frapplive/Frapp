@@ -1,7 +1,13 @@
 "use client";
 
 import { failureLine } from "@repo/hooks/error-copy";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+} from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -22,12 +28,15 @@ import {
   FOUNDING_HOUSE_REREAD_MS,
   foundChapterBody,
   foundingChannelNames,
-  isAlreadyOnFrapp,
   foundingChapterName,
   foundingChoiceIsComplete,
+  heldFoundingChoice,
+  holdFoundingChoice,
+  isAlreadyOnFrapp,
   type FoundStep,
   type FoundingChoice,
 } from "@repo/hooks/founding";
+import { useFoundingSetup } from "@repo/hooks/founding-setup";
 import { FOUND_WORDS } from "@repo/validation";
 import { seatCounts } from "@repo/validation/house";
 import { announcementsChannelOf } from "@repo/hooks/chapter-chat-model";
@@ -36,6 +45,7 @@ import { useAuthUserId } from "@/lib/auth/use-auth-user-id";
 import { downscaleImage } from "@/lib/downscale-image";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { useRealtimeTable } from "@/lib/realtime/use-realtime-table";
+import { JOIN_PATH } from "../../routes";
 import { chatAddress } from "../../shell/open-channel";
 import { CHAT_PATH } from "../../shell/pages";
 import {
@@ -45,11 +55,11 @@ import {
 } from "../../ui/failure-toast";
 import { errorToast } from "../../ui/toast";
 import { ColourStep } from "./colour-step";
-import { FindStep } from "./find-step";
 import { pickedAccentStyle } from "../picked-accent";
 import { foundingMark } from "./found-look";
 import { House } from "../house";
 import { MovingScreen, OpenScreen } from "./house-steps";
+import { SetupScreen } from "./setup-screen";
 import { ShareSheet, useFoundingLink } from "./share-sheet";
 
 type Channel = {
@@ -61,15 +71,24 @@ type Channel = {
 
 /**
  * Founding a chapter on the web (Cutover 4.4, #6562; `M-Found` and the
- * "Marcus founding" lane of `O-Paths`): Find your chapter, its colour, the
- * house opening, Bring them in, and their rooms lighting as they join.
- * Served at `/found`, which `/join`'s Start a chapter opens. One page with
- * the steps as state (`FOUND_STEPS`), as today's wizard is, because opening
- * the chapter switches the account into it halfway through. Billing is off
- * for the beta, so the flow ends at the chapter, in its Announcements.
+ * "Marcus founding" lane of `O-Paths`): the chapter's colour, the chapter
+ * being set up while it is made (#8311), the house opening, Bring them in,
+ * and their rooms lighting as they join. The
+ * phone's `found-flow.tsx`, on the same steps (`FOUND_STEPS`). Served at
+ * `/found`. It starts from the chapter picked on Find your chapter
+ * (`heldFoundingChoice`, #8311), the page before it; opened with nothing
+ * picked (a link straight here, a reload), it goes back there.
  *
- * It records the start funnel's steps from finding the chapter to opening
- * it (#8874).
+ * One page with the steps as state, because opening the chapter switches
+ * the account into it halfway through. Billing is off for the beta, so the
+ * flow ends at the chapter, in its Announcements.
+ *
+ * Back from the colour step leaves for Find your chapter. While the chapter
+ * is being made and shown set up there is nothing to press: it may exist a
+ * moment later, and the page moves on by itself (`useFoundingSetup`).
+ *
+ * It records the start funnel's last two steps, the chapter's look and
+ * opening it (#8874); Find your chapter records the ones before.
  *
  * The officer checklist that follows founding is #6563's, not built yet.
  */
@@ -86,11 +105,12 @@ export function FoundPage() {
     enabled: useAuthUserId() !== null,
   });
 
-  const [step, setStep] = useState<FoundStep>("find");
-  const [choice, setChoice] = useState<FoundingChoice | null>(null);
+  const [step, setStep] = useState<FoundStep>("colour");
+  const [choice, setChoice] = useState<FoundingChoice | null>(
+    heldFoundingChoice,
+  );
   const [logo, setLogo] = useState<ChapterLogoUpload | null>(null);
   const logoUrl = useObjectUrl(logo?.body ?? null);
-  const [opening, setOpening] = useState(false);
   // Why the chapter didn't open: the founder stays on the colour step to
   // try again, or goes back to finding it when someone else opened it first.
   const [failure, setFailure] = useState<ActionFailure | null>(null);
@@ -118,6 +138,21 @@ export function FoundPage() {
   });
   const channels = useChannels({ enabled: opened });
   const link = useFoundingLink(opened);
+  const founder = me.data as
+    { display_name?: string | null; avatar_url?: string | null } | undefined;
+  const setupRows = useFoundingSetup(
+    {
+      founder: founder?.display_name ?? null,
+      made: opened,
+      channels: channels.isSuccess
+        ? foundingChannelNames(channels.data)
+        : channels.isError
+          ? []
+          : null,
+      link: link.state,
+    },
+    () => setStep((now) => (now === "setup" ? "open" : now)),
+  );
 
   const chapterAccent = useChapterAccent();
   const accent: CSSProperties | undefined = useMemo(() => {
@@ -131,6 +166,16 @@ export function FoundPage() {
     Array.isArray(channels.data) ? channels.data : []
   ) as Channel[];
 
+  /** Back to Find your chapter, the page this one is pushed from. */
+  const toFind = useCallback(() => {
+    if (window.history.length > 1) router.back();
+    else router.replace(JOIN_PATH);
+  }, [router]);
+  // Opened with no chapter picked (a link straight here): pick one first.
+  useEffect(() => {
+    if (!choice) router.replace(JOIN_PATH);
+  }, [choice, router]);
+
   /** Into the app, in the chapter's Announcements (or chat, without one). */
   const goInside = () => {
     const announcements = announcementsChannelOf(listed);
@@ -138,11 +183,12 @@ export function FoundPage() {
   };
 
   const open = async () => {
-    if (!choice || !foundingChoiceIsComplete(choice) || opening) return;
+    if (!choice || !foundingChoiceIsComplete(choice) || step !== "colour")
+      return;
     // After a failure the look is already chosen: only the asking is again.
     if (!failure) record({ step: "choose-look", outcome: "finished" });
     record({ step: "open-chapter", outcome: "reached" });
-    setOpening(true);
+    setStep("setup");
     setFailure(null);
     let id: string;
     try {
@@ -153,13 +199,18 @@ export function FoundPage() {
         outcome: "failed",
         reason: startFailureOf(error, isOffline),
       });
-      setOpening(false);
+      // Back to the colour step, which keeps the colour and the logo.
+      setStep("colour");
       if (isAlreadyOnFrapp(error)) {
-        // Someone founded this row while the founder was on the colour step.
-        setChoice(null);
-        setLogo(null);
-        setFailure({ line: FOUND_WORDS.alreadyOnFrapp, retry: false });
-        setStep("find");
+        // Someone founded this row while the founder picked a colour: back
+        // to Find, where its row now leads to joining once the search is
+        // asked again (`useOnboardChapter` reads the directory again).
+        holdFoundingChoice(null);
+        errorToast({
+          line: FOUND_WORDS.alreadyOnFrapp,
+          track: "found-page: already on Frapp",
+        });
+        toFind();
         return;
       }
       setFailure(
@@ -168,15 +219,20 @@ export function FoundPage() {
       return;
     }
     record({ step: "open-chapter", outcome: "finished" });
+    // The chapter is made: the next visit to Find starts clean.
+    holdFoundingChoice(null);
     // The chapter exists either way. If it couldn't be made the active one,
     // everything after this (the logo, the house, the link, the channels)
     // would act on whichever chapter still is, so go into the app instead,
     // as the phone does; the chapter switcher has the new one.
     if (!(await selectChapter(id))) {
-      setOpening(false);
       router.replace(CHAT_PATH);
       return;
     }
+    // Still on the setup page: it ticks what the chapter now has, then hands
+    // over to the open house.
+    setChapterId(id);
+    setOpenedAt(new Date().toISOString());
     // After the switch, so the logo routes resolve the new chapter. A failed
     // upload doesn't undo an opened chapter: Settings has the same control.
     if (logo) {
@@ -192,10 +248,6 @@ export function FoundPage() {
         });
       }
     }
-    setChapterId(id);
-    setOpenedAt(new Date().toISOString());
-    setOpening(false);
-    setStep("open");
   };
 
   useFailureToast(failure, {
@@ -203,19 +255,7 @@ export function FoundPage() {
     retry: () => void open(),
   });
 
-  if (step === "find" || !choice) {
-    return (
-      <FindStep
-        previous={choice}
-        record={record}
-        onChoose={(next) => {
-          setChoice(next);
-          setFailure(null);
-          setStep("colour");
-        }}
-      />
-    );
-  }
+  if (!choice) return null;
 
   const chapterName = foundingChapterName(choice.identity);
   const mark = foundingMark(choice, logoUrl);
@@ -228,7 +268,6 @@ export function FoundPage() {
         logo={logo}
         logoUrl={logoUrl}
         accent={accent}
-        opening={opening}
         onAccent={(hex) =>
           setChoice({
             ...choice,
@@ -236,10 +275,7 @@ export function FoundPage() {
           })
         }
         onLogo={setLogo}
-        onBack={() => {
-          setFailure(null);
-          setStep("find");
-        }}
+        onBack={toFind}
         onOpen={() => void open()}
       />
     );
@@ -252,9 +288,19 @@ export function FoundPage() {
     accent,
     house: house.data,
   };
-  const founderName =
-    (me.data as { display_name?: string | null } | undefined)?.display_name ??
-    null;
+  if (step === "setup") {
+    return (
+      <SetupScreen
+        chapterName={chapterName}
+        school={screen.school}
+        mark={mark}
+        accent={pickedAccentStyle(choice.identity.colorAccent)}
+        founderPhoto={founder?.avatar_url ?? null}
+        rows={setupRows}
+      />
+    );
+  }
+  const founderName = founder?.display_name ?? null;
   const under =
     step === "moving" || (step === "share" && shared) ? (
       <MovingScreen

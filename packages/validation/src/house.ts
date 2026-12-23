@@ -79,10 +79,8 @@ export const FOUNDER_COUNTS: HouseCounts = Object.freeze({
  * - `newFaces`: the same, with the members who moved in since last and ringed.
  * - `greyed`: a link that no longer works: no light, no colour.
  * - `empty`: dark, with a plain ring where the chapter's mark goes.
- * - `lightsOn`: Frapp's own house on sign-in: every window lit, no mark.
  */
-export type HouseState =
-  "lit" | "arriving" | "newFaces" | "greyed" | "empty" | "lightsOn";
+export type HouseState = "lit" | "arriving" | "newFaces" | "greyed" | "empty";
 
 export const HOUSE_STATES: readonly HouseState[] = [
   "lit",
@@ -90,7 +88,6 @@ export const HOUSE_STATES: readonly HouseState[] = [
   "newFaces",
   "greyed",
   "empty",
-  "lightsOn",
 ];
 
 /** The drawing's own size. It is always scaled as one piece. */
@@ -177,7 +174,6 @@ export function houseWindows(
   state: HouseState,
   counts: HouseCounts | null,
 ): HouseWindows {
-  if (state === "lightsOn") return { lit: LIGHT_ORDER, ringed: [] };
   const seat = counts?.yours === "seat" ? [YOUR_WINDOW] : [];
   if (state === "greyed" || state === "empty" || !counts)
     return { lit: [], ringed: [] };
@@ -341,11 +337,11 @@ export function drawHouse(
 ): HouseDrawing {
   const { windows, columns, walls, mark } = HOUSE_PLACES;
   const grey = state === "greyed";
-  const plain = state === "empty" || state === "lightsOn" || (!grey && !counts);
+  const plain = state === "empty" || (!grey && !counts);
   const look = grey ? GREY : DUSK;
   const { lit, ringed } = houseWindows(state, counts);
   const anyLight = lit.length > 0;
-  const mine = state !== "lightsOn" && counts?.yours === "home";
+  const mine = counts?.yours === "home";
 
   const down = (id: string, [from, to]: readonly [string, string]) => ({
     id,
@@ -668,7 +664,6 @@ export function houseLabel(
   state: HouseState,
   counts: HouseCounts | null,
 ): string {
-  if (state === "lightsOn") return "A house with every light on";
   if (state === "empty" || state === "greyed" || !counts)
     return "A house with its lights off";
   return `The chapter's house: ${counts.home} of ${counts.total} are home`;

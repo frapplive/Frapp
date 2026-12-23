@@ -292,11 +292,12 @@ export function Row({
   /** This row's thing is the one open beside the list. */
   current?: boolean;
   /**
-   * A plain row's title and meta line may each take two lines: a settings
-   * row whose title is a sentence beside a number box at its end, in a
-   * column of a two-up page (#7573), as the phone's `Row` has; or a row of
-   * the sign-ups card in chat, whose referrer has to read whole (#5985).
-   * Every other row keeps one line.
+   * The title and the meta line may each take two lines, pressable or not:
+   * a settings row whose title is a sentence beside a number box at its
+   * end, in a column of a two-up page (#7573), as the phone's `Row` has; a
+   * row of the sign-ups card in chat, whose referrer has to read whole
+   * (#5985); or a name whose end is what tells it from the next row (Find
+   * your chapter's results, #8311). Every other row keeps one line.
    */
   wrap?: boolean;
   /**

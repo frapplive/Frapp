@@ -5,6 +5,7 @@ import {
   countdownClock,
   isApplePrivateRelay,
   maskEmail,
+  signInStepWords,
   useSendAgainCountdown,
 } from "./sign-in";
 
@@ -17,6 +18,39 @@ describe("maskEmail", () => {
   it("shows anything that isn't an address as given", () => {
     expect(maskEmail("jordan")).toBe("jordan");
     expect(maskEmail("@state.edu")).toBe("@state.edu");
+  });
+});
+
+describe("signInStepWords", () => {
+  it("asks one thing on each step, and says who a code went to", () => {
+    expect(signInStepWords({ kind: "email" })).toEqual({
+      title: "What's your email?",
+      line: null,
+    });
+    expect(signInStepWords({ kind: "password" })).toEqual({
+      title: "Sign in with your password.",
+      line: null,
+    });
+    expect(
+      signInStepWords({
+        kind: "code",
+        email: "jordan@state.edu",
+        confirm: false,
+      }),
+    ).toEqual({
+      title: "Check your email.",
+      line: "We sent a 6-digit code to j•••@state.edu",
+    });
+  });
+
+  it("asks an unconfirmed password account to confirm its address", () => {
+    const words = signInStepWords({
+      kind: "code",
+      email: "jordan@state.edu",
+      confirm: true,
+    });
+    expect(words.title).toBe(SIGN_IN_WORDS.confirmTitle);
+    expect(words.line).toContain("j•••@state.edu");
   });
 });
 

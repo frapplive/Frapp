@@ -130,7 +130,10 @@ async function signInMobile(page) {
   await page.goto(`${MOBILE_URL}/sign-in`, { waitUntil: "domcontentloaded", timeout: 120_000 });
   await waitForText(page, "Continue with email", 120_000);
   await page.getByText("Continue with email", { exact: true }).click();
-  await waitForText(page, "Sign in with email");
+  // The password form is under the address, behind "Have a password?".
+  await waitForText(page, "Have a password?");
+  await page.getByText("Have a password?", { exact: true }).click();
+  await page.locator('input[type="password"]').first().waitFor();
   await page.locator('input[type="email"], input[inputmode="email"]').first().fill(EMAIL);
   await page.locator('input[type="password"]').first().fill(PASSWORD);
   await page.getByText("Sign in", { exact: true }).last().click();

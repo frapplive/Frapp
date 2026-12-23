@@ -2,37 +2,29 @@ import { useCallback, useEffect, useState } from "react";
 import { EMAIL_CODE_LENGTH, EMAIL_CODE_COPY } from "./auth-error-copy";
 
 /**
- * Sign-in in the new Frapp (Cutover 4.6, #6564): the words and the small
- * rules web's `/sign-in` and the phone's `/sign-in` both draw, so the two
- * say the same thing. Boards: `M-Phone` 1, `N-PhoneStates` 1 and 4, and the
- * "Jordan, new phone" lane of `O-Paths` (`spec/ui/reference/onboarding/`).
- * The ways in themselves (Apple, Google, Email me a code, the Terms line)
+ * Sign-in in the new Frapp (Cutover 4.6, #6564; redrawn in #8311): the
+ * words and the small rules web's `/sign-in` and the phone's `/sign-in` both
+ * draw, so the two say the same thing. The first screen's picture is
+ * `FIRST_SCREEN_SCENE` in `@repo/validation`.
+ * The ways in themselves (Apple, Google, email, the Terms line)
  * are `JOIN_WORDS`', shared with the invite.
  */
 export const SIGN_IN_WORDS = {
-  /**
-   * Frapp speaking, before it knows the chapter: the gold eyebrow, and the
-   * name its mark is read by on the first screen.
-   */
+  /** Frapp's name beside its mark, and what the mark is read by. */
   eyebrow: "Frapp",
-  /**
-   * The title, by where the member is signing in (`M-Phone` 1; the desktop
-   * app's first launch in `N-WebDesktop`). A browser is neither a phone nor
-   * a computer of the member's own, so it says the browser.
-   */
-  title: {
-    phone: "Your chapter, on this phone.",
-    computer: "Your chapter, on this computer.",
-    browser: "Your chapter, in this browser.",
-  },
+  /** What the first screen is, for a screen reader: it has no title. */
+  label: "Sign in to Frapp",
   /** Android: Apple, for an account made on an iPhone, tucked behind this. */
   otherWays: "Other ways to sign in",
-  /** Today's password accounts, tucked under the ways in. */
+  /** Today's password accounts, tucked under the address. */
   havePassword: "Have a password?",
   passwordLabel: "Password",
   signIn: "Sign in",
 
-  /** The email code, in place of the title (`N-PhoneStates` 1). */
+  /** The address, a step of its own (#8311). */
+  emailTitle: "What's your email?",
+  passwordTitle: "Sign in with your password.",
+  /** The email code, the step after it (`N-PhoneStates` 1). */
   codeTitle: "Check your email.",
   codeLine: (masked: string) =>
     `We sent a ${EMAIL_CODE_LENGTH}-digit code to ${masked}`,
@@ -57,8 +49,38 @@ export const SIGN_IN_WORDS = {
   signInAnotherWay: "Sign in another way",
 } as const;
 
-/** Where a member is signing in, for the title. */
-export type SignInPlace = keyof typeof SIGN_IN_WORDS.title;
+/**
+ * Where the ways in stand: the buttons, an address being typed (for a code
+ * or with a password), or the code that went to it.
+ */
+export type SignInStage =
+  | { kind: "ways" }
+  | { kind: "email" }
+  | { kind: "password" }
+  | { kind: "code"; email: string; confirm: boolean };
+
+/** A stage that asks something, which sign-in gives a screen of its own. */
+export type SignInStepStage = Exclude<SignInStage, { kind: "ways" }>;
+
+/** The title of a step and the line under it, the same on web and the phone. */
+export function signInStepWords(stage: SignInStepStage): {
+  title: string;
+  line: string | null;
+} {
+  if (stage.kind === "email") {
+    return { title: SIGN_IN_WORDS.emailTitle, line: null };
+  }
+  if (stage.kind === "password") {
+    return { title: SIGN_IN_WORDS.passwordTitle, line: null };
+  }
+  const masked = maskEmail(stage.email);
+  return stage.confirm
+    ? {
+        title: SIGN_IN_WORDS.confirmTitle,
+        line: SIGN_IN_WORDS.confirmLine(masked),
+      }
+    : { title: SIGN_IN_WORDS.codeTitle, line: SIGN_IN_WORDS.codeLine(masked) };
+}
 
 /**
  * An address as the code step shows it: the first letter, three dots, and

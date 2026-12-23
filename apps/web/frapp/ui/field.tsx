@@ -67,11 +67,17 @@ export function useFieldControl(): FieldControl | null {
 
 export function Field({
   label,
+  labelHidden = false,
   error,
   className,
   children,
 }: {
   label: string;
+  /**
+   * The page's title already asks for this one field ("What's your
+   * email?"): the label isn't drawn, and a screen reader still hears it.
+   */
+  labelHidden?: boolean;
   /** What is wrong, in plain words. Pass it on blur or on submit. */
   error?: string | null;
   className?: string;
@@ -97,7 +103,11 @@ export function Field({
         <label
           id={control.labelId}
           htmlFor={control.id}
-          className="fr:mb-2 fr:text-meta fr:text-text-muted"
+          className={
+            labelHidden
+              ? "fr:sr-only"
+              : "fr:mb-2 fr:text-meta fr:text-text-muted"
+          }
         >
           {label}
         </label>

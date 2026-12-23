@@ -2,6 +2,7 @@
 import React, { act } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { BackHandler, Platform } from "react-native";
+import { NavigationContext } from "expo-router/react-navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useBackToClose } from "./back-to-close";
 
@@ -100,5 +101,31 @@ describe("useBackToClose", () => {
 
     expect(current).toHaveBeenCalledTimes(1);
     expect(stale).not.toHaveBeenCalled();
+  });
+
+  it("leaves the press to the screen over it while its own screen is behind", () => {
+    // Find your chapter stays mounted under `/found` with Add your chapter
+    // open: back on the founder's colour step is the navigator's to answer.
+    const close = vi.fn();
+    let focused = false;
+    const navigation = { isFocused: () => focused };
+    render(
+      <NavigationContext.Provider value={navigation as never}>
+        <BackHarness open close={close} />
+      </NavigationContext.Provider>,
+    );
+    const { handler } = latestListener();
+
+    expect(handler()).toBe(false);
+    expect(close).not.toHaveBeenCalled();
+
+    // In front again, it answers.
+    focused = true;
+    let handled: boolean | undefined;
+    act(() => {
+      handled = handler();
+    });
+    expect(handled).toBe(true);
+    expect(close).toHaveBeenCalledTimes(1);
   });
 });

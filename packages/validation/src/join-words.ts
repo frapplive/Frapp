@@ -83,7 +83,7 @@ export const JOIN_WORDS = {
   /** The ways in, Apple first (App Store Guideline 4.8). */
   apple: "Continue with Apple",
   google: "Continue with Google",
-  email: "Email me a code",
+  email: "Continue with email",
   /**
    * The Terms line under the buttons, in pieces so each app links "Terms" and
    * "Privacy Policy" (Paul, 2026-12-12, card 330: "By continuing, you agree
@@ -125,26 +125,12 @@ export const JOIN_WORDS = {
   pasteOpen: "Open link",
   pasteWrong: "Paste the whole link you were sent.",
 
-  /** Signed in with no chapter (`N-InviteStates`, the gold outline). */
+  /** Frapp speaking, before there is a chapter to name: the gold eyebrow. */
   noChapterEyebrow: "Frapp",
-  noChapterTitle: (first: string | null) =>
-    first ? `No room yet, ${first}.` : "No room yet.",
-  pasteLink: "Paste a link",
-  startChapter: "Start a chapter",
+  /** An invite waiting for this account's email, on Find your chapter. */
   inviteFrom: (sharer: string | null) =>
     sharer ? `Invite from ${sharer}` : "Invite for your email",
   joinInvite: "Join",
-  /**
-   * Your school's chapters, after the invites (#7767): "Your school · 38
-   * members". Each opens Paste a link, since joining takes an invite.
-   */
-  schoolChapters: "Your school's chapters",
-  schoolChapterLine: (members: number) =>
-    `Your school · ${members} ${members === 1 ? "member" : "members"}`,
-  askForInvite: "Ask a member for an invite",
-  /** Already in a chapter, here for another (the switcher's Join another chapter). */
-  anotherTitle: "Join another chapter.",
-  anotherLine: (chapter: string) => `You're in ${chapter}.`,
 
   /**
    * Your room (`M-Join` 2, `N-WebDesktop`'s Web first run). The room shows

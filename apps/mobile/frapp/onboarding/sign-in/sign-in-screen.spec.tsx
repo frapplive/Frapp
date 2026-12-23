@@ -31,7 +31,7 @@ vi.mock("../../chat/system-avatar", () => ({ systemAvatar: () => 1 }));
 
 import { EMAIL_CODE_COPY } from "@repo/hooks/auth-error-copy";
 import { SIGN_IN_WORDS } from "@repo/hooks/sign-in";
-import { JOIN_WORDS } from "@repo/validation";
+import { FIRST_SCREEN_SCENE, JOIN_WORDS } from "@repo/validation";
 import {
   rememberInviteToken,
   resetRememberedInviteForTests,
@@ -44,10 +44,11 @@ import { FrappUi } from "../../ui/provider";
 import { SignInScreen } from "./sign-in-screen";
 
 /**
- * Sign-in in the new Frapp on the phone (Cutover 4.6, #6564; `M-Phone` 1,
- * `N-PhoneStates` 1). People are made up.
+ * Sign-in in the new Frapp on the phone (#8311): Frapp's name over a chapter
+ * using it and the ways in, then the address and the code as screens of
+ * their own. People are made up.
  */
-describe("the phone's sign-in in the house", () => {
+describe("the phone's sign-in", () => {
   let tree: ReactTestRenderer | undefined;
   const press = pressByLabel(() => tree!);
 
@@ -91,6 +92,65 @@ describe("the phone's sign-in in the house", () => {
     type(JOIN_WORDS.emailLabel, "Jordan@State.edu");
     await press.press(EMAIL_CODE_COPY.sendLabel);
   }
+
+  it("opens on Frapp's name over a chapter using it and the ways in, with nothing else", () => {
+    const words = draw();
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityRole === "image" &&
+          node.props.accessibilityLabel === SIGN_IN_WORDS.eyebrow,
+      ),
+    ).not.toHaveLength(0);
+    const scene = tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "View" &&
+        node.props.testID === "chapter-in-use",
+    );
+    expect(scene).toHaveLength(1);
+    expect(scene[0]!.props.accessibilityLabel).toBe(FIRST_SCREEN_SCENE.label);
+    // The house is gone from sign-in (Paul, 2026-12-19).
+    expect(
+      tree!.root.findAll((node) =>
+        String(node.props.testID ?? "").startsWith("house-"),
+      ),
+    ).toHaveLength(0);
+    for (const way of [JOIN_WORDS.apple, JOIN_WORDS.google, JOIN_WORDS.email]) {
+      expect(press.find(way), way).toHaveLength(1);
+    }
+    // Today's password accounts are under the address, not among the ways in.
+    expect(press.find(SIGN_IN_WORDS.havePassword)).toHaveLength(0);
+    expect(words).toContain(JOIN_WORDS.terms.terms);
+    // No title, no slogan, no paste row and no university note.
+    expect(
+      tree!.root.findAll((node) => node.props.accessibilityRole === "header"),
+    ).toHaveLength(0);
+    expect(words).not.toMatch(/joining a chapter|paste/i);
+    expect(words).not.toMatch(/old phone/i);
+  });
+
+  it("asks for the address on a screen of its own, with Send code over the keyboard", async () => {
+    draw();
+    await press.press(JOIN_WORDS.email);
+    const words = screenText(tree!);
+    expect(words).toContain(SIGN_IN_WORDS.emailTitle);
+    // One thing asked: the picture and the other ways in step aside.
+    expect(
+      tree!.root.findAll((node) => node.props.testID === "chapter-in-use"),
+    ).toHaveLength(0);
+    expect(press.find(JOIN_WORDS.apple)).toHaveLength(0);
+    // The keyboard is up with the screen (Paul, 2026-12-19: "Keyboard
+    // doesn't open").
+    expect(field(JOIN_WORDS.emailLabel).props.autoFocus).toBe(true);
+    expect(press.find(EMAIL_CODE_COPY.sendLabel)).toHaveLength(1);
+    expect(press.find(SIGN_IN_WORDS.havePassword)).toHaveLength(1);
+    // The bar's Back returns to the first screen.
+    await press.press(JOIN_WORDS.back);
+    expect(press.find(JOIN_WORDS.apple)).toHaveLength(1);
+    expect(
+      tree!.root.findAll((node) => node.props.testID === "chapter-in-use"),
+    ).not.toHaveLength(0);
+  });
 
   it("puts Apple's and Google's marks on their buttons", () => {
     draw();
@@ -162,7 +222,9 @@ describe("the phone's sign-in in the house", () => {
       status: 400,
     });
     draw();
+    await press.press(JOIN_WORDS.email);
     await press.press(SIGN_IN_WORDS.havePassword);
+    expect(screenText(tree!)).toContain(SIGN_IN_WORDS.passwordTitle);
     type(JOIN_WORDS.emailLabel, "jordan@state.edu");
     type(SIGN_IN_WORDS.passwordLabel, "hunter22");
     await press.press(SIGN_IN_WORDS.signIn);

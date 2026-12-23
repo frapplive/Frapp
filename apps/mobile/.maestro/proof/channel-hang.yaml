@@ -24,32 +24,23 @@ tags:
     clearState: true
 - extendedWaitUntil:
     visible:
-      text: "Continue with email|Have a password\\?|Chat"
+      text: "Continue with email|Chat"
     timeout: 90000
 - takeScreenshot: proof-00-launched
 # The sign-in form's own steps, as subflows/sign-in.yaml takes them. That
 # subflow can't be reused whole: it waits for the old tab bar's `tab-index`
 # id, which the new look's tab bar doesn't carry.
-# The new look's sign-in (Cutover 4.6, #6564), which a fresh install gets:
-# the password form is under "Have a password?", its email field takes the
-# focus, and Next moves on to Password.
-- runFlow:
-    when:
-      visible: "Have a password\\?"
-    commands:
-      - tapOn: "Have a password\\?"
-      - inputText: ${PROOF_EMAIL}
-      - pressKey: Enter
-      - inputText: ${PROOF_PASSWORD}
-      - hideKeyboard
-      - takeScreenshot: proof-01-sign-in-filled
-      - tapOn: "Sign in"
+# Sign-in's steps (#8311): Continue with email opens the address on a screen
+# of its own, and the password form is a "Have a password?" under it. The
+# address field has the focus on arrival and keeps it, and Next moves on to
+# Password.
 - runFlow:
     when:
       visible: "Continue with email"
     commands:
       - tapOn: "Continue with email"
-      - tapOn: "you@university.edu"
+      - takeScreenshot: proof-00b-email-step
+      - tapOn: "Have a password\\?"
       - inputText: ${PROOF_EMAIL}
       - pressKey: Enter
       - inputText: ${PROOF_PASSWORD}
