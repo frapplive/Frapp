@@ -42,8 +42,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     any: false,
   }),
   useRecordMentionOptions: () => ({ options: [], isLoading: false }),
-  useRecordMentionLabelFor: () => taskLabelForStub,
-  useRefreshTaskMentionsAfterSend: () => refreshTaskMentionsStub,
   useRequestChatUploadUrls: () => ({
     mutateAsync: async () => ({
       tickets: [
@@ -55,6 +53,16 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     }),
   }),
   useUploadSignedUrl: () => ({ mutateAsync: async () => undefined }),
+}));
+// An edit's `+` links read as the label a pick writes (#6990).
+vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRecordMentionLabelFor: () => taskLabelForStub,
+}));
+// What went out, for the tasks it links (#7062).
+vi.mock("@repo/hooks/task-mentions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRefreshTaskMentionsAfterSend: () => refreshTaskMentionsStub,
 }));
 vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
